@@ -3,8 +3,7 @@ import type { Register } from 'claude-code'
 import { registerActionCommands } from './action-commands'
 import { dropAdvisorCall } from './advisor-state'
 import { actOutGate, registerAdvisor } from './advisor-sync'
-import { POLL_EVERY_MS, refreshSoon, viewOf } from './fleet-sync'
-import { isGhPrCreate, memberPrCapDeny } from './member-pr-cap-guard'
+import { POLL_EVERY_MS, refreshSoon } from './fleet-sync'
 import { watchFleet } from './fleet-watch'
 import { questSessionStart, registerQuest } from './quest'
 import { registerStewardCompact } from './steward-step'
@@ -17,11 +16,11 @@ import { registerTextLayer } from './text-layer'
 import { registerLayoutCommand } from './layout-command'
 import { registerLeadName, syncLeadName } from './lead-name'
 import { isHumanOrigin } from './quest-policy'
-import { isSubagentTool, isTeammateSpawnOf, leadSubagentDenyOf } from './lead-subagent-guard'
-import { isGameLeadCommand, isLeadStarted, isMadeLeadOutput } from './lead-started'
+import { isGameLeadCommand, isMadeLeadOutput } from './lead-started'
 import { noteSubagentCall, noteSubagentDone, runningLeadSubagents } from './lead-subagents'
 import { questLeadActive, questToolCall, questTurnComplete } from './quest-turns'
 import { bumpLive, liveAsk, liveTurnEnd, liveTurnStart } from './live-turn'
+import { gameToolDenyOf } from './tool-guards'
 
 export const register: Register = (on) => {
   registerQuest(on)
@@ -77,7 +76,8 @@ export const register: Register = (on) => {
   on('tool.call', async ($, e, next) => {
     // Why every call goes through it: the steward reads each main call's outcome (ORCA-1242).
     const run = async (input: typeof e) => {
-      const answered = await next(input)
+      const refusal = await gameToolDenyOf($, input)
+      const answered = refusal === null ? await next(input) : { deny: refusal }
       noteStewardToolCall($, e, answered)
       return answered
     }
@@ -109,29 +109,9 @@ export const register: Register = (on) => {
   })
 
   on('classic.PreToolUse', async ($, e, next) => {
-    const tool = String(e.tool)
-    const command: unknown = Reflect.get(e, 'command')
-    // Why the test first: only a PR create pays for the host's check.
-    if (tool === 'Bash' && isGhPrCreate(command)) {
-      const reason = await memberPrCapDeny($)
-      if (reason !== null) {
-        return { deny: reason }
-      }
-    }
-    if (!isSubagentTool(tool)) {
-      const verdict = await next(e)
-      actOutGate($, tool, command, verdict)
-      return verdict
-    }
-    const { state } = await viewOf($)
-    const reason = leadSubagentDenyOf({
-      role: state?.role,
-      isOrchestrator: await isLeadStarted($),
-      tool,
-      isTeammateSpawn: isTeammateSpawnOf(e),
-      cli: (await $.env.get('ORCA_GAME_CLI').catch(() => undefined)) ?? 'orca'
-    })
-    return reason === null ? next(e) : { deny: reason }
+    const verdict = await next(e)
+    actOutGate($, String(e.tool), Reflect.get(e, 'command'), verdict)
+    return verdict
   })
 
   on('prompt.submit', ($, e, next) => {

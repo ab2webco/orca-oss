@@ -1501,7 +1501,8 @@ refresh after the merge, since the facts are read once the PR changes.
 
 **Lead subagents.** The orchestrator lead is a session that ran the lead rules: `orca game lead`,
 whether through `/orca-game:lead`, the project's `autostart` or a Bash call of it. Only that session
-refuses Claude Code's `Agent` and `Task` subagents (`classic.PreToolUse`,
+refuses Claude Code's `Agent` and `Task` subagents (`tool.call`, since the organization's
+`cc-plugin-sec-default` continues `classic.PreToolUse` past every mod,
 [`lead-subagent-guard.ts`](../../resources/claude-plugins/orca-game/hooks/lead-subagent-guard.ts)),
 and the refusal names `orca game launch`. Agent Teams teammates are never refused: a call that
 names a `team_name` or a `name` is one. A plain Agent Teams pane that never ran the lead rules, a
