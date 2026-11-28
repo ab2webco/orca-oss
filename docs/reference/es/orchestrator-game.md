@@ -1,5 +1,5 @@
 ---
-sourceHash: 3826655155c20b2c
+sourceHash: f1a0c7bf0721aa13
 ---
 
 # El juego orquestador de Agent Teams
@@ -1604,7 +1604,8 @@ un refresco después del merge, ya que los hechos se leen cuando el PR cambia.
 
 **Subagentes del líder.** El líder orquestador es una sesión que ejecutó las reglas del líder:
 `orca game lead`, ya sea mediante `/orca-game:lead`, el `autostart` del proyecto o una llamada Bash a
-él. Solo esa sesión rechaza los subagentes `Agent` y `Task` de Claude Code (`classic.PreToolUse`,
+él. Solo esa sesión rechaza los subagentes `Agent` y `Task` de Claude Code (`tool.call`, ya que el
+`cc-plugin-sec-default` de la organización pasa `classic.PreToolUse` por encima de todo mod,
 [`lead-subagent-guard.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-subagent-guard.ts)),
 y el rechazo nombra `orca game launch`. Los compañeros de Agent Teams nunca se rechazan: una llamada
 que nombra un `team_name` o un `name` es uno. No se rechazan un pane simple de Agent Teams que nunca
