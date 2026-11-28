@@ -18,6 +18,8 @@ import { TeamCardFace } from './TeamCardFace'
 import { TeamMemberCardDetail } from './TeamMemberCardDetail'
 import { TeamOpenTerminalButton } from './TeamOpenTerminalButton'
 import { TeamMemberRemoveAction } from './TeamMemberRemoveAction'
+import { TeamMemberMoveAction } from './TeamMemberMoveAction'
+import { gameMoveTicketOf } from '../../../../shared/orchestrator-game-move-prompt'
 import type { SelectTeamPanelTab } from './team-panel-tab-definition'
 import { openTeamSession } from './team-session-open'
 import { teamHostWorktreeMissing } from './team-session-host-worktree'
@@ -108,6 +110,9 @@ export function TeamMemberCardRow({
       {translate('teamPanel.card.answerInInbox', 'Answer in Inbox')}
     </Button>
   ) : null
+  const moveTicket = gameMoveTicketOf(card)
+  const action =
+    answer ?? (moveTicket ? <TeamMemberMoveAction name={shownName} ticket={moveTicket} /> : null)
   const hostWorktreeMissing = useAppStore((state) =>
     teamHostWorktreeMissing(card, state.getKnownWorktreeById)
   )
@@ -198,12 +203,13 @@ export function TeamMemberCardRow({
       <span className="absolute right-2 top-2">
         <TeamOpenTerminalButton session={card} name={shownName} />
       </span>
-      {answer && !expanded ? <div className="px-3 pb-2">{answer}</div> : null}
+      {/* Why empty:hidden: Move draws nothing without a lead pane, and its padding must go with it. */}
+      {action && !expanded ? <div className="px-3 pb-2 empty:hidden">{action}</div> : null}
       {expanded ? (
         <TeamMemberCardDetail
           card={card}
           now={now}
-          answer={answer}
+          answer={action}
           hostWorktreeMissing={hostWorktreeMissing}
           remove={<TeamMemberRemoveAction card={card} />}
         />

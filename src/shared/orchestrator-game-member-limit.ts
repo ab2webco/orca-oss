@@ -26,6 +26,9 @@ const isLoggedOutTail = (tail: string): boolean =>
 // Why: a turn that dies on a logout fires no Stop hook, so its row stays working (ORCA-923).
 export const GAME_MEMBER_STALLED_WORKING_MS = 60_000
 
+// Why 5h: the shortest usage window; past it an unprinted reset is retried, and a new stop marks it again (ORCA-1487).
+export const GAME_MEMBER_UNKNOWN_RESET_MS = 5 * 3_600_000
+
 /** A working member whose hooks went silent long enough that its tail is worth reading. */
 export const isStalledWorking = (state: GameAgent['state'], hookQuietMs: number | null): boolean =>
   state === 'working' && hookQuietMs !== null && hookQuietMs >= GAME_MEMBER_STALLED_WORKING_MS
@@ -102,7 +105,9 @@ export function gameMemberLimitOf(args: {
   if (exhausted) {
     return { resetsAt: exhausted.resetsAt }
   }
+  const pastUnknownReset = (args.hookQuietMs ?? 0) >= GAME_MEMBER_UNKNOWN_RESET_MS
   const said =
+    !pastUnknownReset &&
     args.terminalTail !== null &&
     detectAgentRateLimitOutput(provider, args.terminalTail, { tail: '' })
   if (said && SPEND_LIMIT_TEXT.test(args.terminalTail ?? '')) {

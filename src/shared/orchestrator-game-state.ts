@@ -72,7 +72,7 @@ export type GameAgent = {
   /** Runs on the host's global login, which Orca cannot move or refresh (ORCA-809); absent from an older host. */
   globalLogin?: true
   /** Set while a member is stopped by its account's usage limit, or `loggedOut` (ORCA-907); absent from an older host. */
-  limit?: { resetsAt: number | null; loggedOut?: true }
+  limit?: { resetsAt: number | null; spend?: true; loggedOut?: true }
   /** What Jev in this pane (a member's or the lead's) has it on; absent without Jev there or from an older host. */
   advisor?: GameMemberAdvisor
   /** A member's Orca steward (ORCA-1242): its pick, plan and latest decisions; absent from an older host. */

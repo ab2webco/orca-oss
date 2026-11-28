@@ -1,5 +1,6 @@
 import type { AccountListEntry } from './managed-account-list-entries'
 import { claudeSignInBlocksLaunch } from './claude-login-end-notice'
+import { EXHAUSTED_USED_PERCENT } from './rate-limit-exhausted-window'
 import type {
   GameAccountStop,
   GameAccountUsage,
@@ -41,11 +42,51 @@ export function isAutoPickableAccount(entry: AccountListEntry): boolean {
   )
 }
 
-/** The latest limit a member stopped on, by the account id it runs on. */
-function stoppedByAccountOf(agents: readonly GameAgent[]): Map<string, GameAccountStop> {
+/**
+ * Whether the account proved, after the member stopped, that the stop no longer holds (ORCA-1487):
+ * a login that works again, or a reading with quota back. Why never for spend: no reading counts it.
+ */
+function recoveredSinceStop(
+  limit: NonNullable<GameAgent['limit']>,
+  stoppedAt: number | undefined,
+  entry: AccountListEntry | undefined
+): boolean {
+  if (stoppedAt === undefined || !entry || limit.spend) {
+    return false
+  }
+  const quota = entry.quota
+  const readAfter = quota?.status === 'ok' && quota.updatedAt > stoppedAt ? quota : null
+  if (limit.loggedOut) {
+    const auth = entry.auth
+    return (
+      readAfter !== null ||
+      (auth?.state === 'authenticated' && auth.checkedAt !== null && auth.checkedAt > stoppedAt)
+    )
+  }
+  const windows = readAfter
+    ? [readAfter.session, readAfter.weekly, readAfter.monthly ?? null].filter((one) => one !== null)
+    : []
+  return windows.length > 0 && windows.every((one) => one.usedPercent < EXHAUSTED_USED_PERCENT)
+}
+
+/** The latest limit a member stopped on, by the account id it runs on, unless the account recovered since. */
+function stoppedByAccountOf(
+  agents: readonly GameAgent[],
+  entries: readonly AccountListEntry[]
+): Map<string, GameAccountStop> {
   const byAccount = new Map<string, GameAccountStop>()
   for (const agent of agents) {
-    if (agent.isMember && !agent.isLeader && agent.account && agent.limit) {
+    if (
+      agent.isMember &&
+      !agent.isLeader &&
+      agent.account &&
+      agent.limit &&
+      !recoveredSinceStop(
+        agent.limit,
+        agent.hookAt,
+        entries.find((entry) => entry.id === agent.account?.id)
+      )
+    ) {
       const seen = byAccount.get(agent.account.id)
       const resetsAt =
         seen === undefined
@@ -79,7 +120,7 @@ export function gameAccountUsagesOf(args: {
   allowed?: readonly string[]
 }): GameAccountUsage[] {
   const members = gameMembersByAccountOf(args.agents)
-  const stopped = stoppedByAccountOf(args.agents)
+  const stopped = stoppedByAccountOf(args.agents, args.entries)
   return args.entries
     .filter(
       (entry) => entry.provider === args.provider && isAllowedGameAccount(entry, args.allowed)

@@ -102,6 +102,7 @@ export function parseRemoteMemberAgent(value: unknown): RemoteMemberAgent | null
       ? {
           limit: {
             resetsAt,
+            ...((limit as { spend?: unknown }).spend === true ? { spend: true as const } : {}),
             ...((limit as { loggedOut?: unknown }).loggedOut === true
               ? { loggedOut: true as const }
               : {})

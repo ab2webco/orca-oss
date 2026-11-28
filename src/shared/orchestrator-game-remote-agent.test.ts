@@ -64,6 +64,14 @@ describe("a remote member's relayed agent reading (ORCA-837)", () => {
       parseRemoteMemberAgent({ state: 'done', updatedAt: 5, limit: { resetsAt: 7, loggedOut: 1 } })
         ?.limit
     ).toEqual({ resetsAt: 7 })
+    // Why (ORCA-1487): a fresh reading clears a usage stop but never a spend cap, so the flag must survive the hop.
+    expect(
+      parseRemoteMemberAgent({
+        state: 'done',
+        updatedAt: 5,
+        limit: { resetsAt: null, spend: true }
+      })?.limit
+    ).toEqual({ resetsAt: null, spend: true })
   })
 
   // Why (ORCA-864): automatic release tells a chained member's later turn from the one that reported.
