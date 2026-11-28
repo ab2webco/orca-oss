@@ -49,13 +49,13 @@ function cloudSessionRefreshKey(profileId: string, userDataPath: string): string
 // Why: with refresh-token rotation, only the session that actually failed may
 // clear the store; otherwise a loser of a concurrent refresh race would wipe
 // the winner's freshly rotated session.
-function clearCloudSessionIfUnchanged(
+async function clearCloudSessionIfUnchanged(
   profileId: string,
   userDataPath: string,
   failed: OrcaCloudSession,
   active: ActiveOrcaProfileState
-): void {
-  const current = readOrcaCloudSession(profileId, userDataPath)
+): Promise<void> {
+  const current = await readOrcaCloudSession(profileId, userDataPath)
   if (current.status === 'found' && current.session.refreshToken !== failed.refreshToken) {
     return
   }
@@ -83,7 +83,7 @@ async function refreshStoredCloudSession(
     return inflight
   }
   const task = (async () => {
-    const current = readOrcaCloudSession(active.profile.id, userDataPath)
+    const current = await readOrcaCloudSession(active.profile.id, userDataPath)
     if (current.status === 'found' && current.session.refreshToken !== session.refreshToken) {
       // Another caller already rotated this session; reuse its result.
       return current.session
@@ -135,7 +135,7 @@ export async function readFreshOrcaCloudSession(
   active: ActiveOrcaProfileState,
   userDataPath: string
 ): Promise<FreshCloudSessionResult> {
-  const session = readOrcaCloudSession(active.profile.id, userDataPath)
+  const session = await readOrcaCloudSession(active.profile.id, userDataPath)
   if (session.status !== 'found') {
     return { status: 'reconnect-required' }
   }
@@ -149,7 +149,7 @@ export async function readFreshOrcaCloudSession(
     }
   } catch (error) {
     if (isOrcaCloudAuthFailure(error)) {
-      clearCloudSessionIfUnchanged(active.profile.id, userDataPath, session.session, active)
+      await clearCloudSessionIfUnchanged(active.profile.id, userDataPath, session.session, active)
       return { status: 'reconnect-required' }
     }
     throw error
@@ -169,7 +169,7 @@ export async function forceRefreshOrcaCloudSession(
     }
   } catch (error) {
     if (isOrcaCloudAuthFailure(error)) {
-      clearCloudSessionIfUnchanged(active.profile.id, userDataPath, session, active)
+      await clearCloudSessionIfUnchanged(active.profile.id, userDataPath, session, active)
       return { status: 'reconnect-required' }
     }
     throw error
@@ -209,7 +209,12 @@ export async function runWithFreshOrcaCloudSession<T>(
       // the user out for it would destroy a valid session, so let it surface
       // as a failed operation instead.
       if (retryError instanceof OrcaCloudRequestError && retryError.statusCode === 401) {
-        clearCloudSessionIfUnchanged(active.profile.id, userDataPath, refreshed.session, active)
+        await clearCloudSessionIfUnchanged(
+          active.profile.id,
+          userDataPath,
+          refreshed.session,
+          active
+        )
         return { status: 'reconnect-required' }
       }
       throw retryError

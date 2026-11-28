@@ -24,7 +24,7 @@ export async function selectCloudOrgWithMutationFence(input: {
   orgId: string
 }): Promise<ReturnType<typeof linkOrcaProfileToCloud> | null> {
   const cloud = input.active.profile.cloud
-  const stored = readOrcaCloudSession(input.active.profile.id, input.userDataPath)
+  const stored = await readOrcaCloudSession(input.active.profile.id, input.userDataPath)
   if (!cloud || stored.status !== 'found') {
     return null
   }

@@ -2,6 +2,9 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { safeStorage } from 'electron'
 import { writeSecureJsonFile } from '../../shared/secure-file'
+import { CredentialKeychainWaitError } from '../integration-credential-file'
+import { PendingCredentialReads } from '../integration-credential-pending-reads'
+import { decryptSecretOffMainThread } from '../safe-storage-async-decrypt'
 import { encryptSecretOffMainThread, LatestSecretWrites } from '../safe-storage-async-encrypt'
 import type {
   OrcaCloudCapabilities,
@@ -54,6 +57,7 @@ const memorySessions = new Map<string, CachedOrcaCloudSession>()
 const pendingSessions = new Map<string, CachedOrcaCloudSession & { isCurrent: () => boolean }>()
 const saveQueues = new Map<string, Promise<unknown>>()
 const latestWrites = new LatestSecretWrites()
+const pendingReads = new PendingCredentialReads<OrcaCloudSessionReadResult>('Orca Lab account')
 
 function sessionCacheKey(profileId: string, userDataPath: string): string {
   return `${userDataPath}\0${profileId}`
@@ -120,6 +124,7 @@ export async function saveOrcaCloudSession(
     isCurrent: () => isLatest() && isCurrent()
   }
   pendingSessions.set(cacheKey, pending)
+  pendingReads.forget(cacheKey)
   const encrypting = (saveQueues.get(cacheKey) ?? Promise.resolve())
     .catch(() => null)
     .then(() => encryptSecretOffMainThread(JSON.stringify(session)))
@@ -192,68 +197,104 @@ export function saveOrcaCloudSessionIfCurrent(
   )
 }
 
-export function readOrcaCloudSession(
-  profileId: string,
-  userDataPath: string
-): OrcaCloudSessionReadResult {
-  const cacheKey = sessionCacheKey(profileId, userDataPath)
+const OS_ENCRYPTION_UNAVAILABLE = 'OS-backed encryption is unavailable.'
+const UNDECRYPTABLE_SESSION = 'Could not decrypt saved Orca Lab account session.'
+
+function decryptFailed(error: string): OrcaCloudSessionReadResult {
+  return { status: 'decrypt-failed', persistence: 'none', error }
+}
+
+function currentSession(cacheKey: string): OrcaCloudSessionReadResult | null {
   const pending = pendingSessions.get(cacheKey)
   const memorySession = pending?.isCurrent() ? pending : memorySessions.get(cacheKey)
-  if (memorySession) {
-    return {
-      status: 'found',
-      session: memorySession.session,
-      persistence: memorySession.persistence
-    }
-  }
+  return memorySession
+    ? { status: 'found', session: memorySession.session, persistence: memorySession.persistence }
+    : null
+}
 
-  const path = getOrcaCloudSessionPath(profileId, userDataPath)
-  if (!existsSync(path)) {
-    return { status: 'missing', persistence: 'none' }
+function parseDecryptedSession(decrypted: string): OrcaCloudSessionReadResult {
+  const session = JSON.parse(decrypted) as OrcaCloudSession
+  if (!isOrcaCloudSession(session)) {
+    return decryptFailed('Invalid saved session.')
   }
+  return { status: 'found', session, persistence: 'encrypted' }
+}
 
+function decryptSessionSync(ciphertext: Buffer): OrcaCloudSessionReadResult {
+  if (!safeStorage.isEncryptionAvailable()) {
+    return decryptFailed(OS_ENCRYPTION_UNAVAILABLE)
+  }
+  return parseDecryptedSession(safeStorage.decryptString(ciphertext))
+}
+
+async function loadOrcaCloudSession(path: string): Promise<OrcaCloudSessionReadResult> {
   try {
     const parsed = JSON.parse(readFileSync(path, 'utf-8')) as
       | PersistedEncryptedSession
       | PersistedPlaintextSession
     if (parsed.version !== 1) {
-      return { status: 'decrypt-failed', persistence: 'none', error: 'Unsupported session format.' }
+      return decryptFailed('Unsupported session format.')
     }
     if (parsed.format === 'electron-safe-storage-v1') {
-      if (!safeStorage.isEncryptionAvailable()) {
-        return {
-          status: 'decrypt-failed',
-          persistence: 'none',
-          error: 'OS-backed encryption is unavailable.'
-        }
-      }
-      const decrypted = safeStorage.decryptString(Buffer.from(parsed.ciphertext, 'base64'))
-      const session = JSON.parse(decrypted) as OrcaCloudSession
-      if (!isOrcaCloudSession(session)) {
-        return { status: 'decrypt-failed', persistence: 'none', error: 'Invalid saved session.' }
-      }
-      memorySessions.set(cacheKey, { session, persistence: 'encrypted' })
-      return { status: 'found', session, persistence: 'encrypted' }
+      const ciphertext = Buffer.from(parsed.ciphertext, 'base64')
+      const decrypted = await decryptSecretOffMainThread(ciphertext, {
+        darwin: (failure) =>
+          decryptFailed(
+            failure === 'unavailable' ? OS_ENCRYPTION_UNAVAILABLE : UNDECRYPTABLE_SESSION
+          ),
+        sync: () => decryptSessionSync(ciphertext)
+      })
+      return typeof decrypted === 'string' ? parseDecryptedSession(decrypted) : decrypted
     }
     if (parsed.format === 'dev-plaintext-v1' && allowsPlaintextOrcaCloudSession()) {
       if (!isOrcaCloudSession(parsed.session)) {
-        return { status: 'decrypt-failed', persistence: 'none', error: 'Invalid saved session.' }
+        return decryptFailed('Invalid saved session.')
       }
-      memorySessions.set(cacheKey, { session: parsed.session, persistence: 'dev-plaintext' })
       return { status: 'found', session: parsed.session, persistence: 'dev-plaintext' }
     }
-    return { status: 'decrypt-failed', persistence: 'none', error: 'Unsafe session format.' }
+    return decryptFailed('Unsafe session format.')
   } catch {
-    return {
-      status: 'decrypt-failed',
-      persistence: 'none',
-      error: 'Could not decrypt saved Orca Lab account session.'
+    return decryptFailed(UNDECRYPTABLE_SESSION)
+  }
+}
+
+export async function readOrcaCloudSession(
+  profileId: string,
+  userDataPath: string
+): Promise<OrcaCloudSessionReadResult> {
+  const cacheKey = sessionCacheKey(profileId, userDataPath)
+  const current = currentSession(cacheKey)
+  if (current) {
+    return current
+  }
+  const path = getOrcaCloudSessionPath(profileId, userDataPath)
+  if (!existsSync(path)) {
+    return { status: 'missing', persistence: 'none' }
+  }
+  try {
+    const read = await pendingReads.read(cacheKey, {
+      load: () => loadOrcaCloudSession(path),
+      commit: (result) => {
+        if (result?.status === 'found' && result.persistence !== 'none') {
+          memorySessions.set(cacheKey, { session: result.session, persistence: result.persistence })
+        }
+      },
+      fail: () => decryptFailed(UNDECRYPTABLE_SESSION),
+      // Why: a save or sign-out during the read owns the session now.
+      latest: () => currentSession(cacheKey) ?? { status: 'missing', persistence: 'none' }
+    })
+    return read ?? { status: 'missing', persistence: 'none' }
+  } catch (error) {
+    if (error instanceof CredentialKeychainWaitError) {
+      return decryptFailed(error.message)
     }
+    throw error
   }
 }
 
 export function clearOrcaCloudSession(profileId: string, userDataPath: string): void {
   latestWrites.supersede(sessionCacheKey(profileId, userDataPath))
+  pendingReads.forget(sessionCacheKey(profileId, userDataPath))
   memorySessions.delete(sessionCacheKey(profileId, userDataPath))
   rmSync(getOrcaCloudSessionPath(profileId, userDataPath), { force: true })
 }

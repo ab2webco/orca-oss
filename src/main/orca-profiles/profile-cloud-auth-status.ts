@@ -3,10 +3,10 @@ import type { ActiveOrcaProfileState } from './profile-index-store'
 import { getOrcaCloudAuthConfig, isOrcaCloudDevAuthEnabled } from './profile-cloud-auth-config'
 import { readOrcaCloudSession } from './profile-cloud-session-store'
 
-export function getOrcaProfileAuthStatusFromProfile(
+export async function getOrcaProfileAuthStatusFromProfile(
   active: ActiveOrcaProfileState,
   userDataPath: string
-): OrcaProfileAuthStatus {
+): Promise<OrcaProfileAuthStatus> {
   const configState = getOrcaCloudAuthConfig()
   const devAuthEnabled = isOrcaCloudDevAuthEnabled()
   const configured = configState.configured || devAuthEnabled
@@ -21,7 +21,7 @@ export function getOrcaProfileAuthStatusFromProfile(
     }
   }
 
-  const session = readOrcaCloudSession(active.profile.id, userDataPath)
+  const session = await readOrcaCloudSession(active.profile.id, userDataPath)
   if (!configured) {
     return {
       activeProfileId: active.profile.id,

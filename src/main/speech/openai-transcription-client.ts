@@ -83,7 +83,7 @@ export class OpenAiTranscriptionSession {
 
   constructor(
     private readonly modelId: string,
-    private readonly readApiKey: () => string
+    private readonly readApiKey: () => string | Promise<string>
   ) {}
 
   feedAudio(samples: Float32Array, sampleRate: number): void {
@@ -115,10 +115,11 @@ export class OpenAiTranscriptionSession {
     // a named WAV blob avoids filesystem temp files and works in packaged apps.
     form.append('file', new Blob([new Uint8Array(wav)], { type: 'audio/wav' }), 'dictation.wav')
 
+    const apiKey = await this.readApiKey()
     const response = await fetch(OPENAI_TRANSCRIPTION_URL, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${this.readApiKey()}`
+        Authorization: `Bearer ${apiKey}`
       },
       body: form
     })

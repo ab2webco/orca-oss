@@ -3,6 +3,8 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { hardenExistingSecureFile, writeSecureFile } from '../../shared/secure-file'
+import { PendingCredentialReads } from '../integration-credential-pending-reads'
+import { decryptSecretOffMainThread } from '../safe-storage-async-decrypt'
 import { encryptSecretOffMainThread, LatestSecretWrites } from '../safe-storage-async-encrypt'
 
 const MINIMAX_COOKIE_FILE = 'minimax-session-cookie.enc'
@@ -10,6 +12,7 @@ const COOKIE_ENVELOPE_PREFIX = 'orca-minimax-cookie:v1:'
 let cachedMiniMaxCookie: string | null = null
 let warnedMiniMaxCookieStatusHardenFailure = false
 const latestWrites = new LatestSecretWrites()
+const pendingReads = new PendingCredentialReads<string>('MiniMax')
 
 type MiniMaxCookieEnvelope = {
   kind: 'encrypted' | 'plaintext'
@@ -84,18 +87,39 @@ function readLegacyCookie(raw: Buffer): string {
     try {
       return safeStorage.decryptString(raw)
     } catch {
-      const plaintext = raw.toString('utf8')
-      if (looksLikeCookieHeader(plaintext)) {
-        return plaintext
-      }
-      throw new Error('MiniMax session cookie could not be decrypted')
+      return readLegacyPlaintextCookie(raw)
     }
   }
+  return readLegacyPlaintextCookie(raw)
+}
+
+function readLegacyPlaintextCookie(raw: Buffer): string {
   const plaintext = raw.toString('utf8')
   if (looksLikeCookieHeader(plaintext)) {
     return plaintext
   }
+  return throwUndecryptable()
+}
+
+function throwUndecryptable(): never {
   throw new Error('MiniMax session cookie could not be decrypted')
+}
+
+async function decryptStoredCookie(raw: Buffer): Promise<string> {
+  const envelope = decodeCookieEnvelope(raw)
+  if (envelope?.kind === 'plaintext') {
+    return envelope.payload.toString('utf8')
+  }
+  if (envelope) {
+    return decryptSecretOffMainThread(envelope.payload, {
+      darwin: throwUndecryptable,
+      sync: () => readEnvelope(envelope)
+    })
+  }
+  return decryptSecretOffMainThread(raw, {
+    darwin: () => readLegacyPlaintextCookie(raw),
+    sync: () => readLegacyCookie(raw)
+  })
 }
 
 export function hasMiniMaxSessionCookie(): boolean {
@@ -129,6 +153,7 @@ export async function saveMiniMaxSessionCookie(cookie: string): Promise<void> {
       '[minimax] safeStorage encryption unavailable — storing MiniMax cookie in plaintext'
     )
   }
+  pendingReads.forget(MINIMAX_COOKIE_FILE)
   writeSecureFile(
     getMiniMaxCookiePath(),
     encrypted
@@ -138,7 +163,7 @@ export async function saveMiniMaxSessionCookie(cookie: string): Promise<void> {
   cachedMiniMaxCookie = trimmed
 }
 
-export function readMiniMaxSessionCookie(): string | null {
+export async function readMiniMaxSessionCookie(): Promise<string | null> {
   if (cachedMiniMaxCookie !== null) {
     return cachedMiniMaxCookie
   }
@@ -153,19 +178,22 @@ export function readMiniMaxSessionCookie(): string | null {
   } catch (error) {
     console.warn('[minimax] Failed to harden MiniMax cookie file while reading', error)
   }
-  try {
-    const raw = readFileSync(keyPath)
-    const envelope = decodeCookieEnvelope(raw)
-    cachedMiniMaxCookie = envelope ? readEnvelope(envelope) : readLegacyCookie(raw)
-    return cachedMiniMaxCookie
-  } catch (error) {
-    console.error('[minimax] failed to decode/decrypt session cookie', error)
-    throw new Error('MiniMax session cookie could not be decrypted')
-  }
+  return pendingReads.read(MINIMAX_COOKIE_FILE, {
+    load: async () => decryptStoredCookie(readFileSync(keyPath)),
+    commit: (cookie) => {
+      cachedMiniMaxCookie = cookie
+    },
+    fail: (error) => {
+      console.error('[minimax] failed to decode/decrypt session cookie', error)
+      throw new Error('MiniMax session cookie could not be decrypted')
+    },
+    latest: () => cachedMiniMaxCookie
+  })
 }
 
 export function clearMiniMaxSessionCookie(): void {
   latestWrites.supersede(MINIMAX_COOKIE_FILE)
+  pendingReads.forget(MINIMAX_COOKIE_FILE)
   cachedMiniMaxCookie = null
   rmSync(getMiniMaxCookiePath(), { force: true })
 }

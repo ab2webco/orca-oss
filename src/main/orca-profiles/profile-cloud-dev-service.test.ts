@@ -74,7 +74,7 @@ describe('Orca Lab cloud dev auth service', () => {
   })
 
   it('connects the active profile without PKCE or cloud endpoints', async () => {
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       configured: true,
       state: 'local'
     })
@@ -84,7 +84,7 @@ describe('Orca Lab cloud dev auth service', () => {
     expect(result.status).toBe('connected')
     expect(beginOrcaCloudPkceFlowMock).not.toHaveBeenCalled()
     expect(exchangeOrcaCloudAuthCodeMock).not.toHaveBeenCalled()
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       configured: true,
       state: 'connected',
       persistence: 'encrypted',
@@ -96,7 +96,7 @@ describe('Orca Lab cloud dev auth service', () => {
         flags: expect.objectContaining({ 'share.create': true })
       }
     })
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath).organizations).toHaveLength(2)
+    expect((await getCurrentOrcaProfileAuthStatus(userDataPath)).organizations).toHaveLength(2)
   })
 
   it('selects dev organizations and creates org-scoped cloud profiles locally', async () => {
@@ -109,7 +109,7 @@ describe('Orca Lab cloud dev auth service', () => {
     })
 
     expect(selected.status).toBe('selected')
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath).cloud).toMatchObject({
+    expect((await getCurrentOrcaProfileAuthStatus(userDataPath)).cloud).toMatchObject({
       activeOrgId: 'dev-acme',
       activeOrgName: 'Acme Dev'
     })
@@ -133,7 +133,7 @@ describe('Orca Lab cloud dev auth service', () => {
 
     expect(result.status).toBe('signed-out')
     expect(revokeOrcaCloudSessionMock).not.toHaveBeenCalled()
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       configured: true,
       state: 'local',
       persistence: 'none'

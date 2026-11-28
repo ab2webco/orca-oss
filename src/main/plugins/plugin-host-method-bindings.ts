@@ -38,7 +38,7 @@ export type PluginHostServices = {
     get(
       pluginId: string,
       key: string
-    ): { ok: true; value: string | null } | { ok: false; error: string }
+    ): Promise<{ ok: true; value: string | null } | { ok: false; error: string }>
     set(
       pluginId: string,
       key: string,
@@ -138,7 +138,7 @@ const HANDLERS = new Map<string, BoundPluginHostMethod>([
   }),
   definePluginMethod('secrets.get', async (params, { pluginId, services }) => {
     const { key } = params as { key: string }
-    const result = services.secrets.get(pluginId, key)
+    const result = await services.secrets.get(pluginId, key)
     if (!result.ok) {
       throw new Error(result.error)
     }

@@ -81,6 +81,9 @@ type MiniMaxRateLimitConfig = {
   models: string
 }
 
+// Why (ORCA-1390): the MiniMax cookie is decrypted off the main thread, so the resolver may await it.
+type MiniMaxConfigResolver = () => MiniMaxRateLimitConfig | Promise<MiniMaxRateLimitConfig>
+
 type MiniMaxResolvedConfig = {
   config: MiniMaxRateLimitConfig
   error: string | null
@@ -340,7 +343,7 @@ export class RateLimitService {
     wslDistro: null
   }
   private openCodeGoConfigResolver: (() => OpenCodeGoRateLimitConfig) | null = null
-  private miniMaxConfigResolver: (() => MiniMaxRateLimitConfig) | null = null
+  private miniMaxConfigResolver: MiniMaxConfigResolver | null = null
   private geminiCliOAuthEnabledResolver: GeminiCliOAuthEnabledResolver | null = null
   private inactiveClaudeAccountsResolver: (() => InactiveClaudeAccountInfo[]) | null = null
   private managedClaudeAccountsResolver: (() => InactiveClaudeAccountInfo[]) | null = null
@@ -430,7 +433,7 @@ export class RateLimitService {
     this.openCodeGoConfigResolver = resolver
   }
 
-  setMiniMaxConfigResolver(resolver: () => MiniMaxRateLimitConfig): void {
+  setMiniMaxConfigResolver(resolver: MiniMaxConfigResolver): void {
     this.miniMaxConfigResolver = resolver
   }
 
@@ -1895,10 +1898,10 @@ export class RateLimitService {
     return process.platform !== 'win32'
   }
 
-  private resolveMiniMaxConfig(): MiniMaxResolvedConfig {
+  private async resolveMiniMaxConfig(): Promise<MiniMaxResolvedConfig> {
     try {
       return {
-        config: this.miniMaxConfigResolver?.() ?? {
+        config: (await this.miniMaxConfigResolver?.()) ?? {
           sessionCookie: '',
           groupId: '',
           models: 'general'
@@ -2205,6 +2208,8 @@ export class RateLimitService {
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
+    // Why: awaited before the captures below, which must not span an await.
+    const miniMaxConfigResult = await this.resolveMiniMaxConfig()
     if (signal.aborted) {
       return
     }
@@ -2234,7 +2239,6 @@ export class RateLimitService {
     const openCodeGoConfig = this.openCodeGoConfigResolver?.()
     const cookie = openCodeGoConfig?.sessionCookie ?? ''
     const workspaceIdOverride = openCodeGoConfig?.workspaceIdOverride ?? ''
-    const miniMaxConfigResult = this.resolveMiniMaxConfig()
     const miniMaxCookie = miniMaxConfigResult.config.sessionCookie
     const miniMaxGroupId = miniMaxConfigResult.config.groupId
     const miniMaxModels = miniMaxConfigResult.config.models

@@ -7,10 +7,17 @@ import {
   PLUGIN_STORAGE_TOTAL_MAX_BYTES
 } from '../../shared/plugins/plugin-host-api'
 import { pluginDataDir } from './plugin-storage-store'
+import {
+  boundCredentialKeychainWait,
+  CredentialKeychainWaitError
+} from '../integration-credential-file'
+import { decryptSecretOffMainThread } from '../safe-storage-async-decrypt'
 import { encryptSecretOffMainThread, LatestSecretWrites } from '../safe-storage-async-encrypt'
 
 // Shared across instances: each plugin call builds a fresh store for the same vault.
 const latestWrites = new LatestSecretWrites()
+// Keyed by vault, key and ciphertext, so a read never outlives the value it decrypts.
+const pendingGets = new Map<string, Promise<PluginSecretsResult<string | null>>>()
 
 /**
  * Per-plugin secret vault, following the repo's safeStorage-backed
@@ -66,19 +73,25 @@ export class PluginSecretsStore {
     return empty
   }
 
-  get(key: string): PluginSecretsResult<string | null> {
+  async get(key: string): Promise<PluginSecretsResult<string | null>> {
     const file = this.read()
     const ciphertext = file.ciphertexts[key]
     if (typeof ciphertext !== 'string') {
       return { ok: true, value: null }
     }
-    if (!safeStorage.isEncryptionAvailable()) {
-      return { ok: false, error: 'OS-backed encryption is unavailable' }
+    const readKey = `${this.writeKey(key)}\0${ciphertext}`
+    let pending = pendingGets.get(readKey)
+    if (!pending) {
+      pending = decryptPluginSecret(ciphertext).finally(() => pendingGets.delete(readKey))
+      pendingGets.set(readKey, pending)
     }
     try {
-      return { ok: true, value: safeStorage.decryptString(Buffer.from(ciphertext, 'base64')) }
-    } catch {
-      return { ok: false, error: 'failed to decrypt stored secret' }
+      return await boundCredentialKeychainWait('plugin', pending)
+    } catch (error) {
+      if (error instanceof CredentialKeychainWaitError) {
+        return { ok: false, error: error.message }
+      }
+      throw error
     }
   }
 
@@ -119,5 +132,31 @@ export class PluginSecretsStore {
       delete file.ciphertexts[key]
       writeSecureFile(this.filePath, JSON.stringify(file, null, 2))
     }
+  }
+}
+
+const ENCRYPTION_UNAVAILABLE = 'OS-backed encryption is unavailable'
+const DECRYPT_FAILED = 'failed to decrypt stored secret'
+
+async function decryptPluginSecret(ciphertext: string): Promise<PluginSecretsResult<string>> {
+  const raw = Buffer.from(ciphertext, 'base64')
+  const decrypted = await decryptSecretOffMainThread<PluginSecretsResult<string>>(raw, {
+    darwin: (failure) => ({
+      ok: false,
+      error: failure === 'unavailable' ? ENCRYPTION_UNAVAILABLE : DECRYPT_FAILED
+    }),
+    sync: () => decryptPluginSecretSync(raw)
+  })
+  return typeof decrypted === 'string' ? { ok: true, value: decrypted } : decrypted
+}
+
+function decryptPluginSecretSync(raw: Buffer): PluginSecretsResult<string> {
+  if (!safeStorage.isEncryptionAvailable()) {
+    return { ok: false, error: ENCRYPTION_UNAVAILABLE }
+  }
+  try {
+    return { ok: true, value: safeStorage.decryptString(raw) }
+  } catch {
+    return { ok: false, error: DECRYPT_FAILED }
   }
 }

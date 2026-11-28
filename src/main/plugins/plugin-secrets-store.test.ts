@@ -58,8 +58,8 @@ describe('PluginSecretsStore', () => {
     const second = new PluginSecretsStore(root, 'acme.second')
 
     expect(await first.set('token', 'top-secret')).toEqual({ ok: true, value: true })
-    expect(first.get('token')).toEqual({ ok: true, value: 'top-secret' })
-    expect(second.get('token')).toEqual({ ok: true, value: null })
+    expect(await first.get('token')).toEqual({ ok: true, value: 'top-secret' })
+    expect(await second.get('token')).toEqual({ ok: true, value: null })
     const persisted = await readFile(join(root, 'acme.first', 'secrets.json.enc'), 'utf8')
     expect(persisted).not.toContain('top-secret')
     if (process.platform !== 'win32') {
@@ -67,7 +67,7 @@ describe('PluginSecretsStore', () => {
     }
 
     first.delete('token')
-    expect(first.get('token')).toEqual({ ok: true, value: null })
+    expect(await first.get('token')).toEqual({ ok: true, value: null })
   })
 
   it('fails closed without OS encryption and writes no plaintext file', async () => {
@@ -76,7 +76,7 @@ describe('PluginSecretsStore', () => {
     const store = new PluginSecretsStore(root, 'acme.demo')
 
     expect(await store.set('token', 'plaintext')).toMatchObject({ ok: false })
-    expect(store.get('token')).toMatchObject({ ok: true, value: null })
+    expect(await store.get('token')).toMatchObject({ ok: true, value: null })
     await expect(readFile(join(root, 'acme.demo', 'secrets.json.enc'))).rejects.toMatchObject({
       code: 'ENOENT'
     })
@@ -96,7 +96,10 @@ describe('PluginSecretsStore', () => {
     )
     const store = new PluginSecretsStore(root, 'acme.demo')
 
-    expect(store.get('token')).toEqual({ ok: false, error: 'failed to decrypt stored secret' })
+    expect(await store.get('token')).toEqual({
+      ok: false,
+      error: 'failed to decrypt stored secret'
+    })
   })
 
   it('refuses ciphertext that would exceed the bounded vault', async () => {

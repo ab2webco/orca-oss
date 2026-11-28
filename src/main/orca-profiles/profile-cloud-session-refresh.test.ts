@@ -90,6 +90,7 @@ describe('profile cloud session refresh', () => {
 
     const first = readFreshOrcaCloudSession(config, active, '/data')
     const second = readFreshOrcaCloudSession(config, active, '/data')
+    await vi.waitFor(() => expect(refreshMock).toHaveBeenCalled())
     expect(refreshMock).toHaveBeenCalledTimes(1)
 
     resolveRefresh({

@@ -2,6 +2,8 @@ import { safeStorage } from 'electron'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { PendingCredentialReads } from '../integration-credential-pending-reads'
+import { decryptSecretOffMainThread } from '../safe-storage-async-decrypt'
 import { encryptSecretOffMainThread, LatestSecretWrites } from '../safe-storage-async-encrypt'
 
 type StoredOpenAiKey = {
@@ -11,6 +13,7 @@ type StoredOpenAiKey = {
 const OPENAI_SPEECH_TOKEN_FILE = 'openai-speech-token.enc'
 let cachedOpenAiSpeechApiKey: string | null = null
 const latestWrites = new LatestSecretWrites()
+const pendingReads = new PendingCredentialReads<string>('OpenAI speech')
 
 function getOrcaDir(): string {
   return join(homedir(), '.orca')
@@ -60,6 +63,7 @@ export async function saveOpenAiSpeechApiKey(apiKey: string): Promise<void> {
     return
   }
   ensureOrcaDir()
+  pendingReads.forget(OPENAI_SPEECH_TOKEN_FILE)
   if (encrypted) {
     writeFileSync(getOpenAiKeyPath(), encrypted, { mode: 0o600 })
   } else {
@@ -71,35 +75,51 @@ export async function saveOpenAiSpeechApiKey(apiKey: string): Promise<void> {
   cachedOpenAiSpeechApiKey = trimmed
 }
 
-export function readOpenAiSpeechApiKey(): string {
+function throwUndecryptable(): never {
+  throw new Error('OpenAI API key could not be decrypted')
+}
+
+async function decryptStoredOpenAiKey(): Promise<string> {
+  const raw = readFileSync(getOpenAiKeyPath())
+  const legacyJson = readLegacyJsonStoredOpenAiKey()
+  if (legacyJson) {
+    const ciphertext = Buffer.from(legacyJson.encryptedKeyBase64, 'base64')
+    return decryptSecretOffMainThread(ciphertext, {
+      darwin: throwUndecryptable,
+      sync: () => safeStorage.decryptString(ciphertext)
+    })
+  }
+  return decryptSecretOffMainThread(raw, {
+    darwin: throwUndecryptable,
+    sync: () =>
+      safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8')
+  })
+}
+
+export async function readOpenAiSpeechApiKey(): Promise<string> {
   if (cachedOpenAiSpeechApiKey !== null) {
     return cachedOpenAiSpeechApiKey
   }
-
-  const keyPath = getOpenAiKeyPath()
-  if (!existsSync(keyPath)) {
+  if (!existsSync(getOpenAiKeyPath())) {
     throw new Error('OpenAI API key is not configured')
   }
-  try {
-    const raw = readFileSync(keyPath)
-    const legacyJson = readLegacyJsonStoredOpenAiKey()
-    if (legacyJson) {
-      cachedOpenAiSpeechApiKey = safeStorage.decryptString(
-        Buffer.from(legacyJson.encryptedKeyBase64, 'base64')
-      )
-      return cachedOpenAiSpeechApiKey
-    }
-    cachedOpenAiSpeechApiKey = safeStorage.isEncryptionAvailable()
-      ? safeStorage.decryptString(raw)
-      : raw.toString('utf8')
-    return cachedOpenAiSpeechApiKey
-  } catch {
-    throw new Error('OpenAI API key could not be decrypted')
+  const apiKey = await pendingReads.read(OPENAI_SPEECH_TOKEN_FILE, {
+    load: decryptStoredOpenAiKey,
+    commit: (key) => {
+      cachedOpenAiSpeechApiKey = key
+    },
+    fail: throwUndecryptable,
+    latest: () => cachedOpenAiSpeechApiKey
+  })
+  if (apiKey === null) {
+    throw new Error('OpenAI API key is not configured')
   }
+  return apiKey
 }
 
 export function clearOpenAiSpeechApiKey(): void {
   latestWrites.supersede(OPENAI_SPEECH_TOKEN_FILE)
+  pendingReads.forget(OPENAI_SPEECH_TOKEN_FILE)
   cachedOpenAiSpeechApiKey = null
   rmSync(getOpenAiKeyPath(), { force: true })
 }

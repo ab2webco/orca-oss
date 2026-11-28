@@ -196,7 +196,7 @@ describe('Orca Lab cloud profile service session refresh', () => {
       expect.any(Object),
       expect.objectContaining({ accessToken: 'access-token' })
     )
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath).capabilities).toEqual({
+    expect((await getCurrentOrcaProfileAuthStatus(userDataPath)).capabilities).toEqual({
       flags: { share: false, team: true },
       refreshedAt: 25
     })
@@ -224,7 +224,7 @@ describe('Orca Lab cloud profile service session refresh', () => {
     })
 
     const result = await refreshCurrentOrcaProfileAuth(userDataPath)
-    const status = getCurrentOrcaProfileAuthStatus(userDataPath)
+    const status = await getCurrentOrcaProfileAuthStatus(userDataPath)
 
     expect(result.status).toBe('refreshed')
     expect(status.cloud?.activeOrgId).toBeUndefined()
@@ -245,7 +245,7 @@ describe('Orca Lab cloud profile service session refresh', () => {
     const result = await refreshCurrentOrcaProfileAuth(userDataPath)
 
     expect(result.status).toBe('reconnect-required')
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       state: 'reconnect-required',
       persistence: 'none',
       cloud: cloudSummary

@@ -2753,10 +2753,11 @@ void app.whenReady().then(async () => {
       workspaceIdOverride: settings.opencodeWorkspaceId
     }
   })
-  rateLimits.setMiniMaxConfigResolver(() => {
+  rateLimits.setMiniMaxConfigResolver(async () => {
+    const sessionCookie = (await readMiniMaxSessionCookie()) ?? ''
     const settings = store!.getSettings()
     return {
-      sessionCookie: readMiniMaxSessionCookie() ?? '',
+      sessionCookie,
       groupId: settings.minimaxGroupId,
       models: settings.minimaxUsageModels
     }

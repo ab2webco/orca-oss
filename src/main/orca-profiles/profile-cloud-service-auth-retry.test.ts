@@ -196,7 +196,7 @@ describe('Orca Lab cloud profile auth-failure retry', () => {
       expect.any(Object),
       expect.objectContaining({ accessToken: 'rotated-access-token' })
     )
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath).capabilities).toEqual({
+    expect((await getCurrentOrcaProfileAuthStatus(userDataPath)).capabilities).toEqual({
       flags: { share: false },
       refreshedAt: 26
     })
@@ -214,7 +214,7 @@ describe('Orca Lab cloud profile auth-failure retry', () => {
     const result = await refreshCurrentOrcaProfileAuth(userDataPath)
 
     expect(result.status).toBe('reconnect-required')
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       state: 'reconnect-required',
       persistence: 'none',
       cloud: cloudSummary

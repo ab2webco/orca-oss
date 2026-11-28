@@ -127,8 +127,8 @@ describe('minimax-cookie-store', () => {
     readFileSyncMock.mockReturnValue(Buffer.from(envelope('encrypted', 'encrypted-payload')))
     safeStorageMock.decryptString.mockReturnValue('_token=cached; minimax_group_id_v2=9')
     const store = await loadStore()
-    const first = store.readMiniMaxSessionCookie()
-    const second = store.readMiniMaxSessionCookie()
+    const first = await store.readMiniMaxSessionCookie()
+    const second = await store.readMiniMaxSessionCookie()
     expect(first).toBe('_token=cached; minimax_group_id_v2=9')
     expect(second).toBe(first)
     expect(hardenExistingSecureFileMock).toHaveBeenCalledTimes(1)
@@ -140,7 +140,7 @@ describe('minimax-cookie-store', () => {
   it('returns null when no file exists', async () => {
     existsSyncMock.mockReturnValue(false)
     const store = await loadStore()
-    expect(store.readMiniMaxSessionCookie()).toBeNull()
+    expect(await store.readMiniMaxSessionCookie()).toBeNull()
   })
 
   it('returns enveloped plaintext when safeStorage is unavailable and reads succeed', async () => {
@@ -148,7 +148,7 @@ describe('minimax-cookie-store', () => {
     existsSyncMock.mockReturnValue(true)
     readFileSyncMock.mockReturnValue(Buffer.from(envelope('plaintext', '_token=plaintext')))
     const store = await loadStore()
-    expect(store.readMiniMaxSessionCookie()).toBe('_token=plaintext')
+    expect(await store.readMiniMaxSessionCookie()).toBe('_token=plaintext')
   })
 
   it('reads legacy plaintext cookies when decrypting is unavailable', async () => {
@@ -156,7 +156,7 @@ describe('minimax-cookie-store', () => {
     existsSyncMock.mockReturnValue(true)
     readFileSyncMock.mockReturnValue(Buffer.from('_token=legacy'))
     const store = await loadStore()
-    expect(store.readMiniMaxSessionCookie()).toBe('_token=legacy')
+    expect(await store.readMiniMaxSessionCookie()).toBe('_token=legacy')
   })
 
   it('reads legacy plaintext cookies when decrypting fails', async () => {
@@ -166,7 +166,7 @@ describe('minimax-cookie-store', () => {
       throw new Error('boom')
     })
     const store = await loadStore()
-    expect(store.readMiniMaxSessionCookie()).toBe('_token=legacy')
+    expect(await store.readMiniMaxSessionCookie()).toBe('_token=legacy')
   })
 
   it('does not treat encrypted legacy bytes as plaintext when safeStorage is unavailable', async () => {
@@ -174,7 +174,7 @@ describe('minimax-cookie-store', () => {
     existsSyncMock.mockReturnValue(true)
     readFileSyncMock.mockReturnValue(Buffer.from('encrypted-payload'))
     const store = await loadStore()
-    expect(() => store.readMiniMaxSessionCookie()).toThrow(/could not be decrypted/)
+    await expect(store.readMiniMaxSessionCookie()).rejects.toThrow(/could not be decrypted/)
   })
 
   it('throws for encrypted envelopes when safeStorage is unavailable', async () => {
@@ -182,7 +182,7 @@ describe('minimax-cookie-store', () => {
     existsSyncMock.mockReturnValue(true)
     readFileSyncMock.mockReturnValue(Buffer.from(envelope('encrypted', 'encrypted-payload')))
     const store = await loadStore()
-    expect(() => store.readMiniMaxSessionCookie()).toThrow(/could not be decrypted/)
+    await expect(store.readMiniMaxSessionCookie()).rejects.toThrow(/could not be decrypted/)
   })
 
   it('throws when decryption fails', async () => {
@@ -192,7 +192,7 @@ describe('minimax-cookie-store', () => {
       throw new Error('boom')
     })
     const store = await loadStore()
-    expect(() => store.readMiniMaxSessionCookie()).toThrow(/could not be decrypted/)
+    await expect(store.readMiniMaxSessionCookie()).rejects.toThrow(/could not be decrypted/)
   })
 
   it('clears the cached cookie and removes the file', async () => {
@@ -200,9 +200,9 @@ describe('minimax-cookie-store', () => {
     readFileSyncMock.mockReturnValueOnce(Buffer.from(envelope('encrypted', 'encrypted-payload')))
     safeStorageMock.decryptString.mockReturnValueOnce('_token=preclear')
     const store = await loadStore()
-    expect(store.readMiniMaxSessionCookie()).toBe('_token=preclear')
+    expect(await store.readMiniMaxSessionCookie()).toBe('_token=preclear')
     store.clearMiniMaxSessionCookie()
     expect(rmSyncMock).toHaveBeenCalledWith(storePath, { force: true })
-    expect(store.readMiniMaxSessionCookie()).toBeNull()
+    expect(await store.readMiniMaxSessionCookie()).toBeNull()
   })
 })
