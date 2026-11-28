@@ -56,7 +56,7 @@ describe('OpenAI speech API key store', () => {
     writeStoredOpenAiKey('encrypted-key')
     const store = await loadStoreModule()
 
-    expect(store.readOpenAiSpeechApiKey()).toBe('encrypted-key')
+    expect(await store.readOpenAiSpeechApiKey()).toBe('encrypted-key')
     expect(safeStorageMock.decryptString).toHaveBeenCalledOnce()
   })
 
@@ -64,8 +64,8 @@ describe('OpenAI speech API key store', () => {
     writeStoredOpenAiKey('encrypted-key')
     const store = await loadStoreModule()
 
-    expect(store.readOpenAiSpeechApiKey()).toBe('encrypted-key')
-    expect(store.readOpenAiSpeechApiKey()).toBe('encrypted-key')
+    expect(await store.readOpenAiSpeechApiKey()).toBe('encrypted-key')
+    expect(await store.readOpenAiSpeechApiKey()).toBe('encrypted-key')
     expect(safeStorageMock.decryptString).toHaveBeenCalledOnce()
   })
 
@@ -74,7 +74,7 @@ describe('OpenAI speech API key store', () => {
 
     await store.saveOpenAiSpeechApiKey('saved-key')
 
-    expect(store.readOpenAiSpeechApiKey()).toBe('saved-key')
+    expect(await store.readOpenAiSpeechApiKey()).toBe('saved-key')
     expect(safeStorageMock.decryptString).not.toHaveBeenCalled()
   })
 

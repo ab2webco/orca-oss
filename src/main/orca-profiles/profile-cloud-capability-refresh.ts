@@ -19,23 +19,23 @@ export async function refreshCurrentOrcaProfileAuth(
   const active = ensureActiveOrcaProfile(userDataPath)
   const auth = () => getOrcaProfileAuthStatusFromProfile(active, userDataPath)
   if (!active.profile.cloud) {
-    return { status: 'local', auth: auth() }
+    return { status: 'local', auth: await auth() }
   }
   if (isOrcaCloudDevAuthEnabled()) {
     const result = await refreshDevOrcaCloudProfile(active, userDataPath)
     if (result.status !== 'updated') {
-      return { status: 'reconnect-required', auth: auth() }
+      return { status: 'reconnect-required', auth: await auth() }
     }
     return {
       status: 'refreshed',
-      auth: auth(),
+      auth: await auth(),
       activeProfileId: result.list.activeProfileId,
       profiles: result.list.profiles
     }
   }
   const configState = getOrcaCloudAuthConfig()
   if (!configState.configured) {
-    return { status: 'unconfigured', auth: auth() }
+    return { status: 'unconfigured', auth: await auth() }
   }
   try {
     const identity = cloudSessionIdentity(active.profile.id, active.profile.cloud)
@@ -47,7 +47,7 @@ export async function refreshCurrentOrcaProfileAuth(
       (session) => refreshOrcaCloudCapabilities(configState.config, session)
     )
     if (operation.status !== 'ok') {
-      return { status: 'reconnect-required', auth: auth() }
+      return { status: 'reconnect-required', auth: await auth() }
     }
     const refresh = operation.value
     if (refresh.cloud) {
@@ -65,14 +65,14 @@ export async function refreshCurrentOrcaProfileAuth(
           mutationSnapshot
         )
         if (!advanced) {
-          return { status: 'reconnect-required', auth: auth() }
+          return { status: 'reconnect-required', auth: await auth() }
         }
         mutationSnapshot = advanced
       }
     }
-    const session = readOrcaCloudSession(active.profile.id, userDataPath)
+    const session = await readOrcaCloudSession(active.profile.id, userDataPath)
     if (session.status !== 'found') {
-      return { status: 'reconnect-required', auth: auth() }
+      return { status: 'reconnect-required', auth: await auth() }
     }
     if (
       (await saveOrcaCloudSessionIfCurrent(
@@ -86,14 +86,14 @@ export async function refreshCurrentOrcaProfileAuth(
         mutationSnapshot
       )) === null
     ) {
-      return { status: 'reconnect-required', auth: auth() }
+      return { status: 'reconnect-required', auth: await auth() }
     }
     const list = refresh.cloud
       ? linkOrcaProfileToCloud(active.profile.id, refresh.cloud, userDataPath)
       : getOrcaProfileListState(userDataPath)
     return {
       status: 'refreshed',
-      auth: getOrcaProfileAuthStatusFromProfile(
+      auth: await getOrcaProfileAuthStatusFromProfile(
         ensureActiveOrcaProfile(userDataPath),
         userDataPath
       ),
@@ -103,7 +103,7 @@ export async function refreshCurrentOrcaProfileAuth(
   } catch (error) {
     return {
       status: 'failed',
-      auth: auth(),
+      auth: await auth(),
       error: error instanceof Error ? error.message : String(error)
     }
   }

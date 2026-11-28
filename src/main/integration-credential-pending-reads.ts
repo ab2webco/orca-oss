@@ -1,5 +1,7 @@
-import { boundCredentialKeychainWait } from './integration-credential-file'
-import type { IntegrationCredentialService } from '../shared/integration-credential-errors'
+import {
+  boundCredentialKeychainWait,
+  type KeychainSecretLabel
+} from './integration-credential-file'
 
 export type PendingCredentialRead<T> = {
   load: () => Promise<T | null>
@@ -16,7 +18,7 @@ export type PendingCredentialRead<T> = {
 export class PendingCredentialReads<T> {
   private readonly pending = new Map<string, Promise<T | null>>()
 
-  constructor(private readonly service: IntegrationCredentialService) {}
+  constructor(private readonly service: KeychainSecretLabel) {}
 
   read(key: string, hooks: PendingCredentialRead<T>): Promise<T | null> {
     let read = this.pending.get(key)

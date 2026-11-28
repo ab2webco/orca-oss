@@ -83,7 +83,7 @@ describe('writePluginSetting', () => {
       () => ''
     )
     expect(plaintext).not.toContain('sk-do-not-log-me')
-    expect(hostServices(dataDir).secrets.get(PLUGIN_KEY, 'token')).toEqual({
+    expect(await hostServices(dataDir).secrets.get(PLUGIN_KEY, 'token')).toEqual({
       ok: true,
       value: 'sk-do-not-log-me'
     })
@@ -108,7 +108,7 @@ describe('writePluginSetting', () => {
         value: ''
       })
     ).toEqual({ ok: true })
-    expect(hostServices(dataDir).secrets.get(PLUGIN_KEY, 'token')).toEqual({
+    expect(await hostServices(dataDir).secrets.get(PLUGIN_KEY, 'token')).toEqual({
       ok: true,
       value: null
     })

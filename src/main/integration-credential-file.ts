@@ -152,8 +152,16 @@ export function readStoredCredentialToken(
 // Why: an unanswered Keychain prompt must fail the call, not hold it until the CLI times out.
 export const CREDENTIAL_KEYCHAIN_WAIT_MS = 10_000
 
+// A store's display name for the Keychain wait message; integration services and other secret stores.
+export type KeychainSecretLabel =
+  | IntegrationCredentialService
+  | 'MiniMax'
+  | 'OpenAI speech'
+  | 'Orca Lab account'
+  | 'plugin'
+
 export class CredentialKeychainWaitError extends Error {
-  constructor(service: IntegrationCredentialService) {
+  constructor(service: KeychainSecretLabel) {
     super(
       `Orca is waiting for Keychain access to read the saved ${service} credential. Answer the system prompt, then try again.`
     )
@@ -162,7 +170,7 @@ export class CredentialKeychainWaitError extends Error {
 }
 
 export async function boundCredentialKeychainWait<T>(
-  service: IntegrationCredentialService,
+  service: KeychainSecretLabel,
   read: Promise<T>,
   timeoutMs = CREDENTIAL_KEYCHAIN_WAIT_MS
 ): Promise<T> {

@@ -37,7 +37,7 @@ export async function createDevCloudLinkedOrcaProfile(
   userDataPath: string,
   args: CreateCloudLinkedOrcaProfileArgs
 ): Promise<DevCreateProfileResult> {
-  if (readOrcaCloudSession(active.profile.id, userDataPath).status !== 'found') {
+  if ((await readOrcaCloudSession(active.profile.id, userDataPath)).status !== 'found') {
     return { status: 'reconnect-required' }
   }
   const session = createDevOrcaCloudSession({ orgId: args.orgId })
@@ -52,7 +52,7 @@ export async function refreshDevOrcaCloudProfile(
 ): Promise<DevMutationResult> {
   if (
     !active.profile.cloud ||
-    readOrcaCloudSession(active.profile.id, userDataPath).status !== 'found'
+    (await readOrcaCloudSession(active.profile.id, userDataPath)).status !== 'found'
   ) {
     return { status: 'reconnect-required' }
   }
@@ -75,7 +75,7 @@ export async function selectDevOrcaCloudOrg(
 ): Promise<DevMutationResult> {
   if (
     !active.profile.cloud ||
-    readOrcaCloudSession(active.profile.id, userDataPath).status !== 'found'
+    (await readOrcaCloudSession(active.profile.id, userDataPath)).status !== 'found'
   ) {
     return { status: 'reconnect-required' }
   }

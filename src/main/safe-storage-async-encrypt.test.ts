@@ -183,7 +183,7 @@ describe('save paths make no sync encrypt call when async is available', () => {
     const store = await load<typeof MinimaxCookieStoreModule>('./minimax/minimax-cookie-store')
     await store.saveMiniMaxSessionCookie('_token=abc')
     expectNoSyncEncryption()
-    expect(store.readMiniMaxSessionCookie()).toBe('_token=abc')
+    expect(await store.readMiniMaxSessionCookie()).toBe('_token=abc')
   })
 
   it('OpenAI speech key', async () => {
@@ -289,9 +289,13 @@ describe('a save that awaits the encryptor', () => {
       './plugins/plugin-secrets-store'
     )
     const vault = new PluginSecretsStore(tempHome, 'acme.first')
+    safeStorageMock.decryptStringAsync.mockImplementation(async (blob: Buffer) => ({
+      result: blob.toString('utf8').replace(/^v10:/, ''),
+      shouldReEncrypt: false
+    }))
     await Promise.all([vault.set('a', '1'), vault.set('b', '2')])
-    expect(vault.get('a')).toEqual({ ok: true, value: '1' })
-    expect(vault.get('b')).toEqual({ ok: true, value: '2' })
+    expect(await vault.get('a')).toEqual({ ok: true, value: '1' })
+    expect(await vault.get('b')).toEqual({ ok: true, value: '2' })
   })
 
   it('drops a cloud session refresh that went stale during the encrypt', async () => {
@@ -334,7 +338,7 @@ describe('a cloud session merge during a refresh save', () => {
       refreshToken: 'r1'
     })
     await vi.waitFor(() => expect(safeStorageMock.encryptStringAsync).toHaveBeenCalledTimes(2))
-    const read = store.readOrcaCloudSession('p', tempHome)
+    const read = await store.readOrcaCloudSession('p', tempHome)
     if (read.status !== 'found') {
       throw new Error('expected a session')
     }
@@ -358,7 +362,7 @@ describe('a cloud session merge during a refresh save', () => {
       refreshToken: 'r1',
       capabilities: { flags: { merged: true } }
     })
-    expect(store.readOrcaCloudSession('p', tempHome)).toMatchObject({
+    expect(await store.readOrcaCloudSession('p', tempHome)).toMatchObject({
       status: 'found',
       session: {
         refreshToken: 'r1',
@@ -386,9 +390,9 @@ describe('a cloud session merge during a refresh save', () => {
       () => current
     )
     await vi.waitFor(() => expect(safeStorageMock.encryptStringAsync).toHaveBeenCalled())
-    expect(store.readOrcaCloudSession('p', tempHome).status).toBe('found')
+    expect((await store.readOrcaCloudSession('p', tempHome)).status).toBe('found')
     current = false
-    expect(store.readOrcaCloudSession('p', tempHome).status).toBe('missing')
+    expect((await store.readOrcaCloudSession('p', tempHome)).status).toBe('missing')
     held.resolve(Buffer.from('v10:late'))
     expect(await save).toBeNull()
   })
@@ -398,7 +402,7 @@ describe('a delete while a save encrypts', () => {
   async function expectDeleteWins(
     save: () => Promise<unknown>,
     remove: () => void,
-    isStored: () => boolean
+    isStored: () => boolean | Promise<boolean>
   ): Promise<void> {
     const pending = deferred<Buffer<ArrayBuffer>>()
     safeStorageMock.encryptStringAsync.mockImplementationOnce(() => pending.promise)
@@ -407,7 +411,7 @@ describe('a delete while a save encrypts', () => {
     remove()
     pending.resolve(Buffer.from('v10:late'))
     await saving
-    expect(isStored()).toBe(false)
+    expect(await isStored()).toBe(false)
   }
 
   it('Bitbucket credential', async () => {
@@ -453,7 +457,10 @@ describe('a delete while a save encrypts', () => {
     await expectDeleteWins(
       () => vault.set('k', 'v'),
       () => vault.delete('k'),
-      () => vault.get('k').ok && (vault.get('k') as { value: string | null }).value !== null
+      async () => {
+        const read = await vault.get('k')
+        return read.ok && read.value !== null
+      }
     )
   })
 
@@ -470,9 +477,9 @@ describe('a delete while a save encrypts', () => {
     await expectDeleteWins(
       () => store.saveOrcaCloudSession('p', tempHome, session),
       () => store.clearOrcaCloudSession('p', tempHome),
-      () =>
+      async () =>
         existsSync(store.getOrcaCloudSessionPath('p', tempHome)) ||
-        store.readOrcaCloudSession('p', tempHome).status === 'found'
+        (await store.readOrcaCloudSession('p', tempHome)).status === 'found'
     )
   })
 })

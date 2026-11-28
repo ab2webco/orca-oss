@@ -79,14 +79,14 @@ describe('Orca Lab cloud session store', () => {
     const session = makeSession()
 
     expect(await store.saveOrcaCloudSession('profile-1', userDataPath, session)).toBe('encrypted')
-    expect(store.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
+    expect(await store.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
       status: 'found',
       session,
       persistence: 'encrypted'
     })
 
     const reloaded = await loadSessionStore()
-    expect(reloaded.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
+    expect(await reloaded.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
       status: 'found',
       session,
       persistence: 'encrypted'
@@ -99,14 +99,14 @@ describe('Orca Lab cloud session store', () => {
     const session = makeSession()
 
     expect(await store.saveOrcaCloudSession('profile-1', userDataPath, session)).toBe('memory-only')
-    expect(store.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
+    expect(await store.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
       status: 'found',
       session,
       persistence: 'memory-only'
     })
 
     const reloaded = await loadSessionStore()
-    expect(reloaded.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
+    expect(await reloaded.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
       status: 'missing',
       persistence: 'none'
     })
@@ -123,11 +123,11 @@ describe('Orca Lab cloud session store', () => {
       await store.saveOrcaCloudSession('local-default', userDataPath, session)
       await store.saveOrcaCloudSession('local-default', otherUserDataPath, otherSession)
 
-      expect(store.readOrcaCloudSession('local-default', userDataPath)).toMatchObject({
+      expect(await store.readOrcaCloudSession('local-default', userDataPath)).toMatchObject({
         status: 'found',
         session
       })
-      expect(store.readOrcaCloudSession('local-default', otherUserDataPath)).toMatchObject({
+      expect(await store.readOrcaCloudSession('local-default', otherUserDataPath)).toMatchObject({
         status: 'found',
         session: otherSession
       })
@@ -153,7 +153,7 @@ describe('Orca Lab cloud session store', () => {
     expect(saved.format).toBe('dev-plaintext-v1')
 
     const reloaded = await loadSessionStore()
-    expect(reloaded.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
+    expect(await reloaded.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
       status: 'found',
       session,
       persistence: 'dev-plaintext'
@@ -165,7 +165,7 @@ describe('Orca Lab cloud session store', () => {
     writePlaintextSessionFile('profile-1', makeSession())
     const store = await loadSessionStore()
 
-    expect(store.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
+    expect(await store.readOrcaCloudSession('profile-1', userDataPath)).toEqual({
       status: 'decrypt-failed',
       persistence: 'none',
       error: 'Unsafe session format.'

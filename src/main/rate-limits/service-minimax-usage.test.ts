@@ -183,4 +183,41 @@ describe('RateLimitService', () => {
     expect(state.minimax?.error).toBe('MiniMax session cookie could not be decrypted')
     expect(state.claude?.status).toBe('ok')
   })
+
+  // Why (ORCA-1390): the cookie is decrypted off the main thread, so the resolver resolves later.
+  it('fetches with the cookie an async resolver reads', async () => {
+    const service = new RateLimitService()
+    service.setMiniMaxConfigResolver(async () => ({
+      sessionCookie: '_token=async',
+      groupId: 'group-1',
+      models: 'general'
+    }))
+    vi.mocked(fetchMiniMaxRateLimits).mockResolvedValueOnce(okProvider('minimax', 10))
+
+    await service.refresh()
+
+    expect(fetchMiniMaxRateLimits).toHaveBeenCalledWith({
+      cookie: '_token=async',
+      groupId: 'group-1',
+      models: 'general'
+    })
+    expect(service.getState().minimax?.status).toBe('ok')
+  })
+
+  it('shows an unanswered Keychain prompt as a MiniMax-only error', async () => {
+    const service = new RateLimitService()
+    const waiting =
+      'Orca is waiting for Keychain access to read the saved MiniMax credential. Answer the system prompt, then try again.'
+    service.setMiniMaxConfigResolver(async () => {
+      throw new Error(waiting)
+    })
+    vi.mocked(fetchClaudeRateLimits).mockResolvedValueOnce(okProvider('claude', 10, Date.now()))
+
+    await service.refresh()
+
+    const state = service.getState()
+    expect(fetchMiniMaxRateLimits).not.toHaveBeenCalled()
+    expect(state.minimax?.error).toBe(waiting)
+    expect(state.claude?.status).toBe('ok')
+  })
 })

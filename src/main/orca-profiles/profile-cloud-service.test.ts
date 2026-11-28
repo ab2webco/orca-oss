@@ -127,8 +127,8 @@ describe('Orca Lab cloud profile service', () => {
     vi.unstubAllEnvs()
   })
 
-  it('reports local unconfigured auth without cloud setup', () => {
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+  it('reports local unconfigured auth without cloud setup', async () => {
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       activeProfileId: 'local-default',
       configured: false,
       state: 'unconfigured',
@@ -155,7 +155,7 @@ describe('Orca Lab cloud profile service', () => {
       expect.any(Object),
       expect.objectContaining({ localProfileId: 'local-default', nonce: 'nonce' })
     )
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       state: 'connected',
       persistence: 'encrypted',
       cloud: cloudSummary,
@@ -172,7 +172,7 @@ describe('Orca Lab cloud profile service', () => {
 
     expect(result.status).toBe('cancelled')
     expect(exchangeOrcaCloudAuthCodeMock).not.toHaveBeenCalled()
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       state: 'local',
       persistence: 'none'
     })
@@ -185,15 +185,15 @@ describe('Orca Lab cloud profile service', () => {
     vi.stubEnv('ORCA_CLOUD_API_URL', '')
     vi.stubEnv('ORCA_CLOUD_CLIENT_ID', '')
 
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       configured: false,
       state: 'unconfigured',
       persistence: 'encrypted',
       cloud: cloudSummary,
       setupMessage: 'Orca Cloud sign-in is not configured for this build.'
     })
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath).organizations).toBeUndefined()
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath).capabilities).toBeUndefined()
+    expect((await getCurrentOrcaProfileAuthStatus(userDataPath)).organizations).toBeUndefined()
+    expect((await getCurrentOrcaProfileAuthStatus(userDataPath)).capabilities).toBeUndefined()
   })
 
   it('signs out by removing cloud metadata while keeping the local profile', async () => {
@@ -207,7 +207,7 @@ describe('Orca Lab cloud profile service', () => {
     expect(result.activeProfileId).toBe('local-default')
     expect(result.profiles[0]).toMatchObject({ id: 'local-default', kind: 'local' })
     expect(result.profiles[0]?.cloud).toBeUndefined()
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
+    expect(await getCurrentOrcaProfileAuthStatus(userDataPath)).toMatchObject({
       state: 'local',
       persistence: 'none'
     })
@@ -276,10 +276,12 @@ describe('Orca Lab cloud profile service', () => {
       expect.objectContaining({ accessToken: 'access-token' }),
       'org-1'
     )
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath).cloud).toMatchObject({
+    expect((await getCurrentOrcaProfileAuthStatus(userDataPath)).cloud).toMatchObject({
       activeOrgId: 'org-1',
       activeOrgName: 'Acme'
     })
-    expect(getCurrentOrcaProfileAuthStatus(userDataPath).organizations).toEqual(organizations)
+    expect((await getCurrentOrcaProfileAuthStatus(userDataPath)).organizations).toEqual(
+      organizations
+    )
   })
 })
