@@ -9,6 +9,7 @@ import type { OrchestratorGameState } from '../../../../shared/orchestrator-game
 import { gameMembersRunningOf, teamActionsOf } from '../../../../shared/team-panel-actions'
 import { teamAdvisorRowOf } from '../../../../shared/team-panel-activity-rows'
 import { teamCardsOf, type TeamCards } from '../../../../shared/team-panel-member-cards'
+import { teamDroppedAgentsOf } from '../../../../shared/team-panel-dropped-agents'
 import { teamMetricsOf } from '../../../../shared/team-panel-metrics'
 import type {
   TeamAdvisorRow,
@@ -129,6 +130,7 @@ export function teamPanelModelOf(args: {
     return null
   }
   const cards = args.isFolder ? inFolderCardsOf(read) : read
+  const dropped = teamDroppedAgentsOf(state)
   const work = {
     // Why no host `panel`: it lags a toggle by a poll and, on a paired host, is that host's
     // settings; teamPanelModelWithSettings applies this window's instead.
@@ -145,6 +147,7 @@ export function teamPanelModelOf(args: {
     lead: cards.lead,
     advisor: advisorOf(state),
     members: cards.members,
+    ...(dropped.length > 0 ? { dropped } : {}),
     metrics: teamMetricsOf(state),
     xp: teamXpOf(state, args.xp),
     arcade: arcadeOf(state),

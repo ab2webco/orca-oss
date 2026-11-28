@@ -336,6 +336,33 @@ describe('teamPanelModelOf', () => {
     ])
   })
 
+  // ORCA-1485: a dropped session still runs, so the panel lists it apart from the team.
+  it('lists the sessions the lead dropped, and adds no field while there are none', () => {
+    teamCardsOf.mockReturnValue(CARDS)
+    const dropped = {
+      paneKey: 'tab-5:one',
+      displayName: 'ORCA-77',
+      worktree: { id: 'wt-77', branch: 'refs/heads/fab/orca-77' },
+      remote: { host: 'm1', environmentId: 'env-m1', stateKnown: true }
+    }
+
+    expect(
+      teamPanelModelOf(args({ state: state({ droppedAgents: [dropped] as never }) }))?.dropped
+    ).toEqual([
+      {
+        paneKey: 'tab-5:one',
+        name: 'ORCA-77',
+        ticket: 'ORCA-77',
+        host: { kind: 'remote', name: 'm1', environmentId: 'env-m1', reachable: true },
+        branch: 'fab/orca-77'
+      }
+    ])
+    expect(teamPanelModelOf(args())).not.toHaveProperty('dropped')
+    expect(teamPanelModelOf(args({ state: state({ droppedAgents: [] }) }))).not.toHaveProperty(
+      'dropped'
+    )
+  })
+
   it('hides PRs in a folder workspace', () => {
     teamCardsOf.mockReturnValue(CARDS)
 

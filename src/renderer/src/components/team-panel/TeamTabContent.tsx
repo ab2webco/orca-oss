@@ -12,6 +12,7 @@ import { TeamLeadCardRow } from './TeamLeadCardRow'
 import { TeamReadNotice } from './team-panel-read-error'
 import type { SelectTeamPanelTab } from './team-panel-tab-definition'
 import { TeamArcadeSection, type TeamArcadeActions } from './TeamArcadeSection'
+import { TeamDroppedSection } from './TeamDroppedSection'
 
 // Why not its paneKey: the card's open state must hold even before the lead's pane is known.
 const LEAD_KEY = 'lead'
@@ -136,6 +137,7 @@ export function TeamTabContent({
           />
         ))
       )}
+      <TeamDroppedSection dropped={model.dropped} />
     </div>
   )
 }

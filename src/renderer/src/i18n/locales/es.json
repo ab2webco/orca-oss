@@ -16720,6 +16720,10 @@
       "plain": "Detenido",
       "paused": "Lanzamientos y pushes en pausa"
     },
+    "dropped": {
+      "title": "Descartados · {{count}}",
+      "hint": "Siguen en marcha, fuera del equipo hasta que el líder adopte uno de nuevo."
+    },
     "open": {
       "failed": "No se pudo abrir {{name}}"
     },

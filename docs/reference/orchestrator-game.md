@@ -1095,7 +1095,10 @@ matches …` (ORCA-866).
   it. The agent stays out of the fleet table and the Panel across refreshes and restarts, and its
   saved member entry is removed so a restart does not resume it, until `game adopt` brings it back;
   `game fleet` lists each dropped session that still runs under `Dropped:`, with its host and
-  branch, and its JSON carries them as `dropped`. A member on this machine whose dispatch
+  branch, and its JSON carries them as `dropped`. The native Team panel lists them the same way
+  under **Dropped · N**, below the members
+  ([`TeamDroppedSection.tsx`](../../src/renderer/src/components/team-panel/TeamDroppedSection.tsx)).
+  A member on this machine whose dispatch
   still reports to the lead is detached first with `orchestration.workerDetach`: the dispatch
   settles as stopped (stage `detached`), its capability and questions close, and its terminal
   becomes the user's, so no release or recovery closes the pane. A live member on a paired host is
