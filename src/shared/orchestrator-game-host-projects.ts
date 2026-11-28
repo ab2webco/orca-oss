@@ -2,6 +2,11 @@ import { LOCAL_GAME_HOST, type GameHostProjectLoad } from './orchestrator-game-h
 import type { OrchestratorGameState } from './orchestrator-game-state'
 import type { RuntimeWorktreePsSummary } from './runtime-types'
 
+/** Why: a hook row outlives its pane for days (a `done` row, a saved tab), so only a live terminal proves a slot is used (ORCA-1501). */
+export const psWorktreeHasLiveTerminal = (
+  one: Pick<RuntimeWorktreePsSummary, 'liveTerminalCount' | 'hasAttachedPty'>
+): boolean => one.liveTerminalCount > 0 || one.hasAttachedPty
+
 /** `worktrees` holds `host\0worktreeId` keys of the lead's own fleet, `paneKeys` its local panes. */
 export function otherProjectMembersOf(
   hosts: readonly { host: string; worktrees: readonly RuntimeWorktreePsSummary[] }[],
@@ -10,7 +15,7 @@ export function otherProjectMembersOf(
   const counts = new Map<string, GameHostProjectLoad>()
   for (const { host, worktrees } of hosts) {
     for (const one of worktrees) {
-      if (own.worktrees.has(`${host}\0${one.worktreeId}`)) {
+      if (own.worktrees.has(`${host}\0${one.worktreeId}`) || !psWorktreeHasLiveTerminal(one)) {
         continue
       }
       for (const row of one.agents) {
