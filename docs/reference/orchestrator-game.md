@@ -1086,9 +1086,16 @@ matches …` (ORCA-866).
 - `orca game drop <dispatch-id|name|ticket>` — takes an agent out of the lead's fleet without
   stopping it or touching its terminal or worktree (ORCA-943). It names one agent: a name or ticket
   several agents share is refused with each one's key (ORCA-1477). The drop is kept per project, by the agent's host
-  and worktree (a restart changes its pane key, not those), so the agent stays out of `game fleet`
-  and the Panel across refreshes and restarts, and its saved member entry is removed so a restart
-  does not resume it, until `game adopt` brings it back. A member on this machine whose dispatch
+  and session (ORCA-1485): its pane key, which the workspace session keeps across a restart, so
+  another session in the same worktree or folder, or a new worktree at the same path, stays listed.
+  A remote member is also kept by the found row its host lists once it is detached, read from that
+  host's terminal; when the host does not say, the drop falls back to its worktree. A member in the
+  lead's own worktree or folder, which has no worktree of its own, is dropped the same way. An
+  older Orca's entry, kept by worktree, still hides that worktree until a new drop there replaces
+  it. The agent stays out of the fleet table and the Panel across refreshes and restarts, and its
+  saved member entry is removed so a restart does not resume it, until `game adopt` brings it back;
+  `game fleet` lists each dropped session that still runs under `Dropped:`, with its host and
+  branch, and its JSON carries them as `dropped`. A member on this machine whose dispatch
   still reports to the lead is detached first with `orchestration.workerDetach`: the dispatch
   settles as stopped (stage `detached`), its capability and questions close, and its terminal
   becomes the user's, so no release or recovery closes the pane. A live member on a paired host is

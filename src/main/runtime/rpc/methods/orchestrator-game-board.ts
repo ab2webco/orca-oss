@@ -39,12 +39,13 @@ const GameEventsParams = z
   })
   .optional()
 
-// Why the agent's worktree and host: they survive a restart, unlike its pane key (ORCA-943).
+// Why sessions optional: an older CLI sends none, and its drop is kept by worktree (ORCA-1485).
 const GameFleetDropParams = z.object({
   ...Caller,
   agent: z.object({
     worktreeId: z.string().min(1).max(400),
     environmentId: z.string().min(1).max(400).nullable(),
+    sessions: z.array(z.string().min(1).max(400)).min(1).max(4).optional(),
     name: z.string().min(1).max(400),
     ticket: z.string().max(40).nullable()
   }),

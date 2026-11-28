@@ -6,6 +6,8 @@ import { isOurGameAgent, isOurGameAgentNamed } from './orchestrator-game-adopt'
 import { STOPPABLE, dispatchOf, type GameStopWorker } from './orchestrator-game-stop'
 import { remoteDispatchIdOf } from '../../shared/orchestrator-game-auto-release'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
+import type { RuntimeTerminalSummary } from '../../shared/runtime-types'
+import { openHostRuntimeClient } from './orchestrator-game-host-client'
 import { gameDropTargetOf } from '../../shared/orchestrator-game-dropped-agents'
 import {
   gameMemberKeyMatchesOf,
@@ -46,6 +48,34 @@ function liveDispatchOf(
         heldTerminals
       )
   return live?.dispatchId ?? null
+}
+
+/**
+ * A remote member's sessions: its row here, and the found row its host lists once it is detached,
+ * read from the host's terminal. Undefined when the host does not say, so the drop keeps the
+ * worktree as before rather than let the detached agent come back (ORCA-1485).
+ */
+async function remoteMemberSessionsOf(agent: GameAgent): Promise<string[] | undefined> {
+  const environmentId = agent.remote?.environmentId
+  if (!environmentId || agent.found) {
+    return [agent.paneKey]
+  }
+  const handle = agent.terminalHandle
+  const worktreeId = agent.worktree?.id
+  const listed =
+    handle && worktreeId
+      ? await openHostRuntimeClient(environmentId)
+          .then((host) =>
+            host.call<{ terminals: RuntimeTerminalSummary[] }>('terminal.list', {
+              worktree: `id:${worktreeId}`
+            })
+          )
+          .catch(() => null)
+      : null
+  const terminal = listed?.result.terminals.find((one) => one.handle === handle)
+  return terminal
+    ? [agent.paneKey, `remote-found:${environmentId}:${terminal.tabId}:${terminal.leafId}`]
+    : undefined
 }
 
 export const formatGameDrop = (result: GameDropResult): string =>
@@ -114,8 +144,9 @@ export const ORCHESTRATOR_GAME_DROP_HANDLERS: Record<string, CommandHandler> = {
     const host = agent.remote?.host
     const held = new Set(state.agents.flatMap((one) => one.terminalHandle ?? []))
     const live = liveDispatchOf(agent, listed.workers, held)
-    // Why: a drop is kept by worktree, and a host that no longer knows the member shows none.
-    if (!gameDropTargetOf(agent)) {
+    const target = gameDropTargetOf(agent, leadWorktreeId)
+    // Why: a host that no longer knows the member shows no worktree, so nothing places the drop.
+    if (!target) {
       return print({
         name,
         dropped: false,
@@ -124,6 +155,7 @@ export const ORCHESTRATOR_GAME_DROP_HANDLERS: Record<string, CommandHandler> = {
         refusal: `${host ?? 'its host'} no longer shows its worktree, so there is nothing to keep the drop by; \`orca game stop ${gameRemoveKeyOf(agent.paneKey)}\` ends it`
       })
     }
+    const sessions = await remoteMemberSessionsOf(agent)
     if (live) {
       try {
         await client.call('orchestration.workerDetach', { dispatch: live })
@@ -141,7 +173,14 @@ export const ORCHESTRATOR_GAME_DROP_HANDLERS: Record<string, CommandHandler> = {
         })
       }
     }
-    await setGameAgentDropped(client, agent, name, true)
+    const { worktreeId, environmentId } = target
+    await setGameAgentDropped(
+      client,
+      agent,
+      sessions ? { ...target, sessions } : { worktreeId, environmentId },
+      name,
+      true
+    )
     print({ name, dropped: true, ...(host ? { host } : {}), ...(live ? { detached: live } : {}) })
   }
 }

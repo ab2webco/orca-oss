@@ -10,6 +10,7 @@ import { remoteDispatchIdOf } from '../../shared/orchestrator-game-auto-release'
 import { ticketOfMember } from '../../shared/orchestrator-game-fleet-verbs'
 import type { GameStatePausedMember } from '../../shared/orchestrator-game-adopted-members'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
+import { gameDropTargetOf } from '../../shared/orchestrator-game-dropped-agents'
 import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
 import type { RuntimeTerminalSummary, RuntimeWorktreePsResult } from '../../shared/runtime-types'
 import {
@@ -64,7 +65,10 @@ export const isOurGameAgent = (agent: GameAgent, leadWorktreeId: string | null):
   !agent.isLeader &&
   // Why remote without a worktree: a host that no longer knows its member shows no branch (ORCA-1196).
   (agent.remote !== undefined ||
-    (agent.worktree !== undefined && isSameGameProject(agent.worktree.id, leadWorktreeId)))
+    (agent.worktree
+      ? isSameGameProject(agent.worktree.id, leadWorktreeId)
+      : // Why: this lead's member in its own worktree or folder is listed with none (ORCA-1485).
+        agent.isMember === true))
 
 /** The found agent's terminal on its paired host, read there, or why it cannot be adopted. */
 async function hostSeatOf(
@@ -259,8 +263,9 @@ export const ORCHESTRATOR_GAME_ADOPT_HANDLERS: Record<string, CommandHandler> = 
     const dropped = response.result.droppedAgents?.find((agent) =>
       isOurGameAgentNamed(agent, name, leadWorktreeId)
     )
-    if (dropped) {
-      await setGameAgentDropped(client, dropped, name, false)
+    const droppedTarget = dropped ? gameDropTargetOf(dropped, leadWorktreeId) : null
+    if (dropped && droppedTarget) {
+      await setGameAgentDropped(client, dropped, droppedTarget, name, false)
     }
     const agents = dropped ? [...response.result.agents, dropped] : response.result.agents
     const adopted = await adoptAgent(client, agents, name, {

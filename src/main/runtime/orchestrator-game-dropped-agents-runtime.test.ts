@@ -144,3 +144,63 @@ describe('a lead removes one agent from its fleet, through the runtime (ORCA-147
     expect(restarted.droppedAgents).toBeUndefined()
   })
 })
+
+// Why by session: a drop kept by worktree hid every session of that worktree or folder (ORCA-1485).
+describe('a lead drops one session, through the runtime (ORCA-1485)', () => {
+  const twoInOneWorktree = (): OrcaRuntimeService => {
+    const runtime = runtimeWith()
+    vi.spyOn(runtime, 'getWorktreePs').mockResolvedValue({
+      worktrees: [
+        {
+          worktreeId: 'wt-lead',
+          repoId: 'repo-1',
+          branch: 'main',
+          displayName: 'lead',
+          agents: [agentRow('tab-1:lead'), memberRow('tab-4:in-lead')]
+        },
+        {
+          worktreeId: 'wt-914',
+          repoId: 'repo-1',
+          branch: 'fabolivark/orca-914',
+          displayName: 'orca-914',
+          agents: [memberRow('tab-5:one'), memberRow('tab-6:sibling')]
+        }
+      ]
+    } as never)
+    return runtime
+  }
+  const drop = (agent: Record<string, unknown>, dropped: boolean) =>
+    twoInOneWorktree().setGameAgentDropped({
+      worktreeId: 'wt-lead',
+      agent: { environmentId: null, name: 'orca-914', ticket: null, ...agent } as never,
+      dropped
+    })
+
+  it('hides only that session, also after a restart, and adopt brings back only it', async () => {
+    await drop({ worktreeId: 'wt-914', sessions: ['tab-5:one'] }, true)
+
+    const restarted = await leadState(twoInOneWorktree())
+    expect(paneKeys(restarted.agents)).toContain('tab-6:sibling')
+    expect(paneKeys(restarted.agents)).not.toContain('tab-5:one')
+    expect(paneKeys(restarted.droppedAgents)).toEqual(['tab-5:one'])
+
+    await drop({ worktreeId: 'wt-914', sessions: ['tab-5:one'] }, false)
+
+    const restored = await leadState(twoInOneWorktree())
+    expect(paneKeys(restored.agents)).toEqual(
+      expect.arrayContaining(['tab-5:one', 'tab-6:sibling'])
+    )
+    expect(restored.droppedAgents).toBeUndefined()
+  })
+
+  it("drops a member in the lead's own worktree or folder, which has no worktree of its own", async () => {
+    await drop({ worktreeId: 'wt-lead', sessions: ['tab-4:in-lead'] }, true)
+
+    const state = await leadState(twoInOneWorktree())
+    expect(paneKeys(state.agents)).toEqual(
+      expect.arrayContaining(['tab-1:lead', 'tab-5:one', 'tab-6:sibling'])
+    )
+    expect(paneKeys(state.droppedAgents)).toEqual(['tab-4:in-lead'])
+    await drop({ worktreeId: 'wt-lead', sessions: ['tab-4:in-lead'] }, false)
+  })
+})
