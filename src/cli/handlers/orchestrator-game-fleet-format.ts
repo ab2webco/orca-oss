@@ -1,4 +1,5 @@
 import { formatGameLaunch, type GameLaunchResult } from './orchestrator-game-launch-result'
+import { formatFleetDropped, type GameFleetDroppedRow } from './orchestrator-game-fleet-dropped'
 import { formatSweepClose, type SweepClose } from './orchestrator-game-sweep-close-text'
 import { GAME_GLOBAL_LOGIN_LABEL } from './orchestrator-game-launch-account'
 import { formatStop, type GameStopResult } from './orchestrator-game-stop'
@@ -179,6 +180,7 @@ function phaseCellOf(row: GameFleetRow, now: number): string {
 }
 
 export type GameFleetWithBudget = GameFleet & {
+  dropped?: GameFleetDroppedRow[]
   githubBudget?: GameGitHubBudget
   hostCapacity?: GameHostCapacity[]
 }
@@ -198,7 +200,11 @@ export function formatFleet(fleet: GameFleetWithBudget, now: number = Date.now()
       : []
   const budget = fleet.githubBudget ? formatGameGitHubBudget(fleet.githubBudget, now) : []
   const top = [head, ...hosts, ...budget]
-  const paused = [...formatQueued(fleet), ...formatPaused(fleet)]
+  const paused = [
+    ...formatQueued(fleet),
+    ...formatPaused(fleet),
+    ...formatFleetDropped(fleet.dropped)
+  ]
   if (fleet.rows.length === 0) {
     return [...top, ...paused].join('\n')
   }

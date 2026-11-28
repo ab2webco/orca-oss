@@ -848,7 +848,10 @@ import {
 import { EngramLessonMirror, engramRequestOf } from './orchestrator-game-lesson-engram'
 import { GameMemberSessionStore } from './orchestrator-game-member-session-store'
 import { GameDroppedAgentStore } from './orchestrator-game-dropped-agent-store'
-import { splitDroppedGameAgents } from '../../shared/orchestrator-game-dropped-agents'
+import {
+  splitDroppedGameAgents,
+  type GameDropTarget
+} from '../../shared/orchestrator-game-dropped-agents'
 import { withoutForgottenGameAgents } from '../../shared/orchestrator-game-forgotten-agents'
 import { gameRemoveKeyOf } from '../../shared/orchestrator-game-remove-target'
 import { GamePausedMembers } from './orchestrator-game-paused-members'
@@ -33401,7 +33404,7 @@ export class OrcaRuntimeService {
   async setGameAgentDropped(args: {
     worktreeId?: string
     terminalHandle?: string
-    agent: { worktreeId: string; environmentId: string | null; name: string; ticket: string | null }
+    agent: GameDropTarget & { name: string; ticket: string | null }
     dropped: boolean
   }): Promise<{ dropped: boolean; count: number }> {
     const project = await this.gameBoardProjectOf(args)

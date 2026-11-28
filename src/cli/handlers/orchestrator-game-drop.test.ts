@@ -2,6 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { ORCHESTRATOR_GAME_DROP_HANDLERS } from './orchestrator-game-drop'
 
+const hostTerminals = vi.hoisted(() => ({ list: [] as unknown[] | Error }))
+vi.mock('./orchestrator-game-host-client', () => ({
+  openHostRuntimeClient: async () => ({
+    call: async () => {
+      if (hostTerminals.list instanceof Error) {
+        throw hostTerminals.list
+      }
+      return { ok: true, result: { terminals: hostTerminals.list } }
+    }
+  })
+}))
+
 const LEAD = {
   paneKey: 'lead',
   displayName: 'Lead',
@@ -28,7 +40,7 @@ const agent = (over: Record<string, unknown>) => ({
 const remoteMember = agent({
   paneKey: 'remote:ctx_915',
   displayName: 'orca-915',
-  terminalHandle: undefined,
+  terminalHandle: 'term_on_m1',
   remote: { host: 'm1', environmentId: 'env_m1', stateKnown: true },
   worktree: { id: 'wt-915', branch: 'fabolivark/orca-915', displayName: 'orca-915' }
 })
@@ -90,12 +102,13 @@ describe('orca game drop (ORCA-943)', () => {
   })
 
   afterEach(() => {
+    hostTerminals.list = []
     process.env = { ...saved }
     process.exitCode = undefined
     vi.restoreAllMocks()
   })
 
-  it('drops a found agent by its worktree, and touches neither its terminal nor its worktree', async () => {
+  it('drops a found agent by its session, and touches neither its terminal nor its worktree', async () => {
     const { client, calls } = clientWith({ agents: [LEAD, agent({ found: true })] })
 
     await drop(client, 'ORCA-907')
@@ -109,6 +122,7 @@ describe('orca game drop (ORCA-943)', () => {
           agent: {
             worktreeId: 'repo1::/wt/orca-907',
             environmentId: null,
+            sessions: ['tab-7:leaf-7'],
             name: 'ORCA-907',
             ticket: 'ORCA-907'
           },
@@ -121,7 +135,12 @@ describe('orca game drop (ORCA-943)', () => {
     expect(output()).toMatchObject({ name: 'ORCA-907', dropped: true })
   })
 
-  it('drops a remote member whose dispatch is settled, keyed by its host', async () => {
+  const LEAF = '5f0c2a8e-1b3d-4c5e-8f9a-0b1c2d3e4f5a'
+  const onM1 = { handle: 'term_on_m1', tabId: 'tab-m1', leafId: LEAF }
+
+  // Why both rows: once detached, its host lists the same session as a found one (ORCA-1485).
+  it("drops a remote member by its row and by the found row its host's terminal names", async () => {
+    hostTerminals.list = [{ handle: 'term_other', tabId: 'tab-x', leafId: 'leaf-x' }, onM1]
     const { client, calls } = clientWith({ agents: [LEAD, remoteMember] }, [
       { dispatchId: 'ctx_915', workerState: 'completed', agentTerminalHandle: null }
     ])
@@ -129,9 +148,50 @@ describe('orca game drop (ORCA-943)', () => {
     await drop(client, 'orca-915')
 
     expect(drops(calls)[0]?.[1]).toMatchObject({
-      agent: { worktreeId: 'wt-915', environmentId: 'env_m1', ticket: 'ORCA-915' }
+      agent: {
+        worktreeId: 'wt-915',
+        environmentId: 'env_m1',
+        sessions: ['remote:ctx_915', `remote-found:env_m1:tab-m1:${LEAF}`],
+        ticket: 'ORCA-915'
+      }
     })
     expect(output()).toMatchObject({ dropped: true, host: 'm1' })
+  })
+
+  it('keeps the drop by worktree when the host does not say which terminal is the member', async () => {
+    hostTerminals.list = new RuntimeClientError('runtime_error', 'connection closed')
+    const { client, calls } = clientWith({ agents: [LEAD, remoteMember] }, [
+      { dispatchId: 'ctx_915', workerState: 'completed', agentTerminalHandle: null }
+    ])
+
+    await drop(client, 'orca-915')
+
+    expect(drops(calls)[0]?.[1]).toMatchObject({
+      agent: { worktreeId: 'wt-915', environmentId: 'env_m1' }
+    })
+    expect(drops(calls)[0]?.[1]).not.toHaveProperty('agent.sessions')
+    expect(output()).toMatchObject({ dropped: true, host: 'm1' })
+  })
+
+  // Why: a folder has no worktree per member, so the member row carries none (ORCA-1485).
+  it("drops a member in the lead's folder by its session, detaching only its dispatch", async () => {
+    const inFolder = agent({ worktree: undefined })
+    const { client, calls } = clientWith({ agents: [LEAD, inFolder] }, [
+      {
+        dispatchId: 'ctx_907',
+        workerState: 'ready',
+        agentTerminalHandle: 'term_local_7',
+        resource: { worktreeId: 'repo1::/repo' }
+      }
+    ])
+
+    await drop(client, 'ORCA-907')
+
+    expect(calls).toContainEqual(['orchestration.workerDetach', { dispatch: 'ctx_907' }])
+    expect(drops(calls)[0]?.[1]).toMatchObject({
+      agent: { worktreeId: 'repo1::/repo', environmentId: null, sessions: ['tab-7:leaf-7'] }
+    })
+    expect(output()).toMatchObject({ dropped: true, detached: 'ctx_907' })
   })
 
   it('detaches a live local member, then drops it, closing nothing', async () => {

@@ -1,5 +1,5 @@
 ---
-sourceHash: a92b49a74136d281
+sourceHash: 3826655155c20b2c
 ---
 
 # El juego orquestador de Agent Teams
@@ -1146,10 +1146,18 @@ matches …` (ORCA-866).
   flota.
 - `orca game drop <dispatch-id|name|ticket>` — saca a un agente de la flota del líder sin detenerlo
   ni tocar su terminal ni su worktree (ORCA-943). Nombra a un solo agente: un nombre o ticket que
-  comparten varios se rechaza con la clave de cada uno (ORCA-1477). El descarte se guarda por proyecto, según el host y el worktree
-  del agente (un reinicio cambia su clave de pane, no esos), así que el agente queda fuera de
-  `game fleet` y del Panel entre refrescos y reinicios, y su entrada de miembro guardada se elimina
-  para que un reinicio no lo reanude, hasta que `game adopt` lo traiga de vuelta. Un miembro en esta
+  comparten varios se rechaza con la clave de cada uno (ORCA-1477). El descarte se guarda por proyecto, según el host y la sesión
+  del agente (ORCA-1485): su clave de pane, que la sesión del espacio de trabajo conserva tras un
+  reinicio, así que otra sesión en el mismo worktree o carpeta, o un worktree nuevo en la misma ruta,
+  sigue listada. Un miembro remoto se guarda también por la fila encontrada que su host lista una vez
+  desvinculado, leída de la terminal de ese host; cuando el host no lo dice, el descarte vuelve a su
+  worktree. Un miembro en el worktree o la carpeta del propio líder, que no tiene worktree propio, se
+  descarta igual. La entrada de un Orca más viejo, guardada por worktree, sigue ocultando ese
+  worktree hasta que un descarte nuevo allí la reemplaza. El agente queda fuera de la tabla de la
+  flota y del Panel entre refrescos y reinicios, y su entrada de miembro guardada se elimina para que
+  un reinicio no lo reanude, hasta que `game adopt` lo traiga de vuelta; `game fleet` lista cada
+  sesión descartada que sigue corriendo bajo `Dropped:`, con su host y su rama, y su JSON las lleva
+  como `dropped`. Un miembro en esta
   máquina cuyo dispatch todavía reporta al líder se desvincula primero con
   `orchestration.workerDetach`: el dispatch se cierra como detenido (etapa `detached`), su capacidad y
   sus preguntas se cierran, y su terminal pasa a ser del usuario, así que ninguna liberación ni

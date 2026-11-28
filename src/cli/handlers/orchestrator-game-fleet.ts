@@ -1,4 +1,5 @@
 import type { CommandHandler } from '../dispatch'
+import { gameFleetDroppedOf } from './orchestrator-game-fleet-dropped'
 import { printResult } from '../format'
 import { RuntimeClientError } from '../runtime-client'
 import {
@@ -73,6 +74,7 @@ export const ORCHESTRATOR_GAME_FLEET_HANDLERS: Record<string, CommandHandler> = 
     const hostCapacity = response.result.hostCapacity ?? (localHost?.others ? [localHost] : null)
     const fleet = {
       ...gameFleetReportOf(response.result),
+      ...gameFleetDroppedOf(response.result),
       ...(githubBudget ? { githubBudget } : {}),
       ...(hostCapacity ? { hostCapacity } : {})
     }
