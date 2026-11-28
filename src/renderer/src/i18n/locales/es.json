@@ -16638,7 +16638,8 @@
       "noTerminal": "Este agente todavía no tiene una terminal que abrir.",
       "remove": "Quitar",
       "removeConfirm": "¿Quitar a {{name}}? Orca detiene su sesión si corre; si no, lo olvida. Ningún otro miembro se toca.",
-      "removeCancel": "Cancelar"
+      "removeCancel": "Cancelar",
+      "moveAccount": "Mover a otra cuenta"
     },
     "activity": {
       "state": "Estado",

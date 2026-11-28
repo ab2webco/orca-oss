@@ -3,6 +3,7 @@ import {
   accountLimitsOf,
   freshestLimitsOf,
   GAME_MEMBER_STALLED_WORKING_MS,
+  GAME_MEMBER_UNKNOWN_RESET_MS,
   gameMemberLimitOf,
   gameMemberStateOf
 } from './orchestrator-game-member-limit'
@@ -137,6 +138,30 @@ describe('gameMemberLimitOf', () => {
     expect(gameMemberStateOf('working', { resetsAt: null, loggedOut: true })).toBe('waiting')
     expect(gameMemberStateOf('working', null)).toBe('working')
     expect(gameMemberStateOf('done', { resetsAt: null, loggedOut: true })).toBe('done')
+  })
+
+  // Why (ORCA-1487): with no reset time and no reading, a stopped member stayed limited forever.
+  it('stops trusting a limit with no reset time once the member has been quiet past the time limit', () => {
+    const of = (hookQuietMs: number | null, terminalTail = LIMIT_TEXT) =>
+      gameMemberLimitOf({
+        state: 'idle',
+        agentType: 'claude',
+        accountLimits: null,
+        terminalTail,
+        now: NOW,
+        hookQuietMs
+      })
+    expect(of(GAME_MEMBER_UNKNOWN_RESET_MS - 1)).toEqual({ resetsAt: null })
+    expect(of(null)).toEqual({ resetsAt: null })
+    expect(of(GAME_MEMBER_UNKNOWN_RESET_MS)).toBeNull()
+    expect(
+      of(GAME_MEMBER_UNKNOWN_RESET_MS, "You've hit your spend limit · /usage-credits")
+    ).toBeNull()
+    // Why kept: only a person can log an account back in, however long it waits.
+    expect(of(GAME_MEMBER_UNKNOWN_RESET_MS, 'Not logged in · Please run /login')).toEqual({
+      resetsAt: null,
+      loggedOut: true
+    })
   })
 
   it('never calls a context or token limit a usage limit, nor an agent with no managed accounts', () => {
