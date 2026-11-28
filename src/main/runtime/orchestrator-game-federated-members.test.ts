@@ -24,6 +24,18 @@ function startOnM1(d: OrchestrationDb, runId: string, title: string, leadWorktre
   return id
 }
 
+const m1 = (worktrees: { id: string; agents: number; terminals?: number }[]): RemoteHostSessions =>
+  ({
+    environmentId: 'env_m1',
+    host: 'm1',
+    worktrees: worktrees.map(({ id, agents, terminals = 1 }) => ({
+      worktreeId: id,
+      liveTerminalCount: terminals,
+      hasAttachedPty: terminals > 0,
+      agents: Array.from({ length: agents }, (_, n) => ({ paneKey: `${id}:${n}`, state: 'done' }))
+    }))
+  }) as unknown as RemoteHostSessions
+
 const runOf = (d: OrchestrationDb, name: string, n: number) =>
   d.createRun({
     objective: `${name} lead`,
@@ -88,15 +100,6 @@ describe('open members this Orca placed on paired hosts', () => {
     const live = startOnM1(db, cineco.id, 'CIN-4', 'wt-cineco')
     const sqlite = (db as unknown as { db: { prepare: (sql: string) => { run: () => void } } }).db
     sqlite.prepare("UPDATE worker_dispatches SET state = 'ready', stage = 'input_accepted'").run()
-    const m1 = (worktrees: { id: string; agents: number }[]): RemoteHostSessions =>
-      ({
-        environmentId: 'env_m1',
-        host: 'm1',
-        worktrees: worktrees.map(({ id, agents }) => ({
-          worktreeId: id,
-          agents: Array.from({ length: agents }, (_, n) => ({ paneKey: `${id}:${n}` }))
-        }))
-      }) as unknown as RemoteHostSessions
     const rows = db.listOpenFederatedDispatches()
     expect(rows.map((one) => one.dispatchId)).toEqual([...stale, live])
 
@@ -111,5 +114,29 @@ describe('open members this Orca placed on paired hosts', () => {
     // Why: a silent host lists no worktrees, and that must read as nothing running, not everything.
     expect(liveFederatedGameMembersOf(rows, [m1([])])).toEqual([])
     expect(liveFederatedGameMembersOf(rows, [])).toEqual([])
+  })
+
+  it('stops counting a dispatch once its host worktree has no live terminal, a stop_unknown one included (ORCA-1501)', () => {
+    db = new OrchestrationDb(':memory:')
+    const helpdesk = runOf(db, 'helpdesk', 3)
+    const lost = startOnM1(db, helpdesk.id, 'NETSA-403', 'wt-helpdesk')
+    const sqlite = (db as unknown as { db: { prepare: (sql: string) => { run: () => void } } }).db
+    // Why: worker-stop left contabo's ctx_bdb61f6a5fdf here, and the DB keeps it open.
+    sqlite
+      .prepare(
+        `UPDATE worker_dispatches SET state = 'stop_unknown', stage = 'stop_outcome_unknown',
+           last_error = 'The recorded worker process is missing; no terminal was closed.'
+         WHERE dispatch_id = '${lost}'`
+      )
+      .run()
+    const rows = db.listOpenFederatedDispatches()
+    expect(rows.map((one) => one.dispatchId)).toEqual([lost])
+
+    expect(
+      liveFederatedGameMembersOf(rows, [m1([{ id: 'wt-NETSA-403', agents: 1, terminals: 0 }])])
+    ).toEqual([])
+    expect(
+      liveFederatedGameMembersOf(rows, [m1([{ id: 'wt-NETSA-403', agents: 1, terminals: 1 }])])
+    ).toEqual([{ dispatchId: lost, host: 'm1', leadWorktreeId: 'wt-helpdesk' }])
   })
 })

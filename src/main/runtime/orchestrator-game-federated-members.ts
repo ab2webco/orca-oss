@@ -1,3 +1,4 @@
+import { psWorktreeHasLiveTerminal } from '../../shared/orchestrator-game-host-projects'
 import type { OrchestrationDb } from './orchestration/db'
 import type { RemoteHostSessions } from './orchestrator-game-remote-found'
 
@@ -11,7 +12,7 @@ export type FederatedGameMember = {
 }
 
 /**
- * The open dispatches whose host worktree runs an agent in the host's latest `worktree.ps` read.
+ * The open dispatches whose host worktree runs an agent in a live terminal in the host's latest `worktree.ps` read.
  * Why not the DB alone: a host keeps only an attachment and the lead's rows are never closed.
  */
 export function liveFederatedGameMembersOf(
@@ -22,7 +23,9 @@ export function liveFederatedGameMembersOf(
     const host = hosts.find((one) => one.environmentId === environmentId)
     const live = host?.worktrees.some(
       (one) =>
-        one.worktreeId === remoteWorktreeId && one.agents.some((row) => !row.restoredUnconfirmed)
+        one.worktreeId === remoteWorktreeId &&
+        psWorktreeHasLiveTerminal(one) &&
+        one.agents.some((row) => !row.restoredUnconfirmed)
     )
     return host && live ? [{ dispatchId, host: host.host, leadWorktreeId }] : []
   })

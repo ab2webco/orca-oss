@@ -22,8 +22,14 @@ const row = (paneKey: string, extra: Partial<RuntimeWorktreeAgentRow> = {}) =>
     ...extra
   }) as RuntimeWorktreeAgentRow
 
-const worktree = (worktreeId: string, repo: string, agents: RuntimeWorktreeAgentRow[]) =>
-  ({ worktreeId, repo, agents }) as unknown as RuntimeWorktreePsSummary
+const worktree = (
+  worktreeId: string,
+  repo: string,
+  agents: RuntimeWorktreeAgentRow[],
+  terminals = { liveTerminalCount: 1, hasAttachedPty: true }
+) => ({ worktreeId, repo, agents, ...terminals }) as unknown as RuntimeWorktreePsSummary
+
+const NO_TERMINAL = { liveTerminalCount: 0, hasAttachedPty: false }
 
 describe('otherProjectMembersOf (ORCA-1284)', () => {
   const ownFleet = { paneKeys: new Set(['own-1']), worktrees: new Set(['local\0wt-own-2']) }
@@ -75,6 +81,54 @@ describe('otherProjectMembersOf (ORCA-1284)', () => {
         ownFleet
       )
     ).toEqual([])
+  })
+})
+
+describe('otherProjectMembersOf counts a slot only while a terminal runs there (ORCA-1501)', () => {
+  const ownFleet = { paneKeys: new Set<string>(), worktrees: new Set<string>() }
+  const done = (paneKey: string) => row(paneKey, { dispatched: true, state: 'done' })
+
+  it('never counts a dispatched row whose worktree has no live terminal, local or remote, git or folder', () => {
+    expect(
+      otherProjectMembersOf(
+        [
+          {
+            host: 'local',
+            worktrees: [
+              // Why: cin-1889 kept a `done` row from 39 h before, with its tab saved and no PTY.
+              worktree('wt-cin-1889', 'cineco', [done('c1')], NO_TERMINAL),
+              worktree('folder-ws', 'notes', [row('f1', { dispatched: true })], NO_TERMINAL)
+            ]
+          },
+          // Why: netsa-403 kept a 6-day-old `done` row while contabo ran nothing of helpdesk.
+          {
+            host: 'orca-contabo',
+            worktrees: [worktree('wt-netsa-403', 'helpdesk', [done('h1')], NO_TERMINAL)]
+          }
+        ],
+        ownFleet
+      )
+    ).toEqual([])
+  })
+
+  it('still counts a member idle at its prompt, and a terminal known only by its attached PTY', () => {
+    expect(
+      otherProjectMembersOf(
+        [
+          {
+            host: 'local',
+            worktrees: [
+              worktree('wt-idle', 'cineco', [done('c1')]),
+              worktree('wt-pty', 'cineco', [row('c2', { dispatched: true })], {
+                liveTerminalCount: 0,
+                hasAttachedPty: true
+              })
+            ]
+          }
+        ],
+        ownFleet
+      )
+    ).toEqual([{ host: 'local', repo: 'cineco', running: 2 }])
   })
 })
 
