@@ -1606,11 +1606,13 @@ or the app restarts. `game inbox` reads it by party instead of by terminal handl
   paired host the lead's host shares it under that member's own ticket, so an older member host
   keeps it too. A member whose ticket it does not name is refused, and the answer reaches the lead
   once, naming every ticket.
-- A question stops waiting without an answer when the lead takes it back with
-  `game withdraw-owner <id> [--reason]` (ORCA-1486). The record keeps an optional `withdrawn` (`by`,
-  the time and the reason): it leaves the Inbox, the phone push and `openOwnerQuestions`, an answer
-  to it is refused, and a member reading it with `game owner-question` is told it will not be
-  answered. `game.ownerQuestions` lists withdrawn ones only when the caller also sends
+- A question stops waiting without an answer in two ways (ORCA-1486): the lead takes it back with
+  `game withdraw-owner <id> [--reason]`, or the host closes it once the member of every ticket it
+  names is freed after it was asked (`game stop` and sweep write that member's history). The record
+  keeps an optional `withdrawn` (`by: lead | freed`, the time and the reason): it leaves the Inbox,
+  the phone push and `openOwnerQuestions`, an answer to it is refused, and a member reading it with
+  `game owner-question` is told it will not be answered. A question with no ticket waits for an
+  answer or a withdraw. `game.ownerQuestions` lists withdrawn ones only when the caller also sends
   `withdrawn: true` (`game owner-questions --all` does), since an older Panel or CLI reads any
   unanswered question as open; an older member host reads a shared withdrawn question as not
   answered yet, which still tells it not to act.

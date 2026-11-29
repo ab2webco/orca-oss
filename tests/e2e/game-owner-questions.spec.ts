@@ -64,8 +64,8 @@ test('a question asked of the person is kept, counted in game state and answered
   ).toBe(0)
 })
 
-// ORCA-1486: a question stops waiting when the lead withdraws it.
-test('a question withdrawn by the lead leaves the list and refuses an answer', async ({
+// ORCA-1486: a question stops waiting when the lead withdraws it or its ticket's member is freed.
+test('a question is withdrawn by the lead, and closed once its ticket member is freed', async ({
   electronApp,
   orcaPage
 }) => {
@@ -87,6 +87,7 @@ test('a question withdrawn by the lead leaves the list and refuses an answer', a
     ).result.questions.map((one) => one.id)
 
   const dropped = await ask('ORCA-1486', 'Ship it without the flag?')
+  const freed = await ask('ORCA-1487', 'Merge #41 today?')
   const kept = await ask('ORCA-1488', 'Tag lab.124?')
 
   const withdrawn = await client.call<{ question: GameOwnerQuestion; repeated: boolean }>(
@@ -97,16 +98,34 @@ test('a question withdrawn by the lead leaves the list and refuses an answer', a
     question: { withdrawn: { by: 'lead', reason: 'Merged without it' } },
     repeated: false
   })
+  await client.call('game.historyRecord', {
+    worktreeId,
+    record: {
+      ticket: 'ORCA-1487',
+      repo: null,
+      branch: null,
+      agent: 'claude',
+      account: null,
+      launchedAt: null,
+      endedAt: new Date(Date.now() + 1000).toISOString(),
+      outcome: 'merged',
+      pr: '#41 merged',
+      lastReport: null
+    }
+  })
+
   expect(await openIds()).toEqual([kept])
   expect(
     (await client.call<OrchestratorGameState>('game.state', { worktreeId })).result
       .openOwnerQuestions
   ).toBe(1)
   const refused = await client
-    .call('game.ownerAnswer', { worktreeId, id: dropped, text: 'Yes' })
+    .call('game.ownerAnswer', { worktreeId, id: freed, text: 'Yes' })
     .then(() => null)
     .catch((error: unknown) => error)
-  expect((refused as RuntimeClientError).message).toContain('withdrawn by the lead')
+  expect((refused as RuntimeClientError).message).toContain(
+    'the member of each ticket it names was freed'
+  )
   // Why both flags: an older Panel asks only for `all` and reads any unanswered question as open.
   const panel = await client.call<{ questions: GameOwnerQuestion[] }>('game.ownerQuestions', {
     worktreeId,
@@ -120,6 +139,7 @@ test('a question withdrawn by the lead leaves the list and refuses an answer', a
   })
   expect(audit.result.questions.map((one) => [one.id, one.withdrawn?.by ?? null])).toEqual([
     [dropped, 'lead'],
+    [freed, 'freed'],
     [kept, null]
   ])
 })
