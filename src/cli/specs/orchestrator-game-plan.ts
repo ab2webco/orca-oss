@@ -32,5 +32,19 @@ export const ORCHESTRATOR_GAME_PLAN_COMMAND_SPECS: CommandSpec[] = [
       'A decision marked "not applied" was made while another router or a person\'s /model was in charge.'
     ],
     examples: ['orca game steward-log ORCA-12', 'orca game steward-log ORCA-12 --json']
+  },
+  {
+    path: ['game', 'steward-report'],
+    summary:
+      "Print the member's own tokens per phase for a ticket and what the steward saved against its launch model, estimated",
+    usage: 'orca game steward-report <ticket> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'ticket'],
+    positionalArgs: ['ticket'],
+    notes: [
+      "Each steward decision carries the member's main-loop usage since the one before: input, output, cache read and cache write, by phase and served model.",
+      "The baseline is the model the session started on, priced from the same table as the steward's switch costs; every figure is an estimate.",
+      'A subscription login shows the share of plan usage saved, not dollars.'
+    ],
+    examples: ['orca game steward-report ORCA-12', 'orca game steward-report ORCA-12 --json']
   }
 ]

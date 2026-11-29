@@ -21,6 +21,7 @@ import {
   type StewardPlanPhase,
   type StewardTrack
 } from './steward-rules'
+import type { StewardUsageRow } from './steward-usage'
 
 // The steward's state for one member session (ORCA-1242) and the log it keeps of its decisions.
 
@@ -53,6 +54,8 @@ export type Runtime = {
   /** The session's model as the engine resolves it, read once per turn. */
   sessionModel: string
   phaseRun: { phase: StewardPhase | null; from: number }
+  /** The member's usage since the last decision, which carries it to Orca (ORCA-1387). */
+  usage: StewardUsageRow[]
 }
 
 export type StandDownWhy = 'router' | 'opusplan' | 'fallback' | 'override'
@@ -82,7 +85,8 @@ export const runtime: Runtime = {
   isOpusplan: false,
   isOpusplanFlag: false,
   sessionModel: '',
-  phaseRun: { phase: null, from: 0 }
+  phaseRun: { phase: null, from: 0 },
+  usage: []
 }
 
 export async function isMember($: EngineInterface): Promise<boolean> {
@@ -117,8 +121,14 @@ export async function saveRecord($: EngineInterface): Promise<void> {
 }
 
 export async function note($: EngineInterface, entry: Omit<StewardDecision, 'at'>): Promise<void> {
+  const [rows, baseline] = [runtime.usage, runtime.base?.model]
+  runtime.usage = []
+  const usage =
+    rows.length > 0 && baseline !== undefined
+      ? { usage: { login: runtime.env.login, baseline, rows } }
+      : {}
   const at = await $.clock.now()
-  runtime.decisions = stewardLogWith(runtime.decisions, { at, ...entry })
+  runtime.decisions = stewardLogWith(runtime.decisions, { at, ...entry, ...usage })
   await saveRecord($)
 }
 

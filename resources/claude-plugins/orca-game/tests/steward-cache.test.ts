@@ -327,6 +327,47 @@ describe('the steward and the prompt cache (ORCA-1350)', () => {
     })
   })
 
+  test("the next decision carries the member's own usage of the phase it left (ORCA-1387)", async ($, on) => {
+    const seen: Seen[] = []
+    const world: World = { memory: {}, usage: usageOf(120_000) }
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    await $.tool.call({
+      tool: 'Edit',
+      file_path: '/w/src/a.ts',
+      old_string: 'a',
+      new_string: 'b'
+    } as never)
+    await clock.settle()
+    for (const index of [1, 2, 3]) {
+      await step($, index)
+    }
+    await push($)
+    await clock.settle()
+    const usage = Reflect.get(decisionsOf(world).at(-1) as object, 'usage') as {
+      login: string
+      baseline: string
+      rows: Record<string, unknown>[]
+    }
+    expect(usage).toMatchObject({ login: 'subscription', baseline: 'claude-opus-5-5' })
+    expect(usage.rows).toHaveLength(1)
+    expect(usage.rows[0]).toMatchObject({
+      phase: 'implement',
+      model: 'claude-opus-5-5',
+      input: 6,
+      output: 1_500,
+      cacheRead: 357_000,
+      cacheWrite: 2_994
+    })
+    // 3 × (2 × 4 + 119k × 0.2 + 998 × 8 + 500 × 20) / 1M at Opus 5.5, which is also the launch model.
+    expect(Math.abs(Number(usage.rows[0].usd) - 0.125376) < 1e-9).toBe(true)
+    expect(Math.abs(Number(usage.rows[0].baselineUsd) - 0.125376) < 1e-9).toBe(true)
+    const counted = decisionsOf(world).flatMap(
+      (one) => (Reflect.get(one, 'usage') as typeof usage | undefined)?.rows ?? []
+    )
+    expect(counted.reduce((sum, one) => sum + Number(one.output), 0)).toBe(2_000)
+  })
+
   test("stands down when the model setting is opusplan, in execution's Sonnet steps too", async ($, on) => {
     const seen: Seen[] = []
     const sonnet = { model: 'claude-sonnet-5-5', effort: 'medium' }
