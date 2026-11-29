@@ -7,6 +7,8 @@ import { RpcDispatcher } from '../dispatcher'
 import type { RpcRequest } from '../core'
 import { ORCHESTRATION_METHODS } from './orchestration'
 import { ORCHESTRATOR_GAME_BOARD_METHODS } from './orchestrator-game-board'
+import { ORCHESTRATOR_GAME_LAUNCH_CANCEL_METHODS } from './orchestrator-game-launch-cancel'
+import type { GameMemberSession } from '../../../../shared/orchestrator-game-member-sessions'
 import type { GameStop } from '../../../../shared/orchestrator-game-stop-state'
 
 type SetupState = 'running' | 'not_configured' | 'skipped' | 'spawn_failed'
@@ -77,7 +79,11 @@ describe('orchestration worker setup queue (ORCA-746)', () => {
       id: 'repo::parent',
       repoId: 'repo'
     } as never)
-    vi.spyOn(runtime, 'showRepo').mockResolvedValue({ id: 'repo', kind: 'git' } as never)
+    vi.spyOn(runtime, 'showRepo').mockResolvedValue({
+      id: 'repo',
+      kind: 'git',
+      displayName: 'acme'
+    } as never)
     vi.spyOn(runtime, 'createManagedWorktree').mockImplementation(async () => {
       created += 1
       return {
@@ -175,7 +181,7 @@ describe('orchestration worker setup queue (ORCA-746)', () => {
     expect(started[2].result).toMatchObject({
       runId,
       taskId: started[2].task.id,
-      setupQueue: { position: 2, waitingOn: 'A' }
+      setupQueue: { position: 2, waitingOn: 'the setup slot, held by acme · A' }
     })
     expect(started[1].result).not.toHaveProperty('dispatchId')
     // Why: no dispatch while queued, so a restart leaves a ready task the lead can relaunch.
@@ -268,11 +274,17 @@ describe('orchestration worker setup queue (ORCA-746)', () => {
 
     expect(queued).toMatchObject({
       ok: true,
-      result: { state: 'queued', setupQueue: { position: 1, waitingOn: 'A' } }
+      result: {
+        state: 'queued',
+        setupQueue: { position: 1, waitingOn: 'the setup slot, held by acme · A' }
+      }
     })
     expect(retried).toMatchObject({
       ok: true,
-      result: { state: 'queued', setupQueue: { position: 1, waitingOn: 'A' } }
+      result: {
+        state: 'queued',
+        setupQueue: { position: 1, waitingOn: 'the setup slot, held by acme · A' }
+      }
     })
     expect(runtime.getWorkerSetupAdmission().queued()).toHaveLength(1)
   })
@@ -316,5 +328,113 @@ describe('orchestration worker setup queue (ORCA-746)', () => {
     expect(stopCallers).not.toContainEqual(
       expect.objectContaining({ terminalHandle: 'term_coord' })
     )
+  })
+
+  describe('a queued launch can be taken out of the queue (ORCA-1480, ORCA-1079)', () => {
+    type Store = {
+      read: (key: string) => Promise<{ ok: true; members: GameMemberSession[] }>
+      remove: (key: string, tickets: readonly string[]) => Promise<GameMemberSession[]>
+    }
+    let saved: GameMemberSession[]
+    let removed: string[][]
+
+    const memberOf = (ticket: string, taskId: string): GameMemberSession => ({
+      ticket,
+      name: null,
+      runId,
+      taskId,
+      dispatchId: null,
+      worktreeId: null,
+      branch: null,
+      agent: 'codex',
+      accountId: null,
+      account: null,
+      sessionId: null,
+      lastState: 'queued',
+      launchedAt: '2026-11-29T10:00:00.000Z',
+      updatedAt: '2026-11-29T10:00:00.000Z'
+    })
+
+    // Why the casts: the project and the saved members file need a real repo and userData.
+    beforeEach(() => {
+      saved = []
+      removed = []
+      const internals = runtime as unknown as {
+        gameBoardProjectOf: () => Promise<{ key: string; isMember: boolean }>
+        gameMemberSessions: Store
+      }
+      vi.spyOn(internals, 'gameBoardProjectOf').mockResolvedValue({
+        key: 'repo:repo',
+        isMember: false
+      })
+      vi.spyOn(internals.gameMemberSessions, 'read').mockImplementation(async () => ({
+        ok: true,
+        members: saved
+      }))
+      vi.spyOn(internals.gameMemberSessions, 'remove').mockImplementation(async (_, tickets) => {
+        removed.push([...tickets])
+        saved = saved.filter((one) => !tickets.includes(one.ticket))
+        return saved
+      })
+    })
+
+    const cancel = (key: string) =>
+      new RpcDispatcher({ runtime, methods: ORCHESTRATOR_GAME_LAUNCH_CANCEL_METHODS }).dispatch({
+        id: `cancel_${key}`,
+        authToken: 'test',
+        method: 'game.launchCancel',
+        params: { terminalHandle: 'term_coord', key }
+      })
+
+    it('game.launchCancel withdraws it: the freed slot never starts it, and its task ends', async () => {
+      const first = await startWorker('a')
+      const queued = await startWorker('b')
+      saved = [memberOf('ORCA-1', first.task.id), memberOf('ORCA-2', queued.task.id)]
+
+      await expect(cancel('orca-2')).resolves.toMatchObject({
+        ok: true,
+        result: {
+          ticket: 'ORCA-2',
+          taskId: queued.task.id,
+          waitedOn: 'the setup slot, held by acme · A'
+        }
+      })
+      expect(runtime.getWorkerSetupAdmission().queued()).toEqual([])
+      expect(removed).toEqual([['ORCA-2']])
+
+      finishSetup('term_setup1')
+      await settle()
+      await settle()
+      expect(created).toBe(1)
+      expect(db.getDispatchContext(queued.task.id)).toBeUndefined()
+      expect(db.getTask(queued.task.id)?.status).toBe('failed')
+    })
+
+    it('refuses a launch already past the queue, which only a stop ends', async () => {
+      const first = await startWorker('a')
+      saved = [memberOf('ORCA-1', first.task.id)]
+
+      await expect(cancel('ORCA-1')).resolves.toMatchObject({
+        ok: false,
+        error: { message: expect.stringContaining('its launch already started') }
+      })
+      expect(removed).toEqual([])
+    })
+
+    it('resume-members --discard withdraws a queued start of that ticket', async () => {
+      const first = await startWorker('a')
+      const queued = await startWorker('b')
+      saved = [memberOf('ORCA-1', first.task.id), memberOf('ORCA-2', queued.task.id)]
+
+      await expect(
+        runtime.discardGameMembers({ terminalHandle: 'term_coord', tickets: ['ORCA-2'] })
+      ).resolves.toEqual({ discarded: ['ORCA-2'], setAside: null, withdrawn: ['ORCA-2'] })
+
+      finishSetup('term_setup1')
+      await settle()
+      await settle()
+      expect(created).toBe(1)
+      expect(db.getDispatchContext(queued.task.id)).toBeUndefined()
+    })
   })
 })

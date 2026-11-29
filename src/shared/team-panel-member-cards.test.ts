@@ -399,6 +399,9 @@ describe('teamCardsOf', () => {
       status: 'risk',
       since: 7
     })
+    expect(cards?.members[0]).not.toHaveProperty('queue')
+    // Why: the queued card names what holds it, as game fleet does (ORCA-1480).
+    expect(cards?.members[1]?.queue).toEqual({ position: 1, waitingOn: 'ORCA-4' })
   })
 
   it('orders members needs-you first, then by status, keeping the host order otherwise', () => {

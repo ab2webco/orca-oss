@@ -2,7 +2,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { OrchestrationError } from '../../orchestration/orchestration-error'
 import { LOCAL_SETUP_HOST } from '../../orchestration/worker-setup-admission'
 import type { FederationAttachStartInput } from './orchestration-federation-start-schema'
-import type { WorkerSetupSlot } from './orchestration-worker-setup-queue'
+import { setupHolderLabelOf, type WorkerSetupSlot } from './orchestration-worker-setup-queue'
 
 /**
  * Claims this host's setup slot for a remote game member, or refuses by name.
@@ -24,7 +24,7 @@ export async function claimFederatedSetupSlot(args: {
   const claim = await runtime.getWorkerSetupAdmission().claimIfFree({
     host,
     taskId: params.taskId,
-    label: params.displayName ?? params.name ?? params.taskId
+    label: setupHolderLabelOf(repo.displayName, params.displayName ?? params.name ?? params.taskId)
   })
   if (!claim.admitted) {
     throw new OrchestrationError(

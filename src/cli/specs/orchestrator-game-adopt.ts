@@ -1,7 +1,7 @@
 import type { CommandSpec } from '../args'
 import { GLOBAL_FLAGS } from '../args'
 
-/** The lead choosing which agents are in its fleet: adopt one, drop one without killing it (ORCA-943), or remove one (ORCA-1476). */
+/** The lead choosing which agents are in its fleet: adopt one, drop one without killing it (ORCA-943), or remove one (ORCA-1476), or cancel a queued launch (ORCA-1480). */
 export const ORCHESTRATOR_GAME_ADOPT_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['game', 'adopt'],
@@ -44,5 +44,21 @@ export const ORCHESTRATOR_GAME_ADOPT_COMMAND_SPECS: CommandSpec[] = [
       'Then Orca forgets it, also when its host no longer has its terminal or worktree or does not answer; a host that did not answer is named, since its agent may still run there.'
     ],
     examples: ['orca game remove ctx_1a2b3c4d5e6f', 'orca game remove Ginebra --json']
+  },
+  {
+    path: ['game', 'cancel-launch'],
+    summary: 'Take a queued member launch out of the setup queue so it never starts',
+    usage: 'orca game cancel-launch <ticket|task-id> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'launch'],
+    positionalArgs: ['launch'],
+    notes: [
+      "For a launch `game fleet` lists under 'Queued behind a setup': it waits for this host's one setup slot, held by another project's or member's setup, by low memory, or by the project's STOP.",
+      'Its task ends and its saved record is forgotten, so neither a freed slot nor `resume-members` starts it. A launch that already started is refused: stop it with `orca game remove`.',
+      '`resume-members <ticket> --discard` also withdraws a queued start of that ticket.'
+    ],
+    examples: [
+      'orca game cancel-launch ORCA-1480',
+      'orca game cancel-launch task_1a2b3c4d5e6f --json'
+    ]
   }
 ]

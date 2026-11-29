@@ -1,5 +1,5 @@
 ---
-sourceHash: d18127fbd8ba6562
+sourceHash: 3ecf5744aa9f61ef
 ---
 
 # El juego orquestador de Agent Teams
@@ -1319,6 +1319,16 @@ piden a `orchestration.workerStart` que ponga el inicio en cola con `setupAdmiss
   inicio que ocupa el hueco no es ninguno de los dos. Conservan su ticket y su hueco: `game launch`
   rechaza el ticket, `game wave` lo salta (`queued`) y `game fleet` los lista en
   `Queued behind a setup`.
+- **Por qué espera.** `<what>` nombra lo que lo retiene: `the setup slot, held by <project> ·
+  <member>` (el hueco lo comparten todos los proyectos del host), `memory pressure: <free> free, a
+  setup needs <room>` (o el nivel de macOS), o `the project's STOP`. La tarjeta en cola del panel
+  Team muestra lo mismo como `En cola #<n> · esperando a <what>`.
+- **Cancelar.** `orca game cancel-launch <ticket|task-id>` saca de la cola un lanzamiento en cola: su
+  tarea termina y su registro guardado se olvida, así que ni un hueco libre ni `resume-members` lo
+  inician. Un lanzamiento que ya pasó la cola se rechaza; deténlo con `game remove`. El Cancelar
+  lanzamiento de la tarjeta en cola pregunta antes y luego envía ese comando al líder.
+  `game resume-members <ticket> --discard` también retira un inicio en cola de ese ticket
+  (ORCA-1079, ORCA-1480).
 - **Tras un reinicio** la cola desaparece, la tarea sigue lista y el miembro aparece en pausa;
   `game resume-members` lo vuelve a lanzar a la cola.
 - **Versiones mezcladas.** El runtime anuncia `orchestration.worker-setup-queue.v1`; contra un host

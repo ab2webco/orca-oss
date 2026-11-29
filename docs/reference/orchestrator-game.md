@@ -1239,6 +1239,15 @@ start with `setupAdmission: 'queue'`
 - **In the game state.** Queued members are `queuedMembers`, never `pausedMembers`; a start that
   holds the slot is neither. They keep their ticket and slot: `game launch` refuses the ticket,
   `game wave` skips it (`queued`), and `game fleet` lists them under `Queued behind a setup`.
+- **Why it waits.** `<what>` names the hold: `the setup slot, held by <project> · <member>` (the
+  slot is shared by every project on the host), `memory pressure: <free> free, a setup needs
+  <room>` (or the macOS level), or `the project's STOP`. The Team panel's queued card shows the same
+  as `Queued #<n> · waiting on <what>`.
+- **Cancel.** `orca game cancel-launch <ticket|task-id>` takes a queued launch out of the queue: its
+  task ends and its saved record is forgotten, so neither a freed slot nor `resume-members` starts
+  it. A launch past the queue is refused; stop it with `game remove`. The queued card's Cancel launch
+  asks first, then sends the lead that command. `game resume-members <ticket> --discard` also
+  withdraws a queued start of that ticket (ORCA-1079, ORCA-1480).
 - **After a restart** the queue is gone, the task is still ready, and the member shows as paused;
   `game resume-members` relaunches it into the queue.
 - **Mixed versions.** The runtime advertises `orchestration.worker-setup-queue.v1`; against a host

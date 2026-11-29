@@ -147,6 +147,8 @@ export type TeamMemberCard = TeamAgentFacts & {
   found: boolean
   /** Runs in the lead's folder, which has no git for a worktree of its own (ORCA-1135). */
   inFolder?: true
+  /** A queued launch's place in its host's setup queue and what holds it there (ORCA-1480). */
+  queue?: { position: number; waitingOn: string }
 }
 
 /** A question the Inbox holds (its ticket's, or one asked in its pane), or a permission prompt only its terminal can answer. */

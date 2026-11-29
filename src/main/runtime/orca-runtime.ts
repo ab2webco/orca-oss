@@ -847,6 +847,11 @@ import {
 } from './orchestrator-game-lesson-store'
 import { EngramLessonMirror, engramRequestOf } from './orchestrator-game-lesson-engram'
 import { GameMemberSessionStore } from './orchestrator-game-member-session-store'
+import {
+  cancelQueuedGameLaunch,
+  withdrawQueuedGameStarts,
+  type GameLaunchCancel
+} from './orchestrator-game-launch-cancel'
 import { GameDroppedAgentStore } from './orchestrator-game-dropped-agent-store'
 import {
   splitDroppedGameAgents,
@@ -32311,15 +32316,56 @@ export class OrcaRuntimeService {
     worktreeId?: string
     terminalHandle?: string
     tickets: string[] | 'all'
-  }): Promise<{ discarded: string[]; setAside: string | null }> {
+  }): Promise<{ discarded: string[]; setAside: string | null; withdrawn?: string[] }> {
     const project = await this.gameBoardProjectOf(args)
     if (project.isMember) {
       throw new Error('Only the lead discards its members.')
     }
     try {
-      return await this.gameMemberResume.discard(project.key, args.tickets)
+      // Why first: a queued start runs once the slot frees, discarded or not (ORCA-1079).
+      const saved = await this.gameMemberSessions.read(project.key)
+      const named =
+        args.tickets === 'all' ? null : new Set(args.tickets.map((one) => one.toUpperCase()))
+      const withdrawn = withdrawQueuedGameStarts(
+        this.queuedLaunchCancelDeps(),
+        saved.ok ? saved.members.filter((one) => !named || named.has(one.ticket)) : []
+      )
+      const result = await this.gameMemberResume.discard(project.key, args.tickets)
+      return withdrawn.length > 0 ? { ...result, withdrawn } : result
     } finally {
       this.gameFleetChange.changed()
+    }
+  }
+
+  /** `orca game cancel-launch`: one queued launch leaves the setup queue and its task ends (ORCA-1480). */
+  async cancelGameLaunch(args: {
+    worktreeId?: string
+    terminalHandle?: string
+    key: string
+  }): Promise<GameLaunchCancel> {
+    const project = await this.gameBoardProjectOf(args)
+    if (project.isMember) {
+      throw new Error('Only the lead cancels a launch.')
+    }
+    try {
+      return await cancelQueuedGameLaunch(
+        { store: this.gameMemberSessions, ...this.queuedLaunchCancelDeps() },
+        project.key,
+        args.key
+      )
+    } finally {
+      this.gameFleetChange.changed()
+    }
+  }
+
+  private queuedLaunchCancelDeps(): {
+    admission: WorkerSetupAdmission
+    settleTask: (taskId: string, reason: string) => void
+  } {
+    return {
+      admission: this.getWorkerSetupAdmission(),
+      settleTask: (taskId, reason) =>
+        this.getOrchestrationDbIfAvailable()?.updateTaskStatus(taskId, 'failed', reason)
     }
   }
 

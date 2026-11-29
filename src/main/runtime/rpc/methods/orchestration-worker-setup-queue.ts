@@ -11,6 +11,9 @@ export type WorkerSetupQueued = { position: number; waitingOn: string }
 // Why a fixed line: the launch, the fleet and the lead's queued alert print it after "waiting on".
 export const GAME_STOP_HOLD = "the project's STOP"
 
+export const setupHolderLabelOf = (project: string, label: string): string =>
+  `${project} · ${label}`
+
 const slotOf = (release: () => void): WorkerSetupSlot => ({ release, watching: false })
 
 export async function admitWorkerSetup(args: {
@@ -30,7 +33,8 @@ export async function admitWorkerSetup(args: {
   const admission = await args.runtime.getWorkerSetupAdmission().admit({
     host,
     taskId: args.taskId,
-    label: args.label,
+    // Why the project: the slot is shared by every project on the host (ORCA-1480).
+    label: setupHolderLabelOf(repo.displayName, args.label),
     // Why by worktree, not the lead's pane: the start may wait past that pane's life.
     heldBy: async () => {
       const { stopped } = await board.stopState({ worktreeId: args.leadWorktreeId })
