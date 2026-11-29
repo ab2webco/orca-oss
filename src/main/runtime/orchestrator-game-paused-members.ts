@@ -35,6 +35,8 @@ type Deps = {
   releasedDispatch?: (dispatchId: string) => boolean
   /** True only when its repo answered without it; an unreachable host is not gone. */
   worktreeGone?: (worktreeId: string) => Promise<boolean>
+  /** Whether nothing will run the task again by itself: gone, completed, or its newest dispatch ended. */
+  taskEnded?: (taskId: string) => boolean
 }
 
 const REMOTE_PANE = 'remote:'
@@ -116,7 +118,8 @@ export class GamePausedMembers {
       (one) =>
         !tickets.has(one.ticket) &&
         ((one.worktreeId !== null && gone.has(one.worktreeId)) ||
-          (one.dispatchId !== null && this.deps.releasedDispatch?.(one.dispatchId) === true))
+          (one.dispatchId !== null && this.deps.releasedDispatch?.(one.dispatchId) === true) ||
+          this.endedWithoutWorktree(one, starting))
     )
     let members = read.members
     if (dropped.length > 0) {
@@ -164,6 +167,16 @@ export class GamePausedMembers {
   /** Frees the members saved for a worktree Orca just removed; returns their tickets. */
   async forgetWorktree(projectKey: string, worktreeId: string): Promise<string[]> {
     return this.deps.store.removeWhere(projectKey, (one) => one.worktreeId === worktreeId)
+  }
+
+  // Why: with no worktree and no dispatch left to run it, no other check ever frees it (ORCA-1483).
+  private endedWithoutWorktree(member: GameMemberSession, starting: ReadonlySet<string>): boolean {
+    return (
+      member.worktreeId === null &&
+      !member.adoptedPaneKey &&
+      !starting.has(member.taskId) &&
+      this.deps.taskEnded?.(member.taskId) === true
+    )
   }
 
   private async goneWorktreesOf(members: readonly GameMemberSession[]): Promise<Set<string>> {

@@ -146,6 +146,82 @@ describe('game sweep --close on a remote member', () => {
     ])
   })
 
+  // Why (ORCA-1483): with its pane closed on the host, sweep --close wrote its history and released nothing.
+  it('releases a remote member with no terminal by its dispatch, then records it', async () => {
+    const agents = [
+      LEAD,
+      member({
+        paneKey: 'remote:ctx_1177',
+        displayName: 'Daisy · ORCA-1177',
+        state: 'done',
+        review: merged,
+        terminalHandle: undefined,
+        remote: { host: 'koombea', stateKnown: true, ticketDone: true }
+      })
+    ]
+    const { client, calls } = fakeClient(stateWith({ agents }), {
+      'orchestration.workerList': {
+        workers: [
+          {
+            dispatchId: 'ctx_1177',
+            agentTerminalHandle: null,
+            workerState: 'succeeded',
+            terminalState: 'retained'
+          }
+        ],
+        counts: {}
+      },
+      'orchestration.workerRelease': {
+        dispatchId: 'ctx_1177',
+        state: 'released',
+        processAction: 'none'
+      }
+    })
+
+    await run('game sweep', client, [['close', true]])
+
+    expect(freeing(calls.slice(1))).toEqual([
+      ['orchestration.workerList', {}],
+      ['orchestration.workerRelease', { dispatch: 'ctx_1177' }]
+    ])
+    expect(calls.map(([method]) => method)).toContain('game.historyRecord')
+    expect(JSON.parse(output.join('')).result.finished[0].closed).toEqual({
+      via: 'release',
+      dispatchId: 'ctx_1177',
+      state: 'released'
+    })
+  })
+
+  it('writes no history for a remote member with no terminal whose release was kept', async () => {
+    const agents = [
+      LEAD,
+      member({
+        paneKey: 'remote:ctx_1177',
+        displayName: 'Daisy · ORCA-1177',
+        state: 'done',
+        review: merged,
+        terminalHandle: undefined,
+        remote: { host: 'koombea', stateKnown: true, ticketDone: true }
+      })
+    ]
+    const { client, calls } = fakeClient(stateWith({ agents }), {
+      'orchestration.workerList': { workers: [], counts: {} },
+      'orchestration.workerRelease': {
+        dispatchId: 'ctx_1177',
+        state: 'retained',
+        reason: 'not_settled'
+      }
+    })
+
+    await run('game sweep', client, [['close', true]])
+
+    expect(calls.map(([method]) => method)).not.toContain('game.historyRecord')
+    expect(freeing(calls.slice(1))).toEqual([
+      ['orchestration.workerList', {}],
+      ['orchestration.workerRelease', { dispatch: 'ctx_1177' }]
+    ])
+  })
+
   it('names the other dispatches of its worktree that the release freed', () => {
     const entry = {
       row: { ticket: 'ORCA-1011', name: 'Daisy · ORCA-1011', host: 'm1' },

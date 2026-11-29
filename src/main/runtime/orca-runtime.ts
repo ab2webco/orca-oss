@@ -880,6 +880,7 @@ import { collectHostMemory } from '../memory/host-memory'
 import { GamePairedHostReader } from './orchestrator-game-paired-hosts'
 import { defaultGameMemberCapOf, type GameHostProfile } from '../../shared/orchestrator-game-lead'
 import { isGameMemberWorktreeGone } from './game-member-worktree-presence'
+import { isGameMemberTaskEnded } from './orchestrator-game-member-task-ended'
 import { freedMembersToNest } from './game-freed-member-lineage'
 import { gamePausedCauseOf } from './orchestrator-game-paused-cause'
 import {
@@ -4122,9 +4123,10 @@ export class OrcaRuntimeService {
       isGameMemberWorktreeGone(worktreeId, {
         reposWithId: (repoId) => (this.store?.getRepos() ?? []).filter((one) => one.id === repoId),
         scan: (repo) => this.listRepoWorktreesForResolution(repo),
-        pathExists
+        folderMissing: (repo, folder) => isRuntimeWorktreePathMissing(repo, folder)
       }),
-    releasedDispatch: (dispatchId) => this.isGameWorkerReleased(dispatchId)
+    releasedDispatch: (dispatchId) => this.isGameWorkerReleased(dispatchId),
+    taskEnded: (taskId) => isGameMemberTaskEnded(this.getOrchestrationDbIfAvailable(), taskId)
   })
   private readonly gameMemberNames = new GameMemberNameReservations()
   private readonly workerSetupAdmission = new WorkerSetupAdmission({

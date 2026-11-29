@@ -157,7 +157,11 @@ export const ORCHESTRATOR_GAME_FLEET_HANDLERS: Record<string, CommandHandler> = 
     await postGameEvents(client, observedGameEventsOf(response.result.agents))
     const entries = gameSweepOf(response.result)
     const sweep: GameSweepResult = { closed: close, finished: entries }
-    if (close && entries.some((entry) => entry.row.terminalHandle || entry.foundOnHost)) {
+    // Why a remote member counts: with no terminal it is still released by its dispatch (ORCA-1483).
+    if (
+      close &&
+      entries.some((entry) => entry.row.terminalHandle || entry.foundOnHost || entry.row.host)
+    ) {
       const { result } = await client.call<{ workers: SweepWorkerRow[] }>(
         'orchestration.workerList',
         {}

@@ -56,9 +56,6 @@ export async function closeFinished(
     return await closeLeftoverOnHost(entry.foundOnHost)
   }
   const handle = entry.row.terminalHandle
-  if (!handle) {
-    return null
-  }
   try {
     if (dispatch) {
       const { result } = await client.call<{
@@ -87,6 +84,10 @@ export async function closeFinished(
             }
           : {})
       }
+    }
+    // Why after the release: a remote member whose pane closed has no terminal, yet its row stays until released (ORCA-1483).
+    if (!handle) {
+      return null
     }
     await client.call('terminal.close', { terminal: handle })
     return { via: 'close', terminal: handle }
