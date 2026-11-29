@@ -1,5 +1,5 @@
 ---
-sourceHash: 64a7452e3862d6d4
+sourceHash: be9423370bc11ce1
 ---
 
 # El juego orquestador de Agent Teams
@@ -1719,11 +1719,13 @@ dispatch, o se reinicia la app. `game inbox` lo lee por participante en lugar de
   `game owner-question <id>`; en un host emparejado el host del líder la comparte bajo el ticket de
   ese miembro, así un host de miembro anterior también la guarda. A un miembro cuyo ticket no nombra
   se le rechaza, y la respuesta llega al líder una sola vez, con todos los tickets.
-- Una pregunta deja de esperar sin respuesta cuando el líder la retira con
-  `game withdraw-owner <id> [--reason]` (ORCA-1486). El registro guarda un `withdrawn` opcional
-  (`by`, la hora y el motivo): sale del Inbox, de la notificación del teléfono y de
-  `openOwnerQuestions`, una respuesta a ella se rechaza, y a un miembro que la lee con
-  `game owner-question` se le dice que no tendrá respuesta. `game.ownerQuestions` lista las retiradas sólo
+- Una pregunta deja de esperar sin respuesta de dos maneras (ORCA-1486): el líder la retira con
+  `game withdraw-owner <id> [--reason]`, o el host la cierra cuando el miembro de cada ticket que
+  nombra fue liberado después de preguntarla (`game stop` y sweep escriben el historial de ese
+  miembro). El registro guarda un `withdrawn` opcional (`by: lead | freed`, la hora y el motivo): sale
+  del Inbox, de la notificación del teléfono y de `openOwnerQuestions`, una respuesta a ella se
+  rechaza, y a un miembro que la lee con `game owner-question` se le dice que no tendrá respuesta. Una
+  pregunta sin ticket espera una respuesta o un retiro. `game.ownerQuestions` lista las retiradas sólo
   cuando quien llama también envía `withdrawn: true` (`game owner-questions --all` lo hace), porque
   un Panel o CLI anterior lee toda pregunta sin respuesta como abierta; un host de miembro anterior lee
   una pregunta retirada compartida como aún sin respuesta, lo que igual le dice que no actúe.

@@ -1,5 +1,5 @@
 ---
-sourceHash: 3b1f1bbb0a04faeb
+sourceHash: 3c314e567f77c695
 ---
 
 # CLI
@@ -59,7 +59,7 @@ lectura. [Agent Teams](../agents/agent-teams.md) explica el líder y sus miembro
 - `orca game sweep [--close]`: lista los miembros terminados y lo que cada uno deja pendiente. `--close` los registra en el historial y libera sus pestañas.
 - `orca game history`: los miembros liberados del proyecto: ticket, resultado, PR, personaje, agente, cuenta y host. Filtra con `--ticket`, `--character` o `--since`.
 - `orca game resume-members`: recupera los miembros que un reinicio dejó en pausa, o los libera con `--discard`.
-- `orca game owner-questions`: lo que el líder te preguntó y sigue esperando respuesta. Responde con `orca game answer-owner`. Una pregunta sale de la lista cuando el líder la retira (`orca game withdraw-owner`).
+- `orca game owner-questions`: lo que el líder te preguntó y sigue esperando respuesta. Responde con `orca game answer-owner`. Una pregunta sale de la lista cuando el líder la retira (`orca game withdraw-owner`) o cuando el miembro de cada ticket que nombra fue liberado.
 - `orca game owner-question <id>`: una pregunta y tu respuesta, con cuándo y desde dónde la diste. Un miembro lo usa para comprobar una respuesta que su líder le transmite en lugar de volver a preguntarte.
 - `orca game metrics`: tickets terminados, lead time y miembros liberados por resultado.
 - `orca game stop <ticket>|--all [--hold]`: detiene miembros y los registra en el historial. `--all --hold` además pone un STOP que rechaza nuevos lanzamientos hasta `orca game resume`.

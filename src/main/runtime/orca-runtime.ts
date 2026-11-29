@@ -32197,6 +32197,8 @@ export class OrcaRuntimeService {
     // Why: a member freed by sweep or stop is done, so a restart must not offer to resume it.
     if (args.record.ticket) {
       await this.gamePausedMembers.forget(key, [args.record.ticket]).catch(() => undefined)
+      // Why never throw: an owner question that cannot be closed must not cost the member its history.
+      await this.gameBoard.closer.closeFreed(key, records).catch(() => undefined)
     }
     this.gameFleetChange.changed()
     return { recorded: true, count: records.length }

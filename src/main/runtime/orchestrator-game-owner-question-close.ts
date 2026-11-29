@@ -2,7 +2,9 @@ import type { GameBoardCaller, GameBoardProject } from './orchestrator-game-boar
 import type { GameHistoryStore } from './orchestrator-game-history-store'
 import type { GameOwnerQuestion } from '../../shared/orchestrator-game-owner-questions'
 import {
+  closeGameOwnerQuestionsOfFreed,
   withdrawGameOwnerQuestion,
+  type GameFreedTicket,
   type GameOwnerWithdrawResult
 } from '../../shared/orchestrator-game-owner-question-withdrawal'
 
@@ -14,7 +16,7 @@ type CloserDeps = {
   now?: () => Date
 }
 
-/** Ends an owner question that no answer will settle: the lead withdraws it (ORCA-1486). */
+/** Ends an owner question that no answer will settle: withdrawn by the lead, or its members freed (ORCA-1486). */
 export class GameOwnerQuestionCloser {
   constructor(private readonly deps: () => CloserDeps) {}
 
@@ -55,6 +57,21 @@ export class GameOwnerQuestionCloser {
         this.announce(project.key, [result.question])
         return { question: result.question, repeated: false }
     }
+  }
+
+  /** Called once a freed member is in the project's history; returns the questions it closed. */
+  async closeFreed(
+    projectKey: string,
+    freed: readonly GameFreedTicket[]
+  ): Promise<GameOwnerQuestion[]> {
+    const deps = this.deps()
+    const at = (deps.now?.() ?? new Date()).toISOString()
+    const closed = await deps.store.changeOwnerQuestions(projectKey, (list) => {
+      const outcome = closeGameOwnerQuestionsOfFreed(list, freed, at)
+      return { list: outcome.list, result: outcome.closed }
+    })
+    this.announce(projectKey, closed)
+    return closed
   }
 
   /** Refreshes an open Inbox and pushes or dismisses each question's phone notification. */

@@ -6,6 +6,7 @@ import {
   type GameOwnerQuestion
 } from './orchestrator-game-owner-questions'
 import {
+  closeGameOwnerQuestionsOfFreed,
   listedGameOwnerQuestions,
   withdrawGameOwnerQuestion
 } from './orchestrator-game-owner-question-withdrawal'
@@ -57,6 +58,21 @@ describe('owner question withdrawal (ORCA-1486)', () => {
     const next = addGameOwnerQuestion(full, asked('oq_new'))
     expect(next).toHaveLength(GAME_OWNER_QUESTIONS_MAX)
     expect(next.map((one) => (one as GameOwnerQuestion).id)).not.toContain('oq_old')
+  })
+
+  it('closes a question once the member of every ticket it names is freed after it was asked', () => {
+    const list = [asked('oq_one'), asked('oq_both', ['ORCA-1', 'ORCA-2']), asked('oq_none', [])]
+    const before = { ticket: 'ORCA-1', endedAt: '2026-11-28T09:00:00.000Z' }
+    const after = (ticket: string) => ({ ticket, endedAt: '2026-11-28T12:00:00.000Z' })
+    const at = '2026-11-28T12:00:01.000Z'
+
+    expect(closeGameOwnerQuestionsOfFreed(list, [before], at)).toEqual({ list: null, closed: [] })
+    const one = closeGameOwnerQuestionsOfFreed(list, [before, after('orca-1')], at)
+    expect(one.closed.map((q) => q.id)).toEqual(['oq_one'])
+    expect(one.closed[0]?.withdrawn).toEqual({ at, by: 'freed', reason: null })
+    const both = closeGameOwnerQuestionsOfFreed(list, [after('ORCA-1'), after('ORCA-2')], at)
+    expect(both.closed.map((q) => q.id)).toEqual(['oq_one', 'oq_both'])
+    expect(both.list?.[2]).toBe(list[2])
   })
 
   it('lists withdrawn questions only with both all and withdrawn', () => {
