@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { UPDATE_FEED_LATEST_DOWNLOAD_URL } from './update-feed-target'
 import type * as UpdaterModule from './updater'
 import type * as RecoveryModule from './linux-package-update-recovery'
+import type * as DiagnosticModule from './linux-package-install-diagnostic'
 import type { UpdateStatus } from '../shared/types'
 
 type RevalidationVerdict = Awaited<
@@ -249,6 +250,12 @@ vi.mock('./local-builds/local-build-feed-server', () => ({
 
 // Why: a committed Linux root-package install relaunches; the real one would spawn a process.
 vi.mock('./app-relaunch', () => ({ relaunchApp: vi.fn() }))
+
+// Why: the real probe reads this process's NoNewPrivs, which an Orca pane or a sandbox sets to 1.
+vi.mock('./linux-package-install-diagnostic', async (importOriginal) => ({
+  ...(await importOriginal<typeof DiagnosticModule>()),
+  isPrivilegeEscalationBlocked: () => false
+}))
 
 /** Mirrors AUTO_UPDATE_CHECK_INTERVAL_MS in updater.ts. */
 const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
