@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UpdateStatus } from '../shared/update-status-types'
 import type * as UpdaterModule from './updater'
+import type * as DiagnosticModule from './linux-package-install-diagnostic'
 
 const {
   appMock,
@@ -92,6 +93,12 @@ vi.mock('./linux-package-update-recovery', () => ({
 
 vi.mock('./linux-package-install-command', () => ({
   buildLinuxPackageInstallCommand: buildCommandMock
+}))
+
+// Why: the real probe reads this process's NoNewPrivs, which an Orca pane or a sandbox sets to 1.
+vi.mock('./linux-package-install-diagnostic', async (importOriginal) => ({
+  ...(await importOriginal<typeof DiagnosticModule>()),
+  isPrivilegeEscalationBlocked: () => false
 }))
 
 const ARTIFACT = {
