@@ -19,6 +19,7 @@ import { TeamMemberCardDetail } from './TeamMemberCardDetail'
 import { TeamOpenTerminalButton } from './TeamOpenTerminalButton'
 import { TeamMemberRemoveAction } from './TeamMemberRemoveAction'
 import { TeamMemberMoveAction } from './TeamMemberMoveAction'
+import { TeamMemberCancelLaunchAction } from './TeamMemberCancelLaunchAction'
 import { gameMoveTicketOf } from '../../../../shared/orchestrator-game-move-prompt'
 import type { SelectTeamPanelTab } from './team-panel-tab-definition'
 import { openTeamSession } from './team-session-open'
@@ -112,7 +113,12 @@ export function TeamMemberCardRow({
   ) : null
   const moveTicket = gameMoveTicketOf(card)
   const action =
-    answer ?? (moveTicket ? <TeamMemberMoveAction name={shownName} ticket={moveTicket} /> : null)
+    answer ??
+    (moveTicket ? (
+      <TeamMemberMoveAction name={shownName} ticket={moveTicket} />
+    ) : card.condition === 'queued' ? (
+      <TeamMemberCancelLaunchAction card={card} />
+    ) : null)
   const hostWorktreeMissing = useAppStore((state) =>
     teamHostWorktreeMissing(card, state.getKnownWorktreeById)
   )
@@ -180,7 +186,12 @@ export function TeamMemberCardRow({
             {/* Why: the line names what the tone shows; the question itself is only in Inbox. */}
             <span
               className={cn(
-                card.needsYou ? 'line-clamp-2 break-words' : 'truncate',
+                // Why queued wraps whole: its reason names the slot's holder, which a cut would hide.
+                card.queue
+                  ? 'break-words'
+                  : card.needsYou
+                    ? 'line-clamp-2 break-words'
+                    : 'truncate',
                 line.attention && 'text-status-attention'
               )}
             >

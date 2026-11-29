@@ -92,9 +92,9 @@ describe('WorkerSetupAdmission', () => {
 
     expect(results[0]).toMatchObject({ admitted: true })
     expect(results.slice(1)).toEqual([
-      { admitted: false, position: 1, waitingOn: 'A' },
-      { admitted: false, position: 2, waitingOn: 'A' },
-      { admitted: false, position: 3, waitingOn: 'A' }
+      { admitted: false, position: 1, waitingOn: 'the setup slot, held by A' },
+      { admitted: false, position: 2, waitingOn: 'the setup slot, held by A' },
+      { admitted: false, position: 3, waitingOn: 'the setup slot, held by A' }
     ])
     expect(admission.queued().map((one) => one.taskId)).toEqual(['b', 'c', 'd'])
 
@@ -107,8 +107,20 @@ describe('WorkerSetupAdmission', () => {
     expect(starts[0]).toHaveBeenCalledTimes(1)
     expect(starts[1]).not.toHaveBeenCalled()
     expect(admission.queued()).toEqual([
-      { host: 'local', taskId: 'c', label: 'C', position: 1, waitingOn: 'B' },
-      { host: 'local', taskId: 'd', label: 'D', position: 2, waitingOn: 'B' }
+      {
+        host: 'local',
+        taskId: 'c',
+        label: 'C',
+        position: 1,
+        waitingOn: 'the setup slot, held by B'
+      },
+      {
+        host: 'local',
+        taskId: 'd',
+        label: 'D',
+        position: 2,
+        waitingOn: 'the setup slot, held by B'
+      }
     ])
 
     const releaseB = starts[0].mock.calls[0][0] as () => void
@@ -126,7 +138,7 @@ describe('WorkerSetupAdmission', () => {
     expect(await admission.admit(request('a', start))).toEqual({
       admitted: false,
       position: 1,
-      waitingOn: 'memory: 1.0 GB free, needs 3.2 GB'
+      waitingOn: 'memory pressure: 1.0 GB free, a setup needs 3.2 GB'
     })
     await vi.advanceTimersByTimeAsync(5_000)
     expect(start).not.toHaveBeenCalled()
@@ -144,7 +156,7 @@ describe('WorkerSetupAdmission', () => {
     const otherHost = await admission.admit(request('c', vi.fn(), 'ssh:conn-2'))
 
     expect(remote).toMatchObject({ admitted: true })
-    expect(second).toEqual({ admitted: false, position: 1, waitingOn: 'A' })
+    expect(second).toEqual({ admitted: false, position: 1, waitingOn: 'the setup slot, held by A' })
     expect(otherHost).toMatchObject({ admitted: true })
   })
 
@@ -201,9 +213,56 @@ describe('WorkerSetupAdmission', () => {
     expect(await admission.admit(request('b'))).toEqual({
       admitted: false,
       position: 1,
-      waitingOn: 'A'
+      waitingOn: 'the setup slot, held by A'
     })
     expect(admission.queued()).toHaveLength(1)
+  })
+
+  describe('withdraw takes a queued start out (ORCA-1480)', () => {
+    it('never runs a withdrawn start, and the one behind it moves up and runs next', async () => {
+      const withdrawn = vi.fn()
+      const next = vi.fn()
+      const first = await admission.admit(request('a'))
+      await admission.admit(request('b', withdrawn))
+      await admission.admit(request('c', next))
+
+      expect(admission.withdraw('b')).toEqual({
+        host: 'local',
+        taskId: 'b',
+        label: 'B',
+        position: 1,
+        waitingOn: 'the setup slot, held by A'
+      })
+      expect(admission.queued()).toMatchObject([{ taskId: 'c', position: 1 }])
+      expect(admission.withdraw('b')).toBeNull()
+      if (!first.admitted) {
+        throw new Error('expected an admission')
+      }
+      first.release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(withdrawn).not.toHaveBeenCalled()
+      expect(next).toHaveBeenCalledTimes(1)
+    })
+
+    it('withdraws a start held on low memory, so the retry never runs it', async () => {
+      memory = reading({ availableMemory: GIB })
+      const start = vi.fn()
+      await admission.admit(request('a', start))
+
+      expect(admission.withdraw('a')).toMatchObject({
+        waitingOn: expect.stringContaining('memory pressure')
+      })
+      memory = reading()
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(start).not.toHaveBeenCalled()
+    })
+
+    it('leaves a start that holds the slot alone: only its release frees it', async () => {
+      await admission.admit(request('a'))
+
+      expect(admission.withdraw('a')).toBeNull()
+      expect(admission.startingTaskIds()).toEqual(['a'])
+    })
   })
 
   describe('a STOP holds queued starts (ORCA-1484)', () => {

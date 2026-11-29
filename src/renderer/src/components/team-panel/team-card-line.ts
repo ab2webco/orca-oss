@@ -28,8 +28,18 @@ export function teamLeadCardLine(
 
 /** The question itself is only in Inbox; a permission prompt is named, and a stopped member's red CI says so. */
 export function teamMemberCardLine(
-  card: Pick<TeamMemberCard, 'needsYou' | 'ask' | 'condition' | 'liveAction' | 'pr'>
+  card: Pick<TeamMemberCard, 'needsYou' | 'ask' | 'condition' | 'liveAction' | 'pr' | 'queue'>
 ): TeamCardLine {
+  if (card.condition === 'queued' && card.queue) {
+    // Why the reason: a launch could wait 20 min per slot with no word of why (ORCA-1480).
+    return {
+      text: translate('teamPanel.card.queuedOn', 'Queued #{{position}} · waiting on {{reason}}', {
+        position: card.queue.position,
+        reason: card.queue.waitingOn
+      }),
+      attention: false
+    }
+  }
   return {
     text: card.needsYou && card.ask !== null ? teamAskText(card.ask) : teamMemberLiveText(card),
     attention: card.needsYou || teamIdleCiOf(card) === 'failure'

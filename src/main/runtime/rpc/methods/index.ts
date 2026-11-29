@@ -51,6 +51,7 @@ import { ORCHESTRATOR_GAME_SCENE_ART_METHODS } from './orchestrator-game-scene-a
 import { ORCHESTRATOR_GAME_BOARD_METHODS } from './orchestrator-game-board'
 import { ORCHESTRATOR_GAME_INBOX_SETTLE_METHODS } from './orchestrator-game-inbox-settle'
 import { ORCHESTRATOR_GAME_OWNER_WITHDRAW_METHODS } from './orchestrator-game-owner-withdraw'
+import { ORCHESTRATOR_GAME_LAUNCH_CANCEL_METHODS } from './orchestrator-game-launch-cancel'
 import { ORCHESTRATOR_GAME_LEADS_METHODS } from './orchestrator-game-leads'
 import { ORCHESTRATOR_GAME_PANE_ADVISORS_METHODS } from './orchestrator-game-pane-advisors'
 import { ORCHESTRATOR_GAME_PANE_ACCOUNTS_METHODS } from './orchestrator-game-pane-accounts'
@@ -75,6 +76,7 @@ export const ALL_RPC_METHODS: readonly RpcAnyMethod[] = [
   ...ORCHESTRATOR_GAME_BOARD_METHODS,
   ...ORCHESTRATOR_GAME_INBOX_SETTLE_METHODS,
   ...ORCHESTRATOR_GAME_OWNER_WITHDRAW_METHODS,
+  ...ORCHESTRATOR_GAME_LAUNCH_CANCEL_METHODS,
   ...ORCHESTRATOR_GAME_LEADS_METHODS,
   ...ORCHESTRATOR_GAME_PANE_ADVISORS_METHODS,
   ...ORCHESTRATOR_GAME_PANE_ACCOUNTS_METHODS,

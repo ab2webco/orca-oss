@@ -70,6 +70,13 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('./handlers/orchestrator-game-drop.js')).ORCHESTRATOR_GAME_DROP_HANDLERS
   },
   {
+    name: 'orchestrator-game-cancel-launch',
+    keys: ['game cancel-launch'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-cancel-launch.js'))
+        .ORCHESTRATOR_GAME_CANCEL_LAUNCH_HANDLERS
+  },
+  {
     name: 'orchestrator-game-remove',
     keys: ['game remove'],
     load: async () =>

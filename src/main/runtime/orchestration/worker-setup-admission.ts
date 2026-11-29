@@ -26,8 +26,8 @@ const gb = (bytes: number): string => `${(bytes / GIB).toFixed(1)} GB`
 
 const memoryHoldOf = (reading: MemoryPressureReading): string =>
   reading.source === 'sysctl'
-    ? `memory: macOS reports ${reading.kernelLevel} memory pressure`
-    : `memory: ${gb(reading.availableMemory)} free, needs ${gb(setupHeadroomBytes(reading))}`
+    ? `memory pressure: macOS reports ${reading.kernelLevel}`
+    : `memory pressure: ${gb(reading.availableMemory)} free, a setup needs ${gb(setupHeadroomBytes(reading))}`
 
 export type SetupAdmissionRequest = {
   /** Where the setup runs: `local`, or one key per SSH connection. */
@@ -129,6 +129,22 @@ export class WorkerSetupAdmission {
     }
   }
 
+  /** Takes a queued start out so it never runs; null when it is not queued (ORCA-1480). */
+  withdraw(taskId: string): QueuedSetupStart | null {
+    for (const host of this.queues.keys()) {
+      const place = this.placeOf(host, taskId)
+      if (place) {
+        const queue = this.queueOf(host)
+        queue.splice(place.position - 1, 1)
+        this.holds.delete(taskId)
+        // Why: the start it held behind may now be first and free.
+        void this.drain(host)
+        return place
+      }
+    }
+    return null
+  }
+
   queued(): QueuedSetupStart[] {
     return [...this.queues.keys()].flatMap((host) =>
       this.queueOf(host).map((one) => this.placeOf(host, one.taskId)!)
@@ -143,7 +159,10 @@ export class WorkerSetupAdmission {
     }
     const holder = this.holders.get(host)
     const waitingOn =
-      this.holds.get(taskId) ?? holder?.label ?? this.memoryHolds.get(host) ?? 'the setup before it'
+      this.holds.get(taskId) ??
+      (holder ? `the setup slot, held by ${holder.label}` : null) ??
+      this.memoryHolds.get(host) ??
+      'the setup before it'
     return {
       host,
       taskId,

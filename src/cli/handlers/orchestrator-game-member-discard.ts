@@ -81,10 +81,13 @@ export async function discardGameMembers(
   const discarded =
     plan.tickets.length === 0
       ? { ...response, result: { discarded: [] as string[], setAside: null as string | null } }
-      : await client.call<{ discarded: string[]; setAside: string | null }>('game.memberDiscard', {
-          ...gameBoardCaller(),
-          tickets: plan.tickets
-        })
+      : await client.call<{ discarded: string[]; setAside: string | null; withdrawn?: string[] }>(
+          'game.memberDiscard',
+          {
+            ...gameBoardCaller(),
+            tickets: plan.tickets
+          }
+        )
   const stopped = await stopDiscardedTerminals(
     client,
     (state.pausedMembers ?? []).filter((one) => discarded.result.discarded.includes(one.ticket))
@@ -97,6 +100,9 @@ export async function discardGameMembers(
         ? `Set the unreadable members file aside at ${result.setAside}; new members are saved from now on.`
         : [
             `Freed ${result.discarded.length}: ${result.discarded.join(', ') || 'none'}${heldText(result.held)}`,
+            ...('withdrawn' in result && result.withdrawn?.length
+              ? [`Withdrew the queued start of ${result.withdrawn.join(', ')}; it never starts.`]
+              : []),
             ...result.stopped.map(formatStoppedTerminal)
           ].join('\n')
   )

@@ -16643,7 +16643,11 @@
       "remove": "Quitar",
       "removeConfirm": "¿Quitar a {{name}}? Orca detiene su sesión si corre; si no, lo olvida. Ningún otro miembro se toca.",
       "removeCancel": "Cancelar",
-      "moveAccount": "Mover a otra cuenta"
+      "moveAccount": "Mover a otra cuenta",
+      "queuedOn": "En cola #{{position}} · esperando a {{reason}}",
+      "cancelLaunch": "Cancelar lanzamiento",
+      "cancelLaunchConfirm": "¿Cancelar el lanzamiento de {{name}}? Sale de la cola y nunca arranca; lánzalo de nuevo más tarde si hace falta.",
+      "cancelLaunchKeep": "Dejarlo en cola"
     },
     "activity": {
       "state": "Estado",

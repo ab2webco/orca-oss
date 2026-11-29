@@ -219,6 +219,7 @@ function offlineCardOf(
   roster: readonly GameMemberName[]
 ): TeamMemberCard {
   const paused = condition === 'paused' ? (member as GamePausedMember) : null
+  const queued = condition === 'queued' ? (member as GameQueuedMember) : null
   const since = paused ? Date.parse(paused.since) : Number.NaN
   return {
     paneKey: `${condition}:${member.ticket}`,
@@ -241,7 +242,8 @@ function offlineCardOf(
     pr: null,
     needsYou: false,
     limitResetsAt: null,
-    found: false
+    found: false,
+    ...(queued ? { queue: { position: queued.position, waitingOn: queued.waitingOn } } : {})
   }
 }
 
