@@ -1210,7 +1210,9 @@ matches …` (ORCA-866).
   tocan. `--all --hold` primero fija el STOP persistente del proyecto y luego detiene a todos los
   miembros; las reglas del líder le dicen que lo ejecute de inmediato cuando la persona detiene a
   todos ("detén todo y que no sigan").
-- `orca game resume` — limpia el STOP, solo cuando la persona lo dice; no vuelve a lanzar nada.
+- `orca game resume` — limpia el STOP, solo cuando la persona lo dice; no relanza a ningún miembro
+  detenido, y un inicio que el STOP retenía en la cola de setup arranca. El aviso de STOP del panel
+  Team ofrece lo mismo como Reanudar.
 - `orca game events [--ticket] [--since]`, `orca game event <kind> [--text]` y
   `orca game inbox [--ticket] [--unread] [--mark-read]` — el tablero compartido, más abajo. Las reglas
   del líder le piden leer los eventos y el inbox antes de responder "qué pasó".
@@ -1654,6 +1656,10 @@ historial dañado nunca se lea como STOP ([`orchestrator-game-stop-switch.ts`](.
   lanzamiento, así que un STOP activado a mitad de la ola deja el resto sin lanzar.
 - Falla de forma cerrada: un archivo que existe pero no se puede leer o parsear, o una lectura de STOP
   que falla durante una ola, cuenta como activo. Solo un archivo ausente significa libre.
+- Un inicio de miembro que ya espera en la cola de setup del host sigue en cola mientras STOP está
+  activo y conserva su lugar, esperando "the project's STOP"; un inicio posterior de otro proyecto
+  pasa delante. Cada escritura de STOP despierta la cola, así que tras limpiarlo el inicio retenido
+  arranca solo (ORCA-1484). La cola vive en memoria, así que un reinicio la sigue perdiendo.
 - Solo el líder lo activa o lo desactiva; el intento de un miembro se rechaza, y al líder nunca se le
   rechaza, porque es donde se desactiva STOP. `game resume` informa que STOP sigue activo cuando el
   archivo no se puede eliminar.

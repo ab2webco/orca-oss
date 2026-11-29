@@ -17680,7 +17680,10 @@
     "stopped": {
       "by": "Stopped by {{by}}",
       "plain": "Stopped",
-      "paused": "Launches and pushes paused"
+      "paused": "Launches and pushes paused",
+      "resume": "Resume",
+      "resumeHint": "Lets launches, waves and pushes run again; queued starts begin",
+      "resumeFailed": "Could not clear the STOP"
     },
     "dropped": {
       "title": "Dropped · {{count}}",
