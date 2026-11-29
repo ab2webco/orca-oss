@@ -6,6 +6,7 @@ import { ORCHESTRATOR_GAME_BOARD_METHODS } from './orchestrator-game-board'
 function dispatcherWith(board: Record<string, (args: unknown) => Promise<unknown>>) {
   const calls: [string, unknown][] = []
   let fleetChanges = 0
+  let wakes = 0
   const gameBoard = Object.fromEntries(
     Object.entries(board).map(([name, fn]) => [
       name,
@@ -20,12 +21,17 @@ function dispatcherWith(board: Record<string, (args: unknown) => Promise<unknown
     getGameBoard: () => gameBoard,
     noteGameFleetChanged: () => {
       fleetChanges += 1
-    }
+    },
+    getWorkerSetupAdmission: () => ({
+      wake: () => {
+        wakes += 1
+      }
+    })
   } as unknown as OrcaRuntimeService
   const dispatcher = new RpcDispatcher({ runtime, methods: ORCHESTRATOR_GAME_BOARD_METHODS })
   const send = (method: string, params: unknown) =>
     dispatcher.dispatch({ id: 'b', authToken: 'test', method, params })
-  return { send, calls, fleetChanges: () => fleetChanges }
+  return { send, calls, fleetChanges: () => fleetChanges, wakes: () => wakes }
 }
 
 describe('game board RPC', () => {
@@ -76,7 +82,7 @@ describe('game board RPC', () => {
   })
 
   it('reads, sets and clears the STOP switch of the caller project', async () => {
-    const { send, calls, fleetChanges } = dispatcherWith({
+    const { send, calls, fleetChanges, wakes } = dispatcherWith({
       stopState: async () => ({ stopped: null }),
       setStop: async () => ({ stopped: { since: 'x', by: 'lead' }, changed: true }),
       clearStop: async () => ({ stopped: null, changed: true })
@@ -95,6 +101,8 @@ describe('game board RPC', () => {
     ])
     // Why: the band draws STOP, so setting or clearing it wakes `orca game watch`; a read does not.
     expect(fleetChanges()).toBe(2)
+    // Why: each write re-reads the holds on the setup queue; a clear lets held starts run (ORCA-1484).
+    expect(wakes()).toBe(2)
   })
 
   it("reads the caller's game inbox with its filters", async () => {

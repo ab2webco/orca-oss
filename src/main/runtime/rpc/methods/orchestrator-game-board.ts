@@ -182,6 +182,8 @@ export const ORCHESTRATOR_GAME_BOARD_METHODS: RpcMethod[] = [
         return board.stopState(caller)
       }
       const result = await (params.set ? board.setStop(caller) : board.clearStop(caller))
+      // Why: a STOP holds queued member starts, and only a write here changes it (ORCA-1484).
+      runtime.getWorkerSetupAdmission().wake()
       runtime.noteGameFleetChanged()
       return result
     }
