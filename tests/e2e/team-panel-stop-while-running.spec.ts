@@ -200,13 +200,38 @@ test('a launch STOP keeps Stop enabled and never reads stopped while a member ru
       path: testInfo.outputPath('idle-en-1440-dark.png')
     })
 
-    // `game resume` clears it: the label goes and Push is offered again.
-    await client.call('game.stopSwitch', { terminalHandle: lead, set: false })
-    expect((await gameState()).stopped).toBeNull()
-    await electronApp.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('runtime:gameAdvisorChanged'))
-    )
+    // The banner's Resume clears it as `game resume` does (ORCA-1484), at every panel width.
+    const banner = panel.locator('[data-team-stop]')
+    const resume = banner.getByRole('button', { name: 'Resume' })
+    // Why read once: the window caps the panel, and the max is what that cap leaves.
+    const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
+    for (const [label, width] of [
+      ['min', 220],
+      ['default', defaultWidth],
+      ['max', 4000]
+    ] as const) {
+      await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
+      await expect(resume).toBeVisible()
+      const fit = await resume.evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        const bannerBox = node.closest('[data-team-stop]')!.getBoundingClientRect()
+        return {
+          inside: box.left >= bannerBox.left && box.right <= bannerBox.right + 0.5,
+          overflow: node.scrollWidth - node.clientWidth
+        }
+      })
+      expect(fit.inside, `${label}: Resume sits outside the banner`).toBe(true)
+      expect(fit.overflow, `${label}: Resume cuts its label`).toBeLessThanOrEqual(0)
+      await panel.screenshot({
+        animations: 'disabled',
+        path: testInfo.outputPath(`stop-resume-${label}.png`)
+      })
+    }
+    await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), defaultWidth)
+    await resume.click()
+    await expect.poll(async () => (await gameState()).stopped).toBeNull()
     await expect(panel).not.toContainText('Stopped by lead', { timeout: 30_000 })
+    await expect(banner).toHaveCount(0)
     await expect(dock.locator('[data-team-action]')).toHaveText(['Push2'])
     await expect(dock.getByRole('button', { name: 'Stop every member' })).toBeEnabled()
   } finally {

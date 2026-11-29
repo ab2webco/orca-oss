@@ -8,6 +8,9 @@ export type WorkerSetupSlot = { release: () => void; watching: boolean }
 
 export type WorkerSetupQueued = { position: number; waitingOn: string }
 
+// Why a fixed line: the launch, the fleet and the lead's queued alert print it after "waiting on".
+export const GAME_STOP_HOLD = "the project's STOP"
+
 const slotOf = (release: () => void): WorkerSetupSlot => ({ release, watching: false })
 
 export async function admitWorkerSetup(args: {
@@ -15,16 +18,24 @@ export async function admitWorkerSetup(args: {
   repoSelector: string
   taskId: string
   label: string
+  /** The launching lead's worktree, whose project's STOP holds this start (ORCA-1484). */
+  leadWorktreeId: string
   /** Runs the start once the slot frees; it owns the slot from then on. */
   start: (slot: WorkerSetupSlot) => Promise<void>
 }): Promise<{ slot: WorkerSetupSlot } | { queued: WorkerSetupQueued }> {
   const repo = await args.runtime.showRepo(args.repoSelector)
   // Why per connection: an SSH setup spends the remote host's memory, not this machine's.
   const host = repo.connectionId ? `ssh:${repo.connectionId}` : LOCAL_SETUP_HOST
+  const board = args.runtime.getGameBoard()
   const admission = await args.runtime.getWorkerSetupAdmission().admit({
     host,
     taskId: args.taskId,
     label: args.label,
+    // Why by worktree, not the lead's pane: the start may wait past that pane's life.
+    heldBy: async () => {
+      const { stopped } = await board.stopState({ worktreeId: args.leadWorktreeId })
+      return stopped ? GAME_STOP_HOLD : null
+    },
     start: (release) => args.start(slotOf(release))
   })
   return admission.admitted

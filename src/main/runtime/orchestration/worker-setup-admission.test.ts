@@ -205,4 +205,89 @@ describe('WorkerSetupAdmission', () => {
     })
     expect(admission.queued()).toHaveLength(1)
   })
+
+  describe('a STOP holds queued starts (ORCA-1484)', () => {
+    const STOP = "the project's STOP"
+
+    it('keeps a start queued past a freed slot while its STOP is set, and starts it on wake once cleared', async () => {
+      let stopped = false
+      const start = vi.fn()
+      const first = await admission.admit(request('a'))
+      await admission.admit({ ...request('b', start), heldBy: async () => (stopped ? STOP : null) })
+      if (!first.admitted) {
+        throw new Error('expected an admission')
+      }
+
+      stopped = true
+      first.release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(start).not.toHaveBeenCalled()
+      expect(admission.queued()).toEqual([
+        { host: 'local', taskId: 'b', label: 'B', position: 1, waitingOn: STOP }
+      ])
+
+      admission.wake()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(start).not.toHaveBeenCalled()
+
+      stopped = false
+      admission.wake()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(start).toHaveBeenCalledTimes(1)
+      expect(admission.queued()).toEqual([])
+      expect(admission.startingTaskIds()).toEqual(['b'])
+    })
+
+    it('queues a start whose STOP is already set, even with the slot free', async () => {
+      const start = vi.fn()
+
+      expect(await admission.admit({ ...request('a', start), heldBy: async () => STOP })).toEqual({
+        admitted: false,
+        position: 1,
+        waitingOn: STOP
+      })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(start).not.toHaveBeenCalled()
+    })
+
+    it("lets another project's start run past a held one, which keeps its place", async () => {
+      const held = vi.fn()
+      const other = vi.fn()
+      const first = await admission.admit(request('a'))
+      await admission.admit({ ...request('b', held), heldBy: async () => STOP })
+      await admission.admit(request('c', other))
+      if (!first.admitted) {
+        throw new Error('expected an admission')
+      }
+
+      first.release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(other).toHaveBeenCalledTimes(1)
+      expect(held).not.toHaveBeenCalled()
+      expect(admission.queued().map((one) => one.taskId)).toEqual(['b'])
+    })
+
+    it('admits a new start at once when only held starts wait ahead of it', async () => {
+      await admission.admit({ ...request('a'), heldBy: async () => STOP })
+
+      expect(await admission.admit(request('b'))).toMatchObject({ admitted: true })
+      await expect(
+        admission.claimIfFree({ host: 'local', taskId: 'c', label: 'C' })
+      ).resolves.toEqual({ admitted: false, waitingOn: 'B' })
+    })
+
+    it('holds a start whose STOP cannot be read', async () => {
+      const start = vi.fn()
+
+      expect(
+        await admission.admit({
+          ...request('a', start),
+          heldBy: () => Promise.reject(new Error('EACCES'))
+        })
+      ).toMatchObject({ admitted: false, waitingOn: 'a STOP that cannot be read' })
+      admission.wake()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(start).not.toHaveBeenCalled()
+    })
+  })
 })

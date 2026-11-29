@@ -6,6 +6,8 @@ import { ORCHESTRATION_CONTRACT_VERSION } from '../../../../shared/protocol-vers
 import { RpcDispatcher } from '../dispatcher'
 import type { RpcRequest } from '../core'
 import { ORCHESTRATION_METHODS } from './orchestration'
+import { ORCHESTRATOR_GAME_BOARD_METHODS } from './orchestrator-game-board'
+import type { GameStop } from '../../../../shared/orchestrator-game-stop-state'
 
 type SetupState = 'running' | 'not_configured' | 'skipped' | 'spawn_failed'
 
@@ -18,6 +20,8 @@ describe('orchestration worker setup queue (ORCA-746)', () => {
   let startupPolicy: 'start-immediately' | 'wait-for-setup'
   let setupWaiters: Map<string, (() => void)[]>
   let created: number
+  let stop: GameStop | null
+  let stopCallers: unknown[]
 
   beforeEach(() => {
     db = new OrchestrationDb(':memory:')
@@ -32,6 +36,16 @@ describe('orchestration worker setup queue (ORCA-746)', () => {
     startupPolicy = 'start-immediately'
     setupWaiters = new Map()
     created = 0
+    stop = null
+    stopCallers = []
+    vi.spyOn(runtime.getGameBoard(), 'stopState').mockImplementation(async (caller) => {
+      stopCallers.push(caller)
+      return { stopped: stop }
+    })
+    vi.spyOn(runtime.getGameBoard(), 'clearStop').mockImplementation(async () => {
+      stop = null
+      return { stopped: null, changed: true }
+    })
     vi.spyOn(runtime, 'getWorkerSetupAdmission').mockReturnValue(
       new WorkerSetupAdmission({
         readMemory: async () => ({
@@ -269,5 +283,38 @@ describe('orchestration worker setup queue (ORCA-746)', () => {
     )
 
     expect(started.map(({ result }) => result.state)).toEqual(['ready', 'ready'])
+  })
+
+  it("holds a queued start while the lead's project is on STOP, and game resume starts it (ORCA-1484)", async () => {
+    await startWorker('a')
+    const queued = await startWorker('b')
+    expect(queued.result.state).toBe('queued')
+
+    stop = { since: '2026-11-28T10:00:00.000Z', by: 'lead' }
+    finishSetup('term_setup1')
+    await settle()
+    await settle()
+    expect(created).toBe(1)
+    expect(db.getDispatchContext(queued.task.id)).toBeUndefined()
+    expect(runtime.getWorkerSetupAdmission().queued()).toMatchObject([
+      { taskId: queued.task.id, waitingOn: "the project's STOP" }
+    ])
+
+    const board = new RpcDispatcher({ runtime, methods: ORCHESTRATOR_GAME_BOARD_METHODS })
+    await expect(
+      board.dispatch({
+        id: 'resume',
+        authToken: 'test',
+        method: 'game.stopSwitch',
+        params: { terminalHandle: 'term_coord', set: false }
+      })
+    ).resolves.toMatchObject({ ok: true, result: { stopped: null } })
+    await vi.waitFor(() => expect(created).toBe(2))
+    await vi.waitFor(() => expect(db.getDispatchContext(queued.task.id)?.status).toBe('dispatched'))
+    // Why the lead's worktree, not its pane: the start may wait past that pane's life.
+    expect(stopCallers).toContainEqual({ worktreeId: 'repo::parent' })
+    expect(stopCallers).not.toContainEqual(
+      expect.objectContaining({ terminalHandle: 'term_coord' })
+    )
   })
 })

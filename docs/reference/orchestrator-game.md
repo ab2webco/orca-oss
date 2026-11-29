@@ -1142,7 +1142,9 @@ matches …` (ORCA-866).
   reported stopped, already stopped or failed; the lead and the worktrees are never touched.
   `--all --hold` first sets the project's persistent STOP, then stops every member; the lead's rules
   tell it to run that at once when the person stops everyone ("detén todo y que no sigan").
-- `orca game resume` — clears STOP, only when the person says so; it relaunches nothing.
+- `orca game resume` — clears STOP, only when the person says so; it relaunches no stopped member,
+  and a start STOP held in the setup queue begins. The Team panel's STOP banner offers the same as
+  Resume.
 - `orca game events [--ticket] [--since]`, `orca game event <kind> [--text]` and
   `orca game inbox [--ticket] [--unread] [--mark-read]` — the shared board below. The lead's rules
   have it read events and inbox before answering "qué pasó".
@@ -1548,6 +1550,10 @@ history never reads as STOP ([`orchestrator-game-stop-switch.ts`](../../src/main
   STOP set mid-wave leaves the rest unlaunched.
 - It fails closed: a file that exists but cannot be read or parsed, or a STOP read that fails during
   a wave, counts as set. Only a missing file is clear.
+- A member start already waiting in the host's setup queue stays queued while STOP is set and keeps
+  its place, waiting on "the project's STOP"; a later start from another project runs past it. Each
+  STOP write wakes the queue, so after a clear the held start begins by itself (ORCA-1484). The
+  queue lives in memory, so a restart still drops it.
 - Only the lead sets or clears it; a member's attempt is refused, and the lead is never refused,
   since it is where STOP is cleared. `game resume` reports STOP as still set when the file cannot
   be removed.

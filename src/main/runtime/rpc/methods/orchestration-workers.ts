@@ -95,6 +95,7 @@ async function startWorker(
       repoSelector: startOptions.repo ?? creationWorktree.repoId,
       taskId: task.id,
       label,
+      leadWorktreeId: creationWorktree.id,
       start: (slot) =>
         runQueuedStart({
           runtime,

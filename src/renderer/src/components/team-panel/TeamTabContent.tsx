@@ -59,12 +59,58 @@ function AdvisorCardRow({
   )
 }
 
+function TeamStopBanner({
+  stopped,
+  onResume
+}: {
+  stopped: NonNullable<TeamPanelGameModel['stopped']>
+  onResume: (() => Promise<void>) | null
+}): React.JSX.Element {
+  const [resuming, setResuming] = useState(false)
+  const resume = (): void => {
+    if (!onResume) {
+      return
+    }
+    setResuming(true)
+    void onResume().finally(() => setResuming(false))
+  }
+  return (
+    <div data-team-stop="" className="flex items-center gap-2 px-3 py-1.5">
+      <p className="min-w-0 flex-1 truncate text-xs font-medium text-status-attention">
+        {(stopped.membersRunning ?? 0) > 0
+          ? translate('teamPanel.stopped.paused', 'Launches and pushes paused')
+          : stopped.by
+            ? translate('teamPanel.stopped.by', 'Stopped by {{by}}', { by: stopped.by })
+            : translate('teamPanel.stopped.plain', 'Stopped')}
+      </p>
+      {onResume ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="xs"
+          data-team-stop-resume=""
+          className="shrink-0"
+          disabled={resuming}
+          title={translate(
+            'teamPanel.stopped.resumeHint',
+            'Lets launches, waves and pushes run again; queued starts begin'
+          )}
+          onClick={resume}
+        >
+          {translate('teamPanel.stopped.resume', 'Resume')}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
 export function TeamTabContent({
   model,
   look,
   selectTab,
   now,
   arcadeActions,
+  onResume,
   onOpenTasks
 }: {
   model: TeamPanelGameModel
@@ -73,6 +119,8 @@ export function TeamTabContent({
   now: number
   /** Absent or null when the host cannot spend a play, which hides the arcade like the model's own null. */
   arcadeActions?: TeamArcadeActions | null
+  /** Clears the STOP; absent or null hides Resume. */
+  onResume?: (() => Promise<void>) | null
   onOpenTasks: () => void
 }): React.JSX.Element {
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -81,13 +129,7 @@ export function TeamTabContent({
   return (
     <div className="flex flex-col pb-3">
       {model.stopped ? (
-        <p className="px-3 py-1.5 text-xs font-medium text-status-attention">
-          {(model.stopped.membersRunning ?? 0) > 0
-            ? translate('teamPanel.stopped.paused', 'Launches and pushes paused')
-            : model.stopped.by
-              ? translate('teamPanel.stopped.by', 'Stopped by {{by}}', { by: model.stopped.by })
-              : translate('teamPanel.stopped.plain', 'Stopped')}
-        </p>
+        <TeamStopBanner stopped={model.stopped} onResume={onResume ?? null} />
       ) : null}
       {game && model.arcade && arcadeActions ? (
         <TeamArcadeSection arcade={model.arcade} actions={arcadeActions} />

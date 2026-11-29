@@ -16722,7 +16722,10 @@
     "stopped": {
       "by": "Detenido por {{by}}",
       "plain": "Detenido",
-      "paused": "Lanzamientos y pushes en pausa"
+      "paused": "Lanzamientos y pushes en pausa",
+      "resume": "Reanudar",
+      "resumeHint": "Permite de nuevo lanzamientos, oleadas y pushes; los inicios en cola arrancan",
+      "resumeFailed": "No se pudo quitar el STOP"
     },
     "dropped": {
       "title": "Descartados · {{count}}",

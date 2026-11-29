@@ -37,6 +37,8 @@ export type SetupAdmissionRequest = {
   label: string
   /** Runs a start that waited; it must call `release` once its setup is over. */
   start: (release: () => void) => void | Promise<void>
+  /** What keeps this start queued even with the slot free (its project's STOP); null when nothing. */
+  heldBy?: () => Promise<string | null>
 }
 
 export type SetupAdmission =
@@ -72,6 +74,8 @@ export class WorkerSetupAdmission {
   private readonly memoryHolds = new Map<string, string>()
   private readonly retries = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly draining = new Set<string>()
+  // Why per task: a held start keeps its place while a later one in another project runs (ORCA-1484).
+  private readonly holds = new Map<string, string>()
 
   constructor(private readonly deps: Deps) {}
 
@@ -82,10 +86,15 @@ export class WorkerSetupAdmission {
     }
     // Why read before checking: the check and the claim below then run in one tick.
     const memoryHold = await this.memoryHoldFor(request.host)
-    if (!this.holders.has(request.host) && this.queueOf(request.host).length === 0 && !memoryHold) {
+    const ownHold = await this.holdOf(request)
+    const free = !this.holders.has(request.host) && this.nothingStartsAhead(request.host)
+    if (free && !memoryHold && !ownHold) {
       return { admitted: true, release: this.claim(request) }
     }
     this.queueOf(request.host).push(request)
+    if (ownHold) {
+      this.holds.set(request.taskId, ownHold)
+    }
     if (memoryHold && !this.holders.has(request.host)) {
       this.memoryHolds.set(request.host, memoryHold)
       this.scheduleRetry(request.host)
@@ -99,7 +108,7 @@ export class WorkerSetupAdmission {
   ): Promise<{ admitted: true; release: () => void } | { admitted: false; waitingOn: string }> {
     const memoryHold = await this.memoryHoldFor(request.host)
     const holder = this.holders.get(request.host)
-    if (!holder && this.queueOf(request.host).length === 0 && !memoryHold) {
+    if (!holder && this.nothingStartsAhead(request.host) && !memoryHold) {
       return { admitted: true, release: this.claim({ ...request, start: () => {} }) }
     }
     return {
@@ -111,6 +120,13 @@ export class WorkerSetupAdmission {
   /** Tasks whose start holds a slot: starting, or running their setup. */
   startingTaskIds(): string[] {
     return [...this.holders.values()].map((holder) => holder.taskId)
+  }
+
+  /** Tries every host's queue again; a start a STOP held runs once that STOP is cleared. */
+  wake(): void {
+    for (const host of this.queues.keys()) {
+      void this.drain(host)
+    }
   }
 
   queued(): QueuedSetupStart[] {
@@ -126,7 +142,8 @@ export class WorkerSetupAdmission {
       return undefined
     }
     const holder = this.holders.get(host)
-    const waitingOn = holder?.label ?? this.memoryHolds.get(host) ?? 'the setup before it'
+    const waitingOn =
+      this.holds.get(taskId) ?? holder?.label ?? this.memoryHolds.get(host) ?? 'the setup before it'
     return {
       host,
       taskId,
@@ -143,6 +160,28 @@ export class WorkerSetupAdmission {
       this.queues.set(host, queue)
     }
     return queue
+  }
+
+  private nothingStartsAhead(host: string): boolean {
+    return this.queueOf(host).every((one) => this.holds.has(one.taskId))
+  }
+
+  private async holdOf(request: SetupAdmissionRequest): Promise<string | null> {
+    // Why held on a failed read: STOP fails closed, and the next wake reads it again.
+    return request.heldBy ? request.heldBy().catch(() => 'a STOP that cannot be read') : null
+  }
+
+  /** The first queued start nothing holds, after reading each one's hold again. */
+  private async nextFree(host: string): Promise<SetupAdmissionRequest | undefined> {
+    for (const one of this.queueOf(host)) {
+      const hold = await this.holdOf(one)
+      if (!hold) {
+        this.holds.delete(one.taskId)
+        return one
+      }
+      this.holds.set(one.taskId, hold)
+    }
+    return undefined
   }
 
   private async memoryHoldFor(host: string): Promise<string | null> {
@@ -189,8 +228,9 @@ export class WorkerSetupAdmission {
     this.draining.add(host)
     try {
       const memoryHold = await this.memoryHoldFor(host)
-      const next = this.queueOf(host)[0]
-      if (this.holders.has(host) || !next) {
+      const next = await this.nextFree(host)
+      const queue = this.queueOf(host)
+      if (this.holders.has(host) || !next || !queue.includes(next)) {
         return
       }
       if (memoryHold) {
@@ -198,7 +238,7 @@ export class WorkerSetupAdmission {
         this.scheduleRetry(host)
         return
       }
-      this.queueOf(host).shift()
+      queue.splice(queue.indexOf(next), 1)
       const release = this.claim(next)
       // Why not awaited: a start that releases at once must find the drain free to run again.
       void Promise.resolve()
