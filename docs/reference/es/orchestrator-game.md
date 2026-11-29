@@ -1,5 +1,5 @@
 ---
-sourceHash: be9423370bc11ce1
+sourceHash: d18127fbd8ba6562
 ---
 
 # El juego orquestador de Agent Teams
@@ -421,6 +421,10 @@ Office: un piso por máquina, cada uno con el nombre de su host.
 esfuerzo del miembro a `xhigh` sobre el plan del lead, una vez por sesión; el piso de Opus 5.5 para
 editar no cambia. Se lee solo de `orca.yaml` y llega al miembro con el plan que lee (`orca game plan`).
 `orca game steward-log <ticket>` imprime las decisiones del steward para un ticket.
+`orca game steward-report <ticket>` suma el uso propio del miembro que llevan esas decisiones
+(entrada, salida, lectura y escritura de caché, por fase y modelo servido) y lo compara con el modelo
+con que arrancó la sesión, con precios de la única tabla del steward (ORCA-1387). Toda cifra es una
+estimación; un login por suscripción muestra la parte del uso del plan que ahorró, no dólares.
 
 **La caché de prompts (ORCA-1350).** Cada modelo tiene su propia caché de prompts, así que cambiar de
 modelo reenvía toda la conversación del miembro al precio de escritura del modelo nuevo; cambiar el

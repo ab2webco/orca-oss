@@ -8,6 +8,7 @@ import {
   type StewardMomentReason,
   type StewardPlanPhase
 } from './steward-rules'
+import type { StewardUsage } from './steward-usage'
 
 // What the steward reads (the lead's plan from the CLI) and keeps (its decisions) (ORCA-1242).
 // Why only the last 50 in the plugin store: the durable per-ticket log is Orca's, in PR 3.
@@ -66,6 +67,8 @@ export type StewardDecision = {
   cache?: StewardCacheNote
   /** The phase this decision left, and the main-loop requests it really took. */
   phaseTurns?: { phase: StewardPhase; turns: number }
+  /** The member's own usage since the previous decision that carried one (ORCA-1387). */
+  usage?: StewardUsage
 }
 
 /** The why a decision carries when no plan or judgment gives one; the card words it in PR 3. */

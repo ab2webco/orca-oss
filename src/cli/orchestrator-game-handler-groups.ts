@@ -94,6 +94,13 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('./handlers/orchestrator-game-plan.js')).ORCHESTRATOR_GAME_PLAN_HANDLERS
   },
   {
+    name: 'orchestrator-game-steward-report',
+    keys: ['game steward-report'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-steward-report.js'))
+        .ORCHESTRATOR_GAME_STEWARD_REPORT_HANDLERS
+  },
+  {
     name: 'orchestrator-game-history',
     keys: ['game history'],
     load: async () =>

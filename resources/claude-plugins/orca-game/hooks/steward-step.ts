@@ -8,6 +8,7 @@ import { routerRouteOf } from './steward-router'
 import { isSamePick, stewardEffortOf } from './steward-rules'
 import { refreshPlan } from './steward'
 import { cacheNoteOf, isMember, note, runtime, type StandDownWhy } from './steward-runtime'
+import { stewardUsageWith } from './steward-usage'
 
 // Each main step the steward sends (ORCA-1242): its sticky pick, a held switch once the cache is
 // cold (ORCA-1350), or the step as it came while another choice is in force.
@@ -173,9 +174,17 @@ export async function stewardStepOf($: EngineInterface, e: TurnStepInput): Promi
   return sent
 }
 
-/** A main step's answer: its usage says how warm the cache is and which model really served. */
+/** A main step's answer: how warm the cache is, which model really served, and what it used. */
 export function noteStewardStepResult(agentId: string | undefined, result: object): void {
-  if (agentId === undefined && runtime.base !== null && runtime.role === 'member') {
-    runtime.cache = trackStepResult(runtime.cache, Reflect.get(result, 'usage'), runtime.env)
+  const base = runtime.base
+  if (agentId !== undefined || base === null || runtime.role !== 'member') {
+    return
+  }
+  const [asked, usage] = [runtime.cache.asked, Reflect.get(result, 'usage')]
+  runtime.cache = trackStepResult(runtime.cache, usage, runtime.env)
+  const served = runtime.cache.last?.model
+  if (asked !== null && served !== undefined) {
+    const step = { phase: runtime.track.phase, model: served, baseline: base.model, usage }
+    runtime.usage = stewardUsageWith(runtime.usage, step)
   }
 }

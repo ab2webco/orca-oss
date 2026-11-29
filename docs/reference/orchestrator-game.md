@@ -399,6 +399,10 @@ floor per machine, each with its host's name.
 effort to `xhigh` over the lead's plan, once per session; the Opus 5.5 floor for edits is unchanged.
 It is read from `orca.yaml` only and reaches the member with the plan it reads (`orca game plan`).
 `orca game steward-log <ticket>` prints the steward's decisions for a ticket.
+`orca game steward-report <ticket>` adds up the member's own usage those decisions carry (input,
+output, cache read and cache write, by phase and served model) and compares it with the model the
+session started on, priced from the steward's one price table (ORCA-1387). Every figure is an
+estimate; a subscription login shows the share of plan usage saved, not dollars.
 
 **The prompt cache (ORCA-1350).** Each model has its own prompt cache, so a model switch re-sends
 the member's whole conversation at the new model's write price; an effort change keeps the cache

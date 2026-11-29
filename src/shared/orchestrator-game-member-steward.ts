@@ -1,4 +1,5 @@
 import { GAME_PLAN_PHASES, type GamePlanPhaseName } from './orchestrator-game-effort-plan'
+import { parseGameStewardUsage, type GameStewardUsage } from './orchestrator-game-steward-usage'
 import { stripTerminalControl } from './terminal-control-stripping'
 
 // What a member pane's Orca steward reports on each state poll (ORCA-1242): its pick, the plan it
@@ -26,6 +27,8 @@ export type GameStewardDecision = {
   cache?: GameStewardCache
   /** The phase this decision left, and the main-loop requests it really took (ORCA-1350). */
   phaseTurns?: { phase: GamePlanPhaseName; turns: number }
+  /** The member's own usage since the previous decision that carried one (ORCA-1387). */
+  usage?: GameStewardUsage
 }
 
 /** The member's prompt cache when the steward picked, and the cost of a switch (ORCA-1350). */
@@ -132,6 +135,7 @@ export function parseGameStewardDecision(value: unknown): GameStewardDecision | 
   const phase = wordsOf(raw.phase)
   const cache = cacheOf(raw.cache)
   const phaseTurns = phaseTurnsOf(raw.phaseTurns)
+  const usage = parseGameStewardUsage(raw.usage)
   return {
     at,
     moment,
@@ -146,7 +150,8 @@ export function parseGameStewardDecision(value: unknown): GameStewardDecision | 
     ...(failure ? { failure } : {}),
     ...(input !== null && output !== null ? { tokens: { input, output } } : {}),
     ...(cache ? { cache } : {}),
-    ...(phaseTurns ? { phaseTurns } : {})
+    ...(phaseTurns ? { phaseTurns } : {}),
+    ...(usage ? { usage } : {})
   }
 }
 
