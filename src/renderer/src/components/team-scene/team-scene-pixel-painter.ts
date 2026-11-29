@@ -19,6 +19,8 @@ import { hdFrameOf } from '../../../../../resources/claude-plugins/orca-game/hoo
 import { hdSkyPixel } from '../../../../../resources/claude-plugins/orca-game/hooks/scene-hd-sky'
 import type { SceneDefinition } from '../../../../../resources/claude-plugins/orca-game/hooks/scenes/scene-definition'
 import type { TeamSceneActor } from '../../../../shared/team-scene/team-scene-types'
+import { LEAD_SPOT } from '../../../../shared/team-scene/team-scene-lead-rounds'
+import { TEAM_SCENE_BACK_ROW } from '../../../../shared/team-scene/team-scene-seats'
 import { PILE_FROM_SEAT_X, SITE_FROM_SEAT_X } from '../../../../shared/team-scene/team-scene-sites'
 import { pixelAdvisorSpriteOf, pixelPetOf } from './team-scene-pixel-cast'
 import { drawPixelProp } from './team-scene-pixel-prop'
@@ -47,7 +49,14 @@ const PIXELS = ROWS * 2
 const HEIGHT = PIXELS * PIXEL
 // The hd frame keeps its bottom three pixel rows as the walking strip.
 const GROUND = PIXELS - 3
-const feetRow = (depth: number): number => GROUND - 2 + Math.round(depth * 2)
+// Why 5: a back-row face (eyes on a sprite's fifth row) then clears the front row's heads; a
+// 219 px panel is 73 columns, too few to stand eight 12-wide sprites apart (ORCA-1393).
+const BACK_LIFT = 5
+const liftAt = (depth: number): number => {
+  const behind = (LEAD_SPOT.depth - depth) / (LEAD_SPOT.depth - TEAM_SCENE_BACK_ROW)
+  return Math.round(BACK_LIFT * Math.min(1, Math.max(0, behind)))
+}
+const feetRow = (depth: number): number => GROUND - 2 + Math.round(depth * 2) - liftAt(depth)
 // Columns from a seat to its bed's middle: half a sprite, a gap, half the bed.
 const BED_FROM_SEAT = 9
 
@@ -217,7 +226,7 @@ export function createPixelPainter(args: {
       const columns = Math.ceil(f.width / PIXEL)
       g.imageSmoothingEnabled = false
       g.drawImage(backdropFor(columns, f.t), 0, 0, columns * PIXEL, HEIGHT)
-      drawPixelCrates(g, f.trophies.length, feetRow(0), PIXEL, garden)
+      drawPixelCrates(g, f.trophies.length, GROUND - 2, PIXEL, garden)
       for (const site of f.sites) {
         const row = feetRow(site.spot.depth)
         // Why in columns: Pixel's sprites are ten wide, so the bed must clear the seat's own.

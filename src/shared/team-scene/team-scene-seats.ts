@@ -14,7 +14,7 @@ const ROW_SIZE = 4
 // Why: an estimate from the prototype; ORCA-1051 verifies it at real panel width.
 export const TEAM_SCENE_MAX_SEATS = 8
 
-const BACK_ROW = 0.3
+export const TEAM_SCENE_BACK_ROW = 0.3
 const FRONT_ROW = 0.85
 const SINGLE_ROW = 0.55
 // Stations fill the left; the lead and advisor own the right edge.
@@ -104,7 +104,7 @@ export function seatPlanOf(
   const twoRows = total > perRow
   const spotAt = (i: number): TeamSceneSpot => ({
     x: columnX(i % perRow) + (twoRows && i >= perRow ? frontShift : 0),
-    depth: twoRows ? (i < perRow ? BACK_ROW : FRONT_ROW) : SINGLE_ROW
+    depth: twoRows ? (i < perRow ? TEAM_SCENE_BACK_ROW : FRONT_ROW) : SINGLE_ROW
   })
   const seats = order.flatMap((key, i) => (key === null ? [] : [{ key, spot: spotAt(i) }]))
   // Why a left member's desk stays: closing the gap would move everyone after it.
