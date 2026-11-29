@@ -4123,7 +4123,7 @@ export class OrcaRuntimeService {
       isGameMemberWorktreeGone(worktreeId, {
         reposWithId: (repoId) => (this.store?.getRepos() ?? []).filter((one) => one.id === repoId),
         scan: (repo) => this.listRepoWorktreesForResolution(repo),
-        pathExists
+        folderMissing: (repo, folder) => isRuntimeWorktreePathMissing(repo, folder)
       }),
     releasedDispatch: (dispatchId) => this.isGameWorkerReleased(dispatchId),
     taskEnded: (taskId) => isGameMemberTaskEnded(this.getOrchestrationDbIfAvailable(), taskId)

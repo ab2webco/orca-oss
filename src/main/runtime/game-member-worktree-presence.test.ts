@@ -66,24 +66,37 @@ describe('isGameMemberWorktreeGone (ORCA-832)', () => {
     const folder = repo('repo1', { kind: 'folder', connectionId: null } as Partial<Repo>)
     const result = await isGameMemberWorktreeGone('repo1::/w/f', {
       ...deps([folder], { ok: true, worktrees: [] }),
-      pathExists: async (path) => path !== '/w/f'
+      folderMissing: async (_repo, path) => path === '/w/f'
     })
     expect(result).toBe(true)
   })
 
-  it('keeps a folder workspace whose folder is there, and one on an SSH host it cannot check', async () => {
-    const pathExists = async (): Promise<boolean> => false
+  it('keeps a folder workspace whose folder is there', async () => {
     const local = repo('repo1', { kind: 'folder' } as Partial<Repo>)
+    const result = await isGameMemberWorktreeGone('repo1::/w/f', {
+      ...deps([local], { ok: true, worktrees: [] }),
+      folderMissing: async () => false
+    })
+    expect(result).toBe(false)
+  })
+
+  // Why (ORCA-1483): a folder over SSH was never judged, so its paused member never aged out.
+  it('asks the SSH host of a folder workspace, and keeps it while that host cannot tell', async () => {
     const remote = repo('repo2', { kind: 'folder', connectionId: 'ssh-1' } as Partial<Repo>)
-    const scan: RuntimeWorktreeScanResult = { ok: true, worktrees: [] }
-    expect(
-      await isGameMemberWorktreeGone('repo1::/w/f', {
-        ...deps([local], scan),
-        pathExists: async () => true
-      })
-    ).toBe(false)
-    expect(
-      await isGameMemberWorktreeGone('repo2::/w/f', { ...deps([remote], scan), pathExists })
-    ).toBe(false)
+    const asked: [string | null | undefined, string][] = []
+    const onHost = (missing: boolean) => ({
+      ...deps([remote], { ok: true, worktrees: [] }),
+      folderMissing: async (owner: Repo, path: string) => {
+        asked.push([owner.connectionId, path])
+        return missing
+      }
+    })
+
+    expect(await isGameMemberWorktreeGone('repo2::/home/me/f', onHost(true))).toBe(true)
+    expect(await isGameMemberWorktreeGone('repo2::/home/me/f', onHost(false))).toBe(false)
+    expect(asked).toEqual([
+      ['ssh-1', '/home/me/f'],
+      ['ssh-1', '/home/me/f']
+    ])
   })
 })

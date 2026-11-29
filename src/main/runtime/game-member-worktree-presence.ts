@@ -10,14 +10,17 @@ import type { RuntimeWorktreeScanResult } from './repo-worktree-resolution-scan'
 type Deps = {
   reposWithId: (repoId: string) => Repo[]
   scan: (repo: Repo) => Promise<RuntimeWorktreeScanResult>
-  /** Whether a local path is there; without it a folder workspace is never judged. */
-  pathExists?: (path: string) => Promise<boolean>
+  /**
+   * True only when the folder's own host, local or SSH, answered that it is not there; without it a
+   * folder workspace is never judged.
+   */
+  folderMissing?: (repo: Repo, folder: string) => Promise<boolean>
 }
 
 /**
  * Whether a paused member's saved worktree is known to be gone (ORCA-832). Only a scan that answered
  * counts: an unreachable SSH host or an ambiguous repo never reads as gone. A folder workspace is
- * gone when its local folder is; one on an SSH host is never judged.
+ * gone when its host, local or SSH (ORCA-1483), shows its folder is.
  */
 export async function isGameMemberWorktreeGone(worktreeId: string, deps: Deps): Promise<boolean> {
   const parsed = splitWorktreeId(worktreeId)
@@ -34,9 +37,7 @@ export async function isGameMemberWorktreeGone(worktreeId: string, deps: Deps): 
   }
   if (isFolderRepo(repo)) {
     const folder = splitWorktreeIdForFilesystem(worktreeId)?.worktreePath
-    return !repo.connectionId && folder && deps.pathExists
-      ? !(await deps.pathExists(folder))
-      : false
+    return folder && deps.folderMissing ? deps.folderMissing(repo, folder) : false
   }
   const scan = await deps.scan(repo)
   return (
