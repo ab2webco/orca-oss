@@ -6,6 +6,7 @@ import type {
 } from './orchestration/removed-workspace-workers'
 import type { GameMemberSessionStore } from './orchestrator-game-member-session-store'
 import type { GameDroppedAgentStore } from './orchestrator-game-dropped-agent-store'
+import type { GameLeadSessions } from './orchestrator-game-lead-sessions'
 
 export type GameWorkspaceRetired = {
   /** Dispatches settled on this machine. */
@@ -13,6 +14,8 @@ export type GameWorkspaceRetired = {
   /** Saved members forgotten, as `<project key> <ticket>`. */
   members: string[]
   drops: number
+  /** Projects whose kept lead conversation ran in the removed workspace, now discarded (ORCA-1479). */
+  leads: string[]
   /** What could not be cleared; the rest still was. */
   errors: string[]
 }
@@ -25,6 +28,7 @@ type Deps = {
   projectKeys: () => readonly string[]
   members: Pick<GameMemberSessionStore, 'removeWhere'>
   drops: Pick<GameDroppedAgentStore, 'forgetWorktrees'>
+  leads: Pick<GameLeadSessions, 'read' | 'clear'>
   /** Null when there is no orchestration database on this machine yet. */
   settleWorkers: (removal: RemovedWorkspace) => string[] | null
   dispatchOf: (dispatchId: string) => GameMemberDispatchState | null
@@ -43,7 +47,13 @@ export async function retireRemovedGameWorkspace(
   deps: Deps,
   removal: RemovedWorkspace
 ): Promise<GameWorkspaceRetired> {
-  const retired: GameWorkspaceRetired = { settled: [], members: [], drops: 0, errors: [] }
+  const retired: GameWorkspaceRetired = {
+    settled: [],
+    members: [],
+    drops: 0,
+    leads: [],
+    errors: []
+  }
   const hostId = 'repoId' in removal ? (removal.hostId ?? null) : null
   const inWorkspace =
     'repoId' in removal
@@ -91,6 +101,16 @@ export async function retireRemovedGameWorkspace(
       retired.drops += await deps.drops.forgetWorktrees(key, removed, own)
     } catch (error) {
       retired.errors.push(`drops of ${key}: ${String(error)}`)
+    }
+    // Why: Reopen team would resume a conversation whose worktree is gone, and fail.
+    try {
+      const lead = await deps.leads.read(key)
+      if (lead && (own || removed(lead.worktreeId))) {
+        await deps.leads.clear(key)
+        retired.leads.push(key)
+      }
+    } catch (error) {
+      retired.errors.push(`lead of ${key}: ${String(error)}`)
     }
   }
   return retired

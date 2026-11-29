@@ -48,6 +48,15 @@ export class GameLeadDirectory {
     this.byProject.set(entry.projectKey, entry)
   }
 
+  /** Every registered lead, live or not, for `game retire-lead` to name (ORCA-1479). */
+  entries(): GameLeadEntry[] {
+    return [...this.byProject.values()]
+  }
+
+  forget(projectKey: string): void {
+    this.byProject.delete(projectKey)
+  }
+
   live(isLive: (handle: string) => boolean): GameLeadEntry[] {
     return [...this.byProject.values()].filter((one) => isLive(one.handle))
   }

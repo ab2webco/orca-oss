@@ -161,7 +161,7 @@ describe('forgetting one host copy of a shared repo retires only that host membe
 
     const retired = await runtime.retireGameWorkspace({ repoId: 'repo-1', hostId: 'ssh:box' })
 
-    expect(retired).toEqual({ settled: [], members: [], drops: 0, errors: [] })
+    expect(retired).toEqual({ settled: [], members: [], drops: 0, leads: [], errors: [] })
     expect(await savedOf(members)).toEqual(['ORCA-3'])
     const own = await members.read('repo:repo-1')
     expect(own.ok && own.members.map((one) => one.ticket)).toEqual(['ORCA-4'])

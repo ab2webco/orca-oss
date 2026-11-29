@@ -2744,6 +2744,39 @@ export class OrchestrationDb {
     return this.db.prepare('SELECT * FROM runs WHERE id = ?').get(id) as RunRow | undefined
   }
 
+  /** Ends a retired lead's binding of its Runs, so their members read as an earlier lead's (ORCA-1479). */
+  unbindRetiredLeadRuns(lead: { paneKey: string | null; handle: string | null }): string[] {
+    const runs = [
+      ...(lead.paneKey ? this.runsBoundToPane(lead.paneKey) : []),
+      ...(lead.handle
+        ? (this.db
+            .prepare('SELECT * FROM runs WHERE coordinator_handle = ? AND legacy = 0')
+            .all(lead.handle) as RunRow[])
+        : [])
+    ]
+    const ids = [...new Set(runs.map((run) => run.id))]
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const id of ids) {
+        this.db
+          .prepare(
+            `UPDATE runs
+             SET coordinator_handle = NULL, coordinator_pane_key = NULL,
+                 consumer_generation = consumer_generation + 1,
+                 updated_at = datetime('now')
+             WHERE id = ?`
+          )
+          .run(id)
+        this.fenceOutstandingDelivery(id)
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    return ids
+  }
+
   private unbindOtherRunsForPane(paneKey: string, exceptRunId?: string): void {
     for (const run of this.runsBoundToPane(paneKey)) {
       if (run.id !== exceptRunId) {
