@@ -10,6 +10,7 @@ import {
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { FilterToggleRow } from './FilterToggleRow'
+import { countActiveWorkspaceToggleFilters } from './workspace-toggle-filter-count'
 
 const SidebarWorkspaceFilterSection = React.memo(function SidebarWorkspaceFilterSection() {
   const showSleepingWorkspaces = useAppStore((s) => s.showSleepingWorkspaces)
@@ -36,12 +37,33 @@ const SidebarWorkspaceFilterSection = React.memo(function SidebarWorkspaceFilter
     !runtimeEnvironmentCatalogHydrated ||
     runtimeEnvironments.length > 0 ||
     hideWorkspacesFromOtherDevices
+  const activeCount = countActiveWorkspaceToggleFilters({
+    showSleepingWorkspaces,
+    hideDefaultBranchWorkspace,
+    hideAutomationGeneratedWorkspaces,
+    hideCliCreatedWorkspaces,
+    hideDetachedHeadWorkspaces,
+    hideWorkspacesFromOtherDevices,
+    alwaysShowDefaultBranchWorkspace
+  })
 
   return (
     <>
       <div className="flex items-center justify-between px-2 py-1">
-        <span className="text-[11px] font-semibold text-muted-foreground">
-          {translate('auto.components.sidebar.SidebarWorkspaceFilterSection.82594419ba', 'Filters')}
+        <span
+          data-workspace-filter-header=""
+          className="truncate text-[11px] font-semibold text-muted-foreground"
+        >
+          {activeCount > 0
+            ? translate(
+                'auto.components.sidebar.SidebarWorkspaceFilterSection.filtersActive',
+                'Filters · {{count}} active',
+                { count: activeCount }
+              )
+            : translate(
+                'auto.components.sidebar.SidebarWorkspaceFilterSection.82594419ba',
+                'Filters'
+              )}
         </span>
       </div>
       <FilterToggleRow

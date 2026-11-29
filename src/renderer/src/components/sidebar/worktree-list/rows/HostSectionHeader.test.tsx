@@ -20,6 +20,10 @@ vi.mock('../../host-last-live-store', () => ({
   useHostLastLiveAt: (hostId: string) => lastLiveAt.get(hostId) ?? null
 }))
 vi.mock('../../../dashboard/useNow', () => ({ useNow: () => NOW }))
+const slotsByHostId = new Map<string, { running: number; cap: number }>()
+vi.mock('../../host-header-slots', () => ({
+  useHostHeaderSlots: (hostId: string) => slotsByHostId.get(hostId) ?? null
+}))
 
 function host(overrides: Partial<HostHeaderRow> = {}): HostHeaderRow {
   return {
@@ -50,6 +54,7 @@ function render(row: HostHeaderRow): HTMLElement {
 
 afterEach(() => {
   lastLiveAt.clear()
+  slotsByHostId.clear()
   act(() => root?.unmount())
   container?.remove()
   root = null
@@ -119,5 +124,48 @@ describe('HostSectionHeader as a V30 tree row (ORCA-1149)', () => {
     )
 
     expect(header.textContent).toContain('Authentication needed')
+  })
+})
+
+describe('HostSectionHeader slots (V30, ORCA-1385)', () => {
+  const runtime = (overrides: Partial<HostHeaderRow> = {}): HostHeaderRow =>
+    host({
+      key: 'host:runtime:m1',
+      hostId: 'runtime:m1' as HostHeaderRow['hostId'],
+      kind: 'runtime',
+      label: 'm1',
+      health: 'available',
+      ...overrides
+    })
+
+  it('shows a paired host its member slots where the lead publishes its cap', () => {
+    slotsByHostId.set('runtime:m1', { running: 2, cap: 5 })
+    const header = render(runtime())
+
+    expect(header.querySelector('[data-host-header-slots]')?.textContent).toBe('2 of 5')
+    expect(header.querySelector('[data-host-header-active]')).toBeNull()
+  })
+
+  it('keeps the active count on a paired host with no published cap', () => {
+    const header = render(runtime())
+
+    expect(header.querySelector('[data-host-header-slots]')).toBeNull()
+    expect(header.querySelector('[data-host-header-active]')?.textContent).toBe('1 active')
+  })
+
+  it('keeps the local host on its active count', () => {
+    slotsByHostId.set('local', { running: 3, cap: 4 })
+    const header = render(host())
+
+    expect(header.querySelector('[data-host-header-slots]')).toBeNull()
+    expect(header.querySelector('[data-host-header-active]')?.textContent).toBe('1 active')
+  })
+
+  it('shows an offline paired host its age, never slots', () => {
+    slotsByHostId.set('runtime:m1', { running: 2, cap: 5 })
+    const header = render(runtime({ health: 'disconnected' }))
+
+    expect(header.querySelector('[data-host-header-slots]')).toBeNull()
+    expect(header.querySelector('[data-host-header-offline]')?.textContent).toBe('Offline')
   })
 })

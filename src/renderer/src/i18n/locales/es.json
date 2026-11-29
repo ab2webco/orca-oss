@@ -4671,6 +4671,9 @@
           "c3fa13dc2e": "Ocultar rama predeterminada",
           "ed1611b65b": "Ocultar en reposo",
           "82594419ba": "Filtros",
+          "filtersActive": "Filtros · {{count}} activos",
+          "filtersActive_one": "Filtros · {{count}} activo",
+          "filtersActive_other": "Filtros · {{count}} activos",
           "automationCreated": "Ocultar creados por automatizaciones",
           "cliCreated": "Ocultar creados por la CLI",
           "detachedHead": "Ocultar HEAD desacoplado",
@@ -4957,6 +4960,7 @@
           "hostActiveAgents": "{{count}} activos",
           "hostActiveAgents_one": "{{count}} activo",
           "hostActiveAgents_other": "{{count}} activos",
+          "hostSlots": "{{count}} de {{cap}}",
           "failedNestWorkspace": "No se pudo anidar el espacio de trabajo",
           "sidebarRowMissing": "El destino ya no existe",
           "failedUnnestWorkspace": "Error al expandir el espacio de trabajo"
