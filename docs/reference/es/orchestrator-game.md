@@ -1,5 +1,5 @@
 ---
-sourceHash: f1a0c7bf0721aa13
+sourceHash: ac3e962b4e334ae6
 ---
 
 # El juego orquestador de Agent Teams
@@ -1157,7 +1157,10 @@ matches …` (ORCA-866).
   flota y del Panel entre refrescos y reinicios, y su entrada de miembro guardada se elimina para que
   un reinicio no lo reanude, hasta que `game adopt` lo traiga de vuelta; `game fleet` lista cada
   sesión descartada que sigue corriendo bajo `Dropped:`, con su host y su rama, y su JSON las lleva
-  como `dropped`. Un miembro en esta
+  como `dropped`. El panel Team nativo las lista igual bajo **Descartados · N**, debajo de los
+  miembros
+  ([`TeamDroppedSection.tsx`](../../../src/renderer/src/components/team-panel/TeamDroppedSection.tsx)).
+  Un miembro en esta
   máquina cuyo dispatch todavía reporta al líder se desvincula primero con
   `orchestration.workerDetach`: el dispatch se cierra como detenido (etapa `detached`), su capacidad y
   sus preguntas se cierran, y su terminal pasa a ser del usuario, así que ninguna liberación ni

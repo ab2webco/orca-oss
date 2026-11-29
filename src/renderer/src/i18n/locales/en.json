@@ -17678,6 +17678,10 @@
       "plain": "Stopped",
       "paused": "Launches and pushes paused"
     },
+    "dropped": {
+      "title": "Dropped · {{count}}",
+      "hint": "Still running, out of the team until the lead adopts one back."
+    },
     "open": {
       "failed": "Could not open {{name}}"
     },

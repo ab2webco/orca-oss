@@ -24,7 +24,6 @@ import { memberNamesOf } from './team-panel-member-names'
 import type {
   TeamAccount,
   TeamCondition,
-  TeamHost,
   TeamLeadCard,
   TeamLiveAction,
   TeamMemberCard,
@@ -32,6 +31,7 @@ import type {
   TeamStatus
 } from './team-panel-model-types'
 import { ticketOf } from './team-panel-member-ticket'
+import { teamHostOf } from './team-panel-host'
 
 export type TeamCards = { lead: TeamLeadCard; members: TeamMemberCard[] }
 
@@ -99,16 +99,6 @@ const statusOf = (condition: TeamCondition, needsYou: boolean, work: Work): Team
       return isRedCiReview(work.review) ? 'failed' : 'idle'
   }
 }
-
-const hostOf = (agent: GameAgent): TeamHost =>
-  agent.remote
-    ? {
-        kind: 'remote',
-        name: agent.remote.host,
-        environmentId: agent.remote.environmentId ?? null,
-        reachable: agent.remote.stateKnown
-      }
-    : { kind: 'local' }
 
 // Why: a worker's Bash line carries its dispatch capability, a bearer secret no card may show.
 const DISPATCH_CAPABILITY = /dcap_[A-Za-z0-9_-]+/g
@@ -194,7 +184,7 @@ function memberCardOf(
     terminalHandle: agent.terminalHandle ?? null,
     // Why: game.state omits a local member's worktree when it is the lead's.
     worktreeId: agent.worktree?.id ?? (agent.remote ? null : (state.worktree?.id ?? null)),
-    host: hostOf(agent),
+    host: teamHostOf(agent),
     // Why the ticket: with no character to give, the ticket names it once, as the sidebar shows it.
     name: given ?? ticket?.identifier ?? shown,
     agentType: agent.agentType,
@@ -272,7 +262,7 @@ export function teamCardsOf(
     paneKey: leader.paneKey,
     terminalHandle: leader.terminalHandle ?? null,
     worktreeId: state.worktree?.id ?? null,
-    host: hostOf(leader),
+    host: teamHostOf(leader),
     // Why leadName first: an older host may still send its own pick, which the card keeps showing.
     name: state.leadName ?? state.lead?.label ?? GAME_LEAD_DEFAULT_NAME,
     agentType: leader.agentType,
