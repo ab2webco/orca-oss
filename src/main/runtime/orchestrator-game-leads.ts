@@ -11,6 +11,7 @@ import {
   type GameLeadEntry
 } from './orchestrator-game-lead-directory'
 import type { GameLeadRecord } from './orchestrator-game-lead-roster'
+import { GameLeadRecords } from './orchestrator-game-lead-records'
 import type {
   GameLeadListing,
   GameLeadRegistration,
@@ -35,13 +36,11 @@ const CLAIM_POLLS = 40
 export class GameLeads {
   private readonly directory = new GameLeadDirectory()
   private readonly queues = new Map<string, Promise<unknown>>()
-  /** What the roster keeps, by project; `pending` are the ones a restart has not matched to a pane yet. */
-  private readonly records = new Map<string, GameLeadRecord>()
-  private readonly pending = new Map<string, GameLeadRecord>()
-  private loaded: Promise<void> | null = null
-  private loadedAt: number | null = null
+  private readonly records: GameLeadRecords
 
-  constructor(private readonly deps: GameLeadsDeps) {}
+  constructor(private readonly deps: GameLeadsDeps) {
+    this.records = new GameLeadRecords(deps)
+  }
 
   /**
    * A member never leads; `registered: false` is a quiet no for it and for a caller Orca cannot place.
@@ -70,7 +69,7 @@ export class GameLeads {
       this.directory.register(entry)
       if (project.key !== UNPLACED_PROJECT) {
         const mine = (await this.deps.sessionOf?.(caller).catch(() => null)) ?? null
-        await this.remember(entry, callerPane, mine)
+        await this.records.remember(entry, callerPane, mine)
       }
       return { registered: true }
     }
@@ -95,7 +94,7 @@ export class GameLeads {
       }
       const entry = entryOf(caller)
       this.directory.register(entry)
-      await this.remember(entry, callerPane, mine)
+      await this.records.remember(entry, callerPane, mine)
       if (mine) {
         await this.deps.sessions?.write(project.key, mine).catch(() => undefined)
       } else if (args.fresh) {
@@ -143,7 +142,7 @@ export class GameLeads {
       // Why: resuming beside a live pane runs two leads on one conversation (ORCA-1283).
       const entry = entryOf(holding)
       this.directory.register(entry)
-      await this.remember(entry, this.deps.paneOf?.(holding) ?? null, stored)
+      await this.records.remember(entry, this.deps.paneOf?.(holding) ?? null, stored)
       await this.deps.focus?.(holding).catch(() => undefined)
       return { registered: false, live: { handle: holding } }
     }
@@ -154,7 +153,7 @@ export class GameLeads {
       const handle = await this.deps.resume(stored)
       const entry = entryOf(handle)
       this.directory.register(entry)
-      await this.remember(entry, this.deps.paneOf?.(handle) ?? null, stored)
+      await this.records.remember(entry, this.deps.paneOf?.(handle) ?? null, stored)
       return { registered: false, resumed: { handle } }
     } catch (error) {
       const resumeError = error instanceof Error ? error.message : String(error)
@@ -197,9 +196,11 @@ export class GameLeads {
 
   /** A lead kept from before the restart, not yet back in its own pane, that still leads the project. */
   private restoringOf(projectKey: string, callerPane: string | null): GameLeadRecord | null {
-    const one = this.pending.get(projectKey)
+    const one = this.records.pending.get(projectKey)
     const now = (this.deps.now?.() ?? new Date()).getTime()
-    return one && one.paneKey !== callerPane && now - (this.loadedAt ?? now) < RESTORE_GRACE_MS
+    return one &&
+      one.paneKey !== callerPane &&
+      now - (this.records.loadedAt ?? now) < RESTORE_GRACE_MS
       ? one
       : null
   }
@@ -236,7 +237,7 @@ export class GameLeads {
     const leads = live
       .filter((_, index) => running[index])
       .map((one) => gameLeadListingOf(one, this.deps))
-    const restoring = [...this.pending.values()]
+    const restoring = [...this.records.pending.values()]
       .filter((one) => this.restoringOf(one.projectKey, null) === one)
       .map((one) => ({ project: one.project, paneKey: one.paneKey }))
     return restoring.length > 0 ? { leads, restoring } : { leads }
@@ -247,66 +248,29 @@ export class GameLeads {
     return this.directory.labelsOf(this.deps.isLive)
   }
 
-  private async remember(
-    entry: { projectKey: string; project: string; label: string; at: string },
-    paneKey: string | null,
-    session: GameLeadSession | null
-  ): Promise<void> {
-    await this.load()
-    this.pending.delete(entry.projectKey)
-    this.records.delete(entry.projectKey)
-    // Why: one project per pane, as the directory keeps one per terminal.
-    for (const [key, one] of this.records) {
-      if (one.paneKey === paneKey) {
-        this.records.delete(key)
-        this.pending.delete(key)
-      }
-    }
-    if (paneKey) {
-      const { projectKey, project, label, at } = entry
-      const sessionId = session?.sessionId ?? null
-      this.records.set(projectKey, { projectKey, project, paneKey, label, at, sessionId })
-    }
-    await this.persist()
-  }
-
-  private load(): Promise<void> {
-    this.loaded ??= (async () => {
-      this.loadedAt = (this.deps.now?.() ?? new Date()).getTime()
-      const kept = (await this.deps.roster?.read().catch(() => [])) ?? []
-      for (const one of kept) {
-        if (one.projectKey !== UNPLACED_PROJECT) {
-          this.records.set(one.projectKey, one)
-          this.pending.set(one.projectKey, one)
-        }
-      }
-    })()
-    return this.loaded
-  }
-
   /**
    * Matches leads kept from before a restart to the pane each now answers to. Why on every read: panes
    * come back only after the renderer and the daemon reattach, and an SSH pane later still.
    */
   private async settle(projectKey?: string): Promise<void> {
-    await this.load()
+    await this.records.load()
     let forgot = false
-    for (const one of this.pending.values()) {
+    for (const one of this.records.pending.values()) {
       if (projectKey !== undefined && one.projectKey !== projectKey) {
         continue
       }
       const verdict = await this.restore(one)
-      if (verdict === 'wait' || this.pending.get(one.projectKey) !== one) {
+      if (verdict === 'wait' || this.records.pending.get(one.projectKey) !== one) {
         continue
       }
-      this.pending.delete(one.projectKey)
+      this.records.pending.delete(one.projectKey)
       if (verdict === 'forget') {
-        this.records.delete(one.projectKey)
+        this.records.kept.delete(one.projectKey)
         forgot = true
       }
     }
     if (forgot) {
-      await this.persist()
+      await this.records.persist()
     }
   }
 
@@ -329,16 +293,12 @@ export class GameLeads {
     } else if (state !== 'running') {
       return 'wait'
     }
-    if (this.pending.get(one.projectKey) !== one) {
+    if (this.records.pending.get(one.projectKey) !== one) {
       return 'wait'
     }
     const { projectKey, project, label, at } = one
     this.directory.register({ projectKey, project, handle, label, at })
     return 'restored'
-  }
-
-  private async persist(): Promise<void> {
-    await this.deps.roster?.write([...this.records.values()]).catch(() => undefined)
   }
 
   // Why per project: two panes claiming at once would otherwise both resume the closed lead.
