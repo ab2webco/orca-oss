@@ -5,6 +5,7 @@ import type { GameReviewVerdict, GameStatusGroup } from './orchestrator-game-sta
 import type { GameLaunchChosenBy, GameTicketKind } from './orchestrator-game-ticket-kind'
 import type { TeamLeadAction } from './team-panel-list-action'
 import type { TeamAction } from './team-panel-actions'
+import type { TeamDroppedAgent } from './team-panel-dropped-agents'
 import type { TeamSteward, TeamStewardCredit } from './team-panel-steward'
 import type { TeamXp } from './team-xp-model'
 
@@ -325,6 +326,8 @@ export type TeamPanelGameModel = TeamPanelTabs & {
   advisor: TeamAdvisorRow | null
   /** Needs-you first, then by status. */
   members: TeamMemberCard[]
+  /** Sessions the lead dropped that still run; absent when there are none. */
+  dropped?: TeamDroppedAgent[]
   metrics: TeamSection<TeamMetrics>
   /** The team's level; null outside the Game look or without rewards. */
   xp: TeamXp | null

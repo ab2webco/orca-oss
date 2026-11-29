@@ -118,3 +118,38 @@ describe('SidebarWorkspaceFilterSection', () => {
     expect(rowLabels()).toContain('Hide other-client workspaces')
   })
 })
+
+describe('SidebarWorkspaceFilterSection header (V30, ORCA-1385)', () => {
+  // Why by position: base Orca's header has no data attribute, and this must fail there on its text.
+  const headerLabel = (): Element | null =>
+    container.firstElementChild?.querySelector('span') ?? null
+  const header = (): string | null => headerLabel()?.textContent ?? null
+
+  it('reads only Filters while no row narrows the list', () => {
+    setState()
+    render()
+    expect(header()).toBe('Filters')
+  })
+
+  it('counts each row that narrows the list, the exemption only while it bites', () => {
+    setState({
+      showSleepingWorkspaces: false,
+      alwaysShowDefaultBranchWorkspace: false,
+      hideCliCreatedWorkspaces: true
+    })
+    render()
+    expect(header()).toBe('Filters · 3 active')
+  })
+
+  it('does not count a switched-off exemption while sleeping workspaces are shown', () => {
+    setState({ alwaysShowDefaultBranchWorkspace: false, hideDetachedHeadWorkspaces: true })
+    render()
+    expect(header()).toBe('Filters · 1 active')
+  })
+
+  it('keeps the header to one line in the narrow options menu', () => {
+    setState({ hideDefaultBranchWorkspace: true })
+    render()
+    expect(headerLabel()?.className).toMatch(/\btruncate\b/)
+  })
+})

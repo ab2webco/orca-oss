@@ -5,21 +5,38 @@ import { translate } from '@/i18n/i18n'
 import type { HostHeaderRow } from '../../host-section-rows'
 import { HostSectionHeaderMenu } from '../../HostSectionHeaderMenu'
 import { useHostActiveAgentCount } from '../../host-header-active-count'
+import { useHostHeaderSlots } from '../../host-header-slots'
 import { SidebarTreeGlyph } from '../../sidebar-tree-glyphs'
 import { isHostOffline } from '../../host-offline'
 import { useHostLastLiveAt } from '../../host-last-live-store'
 import { formatShortActivityAge } from '../../short-activity-age'
 import { useNow } from '../../../dashboard/useNow'
 
+const HOST_COUNT_CLASS =
+  'ml-auto shrink-0 text-[11px] font-normal leading-none tabular-nums text-muted-foreground/70 transition-opacity can-hover:group-hover/host-header:opacity-0 group-focus-within/host-header:opacity-0'
+
 function HostActiveCount({ worktreeIds }: { worktreeIds: readonly string[] }): React.JSX.Element {
   const active = useHostActiveAgentCount(worktreeIds)
   return (
-    <span
-      data-host-header-active=""
-      className="ml-auto shrink-0 text-[11px] font-normal leading-none tabular-nums text-muted-foreground/70 transition-opacity can-hover:group-hover/host-header:opacity-0 group-focus-within/host-header:opacity-0"
-    >
+    <span data-host-header-active="" className={HOST_COUNT_CLASS}>
       {translate('auto.components.sidebar.WorktreeList.hostActiveAgents', '{{count}} active', {
         count: active
+      })}
+    </span>
+  )
+}
+
+// Why only where the lead publishes a cap: V30's `2 de 5` is the host's member slots, which local has no peer for.
+function HostSlotsOrActiveCount({ row }: { row: HostHeaderRow }): React.JSX.Element {
+  const slots = useHostHeaderSlots(row.hostId)
+  if (!slots) {
+    return <HostActiveCount worktreeIds={row.worktreeIds} />
+  }
+  return (
+    <span data-host-header-slots="" className={HOST_COUNT_CLASS}>
+      {translate('auto.components.sidebar.WorktreeList.hostSlots', '{{count}} of {{cap}}', {
+        count: slots.running,
+        cap: slots.cap
       })}
     </span>
   )
@@ -144,6 +161,8 @@ export function HostSectionHeader({
             </span>
           ) : isDisconnected ? (
             <HostOfflineDetail hostId={row.hostId} />
+          ) : row.kind === 'runtime' ? (
+            <HostSlotsOrActiveCount row={row} />
           ) : (
             <HostActiveCount worktreeIds={row.worktreeIds} />
           )}

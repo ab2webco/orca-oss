@@ -31,6 +31,8 @@ function RosterSubscriber(): React.JSX.Element | null {
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
   const lead = team?.lead ?? null
   const members = team?.members ?? null
+  // Why null on a hidden tab: the machines setting is off, so the headers keep their active count.
+  const machines = team ? (team.machines?.kind === 'ready' ? team.machines.value : null) : undefined
   useEffect(() => {
     // Why keep the last roster: a loading or failed read says nothing new about the team.
     if (lead && members) {
@@ -38,9 +40,14 @@ function RosterSubscriber(): React.JSX.Element | null {
     }
   }, [lead, members])
   useEffect(() => {
+    if (machines !== undefined) {
+      useSidebarTeamRosterStore.setState({ machines })
+    }
+  }, [machines])
+  useEffect(() => {
     useSidebarTeamRosterStore.setState({ look })
   }, [look])
-  useEffect(() => () => useSidebarTeamRosterStore.setState({ model: null }), [])
+  useEffect(() => () => useSidebarTeamRosterStore.setState({ model: null, machines: null }), [])
   // Why keep the last team: as with the roster, a loading read must not empty the Delivered group.
   const [kept, setKept] = useState<TeamPanelGameModel | null>(team)
   useEffect(() => {

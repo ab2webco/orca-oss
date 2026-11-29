@@ -5,6 +5,7 @@ import { e2eConfig } from '@/lib/e2e-config'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import type {
   TeamLeadCard,
+  TeamMachine,
   TeamMemberCard,
   TeamPanelGameModel
 } from '../../../../shared/team-panel-model-types'
@@ -18,12 +19,15 @@ export type SidebarTeamRow =
 
 export type SidebarTeamRoster = {
   model: Pick<TeamPanelGameModel, 'lead' | 'members'> | null
+  /** The lead's hosts with their slots; a remote host header reads its `N of M` here. */
+  machines: readonly TeamMachine[] | null
   look: GamePanelLook
 }
 
 // Why a sidebar store: the roster is published by SidebarTeamRosterSync from the Team panel's shared poller.
 export const useSidebarTeamRosterStore = create<SidebarTeamRoster>(() => ({
   model: null,
+  machines: null,
   look: 'game'
 }))
 
