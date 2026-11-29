@@ -1,4 +1,10 @@
 /** `orca game ask-owner`: what the lead asks the person, kept as records so none is lost in its chat. */
+import {
+  gameOwnerQuestionIsOpen,
+  gameOwnerWithdrawnText,
+  withdrawalOf,
+  type GameOwnerWithdrawal
+} from './orchestrator-game-owner-withdrawal-record'
 
 export const GAME_OWNER_ANSWER_VIAS = ['inbox', 'phone', 'cli'] as const
 /** Where it was answered: the desktop Inbox, a paired phone, or `game answer-owner` in a terminal. */
@@ -25,6 +31,8 @@ export type GameOwnerQuestion = {
   context: string | null
   askedAt: string
   answer: GameOwnerAnswer | null
+  /** Set once it stops waiting with no answer; an older build reads it as still open (ORCA-1486). */
+  withdrawn?: GameOwnerWithdrawal
 }
 
 /** What the lead asks; the board stamps id, time and answer. */
@@ -117,6 +125,7 @@ export function parseGameOwnerQuestion(raw: unknown): GameOwnerQuestion | null {
   const ticket = textOrNull(raw.ticket)
   const context = textOrNull(raw.context)
   const answer = answerOf(raw.answer)
+  const withdrawn = answer === null ? withdrawalOf(raw.withdrawn) : undefined
   const tickets =
     Array.isArray(raw.tickets) && raw.tickets.every((one) => typeof one === 'string')
       ? (raw.tickets as string[])
@@ -141,7 +150,8 @@ export function parseGameOwnerQuestion(raw: unknown): GameOwnerQuestion | null {
     options,
     context,
     askedAt,
-    answer
+    answer,
+    ...(withdrawn ? { withdrawn } : {})
   }
 }
 
@@ -176,7 +186,10 @@ export function parseGameOwnerQuestionProjects(raw: unknown): GameOwnerQuestionP
   })
 }
 
-const isOpen = (raw: unknown): boolean => parseGameOwnerQuestion(raw)?.answer === null
+const isOpen = (raw: unknown): boolean => {
+  const question = parseGameOwnerQuestion(raw)
+  return question !== null && gameOwnerQuestionIsOpen(question)
+}
 
 /** `T` lets the store keep, as they were, the entries a newer build wrote. */
 export function addGameOwnerQuestion<T>(
@@ -223,6 +236,10 @@ export function answerGameOwnerQuestion<T>(
   if (!question) {
     return { kind: 'not_found' }
   }
+  if (question.withdrawn) {
+    const reason = `Question ${id} was ${gameOwnerWithdrawnText(question.withdrawn)}.`
+    return { kind: 'invalid', reason }
+  }
   const text = replyText(question, reply)
   if (typeof text !== 'string') {
     return { kind: 'invalid', reason: text.invalid }
@@ -268,40 +285,8 @@ export function deliverGameOwnerAnswers<T>(
 export function openGameOwnerQuestions(list: readonly unknown[]): GameOwnerQuestion[] {
   return list.flatMap((one) => {
     const question = parseGameOwnerQuestion(one)
-    return question && question.answer === null ? [question] : []
+    return question && gameOwnerQuestionIsOpen(question) ? [question] : []
   })
-}
-
-export const clipped = (text: string, max: number): string =>
-  text.length > max ? `${text.slice(0, max - 1)}…` : text
-
-const NOTIFICATION_BODY_MAX = 180
-
-export const gameOwnerQuestionNotificationId = (id: string): string => `game-owner-question:${id}`
-
-/** What the host pushes to a paired phone when the lead asks; the same id dismisses it once answered. */
-/** `lead`: the live lead's terminal, so a phone tap opens it with the Team drawer (ORCA-952). */
-export function gameOwnerQuestionMobileNotification(
-  question: GameOwnerQuestion,
-  projectName: string | null,
-  lead: { worktreeId: string; terminal: string } | null = null
-): {
-  type: 'notification'
-  source: 'game-owner-question'
-  title: string
-  body: string
-  notificationId: string
-  worktreeId?: string
-  terminal?: string
-} {
-  return {
-    type: 'notification',
-    source: 'game-owner-question',
-    title: projectName ? `${projectName}: the lead asks you` : 'The lead asks you',
-    body: clipped(question.question, NOTIFICATION_BODY_MAX),
-    notificationId: gameOwnerQuestionNotificationId(question.id),
-    ...(lead ? { worktreeId: lead.worktreeId, terminal: lead.terminal } : {})
-  }
 }
 
 /** Throws the reason a draft cannot be kept. */

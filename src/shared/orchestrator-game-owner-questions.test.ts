@@ -6,10 +6,12 @@ import {
   openGameOwnerQuestions,
   parseGameOwnerQuestion,
   parseGameOwnerQuestionProjects,
-  gameOwnerQuestionNotificationId,
-  gameOwnerQuestionMobileNotification,
   type GameOwnerQuestion
 } from './orchestrator-game-owner-questions'
+import {
+  gameOwnerQuestionNotificationId,
+  gameOwnerQuestionMobileNotification
+} from './orchestrator-game-owner-question-notification'
 
 const asked = (id: string, answered = false): GameOwnerQuestion => ({
   id,

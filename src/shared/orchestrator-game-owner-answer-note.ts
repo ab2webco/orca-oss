@@ -1,8 +1,8 @@
 import {
-  clipped,
   gameOwnerQuestionTickets,
   type GameOwnerQuestion
 } from './orchestrator-game-owner-questions'
+import { clipped } from './orchestrator-game-owner-question-notification'
 
 /** What the lead is told to do with an answer: Orca already keeps it, so the tracker gets product words only (ORCA-1488). */
 export function gameAnswerRecordLine(ticket: string | null, recordOnTicket: boolean): string {

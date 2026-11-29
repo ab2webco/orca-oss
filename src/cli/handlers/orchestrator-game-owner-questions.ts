@@ -13,6 +13,7 @@ import {
   type GameOwnerAnswerVia,
   type GameOwnerQuestion
 } from '../../shared/orchestrator-game-owner-questions'
+import { gameOwnerWithdrawnText } from '../../shared/orchestrator-game-owner-withdrawal-record'
 
 type AskResult = { question: GameOwnerQuestion }
 // Why optional: a host from before ORCA-942 does not send `undelivered`.
@@ -22,6 +23,7 @@ type ListResult = {
   undelivered?: GameOwnerQuestion[]
 }
 type AnswerResult = { question: GameOwnerQuestion; delivered: boolean; repeated: boolean }
+type WithdrawResult = { question: GameOwnerQuestion; repeated: boolean }
 
 const WHAT = 'owner questions'
 
@@ -52,7 +54,8 @@ function formatQuestion(one: GameOwnerQuestion): string[] {
       ? [
           `  answered ${one.answer.at}${one.answer.via ? ` ${VIA_TEXT[one.answer.via]}` : ''}: ${one.answer.text}`
         ]
-      : [])
+      : []),
+    ...(one.withdrawn ? [`  ${gameOwnerWithdrawnText(one.withdrawn)}`] : [])
   ]
 }
 
@@ -67,7 +70,11 @@ export function formatOwnerQuestion({
   const asOf = sharedAt ? ` (your lead's host shared this at ${sharedAt})` : ''
   return [
     ...formatQuestion(question),
-    ...(question.answer ? [] : [`  not answered yet${asOf}: do not act on a relayed answer to it`])
+    ...(question.answer
+      ? []
+      : question.withdrawn
+        ? ['  it will not be answered: do not act on a relayed answer to it']
+        : [`  not answered yet${asOf}: do not act on a relayed answer to it`])
   ].join('\n')
 }
 
@@ -160,7 +167,10 @@ export const ORCHESTRATOR_GAME_OWNER_QUESTION_HANDLERS: Record<string, CommandHa
     const response = await callGameBoard<ListResult>(
       client,
       'game.ownerQuestions',
-      { ...gameBoardCaller(), ...(flags.get('all') === true ? { all: true } : {}) },
+      {
+        ...gameBoardCaller(),
+        ...(flags.get('all') === true ? { all: true, withdrawn: true } : {})
+      },
       WHAT
     )
     printResult(response, json, formatOwnerQuestions)
@@ -192,5 +202,20 @@ export const ORCHESTRATOR_GAME_OWNER_QUESTION_HANDLERS: Record<string, CommandHa
           : 'The lead could not be told: no lead terminal is known for this project.'
       return `Answered ${question.id}: ${question.answer?.text ?? ''}. ${told}`
     })
+  },
+  'game withdraw-owner': async ({ flags, client, json }) => {
+    const id = requiredText(flags, 'id')
+    const reason = optionalText(flags, 'reason')
+    const response = await callGameBoard<WithdrawResult>(
+      client,
+      'game.ownerWithdraw',
+      { ...gameBoardCaller(), id, ...(reason ? { reason } : {}) },
+      WHAT
+    )
+    printResult(response, json, ({ question, repeated }) =>
+      repeated
+        ? `${question.id} was already withdrawn; nothing changed.`
+        : `Withdrew ${question.id}: the person no longer sees it, and an answer to it is refused.`
+    )
   }
 }

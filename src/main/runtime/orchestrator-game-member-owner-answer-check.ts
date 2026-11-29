@@ -78,7 +78,7 @@ export async function readRemoteMemberOwnerAnswer(
     .find((one) => one.id === id)
   const { keptAt, now } = freshness
   const sharedAt = keptAt === undefined ? {} : { sharedAt: new Date(keptAt).toISOString() }
-  if (question?.answer) {
+  if (question?.answer || question?.withdrawn) {
     return { question, ...sharedAt }
   }
   if (keptAt === undefined || now - keptAt > OWNER_ANSWER_STALE_MS) {

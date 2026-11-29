@@ -1149,8 +1149,8 @@ matches …` (ORCA-866).
   `orca game inbox [--ticket] [--unread] [--mark-read]` — the shared board below. The lead's rules
   have it read events and inbox before answering "qué pasó".
 - `orca game ask-owner --question [--ticket]... [--option]... [--context]`, `orca game owner-questions
-[--all]`, `orca game owner-question <id>` and `orca game answer-owner <id> (--pick <n> | --answer <text>)` — the lead's questions
-  to the person as records, below.
+[--all]`, `orca game owner-question <id>`, `orca game answer-owner <id> (--pick <n> | --answer <text>)`
+  and `orca game withdraw-owner <id> [--reason]` — the lead's questions to the person as records, below.
 - `orca game decision add (--decision | --follow-up) [--ticket] [--why] [--evidence]`,
   `orca game decision list [--ticket] [--all]` and `orca game decision done <id>` — the project's
   decision trail and pending follow-ups, below.
@@ -1606,6 +1606,14 @@ or the app restarts. `game inbox` reads it by party instead of by terminal handl
   paired host the lead's host shares it under that member's own ticket, so an older member host
   keeps it too. A member whose ticket it does not name is refused, and the answer reaches the lead
   once, naming every ticket.
+- A question stops waiting without an answer when the lead takes it back with
+  `game withdraw-owner <id> [--reason]` (ORCA-1486). The record keeps an optional `withdrawn` (`by`,
+  the time and the reason): it leaves the Inbox, the phone push and `openOwnerQuestions`, an answer
+  to it is refused, and a member reading it with `game owner-question` is told it will not be
+  answered. `game.ownerQuestions` lists withdrawn ones only when the caller also sends
+  `withdrawn: true` (`game owner-questions --all` does), since an older Panel or CLI reads any
+  unanswered question as open; an older member host reads a shared withdrawn question as not
+  answered yet, which still tells it not to act.
 - A project whose tracker QA or a client reads keeps answers off it (ORCA-1488):
   `orchestrator.recordAnswersOnTicket: false` (orca.yaml, or the project Settings' **Record answers
   on the ticket**) drops every instruction to comment an answer on the tracker from `game lead`'s

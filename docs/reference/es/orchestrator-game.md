@@ -1,5 +1,5 @@
 ---
-sourceHash: f3c4fba4815a413b
+sourceHash: 64a7452e3862d6d4
 ---
 
 # El juego orquestador de Agent Teams
@@ -1217,8 +1217,9 @@ matches …` (ORCA-866).
   `orca game inbox [--ticket] [--unread] [--mark-read]` — el tablero compartido, más abajo. Las reglas
   del líder le piden leer los eventos y el inbox antes de responder "qué pasó".
 - `orca game ask-owner --question [--ticket]... [--option]... [--context]`, `orca game owner-questions
-[--all]`, `orca game owner-question <id>` y `orca game answer-owner <id> (--pick <n> | --answer <text>)` — las preguntas del líder a
-  la persona como registros, más abajo.
+[--all]`, `orca game owner-question <id>`, `orca game answer-owner <id> (--pick <n> | --answer <text>)`
+  y `orca game withdraw-owner <id> [--reason]` — las preguntas del líder a la persona como registros,
+  más abajo.
 - `orca game decision add (--decision | --follow-up) [--ticket] [--why] [--evidence]`,
   `orca game decision list [--ticket] [--all]` y `orca game decision done <id>` — el registro de
   decisiones del proyecto y sus seguimientos pendientes, más abajo.
@@ -1718,6 +1719,14 @@ dispatch, o se reinicia la app. `game inbox` lo lee por participante en lugar de
   `game owner-question <id>`; en un host emparejado el host del líder la comparte bajo el ticket de
   ese miembro, así un host de miembro anterior también la guarda. A un miembro cuyo ticket no nombra
   se le rechaza, y la respuesta llega al líder una sola vez, con todos los tickets.
+- Una pregunta deja de esperar sin respuesta cuando el líder la retira con
+  `game withdraw-owner <id> [--reason]` (ORCA-1486). El registro guarda un `withdrawn` opcional
+  (`by`, la hora y el motivo): sale del Inbox, de la notificación del teléfono y de
+  `openOwnerQuestions`, una respuesta a ella se rechaza, y a un miembro que la lee con
+  `game owner-question` se le dice que no tendrá respuesta. `game.ownerQuestions` lista las retiradas sólo
+  cuando quien llama también envía `withdrawn: true` (`game owner-questions --all` lo hace), porque
+  un Panel o CLI anterior lee toda pregunta sin respuesta como abierta; un host de miembro anterior lee
+  una pregunta retirada compartida como aún sin respuesta, lo que igual le dice que no actúe.
 - Un proyecto cuyo tracker leen QA o un cliente deja las respuestas fuera de él (ORCA-1488):
   `orchestrator.recordAnswersOnTicket: false` (orca.yaml, o **Registrar respuestas en el ticket** en
   los Settings del proyecto) quita toda instrucción de comentar una respuesta en el tracker de las

@@ -143,7 +143,7 @@ export const ORCHESTRATOR_GAME_BOARD_COMMAND_SPECS: CommandSpec[] = [
     usage: 'orca game owner-questions [--all] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'all'],
     notes: [
-      'Open questions oldest first, with ticket, time asked, numbered options and context. --all adds the answered ones kept for the audit, the last 200.'
+      'Open questions oldest first, with ticket, time asked, numbered options and context. --all adds the answered and withdrawn ones kept for the audit, the last 200.'
     ],
     examples: ['orca game owner-questions', 'orca game owner-questions --all --json']
   },
@@ -176,6 +176,22 @@ export const ORCHESTRATOR_GAME_BOARD_COMMAND_SPECS: CommandSpec[] = [
     examples: [
       'orca game answer-owner oq_1a2b3c4d5e6f --pick 2',
       'orca game answer-owner oq_1a2b3c4d5e6f --answer "Wait until Monday"'
+    ]
+  },
+  {
+    path: ['game', 'withdraw-owner'],
+    summary: 'Withdraw a question the lead asked the person and no longer needs answered',
+    usage: 'orca game withdraw-owner <id> [--reason <text>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'reason'],
+    positionalArgs: ['id'],
+    notes: [
+      'Only the lead withdraws. It leaves the Inbox and the phone, and an answer to it is refused; a member reading it with `game owner-question` is told it will not be answered.',
+      'Orca also closes an open question once the member of every ticket it names is freed after it was asked (`game stop`, sweep). One with no ticket waits for an answer or a withdraw.',
+      'The same id again is a no-op; an answered question is refused, since its answer stands.'
+    ],
+    examples: [
+      'orca game withdraw-owner oq_1a2b3c4d5e6f',
+      'orca game withdraw-owner oq_1a2b3c4d5e6f --reason "Merged without it"'
     ]
   },
   {

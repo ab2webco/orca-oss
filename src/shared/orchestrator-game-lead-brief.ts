@@ -101,6 +101,7 @@ export function gameLeadBriefOf(
       : '  an escalation from `owner`, already recorded in Orca: act on it. When you relay it to a member, cite',
     `  its question id: the member checks it with ${run('game owner-question <id>')} instead of asking the person again.`,
     '  When one answer covers several tickets, repeat --ticket for each: only the members of the tickets named can read it.',
+    `  When a question no longer needs the person, take it back with ${run('game withdraw-owner <id> --reason <text>')}.`,
     `  On every wake, and before asking the person again, read ${run('game owner-questions --all')}: an answer`,
     onTicket
       ? '  there that you have not recorded on its ticket is new to you, even when no escalation reached you.'

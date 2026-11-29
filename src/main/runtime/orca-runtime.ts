@@ -921,12 +921,15 @@ import { withProjectLead } from './orchestrator-game-project-lead'
 import { GameArcadeLedger } from './orchestrator-game-arcade-ledger'
 import { GameTeamXpLedger } from './orchestrator-game-team-xp-ledger'
 import { GameDecisionTrail } from './orchestrator-game-decision-trail'
+import type {
+  GameOwnerQuestion,
+  GameOwnerQuestionProject
+} from '../../shared/orchestrator-game-owner-questions'
 import {
   gameOwnerQuestionMobileNotification,
-  gameOwnerQuestionNotificationId,
-  type GameOwnerQuestion,
-  type GameOwnerQuestionProject
-} from '../../shared/orchestrator-game-owner-questions'
+  gameOwnerQuestionNotificationId
+} from '../../shared/orchestrator-game-owner-question-notification'
+import { gameOwnerQuestionIsOpen } from '../../shared/orchestrator-game-owner-withdrawal-record'
 import { GameInboxChangeSignal } from './orchestrator-game-inbox-change'
 import { GameFleetChangeSignal, type GameFleetWait } from './orchestrator-game-fleet-change'
 import { replyToMemberAsLead } from './orchestrator-game-owner-member-reply'
@@ -4252,7 +4255,7 @@ export class OrcaRuntimeService {
       // Why one chain: the push waits on the lead lookup; a quick answer's dismiss must not overtake it.
       this.ownerQuestionPushes = this.ownerQuestionPushes
         .then(async () => {
-          if (question.answer) {
+          if (!gameOwnerQuestionIsOpen(question)) {
             this.dismissMobileNotification(gameOwnerQuestionNotificationId(question.id))
             return
           }
