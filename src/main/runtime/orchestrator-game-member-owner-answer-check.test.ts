@@ -193,6 +193,21 @@ describe("a paired host's copy of the owner answers says how current it is (ORCA
     ).resolves.toMatchObject({ question: { answer: { text: 'Yes' } } })
   })
 
+  // Why (ORCA-1486): a question is never un-withdrawn, so an old copy still settles it.
+  it('reads a withdrawn question from an old copy, since a withdraw never changes', async () => {
+    const memberHost = store()
+    const withdrawn = { at: '2026-11-18T11:00:00.000Z', by: 'freed', reason: null }
+    await keepRemoteMemberOwnerAnswers(memberHost, {
+      dispatchId: 'ctx_1',
+      ticket: 'CIN-1',
+      questions: [{ ...question('oq_1', 'CIN-1', null), withdrawn }]
+    })
+
+    await expect(
+      readRemoteMemberOwnerAnswer(memberHost, 'ctx_1', 'oq_1', { keptAt: undefined, now: NOW })
+    ).resolves.toMatchObject({ question: { answer: null, withdrawn } })
+  })
+
   it('the lead host shares the same set again every minute, so the copy stays current', async () => {
     const sent: RemoteMemberOwnerAnswers[] = []
     const clock = { now: NOW }

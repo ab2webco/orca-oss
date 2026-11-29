@@ -119,7 +119,9 @@ const GameOwnerAskParams = z.object({
   context: z.string().max(GAME_OWNER_CONTEXT_MAX).optional()
 })
 
-const GameOwnerQuestionsParams = z.object({ ...Caller, all: z.boolean().optional() }).optional()
+const GameOwnerQuestionsParams = z
+  .object({ ...Caller, all: z.boolean().optional(), withdrawn: z.boolean().optional() })
+  .optional()
 
 // Why role: a remote member's lead is on another host, so this one finds no parent pane for it.
 const GameOwnerQuestionParams = z.object({
@@ -278,12 +280,7 @@ export const ORCHESTRATOR_GAME_BOARD_METHODS: RpcMethod[] = [
   defineMethod({
     name: 'game.ownerQuestions',
     params: GameOwnerQuestionsParams,
-    handler: async (params, { runtime }) =>
-      runtime.getGameBoard().ownerQuestions({
-        worktreeId: params?.worktreeId,
-        terminalHandle: params?.terminalHandle,
-        all: params?.all
-      })
+    handler: async (params, { runtime }) => runtime.getGameBoard().ownerQuestions(params ?? {})
   }),
   defineMethod({
     name: 'game.ownerQuestion',

@@ -63,3 +63,63 @@ test('a question asked of the person is kept, counted in game state and answered
       .openOwnerQuestions
   ).toBe(0)
 })
+
+// ORCA-1486: a question stops waiting when the lead withdraws it.
+test('a question withdrawn by the lead leaves the list and refuses an answer', async ({
+  electronApp,
+  orcaPage
+}) => {
+  await waitForSessionReady(orcaPage)
+  const worktreeId = await waitForActiveWorktree(orcaPage)
+  const userDataDir = await electronApp.evaluate(({ app }) => app.getPath('userData'))
+  const client = new RuntimeClient(userDataDir, 30_000, null, null)
+  const ask = async (ticket: string, question: string) =>
+    (
+      await client.call<{ question: GameOwnerQuestion }>('game.ownerAsk', {
+        worktreeId,
+        ticket,
+        question
+      })
+    ).result.question.id
+  const openIds = async () =>
+    (
+      await client.call<{ questions: GameOwnerQuestion[] }>('game.ownerQuestions', { worktreeId })
+    ).result.questions.map((one) => one.id)
+
+  const dropped = await ask('ORCA-1486', 'Ship it without the flag?')
+  const kept = await ask('ORCA-1488', 'Tag lab.124?')
+
+  const withdrawn = await client.call<{ question: GameOwnerQuestion; repeated: boolean }>(
+    'game.ownerWithdraw',
+    { worktreeId, id: dropped, reason: 'Merged without it' }
+  )
+  expect(withdrawn.result).toMatchObject({
+    question: { withdrawn: { by: 'lead', reason: 'Merged without it' } },
+    repeated: false
+  })
+  expect(await openIds()).toEqual([kept])
+  expect(
+    (await client.call<OrchestratorGameState>('game.state', { worktreeId })).result
+      .openOwnerQuestions
+  ).toBe(1)
+  const refused = await client
+    .call('game.ownerAnswer', { worktreeId, id: dropped, text: 'Yes' })
+    .then(() => null)
+    .catch((error: unknown) => error)
+  expect((refused as RuntimeClientError).message).toContain('withdrawn by the lead')
+  // Why both flags: an older Panel asks only for `all` and reads any unanswered question as open.
+  const panel = await client.call<{ questions: GameOwnerQuestion[] }>('game.ownerQuestions', {
+    worktreeId,
+    all: true
+  })
+  expect(panel.result.questions.map((one) => one.id)).toEqual([kept])
+  const audit = await client.call<{ questions: GameOwnerQuestion[] }>('game.ownerQuestions', {
+    worktreeId,
+    all: true,
+    withdrawn: true
+  })
+  expect(audit.result.questions.map((one) => [one.id, one.withdrawn?.by ?? null])).toEqual([
+    [dropped, 'lead'],
+    [kept, null]
+  ])
+})

@@ -17,6 +17,8 @@ import {
   HeldOwnerAnswers,
   type RecordsAnswersOnTicket
 } from './orchestrator-game-owner-answer-delivery'
+import { GameOwnerQuestionCloser } from './orchestrator-game-owner-question-close'
+import { listedGameOwnerQuestions } from '../../shared/orchestrator-game-owner-question-withdrawal'
 import {
   ownerMemberReplyNote,
   type OwnerMemberReply,
@@ -36,7 +38,6 @@ import {
   deliverGameOwnerAnswers,
   gameOwnerQuestionDraftOf,
   openGameOwnerQuestions,
-  parseGameOwnerQuestion,
   type GameOwnerAnswerResult,
   type GameOwnerAnswerVia,
   type GameOwnerQuestion,
@@ -100,6 +101,7 @@ export class GameBoard {
 
   // Why a getter: deps is set after field initializers run.
   readonly heldAnswers = new HeldOwnerAnswers(() => this.deps)
+  readonly closer = new GameOwnerQuestionCloser(() => this.deps)
 
   /** The person answers or overrides for a member from the Inbox; the lead hears it once, to record it. */
   async replyToMember(
@@ -218,21 +220,20 @@ export class GameBoard {
       list: addGameOwnerQuestion(list, question),
       result: null
     }))
-    this.deps.ownerQuestionsChanged?.(project.key)
-    this.deps.ownerQuestionSettled?.(project.key, question)
+    this.closer.announce(project.key, [question])
     return { question }
   }
 
-  /** Open questions oldest first; `all` adds the answered ones kept for the audit. */
+  /** Open questions oldest first; `all` adds the answered ones kept for the audit, `withdrawn` those too. */
   async ownerQuestions(
-    args: GameBoardCaller & { all?: boolean }
+    args: GameBoardCaller & { all?: boolean; withdrawn?: boolean }
   ): Promise<{ questions: GameOwnerQuestion[]; open: number; undelivered: GameOwnerQuestion[] }> {
     const project = await this.deps.projectOf(args)
     const undelivered = await this.heldAnswers.handOver(project, args)
     const list = await this.deps.store.ownerQuestions(project.key)
     const open = openGameOwnerQuestions(list)
     return {
-      questions: args.all ? list.flatMap((one) => parseGameOwnerQuestion(one) ?? []) : open,
+      questions: args.all ? listedGameOwnerQuestions(list, args) : open,
       open: open.length,
       undelivered
     }
@@ -283,8 +284,7 @@ export class GameBoard {
       case 'repeated':
         return { question: result.question, delivered: false, repeated: true }
       case 'answered': {
-        this.deps.ownerQuestionsChanged?.(project.key)
-        this.deps.ownerQuestionSettled?.(project.key, result.question)
+        this.closer.announce(project.key, [result.question])
         const delivered = result.question.answer?.undelivered !== true
         if (!delivered) {
           this.heldAnswers.retry(args, project.key)

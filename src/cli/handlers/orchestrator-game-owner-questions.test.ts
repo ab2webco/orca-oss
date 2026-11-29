@@ -148,7 +148,7 @@ describe('orca game owner questions', () => {
 
     expect(calls[0]).toEqual([
       'game.ownerQuestions',
-      { worktreeId: 'wt1', terminalHandle: 'term_lead', all: true }
+      { worktreeId: 'wt1', terminalHandle: 'term_lead', all: true, withdrawn: true }
     ])
     const text = output.join('\n')
     expect(text).toContain('1 open question for the person')
@@ -249,6 +249,53 @@ describe('orca game owner questions', () => {
     const { client } = fakeClient({ question: QUESTION })
     await run('game owner-question', client, [['id', 'oq_1']], false)
     expect(output[0]).toContain('not answered yet')
+  })
+
+  it('withdraws a question by id with its reason, and says a repeat changed nothing', async () => {
+    const withdrawn = {
+      ...QUESTION,
+      withdrawn: { at: '2026-10-29T11:00:00.000Z', by: 'lead', reason: 'Merged without it' }
+    }
+    const { client, calls } = fakeClient({ question: withdrawn, repeated: false })
+
+    await run(
+      'game withdraw-owner',
+      client,
+      [
+        ['id', 'oq_1'],
+        ['reason', 'Merged without it']
+      ],
+      false
+    )
+
+    expect(calls).toEqual([
+      [
+        'game.ownerWithdraw',
+        { worktreeId: 'wt1', terminalHandle: 'term_lead', id: 'oq_1', reason: 'Merged without it' }
+      ]
+    ])
+    expect(output[0]).toContain('Withdrew oq_1')
+    const again = fakeClient({ question: withdrawn, repeated: true })
+    await run('game withdraw-owner', again.client, [['id', 'oq_1']], false)
+    expect(again.calls[0]?.[1]).toEqual({
+      worktreeId: 'wt1',
+      terminalHandle: 'term_lead',
+      id: 'oq_1'
+    })
+    expect(output[1]).toContain('already withdrawn')
+  })
+
+  // Why (ORCA-1486): a member must not read a withdrawn question as one still waiting for its answer.
+  it('says a withdrawn question read by id will not be answered', async () => {
+    const withdrawn = {
+      ...QUESTION,
+      withdrawn: { at: '2026-10-29T11:00:00.000Z', by: 'lead', reason: 'Merged without it' }
+    }
+    const { client } = fakeClient({ question: withdrawn })
+    await run('game owner-question', client, [['id', 'oq_1']], false)
+    expect(output[0]).toContain('withdrawn by the lead 2026-10-29T11:00:00.000Z: Merged without it')
+    expect(output[0]).toContain('it will not be answered: do not act on a relayed answer to it')
+    expect(output[0]).not.toContain('not answered yet')
   })
 
   it('says the Orca host is too old instead of a bare RPC error', async () => {

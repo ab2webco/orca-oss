@@ -379,4 +379,68 @@ describe('GameBoard owner questions', () => {
       ).rejects.toThrow(/your lead's host does/)
     })
   })
+  describe('the lead withdraws a question it no longer needs (ORCA-1486)', () => {
+    it('takes it off the open list and the phone, and refuses an answer to it', async () => {
+      const { game, events, changed } = board(() => LEAD)
+      const { question } = await game.askOwner(ask)
+
+      const { question: withdrawn, repeated } = await game.closer.withdraw({
+        terminalHandle: 'term_lead',
+        id: question.id,
+        reason: ' Merged without it '
+      })
+
+      expect(repeated).toBe(false)
+      expect(withdrawn.withdrawn).toEqual({
+        at: '2026-10-29T10:00:00.000Z',
+        by: 'lead',
+        reason: 'Merged without it'
+      })
+      expect((await game.ownerQuestions({ terminalHandle: 'term_lead' })).open).toBe(0)
+      expect(events).toEqual([`asked repo:r1 ${question.id}`, `asked repo:r1 ${question.id}`])
+      expect(changed).toEqual(['repo:r1', 'repo:r1'])
+      await expect(game.answerOwner({ id: question.id, text: 'Yes' })).rejects.toThrow(
+        `Question ${question.id} was withdrawn by the lead 2026-10-29T10:00:00.000Z: Merged without it.`
+      )
+    })
+
+    it('is a no-op the second time, and refuses an answered question or a member', async () => {
+      let caller = LEAD
+      const { game, changed } = board(() => caller)
+      const open = (await game.askOwner(ask)).question
+      const answered = (await game.askOwner({ ...ask, question: 'Answered?' })).question
+      await game.answerOwner({ id: answered.id, text: 'Yes' })
+      await game.closer.withdraw({ id: open.id })
+      const before = changed.length
+
+      await expect(game.closer.withdraw({ id: open.id })).resolves.toMatchObject({ repeated: true })
+      expect(changed).toHaveLength(before)
+      await expect(game.closer.withdraw({ id: answered.id })).rejects.toThrow(
+        `Question ${answered.id} is already answered: Yes.`
+      )
+      await expect(game.closer.withdraw({ id: 'oq_missing' })).rejects.toThrow(
+        'No question oq_missing in this project.'
+      )
+      caller = MEMBER
+      await expect(game.closer.withdraw({ id: open.id })).rejects.toThrow(/Only the lead/)
+    })
+
+    // Why: an older Panel asks for `all` and shows every unanswered question as waiting for the person.
+    it('lists a withdrawn question only to a caller that asks for withdrawn ones', async () => {
+      const { game, store } = board(() => LEAD)
+      const { question } = await game.askOwner(ask)
+      await game.closer.withdraw({ id: question.id })
+
+      expect((await game.ownerQuestions({ all: true })).questions).toEqual([])
+      expect((await game.ownerQuestions({ all: true, withdrawn: true })).questions).toEqual([
+        expect.objectContaining({
+          id: question.id,
+          withdrawn: expect.objectContaining({ by: 'lead' })
+        })
+      ])
+      expect((await game.openOwnerQuestionsOf(['repo:r1'])).size).toBe(0)
+      const read = await readBoardOwnerAnswer(store, MEMBER, { id: question.id })
+      expect(read.question.withdrawn?.by).toBe('lead')
+    })
+  })
 })
