@@ -225,7 +225,9 @@ function machineOf(one: GameHostCapacity, members: readonly TeamMemberCard[]): T
   const launch = launchOf(one)
   const base = { host: hostOf(one, members), running: one.running, cap: one.cap ?? null, launch }
   if (one.status === 'unreachable') {
-    return { ...base, status: 'attention', reading: { kind: 'unreachable', lastSeenAt: null } }
+    // Why checked: an older or newer host may publish anything there, and a wrong time is worse than none.
+    const lastSeenAt = Number.isFinite(one.lastSeenAt) ? (one.lastSeenAt as number) : null
+    return { ...base, status: 'attention', reading: { kind: 'unreachable', lastSeenAt } }
   }
   // Why launch before memory: a host that cannot take a member has no memory to warn about.
   const status: TeamStatus =

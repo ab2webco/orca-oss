@@ -4,7 +4,10 @@ import {
   gameHostMachineOf,
   type GameHostReading
 } from '../../../../shared/orchestrator-game-host-capacity'
-import { TEAM_LOCAL_HOST_KEY } from '../../../../shared/team-panel-solo-machines'
+import {
+  TEAM_LOCAL_HOST_KEY,
+  teamSoloReadingAfter
+} from '../../../../shared/team-panel-solo-machines'
 
 const READ_MS = 20_000
 const READ_TIMEOUT_MS = 15_000
@@ -35,12 +38,18 @@ export function useTeamSoloMachineReadings(
       return
     }
     let live = true
+    const lastOkAt = new Map<string, number>()
     // Why one by one: a dead host takes the whole timeout, and the others must not wait for it.
     const land = (key: string, target: RuntimeClientTarget): void => {
-      void readingOf(target).then((reading) => {
-        if (live) {
-          setReadings((held) => new Map(held).set(key, reading))
+      void readingOf(target).then((fresh) => {
+        if (!live) {
+          return
         }
+        if (fresh.kind === 'ok') {
+          lastOkAt.set(key, Date.now())
+        }
+        const reading = teamSoloReadingAfter(fresh, lastOkAt.get(key))
+        setReadings((held) => new Map(held).set(key, reading))
       })
     }
     const read = (): void => {

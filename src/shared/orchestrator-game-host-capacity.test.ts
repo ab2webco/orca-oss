@@ -120,6 +120,25 @@ describe('gameHostCapacitiesOf', () => {
       { host: 'gone', running: 1, status: 'unreachable' }
     ])
   })
+
+  // ORCA-1148 (P7): the lead's state says when an offline host last answered.
+  it('publishes when an unreachable host last answered, and nothing when it never did', () => {
+    const rows = gameHostCapacitiesOf(
+      [
+        { host: 'm1', reading: { kind: 'unreachable', lastSeenAt: 1_000 } },
+        { host: 'mini', reading: { kind: 'unreachable' } }
+      ],
+      [
+        { host: 'm1', id: 'env_m1', cap: 0, status: 'unreachable', running: 0, free: 0 },
+        { host: 'mini', id: 'env_mini', cap: 0, status: 'unreachable', running: 0, free: 0 }
+      ]
+    )
+    expect(rows).toEqual([
+      { host: 'm1', running: 0, status: 'unreachable', lastSeenAt: 1_000 },
+      { host: 'mini', running: 0, status: 'unreachable' }
+    ])
+    expect(rows[1]).not.toHaveProperty('lastSeenAt')
+  })
 })
 
 describe('gameHostCapacitiesOf with launches (ORCA-1207)', () => {

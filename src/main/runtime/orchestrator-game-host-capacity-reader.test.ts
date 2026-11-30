@@ -67,4 +67,39 @@ describe('GameHostCapacityReader', () => {
     expect(stale?.[1]?.reading.kind).toBe('ok')
     expect(readRemote).toHaveBeenCalledTimes(2)
   })
+
+  // ORCA-1148 (P7): the card says when the host last answered, and only a time Orca saw.
+  it('keeps the time of the last answer once a host stops answering', async () => {
+    let answers = true
+    let now = 1_000
+    const reader = new GameHostCapacityReader({
+      list: () => [{ id: 'env_imac', name: 'imac' }],
+      readLocal: async () => machine(10),
+      readRemote: async () => {
+        if (!answers) {
+          throw new Error('gone')
+        }
+        return { host: machine(4) }
+      },
+      now: () => now
+    })
+    await reader.read()
+    answers = false
+    now = 61_000
+    await reader.read()
+    await new Promise((resolve) => setImmediate(resolve))
+    now = 200_000
+    await reader.read()
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect((await reader.read())[1]).toEqual({
+      host: 'imac',
+      reading: { kind: 'unreachable', lastSeenAt: 1_000 }
+    })
+  })
+
+  it('claims no last answer for a host that never answered', async () => {
+    const { reader } = readerOf([{ id: 'env_m1', name: 'm1' }])
+    expect((await reader.read())[1]?.reading).toEqual({ kind: 'unreachable' })
+  })
 })

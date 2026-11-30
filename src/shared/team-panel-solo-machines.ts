@@ -39,7 +39,8 @@ export function teamSoloMachinesOf(args: {
     const base = { host, running, cap: null, launch: { kind: 'ready' } as const }
     const reading = args.readingOf(host)
     if (reading?.kind === 'unreachable' || (host.kind === 'remote' && !host.reachable)) {
-      return { ...base, status: 'attention', reading: { kind: 'unreachable', lastSeenAt: null } }
+      const lastSeenAt = reading?.kind === 'unreachable' ? (reading.lastSeenAt ?? null) : null
+      return { ...base, status: 'attention', reading: { kind: 'unreachable', lastSeenAt } }
     }
     const status = running > 0 ? 'working' : 'idle'
     if (!reading) {
@@ -51,4 +52,15 @@ export function teamSoloMachinesOf(args: {
       reading: { kind: 'ok', ...reading.machine }
     }
   })
+}
+
+/** A failed read keeps the time the host last answered; `lastOkAt` is undefined when it never did. */
+export function teamSoloReadingAfter(
+  fresh: GameHostReading,
+  lastOkAt: number | undefined
+): GameHostReading {
+  if (fresh.kind === 'ok' || lastOkAt === undefined) {
+    return fresh
+  }
+  return { kind: 'unreachable', lastSeenAt: lastOkAt }
 }
