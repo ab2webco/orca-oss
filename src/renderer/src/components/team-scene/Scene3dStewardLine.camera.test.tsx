@@ -109,4 +109,17 @@ describe('the steward line and the 3D camera buttons (ORCA-1509)', () => {
     expect(overlapsRow(bubble()!)).toBe(false)
     expect(row().dataset.sceneControls).toBe('shown')
   })
+
+  it('a row holding keyboard focus never yields; the line waits instead', () => {
+    sceneWidth = 220
+    render(null)
+    act(() => row().querySelector('button')!.focus())
+    render({ x: 92, top: 72 })
+    expect(row().dataset.sceneControls).toBe('shown')
+    expect(document.activeElement?.closest('[data-scene-controls]')).toBe(row())
+    expect(bubble()!.style.visibility).toBe('hidden')
+    act(() => (document.activeElement as HTMLElement).blur())
+    expect(row().dataset.sceneControls).toBe('yield')
+    expect(bubble()!.style.visibility).toBe('visible')
+  })
 })

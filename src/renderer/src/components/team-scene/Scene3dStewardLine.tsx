@@ -48,7 +48,8 @@ const NONE: readonly TeamSceneRect[] = []
 
 /**
  * The steward's line as the 2D scenes' bubble, over its head, and the camera buttons. The line
- * keeps clear of the buttons; where it finds no spot clear of them, they yield while it speaks.
+ * keeps clear of the buttons; where it finds no spot clear of them, they yield while it speaks,
+ * unless one holds focus.
  */
 export function Scene3dStewardLine(props: {
   line: Line | null
@@ -60,8 +61,10 @@ export function Scene3dStewardLine(props: {
   const [controls, setControls] = useState<readonly TeamSceneRect[]>(NONE)
   // The line that found no spot clear of the buttons; any other line tries again first.
   const [crowded, setCrowded] = useState('')
+  // Why: hiding a focused button would drop keyboard focus mid-visit, so a focused row never yields.
+  const [focused, setFocused] = useState(false)
   const key = keyOf(line)
-  const yields = line !== null && crowded === key
+  const yields = line !== null && crowded === key && !focused
   // Why on width: the row's own width follows only its words and the scene's width.
   useLayoutEffect(() => {
     const el = row.current
@@ -95,6 +98,7 @@ export function Scene3dStewardLine(props: {
         mode={camera.mode}
         setMode={camera.setMode}
         yields={yields}
+        onFocusWithin={setFocused}
       />
     </>
   )

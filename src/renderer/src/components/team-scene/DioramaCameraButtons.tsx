@@ -9,13 +9,16 @@ export function DioramaCameraButtons({
   mode,
   setMode,
   rowRef,
-  yields = false
+  yields = false,
+  onFocusWithin
 }: {
   mode: DioramaCameraMode
   setMode: (mode: DioramaCameraMode) => void
   rowRef?: Ref<HTMLDivElement>
   /** Hidden while the steward's line has no room clear of them (ORCA-1509). */
   yields?: boolean
+  /** Told when focus enters or leaves the row. */
+  onFocusWithin?: (focused: boolean) => void
 }): React.JSX.Element {
   const modes = [
     [
@@ -29,6 +32,12 @@ export function DioramaCameraButtons({
       ref={rowRef}
       className={cn('absolute top-2 right-2 flex gap-1', yields && 'invisible')}
       data-scene-controls={yields ? 'yield' : 'shown'}
+      onFocus={() => onFocusWithin?.(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          onFocusWithin?.(false)
+        }
+      }}
     >
       {modes.map(([one, label]) => (
         <Button
