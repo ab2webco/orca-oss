@@ -8362,6 +8362,7 @@ export function registerPtyHandlers(
       if (visibleRendererPtys.has(args.id)) {
         clearHiddenRendererResizeOutput(args.id)
       }
+      runtime?.notePersonTerminalInput(args.id, args.data)
       return writePtyProviderInput(provider, args.id, args.data)
     } catch {
       return false
@@ -8387,6 +8388,7 @@ export function registerPtyHandlers(
       if (visibleRendererPtys.has(args.id)) {
         clearHiddenRendererResizeOutput(args.id)
       }
+      runtime?.notePersonTerminalInput(args.id, args.data)
       return writePtyProviderInput(provider, args.id, args.data)
     } catch {
       return false

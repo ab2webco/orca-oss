@@ -343,6 +343,24 @@ async function sendTerminalStreamInput(
   runtime: OrcaRuntimeService,
   args: {
     terminal: string
+    ptyId: string
+    text: string
+    client: TerminalViewportClient | undefined
+    isMobile: boolean
+  }
+): Promise<TerminalStreamInputOutcome> {
+  const outcome = await writeTerminalStreamInput(runtime, args)
+  if (outcome === 'delivered') {
+    // Why: a paired client's or phone's keystrokes reach the host here, not through pty:write.
+    runtime.notePersonTerminalInput(args.ptyId, args.text)
+  }
+  return outcome
+}
+
+async function writeTerminalStreamInput(
+  runtime: OrcaRuntimeService,
+  args: {
+    terminal: string
     text: string
     client: TerminalViewportClient | undefined
     isMobile: boolean
@@ -2345,6 +2363,7 @@ export const TERMINAL_METHODS: RpcAnyMethod[] = [
             }
             const outcome = await sendTerminalStreamInput(runtime, {
               terminal: stream.terminal,
+              ptyId: stream.ptyId,
               text,
               client: stream.client,
               isMobile: stream.isMobile
@@ -3359,6 +3378,7 @@ export const TERMINAL_METHODS: RpcAnyMethod[] = [
               }
               const outcome = await sendTerminalStreamInput(runtime, {
                 terminal: params.terminal,
+                ptyId,
                 text,
                 client: params.client,
                 isMobile

@@ -388,6 +388,7 @@ describe('registerPtyHandlers', () => {
       registerPty: vi.fn(),
       noteTerminalSpawnCommand: vi.fn(),
       getDriver: vi.fn(() => ({ kind: 'host' })),
+      notePersonTerminalInput: vi.fn(),
       onPtySpawned: vi.fn(),
       onPtyExit: vi.fn(),
       onPtyData: vi.fn()
@@ -425,6 +426,11 @@ describe('registerPtyHandlers', () => {
       data: 'echo remains-routable'
     })
     expect(remoteWrite).toHaveBeenCalledWith(
+      'ssh:ssh-reattach-fail@@relay-pty',
+      'echo remains-routable'
+    )
+    // ORCA-1162: an SSH pane's keystrokes must reach the draft tracker that holds the mail pointer.
+    expect(runtime.notePersonTerminalInput).toHaveBeenCalledWith(
       'ssh:ssh-reattach-fail@@relay-pty',
       'echo remains-routable'
     )

@@ -24,6 +24,7 @@ import { SUCCESS_ENVELOPE } from '../../src/main/runtime/orchestration/worker-do
 import { waitForSessionReady, waitForActiveWorktree, ensureTerminalVisible } from './helpers/store'
 import {
   execInTerminal,
+  sendToTerminal,
   waitForActivePaneHookDescriptor,
   waitForActivePanePtyId,
   waitForActiveTerminalManager
@@ -247,6 +248,31 @@ test.describe('orchestration push-on-idle mail delivery', () => {
         timeout: DELIVERY_TIMEOUT_MS
       })
       .toBe('pending')
+  })
+
+  // ORCA-1162: the pointer plus its Enter used to land on whatever the person had half typed.
+  test('holds the pointer while a person draft sits at the idle prompt', async ({
+    orcaPage,
+    electronApp
+  }) => {
+    test.setTimeout(180_000)
+    const { client, userDataDir, openAgentPane } = await setUpMailFixture(orcaPage, electronApp)
+    const pane = await openAgentPane()
+    await driveToLiveIdle(client, pane)
+
+    // Through the renderer's own pty:write, which is where a person's keystrokes arrive.
+    const draft = 'half typed'
+    await sendToTerminal(orcaPage, pane.ptyId, draft)
+    await expect.poll(() => pane.agent.readStdin(), { timeout: 10_000 }).toContain(draft)
+
+    const messageId = await sendMail(client, pane.handle, { subject: 'Draft in the prompt' })
+    await expectStaysPending(orcaPage, userDataDir, pane, messageId)
+    expectNotSubmitted(pane)
+
+    // Deleting the draft releases the hold, which proves the silence was the draft.
+    await sendToTerminal(orcaPage, pane.ptyId, '\x7f'.repeat(draft.length))
+    await expectPointed(pane)
+    await expectSubmitted(pane)
   })
 
   test('holds mail while the agent is working and releases it on the idle frame', async ({
