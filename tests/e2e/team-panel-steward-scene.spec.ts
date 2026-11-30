@@ -85,7 +85,9 @@ function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo
     scene: string,
     style: GamePanelStyle,
     width: number,
-    quality: 'low' | 'high' = 'low'
+    quality: 'low' | 'high' = 'low',
+    /** The panel's own width; without it a 1440 window opens the panel at 640. */
+    panelWidth?: number
   ): Promise<void> => {
     await writeSettings(orcaPage, {
       orchestratorGame: {
@@ -94,14 +96,17 @@ function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo
       }
     })
     await setWindowWidth(electronApp, orcaPage, width)
-    await orcaPage.evaluate((wide) => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-      if (wide) {
-        state.setRightSidebarWidth(640)
-      }
-    }, width === 1440)
+    await orcaPage.evaluate(
+      (wanted) => {
+        const state = window.__store!.getState()
+        state.setRightSidebarOpen(true)
+        state.setRightSidebarTab('team')
+        if (wanted !== null) {
+          state.setRightSidebarWidth(wanted)
+        }
+      },
+      panelWidth ?? (width === 1440 ? 640 : null)
+    )
     // Why the canvas: Office and Figures hold a placeholder while art decodes, and the canvas
     // mounting after the next move would take that move as its opening team, with no visit.
     await expect(
@@ -148,6 +153,7 @@ test('the Orca steward visits the member whose model it moved, in every style an
 // ORCA-1386: the default panel draws Office and Figures in 3D, and there the steward walks to the
 // member and says why as well. Where WebGL is off (Linux E2E, the iMac) both draw their 2D
 // fallback, which the test above covers, so this one skips with that reason.
+// Why panel widths: desktop Orca keeps a desktop window, and the panel holding the scene varies.
 test('the Orca steward visits the member in the 3D Office and the Figures diorama', async ({
   electronApp,
   orcaPage
@@ -156,7 +162,14 @@ test('the Orca steward visits the member in the 3D Office and the Figures dioram
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: team(0) })
   try {
     const { panel, visit, show } = stewardStage(electronApp, orcaPage, testInfo)
-    await show('quest', 'office', 1440, 'high')
+    // Why read before any show: that is the panel's default; the window caps the max.
+    const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
+    const panelWidths = [
+      ['min', 220],
+      ['default', defaultWidth],
+      ['max', 4000]
+    ] as const
+    await show('quest', 'office', 1440, 'high', defaultWidth)
     // Why a built stage or 'off': the gate reads 'on' until the first WebGL context fails.
     const settled = panel.locator('[data-team-scene-webgl="off"], canvas[data-office3d-floors]')
     await expect(settled.first()).toBeAttached({ timeout: 30_000 })
@@ -170,12 +183,12 @@ test('the Orca steward visits the member in the 3D Office and the Figures dioram
     )
     for (const style of ['office', 'figures'] as const) {
       const drawn = style === 'office' ? '[data-team-scene-office3d]' : '[data-team-scene-diorama]'
-      for (const width of WIDTHS) {
-        await show('quest', style, width, 'high')
+      for (const [label, panelWidth] of panelWidths) {
+        await show('quest', style, 1440, 'high', panelWidth)
         await expect(panel.locator(drawn)).toBeVisible({ timeout: 30_000 })
         for (const theme of THEMES) {
           await setTheme(orcaPage, theme)
-          await visit(style, `${style}-3d-${width}-${theme}`)
+          await visit(style, `${style}-3d-${label}-${theme}`)
         }
       }
     }
