@@ -119,9 +119,12 @@ test.describe('Help menu links only to this project', () => {
         // ORCA-1510: es once showed this button in English.
         await expect(dialog.getByRole('button', { name: copy.submit, exact: true })).toBeVisible()
         await waitForSurfaceToSettle(dialog)
-        // Why the clip: the full window shows the terminal's real user@host prompt.
-        await dialog.screenshot({
-          path: testInfo.outputPath(`feedback-dialog-${language}-${theme}.png`)
+        // Why a clip: the full window shows the real user@host; dialog.screenshot waits ~3 s on CI.
+        const box = await dialog.boundingBox()
+        expect(box).not.toBeNull()
+        await orcaPage.screenshot({
+          path: testInfo.outputPath(`feedback-dialog-${language}-${theme}.png`),
+          clip: box!
         })
         await orcaPage.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
