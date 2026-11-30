@@ -578,8 +578,14 @@ function AgentRow({
               : 'grid-cols-[max-content_1.75rem_1.75rem]'
           )}
         >
+          {/* Why the cap off its own line: the toggle's options wrap in place, never an icon alone. */}
           <div
-            className={cn('flex', isDetected && isEnabled && '@max-[42rem]/agent-row:basis-full')}
+            className={cn(
+              'flex',
+              isDetected && isEnabled
+                ? '@max-[42rem]/agent-row:basis-full'
+                : '@max-[42rem]/agent-row:min-w-0 @max-[42rem]/agent-row:max-w-[calc(100%-4.25rem)]'
+            )}
           >
             <AgentAvailabilityControl
               label={label}
