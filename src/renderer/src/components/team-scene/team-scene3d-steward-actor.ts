@@ -12,8 +12,13 @@ type Point = readonly [number, number]
 /** Where the steward walks for one member: from `path[0]` to its shoulder (last), facing it. */
 export type Scene3dStewardPlace = { path: readonly Point[]; face: Point; y: number; scale: number }
 
-/** What the steward says while it stands by a member, at its head in canvas px. */
-export type Scene3dStewardSays = { move: TeamSceneStewardMove; x: number; top: number }
+/** What the steward says while it stands by a member: its head (`top`) and feet in canvas px. */
+export type Scene3dStewardSays = {
+  move: TeamSceneStewardMove
+  x: number
+  top: number
+  feet: number
+}
 
 /** The point `d` along the path, and the way the path runs there. */
 function along(path: readonly Point[], d: number): { at: Point; heading: Point } {
@@ -88,13 +93,11 @@ export function scene3dStewardActor(
       .getWorldPosition(head)
       .setY(head.y + 0.45 * figure.g.scale.y)
       .project(camera)
+    const yOf = (ndc: number) => Math.round(((1 - ndc) / 2) * size.height)
+    const feet = yOf(figure.g.getWorldPosition(new THREE.Vector3()).project(camera).y)
     return Math.abs(p.x) > 1 || Math.abs(p.y) > 1
       ? null
-      : {
-          move: told,
-          x: Math.round(((p.x + 1) / 2) * size.width),
-          top: Math.round(((1 - p.y) / 2) * size.height)
-        }
+      : { move: told, x: Math.round(((p.x + 1) / 2) * size.width), top: yOf(p.y), feet }
   }
   return { tick, says }
 }
