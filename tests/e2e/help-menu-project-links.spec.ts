@@ -87,10 +87,11 @@ test.describe('Help menu links only to this project', () => {
       .toEqual([ORCA_DOCS_INDEX_URL, ORCA_CHANGELOG_URL, ORCA_REPOSITORY_URL])
   })
 
-  test('captures the Help menu and feedback dialog at every sidebar width, theme and language', async ({
-    orcaPage
-  }, testInfo: TestInfo) => {
-    for (const language of ['en', 'es'] as const) {
+  // Why one test per language: at ~1 frame/s on Linux CI both languages overran one 120 s budget.
+  for (const language of ['en', 'es'] as const) {
+    test(`captures the Help menu and feedback dialog at every sidebar width and theme in ${language}`, async ({
+      orcaPage
+    }, testInfo: TestInfo) => {
       await writeSettings(orcaPage, { uiLanguage: language })
       const copy = COPY[language]
       for (const theme of THEMES) {
@@ -125,6 +126,6 @@ test.describe('Help menu links only to this project', () => {
         await orcaPage.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
       }
-    }
-  })
+    })
+  }
 })
