@@ -4554,10 +4554,16 @@
           "7a46c228b8": "Gracias por el feedback.",
           "a2fd890d9e": "Introduce feedback antes de enviarlo.",
           "f2e42e1307": "Enviar",
-          "69969ba364": "Envío…",
-          "imageReadFailed": "Could not read the attached images. Try attaching them again.",
-          "attachWhileSending": "Wait for the current feedback to finish sending before attaching more images.",
-          "imagesNotDelivered": "Feedback sent, but image delivery could not be confirmed."
+          "69969ba364": "Enviando…",
+          "imageReadFailed": "No se pudieron leer las imágenes adjuntas. Intenta adjuntarlas de nuevo.",
+          "attachWhileSending": "Espera a que termine de enviarse el feedback actual antes de adjuntar más imágenes.",
+          "imagesNotDelivered": "Feedback enviado, pero no se pudo confirmar la entrega de las imágenes.",
+          "issueComposerOpened": "Se abrió un issue de GitHub con tu informe. Agrega ahí las capturas de pantalla y envíalo.",
+          "issueBodyCopied": "Tu informe era demasiado largo para rellenarlo: está en tu portapapeles. Pégalo en el issue de GitHub.",
+          "issueComposerFailed": "No se pudo abrir el formulario del issue de GitHub. Inténtalo de nuevo o usa el enlace de issues de GitHub de arriba.",
+          "opensPublicIssue": "Continuar abre un issue público en github.com/ab2webco/orca-oss, con tu mensaje y esta versión ya rellenados. Adjunta ahí las capturas de pantalla antes de enviarlo.",
+          "openingIssue": "Abriendo…",
+          "continueOnGitHub": "Continuar en GitHub"
         },
         "SidebarFilter": {
           "e3b3898218": "Agregar proyecto",

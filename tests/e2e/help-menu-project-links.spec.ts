@@ -9,8 +9,13 @@ import { ORCA_CHANGELOG_URL, ORCA_DOCS_INDEX_URL } from '../../src/shared/orca-d
 const SIDEBAR_WIDTHS = [220, 280, 500] as const
 const THEMES = ['light', 'dark'] as const
 const COPY = {
-  en: { help: 'Help', feedback: 'Send Feedback', docs: 'Docs' },
-  es: { help: 'Ayuda', feedback: 'Enviar comentarios', docs: 'Documentación' }
+  en: { help: 'Help', feedback: 'Send Feedback', docs: 'Docs', submit: 'Continue on GitHub' },
+  es: {
+    help: 'Ayuda',
+    feedback: 'Enviar comentarios',
+    docs: 'Documentación',
+    submit: 'Continuar en GitHub'
+  }
 } as const
 
 type OpenedUrlsGlobal = { __orcaOpenedUrls?: string[] }
@@ -102,19 +107,22 @@ test.describe('Help menu links only to this project', () => {
           })
           await orcaPage.keyboard.press('Escape')
           await expect(menu).toHaveCount(0)
-        }
 
-        await orcaPage.getByRole('button', { name: copy.help, exact: true }).click()
-        await orcaPage.getByRole('menuitem', { name: copy.feedback, exact: true }).click()
-        const dialog = orcaPage.getByRole('dialog')
-        await expect(dialog).toBeVisible()
-        await expect(dialog.getByRole('button', { name: /Discord|X$/ })).toHaveCount(0)
-        await waitForSurfaceToSettle(dialog)
-        await orcaPage.screenshot({
-          path: testInfo.outputPath(`feedback-dialog-${language}-${theme}.png`)
-        })
-        await orcaPage.keyboard.press('Escape')
-        await expect(dialog).toHaveCount(0)
+          await orcaPage.getByRole('button', { name: copy.help, exact: true }).click()
+          await orcaPage.getByRole('menuitem', { name: copy.feedback, exact: true }).click()
+          const dialog = orcaPage.getByRole('dialog')
+          await expect(dialog).toBeVisible()
+          await expect(dialog.getByRole('button', { name: /Discord|X$/ })).toHaveCount(0)
+          // ORCA-1510: es once showed this button in English.
+          await expect(dialog.getByRole('button', { name: copy.submit, exact: true })).toBeVisible()
+          await waitForSurfaceToSettle(dialog)
+          // Why the clip: the full window shows the terminal's real user@host prompt.
+          await dialog.screenshot({
+            path: testInfo.outputPath(`feedback-dialog-${language}-${theme}-${width}.png`)
+          })
+          await orcaPage.keyboard.press('Escape')
+          await expect(dialog).toHaveCount(0)
+        }
       }
     }
   })
