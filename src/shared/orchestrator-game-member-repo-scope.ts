@@ -1,6 +1,6 @@
 import { normalizeGitRemoteUrl } from './git-remote-identity'
 import { isFolderRepo } from './repo-kind'
-import type { RepoKind } from './repo-types'
+import type { Repo, RepoKind } from './repo-types'
 
 /** A repo as the member-repo check reads it, on this host or a paired one. */
 export type GameRepoSummary = {
@@ -15,6 +15,24 @@ export type GameRepoSummary = {
    */
   ownRemoteKey?: string | null
   kind?: RepoKind
+}
+
+export type GameRepoRecord = Pick<
+  Repo,
+  'id' | 'displayName' | 'path' | 'gitRemoteIdentity' | 'connectionId' | 'kind'
+>
+
+// Why null for upstream: a paired host's repo named by its upstream could be any fork of it (ORCA-1198).
+export const gameRepoSummaryOf = (repo: GameRepoRecord): GameRepoSummary => {
+  const remoteKey = repo.gitRemoteIdentity?.canonicalKey ?? null
+  return {
+    id: repo.id,
+    displayName: repo.displayName,
+    path: repo.path,
+    remoteKey,
+    ownRemoteKey: repo.gitRemoteIdentity?.remoteName === 'upstream' ? null : remoteKey,
+    ...(repo.kind ? { kind: repo.kind } : {})
+  }
 }
 
 /** What `game.memberRepoScope` reads: the lead's repo here, and the target repo where it would run. */
@@ -70,7 +88,7 @@ const PROJECT_RULE =
   'A lead launches members only into its own repo or a repo listed in orchestratorGame.orchestrator.memberRepos.'
 
 // Why own keys: a fork's identity is its upstream, which every other fork of it shares.
-function inProjectOf(
+export function inProjectOf(
   lead: GameRepoSummary,
   host: string | null,
   memberRepos: readonly string[] = []
@@ -155,7 +173,12 @@ export function gameMemberRepoRefusalOf(args: {
   if (read.repo && inProject(read.repo)) {
     return null
   }
-  const launch = gameHostLaunchOf({ lead, host: read.host, repos: read.repos, memberRepos })
+  const launch = gameHostLaunchOf({
+    lead,
+    host: read.host,
+    repos: read.repos,
+    memberRepos
+  })
   if (launch.kind !== 'ready') {
     return `${launch.reason}${NO_WORKTREE}`
   }

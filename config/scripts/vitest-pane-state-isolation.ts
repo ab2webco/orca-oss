@@ -11,3 +11,8 @@ const PANE_STATE_ENV_KEYS = [
 for (const key of PANE_STATE_ENV_KEYS) {
   delete process.env[key]
 }
+
+// Why: these mark an agent pane, which scopes `orca worktree` commands to its project (ORCA-970).
+for (const key of ['ORCA_AGENT_LAUNCH_TOKEN', 'ORCA_GAME_ROLE'] as const) {
+  delete process.env[key]
+}
