@@ -21,7 +21,6 @@ import { linkScene3dHover, type Scene3dHoverHold } from './team-scene3d-hover'
 import { useTeamSceneStatusColors } from './team-scene-status-colors'
 import { useTeamSceneDioramaLook } from './use-team-scene-style'
 import { useDioramaCameraInput } from './use-diorama-camera-input'
-import { DioramaCameraButtons } from './DioramaCameraButtons'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
 import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
@@ -214,8 +213,7 @@ export function TeamSceneDiorama({
         className="block w-full"
         data-diorama-camera={camera.mode}
       />
-      <Scene3dStewardLine line={steward.line} width={width} />
-      <DioramaCameraButtons mode={camera.mode} setMode={camera.setMode} />
+      <Scene3dStewardLine line={steward.line} width={width} camera={camera} />
       {fitted > 0 ? (
         <TeamBuildingResizeHandle
           height={height}

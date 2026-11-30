@@ -77,9 +77,34 @@ function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo
     )
     const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
     expect(overflow, `panel overflows: ${name}`).toBeLessThanOrEqual(0)
+    // ORCA-1509: in the 3D scenes the line clears Follow the lead and Show all, or they yield.
+    const covered = () =>
+      scene.evaluate((node) => {
+        const line = node.querySelector('[data-scene-bubble="steward"]')!.getBoundingClientRect()
+        return [...node.querySelectorAll('button')]
+          .filter((b) => b.checkVisibility({ visibilityProperty: true }))
+          .map((b) => ({ name: b.textContent, at: b.getBoundingClientRect() }))
+          .filter(
+            ({ at }) =>
+              line.left < at.right &&
+              at.left < line.right &&
+              line.top < at.bottom &&
+              at.top < line.bottom
+          )
+          .map(({ name, at }) => `${name} ${JSON.stringify(at)} under ${JSON.stringify(line)}`)
+      })
+    // Why polled: the Button's transition holds a yielding row's visibility for its 150 ms.
+    await expect
+      .poll(covered, {
+        message: `steward line covers the scene's buttons: ${name}`,
+        timeout: 2_000
+      })
+      .toEqual([])
     await scene.screenshot({ path: testInfo.outputPath(`${name}.png`) })
     // Why: the next visit starts from a stage the steward has left, not mid-walk.
     await expect(bubble).toBeHidden({ timeout: 15_000 })
+    // A yielded camera row comes back once the steward has had its say.
+    await expect(scene.locator('[data-scene-controls="yield"]')).toHaveCount(0)
   }
   const show = async (
     scene: string,

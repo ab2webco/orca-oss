@@ -13,7 +13,6 @@ import { dioramaRenderer } from './team-diorama-stage'
 import { office3dStage } from './team-office3d-stage'
 import type { TeamSceneWho } from './team-scene-hit'
 import { linkScene3dHover, type Scene3dHoverHold } from './team-scene3d-hover'
-import { DioramaCameraButtons } from './DioramaCameraButtons'
 import { useDioramaCameraInput } from './use-diorama-camera-input'
 import { teamSceneLabel } from './team-scene-copy'
 import { useTeamSceneStatusColors } from './team-scene-status-colors'
@@ -215,8 +214,7 @@ export function TeamSceneOffice3d({
         className="block w-full"
         data-office3d-camera={camera.mode}
       />
-      <Scene3dStewardLine line={steward.line} width={width} />
-      <DioramaCameraButtons mode={camera.mode} setMode={camera.setMode} />
+      <Scene3dStewardLine line={steward.line} width={width} camera={camera} />
       <TeamBuildingResizeHandle
         height={height}
         min={bounds.min}
