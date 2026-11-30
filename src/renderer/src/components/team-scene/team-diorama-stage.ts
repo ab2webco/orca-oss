@@ -16,6 +16,11 @@ import { dioramaRises } from './team-diorama-rise'
 import { dioramaHomeProps } from './team-diorama-camp'
 import { dioramaAim, type DioramaView } from './team-diorama-view'
 import { dioramaWorld, type DioramaWords } from './team-diorama-world-meshes'
+import { FIGURES_STEWARD_LOOK } from '../../../../shared/team-scene/team-scene-member-looks'
+import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
+import { dioramaFigure, type DioramaFigure } from './team-diorama-figures'
+import type { DioramaKit } from './team-diorama-kit'
+import { scene3dStewardActor, type Scene3dStewardSays } from './team-scene3d-steward-actor'
 
 export type DioramaStage = {
   height: number
@@ -27,6 +32,8 @@ export type DioramaStage = {
   pick: (at: { x: number; y: number }, size: { width: number; height: number }) => string | null
   /** Rings the figure a Team row points at (same keys); null clears it. */
   light: (key: string | null) => void
+  /** The steward's line and where its head is, while it stands by a member. */
+  steward: () => Scene3dStewardSays | null
 }
 
 /** The canvas's WebGL renderer, or null where WebGL does not open (hardware acceleration off). */
@@ -67,6 +74,8 @@ export function dioramaStage(
     height?: number
     /** The island chips' words; a client without them names only remote machines. */
     words?: DioramaWords
+    /** The Orca steward's visits, kept across reads like the cues. */
+    steward?: Scene3dStewardVisits
   }
 ): DioramaStage {
   const { input, layout, views, cues } = args
@@ -109,6 +118,8 @@ export function dioramaStage(
     ...(advisor ? [['advisor', advisor.figure.g] as const] : []),
     ...[...cast.figures].map(([key, f]) => [key, f.g] as const)
   ])
+  const steward = args.steward ? dioramaSteward(kit, world, args.steward, cast.figures, lite) : null
+  ticks.push(...(steward ? [steward.tick] : []))
   const mark = scene3dHoverMark(world, args.status.working)
   let lit: string | null = null
   const anchorOf = (key: string) => {
@@ -161,10 +172,38 @@ export function dioramaStage(
     light: (key) => {
       lit = key
     },
+    steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {
       kit.dispose(world)
       sun.dispose()
     }
   }
+}
+
+// Why beside the member as the camera sees it: in front it hid the member, behind it was hidden.
+const VIEW = new THREE.Vector2(1, 1).normalize()
+const ASIDE = 1.1
+const APPROACH = 2
+
+/** The Orca steward (ORCA-1386): walks up from behind the member to stand beside it, and back. */
+function dioramaSteward(
+  kit: DioramaKit,
+  world: THREE.Object3D,
+  visits: Scene3dStewardVisits,
+  cast: ReadonlyMap<string, DioramaFigure>,
+  lite: boolean
+): ReturnType<typeof scene3dStewardActor> {
+  const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite })
+  world.add(figure.g)
+  return scene3dStewardActor(figure, visits, (key) => {
+    const member = cast.get(key)?.g
+    if (!member?.visible) {
+      return null
+    }
+    const { x, z } = member.position
+    const shoulder = [x + VIEW.y * ASIDE, z - VIEW.x * ASIDE] as const
+    const from = [shoulder[0] - VIEW.x * APPROACH, shoulder[1] - VIEW.y * APPROACH] as const
+    return { path: [from, shoulder], face: [x, z], y: 0, scale: 1 }
+  })
 }

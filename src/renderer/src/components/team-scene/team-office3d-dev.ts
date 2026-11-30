@@ -50,7 +50,8 @@ export function office3dLookOf(seed: string, role: Office3dRole): Office3dLook {
         ? OFFICE_ADVISOR_LOOK
         : teamSceneOfficeLookOf({ role: 'member', key: seed, characterKey: null })
   const h = Math.imul(teamSceneLookSeedOf(seed) + 7, 2654435761) >>> 0
-  const sweater = role === 'steward' ? 0x5f8f4a : sheet.sweater
+  // Why teal: the 2D Office draws its steward as a teal floor manager (office/steward.png).
+  const sweater = role === 'steward' ? 0x388888 : sheet.sweater
   return {
     sweater,
     // Why darker on a pale sweater: a lighter trim vanished on it.

@@ -23,6 +23,7 @@ import { translate } from '@/i18n/i18n'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { OFFICE3D_HEIGHT_KEY, office3dDefaultHeight } from './team-office3d-height'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
+import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
 
 const FRAME_MS = 1000 / 30
 // The arrow keys' step: one 2D floor strip.
@@ -79,6 +80,8 @@ export function TeamSceneOffice3d({
   const height = teamBuildingHeightOf(wanted, bounds)
   // Why a ref: each read rebuilds the stage, and a trip under way must carry on, not restart.
   const traffic = useRef(office3dTraffic())
+  const steward = useScene3dSteward()
+  const { read: readSteward, show: showSteward, visits: stewardVisits } = steward
 
   useEffect(() => {
     const el = wrap.current
@@ -111,6 +114,7 @@ export function TeamSceneOffice3d({
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     office3dTrafficRead(traffic.current, layout, input, performance.now() / 1000, look.pace)
+    readSteward(input, performance.now() / 1000)
     const stage = office3dStage(renderer, {
       width,
       height,
@@ -121,6 +125,7 @@ export function TeamSceneOffice3d({
       pace: look.pace,
       view: camera.view.current,
       traffic: traffic.current,
+      steward: stewardVisits,
       words: {
         thisMachine: localHostDisplayLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline'),
@@ -138,12 +143,14 @@ export function TeamSceneOffice3d({
       }
       last = now
       stage.draw(now / 1000)
+      showSteward(stage.steward(), stage.height)
     }
     const watch = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? true
     })
     watch.observe(el)
     stage.draw(reduced ? 1.3 : performance.now() / 1000)
+    showSteward(stage.steward(), stage.height)
     // Under reduced motion nothing animates, so a camera move paints its own still frame.
     redraw.current = reduced
       ? () => {
@@ -185,7 +192,19 @@ export function TeamSceneOffice3d({
       watch.disconnect()
       stage.dispose()
     }
-  }, [layout, input, status, width, height, onNoWebgl, look, camera.view])
+  }, [
+    layout,
+    input,
+    status,
+    width,
+    height,
+    onNoWebgl,
+    look,
+    camera.view,
+    readSteward,
+    showSteward,
+    stewardVisits
+  ])
 
   return (
     <div ref={wrap} className="relative w-full" data-team-scene-office3d="">
@@ -196,6 +215,7 @@ export function TeamSceneOffice3d({
         className="block w-full"
         data-office3d-camera={camera.mode}
       />
+      <Scene3dStewardLine line={steward.line} width={width} />
       <DioramaCameraButtons mode={camera.mode} setMode={camera.setMode} />
       <TeamBuildingResizeHandle
         height={height}

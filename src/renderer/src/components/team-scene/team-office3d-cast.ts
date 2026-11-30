@@ -1,10 +1,16 @@
 import * as THREE from 'three'
 import type { Office3dSeatedPose } from './team-office3d-seated-poses'
 import {
+  OFFICE3D_AISLE_Z,
   OFFICE3D_PITCH,
+  OFFICE3D_SEAT_Z,
   office3dLobbyOf,
+  office3dStandBehind,
   type Office3dLayout
 } from '../../../../shared/team-scene/team-office3d-layout'
+import { OFFICE3D_EXIT } from '../../../../shared/team-scene/team-office3d-walkers'
+import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
+import { scene3dStewardActor } from './team-scene3d-steward-actor'
 import {
   office3dMemberAt,
   type Office3dMember
@@ -190,4 +196,46 @@ export function office3dLeavers(
     )
   }
   return ticks
+}
+
+/** A figure on a machine that cannot be reached: see-through, as its desk's haze. */
+export function office3dGhost(g: THREE.Object3D): void {
+  g.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (m.isMesh) {
+      m.material = (m.material as THREE.Material).clone()
+      Object.assign(m.material, { transparent: true, opacity: 0.35, depthWrite: false })
+    }
+  })
+}
+
+// Why from the lift side: the steward is no member, so it comes out of the floor's lift door.
+const STEWARD_APPROACH = 1.8
+
+/**
+ * The Orca steward's visits (ORCA-1386): along the member's floor's aisle to where the lead stands
+ * to talk with it, so it walks the lead's tested path and is never drawn over its sitter.
+ */
+export function office3dSteward(
+  world: THREE.Object3D,
+  layout: Office3dLayout,
+  visits: Scene3dStewardVisits
+): ReturnType<typeof scene3dStewardActor> {
+  const figure = office3dDev('steward', 'steward')
+  world.add(figure.g)
+  return scene3dStewardActor(figure, visits, (key) => {
+    const floor = layout.floors.find((f) => f.reachable && f.seats.some((s) => s.key === key))
+    const seat = floor?.seats.find((s) => s.key === key)
+    if (!floor || !seat) {
+      return null
+    }
+    const stand = office3dStandBehind(seat)
+    const from = Math.max(OFFICE3D_EXIT[0], stand[0] - STEWARD_APPROACH)
+    return {
+      path: [[from, OFFICE3D_AISLE_Z], [stand[0], OFFICE3D_AISLE_Z], stand],
+      face: [seat.x, OFFICE3D_SEAT_Z],
+      y: floor.y,
+      scale: floor.scale
+    }
+  })
 }

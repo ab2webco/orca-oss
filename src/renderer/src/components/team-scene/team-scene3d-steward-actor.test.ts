@@ -1,0 +1,186 @@
+import * as THREE from 'three'
+import { describe, expect, it, vi } from 'vitest'
+import type { TeamHost, TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import {
+  office3dStandBehind,
+  teamOffice3dLayoutOf
+} from '../../../../shared/team-scene/team-office3d-layout'
+import {
+  SCENE3D_STEWARD_TELL,
+  SCENE3D_STEWARD_WALK,
+  scene3dStewardRead,
+  scene3dStewardVisits
+} from '../../../../shared/team-scene/team-scene3d-steward'
+import type { TeamSceneFloor } from '../../../../shared/team-scene/team-scene-floors'
+import type {
+  TeamSceneInput,
+  TeamSceneMemberInput,
+  TeamSceneStewardMove
+} from '../../../../shared/team-scene/team-scene-types'
+import { office3dSteward } from './team-office3d-cast'
+import { office3dDev } from './team-office3d-dev'
+import { office3dStage } from './team-office3d-stage'
+import { scene3dStewardActor } from './team-scene3d-steward-actor'
+
+const host = (name: string): TeamHost =>
+  name ? { kind: 'remote', name, environmentId: `env-${name}`, reachable: true } : { kind: 'local' }
+const floor = (key: string, keys: string[], reachable = true): TeamSceneFloor => ({
+  key,
+  host: host(key),
+  members: keys.map((paneKey) => ({ paneKey, decisions: [] }) as unknown as TeamMemberCard),
+  cap: 5,
+  running: keys.length,
+  reachable,
+  lead: key === '',
+  taken: 0,
+  free: 5 - keys.length
+})
+const member = (key: string, steward?: TeamSceneStewardMove): TeamSceneMemberInput => ({
+  key,
+  name: key,
+  characterKey: null,
+  activity: 'working',
+  reportId: null,
+  mergedPr: null,
+  site: { stage: 1, broken: false },
+  ...(steward ? { steward } : {})
+})
+const team = (...members: TeamSceneMemberInput[]): TeamSceneInput => ({
+  lead: { key: 'lead', name: 'Lead', characterKey: null, activity: 'working' },
+  advisor: null,
+  members
+})
+const move = (lift: 'raise' | 'lower'): TeamSceneStewardMove => ({
+  at: lift === 'raise' ? 1 : 2,
+  lift,
+  to: 'Opus 5.5 · high',
+  moment: 'edit'
+})
+/** Visits after `key` was moved between two reads, the second at t = 10. */
+const visitsFor = (keys: string[], key: string, lift: 'raise' | 'lower' = 'raise') => {
+  const visits = scene3dStewardVisits()
+  scene3dStewardRead(visits, team(...keys.map((k) => member(k))), 0)
+  scene3dStewardRead(
+    visits,
+    team(...keys.map((k) => member(k, k === key ? move(lift) : undefined))),
+    10
+  )
+  return visits
+}
+const TELL_AT = 10 + SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL / 2
+
+vi.stubGlobal('window', { devicePixelRatio: 1 })
+
+describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
+  it('walks from its path start to the shoulder, faces the member, then walks back out', () => {
+    const figure = office3dDev('steward', 'steward')
+    const place = {
+      path: [
+        [0, 4],
+        [2, 4],
+        [2, 3]
+      ] as const,
+      face: [3, 2] as const,
+      y: 9,
+      scale: 1
+    }
+    const actor = scene3dStewardActor(figure, visitsFor(['a'], 'a'), () => place)
+    actor.tick(9)
+    expect(figure.g.visible).toBe(false)
+    actor.tick(10)
+    expect([figure.g.position.x, figure.g.position.z]).toEqual([0, 4])
+    actor.tick(TELL_AT)
+    expect(figure.g.visible).toBe(true)
+    expect([figure.g.position.x, figure.g.position.z]).toEqual([2, 3])
+    expect(figure.baseY).toBe(9)
+    expect(figure.g.rotation.y).toBeCloseTo(Math.atan2(1, -1))
+    actor.tick(10 + 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL - 0.001)
+    expect(figure.g.position.x).toBeCloseTo(0, 2)
+    actor.tick(10 + 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL)
+    expect(figure.g.visible).toBe(false)
+  })
+
+  it('raises its free arm for a raise and lowers it for a lower, and says why only meanwhile', () => {
+    const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100)
+    camera.position.set(0, 5, 30)
+    camera.updateMatrixWorld(true)
+    const size = { width: 400, height: 300 }
+    const arms = (lift: 'raise' | 'lower') => {
+      const figure = office3dDev('steward', 'steward')
+      const place = {
+        path: [
+          [-2, 0],
+          [0, 0]
+        ] as const,
+        face: [0, -1] as const,
+        y: 0,
+        scale: 1
+      }
+      const actor = scene3dStewardActor(figure, visitsFor(['a'], 'a', lift), () => place)
+      actor.tick(10.5)
+      expect(actor.says(camera, size)).toBeNull()
+      actor.tick(TELL_AT)
+      const said = actor.says(camera, size)
+      expect(said?.move.lift).toBe(lift)
+      expect(said!.x).toBeGreaterThan(180)
+      expect(said!.x).toBeLessThan(220)
+      // Its feet are at 225 px with this camera; the line sits over its head, above them.
+      expect(said!.top).toBeGreaterThan(0)
+      expect(said!.top).toBeLessThan(225 - 30)
+      return figure.arms[1]!.rotation.z
+    }
+    expect(arms('raise')).toBeGreaterThan(2)
+    expect(arms('lower')).toBeLessThan(0.5)
+  })
+
+  it('in the Office, stands where the lead talks to the member, on its floor, never on an unreachable one', () => {
+    const layout = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['b'])], {
+      leadAdvisor: false
+    })
+    const world = new THREE.Group()
+    const at = (key: string, floors = layout) => {
+      const actor = office3dSteward(world, floors, visitsFor(['a', 'b'], key))
+      actor.tick(TELL_AT)
+      const f = world.children.at(-1)!
+      return f.visible ? [f.position.x, f.position.z] : null
+    }
+    const fi = layout.floors.findIndex((f) => f.seats.some((s) => s.key === 'b'))
+    const seat = layout.floors[fi]!.seats.find((s) => s.key === 'b')!
+    expect(at('b')).toEqual(office3dStandBehind(seat))
+    const cut = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['b'], false)], {
+      leadAdvisor: false
+    })
+    expect(at('b', cut)).toBeNull()
+  })
+
+  it('the Office stage draws it and gives its line, only while it stands by the member', () => {
+    const layout = teamOffice3dLayoutOf([floor('', ['a'])], { leadAdvisor: false })
+    const fake = {
+      shadowMap: { enabled: false },
+      setPixelRatio: vi.fn(),
+      setClearColor: vi.fn(),
+      setSize: vi.fn(),
+      clear: vi.fn(),
+      render: vi.fn()
+    } as unknown as THREE.WebGLRenderer
+    const stage = office3dStage(fake, {
+      width: 350,
+      dark: false,
+      status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+      input: team(member('a', move('raise'))),
+      layout,
+      pace: 'normal',
+      steward: visitsFor(['a'], 'a'),
+      words: { thisMachine: 'This Mac', offline: 'Offline' }
+    })
+    stage.draw(9)
+    expect(stage.steward()).toBeNull()
+    stage.draw(TELL_AT)
+    const said = stage.steward()
+    expect(said?.move).toEqual(move('raise'))
+    expect(said!.x).toBeGreaterThanOrEqual(0)
+    expect(said!.x).toBeLessThanOrEqual(350)
+    expect(said!.top).toBeGreaterThanOrEqual(0)
+    expect(said!.top).toBeLessThanOrEqual(stage.height)
+  })
+})
