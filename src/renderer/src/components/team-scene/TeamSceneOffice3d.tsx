@@ -81,7 +81,7 @@ export function TeamSceneOffice3d({
   const height = teamBuildingHeightOf(wanted, bounds)
   // Why a ref: each read rebuilds the stage, and a trip under way must carry on, not restart.
   const traffic = useRef(office3dTraffic())
-  const steward = useScene3dSteward()
+  const steward = useScene3dSteward('office')
   const { read: readSteward, show: showSteward, visits: stewardVisits } = steward
 
   useEffect(() => {

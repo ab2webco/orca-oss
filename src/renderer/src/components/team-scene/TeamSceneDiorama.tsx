@@ -84,7 +84,7 @@ export function TeamSceneDiorama({
   const [fitted, setFitted] = useState(0)
   const bounds = { min: fitted, max: fitted * FIGURES_GROWTH }
   const height = fitted > 0 ? teamBuildingHeightOf(wanted, bounds) : 0
-  const steward = useScene3dSteward()
+  const steward = useScene3dSteward('figures')
   const { read: readSteward, show: showSteward, visits: stewardVisits } = steward
 
   useEffect(() => {
