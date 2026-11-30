@@ -9,7 +9,7 @@ type PhaseInput = Pick<GameAgent, 'state' | 'toolName'> & {
 
 // Why every agent's names: each reports its tools in its own words (agent-hook-listener's map), and
 // the 3D Office shows what each member does whatever agent it runs (ORCA-1317).
-const EDIT_TOOLS = new Set([
+export const TEAM_EDIT_TOOLS: ReadonlySet<string> = new Set([
   'Edit',
   'Write',
   'MultiEdit',
@@ -28,7 +28,7 @@ const EDIT_TOOLS = new Set([
   'write',
   'patch'
 ])
-const SHELL_TOOLS = new Set([
+export const TEAM_SHELL_TOOLS: ReadonlySet<string> = new Set([
   'Bash',
   'Execute',
   'exec_command',
@@ -53,10 +53,10 @@ export const isTeamWorkFinished = (agent: PhaseInput): boolean =>
 
 // Why only from the tool: a phase must say what the member does now, never a guess (ORCA-1205).
 const toolPhaseOf = (toolName: string | null, input: string): TeamFlowPhase | null => {
-  if (toolName !== null && EDIT_TOOLS.has(toolName)) {
+  if (toolName !== null && TEAM_EDIT_TOOLS.has(toolName)) {
     return TEST_FILE.test(input) ? 'tests' : DOCS_FILE.test(input) ? 'docs' : 'code'
   }
-  if (toolName !== null && SHELL_TOOLS.has(toolName) && TEST_COMMAND.test(input)) {
+  if (toolName !== null && TEAM_SHELL_TOOLS.has(toolName) && TEST_COMMAND.test(input)) {
     return 'tests'
   }
   return toolName !== null && PLAN_TOOLS.has(toolName) ? 'plan' : null

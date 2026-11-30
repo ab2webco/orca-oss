@@ -7,13 +7,13 @@ import type { TeamActivityRow, TeamAdvisorRow } from '../../../../shared/team-pa
 import {
   teamCiText,
   teamLiveText,
-  teamToolText,
   teamModelText,
   teamPrNumberText,
   teamSessionStateText,
   teamStatusTone
 } from './team-card-text'
 import { TeamHostName } from './TeamHostName'
+import { teamStepText } from './team-step-text'
 import { teamAdvisorSourceText } from './TeamTabContent'
 
 function Fact({
@@ -171,7 +171,7 @@ export function TeamActivityDetail({
           <ol className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-muted-foreground">
             {row.recentSteps.map((step) => (
               <li key={step.at} className="min-w-0 [overflow-wrap:anywhere]">
-                {teamToolText(step.tool, step.detail)}
+                {teamStepText(step)}
               </li>
             ))}
           </ol>

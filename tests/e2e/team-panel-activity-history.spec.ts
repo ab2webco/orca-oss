@@ -57,9 +57,10 @@ test('Activity lists the selected agent’s finished tools as its History', asyn
   const panel = orcaPage.getByTestId('team-panel')
   const history = panel.locator('[data-team-activity="selected"] [data-team-activity-history]')
   await expect(history.getByRole('heading')).toHaveText('Historial', { timeout: 30_000 })
+  // ORCA-1508: V30 words each step in the past tense and a shell step as its command.
   await expect(history.locator('li')).toHaveText([
-    'Read · merge-queue.md',
-    'Bash · gh run list --event merge_group'
+    'Leyó merge-queue.md',
+    'gh run list --event merge_group'
   ])
 
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
