@@ -6,6 +6,7 @@ import {
 import type { TeamSceneStewardMove } from '../../../../shared/team-scene/team-scene-types'
 import type { DioramaFigure } from './team-diorama-figures'
 import { poseDioramaFigure } from './team-diorama-poses'
+import { scene3dProbeSays, scene3dProbeTick } from './scene3d-steward-probe'
 
 type Point = readonly [number, number]
 
@@ -58,8 +59,10 @@ export function scene3dStewardActor(
     told = null
     figure.g.visible = place !== null
     if (!now || !place) {
+      scene3dProbeTick(!now ? 'noVisit' : 'noPlace')
       return
     }
+    scene3dProbeTick(now.stage === 'tell' ? 'told' : 'walking')
     const p = place.path
     const total = p
       .slice(1)
@@ -95,6 +98,7 @@ export function scene3dStewardActor(
       .project(camera)
     const yOf = (ndc: number) => Math.round(((1 - ndc) / 2) * size.height)
     const feet = yOf(figure.g.getWorldPosition(new THREE.Vector3()).project(camera).y)
+    scene3dProbeSays(Math.abs(p.x) > 1 || Math.abs(p.y) > 1 ? p : null)
     return Math.abs(p.x) > 1 || Math.abs(p.y) > 1
       ? null
       : { move: told, x: Math.round(((p.x + 1) / 2) * size.width), top: yOf(p.y), feet }

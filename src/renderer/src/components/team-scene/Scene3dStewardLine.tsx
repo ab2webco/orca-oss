@@ -7,6 +7,7 @@ import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-ty
 import { teamStewardVisitText } from '../team-panel/team-steward-text'
 import { TeamSceneBubbles, type TeamSceneSpeech } from './TeamSceneBubbles'
 import type { Scene3dStewardSays } from './team-scene3d-steward-actor'
+import { scene3dProbeRead } from './scene3d-steward-probe'
 
 type Line = { speech: TeamSceneSpeech; height: number }
 const keyOf = (l: Line | null) =>
@@ -24,7 +25,10 @@ export function useScene3dSteward() {
   const visits = useRef(scene3dStewardVisits()).current
   const [line, setLine] = useState<Line | null>(null)
   const read = useCallback(
-    (input: TeamSceneInput, now: number) => scene3dStewardRead(visits, input, now),
+    (input: TeamSceneInput, now: number) => {
+      scene3dStewardRead(visits, input, now)
+      scene3dProbeRead(visits.visits, now)
+    },
     [visits]
   )
   // Why compared first: it runs every frame, and an unchanged line must not render the scene.

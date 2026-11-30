@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { scene3dProbeFloors } from './scene3d-steward-probe'
 import type { Office3dSeatedPose } from './team-office3d-seated-poses'
 import {
   OFFICE3D_AISLE_Z,
@@ -227,6 +228,11 @@ export function office3dSteward(
     const floor = layout.floors.find((f) => f.reachable && f.seats.some((s) => s.key === key))
     const seat = floor?.seats.find((s) => s.key === key)
     if (!floor || !seat) {
+      scene3dProbeFloors(() =>
+        layout.floors
+          .map((f) => `${f.key}:${f.reachable}:${f.seats.map((x) => x.key).join('/')}`)
+          .join(' ')
+      )
       return null
     }
     const stand = office3dStandBehind(seat)
