@@ -87,7 +87,9 @@ let host: HTMLDivElement
 const make = vi.fn(painter)
 const render = (hosts: TeamHost[]) =>
   act(() =>
-    root.render(<TeamSceneBuilding model={model(hosts)} makePainter={make} leadLine={null} />)
+    root.render(
+      <TeamSceneBuilding model={model(hosts)} makePainter={make} artHeight={176} leadLine={null} />
+    )
   )
 const floors = () =>
   [...host.querySelectorAll<HTMLElement>('[data-team-floor]')].map((f) => f.dataset.teamFloor)
@@ -130,7 +132,7 @@ describe('TeamSceneBuilding', () => {
   })
 
   // Why every floor: an owner with five machines saw three and a '+2' (owner, 2026-11-11).
-  it('draws one floor per machine, none folded, in a building that scrolls at three floors high', () => {
+  it('draws one floor per machine, none folded, in a building that scrolls at two floors high', () => {
     const hosts = [local, remote('a'), remote('b'), remote('c'), remote('d')]
     render(hosts)
     expect(floors()).toHaveLength(5)
@@ -140,8 +142,8 @@ describe('TeamSceneBuilding', () => {
     }
     const scroller = host.querySelector<HTMLElement>('[data-team-floors-scroll]')!
     expect(scroller.className).toContain('overflow-y-auto')
-    // Three strips, each slab inside its strip: the building's height before it is dragged.
-    expect(scroller.style.maxHeight).toBe(`${3 * 112}px`)
+    // Two whole floors, each slab inside its floor: the building's height before it is dragged.
+    expect(scroller.style.maxHeight).toBe(`${2 * 176}px`)
   })
 
   // Why: the scroller's top is what is above a floor scrolled to it, and a bubble there was cut
@@ -150,23 +152,17 @@ describe('TeamSceneBuilding', () => {
     render([local, remote('a'), remote('b'), remote('c'), remote('d')])
     const scroller = host.querySelector<HTMLElement>('[data-team-floors-scroll]')!
     const tops = () =>
-      [...host.querySelectorAll<HTMLElement>('[data-team-floor]')].map((floor) => {
-        const crop = Number(
-          /^inset\((\d+)px/.exec(floor.querySelector('canvas')!.style.clipPath)![1]
-        )
-        const top = Number(
+      [...host.querySelectorAll<HTMLElement>('[data-team-floor]')].map((floor) =>
+        Number(
           floor.querySelector<HTMLElement>('[data-scene-visible-top]')!.dataset.sceneVisibleTop
         )
-        return { crop, top }
-      })
-    // Unscrolled: the top floor keeps under its own crop, the rest may rise over the slab.
-    expect(tops().map((one) => one.top)).toEqual([tops()[0]!.crop, 0, 0, 0, 0])
+      )
+    // Unscrolled: every floor shows from its top, and lower ones may rise over the slab.
+    expect(tops()).toEqual([0, 0, 0, 0, 0])
     scroller.scrollTop = 200
     act(() => scroller.dispatchEvent(new Event('scroll')))
-    // Floor i starts at i * 112 in the scroller: the visible top is 200 - that, past its crop.
-    expect(tops().map((one) => one.top)).toEqual(
-      tops().map((one, i) => Math.max(0, one.crop + 200 - i * 112))
-    )
+    // Floor i starts at i * 176 in the scroller: the visible top is 200 - that.
+    expect(tops()).toEqual([200, 24, 0, 0, 0])
   })
 
   it("opens on the floor that matters: one where a member needs you, else the lead's", () => {
@@ -183,7 +179,11 @@ describe('TeamSceneBuilding', () => {
     root = createRoot(host)
     const asking = model(hosts)
     asking.members[3] = { ...asking.members[3]!, needsYou: true }
-    act(() => root.render(<TeamSceneBuilding model={asking} makePainter={make} leadLine={null} />))
+    act(() =>
+      root.render(
+        <TeamSceneBuilding model={asking} makePainter={make} artHeight={176} leadLine={null} />
+      )
+    )
     expect(seen.at(-1)).toBe('c')
   })
 
@@ -217,17 +217,17 @@ describe('TeamSceneBuilding', () => {
     )
   })
 
-  it("names each floor on a plate in its own button's words, and gives higher floors more sky", () => {
+  it("names each floor on a plate in its own button's words, and darkens higher floors' sky", () => {
     render([local, remote('imac'), remote('m1')])
     const plates = [...host.querySelectorAll<HTMLElement>('[data-team-floor-plate]')].map(
       (p) => p.textContent
     )
     expect(plates).toEqual(['m1', 'imac', 'This computer'])
-    // Why the crop: the top floor shows more sky than the lead's street-level floor.
-    const crops = [...host.querySelectorAll<HTMLElement>('[data-team-floor-view]')].map((v) =>
-      Number.parseFloat(v.style.marginTop)
+    // Why a deeper night each storey up: every floor shows its whole art, the same skyline.
+    const nights = [...host.querySelectorAll<HTMLElement>('[data-team-floor]')].map(
+      (f) => f.querySelector('.bg-gradient-to-b')?.className.match(/from-black\/\d+/)?.[0] ?? null
     )
-    expect(crops[0]!).toBeGreaterThan(crops[2]!)
+    expect(nights).toEqual(['from-black/45', 'from-black/25', null])
   })
 
   // Why: Blink memory grew ~120 MB/min with the building shown (2026-11-11); a poll hands a new
@@ -246,7 +246,11 @@ describe('TeamSceneBuilding', () => {
         needsYou: poll % 2 === 0,
         decisions: [{ id: `d${poll}`, verdict: 'allow', gesture: null }]
       }
-      act(() => root.render(<TeamSceneBuilding model={next} makePainter={make} leadLine={null} />))
+      act(() =>
+        root.render(
+          <TeamSceneBuilding model={next} makePainter={make} artHeight={176} leadLine={null} />
+        )
+      )
       act(() => vi.advanceTimersByTime(20_000))
     }
     expect(make.mock.calls.length).toBe(painters)
@@ -255,31 +259,21 @@ describe('TeamSceneBuilding', () => {
   })
 
   // Why: a floor's speech bubble was cut under the floor above ('Los mensajes quedan detrás del
-  // muro', owner, 2026-11-11). Only the canvas is cropped; bubbles may rise over the slab above.
-  it("crops each floor's canvas, not its bubbles, and keeps the top floor's under its own top", () => {
+  // muro', owner, 2026-11-11); bubbles may rise over the slab above. ORCA-1251: nothing is cropped.
+  it('draws each floor whole and clips none of its bubbles', () => {
     render([local, remote('imac'), remote('m1')])
     const floorsShown = [...host.querySelectorAll<HTMLElement>('[data-team-floor]')]
     expect(floorsShown).toHaveLength(3)
     for (const [i, floor] of floorsShown.entries()) {
       expect(floor.className, 'the floor itself clips nothing').not.toContain('overflow-hidden')
-      // Why flow-root: without a block context of its own, the view's negative margin collapses
-      // through the floor and lifts it over the floor above (seen in the building E2E).
-      expect(floor.className).toContain('flow-root')
+      expect(floor.style.height, `floor ${i}`).toBe('176px')
       // Why: the view reaches over the floor above and the nav; it must never take their clicks.
       expect(floor.querySelector('[data-team-floor-view]')?.className).toContain(
         'pointer-events-none'
       )
       const canvas = floor.querySelector<HTMLCanvasElement>('canvas')!
-      expect(canvas.style.clipPath, `floor ${i}`).toMatch(
-        /^inset\(\d+px 0px \d+px\)|^inset\(\d+px 0px\)/
-      )
-      const top = Number(
-        floor.querySelector<HTMLElement>('[data-scene-visible-top]')?.dataset.sceneVisibleTop
-      )
-      // The top floor's bubbles stay under its own visible top; lower ones may rise over the slab.
-      expect(top, `floor ${i}`).toBe(
-        i === 0 ? Number(/^inset\((\d+)px/.exec(canvas.style.clipPath)![1]) : 0
-      )
+      expect(canvas.style.clipPath, `floor ${i}`).toBe('')
+      expect(canvas.style.height, `floor ${i}`).toBe('176px')
     }
   })
 
@@ -291,7 +285,11 @@ describe('TeamSceneBuilding', () => {
     const base = model(hosts)
     // The iMac member asks: its floor is in the middle, the lead's below it.
     base.members[1] = { ...base.members[1]!, needsYou: true }
-    act(() => root.render(<TeamSceneBuilding model={base} makePainter={make} leadLine={null} />))
+    act(() =>
+      root.render(
+        <TeamSceneBuilding model={base} makePainter={make} artHeight={176} leadLine={null} />
+      )
+    )
     const obstaclesOn = (key: string) =>
       Number(
         host
@@ -313,7 +311,11 @@ describe('TeamSceneBuilding', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20)
     const asking = model([local, remote('imac')])
     asking.members[1] = { ...asking.members[1]!, needsYou: true }
-    act(() => root.render(<TeamSceneBuilding model={asking} makePainter={make} leadLine="Busy" />))
+    act(() =>
+      root.render(
+        <TeamSceneBuilding model={asking} makePainter={make} artHeight={176} leadLine="Busy" />
+      )
+    )
     // Reduced motion: the ride shows its end, the lead by the member on the iMac floor.
     expect(lines()).toEqual(['imac'])
     act(() =>
@@ -321,6 +323,7 @@ describe('TeamSceneBuilding', () => {
         <TeamSceneBuilding
           model={model([local, remote('imac')])}
           makePainter={make}
+          artHeight={176}
           leadLine="Busy"
         />
       )
@@ -363,7 +366,9 @@ describe('TeamSceneBuilding', () => {
       expect(car()?.dataset.teamElevatorCar).toBe('')
       const show = (next: TeamSceneBuildingModel): void =>
         act(() =>
-          root.render(<TeamSceneBuilding model={next} makePainter={make} leadLine={null} />)
+          root.render(
+            <TeamSceneBuilding model={next} makePainter={make} artHeight={176} leadLine={null} />
+          )
         )
       show(asking([local, remote('imac')], 1))
       // Walking out to the elevator: the car waits for it.
@@ -401,7 +406,9 @@ describe('TeamSceneBuilding', () => {
       const asking = model(hosts)
       asking.members[4] = { ...asking.members[4]!, needsYou: true }
       act(() =>
-        root.render(<TeamSceneBuilding model={asking} makePainter={make} leadLine={null} />)
+        root.render(
+          <TeamSceneBuilding model={asking} makePainter={make} artHeight={176} leadLine={null} />
+        )
       )
       act(() => vi.advanceTimersByTime(30_000))
       expect(car()?.dataset.teamElevatorCar).toBe('d')
@@ -449,7 +456,9 @@ describe('TeamSceneBuilding', () => {
       const asking = model(hosts)
       asking.members[4] = { ...asking.members[4]!, needsYou: true }
       act(() =>
-        root.render(<TeamSceneBuilding model={asking} makePainter={make} leadLine={null} />)
+        root.render(
+          <TeamSceneBuilding model={asking} makePainter={make} artHeight={176} leadLine={null} />
+        )
       )
       act(() => vi.advanceTimersByTime(1_200))
       expect(car()?.dataset.teamElevatorCar).toBe('d')
@@ -465,6 +474,7 @@ describe('TeamSceneBuilding', () => {
           <TeamSceneBuilding
             model={asking([local, remote('imac')], 1)}
             makePainter={make}
+            artHeight={176}
             leadLine={null}
           />
         )
@@ -478,7 +488,11 @@ describe('TeamSceneBuilding', () => {
       render([local, remote('imac')])
       const filed = model([local, remote('imac')])
       filed.members[1] = { ...filed.members[1]!, summary: 'Report: #923 ready' }
-      act(() => root.render(<TeamSceneBuilding model={filed} makePainter={make} leadLine={null} />))
+      act(() =>
+        root.render(
+          <TeamSceneBuilding model={filed} makePainter={make} artHeight={176} leadLine={null} />
+        )
+      )
       expect(
         host.querySelector('[data-team-tube-envelope]')?.getAttribute('data-team-tube-envelope')
       ).toBe('imac')
@@ -487,7 +501,11 @@ describe('TeamSceneBuilding', () => {
       root = createRoot(host)
       motion(true)
       render([local, remote('imac')])
-      act(() => root.render(<TeamSceneBuilding model={filed} makePainter={make} leadLine={null} />))
+      act(() =>
+        root.render(
+          <TeamSceneBuilding model={filed} makePainter={make} artHeight={176} leadLine={null} />
+        )
+      )
       expect(host.querySelector('[data-team-tube-envelope]')).toBeNull()
     })
 
@@ -507,7 +525,9 @@ describe('TeamSceneBuilding', () => {
       }
       const show = (next: TeamSceneBuildingModel): void =>
         act(() =>
-          root.render(<TeamSceneBuilding model={next} makePainter={make} leadLine={null} />)
+          root.render(
+            <TeamSceneBuilding model={next} makePainter={make} artHeight={176} leadLine={null} />
+          )
         )
       show(ruled(['d1']))
       expect(car()?.dataset.teamElevatorCar).toBe('')

@@ -41,9 +41,7 @@ type Props = {
   onUnplaced?: (keys: string[]) => void
   /** The lead or advisor stepped into the building's elevator. */
   onBoarded?: (rider: string) => void
-  /** Rows of the stage a building floor hides above and below; only the canvas is cut, never a bubble. */
-  crop?: { top: number; bottom: number }
-  /** Where the stage's bubbles may start: a top floor keeps them under its own cropped top. */
+  /** Where the stage's bubbles may start: a floor scrolled past keeps them under the scroller's top. */
   visibleTop?: number
   /** Told each asker's tag-and-mark box, so a floor below keeps its bubbles off them. */
   onAskers?: (boxes: TeamSceneRect[]) => void
@@ -82,7 +80,6 @@ export function TeamSceneCanvas({
   leadLine,
   onUnplaced,
   onBoarded,
-  crop,
   visibleTop,
   onAskers,
   extraObstacles = NO_RECTS,
@@ -373,10 +370,7 @@ export function TeamSceneCanvas({
         role="img"
         aria-label={teamSceneLabel()}
         className="block w-full"
-        style={{
-          height: painter.height,
-          ...(crop ? { clipPath: `inset(${crop.top}px 0px ${crop.bottom}px)` } : {})
-        }}
+        style={{ height: painter.height }}
       />
       {speakers.askers.map((asker) => (
         <span
@@ -403,13 +397,9 @@ export function TeamSceneCanvas({
         <div
           data-team-scene-hit=""
           aria-hidden="true"
-          // Why its own layer: a building floor's view takes no pointer, and only its strip shows.
-          className="pointer-events-auto absolute inset-x-0"
-          style={{
-            top: crop?.top ?? 0,
-            height: painter.height - (crop?.top ?? 0) - (crop?.bottom ?? 0),
-            cursor: pointer.over ? 'pointer' : undefined
-          }}
+          // Why its own layer: a building floor's view takes no pointer.
+          className="pointer-events-auto absolute inset-0"
+          style={{ cursor: pointer.over ? 'pointer' : undefined }}
           {...pointer.handlers}
         />
       ) : null}
@@ -421,7 +411,7 @@ export function TeamSceneCanvas({
           style={{
             maxWidth: whoMax,
             left: Math.min(Math.max(lit.x, whoMax / 2 + 4), speakers.width - whoMax / 2 - 4),
-            top: Math.max(lit.top - 4, (crop?.top ?? 0) + WHO_HEIGHT)
+            top: Math.max(lit.top - 4, WHO_HEIGHT)
           }}
         >
           <span className="block truncate font-medium">{litWho.title}</span>

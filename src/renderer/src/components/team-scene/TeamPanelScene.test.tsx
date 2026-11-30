@@ -399,6 +399,61 @@ describe('TeamPanelScene', () => {
     expect(building()).toBeNull()
   })
 
+  // ORCA-1251: each floor was a 112 px strip of its art, so its skyline, kanban and top were cut.
+  it.each([
+    ['office', 176],
+    ['pixel', 126]
+  ] as const)(
+    'draws every %s floor at its full art height with 1, 2, 4 and 6 machines',
+    async (style, art) => {
+      const member = (paneKey: string, h: TeamLeadCard['host']) =>
+        ({
+          ...model({ id: 'quest', extensions: [] }).lead,
+          paneKey,
+          host: h,
+          name: paneKey
+        }) as never
+      const machines = (n: number): TeamLeadCard['host'][] => [
+        { kind: 'local' },
+        ...Array.from({ length: n - 1 }, (_, i) => ({
+          kind: 'remote' as const,
+          name: `host-${i}`,
+          environmentId: `e${i}`,
+          reachable: true
+        }))
+      ]
+      for (const n of [1, 2, 4, 6]) {
+        const team = {
+          ...model({ id: 'quest', extensions: [] }),
+          members: machines(n).map((h, i) => member(`m${i}`, h))
+        }
+        await act(async () => root.render(<TeamPanelScene model={team} style={style} />))
+        const canvases = [...host.querySelectorAll<HTMLCanvasElement>('canvas[role="img"]')]
+        expect(canvases, `${n} machines`).toHaveLength(n)
+        for (const canvas of canvases) {
+          expect(canvas.style.height, `${n} machines`).toBe(`${art}px`)
+          expect(canvas.style.clipPath, `${n} machines: no rows cut`).toBe('')
+        }
+        const floors = [...host.querySelectorAll<HTMLElement>('[data-team-floor]')]
+        expect(floors).toHaveLength(n > 1 ? n : 0)
+        for (const floor of floors) {
+          // The floor is as tall as its art, so the one above starts where this art ends.
+          expect(floor.style.height, `${n} machines`).toBe(`${art}px`)
+          const view = floor.querySelector<HTMLElement>('[data-team-floor-view]')!
+          expect(
+            Number.parseFloat(view.style.marginTop || '0'),
+            'lifted under the floor above'
+          ).toBe(0)
+        }
+        const scroller = host.querySelector<HTMLElement>('[data-team-floors-scroll]')
+        if (scroller) {
+          // At rest the building shows whole floors, never a part of one.
+          expect(Number.parseFloat(scroller.style.maxHeight) % art).toBe(0)
+        }
+      }
+    }
+  )
+
   // ORCA-1199: reopened on its last team, the fresh read walked members in from the edge, untagged.
   it('seats a member a reopened panel learns of, tagged over its alert, instead of walking it in', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(

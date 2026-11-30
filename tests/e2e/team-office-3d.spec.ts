@@ -15,6 +15,11 @@ const team: SeededMember[] = [
   { name: 'Fi · ORCA-406 Build', state: 'waiting', host: 'm2' },
   { name: 'Gu · ORCA-407 Build', state: 'idle', host: 'gpu-box' }
 ]
+// Why a fourth machine: the owner's building had four floors, each cut at its top (ORCA-1251).
+const fourMachines: SeededMember[] = [
+  ...team,
+  { name: 'Ho · ORCA-408 Build', state: 'working', host: 'imac' }
+]
 
 test.use({ orcaAppExtraEnv: { ORCA_E2E_SHOW_INACTIVE: '1' } })
 
@@ -32,7 +37,7 @@ test('Illustrated draws the Office in 3D at every container width; Low resources
 }, testInfo) => {
   test.setTimeout(300_000)
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, {
-    members: team,
+    members: fourMachines,
     jev: 'Jev · approves Ada’s Edit'
   })
   try {
@@ -48,8 +53,8 @@ test('Illustrated draws the Office in 3D at every container width; Low resources
       await expect(canvas).toHaveCount(0)
       await expect(panel.locator('[data-team-floor]').first()).toBeVisible()
     } else {
-      // This machine plus the two paired machines the members run on.
-      await expect(canvas).toHaveAttribute('data-office3d-floors', '3', { timeout: 30_000 })
+      // This machine plus the three paired machines the members run on.
+      await expect(canvas).toHaveAttribute('data-office3d-floors', '4', { timeout: 30_000 })
       const before = await canvas.screenshot()
       await orcaPage.waitForTimeout(3000)
       expect(Buffer.compare(before, await canvas.screenshot()), 'the Office stood still').not.toBe(
@@ -115,9 +120,11 @@ test('Illustrated draws the Office in 3D at every container width; Low resources
       s.setRightSidebarOpen(true)
       s.setRightSidebarTab('team')
     })
-    // The panel's container widths: its minimum, the common ones, a tall 410, 600 and the large view.
+    // The panel's container widths: its minimum, its 280 default, the common ones, a tall 410, 600
+    // and the large view.
     for (const [name, width] of [
       ['panel-219', 220],
+      ['panel-280', 280],
       ['panel-320', 320],
       ['panel-350', 350],
       ['panel-410', 410],
@@ -143,7 +150,35 @@ test('Illustrated draws the Office in 3D at every container width; Low resources
       }
       // Low resources is today's Office: its floors, never the 3D canvas.
       await expect(canvas).toHaveCount(0)
-      await expect(panel.locator('[data-team-floor]').first()).toBeVisible()
+      await expect(panel.locator('[data-team-floor]')).toHaveCount(4)
+      // ORCA-1251: every floor draws its whole art, uncut, and starts where the one above ends.
+      const floors = await panel.locator('[data-team-floor]').evaluateAll((nodes) =>
+        nodes.map((floor) => {
+          const art = floor.querySelector('canvas[role="img"]')!
+          const box = floor.getBoundingClientRect()
+          const drawn = art.getBoundingClientRect()
+          return {
+            clip: getComputedStyle(art).clipPath,
+            art: drawn.height,
+            floor: box.height,
+            top: Math.round(drawn.top - box.top),
+            floorTop: box.top,
+            floorBottom: box.bottom
+          }
+        })
+      )
+      for (const [i, floor] of floors.entries()) {
+        expect(floor.clip, `floor ${i} at ${name}: its art is cut`).toBe('none')
+        expect(floor.art, `floor ${i} at ${name}`).toBe(176)
+        expect(floor.floor, `floor ${i} at ${name}: a strip of its art`).toBe(176)
+        expect(floor.top, `floor ${i} at ${name}: lifted under the floor above`).toBe(0)
+        if (i > 0) {
+          expect(floor.floorTop, `floor ${i} overlaps the one above`).toBeCloseTo(
+            floors[i - 1]!.floorBottom,
+            0
+          )
+        }
+      }
     }
   } finally {
     dispose()
