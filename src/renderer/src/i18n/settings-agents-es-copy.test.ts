@@ -58,4 +58,42 @@ describe('Settings > Agents es copy', () => {
   it('keeps placeholders the English source has', () => {
     expect(lookup(es, 'resumeVault.section.manageWithCount')).toContain('{{value0}}')
   })
+
+  // ORCA-1148 (L5 remainder): the Account switching pane and the Preserved sessions sheet bodies.
+  it.each([
+    'resumeVault',
+    'auto.components.settings.AccountSwitchAgentSkillPane',
+    'auto.components.settings.accountSwitch.agent.skill.search',
+    'auto.lib.accountSwitch.usage.examples'
+  ])('translates every line under %s with its placeholders', (block) => {
+    const english = flatten(lookup(en, block))
+    const spanish = flatten(lookup(es, block))
+    expect(Object.keys(english).length).toBeGreaterThan(0)
+    const wrong = Object.entries(english).filter(([key, text]) => {
+      const translated = spanish[key]
+      return (
+        translated === undefined ||
+        translated === text ||
+        placeholdersOf(translated) !== placeholdersOf(text)
+      )
+    })
+    expect(wrong.map(([key]) => key)).toEqual([])
+  })
 })
+
+function flatten(node: unknown, prefix = ''): Record<string, string> {
+  if (typeof node === 'string') {
+    return { [prefix]: node }
+  }
+  if (!node || typeof node !== 'object') {
+    return {}
+  }
+  return Object.assign(
+    {},
+    ...Object.entries(node).map(([key, child]) => flatten(child, prefix ? `${prefix}.${key}` : key))
+  )
+}
+
+function placeholdersOf(text: string): string {
+  return (text.match(/\{\{\w+\}\}/g) ?? []).sort().join()
+}
