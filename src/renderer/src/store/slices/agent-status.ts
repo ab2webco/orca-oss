@@ -12,6 +12,7 @@ import {
   type MigrationUnsupportedPtyEntry,
   type ParsedAgentStatusPayload
 } from '../../../../shared/agent-status-types'
+import { nextAgentToolSteps } from '../../../../shared/agent-tool-steps'
 import {
   redactAgentStatusText,
   redactOptionalDispatchCapability
@@ -2157,6 +2158,9 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           tabId: statusTabId,
           terminalTitle: effectiveTitle,
           stateHistory: history,
+          toolSteps: existing
+            ? nextAgentToolSteps(existing.toolSteps, existing, payload, updatedAt)
+            : [],
           toolName: payload.toolName,
           toolInput: payload.toolInput,
           // Why: full untruncated AskUserQuestion JSON so mobile/web can render the live prompt

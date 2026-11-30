@@ -268,3 +268,19 @@ describe('teamSoloModelOf', () => {
     })
   })
 })
+
+// ORCA-1148 (P3): the detail's Historial reads the pane's finished tools.
+describe('recent steps', () => {
+  it("carries the pane's finished tools, newest last", () => {
+    const steps = [
+      { tool: 'Read', detail: 'merge-queue.md', at: 1 },
+      { tool: 'Bash', detail: 'gh run list', at: 2 }
+    ]
+    const [row] = rowsOf([session({ entry: entry({ toolSteps: steps }) })])
+    expect(row.recentSteps).toEqual(steps)
+  })
+
+  it('has none for a pane Orca saw no tool finish in', () => {
+    expect(rowsOf([session()])[0].recentSteps).toEqual([])
+  })
+})

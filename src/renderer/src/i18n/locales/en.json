@@ -17628,6 +17628,7 @@
       "ports": "Ports",
       "host": "Host",
       "notes": "Notes",
+      "history": "History",
       "needsYou": "Needs you",
       "otherSessions": "Other sessions",
       "countNeedsYou_one": "{{count}} needs you",

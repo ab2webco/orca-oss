@@ -7,6 +7,7 @@ import type { TeamActivityRow, TeamAdvisorRow } from '../../../../shared/team-pa
 import {
   teamCiText,
   teamLiveText,
+  teamToolText,
   teamModelText,
   teamPrNumberText,
   teamSessionStateText,
@@ -162,7 +163,20 @@ export function TeamActivityDetail({
         <Fact label={translate('teamPanel.activity.notes', 'Notes')} value={row.note} />
       </dl>
       {row.advisor ? <AdvisorFacts advisor={row.advisor} /> : null}
-      {/* Why no History: AgentStatusEntry keeps no tool steps yet (ORCA-1049 gap). */}
+      {row.recentSteps.length > 0 ? (
+        <section data-team-activity-history="" className="mt-3">
+          <h4 className="mb-1 text-[11.5px] font-medium text-muted-foreground/80">
+            {translate('teamPanel.activity.history', 'History')}
+          </h4>
+          <ol className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-muted-foreground">
+            {row.recentSteps.map((step) => (
+              <li key={step.at} className="min-w-0 [overflow-wrap:anywhere]">
+                {teamToolText(step.tool, step.detail)}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
     </section>
   )
 }
