@@ -1,5 +1,5 @@
 ---
-sourceHash: 3ecf5744aa9f61ef
+sourceHash: b477461e696dbe83
 ---
 
 # El juego orquestador de Agent Teams
@@ -1202,6 +1202,18 @@ matches …` (ORCA-866).
   solo a los miembros cuya terminal corrió en ese host (ORCA-1491): los miembros de la otra copia
   siguen vivos y guardados, el proyecto propio del repo no se vacía, y un miembro guardado o un
   descarte que Orca no puede ubicar en el host olvidado se queda.
+  También se descarta la conversación guardada del líder del workspace borrado (ORCA-1479), así que
+  Reabrir equipo no ofrece retomar un líder cuyo worktree ya no existe.
+- `orca game retire-lead <handle|etiqueta|proyecto>` — retira a un líder cuyo agente ya no corre
+  (ORCA-1479), por `game.leadRetire`. Nombra un líder por su handle de terminal, clave de pane,
+  etiqueta o proyecto, vivo o no, y un nombre que comparten varios líderes se rechaza con cada uno.
+  Se rechaza mientras se prueba que el agente del líder corre en su pane, o que su conversación
+  guardada corre en algún pane vivo; un pane que Orca no puede leer, como un pane SSH con el relay
+  caído, cuenta como que no corre. Justo después de un reinicio también rechaza a un líder que todavía
+  se está restaurando, cuyo pane puede volver a conectarse. Orca entonces quita al líder de `game leads` y del panel Team,
+  olvida su registro y su conversación guardada, así que Reabrir equipo y el siguiente
+  `orca game lead` empiezan de cero, y desliga sus Runs, así que sus miembros se le muestran al líder
+  actual como de un líder anterior, que `game remove` quita. Un host más viejo se rechaza por nombre.
 - `orca game stop [<key>,... | --all]` — termina los miembros nombrados, o todos, para que ningún
   agente miembro siga corriendo: cada dispatch vivo se detiene y luego se cierra la terminal del
   miembro cuando la detención no la cerró (un dispatch detenido puede dejar su terminal retenida).

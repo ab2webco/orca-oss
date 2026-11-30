@@ -4156,13 +4156,14 @@ export class OrcaRuntimeService {
     runsAgent: (terminal) => this.isTerminalRunningAgent(terminal),
     releasedDispatch: (dispatchId) => this.isGameWorkerReleased(dispatchId)
   })
+  private readonly gameLeadSessions = new GameLeadSessions(
+    () => join(app.getPath('userData'), 'orchestrator-game-leads'),
+    this.gameStoreNames
+  )
   private readonly gameLeads = new GameLeads({
     projectOf: (caller) => this.gameBoardProjectOf(caller),
     isLive: (handle) => this.isGameLeadTerminalLive(handle),
-    sessions: new GameLeadSessions(
-      () => join(app.getPath('userData'), 'orchestrator-game-leads'),
-      this.gameStoreNames
-    ),
+    sessions: this.gameLeadSessions,
     sessionOf: async (handle) => {
       const pane = await this.snapshotClaudeTerminalSwitchTarget({
         kind: 'handle',
@@ -6791,6 +6792,7 @@ export class OrcaRuntimeService {
         projectKeys: () => (this.store?.getRepos() ?? []).map((repo) => `repo:${repo.id}`),
         members: this.gameMemberSessions,
         drops: this.gameDroppedAgents,
+        leads: this.gameLeadSessions,
         settleWorkers: (one) =>
           this.getOrchestrationDbIfAvailable()?.settleWorkersOfRemovedWorkspace(one) ?? null,
         dispatchOf: (id) => this.getOrchestrationDbIfAvailable()?.memberDispatchState(id) ?? null,
@@ -6802,7 +6804,10 @@ export class OrcaRuntimeService {
     for (const dispatchId of retired.settled) {
       this.notifyMessageArrived(`dispatch:${dispatchId}`, 'status')
     }
-    if (retired.settled.length + retired.members.length + retired.drops > 0) {
+    if (
+      retired.settled.length + retired.members.length + retired.drops + retired.leads.length >
+      0
+    ) {
       this.gameFleetChange.changed()
     }
     if (retired.errors.length > 0) {

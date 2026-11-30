@@ -178,6 +178,13 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
         .ORCHESTRATOR_GAME_DECISION_HANDLERS
   },
   {
+    name: 'orchestrator-game-retire-lead',
+    keys: ['game retire-lead'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-retire-lead.js'))
+        .ORCHESTRATOR_GAME_RETIRE_LEAD_HANDLERS
+  },
+  {
     name: 'orchestrator-game-leads',
     keys: ['game leads'],
     load: async () =>

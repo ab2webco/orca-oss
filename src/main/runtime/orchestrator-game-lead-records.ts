@@ -52,6 +52,14 @@ export class GameLeadRecords {
     await this.persist()
   }
 
+  async forget(projectKey: string): Promise<void> {
+    await this.load()
+    this.pending.delete(projectKey)
+    if (this.kept.delete(projectKey)) {
+      await this.persist()
+    }
+  }
+
   async persist(): Promise<void> {
     await this.deps.roster?.write([...this.kept.values()]).catch(() => undefined)
   }

@@ -1136,6 +1136,18 @@ matches …` (ORCA-866).
   for one host) retires only the members whose terminal ran on that host (ORCA-1491): the other
   copy's members stay live and saved, the repo's own project is not emptied, and a saved member or
   drop Orca cannot place on the forgotten host stays.
+  The removed workspace's kept lead conversation is discarded too (ORCA-1479), so Reopen team does
+  not offer to resume a lead whose worktree is gone.
+- `orca game retire-lead <handle|label|project>` — retires a lead whose agent no longer runs
+  (ORCA-1479), through `game.leadRetire`. It names one lead by its terminal handle, pane key, label
+  or project, live or not, and a name several leads share is refused with each one. It is refused
+  while the lead's agent is proven to run in its pane, or its kept conversation runs in any live
+  pane; a pane Orca cannot read, such as an SSH pane whose relay is down, counts as not running.
+  Right after a restart it also refuses a lead still being restored, whose pane may yet reattach.
+  Orca then drops the lead from `game leads` and the Team panel, forgets its roster record and kept
+  conversation, so Reopen team and the next `orca game lead` start fresh, and unbinds its Runs, so
+  its members show to the current lead as an earlier lead's, which `game remove` clears. An older
+  host is refused by name.
 - `orca game stop [<key>,... | --all]` — ends the named members, or all of them, so no member
   agent keeps running: each live dispatch is stopped, then the member's terminal is closed when the
   stop did not close it (a stopped dispatch can leave its terminal retained). Each key names one

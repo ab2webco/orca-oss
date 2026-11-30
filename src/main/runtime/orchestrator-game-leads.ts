@@ -12,6 +12,13 @@ import {
 } from './orchestrator-game-lead-directory'
 import type { GameLeadRecord } from './orchestrator-game-lead-roster'
 import { GameLeadRecords } from './orchestrator-game-lead-records'
+import {
+  gameLeadRetireCandidatesOf,
+  gameLeadRetireTargetOf,
+  retireGameLead,
+  type GameLeadRetireKey,
+  type GameLeadRetirement
+} from './orchestrator-game-lead-retire'
 import type {
   GameLeadListing,
   GameLeadRegistration,
@@ -20,6 +27,7 @@ import type {
   GameLeadsDeps
 } from './orchestrator-game-lead-types'
 
+export type { GameLeadRetirement } from './orchestrator-game-lead-retire'
 export type {
   GameLeadListing,
   GameLeadRegistration,
@@ -241,6 +249,31 @@ export class GameLeads {
       .filter((one) => this.restoringOf(one.projectKey, null) === one)
       .map((one) => ({ project: one.project, paneKey: one.paneKey }))
     return restoring.length > 0 ? { leads, restoring } : { leads }
+  }
+
+  /** Forgets a lead whose agent no longer runs: its listing, roster record and kept conversation (ORCA-1479). */
+  async retire(key: GameLeadRetireKey): Promise<GameLeadRetirement> {
+    await this.settle()
+    const all = gameLeadRetireCandidatesOf(
+      this.directory.entries(),
+      [...this.records.kept.values()],
+      this.deps
+    )
+    const target = await gameLeadRetireTargetOf(all, key, this.deps)
+    if (!('projectKey' in target)) {
+      return target
+    }
+    const { projectKey, one } = target
+    // Why: its pane may still reattach, SSH later still, with no handle that shows it running.
+    if (this.restoringOf(projectKey, null)) {
+      return { retired: false, reason: 'restoring' }
+    }
+    return this.queued(projectKey, () =>
+      retireGameLead(this.deps, projectKey, one, async () => {
+        this.directory.forget(projectKey)
+        await this.records.forget(projectKey)
+      })
+    )
   }
 
   /** Lead handle to label, for naming a peer lead in an inbox. */
