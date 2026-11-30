@@ -209,3 +209,12 @@ export function isGameStewardSkipped(
     labelOf(steward.model) !== servedLabel
   )
 }
+
+/** Its latest pick when that left the member's plan: a floor, the kind table or Haiku chose it. */
+export function gameStewardOffPlanOf(steward: GameMemberSteward): GameStewardDecision | null {
+  if (steward.plan !== 'plan') {
+    return null
+  }
+  const latest = steward.decisions.findLast((one) => one.moment !== 'stand-down')
+  return latest && (latest.source !== 'plan' || latest.isFloored === true) ? latest : null
+}
