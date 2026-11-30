@@ -1,5 +1,5 @@
 ---
-sourceHash: 11f3639840d3171c
+sourceHash: cee9fb97fd6b97ab
 ---
 
 # El juego orquestador de Agent Teams
@@ -1672,6 +1672,10 @@ estos archivos a una actualización o a un downgrade, y con qué debe venir un c
 `question_parked`, `failed`, `stopped`, `resumed`, y `by` `lead` o el ticket del miembro.
 
 - `game launch` (y cada lanzamiento de `game wave`) publica `claimed` una vez que el miembro arrancó.
+- Un miembro que no arrancó (un arranque `failed` o de resultado desconocido) publica `failed` y hace
+  fallar el comando: `game launch` sale con código distinto de cero y `--json` responde `ok: false`
+  con el código `agent_not_started`, el motivo y el lanzamiento en `error.data`; `game wave` lista ese
+  ticket en `failed`.
 - `game fleet` y `game sweep` publican `merged` para un miembro cuyo PR se hizo merge y `qa_handoff`
   para uno cuyo ticket está en revisión. Cada uno lleva una clave (`merged CIN-1 #41`), y el tablero
   guarda un evento por clave, así que ejecutarlos en cada turno publica cada uno una sola vez (mientras

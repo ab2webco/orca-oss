@@ -4517,6 +4517,56 @@ describe('OrcaRuntimeService', () => {
     ).rejects.toThrow(/already in use by a global terminal[\s\S]*still exists \(id:folder-repo::/)
   })
 
+  it('fails a CLI create whose startup agent the account gate refused, with the reason (ORCA-977)', async () => {
+    // Why: `worktree create --agent claude --prompt` builds its startup from startupAgent on a git
+    // repo, not the startup command the ORCA-190 case passes, so this pins the CLI's own shape.
+    const metaById: Record<string, WorktreeMeta> = {}
+    const runtime = new OrcaRuntimeService({
+      ...store,
+      getAllWorktreeMeta: () => metaById,
+      getWorktreeMeta: (worktreeId: string) => metaById[worktreeId],
+      setWorktreeMeta: (worktreeId: string, meta: Partial<WorktreeMeta>) => {
+        metaById[worktreeId] = { ...(metaById[worktreeId] ?? makeWorktreeMeta()), ...meta }
+        return metaById[worktreeId]
+      }
+    } as never)
+    const refusal =
+      'This Claude account is in use by an assigned worktree ("feature-a"). Close those Claude terminals before launching it globally, or launch this terminal with an assigned Claude account.'
+    const spawn = vi.fn().mockRejectedValue(new Error(refusal))
+    runtime.setPtyController({
+      spawn,
+      write: () => true,
+      kill: () => true,
+      getForegroundProcess: async () => null
+    })
+    runtime.setNotifier({ worktreesChanged: vi.fn() } as never)
+    computeWorktreePathMock.mockReturnValue('/tmp/workspaces/refused-member')
+    ensurePathWithinWorkspaceMock.mockReturnValue('/tmp/workspaces/refused-member')
+    vi.mocked(listWorktrees).mockResolvedValue([
+      {
+        path: '/tmp/workspaces/refused-member',
+        head: 'def',
+        branch: 'refused-member',
+        isBare: false,
+        isMainWorktree: false
+      }
+    ])
+
+    await expect(
+      runtime.createManagedWorktree({
+        repoSelector: TEST_REPO_ID,
+        name: 'refused-member',
+        startupAgent: 'claude',
+        startupPrompt: 'fix it'
+      })
+    ).rejects.toThrow(
+      /claude agent could not start[\s\S]*in use by an assigned worktree \("feature-a"\)[\s\S]*still exists \(id:/
+    )
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({ cwd: '/tmp/workspaces/refused-member' })
+    )
+  })
+
   it('still reports a create whose startup command has no agent as a warning', async () => {
     const folderRepo = {
       id: 'folder-repo',

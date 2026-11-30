@@ -30,7 +30,7 @@ import {
 } from './orchestrator-game-launch-account'
 import {
   formatGameLaunch,
-  isLaunchUnderway,
+  assertLaunchUnderway,
   type GameLaunchResult
 } from './orchestrator-game-launch-result'
 import { callWithLaunchRetry } from './orchestrator-game-launch-retry'
@@ -315,9 +315,7 @@ export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> =
       overrides,
       remote
     })
-    if (!isLaunchUnderway(launched)) {
-      process.exitCode = 1
-    }
+    assertLaunchUnderway(launched)
     printResult({ ...response, result: launched }, json, formatGameLaunch)
   }
 }
