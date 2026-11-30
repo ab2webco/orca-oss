@@ -25,6 +25,7 @@ import { DioramaCameraButtons } from './DioramaCameraButtons'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
 import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import { scene3dStewardProbe } from './scene3d-steward-probe'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { translate } from '@/i18n/i18n'
 
@@ -146,16 +147,20 @@ export function TeamSceneDiorama({
     let raf = 0,
       last = 0,
       visible = true
+    const probe = scene3dStewardProbe(el, stewardVisits)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
+      probe.call()
       if (!visible || document.hidden || now - last < FRAME_MS) {
         return
       }
       last = now
       draw(now / 1000)
+      probe.drawn(stage.steward(), now / 1000)
     }
     const watch = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? true
+      probe.onScreen(entry?.isIntersecting)
     })
     watch.observe(el)
     // Why the clock under motion: a moment that just started must show in the very first frame.

@@ -24,6 +24,7 @@ import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { OFFICE3D_HEIGHT_KEY, office3dDefaultHeight } from './team-office3d-height'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
 import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import { scene3dStewardProbe } from './scene3d-steward-probe'
 
 const FRAME_MS = 1000 / 30
 // The arrow keys' step: one 2D floor strip.
@@ -136,17 +137,21 @@ export function TeamSceneOffice3d({
     let raf = 0,
       last = 0,
       visible = true
+    const probe = scene3dStewardProbe(el, stewardVisits)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
+      probe.call()
       if (!visible || document.hidden || now - last < FRAME_MS) {
         return
       }
       last = now
       stage.draw(now / 1000)
       showSteward(stage.steward(), stage.height)
+      probe.drawn(stage.steward(), now / 1000)
     }
     const watch = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? true
+      probe.onScreen(entry?.isIntersecting)
     })
     watch.observe(el)
     stage.draw(reduced ? 1.3 : performance.now() / 1000)
