@@ -107,22 +107,23 @@ test.describe('Help menu links only to this project', () => {
           })
           await orcaPage.keyboard.press('Escape')
           await expect(menu).toHaveCount(0)
-
-          await orcaPage.getByRole('button', { name: copy.help, exact: true }).click()
-          await orcaPage.getByRole('menuitem', { name: copy.feedback, exact: true }).click()
-          const dialog = orcaPage.getByRole('dialog')
-          await expect(dialog).toBeVisible()
-          await expect(dialog.getByRole('button', { name: /Discord|X$/ })).toHaveCount(0)
-          // ORCA-1510: es once showed this button in English.
-          await expect(dialog.getByRole('button', { name: copy.submit, exact: true })).toBeVisible()
-          await waitForSurfaceToSettle(dialog)
-          // Why the clip: the full window shows the terminal's real user@host prompt.
-          await dialog.screenshot({
-            path: testInfo.outputPath(`feedback-dialog-${language}-${theme}-${width}.png`)
-          })
-          await orcaPage.keyboard.press('Escape')
-          await expect(dialog).toHaveCount(0)
         }
+
+        // Why once per theme: the dialog ignores sidebar width, and each open costs ~20 s on Linux CI.
+        await orcaPage.getByRole('button', { name: copy.help, exact: true }).click()
+        await orcaPage.getByRole('menuitem', { name: copy.feedback, exact: true }).click()
+        const dialog = orcaPage.getByRole('dialog')
+        await expect(dialog).toBeVisible()
+        await expect(dialog.getByRole('button', { name: /Discord|X$/ })).toHaveCount(0)
+        // ORCA-1510: es once showed this button in English.
+        await expect(dialog.getByRole('button', { name: copy.submit, exact: true })).toBeVisible()
+        await waitForSurfaceToSettle(dialog)
+        // Why the clip: the full window shows the terminal's real user@host prompt.
+        await dialog.screenshot({
+          path: testInfo.outputPath(`feedback-dialog-${language}-${theme}.png`)
+        })
+        await orcaPage.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
       }
     }
   })
