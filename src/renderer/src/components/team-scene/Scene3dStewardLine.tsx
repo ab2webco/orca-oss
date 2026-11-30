@@ -1,11 +1,14 @@
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
   scene3dStewardRead,
   scene3dStewardVisits
 } from '../../../../shared/team-scene/team-scene3d-steward'
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
 import { teamStewardVisitText } from '../team-panel/team-steward-text'
+import { DioramaCameraButtons } from './DioramaCameraButtons'
 import { TeamSceneBubbles, type TeamSceneSpeech } from './TeamSceneBubbles'
+import type { TeamSceneRect } from './team-scene-bubble-layout'
+import type { DioramaCameraMode } from './team-diorama-view'
 import type { Scene3dStewardSays } from './team-scene3d-steward-actor'
 
 type Line = { speech: TeamSceneSpeech; height: number }
@@ -41,13 +44,58 @@ export function useScene3dSteward() {
   return { visits, read, show, line }
 }
 
-/** The steward's line as the 2D scenes' bubble, over its head. */
+const NONE: readonly TeamSceneRect[] = []
+
+/**
+ * The steward's line as the 2D scenes' bubble, over its head, and the camera buttons. The line
+ * keeps clear of the buttons; where it finds no spot clear of them, they yield while it speaks.
+ */
 export function Scene3dStewardLine(props: {
   line: Line | null
   width: number
-}): React.JSX.Element | null {
-  const { line, width } = props
-  return line ? (
-    <TeamSceneBubbles speeches={[line.speech]} width={width} height={line.height} />
-  ) : null
+  camera: { mode: DioramaCameraMode; setMode: (mode: DioramaCameraMode) => void }
+}): React.JSX.Element {
+  const { line, width, camera } = props
+  const row = useRef<HTMLDivElement>(null)
+  const [controls, setControls] = useState<readonly TeamSceneRect[]>(NONE)
+  // The line that found no spot clear of the buttons; any other line tries again first.
+  const [crowded, setCrowded] = useState('')
+  const key = keyOf(line)
+  const yields = line !== null && crowded === key
+  // Why on width: the row's own width follows only its words and the scene's width.
+  useLayoutEffect(() => {
+    const el = row.current
+    if (!el) {
+      return
+    }
+    const rect = {
+      left: el.offsetLeft,
+      top: el.offsetTop,
+      width: el.offsetWidth,
+      height: el.offsetHeight
+    }
+    setControls((old) =>
+      old.length === 1 && JSON.stringify(old[0]) === JSON.stringify(rect) ? old : [rect]
+    )
+  }, [width])
+  return (
+    <>
+      {line ? (
+        <TeamSceneBubbles
+          speeches={[line.speech]}
+          width={width}
+          height={line.height}
+          obstacles={yields ? NONE : controls}
+          // Why only while the buttons show: laid out without them, its report says nothing of them.
+          onUnplaced={(keys) => (yields ? undefined : setCrowded(keys.length > 0 ? key : ''))}
+        />
+      ) : null}
+      <DioramaCameraButtons
+        rowRef={row}
+        mode={camera.mode}
+        setMode={camera.setMode}
+        yields={yields}
+      />
+    </>
+  )
 }

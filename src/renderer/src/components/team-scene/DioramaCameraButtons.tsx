@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { type Ref } from 'react'
+import { cn } from '@/lib/utils'
 import type { DioramaCameraMode } from './team-diorama-view'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
@@ -6,10 +7,15 @@ import { translate } from '@/i18n/i18n'
 /** Follow the lead or Show all, over a 3D scene's corner: Figures' diorama and the 3D Office. */
 export function DioramaCameraButtons({
   mode,
-  setMode
+  setMode,
+  rowRef,
+  yields = false
 }: {
   mode: DioramaCameraMode
   setMode: (mode: DioramaCameraMode) => void
+  rowRef?: Ref<HTMLDivElement>
+  /** Hidden while the steward's line has no room clear of them (ORCA-1509). */
+  yields?: boolean
 }): React.JSX.Element {
   const modes = [
     [
@@ -19,7 +25,11 @@ export function DioramaCameraButtons({
     ['all', translate('auto.components.team-scene.TeamSceneDiorama.showAll', 'Show all')]
   ] as const
   return (
-    <div className="absolute top-2 right-2 flex gap-1">
+    <div
+      ref={rowRef}
+      className={cn('absolute top-2 right-2 flex gap-1', yields && 'invisible')}
+      data-scene-controls={yields ? 'yield' : 'shown'}
+    >
       {modes.map(([one, label]) => (
         <Button
           key={one}
