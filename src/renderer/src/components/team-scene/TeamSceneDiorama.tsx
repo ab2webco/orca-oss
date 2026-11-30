@@ -24,19 +24,7 @@ import { useDioramaCameraInput } from './use-diorama-camera-input'
 import { DioramaCameraButtons } from './DioramaCameraButtons'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
-import {
-  Scene3dStewardLine,
-  scene3dLineNext,
-  scene3dStewardKept,
-  type Scene3dLine
-} from './Scene3dStewardLine'
-import { scene3dStewardRead } from '../../../../shared/team-scene/team-scene3d-steward'
-import {
-  scene3dProbeInput,
-  scene3dProbeModel,
-  scene3dProbeMount,
-  scene3dStewardProbe
-} from './scene3d-steward-probe'
+import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { translate } from '@/i18n/i18n'
 
@@ -76,8 +64,6 @@ export function TeamSceneDiorama({
   const look = useTeamSceneDioramaLook()
   const [width, setWidth] = useState(0)
   const input = useMemo(() => teamSceneInputOf(model), [model])
-  scene3dProbeModel(input, model)
-  useEffect(() => scene3dProbeMount(performance.now() / 1000), [])
   // Why the last order: a new machine or member takes a free slot and moves nobody already drawn.
   const layout = useMemo(
     () =>
@@ -97,7 +83,8 @@ export function TeamSceneDiorama({
   const [fitted, setFitted] = useState(0)
   const bounds = { min: fitted, max: fitted * FIGURES_GROWTH }
   const height = fitted > 0 ? teamBuildingHeightOf(wanted, bounds) : 0
-  const [stewardLine, setStewardLine] = useState<Scene3dLine | null>(null)
+  const steward = useScene3dSteward()
+  const { read: readSteward, show: showSteward, visits: stewardVisits } = steward
 
   useEffect(() => {
     const el = wrap.current
@@ -132,8 +119,7 @@ export function TeamSceneDiorama({
     // Why the moments live in a ref: each read rebuilds the stage, and a moment keeps playing.
     const at = performance.now() / 1000
     const cues = dioramaCuesAfter(moments.current, input, layout, at, reduced, look.pace)
-    scene3dProbeInput('read', input)
-    scene3dStewardRead(scene3dStewardKept, input, at)
+    readSteward(input, at)
     const stage = dioramaStage(renderer, {
       width,
       dark: document.documentElement.classList.contains('dark'),
@@ -146,7 +132,7 @@ export function TeamSceneDiorama({
       pace: look.pace,
       view: camera.view.current,
       height,
-      steward: scene3dStewardKept,
+      steward: stewardVisits,
       words: {
         thisMachine: localHostDisplayLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline')
@@ -154,26 +140,22 @@ export function TeamSceneDiorama({
     })
     const draw = (t: number) => {
       stage.draw(t)
-      setStewardLine((old) => scene3dLineNext(old, stage.steward(), stage.height))
+      showSteward(stage.steward(), stage.height)
     }
     setFitted(stage.fitted)
     let raf = 0,
       last = 0,
       visible = true
-    const probe = scene3dStewardProbe(el, scene3dStewardKept)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
-      probe.call()
       if (!visible || document.hidden || now - last < FRAME_MS) {
         return
       }
       last = now
       draw(now / 1000)
-      probe.drawn(stage.steward(), now / 1000)
     }
     const watch = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? true
-      probe.onScreen(entry?.isIntersecting)
     })
     watch.observe(el)
     // Why the clock under motion: a moment that just started must show in the very first frame.
@@ -208,7 +190,20 @@ export function TeamSceneDiorama({
       watch.disconnect()
       stage.dispose()
     }
-  }, [layout, views, input, status, width, height, onNoWebgl, look, camera.view])
+  }, [
+    layout,
+    views,
+    input,
+    status,
+    width,
+    height,
+    onNoWebgl,
+    look,
+    camera.view,
+    readSteward,
+    showSteward,
+    stewardVisits
+  ])
 
   return (
     <div ref={wrap} className="relative w-full" data-team-scene-diorama="">
@@ -219,7 +214,7 @@ export function TeamSceneDiorama({
         className="block w-full"
         data-diorama-camera={camera.mode}
       />
-      <Scene3dStewardLine line={stewardLine} width={width} />
+      <Scene3dStewardLine line={steward.line} width={width} />
       <DioramaCameraButtons mode={camera.mode} setMode={camera.setMode} />
       {fitted > 0 ? (
         <TeamBuildingResizeHandle

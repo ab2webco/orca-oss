@@ -13,43 +13,23 @@ const VISIT = 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL
 const QUEUE_MAX = 3
 
 export type Scene3dStewardVisit = { key: string; move: TeamSceneStewardMove; start: number }
-export type Scene3dStewardVisits = {
-  last: TeamSceneInput | null
-  visits: Scene3dStewardVisit[]
-  /** Moves the panel saw while no 3D scene read them, from when it saw them (`start`). */
-  pending: Scene3dStewardVisit[]
-}
-type Visits = Scene3dStewardVisits
+export type Scene3dStewardVisits = { last: TeamSceneInput | null; visits: Scene3dStewardVisit[] }
 
-export const scene3dStewardVisits = (): Scene3dStewardVisits => ({
-  last: null,
-  visits: [],
-  pending: []
-})
-// Why this long: past one poll of the team, a move is no longer news to a scene opened after it.
-const FRESH = 30
+export const scene3dStewardVisits = (): Scene3dStewardVisits => ({ last: null, visits: [] })
 
-const movesSince = (state: Visits, input: TeamSceneInput) => {
+/**
+ * Reads the team at `now` (seconds): each move since the last read queues a visit after the one
+ * under way. The first read has nothing to compare, so opening the panel queues none.
+ */
+export function scene3dStewardRead(
+  state: Scene3dStewardVisits,
+  input: TeamSceneInput,
+  now: number
+): void {
   const moves = teamSceneEventsBetween(state.last, input).flatMap((e) =>
     e.kind === 'stewarded' ? [{ key: e.key, move: e.move }] : []
   )
   state.last = input
-  return moves
-}
-
-/** The panel's read at `now`, whatever scene it shows: a move keeps for a 3D scene opened next. */
-export function scene3dStewardNote(state: Visits, input: TeamSceneInput, now: number): void {
-  const moves = movesSince(state, input).map((one) => ({ ...one, start: now }))
-  state.pending = [...state.pending, ...moves].slice(-QUEUE_MAX)
-}
-
-/**
- * Reads the team at `now` (seconds): each move since the last read queues a visit after the one
- * under way, after the moves the panel kept for it. Opening the panel queues none.
- */
-export function scene3dStewardRead(state: Visits, input: TeamSceneInput, now: number): void {
-  const moves = [...state.pending.filter((p) => p.start > now - FRESH), ...movesSince(state, input)]
-  state.pending = []
   const live = state.visits.filter((v) => v.start + VISIT > now)
   const playing = live.filter((v) => v.start <= now)
   const waiting = [...live.filter((v) => v.start > now), ...moves].slice(-QUEUE_MAX)

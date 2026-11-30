@@ -3,7 +3,6 @@ import {
   SCENE3D_STEWARD_TELL,
   SCENE3D_STEWARD_WALK,
   scene3dStewardAt,
-  scene3dStewardNote,
   scene3dStewardRead,
   scene3dStewardVisits
 } from './team-scene3d-steward'
@@ -77,20 +76,5 @@ describe('the Orca steward in the 3D scenes (ORCA-1386)', () => {
       ['d', Number((10 + VISIT).toFixed(3))],
       ['e', Number((10 + 2 * VISIT).toFixed(3))]
     ])
-  })
-
-  it('visits a move the panel saw before a 3D scene opened, while it is still news', () => {
-    const fresh = scene3dStewardVisits()
-    scene3dStewardNote(fresh, team(member('a')), 10)
-    scene3dStewardNote(fresh, team(member('a', raise(1))), 20)
-    scene3dStewardRead(fresh, team(member('a', raise(1))), 25)
-    expect(scene3dStewardAt(fresh, 25 + SCENE3D_STEWARD_WALK + 1)?.visit.key).toBe('a')
-    scene3dStewardRead(fresh, team(member('a', raise(1))), 27)
-    expect(fresh.visits).toHaveLength(1)
-    const stale = scene3dStewardVisits()
-    scene3dStewardNote(stale, team(member('a')), 10)
-    scene3dStewardNote(stale, team(member('a', raise(1))), 20)
-    scene3dStewardRead(stale, team(member('a', raise(1))), 51)
-    expect(stale.visits).toEqual([])
   })
 })
