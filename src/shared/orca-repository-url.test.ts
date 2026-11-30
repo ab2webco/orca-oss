@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ORCA_REPOSITORY_URL } from './orca-repository-url'
 
@@ -26,6 +26,17 @@ describe('Orca Lab user-facing repository links', () => {
       expect(source).not.toContain('stablyai/orca')
     }
   )
+
+  // Why: the project owns no Discord or X account, so these lead users to upstream's community.
+  it('names no upstream community channel anywhere in the renderer', () => {
+    const rendererRoot = resolve(ROOT, 'src/renderer/src')
+    const upstreamChannel =
+      /discord\.gg|discord\.com\/invite|(x|twitter)\.com\/orca_build|@orca_build/i
+    const offenders = readdirSync(rendererRoot, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+      .filter((file) => upstreamChannel.test(readFileSync(join(rendererRoot, file), 'utf8')))
+    expect(offenders).toEqual([])
+  })
 
   it('lists the fork as the package homepage and author', () => {
     const pkg = JSON.parse(read('package.json')) as { homepage: string; author: string }

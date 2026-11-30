@@ -247,27 +247,22 @@ describe('SidebarSettingsHelpMenu', () => {
     expect(html).toContain('GitHub')
   })
 
-  it('renders Discord link', () => {
-    const html = renderToStaticMarkup(<SidebarSettingsHelpMenu />)
-    expect(html).toContain('Discord')
-    expect(html).toContain('viewBox="0 0 20 20"')
-    expect(html).toContain('M16.0742 4.45014C14.9244 3.92097 13.7106 3.54556 12.4638 3.3335')
-  })
-
-  it('opens Discord invite through the shell bridge', async () => {
+  it('opens only destinations this project owns', async () => {
     const container = await renderMenu()
-    const discordButton = findMenuItem(container, 'Discord')
+    const items = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[data-testid="menu-item"]')
+    ).filter((item) => item.querySelector('.lucide-external-link'))
+    expect(items.map((item) => item.textContent)).toEqual(['Docs', 'Changelog', 'GitHub'])
 
     await act(async () => {
-      discordButton.click()
+      items.forEach((item) => item.click())
     })
 
-    expect(mocks.shellOpenUrl).toHaveBeenCalledWith('https://discord.gg/fzjDKHxv8Q')
-  })
-
-  it('renders X link', () => {
-    const html = renderToStaticMarkup(<SidebarSettingsHelpMenu />)
-    expect(html).toContain('>X<')
+    expect(mocks.shellOpenUrl.mock.calls.map(([url]) => url)).toEqual([
+      'https://github.com/ab2webco/orca-oss/blob/main/docs/user/README.md',
+      'https://github.com/ab2webco/orca-oss/releases',
+      'https://github.com/ab2webco/orca-oss'
+    ])
   })
 
   it('renders Check for Updates menu item', () => {
