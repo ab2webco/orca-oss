@@ -240,13 +240,17 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   it('keeps the visit in frame at the min, default and max panel widths', () => {
     const keys = ['a', 'b', 'c', 'd']
     const layout = teamOffice3dLayoutOf([floor('', keys)], { leadAdvisor: false })
+    let drawn: { scene: THREE.Scene; camera: THREE.Camera } | null = null
     const fake = {
       shadowMap: { enabled: false },
       setPixelRatio: vi.fn(),
       setClearColor: vi.fn(),
       setSize: vi.fn(),
       clear: vi.fn(),
-      render: (_s: unknown, camera: THREE.Camera) => camera.updateMatrixWorld()
+      render: (scene: THREE.Scene, camera: THREE.Camera) => {
+        camera.updateMatrixWorld()
+        drawn = { scene, camera }
+      }
     } as unknown as THREE.WebGLRenderer
     for (const width of [220, 880, 1400]) {
       for (const key of keys) {
@@ -277,6 +281,20 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
           expect(y, at).toBeGreaterThanOrEqual(0)
           expect(y, at).toBeLessThanOrEqual(176)
         }
+        // A visible figure stands where the line's stem lands: the steward, by the member.
+        const anchor = scene3dLineAnchorOf(said!)
+        expect(anchor.top, at).toBeGreaterThanOrEqual(said!.top)
+        expect(anchor.top, at).toBeLessThanOrEqual(said!.feet)
+        const standing = drawn!.scene.children
+          .flatMap((o) => o.children)
+          .filter((o) => o.visible && o.parent?.visible)
+          .map((o) => o.getWorldPosition(new THREE.Vector3()).project(drawn!.camera))
+          .map((p) => [((p.x + 1) / 2) * width, ((1 - p.y) / 2) * 176])
+        expect(
+          standing.some(([x, y]) => Math.abs(x - anchor.x) < 8 && Math.abs(y - said!.feet) < 3),
+          at
+        ).toBe(true)
+        expect(said!.top, at).toBeGreaterThanOrEqual(72)
       }
     }
   })

@@ -36,10 +36,7 @@ function along(path: readonly Point[], d: number): { at: Point; heading: Point }
   return { at: path[0]!, heading: [0, 1] }
 }
 
-/**
- * The Orca steward on a 3D stage (ORCA-1386): it walks the member's path to its shoulder, raises or
- * lowers its free arm while it says why, and walks back out.
- */
+/** The Orca steward on a 3D stage (ORCA-1386): its walk, gesture and line for each visit. */
 export function scene3dStewardActor(
   figure: DioramaFigure,
   visits: Scene3dStewardVisits,
@@ -77,12 +74,12 @@ export function scene3dStewardActor(
     poseDioramaFigure(figure, tell ? 'talk' : 'walk', t)
     if (tell) {
       told = now.visit.move
-      // Why the right arm: the Office steward holds its clipboard in the left.
-      figure.arms[1]!.rotation.set(
-        ...((told.lift === 'raise'
+      const arm: [number, number, number] =
+        told.lift === 'raise'
           ? [0, 0, 2.45 + Math.sin(t * 2.4) * 0.1]
-          : [-0.5, 0, 0.45 - Math.abs(Math.sin(t * 3)) * 0.2]) as [number, number, number])
-      )
+          : [-0.5, 0, 0.45 - Math.abs(Math.sin(t * 3)) * 0.2]
+      // Why the right arm: the Office steward holds its clipboard in the left.
+      figure.arms[1]!.rotation.set(...arm)
     }
   }
   const says = (camera: THREE.Camera, size: { width: number; height: number }) => {

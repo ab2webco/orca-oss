@@ -299,10 +299,10 @@ export function office3dStage(
         tick(t)
       }
       if (args.view) {
-        const aim =
-          args.view.mode === 'lead'
-            ? keepInside(steward?.focus() ?? lead.g.position, dioramaLeadZoom(fit.span))
-            : lead.g.position
+        // Why above the steward: room for its line. dioramaAim follows this in 'lead' only.
+        const low = (fit.height / 2 - 24) * args.view.unitsPerPx
+        const visit = steward?.focus()?.clone().addScaledVector(up, low)
+        const aim = keepInside(visit ?? lead.g.position, dioramaLeadZoom(fit.span))
         dioramaAim(args.view, fit, aim, args.width, t)
       }
       // Why each frame: a chip sized for the whole building grew with the follow zoom over the lead.

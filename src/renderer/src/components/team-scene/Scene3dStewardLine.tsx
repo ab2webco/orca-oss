@@ -12,11 +12,11 @@ type Line = { speech: TeamSceneSpeech; height: number }
 const keyOf = (l: Line | null) =>
   l ? `${l.height}|${l.speech.text}|${l.speech.anchor.x}|${l.speech.anchor.top}` : ''
 
-// Why under the feet when the head is this near the top: a bubble is only placed above its anchor.
+// Why kept from the top and never below the feet: a bubble sits above its anchor, its stem on it.
 const ROOM = 72
 export const scene3dLineAnchorOf = (said: Scene3dStewardSays): { x: number; top: number } => ({
   x: said.x,
-  top: said.top >= ROOM ? said.top : said.feet + ROOM
+  top: Math.min(Math.max(said.top, ROOM), said.feet)
 })
 
 /** The Orca steward in a 3D scene (ORCA-1386): its visits across stage rebuilds, and its line. */

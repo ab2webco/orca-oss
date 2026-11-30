@@ -15,13 +15,13 @@ describe('the steward line in a 3D scene (ORCA-1386)', () => {
     expect(placed(scene3dLineAnchorOf(said))).toHaveLength(1)
   })
 
-  // Measured with the real Office stage at the 220 px panel: the head 65 px from the top.
-  it('hangs under the feet when the head is too near the top, so the bubble is placed', () => {
-    const said = { move, x: 70, top: 65, feet: 105 }
+  // On m1 the line hung 72 px under the feet, its stem on bare floor: it now lands on the steward.
+  it('lands on the steward, between its head and feet, when the head is too near the top', () => {
+    const said = { move, x: 70, top: 59, feet: 88 }
     expect(placed({ x: said.x, top: said.top })).toHaveLength(0)
     const anchor = scene3dLineAnchorOf(said)
-    expect(anchor.top).toBeGreaterThan(said.feet)
-    const [box] = placed(anchor)
-    expect(box!.top).toBeGreaterThanOrEqual(said.feet)
+    expect(anchor.top).toBeGreaterThanOrEqual(said.top)
+    expect(anchor.top).toBeLessThanOrEqual(said.feet)
+    expect(placed(anchor)).toHaveLength(1)
   })
 })
