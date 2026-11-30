@@ -17,7 +17,6 @@ import { teamHostText } from '../team-panel/team-card-text'
 import { TeamSceneCanvas } from './TeamSceneCanvas'
 import { teamSceneRectsFromAbove, type TeamSceneRect } from './team-scene-bubble-layout'
 import { TeamSceneElevatorShaft } from './TeamSceneElevatorShaft'
-import { TEAM_SCENE_ART_HEIGHT } from './team-scene-image-painter'
 import { teamSceneLabel } from './team-scene-copy'
 import { useTeamBuildingScroll, useTeamFloorViews } from './use-team-building-scroll'
 import { useTeamSceneRideLegs } from './use-team-scene-ride-legs'
@@ -38,17 +37,12 @@ type Props = {
   unconfirmed?: boolean
   /** A fresh painter per floor: each keeps its own effects and caches. */
   makePainter: () => TeamScenePainter | null
+  /** Every floor's height: its painter's whole art, never a strip of it (ORCA-1251). */
+  artHeight: number
   leadLine: string | null
   onUnplaced?: (keys: string[]) => void
 }
 
-// Why these: a floor's strip is the row of desks, its sky cropped, so three floors fit a panel.
-// Each storey up crops less, so higher floors look out over more sky than the lead's street level.
-// Why the slab is not added: it is the floor's bottom border, inside its border-box height, so a
-// floor starts every `height` px; adding it left a band under the ground floor and a low car.
-const STRIP = { height: 112, crop: 66, perLevel: 10, minCrop: 36 }
-const cropOf = (level: number): number =>
-  Math.max(STRIP.minCrop, STRIP.crop - level * STRIP.perLevel)
 const NO_BOXES: readonly TeamSceneRect[] = []
 // The plate's inset from the floor's corner: left-1.5 top-1.5.
 const PLATE_INSET = 6
@@ -107,8 +101,8 @@ function useTubeEnvelope(
   }, [envelope])
   return reducedMotion ? null : envelope
 }
-// Why three: the building kept this height before it drew every floor, and scrolls past it.
-const VIEW_FLOORS = 3
+// Why two: two whole floors are about the three cropped strips' height it opened at (ORCA-1251).
+const VIEW_FLOORS = 2
 
 /** True when the team spans more than one machine: the building replaces the single office. */
 export const teamSceneHasFloors = (model: TeamSceneBuildingModel): boolean =>
@@ -121,7 +115,6 @@ function FloorStage({
   makePainter,
   leadLine,
   onUnplaced,
-  zoomed,
   level,
   legs,
   onBoarded,
@@ -132,7 +125,6 @@ function FloorStage({
   who
 }: Props & {
   floor: TeamSceneFloor
-  zoomed: boolean
   level: number
   legs: TeamSceneFloorLegs
   onBoarded: (rider: string) => void
@@ -152,14 +144,6 @@ function FloorStage({
     }),
     [model, floor, legs, unconfirmed]
   )
-  // Why capped for a shorter stage: Pixel's art is lower than Office's, and the Office crop left a
-  // dark band under its ground.
-  const short = painter && painter.height < TEAM_SCENE_ART_HEIGHT ? painter.height : null
-  const cropTop = zoomed
-    ? 0
-    : short === null
-      ? cropOf(level)
-      : Math.min(cropOf(level), Math.max(0, short - STRIP.height))
   const plateRef = useRef<HTMLSpanElement>(null)
   const [plate, setPlate] = useState<TeamSceneRect | null>(null)
   // Why measured: the plate is as wide as its host's name, and no bubble may cover it.
@@ -169,13 +153,13 @@ function FloorStage({
       el && el.offsetWidth > 0
         ? {
             left: PLATE_INSET,
-            top: cropTop + PLATE_INSET,
+            top: PLATE_INSET,
             width: el.offsetWidth,
             height: el.offsetHeight
           }
         : null
     setPlate((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next))
-  }, [cropTop, floor.host])
+  }, [floor.host])
   const obstacles = useMemo(() => (plate ? [plate, ...fromAbove] : fromAbove), [plate, fromAbove])
   if (!painter) {
     return null
@@ -186,27 +170,22 @@ function FloorStage({
     leg.stage === 'home' || leg.stage === 'out'
       ? floor.lead
       : (leg.stage === 'there' || leg.stage === 'back') && floor.key === leg.away
-  const crop = zoomed
-    ? undefined
-    : { top: cropTop, bottom: Math.max(0, painter.height - cropTop - STRIP.height) }
   return (
     <div
       ref={floorRef}
       data-team-floor={floor.key}
       data-team-floor-dark={floor.reachable ? undefined : ''}
       // Why a slab and an inner ring: floors read as storeys of one glass building, not copies.
-      // Why no overflow clip: only the canvas is cropped, so a bubble rises over the slab above.
-      // Why flow-root: its own block context, or the view's negative margin lifts the whole floor.
+      // Why no overflow clip: a bubble rises over the slab into the floor above.
       // Why a dark floor: a stage capped at its art's width leaves the floor's sides showing.
-      className="relative flow-root border-b-4 border-border bg-scene-bubble ring-1 ring-inset ring-white/10 last:border-b-0"
-      style={zoomed ? undefined : { height: STRIP.height }}
+      className="relative border-b-4 border-border bg-scene-bubble ring-1 ring-inset ring-white/10 last:border-b-0"
+      style={{ height: painter.height }}
     >
       <div
         data-team-floor-view=""
-        // Why no pointer: the uncropped view reaches over the floor above and the nav, whose
-        // buttons must keep their clicks; the scene itself is an image.
+        // Why no pointer: its bubbles rise over the floor above and the nav, whose buttons must
+        // keep their clicks; the scene itself is an image.
         className="pointer-events-none"
-        style={zoomed ? undefined : { marginTop: -cropTop }}
       >
         <TeamSceneCanvas
           input={input}
@@ -214,17 +193,16 @@ function FloorStage({
           leadLine={leadHere ? leadLine : null}
           onUnplaced={leadHere ? onUnplaced : undefined}
           onBoarded={onBoarded}
-          crop={crop}
           // Why from the scroller: what is above a floor scrolled to the top is not drawn, so no
           // bubble may rise into it; lower floors may rise over the slab into the one above.
-          visibleTop={zoomed ? 0 : Math.max(0, cropTop + aboveView)}
+          visibleTop={Math.max(0, aboveView)}
           onAskers={(boxes) => onAskers(floor.key, boxes)}
           extraObstacles={obstacles}
           members={who}
         />
       </div>
       {/* Why a deeper night each storey up: the same skyline seen from higher reads as another floor. */}
-      {level > 0 && !zoomed ? (
+      {level > 0 ? (
         <div
           className={cn(
             'pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b to-transparent',
@@ -257,8 +235,8 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
   // Why every floor: an owner with five machines saw three and a fold; the building scrolls instead.
   const shown = zoomed ? [zoomed] : floors.toReversed()
   const who = useMemo(() => teamSceneWhoOf(props.model.members), [props.model.members])
-  // Why a handle: past three floors the building scrolled, and the owner could not see it all.
-  const row = STRIP.height
+  // Why a handle: past two floors the building scrolls, and the owner could not see it all.
+  const row = props.artHeight
   const bounds = { min: Math.min(VIEW_FLOORS, shown.length) * row, max: shown.length * row }
   const [wanted, setWanted] = useTeamBuildingHeight()
   const viewHeight = teamBuildingHeightOf(wanted, bounds)
@@ -271,17 +249,11 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
       ),
     []
   )
-  // Why only the floor right above: a bubble rises at most its own crop over the slab.
+  // Why only the floor right above: a bubble rises over the slab into that floor at most.
   const fromAboveOf = (index: number): readonly TeamSceneRect[] => {
     const above = index > 0 && !zoomed ? shown[index - 1] : undefined
     const boxes = above ? askers[above.key] : undefined
-    return boxes && boxes.length > 0
-      ? teamSceneRectsFromAbove(boxes, {
-          stripPlusSlab: row,
-          cropHere: cropOf(floors.indexOf(shown[index]!)),
-          cropAbove: cropOf(floors.indexOf(above!))
-        })
-      : NO_BOXES
+    return boxes && boxes.length > 0 ? teamSceneRectsFromAbove(boxes, row) : NO_BOXES
   }
   const leadFloor = floors.find((floor) => floor.lead)?.key ?? ''
   const reducedMotion = usePrefersReducedMotion()
@@ -365,7 +337,6 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
               key={floor.key}
               {...props}
               floor={floor}
-              zoomed={zoomed !== null}
               level={floors.indexOf(floor)}
               legs={legs}
               onBoarded={onBoarded}
@@ -379,7 +350,7 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
         </div>
         <TeamSceneElevatorShaft
           rows={shown.map((floor) => floor.key)}
-          rowHeight={zoomed ? TEAM_SCENE_ART_HEIGHT : row}
+          rowHeight={row}
           carAt={car.at}
           rider={leadCar.rider ? 'lead' : advisorCar.rider ? 'advisor' : null}
           envelope={envelope}

@@ -81,6 +81,7 @@ export function TeamPanelScene({
               model={model}
               unconfirmed={unconfirmed}
               makePainter={makePainter}
+              artHeight={painter.height}
               leadLine={leadLine}
               onUnplaced={onUnplaced}
             />

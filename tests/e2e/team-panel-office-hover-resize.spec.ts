@@ -11,7 +11,7 @@ const STAGE_HEIGHT = 176
 const OVER_FEET_PX = 16
 const pointY = (depth: number): number => STAGE_HEIGHT - 36 + depth * 22 - OVER_FEET_PX
 
-// Why five machines: past VIEW_FLOORS=3 the building scrolls, so the handle has floors to show.
+// Why five machines: past VIEW_FLOORS=2 the building scrolls, so the handle has floors to show.
 const MEMBERS: SeededMember[] = [
   { name: 'Mario · ORCA-501 Code', state: 'working' },
   { name: 'Luigi · ORCA-502 Code', state: 'idle' },
@@ -55,7 +55,7 @@ test('the Office building resizes to every floor, and a character names its agen
     await expect(building.locator('[data-team-floor]')).toHaveCount(5, { timeout: 60_000 })
     await orcaPage.waitForTimeout(6000)
 
-    // At its minimum the building shows three floors and scrolls, as before.
+    // At its minimum the building shows two whole floors and scrolls.
     const floorsShown = () =>
       scroller.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }))
     const atMin = await floorsShown()
