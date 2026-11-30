@@ -94,10 +94,10 @@ export function scene3dStewardActor(
       .setY(head.y + 0.45 * figure.g.scale.y)
       .project(camera)
     const yOf = (ndc: number) => Math.round(((1 - ndc) / 2) * size.height)
-    const feet = yOf(figure.g.getWorldPosition(new THREE.Vector3()).project(camera).y)
-    return Math.abs(p.x) > 1 || Math.abs(p.y) > 1
+    const f = figure.g.getWorldPosition(new THREE.Vector3()).project(camera)
+    return Math.abs(f.x) > 1 || Math.abs(f.y) > 1
       ? null
-      : { move: told, x: Math.round(((p.x + 1) / 2) * size.width), top: yOf(p.y), feet }
+      : { move: told, x: Math.round(((p.x + 1) / 2) * size.width), top: yOf(p.y), feet: yOf(f.y) }
   }
   return { tick, says }
 }

@@ -21,6 +21,13 @@ import { office3dSteward } from './team-office3d-cast'
 import { office3dDev } from './team-office3d-dev'
 import { office3dStage } from './team-office3d-stage'
 import { scene3dStewardActor } from './team-scene3d-steward-actor'
+import { dioramaView } from './team-diorama-view'
+import { scene3dLineAnchorOf } from './Scene3dStewardLine'
+import { layoutTeamSceneBubbles } from './team-scene-bubble-layout'
+import {
+  office3dTraffic,
+  office3dTrafficRead
+} from '../../../../shared/team-scene/team-office3d-traffic'
 
 const host = (name: string): TeamHost =>
   name ? { kind: 'remote', name, environmentId: `env-${name}`, reachable: true } : { kind: 'local' }
@@ -182,5 +189,49 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     expect(said!.x).toBeLessThanOrEqual(350)
     expect(said!.top).toBeGreaterThanOrEqual(0)
     expect(said!.top).toBeLessThanOrEqual(stage.height)
+  })
+
+  // Measured on m1: in the 220 px panel's 176 px Office (the lobby, then this machine's floor with
+  // the lead and its members) the told steward's head sat at ndc y 1.01, and every frame dropped
+  // its line though the steward stood in frame. Desk a reproduces that exact head.
+  it('at the 220 px panel, says its line under its feet while its head is past the top', () => {
+    const keys = ['a', 'b', 'c', 'd']
+    const layout = teamOffice3dLayoutOf([floor('', keys)], {
+      leadAdvisor: false
+    })
+    const fake = {
+      shadowMap: { enabled: false },
+      setPixelRatio: vi.fn(),
+      setClearColor: vi.fn(),
+      setSize: vi.fn(),
+      clear: vi.fn(),
+      render: (_s: unknown, camera: THREE.Camera) => camera.updateMatrixWorld()
+    } as unknown as THREE.WebGLRenderer
+    for (const key of keys) {
+      const input = team(...keys.map((k) => member(k, k === key ? move('raise') : undefined)))
+      const traffic = office3dTraffic()
+      office3dTrafficRead(traffic, layout, input, 10, 'normal')
+      const stage = office3dStage(fake, {
+        width: 220,
+        height: 176,
+        dark: false,
+        status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+        input,
+        layout,
+        pace: 'normal',
+        view: dioramaView(),
+        traffic,
+        steward: visitsFor(keys, key),
+        words: { thisMachine: 'This Mac', offline: 'Offline' }
+      })
+      stage.draw(TELL_AT)
+      const said = stage.steward()
+      expect(said, key).not.toBeNull()
+      expect(said!.feet).toBeGreaterThanOrEqual(0)
+      expect(said!.feet).toBeLessThanOrEqual(176)
+      const anchor = scene3dLineAnchorOf(said!)
+      const bubble = { key: 'steward', anchor, width: 170, height: 58, yields: true }
+      expect(layoutTeamSceneBubbles([bubble], { width: 220, height: 176 }), key).toHaveLength(1)
+    }
   })
 })
