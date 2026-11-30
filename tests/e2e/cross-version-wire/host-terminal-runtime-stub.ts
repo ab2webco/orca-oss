@@ -142,6 +142,8 @@ export function createHostTerminalRuntimeStub(
       }
       return { accepted: true }
     },
+    // The mail pointer's person-draft ledger is host-internal, not part of the wire.
+    notePersonTerminalInput: () => {},
     beginMobileInputFloor: () => ({ commit: () => {}, rollback: () => {} }),
     isTerminalInputLocked: () => false,
     getTerminalInputLock: () => null,
