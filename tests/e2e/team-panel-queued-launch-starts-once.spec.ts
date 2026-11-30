@@ -153,6 +153,10 @@ test('a queued launch that starts is one card, and its paused card removes only 
       )
       .toBe(true)
     const running = member!
+    // CI's order: the panel draws the record paused before the agent's first hook (ORCA-1172 run 46335337256).
+    await expect(panel.locator(`[data-pane-key="paused:${TICKET}"]`)).toBeVisible({
+      timeout: 60_000
+    })
     await expect
       .poll(
         async () => {
@@ -173,8 +177,11 @@ test('a queued launch that starts is one card, and its paused card removes only 
         { timeout: 60_000 }
       )
       .toEqual({ live: 1, queued: [], paused: [] })
-    await expect(cards).toHaveCount(1, { timeout: 30_000 })
-    await expect(cards.first()).toHaveAttribute('data-pane-key', running.paneKey)
+    // Why 30 s: the panel rereads game.state every 20 s, so it may still draw the pre-hook paused card.
+    await expect(panel.locator(`[data-pane-key="${running.paneKey}"]`)).toBeVisible({
+      timeout: 30_000
+    })
+    await expect(cards).toHaveCount(1)
     await panel.screenshot({
       animations: 'disabled',
       path: testInfo.outputPath('started-one-card.png')
