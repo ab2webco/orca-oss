@@ -58,6 +58,7 @@ function renderMenu(over: Partial<NewTabTeamMenuItemsProps>) {
     onGoToLead: vi.fn(),
     onAddMember: vi.fn(),
     onReopen: vi.fn(),
+    onRetire: vi.fn(),
     onStartFresh: vi.fn(),
     ...over
   }
@@ -237,5 +238,27 @@ describe('NewTabTeamMenuItems', () => {
     fireEvent.click(item('Start fresh lead…'))
     fireEvent.click(item('Start'))
     expect(props.onStartFresh).toHaveBeenCalledWith('acct-free')
+  })
+
+  // Why (ORCA-1479): a kept lead the person no longer wants could only be reopened.
+  it('retires the kept lead only once confirmed, beside Reopen team', () => {
+    const props = renderMenu({ state: CLOSED })
+
+    fireEvent.click(item('Retire kept lead…'))
+    expect(props.onRetire).not.toHaveBeenCalled()
+    expect(screen.getByText('Retire the kept lead? Orca forgets its conversation.')).toBeTruthy()
+    fireEvent.click(item('Cancel'))
+    expect(item('Retire kept lead…')).toBeTruthy()
+
+    fireEvent.click(item('Retire kept lead…'))
+    fireEvent.click(item('Retire'))
+    expect(props.onRetire).toHaveBeenCalledTimes(1)
+    expect(props.onStartFresh).not.toHaveBeenCalled()
+  })
+
+  it('offers no Retire while the lead is live', () => {
+    renderMenu({})
+
+    expect(screen.queryByRole('menuitem', { name: 'Retire kept lead…' })).toBeNull()
   })
 })

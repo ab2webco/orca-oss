@@ -15,13 +15,16 @@ export type GameLeadEntry = {
  * How `orca game leads` lists a live lead; `paneKey` is the pane it answers to now. Why the pane's
  * worktree: a restored lead was registered by no caller, and the panel places it by this (ORCA-1402).
  */
-export function gameLeadListingOf(
+export async function gameLeadListingOf(
   one: GameLeadEntry,
-  panes: Pick<GameLeadsDeps, 'paneOf' | 'worktreeOfPane'>
-): GameLeadListing {
+  panes: Pick<GameLeadsDeps, 'paneOf' | 'worktreeOfPane' | 'paneUnreadable'>
+): Promise<GameLeadListing> {
   const paneKey = panes.paneOf?.(one.handle) ?? null
   const worktreeId = one.worktreeId ?? (paneKey ? panes.worktreeOfPane?.(paneKey) : null)
+  // Why: a lead listed only because its pane cannot be read is the one a client may offer to retire.
+  const unproven = await panes.paneUnreadable?.(one.handle).catch(() => true)
   return {
+    ...(unproven ? { unproven: true as const } : {}),
     project: one.project,
     label: one.label,
     handle: one.handle,

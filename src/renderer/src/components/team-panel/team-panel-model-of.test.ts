@@ -49,6 +49,16 @@ const args = (overrides: Partial<Parameters<typeof teamPanelModelOf>[0]> = {}) =
 })
 
 describe('teamPanelModelOf', () => {
+  it('marks the lead card unproven only when game.leads did (ORCA-1479)', () => {
+    teamCardsOf.mockReturnValue(CARDS)
+
+    expect(teamPanelModelOf(args({ leadUnproven: true }))?.lead).toEqual({
+      paneKey: 'lead',
+      unproven: true
+    })
+    expect(teamPanelModelOf(args())?.lead).toEqual({ paneKey: 'lead' })
+  })
+
   // ORCA-1094 row 2: the level is the team's real character XP on the game's own curve.
   it('levels the project from its characters XP, and draws none when it could not be read', () => {
     teamCardsOf.mockReturnValue(CARDS)

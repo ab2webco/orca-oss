@@ -1147,7 +1147,9 @@ matches …` (ORCA-866).
   Orca then drops the lead from `game leads` and the Team panel, forgets its roster record and kept
   conversation, so Reopen team and the next `orca game lead` start fresh, and unbinds its Runs, so
   its members show to the current lead as an earlier lead's, which `game remove` clears. An older
-  host is refused by name.
+  host is refused by name. `game leads` marks a lead listed only because its pane cannot be read
+  `unproven`, and its Team panel card then offers a confirm-first Retire; the + menu offers Retire
+  kept lead… beside Reopen team, which retires by the menu's worktree.
 - `orca game stop [<key>,... | --all]` — ends the named members, or all of them, so no member
   agent keeps running: each live dispatch is stopped, then the member's terminal is closed when the
   stop did not close it (a stopped dispatch can leave its terminal retained). Each key names one

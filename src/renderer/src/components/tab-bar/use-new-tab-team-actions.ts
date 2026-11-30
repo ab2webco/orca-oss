@@ -7,12 +7,14 @@ import { useTeamLeadPrompt } from '@/components/team-panel/use-team-lead-prompt'
 import type { TeamTodoTicket } from '../../../../shared/team-panel-model-types'
 import { addMemberPromptOf } from '../../../../shared/team-add-member-prompt'
 import { reopenTeamLead, type TeamLeadReopen } from './new-tab-lead-reopen'
+import { retireTeamLead, teamLeadRetireFailureOf } from '@/components/team-panel/team-lead-retire'
 import type { NewTabTeamMenu } from './use-new-tab-team-menu'
 
 export type NewTabTeamActions = {
   onGoToLead: () => void
   onAddMember: (ticket: TeamTodoTicket, accountId: string | null) => void
   onReopen: () => Promise<void>
+  onRetire: () => Promise<void>
   onStartFresh: (accountId: string | null) => void
 }
 
@@ -74,6 +76,15 @@ export function useNewTabTeamActions(args: {
         if (failure) {
           toast.error(failure)
         }
+      },
+      // Why by worktree: the kept lead has no pane, and its project is the one this menu shows.
+      onRetire: async () => {
+        const failure = teamLeadRetireFailureOf(await retireTeamLead(menu.target, { worktreeId }))
+        if (failure) {
+          toast.error(failure)
+          return
+        }
+        toast.success(translate('newTabMenu.team.retired', 'Kept lead retired'))
       },
       onStartFresh: (accountId) => {
         const result = launchAgentInNewTab({

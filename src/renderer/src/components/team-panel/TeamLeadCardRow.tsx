@@ -12,6 +12,7 @@ import { TeamCardFace } from './TeamCardFace'
 import { MetaLine } from './TeamMemberCardRow'
 import { BranchText, TeamFactsGrid, type TeamFact } from './TeamMemberCardDetail'
 import { TeamOpenTerminalButton } from './TeamOpenTerminalButton'
+import { TeamLeadRetireAction } from './TeamLeadRetireAction'
 import type { SelectTeamPanelTab } from './team-panel-tab-definition'
 import { useTeamLeadPrompt } from './use-team-lead-prompt'
 import { TeamSceneLeadLineContext } from '../team-scene/team-scene-lead-line-context'
@@ -204,6 +205,7 @@ export function TeamLeadCardRow({
           </Button>
         </div>
       ) : null}
+      {lead.unproven ? <TeamLeadRetireAction lead={lead} /> : null}
       {expanded ? (
         <div
           data-team-card-detail=""

@@ -111,6 +111,8 @@ export function teamPanelModelOf(args: {
   xp?: number | null
   /** The UI language, for the lead's default character name. */
   locale?: string
+  /** game.leads lists the lead only because its pane could not be read (ORCA-1479). */
+  leadUnproven?: boolean
 }): TeamPanelGameModel | null {
   const { state, questions } = args
   const openTickets = new Set(
@@ -144,7 +146,7 @@ export function teamPanelModelOf(args: {
     kind: 'team',
     repoId: args.repoId,
     projectName: args.projectName,
-    lead: cards.lead,
+    lead: args.leadUnproven ? { ...cards.lead, unproven: true } : cards.lead,
     advisor: advisorOf(state),
     members: cards.members,
     ...(dropped.length > 0 ? { dropped } : {}),
@@ -172,3 +174,9 @@ export function teamPanelModelOf(args: {
     machines: teamMachinesSectionOf({ state: work.state, members: cards.members })
   }
 }
+
+/** What the panel's poll reads for one model; the window adds its own folder and language. */
+export type TeamPanelModelReads = Omit<
+  Parameters<typeof teamPanelModelOf>[0],
+  'isFolder' | 'locale'
+>
