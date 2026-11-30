@@ -101,6 +101,11 @@ function stoppedByAccountOf(
   return byAccount
 }
 
+/** A host-held `claude setup-token` the models check accepted; an older host never sends the check. */
+export function hasVerifiedLongLivedToken(entry: AccountListEntry): boolean {
+  return entry.longLivedToken === true && entry.auth?.token?.state === 'verified'
+}
+
 /** Whether the project's `orchestrator.accounts` list (emails or ids) allows this account. */
 export function isAllowedGameAccount(
   entry: { id: string; email: string },
@@ -135,7 +140,8 @@ export function gameAccountUsagesOf(args: {
         session: windowOf(quota?.session),
         weekly: windowOf(quota?.weekly),
         members: [...(members.get(entry.id) ?? []), ...(args.launched?.get(entry.id) ?? [])],
-        ...(stopped.has(entry.id) ? { stopped: stopped.get(entry.id) } : {})
+        ...(stopped.has(entry.id) ? { stopped: stopped.get(entry.id) } : {}),
+        ...(hasVerifiedLongLivedToken(entry) ? { tokenVerified: true as const } : {})
       }
     })
 }

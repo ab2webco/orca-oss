@@ -23,6 +23,7 @@ import {
   type ClaudeLongLivedTokenCheck
 } from '../../shared/claude-account-auth-verdict'
 import { checkManagedClaudeLongLivedToken } from './claude-long-lived-token-check'
+import { isClaudeTokenCheckDue } from './claude-long-lived-token-pick-check'
 import { classifyClaudeOAuthUsageError } from './claude-usage-error-classification'
 import { resolveManagedClaudeAccountIdFromConfigDir } from '../claude-accounts/managed-config-dir-account'
 import { getClaudeManagedAccountsRoot } from '../claude-accounts/managed-auth-path'
@@ -553,7 +554,11 @@ export class RateLimitService {
         }
       }
     }
-    for (const accountId of [...this.claudeAuthChecking, ...this.claudeLoginEndsAt.keys()]) {
+    for (const accountId of [
+      ...this.claudeAuthChecking,
+      ...this.claudeLoginEndsAt.keys(),
+      ...this.claudeTokenChecks.keys()
+    ]) {
       if (!this.claudeAuthVerdicts.has(accountId)) {
         this.claudeAuthVerdicts.set(accountId, unverifiedClaudeAccountAuthVerdict(accountId))
       }
@@ -1086,6 +1091,34 @@ export class RateLimitService {
       this.pushToRenderer()
     }
     return this.getState()
+  }
+
+  /**
+   * Checks the long-lived tokens a member pick may launch on before any use is read (ORCA-1506).
+   * Why not a poll: it runs only when a launch or `--refresh` asks, and the models call spends
+   * no tokens and rotates nothing.
+   */
+  async checkClaudeLongLivedTokensForPick(): Promise<void> {
+    const now = Date.now()
+    const due = (this.managedClaudeAccountsResolver?.() ?? []).filter((account) =>
+      isClaudeTokenCheckDue(this.claudeTokenChecks.get(account.id), now)
+    )
+    const checks = await Promise.all(
+      due.map(async (account) => ({
+        accountId: account.id,
+        token: await checkManagedClaudeLongLivedToken(account).catch(() => null)
+      }))
+    )
+    for (const { accountId, token } of checks) {
+      if (token) {
+        this.claudeTokenChecks.set(accountId, token)
+      } else {
+        this.claudeTokenChecks.delete(accountId)
+      }
+    }
+    if (checks.length > 0) {
+      this.pushToRenderer()
+    }
   }
 
   recordClaudeCredentialRejection(accountId: string): RateLimitState {
@@ -1993,7 +2026,10 @@ export class RateLimitService {
    * per-account cache the worktree meters read, so a pinned account reports real
    * usage without an OAuth token refresh (no live-PTY gate, no 429).
    */
-  private ingestLiveClaudeUsageForOtherAccount(event: ClaudeStatusLineRateLimits): void {
+  private ingestLiveClaudeUsageForOtherAccount(
+    event: ClaudeStatusLineRateLimits,
+    options: { inactiveOnly?: boolean } = {}
+  ): void {
     // Why: the managed root comes from Electron's userData, which is absent in
     // unit tests and before app-ready; without it a dir cannot be attributed, so
     // fall back to the previous drop behavior rather than guessing an account.
@@ -2007,8 +2043,9 @@ export class RateLimitService {
       normalizeClaudeConfigDir(event.configDir),
       managedRoot
     )
-    if (!accountId) {
-      // Not a managed account dir (e.g. the shared ~/.claude of another runtime).
+    if (!accountId || (options.inactiveOnly && !this.isCurrentInactiveClaudeAccount(accountId))) {
+      // Not a managed account dir (e.g. the shared ~/.claude of another runtime), or the selected
+      // account while no fetch has captured where its posts belong.
       console.debug('[rate-limits] dropped live Claude usage: unattributable configDir', {
         eventConfigDir: event.configDir
       })
@@ -2038,10 +2075,9 @@ export class RateLimitService {
     // Why: attribution needs the selected account's config dir; until a fetch cycle captures it, drop posts rather than guess the account.
     const snapshot = this.lastClaudeAuthSnapshot
     if (!snapshot) {
-      // Why: breadcrumbs make a silently dark live feed diagnosable — dropped posts are otherwise invisible.
-      console.debug('[rate-limits] dropped live Claude usage: no auth snapshot yet', {
-        eventConfigDir: event.configDir
-      })
+      // Why: a member's vault dir names its own account, and a headless paired host may never run
+      // the fetch that captures the snapshot, so its members' readings were lost (ORCA-1506).
+      this.ingestLiveClaudeUsageForOtherAccount(event, { inactiveOnly: true })
       return
     }
     // Why: sessions of other accounts (or other runtimes) report their own quota; mixing them into the active account's bar would lie.

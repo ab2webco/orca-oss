@@ -209,8 +209,11 @@ function pickWhy(
         : percentOf(usage)
     return [`${usage.email} (${standing}: ${cause})`]
   })
+  const why = hasNoGameUsageReading(pick.account)
+    ? `no ${label} account${allowed ? ' the project allows' : ''} reads free, and its long-lived token is verified with its use not read yet`
+    : `the freest usable ${label} account${allowed ? ' the project allows' : ''} (${percentOf(pick.account)})`
   return [
-    `${pick.account.email}: the freest usable ${label} account${allowed ? ' the project allows' : ''} (${percentOf(pick.account)})`,
+    `${pick.account.email}: ${why}`,
     ...(skipped.length > 0 ? [`skipped ${skipped.join(', ')}`] : [])
   ].join('; ')
 }
