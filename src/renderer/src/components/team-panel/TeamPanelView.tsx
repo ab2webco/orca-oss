@@ -34,6 +34,7 @@ import type { TeamPanelModelSource } from './use-team-panel-model'
 import type { TeamPanelLook } from './use-team-panel-look'
 import { TeamXpRow } from './TeamXpRow'
 import { TeamPanelScene } from '../team-scene/TeamPanelScene'
+import { scene3dProbeLoading } from '../team-scene/scene3d-steward-probe'
 import { TeamDisplayCarousel } from './TeamDisplayCarousel'
 import { useTeamSceneDiorama, useTeamSceneStyle } from '../team-scene/use-team-scene-style'
 
@@ -255,6 +256,9 @@ export function TeamPanelView({
       )}
     </>
   )
+  if (section.kind === 'loading') {
+    scene3dProbeLoading()
+  }
   return (
     <TeamActivityFilterContext.Provider value={filterState}>
       <div

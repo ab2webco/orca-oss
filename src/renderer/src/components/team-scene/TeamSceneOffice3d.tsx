@@ -30,7 +30,12 @@ import {
   type Scene3dLine
 } from './Scene3dStewardLine'
 import { scene3dStewardRead } from '../../../../shared/team-scene/team-scene3d-steward'
-import { scene3dStewardProbe } from './scene3d-steward-probe'
+import {
+  scene3dProbeInput,
+  scene3dProbeModel,
+  scene3dProbeMount,
+  scene3dStewardProbe
+} from './scene3d-steward-probe'
 
 const FRAME_MS = 1000 / 30
 // The arrow keys' step: one 2D floor strip.
@@ -66,6 +71,8 @@ export function TeamSceneOffice3d({
   const look = useTeamSceneDioramaLook()
   const [width, setWidth] = useState(0)
   const input = useMemo(() => teamSceneInputOf(model), [model])
+  scene3dProbeModel(input, model)
+  useEffect(() => scene3dProbeMount(performance.now() / 1000), [])
   // Why the last order: a new member takes a free desk and moves nobody already seated.
   const layout = useMemo(
     () =>
@@ -120,6 +127,7 @@ export function TeamSceneOffice3d({
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     office3dTrafficRead(traffic.current, layout, input, performance.now() / 1000, look.pace)
+    scene3dProbeInput('read', input)
     scene3dStewardRead(scene3dStewardKept, input, performance.now() / 1000)
     const stage = office3dStage(renderer, {
       width,

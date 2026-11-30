@@ -80,6 +80,7 @@ function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo
         stamps: [...node.querySelectorAll<HTMLElement>('[data-scene3d-steward]')].map(
           (el) => el.dataset.scene3dSteward ?? 'unknown'
         ),
+        log: document.documentElement.dataset.scene3dStewardLog ?? 'absent',
         bubble:
           node.querySelector<HTMLElement>('[data-scene-bubble="steward"]')?.style.visibility ??
           'absent'

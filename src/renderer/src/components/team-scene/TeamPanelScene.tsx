@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { GamePanelStyle } from '../../../../shared/orchestrator-game-panel'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { teamSceneInputOf } from '../../../../shared/team-scene/team-scene-input'
@@ -7,6 +7,11 @@ import { TeamSceneCanvas } from './TeamSceneCanvas'
 import { TeamSceneDiorama } from './TeamSceneDiorama'
 import { TeamSceneOffice3d } from './TeamSceneOffice3d'
 import { useScene3dStewardNote } from './Scene3dStewardLine'
+import {
+  scene3dProbeInput,
+  scene3dProbeModel,
+  scene3dProbePanelMount
+} from './scene3d-steward-probe'
 import { useTeamSceneDioramaLook } from './use-team-scene-style'
 import { teamSceneLeadLineOf } from './team-scene-copy'
 import { TEAM_SCENE_ART_HEIGHT } from './team-scene-image-painter'
@@ -47,6 +52,9 @@ export function TeamPanelScene({
     [model, unconfirmed]
   )
   const members = useMemo(() => teamSceneWhoOf(model.members), [model.members])
+  scene3dProbeModel(input, model)
+  useEffect(() => scene3dProbePanelMount(), [])
+  useEffect(() => scene3dProbeInput('note', input), [input])
   useScene3dStewardNote(input)
   // Why agent status: game.state names the lead's question tool, never its question.
   const question = useAppStore((s) => teamLeadQuestionOf(model, s)?.text ?? null)

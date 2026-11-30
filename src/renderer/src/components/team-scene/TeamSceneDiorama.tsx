@@ -31,7 +31,12 @@ import {
   type Scene3dLine
 } from './Scene3dStewardLine'
 import { scene3dStewardRead } from '../../../../shared/team-scene/team-scene3d-steward'
-import { scene3dStewardProbe } from './scene3d-steward-probe'
+import {
+  scene3dProbeInput,
+  scene3dProbeModel,
+  scene3dProbeMount,
+  scene3dStewardProbe
+} from './scene3d-steward-probe'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { translate } from '@/i18n/i18n'
 
@@ -71,6 +76,8 @@ export function TeamSceneDiorama({
   const look = useTeamSceneDioramaLook()
   const [width, setWidth] = useState(0)
   const input = useMemo(() => teamSceneInputOf(model), [model])
+  scene3dProbeModel(input, model)
+  useEffect(() => scene3dProbeMount(performance.now() / 1000), [])
   // Why the last order: a new machine or member takes a free slot and moves nobody already drawn.
   const layout = useMemo(
     () =>
@@ -125,6 +132,7 @@ export function TeamSceneDiorama({
     // Why the moments live in a ref: each read rebuilds the stage, and a moment keeps playing.
     const at = performance.now() / 1000
     const cues = dioramaCuesAfter(moments.current, input, layout, at, reduced, look.pace)
+    scene3dProbeInput('read', input)
     scene3dStewardRead(scene3dStewardKept, input, at)
     const stage = dioramaStage(renderer, {
       width,
