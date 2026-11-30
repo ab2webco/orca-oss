@@ -58,7 +58,6 @@ export type Office3dStage = {
   pick: (at: { x: number; y: number }, size: { width: number; height: number }) => string | null
   /** Rings the figure of `key` from the next frame on; null clears it. */
   light: (key: string | null) => void
-  /** The steward's line and where its head is, while it stands by a member. */
   steward: () => Scene3dStewardSays | null
   dispose: () => void
 }
@@ -302,7 +301,7 @@ export function office3dStage(
       if (args.view) {
         const aim =
           args.view.mode === 'lead'
-            ? keepInside(lead.g.position, dioramaLeadZoom(fit.span))
+            ? keepInside(steward?.focus() ?? lead.g.position, dioramaLeadZoom(fit.span))
             : lead.g.position
         dioramaAim(args.view, fit, aim, args.width, t)
       }

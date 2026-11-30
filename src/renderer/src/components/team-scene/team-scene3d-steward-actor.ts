@@ -47,6 +47,7 @@ export function scene3dStewardActor(
 ): {
   tick: (t: number) => void
   says: (camera: THREE.Camera, size: { width: number; height: number }) => Scene3dStewardSays | null
+  focus: () => THREE.Vector3 | null
 } {
   const baseScale = figure.g.scale.x
   figure.g.visible = false
@@ -99,5 +100,5 @@ export function scene3dStewardActor(
       ? null
       : { move: told, x: Math.round(((p.x + 1) / 2) * size.width), top: yOf(p.y), feet: yOf(f.y) }
   }
-  return { tick, says }
+  return { tick, says, focus: () => (figure.g.visible ? figure.g.position : null) }
 }

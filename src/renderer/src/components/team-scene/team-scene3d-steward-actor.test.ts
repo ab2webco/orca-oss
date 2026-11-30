@@ -234,4 +234,50 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       expect(layoutTeamSceneBubbles([bubble], { width: 220, height: 176 }), key).toHaveLength(1)
     }
   })
+
+  // Measured on m1 at the default panel (~880 px): following the lead, the camera left the told
+  // steward off the bottom; while a visit is under way it follows the steward instead.
+  it('keeps the visit in frame at the min, default and max panel widths', () => {
+    const keys = ['a', 'b', 'c', 'd']
+    const layout = teamOffice3dLayoutOf([floor('', keys)], { leadAdvisor: false })
+    const fake = {
+      shadowMap: { enabled: false },
+      setPixelRatio: vi.fn(),
+      setClearColor: vi.fn(),
+      setSize: vi.fn(),
+      clear: vi.fn(),
+      render: (_s: unknown, camera: THREE.Camera) => camera.updateMatrixWorld()
+    } as unknown as THREE.WebGLRenderer
+    for (const width of [220, 880, 1400]) {
+      for (const key of keys) {
+        const input = team(...keys.map((k) => member(k, k === key ? move('raise') : undefined)))
+        const traffic = office3dTraffic()
+        office3dTrafficRead(traffic, layout, input, 10, 'normal')
+        const stage = office3dStage(fake, {
+          width,
+          height: 176,
+          dark: false,
+          status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+          input,
+          layout,
+          pace: 'normal',
+          view: dioramaView(),
+          traffic,
+          steward: visitsFor(keys, key),
+          words: { thisMachine: 'This Mac', offline: 'Offline' }
+        })
+        for (let t = 9; t < TELL_AT; t += 1 / 30) {
+          stage.draw(t)
+        }
+        stage.draw(TELL_AT)
+        const said = stage.steward()
+        const at = `${width}:${key}`
+        expect(said, at).not.toBeNull()
+        for (const y of [said!.top, said!.feet]) {
+          expect(y, at).toBeGreaterThanOrEqual(0)
+          expect(y, at).toBeLessThanOrEqual(176)
+        }
+      }
+    }
+  })
 })
