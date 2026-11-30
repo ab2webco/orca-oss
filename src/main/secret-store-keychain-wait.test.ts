@@ -35,6 +35,7 @@ type StoreCase = {
   load: () => Promise<() => Promise<Outcome>>
   expected: unknown
   decryptFailure: string
+  unavailableFailure: string
   // Plugin secrets keep no cache, so a later read asks the Keychain again.
   decryptCallsAfterLateAnswer: number
 }
@@ -67,6 +68,7 @@ const STORES: StoreCase[] = [
     },
     expected: { value: '_token=a' },
     decryptFailure: 'MiniMax session cookie could not be decrypted',
+    unavailableFailure: 'MiniMax session cookie could not be decrypted',
     decryptCallsAfterLateAnswer: 1
   },
   {
@@ -79,6 +81,7 @@ const STORES: StoreCase[] = [
     },
     expected: { value: 'sk-a' },
     decryptFailure: 'OpenAI API key could not be decrypted',
+    unavailableFailure: 'OpenAI API key could not be decrypted',
     decryptCallsAfterLateAnswer: 1
   },
   {
@@ -103,6 +106,7 @@ const STORES: StoreCase[] = [
     },
     expected: { value: { status: 'found', session: CLOUD_SESSION, persistence: 'encrypted' } },
     decryptFailure: 'Could not decrypt saved Orca Lab account session.',
+    unavailableFailure: 'OS-backed encryption is unavailable.',
     decryptCallsAfterLateAnswer: 1
   },
   {
@@ -128,6 +132,7 @@ const STORES: StoreCase[] = [
     },
     expected: { value: 'plugin-token' },
     decryptFailure: 'failed to decrypt stored secret',
+    unavailableFailure: 'OS-backed encryption is unavailable',
     decryptCallsAfterLateAnswer: 2
   }
 ]
@@ -228,6 +233,17 @@ describe.each(STORES)('$store read on macOS', (store) => {
     safeStorageMock.decryptStringAsync.mockRejectedValue(new Error('denied'))
 
     await expect(read()).resolves.toEqual({ error: store.decryptFailure })
+    expect(safeStorageMock.decryptString).not.toHaveBeenCalled()
+    expect(safeStorageMock.isEncryptionAvailable).not.toHaveBeenCalled()
+  })
+
+  it('keeps its unavailable error, with no sync fallback, when async encryption is unavailable', async () => {
+    const read = await store.load()
+    store.write()
+    safeStorageMock.isAsyncEncryptionAvailable.mockResolvedValue(false)
+
+    await expect(read()).resolves.toEqual({ error: store.unavailableFailure })
+    expect(safeStorageMock.decryptStringAsync).not.toHaveBeenCalled()
     expect(safeStorageMock.decryptString).not.toHaveBeenCalled()
     expect(safeStorageMock.isEncryptionAvailable).not.toHaveBeenCalled()
   })

@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runSecretStoreSuiteOnSyncFallbackPlatform } from '../safe-storage-sync-fallback-test-platform'
 
 const storageMocks = vi.hoisted(() => ({
   available: true,
@@ -32,6 +33,8 @@ async function tempRoot(): Promise<string> {
   roots.push(root)
   return root
 }
+
+runSecretStoreSuiteOnSyncFallbackPlatform()
 
 beforeEach(() => {
   storageMocks.available = true

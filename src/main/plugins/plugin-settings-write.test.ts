@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { runSecretStoreSuiteOnSyncFallbackPlatform } from '../safe-storage-sync-fallback-test-platform'
 
 vi.mock('electron', () => ({
   safeStorage: {
@@ -46,6 +47,8 @@ function hostServices(pluginsDataDir: string): ReturnType<typeof bindPluginHostS
     subscribeEvents: () => []
   })
 }
+
+runSecretStoreSuiteOnSyncFallbackPlatform()
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))

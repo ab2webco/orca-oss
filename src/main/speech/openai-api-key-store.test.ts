@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import type * as Os from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { runSecretStoreSuiteOnSyncFallbackPlatform } from '../safe-storage-sync-fallback-test-platform'
 
 const safeStorageMock = vi.hoisted(() => ({
   decryptString: vi.fn((value: Buffer) => value.toString('utf8')),
@@ -23,6 +24,8 @@ async function loadStoreModule() {
   })
   return import('./openai-api-key-store')
 }
+
+runSecretStoreSuiteOnSyncFallbackPlatform()
 
 beforeEach(() => {
   tempHome = mkdtempLike('orca-openai-key-store-')
