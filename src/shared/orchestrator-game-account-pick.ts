@@ -22,6 +22,8 @@ export type GameAccountUsage = {
   members: string[]
   /** A member on it stopped on a usage or spend limit; usable again at `resetsAt`, null when unknown. */
   stopped?: GameAccountStop
+  /** Its long-lived token passed the models check, so it can launch before its use is read (ORCA-1506). */
+  tokenVerified?: true
 }
 
 export type GameAccountStanding = 'free' | 'near' | 'limited' | 'unknown'
@@ -110,6 +112,11 @@ export function pickGameMemberAccount(
     .filter((one) => one.standing === 'unknown')
     .map((one) => one.account)
     .sort(byMembersThenEmail)
+  // Why: only its first member can read a token account's use, so waiting for a reading never ends.
+  const token = unknown.find((account) => account.tokenVerified === true)
+  if (token) {
+    return { kind: 'account', account: token }
+  }
   if (unknown.length > 0) {
     return { kind: 'unverified', accounts: unknown }
   }

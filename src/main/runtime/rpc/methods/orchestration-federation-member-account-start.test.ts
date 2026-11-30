@@ -518,6 +518,70 @@ describe('remote member accounts across hosts (ORCA-798)', () => {
       })
     })
 
+    describe('on accounts that launch on a long-lived token (ORCA-1506)', () => {
+      const TOKEN_ACCOUNTS = {
+        ...UNREAD,
+        claude: {
+          ...UNREAD.claude,
+          accounts: UNREAD.claude.accounts.map((account) => ({
+            ...account,
+            longLivedTokenSetAt: NOW - 3_600_000
+          }))
+        }
+      }
+      const checked = (state: 'verified' | 'rejected') => ({
+        ...TOKEN_ACCOUNTS,
+        rateLimits: {
+          ...TOKEN_ACCOUNTS.rateLimits,
+          claudeAccountAuth: [
+            {
+              accountId: 'imac-ana',
+              state: 'unverified',
+              checkedAt: null,
+              failure: null,
+              undecided: null,
+              undecidedAt: null,
+              checking: false,
+              token: { state, checkedAt: NOW }
+            }
+          ]
+        }
+      })
+
+      it('launches on the account whose token the refresh verified, and names its email', async () => {
+        vi.mocked(workerRuntime.getAccountsSnapshot).mockReturnValue(TOKEN_ACCOUNTS as never)
+        refreshes.mockImplementation(async () => {
+          vi.mocked(workerRuntime.getAccountsSnapshot).mockReturnValue(checked('verified') as never)
+        })
+
+        const response = await homeDispatcher.dispatch(
+          claudeStart(createHomeTask().id, { remoteAccount: 'auto' })
+        )
+
+        expect(response).toMatchObject({
+          ok: true,
+          result: { state: 'ready', account: { provider: 'claude', email: 'ana@koombea.com' } }
+        })
+        expect(workerRuntime.createManagedWorktree).toHaveBeenCalledWith(
+          expect.objectContaining({ claudeAccountId: 'imac-ana' })
+        )
+      })
+
+      it('never picks a token the models check rejected', async () => {
+        vi.mocked(workerRuntime.getAccountsSnapshot).mockReturnValue(checked('rejected') as never)
+
+        const response = await homeDispatcher.dispatch(
+          claudeStart(createHomeTask().id, { remoteAccount: 'auto' })
+        )
+
+        expect(response).toMatchObject({
+          ok: true,
+          result: { state: 'failed', refusal: { code: 'accounts_unusable' } }
+        })
+        expect(workerRuntime.createManagedWorktree).not.toHaveBeenCalled()
+      })
+    })
+
     it('sends no readings to a host that would drop them', async () => {
       vi.spyOn(homeRuntime, 'getAccountsSnapshot').mockReturnValue(HOME_READS_ANA as never)
       dropCapabilities(READINGS_CAPABILITY)

@@ -15114,12 +15114,14 @@ export class OrcaRuntimeService {
   // the desktop AccountsPane. Mobile has neither trigger, so without this the
   // phone shows 0% / "—" against a backgrounded desktop. Errors swallowed
   // because partial usage is still useful for the rest of the snapshot.
+  // Also the refresh a member pick runs first, so it checks the long-lived tokens it may pick.
   async refreshAccountsForMobile(): Promise<void> {
     const { rateLimits } = this.requireAccountServices()
     await Promise.allSettled([
       rateLimits.refresh(),
       rateLimits.fetchInactiveClaudeAccountsOnOpen(),
-      rateLimits.fetchInactiveCodexAccountsOnOpen()
+      rateLimits.fetchInactiveCodexAccountsOnOpen(),
+      rateLimits.checkClaudeLongLivedTokensForPick()
     ])
   }
 

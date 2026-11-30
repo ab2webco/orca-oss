@@ -158,6 +158,45 @@ describe('pickGameMemberAccount', () => {
     ).toEqual({ kind: 'limited', resetsAt: NOW + 2 * HOUR })
   })
 
+  describe('an account whose long-lived token is verified but whose use is unread (ORCA-1506)', () => {
+    const token = (email: string, members: string[] = []): GameAccountUsage => ({
+      ...usage(email, null, null, members),
+      tokenVerified: true
+    })
+
+    it('is picked when no account reads free, instead of refusing as unverified', () => {
+      expect(pickGameMemberAccount([usage('a', null, null), token('t')], NOW)).toEqual({
+        kind: 'account',
+        account: token('t')
+      })
+      expect(pickGameMemberAccount([usage('n', 95, 10), token('t')], NOW)).toMatchObject({
+        kind: 'account',
+        account: { email: 't' }
+      })
+    })
+
+    it('ranks after an account that reads free', () => {
+      expect(pickGameMemberAccount([token('t'), usage('f', 70, 40)], NOW)).toMatchObject({
+        kind: 'account',
+        account: { email: 'f' }
+      })
+    })
+
+    it('spreads members across several such accounts instead of stacking the first', () => {
+      expect(
+        pickGameMemberAccount([token('a', ['ORCA-1', 'ORCA-2']), token('b', ['ORCA-3'])], NOW)
+      ).toMatchObject({ kind: 'account', account: { email: 'b' } })
+    })
+
+    it('is skipped once a member on it stopped on a limit', () => {
+      const stopped = { ...token('t'), stopped: { resetsAt: NOW + HOUR } }
+      expect(pickGameMemberAccount([stopped], NOW)).toEqual({
+        kind: 'limited',
+        resetsAt: NOW + HOUR
+      })
+    })
+  })
+
   it('has nothing to pick with no accounts', () => {
     expect(pickGameMemberAccount([], NOW)).toEqual({ kind: 'none' })
   })

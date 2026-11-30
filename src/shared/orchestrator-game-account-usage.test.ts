@@ -68,6 +68,31 @@ describe('gameAccountUsagesOf', () => {
     expect(usages[0]?.stopped).toEqual({ resetsAt: null, loggedOut: true })
   })
 
+  it('marks a host-held token the models check verified, and nothing else (ORCA-1506)', () => {
+    const checked = (id: string, state: 'verified' | 'rejected', longLivedToken = true) =>
+      ({
+        ...entry(id),
+        longLivedToken,
+        auth: { accountId: id, state: 'unverified', token: { state, checkedAt: STOPPED_AT } }
+      }) as never
+    const usages = gameAccountUsagesOf({
+      entries: [
+        checked('ok', 'verified'),
+        checked('bad', 'rejected'),
+        checked('cleared', 'verified', false),
+        { ...entry('old'), longLivedToken: true } as never
+      ],
+      provider: 'claude',
+      agents: []
+    })
+    expect(usages.map((one) => [one.id, one.tokenVerified ?? false])).toEqual([
+      ['ok', true],
+      ['bad', false],
+      ['cleared', false],
+      ['old', false]
+    ])
+  })
+
   it('keeps only the accounts the project allows, by email or id', () => {
     const usages = gameAccountUsagesOf({
       entries: [entry('ana'), entry('cy'), entry('dee')],

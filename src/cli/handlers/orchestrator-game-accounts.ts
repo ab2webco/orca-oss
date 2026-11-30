@@ -37,6 +37,8 @@ export type GameAccountsRow = {
   memberStopped: boolean
   /** A member on it says the account must log in again, whatever its readings say. */
   memberLoggedOut: boolean
+  /** Its long-lived token passed the models check, so `auto` may pick it before its use is read. */
+  launchVerified: boolean
 }
 
 export type GameAccountsReport = {
@@ -82,7 +84,8 @@ export function gameAccountsReportOf(
           members: usage.members,
           autoPick: entry ? isAutoPickableAccount(entry) : false,
           memberStopped: usage.stopped !== undefined,
-          memberLoggedOut: usage.stopped?.loggedOut === true
+          memberLoggedOut: usage.stopped?.loggedOut === true,
+          launchVerified: usage.tokenVerified === true
         }
       })
       const pick = pickGameMemberAccount(usages, now)
@@ -126,9 +129,11 @@ export function formatGameAccounts(report: GameAccountsReport, now = Date.now())
         row.members.join(', ') || '-',
         !row.autoPick
           ? 'not picked by auto'
-          : row.standing === 'unknown'
-            ? 'not picked by auto until read'
-            : ''
+          : row.standing !== 'unknown'
+            ? ''
+            : row.launchVerified
+              ? 'token verified, use not read yet'
+              : 'not picked by auto until read'
       ])
       const waiting = allLimited
         ? [

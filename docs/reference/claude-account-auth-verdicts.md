@@ -28,7 +28,7 @@ fetches rather than from the filesystem.
 
 Verifying costs one provider call per account and refreshes an OAuth token.
 Rotating a token a live CLI owns is itself a way to break the chain, so Orca
-never polls for verdicts. Verification happens at five moments, four of which
+never polls for verdicts. Verification happens at six moments, five of which
 cost nothing extra:
 
 1. **The Settings accounts pane mounts.** It triggers the same per-account usage
@@ -46,6 +46,10 @@ cost nothing extra:
 4. **A live pane observing a provider rejection.** Free — see below.
 5. **An accounts snapshot, before a member launch picks from it.** Offline — see
    [A Login The CLI Already Ended](#a-login-the-cli-already-ended).
+6. **The usage refresh a member pick or `orca game accounts --refresh` runs.** Each
+   host-held long-lived token gets one models call, which spends no tokens and rotates
+   nothing; a verified check is reused for an hour, any other for a minute. See
+   [Long-Lived Tokens](#long-lived-tokens).
 
 Orca does not verify on a timer, and it does not verify an account on app start.
 
@@ -108,13 +112,13 @@ that revision has moved.
 
 ## Reading A Row
 
-| Row says | Means |
-| --- | --- |
-| `Sign-in verified <age>` | A provider response accepted this credential at that instant. Not a claim about now. |
-| `Sign-in verified <age> · last check could not confirm it` | The last proof stands, but the newest attempt was inconclusive (network, server, throttle, or a live session holding the token). |
-| `Sign-in expired` / `No stored credential` | A provider response rejected it, or a pane observed the rejection banner. |
-| `Sign-in not checked yet` | Nothing has asked. Never rendered as a pass. |
-| `remaining quota unknown` | No usable usage snapshot, and the figure cannot be obtained without spending the token. Orca states this instead of leaving a blank that reads as `0% used`. |
+| Row says                                                   | Means                                                                                                                                                        |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Sign-in verified <age>`                                   | A provider response accepted this credential at that instant. Not a claim about now.                                                                         |
+| `Sign-in verified <age> · last check could not confirm it` | The last proof stands, but the newest attempt was inconclusive (network, server, throttle, or a live session holding the token).                             |
+| `Sign-in expired` / `No stored credential`                 | A provider response rejected it, or a pane observed the rejection banner.                                                                                    |
+| `Sign-in not checked yet`                                  | Nothing has asked. Never rendered as a pass.                                                                                                                 |
+| `remaining quota unknown`                                  | No usable usage snapshot, and the figure cannot be obtained without spending the token. Orca states this instead of leaving a blank that reads as `0% used`. |
 
 An inconclusive probe never overwrites a verdict — it annotates it. `No
 credentials` as a bare error string is treated as inconclusive, not as a
@@ -215,8 +219,14 @@ What the token does not change:
 - The verdict and the quota on a row still describe the stored login. A failed or ended login no
   longer refuses a launch on an account that holds a token (`claudeSignInBlocksLaunch`), and the
   login-end warning is skipped for it. `orca account list` says the token carries launches. Quota is
-  read only through the stored login. Once that login has ended, the row shows no quota (`quota:
-  unavailable` in the CLI) and never a figure attributed to the token.
+  read through the stored login, or from the statusline of a member running on the token. Until
+  one of those reads it, `accounts: auto` still picks an account whose token the models check
+  verified, after every account that reads free and spreading members by count (ORCA-1506);
+  `orca game accounts` shows it as `token verified, use not read yet`. A rejected or undecided
+  token is not picked, and a host older than this change refuses it as unread. Once that login
+  has ended and no member has reported through its statusline, the row shows no quota (`quota:
+unavailable` in the CLI). The OAuth usage endpoint answers 429 to the token itself, so no
+  reading comes from it.
 - Unverified: whether minting a new token revokes an earlier one for the same account. If it does,
   the owner should mint once per account and reuse that token, instead of minting one per host.
 

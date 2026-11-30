@@ -82,12 +82,12 @@ const STATE = {
   lead: { autostart: false, cap: 4, agent: 'claude' }
 }
 
-function fakeClient(state: unknown = STATE) {
+function fakeClient(state: unknown = STATE, snapshot: unknown = SNAPSHOT) {
   const calls: [string, unknown][] = []
   const results: Record<string, unknown> = {
     'game.state': state,
-    'accounts.snapshot': SNAPSHOT,
-    'accounts.list': SNAPSHOT
+    'accounts.snapshot': snapshot,
+    'accounts.list': snapshot
   }
   const client = {
     call: async (method: string, params: unknown) => {
@@ -145,7 +145,8 @@ describe('orca game accounts', () => {
             members: ['CIN-1'],
             autoPick: true,
             memberStopped: false,
-            memberLoggedOut: false
+            memberLoggedOut: false,
+            launchVerified: false
           },
           expect.objectContaining({ email: 'cy@example.com', standing: 'near', limited: false })
         ],
@@ -209,6 +210,46 @@ describe('orca game accounts', () => {
 
     expect(output.join('\n')).toMatch(
       /bo@example\.com\s+5h 10%.*logged out, a member asks for \/login\s+CIN-2/
+    )
+  })
+
+  it('says a verified token account is picked before its use is read, and an unchecked one is not (ORCA-1506)', async () => {
+    const tokenAccount = (id: string) => ({
+      id,
+      email: `${id}@example.com`,
+      longLivedTokenSetAt: NOW
+    })
+    const snapshot = {
+      ...SNAPSHOT,
+      claude: { accounts: [tokenAccount('tess'), tokenAccount('uma')], activeAccountId: null },
+      rateLimits: {
+        ...SNAPSHOT.rateLimits,
+        claude: null,
+        inactiveClaudeAccounts: [],
+        claudeAccountAuth: [
+          {
+            accountId: 'tess',
+            state: 'unverified',
+            checkedAt: null,
+            failure: null,
+            undecided: null,
+            undecidedAt: null,
+            checking: false,
+            token: { state: 'verified', checkedAt: NOW }
+          }
+        ]
+      }
+    }
+    const { client } = fakeClient({ ...STATE, agents: [] }, snapshot)
+
+    await run(client, false)
+
+    const text = output.join('\n')
+    expect(text).toMatch(
+      /tess@example\.com\s+5h —\s+7d —\s+unknown\s+-\s+token verified, use not read yet/
+    )
+    expect(text).toMatch(
+      /uma@example\.com\s+5h —\s+7d —\s+unknown\s+-\s+not picked by auto until read/
     )
   })
 

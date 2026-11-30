@@ -297,6 +297,65 @@ describe('orca game launch with accounts: auto', () => {
     expect(starts()).toEqual([])
   })
 
+  describe('on long-lived token accounts with no reading (ORCA-1506)', () => {
+    const tokenSnapshot = (verified: string[]) => {
+      const base = snapshotWith({ tess: null, uma: null })
+      return {
+        ...base,
+        claude: {
+          ...base.claude,
+          accounts: base.claude.accounts.map((one) => ({ ...one, longLivedTokenSetAt: NOW }))
+        },
+        rateLimits: {
+          ...base.rateLimits,
+          claudeAccountAuth: verified.map((id) => ({
+            accountId: `acct_${id}`,
+            state: 'unverified',
+            checkedAt: null,
+            failure: null,
+            undecided: null,
+            undecidedAt: null,
+            checking: false,
+            token: { state: 'verified', checkedAt: NOW }
+          }))
+        }
+      }
+    }
+
+    it('launches on the account whose token the refresh verified, and names it', async () => {
+      const { client, starts } = fakeClient(stateWith(), tokenSnapshot([]), tokenSnapshot(['uma']))
+
+      await launch(client)
+
+      expect(starts()).toEqual([expect.objectContaining({ claudeAccountId: 'acct_uma' })])
+      expect(JSON.parse(output.join('')).result).toEqual(
+        expect.objectContaining({
+          account: 'uma@example.com',
+          accountWhy: expect.stringMatching(
+            /^uma@example\.com: .*long-lived token is verified.*skipped tess@example\.com \(unknown: no usage reading\)/
+          )
+        })
+      )
+    })
+
+    it('wave spreads its members over the verified token accounts', async () => {
+      const verified = tokenSnapshot(['tess', 'uma'])
+      const { client, starts } = fakeClient(stateWith(), verified)
+
+      await ORCHESTRATOR_GAME_FLEET_HANDLERS['game wave']({
+        flags: new Map([['tickets', 'CIN-1,CIN-2']]),
+        client,
+        cwd: '/repo',
+        json: true
+      })
+
+      expect(starts()).toEqual([
+        expect.objectContaining({ name: 'cin-1', claudeAccountId: 'acct_tess' }),
+        expect.objectContaining({ name: 'cin-2', claudeAccountId: 'acct_uma' })
+      ])
+    })
+  })
+
   it('counts 81% of the 7d window as near, not free (ORCA-1028)', async () => {
     const { client, starts } = fakeClient(stateWith(), snapshotWith({ ana: limits(5, 81) }))
 
