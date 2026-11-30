@@ -39,8 +39,12 @@ import {
   office3dLeavers,
   office3dMover,
   office3dRally,
-  office3dRoomCounter
+  office3dGhost,
+  office3dRoomCounter,
+  office3dSteward
 } from './team-office3d-cast'
+import type { Scene3dStewardSays } from './team-scene3d-steward-actor'
+import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
 import { office3dControlRoom, office3dLeadOffice } from './team-office3d-wing'
 import { office3dRenderByFloor } from './team-office3d-floor-passes'
 import { scene3dHoverMark, scene3dPick } from './team-scene3d-pick'
@@ -54,22 +58,12 @@ export type Office3dStage = {
   pick: (at: { x: number; y: number }, size: { width: number; height: number }) => string | null
   /** Rings the figure of `key` from the next frame on; null clears it. */
   light: (key: string | null) => void
+  steward: () => Scene3dStewardSays | null
   dispose: () => void
 }
 
 /** How often a desk's monitor and board repaint; a canvas upload per frame per desk is waste. */
 const REPAINT = 0.4
-
-/** A figure on a machine that cannot be reached: see-through, as its desk's haze. */
-function ghost(g: THREE.Object3D): void {
-  g.traverse((o) => {
-    const m = o as THREE.Mesh
-    if (m.isMesh) {
-      m.material = (m.material as THREE.Material).clone()
-      Object.assign(m.material, { transparent: true, opacity: 0.35, depthWrite: false })
-    }
-  })
-}
 
 /** One read of the team as the 3D Office: every machine's floor, its desks, its advisor, the lead. */
 export function office3dStage(
@@ -89,6 +83,8 @@ export function office3dStage(
     view?: DioramaView
     /** The building's traffic, kept across reads: the lead's trips come only from its events. */
     traffic?: Office3dTraffic
+    /** The Orca steward's visits, kept across reads like the traffic. */
+    steward?: Scene3dStewardVisits
     words: { thisMachine: string; offline: string; lobby?: string }
   }
 ): Office3dStage {
@@ -186,7 +182,7 @@ export function office3dStage(
         figure.g.userData.seated = 'member'
         figures.set(m.key, figure.g)
         if (view.faded) {
-          ghost(figure.g)
+          office3dGhost(figure.g)
         }
         world.add(figure.g)
         let mark: THREE.Sprite | null = null
@@ -249,6 +245,8 @@ export function office3dStage(
   })
   ticks.push(leadTick)
   figures.set('lead', lead.g)
+  const steward = args.steward ? office3dSteward(world, layout, args.steward) : null
+  ticks.push(...(steward ? [steward.tick] : []))
   const mark = scene3dHoverMark(world, args.status.working)
   let lit: string | null = null
 
@@ -301,10 +299,10 @@ export function office3dStage(
         tick(t)
       }
       if (args.view) {
-        const aim =
-          args.view.mode === 'lead'
-            ? keepInside(lead.g.position, dioramaLeadZoom(fit.span))
-            : lead.g.position
+        // Why above the steward: room for its line. dioramaAim follows this in 'lead' only.
+        const low = (fit.height / 2 - 24) * args.view.unitsPerPx
+        const visit = steward?.focus()?.clone().addScaledVector(up, low)
+        const aim = keepInside(visit ?? lead.g.position, dioramaLeadZoom(fit.span))
         dioramaAim(args.view, fit, aim, args.width, t)
       }
       // Why each frame: a chip sized for the whole building grew with the follow zoom over the lead.
@@ -321,6 +319,7 @@ export function office3dStage(
     light: (key) => {
       lit = key
     },
+    steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {
       kit.dispose(world)

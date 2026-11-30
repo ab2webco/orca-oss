@@ -23,7 +23,8 @@ const stage = {
   draw: vi.fn(),
   dispose: vi.fn(),
   pick: vi.fn((): string | null => null),
-  light: vi.fn()
+  light: vi.fn(),
+  steward: () => null
 }
 vi.mock('./team-diorama-stage', () => ({ dioramaRenderer: () => ({ dispose: () => {} }) }))
 vi.mock('./team-office3d-stage', () => ({ office3dStage: vi.fn(() => stage) }))

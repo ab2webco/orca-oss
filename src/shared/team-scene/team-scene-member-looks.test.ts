@@ -6,6 +6,7 @@ import {
   FIGURES_ADVISOR_LOOK,
   FIGURES_LEAD_LOOK,
   FIGURES_MEMBER_LOOKS,
+  FIGURES_STEWARD_LOOK,
   OFFICE_ADVISOR_LOOK,
   OFFICE_LEAD_LOOK,
   OFFICE_MEMBER_LOOKS,
@@ -74,7 +75,7 @@ describe('the Figures member looks', () => {
     expect(FIGURES_ADVISOR_LOOK.sheet).toBe(roles.advisor.sheets[0])
   })
 
-  it.each([...FIGURES_MEMBER_LOOKS, FIGURES_LEAD_LOOK, FIGURES_ADVISOR_LOOK])(
+  it.each([...FIGURES_MEMBER_LOOKS, FIGURES_LEAD_LOOK, FIGURES_ADVISOR_LOOK, FIGURES_STEWARD_LOOK])(
     'matches the headwear, skin and main colour drawn in $sheet',
     expectDrawnLike
   )
@@ -101,11 +102,11 @@ describe('the Figures member looks', () => {
     )
   })
 
-  it('refuses the steward, which only the 2D scenes draw, from its own sheet', () => {
-    // @ts-expect-error a steward has no 3D look.
+  it('dresses the steward from its own sheet, never as a member', () => {
+    // @ts-expect-error the steward is no member: its look is its own.
     teamSceneMemberLookOf({ role: 'steward', key: 'x', characterKey: null })
     const all = roles as unknown as Record<string, { sheets: string[] }>
-    expect(all.steward?.sheets).toEqual(['figures/steward.png'])
+    expect(FIGURES_STEWARD_LOOK.sheet).toBe(all.steward?.sheets[0])
   })
 
   it('keeps the seed the image painter has always used, so no face changes', () => {

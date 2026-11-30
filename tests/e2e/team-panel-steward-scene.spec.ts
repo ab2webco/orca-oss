@@ -1,3 +1,4 @@
+import type { ElectronApplication, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
@@ -53,6 +54,71 @@ const team = (moves: number): SeededMember[] => [
 // Why test.use: a never-shown window paints about once a second on CI, too sparse for any walk.
 test.use({ orcaAppExtraEnv: { ORCA_E2E_SHOW_INACTIVE: '1' } })
 
+/** Peach's moves on a seeded team, the visit each one starts, and the panel shown for it. */
+function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo: TestInfo) {
+  const panel = orcaPage.getByTestId('team-panel')
+  let moves = 0
+  const peachModel = panel.locator('article', { hasText: 'Peach' }).locator('[data-team-model]')
+  const visit = async (style: string, name: string): Promise<void> => {
+    // Why: a member the scene first meets with the move already made only joins, unvisited, so
+    // the move goes out once the scene holds Peach as the last move left her (ORCA-1466).
+    await expect(peachModel).toHaveText(movedText(moves), { timeout: 30_000 })
+    // Why: a read still marked updating sets no baseline, so the next read would be the first.
+    await expect(panel.getByText('Updating the team…')).toBeHidden({ timeout: 30_000 })
+    moves += 1
+    await seedOfficeTeam(electronApp, { members: team(moves) })
+    const scene = panel.locator(`[data-team-scene="${style}"]`).first()
+    const bubble = scene.locator('[data-scene-bubble="steward"]')
+    await expect(bubble, `no steward line: ${name}`).toBeVisible({ timeout: 20_000 })
+    await expect(bubble).toHaveText(
+      moves % 2 === 1
+        ? 'Up to Opus 5.5 · high: editing code'
+        : 'Down to Haiku 5.5 · low: watching the PR and CI'
+    )
+    const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
+    expect(overflow, `panel overflows: ${name}`).toBeLessThanOrEqual(0)
+    await scene.screenshot({ path: testInfo.outputPath(`${name}.png`) })
+    // Why: the next visit starts from a stage the steward has left, not mid-walk.
+    await expect(bubble).toBeHidden({ timeout: 15_000 })
+  }
+  const show = async (
+    scene: string,
+    style: GamePanelStyle,
+    width: number,
+    quality: 'low' | 'high' = 'low',
+    /** The panel's own width; without it a 1440 window opens the panel at 640. */
+    panelWidth?: number
+  ): Promise<void> => {
+    await writeSettings(orcaPage, {
+      orchestratorGame: {
+        scene,
+        panel: { look: 'game', style, diorama: quality === 'high', quality }
+      }
+    })
+    await setWindowWidth(electronApp, orcaPage, width)
+    await orcaPage.evaluate(
+      (wanted) => {
+        const state = window.__store!.getState()
+        state.setRightSidebarOpen(true)
+        state.setRightSidebarTab('team')
+        if (wanted !== null) {
+          state.setRightSidebarWidth(wanted)
+        }
+      },
+      panelWidth ?? (width === 1440 ? 640 : null)
+    )
+    // Why the canvas: Office and Figures hold a placeholder while art decodes, and the canvas
+    // mounting after the next move would take that move as its opening team, with no visit.
+    await expect(
+      panel
+        .locator(`[data-team-scene="${style}"]`)
+        .first()
+        .getByRole('img', { name: 'Live team scene' })
+    ).toBeVisible()
+  }
+  return { panel, visit, show }
+}
+
 // ORCA-1242 PR 4: with Jev absent, the Orca steward walks to the member whose model it raised or
 // lowered and says why, in every panel style and in each built-in scene's own colours.
 test('the Orca steward visits the member whose model it moved, in every style and scene', async ({
@@ -62,54 +128,7 @@ test('the Orca steward visits the member whose model it moved, in every style an
   test.setTimeout(900_000)
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: team(0) })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
-    let moves = 0
-    const peachModel = panel.locator('article', { hasText: 'Peach' }).locator('[data-team-model]')
-    const visit = async (style: string, name: string): Promise<void> => {
-      // Why: a member the scene first meets with the move already made only joins, unvisited, so
-      // the move goes out once the scene holds Peach as the last move left her (ORCA-1466).
-      await expect(peachModel).toHaveText(movedText(moves), { timeout: 30_000 })
-      // Why: a read still marked updating sets no baseline, so the next read would be the first.
-      await expect(panel.getByText('Updating the team…')).toBeHidden({ timeout: 30_000 })
-      moves += 1
-      await seedOfficeTeam(electronApp, { members: team(moves) })
-      const scene = panel.locator(`[data-team-scene="${style}"]`).first()
-      const bubble = scene.locator('[data-scene-bubble="steward"]')
-      await expect(bubble, `no steward line: ${name}`).toBeVisible({ timeout: 20_000 })
-      await expect(bubble).toHaveText(
-        moves % 2 === 1
-          ? 'Up to Opus 5.5 · high: editing code'
-          : 'Down to Haiku 5.5 · low: watching the PR and CI'
-      )
-      const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
-      expect(overflow, `panel overflows: ${name}`).toBeLessThanOrEqual(0)
-      await scene.screenshot({ path: testInfo.outputPath(`${name}.png`) })
-      // Why: the next visit starts from a stage the steward has left, not mid-walk.
-      await expect(bubble).toBeHidden({ timeout: 15_000 })
-    }
-    const show = async (scene: string, style: GamePanelStyle, width: number): Promise<void> => {
-      await writeSettings(orcaPage, {
-        orchestratorGame: { scene, panel: { look: 'game', style, diorama: false, quality: 'low' } }
-      })
-      await setWindowWidth(electronApp, orcaPage, width)
-      await orcaPage.evaluate((wide) => {
-        const state = window.__store!.getState()
-        state.setRightSidebarOpen(true)
-        state.setRightSidebarTab('team')
-        if (wide) {
-          state.setRightSidebarWidth(640)
-        }
-      }, width === 1440)
-      // Why the canvas: Office and Figures hold a placeholder while art decodes, and the canvas
-      // mounting after the next move would take that move as its opening team, with no visit.
-      await expect(
-        panel
-          .locator(`[data-team-scene="${style}"]`)
-          .first()
-          .getByRole('img', { name: 'Live team scene' })
-      ).toBeVisible()
-    }
-
+    const { visit, show } = stewardStage(electronApp, orcaPage, testInfo)
     for (const style of ['office', 'figures', 'pixel'] as const) {
       for (const width of WIDTHS) {
         await show('quest', style, width)
@@ -124,6 +143,53 @@ test('the Orca steward visits the member whose model it moved, in every style an
       for (const theme of THEMES) {
         await setTheme(orcaPage, theme)
         await visit('pixel', `pixel-${scene}-1440-${theme}`)
+      }
+    }
+  } finally {
+    dispose()
+  }
+})
+
+// ORCA-1386: the default panel draws Office and Figures in 3D, and there the steward walks to the
+// member and says why as well. Where WebGL is off (Linux E2E, the iMac) both draw their 2D
+// fallback, which the test above covers, so this one skips with that reason.
+// Why panel widths: desktop Orca keeps a desktop window, and the panel holding the scene varies.
+test('the Orca steward visits the member in the 3D Office and the Figures diorama', async ({
+  electronApp,
+  orcaPage
+}, testInfo) => {
+  test.setTimeout(900_000)
+  const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: team(0) })
+  try {
+    const { panel, visit, show } = stewardStage(electronApp, orcaPage, testInfo)
+    // Why read before any show: that is the panel's default; the window caps the max.
+    const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
+    const panelWidths = [
+      ['min', 220],
+      ['default', defaultWidth],
+      ['max', 4000]
+    ] as const
+    await show('quest', 'office', 1440, 'high', defaultWidth)
+    // Why a built stage or 'off': the gate reads 'on' until the first WebGL context fails.
+    const settled = panel.locator('[data-team-scene-webgl="off"], canvas[data-office3d-floors]')
+    await expect(settled.first()).toBeAttached({ timeout: 30_000 })
+    const webgl = await panel
+      .locator('[data-team-scene-webgl]')
+      .getAttribute('data-team-scene-webgl')
+    testInfo.annotations.push({ type: 'webgl', description: String(webgl) })
+    test.skip(
+      webgl !== 'on',
+      `WebGL is ${webgl} on this host: the 3D scenes draw their 2D fallback`
+    )
+    for (const style of ['office', 'figures'] as const) {
+      const drawn = style === 'office' ? '[data-team-scene-office3d]' : '[data-team-scene-diorama]'
+      for (const [label, panelWidth] of panelWidths) {
+        await show('quest', style, 1440, 'high', panelWidth)
+        await expect(panel.locator(drawn)).toBeVisible({ timeout: 30_000 })
+        for (const theme of THEMES) {
+          await setTheme(orcaPage, theme)
+          await visit(style, `${style}-3d-${label}-${theme}`)
+        }
       }
     }
   } finally {

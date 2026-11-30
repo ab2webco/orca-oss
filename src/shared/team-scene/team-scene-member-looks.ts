@@ -57,6 +57,19 @@ export const FIGURES_ADVISOR_LOOK = look('advisor', {
   tool: 'staff'
 })
 
+/** The Orca steward's rose herald (ORCA-1386): the 3D Figures dress it as its 2D sheet. */
+export const FIGURES_STEWARD_LOOK = look('steward', {
+  ...BASE,
+  headwear: 'hair',
+  headwearColor: 0x281810,
+  trim: 0xf0e8d8,
+  hair: 0x281810,
+  skin: 0xb87850,
+  tunic: 0xb04078,
+  pants: 0x383850,
+  cape: 0x481830
+})
+
 /** In the sheets' order, so `member-N.png` is entry N - 1. */
 export const FIGURES_MEMBER_LOOKS: readonly TeamSceneFigureLook[] = [
   look('member-1', {
@@ -171,7 +184,7 @@ export function teamSceneSheetIndexOf(
 
 /**
  * A member's look follows its persistent character, not its pane, as its Team list face does.
- * No steward: it is drawn only in 2D, from its own sheet, so the type refuses it.
+ * No steward: it is no member, so the type refuses it; its look is FIGURES_STEWARD_LOOK.
  */
 export function teamSceneMemberLookOf(
   who: Pick<TeamSceneActor, 'key' | 'characterKey'> & { role: 'lead' | 'member' | 'advisor' }

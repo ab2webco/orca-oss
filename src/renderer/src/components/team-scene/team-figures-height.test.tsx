@@ -31,7 +31,8 @@ vi.mock('./team-diorama-stage', () => ({
     draw: () => {},
     dispose: () => {},
     pick: () => null,
-    light: () => {}
+    light: () => {},
+    steward: () => null
   }))
 }))
 
