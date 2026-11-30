@@ -1,5 +1,5 @@
 ---
-sourceHash: c483d3dd28658c86
+sourceHash: b477461e696dbe83
 ---
 
 # El juego orquestador de Agent Teams
@@ -1209,7 +1209,8 @@ matches …` (ORCA-866).
   etiqueta o proyecto, vivo o no, y un nombre que comparten varios líderes se rechaza con cada uno.
   Se rechaza mientras se prueba que el agente del líder corre en su pane, o que su conversación
   guardada corre en algún pane vivo; un pane que Orca no puede leer, como un pane SSH con el relay
-  caído, cuenta como que no corre. Orca entonces quita al líder de `game leads` y del panel Team,
+  caído, cuenta como que no corre. Justo después de un reinicio también rechaza a un líder que todavía
+  se está restaurando, cuyo pane puede volver a conectarse. Orca entonces quita al líder de `game leads` y del panel Team,
   olvida su registro y su conversación guardada, así que Reabrir equipo y el siguiente
   `orca game lead` empiezan de cero, y desliga sus Runs, así que sus miembros se le muestran al líder
   actual como de un líder anterior, que `game remove` quita. Un host más viejo se rechaza por nombre.

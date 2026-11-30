@@ -8,7 +8,7 @@ export type GameRetireLeadResult = {
   project?: string | null
   label?: string | null
   handle?: string | null
-  reason?: 'not_found' | 'running' | 'ambiguous'
+  reason?: 'not_found' | 'running' | 'ambiguous' | 'restoring'
   matches?: { project: string; label: string }[]
   unboundRuns?: string[]
 }
@@ -26,6 +26,8 @@ export function formatGameRetireLead(lead: string, result: GameRetireLeadResult)
   switch (result.reason) {
     case 'running':
       return `${lead} not retired: its agent still runs in ${result.handle ?? 'its pane'}. End it there first.`
+    case 'restoring':
+      return `${lead} not retired: it is still being restored after the restart. Try again in a minute.`
     case 'ambiguous':
       return [
         `${lead} names ${result.matches?.length ?? 0} leads; retire one by its label or project:`,

@@ -14,7 +14,7 @@ import type { GameLeadRecord } from './orchestrator-game-lead-roster'
 import { GameLeadRecords } from './orchestrator-game-lead-records'
 import {
   gameLeadRetireCandidatesOf,
-  gameLeadsNamed,
+  gameLeadRetireTargetOf,
   retireGameLead,
   type GameLeadRetireKey,
   type GameLeadRetirement
@@ -259,19 +259,15 @@ export class GameLeads {
       [...this.records.kept.values()],
       this.deps
     )
-    const named = 'lead' in key ? gameLeadsNamed(all, key.lead) : null
-    if (named && named.length > 1) {
-      const matches = named.map(({ project, label }) => ({ project, label }))
-      return { retired: false, reason: 'ambiguous', matches }
+    const target = await gameLeadRetireTargetOf(all, key, this.deps)
+    if (!('projectKey' in target)) {
+      return target
     }
-    const projectKey =
-      'lead' in key
-        ? named?.[0]?.projectKey
-        : (await this.deps.projectOf({ worktreeId: key.worktreeId })).key
-    if (!projectKey || projectKey === UNPLACED_PROJECT) {
-      return { retired: false, reason: 'not_found' }
+    const { projectKey, one } = target
+    // Why: its pane may still reattach, SSH later still, with no handle that shows it running.
+    if (this.restoringOf(projectKey, null)) {
+      return { retired: false, reason: 'restoring' }
     }
-    const one = all.find((candidate) => candidate.projectKey === projectKey) ?? null
     return this.queued(projectKey, () =>
       retireGameLead(this.deps, projectKey, one, async () => {
         this.directory.forget(projectKey)

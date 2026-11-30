@@ -1,5 +1,6 @@
 import type { GameLeadEntry } from './orchestrator-game-lead-directory'
 import type { GameLeadRecord } from './orchestrator-game-lead-roster'
+import { UNPLACED_PROJECT } from './orchestrator-game-lead-conversation'
 import type { GameLeadsDeps } from './orchestrator-game-lead-types'
 
 /** A lead's name, handle, pane key or project, or a worktree whose project's kept lead goes. */
@@ -13,7 +14,7 @@ export type GameLeadRetirement =
       handle: string | null
       paneKey: string | null
     }
-  | { retired: false; reason: 'not_found' }
+  | { retired: false; reason: 'not_found' | 'restoring' }
   /** `handle` is the live pane its agent or kept conversation runs in. */
   | { retired: false; reason: 'running'; handle: string }
   | { retired: false; reason: 'ambiguous'; matches: { project: string; label: string }[] }
@@ -57,6 +58,27 @@ export const gameLeadsNamed = (
   candidates.filter((one) =>
     [one.handle, one.paneKey, one.label, one.project].some((field) => field === name)
   )
+
+/** The one project a key names, or why it names none; a worktree names its project's kept lead. */
+export async function gameLeadRetireTargetOf(
+  all: readonly GameLeadRetireCandidate[],
+  key: GameLeadRetireKey,
+  deps: Pick<GameLeadsDeps, 'projectOf'>
+): Promise<{ projectKey: string; one: GameLeadRetireCandidate | null } | GameLeadRetirement> {
+  const named = 'lead' in key ? gameLeadsNamed(all, key.lead) : null
+  if (named && named.length > 1) {
+    const matches = named.map(({ project, label }) => ({ project, label }))
+    return { retired: false, reason: 'ambiguous', matches }
+  }
+  const projectKey =
+    'lead' in key
+      ? named?.[0]?.projectKey
+      : (await deps.projectOf({ worktreeId: key.worktreeId })).key
+  if (!projectKey || projectKey === UNPLACED_PROJECT) {
+    return { retired: false, reason: 'not_found' }
+  }
+  return { projectKey, one: all.find((one) => one.projectKey === projectKey) ?? null }
+}
 
 /**
  * Refuses while the lead's agent is proven to run in its pane, or its kept conversation in any live

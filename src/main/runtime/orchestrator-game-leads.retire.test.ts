@@ -126,3 +126,39 @@ describe('GameLeads.retire', () => {
     expect(stored.size).toBe(1)
   })
 })
+
+// Why: after a restart a kept lead waits for its pane to reattach, SSH later still, with no handle yet.
+describe('GameLeads.retire right after a restart', () => {
+  it('refuses a lead still being restored, and keeps its record and conversation', async () => {
+    const record: GameLeadRecord = {
+      projectKey: 'repo:a',
+      project: 'orca-oss',
+      paneKey: 'pane-term_a',
+      label: 'Run home',
+      at: '2026-11-29T00:00:00.000Z',
+      sessionId: 'sess-1'
+    }
+    let kept: GameLeadRecord[] = [record]
+    const stored = new Map([['repo:a', SESSION]])
+    const game = new GameLeads({
+      projectOf: async () => projectOf(undefined),
+      isLive: () => false,
+      sessions: {
+        read: async (key) => stored.get(key) ?? null,
+        write: async () => undefined,
+        clear: async (key) => void stored.delete(key)
+      },
+      panesOfConversation: async () => [],
+      roster: { read: async () => kept, write: async (records) => void (kept = records) },
+      handleOfPane: () => null,
+      paneState: async () => 'shell'
+    })
+
+    await expect(game.retire({ lead: 'Run home' })).resolves.toEqual({
+      retired: false,
+      reason: 'restoring'
+    })
+    expect(stored.size).toBe(1)
+    expect(kept).toEqual([record])
+  })
+})

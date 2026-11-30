@@ -1143,6 +1143,7 @@ matches …` (ORCA-866).
   or project, live or not, and a name several leads share is refused with each one. It is refused
   while the lead's agent is proven to run in its pane, or its kept conversation runs in any live
   pane; a pane Orca cannot read, such as an SSH pane whose relay is down, counts as not running.
+  Right after a restart it also refuses a lead still being restored, whose pane may yet reattach.
   Orca then drops the lead from `game leads` and the Team panel, forgets its roster record and kept
   conversation, so Reopen team and the next `orca game lead` start fresh, and unbinds its Runs, so
   its members show to the current lead as an earlier lead's, which `game remove` clears. An older

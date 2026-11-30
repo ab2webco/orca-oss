@@ -64,6 +64,17 @@ describe('orca game retire-lead (ORCA-1479)', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it('fails while the lead is still being restored after a restart', async () => {
+    const { client } = clientWith({ retired: false, reason: 'restoring' })
+
+    await retire(client, 'Run home')
+
+    expect(printed()).toBe(
+      'Run home not retired: it is still being restored after the restart. Try again in a minute.'
+    )
+    expect(process.exitCode).toBe(1)
+  })
+
   it('lists each lead a shared name matches, and retires none', async () => {
     const { client } = clientWith({
       retired: false,
