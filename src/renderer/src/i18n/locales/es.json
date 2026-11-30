@@ -16729,6 +16729,7 @@
       "ports": "Puertos",
       "host": "Host",
       "notes": "Notas",
+      "history": "Historial",
       "needsYou": "Te necesita",
       "otherSessions": "Otras sesiones",
       "countNeedsYou_one": "{{count}} te necesita",

@@ -155,8 +155,7 @@ export function teamActivityRowOf(session: TeamSoloSession): TeamActivityRow {
     ports: session.ports,
     note: shownTextOf(session.note),
     subagentCount: entry.subagents?.length ?? 0,
-    // Why empty: AgentStatusEntry keeps no tool history; the ORCA-1049 audit lists the gap.
-    recentSteps: [],
+    recentSteps: entry.toolSteps ?? [],
     advisor: session.advisor
   }
 }

@@ -1,3 +1,4 @@
+import type { AgentToolStep } from './agent-status-types'
 import type { CheckStatus } from './github/pull-request-types'
 import type { HostedReviewProvider, HostedReviewState } from './hosted-review'
 import type { OrchestratorGameSceneExtension } from './orchestrator-game-scene'
@@ -368,7 +369,7 @@ export type TeamActivityRow = TeamAgentFacts & {
   note: string | null
   subagentCount: number
   /** Completed tool steps, newest last. */
-  recentSteps: { tool: string; detail: string | null }[]
+  recentSteps: AgentToolStep[]
   /** Present only with the advisor plugin and a Jev report for this pane. */
   advisor: TeamAdvisorRow | null
 }
