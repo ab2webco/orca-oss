@@ -14,16 +14,31 @@ const LANGUAGES = ['en', 'es'] as const
 const CAPTURE_EVIDENCE = process.env.ORCA_CAPTURE_EVIDENCE === '1'
 const CHECK_WIDTHS = CAPTURE_EVIDENCE ? WIDTHS : ([1440, 320] as const)
 const CHECK_THEMES = CAPTURE_EVIDENCE ? THEMES : (['dark'] as const)
+// Why 2000 for max: the panel clamps it to the widest this window allows.
+const PANEL_WIDTHS = [
+  ['min', 220],
+  ['default', 350],
+  ['max', 2000]
+] as const
 // Why tall: the board must be captured whole, not cut at the panel's fold.
 const CAPTURE_HEIGHT = 2200
 
 const COPY = {
-  en: { tab: 'Machines', team: 'Team', busy: 'Busy', unknown: 'Unknown' },
+  en: {
+    tab: 'Machines',
+    team: 'Team',
+    busy: 'Busy',
+    unknown: 'Unknown',
+    lastSignal: /^Last signal \d+ min ago$/,
+    reconnect: 'Reconnect'
+  },
   es: {
     tab: 'Máquinas',
     team: 'Equipo',
     busy: 'Ocupada',
-    unknown: 'Desconocida'
+    unknown: 'Desconocida',
+    lastSignal: /^Última señal hace \d+ min$/,
+    reconnect: 'Reconectar'
   }
 } as const
 
@@ -92,6 +107,8 @@ const HOSTS = [
     running: 0,
     cap: 2,
     status: 'unreachable',
+    // ORCA-1148 (P7): when it last answered, as the lead's reader publishes it.
+    lastSeenAt: Date.now() - 4 * 60_000,
     launch: { kind: 'unanswered' }
   }
 ]
@@ -215,6 +232,13 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       await expect(row('veteran').locator('[data-team-machine-gauge="disk"]')).toContainText('—')
       await expect(row('veteran')).not.toContainText('0%')
       await expect(row('veteran')).toContainText(words.unknown)
+      // V30's offline footer: the last signal Orca saw, and Reconnect.
+      await expect(row('nas-02').locator('[data-team-machine-last-signal]')).toHaveText(
+        words.lastSignal
+      )
+      await expect(row('nas-02').locator('[data-team-machine-reconnect]')).toHaveText(
+        words.reconnect
+      )
 
       // The strip: 3 of 6 ready (atelier unregistered, veteran unknown, nas-02 offline), 5 of 17 agents.
       const figure = (name: string) =>
@@ -243,7 +267,9 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
           expect.soft(cutNames, `host names cut: ${label}`).toEqual([])
           // Why: the status and the launch note say what to do; an ellipsis hid them at 320 and 390.
           const cutSentences = await panel
-            .locator('[data-team-machine-status], [data-team-machine-launch]')
+            .locator(
+              '[data-team-machine-status], [data-team-machine-launch], [data-team-machine-offline]'
+            )
             .evaluateAll((lines) =>
               lines
                 .filter((line) =>
@@ -288,6 +314,21 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
 
     // The user's open or closed choice outlives a tab switch while the panel stays open.
     await orcaPage.setViewportSize({ width: 1440, height: CAPTURE_HEIGHT })
+    if (CAPTURE_EVIDENCE) {
+      // Why by panel width: a desktop window stays wide; the person resizes the panel (min, default, max).
+      for (const [name, width] of PANEL_WIDTHS) {
+        await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
+        for (const theme of THEMES) {
+          await setTheme(orcaPage, theme)
+          await settleLayout(orcaPage)
+          await panel.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath(`machines-${name}-${theme}.png`)
+          })
+        }
+      }
+      await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(350))
+    }
     await row('studio').getByRole('button').first().click()
     await row('buildbox').getByRole('button').first().click()
     await panel.getByRole('tab', { name: COPY.es.team }).click()

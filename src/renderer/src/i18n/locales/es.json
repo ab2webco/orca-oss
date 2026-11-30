@@ -16478,6 +16478,9 @@
     "machines": {
       "all": "Todas",
       "offline": "Sin conexión",
+      "lastSignalMinutes": "Última señal hace {{count}} min",
+      "lastSignalHours": "Última señal hace {{count}} h",
+      "reconnect": "Reconectar",
       "lowMemory": "Poca memoria",
       "free": "Libre",
       "running": "{{count}} agentes",
