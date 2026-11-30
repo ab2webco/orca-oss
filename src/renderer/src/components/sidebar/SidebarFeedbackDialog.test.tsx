@@ -137,4 +137,11 @@ describe('SidebarFeedbackDialog', () => {
 
     expect(mocks.openUrl).toHaveBeenCalledWith('https://github.com/ab2webco/orca-oss/issues/')
   })
+
+  it('offers no community channel the project does not own', () => {
+    render(<SidebarFeedbackDialog open onOpenChange={vi.fn()} />)
+
+    expect(screen.queryByRole('button', { name: /Discord/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Follow on X/ })).toBeNull()
+  })
 })
