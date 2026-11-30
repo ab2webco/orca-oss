@@ -6,6 +6,7 @@ import { TeamSceneBuilding, teamSceneHasFloors } from './TeamSceneBuilding'
 import { TeamSceneCanvas } from './TeamSceneCanvas'
 import { TeamSceneDiorama } from './TeamSceneDiorama'
 import { TeamSceneOffice3d } from './TeamSceneOffice3d'
+import { useScene3dStewardNote } from './Scene3dStewardLine'
 import { useTeamSceneDioramaLook } from './use-team-scene-style'
 import { teamSceneLeadLineOf } from './team-scene-copy'
 import { TEAM_SCENE_ART_HEIGHT } from './team-scene-image-painter'
@@ -46,6 +47,7 @@ export function TeamPanelScene({
     [model, unconfirmed]
   )
   const members = useMemo(() => teamSceneWhoOf(model.members), [model.members])
+  useScene3dStewardNote(input)
   // Why agent status: game.state names the lead's question tool, never its question.
   const question = useAppStore((s) => teamLeadQuestionOf(model, s)?.text ?? null)
   const lead = question

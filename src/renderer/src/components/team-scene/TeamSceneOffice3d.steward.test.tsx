@@ -3,6 +3,7 @@
 import { act, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
+import { useScene3dStewardNote } from './Scene3dStewardLine'
 import { TeamSceneOffice3d } from './TeamSceneOffice3d'
 
 vi.mock('../../../../shared/team-scene/team-scene-floors', () => ({
@@ -58,9 +59,18 @@ const model = (moved: boolean) =>
 
 afterEach(() => vi.unstubAllGlobals())
 
-// Why remounted: on m1 the 3D canvas was made anew as the move arrived, and its first read took the
-// moved team as the opening one, so the steward never came (ORCA-1386).
-it('the steward visits a member moved while the 3D Office remounted', () => {
+// Why first mounted after the move: on m1 the panel showed the move, then opened the 3D Office,
+// whose first read took the moved team as the opening one, so the steward never came (ORCA-1386).
+const before = model(false)
+const after = model(true)
+function Panel({ team, office }: { team: TeamPanelGameModel; office: boolean }) {
+  useScene3dStewardNote(
+    (team as unknown as { input: Parameters<typeof useScene3dStewardNote>[0] }).input
+  )
+  return office ? <TeamSceneOffice3d model={team} onNoWebgl={() => {}} /> : null
+}
+
+it('the steward visits a member moved just before the 3D Office first opens', () => {
   let now = 1000
   const frames: FrameRequestCallback[] = []
   vi.stubGlobal('performance', { now: () => now })
@@ -86,9 +96,8 @@ it('the steward visits a member moved while the 3D Office remounted', () => {
   size('clientWidth', 220)
   size('offsetWidth', 170)
   size('offsetHeight', 58)
-  const office = (moved: boolean) => <TeamSceneOffice3d model={model(moved)} onNoWebgl={() => {}} />
-  render(office(false)).unmount()
-  const { container } = render(office(true))
+  const { container, rerender } = render(<Panel team={before} office={false} />)
+  rerender(<Panel team={after} office />)
   const shown: string[] = []
   for (let i = 0; i < 200; i++) {
     now += 40

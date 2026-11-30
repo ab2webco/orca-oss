@@ -23,7 +23,13 @@ import { translate } from '@/i18n/i18n'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { OFFICE3D_HEIGHT_KEY, office3dDefaultHeight } from './team-office3d-height'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
-import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import {
+  Scene3dStewardLine,
+  scene3dLineNext,
+  scene3dStewardKept,
+  type Scene3dLine
+} from './Scene3dStewardLine'
+import { scene3dStewardRead } from '../../../../shared/team-scene/team-scene3d-steward'
 import { scene3dStewardProbe } from './scene3d-steward-probe'
 
 const FRAME_MS = 1000 / 30
@@ -81,8 +87,7 @@ export function TeamSceneOffice3d({
   const height = teamBuildingHeightOf(wanted, bounds)
   // Why a ref: each read rebuilds the stage, and a trip under way must carry on, not restart.
   const traffic = useRef(office3dTraffic())
-  const steward = useScene3dSteward('office')
-  const { read: readSteward, show: showSteward, visits: stewardVisits } = steward
+  const [stewardLine, setStewardLine] = useState<Scene3dLine | null>(null)
 
   useEffect(() => {
     const el = wrap.current
@@ -115,7 +120,7 @@ export function TeamSceneOffice3d({
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     office3dTrafficRead(traffic.current, layout, input, performance.now() / 1000, look.pace)
-    readSteward(input, performance.now() / 1000)
+    scene3dStewardRead(scene3dStewardKept, input, performance.now() / 1000)
     const stage = office3dStage(renderer, {
       width,
       height,
@@ -126,7 +131,7 @@ export function TeamSceneOffice3d({
       pace: look.pace,
       view: camera.view.current,
       traffic: traffic.current,
-      steward: stewardVisits,
+      steward: scene3dStewardKept,
       words: {
         thisMachine: localHostDisplayLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline'),
@@ -137,7 +142,7 @@ export function TeamSceneOffice3d({
     let raf = 0,
       last = 0,
       visible = true
-    const probe = scene3dStewardProbe(el, stewardVisits)
+    const probe = scene3dStewardProbe(el, scene3dStewardKept)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
       probe.call()
@@ -146,7 +151,7 @@ export function TeamSceneOffice3d({
       }
       last = now
       stage.draw(now / 1000)
-      showSteward(stage.steward(), stage.height)
+      setStewardLine((old) => scene3dLineNext(old, stage.steward(), stage.height))
       probe.drawn(stage.steward(), now / 1000)
     }
     const watch = new IntersectionObserver(([entry]) => {
@@ -155,7 +160,7 @@ export function TeamSceneOffice3d({
     })
     watch.observe(el)
     stage.draw(reduced ? 1.3 : performance.now() / 1000)
-    showSteward(stage.steward(), stage.height)
+    setStewardLine((old) => scene3dLineNext(old, stage.steward(), stage.height))
     // Under reduced motion nothing animates, so a camera move paints its own still frame.
     redraw.current = reduced
       ? () => {
@@ -197,19 +202,7 @@ export function TeamSceneOffice3d({
       watch.disconnect()
       stage.dispose()
     }
-  }, [
-    layout,
-    input,
-    status,
-    width,
-    height,
-    onNoWebgl,
-    look,
-    camera.view,
-    readSteward,
-    showSteward,
-    stewardVisits
-  ])
+  }, [layout, input, status, width, height, onNoWebgl, look, camera.view])
 
   return (
     <div ref={wrap} className="relative w-full" data-team-scene-office3d="">
@@ -220,7 +213,7 @@ export function TeamSceneOffice3d({
         className="block w-full"
         data-office3d-camera={camera.mode}
       />
-      <Scene3dStewardLine line={steward.line} width={width} />
+      <Scene3dStewardLine line={stewardLine} width={width} />
       <DioramaCameraButtons mode={camera.mode} setMode={camera.setMode} />
       <TeamBuildingResizeHandle
         height={height}
