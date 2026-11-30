@@ -892,6 +892,21 @@
         "public": "Dirección pública",
         "custom": "Nombre de host personalizado"
       },
+      "accountSwitch": {
+        "usage": {
+          "examples": {
+            "listAccounts": "Ver las cuentas",
+            "listAccountsSummary": "Lista las cuentas de Claude administradas con su cuota en caché antes de elegir una.",
+            "listAccountsPrompt": "Ejecuta {{value0}} sin cuenta para listar mis cuentas de Claude y su cuota restante.",
+            "switchNow": "Cambiar esta terminal",
+            "switchNowSummary": "Cambia la cuenta en el sitio; la misma conversación se reanuda en la nueva.",
+            "switchNowPrompt": "Usa {{value0}} para cambiar esta terminal a mi otra cuenta de Claude y sigue.",
+            "outOfQuota": "Salir de una cuenta agotada",
+            "outOfQuotaSummary": "Pasa el resto del trabajo a una cuenta que aún tenga cuota.",
+            "outOfQuotaPrompt": "Esta sesión se quedó sin cuota: usa {{value0}} para moverla a la cuenta con más cuota restante y luego continúa."
+          }
+        }
+      },
       "ephemeralVmWorktreeCreation": {
         "sparseCheckoutUnsupported": "Las recetas con raíz aprovisionada no admiten sparse checkout."
       },
@@ -10998,6 +11013,27 @@
           "dailyWarning": "Las compilaciones diarias son solo para macOS y salen directamente de main sin pasar por ningún test. Ten a mano una compilación estable.",
           "adhocWarning": "Las compilaciones adhoc son solo para macOS y provienen de una rama que aún no se ha integrado. Quien la generó puede abandonarla: ten a mano una compilación estable."
         },
+        "AccountSwitchAgentSkillPane": {
+          "title": "Cambio de cuenta",
+          "description": "Permite que los agentes cambien esta terminal a otra cuenta de Claude sin perder la conversación.",
+          "skillTitle": "Habilidad de cambio de cuenta",
+          "skillDescription": "Permite que los agentes listen tus cuentas de Claude y cambien la que usa su terminal, reanudando la misma sesión.",
+          "terminalTitle": "Configuración de la habilidad de cambio de cuenta",
+          "terminalAriaLabel": "Terminal de instalación de la habilidad de cambio de cuenta",
+          "howToUse": "Cómo usarla",
+          "howToUseDescription": "Pide al agente de una terminal que liste tus cuentas o que pase esa terminal a otra.",
+          "runtimeHint": "El cambio ocurre en la terminal que lo pidió: la cuenta se cambia en el sitio, se reanuda la misma sesión y no se crea ni se pierde ninguna pestaña o panel. Las terminales WSL y SSH aún no son compatibles."
+        },
+        "accountSwitch": {
+          "agent": {
+            "skill": {
+              "search": {
+                "title": "Cambio de cuenta",
+                "description": "Permite que los agentes cambien esta terminal a otra cuenta de Claude sin perder la conversación."
+              }
+            }
+          }
+        },
         "TerminalAdvancedTypographyControls": {
           "f5fa1a08f1": "Grosor de fuente en negrita",
           "0e0d1ee15a": "Se ajusta de forma independiente al Grosor de fuente. Algunas fuentes asignan varios valores a un mismo trazo, así que bajá el Grosor de fuente o elegí otra fuente si la negrita no parece cambiar."
@@ -16435,6 +16471,29 @@
       "description": "Orca Lab guarda un registro para reanudar cuando no puede confirmar que el agente de una sesión cerrada terminó su turno. Revisa y libera los que no necesites.",
       "manage": "Administrar",
       "manageWithCount": "Administrar ({{value0}})"
+    },
+    "title": "Sesiones de agentes preservadas",
+    "description": "Orca Lab guarda un puntero para reanudar una sesión que aún no puede confirmar como terminada. Libera los que no necesites: esto nunca borra la transcripción.",
+    "empty": "No hay registros de reanudación preservados por ahora.",
+    "workspaceUnavailable": "(espacio de trabajo no abierto)",
+    "captured": "Capturado {{value0}}",
+    "release": "Liberar",
+    "releaseAll": "Liberar todos",
+    "releaseAllInProject": "Liberar todos ({{value0}})",
+    "currentlyWorking": "Trabajando",
+    "currentlyWorkingTooltip": "Este agente está trabajando ahora: su registro de reanudación no se puede liberar hasta que se detenga.",
+    "reason": {
+      "finished": "Informó que terminó (sin confirmar)",
+      "interrupted": "Cerrada a mitad de turno",
+      "unknown": "Seguía trabajando al capturarse"
+    },
+    "confirmRelease": {
+      "title": "¿Liberar este registro de reanudación?",
+      "description": "Orca Lab dejará de ofrecer reanudar esta sesión de {{value0}}. La transcripción en disco no se ve afectada."
+    },
+    "confirmReleaseAll": {
+      "title": "¿Liberar {{value0}} registros de reanudación?",
+      "description": "Orca Lab dejará de ofrecer reanudar estas sesiones en {{value0}}. Las transcripciones en disco no se ven afectadas."
     }
   },
   "auto.components.settings.HostAccountLoginDialog.title": "Iniciar sesión en {{server}}",

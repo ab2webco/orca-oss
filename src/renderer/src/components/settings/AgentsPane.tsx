@@ -578,8 +578,14 @@ function AgentRow({
               : 'grid-cols-[max-content_1.75rem_1.75rem]'
           )}
         >
+          {/* Why the cap off its own line: the toggle's options wrap in place, never an icon alone. */}
           <div
-            className={cn('flex', isDetected && isEnabled && '@max-[42rem]/agent-row:basis-full')}
+            className={cn(
+              'flex',
+              isDetected && isEnabled
+                ? '@max-[42rem]/agent-row:basis-full'
+                : '@max-[42rem]/agent-row:min-w-0 @max-[42rem]/agent-row:max-w-[calc(100%-4.25rem)]'
+            )}
           >
             <AgentAvailabilityControl
               label={label}
@@ -591,7 +597,13 @@ function AgentRow({
           {/* Why right after the toggle, in the DOM too: tab order is the drawn order. Uninstalled rows
               have no cell, so their command keeps the room. */}
           {isDetected && (
-            <div className={cn('grid', !isEnabled && '@max-[42rem]/agent-row:hidden')}>
+            // Why the cap: es's long Set default label otherwise pushes the chevron onto a line alone.
+            <div
+              className={cn(
+                'grid @max-[42rem]/agent-row:min-w-0 @max-[42rem]/agent-row:max-w-[calc(100%-4.25rem)]',
+                !isEnabled && '@max-[42rem]/agent-row:hidden'
+              )}
+            >
               {/* Why the sizers: the column takes the wider label so Installed rows align. */}
               <span
                 aria-hidden
@@ -621,10 +633,10 @@ function AgentRow({
                           'Set as default'
                         )
                   }
-                  className="col-start-1 row-start-1 h-7 w-full justify-center gap-1 text-xs"
+                  className="col-start-1 row-start-1 h-7 w-full min-w-0 justify-center gap-1 text-xs"
                 >
-                  {isDefault && <Check className="size-3" />}
-                  {isDefault ? defaultLabel : setDefaultLabel}
+                  {isDefault && <Check className="size-3 shrink-0" />}
+                  <span className="truncate">{isDefault ? defaultLabel : setDefaultLabel}</span>
                 </Button>
               )}
             </div>

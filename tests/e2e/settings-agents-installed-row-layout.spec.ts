@@ -8,6 +8,8 @@ import { THEMES, WIDTHS, setTheme, setWindowWidth } from './helpers/settings-win
 const DETECTED: TuiAgent[] = ['claude', 'codex', 'gemini']
 // Why 640 and 700: from sm up to 768 the settings sidebar leaves a row at its narrowest.
 const SWEEP_WIDTHS = [...new Set([...WIDTHS, 700, 640])].sort((a, b) => b - a)
+// Why these: from just over es's toggle and both icons down to the narrowest a row gets.
+const ROW_WIDTHS = [260, 240, 230, 220, 200]
 
 type RowReport = { agent: string; problems: string[] }
 
@@ -22,8 +24,8 @@ async function openAgentsPane(page: Page): Promise<void> {
 }
 
 /** Each Installed row's name, badge and controls: any two that overlap, or a label cut by its box. */
-async function measureInstalledRows(page: Page, language: string): Promise<RowReport[]> {
-  return page.evaluate((language) => {
+async function measureInstalledRows(page: Page): Promise<RowReport[]> {
+  return page.evaluate(() => {
     const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-agent-row]'))
     return rows.map((row) => {
       const parts: [string, Element | null][] = [
@@ -64,14 +66,9 @@ async function measureInstalledRows(page: Page, language: string): Promise<RowRe
           problems.push(`${drawn[i].name} is drawn before ${drawn[i - 1].name}`)
         }
       }
-      // Why every width: wherever the controls wrap, an icon alone on a line reads as orphaned.
-      // Why not es 640: known orphan (the es toggle leaves no room for both icons), ticketed apart.
-      const knownEs640 = language === 'es' && window.innerWidth === 640
+      // Why every width and language: wherever the controls wrap, a lone icon reads as orphaned.
       const texts = boxes.filter(({ name }) => name === 'availability' || name === 'default')
       for (const icon of boxes.filter(({ name }) => name === 'docs' || name === 'command')) {
-        if (knownEs640) {
-          break
-        }
         const middle = (icon.rect.top + icon.rect.bottom) / 2
         if (!texts.some(({ rect }) => middle > rect.top && middle < rect.bottom)) {
           problems.push(`${icon.name} sits on a line of its own`)
@@ -89,7 +86,7 @@ async function measureInstalledRows(page: Page, language: string): Promise<RowRe
       }
       return { agent: row.dataset.agentRow ?? '', problems }
     })
-  }, language)
+  })
 }
 
 // ORCA-1328 (L4): a disabled agent's badge and the enabled one's Set default must not collide,
@@ -120,13 +117,37 @@ test('Settings → Agents: Installed rows keep name, availability and Set defaul
           animations: 'disabled',
           path: testInfo.outputPath(`installed-${language}-${width}-${theme}.png`)
         })
-        for (const row of await measureInstalledRows(orcaPage, language)) {
+        for (const row of await measureInstalledRows(orcaPage)) {
           for (const problem of row.problems) {
             failures.push(`${language} ${width} ${row.agent}: ${problem}`)
           }
         }
       }
     }
+    // Why rows narrowed by hand: a font a few px wider (Linux CI) wraps where macOS still fits.
+    await setWindowWidth(electronApp, orcaPage, 640)
+    for (const rowWidth of ROW_WIDTHS) {
+      await orcaPage.evaluate((px) => {
+        for (const row of document.querySelectorAll<HTMLElement>('[data-agent-row]')) {
+          row.style.width = px ? `${px}px` : ''
+        }
+      }, rowWidth)
+      await firstRow.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+      await orcaPage.screenshot({
+        animations: 'disabled',
+        path: testInfo.outputPath(`installed-${language}-row${rowWidth}.png`)
+      })
+      for (const row of await measureInstalledRows(orcaPage)) {
+        for (const problem of row.problems) {
+          failures.push(`${language} row ${rowWidth}px ${row.agent}: ${problem}`)
+        }
+      }
+    }
+    await orcaPage.evaluate(() => {
+      for (const row of document.querySelectorAll<HTMLElement>('[data-agent-row]')) {
+        row.style.width = ''
+      }
+    })
   }
   expect([...new Set(failures)]).toEqual([])
 })
