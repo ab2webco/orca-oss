@@ -20,3 +20,33 @@ describe('revealNewTerminalOwnerRow', () => {
     expect(revealWorktreeInSidebar).not.toHaveBeenCalled()
   })
 })
+
+describe('revealNewTerminalOwnerRow with a pending reveal', () => {
+  it('keeps a pending reveal of the same row, which an activation already asked for', () => {
+    const revealWorktreeInSidebar = vi.fn()
+
+    revealNewTerminalOwnerRow(
+      {
+        revealWorktreeInSidebar,
+        pendingRevealWorktree: { worktreeId: 'wt-1', behavior: 'smooth', highlight: true }
+      },
+      'wt-1'
+    )
+
+    expect(revealWorktreeInSidebar).not.toHaveBeenCalled()
+  })
+
+  it('still reveals when the pending reveal is for another row', () => {
+    const revealWorktreeInSidebar = vi.fn()
+
+    revealNewTerminalOwnerRow(
+      {
+        revealWorktreeInSidebar,
+        pendingRevealWorktree: { worktreeId: 'wt-2', behavior: 'smooth' }
+      },
+      'wt-1'
+    )
+
+    expect(revealWorktreeInSidebar).toHaveBeenCalledWith('wt-1', { passive: true })
+  })
+})

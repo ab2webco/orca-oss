@@ -5,6 +5,7 @@ import {
   isWebRuntimeSessionActive
 } from '@/runtime/web-runtime-session'
 import { resolveTerminalWorktreeRoute } from '@/lib/terminal-worktree-route'
+import { revealNewTerminalOwnerRow } from '@/lib/new-terminal-owner-reveal'
 
 export function createNewTerminalTab(
   activeWorktreeId: string | null,
@@ -31,6 +32,7 @@ export function createNewTerminalTab(
       ...(options?.startupCwd ? { cwd: options.startupCwd } : {}),
       activate: true
     })
+    revealNewTerminalOwnerRow(state, activeWorktreeId)
     return
   }
   const newTab = state.createTab(
@@ -39,6 +41,7 @@ export function createNewTerminalTab(
     shellOverride,
     options?.startupCwd ? { startupCwd: options.startupCwd } : undefined
   )
+  revealNewTerminalOwnerRow(state, activeWorktreeId)
   state.setActiveTabType('terminal')
   // Why: persist the tab bar order with the new terminal at the end of the
   // current visual order. Without this, reconcileTabOrder falls back to

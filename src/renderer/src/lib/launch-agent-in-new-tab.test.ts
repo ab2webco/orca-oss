@@ -85,7 +85,8 @@ const store = {
   setAgentStatus: mockSetAgentStatus,
   seedNativeChatLaunchPrompt: mockSeedNativeChatLaunchPrompt,
   seedNativeChatLaunchDraft: mockSeedNativeChatLaunchDraft,
-  markNativeChatLaunchPromptFailed: mockMarkNativeChatLaunchPromptFailed
+  markNativeChatLaunchPromptFailed: mockMarkNativeChatLaunchPromptFailed,
+  revealWorktreeInSidebar: vi.fn()
 }
 
 vi.mock('@/store', () => ({
