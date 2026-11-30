@@ -1,5 +1,5 @@
 ---
-sourceHash: 99f32b80856dffb6
+sourceHash: cd48608b52620aa3
 ---
 # Escribir un plugin de Orca
 
@@ -592,8 +592,9 @@ Léelo como una lista de ausencias:
   del usuario, ni `~/.ssh`. Solo tu árbol de instalación y el directorio de entrada del host.
 - **Sin procesos hijos** sin `process:spawn`.
 - **Sin el `process.env` de la shell del usuario.** El worker recibe una allowlist de 19
-  variables, más `ELECTRON_RUN_AS_NODE=1`
-  ([`plugin-worker-env.ts:8-56`](../../../src/main/plugins/plugin-worker-env.ts)):
+  variables, más `ELECTRON_RUN_AS_NODE=1` y el `ORCA_CLI_PATH` que fija Orca
+  (ver [Ejecutar la CLI de Orca desde un worker](#ejecutar-la-cli-de-orca-desde-un-worker))
+  ([`plugin-worker-env.ts:8-62`](../../../src/main/plugins/plugin-worker-env.ts)):
   `PATH`, `HOME`, `USERPROFILE`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TZ`, `TMPDIR`,
   `TEMP`, `TMP`, `ORCA_USER_DATA_PATH`, `XDG_CONFIG_HOME`, `SYSTEMROOT` (que se pasa
   como `SystemRoot`), `SYSTEMDRIVE`, `WINDIR`, `COMSPEC`, `PATHEXT`,
@@ -614,6 +615,35 @@ Léelo como una lista de ausencias:
 
 Si _sí_ se concede `process:spawn`, ten en cuenta que la línea de consentimiento lo dice claramente:
 los programas que inicia el plugin **no** están restringidos por nada de lo anterior.
+
+### Ejecutar la CLI de Orca desde un worker
+
+Nunca lances un `orca` a secas. En Linux ese nombre pertenece al lector de pantalla de GNOME
+(`/usr/bin/orca`), que rechaza los argumentos de Orca y sigue en ejecución, así que la llamada
+se cuelga hasta tu timeout. La CLI de Orca se instala allí como `orca-ide`.
+
+Orca fija **`ORCA_CLI_PATH`** en el entorno de cada worker con la ruta absoluta del launcher de
+esta app, comprobada en disco antes de que arranque cada worker
+([`orca-cli-absolute-path.ts`](../../../src/main/cli/orca-cli-absolute-path.ts)):
+el `bin/orca` (macOS), `bin/orca-ide` (Linux) o `bin/orca.exe` (Windows) incluido en una build
+empaquetada, y `<userData>/cli/bin/orca-dev` (`orca-dev.cmd` en Windows) en una build de
+desarrollo. Nunca se lee de la shell del usuario.
+
+```js
+import { spawn } from 'node:child_process'
+
+const cli = process.env.ORCA_CLI_PATH
+if (!cli) throw new Error('Orca CLI not found; reinstall or update Orca')
+spawn(cli, ['worktree', 'list', '--json'], {
+  // Node refuses to spawn a .cmd without a shell; a dev build on Windows uses one.
+  shell: process.platform === 'win32' && cli.endsWith('.cmd')
+})
+```
+
+Si falta la variable, informa de que la CLI no está disponible en lugar de recurrir a `orca`.
+El worker siempre corre en la máquina donde corre Orca, también con workspaces SSH y de
+carpeta, así que este launcher local es el correcto: la CLI llega a los hosts remotos a través
+de la app en ejecución.
 
 ### Timeouts y supervisión
 
