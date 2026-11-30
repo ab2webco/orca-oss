@@ -3,6 +3,7 @@
 // a narrow interrupt fallback synthesizes a final `done` when an agent misses its cancellation hook.
 
 import type { AgentProviderSessionMetadata } from './agent-session-resume'
+import type { AgentStateHistoryEntry, AgentToolStep } from './agent-state-history'
 import type { AgentStatusOrchestrationLiveness } from './agent-status-orchestration-liveness'
 import {
   normalizeInteractivePromptField,
@@ -43,23 +44,8 @@ export type WellKnownAgentType =
   | 'unknown'
 export type AgentType = WellKnownAgentType | (string & {})
 
-/** A snapshot of a previous agent state, used to render activity blocks.
- *  Why: intentionally narrower than AgentStatusEntry — tool/assistant context is
- *  per-turn, not meaningful on a historical snapshot, and would bloat memory.
- *  Coalesced-turn output lives in AgentStatusEntry.lastCompletedAssistantMessage,
- *  one copy per pane, so it can't multiply by AGENT_STATE_HISTORY_MAX. */
-export type AgentStateHistoryEntry = {
-  state: AgentStatusState
-  prompt: string
-  /** When this state was first reported. */
-  startedAt: number
-  /** True when this `done` was a cancellation (agent hook like Claude `is_interrupt`,
-   *  or Orca's guarded fallback). Always falsy for non-`done` states so retention logic can preserve it. */
-  interrupted?: boolean
-}
-
-/** Maximum number of history entries kept per agent to bound memory. */
-export const AGENT_STATE_HISTORY_MAX = 20
+export type { AgentStateHistoryEntry, AgentToolStep }
+export { AGENT_STATE_HISTORY_MAX } from './agent-state-history'
 
 export type AgentStatusOrchestrationContext = AgentStatusOrchestrationLiveness & {
   taskId: string
@@ -118,6 +104,8 @@ export type AgentStatusEntry = Pick<AgentStatusPayload, 'effort'> & {
   terminalTitle?: string
   /** Rolling log of previous states, capped at AGENT_STATE_HISTORY_MAX. */
   stateHistory: AgentStateHistoryEntry[]
+  /** Finished tools, newest last; the renderer keeps them, so a pane seen mid-session starts empty. */
+  toolSteps?: AgentToolStep[]
   /** Name of the tool the agent is currently using (e.g. "Edit", "Bash"). */
   toolName?: string
   /** Short preview of the tool input (e.g. file path, command). */
