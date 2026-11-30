@@ -561,6 +561,7 @@ import {
   type AgentPromptSubmitProbe
 } from './agent-prompt-submit-probe'
 import { TerminalUnsubmittedInputTracker } from './terminal-unsubmitted-input-tracker'
+import { TerminalPersonDraftTracker } from './terminal-person-draft-tracker'
 import { detectInstalledAgentsWithShellPathHydration, detectRemoteAgents } from '../ipc/preflight'
 import {
   markCodexProjectTrusted,
@@ -3597,6 +3598,7 @@ export class OrcaRuntimeService {
   // Why a sibling of composerReadiness and not part of it: readiness answers
   // "may I write yet", this answers "did what I wrote ever land" (ORCA-457).
   private unsubmittedInput = new TerminalUnsubmittedInputTracker()
+  private personDrafts = new TerminalPersonDraftTracker()
   private setupCompletionTokenByPtyId = new Map<string, string>()
   // Why: mobile clients need to know when the desktop restores a terminal
   // from mobile-fit so they can update their UI. These listeners are
@@ -12802,6 +12804,7 @@ export class OrcaRuntimeService {
           }
         }
       })
+      this.notePersonTerminalInput(ptyId, data)
       return true
     } catch {
       return false
@@ -15778,6 +15781,7 @@ export class OrcaRuntimeService {
     this.recentPtyOutputById.delete(ptyId)
     this.composerReadiness.forget(ptyId)
     this.unsubmittedInput.forget(ptyId)
+    this.personDrafts.forget(ptyId)
     this.setupCompletionTokenByPtyId.delete(ptyId)
     this.clearWaitBlockedCheckState(ptyId)
     this.recentPtyPathCandidatesById.delete(ptyId)
@@ -36535,6 +36539,7 @@ export class OrcaRuntimeService {
     this.recentPtyOutputById.delete(ptyId)
     this.composerReadiness.forget(ptyId)
     this.unsubmittedInput.forget(ptyId)
+    this.personDrafts.forget(ptyId)
     this.setupCompletionTokenByPtyId.delete(ptyId)
     this.clearWaitBlockedCheckState(ptyId)
     this.recentPtyPathCandidatesById.delete(ptyId)
@@ -39480,6 +39485,24 @@ export class OrcaRuntimeService {
     }
   }
 
+  /** Keystrokes a person sent to a PTY from any surface: desktop, SSH, paired client or phone. */
+  notePersonTerminalInput(ptyId: string, data: string): void {
+    if (!this.personDrafts.observe(ptyId, data)) {
+      return
+    }
+    // Why the repoint delay: an Enter starts a turn, and the pointer must wait for its idle.
+    for (const leaf of this.getLeavesForPty(ptyId)) {
+      const handle = this.handleByLeafKey.get(this.getLeafKey(leaf.tabId, leaf.leafId))
+      if (handle) {
+        this.mailPointerRepointScheduler.schedule(handle)
+      }
+      const run = this._orchestrationDb?.getCurrentRunForPane?.(`${leaf.tabId}:${leaf.leafId}`)
+      if (run) {
+        this.mailPointerRepointScheduler.schedule(`run:${run.id}`)
+      }
+    }
+  }
+
   // Why: a dead session's Enter or watermark must not affect a same-id cold restore.
   private retirePendingMessageDeliveryForPty(ptyId: string): void {
     const flight = this.messageDeliveryFlightsByPtyId.get(ptyId)
@@ -39626,6 +39649,10 @@ export class OrcaRuntimeService {
     if (!leaf.writable || !leaf.ptyId) {
       return
     }
+    // Why (ORCA-1162): the pointer plus Enter would submit a person's half-typed text; clearing it repoints.
+    if (this.personDrafts.hasDraft(leaf.ptyId)) {
+      return
+    }
     const newestSequence = unread.at(-1)?.sequence
     if (newestSequence === undefined) {
       return
@@ -39698,6 +39725,7 @@ export class OrcaRuntimeService {
       if (!wrote) {
         return
       }
+      const personEditSeqAtWrite = this.personDrafts.editSeq(deliveryPtyId)
       this.lastPointedMessageSequenceByHandle.set(
         mailboxHandle,
         Math.max(watermark, newestSequence)
@@ -39726,6 +39754,10 @@ export class OrcaRuntimeService {
           }
           const currentLeaf = this.leaves.get(this.getLeafKey(leaf.tabId, leaf.leafId))
           if (!currentLeaf || currentLeaf.ptyId !== deliveryPtyId || !currentLeaf.writable) {
+            return
+          }
+          // Why: a person who started typing after the pointer would have their text submitted with it.
+          if (this.personDrafts.editSeq(deliveryPtyId) !== personEditSeqAtWrite) {
             return
           }
           this.ptyController?.write(deliveryPtyId, '\r')
