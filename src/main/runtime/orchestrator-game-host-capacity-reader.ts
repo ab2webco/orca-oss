@@ -57,7 +57,11 @@ export class GameHostCapacityReader {
 
   private async reread(key: string, read: () => Promise<unknown>): Promise<void> {
     const machine = await read().then(gameHostMachineOf, () => null)
-    const reading: GameHostReading = machine ? { kind: 'ok', machine } : { kind: 'unreachable' }
+    const held = this.cache.get(key)
+    const lastSeenAt = held?.reading.kind === 'ok' ? held.at : held?.reading.lastSeenAt
+    const reading: GameHostReading = machine
+      ? { kind: 'ok', machine }
+      : { kind: 'unreachable', ...(lastSeenAt === undefined ? {} : { lastSeenAt }) }
     this.cache.set(key, { at: this.now(), reading })
   }
 

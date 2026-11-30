@@ -397,6 +397,16 @@ describe('teamMachinesSectionOf', () => {
     })
   })
 
+  it('carries when an unreachable host last answered, and drops a value that is not a time', () => {
+    const rows = machines([
+      { host: 'm1', running: 0, status: 'unreachable', lastSeenAt: 1_000 },
+      { host: 'm2', running: 0, status: 'unreachable', lastSeenAt: 'soon' as unknown as number }
+    ])
+
+    expect(rows[0].reading).toEqual({ kind: 'unreachable', lastSeenAt: 1_000 })
+    expect(rows[1].reading).toEqual({ kind: 'unreachable', lastSeenAt: null })
+  })
+
   it('takes the environment id from a member on that host', () => {
     const host: TeamHost = { kind: 'remote', name: 'm1', environmentId: 'env-1', reachable: true }
     const rows = machines([ok({ host: 'm1' })], [member('https://example.test/1', 'pane', host)])

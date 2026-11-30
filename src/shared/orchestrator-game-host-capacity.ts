@@ -17,7 +17,10 @@ export type GameHostMachine = {
   workspaceDiskFree?: number
 }
 
-export type GameHostReading = { kind: 'ok'; machine: GameHostMachine } | { kind: 'unreachable' }
+/** `lastSeenAt`: when the host last answered, absent when Orca never saw it answer. */
+export type GameHostReading =
+  | { kind: 'ok'; machine: GameHostMachine }
+  | { kind: 'unreachable'; lastSeenAt?: number }
 
 /**
  * One host as a lead's game state publishes it (ORCA-841); `cap` while it publishes one (ORCA-888).
@@ -30,7 +33,7 @@ export type GameHostCapacity = {
   /** Other projects' members within `running` (ORCA-1284). */
   others?: { repo: string; running: number }[]
   launch?: GameHostLaunch
-} & (({ status: 'ok' } & GameHostMachine) | { status: 'unreachable' })
+} & (({ status: 'ok' } & GameHostMachine) | { status: 'unreachable'; lastSeenAt?: number })
 
 const GB = 1024 ** 3
 // Why: one member's share in the default cap (orchestrator-game-lead.ts); under 10% free macOS compresses.
@@ -92,9 +95,11 @@ export function gameHostCapacitiesOf(
       ...(others ? { others } : {}),
       ...(launch ? { launch } : {})
     }
-    return reading?.kind === 'ok'
-      ? { ...base, status: 'ok', ...reading.machine }
-      : { ...base, status: 'unreachable' }
+    if (reading?.kind === 'ok') {
+      return { ...base, status: 'ok', ...reading.machine }
+    }
+    const lastSeenAt = reading?.lastSeenAt
+    return { ...base, status: 'unreachable', ...(lastSeenAt === undefined ? {} : { lastSeenAt }) }
   })
 }
 

@@ -17436,6 +17436,9 @@
     "machines": {
       "all": "All",
       "offline": "Offline",
+      "lastSignalMinutes": "Last signal {{count}} min ago",
+      "lastSignalHours": "Last signal {{count}} h ago",
+      "reconnect": "Reconnect",
       "lowMemory": "Low memory",
       "free": "Free",
       "running": "{{count}} agents",
