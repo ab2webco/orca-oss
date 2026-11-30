@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runSecretStoreSuiteOnSyncFallbackPlatform } from '../safe-storage-sync-fallback-test-platform'
 import type * as MiniMaxCookieStore from './minimax-cookie-store'
 
 const safeStorageMock = vi.hoisted(() => ({
@@ -46,6 +47,8 @@ const envelope = (kind: 'encrypted' | 'plaintext', value: string): string =>
 async function loadStore(): Promise<typeof MiniMaxCookieStore> {
   return await import('./minimax-cookie-store')
 }
+
+runSecretStoreSuiteOnSyncFallbackPlatform()
 
 describe('minimax-cookie-store', () => {
   beforeEach(() => {

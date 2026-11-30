@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runSecretStoreSuiteOnSyncFallbackPlatform } from '../safe-storage-sync-fallback-test-platform'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -58,6 +59,8 @@ function writePlaintextSessionFile(profileId: string, session: OrcaCloudSession)
     'utf-8'
   )
 }
+
+runSecretStoreSuiteOnSyncFallbackPlatform()
 
 describe('Orca Lab cloud session store', () => {
   beforeEach(() => {
