@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises'
 import { splitWorktreeId, splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
 import { getRepoExecutionHostId } from '../../shared/execution-host'
 import { isFolderRepo } from '../../shared/repo-kind'
@@ -182,4 +183,31 @@ export async function resolveScopedWorktreeIdRow(
   )
   const projected = projectResolvedWorktreeLineage(rows, store.getAllWorktreeLineage?.() ?? {})
   return projected.find((worktree) => worktree.id === worktreeId) ?? null
+}
+
+/**
+ * The repo of a local worktree id that the window already discovered, while that repo's last scan
+ * failed and backs off with zero rows (ORCA-1145). `null` leaves the miss as `selector_not_found`.
+ */
+export async function findStoredLocalWorktreeRepoDuringFailedScan(
+  store: Pick<Store, 'getRepos' | 'getWorktreeMeta'>,
+  worktreeId: string,
+  lastScanFailed: (repoId: string) => boolean
+): Promise<Repo | null> {
+  const parsed = splitWorktreeIdForFilesystem(worktreeId)
+  const owners = parsed ? store.getRepos().filter((repo) => repo.id === parsed.repoId) : []
+  const repo = owners.length === 1 ? owners[0] : null
+  const meta = store.getWorktreeMeta(worktreeId)
+  if (!parsed?.worktreePath || !repo || repo.connectionId || !meta || !lastScanFailed(repo.id)) {
+    return null
+  }
+  if (meta.hostId && meta.hostId !== getRepoExecutionHostId(repo)) {
+    return null
+  }
+  // Why: meta outlives a worktree deleted outside Orca, so only a directory on disk proves it is still there.
+  const isDirectory = await stat(parsed.worktreePath).then(
+    (entry) => entry.isDirectory(),
+    () => false
+  )
+  return isDirectory ? repo : null
 }

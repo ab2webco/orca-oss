@@ -1115,6 +1115,7 @@ import {
 import { readRepoWorktreeAdminFingerprint } from './repo-worktree-admin-fingerprint'
 import {
   listStoredWorktreeRowsForRepo,
+  findStoredLocalWorktreeRepoDuringFailedScan,
   resolveRepoWorktreeRows,
   resolveScopedWorktreeIdRow,
   RESOLVED_WORKTREE_REPO_TIMEOUT_MS,
@@ -35065,6 +35066,15 @@ export class OrcaRuntimeService {
         selector,
         explicitWorktreeId
       )
+    }
+    if (candidates.length === 0 && explicitWorktreeId && this.store) {
+      const repo = await findStoredLocalWorktreeRepoDuringFailedScan(
+        this.store,
+        explicitWorktreeId,
+        (repoId) => this.worktreeScanCache.get(repoId)?.result.ok === false
+      )
+      const stored = repo ? this.buildResolvedWorktreeFromId(explicitWorktreeId, repo) : null
+      candidates = stored ? [stored] : candidates
     }
 
     if (candidates.length > 1 && !selector.startsWith('id:')) {
