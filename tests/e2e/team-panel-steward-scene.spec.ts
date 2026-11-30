@@ -69,21 +69,7 @@ function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo
     await seedOfficeTeam(electronApp, { members: team(moves) })
     const scene = panel.locator(`[data-team-scene="${style}"]`).first()
     const bubble = scene.locator('[data-scene-bubble="steward"]')
-    try {
-      await expect(bubble).toBeVisible({ timeout: 20_000 })
-    } catch {
-      // Why: the m1 diagnostic for #1539; it comes out with scene3d-steward-probe.ts before queueing.
-      const state = await scene.evaluate((node) => ({
-        hidden: String(document.hidden),
-        visibility: document.visibilityState,
-        focus: String(document.hasFocus()),
-        log: document.documentElement.dataset.scene3dStewardLog ?? 'absent',
-        bubble:
-          node.querySelector<HTMLElement>('[data-scene-bubble="steward"]')?.style.visibility ??
-          'absent'
-      }))
-      throw new Error(`no steward line: ${name} ${JSON.stringify(state)}`)
-    }
+    await expect(bubble, `no steward line: ${name}`).toBeVisible({ timeout: 20_000 })
     await expect(bubble).toHaveText(
       moves % 2 === 1
         ? 'Up to Opus 5.5 · high: editing code'
