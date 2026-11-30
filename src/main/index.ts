@@ -374,6 +374,7 @@ import { PluginBundledBootstrapCoordinator } from './plugins/plugin-bundled-boot
 import { resolveBundledPluginRoot } from './plugins/plugin-bundled-bootstrap'
 import { resolvePluginHostEntryPath } from './plugins/plugin-host-entry-path'
 import { createPluginWorkerFactory, resolvePluginWorkerHome } from './plugins/plugin-worker-home'
+import { resolveOrcaCliAbsolutePath } from './cli/orca-cli-absolute-path'
 import { resolveDevSharedVaultWorkerBlockReason } from './plugins/plugin-dev-shared-vault-gate'
 import { getMainE2EConfig } from './e2e-config'
 import { startDeadClaudeHookReporter } from './claude/dead-hook-report'
@@ -3108,7 +3109,13 @@ void app.whenReady().then(async () => {
         isPackaged: app.isPackaged,
         isE2E: getMainE2EConfig().userDataDir !== null,
         userDataPath: app.getPath('userData')
-      })
+      }),
+      () =>
+        resolveOrcaCliAbsolutePath({
+          isPackaged: app.isPackaged,
+          userDataPath: app.getPath('userData'),
+          resourcesPath: process.resourcesPath
+        })
     )
   })
   const bundledPluginBootstrap = new PluginBundledBootstrapCoordinator({

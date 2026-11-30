@@ -1,21 +1,12 @@
-import { accessSync, constants, statSync } from 'node:fs'
-import { join } from 'node:path'
-import { getBundledLauncherPath } from '../cli/bundled-cli-launcher-path'
+import {
+  resolveOrcaCliAbsolutePath,
+  type OrcaCliAbsolutePathOptions
+} from '../cli/orca-cli-absolute-path'
 
-const DEV_LAUNCHER_DIR = ['cli', 'bin']
-const DEV_COMMAND_NAME = 'orca-dev'
-
-export type CodexShellLaunchPreflightCommandOptions = {
+export type CodexShellLaunchPreflightCommandOptions = OrcaCliAbsolutePathOptions & {
   hooksEnabled: boolean
-  isPackaged: boolean
   isWsl?: boolean
   managedHomePath: string | null
-  /** Where the dev launcher is written; `join(userDataPath, 'cli', 'bin')` is also what managed dev PTYs prepend to PATH. */
-  userDataPath: string
-  /** Packaged app resources root; the bundled launcher lives under it. */
-  resourcesPath?: string | null
-  /** Test seam. */
-  platform?: NodeJS.Platform
 }
 
 /** Absolute path of the Orca CLI the preflight must execute, or null to skip it.
@@ -32,30 +23,7 @@ export function resolveCodexShellLaunchPreflightCommand(
   if (!options.hooksEnabled || options.isWsl || !options.managedHomePath) {
     return null
   }
-  const platform = options.platform ?? process.platform
-  const candidate = options.isPackaged
-    ? options.resourcesPath
-      ? getBundledLauncherPath(platform, options.resourcesPath)
-      : null
-    : join(
-        options.userDataPath,
-        ...DEV_LAUNCHER_DIR,
-        platform === 'win32' ? `${DEV_COMMAND_NAME}.cmd` : DEV_COMMAND_NAME
-      )
-  return candidate && isExecutableFileOnDisk(candidate, platform) ? candidate : null
-}
-
-function isExecutableFileOnDisk(path: string, platform: NodeJS.Platform): boolean {
-  try {
-    if (!statSync(path).isFile()) {
-      return false
-    }
-    // Why: Windows has no exec bit, so a readable launcher file is the strongest signal available.
-    accessSync(path, platform === 'win32' ? constants.R_OK : constants.X_OK)
-    return true
-  } catch {
-    return false
-  }
+  return resolveOrcaCliAbsolutePath(options)
 }
 
 export function getPosixCodexShellLaunchPreflight(): string {
