@@ -1,7 +1,8 @@
-import type {
-  GameMemberSteward,
-  GameStewardCache,
-  GameStewardPick
+import {
+  gameStewardOffPlanOf,
+  type GameMemberSteward,
+  type GameStewardCache,
+  type GameStewardPick
 } from './orchestrator-game-member-steward'
 import { GAME_PLAN_EFFORTS } from './orchestrator-game-effort-plan'
 import { gameMemberLaunchOf } from './orchestrator-game-member-launch'
@@ -55,7 +56,7 @@ export type TeamSteward = {
 export const teamStewardLabelOf = (model: string): string =>
   gameMemberLaunchOf({ model, effort: null })?.model ?? model
 
-const pickText = (pick: GameStewardPick): string =>
+export const teamStewardPickText = (pick: GameStewardPick): string =>
   [teamStewardLabelOf(pick.model), pick.effort].filter(Boolean).join(' · ')
 
 // Why unknown ranks as Opus: as the plugin ranks it, so a model this build lacks never reads lowered.
@@ -91,25 +92,24 @@ export function teamStewardCreditOf(steward: GameMemberSteward, label: string): 
   }
 }
 
-/** Following while its latest pick came from the plan; a floor, the kind table or Haiku deviate. */
+/** Following while its latest pick came from the plan; off it as the lead's watch reads it. */
 export function teamStewardOf(steward: GameMemberSteward | undefined): { steward?: TeamSteward } {
   if (!steward) {
     return {}
   }
-  const latest = latestOf(steward)
-  const isPlanned = !latest || (latest.source === 'plan' && latest.isFloored !== true)
   const steps = steward.decisions
     .filter((one) => one.moment !== 'stand-down')
     .slice(-TEAM_STEWARD_STEPS_MAX)
     .map((one) => ({
       at: one.at,
       moment: one.moment,
-      from: pickText(one.from),
-      to: pickText(one.to),
+      from: teamStewardPickText(one.from),
+      to: teamStewardPickText(one.to),
       applied: one.applied,
       lift: liftOf(one.from, one.to)
     }))
-  const plan = steward.plan !== 'plan' ? 'none' : isPlanned ? 'following' : 'deviated'
+  const plan =
+    steward.plan !== 'plan' ? 'none' : gameStewardOffPlanOf(steward) ? 'deviated' : 'following'
   // Why hidden while it stands down: those decisions carry no note, so the last would read as now.
   const noted = steward.standDown
     ? undefined

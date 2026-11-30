@@ -15,6 +15,7 @@ import {
 } from './orchestrator-game-queue-departure'
 import { GAME_LEAD_REPLY_ALERT_MINUTES, leadWaitAlertsOf } from './orchestrator-game-lead-wait'
 import type { OrchestratorGameState } from './orchestrator-game-state'
+import { stewardOffPlanAlertsOf } from './orchestrator-game-steward-alerts'
 
 /** What `orca game watch --lead` prints: one line per condition the lead must act on (ORCA-1214). */
 
@@ -302,6 +303,7 @@ export function gameLeadAlertsOf(
     ...duplicateLeadAlertsOf(state),
     ...startFailedAlertsOf(state),
     ...memberAlertsOf(state, memory, now),
+    ...stewardOffPlanAlertsOf(state),
     ...undeliveredMailAlertsOf(state, now),
     ...prCapAlertsOf(state),
     ...leadWaitAlertsOf(
