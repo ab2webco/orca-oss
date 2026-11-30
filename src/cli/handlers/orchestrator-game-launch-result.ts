@@ -4,6 +4,7 @@ import {
   type GameGlobalLoginLaunch
 } from './orchestrator-game-launch-account'
 import { formatSetupQueue, type GameSetupQueue } from './orchestrator-game-setup-queue'
+import { RuntimeClientError } from '../runtime-client'
 
 export type GameLaunchResult = GameGlobalLoginLaunch & {
   ticket: string
@@ -54,3 +55,17 @@ const unnestedNoteOf = (launched: GameLaunchResult): string => {
 /** A queued member is on its way, not a failed launch. */
 export const isLaunchUnderway = (launched: GameLaunchResult): boolean =>
   launched.state === 'ready' || launched.state === 'queued'
+
+/** A member that is not under way fails the launch with the result in its data: `--json` said ok:true for it (ORCA-977). */
+export const launchNotStartedError = (launched: GameLaunchResult): RuntimeClientError =>
+  new RuntimeClientError(
+    'agent_not_started',
+    `The member did not start. ${formatGameLaunch(launched)}`,
+    launched
+  )
+
+export function assertLaunchUnderway(launched: GameLaunchResult): void {
+  if (!isLaunchUnderway(launched)) {
+    throw launchNotStartedError(launched)
+  }
+}

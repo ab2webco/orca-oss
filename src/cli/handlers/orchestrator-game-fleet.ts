@@ -13,7 +13,7 @@ import {
   type GameWaveResult
 } from './orchestrator-game-fleet-format'
 import { launchGameMember, readCallerGameState } from './orchestrator-game-launch'
-import { isLaunchUnderway } from './orchestrator-game-launch-result'
+import { isLaunchUnderway, launchNotStartedError } from './orchestrator-game-launch-result'
 import { gameLaunchChoiceOf, parseGameLaunchFlags } from './orchestrator-game-launch-options'
 import { DEFAULT_GAME_LEAD } from '../../shared/orchestrator-game-lead'
 import { memberRosterOf } from '../../shared/orchestrator-game-member-names'
@@ -140,8 +140,10 @@ export const ORCHESTRATOR_GAME_FLEET_HANDLERS: Record<string, CommandHandler> = 
             ticket
           ])
         }
-        wave.launched.push(launched)
-        if (!isLaunchUnderway(launched)) {
+        if (isLaunchUnderway(launched)) {
+          wave.launched.push(launched)
+        } else {
+          wave.failed.push({ ticket, error: launchNotStartedError(launched).message })
           process.exitCode = 1
         }
       } catch (error) {

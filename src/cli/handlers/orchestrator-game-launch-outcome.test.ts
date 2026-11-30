@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RuntimeClient } from '../runtime-client'
 import { fakeClient, launch, stateWith } from './orchestrator-game-launch-test-fixtures'
 
 const FAILED_START = {
@@ -15,6 +16,13 @@ const ON_IMAC: [string, string][] = [
   ['on', 'imac'],
   ['repo', 'name:cineco']
 ]
+
+// A start that failed is a CLI error carrying the launch (ORCA-977).
+const failedLaunch = async (client: RuntimeClient, extra: [string, string][] = []) => {
+  const failure = await launch(client, 'CIN-12', extra).catch((error: unknown) => error)
+  expect(failure).toMatchObject({ code: 'agent_not_started' })
+  return (failure as { data: { lastError: string } }).data
+}
 
 describe('orca game launch that fails to start (ORCA-1103)', () => {
   const saved = { ...process.env }
@@ -51,7 +59,7 @@ describe('orca game launch that fails to start (ORCA-1103)', () => {
       }
     })
 
-    await launch(client, 'CIN-12', ON_IMAC)
+    const launched = await failedLaunch(client, ON_IMAC)
 
     expect(calls).toContainEqual(['orchestration.workerRelease', { dispatch: 'dispatch_1' }])
     expect(events(calls)).toEqual([
@@ -61,10 +69,8 @@ describe('orca game launch that fails to start (ORCA-1103)', () => {
         text: expect.stringContaining('Claude never became ready')
       })
     ])
-    expect(JSON.parse(output.join('')).result.lastError).toContain(
-      'Removed the worktree it created on imac.'
-    )
-    expect(process.exitCode).toBe(1)
+    expect(launched.lastError).toContain('Removed the worktree it created on imac.')
+    expect(output).toEqual([])
   })
 
   it('says so when the host keeps the worktree, never that it is gone', async () => {
@@ -77,9 +83,8 @@ describe('orca game launch that fails to start (ORCA-1103)', () => {
       }
     })
 
-    await launch(client, 'CIN-12', ON_IMAC)
+    const { lastError } = await failedLaunch(client, ON_IMAC)
 
-    const lastError = JSON.parse(output.join('')).result.lastError as string
     expect(lastError).toContain('Its worktree on imac was kept: has changes')
     expect(lastError).not.toContain('Removed')
   })
@@ -97,9 +102,7 @@ describe('orca game launch that fails to start (ORCA-1103)', () => {
       }).client.call(method, params as never)
     }) as typeof client.call
 
-    await launch(client, 'CIN-12', ON_IMAC)
-
-    expect(JSON.parse(output.join('')).result.lastError).toContain(
+    expect((await failedLaunch(client, ON_IMAC)).lastError).toContain(
       'Its worktree on imac may remain: host unreachable'
     )
   })
@@ -109,7 +112,7 @@ describe('orca game launch that fails to start (ORCA-1103)', () => {
       'orchestration.workerStart': { ...FAILED_START, effects: [] }
     })
 
-    await launch(client, 'CIN-12')
+    await failedLaunch(client)
 
     expect(calls.map(([method]) => method)).not.toContain('orchestration.workerRelease')
     expect(events(calls)).toEqual([expect.objectContaining({ kind: 'failed', ticket: 'CIN-12' })])

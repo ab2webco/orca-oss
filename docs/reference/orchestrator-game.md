@@ -1564,6 +1564,9 @@ files survive an update or a downgrade, and what a change to them must ship with
 `question_parked`, `failed`, `stopped`, `resumed`, and `by` `lead` or the member's ticket.
 
 - `game launch` (and each launch of `game wave`) posts `claimed` once the member started.
+- A member that did not start (a `failed` or unknown start) posts `failed` and fails the command:
+  `game launch` exits non-zero and `--json` answers `ok: false` with code `agent_not_started`, the
+  reason and the launch in `error.data`; `game wave` lists that ticket under `failed`.
 - `game fleet` and `game sweep` post `merged` for a member whose PR is merged and `qa_handoff` for
   one whose ticket is in review. Each carries a key (`merged CIN-1 #41`), and the board keeps one
   event per key, so running them on every turn posts each once (while the key is among the last 500).

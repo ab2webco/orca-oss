@@ -60,7 +60,7 @@ describe('orca game launch gives a failed launch its name back (ORCA-1034)', () 
         residualResources: []
       }
     })
-    await launch(client, 'CIN-12')
+    await expect(launch(client, 'CIN-12')).rejects.toThrow('did not start')
     expect(released(calls)).toEqual([expect.objectContaining({ ticket: 'CIN-12' })])
   })
 
@@ -75,7 +75,7 @@ describe('orca game launch gives a failed launch its name back (ORCA-1034)', () 
         residualResources: []
       }
     })
-    await launch(client, 'CIN-12')
+    await expect(launch(client, 'CIN-12')).rejects.toThrow('did not start')
     expect(released(calls)).toEqual([])
   })
 
