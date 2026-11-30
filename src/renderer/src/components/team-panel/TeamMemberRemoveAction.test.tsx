@@ -22,13 +22,22 @@ afterEach(async () => {
   lead = send
 })
 
-async function render(paneKey: string, condition: TeamCondition = 'idle') {
+async function render(paneKey: string, condition: TeamCondition = 'idle', ticket?: string) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
   roots.push(root)
   await act(async () =>
-    root.render(<TeamMemberRemoveAction card={{ paneKey, name: 'Ginebra', condition }} />)
+    root.render(
+      <TeamMemberRemoveAction
+        card={{
+          paneKey,
+          name: 'Ginebra',
+          condition,
+          ticket: ticket ? { identifier: ticket, title: null, url: null, statusGroup: null } : null
+        }}
+      />
+    )
   )
   return container
 }
@@ -72,9 +81,25 @@ describe('TeamMemberRemoveAction', () => {
     )
   })
 
-  it('is not offered on a paused or queued card, which no fleet row backs', async () => {
-    expect((await render('paused:ORCA-1', 'paused')).querySelector('[data-team-remove]')).toBeNull()
-    expect((await render('queued:ORCA-2', 'queued')).querySelector('[data-team-remove]')).toBeNull()
+  // Why (ORCA-1172): a dead paused card beside a live member of the same name had no way out.
+  it("frees a paused card's saved record by its ticket, never by its name", async () => {
+    const container = await render('paused:ORCA-1', 'paused', 'ORCA-1')
+
+    await click(container.querySelector('[data-team-remove]'))
+    expect(container.textContent).toContain('Remove Ginebra? Orca forgets its saved record')
+    await click(buttonNamed(container, 'Remove'))
+
+    expect(send).toHaveBeenCalledWith(
+      'remove:paused:ORCA-1',
+      'Remove the paused member Ginebra with `orca game resume-members ORCA-1 --discard` and tell me only the result.',
+      'Remove Ginebra'
+    )
+  })
+
+  it('is not offered on a queued card, whose way out is Cancel launch', async () => {
+    expect(
+      (await render('queued:ORCA-2', 'queued', 'ORCA-2')).querySelector('[data-team-remove]')
+    ).toBeNull()
   })
 
   it('is not offered without a lead pane to run it', async () => {

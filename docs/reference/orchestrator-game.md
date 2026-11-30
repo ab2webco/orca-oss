@@ -1293,6 +1293,10 @@ are saved while they run, so the team picks up where it was:
   `game fleet` lists it under `Cannot resume, worktree gone`, and `game resume-members` reports it
   `unresumable` with the `--discard` command, without binding a run or failing the exit code, so a
   lead start no longer retries it (ORCA-832).
+- **Remove.** The paused card's Remove asks first, then sends the lead
+  `game resume-members <ticket> --discard`, which frees that saved record alone, by its ticket and
+  never by name, and stops its terminal if it is still open. A terminal that another dispatch runs
+  now is that member's, so a paused record never names it and a discard never stops it (ORCA-1172).
 - **Resume.** `game resume-members` takes the paused members in turn, one at a time and never past
   the cap ([`orchestrator-game-member-resume.ts`](../../src/main/runtime/orchestrator-game-member-resume.ts)):
   - It first binds the run that owns their tasks; it never takes that run over while this lead

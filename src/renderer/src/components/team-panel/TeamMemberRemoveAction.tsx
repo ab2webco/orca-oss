@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
-import { gameRemovePromptOf } from '../../../../shared/orchestrator-game-remove-target'
+import {
+  gamePausedRemovePromptOf,
+  gameRemovePromptOf
+} from '../../../../shared/orchestrator-game-remove-target'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { useTeamLeadPrompt } from './use-team-lead-prompt'
 
@@ -9,15 +12,27 @@ import { useTeamLeadPrompt } from './use-team-lead-prompt'
 export function TeamMemberRemoveAction({
   card
 }: {
-  card: Pick<TeamMemberCard, 'paneKey' | 'name' | 'condition'>
+  card: Pick<TeamMemberCard, 'paneKey' | 'name' | 'condition' | 'ticket'>
 }): React.JSX.Element | null {
   const send = useTeamLeadPrompt()
   const [confirming, setConfirming] = useState(false)
-  // Why hidden: with no lead pane nothing would run it, and a paused or queued card is a saved record, not a fleet row.
-  if (!send || card.condition === 'paused' || card.condition === 'queued') {
+  const pausedTicket = card.condition === 'paused' ? card.ticket?.identifier : undefined
+  // Why hidden: with no lead pane nothing would run it, and a queued card's way out is Cancel launch.
+  if (!send || card.condition === 'queued' || (card.condition === 'paused' && !pausedTicket)) {
     return null
   }
   const label = translate('teamPanel.card.remove', 'Remove')
+  const confirmText = pausedTicket
+    ? translate(
+        'teamPanel.card.removePausedConfirm',
+        'Remove {{name}}? Orca forgets its saved record and stops its terminal if it is still open. No other member is touched.',
+        { name: card.name }
+      )
+    : translate(
+        'teamPanel.card.removeConfirm',
+        'Remove {{name}}? Orca stops its session if it runs, otherwise forgets it. No other member is touched.',
+        { name: card.name }
+      )
   if (!confirming) {
     return (
       <Button
@@ -33,19 +48,19 @@ export function TeamMemberRemoveAction({
   }
   return (
     <div data-team-remove-confirm="" role="group" className="flex flex-wrap items-center gap-2">
-      <span className="min-w-0 flex-[1_1_140px] break-words text-foreground">
-        {translate(
-          'teamPanel.card.removeConfirm',
-          'Remove {{name}}? Orca stops its session if it runs, otherwise forgets it. No other member is touched.',
-          { name: card.name }
-        )}
-      </span>
+      <span className="min-w-0 flex-[1_1_140px] break-words text-foreground">{confirmText}</span>
       <Button
         variant="destructive"
         size="xs"
         onClick={() => {
           setConfirming(false)
-          void send(`remove:${card.paneKey}`, gameRemovePromptOf(card), `${label} ${card.name}`)
+          void send(
+            `remove:${card.paneKey}`,
+            pausedTicket
+              ? gamePausedRemovePromptOf({ name: card.name, ticket: pausedTicket })
+              : gameRemovePromptOf(card),
+            `${label} ${card.name}`
+          )
         }}
       >
         {label}

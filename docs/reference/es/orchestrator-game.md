@@ -1,5 +1,5 @@
 ---
-sourceHash: dd7b24157be9ddc5
+sourceHash: 11f3639840d3171c
 ---
 
 # El juego orquestador de Agent Teams
@@ -1377,6 +1377,11 @@ miembros del líder se guardan mientras corren, así que el equipo retoma donde 
   `game fleet` lo lista en `Cannot resume, worktree gone`, y `game resume-members` lo reporta como
   `unresumable` con el comando `--discard`, sin vincular un run ni hacer fallar el código de salida,
   así que el inicio de un líder ya no lo reintenta (ORCA-832).
+- **Quitar.** El Quitar de la tarjeta en pausa pregunta primero y luego le manda al líder
+  `game resume-members <ticket> --discard`, que libera solo ese registro guardado, por su ticket y
+  nunca por nombre, y detiene su terminal si sigue abierta. Una terminal en la que ahora corre otro
+  dispatch es de ese miembro, así que un registro en pausa nunca la nombra y un descarte nunca la
+  detiene (ORCA-1172).
 - **Reanudar.** `game resume-members` toma los miembros en pausa por turnos, uno a la vez y nunca por
   encima del tope ([`orchestrator-game-member-resume.ts`](../../../src/main/runtime/orchestrator-game-member-resume.ts)):
   - Primero vincula el run al que pertenecen sus tareas; nunca se apropia de ese run mientras este
