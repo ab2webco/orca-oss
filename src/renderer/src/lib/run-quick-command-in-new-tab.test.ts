@@ -8,6 +8,7 @@ type MockStoreState = {
   setActiveTabTypeForWorktree: ReturnType<typeof vi.fn>
   setTabBarOrder: ReturnType<typeof vi.fn>
   setRecentQuickCommandForGroup: ReturnType<typeof vi.fn>
+  revealWorktreeInSidebar: ReturnType<typeof vi.fn>
   tabsByWorktree: Record<string, { id: string }[]>
   unifiedTabsByWorktree: Record<
     string,
@@ -43,6 +44,7 @@ function createStoreState(): MockStoreState {
     setActiveTabTypeForWorktree: vi.fn(),
     setTabBarOrder: vi.fn(),
     setRecentQuickCommandForGroup: vi.fn(),
+    revealWorktreeInSidebar: vi.fn(),
     tabsByWorktree: { 'wt-1': [{ id: 'tab-existing' }, { id: 'tab-new' }] },
     unifiedTabsByWorktree: {
       'wt-1': [{ entityId: 'tab-new', contentType: 'terminal', groupId: 'group-1' }]
@@ -81,6 +83,24 @@ describe('runQuickCommandInNewTab', () => {
       command: 'cd packages; bun run build; cd ..'
     })
     expect(mockState.setRecentQuickCommandForGroup).toHaveBeenCalledWith('group-1', 'build')
+  })
+
+  it("brings a shell quick command's row into view without taking focus (ORCA-1192)", () => {
+    runQuickCommandInNewTab({
+      command: {
+        id: 'build',
+        label: 'Build',
+        action: 'terminal-command',
+        command: 'make',
+        appendEnter: true
+      },
+      worktreeId: 'folder:notes',
+      groupId: 'group-1'
+    })
+
+    expect(mockState.revealWorktreeInSidebar).toHaveBeenCalledWith('folder:notes', {
+      passive: true
+    })
   })
 
   it('records a host-qualified history id when provided', () => {

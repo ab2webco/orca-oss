@@ -23,7 +23,8 @@ const store = {
   queueTabStartupCommand: mockQueueTabStartupCommand,
   setActiveTabType: vi.fn(),
   setActiveTabTypeForWorktree: vi.fn(),
-  setTabBarOrder: vi.fn()
+  setTabBarOrder: vi.fn(),
+  revealWorktreeInSidebar: vi.fn()
 }
 
 vi.mock('@/store', () => ({

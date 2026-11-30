@@ -13,6 +13,10 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { writeSettings } from './helpers/settings-write'
 import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import { attachRepoAndOpenTerminal, createRestartSession } from './helpers/orca-restart'
+import type {
+  TerminalAgentQuickCommand,
+  TerminalCommandQuickCommand
+} from '../../src/shared/terminal-quick-command-types'
 
 const WIDTHS = [1440, 768, 390, 320]
 const PREFIX = 'e2e-rv-'
@@ -359,6 +363,101 @@ test('opening a terminal brings its row into view without taking focus (ORCA-119
       await orcaPage.screenshot({
         animations: 'disabled',
         path: testInfo.outputPath(`reveal-cli-${width}-${theme}.png`)
+      })
+    }
+  }
+})
+
+// The left sidebar's own min, default and max widths; the window stays at 1440.
+const SIDEBAR_WIDTHS = [220, 280, 500]
+
+/** Saves one global quick command so the tab bar's run button launches it. */
+async function useQuickCommand(
+  page: Page,
+  command:
+    | Omit<TerminalCommandQuickCommand, 'id' | 'scope'>
+    | Omit<TerminalAgentQuickCommand, 'id' | 'scope'>
+): Promise<void> {
+  await writeSettings(page, {
+    terminalQuickCommands: [{ id: 'e2e-rv-qc', scope: { type: 'global' }, ...command }]
+  })
+}
+
+test('an agent or quick command launch brings its row into view (ORCA-1192)', async ({
+  orcaPage
+}, testInfo) => {
+  test.setTimeout(240_000)
+  await waitForSessionReady(orcaPage)
+  const activeWorktreeId = await waitForActiveWorktree(orcaPage)
+  // Why: an agent quick command runs `echo`, so the run never starts a real agent.
+  await writeSettings(orcaPage, {
+    uiLanguage: 'es',
+    sidebarActivityWindowHours: 24,
+    agentCmdOverrides: { claude: 'echo' }
+  })
+  await orcaPage.setViewportSize({ width: 1440, height: 900 })
+  await setTheme(orcaPage, 'dark')
+  const { realRepoId } = await seedManyProjects(orcaPage)
+  await ensureTerminalVisible(orcaPage)
+  await dismissWorkspaceBoardMovedHint(orcaPage)
+  const realHeader = `[data-repo-header-id="${realRepoId}"]`
+  const isCollapsed = (key: string): Promise<boolean> =>
+    orcaPage.evaluate((k) => window.__store!.getState().collapsedGroups.has(k), key)
+  const tabCount = (): Promise<number> =>
+    orcaPage.evaluate(
+      (id) => (window.__store!.getState().tabsByWorktree[id] ?? []).length,
+      activeWorktreeId
+    )
+
+  const runAndExpectRow = async (label: string, where: string): Promise<void> => {
+    // Why: a hidden test window paints about once a second, so the last reveal's hold outlives the step; fold after it settles.
+    await expect
+      .poll(() => orcaPage.evaluate(() => window.__store!.getState().pendingRevealWorktree), {
+        timeout: 20_000,
+        message: `${where}: the previous reveal never settled`
+      })
+      .toBeNull()
+    const [key] = await hideTargets(orcaPage, [realHeader])
+    expect(await isCollapsed(key), where).toBe(true)
+    await expect.poll(() => rowInView(orcaPage, activeWorktreeId), { message: where }).toBe(false)
+    const tabsBefore = await tabCount()
+    await orcaPage.getByRole('button', { name: `Ejecutar comando rápido: ${label}` }).click()
+    await expect.poll(tabCount, { message: `${where}: no new tab` }).toBe(tabsBefore + 1)
+    await expect
+      .poll(() => rowInView(orcaPage, activeWorktreeId), { timeout: 15_000, message: where })
+      .toBe(true)
+    expect(await isCollapsed(key), `${where}: the reveal unfolds the project`).toBe(false)
+  }
+
+  await useQuickCommand(orcaPage, {
+    label: 'Revela shell',
+    command: 'echo revela',
+    appendEnter: true
+  })
+  await runAndExpectRow('Revela shell', 'shell quick command')
+
+  await useQuickCommand(orcaPage, {
+    label: 'Revela agente',
+    action: 'agent-prompt',
+    agent: 'claude',
+    prompt: 'hola'
+  })
+  await runAndExpectRow('Revela agente', 'agent quick command')
+
+  for (const width of SIDEBAR_WIDTHS) {
+    await orcaPage.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(orcaPage, theme)
+      const where = `sidebar ${width}px ${theme}`
+      await runAndExpectRow('Revela agente', where)
+      const sideways = await orcaPage
+        .locator('[data-worktree-sidebar]')
+        .evaluate((node) => node.scrollWidth - node.clientWidth)
+      expect(sideways, `sidebar scrolls sideways at ${where}`).toBeLessThanOrEqual(0)
+      await orcaPage.mouse.move(1000, 600)
+      await orcaPage.screenshot({
+        animations: 'disabled',
+        path: testInfo.outputPath(`reveal-agent-sidebar-${width}-${theme}.png`)
       })
     }
   }

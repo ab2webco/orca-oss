@@ -275,7 +275,7 @@
     "tests/e2e/sidebar-host-sections.spec.ts": 30,
     "tests/e2e/sidebar-idle-project-fold.spec.ts": 32,
     "tests/e2e/sidebar-needs-you-first.spec.ts": 61,
-    "tests/e2e/sidebar-reveal-on-open.spec.ts": 132,
+    "tests/e2e/sidebar-reveal-on-open.spec.ts": 230,
     "tests/e2e/sidebar-solo-hover.spec.ts": 80,
     "tests/e2e/sidebar-solo-rows.spec.ts": 96,
     "tests/e2e/sidebar-sort-menu.spec.ts": 117,

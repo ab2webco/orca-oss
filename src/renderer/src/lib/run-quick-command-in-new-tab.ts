@@ -1,6 +1,7 @@
 import { useAppStore } from '@/store'
 import { reconcileTabOrder } from '@/components/tab-bar/reconcile-order'
 import { launchAgentInNewTab } from '@/lib/launch-agent-in-new-tab'
+import { revealNewTerminalOwnerRow } from '@/lib/new-terminal-owner-reveal'
 import {
   flattenTerminalQuickCommand,
   isTerminalAgentQuickCommand,
@@ -90,6 +91,7 @@ export function runQuickCommandInNewTab({
   store.queueTabStartupCommand(tab.id, {
     command: flattenTerminalQuickCommand(command).command
   })
+  revealNewTerminalOwnerRow(store, worktreeId)
 
   // Why: match `+` button's createNewTerminalTab — without this, a worktree
   // currently showing an editor file keeps rendering the editor and the new

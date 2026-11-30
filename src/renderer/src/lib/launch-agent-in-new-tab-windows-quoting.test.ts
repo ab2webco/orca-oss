@@ -66,6 +66,7 @@ const store = {
   setActiveTabType: vi.fn(),
   setActiveTabTypeForWorktree: vi.fn(),
   setTabBarOrder: vi.fn(),
+  revealWorktreeInSidebar: vi.fn(),
   setAgentStatus: vi.fn(),
   seedNativeChatLaunchPrompt: vi.fn(),
   seedNativeChatLaunchDraft: vi.fn(),

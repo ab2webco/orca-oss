@@ -45,6 +45,7 @@ const store = {
   setActiveTabType: mocks.setActiveTabType,
   setActiveTabTypeForWorktree: mocks.setActiveTabTypeForWorktree,
   setTabBarOrder: vi.fn(),
+  revealWorktreeInSidebar: vi.fn(),
   setAgentStatus: vi.fn(),
   seedNativeChatLaunchPrompt: vi.fn(),
   markNativeChatLaunchPromptFailed: vi.fn()
