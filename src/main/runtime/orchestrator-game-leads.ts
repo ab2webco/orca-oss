@@ -242,9 +242,9 @@ export class GameLeads {
     const live = this.directory.live(this.deps.isLive)
     const running = await Promise.all(live.map((one) => this.isRunning(one.handle)))
     // Why: an idle lead never reports agent status, so a client finds its pane only from here (ORCA-1130).
-    const leads = live
-      .filter((_, index) => running[index])
-      .map((one) => gameLeadListingOf(one, this.deps))
+    const leads = await Promise.all(
+      live.filter((_, index) => running[index]).map((one) => gameLeadListingOf(one, this.deps))
+    )
     const restoring = [...this.records.pending.values()]
       .filter((one) => this.restoringOf(one.projectKey, null) === one)
       .map((one) => ({ project: one.project, paneKey: one.paneKey }))

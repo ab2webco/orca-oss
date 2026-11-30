@@ -104,6 +104,32 @@ describe('unplacedLeadCountOf', () => {
   })
 })
 
+// Why (ORCA-1479): the lead card offers Retire only for a lead the host cannot show running.
+describe('an unproven lead', () => {
+  it('keeps unproven from the roster to the caller, and only when the host says so', async () => {
+    callRuntimeRpc.mockResolvedValueOnce({
+      leads: [
+        { handle: 'term-lead', paneKey: PANE, unproven: true },
+        { handle: 'term-old', unproven: 'yes' }
+      ]
+    })
+    const roster = await readTeamLeadRoster({ kind: 'local' })
+
+    expect(roster.leads).toEqual([
+      { handle: 'term-lead', paneKey: PANE, unproven: true },
+      { handle: 'term-old' }
+    ])
+    expect(
+      findTeamLeadCaller({
+        leads: roster.leads,
+        entries: {},
+        worktreeIdOfTab: () => 'wt-main',
+        repoWorktreeIds: new Set(['wt-main'])
+      })
+    ).toEqual({ worktreeId: 'wt-main', terminalHandle: 'term-lead', paneKey: PANE, unproven: true })
+  })
+})
+
 describe('readTeamLeadRoster', () => {
   it('keeps the worktree each lead registered from, and drops one that is not a string', async () => {
     callRuntimeRpc.mockResolvedValueOnce({

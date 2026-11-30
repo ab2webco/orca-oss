@@ -1,5 +1,5 @@
 ---
-sourceHash: b477461e696dbe83
+sourceHash: dd7b24157be9ddc5
 ---
 
 # El juego orquestador de Agent Teams
@@ -1214,6 +1214,9 @@ matches …` (ORCA-866).
   olvida su registro y su conversación guardada, así que Reabrir equipo y el siguiente
   `orca game lead` empiezan de cero, y desliga sus Runs, así que sus miembros se le muestran al líder
   actual como de un líder anterior, que `game remove` quita. Un host más viejo se rechaza por nombre.
+  `game leads` marca `unproven` a un líder listado solo porque su pane no se puede leer, y su tarjeta
+  en el panel Team ofrece entonces Retirar con confirmación; el menú + ofrece Retirar líder guardado…
+  junto a Reabrir equipo, que retira por el worktree del menú.
 - `orca game stop [<key>,... | --all]` — termina los miembros nombrados, o todos, para que ningún
   agente miembro siga corriendo: cada dispatch vivo se detiene y luego se cierra la terminal del
   miembro cuando la detención no la cerró (un dispatch detenido puede dejar su terminal retenida).

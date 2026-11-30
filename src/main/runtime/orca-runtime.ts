@@ -4212,7 +4212,10 @@ export class OrcaRuntimeService {
     paneState: async (handle) => {
       const pane = await this.inspectTerminalProcess(handle).catch(() => null)
       return leadPaneStateOf(pane?.foregroundProcess ?? null)
-    }
+    },
+    // Why the read itself: isGameLeadPaneRunning lists a pane it cannot read, as over a down SSH relay.
+    paneUnreadable: async (handle) =>
+      !(await this.inspectTerminalProcess(handle).catch(() => null))?.foregroundProcess
   })
   private readonly gameArcade = new GameArcadeLedger({
     store: this.gameHistory,

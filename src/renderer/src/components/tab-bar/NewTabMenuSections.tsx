@@ -52,6 +52,7 @@ export function NewTabMenuSections(props: NewTabMenuSectionsProps): React.JSX.El
             labelOf={agentAccounts.labelOf}
             {...actions}
             onReopen={() => void actions.onReopen()}
+            onRetire={() => void actions.onRetire()}
           />
           <DropdownMenuSeparator />
         </>

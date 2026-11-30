@@ -16698,7 +16698,15 @@
         "host": "Host",
         "model": "Modelo",
         "effort": "Esfuerzo"
-      }
+      },
+      "retire": "Retirar",
+      "retireConfirm": "¿Retirar a {{name}}? Orca lo olvida junto con su conversación guardada; sus miembros se quedan.",
+      "unproven": "Orca no ve a este líder corriendo. Retíralo si ya no está.",
+      "retireUnsupported": "Este host no puede retirar un líder",
+      "retireFailed": "No se pudo retirar al líder: {{value}}",
+      "retireRunning": "El líder sigue corriendo, así que se queda",
+      "retireRestoring": "El líder todavía se está restaurando tras el reinicio. Intenta de nuevo en un minuto.",
+      "retireNotFound": "Orca no encontró un único líder para retirar"
     },
     "advisor": {
       "label": "Advisor",
@@ -16989,7 +16997,11 @@
       "leadFallback": "el lead",
       "reopenFailed": "No se pudo reabrir el equipo: {{value}}",
       "reopenNothingKept": "No hay un lead guardado para reabrir",
-      "reopenUnsupported": "Este host no puede reabrir el equipo"
+      "reopenUnsupported": "Este host no puede reabrir el equipo",
+      "retireConfirm": "¿Retirar el líder guardado? Orca olvida su conversación.",
+      "retire": "Retirar",
+      "retireKept": "Retirar líder guardado…",
+      "retired": "Líder guardado retirado"
     }
   }
 }

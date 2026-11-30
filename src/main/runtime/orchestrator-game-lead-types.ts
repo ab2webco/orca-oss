@@ -30,6 +30,8 @@ export type GameLeadsDeps = {
   worktreeOfPane?: (paneKey: string) => string | null
   /** The handle of a pane whose terminal is connected now; null until the pane is back. */
   handleOfPane?: (paneKey: string) => string | null
+  /** True when Orca cannot read the pane's process, so a listed lead there is not proven running. */
+  paneUnreadable?: (handle: string) => Promise<boolean>
   /** `starting` is anything that is neither Claude nor a shell, and an unreadable pane. */
   paneState?: (handle: string) => Promise<'running' | 'shell' | 'starting'>
 }
@@ -42,6 +44,8 @@ export type GameLeadListing = {
   paneKey?: string
   /** The lead's worktree; absent from an older CLI's registration, so the phone shows no team line. */
   worktreeId?: string
+  /** Listed only because its pane could not be read, as over an SSH relay that is down (ORCA-1479). */
+  unproven?: true
 }
 
 /** A lead kept from before a restart whose pane is not back yet; `paneKey` is the pane it led from. */

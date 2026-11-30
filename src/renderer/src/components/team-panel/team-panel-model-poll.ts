@@ -1,4 +1,5 @@
 import type { RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
+import type { TeamPanelModelReads } from './team-panel-model-of'
 import type { CrashReportBreadcrumbData } from '../../../../shared/crash-reporting'
 import { hasRuntimeRpcErrorCode } from '@/runtime/runtime-rpc-result'
 import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
@@ -32,13 +33,7 @@ export type TeamPanelPollDeps = {
   ) => Promise<GameOwnerQuestion[] | null>
   /** The project's characters XP summed, for a host older than `teamXp`; null when it keeps no list. */
   readXp: (target: RuntimeClientTarget, caller: TeamLeadCaller) => Promise<number | null>
-  modelOf: (args: {
-    repoId: string
-    projectName: string
-    state: OrchestratorGameState
-    questions: GameOwnerQuestion[] | null
-    xp: number | null
-  }) => TeamPanelGameModel | null
+  modelOf: (args: TeamPanelModelReads) => TeamPanelGameModel | null
   /** `scope` is the one the source was read for. */
   publish: (source: TeamPanelModelSource, scope: TeamPanelScope) => void
   /** Notes a failure streak's start, its turn to sustained, and its end. */
@@ -182,7 +177,8 @@ export function createTeamPanelModelPoller(deps: TeamPanelPollDeps, intervalMs: 
             projectName: scope.projectName,
             state,
             questions,
-            xp
+            xp,
+            ...(caller?.unproven ? { leadUnproven: true } : {})
           })
         : null
       if (!current()) {

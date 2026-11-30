@@ -17656,7 +17656,15 @@
         "host": "Host",
         "model": "Model",
         "effort": "Effort"
-      }
+      },
+      "retire": "Retire",
+      "retireConfirm": "Retire {{name}}? Orca forgets it and its kept conversation; its members stay.",
+      "unproven": "Orca cannot see this lead running. Retire it if it is gone.",
+      "retireUnsupported": "This host cannot retire a lead",
+      "retireFailed": "Could not retire the lead: {{value}}",
+      "retireRunning": "The lead still runs, so it stays",
+      "retireRestoring": "The lead is still being restored after the restart. Try again in a minute.",
+      "retireNotFound": "Orca found no single lead to retire"
     },
     "advisor": {
       "label": "Advisor",
@@ -17947,7 +17955,11 @@
       "leadFallback": "the lead",
       "reopenFailed": "Could not reopen the team: {{value}}",
       "reopenNothingKept": "No kept lead to reopen",
-      "reopenUnsupported": "This host cannot reopen the team"
+      "reopenUnsupported": "This host cannot reopen the team",
+      "retireConfirm": "Retire the kept lead? Orca forgets its conversation.",
+      "retire": "Retire",
+      "retireKept": "Retire kept lead…",
+      "retired": "Kept lead retired"
     }
   }
 }

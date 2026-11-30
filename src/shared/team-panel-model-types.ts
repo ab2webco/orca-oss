@@ -164,6 +164,8 @@ export type TeamLeadCard = TeamAgentFacts & {
   ownerAsk: { ticket: string | null } | null
   /** Members not finished yet, which a lead whose turn ended still waits on; absent from an older client. */
   waitingOn?: number
+  /** The host cannot show its agent running, so the card offers Retire (ORCA-1479). */
+  unproven?: true
 }
 
 /** One sub-agent decision Jev made: which agent, on what, and what it did. */

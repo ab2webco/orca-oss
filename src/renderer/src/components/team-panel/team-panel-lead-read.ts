@@ -14,16 +14,30 @@ import {
 const TEAM_RPC_TIMEOUT_MS = 15_000
 
 /** The lead mod's own caller identity; game.state lists members only for the lead's pane. */
-export type TeamLeadCaller = { worktreeId: string; terminalHandle: string; paneKey: string }
+export type TeamLeadCaller = {
+  worktreeId: string
+  terminalHandle: string
+  paneKey: string
+  /** The host cannot show its agent running (ORCA-1479). */
+  unproven?: true
+}
 
 /**
  * `paneKey` is absent from a host older than ORCA-1130, and on a pane the host has not placed.
  * `worktreeId` is where the lead registered; absent from an older CLI's registration.
  */
-export type TeamLeadListing = { handle: string; paneKey?: string; worktreeId?: string }
+export type TeamLeadListing = {
+  handle: string
+  paneKey?: string
+  worktreeId?: string
+  unproven?: true
+}
 
 /** `game.leads`: live leads, and the panes of leads a restarted host is still bringing back. */
 export type TeamLeadRoster = { leads: TeamLeadListing[]; restoring: string[] }
+
+const unprovenOf = (lead: TeamLeadListing): { unproven?: true } =>
+  lead.unproven ? { unproven: true } : {}
 
 /**
  * The live lead whose pane sits in one of the active project's worktrees, or `restoring` while the
@@ -44,7 +58,7 @@ export function findTeamLeadCaller(args: {
   for (const lead of args.leads) {
     const worktreeId = lead.paneKey ? worktreeOf(lead.paneKey) : null
     if (lead.paneKey && worktreeId) {
-      return { worktreeId, terminalHandle: lead.handle, paneKey: lead.paneKey }
+      return { worktreeId, terminalHandle: lead.handle, paneKey: lead.paneKey, ...unprovenOf(lead) }
     }
   }
   // Why still read agent status: an older host lists no pane, and a paired host's may not be local.
@@ -61,7 +75,8 @@ export function findTeamLeadCaller(args: {
   // Why last: the lead's pane can be live on the host with no tab here to place it (ORCA-1402).
   for (const lead of args.leads) {
     if (lead.paneKey && lead.worktreeId && args.repoWorktreeIds.has(lead.worktreeId)) {
-      return { worktreeId: lead.worktreeId, terminalHandle: lead.handle, paneKey: lead.paneKey }
+      const { worktreeId, handle, paneKey } = lead
+      return { worktreeId, terminalHandle: handle, paneKey, ...unprovenOf(lead) }
     }
   }
   return args.restoring?.some((paneKey) => worktreeOf(paneKey)) ? 'restoring' : null
@@ -100,8 +115,16 @@ export async function readTeamLeadRoster(target: RuntimeClientTarget): Promise<T
       const handle = stringOf(one, 'handle')
       const paneKey = stringOf(one, 'paneKey')
       const worktreeId = stringOf(one, 'worktreeId')
+      const unproven = (one as { unproven?: unknown }).unproven === true
       return handle
-        ? [{ handle, ...(paneKey ? { paneKey } : {}), ...(worktreeId ? { worktreeId } : {}) }]
+        ? [
+            {
+              handle,
+              ...(paneKey ? { paneKey } : {}),
+              ...(worktreeId ? { worktreeId } : {}),
+              ...(unproven ? { unproven: true as const } : {})
+            }
+          ]
         : []
     }),
     restoring: objects(result.restoring).flatMap((one) => stringOf(one, 'paneKey') ?? [])

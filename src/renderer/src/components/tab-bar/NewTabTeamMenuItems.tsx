@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Crown, Plus, RotateCcw, UserPlus } from 'lucide-react'
+import { Archive, Crown, Plus, RotateCcw, UserPlus } from 'lucide-react'
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -26,6 +26,8 @@ export type NewTabTeamMenuItemsProps = {
   onGoToLead: () => void
   onAddMember: (ticket: TeamTodoTicket, accountId: string | null) => void
   onReopen: () => void
+  /** Discards the kept lead instead of reopening it (ORCA-1479). */
+  onRetire: () => void
   onStartFresh: (accountId: string | null) => void
 }
 
@@ -39,7 +41,7 @@ const LABEL = 'px-2 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground'
 export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.Element {
   const { state, account } = props
   const [picked, setPicked] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState<'fresh' | 'retire' | null>(null)
   const addMemberFit = useSubmenuOffsetsInWindow(ADD_MEMBER_WIDTH_PX, 0)
   const accountId = account.kind === 'picker' ? (picked ?? account.checkedId) : null
   // Why: a lead named after its role would read "Go to lead · Lead"; the role already says it.
@@ -150,20 +152,30 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
           {confirming ? (
             <>
               <DropdownMenuLabel className={LABEL}>
-                {translate('newTabMenu.team.startFreshConfirm', 'Start a fresh lead?')}
+                {confirming === 'retire'
+                  ? translate(
+                      'newTabMenu.team.retireConfirm',
+                      'Retire the kept lead? Orca forgets its conversation.'
+                    )
+                  : translate('newTabMenu.team.startFreshConfirm', 'Start a fresh lead?')}
               </DropdownMenuLabel>
               <div className="flex items-center gap-1">
                 <DropdownMenuItem
+                  data-new-tab-team-confirm={confirming}
                   className={`flex-1 ${ROW}`}
-                  onSelect={() => props.onStartFresh(accountId)}
+                  onSelect={() =>
+                    confirming === 'retire' ? props.onRetire() : props.onStartFresh(accountId)
+                  }
                 >
-                  {translate('newTabMenu.team.start', 'Start')}
+                  {confirming === 'retire'
+                    ? translate('newTabMenu.team.retire', 'Retire')
+                    : translate('newTabMenu.team.start', 'Start')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className={`flex-1 ${ROW} text-muted-foreground`}
                   onSelect={(event) => {
                     event.preventDefault()
-                    setConfirming(false)
+                    setConfirming(null)
                   }}
                 >
                   {translate('newTabMenu.team.cancel', 'Cancel')}
@@ -177,7 +189,7 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
                 onSelect={(event) => {
                   // Why in the menu: starting fresh retires the kept lead, so it asks first, no dialog.
                   event.preventDefault()
-                  setConfirming(true)
+                  setConfirming('fresh')
                 }}
               >
                 <Plus aria-hidden className={ICON} />
@@ -187,6 +199,22 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
               </DropdownMenuItem>
               {accountBeside(translate('newTabMenu.team.chooseLead', "Choose the lead's account"))}
             </div>
+          )}
+          {confirming ? null : (
+            <DropdownMenuItem
+              data-new-tab-team-retire=""
+              className={ROW}
+              onSelect={(event) => {
+                // Why asks first: retiring discards the conversation Reopen team would resume.
+                event.preventDefault()
+                setConfirming('retire')
+              }}
+            >
+              <Archive aria-hidden className={ICON} />
+              <span className="truncate">
+                {translate('newTabMenu.team.retireKept', 'Retire kept lead…')}
+              </span>
+            </DropdownMenuItem>
           )}
         </>
       )}
