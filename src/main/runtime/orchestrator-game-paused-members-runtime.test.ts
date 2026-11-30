@@ -255,4 +255,43 @@ describe("a lead's members across a restart, through the runtime", () => {
       db.close()
     }
   })
+
+  // Why (ORCA-1172): the paused card would hand --discard the live member's terminal to stop.
+  it('gives a paused member no terminal that another member now runs in', async () => {
+    const db = new OrchestrationDb(':memory:')
+    const runId = db.createRun({
+      objective: 'game',
+      coordinatorHandle: 'term_lead',
+      coordinatorPaneKey: 'tab-1:lead'
+    }).id
+    const dead = db.createTask({ spec: 'ORCA-609', runId })
+    db.createDispatchContext(dead.id, 'term_member')
+    try {
+      await runtimeWith([leadWorktree, memberWorktree], dead.id).getOrchestratorGameState({
+        worktreeId: 'wt-lead',
+        paneKey: 'tab-1:lead'
+      })
+      db.failActiveDispatchForTask(dead.id, 'agent exited')
+      db.createDispatchContext(db.createTask({ spec: 'ORCA-610', runId }).id, 'term_member')
+      const runtime = runtimeWith([leadWorktree], dead.id)
+      runtime.setOrchestrationDb(db)
+      const internals = runtime as unknown as {
+        isTerminalOpenForHandle: (handle: string) => boolean
+      }
+      vi.spyOn(internals, 'isTerminalOpenForHandle').mockImplementation(
+        (handle) => handle === 'term_member'
+      )
+
+      const after = await runtime.getOrchestratorGameState({
+        worktreeId: 'wt-lead',
+        paneKey: 'tab-1:lead'
+      })
+
+      expect(after.pausedMembers).toEqual([expect.objectContaining({ ticket: 'ORCA-609' })])
+      expect(after.pausedMembers?.[0]).not.toHaveProperty('terminal')
+      expect(after.pausedMembers?.[0]).not.toHaveProperty('cause')
+    } finally {
+      db.close()
+    }
+  })
 })

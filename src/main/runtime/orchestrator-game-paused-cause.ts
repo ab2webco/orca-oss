@@ -3,7 +3,7 @@ import type { DispatchContextRow } from './orchestration/types'
 
 type DispatchFacts = Pick<
   DispatchContextRow,
-  'status' | 'assignee_handle' | 'first_lifecycle_signal_at' | 'turn_accepted_at'
+  'task_id' | 'status' | 'assignee_handle' | 'first_lifecycle_signal_at' | 'turn_accepted_at'
 >
 
 /**
@@ -12,10 +12,17 @@ type DispatchFacts = Pick<
  */
 export function gamePausedCauseOf(
   dispatch: DispatchFacts | undefined,
-  isTerminalOpen: (handle: string) => boolean
+  isTerminalOpen: (handle: string) => boolean,
+  /** The task whose dispatch the terminal runs now, if any. */
+  activeTaskOn: (handle: string) => string | undefined = () => undefined
 ): { cause: GamePausedCause; terminal: string } | null {
   const terminal = dispatch?.assignee_handle
   if (!terminal || !isTerminalOpen(terminal)) {
+    return null
+  }
+  // Why: a reused terminal belongs to the member it runs now, so discarding this one must not stop it (ORCA-1172).
+  const running = activeTaskOn(terminal)
+  if (running !== undefined && running !== dispatch.task_id) {
     return null
   }
   const unsubmitted =

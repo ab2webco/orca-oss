@@ -16642,6 +16642,7 @@
       "noTerminal": "Este agente todavía no tiene una terminal que abrir.",
       "remove": "Quitar",
       "removeConfirm": "¿Quitar a {{name}}? Orca detiene su sesión si corre; si no, lo olvida. Ningún otro miembro se toca.",
+      "removePausedConfirm": "¿Quitar a {{name}}? Orca olvida su registro guardado y detiene su terminal si sigue abierta. Ningún otro miembro se toca.",
       "removeCancel": "Cancelar",
       "moveAccount": "Mover a otra cuenta",
       "queuedOn": "En cola #{{position}} · esperando a {{reason}}",

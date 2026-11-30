@@ -46,6 +46,14 @@ export function gameRemovePromptOf(card: { paneKey: string; name: string }): str
 }
 
 /**
+ * The lead's turn a paused card's Remove sends. Why its ticket: the saved record is keyed by it, so
+ * it frees that record alone and never a live member of the same name (ORCA-1172).
+ */
+export function gamePausedRemovePromptOf(card: { name: string; ticket: string }): string {
+  return `Remove the paused member ${card.name} with \`orca game resume-members ${card.ticket} --discard\` and tell me only the result.`
+}
+
+/**
  * Whether a failed stop leaves the member running, so it must not be forgotten. Why not for a
  * remote member its host does not answer or that left its host: nothing proves it runs.
  */

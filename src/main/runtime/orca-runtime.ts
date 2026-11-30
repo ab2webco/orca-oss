@@ -4119,11 +4119,14 @@ export class OrcaRuntimeService {
     contextOf: (handle) => this.getAgentStatusOrchestrationContextForHandle(handle),
     sessionIdOf: (handle) =>
       this.getExactWorkerProviderSessionIdentity(handle, 0)?.providerSession.id ?? null,
-    causeOf: (member) =>
-      gamePausedCauseOf(
-        this.getOrchestrationDbIfAvailable()?.getDispatchContext(member.taskId),
-        (handle) => this.isTerminalOpenForHandle(handle)
-      ),
+    causeOf: (member) => {
+      const db = this.getOrchestrationDbIfAvailable()
+      return gamePausedCauseOf(
+        db?.getDispatchContext(member.taskId),
+        (handle) => this.isTerminalOpenForHandle(handle),
+        (handle) => db?.getActiveDispatchForTerminal(handle)?.task_id
+      )
+    },
     worktreeGone: (worktreeId) =>
       isGameMemberWorktreeGone(worktreeId, {
         reposWithId: (repoId) => (this.store?.getRepos() ?? []).filter((one) => one.id === repoId),
