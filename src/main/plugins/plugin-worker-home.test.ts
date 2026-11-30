@@ -51,18 +51,42 @@ describe('resolvePluginWorkerHome', () => {
 })
 
 describe('createPluginWorkerFactory', () => {
-  it('leaves the default factory in place when no home is set', () => {
-    expect(createPluginWorkerFactory(null)).toBeUndefined()
+  type FactoryOptions = Parameters<ReturnType<typeof createPluginWorkerFactory>>[0]
+  const options = { pluginId: 'p' } as FactoryOptions
+
+  it('keeps the user home and still hands every worker the CLI path (ORCA-1006)', async () => {
+    const factory = createPluginWorkerFactory(null, () => '/opt/orca-ide/resources/bin/orca-ide')
+    await factory(options)
+    expect(hostMocks.startPluginWorker).toHaveBeenCalledWith({
+      pluginId: 'p',
+      homeDir: null,
+      cliPath: '/opt/orca-ide/resources/bin/orca-ide'
+    })
   })
 
   it('creates the home and starts every worker with it', async () => {
     root = mkdtempSync(join(tmpdir(), 'orca-plugin-home-'))
     const home = join(root, 'plugin-home')
-    const factory = createPluginWorkerFactory(home)
-    const options = { pluginId: 'p' } as Parameters<NonNullable<typeof factory>>[0]
-    await factory?.(options)
+    const factory = createPluginWorkerFactory(home, () => null)
+    await factory(options)
     expect(existsSync(home)).toBe(true)
-    expect(hostMocks.startPluginWorker).toHaveBeenCalledWith({ pluginId: 'p', homeDir: home })
+    expect(hostMocks.startPluginWorker).toHaveBeenCalledWith({
+      pluginId: 'p',
+      homeDir: home,
+      cliPath: null
+    })
+  })
+
+  it('resolves the CLI path per spawn, so a launcher written after launch is found', async () => {
+    let cliPath: string | null = null
+    const factory = createPluginWorkerFactory(null, () => cliPath)
+    await factory(options)
+    cliPath = '/profile/cli/bin/orca-dev'
+    await factory(options)
+    expect(hostMocks.startPluginWorker.mock.calls.map(([call]) => call.cliPath)).toEqual([
+      null,
+      '/profile/cli/bin/orca-dev'
+    ])
   })
 })
 

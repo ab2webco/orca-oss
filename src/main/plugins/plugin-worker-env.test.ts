@@ -28,6 +28,15 @@ describe('buildPluginWorkerEnv', () => {
     })
   })
 
+  it('publishes the CLI path Orca resolved and never one from the user env (ORCA-1006)', () => {
+    const base = { PATH: '/usr/bin', ORCA_CLI_PATH: '/home/me/evil' }
+    expect(buildPluginWorkerEnv(base, 'linux').ORCA_CLI_PATH).toBeUndefined()
+    expect(
+      buildPluginWorkerEnv(base, 'linux', null, '/opt/orca-ide/resources/bin/orca-ide')
+        .ORCA_CLI_PATH
+    ).toBe('/opt/orca-ide/resources/bin/orca-ide')
+  })
+
   it('matches Windows environment keys case-insensitively', () => {
     expect(buildPluginWorkerEnv({ Path: 'C:\\safe', systemroot: 'C:\\Windows' }, 'win32')).toEqual({
       PATH: 'C:\\safe',

@@ -21,12 +21,15 @@ export function resolvePluginWorkerHome(options: {
   return join(options.userDataPath, 'plugin-home')
 }
 
-export function createPluginWorkerFactory(homeDir: string | null): PluginWorkerFactory | undefined {
-  if (homeDir === null) {
-    return undefined
-  }
+/** @param resolveCliPath runs per spawn, since a dev launcher can appear after launch. */
+export function createPluginWorkerFactory(
+  homeDir: string | null,
+  resolveCliPath: () => string | null
+): PluginWorkerFactory {
   return (options) => {
-    mkdirSync(homeDir, { recursive: true, mode: 0o700 })
-    return startPluginWorker({ ...options, homeDir })
+    if (homeDir !== null) {
+      mkdirSync(homeDir, { recursive: true, mode: 0o700 })
+    }
+    return startPluginWorker({ ...options, homeDir, cliPath: resolveCliPath() })
   }
 }

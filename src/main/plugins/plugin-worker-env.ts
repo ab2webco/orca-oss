@@ -33,11 +33,13 @@ const WORKER_ENV_ALLOWLIST = [
   'NUMBER_OF_PROCESSORS'
 ] as const
 
-/** @param homeDir replaces the user's home (see plugin-worker-home.ts); null keeps it. */
+/** @param homeDir replaces the user's home (see plugin-worker-home.ts); null keeps it.
+ *  @param cliPath this app's own CLI launcher, published as ORCA_CLI_PATH. */
 export function buildPluginWorkerEnv(
   baseEnv: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
-  homeDir: string | null = null
+  homeDir: string | null = null,
+  cliPath: string | null = null
 ): Record<string, string> {
   const env: Record<string, string> = {}
   const windowsLookup = new Map<string, string>()
@@ -64,6 +66,10 @@ export function buildPluginWorkerEnv(
     if (platform === 'win32') {
       env.USERPROFILE = homeDir
     }
+  }
+  if (cliPath !== null) {
+    // Why: a bare `orca` is GNOME's screen reader on Linux, which never exits (ORCA-1006).
+    env.ORCA_CLI_PATH = cliPath
   }
   env.ELECTRON_RUN_AS_NODE = '1'
   return env
