@@ -243,6 +243,54 @@ frene a Android:
   Cuando existan las fichas en las tiendas, se cambian ahí: `ORCA_MOBILE_IOS_APP_STORE_URL` deja de
   ser `null` y vuelve a aparecer el canal Stable.
 
+## Dependabot: el lockfile se regenera con nuestro pnpm
+
+Los PRs de seguridad de Dependabot fallan en `install-node-dependencies`. Ese paso corre
+`pnpm install --no-frozen-lockfile` y después `git diff --exit-code package.json pnpm-lock.yaml`.
+Nuestro pnpm respeta `minimum-release-age=4320` de `.npmrc` (3 días), y el lockfile que escribe
+Dependabot no lo respeta. En #1560, Dependabot fijó `tldts@7.6.4` y nuestro pnpm resolvió `7.6.2`,
+así que el diff no quedó vacío (ORCA-1522). La regla de supply chain no se toca: nunca se baja
+`minimum-release-age` ni se agregan excepciones para que Dependabot pase.
+
+**Arreglarlo a mano, en el PR de Dependabot:**
+
+```bash
+gh pr checkout <n>
+pnpm install --no-frozen-lockfile --prefer-frozen-lockfile=false --ignore-scripts
+# sólo si el PR toca mobile/:
+(cd mobile && pnpm install --no-frozen-lockfile --prefer-frozen-lockfile=false --ignore-scripts)
+git add package.json pnpm-lock.yaml mobile/package.json mobile/pnpm-lock.yaml
+git commit -m "chore(deps): regenerate the lockfile under minimum-release-age"
+git push
+```
+
+- Después de ese commit, Dependabot deja de rebasear el PR. Si `main` se mueve, se repite el install
+  sobre la rama actualizada. No se pide `@dependabot recreate`: descarta el commit y vuelve a dejar
+  el lockfile de Dependabot.
+- Si la versión que corrige la alerta tiene menos de 3 días, pnpm la rechaza y el arreglo espera. No
+  se fuerza: el PR se cierra con un comentario que diga la fecha en que la versión cumple la edad.
+- Si el arreglo sólo existe en otra major, se evalúa aparte. Lo que no se sube se descarta en GitHub
+  con el motivo escrito en la alerta.
+
+`.github/dependabot.yml` agrupa las actualizaciones de seguridad (`applies-to: security-updates`):
+queda un PR por directorio (`/` y `/mobile`) en vez de uno por paquete, y la regeneración se hace una
+sola vez. `open-pull-requests-limit: 0` deja apagadas las version updates.
+
+**Por qué no se automatiza.** Lo dice la documentación de GitHub:
+
+- `cooldown` no aplica a estos PRs: _"The `cooldown` option is only available for version updates,
+  not security updates."_ ([options reference](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference)).
+- Un workflow disparado por Dependabot corre como si viniera de un fork. Recibe _"a read-only
+  `GITHUB_TOKEN`"_, y además _"the only secrets available to the workflow are Dependabot secrets"_
+  ([troubleshooting](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions)).
+- Un push con `GITHUB_TOKEN` no lanza CI de push: _"if a workflow run pushes code using the
+  repository's `GITHUB_TOKEN`, a new workflow will not run"_. La excepción es que los eventos
+  `pull_request` que crea quedan _"in an approval-required state"_
+  ([GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)).
+
+Automatizarlo pediría `pull_request_target` con checkout del head del PR, o un token con escritura,
+para correr `pnpm install` sobre código del PR. No corremos eso con un token que puede escribir.
+
 ## Verificación: lo que no se puede dar por bueno
 
 Además de [`agent-verification-traps.md`](./agent-verification-traps.md), estas salieron de una
