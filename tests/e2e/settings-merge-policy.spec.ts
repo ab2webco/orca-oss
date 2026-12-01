@@ -139,6 +139,10 @@ test('Settings > Merge policy fits every width and writes orca.yaml', async ({
     .toBe(`${ORCA_YAML.replace('overLines: 400', 'overLines: 250')}      autoReview: true\n`)
   await expect(autoReview).toHaveAttribute('aria-checked', 'true')
   if (CAPTURE_EVIDENCE) {
+    // Why: the thumb slides after aria-checked flips; a capture before it rests shows the switch off.
+    await autoReview.evaluate((node) =>
+      Promise.all(node.getAnimations({ subtree: true }).map((one) => one.finished))
+    )
     const clip = (await block.boundingBox())!
     await orcaPage.screenshot({
       path: testInfo.outputPath('merge-policy-en-1200-dark-auto-review-on.png'),
