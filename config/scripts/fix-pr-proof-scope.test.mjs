@@ -1,0 +1,123 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import {
+  VITEST_INCLUDE,
+  classifyPath,
+  findExemption,
+  formatSummary,
+  isFixTitle,
+  judgeProof,
+  planProof
+} from './fix-pr-proof-scope.mjs'
+
+describe('fix PR proof scope', () => {
+  it('judges only conventional fix titles', () => {
+    expect(isFixTitle('fix: a launch fails')).toBe(true)
+    expect(isFixTitle('fix(game): a launch fails (ORCA-977)')).toBe(true)
+    expect(isFixTitle('fix!: drop the old flag')).toBe(true)
+    expect(isFixTitle('feat(game): fix-ups')).toBe(false)
+    expect(isFixTitle('fixture: new data')).toBe(false)
+    expect(isFixTitle('Fix the thing')).toBe(false)
+  })
+
+  it('reads an exemption only when it gives a reason', () => {
+    expect(findExemption('Summary\n\nFix-proof exemption: needs a real GPU\n')).toBe(
+      'needs a real GPU'
+    )
+    expect(findExemption('  Fix-proof exemption:   timing only  ')).toBe('timing only')
+    expect(findExemption('Fix-proof exemption:')).toBeNull()
+    expect(findExemption('mentions Fix-proof exemption: mid-line')).toBeNull()
+    expect(findExemption(null)).toBeNull()
+  })
+
+  // Why: a test file vitest collects but this list misses would be reverted as source code.
+  it('mirrors test.include in config/vitest.config.ts', () => {
+    const config = readFileSync(
+      fileURLToPath(new URL('../vitest.config.ts', import.meta.url)),
+      'utf8'
+    )
+    const block = config.slice(
+      config.indexOf('include: ['),
+      config.indexOf(']', config.indexOf('include: ['))
+    )
+    expect([...block.matchAll(/'([^']+)'/g)].map((match) => match[1])).toEqual(VITEST_INCLUDE)
+  })
+
+  it('tells checked tests, E2E specs, test support and source apart', () => {
+    expect(classifyPath('src/main/a.test.ts')).toBe('checked')
+    expect(classifyPath('src/renderer/src/b.test.tsx')).toBe('checked')
+    expect(classifyPath('config/scripts/c.test.mjs')).toBe('checked')
+    expect(classifyPath('tests/e2e/wire/d.unit.test.ts')).toBe('checked')
+    expect(classifyPath('resources/claude-plugins/orca-game/tests/e.spec.ts')).toBe('checked')
+    expect(classifyPath('tests/e2e/sidebar.spec.ts')).toBe('e2e')
+    expect(classifyPath('src/cli/index-test-harness.ts')).toBe('support')
+    expect(classifyPath('src/main/agent-hooks/server.test-fixtures.ts')).toBe('support')
+    expect(classifyPath('src/main/daemon/daemon-init-dependency-mocks.ts')).toBe('support')
+    expect(classifyPath('config/scripts/__fixtures__/repo/a.ts')).toBe('support')
+    expect(classifyPath('tests/e2e/helpers/launch.ts')).toBe('support')
+    expect(classifyPath('src/main/game/launch.ts')).toBe('source')
+    expect(classifyPath('src/main/contest/attestation.ts')).toBe('source')
+    expect(classifyPath('docs/reference/ci-merge-queue.md')).toBe('source')
+  })
+
+  it('runs surviving tests and reverts only source changes', () => {
+    const plan = planProof([
+      { status: 'M', path: 'src/a.ts' },
+      { status: 'A', path: 'src/a.test.ts' },
+      { status: 'D', path: 'src/old.test.ts' },
+      { status: 'A', path: 'src/a-test-harness.ts' },
+      { status: 'M', path: 'tests/e2e/a.spec.ts' }
+    ])
+    expect(plan).toEqual({
+      checked: ['src/a.test.ts'],
+      e2e: ['tests/e2e/a.spec.ts'],
+      revert: [{ status: 'M', path: 'src/a.ts' }]
+    })
+  })
+
+  it('passes a fix with one test red on the base', () => {
+    const verdict = judgeProof({
+      results: [
+        { path: 'a.test.ts', head: 'pass', base: 'fail' },
+        { path: 'b.test.ts', head: 'pass', base: 'pass' }
+      ],
+      exemption: null
+    })
+    expect(verdict.ok).toBe(true)
+  })
+
+  it('fails a fix whose tests all pass on the base unless it is exempt', () => {
+    const results = [{ path: 'a.test.ts', head: 'pass', base: 'pass' }]
+    expect(judgeProof({ results, exemption: null })).toMatchObject({ ok: false })
+    expect(judgeProof({ results, exemption: 'needs hardware' })).toMatchObject({ ok: true })
+  })
+
+  it('fails a fix with no test file unless it is exempt', () => {
+    expect(judgeProof({ results: [], exemption: null }).ok).toBe(false)
+    expect(judgeProof({ results: [], exemption: 'CI-only change' }).ok).toBe(true)
+  })
+
+  // Why: an exemption excuses a missing proof, never a test that is red on the PR.
+  it('fails a test that is red on the PR even with an exemption', () => {
+    const results = [{ path: 'a.test.ts', head: 'fail', base: 'fail' }]
+    expect(judgeProof({ results, exemption: 'any' }).ok).toBe(false)
+  })
+
+  it('names each file and what it reads as in the summary', () => {
+    const summary = formatSummary({
+      mergeBase: '0123456789abcdef',
+      results: [
+        { path: 'a.test.ts', head: 'pass', base: 'fail' },
+        { path: 'b.test.ts', head: 'pass', base: 'pass' }
+      ],
+      e2e: ['tests/e2e/a.spec.ts'],
+      verdict: { ok: true, reason: 'ok' }
+    })
+    expect(summary).toContain(
+      '| `a.test.ts` | pass | fail | regression test (red on base, green on head) |'
+    )
+    expect(summary).toContain('| `b.test.ts` | pass | pass | guard only (green on both) |')
+    expect(summary).toContain('- `tests/e2e/a.spec.ts`')
+  })
+})
