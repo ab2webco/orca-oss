@@ -854,6 +854,8 @@ import {
   type GameLaunchCancel
 } from './orchestrator-game-launch-cancel'
 import { GameDroppedAgentStore } from './orchestrator-game-dropped-agent-store'
+import { GameReviewRecords } from './orchestrator-game-review-records'
+import { withGameReviewGates } from '../../shared/orchestrator-game-review-gate'
 import {
   splitDroppedGameAgents,
   type GameDropTarget
@@ -4038,6 +4040,9 @@ export class OrcaRuntimeService {
     () => join(app.getPath('userData'), 'orchestrator-game-dropped'),
     undefined,
     this.gameStoreNames
+  )
+  private readonly gameReviewRecords = new GameReviewRecords(() =>
+    join(app.getPath('userData'), 'orchestrator-game-reviews')
   )
   // Why one gate for every game read of a host: a host silent to one read is skipped by all (ORCA-1199).
   private readonly gameHostAnswers = new GameHostAnswerGate({ downForMs: GAME_HOST_SILENT_SKIP_MS })
@@ -33414,11 +33419,29 @@ export class OrcaRuntimeService {
       worktree?.id ?? null,
       worktreesById
     )
-    return withGameHostCapacity(
+    const placed = withGameHostCapacity(
       shared,
       await hostReadings,
       repos ? gameHostLaunchesOf(repos, visible.lead?.memberRepos) : null
     )
+    return placed.role === 'lead'
+      ? withGameReviewGates(placed, await this.readGameReviewRecords(args.paneKey))
+      : placed
+  }
+
+  /** The review records, with the verdicts the lead's Run took from its reviewers' worker_done (ORCA-1515). */
+  private async readGameReviewRecords(leadPaneKey: string | undefined) {
+    const db = this._orchestrationDb
+    const run = leadPaneKey ? db?.getCurrentRunForPane?.(leadPaneKey) : undefined
+    // Why a failed read is no gate: the state must still draw when the file is unreadable.
+    const read = async () =>
+      db && run
+        ? await this.gameReviewRecords.reportTasks(
+            db.listTasks({ runId: run.id, status: 'completed' }),
+            (taskId) => db.getDispatchContext(taskId)?.id ?? null
+          )
+        : await this.gameReviewRecords.read()
+    return await read().catch(() => [])
   }
 
   /** A lead's other projects on each host: theirs here, by worktree.ps, and those this Orca placed live elsewhere (ORCA-1284). */

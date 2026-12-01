@@ -1,6 +1,7 @@
 import type { AgentStatusState } from './agent-status-types'
 import type { CheckStatus, PRReviewDecision } from './github/pull-request-types'
 import type { HostedReviewProvider, HostedReviewState } from './hosted-review'
+import type { GameReviewGate } from './orchestrator-game-review-gate'
 import type { OrchestratorGameConfig, OrchestratorGameSource } from './orchestrator-game-config'
 import type { OrchestratorGameViewId, OrchestratorGameViewScope } from './orchestrator-game-view'
 import type { GameAction } from './orchestrator-game-actions'
@@ -138,6 +139,10 @@ export type GameReview = {
   reopenCount?: number
   /** Set once merged with every fact read: no red head, CI green, nothing to fix, never reopened. */
   perfectMerge?: boolean
+  /** The PR's current head, which a reviewer's verdict must match; absent when the host sent none. */
+  headSha?: string
+  /** The independent reviewer's verdict at that head; only a lead's state has it (ORCA-1515). */
+  gate?: GameReviewGate
 }
 
 export type GameReviewHeadCi = { headSha: string; ci: CheckStatus }
@@ -355,6 +360,7 @@ export function gameReviewOf(
     status: CheckStatus
     reviewDecision?: PRReviewDecision | null
     mergeStateStatus?: string | null
+    headSha?: string
     ciHistory?: readonly GameReviewHeadCi[]
     commentCount?: number
     reopenCount?: number
@@ -373,7 +379,8 @@ export function gameReviewOf(
     ...(review.reviewDecision ? { verdict: REVIEW_VERDICT[review.reviewDecision] } : {}),
     ...(review.mergeStateStatus
       ? { mergeState: gameReviewMergeStateOf(review.mergeStateStatus) }
-      : {})
+      : {}),
+    ...(review.headSha ? { headSha: review.headSha } : {})
   }
   const { ciHistory, commentCount, reopenCount } = review
   if (ciHistory === undefined || commentCount === undefined || reopenCount === undefined) {

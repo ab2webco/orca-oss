@@ -4,6 +4,7 @@ import type { WorkerReportOutcome } from './types'
 export const WORKER_ENVELOPE_STATUSES = ['success', 'blocked', 'failed'] as const
 export const WORKER_ENVELOPE_ARTIFACT_KINDS = ['pr', 'commit', 'file', 'report'] as const
 export const WORKER_ENVELOPE_VERIFICATION_LEVELS = ['live', 'unit', 'none'] as const
+export const WORKER_ENVELOPE_REVIEW_VERDICTS = ['findings', 'clean'] as const
 
 // Why: measured on ORCA-178 — re-briefing a derailed worker in its own session
 // did not recover it, so the in-session loop is capped and the coordinator
@@ -45,6 +46,44 @@ const VerificationSchema = z
     }
   })
 
+function findingCount(field: string): z.ZodNumber {
+  return z
+    .number({ error: `${field} must be a number` })
+    .int(`${field} must be a whole number`)
+    .min(0, `${field} must not be negative`)
+}
+
+// Why optional: only a reviewer sends it, and every other worker's envelope stays as it was (ORCA-1515).
+export const WorkerReviewSchema = z
+  .strictObject({
+    url: z.url({ protocol: /^https?$/, error: 'url must be the PR or MR http(s) URL' }),
+    headSha: z
+      .string({ error: 'headSha must be a string' })
+      .trim()
+      .regex(/^[0-9a-f]{7,64}$/i, 'headSha must be the reviewed commit sha'),
+    verdict: z.enum(WORKER_ENVELOPE_REVIEW_VERDICTS, {
+      error: expected('verdict', WORKER_ENVELOPE_REVIEW_VERDICTS)
+    }),
+    counts: z.strictObject(
+      {
+        actOn: findingCount('actOn'),
+        consider: findingCount('consider'),
+        noted: findingCount('noted'),
+        dismissed: findingCount('dismissed')
+      },
+      { error: 'counts must be { actOn, consider, noted, dismissed }' }
+    )
+  })
+  .superRefine((review, ctx) => {
+    if (review.verdict === 'clean' && review.counts.actOn > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['verdict'],
+        message: `verdict "clean" contradicts ${review.counts.actOn} act-on finding(s); report "findings"`
+      })
+    }
+  })
+
 export const WorkerDoneEnvelopeSchema = z
   .strictObject({
     status: z.enum(WORKER_ENVELOPE_STATUSES, {
@@ -64,10 +103,19 @@ export const WorkerDoneEnvelopeSchema = z
         error: 'outOfScopeWrites must be an array of paths'
       })
       .default([]),
-    notesForNextAgent: z.string({ error: 'notesForNextAgent must be a string' }).default('')
+    notesForNextAgent: z.string({ error: 'notesForNextAgent must be a string' }).default(''),
+    review: WorkerReviewSchema.optional()
   })
   .superRefine((envelope, ctx) => {
     if (envelope.status !== 'success') {
+      // Why: a reviewer that did not finish has no verdict, and a partial one would read as clean.
+      if (envelope.review) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['review'],
+          message: `status "${envelope.status}" cannot carry a review verdict; finish the review or drop the field`
+        })
+      }
       return
     }
     if (envelope.verification.length === 0) {
@@ -104,7 +152,8 @@ const ENVELOPE_KEYS = [
   'artifacts',
   'verification',
   'outOfScopeWrites',
-  'notesForNextAgent'
+  'notesForNextAgent',
+  'review'
 ]
 
 function toCamelCase(key: string): string {
