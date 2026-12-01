@@ -20,7 +20,7 @@ runs:
       with:
         timeout_minutes: 15
         max_attempts: 3
-        command: pnpm install --frozen-lockfile
+        command: pnpm install --frozen-lockfile --package-import-method=${{ runner.os == 'Windows' && 'copy' || 'auto' }}
 
     # Why: the macOS and Windows packages embed helpers that extraResources expects to exist.
     - name: Build native helpers

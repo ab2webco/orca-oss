@@ -630,7 +630,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --package-import-method=copy
 
       # Why: postinstall rebuilds native deps for Electron's ABI; vitest runs
       # under system Node, so mirror verify's Node-runtime prep.
@@ -727,8 +727,10 @@ jobs:
           restore-keys: |
             electron-builder-windows-
 
+      # Why copy: tsgo realpaths tsc.exe and its inputs, and a store hard link can resolve to
+      # D:/.pnpm-store/..., away from lib.d.ts (ORCA-1527). The env-var form is ignored on Windows.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --package-import-method=copy
 
       - name: Test Windows-specific boundaries
         run: >-

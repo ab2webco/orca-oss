@@ -43,7 +43,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --package-import-method=copy
 
       - name: Build Electron app for Windows E2E
         run: pnpm exec electron-vite build --mode e2e
