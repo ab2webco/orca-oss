@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module'
 import { Terminal as EsmTerminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 const requireFromHere = createRequire(import.meta.url)
 const { Terminal: CjsTerminal } = requireFromHere('@xterm/xterm') as {
@@ -74,9 +75,7 @@ describe.each([
   ['CJS', CjsTerminal]
 ])('installed xterm Hangul syllable flush (%s)', (_format, TerminalType) => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
 
   afterEach(() => {

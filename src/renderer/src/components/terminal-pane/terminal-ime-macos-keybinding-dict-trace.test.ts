@@ -29,6 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import trace from './__fixtures__/macos-keybinding-dict-backquote-trace.json'
 import { installTerminalImeNativeTextForwarder } from './terminal-ime-native-text-forwarder'
 import { shouldBypassXtermKeyboardEvent } from './xterm-bypass-policy'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 type RecordedEvent = {
   type: string
@@ -135,9 +136,7 @@ function replay(names: string[]): string {
 
 describe('#11170 — a DefaultKeyBinding.dict remap reaches the PTY', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
   afterEach(() => {
     vi.restoreAllMocks()

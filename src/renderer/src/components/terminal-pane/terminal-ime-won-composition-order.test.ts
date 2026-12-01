@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installTerminalImeCompositionTracker } from './terminal-ime-composition-tracker'
 import { installTerminalImeNativeTextForwarder } from './terminal-ime-native-text-forwarder'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 function nextEventLoop(): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, 0))
@@ -143,9 +144,7 @@ async function typeHangulThenRepeatedStaleEndsThenWon(): Promise<string> {
 
 describe('Korean won input after a composition commit', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
 
   afterEach(() => {

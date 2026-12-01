@@ -27,6 +27,7 @@
 // does not reach on Windows + MS Korean.
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 function nextEventLoop(): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, 0))
@@ -133,9 +134,7 @@ async function finalizeThenEnter(textarea: HTMLTextAreaElement): Promise<void> {
 
 describe('STA-3132 — Korean commit reaches the PTY before the physical Enter', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
 
   afterEach(() => {

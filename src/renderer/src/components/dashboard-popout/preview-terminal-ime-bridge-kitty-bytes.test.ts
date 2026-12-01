@@ -6,6 +6,7 @@
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installPreviewImeBridge } from './preview-terminal-ime-bridge'
+import { stubXtermMeasureCanvas } from '../terminal-pane/xterm-measure-canvas-test-stub'
 
 vi.mock('@/lib/shortcut-platform', () => ({
   getShortcutPlatform: () => 'darwin'
@@ -96,9 +97,7 @@ function open(initialFlags: number): Session {
 
 describe('preview IME bridge outbound bytes', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
   afterEach(() => {
     vi.restoreAllMocks()

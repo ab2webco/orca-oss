@@ -16,6 +16,7 @@ import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fcitx5Trace from './__fixtures__/fcitx5-hangul-mixed-ascii-terminal-trace.json'
 import ibusTrace from './__fixtures__/ibus-hangul-mixed-ascii-terminal-trace.json'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 type RecordedEvent = {
   type: string
@@ -130,9 +131,7 @@ describe.each([
   ['fcitx5', fcitx5Trace as RecordedTrace]
 ])('%s Hangul commits interleaved with ASCII', (_framework, trace) => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
 
   afterEach(() => {
