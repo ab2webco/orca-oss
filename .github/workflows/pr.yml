@@ -894,6 +894,44 @@ jobs:
           claude plugin validate .
           claude plugin test .
 
+  # Why here and not in a workflow of its own: `verify` can only need a job in this workflow,
+  # and the script reads the PR body live, so re-running it judges an exemption added later.
+  fix_proof:
+    name: fix PR proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      IS_FIX_PR: >-
+        ${{ github.event_name == 'pull_request' && (startsWith(github.event.pull_request.title, 'fix:') ||
+        startsWith(github.event.pull_request.title, 'fix(') ||
+        startsWith(github.event.pull_request.title, 'fix!:')) }}
+    steps:
+      # Why the default merge ref with full history: base.sha is its first parent, so the
+      # merge base exists for fork PRs too.
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Why only for fix titles: any other PR exits before vitest, so it skips the install.
+      - uses: ./.github/actions/install-node-dependencies
+        if: env.IS_FIX_PR == 'true'
+        with:
+          native-runtime: node
+
+      - name: Install Electron package binary for tests
+        if: env.IS_FIX_PR == 'true'
+        run: node config/scripts/install-electron-package-binary.mjs
+
+      - name: Scan for weakened assertions and run a fix PR's tests on the base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node config/scripts/check-fix-pr-proof.mjs
+
   verify:
     if: always()
     needs:
@@ -912,6 +950,7 @@ jobs:
       - e2e-paths
       - e2e
       - orca_game_mod
+      - fix_proof
     runs-on: ubuntu-24.04
 
     steps:
@@ -936,6 +975,7 @@ jobs:
           E2E_PATHS: ${{ needs['e2e-paths'].result }}
           E2E: ${{ needs.e2e.result }}
           ORCA_GAME_MOD: ${{ needs.orca_game_mod.result }}
+          FIX_PROOF: ${{ needs.fix_proof.result }}
           DRAFT: ${{ github.event.pull_request.draft }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -944,7 +984,8 @@ jobs:
             "$ROOT_DIRECTORY_GUARD" \
             "$TYPECHECK" \
             "$UBUNTU_2604" \
-            "$TEST"; do
+            "$TEST" \
+            "$FIX_PROOF"; do
             if [ "$result" != "success" ]; then
               exit 1
             fi

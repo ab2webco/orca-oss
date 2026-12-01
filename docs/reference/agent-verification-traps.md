@@ -72,6 +72,13 @@ npx vitest run --config config/vitest.config.ts <test>                  # must P
 If the fix is already committed, revert the source file to the base commit instead — a bare
 `git stash` on a clean tree stashes nothing and the run gives a false green.
 
+CI runs this for you on a PR titled `fix:`, `fix(...)` or `fix!:`: the `fix PR proof` job in
+`pr.yml` (which `verify` needs) runs the PR's added and changed vitest files on the merge base with
+its non-test changes reverted, and fails when they all pass there. The job also flags weakened
+assertions on every PR. A `Fix-proof exemption: <reason>` line in the PR body excuses either; what
+the job does is in [`ci-merge-queue.md`](./ci-merge-queue.md#what-runs-where). Run it locally on a
+clean tree with `pnpm run check:fix-pr-proof -- --base origin/main --title "fix: …"`.
+
 This is Q1 of [`upstream-pr-adoption.md`](./upstream-pr-adoption.md), and it applies to work
 written here, not only to adopted PRs.
 
