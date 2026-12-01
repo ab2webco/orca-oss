@@ -1,8 +1,20 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index 614d9372c255cc1f28a232216ff3d726779f5885..93fbe87bb214b8379ed84dbaacaa1560f08ab903 100644
+index 614d9372c255cc1f28a232216ff3d726779f5885..4a4e18944bbc280bdc7f4a1b7a2e5248bc25e682 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -6167,6 +6167,35 @@ __export(markdown_exports, {
+@@ -1638,6 +1638,11 @@ function mergeAttributes(...objects) {
+   return objects.filter((item) => !!item).reduce((items, item) => {
+     const mergedAttributes = { ...items };
+     Object.entries(item).forEach(([key, value]) => {
++      // Orca patch (GHSA-cp6q-959q-f8rh, ueberdosis/tiptap@32c048d4e0de): an own __proto__ key stays a data property, never the prototype.
++      if (key === "__proto__") {
++        Object.defineProperty(mergedAttributes, key, { configurable: true, enumerable: true, value, writable: true });
++        return;
++      }
+       const exists = mergedAttributes[key];
+       if (!exists) {
+         mergedAttributes[key] = value;
+@@ -6167,6 +6172,35 @@ __export(markdown_exports, {
  });
  
  // src/utilities/markdown/attributeUtils.ts
@@ -38,7 +50,7 @@ index 614d9372c255cc1f28a232216ff3d726779f5885..93fbe87bb214b8379ed84dbaacaa1560
  function parseAttributes(attrString) {
    if (!(attrString == null ? void 0 : attrString.trim())) {
      return {};
-@@ -6186,9 +6215,8 @@ function parseAttributes(attrString) {
+@@ -6186,9 +6220,8 @@ function parseAttributes(attrString) {
    if (idMatch) {
      attributes.id = idMatch[1];
    }
@@ -50,7 +62,7 @@ index 614d9372c255cc1f28a232216ff3d726779f5885..93fbe87bb214b8379ed84dbaacaa1560
      var _a;
      const quotedIndex = parseInt(((_a = quotedRef.match(/__QUOTED_(\d+)__/)) == null ? void 0 : _a[1]) || "0", 10);
      const quotedValue = quotedStrings[quotedIndex];
-@@ -6196,7 +6224,9 @@ function parseAttributes(attrString) {
+@@ -6196,7 +6229,9 @@ function parseAttributes(attrString) {
        attributes[key] = quotedValue.slice(1, -1);
      }
    });
@@ -61,7 +73,7 @@ index 614d9372c255cc1f28a232216ff3d726779f5885..93fbe87bb214b8379ed84dbaacaa1560
    if (cleanString) {
      const booleanAttrs = cleanString.split(/\s+/).filter(Boolean);
      booleanAttrs.forEach((attr) => {
-@@ -6433,7 +6463,7 @@ function parseShortcodeAttributes(attrString) {
+@@ -6433,7 +6468,7 @@ function parseShortcodeAttributes(attrString) {
      return {};
    }
    const attributes = {};
@@ -71,10 +83,22 @@ index 614d9372c255cc1f28a232216ff3d726779f5885..93fbe87bb214b8379ed84dbaacaa1560
    while (match !== null) {
      const [, key, doubleQuoted, singleQuoted] = match;
 diff --git a/dist/index.js b/dist/index.js
-index 3c4d7ec693803be44ffd3dcb6b03fa4166ac9d02..4dd5733ca48a53e39c78930bb50adcbaceff4078 100644
+index 3c4d7ec693803be44ffd3dcb6b03fa4166ac9d02..bbb9f83acab84b538781d498999215d550c5d492 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -6029,6 +6029,35 @@ __export(markdown_exports, {
+@@ -1500,6 +1500,11 @@ function mergeAttributes(...objects) {
+   return objects.filter((item) => !!item).reduce((items, item) => {
+     const mergedAttributes = { ...items };
+     Object.entries(item).forEach(([key, value]) => {
++      // Orca patch (GHSA-cp6q-959q-f8rh, ueberdosis/tiptap@32c048d4e0de): an own __proto__ key stays a data property, never the prototype.
++      if (key === "__proto__") {
++        Object.defineProperty(mergedAttributes, key, { configurable: true, enumerable: true, value, writable: true });
++        return;
++      }
+       const exists = mergedAttributes[key];
+       if (!exists) {
+         mergedAttributes[key] = value;
+@@ -6029,6 +6034,35 @@ __export(markdown_exports, {
  });
  
  // src/utilities/markdown/attributeUtils.ts
@@ -110,7 +134,7 @@ index 3c4d7ec693803be44ffd3dcb6b03fa4166ac9d02..4dd5733ca48a53e39c78930bb50adcba
  function parseAttributes(attrString) {
    if (!(attrString == null ? void 0 : attrString.trim())) {
      return {};
-@@ -6048,9 +6077,8 @@ function parseAttributes(attrString) {
+@@ -6048,9 +6082,8 @@ function parseAttributes(attrString) {
    if (idMatch) {
      attributes.id = idMatch[1];
    }
@@ -122,7 +146,7 @@ index 3c4d7ec693803be44ffd3dcb6b03fa4166ac9d02..4dd5733ca48a53e39c78930bb50adcba
      var _a;
      const quotedIndex = parseInt(((_a = quotedRef.match(/__QUOTED_(\d+)__/)) == null ? void 0 : _a[1]) || "0", 10);
      const quotedValue = quotedStrings[quotedIndex];
-@@ -6058,7 +6086,9 @@ function parseAttributes(attrString) {
+@@ -6058,7 +6091,9 @@ function parseAttributes(attrString) {
        attributes[key] = quotedValue.slice(1, -1);
      }
    });
@@ -133,7 +157,7 @@ index 3c4d7ec693803be44ffd3dcb6b03fa4166ac9d02..4dd5733ca48a53e39c78930bb50adcba
    if (cleanString) {
      const booleanAttrs = cleanString.split(/\s+/).filter(Boolean);
      booleanAttrs.forEach((attr) => {
-@@ -6295,7 +6325,7 @@ function parseShortcodeAttributes(attrString) {
+@@ -6295,7 +6330,7 @@ function parseShortcodeAttributes(attrString) {
      return {};
    }
    const attributes = {};
