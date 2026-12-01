@@ -8,6 +8,7 @@ import type { GameOtherProjectsState } from './orchestrator-game-host-load'
 import { GAME_MCP_SERVER_NAME_MAX } from './orchestrator-game-member-mcp'
 import { parseMemberRoster, type GameMemberName } from './orchestrator-game-member-names'
 import { memberRepoKeyOf } from './orchestrator-game-member-repo-scope'
+import { parseGameMergePolicy, type GameMergePolicy } from './orchestrator-game-merge-policy'
 import { parsePlaybooksDir } from './orchestrator-game-playbook'
 
 /** How the project's lead orchestrates: what it launches, how many at once, and its own rules. */
@@ -49,6 +50,8 @@ export type OrchestratorGameLead = {
   memberRepos?: string[]
   /** The repo folder holding one playbook per task kind, linked from each member's brief (ORCA-1425). */
   playbooks?: string
+  /** Who approves a member's PR and which PRs still wait for the person (ORCA-1337). */
+  mergePolicy?: GameMergePolicy
 }
 
 /** What a lead's state says about panes other than its own. */
@@ -217,6 +220,10 @@ const KEY_PARSERS: Record<keyof OrchestratorGameLead, KeyParser> = {
       keys.every((one) => one !== null)
       ? { memberRepos: [...new Set(keys as string[])] }
       : `${at('memberRepos')} must be a list of 1 to ${GAME_MEMBER_REPOS_MAX} git remotes like github.com/org/repo`
+  },
+  mergePolicy: (value) => {
+    const policy = parseGameMergePolicy(value)
+    return typeof policy === 'string' ? policy : { mergePolicy: policy }
   },
   playbooks: (value) => {
     const dir = parsePlaybooksDir(value)
