@@ -33,6 +33,7 @@ import {
 } from './orchestrator-game-launch-result'
 import { callWithLaunchRetry } from './orchestrator-game-launch-retry'
 import { boundRunId } from './orchestrator-game-launch-run'
+import { refuseAuthorAccount } from './orchestrator-game-review-launch'
 import type {
   GameLaunchArgs,
   GameMemberWhere,
@@ -88,12 +89,15 @@ async function startGameMember(
   const { client, state, ticket, repo } = args
   const lead = state.lead ?? DEFAULT_GAME_LEAD
   const choice = gameLaunchChoiceOf(args.overrides ?? {}, lead, args.remote)
-  const item = state.project?.todo?.items.find((one) => one.id.toUpperCase() === ticket)
+  const review = args.review
+  const itemId = review?.ticket ?? ticket
+  const item = state.project?.todo?.items.find((one) => one.id.toUpperCase() === itemId)
+  // Why the ticket then a space: the character's name must read back from the title.
   const title = memberDisplayNameOf(
     name,
-    item ? `${item.id} ${item.title}` : ticket,
+    review ? `${itemId} review` : item ? `${item.id} ${item.title}` : ticket,
     DISPLAY_NAME_MAX,
-    item?.id ?? ticket
+    item?.id ?? itemId
   )
   // Why: a host resolves the typed selector against its own roster and refuses a local pin.
   const memberAccount = args.remote
@@ -101,8 +105,14 @@ async function startGameMember(
     : await resolveGameMemberAccount(client, choice, {
         agents: state.agents,
         launched: args.launched,
-        globalLoginHolder: globalLoginHolderOf(state.agents, choice.agent, args.onGlobalLogin ?? [])
+        globalLoginHolder: globalLoginHolderOf(
+          state.agents,
+          choice.agent,
+          args.onGlobalLogin ?? []
+        ),
+        ...(review?.authorAccount ? { exclude: review.authorAccount.id } : {})
       })
+  refuseAuthorAccount(review, memberAccount.account)
   await checkGameMemberMcpServers({
     client,
     state,
@@ -132,15 +142,17 @@ async function startGameMember(
   const taskParams = {
     spec: withGameLessons(
       withGameMemberNotes(
-        renderGameLaunchPrompt(args.prompt ?? lead.launchPrompt, {
-          id: item?.id ?? ticket,
-          title: item?.title ?? '',
-          url: item?.url ?? '',
-          status: item?.status
-        }),
+        // Why not rendered: the brief is filled already, and its JSON braces are no placeholders.
+        review?.brief ??
+          renderGameLaunchPrompt(args.prompt ?? lead.launchPrompt, {
+            id: item?.id ?? ticket,
+            title: item?.title ?? '',
+            url: item?.url ?? '',
+            status: item?.status
+          }),
         gamePlaybookBriefLine(lead.playbooks, args.overrides ?? {}, item?.title ?? '')
       ),
-      await gameLessonBriefFor(client, item?.id ?? ticket)
+      await gameLessonBriefFor(client, item?.id ?? itemId)
     ),
     taskTitle: title,
     callerTerminalHandle: from
@@ -169,6 +181,8 @@ async function startGameMember(
     ...where,
     // Why: workerStart refuses creation options for the existing worktree a relaunch reuses (ORCA-894).
     ...(createsWorktree ? { name: ticket.toLowerCase() } : {}),
+    // Why only a new one: a reused reviewer worktree is pinned to the head by its brief.
+    ...(createsWorktree && review?.baseBranch ? { baseBranch: review.baseBranch } : {}),
     displayName: title,
     agent: choice.agent,
     ...model,

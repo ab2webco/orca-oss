@@ -27,6 +27,7 @@ import { ORCHESTRATOR_GAME_BOARD_COMMAND_SPECS } from './orchestrator-game-board
 import { ORCHESTRATOR_GAME_VIEW_COMMAND_SPECS } from './orchestrator-game-view'
 import { ORCHESTRATOR_GAME_WATCH_COMMAND_SPECS } from './orchestrator-game-watch'
 import { ORCHESTRATOR_GAME_REBIND_COMMAND_SPECS } from './orchestrator-game-rebind'
+import { ORCHESTRATOR_GAME_REVIEW_COMMAND_SPECS } from './orchestrator-game-review'
 import { ORCHESTRATOR_GAME_ADOPT_COMMAND_SPECS } from './orchestrator-game-adopt'
 import { ORCHESTRATOR_GAME_RETIRE_LEAD_COMMAND_SPECS } from './orchestrator-game-retire-lead'
 import { ORCHESTRATOR_GAME_ADOPT_HISTORY_COMMAND_SPECS } from './orchestrator-game-adopt-history'
@@ -44,6 +45,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...ORCHESTRATOR_GAME_BOARD_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_WATCH_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_REBIND_COMMAND_SPECS,
+  ...ORCHESTRATOR_GAME_REVIEW_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_ADOPT_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_RETIRE_LEAD_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_ADOPT_HISTORY_COMMAND_SPECS,

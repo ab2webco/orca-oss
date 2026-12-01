@@ -4,6 +4,7 @@ import type { OrchestratorGameState } from '../../shared/orchestrator-game-state
 import type { GameLaunchFlags, GameRemotePlacement } from './orchestrator-game-launch-options'
 import type { GameLaunchResult } from './orchestrator-game-launch-result'
 import type { memberWorktreeParamsOf } from './orchestrator-game-launch-worktree'
+import type { GameReviewLaunch } from './orchestrator-game-review-launch'
 
 type Client = Parameters<CommandHandler>[0]['client']
 
@@ -42,4 +43,6 @@ export type GameLaunchArgs = {
   onGlobalLogin?: readonly string[]
   /** A paired host instead of this Orca; named from the same roster as a local member. */
   remote?: GameRemotePlacement | null
+  /** A ticket's independent reviewer; `ticket` is then its reviewer key (ORCA-1516). */
+  review?: GameReviewLaunch
 }

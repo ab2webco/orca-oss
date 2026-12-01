@@ -33434,6 +33434,11 @@ export class OrcaRuntimeService {
       : placed
   }
 
+  /** A reviewer `orca game review` started on a PR head; its gate reads running until the verdict (ORCA-1516). */
+  recordGameReviewStart(review: { url: string; headSha: string; dispatchId: string }) {
+    return this.gameReviewRecords.start(review)
+  }
+
   /** The review records, with the verdicts the lead's Run took from its reviewers' worker_done (ORCA-1515). */
   private async readGameReviewRecords(leadPaneKey: string | undefined) {
     const db = this._orchestrationDb
