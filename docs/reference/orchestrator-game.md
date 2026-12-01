@@ -814,9 +814,14 @@ should wait ([`orchestrator-game-merge-policy.ts`](../../src/shared/orchestrator
 `orca game review <ticket|PR number|PR url>` starts that reviewer
 ([`orchestrator-game-review.ts`](../../src/cli/handlers/orchestrator-game-review.ts), ORCA-1516): its own
 member `<TICKET>-REVIEW` in a new worktree from the author's pushed branch, beside the live author and
-with no `--past-pr-cap`, on this Orca under `game launch`'s checks and on another account than the
-author's. Its built-in brief gives the PR head and the ticket, none of the lead's notes, and asks for the
-verdict on `worker_done`'s `review` field; `gate` reads `running` from the start.
+with no `--past-pr-cap`, under `game launch`'s checks and on another account than the author's. It
+prefers a paired host with room that is not the author's and advertises
+`orchestration.worker-done-review.v1`, since an older host's `worker_done` refuses the verdict; otherwise
+it runs on this Orca, and the output says where and why. `--on <host>` names one and is refused on a host
+without that capability, or on the author's host unless `--account` names another account. Its built-in
+brief gives the PR head and the ticket, none of the lead's notes, and asks for the verdict on
+`worker_done`'s `review` field; `gate` reads `running` from the start. The member next step offers
+`game review N` on a green PR with no review, and an idle reviewer's row says to read its report.
 
 `mcpServers` makes `game launch` and `game wave` check, before they create anything, that the host
 and account a member would run on load each listed server, and refuse by name when one is missing

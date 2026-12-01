@@ -145,7 +145,8 @@ describe('orca game review', () => {
       url: PR_URL,
       number: 41,
       headSha: HEAD,
-      gate: 'running'
+      gate: 'running',
+      where: 'on this Orca: no other paired host has room for it'
     })
   })
 
