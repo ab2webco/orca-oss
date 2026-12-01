@@ -54,6 +54,35 @@ async function settledCenter(item: Locator): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
+/**
+ * Why: the terminal's first fit focuses it a frame after mount, about a second late in the hidden
+ * CI window, so a focus() made before that frame is taken back (ORCA-1521).
+ */
+async function waitForTerminalStartupFocus(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.activeElement?.classList.contains('xterm-helper-textarea') ?? false
+      )
+    )
+    .toBe(true)
+}
+
+/** 'focused', or what holds focus instead, so a failure names the element that took it. */
+function focusHolder(target: Locator): Promise<string> {
+  return target.evaluate((node) => {
+    const active = document.activeElement
+    if (active === node) {
+      return 'focused'
+    }
+    if (!active) {
+      return 'nothing'
+    }
+    const label = active.getAttribute('aria-label')
+    return `${active.tagName.toLowerCase()}.${String(active.className).slice(0, 60)}${label ? ` "${label}"` : ''}`
+  })
+}
+
 test.describe('narrow-width app shell (ORCA-1163)', () => {
   test('the overlaid right panel stays on screen, resizable and closable at 390 and 320', async ({
     orcaPage
@@ -116,6 +145,7 @@ test.describe('Card display groups', () => {
   }) => {
     await waitForSessionReady(orcaPage)
     await waitForActiveWorktree(orcaPage)
+    await waitForTerminalStartupFocus(orcaPage)
     await writeSettings(orcaPage, { experimentalNewWorktreeCardStyle: true })
     for (const width of [390, 320]) {
       await orcaPage.setViewportSize({ width, height: 900 })
@@ -129,7 +159,9 @@ test.describe('Card display groups', () => {
       // Why the keyboard: the right drawer covers this button at 390, as a keyboard user can still reach it.
       const trigger = orcaPage.locator('button[aria-label^="Workspace options"]').first()
       await trigger.focus()
-      await expect(trigger).toBeFocused()
+      await expect
+        .poll(() => focusHolder(trigger), `${width}px: the trigger keeps focus`)
+        .toBe('focused')
       await orcaPage.keyboard.press('Enter')
       await orcaPage.getByRole('menuitem', { name: /Card display/ }).focus()
       await orcaPage.keyboard.press('ArrowRight')
@@ -148,6 +180,7 @@ test.describe('Card display groups', () => {
   }) => {
     await waitForSessionReady(orcaPage)
     await waitForActiveWorktree(orcaPage)
+    await waitForTerminalStartupFocus(orcaPage)
     await writeSettings(orcaPage, { experimentalNewWorktreeCardStyle: true })
     await orcaPage.setViewportSize({ width: 390, height: 900 })
     await orcaPage.evaluate(() => {
