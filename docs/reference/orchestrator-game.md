@@ -972,8 +972,11 @@ The lead's verbs, run from the lead's terminal
     session is not re-pinned, since Orca does not replay launch-time model flags on resume. With
     `worker-start --on`, the connected server builds the launch, so it pins only from a version
     that has this.
-- `orca game fleet` — each member's ticket, state, PR, CI, branch, agent, account, phase
+- `orca game fleet` — each member's ticket, state, PR, CI, review, branch, agent, account, phase
   (`needs-you`, `limited`, `unknown`, `working`, `asleep`, `idle`, `finished`) and next step, with the free slots.
+  REVIEW is the open PR's `gate` (`none`, `running`, `findings`, `clean`; `--json`: `reviewGate`), `-`
+  without one or once merged or closed. The Team panel card and the phone's Team sheet show the same
+  gate beside the PR chip, in its status tone (ORCA-1519).
   A member is **unknown** when no fresh hook proves its state: a `working` hook older than the
   sidebar's 30-minute freshness gate, or a row Orca restored from disk after a restart that no hook
   has confirmed since, or a remote member whose paired host does not answer. PHASE prints the

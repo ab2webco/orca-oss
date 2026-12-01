@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import type { CheckStatus } from '../../../src/shared/github/pull-request-types'
 import { Text } from '../theme/dynamic-type-text'
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/mobile-theme'
+import { GAME_REVIEW_GATE_TONE } from '../../../src/shared/orchestrator-game-review-gate-shown'
 import { teamAgeText, type TeamMemberRow } from './team-drawer-model'
 import type { TeamCardWords } from './team-card-words'
 import { MEMBER_STATE_ROLE, useTeamTones, type TeamTones } from './team-status-tone'
@@ -95,7 +96,8 @@ export function TeamMemberCard({
   onOpenLink,
   onOpenTerminal
 }: Props) {
-  const status = statusOf(member, now, words, useTeamTones())
+  const tones = useTeamTones()
+  const status = statusOf(member, now, words, tones)
   const meta = [
     member.model,
     member.phase ? words.phase[member.phase] : null,
@@ -109,6 +111,7 @@ export function TeamMemberCard({
   const account = member.account
   const ci = pr ? (pr.state === 'merged' ? words.merged : ciText(pr.ci, words)) : null
   const ciTone = CI_TONE[pr?.ci as CheckStatus] ?? colors.textMuted
+  const gate = pr?.gate ? words.reviewGate[pr.gate] : null
   const terminal = member.terminal
   const inPane = member.needsYou && member.ask?.kind === 'permission'
   return (
@@ -181,10 +184,15 @@ export function TeamMemberCard({
           hitSlop={PR_HIT_SLOP}
           onPress={() => onOpenLink(pr.url)}
           accessibilityRole="link"
-          accessibilityLabel={`Open PR ${pr.number}${ci ? `, ${ci}` : ''}`}
+          accessibilityLabel={`Open PR ${pr.number}${ci ? `, ${ci}` : ''}${gate ? `, ${gate}` : ''}`}
         >
           <Text style={styles.prLabel}>{`PR #${pr.number}`}</Text>
           {ci ? <Text style={[styles.ci, { color: ciTone }]}>{ci}</Text> : null}
+          {pr.gate && gate ? (
+            <Text style={[styles.ci, { color: tones[GAME_REVIEW_GATE_TONE[pr.gate]] }]}>
+              {gate}
+            </Text>
+          ) : null}
           {pr.ciHistory.length > 0 ? (
             <View
               style={styles.heads}

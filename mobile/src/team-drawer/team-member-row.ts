@@ -6,6 +6,7 @@ import { isAskUserQuestionTool } from '../../../src/shared/agent-question-answer
 import { teamFlowPhaseOf } from '../../../src/shared/team-flow-phase'
 import { memberAskOf, teamIdleCiOf } from '../../../src/shared/team-member-shown-state'
 import { memberTicketStatusOf } from '../../../src/shared/orchestrator-game-member-next'
+import { gameReviewGateShownOf } from '../../../src/shared/orchestrator-game-review-gate-shown'
 import type { CheckStatus } from '../../../src/shared/github/pull-request-types'
 import type { HostedReviewState } from '../../../src/shared/hosted-review'
 import type { TeamMemberCard } from '../../../src/shared/team-panel-model-types'
@@ -40,7 +41,12 @@ function prOf(raw: unknown): TeamMemberRow['pr'] {
         ? [{ headSha: head.headSha as string, ci: head.ci as CheckStatus }]
         : []
     ),
-    comments: num(raw.commentCount)
+    comments: num(raw.commentCount),
+    // Why parse: an older or a member's state sends no gate, and an unknown word shows nothing.
+    gate: gameReviewGateShownOf({
+      state: (text(raw.state) ?? 'open') as HostedReviewState,
+      gate: raw.gate
+    })
   }
 }
 

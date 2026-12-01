@@ -104,7 +104,8 @@ describe('teamLeadViewOf', () => {
           state: 'open',
           ci: 'pending',
           ciHistory: [],
-          comments: null
+          comments: null,
+          gate: null
         },
         ticketStatus: 'In Progress',
         live: null,
@@ -315,6 +316,21 @@ describe('live card facts', () => {
       ],
       comments: 3
     })
+  })
+
+  it("reads the lead's review gate on an open PR, and none it cannot trust (ORCA-1519)", () => {
+    const review = (state: string, gate?: unknown) => ({
+      number: 9,
+      url: 'https://pr',
+      state,
+      ci: 'success',
+      ...(gate === undefined ? {} : { gate })
+    })
+    expect(one({ review: review('open', 'findings') })?.pr?.gate).toBe('findings')
+    expect(one({ review: review('draft', 'running') })?.pr?.gate).toBe('running')
+    expect(one({ review: review('open') })?.pr?.gate).toBeNull()
+    expect(one({ review: review('open', 'approved') })?.pr?.gate).toBeNull()
+    expect(one({ review: review('merged', 'findings') })?.pr?.gate).toBeNull()
   })
 })
 

@@ -11,6 +11,8 @@ import {
   renderGameLaunchPrompt
 } from './orchestrator-game-lead'
 import type { GameWaitingMessage } from './orchestrator-game-inbox'
+import type { GameReviewGate } from './orchestrator-game-review-gate'
+import { gameReviewGateShownOf } from './orchestrator-game-review-gate-shown'
 import type {
   GameAgent,
   GameReviewMergeState,
@@ -49,6 +51,8 @@ export type GameFleetRow = {
   ci: string | null
   /** GitHub's merge state: `unstable` or `clean` with red CI means only checks no rule requires failed. */
   mergeState: GameReviewMergeState | null
+  /** The independent reviewer's verdict at the open PR's head; null without one (ORCA-1519). */
+  reviewGate: GameReviewGate | null
   branch: string | null
   phase: GameMemberPhase
   next: string
@@ -135,6 +139,7 @@ export function gameFleetRowOf(
     reviewUrl: agent.review?.url ?? null,
     ci: agent.review?.ci ?? null,
     mergeState: agent.review?.mergeState ?? null,
+    reviewGate: agent.review ? gameReviewGateShownOf(agent.review) : null,
     branch: agent.worktree?.branch ?? null,
     phase,
     next: leftover
