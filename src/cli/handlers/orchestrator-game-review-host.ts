@@ -48,7 +48,7 @@ async function namedHostOf(args: Args, on: string): Promise<GameReviewerPlacemen
     )
   }
   const email = args.author.account?.email
-  // Why: a host picks its own account, and only the home's exclude keeps it off the author's.
+  // Why: a paired host picks its own account and takes no exclude, so auto there could pick the author's.
   if (
     on === args.author.remote?.host &&
     (!args.account || args.account === 'auto' || args.account === email)
