@@ -72,7 +72,7 @@ jobs:
           timeout_minutes: 10
           max_attempts: 3
           retry_wait_seconds: 30
-          command: pnpm install --frozen-lockfile
+          command: pnpm install --frozen-lockfile --package-import-method=copy
 
       # Why: rehearsal builds are never published, so the official-build
       # secrets (telemetry key, diagnostics URL) are intentionally omitted.

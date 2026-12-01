@@ -562,7 +562,7 @@ jobs:
         with:
           timeout_minutes: 15
           max_attempts: 3
-          command: pnpm install --frozen-lockfile
+          command: pnpm install --frozen-lockfile --package-import-method=copy
 
       # Why: packaging embeds native/windows-cli-launcher/.build/orca.exe,
       # which build:native compiles with the inbox .NET Framework csc.exe.
