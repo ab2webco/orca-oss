@@ -184,6 +184,27 @@
       "unnamedLead": "Lead, until you name it",
       "leadPlaceholder": "Lead",
       "fromScene": "from the scene"
+    },
+    "mergePolicy": {
+      "approver": "Approves",
+      "description": "Who approves a member's PR once an independent review finds nothing open, and which PRs still wait for you. Saved in orca.yaml for the whole project.",
+      "lead": "Lead",
+      "overLines": "Line limit",
+      "overLinesHelp": "Changed lines outside tests past which a PR waits for you.",
+      "overLinesInvalid": "Enter a whole number from 1 to {{max}}.",
+      "owner": "You",
+      "ownerWaits": "Waits for you",
+      "ownerWaitsHelp": "PRs you still approve. The lead judges which ones users notice.",
+      "summaryLead": "The lead approves after the review",
+      "summaryOverLines": "The lead approves; PRs over {{count}} lines wait for you",
+      "summaryOwner": "You approve every PR",
+      "summaryUnset": "No merge policy",
+      "summaryUserVisible": "The lead approves; user-visible PRs wait for you",
+      "title": "Merge policy",
+      "unset": "Not set",
+      "waitsNone": "None",
+      "waitsOverLines": "Over a size",
+      "waitsUserVisible": "User-visible"
     }
   },
   "menu": {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { readOrcaYamlGameActions, writeOrcaYamlGameActions } from './orca-yaml-game-actions-file'
+import { readOrcaYamlGameActions, writeOrcaYamlGameActions } from './orca-yaml-settings-file'
 
 const fsWith = (files: Record<string, string>) => {
   const fs = {

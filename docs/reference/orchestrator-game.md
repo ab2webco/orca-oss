@@ -763,8 +763,9 @@ orchestratorGame:
 A lead is a session that coordinates and never works a ticket: each ticket goes to one member in its
 own worktree and tab, which reports back through Orca orchestration. The keys resolve one by one
 through the same layers ([`orchestrator-game-lead.ts`](../../src/shared/orchestrator-game-lead.ts));
-project Settings edits all but the two prompts, `rules`, `mcpServers`, `playbooks` and `mergePolicy`, which live in `orca.yaml`
-(**Lead buttons** is `actions`).
+project Settings edits all but the two prompts, `rules`, `mcpServers` and `playbooks`, which live in `orca.yaml`
+(**Lead buttons** is `actions`); its **Merge policy** block writes `mergePolicy` into `orca.yaml` itself, comments kept
+([`OrchestratorGameMergePolicySetting.tsx`](../../src/renderer/src/components/settings/OrchestratorGameMergePolicySetting.tsx)).
 
 With no lead running, the native Team panel opens as **Your work** and heads it with **Start a team**:
 run `/orca-game:setup` in a Claude session there, then `/orca-game:lead`, and give the lead a ticket

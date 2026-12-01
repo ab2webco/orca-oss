@@ -34,6 +34,7 @@ import { orchestratorGameSourceLabel as sourceLabel } from './orchestrator-game-
 import { ProjectOrchestratorGameLeadSetting } from './OrchestratorGameLeadSetting'
 import { ProjectOrchestratorGameNamesSetting } from './OrchestratorGameNamesSetting'
 import { ProjectOrchestratorGameActionsSetting } from './OrchestratorGameActionsSetting'
+import { ProjectOrchestratorGameMergePolicySetting } from './OrchestratorGameMergePolicySetting'
 import { OrchestratorGameTimezoneRow } from './OrchestratorGameRenderSetting'
 import { OrchestratorGameScenesSkillCard } from './OrchestratorGameScenesSkillCard'
 import { ProjectGamePanelRows } from './OrchestratorGamePanelSetting'
@@ -300,6 +301,12 @@ export function ProjectOrchestratorGameSetting({
           settings={settings}
           projectLayer={projectLayer}
           updateSettings={updateSettings}
+        />
+        <ProjectOrchestratorGameMergePolicySetting
+          layers={layers}
+          rootPath={target.path}
+          connectionId={connectionId}
+          isReachable={isReachable}
         />
         <ProjectTerminalGroups
           repoId={repoId}
