@@ -2,8 +2,6 @@
 
 const SUFFIX = '-REVIEW'
 
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 /** `ORCA-12` → `ORCA-12-REVIEW`: its own record, name and worktree, never the author's. */
 export const gameReviewerKeyOf = (ticket: string): string => `${ticket.toUpperCase()}${SUFFIX}`
 
@@ -15,8 +13,8 @@ export function reviewedTicketOf(key: string | null | undefined): string | null 
     : null
 }
 
-/** Whether a member's name, worktree or branch carries the reviewer key of `ticket`. */
+/** Whether a worktree name or branch is exactly the reviewer key `game review` writes (`bo/cin-12-review`). */
 export function namesGameReviewerOf(text: string | null | undefined, ticket: string): boolean {
-  const key = escapeRegExp(gameReviewerKeyOf(ticket).toLowerCase())
-  return new RegExp(`(?:^|[^a-z0-9])${key}(?![a-z0-9])`).test(text?.toLowerCase() ?? '')
+  const leaf = text?.toLowerCase().split('/').pop() ?? ''
+  return leaf === gameReviewerKeyOf(ticket).toLowerCase()
 }

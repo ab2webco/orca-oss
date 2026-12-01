@@ -44,6 +44,8 @@ describe('reviewer key (ORCA-1516)', () => {
     expect(namesGameReviewerOf('Pip · CIN-12 Review gate', 'CIN-12')).toBe(false)
     expect(namesGameReviewerOf('bo/cin-12-reviewer', 'CIN-12')).toBe(false)
     expect(namesGameReviewerOf('bo/xcin-12-review', 'CIN-12')).toBe(false)
+    expect(namesGameReviewerOf('bo/cin-12-review-autostart', 'CIN-12')).toBe(false)
+    expect(namesGameReviewerOf('cin-12-review', 'CIN-12')).toBe(true)
   })
 })
 
@@ -58,5 +60,17 @@ describe('ticketOfMember with a reviewer beside its author', () => {
       workItem: { provider: 'jira', identifier: 'CIN-12' } as GameAgent['workItem']
     })
     expect(ticketOfMember(linked)).toBe('CIN-12-REVIEW')
+  })
+
+  it('keeps the ticket for an author whose branch only starts with the reviewer key', () => {
+    const author = member({
+      displayName: 'Pip · ORCA-1520 autoReview',
+      worktree: {
+        id: 'wt_author',
+        branch: 'refs/heads/fabolivark/orca-1520-review-autostart',
+        displayName: 'orca-1520-review-autostart'
+      }
+    })
+    expect(ticketOfMember(author)).toBe('ORCA-1520')
   })
 })
