@@ -101,3 +101,10 @@ describe('a lead whose turn ended while members work', () => {
     expect(cards?.lead).toMatchObject({ condition: 'working', waitingOn: 1 })
   })
 })
+
+describe("the card's PR carries the lead's review gate (ORCA-1519)", () => {
+  it('copies the gate, and leaves it out when the state has none', () => {
+    expect(memberOf(agent({ review: review({ gate: 'findings' }) }))?.pr?.gate).toBe('findings')
+    expect(memberOf(agent({ review: review() }))?.pr).not.toHaveProperty('gate')
+  })
+})

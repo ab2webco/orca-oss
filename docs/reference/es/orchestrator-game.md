@@ -1,5 +1,5 @@
 ---
-sourceHash: af67840958b9cc41
+sourceHash: a99df6f52c963bf9
 ---
 
 # El juego orquestador de Agent Teams
@@ -1018,8 +1018,11 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
     por SSH; una sesión reanudada no se vuelve a fijar, ya que Orca no repite los flags de modelo del
     lanzamiento al reanudar. Con `worker-start --on`, el servidor conectado construye el lanzamiento,
     así que solo fija pins a partir de una versión que tenga esto.
-- `orca game fleet` — el ticket, estado, PR, CI, rama, agente, cuenta, fase
+- `orca game fleet` — el ticket, estado, PR, CI, revisión, rama, agente, cuenta, fase
   (`needs-you`, `limited`, `unknown`, `working`, `asleep`, `idle`, `finished`) y siguiente paso de cada miembro, con los huecos libres.
+  REVIEW es el `gate` del PR abierto (`none`, `running`, `findings`, `clean`; `--json`: `reviewGate`), `-`
+  sin uno o una vez mergeado o cerrado. La tarjeta del panel Team y la hoja Team del teléfono muestran el
+  mismo gate junto al chip del PR, en su tono de estado (ORCA-1519).
   Un miembro está **unknown** cuando ningún hook reciente prueba su estado: un hook `working` más
   viejo que el umbral de frescura de 30 minutos de la barra lateral, o una fila que Orca restauró
   del disco tras un reinicio y que ningún hook confirmó desde entonces, o un miembro remoto cuyo

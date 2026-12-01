@@ -176,6 +176,25 @@ describe('TeamMemberCardDetail', () => {
     expect(chip?.querySelector('[data-status-tone]')).toBeTruthy()
   })
 
+  it("badges the open PR with its reviewer's gate in that gate's tone, beside the chip (ORCA-1519)", async () => {
+    const pr = card().pr!
+    const container = await render(card({ pr: { ...pr, gate: 'findings' } }))
+    const badge = container.querySelector('[data-team-pr-gate]')
+    expect(badge?.getAttribute('data-team-pr-gate')).toBe('findings')
+    expect(badge?.textContent).toBe('Findings open')
+    expect(badge?.className).toContain('text-status-warning')
+    expect(container.querySelector('[data-team-pr-chip]')?.textContent).toBe('#924 · CI green')
+    const clean = await render(card({ pr: { ...pr, gate: 'clean' } }))
+    expect(clean.querySelector('[data-team-pr-gate]')?.textContent).toBe('Review clean')
+  })
+
+  it('shows no review badge without a gate or once the PR merged', async () => {
+    const pr = card().pr!
+    expect((await render(card())).querySelector('[data-team-pr-gate]')).toBeNull()
+    const merged = await render(card({ pr: { ...pr, state: 'merged', gate: 'findings' } }))
+    expect(merged.querySelector('[data-team-pr-gate]')).toBeNull()
+  })
+
   it('draws the 5 h and week windows as bars with the time left, in the status bar words', async () => {
     const window = (usedPercent: number, windowMinutes: number, resetsAt: number) => ({
       usedPercent,

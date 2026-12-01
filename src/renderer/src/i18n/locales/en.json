@@ -17593,6 +17593,10 @@
       "ciFailed": "CI failing",
       "ciRunning": "CI running",
       "ciPassed": "CI green",
+      "reviewGate": {
+        "none": "No review",
+        "clean": "Review clean"
+      },
       "answerInInbox": "Answer in Inbox",
       "waitingForAnswer": "Waiting for your answer",
       "ageInState": "In this state for {{age}}",

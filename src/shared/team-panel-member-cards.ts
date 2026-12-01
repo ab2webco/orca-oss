@@ -135,7 +135,8 @@ const pullRequestOf = (review: GameReview | null): TeamPullRequest | null =>
     state: review.state,
     ci: review.ci,
     verdict: review.verdict ?? null,
-    perfectMerge: review.perfectMerge ?? null
+    perfectMerge: review.perfectMerge ?? null,
+    ...(review.gate ? { gate: review.gate } : {})
   }
 
 const accountOf = (agent: GameAgent, state: OrchestratorGameState): TeamAccount | null => {

@@ -75,6 +75,26 @@ describe('TeamMemberCard', () => {
     show(row({ hold: { kind: 'paused' } }), 'es')
     expect(texts()).toContain('En pausa')
   })
+
+  it("puts the reviewer's gate on the PR line, in the host's language (ORCA-1519)", () => {
+    const pr = {
+      number: 12,
+      url: 'https://pr/12',
+      state: 'open' as const,
+      ci: 'success' as const,
+      ciHistory: [],
+      comments: null
+    }
+    show(row({ pr: { ...pr, gate: 'findings' } }))
+    expect(texts()).toEqual(expect.arrayContaining(['PR #12', 'CI green', 'Findings open']))
+    expect(
+      document.body.querySelector('[aria-label="Open PR 12, CI green, Findings open"]')
+    ).not.toBeNull()
+    show(row({ pr: { ...pr, gate: 'clean' } }), 'es')
+    expect(texts()).toContain('Revisión limpia')
+    show(row({ pr: { ...pr, gate: null } }))
+    expect(texts()).not.toContain('Findings open')
+  })
 })
 
 // Why (ORCA-1231, ORCA-1205): the phone said "Waiting for your answer" for a prompt in the pane and

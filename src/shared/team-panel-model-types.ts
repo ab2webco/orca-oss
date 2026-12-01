@@ -4,6 +4,7 @@ import type { HostedReviewProvider, HostedReviewState } from './hosted-review'
 import type { OrchestratorGameSceneExtension } from './orchestrator-game-scene'
 import type { GameReviewVerdict, GameStatusGroup } from './orchestrator-game-state'
 import type { GameLaunchChosenBy, GameTicketKind } from './orchestrator-game-ticket-kind'
+import type { GameReviewGate } from './orchestrator-game-review-gate'
 import type { TeamLeadAction } from './team-panel-list-action'
 import type { TeamAction } from './team-panel-actions'
 import type { TeamDroppedAgent } from './team-panel-dropped-agents'
@@ -98,6 +99,8 @@ export type TeamPullRequest = {
   verdict: GameReviewVerdict | null
   /** Known only once merged with every fact read; null otherwise. */
   perfectMerge: boolean | null
+  /** The independent reviewer's verdict at its head; only a lead's state has it (ORCA-1519). */
+  gate?: GameReviewGate
 }
 
 /** What a client needs to open the session in a center tab. */

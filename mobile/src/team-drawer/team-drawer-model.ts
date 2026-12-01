@@ -5,6 +5,7 @@ import type {
   GameOwnerQuestionProject
 } from '../../../src/shared/orchestrator-game-owner-questions'
 import type { GameAgent } from '../../../src/shared/orchestrator-game-state'
+import type { GameReviewGate } from '../../../src/shared/orchestrator-game-review-gate'
 import type { GameCharacterLevel } from '../../../src/shared/orchestrator-game-characters'
 import type { GameInboxThreads } from '../../../src/shared/orchestrator-game-inbox-threads'
 import type { OwnerQuestionReply } from '../game-inbox/game-owner-questions-rpc'
@@ -50,6 +51,8 @@ export type TeamMemberRow = {
     /** CI per pushed head, oldest first; empty from an older host. */
     ciHistory: { headSha: string; ci: CheckStatus }[]
     comments: number | null
+    /** The independent reviewer's verdict on the open PR; null from a member's state or an older host. */
+    gate: GameReviewGate | null
   } | null
   ticketStatus: string | null
   /** The tool or link it is on now; null once it stopped. */

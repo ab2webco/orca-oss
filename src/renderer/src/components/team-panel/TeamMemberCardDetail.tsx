@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store'
 import { accountLimitsOf } from '../../../../shared/orchestrator-game-member-limit'
 import { formatResetDuration } from '../../../../shared/rate-limit-reset-format'
+import { gameReviewGateShownOf } from '../../../../shared/orchestrator-game-review-gate-shown'
 import type { TeamAccount, TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import {
   clampUsedPercent,
@@ -26,6 +27,7 @@ import {
 import { teamAccountWindowsOf } from './team-account-usage'
 import { teamHelpersOf } from './team-member-helpers'
 import { TeamStewardSteps } from './TeamStewardSteps'
+import { TeamReviewGateBadge } from './TeamReviewGateBadge'
 
 /** One line per helper (subagent) in the member's session, from the pane's live roster. */
 function HelpersList({ paneKey }: { paneKey: string }): React.JSX.Element | null {
@@ -245,6 +247,7 @@ export function TeamMemberCardDetail({
   const title = card.ticket?.title ?? card.pr?.title ?? null
   const ci = card.pr ? teamCiText(card.pr) : null
   const ciTone = card.pr ? statusToneOfCi(card.pr) : null
+  const gate = card.pr ? gameReviewGateShownOf(card.pr) : null
   return (
     <div
       data-team-card-detail=""
@@ -266,16 +269,20 @@ export function TeamMemberCardDetail({
         </p>
       ) : null}
       {card.pr ? (
-        <a
-          data-team-pr-chip=""
-          href={card.pr.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex w-max max-w-full items-center gap-1.5 rounded-md bg-sidebar px-2 py-0.5 text-foreground hover:bg-sidebar-border"
-        >
-          {ciTone ? <StatusDot tone={ciTone} /> : null}
-          <span className="truncate">{`${teamPrNumberText(card.pr)}${ci ? ` · ${ci}` : ''}`}</span>
-        </a>
+        // Why wrap: at the panel's narrowest width the review badge drops under the chip, not out of the card.
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <a
+            data-team-pr-chip=""
+            href={card.pr.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex w-max max-w-full items-center gap-1.5 rounded-md bg-sidebar px-2 py-0.5 text-foreground hover:bg-sidebar-border"
+          >
+            {ciTone ? <StatusDot tone={ciTone} /> : null}
+            <span className="truncate">{`${teamPrNumberText(card.pr)}${ci ? ` · ${ci}` : ''}`}</span>
+          </a>
+          {gate ? <TeamReviewGateBadge gate={gate} /> : null}
+        </div>
       ) : null}
       <HelpersList paneKey={card.paneKey} />
       {card.account ? <AccountUsage account={card.account} now={now} /> : null}

@@ -1,4 +1,6 @@
 import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
+import type { GameReviewGate } from '../../../src/shared/orchestrator-game-review-gate'
+import { teamWorkWordsOf } from './team-work-words'
 import type { TeamCondition, TeamFlowPhase } from '../../../src/shared/team-panel-model-types'
 import type { TeamMemberRow } from './team-drawer-model'
 
@@ -17,6 +19,8 @@ type Words = {
   ciRunning: string
   merged: string
   comments: (count: number) => string
+  /** The desktop card's gate words; running and findings are the PRs tab's own (ORCA-1519). */
+  reviewGate: Record<GameReviewGate, string>
   answerInInbox: string
   openTerminal: string
   terminalOnHost: (host: string) => string
@@ -75,6 +79,12 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     ciRunning: 'CI running',
     merged: 'Merged',
     comments: (count) => `${count} comment${count === 1 ? '' : 's'}`,
+    reviewGate: {
+      none: 'No review',
+      running: teamWorkWordsOf('en').reason.reviewing,
+      findings: teamWorkWordsOf('en').reason.findingsOpen,
+      clean: 'Review clean'
+    },
     answerInInbox: 'Answer in Inbox',
     openTerminal: 'Open terminal',
     terminalOnHost: (host) => `Its terminal is on ${host}`,
@@ -143,6 +153,12 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     ciRunning: 'CI en curso',
     merged: 'Mergeado',
     comments: (count) => `${count} comentario${count === 1 ? '' : 's'}`,
+    reviewGate: {
+      none: 'Sin revisión',
+      running: teamWorkWordsOf('es').reason.reviewing,
+      findings: teamWorkWordsOf('es').reason.findingsOpen,
+      clean: 'Revisión limpia'
+    },
     answerInInbox: 'Responder en Bandeja',
     openTerminal: 'Abrir terminal',
     terminalOnHost: (host) => `Su terminal está en ${host}`,
