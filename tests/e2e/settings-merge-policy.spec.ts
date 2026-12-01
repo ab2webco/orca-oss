@@ -11,8 +11,9 @@ import { test, expect } from './helpers/orca-app'
 import { waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
 
-// Why these: 320 is the narrowest Orca draws, 1200 the default window, 1440 past Settings' max width.
-const WIDTHS = [320, 1200, 1440] as const
+// Why these: Settings has no resizable column, so the window's minimum, default and a width past
+// Settings' max-w-4xl content are the narrowest, default and widest the block can be.
+const WIDTHS = [600, 1200, 1440] as const
 // Why: the capture matrix outruns the CI test budget; ORCA_CAPTURE_EVIDENCE=1 runs it locally.
 const CAPTURE_EVIDENCE = process.env.ORCA_CAPTURE_EVIDENCE === '1'
 
@@ -28,12 +29,9 @@ const ORCA_YAML = [
   ''
 ].join('\n')
 
-/** The main window floors at 600px, so phone widths need the floor lifted first. */
 async function setWindowWidth(app: ElectronApplication, page: Page, width: number): Promise<void> {
   await app.evaluate(({ BrowserWindow }, size) => {
-    const window_ = BrowserWindow.getAllWindows()[0]
-    window_?.setMinimumSize(320, 400)
-    window_?.setSize(size, 900)
+    BrowserWindow.getAllWindows()[0]?.setSize(size, 900)
   }, width)
   await expect.poll(async () => page.evaluate(() => window.innerWidth)).toBe(width)
 }
