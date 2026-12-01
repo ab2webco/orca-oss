@@ -55,8 +55,9 @@ async function settledCenter(item: Locator): Promise<{ x: number; y: number }> {
 }
 
 /**
- * Why: the terminal's first fit focuses it a frame after mount, about a second late in the hidden
- * CI window, so a focus() made before that frame is taken back (ORCA-1521).
+ * Why: mounting the terminal focuses it at once and again from a fit queued for the next frame,
+ * about a second late in the hidden CI window, so a focus() made before that frame is taken back
+ * (ORCA-1521). A frame requested after the mount runs after that queued fit.
  */
 async function waitForTerminalStartupFocus(page: Page): Promise<void> {
   await expect
@@ -66,6 +67,7 @@ async function waitForTerminalStartupFocus(page: Page): Promise<void> {
       )
     )
     .toBe(true)
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
 }
 
 /** 'focused', or what holds focus instead, so a failure names the element that took it. */
