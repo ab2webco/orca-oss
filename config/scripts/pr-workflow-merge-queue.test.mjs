@@ -34,7 +34,8 @@ const PER_PUSH_JOBS = [
   'e2e-paths',
   'e2e',
   'verify',
-  'ci_failure_class'
+  'ci_failure_class',
+  'fix_proof'
 ]
 // Runs on a push whose diff touches its paths, never in the queue (ORCA-1270).
 const PUSH_SCOPED_JOBS = ['orca_game_mod']
@@ -102,6 +103,15 @@ describe('PR checks split between the push and the merge queue', () => {
     )
     // Half the shards each carry twice the tests; a healthy shard took under 5 minutes at 16.
     expect(workflow.jobs.test['timeout-minutes']).toBe(25)
+  })
+
+  it('fails verify when the fix PR proof did not pass, on a push and in the queue', () => {
+    for (const eventName of ['pull_request', 'merge_group']) {
+      expect(verifyExitCode(eventName, {}), eventName).toBe(0)
+      for (const result of ['failure', 'skipped', 'cancelled']) {
+        expect(verifyExitCode(eventName, { FIX_PROOF: result }), `${eventName} ${result}`).toBe(1)
+      }
+    }
   })
 
   it('schedules fewer than 20 jobs for an ordinary PR push', () => {
