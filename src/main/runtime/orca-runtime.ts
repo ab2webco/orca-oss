@@ -854,7 +854,7 @@ import {
   type GameLaunchCancel
 } from './orchestrator-game-launch-cancel'
 import { GameDroppedAgentStore } from './orchestrator-game-dropped-agent-store'
-import { GameReviewRecords } from './orchestrator-game-review-records'
+import { GameReviewRecords, withoutEndedReviewers } from './orchestrator-game-review-records'
 import { withGameReviewGates } from '../../shared/orchestrator-game-review-gate'
 import {
   splitDroppedGameAgents,
@@ -33441,7 +33441,14 @@ export class OrcaRuntimeService {
             (taskId) => db.getDispatchContext(taskId)?.id ?? null
           )
         : await this.gameReviewRecords.read()
-    return await read().catch(() => [])
+    const records = await read().catch(() => [])
+    if (!db) {
+      return records
+    }
+    return withoutEndedReviewers(records, (dispatchId) => {
+      const status = db.getDispatchContextById(dispatchId)?.status
+      return status === 'pending' || status === 'dispatched'
+    })
   }
 
   /** A lead's other projects on each host: theirs here, by worktree.ps, and those this Orca placed live elsewhere (ORCA-1284). */

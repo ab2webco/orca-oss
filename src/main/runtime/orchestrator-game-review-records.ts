@@ -31,6 +31,14 @@ export function gameReviewReportOfResult(result: string | null): GameReviewRepor
   }
 }
 
+/** The records without a reviewer whose dispatch ended with no verdict, which would read as running for good. */
+export function withoutEndedReviewers(
+  records: readonly GameReviewRecord[],
+  isLive: (dispatchId: string) => boolean
+): GameReviewRecord[] {
+  return records.filter((one) => one.verdict !== undefined || isLive(one.dispatchId))
+}
+
 /** Every reviewer dispatch on a PR head and its verdict, one file for this Orca, keyed by PR URL (ORCA-1515). */
 export class GameReviewRecords {
   private records: Promise<GameReviewRecord[]> | null = null
@@ -92,16 +100,21 @@ export class GameReviewRecords {
     tasks: readonly { id: string; result: string | null }[],
     dispatchOf: (taskId: string) => string | null
   ): Promise<GameReviewRecord[]> {
-    const reports = tasks.flatMap((task) => {
-      if (this.seenTasks.has(task.id)) {
-        return []
-      }
-      this.seenTasks.add(task.id)
+    const fresh = tasks.filter((task) => !this.seenTasks.has(task.id))
+    fresh.forEach((task) => this.seenTasks.add(task.id))
+    const reports = fresh.flatMap((task) => {
       const review = gameReviewReportOfResult(task.result)
       const dispatchId = review ? dispatchOf(task.id) : null
       return review && dispatchId ? [{ dispatchId, review }] : []
     })
-    return reports.length > 0 ? this.report(reports) : this.read()
+    if (reports.length === 0) {
+      return this.read()
+    }
+    // Why: a verdict whose write failed is read again next time, not lost until Orca restarts.
+    return this.report(reports).catch((error: unknown) => {
+      fresh.forEach((task) => this.seenTasks.delete(task.id))
+      throw error
+    })
   }
 
   private change(

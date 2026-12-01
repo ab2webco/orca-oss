@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { gameReviewGateOf } from '../../shared/orchestrator-game-review-gate'
-import { GameReviewRecords, gameReviewReportOfResult } from './orchestrator-game-review-records'
+import {
+  GameReviewRecords,
+  gameReviewReportOfResult,
+  withoutEndedReviewers
+} from './orchestrator-game-review-records'
 import { SUCCESS_ENVELOPE } from './orchestration/worker-done-envelope-fixture'
 
 const dirs: string[] = []
@@ -89,6 +93,25 @@ describe('GameReviewRecords', () => {
     expect(again.map((one) => one.verdict)).toEqual(['findings'])
   })
 
+  it('reads a task again when writing its verdict failed', async () => {
+    const { dir } = recordsIn()
+    const blocker = join(dir, 'not-a-dir')
+    writeFileSync(blocker, '')
+    let target = blocker
+    const records = new GameReviewRecords(
+      () => target,
+      () => AT
+    )
+    const tasks = [
+      { id: 'task_review', result: resultWith({ ...SUCCESS_ENVELOPE, review: REVIEW }) }
+    ]
+    await expect(records.reportTasks(tasks, () => 'ctx_reviewer')).rejects.toThrow()
+
+    target = dir
+    const kept = await records.reportTasks(tasks, () => 'ctx_reviewer')
+    expect(kept.map((one) => one.verdict)).toEqual(['findings'])
+  })
+
   it('reads an empty list when the file is missing or not a list', async () => {
     expect(await recordsIn().records.read()).toEqual([])
     const { dir } = recordsIn()
@@ -106,5 +129,19 @@ describe('gameReviewReportOfResult', () => {
     expect(gameReviewReportOfResult(resultWith(null))).toBeNull()
     expect(gameReviewReportOfResult('not json')).toBeNull()
     expect(gameReviewReportOfResult(null)).toBeNull()
+  })
+})
+
+describe('withoutEndedReviewers', () => {
+  it('drops a reviewer that ended with no verdict and keeps every verdict and live reviewer', () => {
+    const base = { url: URL, headSha: HEAD, startedAt: AT }
+    const records = [
+      { ...base, dispatchId: 'ctx_live' },
+      { ...base, dispatchId: 'ctx_failed' },
+      { ...base, dispatchId: 'ctx_done', verdict: 'clean' as const }
+    ]
+    expect(
+      withoutEndedReviewers(records, (id) => id === 'ctx_live').map((one) => one.dispatchId)
+    ).toEqual(['ctx_live', 'ctx_done'])
   })
 })

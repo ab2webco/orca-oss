@@ -96,4 +96,31 @@ describe("a lead's game state shows the reviewer's gate on its PR (ORCA-1515)", 
     expect(state.role).toBe('lead')
     expect(state.review?.gate).toBe('findings')
   })
+
+  it('reads running while the reviewer dispatch is live, and none once it failed without a verdict', async () => {
+    const { runtime, records, worktreeId } = leadHost(HEAD)
+    const db = new OrchestrationDb(':memory:')
+    const run = db.createRun({
+      objective: 'lead',
+      coordinatorHandle: 'term_lead',
+      coordinatorPaneKey: LEAD_PANE
+    })
+    const task = db.createTask({ spec: 'review PR 1600', runId: run.id })
+    const dispatch = db.createDispatchContext(task.id, 'term_reviewer')
+    await records.start({ url: URL, headSha: HEAD, dispatchId: dispatch.id })
+    runtime.setOrchestrationDb(db)
+    const live = await runtime.getOrchestratorGameState({ worktreeId, paneKey: LEAD_PANE })
+
+    db.settleWorkerReport({
+      taskId: task.id,
+      dispatchId: dispatch.id,
+      outcome: 'failed',
+      result: JSON.stringify({ envelope: { status: 'blocked', summary: 'No access.' } })
+    })
+    const ended = await runtime.getOrchestratorGameState({ worktreeId, paneKey: LEAD_PANE })
+    db.close()
+
+    expect(live.review?.gate).toBe('running')
+    expect(ended.review?.gate).toBe('none')
+  })
 })
