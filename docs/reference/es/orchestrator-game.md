@@ -1,5 +1,5 @@
 ---
-sourceHash: 858bdf0830028671
+sourceHash: a1ff282c090ecafe
 ---
 
 # El juego orquestador de Agent Teams
@@ -851,8 +851,11 @@ propio miembro `<TICKET>-REVIEW` en una worktree nueva desde la rama subida del 
 y sin `--past-pr-cap`, con las comprobaciones de `game launch` y en otra cuenta que la del autor.
 Prefiere un host emparejado con lugar que no sea el del autor y que anuncie
 `orchestration.worker-done-review.v1`, porque el `worker_done` de un host más antiguo rechaza el
-veredicto; si no hay, corre en este Orca, y la salida dice dónde y por qué. `--on <host>` nombra uno y
-se rechaza en un host sin esa capacidad, o en el host del autor salvo que `--account` nombre otra cuenta.
+veredicto, y `orchestration.federation-member-account-excluded.v1`, que recibe el email del autor como una
+cuenta que su propia elección debe dejar fuera (ORCA-1524); un host al que no le queda cuenta gestionada
+se niega en vez de usar su login global. Si no hay, corre en este Orca, y la salida dice dónde, por qué y
+en qué cuenta quedó. `--on <host>` nombra uno y se rechaza en un host sin esas capacidades, o en el host
+del autor salvo que `--account` nombre otra cuenta.
 Su brief incluido da el head del PR y el ticket, ninguna nota del líder, y pide el veredicto en el campo
 `review` de `worker_done`; `gate` se lee `running` desde el inicio. El siguiente paso del miembro ofrece
 `game review N` en un PR en verde sin revisión, y la fila de un revisor inactivo dice que lea su reporte.

@@ -2,7 +2,10 @@ import { RuntimeClientError } from '../runtime-client'
 import { gameHostBusyRefusalOf } from '../../shared/orchestrator-game-host-capacity'
 import type { GameHostLoad } from '../../shared/orchestrator-game-host-load'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
-import { ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY } from '../../shared/protocol-version'
+import {
+  ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY,
+  ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY
+} from '../../shared/protocol-version'
 import type { GameRemotePlacement } from './orchestrator-game-launch-options'
 
 /** Where a reviewer starts, and the line that says why. */
@@ -22,11 +25,26 @@ type Args = {
   capabilitiesOf: HostCapabilitiesReader
 }
 
-// Why the capability: an older host's strict worker_done refuses the verdict, so the gate would never record it.
-async function takesReview(capabilitiesOf: HostCapabilitiesReader, host: string): Promise<boolean> {
-  const capabilities = await capabilitiesOf(host).catch(() => [] as readonly string[])
-  return capabilities.includes(ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY)
+/** What a paired host lacks to run this reviewer, or null when it can. */
+async function hostGapOf(args: Args, host: string): Promise<string | null> {
+  const capabilities = await args.capabilitiesOf(host).catch(() => [] as readonly string[])
+  // Why: an older host's strict worker_done refuses the verdict, so the gate would never record it.
+  if (!capabilities.includes(ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY)) {
+    return "does not take a reviewer's verdict on its worker_done"
+  }
+  // Why: an older host drops the exclusion, so its own pick could be the author's account (ORCA-1524).
+  const email = args.author.account?.email
+  if (
+    email &&
+    !capabilities.includes(ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY)
+  ) {
+    return `cannot keep its account pick off the author's ${email}`
+  }
+  return null
 }
+
+const keepsOffText = (author: GameAgent): string =>
+  author.account ? ` and keeps it off the author's account ${author.account.email}` : ''
 
 const repoOn = (state: OrchestratorGameState, host: string): string | null => {
   const launch = state.hostCapacity?.find((row) => row.host === host)?.launch
@@ -41,14 +59,15 @@ async function namedHostOf(args: Args, on: string): Promise<GameReviewerPlacemen
       `Orca has no repo of this project on ${on}; name it with --repo <selector on ${on}>.`
     )
   }
-  if (!(await takesReview(args.capabilitiesOf, on))) {
+  const gap = await hostGapOf(args, on)
+  if (gap !== null) {
     throw new RuntimeClientError(
       'incompatible_runtime',
-      `${on} does not take a reviewer's verdict on its worker_done; update Orca there, or leave --on out.`
+      `${on} ${gap}; update Orca there, or leave --on out.`
     )
   }
   const email = args.author.account?.email
-  // Why: a paired host picks its own account and takes no exclude, so auto there could pick the author's.
+  // Why: on the author's own host, auto or its email could share the author's login.
   if (
     on === args.author.remote?.host &&
     (!args.account || args.account === 'auto' || args.account === email)
@@ -58,7 +77,7 @@ async function namedHostOf(args: Args, on: string): Promise<GameReviewerPlacemen
       `${args.key}'s author runs on ${on}; name another account there with --account <email>.`
     )
   }
-  return { remote: { on, repo }, why: `on ${on}, as --on named` }
+  return { remote: { on, repo }, why: `on ${on}, as --on named${keepsOffText(args.author)}` }
 }
 
 /**
@@ -77,13 +96,14 @@ export async function gameReviewerPlacementOf(args: Args): Promise<GameReviewerP
     .filter((one) => gameHostBusyRefusalOf(capacity, one.host, args.key) === null)
     .sort((a, b) => b.free - a.free)
   for (const one of candidates) {
-    if (await takesReview(args.capabilitiesOf, one.host)) {
+    const gap = await hostGapOf(args, one.host)
+    if (gap === null) {
       return {
         remote: { on: one.host, repo: repoOn(args.state, one.host)! },
-        why: `on ${one.host}, a paired host with room that is not the author's`
+        why: `on ${one.host}, a paired host with room that is not the author's${keepsOffText(args.author)}`
       }
     }
-    skipped.push(`${one.host} does not take the verdict`)
+    skipped.push(`${one.host} ${gap}`)
   }
   const none = candidates.length === 0 ? ['no other paired host has room for it'] : skipped
   return { remote: null, why: `on this Orca: ${none.join('; ')}` }

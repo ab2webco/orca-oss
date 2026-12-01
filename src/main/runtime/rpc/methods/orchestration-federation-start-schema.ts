@@ -52,6 +52,8 @@ export const FederationAttachStartParams = z.object({
   account: z.string().min(1).max(320).optional(),
   // Why optional: sent with `auto` only to a host advertising the member-account-allowed capability.
   allowedAccounts: z.array(z.string().min(1).max(320)).min(1).max(100).optional(),
+  // Why optional: sent only to a host advertising the member-account-excluded capability (ORCA-1524).
+  excludedAccounts: z.array(z.string().min(1).max(320)).min(1).max(20).optional(),
   // Why optional: sent with `auto` only to a host advertising the member-account-readings capability.
   accountReadings: z.array(GameAccountReadingParams).max(100).optional()
 })

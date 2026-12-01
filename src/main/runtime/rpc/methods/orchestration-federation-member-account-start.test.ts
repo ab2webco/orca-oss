@@ -592,4 +592,99 @@ describe('remote member accounts across hosts (ORCA-798)', () => {
       expect(attachParams[0]).not.toHaveProperty('accountReadings')
     })
   })
+
+  describe("a reviewer kept off its author's account (ORCA-1524)", () => {
+    const EXCLUDED_CAPABILITY = 'orchestration.federation-member-account-excluded.v1'
+    // Why ana is the freest: auto on this roster would pick the author's account without the exclusion.
+    const ANA_FREEST = {
+      ...WORKER_ACCOUNTS,
+      rateLimits: {
+        ...WORKER_ACCOUNTS.rateLimits,
+        claude: limits(40),
+        inactiveClaudeAccounts: [{ accountId: 'imac-ana', rateLimits: limits(5) }]
+      }
+    }
+    const reviewer = (account = 'auto') => ({
+      remoteAccount: account,
+      remoteExcludedAccounts: ['ANA@koombea.com']
+    })
+
+    beforeEach(() => {
+      vi.mocked(workerRuntime.getAccountsSnapshot).mockReturnValue(ANA_FREEST as never)
+    })
+
+    it('advertises that it keeps a member off the excluded accounts', () => {
+      expect(workerRuntime.getStatus().capabilities).toContain(EXCLUDED_CAPABILITY)
+    })
+
+    it("picks another account though the author's is the freest", async () => {
+      const response = await homeDispatcher.dispatch(claudeStart(createHomeTask().id, reviewer()))
+
+      expect(response).toMatchObject({
+        ok: true,
+        result: { state: 'ready', account: { provider: 'claude', email: 'ops@netsat.co' } }
+      })
+      expect(attachParams[0]).toMatchObject({
+        account: 'auto',
+        excludedAccounts: ['ANA@koombea.com']
+      })
+      expect(workerRuntime.createManagedWorktree).toHaveBeenCalledWith(
+        expect.objectContaining({ claudeAccountId: 'imac-ops' })
+      )
+    })
+
+    it.each([
+      [
+        "only the author's account",
+        {
+          ...ANA_FREEST,
+          claude: { accounts: [WORKER_ACCOUNTS.claude.accounts[0]], activeAccountId: null }
+        }
+      ],
+      ['no managed account, so its global login may be the author', NO_ACCOUNTS]
+    ])('refuses, starting nothing, on a host with %s', async (_label, roster) => {
+      vi.mocked(workerRuntime.getAccountsSnapshot).mockReturnValue(roster as never)
+
+      const response = await homeDispatcher.dispatch(claudeStart(createHomeTask().id, reviewer()))
+
+      expect(response).toMatchObject({
+        ok: true,
+        result: { state: 'failed', refusal: { code: 'accounts_unusable' } }
+      })
+      expect(JSON.stringify(response)).toContain('ANA@koombea.com')
+      expect(workerRuntime.createManagedWorktree).not.toHaveBeenCalled()
+    })
+
+    it("refuses the author's account named outright", async () => {
+      const response = await homeDispatcher.dispatch(
+        claudeStart(createHomeTask().id, reviewer('ana@koombea.com'))
+      )
+
+      expect(response).toMatchObject({
+        ok: true,
+        result: { state: 'failed', refusal: { code: 'invalid_argument' } }
+      })
+      expect(JSON.stringify(response)).toContain('must not run on')
+      expect(workerRuntime.createManagedWorktree).not.toHaveBeenCalled()
+    })
+
+    it('refuses by name a host that would drop the exclusion', async () => {
+      dropCapabilities(EXCLUDED_CAPABILITY)
+
+      const response = await homeDispatcher.dispatch(claudeStart(createHomeTask().id, reviewer()))
+
+      expect(response).toMatchObject({ ok: false, error: { code: 'capability_unsupported' } })
+      expect(JSON.stringify(response)).toContain(EXCLUDED_CAPABILITY)
+      expect(attachParams).toHaveLength(0)
+    })
+
+    it('refuses an exclusion with no selector for the host to apply it to', async () => {
+      const response = await homeDispatcher.dispatch(
+        claudeStart(createHomeTask().id, { remoteExcludedAccounts: ['ana@koombea.com'] })
+      )
+
+      expect(response).toMatchObject({ ok: false, error: { code: 'invalid_argument' } })
+      expect(attachParams).toHaveLength(0)
+    })
+  })
 })

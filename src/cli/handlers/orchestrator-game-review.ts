@@ -214,7 +214,7 @@ async function runGameReview(
     { ...response, result: { ...launched, review: reviewed } },
     json,
     (result) =>
-      `${formatGameLaunch(result)}\nReviewing PR #${number} at ${headSha} for ${ticket} ${placement.why}; gate ${reviewed.gate}.`
+      `${formatGameLaunch(result)}\nReviewing PR #${number} at ${headSha} for ${ticket} ${placement.why}${launched.account ? `, as ${launched.account}` : ''}; gate ${reviewed.gate}.`
   )
 }
 
