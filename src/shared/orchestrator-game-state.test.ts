@@ -105,6 +105,20 @@ describe('gameReviewOf', () => {
     })
   })
 
+  // Why: a reviewer's verdict counts only at the head it reviewed (ORCA-1515).
+  it("keeps the PR's current head when the host sends one", () => {
+    const mr = {
+      provider: 'gitlab' as const,
+      number: 7,
+      title: 'Add game',
+      url: 'https://gitlab.example/mr/7',
+      state: 'open' as const,
+      status: 'success' as const
+    }
+    expect(gameReviewOf({ ...mr, headSha: 'a1b2c3d4e5' })?.headSha).toBe('a1b2c3d4e5')
+    expect(gameReviewOf(mr)).not.toHaveProperty('headSha')
+  })
+
   it('has no review for an unsupported provider or none at all', () => {
     expect(gameReviewOf(null)).toBeNull()
     expect(

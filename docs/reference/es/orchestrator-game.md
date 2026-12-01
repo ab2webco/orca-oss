@@ -1,5 +1,5 @@
 ---
-sourceHash: 1707d76a2ac98e4f
+sourceHash: 853e9017dd551fd5
 ---
 
 # El juego orquestador de Agent Teams
@@ -564,7 +564,17 @@ tiene 45 segundos antes de contar como fallida. Resuelve el pane que llama a par
   incluidos los heads que reemplazó un force-push), `commentCount` (hilos de comentarios de revisión;
   los comentarios de la conversación quedan fuera, ya que ahí publican los bots) y `reopenCount`. Otro
   proveedor, un repositorio ilegible o una lectura fallida dejan fuera los tres. `perfectMerge`
-  (opcional) es la decisión de merge perfecto que lee el arcade (ver [El merge perfecto](#el-merge-perfecto));
+  (opcional) es la decisión de merge perfecto que lee el arcade (ver [El merge perfecto](#el-merge-perfecto)).
+  `headSha` (opcional) es el head actual del PR. `gate` (opcional, solo en el estado de un líder, en su
+  propia revisión y en la de cada miembro) es el veredicto del revisor independiente en ese head:
+  `none`, `running`, `findings` (hallazgos abiertos) o `clean`. Un revisor lo informa en el sobre de su
+  `worker_done` como un campo opcional `review`,
+  `{ url, headSha, verdict: findings | clean, counts: { actOn, consider, noted, dismissed } }`, así llega
+  a casa desde un host emparejado por el relay. Casa guarda un registro por URL de PR o MR y head
+  (dispatch del revisor, veredicto, conteos) en `orchestrator-game-reviews/records.json` dentro de la
+  carpeta de datos de Orca. Un push después del veredicto vuelve a leer `none`; lo mismo un head
+  desconocido, y se rechaza `clean` con un hallazgo act-on
+  ([gate](../../../src/shared/orchestrator-game-review-gate.ts), ORCA-1515);
 - `workItem`: el elemento vinculado con un estado en vivo para Plane, Linear, Jira, GitHub y GitLab, y
   un `statusGroup` (`backlog`, `todo`, `in_progress`, `review`, `done`, `cancelled`, `unknown`) para
   que el juego nunca necesite conocer el tracker. `tracker: false` lo deja fuera;

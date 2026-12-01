@@ -538,7 +538,15 @@ the band says `updated <age> ago · retrying`, and the mod reads again after 10 
   force-push replaced), `commentCount` (review comment threads; conversation comments are left
   out, since bots post there) and `reopenCount`. Another provider, an unreadable repository or a
   failed read leaves all three out. `perfectMerge` (optional) is the perfect-merge decision the
-  arcade reads (see [The perfect merge](#the-perfect-merge));
+  arcade reads (see [The perfect merge](#the-perfect-merge)). `headSha` (optional) is the PR's
+  current head. `gate` (optional, only in a lead's state, on its own review and each member's) is
+  the independent reviewer's verdict at that head: `none`, `running`, `findings` (findings open) or
+  `clean`. A reviewer reports it on its `worker_done` envelope as an optional `review` field,
+  `{ url, headSha, verdict: findings | clean, counts: { actOn, consider, noted, dismissed } }`, so it
+  reaches home from a paired host through the relay. Home keeps one record per PR or MR URL and head
+  (reviewer dispatch, verdict, counts) in `orchestrator-game-reviews/records.json` under Orca's data
+  folder. A push after the verdict reads `none` again; so does an unknown head, and `clean` with an
+  act-on finding is refused ([gate](../../src/shared/orchestrator-game-review-gate.ts), ORCA-1515);
 - `workItem` — the linked item with a live status for Plane, Linear, Jira, GitHub and GitLab, and
   a `statusGroup` (`backlog`, `todo`, `in_progress`, `review`, `done`, `cancelled`, `unknown`)
   so the game never needs to know the tracker. `tracker: false` leaves it out;
