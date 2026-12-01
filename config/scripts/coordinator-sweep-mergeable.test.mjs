@@ -17,14 +17,15 @@ function writeStub(bin, name, body) {
 const check = (name, conclusion) => ({ __typename: 'CheckRun', name, conclusion })
 const pr = (number, mergeStateStatus, statusCheckRollup, body = '') => ({
   number,
+  url: `https://github.com/o/r/pull/${number}`,
   mergeStateStatus,
   statusCheckRollup,
   baseRefName: 'main',
   body
 })
 
-/** Runs one sweep tick with `gh pr list` answering `prs` and returns its buckets. */
-function sweep(prs) {
+/** Runs one sweep tick with `gh pr list` answering `prs` and `orca game state` answering `state`. */
+function sweep(prs, state = []) {
   const bin = mkdtempSync(join(tmpdir(), 'orca-sweep-bin-'))
   const root = mkdtempSync(join(tmpdir(), 'orca-sweep-root-'))
   tempDirs.push(bin, root)
@@ -35,7 +36,13 @@ function sweep(prs) {
     'gh',
     `#!/bin/sh\ncase "$*" in\n  *mergeStateStatus*) cat '${payload}' ;;\n  *) true ;;\nesac\n`
   )
-  writeStub(bin, 'orca', '#!/bin/sh\necho \'{"ok":true,"result":[]}\'\n')
+  const statePayload = join(bin, 'state.json')
+  writeFileSync(statePayload, JSON.stringify({ ok: true, result: state }))
+  writeStub(
+    bin,
+    'orca',
+    `#!/bin/sh\ncase "$*" in\n  'game state'*) cat '${statePayload}' ;;\n  *) echo '{"ok":true,"result":[]}' ;;\nesac\n`
+  )
   const result = spawnSync('bash', [sweepScript, '--tick'], {
     encoding: 'utf8',
     cwd: projectDir,
@@ -52,6 +59,7 @@ function sweep(prs) {
   return {
     mergeable: field('mergeable'),
     held: field('held'),
+    review: field('review'),
     unverified: field('unverified'),
     red: field('red'),
     pending: field('pending')
@@ -97,6 +105,34 @@ describe('coordinator-sweep mergeable', () => {
     ])
     expect(out.held).toBe('#987(after-#985)')
     expect(out.mergeable).toBe('#986')
+  })
+
+  // ORCA-1517: green and CLEAN is not ready while a member PR's review or the person holds it.
+  it('moves a green PR the readiness rule holds out of mergeable, naming what holds it', () => {
+    const verified = [check('verify', 'SUCCESS')]
+    const review = (number, ready) => ({ url: `https://github.com/O/R/pull/${number}`, ready })
+    const state = {
+      review: review(980, { verdict: 'owner', why: '' }),
+      agents: [
+        { review: review(981, { verdict: 'blocked', blockedBy: 'findings', why: '' }) },
+        { review: review(982, { verdict: 'ready', why: '' }) },
+        { review: review(983, { verdict: 'blocked', blockedBy: 'unreviewed', why: '' }) },
+        // Why: a cached CI wait in game state must not hold a PR the live read shows verified.
+        { review: review(985, { verdict: 'blocked', blockedBy: 'ci', why: '' }) }
+      ]
+    }
+    const out = sweep(
+      [980, 981, 982, 983, 984, 985].map((n) => pr(n, 'CLEAN', verified)),
+      state
+    )
+    expect(out.review).toBe('#980(owner) #981(findings) #983(unreviewed)')
+    expect(out.mergeable).toBe('#982 #984 #985')
+  })
+
+  it('keeps mergeable but marks the review unread when game state does not answer', () => {
+    const out = sweep([pr(989, 'CLEAN', [check('verify', 'SUCCESS')])])
+    expect(out.mergeable).toBe('#989')
+    expect(out.review).toBe('?')
   })
 
   it('lists CANCELLED and TIMED_OUT as red, not pending', () => {

@@ -7,7 +7,7 @@ import type {
   GameProjectQueue,
   GameQueueEntry
 } from './orchestrator-game-project-work'
-import type { OrchestratorGameState } from './orchestrator-game-state'
+import type { GameAgent, GameReview, OrchestratorGameState } from './orchestrator-game-state'
 import { teamMachinesSectionOf, teamPrSectionOf, teamQueueSectionOf } from './team-panel-work-tabs'
 import type { TeamHost, TeamMemberCard } from './team-panel-model-types'
 
@@ -19,7 +19,7 @@ const texts = {
 }
 
 const stateOf = (over: Partial<OrchestratorGameState>): OrchestratorGameState =>
-  ({ config: {}, ...over }) as OrchestratorGameState
+  ({ config: {}, agents: [], ...over }) as OrchestratorGameState
 
 const pr = (id: string, over: Partial<GameProjectItem> = {}): GameProjectItem => ({
   id,
@@ -52,6 +52,36 @@ describe('teamPrSectionOf', () => {
     }
     return section.value
   }
+
+  // ORCA-1517: green CI reads Ready only when the shared readiness rule says so.
+  it("holds a member's green PR for its review or the person, and keeps a red one red", () => {
+    const items = ['#1', '#2', '#3', '#4', '#5', '#6'].map((id) =>
+      pr(id, { status: id === '#6' ? 'failure' : 'success' })
+    )
+    const reviewOf = (id: string, ready: GameReview['ready']) =>
+      ({ url: `https://example.test/${id.slice(1)}`, ready }) as GameReview
+    const agents = [
+      { review: reviewOf('#1', { verdict: 'blocked', blockedBy: 'findings', why: '' }) },
+      { review: reviewOf('#2', { verdict: 'blocked', blockedBy: 'running', why: '' }) },
+      { review: reviewOf('#3', { verdict: 'blocked', blockedBy: 'unreviewed', why: '' }) },
+      { review: reviewOf('#4', { verdict: 'owner', why: '' }) },
+      { review: reviewOf('#6', { verdict: 'blocked', blockedBy: 'findings', why: '' }) }
+    ] as GameAgent[]
+    const state = stateOf({
+      agents,
+      review: reviewOf('#5', { verdict: 'ready', why: '' }),
+      project: { reviews: list(items), todo: null }
+    })
+    const reasons = Object.fromEntries(ready(state).rows.map((row) => [row.label, row.reason]))
+    expect(reasons).toEqual({
+      '#1': 'findingsOpen',
+      '#2': 'reviewing',
+      '#3': 'unreviewed',
+      '#4': 'waitsForOwner',
+      '#5': 'ready',
+      '#6': 'checksFailed'
+    })
+  })
 
   it('names each PR by what stops it, the most urgent first', () => {
     const items = [

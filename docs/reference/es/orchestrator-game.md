@@ -1,5 +1,5 @@
 ---
-sourceHash: a1ff282c090ecafe
+sourceHash: 5db5e52b2d69ff41
 ---
 
 # El juego orquestador de Agent Teams
@@ -859,6 +859,20 @@ del autor salvo que `--account` nombre otra cuenta.
 Su brief incluido da el head del PR y el ticket, ninguna nota del líder, y pide el veredicto en el campo
 `review` de `worker_done`; `gate` se lee `running` desde el inicio. El siguiente paso del miembro ofrece
 `game review N` en un PR en verde sin revisión, y la fila de un revisor inactivo dice que lea su reporte.
+
+Una sola regla decide cuándo puede integrarse el PR abierto de un miembro
+([`orchestrator-game-merge-ready.ts`](../../../src/shared/orchestrator-game-merge-ready.ts), ORCA-1517),
+y el `game state` del lead la lleva en cada PR como `review.ready` (`ready`, `owner` o `blocked` con
+`blockedBy`). Los hallazgos abiertos lo bloquean diga lo que diga el CI; después el CI debe estar en verde
+y el estado de merge en `clean` (GitLab no manda ninguno); después, con un `mergePolicy`, la revisión debe
+estar limpia en el head actual del PR (sin él, solo lo retienen un revisor en curso o hallazgos abiertos).
+Un PR limpio espera a la persona con `approver: owner`, y también con `ownerWaits: over-lines`, porque
+Orca todavía no lee el tamaño fuera de los tests. `game sweep` lista cada PR listo aún sin encolar, cada uno que espera a
+la persona y cada uno con hallazgos abiertos; `game watch --lead` avisa una vez por head cuando un PR
+queda listo; la pestaña PRs del panel Team dice `Hallazgos abiertos`, `Revisando`, `Falta revisión` o
+`Espera tu OK` en vez de `Listo`; el siguiente paso del miembro inactivo dice que lo encole o que le mande
+sus hallazgos; y `coordinator-sweep.sh` pasa el PR que retienen su revisión o la persona de `mergeable` a `review:` (`review:?`
+cuando `game state` no respondió).
 
 `mcpServers` hace que `game launch` y `game wave` comprueben, antes de crear nada, que el host y la
 cuenta en que correría un miembro cargan cada servidor listado, y se niegan nombrándolo cuando falta

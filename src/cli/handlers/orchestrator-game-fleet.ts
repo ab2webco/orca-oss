@@ -25,7 +25,7 @@ import {
   gameWavePlanOf,
   localGameFreeOf
 } from '../../shared/orchestrator-game-fleet-verbs'
-import { gameSweepOf } from '../../shared/orchestrator-game-sweep'
+import { gameSweepOf, gameSweepReadyOf } from '../../shared/orchestrator-game-sweep'
 import { openPrWarningOf } from '../../shared/orchestrator-game-open-prs'
 import { sendFollowingRemoteMember, sendOnHost } from './remote-member-terminal-send'
 import { observedGameEventsOf } from '../../shared/orchestrator-game-observed-events'
@@ -158,7 +158,12 @@ export const ORCHESTRATOR_GAME_FLEET_HANDLERS: Record<string, CommandHandler> = 
     const response = await readCallerGameState(client)
     await postGameEvents(client, observedGameEventsOf(response.result.agents))
     const entries = gameSweepOf(response.result)
-    const sweep: GameSweepResult = { closed: close, finished: entries }
+    const ready = gameSweepReadyOf(response.result)
+    const sweep: GameSweepResult = {
+      closed: close,
+      finished: entries,
+      ...(ready.length > 0 ? { ready } : {})
+    }
     // Why a remote member counts: with no terminal it is still released by its dispatch (ORCA-1483).
     if (
       close &&

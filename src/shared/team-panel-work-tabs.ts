@@ -6,7 +6,7 @@ import {
 import type { GameGitHubBudget } from './orchestrator-game-github-budget'
 import { LOCAL_GAME_HOST } from './orchestrator-game-host-load'
 import type { GameProjectItem, GameQueueEntry } from './orchestrator-game-project-work'
-import type { OrchestratorGameState } from './orchestrator-game-state'
+import type { GameReview, OrchestratorGameState } from './orchestrator-game-state'
 import { teamListActionOf } from './team-panel-list-action'
 import type {
   TeamHost,
@@ -60,6 +60,28 @@ function verdictOf(item: GameProjectItem): Pick<TeamPrRow, 'status' | 'reason'> 
   return { status: 'idle', reason: 'checksUnknown' }
 }
 
+const REVIEW_BLOCKS: Partial<Record<string, Pick<TeamPrRow, 'status' | 'reason'>>> = {
+  findings: { status: 'risk', reason: 'findingsOpen' },
+  running: { status: 'working', reason: 'reviewing' },
+  unreviewed: { status: 'idle', reason: 'unreviewed' }
+}
+
+// Why: green CI is not ready while the shared rule holds the PR for its review or the person (ORCA-1517).
+function gatedVerdictOf(
+  item: GameProjectItem,
+  review: GameReview | null | undefined
+): Pick<TeamPrRow, 'status' | 'reason'> {
+  const verdict = verdictOf(item)
+  const ready = review?.ready
+  if (verdict.reason !== 'ready' || !ready) {
+    return verdict
+  }
+  if (ready.verdict === 'owner') {
+    return { status: 'working', reason: 'waitsForOwner' }
+  }
+  return (ready.blockedBy && REVIEW_BLOCKS[ready.blockedBy]) || verdict
+}
+
 // Why the host's word: the budget is host-wide, so it explains only a repo the host read on GitHub.
 // Absent = an older host, which keeps main's budget-only wording and no provider title (review N1).
 function failureOf(
@@ -102,6 +124,7 @@ export function teamPrSectionOf(args: {
   if (!list) {
     return failureOf(state.project.reviewsFailedOn, state.githubBudget, args.texts, args.now)
   }
+  const reviews = [state.review, ...state.agents.map((agent) => agent.review)]
   const rows = list.items
     .map(
       (item): TeamPrRow => ({
@@ -111,7 +134,10 @@ export function teamPrSectionOf(args: {
         title: item.title,
         url: item.url,
         memberKey: members.find((one) => one.pr?.url === item.url)?.paneKey ?? null,
-        ...verdictOf(item)
+        ...gatedVerdictOf(
+          item,
+          reviews.find((one) => one?.url === item.url)
+        )
       })
     )
     .map((row, index) => ({ row, index }))

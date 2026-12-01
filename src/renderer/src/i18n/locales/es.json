@@ -16527,6 +16527,10 @@
         "conflict": "Conflicto",
         "inReview": "En revisión",
         "ready": "Listo",
+        "findingsOpen": "Hallazgos abiertos",
+        "reviewing": "Revisando",
+        "unreviewed": "Falta revisión",
+        "waitsForOwner": "Espera tu OK",
         "draft": "Borrador",
         "merged": "Fusionado",
         "closed": "Cerrado"
