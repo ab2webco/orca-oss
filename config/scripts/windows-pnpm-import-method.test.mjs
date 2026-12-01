@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
@@ -55,7 +55,7 @@ function windowsInstalls() {
           seen.add(actionPath)
           actionsUsed.add(step.uses.replace(/\/$/, ''))
           const action = readYaml(actionPath)
-          const from = actionPath.slice(repoRoot.length + 1)
+          const from = relative(repoRoot, actionPath).split(sep).join('/')
           pending.push(...(action?.runs?.steps ?? []).map((inner) => ({ step: inner, from })))
         }
       }
