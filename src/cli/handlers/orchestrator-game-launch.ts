@@ -17,9 +17,7 @@ import {
   remoteAccountParamsOf,
   remotePlacementOf,
   requiredTicket,
-  taskPromptOf,
-  type GameLaunchFlags,
-  type GameRemotePlacement
+  taskPromptOf
 } from './orchestrator-game-launch-options'
 import { gameKindEffortPlanSeedOf, gameMemberModelParamsOf } from './orchestrator-game-launch-kind'
 import { gamePlaybookBriefLine } from '../../shared/orchestrator-game-playbook'
@@ -34,6 +32,12 @@ import {
   type GameLaunchResult
 } from './orchestrator-game-launch-result'
 import { callWithLaunchRetry } from './orchestrator-game-launch-retry'
+import { boundRunId } from './orchestrator-game-launch-run'
+import type {
+  GameLaunchArgs,
+  GameMemberWhere,
+  WorkerStartResult
+} from './orchestrator-game-launch-types'
 import { checkGameMemberMcpServers } from './orchestrator-game-launch-mcp'
 import { memberWorktreeParamsOf } from './orchestrator-game-launch-worktree'
 import { checkGameMemberRepoScope } from './orchestrator-game-launch-repo-scope'
@@ -43,8 +47,6 @@ import { launchBusyRefusalOf, refuseUnlessPast } from './orchestrator-game-launc
 import { readCallerGameState, recordGameMember } from './orchestrator-game-board-call'
 import { refuseWhileStopped } from './orchestrator-game-hold'
 import { gameLessonBriefFor, withGameLessons } from './orchestrator-game-lessons-call'
-import type { GameLaunchedOnAccount } from '../../shared/orchestrator-game-account-usage'
-import type { OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { memberDisplayNameOf } from '../../shared/orchestrator-game-member-names'
 import {
   givingNameBackOnFailure,
@@ -61,59 +63,7 @@ import {
 
 export { readCallerGameState }
 
-type Client = Parameters<CommandHandler>[0]['client']
-
-type WorkerStartResult = Pick<
-  GameLaunchResult,
-  'runId' | 'taskId' | 'dispatchId' | 'state' | 'setupQueue' | 'lastError'
-> & {
-  effects?: { kind: string; id?: string; action?: string; warning?: string }[]
-  /** The host's own account for a member placed with --on; only its email crosses back (ORCA-798). */
-  account?: { provider: string; email: string }
-  /** A member placed with --on that runs on its host's global login, and why. */
-  globalLogin?: 'no_account' | 'older_host'
-}
-
 const DISPLAY_NAME_MAX = 60
-
-async function boundRunId(client: Client, from: string, objective: string): Promise<string> {
-  const current = await client.call<{ run: { id: string } | null }>('orchestration.runCurrent', {
-    from
-  })
-  if (current.result.run) {
-    return current.result.run.id
-  }
-  const created = await client.call<{ run: { id: string } }>('orchestration.runCreate', {
-    objective,
-    from
-  })
-  return created.result.run.id
-}
-
-type GameRemoteWhere = GameRemotePlacement & { worktree: string }
-
-type GameMemberWhere = Awaited<ReturnType<typeof memberWorktreeParamsOf>> | GameRemoteWhere
-
-type GameLaunchArgs = {
-  client: Client
-  state: OrchestratorGameState
-  ticket: string
-  repo: string | null
-  flags: Map<string, string | boolean>
-  cwd: string
-  /** Replaces the project's launchPrompt for this member. */
-  prompt?: string | null
-  /** --agent, --model, --effort and --account, over the lead config. */
-  overrides?: GameLaunchFlags
-  /** Members this same command launched, so `auto` spreads them before game.state shows them. */
-  launched?: GameLaunchedOnAccount
-  /** Names this same command already gave, for the same reason. */
-  namesTaken?: readonly string[]
-  /** Tickets this same command put on the global login, which takes one member at a time. */
-  onGlobalLogin?: readonly string[]
-  /** A paired host instead of this Orca; named from the same roster as a local member. */
-  remote?: GameRemotePlacement | null
-}
 
 /** One member for one ticket, reporting to the calling lead; the caller owns the cap. */
 export async function launchGameMember(args: GameLaunchArgs): Promise<GameLaunchResult> {
