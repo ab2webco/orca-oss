@@ -217,6 +217,9 @@ test.describe('copying beside a docked Claude Code pane', () => {
     orcaPage
   }, testInfo: TestInfo) => {
     test.setTimeout(300_000)
+    // Why: quitting before the frame painted lets the old prompt pass waitForShellPrompt, and the
+    // still-starting frame then reads the next frame command as its stdin and drops it.
+    await paintFrame(orcaPage, true)
     await sendToTerminal(orcaPage, ptyId, 'q')
     await waitForShellPrompt(orcaPage)
     for (const theme of ['light', 'dark'] as const) {
