@@ -829,16 +829,18 @@ brief gives the PR head and the ticket, none of the lead's notes, and asks for t
 `game review N` on a green PR with no review, and an idle reviewer's row says to read its report.
 
 With `mergePolicy.autoReview: true` (the **Auto review** switch in Settings; off by default),
-`game watch --lead` starts that reviewer itself, through the same path, when a launched member's open
-PR has CI green, a merge state that is not `dirty`, no review at its head, is not queued and has no
-reviewer of its ticket live, paused or waiting on setup
+`game watch --lead` starts that reviewer itself, through the same path, when the readiness rule holds a
+launched member's open PR only for its review (`review.ready.blockedBy: unreviewed`: CI green, merge
+state clean, no review at its head), it is not queued, and no reviewer of its ticket is live, paused or
+waiting on setup
 ([`orchestrator-game-auto-review.ts`](../../src/cli/handlers/orchestrator-game-auto-review.ts), ORCA-1520).
 Before it launches, the watch claims the PR head on the lead's Orca with `game.autoReviewClaim`, which
 writes the claim to disk, so a second watch or one restarted after an Orca restart skips that head. A
 head where any reviewer was recorded, by autoReview or by hand, is never claimed again. A launch that
 is refused (cap, busy host, no other account) prints `alert … could not start its reviewer: <reason>`
 and is tried again 15 minutes after its claim; `alert … autoReview started its reviewer on <host>`
-says where one started.
+says where one started and why; on this Orca, that names each paired host it could not use. An Orca that cannot take the claim
+prints `alert … could not claim its head on this Orca: <reason>` once and starts nothing.
 
 One readiness rule decides when a member's open PR may merge
 ([`orchestrator-game-merge-ready.ts`](../../src/shared/orchestrator-game-merge-ready.ts), ORCA-1517),

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
+import { withGameReviewGates } from '../../shared/orchestrator-game-review-gate'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { gameAutoReviewTargetsOf, gameAutoReviewTick } from './orchestrator-game-auto-review'
 
 const URL = 'https://github.com/o/r/pull/12'
 const HEAD = 'a1b2c3d4e5f6'
+const UNREVIEWED = {
+  verdict: 'blocked',
+  blockedBy: 'unreviewed',
+  why: 'no clean review at its head: game review 12'
+} as const
 
 const author = (review: Partial<NonNullable<GameAgent['review']>> = {}): GameAgent =>
   ({
@@ -25,6 +31,7 @@ const author = (review: Partial<NonNullable<GameAgent['review']>> = {}): GameAge
       mergeState: 'clean',
       headSha: HEAD,
       gate: 'none',
+      ready: UNREVIEWED,
       ...review
     }
   }) as GameAgent
@@ -81,19 +88,29 @@ describe('mergePolicy.autoReview targets (ORCA-1520)', () => {
     ])
   })
 
+  it("reads the lead state's own gate and readiness: green with no review, and nothing once reviewing", () => {
+    const bare = author({ gate: undefined, ready: undefined })
+    const gated = withGameReviewGates(leadState([bare]), [])
+    expect(gameAutoReviewTargetsOf(gated).map((one) => one.ticket)).toEqual(['CIN-1'])
+    const running = [{ url: URL, headSha: HEAD, dispatchId: 'ctx_r', startedAt: '2026-12-01' }]
+    expect(gameAutoReviewTargetsOf(withGameReviewGates(leadState([bare]), running))).toEqual([])
+    const dirty = author({ gate: undefined, ready: undefined, mergeState: 'dirty' })
+    expect(gameAutoReviewTargetsOf(withGameReviewGates(leadState([dirty]), []))).toEqual([])
+  })
+
   it('takes nothing with autoReview off, or on a member state', () => {
     expect(gameAutoReviewTargetsOf(leadState([author()], false))).toEqual([])
     expect(gameAutoReviewTargetsOf({ ...leadState([author()]), role: 'member' })).toEqual([])
   })
 
-  it('skips a PR that is not green, has a review, is queued, conflicts or has no head read', () => {
+  it('skips a PR the readiness rule holds for anything but its review, a queued one, or one with no head read', () => {
     for (const review of [
-      { ci: 'pending' as const },
-      { state: 'draft' as const },
-      { gate: 'running' as const },
-      { gate: 'findings' as const },
-      { gate: undefined },
-      { mergeState: 'dirty' as const },
+      { ready: { verdict: 'blocked' as const, blockedBy: 'ci' as const, why: 'CI pending' } },
+      { ready: { verdict: 'blocked' as const, blockedBy: 'merge-state' as const, why: 'dirty' } },
+      { ready: { verdict: 'blocked' as const, blockedBy: 'running' as const, why: 'reading' } },
+      { ready: { verdict: 'blocked' as const, blockedBy: 'findings' as const, why: 'open' } },
+      { ready: { verdict: 'ready' as const, why: 'review clean' } },
+      { ready: undefined },
       { headSha: undefined }
     ]) {
       expect(gameAutoReviewTargetsOf(leadState([author(review)])), JSON.stringify(review)).toEqual(
@@ -169,20 +186,22 @@ describe('mergePolicy.autoReview in game watch --lead (ORCA-1520)', () => {
     expect(tries).toEqual(['CIN-1', 'CIN-1'])
   })
 
-  it('starts nothing when the lead Orca cannot claim the head', async () => {
+  it('starts nothing on an Orca that cannot claim the head, and names it once', async () => {
     const old = {
       call: async () => {
         throw new RuntimeClientError('method_not_found', 'Unknown method game.autoReviewClaim')
       }
     } as unknown as RuntimeClient
     const started: string[] = []
-
-    const lines = await gameAutoReviewTick(old, async (ticket) => {
+    const tick = gameAutoReviewTick(old, async (ticket) => {
       started.push(ticket)
       return { where: 'here' }
-    })(leadState([author()]))
+    })
 
-    expect(lines).toEqual([])
+    expect(await tick(leadState([author()]))).toEqual([
+      'CIN-1 PR #12 autoReview could not claim its head on this Orca: Unknown method game.autoReviewClaim. game review 12 starts its reviewer by hand.'
+    ])
+    expect(await tick(leadState([author()]))).toEqual([])
     expect(started).toEqual([])
   })
 })

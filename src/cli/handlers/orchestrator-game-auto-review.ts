@@ -12,8 +12,9 @@ export type GameAutoReviewStart = (ticket: string) => Promise<{ where: string }>
 const REASON_MAX = 200
 
 /**
- * The PRs mergePolicy.autoReview reviews now (ORCA-1520): a launched member's open PR with CI green
- * and no review at its head, not queued, and no reviewer of its ticket live, paused or queued.
+ * The PRs mergePolicy.autoReview reviews now (ORCA-1520): a launched member's open PR that the one
+ * readiness rule holds only for its review, not queued, with no reviewer of its ticket live, paused
+ * or queued.
  */
 export function gameAutoReviewTargetsOf(state: OrchestratorGameState): GameAutoReviewTarget[] {
   if (state.role !== 'lead' || !state.lead?.mergePolicy?.autoReview) {
@@ -28,13 +29,11 @@ export function gameAutoReviewTargetsOf(state: OrchestratorGameState): GameAutoR
   return state.agents.flatMap((agent) => {
     const ticket = ticketOfMember(agent)
     const review = agent.review
-    if (!agent.isMember || agent.isLeader || agent.found || !ticket || !review) {
+    if (!agent.isMember || agent.isLeader || agent.found || !ticket || !review?.headSha) {
       return []
     }
-    // Why not dirty: its author must push a new head first, and that head is what needs the review.
-    const green =
-      review.state === 'open' && review.ci === 'success' && review.mergeState !== 'dirty'
-    if (!green || review.gate !== 'none' || !review.headSha || queued.has(review.url)) {
+    // Why the shared rule: CI green and merge state clean are what `unreviewed` already means (ORCA-1517).
+    if (review.ready?.blockedBy !== 'unreviewed' || queued.has(review.url)) {
       return []
     }
     if (reviewedTicketOf(ticket) || taken.has(gameReviewerKeyOf(ticket))) {
@@ -66,12 +65,26 @@ export function gameAutoReviewTick(
     const lines: string[] = []
     for (const one of gameAutoReviewTargetsOf(state)) {
       const pr = `PR #${one.number}`
+      const key = `${one.url}@${one.headSha}`
+      const tell = (reason: string, line: string): void => {
+        if (told.get(key) !== reason) {
+          told.set(key, reason)
+          lines.push(`${one.ticket} ${pr} ${line}`)
+        }
+      }
       // Why a failed claim starts nothing: an Orca without the claim cannot keep two watches apart.
-      const claimed = await client
+      const claim = await client
         .call<{ claimed: boolean }>('game.autoReviewClaim', { url: one.url, headSha: one.headSha })
-        .then(({ result }) => result.claimed === true)
-        .catch(() => false)
-      if (!claimed) {
+        .then(({ result }) => ({ claimed: result.claimed === true, error: null }))
+        .catch((error: unknown) => ({ claimed: false, error: reasonOf(error) }))
+      if (claim.error !== null) {
+        tell(
+          claim.error,
+          `autoReview could not claim its head on this Orca: ${claim.error}. game review ${one.number} starts its reviewer by hand.`
+        )
+        continue
+      }
+      if (!claim.claimed) {
         continue
       }
       try {
@@ -81,13 +94,10 @@ export function gameAutoReviewTick(
         )
       } catch (error) {
         const reason = reasonOf(error)
-        const key = `${one.url}@${one.headSha}`
-        if (told.get(key) !== reason) {
-          told.set(key, reason)
-          lines.push(
-            `${one.ticket} ${pr} autoReview could not start its reviewer: ${reason}. It tries again in 15 min; game review ${one.number} starts it now.`
-          )
-        }
+        tell(
+          reason,
+          `autoReview could not start its reviewer: ${reason}. It tries again in 15 min; game review ${one.number} starts it now.`
+        )
       }
     }
     return lines

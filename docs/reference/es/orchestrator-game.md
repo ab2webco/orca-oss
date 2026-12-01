@@ -1,5 +1,5 @@
 ---
-sourceHash: 515b5190daf97595
+sourceHash: 27a26ade04b660f1
 ---
 
 # El juego orquestador de Agent Teams
@@ -863,16 +863,19 @@ Su brief incluido da el head del PR y el ticket, ninguna nota del líder, y pide
 `game review N` en un PR en verde sin revisión, y la fila de un revisor inactivo dice que lea su reporte.
 
 Con `mergePolicy.autoReview: true` (el interruptor **Auto review** de Settings; apagado por defecto),
-`game watch --lead` inicia ese revisor por su cuenta, por el mismo camino, cuando el PR abierto de un
-miembro lanzado tiene el CI en verde, un estado de merge que no es `dirty`, ninguna revisión en su head,
-no está encolado y no tiene un revisor de su ticket vivo, en pausa o esperando su setup
+`game watch --lead` inicia ese revisor por su cuenta, por el mismo camino, cuando la regla de
+preparación retiene el PR abierto de un miembro lanzado sólo por su revisión
+(`review.ready.blockedBy: unreviewed`: CI en verde, estado de merge `clean`, ninguna revisión en su head),
+no está encolado y no hay un revisor de su ticket vivo, en pausa o esperando su setup
 ([`orchestrator-game-auto-review.ts`](../../../src/cli/handlers/orchestrator-game-auto-review.ts), ORCA-1520).
 Antes de lanzar, el watch reclama el head del PR en el Orca del líder con `game.autoReviewClaim`, que
 guarda el reclamo en disco, así un segundo watch, o uno que vuelve tras reiniciar Orca, salta ese head.
 Un head donde quedó registrado cualquier revisor, de autoReview o a mano, no se vuelve a reclamar. Un
 lanzamiento rechazado (tope, host ocupado, ninguna otra cuenta) imprime
 `alert … could not start its reviewer: <motivo>` y se reintenta 15 minutos después de su reclamo;
-`alert … autoReview started its reviewer on <host>` dice dónde arrancó uno.
+`alert … autoReview started its reviewer on <host>` dice dónde arrancó uno y por qué; en este Orca,
+nombra cada host emparejado que no pudo usar. Un Orca que no puede tomar el reclamo imprime
+`alert … could not claim its head on this Orca: <motivo>` una vez y no inicia nada.
 
 Una sola regla decide cuándo puede integrarse el PR abierto de un miembro
 ([`orchestrator-game-merge-ready.ts`](../../../src/shared/orchestrator-game-merge-ready.ts), ORCA-1517),
