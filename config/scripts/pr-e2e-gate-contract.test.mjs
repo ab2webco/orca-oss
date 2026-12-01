@@ -16,7 +16,7 @@ const verifyStep = prWorkflow.jobs.verify.steps.find(
 )
 
 // Jobs verify checks after the strict loop, because `skipped` is a pass for them.
-const SCOPED_JOBS = ['e2e-paths', 'e2e']
+const SCOPED_JOBS = ['e2e-paths', 'e2e', 'orca_game_mod']
 
 function verifyExitCode(overrides) {
   const env = { ...process.env, DRAFT: 'false' }
@@ -177,27 +177,16 @@ describe('PR E2E gate contract', () => {
   })
 
   // Why: without `claude` on PATH the game band and terminal specs skip themselves, so CI never
-  // ran them (ORCA-1084, ORCA-1148 T2). Same pin as pr.yml's mod tests, so both read one release.
-  it('installs the pinned Claude Code before every E2E run, in a login shell too', () => {
-    const pinOf = (run) => /@anthropic-ai\/claude-code@(\d+\.\d+\.\d+)/.exec(run ?? '')?.[1]
-    const prPin = Object.values(prWorkflow.jobs)
-      .flatMap((job) => job.steps ?? [])
-      .map((step) => pinOf(step.run))
-      .find(Boolean)
-    expect(prPin).toBeTruthy()
+  // ran them (ORCA-1084, ORCA-1148 T2). The pin itself is checked in pr-workflow-orca-game-mod.
+  it('installs the pinned Claude Code before every E2E run', () => {
     for (const jobName of ['e2e', 'changed-e2e']) {
       const steps = e2eWorkflow.jobs[jobName].steps
-      const install = steps.findIndex((step) => pinOf(step.run))
+      const install = steps.findIndex(
+        (step) => step.uses === './.github/actions/install-claude-code'
+      )
       const run = steps.findIndex((step) => step.run?.includes('test:e2e'))
       expect(install, `${jobName} installs Claude Code`).toBeGreaterThanOrEqual(0)
       expect(install, `${jobName} installs it before the run`).toBeLessThan(run)
-      expect(pinOf(steps[install].run)).toBe(prPin)
-      expect(steps[install].env).toMatchObject({
-        DISABLE_AUTOUPDATER: '1',
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
-      })
-      // Orca's terminals start a login shell, which must still find it.
-      expect(steps[install].run).toContain("bash -lc 'claude --version'")
     }
   })
 
