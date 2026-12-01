@@ -7,7 +7,7 @@ import { assertLaunchUnderway, formatGameLaunch } from './orchestrator-game-laun
 import { launchBusyRefusalOf, refuseUnlessPast } from './orchestrator-game-launch-gates'
 import { refuseWhileStopped } from './orchestrator-game-hold'
 import { gamePausedRefusalOf } from './orchestrator-game-paused-refusal'
-import { formatSetupQueue } from './orchestrator-game-setup-queue'
+import { formatSetupQueue, runtimeCapabilitiesOf } from './orchestrator-game-setup-queue'
 import { gameFleetReportOf, ticketOfMember } from '../../shared/orchestrator-game-fleet-verbs'
 import { gameHostRefusalOf } from '../../shared/orchestrator-game-host-load'
 import { gameReviewUrlKeyOf } from '../../shared/orchestrator-game-review-gate'
@@ -16,7 +16,6 @@ import { gameReviewerKeyOf, reviewedTicketOf } from '../../shared/orchestrator-g
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
 import { openHostRuntimeClient } from './orchestrator-game-host-client'
-import { runtimeCapabilitiesOf } from './orchestrator-game-setup-queue'
 import {
   gameReviewerPlacementOf,
   type HostCapabilitiesReader
