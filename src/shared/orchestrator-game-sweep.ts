@@ -1,6 +1,7 @@
 import {
   gameFleetMembersOf,
   gameFleetRowOf,
+  mergeQueuedOf,
   type GameFleetInput,
   type GameFleetRow
 } from './orchestrator-game-fleet-verbs'
@@ -68,10 +69,12 @@ export function gameSweepOf(state: GameFleetInput): GameSweepEntry[] {
 /** A member's PR the lead acts on next: queue it, ask the person, or send back its findings (ORCA-1517). */
 export type GameSweepReadyEntry = { row: GameFleetRow; ready: GameMergeReady }
 
-/** Members' open PRs that are ready, wait for the person, or hold open findings; never a found session's. */
+/** Members' open PRs that are ready, wait for the person, or hold open findings; none queued or found. */
 export function gameSweepReadyOf(state: GameFleetInput): GameSweepReadyEntry[] {
+  const queued = mergeQueuedOf(state)
   return gameFleetMembersOf(state).flatMap((agent) => {
-    const ready = agent.found ? undefined : agent.review?.ready
+    const review = agent.found || queued.has(agent.review?.url ?? '') ? undefined : agent.review
+    const ready = review?.ready
     return ready && (ready.verdict !== 'blocked' || ready.blockedBy === 'findings')
       ? [{ row: gameFleetRowOf(agent), ready }]
       : []

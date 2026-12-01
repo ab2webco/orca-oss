@@ -19,8 +19,9 @@ sweep_line() {
 
   # Why game state: green and CLEAN is not ready while a member PR's review or policy holds it, and
   # Orca's one readiness rule (ORCA-1517) decides that; a PR no member owns has no verdict there.
+  # Only its review and owner holds count: its cached CI may lag the live read above.
   gates=$(orca game state --json 2>/dev/null | jq -c '.result|objects|[.review,.agents[]?.review]
-    |map(select(.ready?.verdict!=null and .ready.verdict!="ready"))
+    |map(select(.ready?.verdict=="owner" or ([.ready?.blockedBy]|inside(["findings","running","unreviewed"]))))
     |map({key:(.url|ascii_downcase),value:(.ready.blockedBy//.ready.verdict)})|from_entries' 2>/dev/null)
   [ -n "$gates" ] || gates='null'
 

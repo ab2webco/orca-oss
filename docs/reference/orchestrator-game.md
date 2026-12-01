@@ -833,11 +833,11 @@ and the lead's `game state` carries it on each PR as `review.ready` (`ready`, `o
 (GitLab sends none); then, with a `mergePolicy`, the review must be clean at the PR's current head (with
 none, only a running reviewer or open findings hold it). A clean PR waits for the person with
 `approver: owner`, and with `ownerWaits: over-lines` too, because Orca reads no size outside tests yet.
-`game sweep` lists each ready PR, each waiting for the person and each with findings open;
+`game sweep` lists each ready PR not yet queued, each waiting for the person and each with findings open;
 `game watch --lead` alerts once per head when a PR becomes ready; the Team panel's PRs tab says
 `Findings open`, `Reviewing`, `Needs review` or `Waits for you` instead of `Ready`; the idle member's
-next step says to queue it or send its findings; and `coordinator-sweep.sh` moves a PR it holds out of
-`mergeable` into `review:` (`review:?` when `game state` did not answer).
+next step says to queue it or send its findings; and `coordinator-sweep.sh` moves a PR its review or
+the person holds out of `mergeable` into `review:` (`review:?` when `game state` did not answer).
 
 `mcpServers` makes `game launch` and `game wave` check, before they create anything, that the host
 and account a member would run on load each listed server, and refuse by name when one is missing

@@ -1,5 +1,5 @@
 ---
-sourceHash: 7b1828c9586cda6c
+sourceHash: 5db5e52b2d69ff41
 ---
 
 # El juego orquestador de Agent Teams
@@ -867,11 +867,11 @@ y el `game state` del lead la lleva en cada PR como `review.ready` (`ready`, `ow
 y el estado de merge en `clean` (GitLab no manda ninguno); después, con un `mergePolicy`, la revisión debe
 estar limpia en el head actual del PR (sin él, solo lo retienen un revisor en curso o hallazgos abiertos).
 Un PR limpio espera a la persona con `approver: owner`, y también con `ownerWaits: over-lines`, porque
-Orca todavía no lee el tamaño fuera de los tests. `game sweep` lista cada PR listo, cada uno que espera a
+Orca todavía no lee el tamaño fuera de los tests. `game sweep` lista cada PR listo aún sin encolar, cada uno que espera a
 la persona y cada uno con hallazgos abiertos; `game watch --lead` avisa una vez por head cuando un PR
 queda listo; la pestaña PRs del panel Team dice `Hallazgos abiertos`, `Revisando`, `Falta revisión` o
 `Espera tu OK` en vez de `Listo`; el siguiente paso del miembro inactivo dice que lo encole o que le mande
-sus hallazgos; y `coordinator-sweep.sh` pasa el PR que retiene de `mergeable` a `review:` (`review:?`
+sus hallazgos; y `coordinator-sweep.sh` pasa el PR que retienen su revisión o la persona de `mergeable` a `review:` (`review:?`
 cuando `game state` no respondió).
 
 `mcpServers` hace que `game launch` y `game wave` comprueben, antes de crear nada, que el host y la

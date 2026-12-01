@@ -116,15 +116,17 @@ describe('coordinator-sweep mergeable', () => {
       agents: [
         { review: review(981, { verdict: 'blocked', blockedBy: 'findings', why: '' }) },
         { review: review(982, { verdict: 'ready', why: '' }) },
-        { review: review(983, { verdict: 'blocked', blockedBy: 'unreviewed', why: '' }) }
+        { review: review(983, { verdict: 'blocked', blockedBy: 'unreviewed', why: '' }) },
+        // Why: a cached CI wait in game state must not hold a PR the live read shows verified.
+        { review: review(985, { verdict: 'blocked', blockedBy: 'ci', why: '' }) }
       ]
     }
     const out = sweep(
-      [980, 981, 982, 983, 984].map((n) => pr(n, 'CLEAN', verified)),
+      [980, 981, 982, 983, 984, 985].map((n) => pr(n, 'CLEAN', verified)),
       state
     )
     expect(out.review).toBe('#980(owner) #981(findings) #983(unreviewed)')
-    expect(out.mergeable).toBe('#982 #984')
+    expect(out.mergeable).toBe('#982 #984 #985')
   })
 
   it('keeps mergeable but marks the review unread when game state does not answer', () => {
