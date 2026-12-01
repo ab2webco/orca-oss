@@ -3,6 +3,7 @@ import type { CommandHandler } from '../dispatch'
 import { printResult } from '../format'
 import type { RuntimeClient } from '../runtime-client'
 import { getRequiredWorktreeSelector } from '../selectors'
+import { assertSelectorInSessionScope } from '../worktree-session-scope'
 
 export function formatWorktreeProcesses(result: WorktreeProcessesResult): string {
   if (!result.supported) {
@@ -33,8 +34,10 @@ function callerPidFor(client: RuntimeClient): { callerPid?: number } {
 }
 
 export const worktreeProcessesHandler: CommandHandler = async ({ flags, client, cwd, json }) => {
+  const worktree = await getRequiredWorktreeSelector(flags, 'worktree', cwd, client)
+  await assertSelectorInSessionScope(client, worktree)
   const result = await client.call<WorktreeProcessesResult>('worktree.processes', {
-    worktree: await getRequiredWorktreeSelector(flags, 'worktree', cwd, client),
+    worktree,
     stop: flags.get('stop') === true,
     ...callerPidFor(client)
   })
