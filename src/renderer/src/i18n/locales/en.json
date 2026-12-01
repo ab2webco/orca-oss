@@ -17420,6 +17420,10 @@
         "conflict": "Conflict",
         "inReview": "In review",
         "ready": "Ready",
+        "findingsOpen": "Findings open",
+        "reviewing": "Reviewing",
+        "unreviewed": "Needs review",
+        "waitsForOwner": "Waits for you",
         "draft": "Draft",
         "merged": "Merged",
         "closed": "Closed"

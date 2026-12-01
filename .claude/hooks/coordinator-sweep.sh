@@ -14,8 +14,15 @@ INTERVAL="${ORCA_SWEEP_INTERVAL:-1800}"
 sweep_line() {
   cd "$ROOT" 2>/dev/null || { echo "SWEEP: repo missing at $ROOT"; return; }
 
-  local prs green held unverified red pending dirty stale board buckets
-  prs=$(gh pr list -R "$REPO" --state open --json number,mergeStateStatus,statusCheckRollup,baseRefName,body 2>/dev/null) || prs='[]'
+  local prs green held unverified red pending dirty stale board buckets gates review
+  prs=$(gh pr list -R "$REPO" --state open --json number,url,mergeStateStatus,statusCheckRollup,baseRefName,body 2>/dev/null) || prs='[]'
+
+  # Why game state: green and CLEAN is not ready while a member PR's review or policy holds it, and
+  # Orca's one readiness rule (ORCA-1517) decides that; a PR no member owns has no verdict there.
+  gates=$(orca game state --json 2>/dev/null | jq -c '.result|objects|[.review,.agents[]?.review]
+    |map(select(.ready?.verdict!=null and .ready.verdict!="ready"))
+    |map({key:(.url|ascii_downcase),value:(.ready.blockedBy//.ready.verdict)})|from_entries' 2>/dev/null)
+  [ -n "$gates" ] || gates='null'
 
   # A running check has no conclusion, so "settled" is an allowlist: a denylist called a PR
   # mergeable while its E2E shards ran. Mergeable also needs verify SUCCESS and CLEAN, because
@@ -30,11 +37,15 @@ sweep_line() {
     def red: states|any(. as $s|["FAILURE","CANCELLED","TIMED_OUT","ERROR","STARTUP_FAILURE","ACTION_REQUIRED"]|index($s));
     def running: states|any(. as $s|["SUCCESS","SKIPPED","NEUTRAL"]|index($s)|not);
     def verified: .mergeStateStatus=="CLEAN" and any(latest[];(.name//.context)=="verify" and .conclusion=="SUCCESS");
+    def gate: $gates[(.url//"")|ascii_downcase]?;
     map(.number) as $open
     | map((([(.body//"")|scan("(?:#|/pull/)([0-9]+)")|.[0]|tonumber]|unique|map(select(. as $n|$open|index($n)))) - [.number]) as $after
-      | {n:"#\(.number)", b:(if red then "red" elif running then "pending" elif verified|not then (if .mergeStateStatus=="DIRTY" then "" else "unverified" end) elif $after==[] then "mergeable" else "held" end), after:$after})' <<<"$prs" 2>/dev/null)
-  bucket() { jq -r --arg b "$1" '[.[]?|select(.b==$b)|if .after==[] or $b!="held" then .n else "\(.n)(after-\(.after|map("#\(.)")|join(",")))" end]|join(" ")' <<<"$buckets" 2>/dev/null; }
+      | {n:"#\(.number)", b:(if red then "red" elif running then "pending" elif verified|not then (if .mergeStateStatus=="DIRTY" then "" else "unverified" end) elif gate then "review" elif $after==[] then "mergeable" else "held" end), after:$after, gate:gate})' --argjson gates "$gates" <<<"$prs" 2>/dev/null)
+  bucket() { jq -r --arg b "$1" '[.[]?|select(.b==$b)|if $b=="review" then "\(.n)(\(.gate))" elif .after==[] or $b!="held" then .n else "\(.n)(after-\(.after|map("#\(.)")|join(",")))" end]|join(" ")' <<<"$buckets" 2>/dev/null; }
   green=$(bucket mergeable) held=$(bucket held) unverified=$(bucket unverified) red=$(bucket red) pending=$(bucket pending)
+  review=$(bucket review)
+  # Why `?`: with game state unread, mergeable was not checked against any review.
+  [ "$gates" = 'null' ] && review='?'
 
   # Leftover means: no open PR AND nothing unpushed to show for it. A worker still
   # committing has neither, and main never has a PR — flagging either is noise that
@@ -103,7 +114,7 @@ sweep_line() {
   fi
 
   stale=${stale# } unshipped=${unshipped# }
-  echo "SWEEP $(date '+%H:%M') | mergeable:${green:-none} | held:${held:-none} | unverified:${unverified:-none} | red:${red:-none} | pending:${pending:-none} | conflictivos:${dirty:-none} | leftover-worktrees:${stale:-none} | unshipped:${unshipped:-none} | board-drift:${drift:-none} | board-open:${board:-?}"
+  echo "SWEEP $(date '+%H:%M') | mergeable:${green:-none} | held:${held:-none} | review:${review:-none} | unverified:${unverified:-none} | red:${red:-none} | pending:${pending:-none} | conflictivos:${dirty:-none} | leftover-worktrees:${stale:-none} | unshipped:${unshipped:-none} | board-drift:${drift:-none} | board-open:${board:-?}"
 }
 
 if [ "${1:-}" = "--once" ]; then
@@ -113,7 +124,7 @@ if [ "${1:-}" = "--once" ]; then
     hookSpecificOutput: {
       hookEventName: "SessionStart",
       additionalContext: ("Estado de coordinación al iniciar:\n" + $line +
-        "\n\nArma el monitor de barrido con la herramienta Monitor: comando `bash .claude/hooks/coordinator-sweep.sh`, persistent, para que reporte cada 30 minutos. Al PR que verificaste, actívale `gh pr merge <n> --auto --squash`: GitHub lo integra cuando el check requerido `verify` esté verde. No le pidas el merge al dueño. Retoma lo rojo, abre el PR de lo unshipped y borra worktrees y ramas sobrantes.")
+        "\n\nArma el monitor de barrido con la herramienta Monitor: comando `bash .claude/hooks/coordinator-sweep.sh`, persistent, para que reporte cada 30 minutos. Al PR que verificaste, actívale `gh pr merge <n> --auto --squash`: GitHub lo integra cuando el check requerido `verify` esté verde. Un PR en review: espera su revisión, sus hallazgos o al dueño; no lo integres. No le pidas el merge al dueño. Retoma lo rojo, abre el PR de lo unshipped y borra worktrees y ramas sobrantes.")
     }
   }'
   exit 0

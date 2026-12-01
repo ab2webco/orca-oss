@@ -1,6 +1,7 @@
 import { formatGameLaunch, type GameLaunchResult } from './orchestrator-game-launch-result'
 import { formatFleetDropped, type GameFleetDroppedRow } from './orchestrator-game-fleet-dropped'
 import { formatSweepClose, type SweepClose } from './orchestrator-game-sweep-close-text'
+import { formatSweepReady } from './orchestrator-game-sweep-ready-text'
 import { GAME_GLOBAL_LOGIN_LABEL } from './orchestrator-game-launch-account'
 import { formatStop, type GameStopResult } from './orchestrator-game-stop'
 import { leftoverCountOf } from '../../shared/orchestrator-game-member-leftover'
@@ -20,7 +21,7 @@ import type {
   GamePushEntry,
   GameWavePlan
 } from '../../shared/orchestrator-game-fleet-verbs'
-import type { GameSweepEntry } from '../../shared/orchestrator-game-sweep'
+import type { GameSweepEntry, GameSweepReadyEntry } from '../../shared/orchestrator-game-sweep'
 import {
   gameHostLoadLineOf,
   LOCAL_GAME_HOST,
@@ -42,6 +43,8 @@ export type GameSweepResult = {
   closed: boolean
   /** `history` says why a member's record was not written; it is freed anyway. */
   finished: (GameSweepEntry & { closed?: SweepClose | null; history?: string })[]
+  /** Open member PRs ready, waiting for the person, or blocked by findings; absent from an older CLI. */
+  ready?: GameSweepReadyEntry[]
 }
 
 export type GamePushResult = {
@@ -264,16 +267,17 @@ export function formatWave(wave: GameWaveResult): string {
 }
 
 export function formatSweep(sweep: GameSweepResult, now: number = Date.now()): string {
+  const ready = formatSweepReady(sweep.ready)
   if (sweep.finished.length === 0) {
-    return 'No finished members.'
+    return ['No finished members.', ...ready].join('\n')
   }
   const lines = sweep.finished.map(
     (entry) =>
       `${ticketLabel(entry.row)} ${entry.row.review ?? ''} on ${entry.row.host ?? 'local'}, active ${sinceOf(entry.row.lastActivityAt, now)}${formatSweepClose(entry.closed)}\n  why: ${entry.reason}${entry.pending.length > 0 ? `\n  left: ${entry.pending.join('; ')}` : ''}${entry.history ? `\n  history ${entry.history}` : ''}`
   )
   return sweep.closed
-    ? lines.join('\n')
-    : `${lines.join('\n')}\nVerify each, then run with --close.`
+    ? [...lines, ...ready].join('\n')
+    : [...lines, 'Verify each, then run with --close.', ...ready].join('\n')
 }
 
 export function formatPush(push: GamePushResult): string {

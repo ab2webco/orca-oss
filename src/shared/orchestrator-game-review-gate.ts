@@ -1,7 +1,22 @@
+import type { GameMergePolicy } from './orchestrator-game-merge-policy'
+import { gameMergeReadyOf } from './orchestrator-game-merge-ready'
 import type { GameReview, OrchestratorGameState } from './orchestrator-game-state'
 
 /** Where a member's PR stands with its independent reviewer, at the PR's current head (ORCA-1515). */
 export type GameReviewGate = 'none' | 'running' | 'findings' | 'clean'
+
+/** What keeps a green PR from the merge queue; the reviewer's ones come from `review.gate`. */
+export type GameMergeBlock = 'ci' | 'merge-state' | 'unreviewed' | 'running' | 'findings'
+
+/**
+ * One readiness rule for every client (ORCA-1517): `ready` may be queued by the lead, `owner`
+ * waits for the person's yes, `blocked` is not ready. `why` is one line for the lead.
+ */
+export type GameMergeReady = {
+  verdict: 'ready' | 'owner' | 'blocked'
+  blockedBy?: GameMergeBlock
+  why: string
+}
 
 /** A reviewer's findings by what the author should do with them. */
 export type GameReviewCounts = { actOn: number; consider: number; noted: number; dismissed: number }
@@ -80,12 +95,17 @@ export function gameReviewGateOf(
   return here.length > 0 ? 'clean' : 'none'
 }
 
-const gatedReviewOf = (review: GameReview, records: readonly GameReviewRecord[]): GameReview => ({
-  ...review,
-  gate: gameReviewGateOf(records, review)
-})
+function gatedReviewOf(
+  review: GameReview,
+  records: readonly GameReviewRecord[],
+  policy: GameMergePolicy | undefined
+): GameReview {
+  const gated = { ...review, gate: gameReviewGateOf(records, review) }
+  const ready = gameMergeReadyOf(gated, policy)
+  return ready ? { ...gated, ready } : gated
+}
 
-/** The lead's state with each PR's gate; a member's state is left as it was. */
+/** The lead's state with each PR's gate and readiness (ORCA-1517); a member's state is left as it was. */
 export function withGameReviewGates(
   state: OrchestratorGameState,
   records: readonly GameReviewRecord[]
@@ -93,11 +113,12 @@ export function withGameReviewGates(
   if (state.role !== 'lead') {
     return state
   }
+  const policy = state.lead?.mergePolicy
   return {
     ...state,
-    review: state.review && gatedReviewOf(state.review, records),
+    review: state.review && gatedReviewOf(state.review, records, policy),
     agents: state.agents.map((agent) =>
-      agent.review ? { ...agent, review: gatedReviewOf(agent.review, records) } : agent
+      agent.review ? { ...agent, review: gatedReviewOf(agent.review, records, policy) } : agent
     )
   }
 }

@@ -39,7 +39,22 @@ export function idleNextOf(review: GameAgent['review'], queued = NONE_QUEUED): s
   if (review.gate === 'none' && review.ci === 'success') {
     return `game review ${review.number}`
   }
-  return review.gate === 'running' ? 'wait for its reviewer' : `review PR #${review.number}`
+  return readyNextOf(review) ?? `review PR #${review.number}`
+}
+
+// Why the shared rule: the next step must not say queue while sweep and the alert refuse it (ORCA-1517).
+function readyNextOf(review: NonNullable<GameAgent['review']>): string | null {
+  const ready = review.ready
+  if (ready?.verdict === 'ready') {
+    return `queue PR #${review.number}: ready to merge`
+  }
+  if (ready?.verdict === 'owner') {
+    return ready.why
+  }
+  if (ready?.blockedBy === 'findings') {
+    return `send it the findings on PR #${review.number}, then game review again`
+  }
+  return review.gate === 'running' ? 'wait for its reviewer' : (ready?.why ?? null)
 }
 
 /** A remote member whose host does not answer: its home dispatch is what the lead can still read (ORCA-824). */

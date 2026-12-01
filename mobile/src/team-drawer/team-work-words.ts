@@ -69,6 +69,10 @@ const WORDS: Record<SupportedUiLocale, Words> = {
       conflict: 'Conflict',
       inReview: 'In review',
       ready: 'Ready',
+      findingsOpen: 'Findings open',
+      reviewing: 'Reviewing',
+      unreviewed: 'Needs review',
+      waitsForOwner: 'Waits for you',
       draft: 'Draft',
       merged: 'Merged',
       closed: 'Closed'
@@ -131,6 +135,10 @@ const WORDS: Record<SupportedUiLocale, Words> = {
       conflict: 'Conflicto',
       inReview: 'En revisión',
       ready: 'Listo',
+      findingsOpen: 'Hallazgos abiertos',
+      reviewing: 'Revisando',
+      unreviewed: 'Falta revisión',
+      waitsForOwner: 'Espera tu OK',
       draft: 'Borrador',
       merged: 'Fusionado',
       closed: 'Cerrado'

@@ -24,6 +24,14 @@ function reasonText(reason: TeamPrRow['reason']): string {
       return translate('teamPanel.prs.reason.inReview', 'In review')
     case 'ready':
       return translate('teamPanel.prs.reason.ready', 'Ready')
+    case 'findingsOpen':
+      return translate('teamPanel.prs.reason.findingsOpen', 'Findings open')
+    case 'reviewing':
+      return translate('teamPanel.prs.reason.reviewing', 'Reviewing')
+    case 'unreviewed':
+      return translate('teamPanel.prs.reason.unreviewed', 'Needs review')
+    case 'waitsForOwner':
+      return translate('teamPanel.prs.reason.waitsForOwner', 'Waits for you')
     case 'draft':
       return translate('teamPanel.prs.reason.draft', 'Draft')
     case 'merged':
