@@ -855,6 +855,7 @@ import {
 } from './orchestrator-game-launch-cancel'
 import { GameDroppedAgentStore } from './orchestrator-game-dropped-agent-store'
 import { GameReviewRecords, withoutEndedReviewers } from './orchestrator-game-review-records'
+import { GameAutoReviewClaims } from './orchestrator-game-auto-review-claims'
 import { withGameReviewGates } from '../../shared/orchestrator-game-review-gate'
 import {
   splitDroppedGameAgents,
@@ -4043,6 +4044,9 @@ export class OrcaRuntimeService {
     this.gameStoreNames
   )
   private readonly gameReviewRecords = new GameReviewRecords(() =>
+    join(app.getPath('userData'), 'orchestrator-game-reviews')
+  )
+  private readonly gameAutoReviewClaims = new GameAutoReviewClaims(() =>
     join(app.getPath('userData'), 'orchestrator-game-reviews')
   )
   // Why one gate for every game read of a host: a host silent to one read is skipped by all (ORCA-1199).
@@ -33435,8 +33439,17 @@ export class OrcaRuntimeService {
   }
 
   /** A reviewer `orca game review` started on a PR head; its gate reads running until the verdict (ORCA-1516). */
-  recordGameReviewStart(review: { url: string; headSha: string; dispatchId: string }) {
-    return this.gameReviewRecords.start(review)
+  async recordGameReviewStart(review: { url: string; headSha: string; dispatchId: string }) {
+    const records = await this.gameReviewRecords.start(review)
+    // Why after the record: a lost claim mark only lets autoReview try a head whose gate already reads running.
+    const { url, headSha } = review
+    await this.gameAutoReviewClaims.started({ url, headSha }).catch(() => undefined)
+    return records
+  }
+
+  /** True for the one `game watch --lead` that may start autoReview's reviewer on this PR head (ORCA-1520). */
+  claimGameAutoReview(head: { url: string; headSha: string }): Promise<boolean> {
+    return this.gameAutoReviewClaims.claim(head)
   }
 
   /** The review records, with the verdicts the lead's Run took from its reviewers' worker_done (ORCA-1515). */

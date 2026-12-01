@@ -1,5 +1,5 @@
 ---
-sourceHash: a99df6f52c963bf9
+sourceHash: 27a26ade04b660f1
 ---
 
 # El juego orquestador de Agent Teams
@@ -797,7 +797,7 @@ Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va 
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
 resuelven una por una a través de las mismas capas ([`orchestrator-game-lead.ts`](../../../src/shared/orchestrator-game-lead.ts));
 los Settings del proyecto editan todas salvo los dos prompts, `rules`, `mcpServers` y `playbooks`, que viven en
-`orca.yaml` (**Lead buttons** es `actions`); su bloque **Merge policy** escribe `mergePolicy` en el propio `orca.yaml`, con sus comentarios
+`orca.yaml` (**Lead buttons** es `actions`); su bloque **Merge policy** escribe `mergePolicy`, `autoReview` incluido, en el propio `orca.yaml`, con sus comentarios
 ([`OrchestratorGameMergePolicySetting.tsx`](../../../src/renderer/src/components/settings/OrchestratorGameMergePolicySetting.tsx)).
 
 Sin un líder en marcha, el panel Team nativo se abre como **Your work** y lo encabeza **Start a team**:
@@ -833,6 +833,7 @@ orchestratorGame:
       approver: lead # lead (after the review) or owner (the person approves every PR)
       ownerWaits: over-lines # with approver lead, PRs that still wait for the person: none, user-visible (the lead judges) or over-lines
       overLines: 400 # only with over-lines: changed lines outside tests past which a PR waits
+      autoReview: true # optional: Orca starts the reviewer once a member's PR is green with no review (off by default)
 ```
 
 Un placeholder sin valor queda vacío; uno desconocido descarta la clave con una advertencia.
@@ -860,6 +861,21 @@ del autor salvo que `--account` nombre otra cuenta.
 Su brief incluido da el head del PR y el ticket, ninguna nota del líder, y pide el veredicto en el campo
 `review` de `worker_done`; `gate` se lee `running` desde el inicio. El siguiente paso del miembro ofrece
 `game review N` en un PR en verde sin revisión, y la fila de un revisor inactivo dice que lea su reporte.
+
+Con `mergePolicy.autoReview: true` (el interruptor **Auto review** de Settings; apagado por defecto),
+`game watch --lead` inicia ese revisor por su cuenta, por el mismo camino, cuando la regla de
+preparación retiene el PR abierto de un miembro lanzado sólo por su revisión
+(`review.ready.blockedBy: unreviewed`: CI en verde, estado de merge `clean`, ninguna revisión en su head),
+no está encolado y no hay un revisor de su ticket vivo, en pausa o esperando su setup
+([`orchestrator-game-auto-review.ts`](../../../src/cli/handlers/orchestrator-game-auto-review.ts), ORCA-1520).
+Antes de lanzar, el watch reclama el head del PR en el Orca del líder con `game.autoReviewClaim`, que
+guarda el reclamo en disco, así un segundo watch, o uno que vuelve tras reiniciar Orca, salta ese head.
+Un head donde quedó registrado cualquier revisor, de autoReview o a mano, no se vuelve a reclamar. Un
+lanzamiento rechazado (tope, host ocupado, ninguna otra cuenta) imprime
+`alert … could not start its reviewer: <motivo>` y se reintenta 15 minutos después de su reclamo;
+`alert … autoReview started its reviewer on <host>` dice dónde arrancó uno y por qué; en este Orca,
+nombra cada host emparejado que no pudo usar. Un Orca que no puede tomar el reclamo imprime
+`alert … could not claim its head on this Orca: <motivo>` una vez y no inicia nada.
 
 Una sola regla decide cuándo puede integrarse el PR abierto de un miembro
 ([`orchestrator-game-merge-ready.ts`](../../../src/shared/orchestrator-game-merge-ready.ts), ORCA-1517),

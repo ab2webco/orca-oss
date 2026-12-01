@@ -145,6 +145,25 @@ describe('Settings merge policy, written to orca.yaml', () => {
     )
   })
 
+  it('turns Auto review on and off in orca.yaml, kept when the waits change (ORCA-1520)', async () => {
+    files['/repo/orca.yaml'] = OVER_LINES
+    const container = await render()
+    const autoReview = (): HTMLElement =>
+      container.querySelector<HTMLElement>('[role="switch"][aria-label="Auto review"]')!
+    expect(autoReview().getAttribute('aria-checked')).toBe('false')
+    act(() => autoReview().click())
+    await flush()
+    expect(files['/repo/orca.yaml']).toBe(`${OVER_LINES}      autoReview: true\n`)
+    expect(autoReview().getAttribute('aria-checked')).toBe('true')
+    await pick(container, 'Waits for you', 'None')
+    expect(files['/repo/orca.yaml']).toContain('ownerWaits: none\n      autoReview: true\n')
+    act(() => autoReview().click())
+    await flush()
+    expect(files['/repo/orca.yaml']).not.toContain('autoReview')
+    await pick(container, 'Approves', 'Not set')
+    expect(container.querySelector('[role="switch"]')).toBeNull()
+  })
+
   it('refuses a line limit out of range and a file that changed since it was shown', async () => {
     files['/repo/orca.yaml'] = OVER_LINES
     const container = await render()

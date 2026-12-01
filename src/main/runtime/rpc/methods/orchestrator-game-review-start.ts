@@ -10,6 +10,8 @@ const GameReviewStartParams = z.object({
   dispatchId: requiredString('Missing dispatchId')
 })
 
+const GameAutoReviewClaimParams = GameReviewStartParams.pick({ url: true, headSha: true })
+
 /** `orca game review` records its reviewer's dispatch, so the PR's gate reads running until the verdict (ORCA-1516). */
 export const ORCHESTRATOR_GAME_REVIEW_START_METHODS: RpcMethod[] = [
   defineMethod({
@@ -17,6 +19,14 @@ export const ORCHESTRATOR_GAME_REVIEW_START_METHODS: RpcMethod[] = [
     params: GameReviewStartParams,
     handler: async (params, { runtime }) => ({
       records: (await runtime.recordGameReviewStart(params)).length
+    })
+  }),
+  // Why on the runtime: two lead watches, or one after a restart, must not both start a reviewer (ORCA-1520).
+  defineMethod({
+    name: 'game.autoReviewClaim',
+    params: GameAutoReviewClaimParams,
+    handler: async (params, { runtime }) => ({
+      claimed: await runtime.claimGameAutoReview(params)
     })
   })
 ]

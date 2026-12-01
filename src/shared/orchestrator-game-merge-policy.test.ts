@@ -22,6 +22,24 @@ describe('orchestratorGame.orchestrator.mergePolicy in orca.yaml (ORCA-1337)', (
     })
   })
 
+  it('reads autoReview as on only when true, and off when false or left out (ORCA-1520)', () => {
+    expect(parseGameMergePolicy({ approver: 'owner', autoReview: true })).toEqual({
+      approver: 'owner',
+      ownerWaits: 'none',
+      autoReview: true
+    })
+    expect(
+      parseGameMergePolicy({ ownerWaits: 'over-lines', overLines: 400, autoReview: true })
+    ).toEqual({ approver: 'lead', ownerWaits: 'over-lines', overLines: 400, autoReview: true })
+    expect(parseGameMergePolicy({ approver: 'lead', autoReview: false })).toEqual({
+      approver: 'lead',
+      ownerWaits: 'none'
+    })
+    expect(parseGameMergePolicy({ approver: 'lead', autoReview: 'yes' })).toBe(
+      `${KEY}.autoReview must be true or false`
+    )
+  })
+
   it('drops the whole key with a warning rather than read half a policy', () => {
     expect(parseGameMergePolicy('lead')).toBe(
       `${KEY} must be a mapping with approver and ownerWaits`
@@ -74,9 +92,17 @@ describe("the lead brief's merge rules (ORCA-1337)", () => {
     const text = brief({ approver: 'lead' })
 
     expect(text).toContain('you approve each PR after an independent review')
-    expect(text).toContain('`orca game launch <ticket> --kind review --prompt <task>`')
+    expect(text).toContain('`orca game review <ticket>`')
     expect(text).toContain("the ticket's acceptance and none of your conclusions")
     expect(text).not.toContain('also waits for')
+  })
+
+  it('tells the lead Orca starts the reviewer itself only with autoReview on (ORCA-1520)', () => {
+    expect(brief({ approver: 'lead' })).not.toContain('autoReview is on')
+    const text = brief({ approver: 'owner', autoReview: true })
+
+    expect(text).toContain('autoReview is on: Orca starts that reviewer itself')
+    expect(text).toContain('`orca game watch --lead` alerts when it did or could not')
   })
 
   it('names the PRs that wait for the person: user-visible by the lead, or over N lines', () => {
