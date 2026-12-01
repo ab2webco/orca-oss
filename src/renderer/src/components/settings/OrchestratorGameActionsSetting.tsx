@@ -50,9 +50,10 @@ import {
 } from './orchestrator-game-action-scopes'
 import {
   orcaYamlWriteErrorText,
-  useOrcaYamlGameActions,
+  readOrcaYamlGameActions,
+  useOrcaYamlFile,
   writeOrcaYamlGameActions
-} from './orca-yaml-game-actions-file'
+} from './orca-yaml-settings-file'
 import { gameActionTemplates } from './orchestrator-game-action-templates'
 import { takeNewGameActionRequest } from './game-actions-settings-intent'
 import { getRepositoryGameActionsSectionId } from './repository-settings-targets'
@@ -95,7 +96,7 @@ export function ProjectOrchestratorGameActionsSetting({
   updateSettings: (updates: Partial<GlobalSettings>) => void
 }): React.JSX.Element {
   const localLayer = settings.orchestratorGameProjects?.[repoId]
-  const yaml = useOrcaYamlGameActions({ rootPath, connectionId, isReachable })
+  const yaml = useOrcaYamlFile({ rootPath, connectionId, isReachable }, readOrcaYamlGameActions)
   const lists = scopedListsOf(yaml.file?.actions ?? projectLayer?.actions ?? [], localLayer)
   const rows = scopedRowsOf(lists)
   const list = rows.map((row) => actionDraftOf(row.action))

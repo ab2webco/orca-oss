@@ -157,6 +157,27 @@
       "unnamedLead": "Lead, hasta que le pongas nombre",
       "leadPlaceholder": "Lead",
       "fromScene": "de la escena"
+    },
+    "mergePolicy": {
+      "approver": "Aprueba",
+      "description": "Quién aprueba el PR de un miembro cuando una revisión independiente no deja nada abierto, y qué PRs siguen esperándote. Se guarda en orca.yaml para todo el proyecto.",
+      "lead": "Líder",
+      "overLines": "Límite de líneas",
+      "overLinesHelp": "Líneas cambiadas fuera de los tests a partir de las cuales un PR te espera.",
+      "overLinesInvalid": "Escribe un número entero del 1 al {{max}}.",
+      "owner": "Tú",
+      "ownerWaits": "Te esperan",
+      "ownerWaitsHelp": "Los PRs que sigues aprobando tú. El líder juzga cuáles notan los usuarios.",
+      "summaryLead": "El líder aprueba tras la revisión",
+      "summaryOverLines": "El líder aprueba; los PRs de más de {{count}} líneas te esperan",
+      "summaryOwner": "Tú apruebas cada PR",
+      "summaryUnset": "Sin política de merge",
+      "summaryUserVisible": "El líder aprueba; los PRs visibles para el usuario te esperan",
+      "title": "Política de merge",
+      "unset": "Sin definir",
+      "waitsNone": "Ninguno",
+      "waitsOverLines": "Por tamaño",
+      "waitsUserVisible": "Visibles"
     }
   },
   "menu": {

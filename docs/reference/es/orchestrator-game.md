@@ -1,5 +1,5 @@
 ---
-sourceHash: 5db5e52b2d69ff41
+sourceHash: af67840958b9cc41
 ---
 
 # El juego orquestador de Agent Teams
@@ -796,8 +796,9 @@ orchestratorGame:
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
 resuelven una por una a través de las mismas capas ([`orchestrator-game-lead.ts`](../../../src/shared/orchestrator-game-lead.ts));
-los Settings del proyecto editan todas salvo los dos prompts, `rules`, `mcpServers`, `playbooks` y `mergePolicy`, que viven en
-`orca.yaml` (**Lead buttons** es `actions`).
+los Settings del proyecto editan todas salvo los dos prompts, `rules`, `mcpServers` y `playbooks`, que viven en
+`orca.yaml` (**Lead buttons** es `actions`); su bloque **Merge policy** escribe `mergePolicy` en el propio `orca.yaml`, con sus comentarios
+([`OrchestratorGameMergePolicySetting.tsx`](../../../src/renderer/src/components/settings/OrchestratorGameMergePolicySetting.tsx)).
 
 Sin un líder en marcha, el panel Team nativo se abre como **Your work** y lo encabeza **Start a team**:
 correr `/orca-game:setup` en una sesión de Claude ahí, después `/orca-game:lead`, y darle un ticket al
