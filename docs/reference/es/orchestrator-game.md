@@ -1,5 +1,5 @@
 ---
-sourceHash: cee9fb97fd6b97ab
+sourceHash: 1707d76a2ac98e4f
 ---
 
 # El juego orquestador de Agent Teams
@@ -786,7 +786,7 @@ orchestratorGame:
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
 resuelven una por una a través de las mismas capas ([`orchestrator-game-lead.ts`](../../../src/shared/orchestrator-game-lead.ts));
-los Settings del proyecto editan todas salvo los dos prompts, `rules`, `mcpServers` y `playbooks`, que viven en
+los Settings del proyecto editan todas salvo los dos prompts, `rules`, `mcpServers`, `playbooks` y `mergePolicy`, que viven en
 `orca.yaml` (**Lead buttons** es `actions`).
 
 Sin un líder en marcha, el panel Team nativo se abre como **Your work** y lo encabeza **Start a team**:
@@ -818,9 +818,22 @@ orchestratorGame:
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
     memberRepos: [github.com/koombea/cineco-frontend] # optional: other repos members may work in
     playbooks: docs/playbooks # optional: a repo folder with one playbook per task kind, linked from each brief
+    mergePolicy: # optional: who approves a member's PR after an independent review (unset: the brief states no policy)
+      approver: lead # lead (after the review) or owner (the person approves every PR)
+      ownerWaits: over-lines # with approver lead, PRs that still wait for the person: none, user-visible (the lead judges) or over-lines
+      overLines: 400 # only with over-lines: changed lines outside tests past which a PR waits
 ```
 
 Un placeholder sin valor queda vacío; uno desconocido descarta la clave con una advertencia.
+
+`mergePolicy` es la regla de merge del proyecto, para que la persona no sea la puerta de cada PR
+(ORCA-1337). Con ella puesta, `orca game lead` le pide al líder que cada PR de un miembro lo revise un
+miembro que no sea su autor, con la aceptación del ticket y ninguna conclusión del líder, y que lo
+encole sólo cuando el CI está en verde y la revisión no dejó hallazgos abiertos. Con `approver: owner`
+el líder pregunta a la persona con `game ask-owner` antes de encolar cualquier PR; con `approver: lead`
+sólo esperan por ella los PRs que nombra `ownerWaits`. Un valor inválido descarta la clave entera con
+una advertencia, así una política leída a medias nunca mergea un PR que debía esperar
+([`orchestrator-game-merge-policy.ts`](../../../src/shared/orchestrator-game-merge-policy.ts)).
 
 `mcpServers` hace que `game launch` y `game wave` comprueben, antes de crear nada, que el host y la
 cuenta en que correría un miembro cargan cada servidor listado, y se niegan nombrándolo cuando falta

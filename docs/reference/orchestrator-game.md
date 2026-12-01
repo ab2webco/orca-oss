@@ -755,7 +755,7 @@ orchestratorGame:
 A lead is a session that coordinates and never works a ticket: each ticket goes to one member in its
 own worktree and tab, which reports back through Orca orchestration. The keys resolve one by one
 through the same layers ([`orchestrator-game-lead.ts`](../../src/shared/orchestrator-game-lead.ts));
-project Settings edits all but the two prompts, `rules`, `mcpServers` and `playbooks`, which live in `orca.yaml`
+project Settings edits all but the two prompts, `rules`, `mcpServers`, `playbooks` and `mergePolicy`, which live in `orca.yaml`
 (**Lead buttons** is `actions`).
 
 With no lead running, the native Team panel opens as **Your work** and heads it with **Start a team**:
@@ -787,9 +787,21 @@ orchestratorGame:
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
     memberRepos: [github.com/koombea/cineco-frontend] # optional: other repos members may work in
     playbooks: docs/playbooks # optional: a repo folder with one playbook per task kind, linked from each brief
+    mergePolicy: # optional: who approves a member's PR after an independent review (unset: the brief states no policy)
+      approver: lead # lead (after the review) or owner (the person approves every PR)
+      ownerWaits: over-lines # with approver lead, PRs that still wait for the person: none, user-visible (the lead judges) or over-lines
+      overLines: 400 # only with over-lines: changed lines outside tests past which a PR waits
 ```
 
 A placeholder with no value is left empty; an unknown one drops the key with a warning.
+
+`mergePolicy` is the project's merge rule, so the person is not the gate for every PR (ORCA-1337). With
+it set, `orca game lead` tells the lead to have each member's PR reviewed by a member that is not its
+author, with the ticket's acceptance and none of the lead's conclusions, and to queue it only when CI is
+green and the review left no finding open. With `approver: owner` the lead then asks the person with
+`game ask-owner` before it queues any PR; with `approver: lead` only the PRs `ownerWaits` names wait for
+them. A wrong value drops the whole key with a warning, so a half-read policy never merges a PR that
+should wait ([`orchestrator-game-merge-policy.ts`](../../src/shared/orchestrator-game-merge-policy.ts)).
 
 `mcpServers` makes `game launch` and `game wave` check, before they create anything, that the host
 and account a member would run on load each listed server, and refuse by name when one is missing

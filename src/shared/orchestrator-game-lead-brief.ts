@@ -1,5 +1,6 @@
 import type { OrchestratorGameLead } from './orchestrator-game-lead'
 import { bashWordOfCli } from './bash-cli-word'
+import { gameMergePolicyBriefLines } from './orchestrator-game-merge-policy'
 import { personLanguageNameOf } from './person-language-rule'
 import type { SupportedUiLocale } from './ui-locale'
 
@@ -136,6 +137,7 @@ export function gameLeadBriefOf(
     '- A verified PR is not done until it merges. Act on each drop from the merge queue, red queue run or entry stuck',
     '  past its budget: find the cause, then fix it or queue it again. After each merge, in the same turn: the ticket',
     '  to done with a product-level comment, its worktree and branch removed on their host, its member freed.',
+    ...(lead.mergePolicy ? gameMergePolicyBriefLines(lead.mergePolicy, run) : []),
     `- ${run('game fleet')} is the members' status: ticket, state, PR, CI, phase and what to do next;`,
     '  run it for a status question. Read the NEXT column of every row before you give any status.',
     '- A `gone from <host>` row is a lost session: settle it at once. Compare the head of its worktree on that host',
