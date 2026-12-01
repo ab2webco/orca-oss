@@ -1,0 +1,165 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { proveFixPr, pullRequestBase } from './check-fix-pr-proof.mjs'
+import { judgeProof } from './fix-pr-proof-scope.mjs'
+
+const GIT_ENV = {
+  ...process.env,
+  GIT_AUTHOR_NAME: 'fixture',
+  GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+  GIT_COMMITTER_NAME: 'fixture',
+  GIT_COMMITTER_EMAIL: 'fixture@example.invalid'
+}
+const BUGGY_ADD = 'export const add = (a, b) => a - b\n'
+const FIXED_ADD = 'export const add = (a, b) => a + b\n'
+const ADD_TEST =
+  "import assert from 'node:assert'\nimport { add } from './math.mjs'\nassert.strictEqual(add(2, 3), 5)\n"
+
+const repos = []
+afterEach(() => {
+  for (const repo of repos.splice(0)) {
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+function git(cwd, ...args) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', env: GIT_ENV })
+}
+
+function write(cwd, files) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true })
+    writeFileSync(join(cwd, path), text)
+  }
+}
+
+/** A repo whose `main` holds `base` and whose checked-out branch commits `pr` on top. */
+function fixtureRepo(base, pr) {
+  const cwd = mkdtempSync(join(tmpdir(), 'fix-pr-proof-fixture-'))
+  repos.push(cwd)
+  git(cwd, 'init', '-q')
+  git(cwd, 'symbolic-ref', 'HEAD', 'refs/heads/main')
+  write(cwd, base)
+  git(cwd, 'add', '-A')
+  git(cwd, 'commit', '-q', '-m', 'base')
+  git(cwd, 'checkout', '-q', '-b', 'fix')
+  write(cwd, pr)
+  git(cwd, 'add', '-A')
+  git(cwd, 'commit', '-q', '-m', 'fix: the PR')
+  return cwd
+}
+
+// Why node and not vitest: the fixture repo has no node_modules; this keeps the git
+// revert path real while each fixture test is a plain script that throws when red.
+const runWithNode = (cwd) => (files) =>
+  new Map(
+    files.map((file) => [
+      file,
+      spawnSync(process.execPath, [file], { cwd }).status === 0 ? 'pass' : 'fail'
+    ])
+  )
+
+function prove(cwd, exemption = null) {
+  const proof = proveFixPr({ cwd, base: 'main', runTests: runWithNode(cwd) })
+  return { proof, verdict: judgeProof({ results: proof.results, exemption }) }
+}
+
+describe('fix PR proof against a fixture repo', () => {
+  it('passes a fix PR whose new test is red on the base', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': BUGGY_ADD },
+      { 'config/scripts/math.mjs': FIXED_ADD, 'config/scripts/math.test.mjs': ADD_TEST }
+    )
+    const { proof, verdict } = prove(cwd)
+    expect(proof.results).toEqual([
+      { path: 'config/scripts/math.test.mjs', head: 'pass', base: 'fail' }
+    ])
+    expect(verdict.ok).toBe(true)
+  })
+
+  it('fails a fix PR whose new test is green on the base', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': FIXED_ADD },
+      {
+        'config/scripts/math.mjs': `// tidy\n${FIXED_ADD}`,
+        'config/scripts/math.test.mjs': ADD_TEST
+      }
+    )
+    const { proof, verdict } = prove(cwd)
+    expect(proof.results).toEqual([
+      { path: 'config/scripts/math.test.mjs', head: 'pass', base: 'pass' }
+    ])
+    expect(verdict.ok).toBe(false)
+    expect(prove(cwd, 'not reproducible in a unit test').verdict.ok).toBe(true)
+  })
+
+  it('removes a source file the PR adds before the base run', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/readme.md': 'base\n' },
+      { 'config/scripts/math.mjs': FIXED_ADD, 'config/scripts/math.test.mjs': ADD_TEST }
+    )
+    expect(prove(cwd).proof.results[0]).toMatchObject({ head: 'pass', base: 'fail' })
+  })
+
+  // Why: a helper the PR adds for its test is reverted only if misread as source, which
+  // would turn a guard into a false regression test.
+  it('keeps the test support the PR adds on the base run', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': FIXED_ADD },
+      {
+        'config/scripts/math-test-harness.mjs': "export { add } from './math.mjs'\n",
+        'config/scripts/math.test.mjs': ADD_TEST.replace('./math.mjs', './math-test-harness.mjs')
+      }
+    )
+    expect(prove(cwd).proof.results[0]).toMatchObject({ head: 'pass', base: 'pass' })
+  })
+
+  it('puts the PR tree back after the base run', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': BUGGY_ADD, 'config/scripts/gone.mjs': 'old\n' },
+      {
+        'config/scripts/math.mjs': FIXED_ADD,
+        'config/scripts/math.test.mjs': ADD_TEST,
+        'config/scripts/new.mjs': 'new\n'
+      }
+    )
+    git(cwd, 'rm', '-q', 'config/scripts/gone.mjs')
+    git(cwd, 'commit', '-q', '-m', 'fix: drop gone')
+    prove(cwd)
+    expect(git(cwd, 'status', '--porcelain')).toBe('')
+    expect(readFileSync(join(cwd, 'config/scripts/math.mjs'), 'utf8')).toBe(FIXED_ADD)
+    expect(readFileSync(join(cwd, 'config/scripts/new.mjs'), 'utf8')).toBe('new\n')
+  })
+
+  it('refuses a working tree with uncommitted changes', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': BUGGY_ADD },
+      { 'config/scripts/math.mjs': FIXED_ADD, 'config/scripts/math.test.mjs': ADD_TEST }
+    )
+    write(cwd, { 'config/scripts/math.mjs': 'edited\n' })
+    expect(() => prove(cwd)).toThrow(/uncommitted changes/)
+  })
+
+  // Why: main moved after the event, and the merge ref was rebuilt on the newer main.
+  it('diffs a merge-ref checkout from the base it was built on, not the event base', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': BUGGY_ADD },
+      { 'config/scripts/math.mjs': FIXED_ADD, 'config/scripts/math.test.mjs': ADD_TEST }
+    )
+    const head = git(cwd, 'rev-parse', 'HEAD').trim()
+    const eventBase = git(cwd, 'rev-parse', 'main').trim()
+    git(cwd, 'checkout', '-q', 'main')
+    write(cwd, { 'config/scripts/other.mjs': 'export const other = 1\n' })
+    git(cwd, 'add', '-A')
+    git(cwd, 'commit', '-q', '-m', 'main moves on')
+    const newerBase = git(cwd, 'rev-parse', 'HEAD').trim()
+    git(cwd, 'merge', '-q', '--no-ff', '--no-edit', head)
+    const pullRequest = { head: { sha: head }, base: { sha: eventBase } }
+    expect(pullRequestBase(cwd, pullRequest)).toBe(newerBase)
+    git(cwd, 'checkout', '-q', head)
+    expect(pullRequestBase(cwd, pullRequest)).toBe(eventBase)
+  })
+})
