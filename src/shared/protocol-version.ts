@@ -98,6 +98,9 @@ export const ORCHESTRATION_WORKER_LAUNCH_CHOSEN_BY_RUNTIME_CAPABILITY =
 // Why: an older host's attach schema strips `accountReadings`, so its `auto` sees only its own, often empty, cache (ORCA-1028).
 export const ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_READINGS_RUNTIME_CAPABILITY =
   'orchestration.federation-member-account-readings.v1' as const
+// Why: an older host's attach schema strips `excludedAccounts`, so a reviewer could run on its author's account (ORCA-1524).
+export const ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY =
+  'orchestration.federation-member-account-excluded.v1' as const
 // Why: an older host has no game.memberMcpServers, so the home cannot tell what its member would load (ORCA-867).
 export const GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY = 'game.member-mcp-servers.v1' as const
 // Why: an older host's strict worker_done envelope refuses a reviewer's `review` field (ORCA-1516).
@@ -251,6 +254,7 @@ export const RUNTIME_CAPABILITIES = [
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_READINGS_RUNTIME_CAPABILITY,
+  ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY,
   ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY,
   ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,

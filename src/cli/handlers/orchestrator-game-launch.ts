@@ -187,7 +187,13 @@ async function startGameMember(
     agent: choice.agent,
     ...model,
     ...memberAccount.pin,
-    ...(args.remote ? remoteAccountParamsOf(choice, capabilities) : {}),
+    ...(args.remote
+      ? remoteAccountParamsOf(
+          choice,
+          capabilities,
+          review?.authorAccount ? [review.authorAccount.email] : []
+        )
+      : {}),
     run: runId,
     from,
     devMode: isDevCliInvocation(),

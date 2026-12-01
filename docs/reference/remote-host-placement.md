@@ -146,6 +146,10 @@ host (decision O3).
   (`orchestration-federation-global-login.ts`), and reports
   `globalLogin` on the attach receipt and on `federationShow`; one before it refuses instead. A
   host without member accounts gets no selector and the home reports `older_host`.
+- ORCA-1524: a reviewer's author email goes as `excludedAccounts` only to a host with
+  `orchestration.federation-member-account-excluded.v1`, whose pick leaves it out (a named one is
+  refused) and which refuses rather than run on a global login it cannot tell apart. The home
+  refuses an older host by name, and `game review` skips it when placing a reviewer.
 - A cross-host `game move` is a new dispatch on the other host, not an in-place switch. The current
   `game move` restart path (`src/cli/handlers/orchestrator-game-move.ts:139-149`) is **unverified**;
   child 8 reads it before changing it.

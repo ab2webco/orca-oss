@@ -10,6 +10,7 @@ import {
   ORCHESTRATION_FEDERATION_LIFECYCLE_SETTLEMENT_PROTOCOL_VERSION,
   ORCHESTRATION_FEDERATION_LIFECYCLE_SETTLEMENT_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY,
+  ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_READINGS_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_MEMBER_REOPEN_PROTOCOL_VERSION,
@@ -28,7 +29,7 @@ export type FederatedWorkerNegotiation = {
   /** An older host drops the lead's scene, so it is read only for a host that keeps it. */
   carriesGameScene: boolean
   /** The typed selector, sent only to a host that resolves it against its own roster. */
-  memberAccount: { account?: string; allowedAccounts?: string[] }
+  memberAccount: { account?: string; allowedAccounts?: string[]; excludedAccounts?: string[] }
   /** `auto` on a host that fills its unread accounts from the home's readings (ORCA-1028). */
   sharesAccountReadings: boolean
   /** The unset policy's `auto` this host cannot honor, so its member keeps the host's global login. */
@@ -98,6 +99,24 @@ export function negotiateFederatedWorkerStart(args: {
       { capability: ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY }
     )
   }
+  const excludedAccounts = params.remoteExcludedAccounts
+  // Why refuse: a host that drops the exclusion, or picks its own default, could start a reviewer on its author's account.
+  if (excludedAccounts && (!params.remoteAccount || keepsHostGlobalLogin)) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      'remoteExcludedAccounts needs remoteAccount, so the host picks an account it can keep them out of.'
+    )
+  }
+  if (
+    excludedAccounts &&
+    !capabilities.includes(ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY)
+  ) {
+    throw new OrchestrationError(
+      'capability_unsupported',
+      `Connected server ${serverName} cannot keep this member off ${excludedAccounts.join(', ')} (${ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY}); update Orca there, or start it on another host. No effects were applied.`,
+      { capability: ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY }
+    )
+  }
   const supportsControlMail = capabilities.includes(
     ORCHESTRATION_FEDERATION_CONTROL_MAIL_RUNTIME_CAPABILITY
   )
@@ -128,7 +147,11 @@ export function negotiateFederatedWorkerStart(args: {
       capabilities.includes(ORCHESTRATION_FEDERATION_GAME_SCENE_RUNTIME_CAPABILITY),
     memberAccount:
       params.remoteAccount && !keepsHostGlobalLogin
-        ? { account: params.remoteAccount, ...(allowedAccounts ? { allowedAccounts } : {}) }
+        ? {
+            account: params.remoteAccount,
+            ...(allowedAccounts ? { allowedAccounts } : {}),
+            ...(excludedAccounts ? { excludedAccounts } : {})
+          }
         : {},
     sharesAccountReadings:
       params.remoteAccount === 'auto' &&

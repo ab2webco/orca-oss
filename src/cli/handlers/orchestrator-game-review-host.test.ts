@@ -4,7 +4,12 @@ import { gameReviewHandlers } from './orchestrator-game-review'
 import type { HostCapabilitiesReader } from './orchestrator-game-review-host'
 import type { RuntimeClient } from '../runtime-client'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
-import { ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY as TAKES_REVIEW } from '../../shared/protocol-version'
+import {
+  ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY as EXCLUDES,
+  ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY as TAKES_REVIEW,
+  ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY,
+  ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY
+} from '../../shared/protocol-version'
 
 const PR_URL = 'https://github.com/koombea/cineco/pull/41'
 
@@ -89,9 +94,18 @@ const ACCOUNTS = {
     inactiveCodexAccounts: []
   }
 }
-const STARTS = { 'game.reviewStarted': { records: 1 }, 'accounts.snapshot': ACCOUNTS }
+const HOME_CAPS = [
+  ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY,
+  ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY,
+  EXCLUDES
+]
+const STARTS = {
+  'game.reviewStarted': { records: 1 },
+  'accounts.snapshot': ACCOUNTS,
+  'status.get': { capabilities: HOME_CAPS }
+}
 
-const CAPS: Record<string, string[]> = { 'old-mac': [], m2: [TAKES_REVIEW] }
+const CAPS: Record<string, string[]> = { 'old-mac': [], m2: [TAKES_REVIEW, EXCLUDES] }
 const capsOf: HostCapabilitiesReader = async (host) => CAPS[host] ?? []
 
 const review = (client: RuntimeClient, extra: [string, string][] = [], caps = capsOf) =>
@@ -146,7 +160,9 @@ describe('orca game review placement (ORCA-1516)', () => {
     await review(client)
 
     expect(workerStartOf(calls)).not.toHaveProperty('on')
-    expect(output.join('\n')).toContain('on this Orca: old-mac does not take the verdict')
+    expect(output.join('\n')).toContain(
+      "on this Orca: old-mac does not take a reviewer's verdict on its worker_done"
+    )
   })
 
   it('stays on this Orca, and says so, when no paired host takes the verdict', async () => {
@@ -156,7 +172,7 @@ describe('orca game review placement (ORCA-1516)', () => {
 
     expect(workerStartOf(calls)).toMatchObject({ worktree: 'new-child', name: 'cin-12-review' })
     expect(output.join('\n')).toContain(
-      'on this Orca: old-mac does not take the verdict; m2 does not take the verdict'
+      "on this Orca: old-mac does not take a reviewer's verdict on its worker_done; m2 does not"
     )
   })
 
@@ -181,5 +197,77 @@ describe('orca game review placement (ORCA-1516)', () => {
       ])
     ).rejects.toThrow(/name another account there/)
     expect(workerStartOf(calls)).toBeUndefined()
+  })
+
+  describe("keeps a paired host's reviewer off the author's account (ORCA-1524)", () => {
+    // Why the author's email is m2's freest account: auto there would pick it without the exclusion.
+    it("hands the paired host the author's email to exclude, and says so", async () => {
+      const { client, calls } = fakeClient(
+        leadState(),
+        { id: 'run_1' },
+        {
+          ...STARTS,
+          'orchestration.workerStart': {
+            runId: 'run_1',
+            taskId: 'task_1',
+            dispatchId: 'dispatch_1',
+            state: 'ready',
+            effects: [],
+            residualResources: [],
+            account: { provider: 'claude', email: 'cy@example.com' }
+          }
+        }
+      )
+
+      await review(client)
+
+      expect(workerStartOf(calls)).toMatchObject({
+        on: 'm2',
+        remoteAccount: 'auto',
+        remoteExcludedAccounts: ['ana@example.com']
+      })
+      const { result } = JSON.parse(output.join('\n'))
+      expect(result.account).toBe('cy@example.com')
+      expect(result.review.where).toBe(
+        "on m2, a paired host with room that is not the author's and keeps it off the author's account ana@example.com"
+      )
+    })
+
+    it('passes over a host that would drop the exclusion, and says why', async () => {
+      const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+
+      await review(client, [], async (host) => (host === 'm2' ? [TAKES_REVIEW] : []))
+
+      expect(workerStartOf(calls)).not.toHaveProperty('on')
+      expect(workerStartOf(calls)).not.toHaveProperty('remoteExcludedAccounts')
+      expect(output.join('\n')).toContain(
+        "m2 cannot keep its account pick off the author's ana@example.com"
+      )
+    })
+
+    it('refuses --on a host that would drop the exclusion, before anything starts', async () => {
+      const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+
+      await expect(review(client, [['on', 'm2']], async () => [TAKES_REVIEW])).rejects.toThrow(
+        /m2 cannot keep its account pick off the author's ana@example.com/
+      )
+      expect(workerStartOf(calls)).toBeUndefined()
+    })
+
+    it('refuses a paired host when this Orca cannot hand it the exclusion', async () => {
+      const { client, calls } = fakeClient(
+        leadState(),
+        { id: 'run_1' },
+        {
+          ...STARTS,
+          'status.get': { capabilities: HOME_CAPS.filter((one) => one !== EXCLUDES) }
+        }
+      )
+
+      await expect(review(client)).rejects.toThrow(
+        /cannot keep a paired host's member off ana@example.com/
+      )
+      expect(workerStartOf(calls)).toBeUndefined()
+    })
   })
 })

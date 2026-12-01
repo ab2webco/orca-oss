@@ -9,7 +9,10 @@ import {
   parseGameLaunchKind,
   type GamePlaybook
 } from '../../shared/orchestrator-game-playbook'
-import { ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY } from '../../shared/protocol-version'
+import {
+  ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY,
+  ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY
+} from '../../shared/protocol-version'
 import {
   GAME_PROMPT_MAX,
   GAME_WORK_PROMPT_PLACEHOLDERS,
@@ -168,11 +171,28 @@ export function gameLaunchChoiceOf(
   return choice
 }
 
-/** The worker-start fields that hand a paired host its account selector. */
+/** The worker-start fields that hand a paired host its account selector, and the emails it must not pick. */
 export function remoteAccountParamsOf(
   choice: GameLaunchChoice,
-  capabilities: readonly string[]
-): { remoteAccount?: string; remoteAccountByDefault?: true; remoteAllowedAccounts?: string[] } {
+  capabilities: readonly string[],
+  excluded: readonly string[] = []
+): {
+  remoteAccount?: string
+  remoteAccountByDefault?: true
+  remoteAllowedAccounts?: string[]
+  remoteExcludedAccounts?: string[]
+} {
+  // Why: an older runtime strips the exclusion, and no selector lets the host pick its default.
+  if (
+    excluded.length > 0 &&
+    (choice.remoteAccount === null ||
+      !capabilities.includes(ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY))
+  ) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `This Orca cannot keep a paired host's member off ${excluded.join(', ')}; update Orca, or leave --on out.`
+    )
+  }
   if (choice.remoteAccount === null) {
     return {}
   }
@@ -190,7 +210,8 @@ export function remoteAccountParamsOf(
   return {
     remoteAccount: choice.remoteAccount,
     ...(choice.remoteAccountByDefault ? { remoteAccountByDefault: true as const } : {}),
-    ...(listed && { remoteAllowedAccounts: listed })
+    ...(listed && { remoteAllowedAccounts: listed }),
+    ...(excluded.length > 0 ? { remoteExcludedAccounts: [...excluded] } : {})
   }
 }
 

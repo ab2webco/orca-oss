@@ -43,6 +43,8 @@ export const WorkerStartParams = z.object({
   remoteAccountByDefault: z.boolean().optional(),
   // Why: orchestrator.accounts as a list, which the host's `auto` must pick from (ORCA-891).
   remoteAllowedAccounts: z.array(z.string().min(1).max(320)).min(1).max(100).optional(),
+  // Why: emails the host's account pick must never land on, such as a reviewer's author (ORCA-1524).
+  remoteExcludedAccounts: z.array(z.string().min(1).max(320)).min(1).max(20).optional(),
   model: OptionalWorkerLaunchPreference,
   effort: OptionalWorkerLaunchPreference,
   modelChosenBy: OptionalWorkerModelChosenBy,

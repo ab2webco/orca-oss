@@ -62,7 +62,12 @@ export async function attachAccountOfParams(args: {
   agent: string | undefined
   params: Pick<
     FederationAttachStartInput,
-    'account' | 'allowedAccounts' | 'accountReadings' | 'terminal' | 'dispatchId'
+    | 'account'
+    | 'allowedAccounts'
+    | 'excludedAccounts'
+    | 'accountReadings'
+    | 'terminal'
+    | 'dispatchId'
   >
 }): Promise<FederatedMemberAccount | null> {
   const { params } = args
@@ -74,6 +79,7 @@ export async function attachAccountOfParams(args: {
     agent: args.agent,
     selector: params.account,
     allowed: params.allowedAccounts,
+    excluded: params.excludedAccounts,
     readings: params.accountReadings,
     reusesTerminal: Boolean(params.terminal),
     dispatchId: params.dispatchId
