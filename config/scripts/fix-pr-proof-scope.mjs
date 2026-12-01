@@ -81,8 +81,30 @@ export function planProof(changes) {
 /**
  * @param {{ results: { path: string, head: string, base: string }[], exemption: string | null }} input
  */
-export function judgeProof() {
-  return { ok: true, reason: 'stub: the check is not implemented yet' }
+export function judgeProof({ results, exemption }) {
+  const redOnHead = results.filter((result) => result.head !== 'pass')
+  if (redOnHead.length > 0) {
+    return { ok: false, reason: `${redOnHead.length} checked test file(s) fail on the PR itself.` }
+  }
+  let gap = null
+  if (results.length === 0) {
+    gap = 'The fix PR adds or changes no vitest test file.'
+  } else if (results.every((result) => result.base === 'pass')) {
+    gap = 'Every new or changed test passes on the base too, so none proves the fix.'
+  }
+  if (gap === null) {
+    return {
+      ok: true,
+      reason: 'At least one new or changed test fails on the base and passes on the PR.'
+    }
+  }
+  if (exemption !== null) {
+    return { ok: true, reason: `${gap} Exempt: ${exemption}` }
+  }
+  return {
+    ok: false,
+    reason: `${gap} Add a test that fails without the fix, or a \`${EXEMPTION_LABEL} <reason>\` line to the PR body.`
+  }
 }
 
 function readsAs({ head, base }) {

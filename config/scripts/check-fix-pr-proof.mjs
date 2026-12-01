@@ -37,7 +37,19 @@ export function changedPaths(cwd, base) {
   return changes
 }
 
-function revertNonTest() {}
+function revertNonTest(cwd, mergeBase, changes) {
+  const restore = []
+  for (const change of changes) {
+    if (change.status === 'A') {
+      rmSync(join(cwd, change.path), { force: true })
+    } else {
+      restore.push(change.path)
+    }
+  }
+  for (let start = 0; start < restore.length; start += 200) {
+    git(cwd, ['checkout', mergeBase, '--', ...restore.slice(start, start + 200)])
+  }
+}
 
 /**
  * @param {{ cwd: string, base: string, runTests: (files: string[]) => Map<string, string> }} input
