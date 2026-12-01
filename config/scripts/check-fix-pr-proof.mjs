@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // "A new test proves a fix only if it fails without it" (trap 4) was prose the lead asked for
 // by hand (ORCA-1511). For a `fix` PR this runs the vitest files it adds or changes on the PR,
-// then again with the PR's non-test changes reverted to the merge base.
+// then again with the PR's non-test changes reverted to the merge base. Every PR also gets a
+// scan of its changed tests for weakened assertions.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,13 +10,16 @@ import { join, relative, sep } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { fetchPrFromApi, prTextForEvent } from './check-pr-text-attribution.mjs'
 import {
+  classifyPath,
   findExemption,
   formatSummary,
   isFixTitle,
   judgeProof,
   planProof
 } from './fix-pr-proof-scope.mjs'
+import { findWeakenedAssertions, formatWeakened, parseUnifiedDiff } from './weakened-assertions.mjs'
 
 function git(cwd, args) {
   return execFileSync('git', args, {
@@ -136,42 +140,83 @@ export function pullRequestBase(cwd, pullRequest) {
   return pullRequest.base.sha
 }
 
-/** The PR under judgment: the event payload in CI, flags when run by hand. */
-function readPr() {
+/** Weakened assertions in the vitest files the PR changes, measured from the merge base. */
+export function scanWeakenedAssertions(cwd, base) {
+  const mergeBase = git(cwd, ['merge-base', base, 'HEAD']).trim()
+  const tests = changedPaths(cwd, mergeBase)
+    .map((change) => change.path)
+    .filter((path) => classifyPath(path) === 'checked')
+  if (tests.length === 0) {
+    return { findings: [], deleted: [] }
+  }
+  const diff = git(cwd, [
+    '-c',
+    'core.quotePath=false',
+    'diff',
+    '-U0',
+    '--no-renames',
+    '--no-color',
+    mergeBase,
+    'HEAD',
+    '--',
+    ...tests
+  ])
+  return findWeakenedAssertions(parseUnifiedDiff(diff))
+}
+
+/** The PR under judgment: the event (a merge group reads the live PR), flags when run by hand. */
+async function readPr() {
   const args = process.argv.slice(2)
   // pnpm passes the `--` of `pnpm run check:fix-pr-proof -- --title …` through.
   const { values } = parseArgs({
     args: args[0] === '--' ? args.slice(1) : args,
     options: { base: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' } }
   })
-  if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
-    const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
-    return { title: pr.title, body: pr.body, base: pullRequestBase(process.cwd(), pr) }
+  const eventName = process.env.GITHUB_EVENT_NAME ?? ''
+  if (eventName === 'pull_request' || eventName === 'merge_group') {
+    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
+    const pr = await prTextForEvent({ eventName, event, fetchPr: fetchPrFromApi })
+    const queued = eventName === 'merge_group'
+    const base = queued
+      ? event.merge_group.base_sha
+      : pullRequestBase(process.cwd(), event.pull_request)
+    return { title: pr.title, body: pr.body, base, queued }
   }
-  return { title: values.title ?? '', body: values.body ?? '', base: values.base ?? 'origin/main' }
+  return {
+    title: values.title ?? '',
+    body: values.body ?? '',
+    base: values.base ?? 'origin/main',
+    queued: false
+  }
 }
 
-function main() {
-  if (process.env.GITHUB_EVENT_NAME === 'merge_group') {
+async function main() {
+  const pr = await readPr()
+  const cwd = process.cwd()
+  const exemption = findExemption(pr.body)
+  const weakened = scanWeakenedAssertions(cwd, pr.base)
+  report(formatWeakened(weakened, exemption))
+  let ok = weakened.findings.length === 0 || exemption !== null
+  if (pr.queued) {
     report(
       "## Fix PR proof\n\nNot run in the merge queue: a batch can hold several PRs, so each PR's own pull_request run is the proof."
     )
-    return
-  }
-  const pr = readPr()
-  if (!isFixTitle(pr.title)) {
+  } else if (!isFixTitle(pr.title)) {
     report(`## Fix PR proof\n\nNot a fix PR (title \`${pr.title}\`), so there is nothing to prove.`)
-    return
+  } else {
+    const proof = proveFixPr({ cwd, base: pr.base, runTests: (files) => runVitest(cwd, files) })
+    const verdict = judgeProof({ results: proof.results, exemption })
+    report(formatSummary({ ...proof, verdict }))
+    ok = ok && verdict.ok
   }
-  const cwd = process.cwd()
-  const proof = proveFixPr({ cwd, base: pr.base, runTests: (files) => runVitest(cwd, files) })
-  const verdict = judgeProof({ results: proof.results, exemption: findExemption(pr.body) })
-  report(formatSummary({ ...proof, verdict }))
-  if (!verdict.ok) {
+  if (!ok) {
     process.exitCode = 1
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main()
+  main().catch((error) => {
+    console.error(`Fix PR proof failed: ${error.message}`)
+    process.exitCode = 1
+  })
 }

@@ -41,7 +41,7 @@ export async function prTextForEvent({ eventName, event, fetchPr }) {
   return null
 }
 
-async function fetchPrFromApi(number) {
+export async function fetchPrFromApi(number) {
   const repository = process.env.GITHUB_REPOSITORY
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? ''
   const response = await fetch(`https://api.github.com/repos/${repository}/pulls/${number}`, {
