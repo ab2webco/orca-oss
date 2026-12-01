@@ -1,7 +1,11 @@
 import type { GameAgent } from './orchestrator-game-state'
 import type { GameMemberPhase } from './orchestrator-game-member-phase'
 import { ticketInText } from './orchestrator-game-ticket-id'
-import { gameReviewerKeyOf, namesGameReviewerOf } from './orchestrator-game-reviewer-key'
+import {
+  gameReviewerKeyOf,
+  namesGameReviewerOf,
+  reviewedTicketOf
+} from './orchestrator-game-reviewer-key'
 import { isAskUserQuestionTool } from './agent-question-answered-intent'
 import { agentToolLabelOf } from './agent-tool-label'
 import {
@@ -28,7 +32,14 @@ export function idleNextOf(review: GameAgent['review'], queued = NONE_QUEUED): s
   if (review.ci === 'failure') {
     return 'push: CI failing'
   }
-  return review.ci === 'pending' ? 'wait for CI' : `review PR #${review.number}`
+  if (review.ci === 'pending') {
+    return 'wait for CI'
+  }
+  // Why only a lead's gate: a member's own state carries none, and an unread gate offers nothing (ORCA-1516).
+  if (review.gate === 'none' && review.ci === 'success') {
+    return `game review ${review.number}`
+  }
+  return review.gate === 'running' ? 'wait for its reviewer' : `review PR #${review.number}`
 }
 
 /** A remote member whose host does not answer: its home dispatch is what the lead can still read (ORCA-824). */
@@ -133,10 +144,19 @@ export function phaseNextOf(
         ? `a restart slept its pane: orca terminal wake --terminal ${agent.asleepHandle}`
         : `a restart slept its pane on ${agent.remote?.host ?? 'its host'}: orca game resume-members ${ticketOfMember(agent) ?? agent.paneKey} wakes it`
     case 'idle':
-      return agent.remote?.ticketDone && !agent.review
-        ? `run done with no PR: open one, or game stop ${ticketOfMember(agent) ?? agent.displayName ?? agent.paneKey} if nothing is ahead of main`
-        : idleNextOf(agent.review, queued)
+      return (
+        reviewerIdleNextOf(agent) ??
+        (agent.remote?.ticketDone && !agent.review
+          ? `run done with no PR: open one, or game stop ${ticketOfMember(agent) ?? agent.displayName ?? agent.paneKey} if nothing is ahead of main`
+          : idleNextOf(agent.review, queued))
+      )
   }
+}
+
+// Why: a reviewer reports and never pushes, so its idle row must not ask it for a PR (ORCA-1516).
+function reviewerIdleNextOf(agent: GameAgent): string | null {
+  const key = ticketOfMember(agent)
+  return reviewedTicketOf(key) ? `read its review in your inbox, then game stop ${key}` : null
 }
 
 // Why the pane: a prompt in a member's terminal is no Inbox question, so no reply can answer it (ORCA-1231).

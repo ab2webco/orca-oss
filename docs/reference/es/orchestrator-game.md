@@ -1,5 +1,5 @@
 ---
-sourceHash: 5879879ddbecd5d8
+sourceHash: 858bdf0830028671
 ---
 
 # El juego orquestador de Agent Teams
@@ -848,9 +848,14 @@ una advertencia, así una política leída a medias nunca mergea un PR que debí
 `orca game review <ticket|número de PR|url del PR>` inicia ese revisor
 ([`orchestrator-game-review.ts`](../../../src/cli/handlers/orchestrator-game-review.ts), ORCA-1516): su
 propio miembro `<TICKET>-REVIEW` en una worktree nueva desde la rama subida del autor, junto al autor vivo
-y sin `--past-pr-cap`, en este Orca con las comprobaciones de `game launch` y en otra cuenta que la del
-autor. Su brief incluido da el head del PR y el ticket, ninguna nota del líder, y pide el veredicto en el
-campo `review` de `worker_done`; `gate` se lee `running` desde el inicio.
+y sin `--past-pr-cap`, con las comprobaciones de `game launch` y en otra cuenta que la del autor.
+Prefiere un host emparejado con lugar que no sea el del autor y que anuncie
+`orchestration.worker-done-review.v1`, porque el `worker_done` de un host más antiguo rechaza el
+veredicto; si no hay, corre en este Orca, y la salida dice dónde y por qué. `--on <host>` nombra uno y
+se rechaza en un host sin esa capacidad, o en el host del autor salvo que `--account` nombre otra cuenta.
+Su brief incluido da el head del PR y el ticket, ninguna nota del líder, y pide el veredicto en el campo
+`review` de `worker_done`; `gate` se lee `running` desde el inicio. El siguiente paso del miembro ofrece
+`game review N` en un PR en verde sin revisión, y la fila de un revisor inactivo dice que lea su reporte.
 
 `mcpServers` hace que `game launch` y `game wave` comprueben, antes de crear nada, que el host y la
 cuenta en que correría un miembro cargan cada servidor listado, y se niegan nombrándolo cuando falta

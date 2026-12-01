@@ -4,8 +4,8 @@ import {
   namesGameReviewerOf,
   reviewedTicketOf
 } from './orchestrator-game-reviewer-key'
-import { ticketOfMember } from './orchestrator-game-member-next'
-import type { GameAgent } from './orchestrator-game-state'
+import { idleNextOf, phaseNextOf, ticketOfMember } from './orchestrator-game-member-next'
+import type { GameAgent, GameReview } from './orchestrator-game-state'
 
 const member = (overrides: Partial<GameAgent> = {}): GameAgent => ({
   paneKey: 'tab:author',
@@ -30,6 +30,17 @@ const reviewer = (overrides: Partial<GameAgent> = {}): GameAgent =>
     },
     ...overrides
   })
+
+const pr = (overrides: Partial<GameReview> = {}): GameReview => ({
+  provider: 'github',
+  number: 41,
+  title: 'feat: cartelera (CIN-12)',
+  url: 'https://github.com/o/r/pull/41',
+  state: 'open',
+  ci: 'success',
+  headSha: 'a1b2c3d4e5f6',
+  ...overrides
+})
 
 describe('reviewer key (ORCA-1516)', () => {
   it('round-trips a ticket and leaves other keys alone', () => {
@@ -72,5 +83,25 @@ describe('ticketOfMember with a reviewer beside its author', () => {
       }
     })
     expect(ticketOfMember(author)).toBe('ORCA-1520')
+  })
+})
+
+describe('the next step around a review', () => {
+  it('offers game review on a green PR with no reviewer, and waits while one runs', () => {
+    expect(idleNextOf(pr({ gate: 'none' }))).toBe('game review 41')
+    expect(idleNextOf(pr({ gate: 'running' }))).toBe('wait for its reviewer')
+    expect(idleNextOf(pr({ gate: 'clean' }))).toBe('review PR #41')
+  })
+
+  it("leaves a member's own state, which has no gate, as it was", () => {
+    expect(idleNextOf(pr())).toBe('review PR #41')
+    expect(idleNextOf(pr({ gate: 'none', ci: 'pending' }))).toBe('wait for CI')
+  })
+
+  it('never asks an idle reviewer to push', () => {
+    expect(phaseNextOf(reviewer(), 'idle')).toBe(
+      'read its review in your inbox, then game stop CIN-12-REVIEW'
+    )
+    expect(phaseNextOf(member(), 'idle')).toBe('push')
   })
 })

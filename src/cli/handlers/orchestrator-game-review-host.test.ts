@@ -1,0 +1,185 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TODO_ITEM, fakeClient, stateWith } from './orchestrator-game-launch-test-fixtures'
+import { gameReviewHandlers } from './orchestrator-game-review'
+import type { HostCapabilitiesReader } from './orchestrator-game-review-host'
+import type { RuntimeClient } from '../runtime-client'
+import type { GameAgent } from '../../shared/orchestrator-game-state'
+import { ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY as TAKES_REVIEW } from '../../shared/protocol-version'
+
+const PR_URL = 'https://github.com/koombea/cineco/pull/41'
+
+const author = (overrides: Partial<GameAgent> = {}): GameAgent => ({
+  paneKey: 'tab:author',
+  displayName: 'Pip · CIN-12 Cartelera page',
+  agentType: 'claude',
+  state: 'working',
+  toolName: null,
+  isLeader: false,
+  isMember: true,
+  worktree: { id: 'repo1::/wt/cin-12', branch: 'refs/heads/ana/cin-12', displayName: 'CIN-12' },
+  account: { provider: 'claude', id: 'acct_ana', email: 'ana@example.com' },
+  review: {
+    provider: 'github',
+    number: 41,
+    title: 'feat: cartelera (CIN-12)',
+    url: PR_URL,
+    state: 'open',
+    ci: 'success',
+    headSha: 'a1b2c3d4e5f6',
+    gate: 'none'
+  },
+  ...overrides
+})
+
+const machine = {
+  cpuCoreCount: 8,
+  totalMemory: 64 * 1024 ** 3,
+  availableMemory: 40 * 1024 ** 3,
+  loadAverage1m: 1
+}
+const hostRepo = (id: string) => ({
+  kind: 'ready',
+  repo: { id, displayName: 'cineco', path: '/r', remoteKey: 'github.com/koombea/cineco' }
+})
+
+// Why two paired hosts with room: the reviewer must pass over the one that cannot take its verdict.
+const leadState = (agents: GameAgent[] = [author()]) =>
+  stateWith({
+    role: 'lead',
+    agents,
+    worktree: { id: 'repo1::/repo', path: '/repo', branch: 'main', displayName: 'cineco' },
+    lead: { autostart: false, cap: 6, agent: 'claude' },
+    project: { reviews: null, todo: { provider: 'jira', total: 1, url: null, items: [TODO_ITEM] } },
+    hosts: [
+      { host: 'local', cap: 2, status: 'ok' },
+      { host: 'old-mac', id: 'env_old', cap: 4, status: 'ok' },
+      { host: 'm2', id: 'env_m2', cap: 3, status: 'ok' }
+    ],
+    hostCapacity: [
+      { host: 'local', running: 1, status: 'ok', ...machine },
+      { host: 'old-mac', running: 0, status: 'ok', ...machine, launch: hostRepo('repo_old') },
+      { host: 'm2', running: 0, status: 'ok', ...machine, launch: hostRepo('repo_m2') }
+    ]
+  })
+
+const reading = {
+  status: 'ok',
+  session: { usedPercent: 10 },
+  weekly: { usedPercent: 10 },
+  error: null
+}
+const ACCOUNTS = {
+  claude: {
+    accounts: [
+      { id: 'acct_ana', email: 'ana@example.com' },
+      { id: 'acct_cy', email: 'cy@example.com' }
+    ],
+    activeAccountId: null
+  },
+  codex: { accounts: [], activeAccountId: null },
+  rateLimits: {
+    claude: null,
+    codex: null,
+    inactiveClaudeAccounts: ['acct_ana', 'acct_cy'].map((accountId) => ({
+      accountId,
+      rateLimits: { ...reading, updatedAt: Date.now() },
+      updatedAt: Date.now(),
+      isFetching: false
+    })),
+    inactiveCodexAccounts: []
+  }
+}
+const STARTS = { 'game.reviewStarted': { records: 1 }, 'accounts.snapshot': ACCOUNTS }
+
+const CAPS: Record<string, string[]> = { 'old-mac': [], m2: [TAKES_REVIEW] }
+const capsOf: HostCapabilitiesReader = async (host) => CAPS[host] ?? []
+
+const review = (client: RuntimeClient, extra: [string, string][] = [], caps = capsOf) =>
+  gameReviewHandlers(caps)['game review']({
+    flags: new Map([['target', 'CIN-12'], ...extra]),
+    client,
+    cwd: '/repo',
+    json: true
+  })
+
+const workerStartOf = (calls: [string, unknown][]) =>
+  calls.find(([name]) => name === 'orchestration.workerStart')?.[1] as
+    | Record<string, unknown>
+    | undefined
+
+describe('orca game review placement (ORCA-1516)', () => {
+  const saved = { ...process.env }
+  let output: string[] = []
+
+  beforeEach(() => {
+    output = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      output.push(line)
+    })
+    process.env.ORCA_WORKTREE_ID = 'repo1::/repo'
+    process.env.ORCA_TERMINAL_HANDLE = 'h1'
+    process.env.ORCA_PANE_KEY = 'tab:leaf'
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    process.env = { ...saved }
+  })
+
+  it('starts on a paired host with room that takes the verdict, passing over an older one, and says why', async () => {
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+
+    await review(client)
+
+    expect(workerStartOf(calls)).toMatchObject({
+      on: 'm2',
+      repo: 'id:repo_m2',
+      baseBranch: 'origin/ana/cin-12'
+    })
+    expect(output.join('\n')).toContain("on m2, a paired host with room that is not the author's")
+  })
+
+  it("never picks the author's own host", async () => {
+    const remoteAuthor = author({ remote: { host: 'm2', stateKnown: true } })
+    const { client, calls } = fakeClient(leadState([remoteAuthor]), { id: 'run_1' }, STARTS)
+
+    await review(client)
+
+    expect(workerStartOf(calls)).not.toHaveProperty('on')
+    expect(output.join('\n')).toContain('on this Orca: old-mac does not take the verdict')
+  })
+
+  it('stays on this Orca, and says so, when no paired host takes the verdict', async () => {
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+
+    await review(client, [], async () => [])
+
+    expect(workerStartOf(calls)).toMatchObject({ worktree: 'new-child', name: 'cin-12-review' })
+    expect(output.join('\n')).toContain(
+      'on this Orca: old-mac does not take the verdict; m2 does not take the verdict'
+    )
+  })
+
+  it('refuses --on a host that does not take the verdict, before anything starts', async () => {
+    const { client, calls } = fakeClient(leadState())
+
+    await expect(review(client, [['on', 'old-mac']])).rejects.toThrow(
+      /old-mac does not take a reviewer's verdict/
+    )
+    expect(workerStartOf(calls)).toBeUndefined()
+  })
+
+  it("refuses --on the author's host unless another account is named there", async () => {
+    const remoteAuthor = author({ remote: { host: 'm2', stateKnown: true } })
+    const { client, calls } = fakeClient(leadState([remoteAuthor]))
+
+    await expect(review(client, [['on', 'm2']])).rejects.toThrow(/name another account there/)
+    await expect(
+      review(client, [
+        ['on', 'm2'],
+        ['account', 'ana@example.com']
+      ])
+    ).rejects.toThrow(/name another account there/)
+    expect(workerStartOf(calls)).toBeUndefined()
+  })
+})
