@@ -19,7 +19,12 @@ sat queued for 2 hours or more, and each merge from `main` into a branch restart
 | managed hooks on Node 18, Claude hooks on Python 3.9 | —                  | yes                                                     |
 | cross-version wire compatibility                     | —                  | yes                                                     |
 | package, package (windows), Windows platform tests   | —                  | yes                                                     |
+| orca-game mod (plugin validate and test, Linux)      | when it changed    | — (Windows platform tests run both)                     |
 | `verify`, ci failure class                           | yes                | yes                                                     |
+
+`orca-game mod` runs when the push's diff touches `resources/claude-plugins/orca-game/`, the
+`install-claude-code` action that pins Claude Code for it and E2E, or `pr.yml`; the `detect e2e
+scope` job matches those paths, so any other push schedules no runner for it (ORCA-1270).
 
 `packaged-plugin-seal.yml` now runs on `merge_group` (and `workflow_dispatch`). A merge group
 carries no `paths` filter, so its `detect plugin seal scope` job applies the old path list, and the

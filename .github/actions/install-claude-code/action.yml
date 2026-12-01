@@ -1,0 +1,26 @@
+name: Install Claude Code
+description: Installs the one Claude Code release the mod tests and the E2E suite are verified against.
+
+# Why pinned: the release the mod's engine tests were verified against (mods need 2.1.287+);
+# 2.1.302 sent extra API requests in agent-grid-showcase (ORCA-1148). Bump it here only.
+runs:
+  using: composite
+  steps:
+    - name: Install the pinned Claude Code
+      shell: bash
+      env:
+        DISABLE_AUTOUPDATER: '1'
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+      run: |
+        set -euo pipefail
+        npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.319
+        claude --version
+
+    # Why: Orca's terminals start a login shell, which must find it too.
+    - name: Find Claude Code from a login shell
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        DISABLE_AUTOUPDATER: '1'
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+      run: bash -lc 'claude --version'

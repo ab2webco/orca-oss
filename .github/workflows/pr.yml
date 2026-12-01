@@ -676,9 +676,9 @@ jobs:
             src/cli/handlers/orchestrator-game \
             resources/claude-plugins/orca-game/tests
 
-      # Why pinned: the release the mod's engine tests were verified against (mods need 2.1.287+).
-      # e2e.yml installs the same one; 2.1.302 sent extra API requests in agent-grid-showcase (ORCA-1148).
-      # The engine runs the tests in its own sandbox, with no sign-in.
+      - uses: ./.github/actions/install-claude-code
+
+      # Why no sign-in: the engine runs the tests in its own sandbox.
       - name: Validate and test the orca-game mod
         shell: bash
         working-directory: resources/claude-plugins/orca-game
@@ -687,8 +687,6 @@ jobs:
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
         run: |
           set -euo pipefail
-          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.319
-          claude --version
           claude plugin validate .
           claude plugin test .
 
@@ -793,6 +791,7 @@ jobs:
       should_run: ${{ steps.filter.outputs.should_run }}
       test_files: ${{ steps.filter.outputs.test_files }}
       mode: ${{ steps.filter.outputs.mode }}
+      orca_game_mod: ${{ steps.orca-game-mod.outputs.should_run }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -814,6 +813,29 @@ jobs:
           git diff --name-only --diff-filter=AMCR --merge-base "$BASE_SHA" "$HEAD_SHA" \
             | node config/scripts/select-pr-e2e-scope.mjs $defer
 
+      # Why here: this job already reads the diff on every push, so a push that misses the mod
+      # schedules no extra runner for it.
+      - name: Match the orca-game mod paths
+        id: orca-game-mod
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          # Why apart from grep: a failed diff must fail the job, not read as "no mod change".
+          changed=$(git diff --name-only --merge-base "$BASE_SHA" "$HEAD_SHA")
+          matches=$(printf '%s\n' "$changed" | grep -E \
+            -e '^resources/claude-plugins/orca-game/' \
+            -e '^\.github/actions/install-claude-code/' \
+            -e '^\.github/workflows/pr\.yml$' \
+            -e '^config/scripts/claude-mod-reexport-canary' || true)
+          if [ -n "$matches" ]; then
+            printf 'orca-game mod scope:\n%s\n' "$matches"
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   e2e:
     name: e2e (${{ needs.e2e-paths.outputs.mode }})
     needs: e2e-paths
@@ -832,6 +854,46 @@ jobs:
     with:
       test_files: ${{ needs.e2e-paths.outputs.test_files }}
 
+  # Why on a push: validate ran only in the merge queue, so #1302 broke the mod on a green PR
+  # (ORCA-1270). verify-windows keeps the queue's run.
+  orca_game_mod:
+    name: orca-game mod
+    needs: e2e-paths
+    if: github.event_name == 'pull_request' && needs.e2e-paths.outputs.orca_game_mod == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+
+      - uses: ./.github/actions/install-claude-code
+
+      - name: Prove validate refuses a re-exported import
+        env:
+          DISABLE_AUTOUPDATER: '1'
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: node config/scripts/claude-mod-reexport-canary.mjs
+
+      - name: Validate and test the orca-game mod
+        working-directory: resources/claude-plugins/orca-game
+        env:
+          DISABLE_AUTOUPDATER: '1'
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: |
+          set -euo pipefail
+          claude plugin validate .
+          claude plugin test .
+
   verify:
     if: always()
     needs:
@@ -849,6 +911,7 @@ jobs:
       - package_windows
       - e2e-paths
       - e2e
+      - orca_game_mod
     runs-on: ubuntu-24.04
 
     steps:
@@ -872,6 +935,7 @@ jobs:
           PACKAGE_WINDOWS: ${{ needs.package_windows.result }}
           E2E_PATHS: ${{ needs['e2e-paths'].result }}
           E2E: ${{ needs.e2e.result }}
+          ORCA_GAME_MOD: ${{ needs.orca_game_mod.result }}
           DRAFT: ${{ github.event.pull_request.draft }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -903,6 +967,10 @@ jobs:
             exit 1
           fi
           if [ "$E2E" != "success" ] && [ "$E2E" != "skipped" ]; then
+            exit 1
+          fi
+          # Why skipped passes: the mod job runs only on a push whose diff touches the mod.
+          if [ "$ORCA_GAME_MOD" != "success" ] && [ "$ORCA_GAME_MOD" != "skipped" ]; then
             exit 1
           fi
 

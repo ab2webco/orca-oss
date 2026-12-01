@@ -36,6 +36,8 @@ const PER_PUSH_JOBS = [
   'verify',
   'ci_failure_class'
 ]
+// Runs on a push whose diff touches its paths, never in the queue (ORCA-1270).
+const PUSH_SCOPED_JOBS = ['orca_game_mod']
 
 const verifyStep = workflow.jobs.verify.steps.find(
   (step) => step.name === 'Require successful checks'
@@ -84,7 +86,10 @@ describe('PR checks split between the push and the merge queue', () => {
     for (const job of PER_PUSH_JOBS) {
       expect(String(workflow.jobs[job].if ?? ''), job).not.toContain('event_name')
     }
-    expect([...MERGE_QUEUE_JOBS, ...PER_PUSH_JOBS].sort()).toEqual(
+    for (const job of PUSH_SCOPED_JOBS) {
+      expect(workflow.jobs[job].if, job).toMatch(/^github\.event_name == 'pull_request' && needs\./)
+    }
+    expect([...MERGE_QUEUE_JOBS, ...PER_PUSH_JOBS, ...PUSH_SCOPED_JOBS].sort()).toEqual(
       Object.keys(workflow.jobs).sort()
     )
   })

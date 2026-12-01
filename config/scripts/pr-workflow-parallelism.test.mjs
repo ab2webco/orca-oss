@@ -244,7 +244,9 @@ describe('PR workflow parallelism', () => {
       'package_windows',
       // Why: verify is the check main requires, so E2E gates it where it applies (ORCA-566).
       'e2e-paths',
-      'e2e'
+      'e2e',
+      // Why: a push that touches the mod must validate it before it can queue (ORCA-1270).
+      'orca_game_mod'
     ])
     const verifyStep = workflow.jobs.verify.steps.find(
       (step) => step.name === 'Require successful checks'
