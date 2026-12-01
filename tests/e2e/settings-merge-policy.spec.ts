@@ -1,6 +1,7 @@
 /**
  * Invariant: project Settings' Merge policy block shows orca.yaml's mergePolicy with its source,
- * fits from the narrowest width to the widest, and a pick there rewrites only that key on disk.
+ * fits from the narrowest width to the widest, and a pick or the Auto review switch rewrites only
+ * that key on disk.
  * Needs E2E: orca.yaml is read from and written to disk, and wrapping only exists with real layout.
  */
 
@@ -75,7 +76,9 @@ test('Settings > Merge policy fits every width and writes orca.yaml', async ({
       const fit = await block.evaluate((node) => {
         const box = node.getBoundingClientRect()
         const parts = [
-          ...node.querySelectorAll('[role="radio"], input, [data-slot="game-row-source"]')
+          ...node.querySelectorAll(
+            '[role="radio"], [role="switch"], input, [data-slot="game-row-source"]'
+          )
         ]
         return {
           overflow: node.scrollWidth - node.clientWidth,
@@ -126,4 +129,20 @@ test('Settings > Merge policy fits every width and writes orca.yaml', async ({
   await expect(source).toHaveText(
     'The lead approves; PRs over 250 lines wait for you · from orca.yaml'
   )
+
+  // Why (ORCA-1520): the switch writes the one key game watch --lead reads to start reviewers.
+  const autoReview = block.getByRole('switch', { name: 'Auto review' })
+  await expect(autoReview).toHaveAttribute('aria-checked', 'false')
+  await autoReview.click()
+  await expect
+    .poll(() => readFileSync(orcaYaml, 'utf8'))
+    .toBe(`${ORCA_YAML.replace('overLines: 400', 'overLines: 250')}      autoReview: true\n`)
+  await expect(autoReview).toHaveAttribute('aria-checked', 'true')
+  if (CAPTURE_EVIDENCE) {
+    const clip = (await block.boundingBox())!
+    await orcaPage.screenshot({
+      path: testInfo.outputPath('merge-policy-en-1200-dark-auto-review-on.png'),
+      clip: { ...clip, x: Math.max(0, clip.x - 8), width: clip.width + 16 }
+    })
+  }
 })

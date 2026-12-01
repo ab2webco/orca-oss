@@ -12,11 +12,13 @@ export type GameMergePolicy = {
   ownerWaits: GameOwnerWaits
   /** Changed lines outside tests past which a PR waits for the person; set only with `over-lines`. */
   overLines?: number
+  /** Orca starts the reviewer itself once a member's PR is green with no review (ORCA-1520); absent is off. */
+  autoReview?: true
 }
 
 export const GAME_MERGE_POLICY_OVER_LINES_MAX = 100_000
 const KEY = 'orchestratorGame.orchestrator.mergePolicy'
-const KNOWN_KEYS = new Set(['approver', 'ownerWaits', 'overLines'])
+const KNOWN_KEYS = new Set(['approver', 'ownerWaits', 'overLines', 'autoReview'])
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -41,9 +43,13 @@ export function parseGameMergePolicy(value: unknown): GameMergePolicy | string {
   if (ownerWaits === null) {
     return `${KEY}.ownerWaits must be none, user-visible or over-lines`
   }
+  if (value.autoReview !== undefined && typeof value.autoReview !== 'boolean') {
+    return `${KEY}.autoReview must be true or false`
+  }
+  const auto = value.autoReview === true ? { autoReview: true as const } : {}
   if (ownerWaits !== 'over-lines') {
     return value.overLines === undefined
-      ? { approver, ownerWaits }
+      ? { approver, ownerWaits, ...auto }
       : `${KEY}.overLines is read only with ownerWaits: over-lines`
   }
   const lines = value.overLines
@@ -51,7 +57,7 @@ export function parseGameMergePolicy(value: unknown): GameMergePolicy | string {
     Number.isInteger(lines) &&
     lines >= 1 &&
     lines <= GAME_MERGE_POLICY_OVER_LINES_MAX
-    ? { approver, ownerWaits, overLines: lines }
+    ? { approver, ownerWaits, overLines: lines, ...auto }
     : `${KEY}.overLines must be a whole number of lines from 1 to ${GAME_MERGE_POLICY_OVER_LINES_MAX}`
 }
 
@@ -61,8 +67,14 @@ export function gameMergePolicyBriefLines(
   run: (command: string) => string
 ): string[] {
   const review = [
-    `  Before a member's PR can merge, launch a reviewer that is not its author: ${run('game launch <ticket> --kind review --prompt <task>')}`,
-    "  with the PR, the ticket's acceptance and none of your conclusions. A finding it leaves open blocks the merge."
+    `  Before a member's PR can merge, launch a reviewer that is not its author: ${run('game review <ticket>')}`,
+    "  with the PR, the ticket's acceptance and none of your conclusions. A finding it leaves open blocks the merge.",
+    ...(policy.autoReview
+      ? [
+          '  autoReview is on: Orca starts that reviewer itself once the PR is green with no review, and',
+          `  ${run('game watch --lead')} alerts when it did or could not; run it yourself only after a could-not alert.`
+        ]
+      : [])
   ]
   if (policy.approver === 'owner') {
     return [

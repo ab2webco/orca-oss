@@ -3,7 +3,7 @@ import { editOrcaYaml, type OrcaYamlEdit } from './orca-yaml-edit'
 import type { GameMergePolicy } from './orchestrator-game-merge-policy'
 
 const AT = ['orchestratorGame', 'orchestrator', 'mergePolicy'] as const
-const KEYS = ['approver', 'ownerWaits', 'overLines'] as const
+const KEYS = ['approver', 'ownerWaits', 'overLines', 'autoReview'] as const
 
 /** orca.yaml's text with only `orchestratorGame.orchestrator.mergePolicy` set, or removed with null. */
 export function withOrcaYamlGameMergePolicy(

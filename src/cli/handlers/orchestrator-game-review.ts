@@ -131,10 +131,29 @@ export function gameReviewHandlers(
   return { 'game review': (ctx) => runGameReview(ctx, capabilitiesOf) }
 }
 
+type GameReviewArgs = Pick<Parameters<CommandHandler>[0], 'flags' | 'client' | 'cwd'>
+
 async function runGameReview(
   { flags, client, cwd, json }: Parameters<CommandHandler>[0],
   capabilitiesOf: HostCapabilitiesReader
 ): Promise<void> {
+  const { response, launched, reviewed, ticket, account } = await startGameReview(
+    { flags, client, cwd },
+    capabilitiesOf
+  )
+  printResult(
+    { ...response, result: { ...launched, review: reviewed } },
+    json,
+    (result) =>
+      `${formatGameLaunch(result)}\nReviewing PR #${reviewed.number} at ${reviewed.headSha} for ${ticket} ${reviewed.where}${account}; gate ${reviewed.gate}.`
+  )
+}
+
+/** Starts the reviewer `game review` names, for the verb and for autoReview's watch (ORCA-1520); prints nothing. */
+export async function startGameReview(
+  { flags, client, cwd }: GameReviewArgs,
+  capabilitiesOf: HostCapabilitiesReader = hostCapabilities
+) {
   const target = gameReviewTargetOf(flags.get('target'))
   const response = await readCallerGameState(client)
   const state = response.result
@@ -210,12 +229,8 @@ async function runGameReview(
     gate: started ? 'running' : 'unrecorded',
     where: placement.why
   }
-  printResult(
-    { ...response, result: { ...launched, review: reviewed } },
-    json,
-    (result) =>
-      `${formatGameLaunch(result)}\nReviewing PR #${number} at ${headSha} for ${ticket} ${placement.why}${launched.account ? `, as ${launched.account}` : ''}; gate ${reviewed.gate}.`
-  )
+  const account = launched.account ? `, as ${launched.account}` : ''
+  return { response, launched, reviewed, ticket, key, account }
 }
 
 export const ORCHESTRATOR_GAME_REVIEW_HANDLERS = gameReviewHandlers()

@@ -187,6 +187,8 @@
     },
     "mergePolicy": {
       "approver": "Approves",
+      "autoReview": "Auto review",
+      "autoReviewHelp": "Orca starts the reviewer itself once a member's PR is green with no review at its head.",
       "description": "Who approves a member's PR once an independent review finds nothing open, and which PRs still wait for you. Saved in orca.yaml for the whole project.",
       "lead": "Lead",
       "overLines": "Line limit",

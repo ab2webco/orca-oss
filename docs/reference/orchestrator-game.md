@@ -764,7 +764,7 @@ A lead is a session that coordinates and never works a ticket: each ticket goes 
 own worktree and tab, which reports back through Orca orchestration. The keys resolve one by one
 through the same layers ([`orchestrator-game-lead.ts`](../../src/shared/orchestrator-game-lead.ts));
 project Settings edits all but the two prompts, `rules`, `mcpServers` and `playbooks`, which live in `orca.yaml`
-(**Lead buttons** is `actions`); its **Merge policy** block writes `mergePolicy` into `orca.yaml` itself, comments kept
+(**Lead buttons** is `actions`); its **Merge policy** block writes `mergePolicy`, `autoReview` included, into `orca.yaml` itself, comments kept
 ([`OrchestratorGameMergePolicySetting.tsx`](../../src/renderer/src/components/settings/OrchestratorGameMergePolicySetting.tsx)).
 
 With no lead running, the native Team panel opens as **Your work** and heads it with **Start a team**:
@@ -800,6 +800,7 @@ orchestratorGame:
       approver: lead # lead (after the review) or owner (the person approves every PR)
       ownerWaits: over-lines # with approver lead, PRs that still wait for the person: none, user-visible (the lead judges) or over-lines
       overLines: 400 # only with over-lines: changed lines outside tests past which a PR waits
+      autoReview: true # optional: Orca starts the reviewer once a member's PR is green with no review (off by default)
 ```
 
 A placeholder with no value is left empty; an unknown one drops the key with a warning.
@@ -826,6 +827,18 @@ unless `--account` names another account. Its built-in
 brief gives the PR head and the ticket, none of the lead's notes, and asks for the verdict on
 `worker_done`'s `review` field; `gate` reads `running` from the start. The member next step offers
 `game review N` on a green PR with no review, and an idle reviewer's row says to read its report.
+
+With `mergePolicy.autoReview: true` (the **Auto review** switch in Settings; off by default),
+`game watch --lead` starts that reviewer itself, through the same path, when a launched member's open
+PR has CI green, a merge state that is not `dirty`, no review at its head, is not queued and has no
+reviewer of its ticket live, paused or waiting on setup
+([`orchestrator-game-auto-review.ts`](../../src/cli/handlers/orchestrator-game-auto-review.ts), ORCA-1520).
+Before it launches, the watch claims the PR head on the lead's Orca with `game.autoReviewClaim`, which
+writes the claim to disk, so a second watch or one restarted after an Orca restart skips that head. A
+head where any reviewer was recorded, by autoReview or by hand, is never claimed again. A launch that
+is refused (cap, busy host, no other account) prints `alert … could not start its reviewer: <reason>`
+and is tried again 15 minutes after its claim; `alert … autoReview started its reviewer on <host>`
+says where one started.
 
 One readiness rule decides when a member's open PR may merge
 ([`orchestrator-game-merge-ready.ts`](../../src/shared/orchestrator-game-merge-ready.ts), ORCA-1517),

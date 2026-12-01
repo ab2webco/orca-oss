@@ -16,7 +16,8 @@ import { Input } from '../ui/input'
 import {
   SettingsRow,
   SettingsSegmentedControl,
-  SettingsSubsectionHeader
+  SettingsSubsectionHeader,
+  SettingsSwitchRow
 } from './SettingsFormControls'
 import { orchestratorGameSourceLabel } from './orchestrator-game-setting-labels'
 import {
@@ -235,7 +236,7 @@ export function ProjectOrchestratorGameMergePolicySetting({
                 void save(
                   ownerWaits === 'over-lines'
                     ? { ...policy, ownerWaits, overLines: policy.overLines ?? FIRST_OVER_LINES }
-                    : { approver: policy.approver, ownerWaits }
+                    : { ...policy, ownerWaits, overLines: undefined }
                 )
               }
             />
@@ -247,6 +248,20 @@ export function ProjectOrchestratorGameMergePolicySetting({
           key={policy.overLines}
           stored={policy.overLines ?? FIRST_OVER_LINES}
           onCommit={(overLines) => void save({ ...policy, overLines })}
+        />
+      ) : null}
+      {policy ? (
+        <SettingsSwitchRow
+          label={translate('settings.mergePolicy.autoReview', 'Auto review')}
+          description={translate(
+            'settings.mergePolicy.autoReviewHelp',
+            "Orca starts the reviewer itself once a member's PR is green with no review at its head."
+          )}
+          checked={policy.autoReview === true}
+          disabled={disabled}
+          onChange={() =>
+            void save({ ...policy, autoReview: policy.autoReview ? undefined : true })
+          }
         />
       ) : null}
     </div>

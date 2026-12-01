@@ -61,6 +61,17 @@ describe('withOrcaYamlGameMergePolicy', () => {
     )
   })
 
+  it('turns autoReview on and off, and keeps it through a change to another key (ORCA-1520)', () => {
+    const policy = { approver: 'lead', ownerWaits: 'over-lines', overLines: 400 } as const
+    const on = withOrcaYamlGameMergePolicy(FILE, { ...policy, autoReview: true })
+    const onText = `${FILE}      autoReview: true\n`
+    expect(on).toEqual({ ok: true, text: onText })
+    expect(
+      withOrcaYamlGameMergePolicy(onText, { ...policy, overLines: 250, autoReview: true })
+    ).toEqual({ ok: true, text: onText.replace('overLines: 400', 'overLines: 250') })
+    expect(withOrcaYamlGameMergePolicy(onText, policy)).toEqual({ ok: true, text: FILE })
+  })
+
   it('removes the policy with null, and the sections it leaves empty', () => {
     const kept = withOrcaYamlGameMergePolicy(FILE, null)
     expect(kept.ok && kept.text).toBe(

@@ -10,6 +10,8 @@ import {
 import type { GameQueueDeparture } from '../../shared/orchestrator-game-queue-departure'
 import type { OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { readCallerGameState } from './orchestrator-game-board-call'
+import { gameAutoReviewTick } from './orchestrator-game-auto-review'
+import { startGameReview } from './orchestrator-game-review'
 
 type GameFleetWait = { version: number; changed: boolean }
 
@@ -63,8 +65,10 @@ async function readQueueDepartures(
   }
 }
 
+type AutoReview = (state: OrchestratorGameState) => Promise<string[]>
+
 /** The lead's watch: one line per new condition to act on, from the same cached state the band reads. */
-function leadTick(client: RuntimeClient): FleetTick {
+function leadTick(client: RuntimeClient, autoReview: AutoReview): FleetTick {
   const memory = emptyGameLeadAlertMemory()
   const printed = new Set<string>()
   let readAt = Number.NEGATIVE_INFINITY
@@ -83,11 +87,28 @@ function leadTick(client: RuntimeClient): FleetTick {
     for (const alert of newGameLeadAlertsOf(gameLeadAlertsOf(state.result, memory, now), printed)) {
       console.log(`alert ${alert.line}`)
     }
+    // Why settle: a failed start must not end the watch; the next read tries the claim again.
+    for (const line of await autoReview(state.result).catch(() => [])) {
+      console.log(`alert ${line}`)
+    }
   }
 }
 
+const startReviewOf =
+  (client: RuntimeClient, cwd: string) =>
+  async (ticket: string): Promise<{ where: string }> => {
+    const { reviewed } = await startGameReview({
+      client,
+      cwd,
+      flags: new Map([['target', ticket]])
+    })
+    return reviewed
+  }
+
 export const ORCHESTRATOR_GAME_WATCH_HANDLERS: Record<string, CommandHandler> = {
-  'game watch': async ({ client, flags }) => {
-    await watchFleet(client, flags.get('lead') === true ? leadTick(client) : null)
+  'game watch': async ({ client, flags, cwd }) => {
+    const lead = flags.get('lead') === true
+    const autoReview = gameAutoReviewTick(client, startReviewOf(client, cwd))
+    await watchFleet(client, lead ? leadTick(client, autoReview) : null)
   }
 }
