@@ -1,0 +1,17 @@
+# Security updates only: open-pull-requests-limit 0 turns version updates off and leaves security PRs on.
+# Dependabot's lockfile ignores .npmrc minimum-release-age, so each PR needs the manual regeneration in
+# docs/reference/working-process.md; grouping makes that one PR per directory instead of one per package.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /mobile
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - '*'
