@@ -5393,6 +5393,18 @@ export class OrchestrationDb {
     return row?.dispatch_id ?? null
   }
 
+  /** Each pane a home on another host placed a member in that still runs here, to its Dispatch (ORCA-1513). */
+  liveRemoteDispatchIdsByPaneKey(): Map<string, string> {
+    const rows = this.db
+      .prepare(
+        `SELECT pane_key AS paneKey, dispatch_id AS dispatchId FROM remote_dispatch_attachments
+         WHERE pane_key IS NOT NULL AND state IN ('starting', 'ready')
+         ORDER BY created_at ASC, rowid ASC`
+      )
+      .all() as { paneKey: string; dispatchId: string }[]
+    return new Map(rows.map((row) => [row.paneKey, row.dispatchId]))
+  }
+
   /** The scene the newest remote member in this worktree brought from its lead. */
   getGameSceneForWorktree(worktreeId: string): { id: string; text: string } | null {
     const row = this.db
