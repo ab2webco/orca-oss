@@ -870,7 +870,8 @@ import { GameHostCapacityReader } from './orchestrator-game-host-capacity-reader
 import {
   RemoteHostSessionsReader,
   listedRemoteWorktreesOf,
-  remoteFoundSessionsOf
+  remoteFoundSessionsOf,
+  remoteMemberDispatchIdsOf
 } from './orchestrator-game-remote-found'
 import { withGameHostCapacity } from '../../shared/orchestrator-game-host-capacity'
 import { LOCAL_GAME_HOST } from '../../shared/orchestrator-game-host-load'
@@ -21086,6 +21087,8 @@ export class OrcaRuntimeService {
       return
     }
     const orchestrationByPaneKey = this.buildAgentOrchestrationByPaneKey()
+    const homeDispatchByPaneKey =
+      this.getOrchestrationDbIfAvailable()?.liveRemoteDispatchIdsByPaneKey?.() ?? null
     const rowsByWorktree = new Map<string, RuntimeWorktreeAgentRow[]>()
     const now = Date.now()
     for (const src of rowSources.values()) {
@@ -21129,6 +21132,7 @@ export class OrcaRuntimeService {
         continue
       }
       const orchestration = orchestrationByPaneKey?.[src.paneKey]
+      const homeDispatchId = homeDispatchByPaneKey?.get(src.paneKey)
       const taskTitle = orchestration?.taskTitle ?? null
       const displayName = orchestration?.displayName ?? null
       const row: RuntimeWorktreeAgentRow = {
@@ -21148,7 +21152,8 @@ export class OrcaRuntimeService {
         ...(src.restoredUnconfirmed ? { restoredUnconfirmed: true } : {}),
         ...(orchestration?.lastActivityAt ? { lastActivityAt: orchestration.lastActivityAt } : {}),
         ...(orchestration?.orphaned ? { orphaned: true } : {}),
-        ...(orchestration ? { dispatched: true as const } : {})
+        ...(orchestration ? { dispatched: true as const } : {}),
+        ...(homeDispatchId ? { homeDispatchId } : {})
       }
       // Why: SSH/runtime projections can spell an equivalent path differently;
       // bucket by the canonical summary id so mobile keeps the agent activity.
@@ -33658,18 +33663,17 @@ export class OrcaRuntimeService {
       return state
     }
     const hosts = await this.gameRemoteSessions.read().catch(() => [])
+    const dispatches = remoteMemberDispatchIdsOf(state.agents)
     const placed =
       hosts.length > 0 && this._orchestrationDb
         ? remoteMemberWorktreesOf(
             this._orchestrationDb,
-            state.agents.flatMap((agent) =>
-              agent.paneKey.startsWith('remote:') ? [agent.paneKey.slice('remote:'.length)] : []
-            ),
+            [...dispatches],
             Math.min(...hosts.map((one) => one.readAt))
           )
         : []
     const listed = listedRemoteWorktreesOf(state.agents, placed, hosts)
-    const found = remoteFoundSessionsOf(hosts, { repoName, listed })
+    const found = remoteFoundSessionsOf(hosts, { repoName, listed, dispatches })
     return found.length === 0 ? state : { ...state, agents: [...state.agents, ...found] }
   }
 

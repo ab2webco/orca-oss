@@ -866,6 +866,8 @@ export type RuntimeWorktreeAgentRow = {
   orphaned?: boolean
   /** An Orca dispatch started it, whatever project's lead; absent from an older host (ORCA-1284). */
   dispatched?: true
+  /** The Dispatch a home on another host placed it with, while it runs; absent from an older host (ORCA-1513). */
+  homeDispatchId?: string
 }
 
 export type RuntimeWorktreePsSummary = {

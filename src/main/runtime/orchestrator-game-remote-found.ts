@@ -27,12 +27,8 @@ export function listedRemoteWorktreesOf(
   placed: readonly RemoteMemberWorktree[],
   hosts: readonly RemoteHostSessions[]
 ): Set<string> {
-  const live = new Set(
-    agents.flatMap((agent) =>
-      agent.paneKey.startsWith('remote:') && agent.remote && !agent.remote.gone
-        ? [agent.paneKey.slice('remote:'.length)]
-        : []
-    )
+  const live = remoteMemberDispatchIdsOf(
+    agents.filter((agent) => agent.remote && !agent.remote.gone)
   )
   const readAt = new Map(hosts.map((one) => [one.environmentId, one.readAt]))
   const releasedSinceRead = (one: RemoteMemberWorktree): boolean => {
@@ -57,13 +53,22 @@ export function listedRemoteWorktreesOf(
   ])
 }
 
+/** Dispatch ids of the lead's members on paired hosts, in any stage, as their fleet rows hold them. */
+export const remoteMemberDispatchIdsOf = (agents: readonly GameAgent[]): Set<string> =>
+  new Set(
+    agents.flatMap((agent) =>
+      agent.paneKey.startsWith('remote:') ? [agent.paneKey.slice('remote:'.length)] : []
+    )
+  )
+
 /**
  * Agents of this project on paired hosts that no lead lists: not a host's own lead or its members,
- * not in a worktree a lead already shows, and not a hydrated row (ORCA-943). Found rows hold no slot.
+ * not in a worktree a lead already shows, not a pane a lead's own Dispatch placed (`dispatches`),
+ * and not a hydrated row (ORCA-943). Found rows hold no slot.
  */
 export function remoteFoundSessionsOf(
   hosts: readonly RemoteHostSessions[],
-  project: { repoName: string; listed: ReadonlySet<string> }
+  project: { repoName: string; listed: ReadonlySet<string>; dispatches?: ReadonlySet<string> }
 ): GameAgent[] {
   return hosts.flatMap(({ environmentId, host, worktrees, answering }) => {
     const rows = worktrees.flatMap((one) => one.agents)
@@ -83,6 +88,8 @@ export function remoteFoundSessionsOf(
           .filter(
             (row) =>
               !row.restoredUnconfirmed &&
+              // Why (ORCA-1513): a member still starting or shown gone has no worktree on its row yet.
+              !(row.homeDispatchId && project.dispatches?.has(row.homeDispatchId)) &&
               !parents.has(row.paneKey) &&
               (!row.parentPaneKey || !present.has(row.parentPaneKey))
           )
