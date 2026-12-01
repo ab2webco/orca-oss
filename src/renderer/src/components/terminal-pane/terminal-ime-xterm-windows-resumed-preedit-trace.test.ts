@@ -11,6 +11,7 @@
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import trace from './__fixtures__/windows-wsl-hangul-resumed-preedit-trace.json'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 type RecordedEvent = {
   type: string
@@ -59,9 +60,7 @@ function buildEvent(recorded: RecordedEvent): Event {
 
 describe('Windows/WSL Korean — recorded composition updates keep the preedit visible', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
 
   afterEach(() => {

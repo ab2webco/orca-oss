@@ -16,16 +16,24 @@ overrides:
   '@xmldom/xmldom@^0.8': 0.8.15
   # GHSA-27r3-jxmh-p828
   body-parser@^2: 2.4.0
-  # GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7
-  brace-expansion@^1: 1.1.20
-  # GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7
-  brace-expansion@^2: 2.1.6
-  # GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7
-  brace-expansion@^5: 5.0.11
+  # GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7, GHSA-q2hr-2g5m-vwhr
+  brace-expansion@^1: 1.1.21
+  # GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7, GHSA-q2hr-2g5m-vwhr
+  brace-expansion@^2: 2.1.7
+  # GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7, GHSA-q2hr-2g5m-vwhr
+  brace-expansion@^5: 5.0.12
   # GHSA-73wf-gq98-2v4g, GHSA-c83g-rgw3-j3cx
   browserslist@^4: 4.28.7
-  # GHSA-f65p-4m7j-42xc, GHSA-jqff-g426-hqxp, GHSA-qw65-cvwx-89v3, GHSA-fph4-wmhf-6fwf, GHSA-5jgf-p345-68v8
-  fast-uri@^3: 3.1.7
+  # GHSA-f65p-4m7j-42xc, GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-333x-w4r6-6crp and 5 more fast-uri advisories
+  fast-uri@^3: 3.1.9
+  # GHSA-3g3m-2fjr-6pw4; GHSA-qxr8-q827-836c is fixed only in glob 14 and is dismissed (i18next-cli's own ignore patterns)
+  glob@^13: 13.0.7
+  # GHSA-rmxm-3fg6-px4f, GHSA-jpvv-r467-5p4w
+  '@hono/node-server@^2': 2.1.6
+  # GHSA-46wx-v44x-9hh2, GHSA-4m76-xfj5-7975, GHSA-h7mg-cq63-vhpq, GHSA-4h7h-rv7c-7m2v and 5 more hono advisories
+  hono@^4: 4.13.16
+  # GHSA-rpw4-54j3-4h4q, GHSA-2vr4-cq9g-pvrc, GHSA-j6r3-76f7-8jcv
+  ip-address@^10: 10.7.1
   # GHSA-2883-xcg3-v3hh
   js-yaml@^4: 4.3.2
   # GHSA-2v37-7h3g-55p8
@@ -34,10 +42,14 @@ overrides:
   prosemirror-view@^1: 1.42.8
   # prosemirror-view 1.42.8 needs ^1.25.12; one copy keeps Node/Schema instanceof checks working
   prosemirror-model@^1: 1.25.12
+  # GHSA-rj75-hqrm-r3gf, GHSA-w9m9-85wc-3x92
+  postcss-selector-parser@^7: 7.1.6
   # GHSA-jqcg-44mw-7w3h (critical)
   proxy-addr@^2: 2.0.8
-  # GHSA-7w5x-hrqm-74c2
-  smol-toml@^1: 1.7.1
+  # GHSA-6pq8-jhm2-2vcw; one copy for express 5 and body-parser 2
+  qs@^6: 6.17.1
+  # GHSA-7w5x-hrqm-74c2, GHSA-r4xh-jqrq-34v2
+  smol-toml@^1: 1.9.0
   # 7.4.20 is a partial publish npm marks deprecated (remusao/tldts#2735); 7.4.22 is under the 3-day release age.
   tldts-core@^7: 7.4.19
   # GHSA-68fv-2mgg-jv7q

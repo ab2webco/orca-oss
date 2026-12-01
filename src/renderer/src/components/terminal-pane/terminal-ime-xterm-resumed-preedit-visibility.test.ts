@@ -22,6 +22,7 @@
  */
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 const CELL_WIDTH_PX = 8
 const CELL_HEIGHT_PX = 16
@@ -164,9 +165,7 @@ function displayedPreedit(view: HTMLElement): { preedit: string; shown: boolean 
 describe('preedit visibility across a composition the IME resumes', () => {
   beforeEach(() => {
     // happy-dom has no 2d context, which the DOM renderer's WidthCache requires.
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
 
   afterEach(async () => {

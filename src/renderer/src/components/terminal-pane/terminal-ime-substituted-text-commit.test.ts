@@ -6,6 +6,7 @@ import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installTerminalImeNativeTextForwarder } from './terminal-ime-native-text-forwarder'
 import { shouldBypassXtermKeyboardEvent } from './xterm-bypass-policy'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 type SubstitutionCase = {
   name: string
@@ -158,9 +159,7 @@ const TELEX_A: SubstitutionCase = {
 
 describe('input-source text substitution reaches the terminal', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
   afterEach(() => {
     vi.restoreAllMocks()

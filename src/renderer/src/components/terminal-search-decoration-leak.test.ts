@@ -3,6 +3,7 @@
 import { SearchAddon } from '@xterm/addon-search'
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubXtermMeasureCanvas } from './terminal-pane/xterm-measure-canvas-test-stub'
 
 /**
  * Regression for STA-2707: search highlights stayed painted after the find bar
@@ -117,9 +118,7 @@ const CONTENT_SHAPES: readonly (readonly [string, string])[] = [
 describe('terminal search decoration cleanup (STA-2707)', () => {
   beforeEach(() => {
     // happy-dom has no canvas text metrics; xterm measures glyphs on open().
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
 
   afterEach(() => {

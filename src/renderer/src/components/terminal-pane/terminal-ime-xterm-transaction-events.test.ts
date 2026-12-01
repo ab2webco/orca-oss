@@ -9,6 +9,7 @@ import {
   XTERM_COMPOSITION_TRANSACTION_ACCEPTED_EVENT,
   XTERM_COMPOSITION_TRANSACTION_SETTLED_EVENT
 } from './terminal-ime-native-text-forwarder'
+import { stubXtermMeasureCanvas } from './xterm-measure-canvas-test-stub'
 
 const requireFromHere = createRequire(import.meta.url)
 const { Terminal: CjsTerminal } = requireFromHere('@xterm/xterm') as {
@@ -72,9 +73,7 @@ describe.each([
   ['CJS', CjsTerminal, 'xterm.js.map']
 ])('xterm composition transaction events (%s)', (_format, TerminalType, sourceMapName) => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubXtermMeasureCanvas()
   })
 
   afterEach(() => {

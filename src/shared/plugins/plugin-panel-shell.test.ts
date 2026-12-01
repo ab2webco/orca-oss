@@ -8,7 +8,7 @@ import {
   PANEL_SHELL_TOKENS_PLACEHOLDER,
   PLUGIN_PANEL_CSP
 } from './plugin-panel-shell'
-import { PANEL_SANS_FONT_DATA_URI } from './plugin-panel-sans-font'
+import { PANEL_SANS_FONT_DATA_URI, PANEL_SANS_FONT_FAMILY } from './plugin-panel-sans-font'
 
 /** Runs the shell's inline prelude against a caller-supplied `window` so each
  *  test gets its own listeners and its own postMessage sink. */
@@ -65,7 +65,8 @@ describe('buildPluginPanelShellHtml', () => {
     // A panel that declares nothing must land on the base layer, not UA defaults.
     document.write(buildPluginPanelShellHtml('<body><p>Plugin</p></body>'))
     const bodyStyle = getComputedStyle(document.body)
-    expect(bodyStyle.fontFamily).toContain('--font-sans')
+    // With no tokens injected, --font-sans is unset, so the body resolves to the shell's fallback stack.
+    expect(bodyStyle.fontFamily).toMatch(new RegExp(`^'?${PANEL_SANS_FONT_FAMILY}'?,`))
     expect(bodyStyle.fontSize).toBe('14px')
     expect(bodyStyle.boxSizing).toBe('border-box')
     expect(bodyStyle.letterSpacing).not.toBe('normal')
