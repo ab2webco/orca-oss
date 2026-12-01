@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseWorkerDoneEnvelope } from './worker-done-envelope'
 import { SUCCESS_ENVELOPE } from './worker-done-envelope-fixture'
+import { renderGameReviewBrief } from '../../../shared/orchestrator-game-review-brief'
 
 const REVIEW = {
   url: 'https://github.com/org/repo/pull/7',
@@ -56,5 +57,15 @@ describe('worker_done envelope review field (ORCA-1515)', () => {
     ['unknown key', { reviewer: 'me' }, 'review: unknown field(s) reviewer']
   ])('names the field when the %s is wrong', (_name, patch, message) => {
     expect(errorsOf({ ...SUCCESS_ENVELOPE, review: { ...REVIEW, ...patch } })).toContain(message)
+  })
+
+  // Why: the built-in brief shows a reviewer this field, and the strict envelope must take it (ORCA-1516).
+  it('accepts the review field the built-in brief shows, once the verdict is picked', () => {
+    const brief = renderGameReviewBrief({
+      ticket: 'CIN-12',
+      review: { provider: 'github', number: 7, url: REVIEW.url, headSha: REVIEW.headSha }
+    })
+    const shown = JSON.parse(brief.split('\n').at(-1) ?? '') as Record<string, unknown>
+    expect(errorsOf({ ...SUCCESS_ENVELOPE, review: { ...shown, verdict: 'clean' } })).toBe('')
   })
 })

@@ -811,6 +811,13 @@ green and the review left no finding open. With `approver: owner` the lead then 
 them. A wrong value drops the whole key with a warning, so a half-read policy never merges a PR that
 should wait ([`orchestrator-game-merge-policy.ts`](../../src/shared/orchestrator-game-merge-policy.ts)).
 
+`orca game review <ticket|PR number|PR url>` starts that reviewer
+([`orchestrator-game-review.ts`](../../src/cli/handlers/orchestrator-game-review.ts), ORCA-1516): its own
+member `<TICKET>-REVIEW` in a new worktree from the author's pushed branch, beside the live author and
+with no `--past-pr-cap`, on this Orca under `game launch`'s checks and on another account than the
+author's. Its built-in brief gives the PR head and the ticket, none of the lead's notes, and asks for the
+verdict on `worker_done`'s `review` field; `gate` reads `running` from the start.
+
 `mcpServers` makes `game launch` and `game wave` check, before they create anything, that the host
 and account a member would run on load each listed server, and refuse by name when one is missing
 (`mcp_servers_missing`). The host reads the config that account's Claude reads, so `--on <host>`

@@ -1,6 +1,7 @@
 import type { GameAgent } from './orchestrator-game-state'
 import type { GameMemberPhase } from './orchestrator-game-member-phase'
 import { ticketInText } from './orchestrator-game-ticket-id'
+import { gameReviewerKeyOf, namesGameReviewerOf } from './orchestrator-game-reviewer-key'
 import { isAskUserQuestionTool } from './agent-question-answered-intent'
 import { agentToolLabelOf } from './agent-tool-label'
 import {
@@ -96,16 +97,15 @@ export function memberTicketStatusOf(
 
 // Why the name and branch: `game launch` names the member after its ticket before any ticket is linked.
 export function ticketOfMember(agent: GameAgent): string | null {
-  if (agent.workItem) {
-    return agent.workItem.identifier.toUpperCase()
-  }
-  for (const text of [agent.displayName, agent.worktree?.displayName, agent.worktree?.branch]) {
-    const ticket = ticketInText(text)
-    if (ticket) {
-      return ticket
-    }
-  }
-  return null
+  const texts = [agent.displayName, agent.worktree?.displayName, agent.worktree?.branch]
+  const ticket =
+    agent.workItem?.identifier.toUpperCase() ??
+    texts.map((text) => ticketInText(text)).find(Boolean) ??
+    null
+  // Why: a ticket's reviewer must never answer for its author in game move, member or stop (ORCA-1516).
+  return ticket && texts.some((text) => namesGameReviewerOf(text, ticket))
+    ? gameReviewerKeyOf(ticket)
+    : ticket
 }
 
 /** What the lead does next for a member, from its phase alone. */

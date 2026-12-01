@@ -1,5 +1,5 @@
 ---
-sourceHash: 853e9017dd551fd5
+sourceHash: 5879879ddbecd5d8
 ---
 
 # El juego orquestador de Agent Teams
@@ -844,6 +844,13 @@ el líder pregunta a la persona con `game ask-owner` antes de encolar cualquier 
 sólo esperan por ella los PRs que nombra `ownerWaits`. Un valor inválido descarta la clave entera con
 una advertencia, así una política leída a medias nunca mergea un PR que debía esperar
 ([`orchestrator-game-merge-policy.ts`](../../../src/shared/orchestrator-game-merge-policy.ts)).
+
+`orca game review <ticket|número de PR|url del PR>` inicia ese revisor
+([`orchestrator-game-review.ts`](../../../src/cli/handlers/orchestrator-game-review.ts), ORCA-1516): su
+propio miembro `<TICKET>-REVIEW` en una worktree nueva desde la rama subida del autor, junto al autor vivo
+y sin `--past-pr-cap`, en este Orca con las comprobaciones de `game launch` y en otra cuenta que la del
+autor. Su brief incluido da el head del PR y el ticket, ninguna nota del líder, y pide el veredicto en el
+campo `review` de `worker_done`; `gate` se lee `running` desde el inicio.
 
 `mcpServers` hace que `game launch` y `game wave` comprueben, antes de crear nada, que el host y la
 cuenta en que correría un miembro cargan cada servidor listado, y se niegan nombrándolo cuando falta

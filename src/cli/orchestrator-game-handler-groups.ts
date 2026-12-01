@@ -14,6 +14,12 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('./handlers/orchestrator-game-launch.js')).ORCHESTRATOR_GAME_LAUNCH_HANDLERS
   },
   {
+    name: 'orchestrator-game-review',
+    keys: ['game review'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-review.js')).ORCHESTRATOR_GAME_REVIEW_HANDLERS
+  },
+  {
     name: 'orchestrator-game-fleet',
     keys: ['game fleet', 'game wave', 'game sweep', 'game push', 'game stop'],
     load: async () =>
