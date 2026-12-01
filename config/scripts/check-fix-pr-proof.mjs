@@ -120,6 +120,22 @@ function report(text) {
   }
 }
 
+/**
+ * The checkout is GitHub's merge ref, rebuilt when the base branch moves, so its first parent
+ * can be newer than the event's base.sha; diffing from base.sha would read main's own new
+ * commits as the PR's.
+ */
+export function pullRequestBase(cwd, pullRequest) {
+  try {
+    if (git(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD^2']).trim() === pullRequest.head.sha) {
+      return git(cwd, ['rev-parse', 'HEAD^1']).trim()
+    }
+  } catch {
+    // HEAD has one parent: a checkout of the head commit itself.
+  }
+  return pullRequest.base.sha
+}
+
 /** The PR under judgment: the event payload in CI, flags when run by hand. */
 function readPr() {
   const args = process.argv.slice(2)
@@ -130,7 +146,7 @@ function readPr() {
   })
   if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
     const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
-    return { title: pr.title, body: pr.body, base: pr.base.sha }
+    return { title: pr.title, body: pr.body, base: pullRequestBase(process.cwd(), pr) }
   }
   return { title: values.title ?? '', body: values.body ?? '', base: values.base ?? 'origin/main' }
 }

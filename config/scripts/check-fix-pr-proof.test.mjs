@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { proveFixPr } from './check-fix-pr-proof.mjs'
+import { proveFixPr, pullRequestBase } from './check-fix-pr-proof.mjs'
 import { judgeProof } from './fix-pr-proof-scope.mjs'
 
 const GIT_ENV = {
@@ -141,5 +141,25 @@ describe('fix PR proof against a fixture repo', () => {
     )
     write(cwd, { 'config/scripts/math.mjs': 'edited\n' })
     expect(() => prove(cwd)).toThrow(/uncommitted changes/)
+  })
+
+  // Why: main moved after the event, and the merge ref was rebuilt on the newer main.
+  it('diffs a merge-ref checkout from the base it was built on, not the event base', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': BUGGY_ADD },
+      { 'config/scripts/math.mjs': FIXED_ADD, 'config/scripts/math.test.mjs': ADD_TEST }
+    )
+    const head = git(cwd, 'rev-parse', 'HEAD').trim()
+    const eventBase = git(cwd, 'rev-parse', 'main').trim()
+    git(cwd, 'checkout', '-q', 'main')
+    write(cwd, { 'config/scripts/other.mjs': 'export const other = 1\n' })
+    git(cwd, 'add', '-A')
+    git(cwd, 'commit', '-q', '-m', 'main moves on')
+    const newerBase = git(cwd, 'rev-parse', 'HEAD').trim()
+    git(cwd, 'merge', '-q', '--no-ff', '--no-edit', head)
+    const pullRequest = { head: { sha: head }, base: { sha: eventBase } }
+    expect(pullRequestBase(cwd, pullRequest)).toBe(newerBase)
+    git(cwd, 'checkout', '-q', head)
+    expect(pullRequestBase(cwd, pullRequest)).toBe(eventBase)
   })
 })
