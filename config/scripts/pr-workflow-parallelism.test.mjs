@@ -246,7 +246,9 @@ describe('PR workflow parallelism', () => {
       'e2e-paths',
       'e2e',
       // Why: a push that touches the mod must validate it before it can queue (ORCA-1270).
-      'orca_game_mod'
+      'orca_game_mod',
+      // Why: a fix PR must show its tests fail on the base, and weakened tests need a reason (ORCA-1511).
+      'fix_proof'
     ])
     const verifyStep = workflow.jobs.verify.steps.find(
       (step) => step.name === 'Require successful checks'
