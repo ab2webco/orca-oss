@@ -3,12 +3,18 @@
  * disposable test repo (plus its secondary worktree) that specs operate on.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
-import { TEST_REPO_PATH_FILE } from '../global-setup'
+
+export const E2E_TEST_REPO_PATH_FILE_ENV = 'ORCA_E2E_TEST_REPO_PATH_FILE'
+/** Temp file where the test repo path is stored for the fixture to read. */
+export const TEST_REPO_PATH_FILE =
+  process.env[E2E_TEST_REPO_PATH_FILE_ENV] ??
+  path.join(os.tmpdir(), `orca-e2e-test-repo-path-${randomUUID()}.txt`)
+const SEEDED_RUN_DIR_PREFIX = 'orca-e2e-run-'
 
 export function isValidGitRepo(repoPath: string): boolean {
   if (!repoPath || !existsSync(repoPath)) {
@@ -32,7 +38,9 @@ export function createSeededTestRepo(): string {
   // Why: realpathSync so the seeded path matches the store's repo.path on
   // macOS, where os.tmpdir() (/var/...) symlinks to /private/var/... and the
   // app canonicalizes repo.path via `git rev-parse --show-toplevel` on add.
-  const testRepoDir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'orca-e2e-repo-')))
+  // Why: git worktrees land beside the repo, so each run owns a parent its teardown can delete whole.
+  const runDir = realpathSync(mkdtempSync(path.join(os.tmpdir(), SEEDED_RUN_DIR_PREFIX)))
+  const testRepoDir = mkdtempSync(path.join(runDir, 'orca-e2e-repo-'))
 
   execSync('git init', { cwd: testRepoDir, stdio: 'pipe' })
   execSync('git config user.email "e2e@test.local"', { cwd: testRepoDir, stdio: 'pipe' })
@@ -57,7 +65,7 @@ export function createSeededTestRepo(): string {
 
   // Why: worker-scoped fixture fallbacks can run in parallel; UUIDs avoid
   // colliding on the same temp repo/worktree when workers start together.
-  const worktreeDir = path.join(testRepoDir, '..', `orca-e2e-worktree-${randomUUID()}`)
+  const worktreeDir = path.join(runDir, `orca-e2e-worktree-${randomUUID()}`)
   execSync(`git worktree add "${worktreeDir}" -b e2e-secondary`, {
     cwd: testRepoDir,
     stdio: 'pipe'
@@ -65,4 +73,11 @@ export function createSeededTestRepo(): string {
 
   writeFileSync(TEST_REPO_PATH_FILE, testRepoDir)
   return testRepoDir
+}
+
+/** Deletes one run's seeded repo with every worktree beside it, never another run's. */
+export function removeSeededTestRepo(testRepoDir: string): void {
+  const runDir = path.dirname(testRepoDir)
+  const owned = path.basename(runDir).startsWith(SEEDED_RUN_DIR_PREFIX)
+  rmSync(owned ? runDir : testRepoDir, { recursive: true, force: true })
 }
