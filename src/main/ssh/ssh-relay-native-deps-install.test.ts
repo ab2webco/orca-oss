@@ -92,6 +92,11 @@ import {
   type SftpWriteCapture
 } from './ssh-relay-native-deps-install-fixture'
 
+// The health probe after npm install; the install command's reuse check also requires node-pty.
+function isPostInstallProbe(command: string): boolean {
+  return command.includes('require("node-pty")') && !command.includes('npm install')
+}
+
 describe('installNativeDeps (via deployAndLaunchRelay)', () => {
   let warnSpy: ReturnType<typeof vi.spyOn>
   const sftpCapture: SftpWriteCapture = {
@@ -321,10 +326,10 @@ describe('installNativeDeps (via deployAndLaunchRelay)', () => {
     await deployAndLaunchRelay(conn)
 
     const execCalls = vi.mocked(execCommand).mock.calls.map(([, c]) => c)
-    const failedProbeIdx = execCalls.findIndex((c) => c.includes('require("node-pty")'))
+    const failedProbeIdx = execCalls.findIndex((c) => isPostInstallProbe(c))
     const rebuildIdx = execCalls.findIndex((c) => c.includes('npm rebuild'))
     const repairedProbeIdx = execCalls.findIndex(
-      (c, index) => index > rebuildIdx && c.includes('require("node-pty")')
+      (c, index) => index > rebuildIdx && isPostInstallProbe(c)
     )
     expect(rebuildIdx).toBeGreaterThan(failedProbeIdx)
     expect(execCalls[rebuildIdx]).toContain('--ignore-scripts=false')
@@ -406,7 +411,7 @@ describe('installNativeDeps (via deployAndLaunchRelay)', () => {
 
     // Pin the rejection to the PROBE call so slot-ordering drift can't pass this test via a different failure path.
     const execCalls = vi.mocked(execCommand).mock.calls.map(([, c]) => c)
-    const probeCallIdx = execCalls.findIndex((c) => c.includes('require("node-pty")'))
+    const probeCallIdx = execCalls.findIndex((c) => isPostInstallProbe(c))
     const npmInstallIdx = execCalls.findIndex(
       (c) => c.includes('npm install') && c.includes('node-pty') && c.includes('@parcel/watcher')
     )
@@ -435,7 +440,7 @@ describe('installNativeDeps (via deployAndLaunchRelay)', () => {
 
     // Pin the rejection to the probe slot so a refactor moving probe before npm install can't pass this test for the wrong reason.
     const execCalls = vi.mocked(execCommand).mock.calls.map(([, c]) => c)
-    const probeIdx = execCalls.findIndex((c) => c.includes('require("node-pty")'))
+    const probeIdx = execCalls.findIndex((c) => isPostInstallProbe(c))
     const npmInstallIdx = execCalls.findIndex(
       (c) => c.includes('npm install') && c.includes('node-pty') && c.includes('@parcel/watcher')
     )
@@ -457,7 +462,7 @@ describe('installNativeDeps (via deployAndLaunchRelay)', () => {
     const probeCmds = vi
       .mocked(execCommand)
       .mock.calls.map(([, c]) => c)
-      .filter((c) => c.includes(`require("node-pty")`))
+      .filter((c) => isPostInstallProbe(c))
 
     // Why: probe must require('node-pty') via the node binary; a weaker test -d passes even when the native binding load is broken.
     expect(probeCmds.length).toBeGreaterThan(0)
@@ -471,7 +476,7 @@ describe('installNativeDeps (via deployAndLaunchRelay)', () => {
     const chmodPrebuildsIdx = all.findIndex(
       (c) => c.includes('spawn-helper') && c.includes('chmod +x')
     )
-    const probeIdx = all.findIndex((c) => c.includes('require("node-pty")'))
+    const probeIdx = all.findIndex((c) => isPostInstallProbe(c))
     expect(npmIdx).toBeGreaterThanOrEqual(0)
     expect(chmodPrebuildsIdx).toBeGreaterThan(npmIdx)
     expect(probeIdx).toBeGreaterThan(chmodPrebuildsIdx)

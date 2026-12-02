@@ -6,4 +6,7 @@ RUN sh /tmp/install-pinned-packages.sh \
     && mkdir -p /run/sshd /root/.ssh \
     && chmod 700 /root/.ssh
 
+COPY warm-relay-native-deps.sh /tmp/warm-relay-native-deps.sh
+RUN sh /tmp/warm-relay-native-deps.sh && rm /tmp/warm-relay-native-deps.sh
+
 EXPOSE 22
