@@ -38688,7 +38688,7 @@ export class OrcaRuntimeService {
         : undefined
     const remoteAttachment =
       !run && !dispatch && paneKey
-        ? this._orchestrationDb?.findActiveRemoteAttachmentForPane?.(paneKey)
+        ? this._orchestrationDb?.findRemoteMailboxAttachmentForPane?.(paneKey)
         : undefined
     const remoteCurrent =
       remoteAttachment &&
@@ -39673,7 +39673,7 @@ export class OrcaRuntimeService {
       : undefined
     const remoteAttachment =
       !run && !dispatch
-        ? this._orchestrationDb.findActiveRemoteAttachmentForPane?.(`${leaf.tabId}:${leaf.leafId}`)
+        ? this._orchestrationDb.findRemoteMailboxAttachmentForPane?.(`${leaf.tabId}:${leaf.leafId}`)
         : undefined
     const ownsRemoteAttachment =
       remoteAttachment &&

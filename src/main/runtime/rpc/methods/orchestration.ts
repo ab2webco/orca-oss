@@ -1110,21 +1110,27 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
       }
 
       const activeDispatch = db.getActiveDispatchForIdentity(handle, paneKey ?? undefined)
-      const remoteAttachment =
-        !activeDispatch && paneKey ? db.findActiveRemoteAttachmentForPane(paneKey) : undefined
-      if (
-        remoteAttachment &&
-        !db.isRemoteAttachmentProcessCurrent({
-          dispatchId: remoteAttachment.dispatch_id,
+      const paneRemoteAttachment =
+        !activeDispatch && paneKey ? db.findRemoteMailboxAttachmentForPane(paneKey) : undefined
+      const remoteProcessCurrent =
+        paneRemoteAttachment !== undefined &&
+        db.isRemoteAttachmentProcessCurrent({
+          dispatchId: paneRemoteAttachment.dispatch_id,
           paneKey: paneKey ?? null,
           processIncarnation: runtime.getTerminalProcessIncarnation(handle)
         })
+      if (
+        paneRemoteAttachment &&
+        !remoteProcessCurrent &&
+        (paneRemoteAttachment.state === 'starting' || paneRemoteAttachment.state === 'ready')
       ) {
         throw new OrchestrationError(
           'dispatch_inactive',
-          `Dispatch ${remoteAttachment.dispatch_id} is no longer attached to this worker process.`
+          `Dispatch ${paneRemoteAttachment.dispatch_id} is no longer attached to this worker process.`
         )
       }
+      // Why: a settled Dispatch's mail belongs only to the agent process that settled it.
+      const remoteAttachment = remoteProcessCurrent ? paneRemoteAttachment : undefined
       const workerMailbox = activeDispatch
         ? { dispatchId: activeDispatch.id, runId: activeDispatch.run_id }
         : remoteAttachment

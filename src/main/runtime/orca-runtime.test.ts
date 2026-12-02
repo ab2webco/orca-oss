@@ -1155,6 +1155,10 @@ class InMemoryOrchestrationMessages {
     return this.remoteAttachment?.pane_key === paneKey ? this.remoteAttachment : undefined
   }
 
+  findRemoteMailboxAttachmentForPane(paneKey: string) {
+    return this.findActiveRemoteAttachmentForPane(paneKey)
+  }
+
   getRemoteDispatchAttachment(dispatchId: string) {
     return this.remoteAttachment?.dispatch_id === dispatchId
       ? { ...this.remoteAttachment, state: 'ready' }
