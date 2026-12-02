@@ -446,7 +446,8 @@ describe.skipIf(process.platform === 'win32')('RuntimeClient', () => {
     })
     servers.add(server)
     await new Promise<void>((resolve) => server.listen(endpoint, resolve))
-    writeMetadata(userDataPath, endpoint)
+    // Why a dead pid: with a live one the drop reads as a busy runtime (ORCA-1338).
+    writeMetadata(userDataPath, endpoint, 'token', findUnusedPid())
     const client = new RuntimeClient(userDataPath, 100)
 
     const failure = await client

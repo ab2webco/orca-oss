@@ -20,13 +20,18 @@ export const gameCallerRole = (): { role?: 'member' } =>
   process.env.ORCA_GAME_ROLE?.trim().toLowerCase() === 'member' ? { role: 'member' } : {}
 
 // Why: the game mod runs inside the Agent Teams pane, so the pane's own env names its worktree.
+// Why retryWhenBusy: a busy runtime answered `game fleet` with "not running" (ORCA-1338).
 export const readCallerGameState = (client: Client) =>
-  client.call<OrchestratorGameState>('game.state', {
-    worktreeId: process.env.ORCA_WORKTREE_ID,
-    terminalHandle: process.env.ORCA_TERMINAL_HANDLE,
-    paneKey: process.env.ORCA_PANE_KEY,
-    ...gameCallerRole()
-  })
+  client.call<OrchestratorGameState>(
+    'game.state',
+    {
+      worktreeId: process.env.ORCA_WORKTREE_ID,
+      terminalHandle: process.env.ORCA_TERMINAL_HANDLE,
+      paneKey: process.env.ORCA_PANE_KEY,
+      ...gameCallerRole()
+    },
+    { retryWhenBusy: true }
+  )
 
 export function optionalText(
   flags: Map<string, string | boolean>,

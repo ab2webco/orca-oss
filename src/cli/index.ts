@@ -89,6 +89,7 @@ export async function main(
     return
   }
   const json = parsed.flags.has('json')
+  let client: RuntimeClient | undefined
 
   try {
     // Why: CLI syntax and flag errors should be reported before any runtime
@@ -104,7 +105,6 @@ export async function main(
     // so the RuntimeClient default parameter does not re-activate the
     // ORCA_PAIRING_CODE / ORCA_ENVIRONMENT env-var fallback for commands
     // that must run locally (environment / serve).
-    let client: RuntimeClient | undefined
     await dispatch(parsed.commandPath, {
       flags: parsed.flags,
       // Why: local-only handlers must not resolve runtime metadata just to dispatch.
@@ -129,7 +129,7 @@ export async function main(
       json
     })
   } catch (error) {
-    reportCliError(error, json, { commandPath: parsed.commandPath })
+    reportCliError(error, json, { commandPath: parsed.commandPath, remote: client?.isRemote })
     process.exitCode = 1
   }
 }
