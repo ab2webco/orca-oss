@@ -24,6 +24,8 @@ overrides:
   brace-expansion@^5: 5.0.12
   # GHSA-73wf-gq98-2v4g, GHSA-c83g-rgw3-j3cx
   browserslist@^4: 4.28.7
+  # GHSA-ghv9-86vm-4v8m (critical); not 7.1.0 or 7.1.1, which run .bat/.cmd from PATH with %~dp0 set to the cwd (cross-spawn#203)
+  cross-spawn@^7: 7.1.2
   # GHSA-f65p-4m7j-42xc, GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-333x-w4r6-6crp and 5 more fast-uri advisories
   fast-uri@^3: 3.1.9
   # GHSA-3g3m-2fjr-6pw4; GHSA-qxr8-q827-836c is fixed only in glob 14 and is dismissed (i18next-cli's own ignore patterns)
