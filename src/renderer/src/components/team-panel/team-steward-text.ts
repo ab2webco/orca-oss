@@ -109,8 +109,12 @@ function cacheWhyText(why: string): string {
   switch (why) {
     case 'effort-only':
       return translate('teamPanel.steward.cache.why.effortOnly', 'only the effort changed')
+    case 'unchanged':
+      return translate('teamPanel.steward.cache.why.unchanged', 'nothing changed')
     case 'warm-hold':
       return translate('teamPanel.steward.cache.why.warmHold', 'kept the model, moved only effort')
+    case 'warm-hold-kept':
+      return translate('teamPanel.steward.cache.why.warmHoldKept', 'kept the model and the effort')
     case 'cold':
       return translate(
         'teamPanel.steward.cache.why.cold',

@@ -17909,7 +17909,9 @@
         "ttl5m": "5 min",
         "why": {
           "effortOnly": "only the effort changed",
+          "unchanged": "nothing changed",
           "warmHold": "kept the model, moved only effort",
+          "warmHoldKept": "kept the model and the effort",
           "cold": "the cache was cold, so the model switched",
           "quota": "a usage window is past 85 %",
           "paysBack": "the switch pays for its cache rewrite",

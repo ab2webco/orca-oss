@@ -17016,7 +17016,9 @@
         "ttl5m": "5 min",
         "why": {
           "effortOnly": "solo cambió el esfuerzo",
+          "unchanged": "no cambió nada",
           "warmHold": "mantuvo el modelo y solo movió el esfuerzo",
+          "warmHoldKept": "mantuvo el modelo y el esfuerzo",
           "cold": "la caché estaba fría, así que cambió el modelo",
           "quota": "una ventana de uso pasó el 85 %",
           "paysBack": "el cambio paga la reescritura de su caché",

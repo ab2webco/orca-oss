@@ -141,6 +141,27 @@ describe('teamStewardOf', () => {
     expect(teamStewardOf(stoodDown).steward).not.toHaveProperty('cache')
   })
 
+  // Why (ORCA-1363): the gate words an unchanged pick as effort-only, and a hold as moving the effort.
+  it('says nothing changed, or that a hold kept the effort too, from the pick it noted', () => {
+    const note = {
+      warm: true,
+      known: true,
+      ttl: '1h' as const,
+      contextTokens: 120_000,
+      extraUsd: null,
+      breakEven: null
+    }
+    const whyOf = (one: Partial<GameStewardDecision>, why: string) =>
+      teamStewardOf(steward({ decisions: [decision({ ...one, cache: { ...note, why } })] })).steward
+        ?.cache?.why
+    const low = { ...opus, effort: 'low' }
+    expect(whyOf({ from: opus, to: opus, applied: false }, 'effort-only')).toBe('unchanged')
+    expect(whyOf({ from: opus, to: low }, 'effort-only')).toBe('effort-only')
+    expect(whyOf({ from: opus, to: opus, applied: false }, 'warm-hold')).toBe('warm-hold-kept')
+    expect(whyOf({ from: opus, to: low }, 'warm-hold')).toBe('warm-hold')
+    expect(whyOf({ from: sonnet, to: opus }, 'upward')).toBe('upward')
+  })
+
   it('keeps its last five moves as the card reads them, without stand-downs', () => {
     const many = Array.from({ length: 7 }, (_, i) => decision({ at: i }))
     const standDown = decision({ at: 99, moment: 'stand-down', source: 'router' })

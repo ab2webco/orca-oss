@@ -2,6 +2,7 @@ import {
   gameStewardOffPlanOf,
   type GameMemberSteward,
   type GameStewardCache,
+  type GameStewardDecision,
   type GameStewardPick
 } from './orchestrator-game-member-steward'
 import { GAME_PLAN_EFFORTS } from './orchestrator-game-effort-plan'
@@ -74,6 +75,18 @@ const liftOf = (from: GameStewardPick, to: GameStewardPick): TeamStewardStep['li
   return by > 0 ? 'raise' : by < 0 ? 'lower' : 'same'
 }
 
+const isSamePick = (a: GameStewardPick, b: GameStewardPick): boolean =>
+  a.model === b.model && a.effort === b.effort
+
+// Why from the pick, not the plugin: its gate words an unchanged pick as effort-only and any hold as
+// moving the effort, and records from every plugin version carry from and to (ORCA-1363).
+const cacheWhyOf = (decision: GameStewardDecision, why: string): string => {
+  if (!isSamePick(decision.from, decision.to)) {
+    return why
+  }
+  return why === 'effort-only' ? 'unchanged' : why === 'warm-hold' ? 'warm-hold-kept' : why
+}
+
 const latestOf = (steward: GameMemberSteward) =>
   steward.decisions.findLast((one) => one.moment !== 'stand-down')
 
@@ -123,7 +136,7 @@ export function teamStewardOf(steward: GameMemberSteward | undefined): { steward
           known: note.known,
           ttl: note.ttl,
           contextTokens: note.contextTokens,
-          why: note.why
+          why: cacheWhyOf(noted, note.why)
         }
       : undefined
   return { steward: { phase: steward.phase, plan, steps, ...(cache ? { cache } : {}) } }
