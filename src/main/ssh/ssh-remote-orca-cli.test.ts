@@ -92,6 +92,7 @@ describe('runRemoteOrcaCli', () => {
       resolveLegacyWorkerCandidate: vi.fn(() => undefined),
       getCurrentRunForPane: vi.fn(() => undefined),
       findActiveRemoteAttachmentForPane: vi.fn(() => undefined),
+      findRemoteMailboxAttachmentForPane: vi.fn(() => undefined),
       findFederatedDispatchOnTerminal: vi.fn(() => undefined)
     }
     const runtime = {
