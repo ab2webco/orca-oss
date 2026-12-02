@@ -58,6 +58,8 @@ overrides:
   source-map-js@^1: 1.2.2
   # GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr (critical)
   tinypool@^2: 2.1.2
+  # GHSA-ph3c-p786-j4rp; the 16 advisories fixed only in tar 8 are dismissed: node-gyp 12 cannot extract headers with tar 8 (ORCA-1534)
+  tar@^7: 7.5.24
   # GHSA-xjj6-f33q-929c, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-rfgv-xxqx-mfg5
   undici@^6: 6.29.1
   # GHSA-xjj6-f33q-929c, GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-2m5v-pch6-74hx, GHSA-4w7w-5xrc-9h26
