@@ -22711,6 +22711,7 @@ export class OrcaRuntimeService {
   }
 
   // Why: only the game reads these facts, so the sidebar's hot review path stays one call.
+  // Why `currentHeadOid`: without it a merged PR is checked against the main checkout's HEAD and hidden (ORCA-1545).
   // Why `fallbackGitHubPR` apart: worktree.ps takes it from the renderer's PR cache, and as a linked
   // number it skipped the branch lookup, so a closed PR hid the branch's open one (ORCA-1435).
   private async getGameReviewForBranch(
@@ -33262,6 +33263,7 @@ export class OrcaRuntimeService {
               ? await this.getGameReviewForBranch({
                   repoSelector: `id:${member.repoId}`,
                   branch: memberSummary.branch,
+                  currentHeadOid: member.head || null,
                   fallbackGitHubPR: memberSummary.linkedPR?.number ?? null,
                   linkedGitLabMR: memberSummary.linkedGitLabMR ?? null
                 })
@@ -33369,6 +33371,7 @@ export class OrcaRuntimeService {
           ? await this.getGameReviewForBranch({
               repoSelector: `id:${worktree.repoId}`,
               branch: summary.branch,
+              currentHeadOid: worktree.head || null,
               fallbackGitHubPR: summary.linkedPR?.number ?? null,
               linkedGitLabMR: summary.linkedGitLabMR ?? null
             })
