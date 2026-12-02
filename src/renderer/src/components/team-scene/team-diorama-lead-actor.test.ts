@@ -11,6 +11,7 @@ import type {
 import { DAY, dioramaKit } from './team-diorama-kit'
 import { dioramaLeadActor } from './team-diorama-lead-actor'
 import { dioramaCuesAfter, dioramaMoments } from './team-diorama-read'
+import { dioramaStandOf } from '../../../../shared/team-scene/team-diorama-lead-round'
 
 const layout = teamDioramaLayoutOf([
   { key: '', name: '', home: true, reachable: true, members: ['a', 'b'], cap: null, taken: 0 },
@@ -45,6 +46,10 @@ const leadAt = (input: TeamSceneInput, reads: number[]) => {
     pace: 'normal'
   })
 }
+const stand = (key: string) => {
+  const plot = layout.islands.flatMap((i) => i.plots).find((p) => p.key === key)!
+  return dioramaStandOf(plot)
+}
 const fromGate = (p: THREE.Vector3) => Math.hypot(p.x - DIORAMA_GATE[0], p.z - DIORAMA_GATE[1])
 
 // ORCA-1336: the lead leaves the castle only for a real event, as in the 3D Office.
@@ -69,4 +74,78 @@ describe('the diorama lead', () => {
     expect(lead.figure.g.position.distanceTo(at)).toBeLessThan(1e-6)
     expect(fromGate(at)).toBeGreaterThan(3)
   })
+})
+
+// ORCA-1360: an asker answered before the lead reaches it must not make the lead skip its walk.
+describe('the diorama lead whose asker is answered on the way', () => {
+  type Reads = [number, string | null][]
+  // Why b moved: the stage plans with where members stand, the cue with their plots' default spots.
+  const moved = new Map([['b', [stand('b')[0] - 1.5, stand('b')[1] + 1] as [number, number]]])
+  const stageAfter = (reads: Reads, stands?: typeof moved) => {
+    const moments = dioramaMoments()
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    for (const [at, asking] of reads) {
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+    }
+    const input = team(reads.at(-1)![1])
+    const args = { layout, input, cues, lite: true, pace: 'normal' as const, stands }
+    return dioramaLeadActor(kit(), new THREE.Group(), args)
+  }
+  const where = (lead: ReturnType<typeof stageAfter>, t: number) => {
+    lead.tick(t)
+    return lead.figure.g.position.clone()
+  }
+
+  it.each([
+    ['b', 'a'],
+    ['b', null],
+    ['x', 'a'],
+    ['x', null]
+  ])('keeps the lead on its walk to %s when it is answered and %s asks next', (asker, next) => {
+    const asked = stageAfter([[5, asker]])
+    const answered = stageAfter([
+      [5, asker],
+      [6, next]
+    ])
+    // Every trip here takes longer than 10 s to reach its asker.
+    for (const t of [6, 6.5, 8, 10]) {
+      expect(where(answered, t).distanceTo(where(asked, t))).toBeLessThan(0.05)
+    }
+  })
+
+  /** `'5:b 6:-'`: b asks at 5, nobody at 6. */
+  const readsOf = (spec: string): Reads =>
+    spec
+      .split(' ')
+      .map((r) => [Number(r.split(':')[0]), r.split(':')[1] === '-' ? null : r.split(':')[1]!])
+  const cases: [string, typeof moved | undefined][] = [
+    ['5:b 6:a', undefined],
+    ['5:b 6:-', undefined],
+    ['5:b 6:- 7:a', undefined],
+    ['5:x 6:-', undefined],
+    ['5:b 6:a', moved]
+  ]
+  it.each(cases)(
+    'finishes the walk, then goes on without standing by the answered asker: %s',
+    (spec, stands) => {
+      const reads = readsOf(spec)
+      const answeredSpot = where(stageAfter([reads[0]!], stands), 600)
+      const lead = stageAfter(reads, stands)
+      // Why from the last build: the jump is between the stage before this read and the one after.
+      let last = where(stageAfter(reads.slice(0, -1), stands), reads.at(-1)![0])
+      let standing = 0
+      for (let t = reads.at(-1)![0]; t < 120; t += 0.05) {
+        const at = where(lead, t)
+        // Why 1.2 on the ground: stepping into or out of a boat already moves it about 1.03.
+        expect(Math.hypot(at.x - last.x, at.z - last.z)).toBeLessThan(1.2)
+        standing += at.distanceTo(answeredSpot) < 1e-3 ? 0.05 : 0
+        last = at
+      }
+      expect(standing).toBeLessThan(0.5)
+      const next = reads.at(-1)![1]
+      const end = next ? where(stageAfter([[1, next]], stands), 600) : null
+      const at = where(lead, 600)
+      expect(end ? at.distanceTo(end) : fromGate(at)).toBeLessThan(0.05)
+    }
+  )
 })
