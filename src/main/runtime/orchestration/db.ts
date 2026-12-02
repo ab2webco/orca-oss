@@ -4860,6 +4860,33 @@ export class OrchestrationDb {
     }
   }
 
+  /** Drops a remote start its host refused before creating anything, so the Task is ready again (ORCA-1536). */
+  forgetRefusedRemoteStart(dispatchId: string): void {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const dispatch = this.getDispatchContextById(dispatchId)
+      const worker = this.getWorkerDispatch(dispatchId)
+      if (!dispatch || worker?.state !== 'failed' || worker.worktree_id) {
+        throw new OrchestrationError(
+          'dispatch_inactive',
+          `Dispatch ${dispatchId} is not a refused remote start.`
+        )
+      }
+      this.db.prepare('DELETE FROM federated_dispatches WHERE dispatch_id = ?').run(dispatchId)
+      this.db.prepare('DELETE FROM worker_dispatches WHERE dispatch_id = ?').run(dispatchId)
+      this.db.prepare('DELETE FROM dispatch_contexts WHERE id = ?').run(dispatchId)
+      this.db
+        .prepare(
+          "UPDATE tasks SET status = 'ready', result = NULL, completed_at = NULL WHERE id = ?"
+        )
+        .run(dispatch.task_id)
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
   markWorkerStartUnknown(dispatchId: string, stage: string, reason: string): WorkerDispatchRow {
     this.db.exec('BEGIN IMMEDIATE')
     try {

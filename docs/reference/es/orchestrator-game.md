@@ -1,5 +1,5 @@
 ---
-sourceHash: 27a26ade04b660f1
+sourceHash: 86327597c1570347
 ---
 
 # El juego orquestador de Agent Teams
@@ -1397,6 +1397,12 @@ piden a `orchestration.workerStart` que ponga el inicio en cola con `setupAdmiss
   reportar presión de memoria `warn` ni `critical`; en otros sistemas debe estar libre una quinta
   parte de la memoria física, al menos 2 GiB. La memoria de un host SSH es suya, así que aquí no se
   comprueba.
+- **Hosts emparejados.** Un lanzamiento con `--on` también espera en la cola de esta máquina, una
+  fila por host emparejado (ORCA-1536). El host sigue tomando su propio hueco solo si está libre;
+  cuando lo rechaza por ocupado, el inicio vuelve al primer lugar de la fila y se reintenta cada 15
+  segundos. `<what>` dice entonces `<host>, busy with <what holds it>`, con el nombre del host
+  emparejado. Un intento rechazado no deja ningún dispatch, así que la tarea sigue lista y
+  `game cancel-launch` puede sacarla.
 - **El lanzamiento vuelve de inmediato.** Un inicio en cola responde `state: 'queued'` con su lugar y
   lo que espera, y todavía no crea ningún dispatch, así que su tarea sigue lista. El host lo inicia
   más tarde por sí solo; si ese inicio falla, el líder recibe un mensaje

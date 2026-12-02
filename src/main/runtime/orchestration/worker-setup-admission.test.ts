@@ -218,6 +218,41 @@ describe('WorkerSetupAdmission', () => {
     expect(admission.queued()).toHaveLength(1)
   })
 
+  it('puts a start its paired host refused as busy first in line, and runs it at the retry (ORCA-1536)', async () => {
+    const host = 'peer:env_koombea'
+    const first = request('a', vi.fn(), host)
+    const later = vi.fn()
+    const admitted = await admission.admit(first)
+    expect(admitted).toMatchObject({ admitted: true })
+
+    expect(admission.deferBusy(first, 'koombea, busy with Juniper · ORCA-1484')).toEqual({
+      host,
+      taskId: 'a',
+      label: 'A',
+      position: 1,
+      waitingOn: 'koombea, busy with Juniper · ORCA-1484'
+    })
+    expect(admission.startingTaskIds()).toEqual([])
+    await expect(admission.admit(request('b', later, host))).resolves.toEqual({
+      admitted: false,
+      position: 2,
+      waitingOn: 'koombea, busy with Juniper · ORCA-1484'
+    })
+    // Why: the slot it held is free, yet the host said busy, so nothing runs before the retry.
+    if (admitted.admitted) {
+      admitted.release()
+    }
+    await vi.advanceTimersByTimeAsync(999)
+    expect(first.start).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(first.start).toHaveBeenCalledTimes(1)
+    expect(later).not.toHaveBeenCalled()
+    expect(admission.queued()).toEqual([
+      { host, taskId: 'b', label: 'B', position: 1, waitingOn: 'the setup slot, held by A' }
+    ])
+  })
+
   describe('withdraw takes a queued start out (ORCA-1480)', () => {
     it('never runs a withdrawn start, and the one behind it moves up and runs next', async () => {
       const withdrawn = vi.fn()

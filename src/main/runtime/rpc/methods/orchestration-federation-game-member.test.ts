@@ -27,6 +27,7 @@ describe('federated game members across versions', () => {
   let workerCapabilities: string[]
   let attachParams: Record<string, unknown>[]
   let workerAdmission: WorkerSetupAdmission
+  let homeAdmission: WorkerSetupAdmission
   let readLeadScene: MockInstance<OrcaRuntimeService['readCallerGameScene']>
 
   function useOlderWorkerBuild(): void {
@@ -47,17 +48,17 @@ describe('federated game members across versions', () => {
     workerRuntime = new OrcaRuntimeService()
     workerRuntime.setOrchestrationDb(workerDb)
     configureWorkerRuntime(workerRuntime)
-    workerAdmission = new WorkerSetupAdmission({
-      readMemory: async () => ({
-        totalMemory: 16,
-        availableMemory: 16,
-        swapTotal: null,
-        swapUsed: null,
-        kernelLevel: null,
-        source: 'fallback',
-        readAt: 0
-      })
+    const readMemory = async () => ({
+      totalMemory: 16,
+      availableMemory: 16,
+      swapTotal: null,
+      swapUsed: null,
+      kernelLevel: null,
+      source: 'fallback' as const,
+      readAt: 0
     })
+    workerAdmission = new WorkerSetupAdmission({ readMemory })
+    homeAdmission = new WorkerSetupAdmission({ readMemory, retryMs: 5 })
     vi.spyOn(workerRuntime, 'getWorkerSetupAdmission').mockReturnValue(workerAdmission)
     const workerDispatcher = new RpcDispatcher({
       runtime: workerRuntime,
@@ -112,6 +113,7 @@ describe('federated game members across versions', () => {
     })
     homeRuntime.setOrchestrationDb(homeDb)
     homeDispatcher = new RpcDispatcher({ runtime: homeRuntime, methods: ORCHESTRATION_METHODS })
+    vi.spyOn(homeRuntime, 'getWorkerSetupAdmission').mockReturnValue(homeAdmission)
     readLeadScene = vi.spyOn(homeRuntime, 'readCallerGameScene').mockResolvedValue(SCENE)
     vi.spyOn(homeRuntime, 'getTerminalPaneKey').mockImplementation((handle) =>
       handle === 'term_coord' ? 'tab_coord:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' : null
@@ -256,14 +258,17 @@ describe('federated game members across versions', () => {
     )
   })
 
-  it('refuses by name when the remote setup slot is busy, and starts nothing', async () => {
+  // Why: the host refuses by design and names itself `local`; the home queues it under the host's name (ORCA-1536).
+  it('queues a start the busy remote host refused, naming the host, and starts it once it frees', async () => {
     const holder = await workerAdmission.admit({
       host: 'local',
       taskId: 'task_other',
       label: 'other-member',
       start: () => {}
     })
-    expect(holder.admitted).toBe(true)
+    if (!holder.admitted) {
+      throw new Error('the other member should hold the remote slot')
+    }
     const task = createHomeTask()
 
     const response = await homeDispatcher.dispatch(
@@ -273,13 +278,48 @@ describe('federated game members across versions', () => {
     expect(response).toMatchObject({
       ok: true,
       result: {
-        state: 'failed',
-        refusal: { code: 'setup_slot_busy', data: { host: 'local', waitingOn: 'other-member' } }
+        state: 'queued',
+        taskId: task.id,
+        server: { name: 'windows' },
+        setupQueue: { position: 1, waitingOn: 'windows, busy with other-member' }
       }
     })
+    expect(JSON.stringify(response)).not.toContain('local')
     expect(workerRuntime.createManagedWorktree).not.toHaveBeenCalled()
     expect(workerAdmission.queued()).toEqual([])
-    expect(workerAdmission.startingTaskIds()).toEqual(['task_other'])
+    // Why no failed Dispatch: nothing started, and a restart must leave a Task the lead can relaunch.
+    expect(homeDb.getDispatchContext(task.id)).toBeUndefined()
+    expect(homeDb.getTask(task.id)?.status).toBe('ready')
+    expect(homeAdmission.queued()).toEqual([
+      expect.objectContaining({ host: 'peer:environment_windows', taskId: task.id, position: 1 })
+    ])
+
+    holder.release()
+
+    await vi.waitFor(() =>
+      expect(homeDb.getWorkerDispatch(homeDb.getDispatchContext(task.id)?.id ?? '')?.state).toBe(
+        'ready'
+      )
+    )
+    expect(homeAdmission.queued()).toEqual([])
+    expect(workerRuntime.createManagedWorktree).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the lead cancel a start queued behind a busy remote host', async () => {
+    await workerAdmission.admit({
+      host: 'local',
+      taskId: 'task_other',
+      label: 'other-member',
+      start: () => {}
+    })
+    const task = createHomeTask()
+    await homeDispatcher.dispatch(startRequest(task.id, { game: true, setupAdmission: 'queue' }))
+
+    expect(homeAdmission.withdraw(task.id)).toMatchObject({ host: 'peer:environment_windows' })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(attachParams).toHaveLength(1)
+    expect(homeDb.getDispatchContext(task.id)).toBeUndefined()
   })
 
   it('holds the remote setup slot until the new worktree setup ends', async () => {

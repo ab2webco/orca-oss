@@ -1313,6 +1313,11 @@ start with `setupAdmission: 'queue'`
 - **Memory.** On this machine the head of the queue also waits for room: macOS must not report
   `warn` or `critical` memory pressure; elsewhere a fifth of physical memory, at least 2 GiB, must be
   free. An SSH host's memory is its own, so it is not checked here.
+- **Paired hosts.** A launch with `--on` waits in this machine's queue too, one line per paired host
+  (ORCA-1536). The host still takes its own slot only when it is free; when it refuses as busy, the
+  start goes back first in line and is tried again every 15 seconds. `<what>` then reads
+  `<host>, busy with <what holds it>`, with the paired host's name. A refused try leaves no dispatch,
+  so the task stays ready and `game cancel-launch` can take it out.
 - **The launch returns at once.** A queued start answers `state: 'queued'` with its place and what it
   waits on, and creates no dispatch yet, so its task stays ready. The host starts it later by
   itself; if that start fails, the lead gets a `Queued start of <member> failed: <reason>` message.

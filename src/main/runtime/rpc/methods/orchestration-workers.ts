@@ -5,7 +5,7 @@ import { recordTurnAcceptanceInBackground } from '../../orchestration/dispatch-t
 import { AGENT_COMPOSER_READY_TIMEOUT_MS } from '../../agent-composer-readiness'
 import { defineMethod, type RpcContext, type RpcMethod } from '../core'
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import { startFederatedWorker } from './orchestration-federated-worker-start'
+import { startQueuedFederatedWorker } from './orchestration-federated-worker-queue'
 import { workerDispatchInputOf } from './orchestration-worker-dispatch-input'
 import { nestGameMember } from './orchestration-game-member-nesting'
 import { WorkerStartParams, type WorkerStartInput } from './orchestration-worker-start-schema'
@@ -54,7 +54,7 @@ async function startWorker(
   const { db, run, task } = requireWorkerStartTask(params, runtime)
 
   if (params.on) {
-    return startFederatedWorker({
+    return startQueuedFederatedWorker({
       params,
       runtime,
       db,
