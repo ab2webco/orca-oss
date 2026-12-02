@@ -29,22 +29,29 @@ export async function admitWorkerSetup(args: {
   const repo = await args.runtime.showRepo(args.repoSelector)
   // Why per connection: an SSH setup spends the remote host's memory, not this machine's.
   const host = repo.connectionId ? `ssh:${repo.connectionId}` : LOCAL_SETUP_HOST
-  const board = args.runtime.getGameBoard()
   const admission = await args.runtime.getWorkerSetupAdmission().admit({
     host,
     taskId: args.taskId,
     // Why the project: the slot is shared by every project on the host (ORCA-1480).
     label: setupHolderLabelOf(repo.displayName, args.label),
-    // Why by worktree, not the lead's pane: the start may wait past that pane's life.
-    heldBy: async () => {
-      const { stopped } = await board.stopState({ worktreeId: args.leadWorktreeId })
-      return stopped ? GAME_STOP_HOLD : null
-    },
+    heldBy: gameStopHoldOf(args.runtime, args.leadWorktreeId),
     start: (release) => args.start(slotOf(release))
   })
   return admission.admitted
     ? { slot: slotOf(admission.release) }
     : { queued: { position: admission.position, waitingOn: admission.waitingOn } }
+}
+
+/** What holds a start while its lead's project is stopped (ORCA-1484). */
+export function gameStopHoldOf(
+  runtime: OrcaRuntimeService,
+  leadWorktreeId: string
+): () => Promise<string | null> {
+  // Why by worktree, not the lead's pane: the start may wait past that pane's life.
+  return async () => {
+    const { stopped } = await runtime.getGameBoard().stopState({ worktreeId: leadWorktreeId })
+    return stopped ? GAME_STOP_HOLD : null
+  }
 }
 
 /** Holds the slot until the new worktree's setup command ends; frees it at once when none runs. */

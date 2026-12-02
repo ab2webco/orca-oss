@@ -76,6 +76,8 @@ export class WorkerSetupAdmission {
   private readonly draining = new Set<string>()
   // Why per task: a held start keeps its place while a later one in another project runs (ORCA-1484).
   private readonly holds = new Map<string, string>()
+  // Why: a paired host that refused as busy keeps its queue shut until the retry (ORCA-1536).
+  private readonly busyHosts = new Map<string, string>()
 
   constructor(private readonly deps: Deps) {}
 
@@ -87,7 +89,10 @@ export class WorkerSetupAdmission {
     // Why read before checking: the check and the claim below then run in one tick.
     const memoryHold = await this.memoryHoldFor(request.host)
     const ownHold = await this.holdOf(request)
-    const free = !this.holders.has(request.host) && this.nothingStartsAhead(request.host)
+    const free =
+      !this.holders.has(request.host) &&
+      !this.busyHosts.has(request.host) &&
+      this.nothingStartsAhead(request.host)
     if (free && !memoryHold && !ownHold) {
       return { admitted: true, release: this.claim(request) }
     }
@@ -115,6 +120,19 @@ export class WorkerSetupAdmission {
       admitted: false,
       waitingOn: holder?.label ?? memoryHold ?? this.queueOf(request.host)[0]?.label ?? 'setup'
     }
+  }
+
+  /** Puts a start its paired host refused as busy back first in line, tried again after the retry. */
+  deferBusy(request: SetupAdmissionRequest, waitingOn: string): QueuedSetupStart {
+    const holder = this.holders.get(request.host)
+    if (holder?.taskId === request.taskId) {
+      clearTimeout(holder.timer)
+      this.holders.delete(request.host)
+    }
+    this.busyHosts.set(request.host, waitingOn)
+    this.queueOf(request.host).unshift(request)
+    this.scheduleRetry(request.host)
+    return this.placeOf(request.host, request.taskId)!
   }
 
   /** Tasks whose start holds a slot: starting, or running their setup. */
@@ -161,6 +179,7 @@ export class WorkerSetupAdmission {
     const waitingOn =
       this.holds.get(taskId) ??
       (holder ? `the setup slot, held by ${holder.label}` : null) ??
+      this.busyHosts.get(host) ??
       this.memoryHolds.get(host) ??
       'the setup before it'
     return {
@@ -234,6 +253,7 @@ export class WorkerSetupAdmission {
     }
     const timer = setTimeout(() => {
       this.retries.delete(host)
+      this.busyHosts.delete(host)
       void this.drain(host)
     }, this.deps.retryMs ?? DEFAULT_RETRY_MS)
     timer.unref?.()
@@ -241,7 +261,12 @@ export class WorkerSetupAdmission {
   }
 
   private async drain(host: string): Promise<void> {
-    if (this.draining.has(host) || this.holders.has(host) || this.queueOf(host).length === 0) {
+    if (
+      this.draining.has(host) ||
+      this.holders.has(host) ||
+      this.busyHosts.has(host) ||
+      this.queueOf(host).length === 0
+    ) {
       return
     }
     this.draining.add(host)

@@ -76,11 +76,12 @@ Signals readable today:
   (`src/shared/orchestrator-game-fleet-verbs.ts:191-195`). Remote members are not counted yet; they
   must come from `federated_dispatches` (Q3).
 - **Memory.** A remote host's `diagnostics.memory` returns `availableMemory` (Q-facts table). The
-  admission thresholds in `worker-setup-admission.ts:11-20` read the local host only. A federated
-  start does not admit a remote setup in the home queue. Since ORCA-792 the home forwards
-  `setupAdmission` to a host with `orchestration.federation-game-member.v1`, and that host claims its
-  own setup slot only if it is free now. A busy host refuses with `setup_slot_busy` and
-  `data: { host, waitingOn }`, and starts nothing; it never queues (O3).
+  admission thresholds in `worker-setup-admission.ts:11-20` read the local host only. Since ORCA-792
+  the home forwards `setupAdmission` to a host with `orchestration.federation-game-member.v1`, and
+  that host claims its own setup slot only if it is free now. A busy host refuses with
+  `setup_slot_busy` and `data: { host, waitingOn }`, and starts nothing; it never queues (O3). Since
+  ORCA-1536 the home queues that start under `peer:<environment id>`, drops the refused dispatch so
+  the task stays ready, and tries it again every 15 seconds, naming the host in what it waits on.
 - **Account quota.** Read from the roster of the host that runs the member. A remote quota comes from
   the remote roster, not the home one.
 - **ORCA-706** (memory impact signals) is still Todo. Placement does not depend on it.
