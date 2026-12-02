@@ -70,6 +70,9 @@ test('the Office building resizes to every floor, and a character names its agen
     await orcaPage.mouse.down()
     await orcaPage.mouse.move(box.x + box.width / 2, box.y + 2000, { steps: 8 })
     await orcaPage.mouse.up()
+    // ORCA-1367: the drag and the double click once selected the scene's chips and buttons.
+    const selected = () => orcaPage.evaluate(() => window.getSelection()?.toString() ?? '')
+    expect(await selected(), 'the drag selected text').toBe('')
     const dragged = await floorsShown()
     expect(dragged.client, 'the dragged building still hides a floor').toBeGreaterThanOrEqual(
       dragged.scroll
@@ -89,6 +92,7 @@ test('the Office building resizes to every floor, and a character names its agen
     // A double click resets it; the keyboard moves it a floor at a time.
     await handle.dblclick()
     await expect.poll(async () => (await floorsShown()).client).toBe(atMin.client)
+    expect(await selected(), 'the double click selected text').toBe('')
     await handle.focus()
     await orcaPage.keyboard.press('ArrowDown')
     await expect.poll(async () => (await floorsShown()).client).toBeGreaterThan(atMin.client)

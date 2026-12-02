@@ -42,6 +42,10 @@ export function TeamBuildingResizeHandle({
       onKeyDown={onKeyDown}
       onDoubleClick={() => onResize(null)}
       onPointerDown={(event) => {
+        // Why: the browser's own press selects the scene's text on a drag or double click;
+        // cancelling it also drops the focus a click gives, so take it back for the arrow keys.
+        event.preventDefault()
+        event.currentTarget.focus()
         drag.current = { y: event.clientY, height }
         event.currentTarget.setPointerCapture(event.pointerId)
       }}
