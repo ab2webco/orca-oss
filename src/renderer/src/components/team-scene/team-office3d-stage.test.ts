@@ -204,7 +204,7 @@ describe('the 3D Office stage', () => {
     const ringOf = (scene: THREE.Scene) => {
       let ring: THREE.Mesh | null = null
       scene.traverse((o) => {
-        if ((o as THREE.Mesh).geometry?.type === 'RingGeometry') {
+        if ((o as THREE.Mesh).geometry?.type === 'RingGeometry' && o.renderOrder === 10) {
           ring = o as THREE.Mesh
         }
       })
@@ -233,6 +233,13 @@ describe('the 3D Office stage', () => {
     expect(at(ring).y - at(under).y).toBeGreaterThanOrEqual(0)
     expect(at(ring).y - at(under).y).toBeLessThan(0.1)
     expect(at(ring).z).toBeCloseTo(at(under).z)
+    // ORCA-1551: sized to the drawn figure, its band reaches past the body's head yet, ink edge
+    // included, stops before halfway to the next desk.
+    const head = new THREE.Box3().setFromObject(under).getSize(new THREE.Vector3()).x / 2
+    const outer = ring.getWorldScale(new THREE.Vector3()).x
+    const next = seated.find((o) => o !== under)!
+    expect(outer).toBeGreaterThan(head)
+    expect(outer * 1.08).toBeLessThan(Math.abs(at(next).x - at(under).x) / 2)
     // Picking where that figure's body is drawn names the lit member.
     const cam = cameras.at(-1)!
     // A real render updates the camera's and the figures' matrices; the stand-in renderer does not.

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DIORAMA_INK } from './team-diorama-unit-parts'
 
 // Why its own file: the phone's WebView draws the stage but has no hover store, so this stays
 // free of zustand and React (ORCA-1336).
@@ -31,19 +32,22 @@ export function scene3dPick(
   return best?.key ?? null
 }
 
-// A figure is about 1.2 wide at the arms; the ring sits just inside that, under its feet.
-const RING_RADIUS = 0.6
+// Why per unit of the figure's scale: a scale-1 figure is about 0.94 wide at the head, and both
+// stages draw figures at 1.6 or more, so a fixed 0.6 hid under a seated body (ORCA-1551).
+const RING_RADIUS = 0.68
+const RING_INNER = 0.6
+// Why an ink edge: the light theme's working blue is close to the lit grass's brightness.
+const RING_INK = 0.08
 const RING_GAP = 0.05
 // Why 0.06: a Figures member stands on its plot's 0.05 pad; the ring lies above it, not in it.
 const RING_LIFT = 0.06
 
 /** A ring on the surface the lit figure stands on, under its feet, never reaching a neighbour. */
 export function scene3dHoverMark(parent: THREE.Object3D, color: string) {
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.72, 1, 40),
-    // Why depth-tested: drawn over everything, its far arc crossed the figure's waist.
+  // Why depth-tested: drawn over everything, its far arc crossed the figure's waist.
+  const flat = (c: THREE.ColorRepresentation) =>
     new THREE.MeshBasicMaterial({
-      color,
+      color: c,
       transparent: true,
       opacity: 0.95,
       depthWrite: false,
@@ -51,7 +55,14 @@ export function scene3dHoverMark(parent: THREE.Object3D, color: string) {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
     })
+  const ring = new THREE.Mesh(new THREE.RingGeometry(RING_INNER, 1, 48), flat(color))
+  const ink = new THREE.Mesh(
+    new THREE.RingGeometry(RING_INNER - RING_INK, 1 + RING_INK, 48),
+    flat(DIORAMA_INK)
   )
+  // Why drawn first: neither writes depth, so the band paints over the ink and leaves its edges.
+  ink.renderOrder = 9
+  ring.add(ink)
   ring.rotation.x = -Math.PI / 2
   ring.renderOrder = 10
   ring.visible = false
@@ -59,6 +70,7 @@ export function scene3dHoverMark(parent: THREE.Object3D, color: string) {
   const at = new THREE.Vector3()
   const other = new THREE.Vector3()
   const floor = new THREE.Vector3()
+  const scale = new THREE.Vector3()
   return {
     ring,
     /** `ground`: the height, in the figure's parent, of what it rests on when that is not its origin. */
@@ -79,11 +91,12 @@ export function scene3dHoverMark(parent: THREE.Object3D, color: string) {
         ground === undefined || !figure.parent
           ? at.y
           : figure.parent.localToWorld(floor.set(figure.position.x, ground, figure.position.z)).y
-      let radius = RING_RADIUS
+      let radius = RING_RADIUS * figure.getWorldScale(scale).x
       for (const o of others) {
         if (o !== figure && o.visible) {
           o.getWorldPosition(other)
-          radius = Math.min(radius, Math.hypot(other.x - at.x, other.z - at.z) / 2 - RING_GAP)
+          const half = Math.hypot(other.x - at.x, other.z - at.z) / 2 - RING_GAP
+          radius = Math.min(radius, half / (1 + RING_INK))
         }
       }
       ring.scale.setScalar(Math.max(radius, 0.25))

@@ -7,6 +7,7 @@ import type {
 } from '../../../../shared/team-scene/team-scene-types'
 import { dioramaCuesAfter, dioramaMoments, dioramaViewsOf } from './team-diorama-read'
 import { dioramaStage } from './team-diorama-stage'
+import { DIORAMA_INK } from './team-diorama-unit-parts'
 import { dioramaView } from './team-diorama-view'
 
 const status = { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' }
@@ -144,6 +145,44 @@ describe('the Figures hover ring', () => {
     expect(boat.origin).toBeLessThan(boat.ground)
     expect(boat.ring).toBeGreaterThanOrEqual(boat.ground)
     expect(boat.ring - boat.ground).toBeLessThan(0.1)
+    stage.dispose()
+  })
+
+  // ORCA-1551: a 0.6 ring, sized for a scale-1 figure, hid under a seated member drawn at 1.6.
+  it('reaches past the body of a standing and a resting member, with an ink edge around its band', () => {
+    const { stage, scenes } = stageOf()
+    stage.draw(20)
+    const scene = scenes.at(-1)!
+    const ring = ringOf(scene)
+    const where = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3())
+    for (const [key, t] of [
+      ['a', 20.1],
+      ['r', 20.2]
+    ] as const) {
+      stage.light(key)
+      stage.draw(t)
+      scene.updateMatrixWorld(true)
+      const at = where(ring)
+      const f = scene.children
+        .flatMap((c) => c.children)
+        .find((o) => o.scale.x > 1.5 && Math.hypot(where(o).x - at.x, where(o).z - at.z) < 1e-6)!
+      // The body's widest reach across the ground, from its centre: the head or a swung tool.
+      const box = new THREE.Box3().setFromObject(f)
+      const reach = Math.max(
+        ...[box.min.x - at.x, box.max.x - at.x, box.min.z - at.z, box.max.z - at.z].map(Math.abs)
+      )
+      const outer = ring.getWorldScale(new THREE.Vector3()).x
+      expect(outer, `${key} reach ${reach}`).toBeGreaterThan(reach + 0.1)
+    }
+    const ink = ring.children.find((o) => (o as THREE.Mesh).geometry?.type === 'RingGeometry')
+    const band = (ring.geometry as THREE.RingGeometry).parameters
+    const edge = (ink as THREE.Mesh).geometry as THREE.RingGeometry
+    expect(((ink as THREE.Mesh).material as THREE.MeshBasicMaterial).color.getHex()).toBe(
+      DIORAMA_INK
+    )
+    expect(edge.parameters.innerRadius).toBeLessThan(band.innerRadius)
+    expect(edge.parameters.outerRadius).toBeGreaterThan(band.outerRadius)
+    expect(ink!.renderOrder).toBeLessThan(ring.renderOrder)
     stage.dispose()
   })
 })

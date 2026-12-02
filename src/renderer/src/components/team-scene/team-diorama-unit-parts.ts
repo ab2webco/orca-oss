@@ -30,10 +30,13 @@ export type DioramaPart = (
   o?: DioramaPartOptions
 ) => THREE.Mesh
 
+/** The figures' ink outline colour. */
+export const DIORAMA_INK = 0x1b1815
+
 /** The prototype's `tpart` (toon with outline) or, under Low resources, its `lpart`. */
 export function dioramaParts(lite: boolean): DioramaPart {
   const cache = new Map<string, THREE.Material>()
-  const ink = new THREE.MeshBasicMaterial({ color: 0x1b1815, side: THREE.BackSide })
+  const ink = new THREE.MeshBasicMaterial({ color: DIORAMA_INK, side: THREE.BackSide })
   const matOf = (hex: number, emissive?: number): THREE.Material => {
     const key = `${hex}|${emissive ?? ''}`
     let m = cache.get(key)
