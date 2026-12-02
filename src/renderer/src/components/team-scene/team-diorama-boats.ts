@@ -14,6 +14,13 @@ export type DioramaBoat = {
 const SEA = -0.95
 /** The lead's seat height in the boat, at the figures' size. */
 export const DIORAMA_BOAT_SEAT = -0.6 * DIORAMA_UNIT_SCALE
+const HULL_Y = -0.86
+const HULL_HEIGHT = 0.2
+/** How far the boat bobs on the swell. */
+const BOB = 0.03
+/** The top of the hull's floor at the boat's highest bob: what the seated lead rests on. */
+export const DIORAMA_BOAT_DECK =
+  SEA * (1 - DIORAMA_UNIT_SCALE) + (HULL_Y + HULL_HEIGHT / 2) * DIORAMA_UNIT_SCALE + BOB
 
 /** The prototype's rowboat (makeBoat): hull, rims, stern, bow, a thwart and two bladed oars. */
 export function dioramaBoat(k: DioramaKit, parent: THREE.Object3D): DioramaBoat {
@@ -25,7 +32,7 @@ export function dioramaBoat(k: DioramaKit, parent: THREE.Object3D): DioramaBoat 
   outer.add(g)
   const hull = 0x8a5a3a,
     rim = 0xc89463
-  k.mesh(k.box(0.86, 0.2, 1.7), k.mat(hull), 0, -0.86, 0, g)
+  k.mesh(k.box(0.86, HULL_HEIGHT, 1.7), k.mat(hull), 0, HULL_Y, 0, g)
   for (const sx of [-0.45, 0.45]) {
     k.mesh(k.box(0.08, 0.3, 1.7), k.mat(rim), sx, -0.7, 0, g)
   }
@@ -62,7 +69,7 @@ export function dioramaBoat(k: DioramaKit, parent: THREE.Object3D): DioramaBoat 
       if (next && Math.hypot(next[0], next[1]) > 1e-6) {
         heading = next
       }
-      outer.position.set(at[0], Math.sin(t * 1.4) * 0.03, at[1])
+      outer.position.set(at[0], Math.sin(t * 1.4) * BOB, at[1])
       outer.rotation.y = Math.atan2(heading[0], heading[1])
       outer.rotation.z = Math.sin(t * 1.1) * 0.03
       for (const [oar, sx] of oars) {
