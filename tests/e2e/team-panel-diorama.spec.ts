@@ -1,4 +1,5 @@
-import type { Locator, Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
+import { writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { test, expect } from './helpers/orca-app'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
@@ -296,6 +297,25 @@ function changedPixels(a: Buffer, b: Buffer): number {
   return changed
 }
 
+/**
+ * A PNG of what the window shows under `el`. Why not Playwright's screenshot: on macOS it moves
+ * the pointer to wherever the real cursor rests over the window, which ends a row's hover.
+ */
+async function captureOf(app: ElectronApplication, el: Locator): Promise<Buffer> {
+  const box = (await el.boundingBox())!
+  const png = await app.evaluate(async ({ BrowserWindow }, r) => {
+    const rect = {
+      x: Math.round(r.x),
+      y: Math.round(r.y),
+      width: Math.round(r.width),
+      height: Math.round(r.height)
+    }
+    const image = await BrowserWindow.getAllWindows()[0]!.webContents.capturePage(rect)
+    return image.toPNG().toString('base64')
+  }, box)
+  return Buffer.from(png, 'base64')
+}
+
 // ORCA-1361: a resting member sits by the fire, its origin under the island, and its ring was too.
 test('hovering a resting member’s row rings its figure by the fire, visible in light and dark', async ({
   electronApp,
@@ -329,12 +349,19 @@ test('hovering a resting member’s row rings its figure by the fire, visible in
       await orcaPage.mouse.move(1, 1)
       await expect(canvas).toHaveAttribute('data-diorama-lit', '')
       await orcaPage.waitForTimeout(500)
-      const unlit = await canvas.screenshot()
+      const unlit = await captureOf(electronApp, canvas)
       await resting.hover()
       await expect(canvas).toHaveAttribute('data-diorama-lit', key)
       await orcaPage.waitForTimeout(500)
-      const lit = await canvas.screenshot()
-      await panel.screenshot({ path: testInfo.outputPath(`hover-resting-${theme}.png`) })
+      const lit = await captureOf(electronApp, canvas)
+      writeFileSync(
+        testInfo.outputPath(`hover-resting-${theme}.png`),
+        await captureOf(electronApp, panel)
+      )
+      await expect(canvas, 'the hover held through the captures').toHaveAttribute(
+        'data-diorama-lit',
+        key
+      )
       // Under the island the ring changed no pixel; on it, its band covers hundreds.
       expect(changedPixels(unlit, lit), `ring drawn in ${theme}`).toBeGreaterThan(150)
     }
