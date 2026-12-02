@@ -1,0 +1,14 @@
+diff --git a/index.js b/index.js
+index d45e67d91d38c91d05e68e8b338e4bc2de591dcc..2c878247ca9baf93c65439d43ac94b8a3fbe7149 100644
+--- a/index.js
++++ b/index.js
+@@ -1,6 +1,8 @@
+ 'use strict';
+ const strictUriEncode = require('strict-uri-encode');
+-const decodeComponent = require('decode-uri-component');
++// decode-uri-component >= 0.4 is ESM-only: require() returns its namespace, so take the default export (ORCA-1523).
++const decodeUriComponentModule = require('decode-uri-component');
++const decodeComponent = typeof decodeUriComponentModule === 'function' ? decodeUriComponentModule : decodeUriComponentModule.default;
+ const splitOnFirst = require('split-on-first');
+ const filterObject = require('filter-obj');
+ 
