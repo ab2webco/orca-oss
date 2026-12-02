@@ -1,8 +1,7 @@
-import { gameHostMemoryIsLow } from './orchestrator-game-host-capacity'
+import { gameHostIsBusy, gameHostMemoryIsLow } from './orchestrator-game-host-capacity'
 import type { TeamHost, TeamMachine, TeamMemberCard } from './team-panel-model-types'
 
 const GB = 1024 ** 3
-const BUSY_PERCENT = 90
 // Why 10 GB: a fresh worktree with its dependencies can take several.
 const LOW_DISK_BYTES = 10 * GB
 
@@ -27,19 +26,15 @@ export function teamMachineGaugesOf(machine: TeamMachine): TeamMachineGauges | n
   }
 }
 
-/** Busy by CPU use or by a load over its cores (as `game hosts` says), low memory, low disk. */
+/** Busy as `game launch` refuses on a paired host, low memory, low disk. */
 export function teamMachineWarningsOf(machine: TeamMachine): TeamMachineWarning[] {
   const { reading } = machine
   if (reading.kind !== 'ok') {
     return []
   }
-  const { cpuUsagePercent: cpu, loadAverage1m: load, workspaceDiskTotal: total } = reading
-  const free = reading.workspaceDiskFree
+  const { workspaceDiskTotal: total, workspaceDiskFree: free } = reading
   const warnings: TeamMachineWarning[] = []
-  if (
-    (cpu !== undefined && cpu >= BUSY_PERCENT) ||
-    (load !== null && load >= reading.cpuCoreCount)
-  ) {
+  if (gameHostIsBusy(reading)) {
     warnings.push('busy')
   }
   if (gameHostMemoryIsLow(reading)) {

@@ -66,13 +66,16 @@ describe('teamMachineWarningsOf', () => {
     expect(teamMachineWarningsOf(machine('studio'))).toEqual([])
   })
 
-  it('calls a host busy by its CPU use or by a load over its cores', () => {
+  it('calls a host busy by its CPU use, and by a load over its cores only without a CPU reading', () => {
     expect(
       teamMachineWarningsOf(machine('a', { reading: reading({ cpuUsagePercent: 93 }) }))
     ).toEqual(['busy'])
-    expect(teamMachineWarningsOf(machine('b', { reading: reading({ loadAverage1m: 9 }) }))).toEqual(
-      ['busy']
-    )
+    // Why (ORCA-1537): macOS I/O lifts load past the cores while CPU sits at 22%.
+    const io = reading({ loadAverage1m: 13.9, cpuUsagePercent: 22 })
+    expect(teamMachineWarningsOf(machine('b', { reading: io }))).toEqual([])
+    const older = reading({ loadAverage1m: 9 })
+    delete older.cpuUsagePercent
+    expect(teamMachineWarningsOf(machine('c', { reading: older }))).toEqual(['busy'])
   })
 
   it('warns of low memory and a low workspaces disk', () => {

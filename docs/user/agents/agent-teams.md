@@ -110,16 +110,17 @@ this lead's members cannot start says so (**Not registered**, **Refused**, **Not
 and disk free in GB, the tickets running there and the slots free. A host with a warning opens by
 itself.
 
-A host is **Busy** at 90% CPU or a load as high as its cores, **Low memory** under 4 GB or 10% free,
+A host is **Busy** at 90% CPU (by its load as high as its cores only on an older Orca Lab that sends
+no CPU reading), **Low memory** under 4 GB or 10% free,
 and **Low disk** under 10 GB or 10% free. The phone's Team drawer has the same board in its **Hosts**
 tab.
 
 A launch reads the same hosts. A host's cap counts every member running there, whichever project's
 lead started it, so two leads on one machine cannot each fill it. `orca game fleet` shows the split,
 such as `5/5 running (this project 2, cineco 3)`, and a launch at the cap names the projects holding
-it. `orca game launch` also refuses a host that is busy (a load as high as its cores, or three
-quarters of them on the lead's own machine, to keep room for its leads) or low on memory, and prints
-the reading. `--past-busy "<why>"` launches anyway and prints why. A host on an older Orca Lab does
+it. `orca game launch` also refuses a host that is busy (90% CPU, or 75% on the lead's own machine,
+to keep room for its leads) or low on memory, and prints the reading. A high load with idle CPU, such
+as Spotlight indexing on macOS, does not refuse. `--past-busy "<why>"` launches anyway and prints why. A host on an older Orca Lab does
 not report other projects' members, so they do not count there.
 
 ## 7. Levels

@@ -42,6 +42,8 @@ export function gameLeadBriefOf(
     `  At most ${lead.cap} members run at once; when they are all busy, say which ticket waits.`,
     `  Each paired host has its own cap: ${run('game fleet')} shows each host's load; when this one is full or busy and a paired`,
     '  host has room, launch there. If every `--on` is refused, tell the person once, quoting the refusal, before you fill this host.',
+    `  A host's CPU, memory and load come only from ${run('game fleet --json')} \`hostCapacity\`, never from \`uptime\``,
+    "  or `vm_stat` in your own shell, which reads your machine, not the member's host.",
     '- Keep members working. When none is working, organize the work and launch members from the To Do,',
     '  within the cap. An idle member with no PR in flight is a lead failure: give it its next step or free its slot.',
     '  A member idle on red CI gets its next step from you at once, without waiting to be asked.',
