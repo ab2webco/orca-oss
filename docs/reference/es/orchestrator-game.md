@@ -984,9 +984,11 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   estado de un líder lista los demás como `otherProjectMembers`, `orca game fleet` muestra el reparto
   de cada host (`5/5 running (this project 2, cineco 3)`) y un lanzamiento en el tope nombra los
   proyectos que lo ocupan. El miembro de otro proyecto cuenta solo mientras su propio panel tiene una
-  terminal viva: una shell abierta en su worktree no ocupa un cupo. `orca game launch` también se niega en un host ocupado (carga igual a sus
-  núcleos; en la máquina del propio líder, a tres cuartos de ellos, para dejar margen a sus líderes)
-  o con poca memoria, con la lectura, salvo que se pase `--past-busy "<por qué>"`. Un host más
+  terminal viva: una shell abierta en su worktree no ocupa un cupo. `orca game launch` también se niega en un host ocupado (90 % de CPU; 75 % en
+  la máquina del propio líder, para dejar margen a sus líderes) o con poca memoria, con la lectura,
+  salvo que se pase `--past-busy "<por qué>"`. La carga decide sólo en un host que no envía la CPU
+  (igual a sus núcleos, tres cuartos en la máquina del líder): la E/S de macOS, como Spotlight, sube
+  la carga por encima de los núcleos con la CPU baja (ORCA-1537). Un host más
   antiguo no lista los miembros de otros proyectos.
 - `orca game launch <ticket> [--repo <selector>] [--on <host>] [--prompt <task>]` — un miembro para
   un ticket; `--repo` lo inicia en otro repo del proyecto (el suyo o uno de `memberRepos`), y `--on` en un host emparejado (consulta
@@ -1071,8 +1073,9 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   por host y nombra uno con espacio, y `game wave` y `game resume-members` inician miembros solo en
   este Orca. Un tope explícito por host todavía no tiene forma de fijarse.
 - **Capacidad del host (ORCA-841).** `game fleet`, `game state` y el Panel dan entonces a cada host
-  su propia línea: miembros frente a su tope, núcleos, memoria libre y carga, marcado `low memory`
-  (menos de 4 GB o 10 % libre) o `busy` (carga igual a sus núcleos); `--json` los lleva en
+  su propia línea: miembros frente a su tope, núcleos, memoria libre, carga y CPU, marcado `low memory`
+  (menos de 4 GB o 10 % libre) o `busy` (90 % de CPU, o una carga igual a sus núcleos en un host que
+  no envía la CPU); `--json` los lleva en
   `hostCapacity`. Las cifras vienen del `diagnostics.memory` de cada host, así que un host más antiguo
   no necesita actualizarse, y se reutilizan durante 15 s ([`orchestrator-game-host-capacity.ts`](../../../src/shared/orchestrator-game-host-capacity.ts)).
 - `orca game wave [<ticket>,...] [--repo] [--dry-run]` — lanza los tickets nombrados, o los items del

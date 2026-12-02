@@ -940,9 +940,10 @@ The lead's verbs, run from the lead's terminal
   (`5/5 running (this project 2, cineco 3)`), and a launch at the cap names the projects holding it.
   Another project's member counts only while its own pane has a live terminal: a shell left open in
   its worktree does not hold a slot.
-  `orca game launch` also refuses on a busy host (load at its cores; on the lead's own machine at
-  three quarters of them, to keep room for its leads) or one low on memory, with the reading, unless
-  `--past-busy "<why>"` is given. A host older than this lists no other project's members.
+  `orca game launch` also refuses on a busy host (90% CPU; 75% on the lead's own machine, to keep room
+  for its leads) or one low on memory, with the reading, unless `--past-busy "<why>"` is given. Load
+  decides only for a host that sends no CPU reading (load at its cores, three quarters on the lead's
+  machine): macOS I/O such as Spotlight lifts load past the cores while CPU stays low (ORCA-1537). A host older than this lists no other project's members.
 - `orca game launch <ticket> [--repo <selector>] [--on <host>] [--prompt <task>]` — one member for
   one ticket; `--repo` starts it in another repo of the project (its own or one in `memberRepos`), and `--on` on a paired host (see
   the fleet section below; `--repo` is then the host's repo and required). `--prompt` replaces `launchPrompt` for that
@@ -1022,8 +1023,8 @@ The lead's verbs, run from the lead's terminal
   carries `hosts`, `game launch` refuses per host and names one with room, and `game wave` and
   `game resume-members` start members on this Orca only. An explicit per-host cap has no setter yet.
 - **Host capacity (ORCA-841).** `game fleet`, `game state` and the Panel then give each host its
-  own line: members against its cap, cores, free memory and load, flagged `low memory` (under 4 GB
-  or 10% free) or `busy` (load at its cores); `--json` carries them in `hostCapacity`. The figures
+  own line: members against its cap, cores, free memory, load and CPU, flagged `low memory` (under 4 GB
+  or 10% free) or `busy` (90% CPU, or load at its cores on a host that sends no CPU reading); `--json` carries them in `hostCapacity`. The figures
   come from each host's `diagnostics.memory`, so an older host needs no update, and are reused for
   15 s ([`orchestrator-game-host-capacity.ts`](../../src/shared/orchestrator-game-host-capacity.ts)).
 - `orca game wave [<ticket>,...] [--repo] [--dry-run]` — launches the named tickets, or the To

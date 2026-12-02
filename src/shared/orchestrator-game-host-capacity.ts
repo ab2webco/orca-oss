@@ -136,9 +136,24 @@ const gbOf = (bytes: number): string =>
 export const gameHostMemoryIsLow = (one: GameHostMachine): boolean =>
   one.availableMemory < LOW_MEMORY_BYTES || one.availableMemory < one.totalMemory * 0.1
 
+// Why CPU first: macOS I/O (Spotlight, mediaanalysisd) lifts load past the cores at 22% CPU (ORCA-1537).
+const BUSY_CPU_PERCENT = 90
+// Why: the lead's own machine keeps a quarter of its cores for its leads, so it refuses sooner (ORCA-1284).
+const LEAD_MACHINE_CPU_PERCENT = 75
+const LEAD_MACHINE_LOAD_SHARE = 0.75
+
+/** Busy by CPU use; by a load over its cores only when the host sends no CPU reading (an older Orca). */
+export function gameHostIsBusy(one: GameHostMachine, leadMachine = false): boolean {
+  if (one.cpuUsagePercent !== undefined) {
+    return one.cpuUsagePercent >= (leadMachine ? LEAD_MACHINE_CPU_PERCENT : BUSY_CPU_PERCENT)
+  }
+  const load = one.loadAverage1m
+  return load !== null && load >= one.cpuCoreCount * (leadMachine ? LEAD_MACHINE_LOAD_SHARE : 1)
+}
+
 const flagsOf = (one: GameHostMachine): string[] => [
   ...(gameHostMemoryIsLow(one) ? ['low memory'] : []),
-  ...(one.loadAverage1m !== null && one.loadAverage1m >= one.cpuCoreCount ? ['busy'] : [])
+  ...(gameHostIsBusy(one) ? ['busy'] : [])
 ]
 
 const LAUNCH_FLAGS: Record<GameHostLaunch['kind'], string | null> = {
@@ -147,9 +162,6 @@ const LAUNCH_FLAGS: Record<GameHostLaunch['kind'], string | null> = {
   refused: 'refused by repo scope',
   unanswered: 'repos not answering'
 }
-
-// Why: the lead's own machine keeps a quarter of its cores for its leads, so it refuses sooner (ORCA-1284).
-const LEAD_MACHINE_LOAD_SHARE = 0.75
 
 /** Why a launch on `host` must wait while it is busy or low on memory, or null when it may start. */
 export function gameHostBusyRefusalOf(
@@ -163,7 +175,7 @@ export function gameHostBusyRefusalOf(
   }
   const lead = host === LOCAL_GAME_HOST
   const load = one.loadAverage1m
-  const busy = load !== null && load >= one.cpuCoreCount * (lead ? LEAD_MACHINE_LOAD_SHARE : 1)
+  const busy = gameHostIsBusy(one, lead)
   const low = gameHostMemoryIsLow(one)
   if (!busy && !low) {
     return null
@@ -175,7 +187,8 @@ export function gameHostBusyRefusalOf(
     load === null
       ? `${one.cpuCoreCount} cores`
       : `load ${load.toFixed(1)} on ${one.cpuCoreCount} cores`
-  const reading = `${cores}, ${gbOf(one.availableMemory)} of ${gbOf(one.totalMemory)} GB free${headroom}`
+  const cpu = one.cpuUsagePercent === undefined ? '' : `cpu ${one.cpuUsagePercent}%, `
+  const reading = `${cpu}${cores}, ${gbOf(one.availableMemory)} of ${gbOf(one.totalMemory)} GB free${headroom}`
   return `${host} is ${what} (${reading}): launch ${ticket} later, on another host, or with --past-busy "<why>".`
 }
 
@@ -191,6 +204,7 @@ export function formatGameHostCapacity(hosts: readonly GameHostCapacity[]): stri
               `${one.cpuCoreCount} cores`,
               `${gbOf(one.availableMemory)} of ${gbOf(one.totalMemory)} GB free`,
               ...(one.loadAverage1m === null ? [] : [`load ${one.loadAverage1m.toFixed(1)}`]),
+              ...(one.cpuUsagePercent === undefined ? [] : [`cpu ${one.cpuUsagePercent}%`]),
               ...flagsOf(one)
             ]
           : ['not answering']

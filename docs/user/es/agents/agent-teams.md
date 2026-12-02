@@ -113,7 +113,8 @@ o **Unknown**) con una línea sobre qué hacer. Haz clic en una fila para abrir 
 los núcleos, la memoria y el disco libres en GB, los tickets que corren ahí y los lugares libres. Un
 host con un aviso se abre solo.
 
-Un host está **Busy** al 90% de CPU o con una carga igual a sus núcleos, **Low memory** con menos de
+Un host está **Busy** al 90% de CPU (por una carga igual a sus núcleos sólo en un Orca Lab más antiguo
+que no envía la CPU), **Low memory** con menos de
 4 GB o del 10% libre, y **Low disk** con menos de 10 GB o del 10% libre. El cajón Team del teléfono
 tiene el mismo tablero en su pestaña **Hosts**.
 
@@ -121,9 +122,9 @@ Un lanzamiento lee los mismos hosts. El tope de un host cuenta todos los miembro
 sea cual sea el líder del proyecto que los inició, así que dos líderes en una misma máquina no
 pueden llenarla cada uno. `orca game fleet` muestra el reparto, como
 `5/5 running (this project 2, cineco 3)`, y un lanzamiento en el tope nombra los proyectos que lo
-ocupan. `orca game launch` también rechaza un host ocupado (una carga igual a sus núcleos, o a tres
-cuartas partes de ellos en la máquina del propio líder, para dejar sitio a sus líderes) o con poca
-memoria, e imprime la lectura. `--past-busy "<por qué>"` lanza de todos modos e imprime el motivo. Un
+ocupan. `orca game launch` también rechaza un host ocupado (90% de CPU, o 75% en la máquina del propio
+líder, para dejar sitio a sus líderes) o con poca memoria, e imprime la lectura. Una carga alta con la
+CPU libre, como la indexación de Spotlight en macOS, no lo rechaza. `--past-busy "<por qué>"` lanza de todos modos e imprime el motivo. Un
 host con un Orca Lab más antiguo no informa de los miembros de otros proyectos, así que ahí no
 cuentan.
 

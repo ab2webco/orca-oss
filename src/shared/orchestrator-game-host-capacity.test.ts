@@ -288,7 +288,21 @@ describe('formatGameHostCapacity', () => {
     ])
   })
 
-  it('says a host is busy when its load reaches its cores, and leaves out a load it lacks', () => {
+  it('prints CPU use next to the load, and calls busy by CPU rather than an I/O load', () => {
+    const io = { ...local, loadAverage1m: 13.9, cpuUsagePercent: 22 }
+    const hot = { ...local, loadAverage1m: 4, cpuUsagePercent: 96 }
+    expect(
+      formatGameHostCapacity([
+        { host: 'm1', running: 2, status: 'ok', ...io },
+        { host: 'k', running: 3, status: 'ok', ...hot }
+      ]).slice(1)
+    ).toEqual([
+      '  m1  2 running · 10 cores · 9.0 of 16 GB free · load 13.9 · cpu 22%',
+      '  k   3 running · 10 cores · 9.0 of 16 GB free · load 4.0 · cpu 96% · busy'
+    ])
+  })
+
+  it('says a host without a CPU reading is busy at a load over its cores, and leaves out a load it lacks', () => {
     expect(
       formatGameHostCapacity([
         { host: 'win', running: 1, status: 'ok', ...local, loadAverage1m: null },
@@ -333,6 +347,27 @@ describe('gameHostBusyRefusalOf (ORCA-1284)', () => {
     ).toBeNull()
     expect(gameHostBusyRefusalOf([row('imac', imac)], 'imac', 'ORCA-1')).toBe(
       'imac is low on memory (load 3.8 on 4 cores, 4.9 of 52 GB free): launch ORCA-1 later, on another host, or with --past-busy "<why>".'
+    )
+  })
+
+  // Why (ORCA-1537): Spotlight and mediaanalysisd I/O held m1 at load 13.9 on 10 cores with CPU at 22%.
+  it('decides busy by CPU use when the host sends it, so an I/O load alone never refuses', () => {
+    const io = { ...local, loadAverage1m: 13.9, cpuUsagePercent: 22 }
+    const refusal = (host: string, machine: GameHostMachine) =>
+      gameHostBusyRefusalOf([row(host, machine)], host, 'ORCA-1')
+    const later = ': launch ORCA-1 later, on another host, or with --past-busy "<why>".'
+    expect(refusal('m1', io)).toBeNull()
+    expect(refusal('local', io)).toBeNull()
+    expect(refusal('m1', { ...io, cpuUsagePercent: 90 })).toBe(
+      `m1 is busy (cpu 90%, load 13.9 on 10 cores, 9.0 of 16 GB free)${later}`
+    )
+    expect(refusal('m1', { ...local, cpuUsagePercent: 89 })).toBeNull()
+    expect(refusal('local', { ...local, cpuUsagePercent: 75 })).toBe(
+      `local is busy (cpu 75%, load 2.1 on 10 cores, 9.0 of 16 GB free; this lead’s machine keeps a quarter of its cores for its leads)${later}`
+    )
+    expect(refusal('local', { ...local, cpuUsagePercent: 74 })).toBeNull()
+    expect(refusal('m1', { ...io, availableMemory: 1 * GB })).toBe(
+      `m1 is low on memory (cpu 22%, load 13.9 on 10 cores, 1.0 of 16 GB free)${later}`
     )
   })
 
