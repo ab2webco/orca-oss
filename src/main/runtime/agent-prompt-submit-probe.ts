@@ -10,6 +10,11 @@ export const SUBMIT_RETRY_AGENTS: ReadonlySet<TuiAgent> = new Set(['claude', 'co
 // well after the injector's 10 s gate gave up on a loaded machine (ORCA-754).
 export const AGENT_SUBMIT_RETRY_COMPOSER_WAIT_MS = 30_000
 
+// Why: Esc right before CR reads as Alt+Enter (a newline in Claude); a gap lets the dialog close first.
+export const AGENT_SUBMIT_DIALOG_CLOSE_SETTLE_MS = 500
+
+const ESCAPE = '\x1b'
+
 /**
  * `awaiting-turn`: our submit is the pane's last write and no turn followed it.
  * `turn-seen`: the agent started a turn after it. `superseded`: the PTY was
@@ -19,7 +24,8 @@ export type AgentPromptSubmitState = 'awaiting-turn' | 'turn-seen' | 'superseded
 
 export type AgentPromptSubmitProbe = {
   state: () => AgentPromptSubmitState
-  /** One Enter, never the text, after any pending composer marker; false when it did not press. */
+  /** One Enter, never the text, after any pending composer marker and any dialog holding the
+   *  prompt is closed with Esc; false when it did not press. */
   pressEnter: () => Promise<boolean>
 }
 
@@ -32,6 +38,9 @@ type Deps = {
   waitForComposer: () => Promise<unknown>
   write: (data: string) => boolean
   recordSubmit: () => void
+  /** True while an agent dialog holds the composer text, so Enter would answer the dialog. */
+  promptHeldByDialog?: () => boolean
+  sleep?: (ms: number) => Promise<void>
 }
 
 /**
@@ -41,6 +50,8 @@ type Deps = {
  * write it reads then is ours, and any later one is someone else's.
  */
 export function createAgentPromptSubmitProbe(deps: Deps): AgentPromptSubmitProbe {
+  const sleep =
+    deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
   const pendingSince = (): number | null => {
     const read = deps.unsubmitted()
     return read.observed && read.pending?.evidence === 'submit-without-turn'
@@ -70,6 +81,12 @@ export function createAgentPromptSubmitProbe(deps: Deps): AgentPromptSubmitProbe
         return false
       }
       await deps.waitForComposer()
+      if (state() === 'awaiting-turn' && deps.promptHeldByDialog?.()) {
+        if (!deps.write(ESCAPE)) {
+          return false
+        }
+        await sleep(AGENT_SUBMIT_DIALOG_CLOSE_SETTLE_MS)
+      }
       if (state() !== 'awaiting-turn' || !deps.write(AGENT_PROMPT_SUBMIT)) {
         return false
       }

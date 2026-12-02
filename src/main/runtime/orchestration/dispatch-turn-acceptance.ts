@@ -49,3 +49,26 @@ export function recordTurnAcceptanceInBackground(
     })
   })
 }
+
+/**
+ * The paired-host side of the same retry (ORCA-1504): a remote member's brief went out with no
+ * Enter retry, so a dropped submit sat in its composer until the lead pressed Enter by hand.
+ * The host holds no turn column, so its own pane observation is the whole proof.
+ */
+export function retryRemoteSubmitInBackground(
+  db: { getRemoteDispatchAttachment(dispatchId: string): { state: string } | undefined },
+  dispatchId: string,
+  sent: { turnAcceptance: Promise<AgentTurnAcceptance>; submit: AgentPromptSubmitProbe | null }
+): Promise<void> {
+  const submit = sent.submit
+  return sent.turnAcceptance.then(async (result) => {
+    if (result.accepted || !submit) {
+      return
+    }
+    await retryUnacceptedDispatchSubmit({
+      probe: submit,
+      isAwaitingFirstTurn: () => db.getRemoteDispatchAttachment(dispatchId)?.state === 'ready',
+      onTurnSeen: () => {}
+    })
+  })
+}

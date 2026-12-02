@@ -26,6 +26,7 @@ import { failFederatedAttachmentWithReceipt } from './orchestration-federation-s
 import { holdSlotForSetup } from './orchestration-worker-setup-queue'
 import { prepareFederationAttachmentWorkerStart } from './orchestration-worker-start-validation'
 import { RUN_HOME_COORDINATOR_HANDLE } from '../../orchestration/settled-remote-member-mail'
+import { retryRemoteSubmitInBackground } from '../../orchestration/dispatch-turn-acceptance'
 
 export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
   defineMethod({
@@ -246,7 +247,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
           effects
         })
         failedStage = 'dispatch_input'
-        await runtime.sendTerminalAgentPrompt(
+        const sent = await runtime.sendTerminalAgentPromptObservingTurn(
           terminalHandle,
           buildDispatchPreamble({
             taskId: params.taskId,
@@ -266,6 +267,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
           state: composerReadyProven ? 'accepted' : DISPATCH_INPUT_WRITTEN_UNPROVEN
         })
         const attachment = db.markRemoteAttachmentReady(params.dispatchId, effects)
+        void retryRemoteSubmitInBackground(db, params.dispatchId, sent)
         monitorFederatedSetup({ ...setupStage, runtime })
         return {
           dispatchId: params.dispatchId,

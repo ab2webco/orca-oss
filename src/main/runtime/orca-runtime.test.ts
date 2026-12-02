@@ -18255,10 +18255,13 @@ describe('OrcaRuntimeService', () => {
       dropEnters: number
       workspace?: keyof typeof MEMBER_WORKSPACES
       folderPath?: string
+      /** Claude 2.1.334's launch dialog takes the paste into the prompt and swallows Enter. */
+      heldByDialog?: boolean
     }) {
       const writes: string[] = []
       let composerMounted = false
       let enters = 0
+      let dialogOpen = false
       const workspace = MEMBER_WORKSPACES[options.workspace ?? 'git']
       const runtime = new OrcaRuntimeService(
         workspace.store(options.folderPath ?? TEST_FOLDER_WORKSPACE_PATH) as never
@@ -18267,7 +18270,25 @@ describe('OrcaRuntimeService', () => {
         spawn: vi.fn().mockResolvedValue({ id: 'pty-bg' }),
         write: (_ptyId, data) => {
           writes.push(data)
-          if (data === '\r' && composerMounted) {
+          if (options.heldByDialog && data.includes(BRIEF)) {
+            dialogOpen = true
+            runtime.onPtyData(
+              'pty-bg',
+              '\r\nAutocompact now defaults to 400k tokens\r\n❯ Apply (all models)\r\n' +
+                '  Keep 1M\r\nWaiting in the prompt: [Pasted text #1 +134 lines]\r\n' +
+                '↑/↓ to choose · Esc to close',
+              Date.now()
+            )
+          }
+          if (data === '\x1b' && dialogOpen) {
+            dialogOpen = false
+            runtime.onPtyData(
+              'pty-bg',
+              '\r\n⏺ Auto now compacts near 400k tokens\r\n❯ [Pasted text #1 +134 lines]\r\n',
+              Date.now()
+            )
+          }
+          if (data === '\r' && composerMounted && !dialogOpen) {
             enters += 1
             if (enters > options.dropEnters) {
               setTimeout(
@@ -18341,6 +18362,32 @@ describe('OrcaRuntimeService', () => {
 
         expect(briefWrites(writes)).toBe(1)
         expect(enterWrites(writes)).toBe(2)
+        expect(db.getDispatchContextById(dispatchId)?.turn_accepted_at).not.toBeNull()
+      } finally {
+        db.close()
+        vi.useRealTimers()
+      }
+    })
+
+    // Why: on m1 (ORCA-1504) the brief sat behind this dialog until the lead sent Esc, then Enter.
+    it('closes a Claude dialog holding the brief with Esc, then submits it once', async () => {
+      vi.useFakeTimers()
+      const db = new OrchestrationDb(':memory:')
+      try {
+        const { runtime, handle, writes, mountComposer } = await slowClaudePane({
+          dropEnters: 0,
+          heldByDialog: true
+        })
+        mountComposer()
+        const dispatchId = dispatchedIn(db)
+
+        const { background } = await inject(db, runtime, handle, dispatchId)
+        await vi.advanceTimersByTimeAsync(60_000)
+        await background
+
+        expect(briefWrites(writes)).toBe(1)
+        expect(writes.filter((data) => data === '\x1b')).toHaveLength(1)
+        expect(writes.indexOf('\x1b')).toBeLessThan(writes.lastIndexOf('\r'))
         expect(db.getDispatchContextById(dispatchId)?.turn_accepted_at).not.toBeNull()
       } finally {
         db.close()
