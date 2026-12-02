@@ -315,6 +315,60 @@ describe('ClaudeRuntimeAuthService', () => {
     )
   })
 
+  it('writes the launch refusal to the trace sink, not only the console (ORCA-1381)', async () => {
+    setPlatform('win32')
+    vi.doMock('../wsl', () => ({
+      getCachedWslDistros: () => ['Ubuntu'],
+      getDefaultWslDistro: () => 'Ubuntu',
+      getWslHome: () => null,
+      listWslDistrosAsync: async () => ['Ubuntu'],
+      toWindowsWslPath: (value: string) => value
+    }))
+    const hostAuthPath = createManagedClaudeAuth(
+      testState.userDataDir,
+      'glm-host',
+      createClaudeCredentialsJson('glm@example.com', 'glm-token')
+    )
+    const store = createStore(
+      createSettings({
+        claudeManagedAccounts: [
+          createClaudeAccount('glm-host', hostAuthPath, { managedAuthRuntime: 'host' })
+        ],
+        activeClaudeManagedAccountId: null
+      })
+    )
+    const { setActiveSink } = await import('../observability/tracer')
+    const records: unknown[] = []
+    setActiveSink({ push: (record) => records.push(record), flush: () => {}, close: () => {} })
+    try {
+      const { ClaudeRuntimeAuthService } = await import('./runtime-auth-service')
+      const service = new ClaudeRuntimeAuthService(store as never)
+      await expect(
+        service.prepareForClaudeLaunch({
+          runtime: 'wsl',
+          wslDistro: 'Ubuntu',
+          overrideAccountId: 'glm-host'
+        })
+      ).rejects.toThrow('lives on the host')
+    } finally {
+      setActiveSink(null)
+    }
+
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        type: 'effect-span',
+        name: 'claude.account.runtime_mismatch',
+        attributes: {
+          stage: 'launch',
+          account_id: 'glm-host',
+          account_runtime: 'host',
+          target_runtime: 'wsl:Ubuntu'
+        },
+        exit: expect.objectContaining({ _tag: 'Failure' })
+      })
+    )
+  })
+
   it('keeps the generic refusal when the pinned account no longer exists (ORCA-1380)', async () => {
     setPlatform('win32')
     vi.doMock('../wsl', () => ({

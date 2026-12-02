@@ -87,6 +87,7 @@ import { listClaudeIdentitiesInOtherProfiles } from './claude-profile-account-in
 import { parseWslUncPath } from '../../shared/wsl-paths'
 import { toWindowsWslPath } from '../wsl'
 import { buildEncodedWslBashCommand } from '../wsl-bash-command'
+import { sweepOrphanWslClaudeAuthDirs } from './wsl-orphan-auth-sweep'
 import { buildWindowsCommandInvocation } from './windows-command-invocation'
 import {
   getClaudeSelectionTargetForAccount,
@@ -438,7 +439,7 @@ export class ClaudeAccountService {
     if (account.authMethod !== 'custom-endpoint') {
       throw new Error('Only custom endpoint accounts have an editable endpoint config.')
     }
-    const owned = resolveOwnedClaudeManagedAuthPath(accountId, account.managedAuthPath)
+    const owned = this.resolveOwnedEndpointVault(account)
     const env = owned ? this.readVaultEnv(owned) : {}
     const str = (value: unknown): string | null =>
       typeof value === 'string' && value.trim() !== '' ? value : null
@@ -956,11 +957,6 @@ export class ClaudeAccountService {
     if (account.authMethod !== 'custom-endpoint') {
       throw new Error('Only custom endpoint accounts can be edited.')
     }
-    if ((account.managedAuthRuntime ?? 'host') !== 'host') {
-      throw new Error(
-        'Editing a custom endpoint account in WSL is not supported yet. Remove it and add it again with the new values.'
-      )
-    }
     const label = input.label.trim()
     if (!label) {
       throw new Error('Enter a label for the custom endpoint account.')
@@ -987,7 +983,7 @@ export class ClaudeAccountService {
       throw new Error('A custom endpoint account with this label already exists.')
     }
 
-    const owned = resolveOwnedClaudeManagedAuthPath(input.accountId, account.managedAuthPath)
+    const owned = this.resolveOwnedEndpointVault(account)
     if (!owned) {
       throw new Error('Managed Claude auth storage is not owned by Orca Lab.')
     }
@@ -1056,6 +1052,18 @@ export class ClaudeAccountService {
     )
     this.store.updateSettings({ claudeManagedAccounts: updatedAccounts })
     return this.getSnapshot()
+  }
+
+  // Why: a WSL vault's ownership is proven inside its distro; the host check knows only the host root.
+  private resolveOwnedEndpointVault(account: ClaudeManagedAccount): string | null {
+    if (account.managedAuthRuntime !== 'wsl') {
+      return resolveOwnedClaudeManagedAuthPath(account.id, account.managedAuthPath)
+    }
+    try {
+      return this.assertManagedAuthPath(account.managedAuthPath, account.id)
+    } catch {
+      return null
+    }
   }
 
   /** Reads the `env` map from a vault settings.json; {} when absent/unparseable. */
@@ -1923,12 +1931,25 @@ export class ClaudeAccountService {
       { encoding: 'utf-8', timeout: 5000 }
     )
 
+    // Why here: this add already reached the distro, where an add that never finished left its dir.
+    void this.sweepOrphanWslAuthDirs(distro, accountId)
+
     const managedAuthPath = toWindowsWslPath(wslLinuxAuthPath, distro)
     return {
       managedAuthPath: this.assertManagedAuthPath(managedAuthPath, accountId),
       managedAuthRuntime: 'wsl',
       wslDistro: distro,
       wslLinuxAuthPath
+    }
+  }
+
+  private async sweepOrphanWslAuthDirs(distro: string, addingAccountId: string): Promise<void> {
+    const registered = this.store.getSettings().claudeManagedAccounts.map((account) => account.id)
+    const removed = await sweepOrphanWslClaudeAuthDirs(distro, [...registered, addingAccountId])
+    if (removed.length > 0) {
+      console.warn(
+        `[claude-accounts] Removed ${removed.length} unregistered WSL Claude auth dir(s) in ${distro}: ${removed.join(', ')}`
+      )
     }
   }
 

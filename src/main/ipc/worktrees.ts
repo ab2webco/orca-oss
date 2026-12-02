@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import type { Store } from '../persistence'
 import {
   assertClaudeAccountPinMatchesRepoRuntime,
+  assertClaudeAccountPinMatchesWorktreeRuntime,
   assertValidClaudeAccountPin,
   normalizeClaudeAccountPinForCreate
 } from '../claude-accounts/worktree-account-pin'
@@ -3348,6 +3349,11 @@ export function registerWorktreeHandlers(
     'worktrees:updateMeta',
     (_event, args: { worktreeId: string; updates: Partial<WorktreeMeta> }) => {
       assertValidClaudeAccountPin(store, args.updates.claudeAccountId)
+      assertClaudeAccountPinMatchesWorktreeRuntime(
+        store,
+        args.worktreeId,
+        args.updates.claudeAccountId
+      )
       assertValidCodexAccountPin(store, args.updates.codexAccountId)
       const validatedUpdates = normalizeLinkedWorkItemFields(args.updates)
       const updates =
@@ -3373,6 +3379,11 @@ export function registerWorktreeHandlers(
     (_event, args: { updates: { worktreeId: string; updates: Partial<WorktreeMeta> }[] }) => {
       for (const entry of args.updates) {
         assertValidClaudeAccountPin(store, entry.updates.claudeAccountId)
+        assertClaudeAccountPinMatchesWorktreeRuntime(
+          store,
+          entry.worktreeId,
+          entry.updates.claudeAccountId
+        )
         assertValidCodexAccountPin(store, entry.updates.codexAccountId)
       }
       const renamedRepoIds = new Set<string>()

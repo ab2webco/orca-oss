@@ -9,6 +9,7 @@ import {
 } from '../account-format'
 import { printResult } from '../format'
 import { readTerminalClaudeAccount } from '../terminal-claude-account'
+import { readListedRepos } from '../account-list-wsl-notice'
 import { RuntimeClientError } from '../runtime-client'
 import { rejectRemoteSelectionFlags } from './account-runtime-scope'
 import { switchClaudeTerminalAccount } from './account-switch'
@@ -233,8 +234,9 @@ export const ACCOUNT_HANDLERS: Record<string, CommandHandler> = {
     const method = flags.get('refresh') === true ? 'accounts.list' : 'accounts.snapshot'
     const response = await client.call<RuntimeAccountsSnapshot>(method)
     const terminal = await readTerminalClaudeAccount({ flags, client })
+    const repos = await readListedRepos(client)
     printResult(
-      { ...response, result: buildAccountListReport(response.result, terminal) },
+      { ...response, result: buildAccountListReport(response.result, terminal, repos) },
       json,
       formatAccountList
     )

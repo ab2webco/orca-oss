@@ -88,7 +88,7 @@ function editButton(): HTMLButtonElement {
   return screen.getByText('Edit').closest('button')!
 }
 
-describe('AccountsPane custom endpoint edit in WSL (ORCA-1380 B2)', () => {
+describe('AccountsPane custom endpoint edit in WSL', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
     vi.clearAllMocks()
@@ -101,7 +101,7 @@ describe('AccountsPane custom endpoint edit in WSL (ORCA-1380 B2)', () => {
     cleanup()
   })
 
-  it('disables Edit with a reason for a custom endpoint account that lives in WSL', async () => {
+  it('enables Edit for a custom endpoint account that lives in WSL (ORCA-1381)', async () => {
     const settings: GlobalSettings = {
       ...getDefaultSettings('/tmp'),
       localAccountRuntime: 'wsl',
@@ -118,9 +118,7 @@ describe('AccountsPane custom endpoint edit in WSL (ORCA-1380 B2)', () => {
     )
     await screen.findByText('WSL GLM')
 
-    expect(editButton().disabled).toBe(true)
-    expect(editButton().closest('span')!.title).toBe(
-      'Editing a custom endpoint account in WSL is not supported yet. Remove it and add it again with the new values.'
-    )
+    expect(editButton().disabled).toBe(false)
+    expect(editButton().closest('span')!.title).toBe('')
   })
 })

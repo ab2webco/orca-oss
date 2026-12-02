@@ -1,7 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Store } from '../persistence'
+
+const { startSpanMock, spanFailMock } = vi.hoisted(() => {
+  const spanFailMock = vi.fn()
+  return { spanFailMock, startSpanMock: vi.fn(() => ({ fail: spanFailMock })) }
+})
+vi.mock('../observability/tracer', () => ({ startSpan: startSpanMock }))
+
 import {
   assertClaudeAccountPinMatchesRepoRuntime,
+  assertClaudeAccountPinMatchesWorktreeRuntime,
   assertValidClaudeAccountPin,
   normalizeClaudeAccountPinForCreate
 } from './worktree-account-pin'
@@ -144,5 +152,74 @@ describe('worktree Claude account pin runtime', () => {
     expect(check('host', repair)).not.toThrow()
     expect(check('ubuntu', repair)).not.toThrow()
     expect(check('ubuntu', undefined)).not.toThrow()
+  })
+})
+
+describe('worktree Claude account pin runtime trace and Assign Account (ORCA-1381)', () => {
+  beforeEach(() => {
+    startSpanMock.mockClear()
+    spanFailMock.mockClear()
+  })
+
+  it('traces a refused pin as claude.account.runtime_mismatch with stage, account and both runtimes', () => {
+    const store = makeRuntimeStore([{ id: 'glm', managedAuthRuntime: 'host' }])
+    expect(() =>
+      assertClaudeAccountPinMatchesRepoRuntime(accountsOf(store), 'glm', WSL_REPO)
+    ).toThrow('lives on the host')
+
+    expect(startSpanMock).toHaveBeenCalledWith('claude.account.runtime_mismatch', {
+      attributes: {
+        stage: 'worktree-create',
+        account_id: 'glm',
+        account_runtime: 'host',
+        target_runtime: 'wsl:Ubuntu-24.04'
+      }
+    })
+    expect(spanFailMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('records no span when the pin matches', () => {
+    const store = makeRuntimeStore([{ id: 'glm', managedAuthRuntime: 'host' }])
+    assertClaudeAccountPinMatchesRepoRuntime(accountsOf(store), 'glm', HOST_REPO)
+    expect(startSpanMock).not.toHaveBeenCalled()
+  })
+
+  function makeWorktreeStore(repo: { id: string; path: string; connectionId?: string | null }) {
+    const store = makeRuntimeStore([
+      { id: 'glm', managedAuthRuntime: 'host' },
+      { id: 'ubuntu', managedAuthRuntime: 'wsl', wslDistro: 'Ubuntu-24.04' }
+    ])
+    return Object.assign(store, {
+      getRepo: vi.fn((id: string) => (id === repo.id ? repo : undefined)),
+      getProjects: vi.fn(() => [])
+    }) as unknown as Store
+  }
+
+  it('refuses Assign Account of a host account on an existing WSL worktree, and traces it', () => {
+    const store = makeWorktreeStore({ id: 'repo-1', ...WSL_REPO })
+    expect(() =>
+      assertClaudeAccountPinMatchesWorktreeRuntime(store, 'repo-1::/home/dev/wt', 'glm')
+    ).toThrow('lives on the host, so it cannot launch Claude in WSL Ubuntu-24.04')
+    expect(startSpanMock).toHaveBeenCalledWith(
+      'claude.account.runtime_mismatch',
+      expect.objectContaining({ attributes: expect.objectContaining({ stage: 'assign-account' }) })
+    )
+  })
+
+  it('accepts a matching account, a cleared pin, an SSH worktree and an unknown repo', () => {
+    const wsl = makeWorktreeStore({ id: 'repo-1', ...WSL_REPO })
+    expect(() =>
+      assertClaudeAccountPinMatchesWorktreeRuntime(wsl, 'repo-1::/home/dev/wt', 'ubuntu')
+    ).not.toThrow()
+    expect(() =>
+      assertClaudeAccountPinMatchesWorktreeRuntime(wsl, 'repo-1::/home/dev/wt', null)
+    ).not.toThrow()
+    expect(() =>
+      assertClaudeAccountPinMatchesWorktreeRuntime(wsl, 'repo-2::/elsewhere', 'glm')
+    ).not.toThrow()
+    const ssh = makeWorktreeStore({ id: 'repo-1', ...WSL_REPO, connectionId: 'ssh-1' })
+    expect(() =>
+      assertClaudeAccountPinMatchesWorktreeRuntime(ssh, 'repo-1::/home/dev/wt', 'glm')
+    ).not.toThrow()
   })
 })
