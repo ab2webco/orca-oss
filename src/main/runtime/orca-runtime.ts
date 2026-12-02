@@ -27006,6 +27006,7 @@ export class OrcaRuntimeService {
     const worktree = await this.resolveWorktreeSelector(worktreeSelector)
     const { lineage, ...metaUpdates } = updates
     this.assertCurrentManagedClaudeAccountPins([metaUpdates])
+    this.assertClaudeAccountPinMatchesWorktreeRepo(worktree.repoId, metaUpdates.claudeAccountId)
     this.assertCurrentManagedCodexAccountPins([metaUpdates])
     if (lineage?.parentWorktree) {
       this.invalidateResolvedWorktreeCache()
@@ -27031,6 +27032,24 @@ export class OrcaRuntimeService {
       persistedMetaUpdates.pushTarget = undefined
     }
     return { worktree, lineage, persistedMetaUpdates }
+  }
+
+  // Why: launch refuses this pin anyway; refusing it here names the mismatch where it was chosen.
+  private assertClaudeAccountPinMatchesWorktreeRepo(
+    repoId: string,
+    accountId: string | null | undefined
+  ): void {
+    const repo = typeof accountId === 'string' ? this.requireStore().getRepo(repoId) : undefined
+    if (!repo) {
+      return
+    }
+    assertClaudeAccountPinMatchesRepoRuntime(
+      this.requireAccountServices().claudeAccounts.listAccounts().accounts,
+      accountId,
+      repo,
+      resolveLocalProjectRuntimeForRepo(this.requireStore(), repo),
+      'assign-account'
+    )
   }
 
   private assertCurrentManagedClaudeAccountPins(

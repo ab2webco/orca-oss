@@ -4407,6 +4407,47 @@ describe('OrcaRuntimeService', () => {
     expect(setWorktreeMeta).not.toHaveBeenCalled()
   })
 
+  it('refuses Assign Account of a host account on an existing WSL worktree (ORCA-1381)', async () => {
+    const wslRepo = {
+      id: 'wsl-repo',
+      path: '\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\project',
+      displayName: 'WSL',
+      badgeColor: 'blue',
+      addedAt: 1,
+      kind: 'folder' as const
+    }
+    const setWorktreeMeta = vi.fn()
+    const runtime = new OrcaRuntimeService({
+      ...store,
+      getRepos: () => [wslRepo],
+      getRepo: (id: string) => (id === wslRepo.id ? wslRepo : undefined),
+      setWorktreeMeta
+    } as never)
+    runtime['resolveWorktreeSelector'] = vi.fn(async () => ({
+      id: 'wsl-repo::/home/dev/wt',
+      repoId: wslRepo.id
+    })) as never
+    runtime.setAccountServices({
+      claudeAccounts: {
+        listAccounts: () => ({
+          accounts: [{ id: 'glm-host', email: 'z.ai · GLM', managedAuthRuntime: 'host' }]
+        })
+      }
+    } as never)
+
+    await expect(
+      runtime.updateManagedWorktreeMeta('id:wsl-repo::/home/dev/wt', {
+        claudeAccountId: 'glm-host'
+      })
+    ).rejects.toThrow('lives on the host, so it cannot launch Claude in WSL Ubuntu-24.04')
+    await expect(
+      runtime.updateManagedWorktreesMeta([
+        { worktreeSelector: 'id:wsl-repo::/home/dev/wt', updates: { claudeAccountId: 'glm-host' } }
+      ])
+    ).rejects.toThrow('lives on the host')
+    expect(setWorktreeMeta).not.toHaveBeenCalled()
+  })
+
   it('refuses a host Claude account for a drive-letter repo whose project runs in WSL (ORCA-1380 B1)', async () => {
     const winRepo = {
       id: 'win-repo',

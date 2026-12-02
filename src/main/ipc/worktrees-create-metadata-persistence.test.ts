@@ -176,6 +176,31 @@ describe('registerWorktreeHandlers', () => {
     expect(runtimeStub.notifyWorktreesChangedForRemoteClients).toHaveBeenCalledWith('repo-1')
   })
 
+  it.each(['worktrees:updateMeta', 'worktrees:updateMetaBatch'])(
+    '%s refuses Assign Account of a host account on a WSL worktree (ORCA-1381)',
+    (channel) => {
+      store.getRepo.mockReturnValue({
+        id: 'repo-1',
+        path: '\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\repo',
+        displayName: 'repo',
+        badgeColor: '#000',
+        addedAt: 0
+      })
+      store.getSettings.mockReturnValue({
+        claudeManagedAccounts: [
+          { id: 'glm', email: 'GLM', managedAuthPath: 'C:\\auth', managedAuthRuntime: 'host' }
+        ]
+      })
+      const entry = { worktreeId: 'repo-1::/home/dev/wt', updates: { claudeAccountId: 'glm' } }
+      const args = channel === 'worktrees:updateMeta' ? entry : { updates: [entry] }
+
+      expect(() => handlers[channel](null, args)).toThrow(
+        'The Claude account GLM lives on the host'
+      )
+      expect(store.setWorktreeMeta).not.toHaveBeenCalled()
+    }
+  )
+
   it('does not trust renderer-authored automation provenance during local create', async () => {
     store.setWorktreeMeta.mockImplementation((_worktreeId, meta) => meta)
     listWorktreesMock.mockResolvedValue([

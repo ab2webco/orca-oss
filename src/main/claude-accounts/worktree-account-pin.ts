@@ -1,6 +1,10 @@
 import type { ClaudeManagedAccount, GlobalSettings } from '../../shared/types'
 import { parseWslUncPath } from '../../shared/wsl-paths'
 import type { ProjectExecutionRuntimeResolution } from '../../shared/project-execution-runtime'
+import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
+import type { Store } from '../persistence'
+import { resolveLocalProjectRuntimeForRepo } from '../local-project-runtime-resolution'
+import { startSpan } from '../observability/tracer'
 
 type ClaudeAccountPinStore = {
   getSettings(): Pick<GlobalSettings, 'claudeManagedAccounts'>
@@ -100,12 +104,36 @@ export function claudeAccountRuntimeMismatchOf(
   return `The Claude account ${account.email} lives on ${claudeLaunchRuntimeLabel(own)}, so it cannot launch Claude ${launchesIn}. Pick an account added for ${where}, or add one in Settings → Accounts with Account location set to ${location}.`
 }
 
+/** Where a runtime-mismatched pin was refused. */
+export type ClaudeAccountRuntimeMismatchStage = 'worktree-create' | 'assign-account' | 'launch'
+
+function claudeLaunchRuntimeKey(target: ClaudeLaunchRuntime): string {
+  return target.runtime === 'host' ? 'host' : `wsl:${target.wslDistro ?? 'default'}`
+}
+
+/** Writes the refusal to main.trace.ndjson, which a console.warn never reached. */
+export function traceClaudeAccountRuntimeMismatch(
+  stage: ClaudeAccountRuntimeMismatchStage,
+  account: PinnedClaudeAccount,
+  target: ClaudeLaunchRuntime
+): void {
+  startSpan('claude.account.runtime_mismatch', {
+    attributes: {
+      stage,
+      account_id: account.id,
+      account_runtime: claudeLaunchRuntimeKey(claudeAccountLaunchRuntimeOf(account)),
+      target_runtime: claudeLaunchRuntimeKey(target)
+    }
+  }).fail('The pinned Claude account cannot launch in the target runtime')
+}
+
 /** Refuses, before a worktree exists, a pin whose account cannot launch in the repo's runtime. */
 export function assertClaudeAccountPinMatchesRepoRuntime(
   accounts: readonly PinnedClaudeAccount[],
   accountId: string | null | undefined,
   repo: { path: string; connectionId?: string | null },
-  projectRuntime?: ProjectExecutionRuntimeResolution
+  projectRuntime?: ProjectExecutionRuntimeResolution,
+  stage: ClaudeAccountRuntimeMismatchStage = 'worktree-create'
 ): void {
   if (typeof accountId !== 'string') {
     return
@@ -117,6 +145,29 @@ export function assertClaudeAccountPinMatchesRepoRuntime(
   }
   const mismatch = claudeAccountRuntimeMismatchOf(account, target)
   if (mismatch) {
+    traceClaudeAccountRuntimeMismatch(stage, account, target)
     throw new Error(mismatch)
   }
+}
+
+/** Refuses Assign Account on an existing worktree whose repo runs where the account cannot. */
+export function assertClaudeAccountPinMatchesWorktreeRuntime(
+  store: Store,
+  worktreeId: string,
+  accountId: string | null | undefined
+): void {
+  if (typeof accountId !== 'string') {
+    return
+  }
+  const repo = store.getRepo(getRepoIdFromWorktreeId(worktreeId))
+  if (!repo) {
+    return
+  }
+  assertClaudeAccountPinMatchesRepoRuntime(
+    store.getSettings().claudeManagedAccounts,
+    accountId,
+    repo,
+    resolveLocalProjectRuntimeForRepo(store, repo),
+    'assign-account'
+  )
 }

@@ -72,7 +72,11 @@ import {
   setSelectedClaudeAccountIdForTarget,
   type ClaudeAccountSelectionTarget
 } from './runtime-selection'
-import { claudeAccountRuntimeMismatchOf, type ClaudeLaunchRuntime } from './worktree-account-pin'
+import {
+  claudeAccountRuntimeMismatchOf,
+  traceClaudeAccountRuntimeMismatch,
+  type ClaudeLaunchRuntime
+} from './worktree-account-pin'
 
 const execFileAsync = promisify(execFile)
 const OWNED_WSL_AUTH_PATH_SUCCESS_TTL_MS = 30_000
@@ -1021,6 +1025,9 @@ export class ClaudeRuntimeAuthService {
         ? { runtime: 'wsl', wslDistro: normalized.wslDistro ?? getCachedWslDistros()?.[0] ?? null }
         : { runtime: 'host' }
     const mismatch = account ? claudeAccountRuntimeMismatchOf(account, launch) : null
+    if (account && mismatch) {
+      traceClaudeAccountRuntimeMismatch('launch', account, launch)
+    }
     return new Error(
       mismatch ??
         'The Claude account assigned to this worktree is unavailable for this runtime. Reassign the account before launching Claude.'
