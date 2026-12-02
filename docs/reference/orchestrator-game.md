@@ -1250,6 +1250,10 @@ state the bar:
 
 - **The wait** includes `decision_gate` beside `worker_done`, `escalation` and `question`, so a
   member that blocks on a gate reaches the lead without a second monitor.
+- **A finished PR of a longer ticket.** A member whose ticket takes several PRs reports each PR but
+  the last with `merge_ready` (a command in its dispatch preamble), which the wait also includes. The
+  lead checks and merges that PR as it would after a `worker_done`, and does not release the member:
+  only `worker_done` ends the dispatch, and the member sends it once, after its last PR (ORCA-1544).
 - **Answers.** The lead answers a question or a gate with `orca orchestration reply`. If that fails, it
   sends the answer to the member's terminal handle with `orca orchestration send --to`, and runs
   `orca game push` when the member is idle. Each answer is recorded as a comment on the member's ticket.
@@ -1294,8 +1298,8 @@ state the bar:
   host registry) before it says a fix is needed.
 - **Members** get the same lessons with their ticket (`GAME_MEMBER_REPORT_RULES` in
   [`orchestrator-game-lead.ts`](../../src/shared/orchestrator-game-lead.ts)): a split plan before a
-  first commit over about 400 lines, worker_done sent once, and a red CI outside their change named
-  (job, run id, cause, who fixes it) instead of going idle.
+  first commit over about 400 lines, worker_done sent once after the last PR, and a red CI outside
+  their change named (job, run id, cause, who fixes it) instead of going idle.
 - **Project rules win.** `orchestrator.rules` print after these under `## Project rules`, unchanged,
   with a line saying they win where they differ.
 

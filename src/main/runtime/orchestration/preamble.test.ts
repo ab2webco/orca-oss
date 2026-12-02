@@ -147,8 +147,16 @@ describe('buildDispatchPreamble', () => {
       dispatchCapability: 'dcap_test_secret'
     })
 
-    expect(result.match(/--dispatch-capability dcap_test_secret/g)).toHaveLength(4)
+    expect(result.match(/--dispatch-capability dcap_test_secret/g)).toHaveLength(5)
     expect(result).not.toContain('"dispatchCapability"')
+  })
+
+  it('reports a finished PR of a multi-PR task without ending the Dispatch (ORCA-1544)', () => {
+    const result = buildDispatchPreamble(baseParams())
+
+    expect(result).toMatch(/--type merge_ready --subject "PR #<number> ready"/)
+    expect(result).toContain('keeps this Dispatch open')
+    expect(result).toContain('send it after the last one and report each')
   })
 
   it('idles prompt-returning workers while preserving direct user authority', () => {

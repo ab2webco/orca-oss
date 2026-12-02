@@ -95,7 +95,7 @@ export type GameMemberReportInput = {
 
 const cut = (text: string, max: number): string => (text.length > max ? text.slice(0, max) : text)
 
-const REPORT_TYPES: ReadonlySet<string> = new Set(['worker_done', 'escalation'])
+const REPORT_TYPES: ReadonlySet<string> = new Set(['worker_done', 'merge_ready', 'escalation'])
 
 function messagesOf(input: GameMemberReportInput): GameMemberMessage[] {
   const own = input.agent.terminalHandle

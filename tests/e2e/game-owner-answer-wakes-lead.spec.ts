@@ -6,10 +6,11 @@ import { openTeamInbox } from './helpers/team-panel-inbox'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameOwnerQuestion } from '../../src/shared/orchestrator-game-owner-questions'
 import { writeSettings } from './helpers/settings-write'
+import { GAME_LEAD_REPORT_TYPES } from '../../src/shared/orchestrator-game-lead-brief'
 
 const WIDTHS = [1440, 768, 390, 320]
 // The types a lead's report watcher passes.
-const LEAD_WATCH_TYPES = 'worker_done,escalation,question,decision_gate'
+const LEAD_WATCH_TYPES = GAME_LEAD_REPORT_TYPES
 
 type Mail = { messages: { from_handle: string; type: string; subject: string; run_id: string }[] }
 
