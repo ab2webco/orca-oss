@@ -91,6 +91,8 @@ describe("a lead's members across a restart, through the runtime", () => {
       paneKey: 'tab-1:lead'
     })
     expect(before.pausedMembers).toEqual([])
+    // Why (ORCA-1542): a discard dry run reads what is saved, not only what is paused.
+    expect(before.savedMemberTickets).toEqual(['ORCA-609'])
 
     const after = await runtimeWith([leadWorktree]).getOrchestratorGameState({
       worktreeId: 'wt-lead',

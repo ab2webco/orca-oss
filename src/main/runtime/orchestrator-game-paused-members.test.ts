@@ -66,6 +66,7 @@ describe('GamePausedMembers.note', () => {
       paused: [],
       queued: [],
       unlisted: [],
+      saved: ['ORCA-1'],
       error: null
     })
     expect(await store.read('repo:a')).toEqual({
@@ -176,6 +177,7 @@ describe('GamePausedMembers.note', () => {
         { ticket: 'ORCA-2', name: 'Merlin · ORCA-2', position: 1, waitingOn: 'Arthur · ORCA-1' }
       ],
       unlisted: [],
+      saved: ['ORCA-2'],
       error: null
     })
   })
@@ -191,7 +193,7 @@ describe('GamePausedMembers.note', () => {
 
     expect(
       await paused.note('repo:a', [], new Set(), { queued: [], starting: ['task_ORCA-2'] })
-    ).toEqual({ paused: [], queued: [], unlisted: [], error: null })
+    ).toEqual({ paused: [], queued: [], unlisted: [], saved: ['ORCA-2'], error: null })
   })
 
   it('never lists a member that finished: merged PR or a completed dispatch', async () => {
@@ -206,6 +208,16 @@ describe('GamePausedMembers.note', () => {
       member('ORCA-2')
     ])
     expect((await paused.note('repo:a', [])).paused).toEqual([])
+  })
+
+  // Why (ORCA-1542): a finished record lists nowhere, yet `resume-members --discard` frees it.
+  it('names every saved ticket, finished ones too', async () => {
+    const { paused } = setup({
+      'term-ORCA-1': { ...context('ORCA-1'), dispatchStatus: 'completed' },
+      'term-ORCA-2': context('ORCA-2')
+    })
+    await paused.note('repo:a', [member('ORCA-1'), member('ORCA-2')])
+    expect((await paused.note('repo:a', [])).saved).toEqual(['ORCA-1', 'ORCA-2'])
   })
 
   it('skips a member it cannot tie to a task, and the lead itself', async () => {

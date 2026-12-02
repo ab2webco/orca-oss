@@ -33782,6 +33782,7 @@ export class OrcaRuntimeService {
       pausedMembers: view.paused,
       ...(view.queued.length > 0 ? { queuedMembers: view.queued } : {}),
       ...(unlisted.length > 0 ? { unlistedMembers: unlisted } : {}),
+      ...(view.saved ? { savedMemberTickets: view.saved } : {}),
       ...(view.error ? { pausedMembersError: view.error } : {})
     }
   }
