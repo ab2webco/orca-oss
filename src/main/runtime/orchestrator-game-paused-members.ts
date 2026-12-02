@@ -21,6 +21,8 @@ export type GamePausedMembersView = {
   paused: GamePausedMember[]
   queued: GameQueuedMember[]
   unlisted: GameUnlistedMember[]
+  /** Every ticket saved now, finished ones too: what `resume-members --discard` can free; absent when unread. */
+  saved?: string[]
   error: string | null
 }
 
@@ -138,12 +140,13 @@ export class GamePausedMembers {
         agent.isMember && !agent.found && !agent.remote ? [agent.paneKey] : []
       )
     )
+    // Why again: a release must hide the member even when dropping it from the store failed.
+    const kept = members.filter(
+      (one) => !(one.dispatchId && this.deps.releasedDispatch?.(one.dispatchId))
+    )
     return {
       ...pausedAndUnlistedMembersOf({
-        // Why again: a release must hide the member even when dropping it from the store failed.
-        members: members.filter(
-          (one) => !(one.dispatchId && this.deps.releasedDispatch?.(one.dispatchId))
-        ),
+        members: kept,
         live: liveNow,
         livePaneKeys,
         starting,
@@ -151,6 +154,7 @@ export class GamePausedMembers {
         gone
       }),
       queued: queuedMembersOf(members, setup.queued),
+      saved: kept.map((one) => one.ticket),
       error
     }
   }

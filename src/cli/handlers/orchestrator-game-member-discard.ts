@@ -13,7 +13,7 @@ type Client = Parameters<CommandHandler>[0]['client']
 
 type DiscardState = Pick<
   OrchestratorGameState,
-  'agents' | 'pausedMembers' | 'unlistedMembers' | 'pausedMembersError'
+  'agents' | 'pausedMembers' | 'unlistedMembers' | 'pausedMembersError' | 'savedMemberTickets'
 >
 
 export type GameDiscardPlan = {
@@ -21,6 +21,8 @@ export type GameDiscardPlan = {
   tickets: string[] | 'all'
   /** Named tickets a live member holds: its saved record is that member's, so it stays. */
   held: { ticket: string; name: string }[]
+  /** Named tickets with no saved record, so nothing frees them (ORCA-1542). */
+  unsaved: string[]
 }
 
 /**
@@ -35,26 +37,38 @@ export function gameDiscardPlanOf(state: DiscardState, named: readonly string[])
     })
   )
   if (named.length > 0) {
+    const free = named.filter((ticket) => !live.has(ticket))
+    // Why: an older host sends no saved tickets, so the runtime's answer is the only word on those.
+    const saved = state.savedMemberTickets
     return {
-      tickets: named.filter((ticket) => !live.has(ticket)),
+      tickets: saved ? free.filter((ticket) => saved.includes(ticket)) : free,
       held: named.flatMap((ticket) => {
         const name = live.get(ticket)
         return name ? [{ ticket, name }] : []
-      })
+      }),
+      unsaved: saved ? free.filter((ticket) => !saved.includes(ticket)) : []
     }
   }
   // Why `all` for an unreadable file: only it sets the file aside, kept, so nothing is lost.
   if (live.size === 0 || state.pausedMembersError) {
-    return { tickets: 'all', held: [] }
+    return { tickets: 'all', held: [], unsaved: [] }
   }
-  const saved = [...(state.pausedMembers ?? []), ...(state.unlistedMembers ?? [])]
-  return { tickets: [...new Set(saved.map((one) => one.ticket))], held: [] }
+  return { tickets: listedTicketsOf(state), held: [], unsaved: [] }
 }
+
+const listedTicketsOf = (state: DiscardState): string[] => [
+  ...new Set(
+    [...(state.pausedMembers ?? []), ...(state.unlistedMembers ?? [])].map((one) => one.ticket)
+  )
+]
 
 const heldText = (held: GameDiscardPlan['held']): string =>
   held.length > 0
     ? ` · kept, a live member holds it: ${held.map((one) => `${one.ticket} (${one.name})`).join(', ')}`
     : ''
+
+const unsavedText = (unsaved: readonly string[]): string =>
+  unsaved.length > 0 ? ` · nothing saved to free: ${unsaved.join(', ')}` : ''
 
 /** `resume-members --discard [--dry-run]`: frees saved members no live member holds. */
 export async function discardGameMembers(
@@ -65,16 +79,20 @@ export async function discardGameMembers(
   const state = response.result
   const plan = gameDiscardPlanOf(state, args.named)
   if (args.dryRun) {
-    const saved = [...(state.pausedMembers ?? []), ...(state.unlistedMembers ?? [])]
-    const wouldFree = plan.tickets === 'all' ? saved.map((one) => one.ticket) : plan.tickets
+    // Why the saved tickets for `all`: the runtime frees finished records too, which no list shows.
+    const wouldFree =
+      plan.tickets === 'all' ? (state.savedMemberTickets ?? listedTicketsOf(state)) : plan.tickets
     const setAside = plan.tickets === 'all' && state.pausedMembersError !== undefined
     printResult(
-      { ...response, result: { dryRun: true, wouldFree, held: plan.held, setAside } },
+      {
+        ...response,
+        result: { dryRun: true, wouldFree, held: plan.held, unsaved: plan.unsaved, setAside }
+      },
       args.json,
       (result) =>
         result.setAside
           ? 'Would set the unreadable members file aside, kept, and start a new record.'
-          : `Would free ${result.wouldFree.length}: ${result.wouldFree.join(', ') || 'none'}${heldText(result.held)}`
+          : `Would free ${result.wouldFree.length}: ${result.wouldFree.join(', ') || 'none'}${heldText(result.held)}${unsavedText(result.unsaved)}`
     )
     return
   }
@@ -88,18 +106,25 @@ export async function discardGameMembers(
             tickets: plan.tickets
           }
         )
+  const unsaved =
+    plan.tickets === 'all'
+      ? []
+      : [
+          ...plan.unsaved,
+          ...plan.tickets.filter((ticket) => !discarded.result.discarded.includes(ticket))
+        ]
   const stopped = await stopDiscardedTerminals(
     client,
     (state.pausedMembers ?? []).filter((one) => discarded.result.discarded.includes(one.ticket))
   )
   printResult(
-    { ...response, result: { ...discarded.result, held: plan.held, stopped } },
+    { ...response, result: { ...discarded.result, held: plan.held, unsaved, stopped } },
     args.json,
     (result) =>
       result.setAside
         ? `Set the unreadable members file aside at ${result.setAside}; new members are saved from now on.`
         : [
-            `Freed ${result.discarded.length}: ${result.discarded.join(', ') || 'none'}${heldText(result.held)}`,
+            `Freed ${result.discarded.length}: ${result.discarded.join(', ') || 'none'}${heldText(result.held)}${unsavedText(result.unsaved)}`,
             ...('withdrawn' in result && result.withdrawn?.length
               ? [`Withdrew the queued start of ${result.withdrawn.join(', ')}; it never starts.`]
               : []),

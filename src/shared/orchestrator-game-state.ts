@@ -25,9 +25,7 @@ import type { GameMemberSteward } from './orchestrator-game-member-steward'
 import type { SupportedUiLocale } from './ui-locale'
 import type { GameMemberLaunch } from './orchestrator-game-member-launch'
 import { gameToolInputOf } from './orchestrator-game-tool-input'
-import type { GameUnlistedMember } from './orchestrator-game-member-sessions'
-import type { GameQueuedMember } from './orchestrator-game-queued-members'
-import type { GameStatePausedMember } from './orchestrator-game-adopted-members'
+import type { GameSavedMembersState } from './orchestrator-game-saved-members-state'
 
 export type GameStatusGroup =
   | 'backlog'
@@ -189,7 +187,9 @@ export type GameLink = {
   tone?: GameLinkTone
 }
 
-export type OrchestratorGameState = GameLeadPeersState & {
+type GameStateBase = GameLeadPeersState & GameSavedMembersState
+
+export type OrchestratorGameState = GameStateBase & {
   config: OrchestratorGameConfig
   sources: Record<keyof OrchestratorGameConfig, OrchestratorGameSource>
   warnings: string[]
@@ -240,16 +240,8 @@ export type OrchestratorGameState = GameLeadPeersState & {
   inboxes?: GameInboxSummary[]
   /** Questions the lead asked the person (`game ask-owner`) still unanswered; only for the lead, absent from an older host. */
   openOwnerQuestions?: number
-  /** Members this project had live that are not now (terminal ended, Orca restarted or not reporting); only for the lead, absent from an older host. */
-  pausedMembers?: GameStatePausedMember[]
-  /** Members whose start waits for the setup in flight; only for the lead, absent from an older host. */
-  queuedMembers?: GameQueuedMember[]
   /** Agents the lead dropped from its fleet, which `orca game adopt` brings back; only for the lead, when any (ORCA-943). */
   droppedAgents?: GameAgent[]
-  /** Saved members whose worktree runs an agent this lead does not list; only for the lead, when any. */
-  unlistedMembers?: GameUnlistedMember[]
-  /** Why the saved members could not be read or saved; absent when they could. */
-  pausedMembersError?: string
   /** github.com's budget and Orca's share of it; absent when it cannot be read or from an older host. */
   githubBudget?: GameGitHubBudget
   /** The project's delivery numbers, refreshed at most once a minute; only for the lead, absent from an older host. */
