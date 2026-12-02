@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// `pnpm release:check` (ORCA-1339): see docs/reference/release-check.md.
+import { execFileSync } from 'node:child_process'
+import process from 'node:process'
+import { pathToFileURL } from 'node:url'
+import { parseArgs as parseNodeArgs } from 'node:util'
+import { readRange } from './release-check-range.mjs'
+import { buildReport, renderMarkdown, renderWhatToTest } from './release-check-report.mjs'
+
+const SECTIONS = ['all', 'what-to-test']
+const STRING = { type: 'string' }
+
+export function parseArgs(argv) {
+  const { values } = parseNodeArgs({
+    args: argv,
+    options: { from: STRING, to: STRING, repo: STRING, section: STRING, json: { type: 'boolean' } }
+  })
+  const { from, to = 'HEAD', repo, section = 'all', json = false } = values
+  if (!SECTIONS.includes(section)) {
+    throw new Error(`--section must be one of ${SECTIONS.join(', ')}, not "${String(section)}".`)
+  }
+  return { from, to, repo, section, json }
+}
+
+export function repoFromRemote(url) {
+  const match = /github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(url.trim())
+  return match ? `${match[1]}/${match[2]}` : null
+}
+
+const messageOf = (error) => (error instanceof Error ? error.message : String(error))
+
+// Why batches of aliases in one query: the gh budget is shared by the whole team.
+export function fetchPrs({ repo, numbers, run, batchSize = 40, warn = () => {} }) {
+  const [owner, name] = repo.split('/')
+  const unique = [...new Set(numbers)]
+  const prs = new Map()
+  for (let start = 0; start < unique.length; start += batchSize) {
+    const batch = unique.slice(start, start + batchSize)
+    const aliases = batch.map(
+      (n) => `p${n}: pullRequest(number: ${n}) { body files(first: 100) { nodes { path } } }`
+    )
+    const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${aliases.join(' ')} } }`
+    const args = ['-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `name=${name}`]
+    try {
+      const repository = JSON.parse(run(['api', 'graphql', ...args])).data?.repository ?? {}
+      for (const number of batch) {
+        const pr = repository[`p${number}`]
+        const files = (pr?.files?.nodes ?? []).map((one) => one.path)
+        if (pr) {
+          prs.set(number, { body: pr.body ?? null, files })
+        }
+      }
+    } catch (error) {
+      warn(`Could not read PRs ${batch.join(', ')}: ${messageOf(error)}`)
+    }
+  }
+  return prs
+}
+
+function gh(args) {
+  try {
+    return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 1 << 26, stdio: 'pipe' })
+  } catch (error) {
+    // Why: gh exits 1 when one alias names no PR, yet its stdout still holds the others' data.
+    if (typeof error?.stdout === 'string' && error.stdout.includes('"data"')) {
+      return error.stdout
+    }
+    throw error
+  }
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2))
+  const origin = () => execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' })
+  const repo = options.repo ?? repoFromRemote(origin())
+  if (!repo) {
+    throw new Error('Could not tell the GitHub repo from origin; pass --repo owner/name.')
+  }
+  const range = readRange(process.cwd(), options)
+  const numbers = range.entries.map((entry) => entry.pr).filter((number) => number !== null)
+  const warn = (line) => process.stderr.write(`${line}\n`)
+  const report = buildReport({ range, prs: fetchPrs({ repo, numbers, run: gh, warn }), repo })
+  if (options.json) {
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+  } else if (options.section === 'what-to-test') {
+    process.stdout.write(`${renderWhatToTest(report)}\n`)
+  } else {
+    process.stdout.write(renderMarkdown(report))
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    main()
+  } catch (error) {
+    process.stderr.write(`release-check: ${messageOf(error)}\n`)
+    process.exitCode = 1
+  }
+}

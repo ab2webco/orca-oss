@@ -1,0 +1,121 @@
+// The release check's report and its Markdown (ORCA-1339).
+import { parsePrBody } from './release-check-pr-body.mjs'
+
+const isTestPath = (path) =>
+  /(^|\/)(tests?|__tests__|e2e)\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path)
+// Why source roots only: a lockfile or package bump under mobile/ changes nothing a person sees.
+const USER_VISIBLE_ROOTS = ['src/renderer/', 'mobile/src/', 'mobile/app/']
+
+// Why: the lead publishes the page, and PR text is copied as written.
+export const redact = (text) =>
+  text
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g, '[email]')
+    .replace(/(?:\/(?:home|Users)\/|[A-Za-z]:\\Users\\)[^\s`'")]+/g, '[path]')
+    .replace(/\b[\w-]+\.(?:local|lan|internal)\b/g, '[host]')
+
+function prItem(entry, data) {
+  const parsed = parsePrBody(data?.body)
+  const touchesUi = (data?.files ?? []).some(
+    (path) => !isTestPath(path) && USER_VISIBLE_ROOTS.some((root) => path.startsWith(root))
+  )
+  const clean = (text) => (text === null ? null : redact(text))
+  return {
+    number: entry.pr,
+    title: redact(entry.title),
+    tickets: entry.tickets,
+    read: data !== undefined,
+    ...parsed,
+    whatToTest: clean(parsed.whatToTest),
+    verifiedLive: { ...parsed.verifiedLive, note: clean(parsed.verifiedLive.note) },
+    userVisible: touchesUi || parsed.captures.urls.length > 0
+  }
+}
+
+export function buildReport({ range, prs, repo }) {
+  const items = range.entries.map((entry) => prItem(entry, prs.get(entry.pr)))
+  const tickets = new Map()
+  for (const item of items) {
+    for (const id of item.tickets) {
+      if (!tickets.has(id)) {
+        tickets.set(id, { id, prs: [] })
+      }
+      tickets.get(id).prs.push(item)
+    }
+  }
+  const notVerifiedLive = items.filter((item) => item.verifiedLive.state !== 'yes')
+  const userVisible = items.filter((item) => item.userVisible)
+  const count = (list, test) => list.filter(test).length
+  return {
+    from: range.from,
+    to: range.to,
+    repo,
+    tickets: [...tickets.values()],
+    untracked: items.filter((item) => item.tickets.length === 0),
+    notVerifiedLive,
+    userVisible,
+    counts: {
+      tickets: tickets.size,
+      prs: items.length,
+      missingWhatToTest: count(items, (item) => item.whatToTest === null),
+      notVerifiedLive: notVerifiedLive.length,
+      userVisibleWithoutCaptures: count(userVisible, (item) => item.captures.urls.length === 0),
+      unread: count(items, (item) => !item.read)
+    }
+  }
+}
+
+export function renderMarkdown(report) {
+  const { counts, repo } = report
+  const pr = (item) =>
+    item.number === null
+      ? `${item.title} (direct commit)`
+      : `${item.title} ([#${item.number}](https://github.com/${repo}/pull/${item.number}))`
+  const head = (item) => `${item.tickets.join(', ') || 'no ticket'} ${pr(item)}`
+  const toTest = (item) =>
+    `${pr(item)}: ${item.read ? (item.whatToTest ?? '**no what-to-test line**') : '**PR body not read**'}`
+  const lines = [
+    `# Release check: ${report.from}..${report.to}`,
+    '',
+    `${counts.tickets} tickets in ${counts.prs} PRs. Missing a what-to-test line: ${counts.missingWhatToTest}. ` +
+      `Not verified live: ${counts.notVerifiedLive}. User-visible without captures: ${counts.userVisibleWithoutCaptures}. ` +
+      `PR bodies not read: ${counts.unread}.`,
+    '',
+    '## What to test',
+    '',
+    ...report.tickets.flatMap(({ id, prs }) =>
+      prs.length === 1
+        ? [`- **${id}** ${toTest(prs[0])}`]
+        : [`- **${id}**`, ...prs.map((item) => `  - ${toTest(item)}`)]
+    ),
+    ...report.untracked.map((item) => `- _no ticket_ ${toTest(item)}`),
+    '',
+    '## Merged without live verification',
+    '',
+    ...report.notVerifiedLive.map((item) => {
+      const { state, note } = item.verifiedLive
+      const why = !item.read
+        ? 'PR body not read'
+        : state === 'missing'
+          ? 'no live-verification line'
+          : (note ?? 'not verified live')
+      return `- ${head(item)}: ${why}`
+    }),
+    '',
+    '## User-visible changes and their captures',
+    '',
+    ...report.userVisible.map((item) => {
+      const links = item.captures.urls.map((url, index) => `[capture ${index + 1}](${url})`)
+      return `- ${head(item)}: ${links.join(', ') || '**no captures**'}`
+    })
+  ]
+  return `${lines.join('\n')}\n`
+}
+
+/** The release notes' list: only lines a person can follow, so no N/A and nothing missing. */
+export function renderWhatToTest(report) {
+  const items = new Set(report.tickets.flatMap((ticket) => ticket.prs))
+  return [...items]
+    .filter((item) => item.whatToTest !== null && !/^n\/?a\b/i.test(item.whatToTest))
+    .map((item) => `- ${item.whatToTest} (${item.tickets.join(', ')})`)
+    .join('\n')
+}

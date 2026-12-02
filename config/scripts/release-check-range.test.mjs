@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { lastFinalTag, parseSubject, rangeEntries } from './release-check-range.mjs'
+
+describe('parseSubject', () => {
+  it('takes the trailing ticket and PR of a squash subject', () => {
+    expect(parseSubject('fix(team-scene): the lead finishes its walk (ORCA-1360) (#1603)')).toEqual(
+      {
+        subject: 'fix(team-scene): the lead finishes its walk (ORCA-1360) (#1603)',
+        type: 'fix',
+        title: 'the lead finishes its walk',
+        tickets: ['ORCA-1360'],
+        pr: 1603
+      }
+    )
+  })
+
+  it('ignores a ticket named mid-sentence and reads a list of tickets', () => {
+    const one = parseSubject('fix(editor): patch until ORCA-1035 bumps tiptap (ORCA-1522) (#1567)')
+    expect(one.tickets).toEqual(['ORCA-1522'])
+    const many = parseSubject('feat: two parts (ORCA-1, ORCA-2) (#10)')
+    expect(many.tickets).toEqual(['ORCA-1', 'ORCA-2'])
+    expect(many.title).toBe('two parts')
+  })
+
+  it('keeps a subject with no ticket or no PR, with nulls', () => {
+    expect(parseSubject('chore(release): bump version to 1.4.160')).toMatchObject({
+      type: 'chore',
+      tickets: [],
+      pr: null
+    })
+    expect(parseSubject('ci: verify (#12)')).toMatchObject({ type: 'ci', tickets: [], pr: 12 })
+  })
+})
+
+describe('lastFinalTag', () => {
+  it('skips release candidates and the tag being released', () => {
+    const tags = ['v1.4.160-lab.125.rc', 'v1.4.160-lab.124', 'v1.4.160-lab.123']
+    expect(lastFinalTag(tags)).toBe('v1.4.160-lab.124')
+    expect(lastFinalTag(tags, 'v1.4.160-lab.124')).toBe('v1.4.160-lab.123')
+  })
+
+  it('is null when there is no final tag', () => {
+    expect(lastFinalTag(['v1.0.0-lab.1.rc'])).toBeNull()
+  })
+})
+
+describe('rangeEntries', () => {
+  it('drops the version bumps a release writes', () => {
+    const entries = rangeEntries([
+      'chore(release): bump version to 1.4.160-lab.124',
+      'fix(game): one (ORCA-1) (#2)'
+    ])
+    expect(entries.map((one) => one.pr)).toEqual([2])
+  })
+})

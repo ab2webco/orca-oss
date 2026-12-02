@@ -32,6 +32,7 @@
     "check:ai-attribution": "node config/scripts/check-ai-attribution.mjs",
     "check:pr-text-attribution": "node config/scripts/check-pr-text-attribution.mjs",
     "check:workflow-run-shell": "node config/scripts/check-workflow-run-shell-syntax.mjs",
+    "release:check": "node config/scripts/release-check.mjs",
     "check:max-lines-ratchet": "node config/scripts/check-max-lines-ratchet.mjs",
     "check:renderer-brand-drift-ratchet": "node config/scripts/check-renderer-brand-drift-ratchet.mjs",
     "check:core-vendor-dependencies": "node config/scripts/check-core-vendor-dependencies.mjs",
