@@ -7,6 +7,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
+import { isShellProcess } from '../../src/shared/shell-process-detection'
 
 // Why made-up accounts: captures must never show a real login (ORCA-717).
 const ACCOUNTS = {
@@ -273,19 +274,50 @@ test("the + menu offers the project's lead instead of a second team", async ({
 
   // Lead live: this pane leads the project, so Go to lead and Add member.
   const client = new RuntimeClient(userDataDir, 30_000, null, null)
-  const lead = (
-    await client.call<{ terminal: { handle: string } }>('terminal.resolvePane', {
-      paneKey: pane.paneKey
-    })
-  ).result.terminal.handle
+  const resolved = (
+    await client.call<{ terminal: { handle: string; ptyId: string | null } }>(
+      'terminal.resolvePane',
+      { paneKey: pane.paneKey }
+    )
+  ).result.terminal
+  const lead = resolved.handle
+  const panePtyId = await waitForActivePanePtyId(orcaPage)
+  const where = `lead ${lead} (pane ${pane.paneKey}): handle ptyId ${resolved.ptyId}, pane data-pty-id ${panePtyId}`
+  // ORCA-1259: a send to a handle bound to another PTY is accepted and lands where the pane never shows.
+  expect(resolved.ptyId, where).toBe(panePtyId)
+  type Sent = { send: { accepted: boolean; bytesWritten: number } }
   // Why Ctrl-C first: openMenu's Escape reaches the focused shell, and zsh's ESC prefix ate the next keys.
-  await client.call('terminal.send', { terminal: lead, interrupt: true })
+  const interrupt = await client.call<Sent>('terminal.send', { terminal: lead, interrupt: true })
   // Why a foreground process: a lead pane back at its shell is not a live lead.
-  await client.call('terminal.send', {
+  const command = await client.call<Sent>('terminal.send', {
     terminal: lead,
     text: 'node -e "setInterval(() => {}, 1e9)"',
     enter: true
   })
+  const sends = `sends ${JSON.stringify([interrupt.result.send, command.result.send])}`
+  expect(interrupt.result.send, `${where}; ${sends}`).toMatchObject({
+    accepted: true,
+    bytesWritten: 1
+  })
+  expect(command.result.send, `${where}; ${sends}`).toMatchObject({
+    accepted: true,
+    bytesWritten: 37
+  })
+  // Why before leadRegister: game.leads lists a lead only while its pane runs a non-shell process.
+  await expect
+    .poll(
+      async () => {
+        const name = (
+          await client.call<{ process: { foregroundProcess: string | null } }>(
+            'terminal.inspectProcess',
+            { terminal: lead }
+          )
+        ).result.process.foregroundProcess
+        return name === null ? 'unreadable' : isShellProcess(name) ? `shell ${name}` : 'running'
+      },
+      { message: `the lead pane never left its shell: ${where}; ${sends}`, timeout: 15_000 }
+    )
+    .toBe('running')
   await expect
     .poll(
       async () =>
