@@ -1,4 +1,10 @@
-import { QUOTA_NEAR, isSamePick, modelRankOf, type StewardPick } from './steward-rules'
+import {
+  QUOTA_NEAR,
+  effortRankOf,
+  isSamePick,
+  modelRankOf,
+  type StewardPick
+} from './steward-rules'
 
 // What a model switch costs a member's prompt cache (ORCA-1350). Pure, so specs pin the arithmetic.
 
@@ -170,7 +176,7 @@ export type CacheGate = {
 
 /**
  * Warm: effort moves, the model stays unless quota or the phase outlasting N* pays for the
- * rewrite. Cold, or a move up for capability or risk: the switch goes through.
+ * rewrite. Cold, a move up a model, or an effort raise for risk: the switch goes through.
  */
 export function withCache(input: {
   current: StewardPick
@@ -181,9 +187,24 @@ export function withCache(input: {
   outputTokensPerTurn: number
   login: CacheLogin
   returns: boolean
+  /** A risk moment (high-risk edit, the same test failing twice): its effort raise is never held. */
+  isRisk?: boolean
 }): CacheGate {
   const { current, next, cache } = input
   const isQuota = input.quota >= QUOTA_NEAR
+  // Why null when unread: a zero context would log the rewrite as free.
+  const costTo = (to: string): SwitchCost =>
+    cache.known
+      ? switchCostOf({
+          from: current.model,
+          to,
+          contextTokens: cache.contextTokens,
+          ttl: cache.ttl,
+          warm: cache.warm,
+          outputTokensPerTurn: input.outputTokensPerTurn,
+          returns: input.returns
+        })
+      : { extraUsd: null, breakEven: null }
   const hold = (cost: SwitchCost | null): CacheGate => ({
     pick: {
       model: current.model,
@@ -195,6 +216,14 @@ export function withCache(input: {
   })
   if (next.model === current.model) {
     const isFree = isSamePick(current, next) || isEffortCacheKept(next.model, input.login)
+    // Why (ORCA-1362): a risk raise goes through like a move up a model, and logs its rewrite.
+    if (
+      !isFree &&
+      input.isRisk === true &&
+      effortRankOf(next.effort) > effortRankOf(current.effort)
+    ) {
+      return { pick: next, held: null, why: 'upward', cost: costTo(next.model) }
+    }
     return isFree || !cache.warm || isQuota
       ? {
           pick: next,
@@ -204,18 +233,7 @@ export function withCache(input: {
         }
       : hold(null)
   }
-  // Why null when unread: a zero context would log the rewrite as free.
-  const cost: SwitchCost = cache.known
-    ? switchCostOf({
-        from: current.model,
-        to: next.model,
-        contextTokens: cache.contextTokens,
-        ttl: cache.ttl,
-        warm: cache.warm,
-        outputTokensPerTurn: input.outputTokensPerTurn,
-        returns: input.returns
-      })
-    : { extraUsd: null, breakEven: null }
+  const cost = costTo(next.model)
   if (modelRankOf(next.model) > modelRankOf(current.model)) {
     return { pick: next, held: null, why: 'upward', cost }
   }

@@ -63,7 +63,7 @@ export const stewardEffortOf = (value: unknown): StewardEffort | null =>
 export const isSamePick = (a: StewardPick, b: StewardPick): boolean =>
   a.model === b.model && a.effort === b.effort
 
-const effortRankOf = (effort: StewardEffort | null): number =>
+export const effortRankOf = (effort: StewardEffort | null): number =>
   effort === null ? -1 : STEWARD_EFFORTS.indexOf(effort)
 
 const higherOf = (a: StewardPick, b: StewardPick): StewardPick => ({

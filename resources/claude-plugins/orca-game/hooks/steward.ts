@@ -74,7 +74,8 @@ async function decide(
     remainingTurns: Math.max(0, STEWARD_PHASE_TURNS[phase] - spent),
     outputTokensPerTurn: outputPerTurnOf(runtime.cache),
     login: runtime.env.login,
-    returns: STEWARD_RETURNING_PHASES.has(phase)
+    returns: STEWARD_RETURNING_PHASES.has(phase),
+    isRisk: moment === 'high-risk' || moment === 'test-loop'
   })
   const to = gate.pick
   runtime.pick = to

@@ -313,4 +313,42 @@ describe('withCache (ORCA-1350)', () => {
       why: 'warm-hold'
     })
   })
+
+  it('on a provider, a warm cache holds an effort raise that no risk asked for (ORCA-1362)', () => {
+    const xhigh = { model: OPUS, effort: 'xhigh' } as const
+    expect(gate({ next: xhigh, login: 'provider' })).toMatchObject({
+      pick: OPUS_HIGH,
+      held: xhigh,
+      why: 'warm-hold'
+    })
+  })
+
+  it('a risk raise of effort goes through on a provider, with its rewrite cost (ORCA-1362)', () => {
+    const xhigh = { model: OPUS, effort: 'xhigh' } as const
+    expect(gate({ next: xhigh, login: 'provider', isRisk: true })).toEqual({
+      pick: xhigh,
+      held: null,
+      why: 'upward',
+      cost: { extraUsd: expect.closeTo(0.48, 5), breakEven: null }
+    })
+  })
+
+  it('a risk raise of effort goes through on a model whose effort change misses (ORCA-1362)', () => {
+    const old = { model: 'claude-opus-4-8', effort: 'high' } as const
+    const raised = { ...old, effort: 'xhigh' } as const
+    expect(gate({ current: old, next: raised, isRisk: true })).toEqual({
+      pick: raised,
+      held: null,
+      why: 'upward',
+      cost: { extraUsd: null, breakEven: null }
+    })
+  })
+
+  it('a risk moment that lowers effort is still held on a warm cache (ORCA-1362)', () => {
+    const low = { model: OPUS, effort: 'low' } as const
+    expect(gate({ next: low, login: 'provider', isRisk: true })).toMatchObject({
+      pick: OPUS_HIGH,
+      why: 'warm-hold'
+    })
+  })
 })
