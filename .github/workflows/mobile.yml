@@ -48,7 +48,9 @@ jobs:
           run_install: false
 
       - name: Install dependencies as the release jobs do
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
+        with:
+          working-directory: mobile
 
   verify:
     # Why: PR Checks' `verify` is the context main requires; a second check with
@@ -88,11 +90,14 @@ jobs:
       # rebuild) which is irrelevant to a type-only check and would only add
       # time and failure surface on this ubuntu mobile runner.
       - name: Install root dependencies
-        working-directory: .
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        uses: ./.github/actions/pnpm-install
+        with:
+          args: --frozen-lockfile --ignore-scripts
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
+        with:
+          working-directory: mobile
 
       - name: Typecheck
         run: pnpm typecheck

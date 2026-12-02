@@ -57,7 +57,9 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --package-import-method=copy
+        uses: ./.github/actions/pnpm-install
+        with:
+          args: --frozen-lockfile --package-import-method=copy
 
       # Why: cache the built installer by production build inputs, excluding
       # tests/reliability metadata so harness-only edits skip electron-builder.

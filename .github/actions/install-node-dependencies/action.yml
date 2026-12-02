@@ -60,13 +60,13 @@ runs:
         fi
 
     - name: Install dependencies
+      uses: ./.github/actions/pnpm-install
+      with:
+        args: --no-frozen-lockfile --prefer-frozen-lockfile=false --ignore-scripts
+
+    - name: Check the lockfile is unchanged
       shell: bash
-      run: |
-        pnpm install \
-          --no-frozen-lockfile \
-          --prefer-frozen-lockfile=false \
-          --ignore-scripts
-        git diff --exit-code package.json pnpm-lock.yaml
+      run: git diff --exit-code package.json pnpm-lock.yaml
 
     - name: Prepare native runtime
       if: inputs.native-runtime != 'none'

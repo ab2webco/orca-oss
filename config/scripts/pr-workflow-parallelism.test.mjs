@@ -198,10 +198,15 @@ describe('PR workflow parallelism', () => {
     const dependencyInstall = dependencyAction.runs.steps.find(
       (step) => step.name === 'Install dependencies'
     )
-    expect(dependencyInstall.run).toContain('--no-frozen-lockfile')
-    expect(dependencyInstall.run).toContain('--ignore-scripts')
-    expect(dependencyInstall.run).not.toContain('--os=')
-    expect(dependencyInstall.run).not.toContain('--cpu=')
+    expect(dependencyInstall.uses).toBe('./.github/actions/pnpm-install')
+    expect(dependencyInstall.with.args).toContain('--no-frozen-lockfile')
+    expect(dependencyInstall.with.args).toContain('--ignore-scripts')
+    expect(dependencyInstall.with.args).not.toContain('--os=')
+    expect(dependencyInstall.with.args).not.toContain('--cpu=')
+    expect(
+      dependencyAction.runs.steps.find((step) => step.name === 'Check the lockfile is unchanged')
+        .run
+    ).toBe('git diff --exit-code package.json pnpm-lock.yaml')
     expect(packageJson.pnpm.supportedArchitectures.os).toEqual(
       expect.arrayContaining(['current', 'win32'])
     )

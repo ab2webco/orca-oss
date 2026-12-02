@@ -1,0 +1,30 @@
+name: pnpm install with a timeout
+description: Runs pnpm install with a per-attempt timeout and one retry, so a stalled registry download fails fast instead of using up the job's timeout.
+
+inputs:
+  args:
+    description: Arguments after `pnpm install`.
+    required: false
+    default: --frozen-lockfile
+  working-directory:
+    description: Directory to install in, relative to the workspace.
+    required: false
+    default: .
+  timeout-minutes:
+    description: Minutes per attempt. Empty means 5 on Linux and 8 on macOS and Windows.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    # Why: pnpm 10.24 never times out a tarball body that stalls after its headers;
+    # fetch-timeout only bounds the wait for a response, so the step must (ORCA-1548).
+    - name: pnpm install (timeout and one retry)
+      uses: nick-fields/retry@v4
+      with:
+        timeout_minutes: ${{ inputs.timeout-minutes || (runner.os == 'Linux' && '5' || '8') }}
+        max_attempts: 2
+        retry_wait_seconds: 10
+        shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
+        command: pnpm --dir "${{ inputs.working-directory }}" install ${{ inputs.args }}

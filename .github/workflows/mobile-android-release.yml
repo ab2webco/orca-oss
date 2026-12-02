@@ -54,7 +54,9 @@ jobs:
           run_install: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
+        with:
+          working-directory: mobile
 
       - name: Setup Ruby and fastlane
         uses: ruby/setup-ruby@v1

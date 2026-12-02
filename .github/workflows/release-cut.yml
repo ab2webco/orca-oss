@@ -862,7 +862,7 @@ jobs:
         uses: ./.github/actions/use-external-node-gyp
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       - name: Build Electron app for terminal rendering golden
         run: npx electron-vite build --mode e2e
@@ -935,7 +935,7 @@ jobs:
         uses: ./.github/actions/use-external-node-gyp
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       - name: Build Electron app for terminal rendering evidence
         run: npx electron-vite build --mode e2e

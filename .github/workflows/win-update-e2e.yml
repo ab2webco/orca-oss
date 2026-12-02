@@ -92,7 +92,9 @@ jobs:
       # Why: the harness only needs its runtime deps (the Playwright Electron
       # driver); it drives already-built installer artifacts, so no app build.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --package-import-method=copy
+        uses: ./.github/actions/pnpm-install
+        with:
+          args: --frozen-lockfile --package-import-method=copy
 
       # Why: fail fast with a readable message if a tag has no matching Windows
       # installer, rather than deep inside the harness.
