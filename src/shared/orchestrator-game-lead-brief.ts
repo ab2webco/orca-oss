@@ -75,6 +75,8 @@ export function gameLeadBriefOf(
     `  ${run('orchestration check --ack <deliveryId> --wait --watch --types worker_done,escalation,question,decision_gate --timeout-ms 900000 --json')}.`,
     '  Until you ack it, every check replays the same messages and newer reports wait behind them.',
     '  A watch event cuts long text: when a result lists `readInFull`, run each of those commands before you act on its message.',
+    '  A result listing `unansweredQuestions` names questions you acked without a reply: each member still waits',
+    '  in ask until you run its `replyWith`. A `terminal send` to a member in an ask only queues the text.',
     '  Mail from another lead or the person wakes it whatever its type; never add `status` to --types,',
     "  which would wake you for every member's status ping.",
     `- Answer a member question or decision gate you can with ${run('orchestration reply --id <msg_id> --body <answer>')};`,

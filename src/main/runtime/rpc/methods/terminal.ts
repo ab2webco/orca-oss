@@ -79,6 +79,7 @@ import type { TerminalSnapshotUnavailableReason } from '../../../../shared/termi
 import type { RemoteTerminalSourceRangeReplacementReservation } from '../../remote-terminal-source-range-consumer'
 import { withTerminalCloseAttribution } from '../terminal-close-attribution'
 import { remoteMemberTerminalError } from '../remote-member-terminal'
+import { findBlockedAsk } from '../../orchestration/blocked-ask-panes'
 
 const REQUESTED_SNAPSHOT_BYTE_BUDGET = 2 * 1024 * 1024
 const TERMINAL_OUTPUT_FLUSH_MS = 5
@@ -1561,8 +1562,19 @@ export const TERMINAL_METHODS: RpcAnyMethod[] = [
       ) {
         runtime.notifyNativeChatLaunchDraftResolved(params.terminal, params.resolvedLaunchDraft)
       }
+      // Why (ORCA-1541): an agent blocked in `orchestration ask` leaves typed text queued until the ask returns.
+      const blockedAskQuestionId =
+        result.accepted === true && params.interrupt !== true
+          ? findBlockedAsk(runtime, params.terminal, () =>
+              runtime.getTerminalPaneKey(params.terminal)
+            )
+          : undefined
       // Why: deliberate mobile input takes the floor (drives `* → mobile{clientId}`); clientless sends fall back to the current mobile driver.
-      return { send: result }
+      return {
+        send: blockedAskQuestionId
+          ? { ...result, blockedInAsk: { questionId: blockedAskQuestionId } }
+          : result
+      }
     }
   }),
   defineMethod({

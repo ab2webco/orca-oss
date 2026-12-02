@@ -35,7 +35,17 @@ export type LegacyCompatibilityResult = {
   resumeCommand?: string
 }
 
+/** A question the ack marked read while its member still waits in `ask` for the reply (ORCA-1541). */
+export type UnansweredQuestion = {
+  id: string
+  askerHandle: string
+  dispatchId: string
+  replyWith?: string
+}
+
 export type OrchestrationCheckOutput = {
+  /** Questions acked without a reply; first with readInFull so a cut watch event keeps them. */
+  unansweredQuestions?: UnansweredQuestion[]
   /** Commands that print each message whose body or payload a watch line would cut; first so a cut event keeps them. */
   readInFull?: string[]
   messages: OrchestrationMessageSummary[]
@@ -68,6 +78,15 @@ function formatRetiredNotice(retired: RetiredRunMailNotice | undefined): string 
           .join(', ')}.`
       : ''
   return `${retired.count} inherited ${noun} retired to history (check --all).${unverified}\n`
+}
+
+function formatUnansweredNotice(questions: UnansweredQuestion[] | undefined): string {
+  return (questions ?? [])
+    .map(
+      (question) =>
+        `Acked without a reply: ${question.askerHandle} is still blocked in ask on question ${question.id}. Answer it: ${question.replyWith}\n`
+    )
+    .join('')
 }
 
 export function formatMessageReadOnlyTag(
@@ -112,7 +131,7 @@ export function formatOrchestrationCheckText(
   const deliveryNotice = formatCurrentDeliveryNotice(prepared.legacyCompatibility?.currentDelivery)
   const readInFull = (prepared.readInFull ?? []).map((command) => `Read in full: ${command}\n`)
   return wrapLongLines(
-    `${readInFull.join('')}${formatRetiredNotice(prepared.retired)}${formatCheckBody(prepared, legacyHeader, deliveryNotice, compatibilityActive)}`
+    `${formatUnansweredNotice(prepared.unansweredQuestions)}${readInFull.join('')}${formatRetiredNotice(prepared.retired)}${formatCheckBody(prepared, legacyHeader, deliveryNotice, compatibilityActive)}`
   )
 }
 
@@ -207,7 +226,16 @@ export function prepareOrchestrationCheckOutput<T extends OrchestrationCheckOutp
     result.legacyCompatibility && !result.legacyCompatibility.readOnly
   )
   const readInFull = readInFullCommands(result.messages, checkedTerminal, cli)
-  const sized = readInFull.length > 0 ? { readInFull, ...result } : result
+  const unansweredQuestions = result.unansweredQuestions?.map((question) => ({
+    ...question,
+    replyWith: `${bashWordOfCli(cli)} orchestration reply --id ${bashWord(question.id)} --body <answer>`
+  }))
+  const front = {
+    ...(unansweredQuestions ? { unansweredQuestions } : {}),
+    ...(readInFull.length > 0 ? { readInFull } : {})
+  }
+  // Why front twice: the first spread sets key order, the last keeps the CLI-built values over the result's.
+  const sized = Object.keys(front).length > 0 ? { ...front, ...result, ...front } : result
   if (
     !formattedRequested ||
     !result.messages.some((message) => isLegacyReadOnlyMessage(message, compatibilityActive))
