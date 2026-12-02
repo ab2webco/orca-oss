@@ -65,6 +65,7 @@ import {
 import { ORCHESTRATION_RUN_PAGE_LIMIT } from '../../../shared/orchestration-run-pagination'
 import {
   ORCHESTRATION_CONTRACT_VERSION,
+  ORCHESTRATION_FEDERATION_FAILED_MEMBER_MAIL_PROTOCOL_VERSION,
   ORCHESTRATION_FEDERATION_LIFECYCLE_SETTLEMENT_PROTOCOL_VERSION,
   ORCHESTRATION_FEDERATION_MEMBER_REOPEN_PROTOCOL_VERSION
 } from '../../../shared/protocol-version'
@@ -5833,11 +5834,7 @@ export class OrchestrationDb {
     if (active) {
       return active
     }
-    const latest = this.findLatestRemoteAttachmentForPane(paneKey)
-    return (latest?.state === 'succeeded' || latest?.state === 'failed') &&
-      latest.stage !== 'released'
-      ? latest
-      : undefined
+    return this.findLatestReportedRemoteAttachmentForPane(paneKey)
   }
 
   /** The pane's newest attachment in any state. */
@@ -5855,11 +5852,22 @@ export class OrchestrationDb {
   findLatestSettledRemoteAttachmentForPane(
     paneKey: string
   ): RemoteDispatchAttachmentRow | undefined {
-    const latest = this.findLatestRemoteAttachmentForPane(paneKey)
-    return latest?.state === 'succeeded' && latest.stage !== 'released' ? latest : undefined
+    const latest = this.findLatestReportedRemoteAttachmentForPane(paneKey)
+    return latest?.state === 'succeeded' ? latest : undefined
   }
 
-  /** Whether the caller holds the capability its attachment had when it settled successfully. */
+  /** The pane's newest attachment once its member reported, succeeded or failed, and is still here. */
+  findLatestReportedRemoteAttachmentForPane(
+    paneKey: string
+  ): RemoteDispatchAttachmentRow | undefined {
+    const latest = this.findLatestRemoteAttachmentForPane(paneKey)
+    return (latest?.state === 'succeeded' || latest?.state === 'failed') &&
+      latest.stage !== 'released'
+      ? latest
+      : undefined
+  }
+
+  /** Whether the caller holds the capability its attachment had when its member reported. */
   verifySettledRemoteAttachmentAuthority(params: {
     dispatchId: string
     capability: string | undefined
@@ -6540,12 +6548,11 @@ export class OrchestrationDb {
       .prepare(
         `UPDATE remote_dispatch_attachments
          SET state = ?, stage = ?, capability_hash = NULL,
-             settled_capability_hash = CASE WHEN ? = 'succeeded'
-               THEN capability_hash ELSE NULL END,
+             settled_capability_hash = capability_hash,
              updated_at = datetime('now')
          WHERE dispatch_id = ? AND state = 'ready'`
       )
-      .run(state, stage, state, dispatchId)
+      .run(state, stage, dispatchId)
   }
 
   isDispatchProcessCurrent(params: {
@@ -8367,6 +8374,27 @@ export class OrchestrationDb {
   /** Settled federated members whose host may reopen them with a question (ORCA-856). */
   listReopenableFederatedDispatchIds(): string[] {
     return this.reopenableFederatedDispatchIds('', [])
+  }
+
+  /** Failed remote members still on their host, whose reports the home pulls (ORCA-1345). */
+  listFailedMemberMailFederatedDispatchIds(): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT fd.dispatch_id FROM federated_dispatches fd
+         INNER JOIN dispatch_contexts dc ON dc.id = fd.dispatch_id
+         INNER JOIN worker_dispatches wd ON wd.dispatch_id = fd.dispatch_id
+         WHERE fd.protocol_version >= ? AND dc.status = 'failed'
+           AND wd.state = 'failed' AND wd.stage != 'released'
+           AND NOT EXISTS (
+             SELECT 1 FROM dispatch_contexts newer
+             WHERE newer.task_id = dc.task_id AND newer.rowid > dc.rowid
+           )
+         ORDER BY fd.rowid`
+      )
+      .all(ORCHESTRATION_FEDERATION_FAILED_MEMBER_MAIL_PROTOCOL_VERSION) as {
+      dispatch_id: string
+    }[]
+    return rows.map((row) => row.dispatch_id)
   }
 
   /** Whether the lead may reopen this settled remote member with a follow-up (ORCA-838). */

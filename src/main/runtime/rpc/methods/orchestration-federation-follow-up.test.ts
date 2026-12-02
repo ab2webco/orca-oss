@@ -158,10 +158,10 @@ describe('lead follow-up on a settled remote member', () => {
     )
   }
 
-  it('negotiates protocol 5 only with a host that advertises follow-ups', async () => {
+  it('negotiates protocol 5 or later only with a host that advertises follow-ups', async () => {
     const { dispatchId } = await settledMember()
-    expect(homeDb.getFederatedDispatch(dispatchId)?.protocol_version).toBe(5)
-    expect(workerDb.getRemoteDispatchAttachment(dispatchId)?.protocol_version).toBe(5)
+    expect(homeDb.getFederatedDispatch(dispatchId)?.protocol_version).toBe(6)
+    expect(workerDb.getRemoteDispatchAttachment(dispatchId)?.protocol_version).toBe(6)
   })
 
   it('reopens both sides and queues the follow-up for the member pane', async () => {

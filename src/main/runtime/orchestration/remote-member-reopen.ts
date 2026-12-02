@@ -1,6 +1,7 @@
 import { ORCHESTRATION_FEDERATION_MEMBER_REOPEN_PROTOCOL_VERSION } from '../../../shared/protocol-version'
 import type { OrchestrationDb } from './db'
 import { OrchestrationError } from './orchestration-error'
+import { failedDispatchQuestion } from './settled-remote-member-mail'
 import type { RemoteDispatchAttachmentRow } from './types'
 
 // Why (ORCA-856): a remote member asking after its worker_done reopens that attachment so the
@@ -9,7 +10,10 @@ export function reopenSettledRemoteAttachmentForAsk(
   db: OrchestrationDb,
   caller: { paneKey: string; capability: string | undefined; processIncarnation: string | null }
 ): RemoteDispatchAttachmentRow | undefined {
-  const settled = db.findLatestSettledRemoteAttachmentForPane(caller.paneKey)
+  const settled = db.findLatestReportedRemoteAttachmentForPane(caller.paneKey)
+  if (settled?.state === 'failed') {
+    throw failedDispatchQuestion(settled.dispatch_id)
+  }
   if (
     !settled ||
     !db.verifySettledRemoteAttachmentAuthority({
