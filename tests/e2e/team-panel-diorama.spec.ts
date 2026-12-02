@@ -16,6 +16,16 @@ const team: SeededMember[] = [
 
 test.use({ orcaAppExtraEnv: { ORCA_E2E_SHOW_INACTIVE: '1' } })
 
+/** The alpha of a computed CSS color: `rgba(…, a)`, `color(… / a)`, `oklab(… / a)`, or 1. */
+function backgroundAlpha(color: string): number {
+  const slash = color.match(/\/\s*([\d.]+)(%?)\s*\)$/)
+  if (slash) {
+    return Number(slash[1]) / (slash[2] ? 100 : 1)
+  }
+  const rgba = color.match(/^rgba\((?:[^,]+,){3}\s*([\d.]+)\)$/)
+  return rgba ? Number(rgba[1]) : 1
+}
+
 /** Whether the diorama got WebGL: 'on' once it drew its islands, 'off' once it fell back to 2D. */
 async function dioramaWebgl(panel: Locator): Promise<'on' | 'off'> {
   const state = async () => {
@@ -147,6 +157,16 @@ test('Figures draws the team as the diorama, an island per machine, at every wid
         const overflow = await panel.evaluate((n) => n.scrollWidth - n.clientWidth)
         expect(overflow, `panel overflows at ${width} ${theme}`).toBeLessThanOrEqual(0)
         await panel.screenshot({ path: testInfo.outputPath(`diorama-${width}-${theme}.png`) })
+        if (webgl === 'on') {
+          // ORCA-1365: in dark the camera buttons were ~5% white, so the scene showed through.
+          for (const name of ['Follow the lead', 'Show all']) {
+            const alpha = await panel
+              .getByRole('button', { name })
+              .evaluate((b) => getComputedStyle(b).backgroundColor)
+              .then(backgroundAlpha)
+            expect(alpha, `${name} fill at ${width} ${theme}`).toBeGreaterThanOrEqual(0.95)
+          }
+        }
       }
     }
   } finally {

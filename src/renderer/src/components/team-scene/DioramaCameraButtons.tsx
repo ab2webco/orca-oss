@@ -45,7 +45,8 @@ export function DioramaCameraButtons({
           variant="outline"
           size="xs"
           aria-pressed={mode === one}
-          className="aria-pressed:bg-accent"
+          // Why: outline's dark fill (input/30) is ~5% white, so the WebGL scene showed through the label.
+          className="aria-pressed:bg-accent dark:bg-background dark:hover:bg-accent dark:aria-pressed:bg-accent"
           onClick={() => setMode(one)}
         >
           {label}
