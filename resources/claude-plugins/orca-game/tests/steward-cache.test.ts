@@ -31,6 +31,8 @@ type World = {
   settingModel?: string
   /** The member's own command line, as `ps` prints it. */
   commandLine?: string
+  /** Extra env, such as a provider login. */
+  env?: Record<string, string>
   /** What each step's response reports; null for none. */
   usage?: (requested: string) => Usage | null
   memory: Record<string, unknown>
@@ -62,7 +64,7 @@ const answer = (stdout: unknown) => ({
 
 const start = async ($: Engine, on: On, world: World, seen: Seen[]) => {
   const clock = mock.clock(on)
-  mock.env(on, { ORCA_GAME_CLI: '/opt/orca/bin/orca', ORCA_GAME_ROLE: 'member' })
+  mock.env(on, { ORCA_GAME_CLI: '/opt/orca/bin/orca', ORCA_GAME_ROLE: 'member', ...world.env })
   on('session.start', ($s, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: '/w' }))
   on('session.root', () => ({ value: '/w' }))
@@ -90,7 +92,11 @@ const start = async ($: Engine, on: On, world: World, seen: Seen[]) => {
         }
       }) as never
   )
-  on('tool.call', () => ({ result: {}, text: '' }) as never)
+  on('tool.call', (_$, e) =>
+    (Reflect.get(e, 'command') as string | undefined)?.includes('fail')
+      ? ({ isError: true, result: 'Exit code 1', text: 'Exit code 1' } as never)
+      : ({ result: {}, text: '' } as never)
+  )
   on(
     'model.complete',
     () => ({ value: { isAnswered: false, reason: 'aborted', usage: {} } }) as never
@@ -272,6 +278,61 @@ describe('the steward and the prompt cache (ORCA-1350)', () => {
     const raise = decisionsOf(world).at(-1)
     expect(raise).toMatchObject({ moment: 'high-risk', cache: { why: 'upward', breakEven: null } })
     expect(Math.round(Number(raise?.cache?.extraUsd) * 100)).toBe(79)
+  })
+
+  test('on Bedrock, a high-risk edit raises the effort on a warm cache (ORCA-1362)', async ($, on) => {
+    const seen: Seen[] = []
+    const world: World = {
+      memory: {},
+      usage: usageOf(100_000, undefined, '5m'),
+      env: { CLAUDE_CODE_USE_BEDROCK: '1' }
+    }
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    await clock.settle()
+    await $.tool.call({
+      tool: 'Edit',
+      file_path: '/w/src/a.ts',
+      old_string: 'a',
+      new_string: 'b'
+    } as never)
+    await clock.settle()
+    await $.tool.call({
+      tool: 'Edit',
+      file_path: '/w/auth/login.ts',
+      old_string: 'a',
+      new_string: 'b'
+    } as never)
+    await clock.settle()
+    await step($, 1)
+    expect(picks(seen).at(-1)).toBe('claude-opus-5-5/xhigh')
+    const raise = decisionsOf(world).at(-1)
+    expect(raise).toMatchObject({ moment: 'high-risk', cache: { why: 'upward', breakEven: null } })
+    expect(Math.round(Number(raise?.cache?.extraUsd) * 100)).toBe(48)
+  })
+
+  test('on Bedrock, the same test failing twice raises the effort on a warm cache (ORCA-1362)', async ($, on) => {
+    const seen: Seen[] = []
+    const fix = { phase: 'test-fix', model: 'claude-opus-5-5', effort: 'xhigh', why: 'loop' }
+    const world: World = {
+      memory: {},
+      usage: usageOf(100_000, undefined, '5m'),
+      env: { CLAUDE_CODE_USE_BEDROCK: '1' },
+      plan: [PLAN[0], fix, PLAN[1]]
+    }
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    await clock.settle()
+    for (let i = 0; i < 2; i += 1) {
+      await $.tool.call({ tool: 'Bash', command: 'pnpm vitest run fail.test.ts' } as never)
+    }
+    await clock.settle()
+    await step($, 1)
+    expect(picks(seen).at(-1)).toBe('claude-opus-5-5/xhigh')
+    expect(decisionsOf(world).at(-1)).toMatchObject({
+      moment: 'test-loop',
+      cache: { why: 'upward' }
+    })
   })
 
   // Why a Sonnet session with Opus steps: 2.1.330 resolves opusplan to Sonnet even in plan mode (live).
