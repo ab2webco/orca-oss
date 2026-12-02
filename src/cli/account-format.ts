@@ -4,6 +4,11 @@ import type {
 } from '../shared/managed-account-types'
 import type { ClaudeTerminalAccountSwitchFailureReason } from '../shared/claude-terminal-account-switch'
 import { formatVaultSettingsInheritance } from './account-settings-inheritance-format'
+import {
+  formatWslAccountNotices,
+  wslDistrosWithoutClaudeAccount,
+  type ListedRepo
+} from './account-list-wsl-notice'
 import type { ClaudeAccountAuthVerdict } from '../shared/claude-account-auth-verdict'
 import type { RateLimitWindow } from '../shared/rate-limit-types'
 import {
@@ -25,13 +30,21 @@ export type AccountListReport = {
   /** Which account the pane runs on. `active` is the GLOBAL selection and never
    *  answers that question — reading it there is the ORCA-175 defect. */
   terminal: ClaudeTerminalAccountReport
+  /** WSL distros holding local repos that no managed Claude account can launch in. */
+  wslDistrosWithoutClaudeAccount: string[]
 }
 
 export function buildAccountListReport(
   snapshot: RuntimeAccountsSnapshot,
-  terminal: ClaudeTerminalAccountReport
+  terminal: ClaudeTerminalAccountReport,
+  repos: readonly ListedRepo[] = []
 ): AccountListReport {
-  return { accounts: accountListEntriesOf(snapshot), terminal }
+  const accounts = accountListEntriesOf(snapshot)
+  return {
+    accounts,
+    terminal,
+    wslDistrosWithoutClaudeAccount: wslDistrosWithoutClaudeAccount(accounts, repos)
+  }
 }
 
 function formatWindow(label: string, window: RateLimitWindow | null | undefined): string | null {
@@ -128,6 +141,12 @@ function formatAuthVerdict(verdict: ClaudeAccountAuthVerdict | null): string {
 }
 
 export function formatAccountList(report: AccountListReport): string {
+  const notices = formatWslAccountNotices(report.wslDistrosWithoutClaudeAccount)
+  const list = formatAccountRows(report)
+  return notices ? `${list}\n\n${notices}` : list
+}
+
+function formatAccountRows(report: AccountListReport): string {
   const terminal = formatTerminalAccount(report.terminal)
   if (report.accounts.length === 0) {
     return `${terminal}\n\nNo managed accounts.`

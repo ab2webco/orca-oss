@@ -21,7 +21,8 @@ function report(auth: AccountListReport['accounts'][number]['auth']): AccountLis
         quota: null,
         auth
       }
-    ]
+    ],
+    wslDistrosWithoutClaudeAccount: []
   }
 }
 
