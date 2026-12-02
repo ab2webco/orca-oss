@@ -123,3 +123,19 @@ describe('the steward line and the 3D camera buttons (ORCA-1509)', () => {
     expect(bubble()!.style.visibility).toBe('visible')
   })
 })
+
+describe('the 3D camera buttons over the scene in the dark theme (ORCA-1365)', () => {
+  // Outline's dark fill was input/30, about 5% white, so figures showed through Follow the lead.
+  it('draw on the opaque background surface, not the translucent outline fill', () => {
+    sceneWidth = 880
+    render(null)
+    const buttons = [...row().querySelectorAll('button')]
+    expect(buttons.map((b) => b.textContent)).toEqual(['Follow the lead', 'Show all'])
+    for (const button of buttons) {
+      const classes = button.className.split(/\s+/)
+      expect(classes).toContain('dark:bg-background')
+      expect(classes).not.toContain('dark:bg-input/30')
+      expect(classes).not.toContain('dark:hover:bg-input/50')
+    }
+  })
+})
