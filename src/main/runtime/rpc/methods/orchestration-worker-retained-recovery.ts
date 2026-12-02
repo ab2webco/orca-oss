@@ -1,5 +1,10 @@
 import type { WorkerTerminalRetainedReason } from '../../orchestration/worker-terminal-ownership'
 
+/** A remote member the lead detached: its host keeps it for the person, so nothing is left to close (ORCA-1364). */
+export function detachedRemoteRecoveryOf(hostName: string): string {
+  return `The lead detached this member, so its pane and worktree now belong to the person on ${hostName}; Orca no longer closes them.`
+}
+
 /** What a `retained` release answer means and what clears it, since `retained` alone reads as success (ORCA-864). */
 export function retainedRecoveryOf(
   reason: WorkerTerminalRetainedReason,

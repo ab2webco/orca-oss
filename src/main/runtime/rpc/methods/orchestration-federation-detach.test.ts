@@ -141,6 +141,22 @@ describe('detaching a live remote member through its host', () => {
     expect(workerRuntime.removeManagedWorktree).not.toHaveBeenCalled()
   })
 
+  // Why: the release said someone typed in it and pointed to `game stop` for a member the person now owns (ORCA-1364).
+  it('says the lead detached it when a later release keeps it, and never points to game stop', async () => {
+    const dispatchId = await startLiveRemoteMember()
+    await call('orchestration.workerDetach', dispatchId, 'detach_request')
+
+    const released = (await call('orchestration.workerRelease', dispatchId, 'release_request')) as {
+      result: { recovery?: string }
+    }
+
+    expect(released).toMatchObject({ result: { state: 'retained', reason: 'user_takeover' } })
+    expect(released.result.recovery).toBe(
+      'windows: The lead detached this member, so its pane and worktree now belong to the person on windows; Orca no longer closes them.'
+    )
+    expect(released.result.recovery).not.toContain('game stop')
+  })
+
   it('refuses on an older host, naming it and its version, and changes nothing on either side', async () => {
     workerCapabilities = workerCapabilities.filter(
       (capability) => capability !== ORCHESTRATION_FEDERATION_DETACH_RUNTIME_CAPABILITY

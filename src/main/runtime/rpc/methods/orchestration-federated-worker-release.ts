@@ -10,7 +10,10 @@ import {
   isHostDispatchNotFound
 } from './orchestration-federated-worker-gone'
 import type { WorkerReleaseReceipt } from './orchestration-worker-release-completion'
-import { retainedRecoveryOf } from './orchestration-worker-retained-recovery'
+import {
+  detachedRemoteRecoveryOf,
+  retainedRecoveryOf
+} from './orchestration-worker-retained-recovery'
 import { resolvePinnedFederatedServer } from './orchestration-worker-observation'
 
 type FederatedWorkerReleaseReceipt = WorkerReleaseReceipt & {
@@ -253,13 +256,21 @@ async function releaseOneFederatedWorker(
     ...(remote.worktreeError ? { worktreeError: remote.worktreeError } : {})
   }
   if (remote.state === 'retained') {
+    // Why the home's stage: hosts answer `user_takeover` for a detach, and no new wire value is needed.
+    const detached = remote.reason === 'user_takeover' && worker?.stage === 'detached'
     return {
       ...base,
       state: 'retained',
       reason: remote.reason,
       remote: detail,
       ...(remote.reason
-        ? { recovery: `${server.name}: ${retainedRecoveryOf(remote.reason, dispatchId, null)}` }
+        ? {
+            recovery: `${server.name}: ${
+              detached
+                ? detachedRemoteRecoveryOf(server.name)
+                : retainedRecoveryOf(remote.reason, dispatchId, null)
+            }`
+          }
         : {})
     }
   }
