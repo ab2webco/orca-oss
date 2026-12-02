@@ -12,7 +12,7 @@ import {
 import { dioramaWaterGrid } from '../../../../shared/team-scene/team-diorama-nav'
 import { dioramaRoadNet } from '../../../../shared/team-scene/team-diorama-roads'
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
-import { DIORAMA_BOAT_SEAT, dioramaBoat } from './team-diorama-boats'
+import { DIORAMA_BOAT_DECK, DIORAMA_BOAT_SEAT, dioramaBoat } from './team-diorama-boats'
 import { dioramaFigure, type DioramaFigure } from './team-diorama-figures'
 import type { DioramaKit } from './team-diorama-kit'
 import { dioramaMage } from './team-diorama-mage'
@@ -41,7 +41,12 @@ export function dioramaLeadActor(
     /** Where each member stands on its plot, so the lead talks to it there. */
     stands?: ReadonlyMap<string, DioramaPoint>
   }
-): { figure: DioramaFigure; tick: (t: number) => void } {
+): {
+  figure: DioramaFigure
+  tick: (t: number) => void
+  /** The height of what it rests on: the ground, or the boat's deck while it rows. */
+  ground: () => number
+} {
   const { layout, input } = args
   const lead = dioramaFigure(k, FIGURES_LEAD_LOOK, { lead: true, lite: args.lite })
   world.add(lead.g)
@@ -61,6 +66,7 @@ export function dioramaLeadActor(
   }))
   const mage = args.pace === 'direct' ? dioramaMage(k, world, round, args.lite) : null
   let yaw = 0
+  let ground = 0
   let lastT: number | null = null
   const tick = (t: number) => {
     mage?.(t)
@@ -72,6 +78,7 @@ export function dioramaLeadActor(
     lead.g.position.x = at.at[0]
     lead.g.position.z = at.at[1]
     lead.baseY = at.pose === 'sit' ? DIORAMA_BOAT_SEAT : 0
+    ground = at.pose === 'sit' ? DIORAMA_BOAT_DECK : 0
     lead.g.scale.setScalar(leadScale * at.blink)
     // Why eased: a snapped turn reads as a jump; it turns toward its heading over a few frames.
     if (at.heading && Math.hypot(at.heading[0], at.heading[1]) > 1e-6) {
@@ -83,5 +90,5 @@ export function dioramaLeadActor(
     lastT = t
     poseDioramaFigure(lead, at.pose === 'talk' ? 'talk' : at.pose, t)
   }
-  return { figure: lead, tick }
+  return { figure: lead, tick, ground: () => ground }
 }

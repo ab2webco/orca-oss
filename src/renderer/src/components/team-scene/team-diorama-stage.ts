@@ -113,11 +113,12 @@ export function dioramaStage(
   if (advisor) {
     ticks.push(advisor.tick)
   }
-  const figures = new Map<string, THREE.Object3D>([
-    ['lead', lead.figure.g],
-    ...(advisor ? [['advisor', advisor.figure.g] as const] : []),
-    ...[...cast.figures].map(([key, f]) => [key, f.g] as const)
+  const bodies = new Map<string, DioramaFigure>([
+    ['lead', lead.figure],
+    ...(advisor ? [['advisor', advisor.figure] as const] : []),
+    ...cast.figures
   ])
+  const figures = new Map([...bodies].map(([key, f]) => [key, f.g] as const))
   const steward = args.steward ? dioramaSteward(kit, world, args.steward, cast.figures, lite) : null
   ticks.push(...(steward ? [steward.tick] : []))
   const mark = scene3dHoverMark(world, args.status.working)
@@ -165,7 +166,8 @@ export function dioramaStage(
       // Why each frame: the lit figure may be walking.
       // Why not a hidden one: a member still arriving is not drawn, so its ring would float on ground.
       const f = lit ? figures.get(lit) : undefined
-      mark.place(f?.visible ? f : null, figures.values())
+      const ground = lit === 'lead' ? lead.ground() : lit ? bodies.get(lit)?.baseY : undefined
+      mark.place(f?.visible ? f : null, figures.values(), ground)
       renderer.render(scene, fit.camera)
     },
     pick: (at, size) => scene3dPick(fit.camera, figures, at, size),
