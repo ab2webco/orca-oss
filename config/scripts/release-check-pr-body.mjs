@@ -1,7 +1,16 @@
 // Reads the parts of a merged PR's body the release check reports (ORCA-1339): its
 // `What to test` line, whether it was verified live, and the captures under Visual Proof.
 
-const stripComments = (text) => text.replace(/<!--[\s\S]*?-->/g, '')
+// Why the loop and the unclosed tail: one pass over `<!<!---->--` leaves a comment behind.
+function stripComments(text) {
+  let previous
+  let current = text
+  do {
+    previous = current
+    current = current.replace(/<!--[\s\S]*?-->/g, '')
+  } while (current !== previous)
+  return current.replace(/<!--[\s\S]*$/, '')
+}
 
 /** Section text by lowercased `## ` heading, comments removed. */
 function sectionsOf(body) {

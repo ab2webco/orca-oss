@@ -33,6 +33,15 @@ describe('parsePrBody what to test', () => {
     expect(parsePrBody(null).whatToTest).toBeNull()
   })
 
+  it('strips nested and unclosed comments', () => {
+    expect(parsePrBody(body({ 'What to test': '<!<!-- a -->-- b -->Real line' })).whatToTest).toBe(
+      'Real line'
+    )
+    expect(parsePrBody(body({ 'What to test': 'Real line\n<!-- never closed' })).whatToTest).toBe(
+      'Real line'
+    )
+  })
+
   it('keeps an N/A with its reason as written', () => {
     const parsed = parsePrBody(
       body({ 'What to test': 'N/A: CI-only change.\nVerified live: no - CI only' })
