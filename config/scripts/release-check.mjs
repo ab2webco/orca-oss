@@ -17,7 +17,7 @@ export function parseArgs(argv) {
   })
   const { from, to = 'HEAD', repo, section = 'all', json = false } = values
   if (!SECTIONS.includes(section)) {
-    throw new Error(`--section must be one of ${SECTIONS.join(', ')}, not "${section}".`)
+    throw new Error(`--section must be one of ${SECTIONS.join(', ')}, not "${String(section)}".`)
   }
   return { from, to, repo, section, json }
 }
