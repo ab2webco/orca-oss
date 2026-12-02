@@ -5823,6 +5823,23 @@ export class OrchestrationDb {
     return rows.find((row) => row.pane_key && isEquivalentPaneKey(row.pane_key, paneKey))
   }
 
+  /**
+   * The remote Dispatch whose mail this pane reads: its active one, else the one it just settled.
+   * Why (ORCA-1434): lead mail imported while the member was busy is still unread after its
+   * worker_done, and an active-only lookup left it where neither push-on-idle nor check looks.
+   */
+  findRemoteMailboxAttachmentForPane(paneKey: string): RemoteDispatchAttachmentRow | undefined {
+    const active = this.findActiveRemoteAttachmentForPane(paneKey)
+    if (active) {
+      return active
+    }
+    const latest = this.findLatestRemoteAttachmentForPane(paneKey)
+    return (latest?.state === 'succeeded' || latest?.state === 'failed') &&
+      latest.stage !== 'released'
+      ? latest
+      : undefined
+  }
+
   /** The pane's newest attachment in any state. */
   findLatestRemoteAttachmentForPane(paneKey: string): RemoteDispatchAttachmentRow | undefined {
     const rows = this.db
