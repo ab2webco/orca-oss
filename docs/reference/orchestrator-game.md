@@ -938,6 +938,8 @@ The lead's verbs, run from the lead's terminal
 - A host's cap counts every member Orca launched there, whatever project's lead launched it: a
   lead's state lists the others as `otherProjectMembers`, `orca game fleet` shows each host's split
   (`5/5 running (this project 2, cineco 3)`), and a launch at the cap names the projects holding it.
+  Another project's member counts only while its own pane has a live terminal: a shell left open in
+  its worktree does not hold a slot.
   `orca game launch` also refuses on a busy host (load at its cores; on the lead's own machine at
   three quarters of them, to keep room for its leads) or one low on memory, with the reading, unless
   `--past-busy "<why>"` is given. A host older than this lists no other project's members.

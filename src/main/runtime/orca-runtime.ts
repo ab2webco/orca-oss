@@ -21003,12 +21003,31 @@ export class OrcaRuntimeService {
       }
     }
 
+    // Why: same fresh-liveness gate as liveTerminalCount, but per pane, so a shell beside a gone agent does not make it live (ORCA-1538).
+    const livePanes = { paneKeys: new Set<string>(), ptyIds: new Set<string>() }
+    const isFreshLive = (ptyId: string) => freshPtyLiveness === null || freshPtyLiveness.has(ptyId)
+    for (const leaf of this.leaves.values()) {
+      if (leaf.ptyId && leaf.connected && isFreshLive(leaf.ptyId)) {
+        livePanes.paneKeys.add(this.makeRuntimePaneKey(leaf))
+        livePanes.ptyIds.add(leaf.ptyId)
+      }
+    }
+    for (const pty of this.ptysById.values()) {
+      if (pty.connected && isFreshLive(pty.ptyId)) {
+        livePanes.ptyIds.add(pty.ptyId)
+        if (pty.paneKey) {
+          livePanes.paneKeys.add(pty.paneKey)
+        }
+      }
+    }
+
     this.attachAgentRowsToSummaries(
       summaries,
       runtimeWorktreeSummaryPathIndex,
       missingRuntimeWorktreeIds,
       mirroredWorktreeIdByTabId,
-      connectedPtyEvidence
+      connectedPtyEvidence,
+      livePanes
     )
 
     const sorted = [...summaries.values()].sort(compareWorktreePs)
@@ -21032,7 +21051,8 @@ export class OrcaRuntimeService {
       tabIds: ReadonlySet<string>
       paneKeys: ReadonlySet<string>
       ptyIds: ReadonlySet<string>
-    }
+    },
+    livePanes: { paneKeys: ReadonlySet<string>; ptyIds: ReadonlySet<string> }
   ): void {
     // Why: most agents report via hooks (agent-hooks/server), not OSC, so the
     // hook snapshot is the primary source — same one the desktop sidebar reads.
@@ -21173,7 +21193,11 @@ export class OrcaRuntimeService {
         ...(orchestration?.lastActivityAt ? { lastActivityAt: orchestration.lastActivityAt } : {}),
         ...(orchestration?.orphaned ? { orphaned: true } : {}),
         ...(orchestration ? { dispatched: true as const } : {}),
-        ...(homeDispatchId ? { homeDispatchId } : {})
+        ...(homeDispatchId ? { homeDispatchId } : {}),
+        ...(livePanes.paneKeys.has(src.paneKey) ||
+        (src.ptyId !== undefined && livePanes.ptyIds.has(src.ptyId))
+          ? {}
+          : { noLiveTerminal: true as const })
       }
       // Why: SSH/runtime projections can spell an equivalent path differently;
       // bucket by the canonical summary id so mobile keeps the agent activity.

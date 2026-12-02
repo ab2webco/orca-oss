@@ -1,5 +1,5 @@
 ---
-sourceHash: 6b990b01683e4a61
+sourceHash: 2939e80130d1f1ee
 ---
 
 # El juego orquestador de Agent Teams
@@ -983,7 +983,8 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
 - El tope de un host cuenta cada miembro que Orca lanzó ahí, sea del líder del proyecto que sea: el
   estado de un líder lista los demás como `otherProjectMembers`, `orca game fleet` muestra el reparto
   de cada host (`5/5 running (this project 2, cineco 3)`) y un lanzamiento en el tope nombra los
-  proyectos que lo ocupan. `orca game launch` también se niega en un host ocupado (carga igual a sus
+  proyectos que lo ocupan. El miembro de otro proyecto cuenta solo mientras su propio panel tiene una
+  terminal viva: una shell abierta en su worktree no ocupa un cupo. `orca game launch` también se niega en un host ocupado (carga igual a sus
   núcleos; en la máquina del propio líder, a tres cuartos de ellos, para dejar margen a sus líderes)
   o con poca memoria, con la lectura, salvo que se pase `--past-busy "<por qué>"`. Un host más
   antiguo no lista los miembros de otros proyectos.
