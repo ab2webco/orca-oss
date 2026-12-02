@@ -1,10 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createAgentPromptSubmitProbe } from './agent-prompt-submit-probe'
+import {
+  AGENT_SUBMIT_DIALOG_CLOSE_SETTLE_MS,
+  createAgentPromptSubmitProbe
+} from './agent-prompt-submit-probe'
 import { TerminalUnsubmittedInputTracker } from './terminal-unsubmitted-input-tracker'
 
 const PTY = 'pty-member'
 
-function harness(options: { currentPtyId?: string | null; writeOk?: boolean } = {}) {
+function harness(
+  options: {
+    currentPtyId?: string | null
+    writeOk?: boolean
+    promptHeldByDialog?: () => boolean
+    sleep?: (ms: number) => Promise<void>
+  } = {}
+) {
   const tracker = new TerminalUnsubmittedInputTracker()
   tracker.beginObserving(PTY)
   const writes: string[] = []
@@ -24,7 +34,9 @@ function harness(options: { currentPtyId?: string | null; writeOk?: boolean } = 
     recordSubmit: () => {
       now += 1
       tracker.recordWrite(PTY, { hasText: false, submitted: true, atMs: now })
-    }
+    },
+    ...(options.promptHeldByDialog ? { promptHeldByDialog: options.promptHeldByDialog } : {}),
+    sleep: options.sleep ?? (async () => undefined)
   })
   return { tracker, writes, probe, waitForComposer }
 }
@@ -101,5 +113,41 @@ describe('createAgentPromptSubmitProbe', () => {
   it('reports a press the PTY refused as not pressed', async () => {
     const { probe } = harness({ writeOk: false })
     await expect(probe.pressEnter()).resolves.toBe(false)
+  })
+
+  // Why: Claude 2.1.334's 'Autocompact now defaults to 400k tokens' dialog held the brief
+  // ('Waiting in the prompt: [Pasted text #1 +134 lines]'); only Esc, then Enter, sent it (ORCA-1504).
+  it('closes a dialog holding the prompt with Esc, waits, then presses Enter', async () => {
+    const order: string[] = []
+    const { writes, probe } = harness({
+      promptHeldByDialog: () => true,
+      sleep: async (ms) => {
+        order.push(`sleep ${ms}`)
+      }
+    })
+
+    await expect(probe.pressEnter()).resolves.toBe(true)
+
+    expect(writes).toEqual(['\x1b', '\r'])
+    expect(order).toEqual([`sleep ${AGENT_SUBMIT_DIALOG_CLOSE_SETTLE_MS}`])
+  })
+
+  it('does not press Enter after Esc when the turn started as the dialog closed', async () => {
+    const { tracker, writes, probe } = harness({
+      promptHeldByDialog: () => true,
+      sleep: async () => {
+        tracker.observe(PTY, '\r\n✻ Working… (esc to interrupt)')
+      }
+    })
+
+    await expect(probe.pressEnter()).resolves.toBe(false)
+    expect(writes).toEqual(['\x1b'])
+  })
+
+  it('sends no Esc when no dialog holds the prompt', async () => {
+    const { writes, probe } = harness({ promptHeldByDialog: () => false })
+
+    await expect(probe.pressEnter()).resolves.toBe(true)
+    expect(writes).toEqual(['\r'])
   })
 })

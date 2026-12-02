@@ -560,6 +560,7 @@ import {
   createAgentPromptSubmitProbe,
   type AgentPromptSubmitProbe
 } from './agent-prompt-submit-probe'
+import { isClaudePromptHeldByDialog } from './claude-prompt-held-dialog'
 import { TerminalUnsubmittedInputTracker } from './terminal-unsubmitted-input-tracker'
 import { TerminalPersonDraftTracker } from './terminal-person-draft-tracker'
 import { detectInstalledAgentsWithShellPathHydration, detectRemoteAgents } from '../ipc/preflight'
@@ -19451,7 +19452,17 @@ export class OrcaRuntimeService {
           hasText: false,
           submitted: true,
           atMs: Date.now()
-        })
+        }),
+      promptHeldByDialog: () => {
+        const pty = this.ptysById.get(ptyId)
+        return (
+          agent === 'claude' &&
+          pty !== undefined &&
+          isClaudePromptHeldByDialog(
+            buildTerminalWaitText(pty.tailBuffer, pty.tailPartialLine, pty.preview)
+          )
+        )
+      }
     })
     return { send, turnAcceptance: observer.arm(), submit }
   }
