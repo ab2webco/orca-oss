@@ -5,7 +5,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { OrchestrationDb } from '../../orchestration/db'
 
 export type WorkerEffect = {
-  kind: 'worktree' | 'terminal' | 'setup' | 'dispatch_input'
+  kind: 'worktree' | 'terminal' | 'setup' | 'dispatch_input' | 'agent_config'
   action?: string
   role?: string
   id?: string

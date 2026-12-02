@@ -1,4 +1,4 @@
-import { posix, win32 } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 
 /** A settings.json hook whose script file is gone, so Claude fails it on every matching event. */
 export type DeadHookScript = {
@@ -29,24 +29,39 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isAbsoluteScript(token: string): boolean {
-  const isAbsolute = posix.isAbsolute(token) || win32.isAbsolute(token)
-  return isAbsolute && SCRIPT_EXTENSIONS.has(win32.extname(token).toLowerCase())
+/** The folder a session runs in; with it, `$CLAUDE_PROJECT_DIR` and relative scripts resolve. */
+export type HookScriptContext = { projectDir: string }
+
+const PROJECT_DIR_VARIABLE = /\$\{CLAUDE_PROJECT_DIR(?::-[^}]*)?\}|\$CLAUDE_PROJECT_DIR\b/g
+
+// Why a whole shell word: `"$CLAUDE_PROJECT_DIR"/x.sh` split at the quote reads as the absolute `/x.sh`.
+function shellWordsOf(command: string): string[] {
+  return [...command.matchAll(/(?:"[^"]*"|'[^']*'|[^\s"']+)+/g)].map((match) =>
+    match[0].replace(/["']/g, '')
+  )
 }
 
-// Why only literal absolute paths: `$HOME/...` and `${CLAUDE_PLUGIN_ROOT}/...` resolve at run
-// time, so a missing file at that spelling proves nothing.
-function scriptPathsOf(hook: Record<string, unknown>): string[] {
-  const tokens: string[] = []
-  if (typeof hook.command === 'string') {
-    for (const match of hook.command.matchAll(/"([^"]+)"|'([^']+)'|(\S+)/g)) {
-      tokens.push(match[1] ?? match[2] ?? match[3] ?? '')
-    }
+// Why only literal absolute paths without a context: `$HOME/...` and `${CLAUDE_PLUGIN_ROOT}/...`
+// resolve at run time, so a missing file at that spelling proves nothing.
+function scriptPathOf(token: string, context: HookScriptContext | undefined): string | null {
+  const resolved = context ? token.replace(PROJECT_DIR_VARIABLE, () => context.projectDir) : token
+  if (resolved.includes('$') || !SCRIPT_EXTENSIONS.has(win32.extname(resolved).toLowerCase())) {
+    return null
   }
+  if (posix.isAbsolute(resolved) || win32.isAbsolute(resolved)) {
+    return resolved
+  }
+  // Why: Claude runs a hook in the session's folder, so a relative script resolves there.
+  return context && /[\\/]/.test(resolved) ? join(context.projectDir, resolved) : null
+}
+
+function scriptPathsOf(hook: Record<string, unknown>, context?: HookScriptContext): string[] {
+  const tokens: string[] = typeof hook.command === 'string' ? shellWordsOf(hook.command) : []
   if (Array.isArray(hook.args)) {
     tokens.push(...hook.args.filter((arg): arg is string => typeof arg === 'string'))
   }
-  return [...new Set(tokens.filter(isAbsoluteScript))]
+  const paths = tokens.map((token) => scriptPathOf(token, context))
+  return [...new Set(paths.filter((path): path is string => path !== null))]
 }
 
 /** `<...>/plugins/<id>/...`, Claude's `plugins/cache/<marketplace>/<plugin>/...`, or `skills/<name>/...`. */
@@ -66,7 +81,8 @@ export function pluginNameFromScriptPath(scriptPath: string): string | null {
 export function findDeadHookScripts(
   settingsPath: string,
   settings: unknown,
-  exists: (path: string) => boolean
+  exists: (path: string) => boolean,
+  context?: HookScriptContext
 ): DeadHookScript[] {
   if (!isRecord(settings) || !isRecord(settings.hooks)) {
     return []
@@ -79,7 +95,7 @@ export function findDeadHookScripts(
     for (const definition of definitions) {
       const hooks = isRecord(definition) && Array.isArray(definition.hooks) ? definition.hooks : []
       for (const hook of hooks.filter(isRecord)) {
-        for (const scriptPath of scriptPathsOf(hook)) {
+        for (const scriptPath of scriptPathsOf(hook, context)) {
           if (exists(scriptPath)) {
             continue
           }

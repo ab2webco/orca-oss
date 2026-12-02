@@ -27,6 +27,7 @@ import { holdSlotForSetup } from './orchestration-worker-setup-queue'
 import { prepareFederationAttachmentWorkerStart } from './orchestration-worker-start-validation'
 import { RUN_HOME_COORDINATOR_HANDLE } from '../../orchestration/settled-remote-member-mail'
 import { retryRemoteSubmitInBackground } from '../../orchestration/dispatch-turn-acceptance'
+import { reportMemberDeadHooks } from './orchestration-member-dead-hooks'
 
 export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
   defineMethod({
@@ -232,6 +233,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
               : `Agent did not become ready (${wait.status}).`
           )
         }
+        await reportMemberDeadHooks({ runtime, params, agent, terminalHandle, effects })
         const paneKey = runtime.getTerminalPaneKey(terminalHandle)
         const processIncarnation = runtime.getTerminalProcessIncarnation(terminalHandle)
         if (!paneKey || !processIncarnation) {

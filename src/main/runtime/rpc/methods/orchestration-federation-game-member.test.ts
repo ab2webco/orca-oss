@@ -1,4 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import { liveInjectedClaudePtyAccounts } from '../../../claude-accounts/live-pty-account-state'
 import type { RuntimeRpcResponse } from '../../../../shared/runtime-rpc-envelope'
 import {
   ORCHESTRATION_FEDERATION_GAME_MEMBER_RUNTIME_CAPABILITY,
@@ -210,6 +214,60 @@ describe('federated game members across versions', () => {
     expect(workerRuntime.createManagedWorktree).toHaveBeenCalledWith(
       expect.objectContaining({ orchestrationGameMember: true })
     )
+  })
+
+  // ORCA-1543: the host's own Claude settings named a deleted script, failing every member Bash call.
+  it('reports once, back at the home, a hook script missing from the settings the member loads', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'orca-1543-'))
+    const project = join(root, 'orca-1543')
+    const vault = join(root, 'vault')
+    mkdirSync(join(project, '.claude', 'hooks'), { recursive: true })
+    mkdirSync(vault)
+    writeFileSync(join(project, '.claude', 'hooks', 'guard.py'), '')
+    const hook = (command: string) =>
+      JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ command }] }] } })
+    writeFileSync(
+      join(vault, 'settings.json'),
+      hook('$CLAUDE_PROJECT_DIR/.claude/hooks/pre-release-upstream-check.sh')
+    )
+    writeFileSync(
+      join(project, '.claude', 'settings.json'),
+      hook('$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py')
+    )
+    vi.spyOn(workerRuntime, 'snapshotClaudeTerminalSwitchTarget').mockResolvedValue({
+      ok: true,
+      ptyId: 'pty_member_1543',
+      cwd: project,
+      isWsl: false,
+      remoteConnectionId: null
+    } as never)
+    vi.spyOn(workerRuntime, 'getClaudeManagedAuthPath').mockImplementation((id) =>
+      id === 'account_host' ? vault : null
+    )
+    liveInjectedClaudePtyAccounts.set('pty_member_1543', 'account_host')
+    try {
+      const task = createHomeTask()
+
+      const response = await homeDispatcher.dispatch(
+        startRequest(task.id, { game: true, agent: 'claude' })
+      )
+
+      expect(response).toMatchObject({ ok: true, result: { state: 'ready' } })
+      const effects = (response as { result: { effects: { action?: string }[] } }).result.effects
+      expect(effects.filter((one) => one.action === 'hook_script_missing')).toEqual([
+        {
+          kind: 'agent_config',
+          action: 'hook_script_missing',
+          id: expect.any(String),
+          warning: expect.stringContaining(
+            `${project}/.claude/hooks/pre-release-upstream-check.sh is missing`
+          )
+        }
+      ])
+    } finally {
+      liveInjectedClaudePtyAccounts.delete('pty_member_1543')
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it.each([
