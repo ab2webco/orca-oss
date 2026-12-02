@@ -60,10 +60,10 @@ function remoteReviewer(db: OrchestrationDb) {
   return { run, task, dispatchId: started.dispatch.id }
 }
 
-// Why: Orca answers a relayed member's worker_done with a handle-mismatch rejection (ORCA-1504);
-// the verdict must not depend on that message, since home settles the task as it imports it.
-describe("a remote reviewer's verdict through a rejected worker_done (ORCA-1516)", () => {
-  it('reaches the review record although the relayed message is rejected', async () => {
+// Why: home settles a relayed member's report as it imports it; a later read of that message once
+// rewrote it as a handle-mismatch rejection (ORCA-1540), and the verdict must not hang on it (ORCA-1516).
+describe("a remote reviewer's verdict through a relayed worker_done (ORCA-1516)", () => {
+  it('reaches the review record and the relayed report reads as completed', async () => {
     const db = new OrchestrationDb(':memory:')
     const { run, task, dispatchId } = remoteReviewer(db)
     const envelope = { ...SUCCESS_ENVELOPE, review: REVIEW }
@@ -89,7 +89,7 @@ describe("a remote reviewer's verdict through a rejected worker_done (ORCA-1516)
       }
     })
 
-    const rejected = reconcileLifecycleMessage(db, db.getMessageById('msg_review_done')!)
+    const reconciled = reconcileLifecycleMessage(db, db.getMessageById('msg_review_done')!)
     const records = await new GameReviewRecords(tempDir).reportTasks(
       db.listTasks({ runId: run.id, status: 'completed' }),
       (taskId) => db.getDispatchContext(taskId)?.id ?? null
@@ -97,8 +97,8 @@ describe("a remote reviewer's verdict through a rejected worker_done (ORCA-1516)
     const message = db.getMessageById('msg_review_done')
     db.close()
 
-    expect(rejected).toMatchObject({ action: 'rejected', code: 'sender_not_assignee' })
-    expect(message?.subject).toBe('Rejected worker_done: Review done')
+    expect(reconciled).toMatchObject({ action: 'completed', taskId: task.id, dispatchId })
+    expect(message?.subject).toBe('Review done')
     expect(records).toMatchObject([{ url: REVIEW.url, dispatchId, verdict: 'findings' }])
     expect(gameReviewGateOf(records, { url: REVIEW.url, headSha: REVIEW.headSha })).toBe('findings')
   })

@@ -10,7 +10,8 @@ import {
 import { enforceEnvelopeContract } from './worker-done-envelope-contract'
 import {
   hasLifecycleAuthority,
-  buildLifecycleAuthorityRejectionReason
+  buildLifecycleAuthorityRejectionReason,
+  isFederatedRelayImport
 } from './lifecycle-authority'
 import { reviveInferenceFailedDispatch } from './dispatch-inference-revival'
 
@@ -112,6 +113,9 @@ function reconcileHeartbeatMessage(
   const dispatchId = payload.dispatchId
   if (typeof dispatchId !== 'string' || dispatchId.length === 0) {
     onLog(`Heartbeat from ${msg.from_handle} missing dispatchId; ignored`)
+    return { action: 'ignored' }
+  }
+  if (isFederatedRelayImport(db, dispatchId, msg)) {
     return { action: 'ignored' }
   }
 
@@ -240,6 +244,12 @@ function reconcileWorkerDoneMessage(
       `worker_done dispatch ${dispatchId} belongs to ${dispatch.task_id}, not ${taskId}.`,
       onLog
     )
+  }
+  if (isFederatedRelayImport(db, dispatchId, msg)) {
+    const settled = outcome === 'succeeded' ? 'completed' : 'failed'
+    return dispatch.status === settled
+      ? { action: settled, taskId, dispatchId }
+      : { action: 'ignored' }
   }
   if (!hasLifecycleAuthority(dispatch, msg)) {
     const reason = buildLifecycleAuthorityRejectionReason(dispatchId, dispatch, msg)

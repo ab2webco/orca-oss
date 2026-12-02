@@ -1,3 +1,4 @@
+import type { OrchestrationDb } from './db'
 import type { MessageRow } from './types'
 import { parsePaneKey } from '../../../shared/stable-pane-id'
 
@@ -24,6 +25,21 @@ export function hasLifecycleAuthority(
   // Why: rows created before pane identity existed can only use the exact
   // handle recorded at dispatch; payload knowledge alone is not authority.
   return dispatch.assignee_handle === msg.from_handle
+}
+
+// Why (ORCA-1540): importFederatedRelayItem already settled or refused a paired-host member's
+// report, and its home Dispatch has no local pane, so a later read must not judge it again.
+// Never settles anything itself, so a claimed `dispatch:` handle gains no authority from it.
+export function isFederatedRelayImport(
+  db: Pick<OrchestrationDb, 'getFederatedDispatch'>,
+  dispatchId: string,
+  msg: MessageRow
+): boolean {
+  return (
+    msg.from_handle === `dispatch:${dispatchId}` &&
+    !msg.sender_pane_key &&
+    db.getFederatedDispatch(dispatchId) !== undefined
+  )
 }
 
 export function buildLifecycleAuthorityRejectionReason(
