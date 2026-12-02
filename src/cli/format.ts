@@ -62,6 +62,18 @@ export {
 
 type CliErrorContext = {
   commandPath?: readonly string[]
+  /** The command went to a paired host: this machine's Orca says nothing about that host's. */
+  remote?: boolean
+}
+
+// Why (ORCA-1338): over a pairing the local app's state is beside the point; the host was not reached.
+const REMOTE_UNREACHABLE_LINE =
+  "The paired Orca Lab host did not answer: it may be busy, restarting or unreachable. Retry, or check it with 'orca status --json' and --environment."
+
+function notRunningLine(context: CliErrorContext): string {
+  return context.remote === true
+    ? REMOTE_UNREACHABLE_LINE
+    : "Orca Lab is not running. Run 'orca open' first."
 }
 
 export function printResult<TResult>(
@@ -95,7 +107,7 @@ export function formatCliError(error: unknown, context: CliErrorContext = {}): s
     if (hasOrchestrationRequestId(error.data)) {
       return message
     }
-    return `${message}\nOrca Lab is not running. Run 'orca open' first.`
+    return `${message}\n${notRunningLine(context)}`
   }
   // Why: error-specific recovery must win over the generic computer fallback.
   if (error instanceof RuntimeClientError) {
@@ -110,7 +122,7 @@ export function formatCliError(error: unknown, context: CliErrorContext = {}): s
     error instanceof RuntimeRpcFailureError &&
     error.response.error.code === 'runtime_unavailable'
   ) {
-    return `${message}\nOrca Lab is not running. Run 'orca open' first.`
+    return `${message}\n${notRunningLine(context)}`
   }
   if (error instanceof RuntimeRpcFailureError) {
     return formatMessageWithNextSteps(message, nextStepsFromData(error.response.error.data))

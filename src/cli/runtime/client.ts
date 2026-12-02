@@ -5,14 +5,16 @@ import {
   isOrchestrationMutation,
   orchestrationMigrationData
 } from '../../shared/orchestration-rpc-contract'
-import { parsePairingCode, type PairingOffer } from '../../shared/pairing'
+import type { PairingOffer } from '../../shared/pairing'
 import { launchOrcaApp } from './launch'
 import { getDefaultUserDataPath, readMetadata } from './metadata'
 import { getCliStatus, resolveDesktopWindowStatus } from './status'
 import { sendRequest } from './transport'
 import { answersStatusCheck, withMainHangRecord } from './main-hang-record-hint'
+import { classifyLocalRuntimeFailure, retryWhileRuntimeBusy } from './runtime-busy'
 import { RuntimeClientError, RuntimeRpcFailureError, type RuntimeRpcSuccess } from './types'
-import { markEnvironmentUsed, resolveEnvironmentPairingOffer } from './environments'
+import { markEnvironmentUsed } from './environments'
+import { resolveRemotePairing } from './remote-pairing-selection'
 import {
   ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,
   ORCHESTRATION_CONTRACT_VERSION
@@ -35,6 +37,12 @@ const LONG_POLL_CLIENT_GRACE_MS = 10_000
 async function loadWebSocketTransport() {
   return await import('./websocket-transport.js')
 }
+
+export type RuntimeCallOptions = {
+  timeoutMs?: number
+  /** For a read: sends it again, up to twice, while the runtime turns it away as busy. */
+  retryWhenBusy?: boolean
+} & RuntimeOrchestrationEnvelope
 
 export class RuntimeClient {
   private readonly userDataPath: string
@@ -70,7 +78,22 @@ export class RuntimeClient {
   async call<TResult>(
     method: string,
     params?: unknown,
-    options?: { timeoutMs?: number } & RuntimeOrchestrationEnvelope
+    options?: RuntimeCallOptions
+  ): Promise<RuntimeRpcSuccess<TResult>> {
+    // Why only on request: a read is safe to send again, a mutation is not (its request id recovers it).
+    if (options?.retryWhenBusy === true && !isOrchestrationMutation(method, params)) {
+      return await retryWhileRuntimeBusy(
+        () => this.callOnce<TResult>(method, params, options),
+        delay
+      )
+    }
+    return await this.callOnce<TResult>(method, params, options)
+  }
+
+  private async callOnce<TResult>(
+    method: string,
+    params: unknown,
+    options: RuntimeCallOptions | undefined
   ): Promise<RuntimeRpcSuccess<TResult>> {
     const effectiveTimeoutMs = options?.timeoutMs ?? this.resolveMethodTimeoutMs(method, params)
     const orchestrationMutation = isOrchestrationMutation(method, params)
@@ -127,7 +150,7 @@ export class RuntimeClient {
     } catch (error) {
       throw attachMutationRecovery(
         await withMainHangRecord(
-          error,
+          classifyLocalRuntimeFailure(error, metadata.pid),
           {
             userDataPath: this.userDataPath,
             pid: metadata.pid,
@@ -303,33 +326,6 @@ function throwDesktopActivationBlocked(): never {
     'desktop_activation_blocked',
     'Orca Lab is running headlessly, but it cannot open a desktop window safely because the persistent terminal provider is unavailable. Quit Orca Lab normally and start the app again; do not use open -n.'
   )
-}
-
-function resolveRemotePairing(
-  userDataPath: string,
-  pairingCode: string | null,
-  environmentSelector: string | null
-): PairingOffer | null {
-  if (pairingCode && environmentSelector) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      'Use either --pairing-code or --environment, not both.'
-    )
-  }
-  if (environmentSelector) {
-    return resolveEnvironmentPairingOffer(userDataPath, environmentSelector)
-  }
-  if (!pairingCode) {
-    return null
-  }
-  const pairing = parsePairingCode(pairingCode)
-  if (!pairing) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      'Invalid remote pairing code. Expected an orca://pair?... URL or bare pairing payload.'
-    )
-  }
-  return pairing
 }
 
 function delay(ms: number): Promise<void> {
