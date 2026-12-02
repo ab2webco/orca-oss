@@ -3,8 +3,33 @@ import {
   formatTerminalAgentSessionState,
   formatTerminalCreate,
   formatTerminalFocus,
-  formatTerminalList
+  formatTerminalList,
+  formatTerminalSend
 } from './terminal-format'
+
+// ORCA-1541: text typed into an agent blocked in `ask` waits unsent, so the send must say so.
+describe('formatTerminalSend', () => {
+  it('says a send to an agent blocked in ask was only queued and names the reply', () => {
+    const text = formatTerminalSend({
+      send: {
+        handle: 'term_member',
+        accepted: true,
+        bytesWritten: 15,
+        blockedInAsk: { questionId: 'relay_abc' }
+      }
+    })
+
+    expect(text).toContain('Sent 15 bytes to term_member.')
+    expect(text).toContain('only queued, not delivered')
+    expect(text).toContain('orca orchestration reply --id relay_abc --body <answer>')
+  })
+
+  it('stays one line for a plain send', () => {
+    expect(
+      formatTerminalSend({ send: { handle: 'term_member', accepted: true, bytesWritten: 3 } })
+    ).toBe('Sent 3 bytes to term_member.')
+  })
+})
 
 describe('formatTerminalCreate', () => {
   it('surfaces spawn-time readiness before a caller writes', () => {

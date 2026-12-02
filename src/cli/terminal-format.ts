@@ -187,7 +187,16 @@ function formatTerminalReadLimitedWarning(terminal: RuntimeTerminalRead): string
 }
 
 export function formatTerminalSend(result: { send: RuntimeTerminalSend }): string {
-  return `Sent ${result.send.bytesWritten} bytes to ${result.send.handle}.`
+  const sent = `Sent ${result.send.bytesWritten} bytes to ${result.send.handle}.`
+  const ask = result.send.blockedInAsk
+  if (!ask) {
+    return sent
+  }
+  return [
+    sent,
+    `warning: only queued, not delivered. Its agent is blocked in \`orchestration ask\` on question ${ask.questionId} and reads its input only after that ask returns.`,
+    `Answer it with: orca orchestration reply --id ${ask.questionId} --body <answer>`
+  ].join('\n')
 }
 
 export function formatTerminalRename(result: { rename: RuntimeTerminalRename }): string {

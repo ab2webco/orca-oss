@@ -46,6 +46,8 @@ import {
   renewDispatchForMemberAsk
 } from '../../orchestration/dispatch-follow-up-renewal'
 import { reopenSettledRemoteAttachmentForAsk } from '../../orchestration/remote-member-reopen'
+import { holdBlockedAsk } from '../../orchestration/blocked-ask-panes'
+import { acknowledgedCheckFields } from '../../orchestration/acked-unanswered-questions'
 import {
   addressesRunHome,
   relaySettledRemoteMemberMail
@@ -951,6 +953,8 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
             interruptedAcknowledgedCheck(run.id, acknowledged.delivery.id, 'outcome_unknown')
           )
         }
+        // Why read at return: a --wait can outlast the ack, and a question answered meanwhile no longer blocks.
+        const ackFields = () => acknowledgedCheckFields(db, acknowledged)
         if (params.peek || params.all || params.unread === false) {
           const history = db.getRunMailboxHistory(run.id, 100, typeFilter, terminalHandle)
           const messages =
@@ -960,7 +964,7 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
           const result = {
             messages,
             count: messages.length,
-            acknowledged: acknowledged?.delivery.id ?? null
+            ...ackFields()
           }
           if (params.format || params.inject) {
             return {
@@ -1003,7 +1007,7 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
             messages: current.messages,
             count: current.messages.length,
             replayed: current.replayed,
-            acknowledged: acknowledged?.delivery.id ?? null,
+            ...ackFields(),
             timedOut: false,
             cancelled: false,
             connectionLost: false,
@@ -1020,7 +1024,7 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
             deliveryId: null,
             messages: [],
             count: 0,
-            acknowledged: acknowledged?.delivery.id ?? null,
+            ...ackFields(),
             timedOut: false,
             cancelled: false,
             connectionLost: false,
@@ -1068,7 +1072,7 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
             deliveryId: null,
             messages: [],
             count: 0,
-            acknowledged: acknowledged?.delivery.id ?? null,
+            ...ackFields(),
             timedOut: true,
             cancelled: false,
             connectionLost: false
@@ -1080,7 +1084,7 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
             deliveryId: null,
             messages: [],
             count: 0,
-            acknowledged: acknowledged?.delivery.id ?? null,
+            ...ackFields(),
             timedOut: false,
             cancelled: true,
             connectionLost: signal?.aborted === true
@@ -1095,7 +1099,7 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
           messages: current?.messages ?? [],
           count: current?.messages.length ?? 0,
           replayed: current?.replayed ?? false,
-          acknowledged: acknowledged?.delivery.id ?? null,
+          ...ackFields(),
           timedOut: false,
           cancelled: false,
           connectionLost: false,
@@ -1865,56 +1869,61 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
         ...reopened
       })
       const deadline = Date.now() + timeoutMs
-      while (true) {
-        const current = db.getQuestion(questionId)
-        if (!current || current.status === 'closed') {
-          throw new OrchestrationError(
-            'dispatch_inactive',
-            `Question ${questionId} closed because its Dispatch is inactive.`
-          )
-        }
-        if (current.status === 'answered') {
-          return {
-            answer: current.answer_body,
-            messageId: questionId,
-            answerMessageId: current.answer_message_id,
-            threadId: questionId,
-            timedOut: false,
-            cancelled: false,
-            connectionLost: false,
-            timeoutMs,
-            ...reopened
+      const releaseBlockedAsk = holdBlockedAsk(runtime, { handle: from, paneKey, questionId })
+      try {
+        while (true) {
+          const current = db.getQuestion(questionId)
+          if (!current || current.status === 'closed') {
+            throw new OrchestrationError(
+              'dispatch_inactive',
+              `Question ${questionId} closed because its Dispatch is inactive.`
+            )
           }
-        }
-        if (signal?.aborted) {
-          return {
-            answer: null,
-            messageId: questionId,
-            threadId: questionId,
-            timedOut: false,
-            cancelled: true,
-            connectionLost: true,
-            timeoutMs,
-            ...reopened
+          if (current.status === 'answered') {
+            return {
+              answer: current.answer_body,
+              messageId: questionId,
+              answerMessageId: current.answer_message_id,
+              threadId: questionId,
+              timedOut: false,
+              cancelled: false,
+              connectionLost: false,
+              timeoutMs,
+              ...reopened
+            }
           }
-        }
-        const remainingMs = deadline - Date.now()
-        if (remainingMs <= 0) {
-          return {
-            answer: null,
-            messageId: questionId,
-            threadId: questionId,
-            timedOut: true,
-            cancelled: false,
-            connectionLost: false,
-            timeoutMs,
-            ...reopened
+          if (signal?.aborted) {
+            return {
+              answer: null,
+              messageId: questionId,
+              threadId: questionId,
+              timedOut: false,
+              cancelled: true,
+              connectionLost: true,
+              timeoutMs,
+              ...reopened
+            }
           }
+          const remainingMs = deadline - Date.now()
+          if (remainingMs <= 0) {
+            return {
+              answer: null,
+              messageId: questionId,
+              threadId: questionId,
+              timedOut: true,
+              cancelled: false,
+              connectionLost: false,
+              timeoutMs,
+              ...reopened
+            }
+          }
+          await runtime.waitForMessage(`dispatch:${activeDispatch.id}`, {
+            timeoutMs: remainingMs,
+            signal
+          })
         }
-        await runtime.waitForMessage(`dispatch:${activeDispatch.id}`, {
-          timeoutMs: remainingMs,
-          signal
-        })
+      } finally {
+        releaseBlockedAsk()
       }
     }
   }),
@@ -2022,55 +2031,64 @@ async function askRemoteRunHome(args: {
     ...reopened
   })
   const deadline = Date.now() + timeoutMs
-  while (true) {
-    const question = db.getRemoteQuestion(questionId)
-    if (!question || question.status === 'closed') {
-      throw new OrchestrationError(
-        'dispatch_inactive',
-        `Question ${questionId} closed because its remote Dispatch is inactive.`
-      )
-    }
-    if (question.status === 'answered') {
-      return {
-        answer: question.answer_body,
-        messageId: questionId,
-        answerMessageId: question.answer_message_id,
-        threadId: questionId,
-        timedOut: false,
-        cancelled: false,
-        connectionLost: false,
-        timeoutMs,
-        ...reopened
+  const releaseBlockedAsk = holdBlockedAsk(args.runtime, {
+    handle: args.from,
+    paneKey: args.paneKey,
+    questionId
+  })
+  try {
+    while (true) {
+      const question = db.getRemoteQuestion(questionId)
+      if (!question || question.status === 'closed') {
+        throw new OrchestrationError(
+          'dispatch_inactive',
+          `Question ${questionId} closed because its remote Dispatch is inactive.`
+        )
       }
-    }
-    if (args.signal?.aborted) {
-      return {
-        answer: null,
-        messageId: questionId,
-        threadId: questionId,
-        timedOut: false,
-        cancelled: true,
-        connectionLost: true,
-        timeoutMs,
-        ...reopened
+      if (question.status === 'answered') {
+        return {
+          answer: question.answer_body,
+          messageId: questionId,
+          answerMessageId: question.answer_message_id,
+          threadId: questionId,
+          timedOut: false,
+          cancelled: false,
+          connectionLost: false,
+          timeoutMs,
+          ...reopened
+        }
       }
-    }
-    const remainingMs = deadline - Date.now()
-    if (remainingMs <= 0) {
-      return {
-        answer: null,
-        messageId: questionId,
-        threadId: questionId,
-        timedOut: true,
-        cancelled: false,
-        connectionLost: false,
-        timeoutMs,
-        ...reopened
+      if (args.signal?.aborted) {
+        return {
+          answer: null,
+          messageId: questionId,
+          threadId: questionId,
+          timedOut: false,
+          cancelled: true,
+          connectionLost: true,
+          timeoutMs,
+          ...reopened
+        }
       }
+      const remainingMs = deadline - Date.now()
+      if (remainingMs <= 0) {
+        return {
+          answer: null,
+          messageId: questionId,
+          threadId: questionId,
+          timedOut: true,
+          cancelled: false,
+          connectionLost: false,
+          timeoutMs,
+          ...reopened
+        }
+      }
+      await args.runtime.waitForMessage(`dispatch:${args.dispatchId}`, {
+        timeoutMs: remainingMs,
+        signal: args.signal
+      })
     }
-    await args.runtime.waitForMessage(`dispatch:${args.dispatchId}`, {
-      timeoutMs: remainingMs,
-      signal: args.signal
-    })
+  } finally {
+    releaseBlockedAsk()
   }
 }

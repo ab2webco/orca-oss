@@ -225,4 +225,25 @@ describe('long bodies under a cutting watch', () => {
         .join('')
     ).toBe(longBody)
   })
+
+  // ORCA-1541: an ack marks a question read while its member still waits in ask for the reply.
+  it('names a question acked without a reply first, with the reply that unblocks its member', () => {
+    const result: OrchestrationCheckOutput = {
+      count: 0,
+      messages: [],
+      deliveryId: null,
+      unansweredQuestions: [{ id: 'relay_q1', askerHandle: 'dispatch:ctx_1', dispatchId: 'ctx_1' }]
+    }
+
+    const prepared = prepareOrchestrationCheckOutput(result, 'term_coord', false, '/opt/orca')
+    const text = formatOrchestrationCheckText(result, 'term_coord', '/opt/orca')
+
+    expect(Object.keys(prepared)[0]).toBe('unansweredQuestions')
+    expect(prepared.unansweredQuestions?.[0].replyWith).toBe(
+      '/opt/orca orchestration reply --id relay_q1 --body <answer>'
+    )
+    expect(text.split('\n')[0]).toBe(
+      'Acked without a reply: dispatch:ctx_1 is still blocked in ask on question relay_q1. Answer it: /opt/orca orchestration reply --id relay_q1 --body <answer>'
+    )
+  })
 })

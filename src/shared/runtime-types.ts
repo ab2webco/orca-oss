@@ -667,6 +667,8 @@ export type RuntimeTerminalSend = {
   accepted: boolean
   bytesWritten: number
   refusedReason?: 'no-agent' | 'permission'
+  /** The agent is waiting in `orchestration ask` on this question, so the text is only queued in its input. */
+  blockedInAsk?: { questionId: string }
 }
 
 export type RuntimeTerminalAgentStatusState = 'working' | 'permission' | 'idle' | null
