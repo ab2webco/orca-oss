@@ -27,6 +27,13 @@ Fixes ORCA-
 <!-- If there is truly no visual or interaction change, write exactly: `N/A` and briefly say why. -->
 <!-- For attachments NEVER add directly to the PR files (do not commit to files), use `gh image` extension or drag + drop (works for any attachment) -->
 
+## What to test
+
+<!-- One line the owner follows on the release build to see this change work, or `N/A: <why>` when there is nothing to see. The release check lists it and the release notes take it. -->
+<!-- Then `Verified live: yes`, or `Verified live: no - <what you did not run for real>`. -->
+
+Verified live:
+
 ## Testing
 
 <!-- How did you verify this? Steps a reviewer can follow. Which platforms did you actually test (macOS / Linux / Windows / SSH)? -->
