@@ -64,8 +64,16 @@ const TALK_RING: DioramaPoint[] = [1.6, 2.2, 2.8].flatMap((r) =>
 /** Before any read: the boat a lead stayed by is already moored at that island. */
 const LONG_AGO = -1e6
 
-/** One trip: from the member the lead stood by (null: the gate) to the next (null: home). */
-export type DioramaLeadTrip = { from: string | null; to: string | null; start: number }
+/**
+ * One trip: from the member the lead stood by (null: the gate) to the next (null: home). `before` is
+ * the trip still under way when this one was planned: the lead finishes it first (ORCA-1360).
+ */
+export type DioramaLeadTrip = {
+  from: string | null
+  to: string | null
+  start: number
+  before?: DioramaLeadTrip
+}
 
 /**
  * The lead's trip from `trip.from` to `trip.to`, starting at `trip.start`, then standing there for
@@ -83,8 +91,11 @@ export function dioramaLeadRoundOf(args: {
 }): DioramaLeadRound {
   const { layout, roads, water, pace, trip } = args
   const { speed, jump } = dioramaPaceOf(pace)
-  const steps: DioramaLeadStep[] = []
-  let t = trip.start
+  const first = trip.before ? dioramaLeadRoundOf({ ...args, trip: trip.before }) : null
+  const arrived = first ? first.steps.at(-1)!.start : LONG_AGO
+  const steps: DioramaLeadStep[] = first ? first.steps.slice(0, -1) : []
+  // Why its own arrival: the cue timed `before` without where members stand, so it can be a bit off.
+  let t = first ? arrived : trip.start
   const push = (step: DioramaLeadStep) => {
     steps.push(step)
     t += step.dur
@@ -148,7 +159,7 @@ export function dioramaLeadRoundOf(args: {
   const away = (p: typeof from) => (p && !p.island.home && p.island.dock ? p.island : null)
   const fromIsland = away(from)
   const toIsland = away(to)
-  if (fromIsland) {
+  if (fromIsland && !first) {
     const moored = fromIsland.dock!.boat
     steps.push({
       kind: 'row',
@@ -165,8 +176,8 @@ export function dioramaLeadRoundOf(args: {
     at: start,
     face: from?.stand ?? null,
     pose: from ? 'talk' : 'idle',
-    start: LONG_AGO,
-    dur: trip.start - LONG_AGO
+    start: arrived,
+    dur: t - arrived
   })
   let here = start
   const same = start[0] === end[0] && start[1] === end[1]

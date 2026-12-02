@@ -20,8 +20,10 @@ import { poseDioramaFigure } from './team-diorama-poses'
 
 const tripOf = (cues: readonly DioramaCue[], asker: string | null): DioramaLeadTrip => {
   const attend = cues.find((c) => c.kind === 'attend')
+  const was = attend?.before
+  const before = was ? { from: was.from || null, to: was.key || null, start: was.start } : undefined
   return attend
-    ? { from: attend.from || null, to: attend.key || null, start: attend.start }
+    ? { from: attend.from || null, to: attend.key || null, start: attend.start, before }
     : { from: asker, to: asker, start: 0 }
 }
 

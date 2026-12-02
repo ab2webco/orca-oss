@@ -24,6 +24,8 @@ export type DioramaCue = {
   until: number
   /** `attend` only: the member the lead walks from, empty for the gate. */
   from?: string
+  /** `attend` only: the trip still under way when this one was planned, which the lead finishes first. */
+  before?: { from: string; key: string; start: number }
 }
 
 const LENGTH: Record<DioramaCue['kind'], number> = {
@@ -129,7 +131,8 @@ export function dioramaAskerOf(input: TeamSceneInput, layout: DioramaLayout): st
 /**
  * The lead's trip after a read at `now`: kept while its asker still asks, else a new one from that
  * asker to the next, or home. None before anyone has asked, so the lead stays at the castle. A
- * new trip waits until the lead has reached the last asker, so it never jumps mid-walk.
+ * new trip waits until the lead has reached the last asker and carries the walk there as `before`,
+ * so it never jumps mid-walk; one that has not set out yet just takes the new destination.
  */
 export function dioramaAttendCueOf(
   prev: DioramaCue | undefined,
@@ -142,8 +145,16 @@ export function dioramaAttendCueOf(
   if (prev ? prev.key === to : to === '') {
     return prev ?? null
   }
-  const start = prev ? Math.max(now, arrivalOf(prev, layout, pace)) : now
-  return { ...cue('attend', to, 'ask', start), from: prev?.key ?? '' }
+  if (!prev) {
+    return { ...cue('attend', to, 'ask', now), from: '' }
+  }
+  if (prev.start > now) {
+    return { ...prev, key: to }
+  }
+  const arrival = arrivalOf(prev, layout, pace)
+  const next = { ...cue('attend', to, 'ask', Math.max(now, arrival)), from: prev.key }
+  const before = { from: prev.from ?? '', key: prev.key, start: prev.start }
+  return arrival > now ? { ...next, before } : next
 }
 
 /** When the lead, on `prev`'s trip, stands at its last member. */
