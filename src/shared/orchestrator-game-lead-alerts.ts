@@ -1,12 +1,10 @@
 import {
-  gameFleetMembersOf,
   gameFleetReportOf,
   mergeQueuedOf,
   ticketOfMember,
   type GameFleetInput,
   type GameFleetRow
 } from './orchestrator-game-fleet-verbs'
-import { remoteNextOf } from './orchestrator-game-member-next'
 import type { GameQueueEntry } from './orchestrator-game-project-work'
 import {
   queueDepartureLineOf,
@@ -17,10 +15,13 @@ import { GAME_LEAD_REPLY_ALERT_MINUTES, leadWaitAlertsOf } from './orchestrator-
 import type { OrchestratorGameState } from './orchestrator-game-state'
 import { stewardOffPlanAlertsOf } from './orchestrator-game-steward-alerts'
 import { readyToMergeAlertsOf } from './orchestrator-game-ready-alerts'
+import { startFailedAlertsOf } from './orchestrator-game-start-failed-alerts'
 
 /** What `orca game watch --lead` prints: one line per condition the lead must act on (ORCA-1214). */
 
 export const GAME_LEAD_ALERT_BUDGETS_MS = {
+  // Why 4 min: the launch's worker start may take 3 tries of the CLI's 60 s call before it gives up.
+  launching: 4 * 60_000,
   queueEntry: 180 * 60_000,
   queueRun: 60 * 60_000,
   queuedLaunch: 20 * 60_000,
@@ -52,16 +53,6 @@ export const emptyGameLeadAlertMemory = (): GameLeadAlertMemory => ({
 })
 
 const minutesOf = (ms: number): number => Math.floor(ms / 60_000)
-
-// Why by pane, not ticket: a relaunch can fail while the first failed start is still listed (ORCA-1398).
-function startFailedAlertsOf(state: GameLeadAlertInput): GameLeadAlert[] {
-  return gameFleetMembersOf(state).flatMap((agent) => {
-    const ticket = ticketOfMember(agent)
-    const next = agent.remote?.startFailed ? remoteNextOf(agent, ticket) : null
-    const who = ticket ?? agent.displayName ?? agent.paneKey
-    return next ? [{ key: `start-failed:${agent.paneKey}`, line: `${who} ${next}` }] : []
-  })
-}
 
 // Why (ORCA-1431): GitHub reads these only once every required check passed; the rollup also counts optional ones.
 const REQUIRED_CHECKS_PASSED: ReadonlySet<string> = new Set(['clean', 'unstable'])
@@ -144,6 +135,13 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     }
   }
   for (const one of fleet.paused) {
+    // Why: the launch saves its record before its Dispatch exists, so a read between them is no pause (ORCA-1535).
+    if (
+      one.lastState === 'launching' &&
+      now - Date.parse(one.since) < GAME_LEAD_ALERT_BUDGETS_MS.launching
+    ) {
+      continue
+    }
     const why = one.lastState ? ` (last ${one.lastState})` : ''
     add(
       one.ticket,

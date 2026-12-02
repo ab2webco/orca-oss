@@ -1,12 +1,7 @@
 import type Database from '../sqlite/sync-database'
-import { detectAgentStatusFromTitle } from '../../shared/agent-title-status'
 import type { RemoteMemberAgent } from '../../shared/orchestrator-game-remote-agent'
 import { remoteGameAccountIdOf } from '../../shared/orchestrator-game-account-usage'
-import {
-  gameAgentStateOf,
-  gameReviewOf,
-  type GameAgent
-} from '../../shared/orchestrator-game-state'
+import { gameReviewOf, type GameAgent } from '../../shared/orchestrator-game-state'
 import {
   gameMemberLaunchOf,
   type GameMemberLaunch
@@ -14,6 +9,7 @@ import {
 import type { RuntimeTerminalLiveness } from '../../shared/runtime-types'
 import { chosenLaunchSelectionOf, type OrchestrationDb } from './orchestration/db'
 import { repoOf } from './orchestrator-game-dispatch-start-repo'
+import { remoteMemberReadingOf } from './orchestrator-game-remote-member-state'
 
 /** A member the lead's Run placed on a paired host with `worker-start --on`, as the home database records it. */
 export type RemoteGameMemberSource = {
@@ -224,12 +220,6 @@ export function liveRemoteMemberTitlesOf(db: OrchestrationDb): string[] {
   return rows.map((row) => row.taskTitle)
 }
 
-const TITLE_STATES = {
-  working: 'working',
-  permission: 'waiting',
-  idle: 'idle'
-} as const
-
 /**
  * One source per host worktree: a later `worker-start --on --worktree` there is the same member, so
  * its newest dispatch speaks for it under the first one's title (ORCA-854).
@@ -261,30 +251,15 @@ export async function remoteGameMembersOf(
         () => ({ answered: false, show: null })
       )
       const { show } = answer
-      // Why: the host shows no terminal until the launch's handshake ends, so a start is not a close (ORCA-1263).
-      const closed = answer.answered && (show === null || show.liveness === 'gone')
-      const starting = closed && source.starting === true
-      const gone = closed && !starting
+      const { starting, gone, agent, state } = remoteMemberReadingOf(source, answer)
       // Why: an earlier lead's member is only worth listing while its terminal still runs.
       if (source.earlierLead && (show === null || gone)) {
         return null
       }
-      const titleState = show?.title ? detectAgentStatusFromTitle(show.title) : null
       const hosted = show?.branch
         ? await reads.reviewOf(show.branch, source.repo).catch(() => null)
         : null
       const review = hosted ? gameReviewOf(hosted) : null
-      // Why: the hooks see a member keep working after its dispatch settles (ORCA-837).
-      const agent = gone ? null : (show?.agent ?? null)
-      const state: GameAgent['state'] = agent
-        ? gameAgentStateOf(agent.state)
-        : starting
-          ? 'working'
-          : source.finished
-            ? 'done'
-            : titleState
-              ? TITLE_STATES[titleState]
-              : 'idle'
       const lastActivityAt = latestActivityOf(source.lastActivityAt, agent?.updatedAt)
       // Why the home's launch last: the host's hooks may have seen the member move off it.
       const launch = agent?.launch ?? source.launch

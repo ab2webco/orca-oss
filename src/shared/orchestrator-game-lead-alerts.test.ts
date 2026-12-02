@@ -511,3 +511,54 @@ describe('gameLeadAlertsOf: idle with no PR only when no PR names the ticket (OR
     ])
   })
 })
+
+describe("a launch's first minutes (ORCA-1535)", () => {
+  const refused = member('ORCA-1363', {
+    paneKey: 'remote:ctx_refused',
+    state: 'done',
+    terminalHandle: undefined,
+    remote: {
+      host: 'm1',
+      environmentId: 'env_m1',
+      stateKnown: true,
+      gone: true,
+      startFailed: true,
+      startError: 'setup_slot_busy: local is busy with another setup. Nothing was started.'
+    }
+  })
+  const relaunched = member('ORCA-1363', {
+    paneKey: 'remote:ctx_relaunched',
+    remote: { host: 'm1', environmentId: 'env_m1', stateKnown: true }
+  })
+
+  it("names no failed start once the ticket's relaunch started, and still names one with none", () => {
+    expect(linesOf(stateOf([refused, relaunched]))).toEqual([])
+    expect(linesOf(stateOf([refused]))).toEqual([
+      'ORCA-1363 failed to start on m1: setup_slot_busy: local is busy with another setup. Nothing was started. Find the cause before launching ORCA-1363 again.'
+    ])
+  })
+
+  const launching = (sinceMs: number) =>
+    stateOf([], {
+      pausedMembers: [
+        {
+          ticket: 'ORCA-1502',
+          name: 'Pip · ORCA-1502',
+          agent: 'claude',
+          account: null,
+          branch: null,
+          lastState: 'launching',
+          resumable: false,
+          runId: 'run_1',
+          since: new Date(sinceMs).toISOString()
+        }
+      ]
+    })
+
+  it('calls a launch record with no member yet paused only once its launch had time to end', () => {
+    expect(linesOf(launching(NOW - 30_000))).toEqual([])
+    expect(linesOf(launching(NOW - GAME_LEAD_ALERT_BUDGETS_MS.launching))).toEqual([
+      'ORCA-1502 paused (last launching): orca game resume-members ORCA-1502, or --discard to free it'
+    ])
+  })
+})

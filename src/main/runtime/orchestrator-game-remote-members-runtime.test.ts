@@ -4,6 +4,10 @@ import { OrcaRuntimeService } from './orca-runtime'
 import { OrchestrationDb } from './orchestration/db'
 import { OrchestrationError } from './orchestration/orchestration-error'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
+import {
+  emptyGameLeadAlertMemory,
+  gameLeadAlertsOf
+} from '../../shared/orchestrator-game-lead-alerts'
 
 const LEAD_PANE = 'tab-1:11111111-1111-4111-8111-111111111111'
 
@@ -68,6 +72,7 @@ describe("a lead's game state with a member on a paired host (ORCA-824)", () => 
 
   it('lists the remote member with its host and the state its host reports', async () => {
     const { runtime, dispatchId } = leadWithRemoteMember()
+    runtime.getOrchestrationDb().markWorkerDispatchReady(dispatchId)
     const show = vi.spyOn(runtime, 'callOrchestrationWorkerServer').mockResolvedValue({
       terminal: { branch: 'fabolivark/orca-805', title: '✳ Claude Code', liveness: 'running' }
     })
@@ -266,6 +271,28 @@ describe("a lead's game state with a member on a paired host (ORCA-824)", () => 
       starting: true
     })
     expect(member?.state).toBe('working')
+  })
+
+  // Why: the host shows the pane before the brief is in, which read idle and raised "idle with no PR" (ORCA-1535).
+  it('reads a member whose start has not ended as starting while its pane has no hook or an idle one', async () => {
+    const { runtime } = leadWithRemoteMember()
+    const show = vi.spyOn(runtime, 'callOrchestrationWorkerServer')
+    const pane = { branch: 'fabolivark/orca-805', title: '✳ Claude Code', liveness: 'running' }
+    const hook = (state: string) => ({ state, agentType: 'claude', updatedAt: Date.now() })
+    const memberOf = async (shown: unknown) => {
+      show.mockResolvedValueOnce(shown)
+      const state = await runtime.getOrchestratorGameState({ paneKey: LEAD_PANE })
+      return { state, member: state.agents.find((agent) => agent.isMember) }
+    }
+
+    for (const shown of [{ terminal: pane }, { terminal: pane, agent: hook('idle') }]) {
+      const { state, member } = await memberOf(shown)
+      expect(member).toMatchObject({ state: 'working', remote: { starting: true } })
+      expect(gameLeadAlertsOf(state, emptyGameLeadAlertMemory(), Date.now())).toEqual([])
+    }
+    const { member: asking } = await memberOf({ terminal: pane, agent: hook('blocked') })
+    expect(asking?.state).toBe('waiting')
+    expect(asking?.remote?.starting).toBeUndefined()
   })
 
   // Why: a lead's stop orders sat unread on the home while every send said ok (ORCA-1301).
