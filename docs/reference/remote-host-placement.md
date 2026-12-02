@@ -212,6 +212,14 @@ host (decision O3).
   released, the capability or process does not match (the lead also gets the refusal notice), the
   type is `question` (`ask` reopens), or the home is below protocol 4 and would never pull it.
   The member's host must run the fix; an older host still stores the mail locally.
+- Built in ORCA-1345 (second part), protocol 6 behind
+  `ORCHESTRATION_FEDERATION_FAILED_MEMBER_MAIL_RUNTIME_CAPABILITY`: a member whose worker_done
+  reported `failed` relays the same way, so a lead that sends it back to rerun gets its report.
+  Before, the host refused with "print your report in this terminal". The host now keeps the
+  capability hash on a failed settle, and the home's 10 s pull also lists failed, unreleased
+  members of protocol 6. A failed Dispatch does not reopen, so `ask` and `send --type question` are
+  refused, naming `--type escalation`. A Dispatch negotiated below protocol 6 is refused on the
+  host with `dispatch_reopen_unsupported`, since that home would never pull it.
 - Built in ORCA-1463, no new field or capability: the member's host never learns its lead's run id,
   so `--to run:<id>` or `--run <id>` naming a Run the host does not hold now means Run home, for an
   active member and for a settled one, through the same relay and refusals as above. A Run the host

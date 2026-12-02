@@ -6027,11 +6027,15 @@ export class OrcaRuntimeService {
     this.orchestrationTerminalHistoryRecoveryTimer.unref?.()
   }
 
-  /** One pull per settled member a host may reopen with a question (ORCA-856). */
+  /** One pull per settled member that may still ask (ORCA-856) or report (ORCA-1345) to its lead. */
   syncOrchestrationFederationReopenWatch(): void {
     let dispatchIds: string[]
     try {
-      dispatchIds = this.getOrchestrationDb().listReopenableFederatedDispatchIds()
+      const db = this.getOrchestrationDb()
+      dispatchIds = [
+        ...db.listReopenableFederatedDispatchIds(),
+        ...db.listFailedMemberMailFederatedDispatchIds()
+      ]
     } catch {
       return
     }

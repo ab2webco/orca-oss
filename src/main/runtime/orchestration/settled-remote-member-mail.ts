@@ -1,4 +1,7 @@
-import { ORCHESTRATION_FEDERATION_MEMBER_REOPEN_PROTOCOL_VERSION } from '../../../shared/protocol-version'
+import {
+  ORCHESTRATION_FEDERATION_FAILED_MEMBER_MAIL_PROTOCOL_VERSION,
+  ORCHESTRATION_FEDERATION_MEMBER_REOPEN_PROTOCOL_VERSION
+} from '../../../shared/protocol-version'
 import type { OrchestrationDb } from './db'
 import { OrchestrationError } from './orchestration-error'
 import { refuseRemoteMemberMail } from './remote-member-mail-refusal'
@@ -54,9 +57,10 @@ export type RunHomeRelayResult = {
 }
 
 /**
- * Relays a remote member's mail to its lead after its worker_done (ORCA-1345). Without this the
- * mail fell through to this host's inbox, where `--to "Run home"` was stored for a handle nobody
- * reads. Returns undefined when the mail is not for Run home; throws when it cannot get there.
+ * Relays a remote member's mail to its lead after its worker_done, succeeded or failed (ORCA-1345).
+ * Without this the mail fell through to this host's inbox, where `--to "Run home"` was stored for a
+ * handle nobody reads. Returns undefined when the mail is not for Run home; throws when it cannot
+ * get there.
  */
 export function relaySettledRemoteMemberMail(
   db: OrchestrationDb,
@@ -72,7 +76,7 @@ export function relaySettledRemoteMemberMail(
   if (((mail.to || mail.run) && !explicitHome) || caller.hasLocalDispatch()) {
     return undefined
   }
-  const settled = db.findLatestSettledRemoteAttachmentForPane(caller.paneKey)
+  const settled = db.findLatestReportedRemoteAttachmentForPane(caller.paneKey)
   if (!settled) {
     const latest = db.findLatestRemoteAttachmentForPane(caller.paneKey)
     // Why a run: id from a pane that never held a remote Dispatch keeps "Run <id> was not found".
@@ -90,6 +94,10 @@ export function relaySettledRemoteMemberMail(
       `Your ${mail.type} was not sent: Dispatch ${settled.dispatch_id} already reported its worker_done. Send the result with --type escalation --subject report and your --dispatch-capability.`
     )
   }
+  const failed = settled.state === 'failed'
+  if (mail.type === 'question' && failed) {
+    throw failedDispatchQuestion(settled.dispatch_id)
+  }
   if (mail.type === 'question') {
     throw new OrchestrationError(
       'invalid_argument',
@@ -101,6 +109,17 @@ export function relaySettledRemoteMemberMail(
     throw new OrchestrationError(
       'dispatch_reopen_unsupported',
       `Your ${mail.type} was not delivered: Dispatch ${settled.dispatch_id} already reported and the lead's Orca does not read mail from a member after that. Print it in this terminal for the lead to read there, and tell the person to update the lead's Orca.`,
+      { dispatchId: settled.dispatch_id }
+    )
+  }
+  if (
+    failed &&
+    settled.protocol_version < ORCHESTRATION_FEDERATION_FAILED_MEMBER_MAIL_PROTOCOL_VERSION
+  ) {
+    // Why: a home that did not negotiate it pulls only members that succeeded, so a relay would sit unread.
+    throw new OrchestrationError(
+      'dispatch_reopen_unsupported',
+      `Your ${mail.type} was not delivered: Dispatch ${settled.dispatch_id} reported failed, and the lead's Orca did not agree, when it started this Dispatch, to read mail from a member after that. Print it in this terminal for the lead to read there; a Dispatch started once both Orcas are updated can report.`,
       { dispatchId: settled.dispatch_id }
     )
   }
@@ -145,6 +164,15 @@ export function relaySettledRemoteMemberMail(
       accepted: true
     }
   }
+}
+
+/** A failed Dispatch does not reopen, so ask cannot wait for an answer; an escalation still arrives. */
+export function failedDispatchQuestion(dispatchId: string): OrchestrationError {
+  return new OrchestrationError(
+    'invalid_argument',
+    `Your question was not sent: Dispatch ${dispatchId} reported failed, and a failed Dispatch does not reopen for an answer. Send it with \`orca orchestration send --to "Run home" --dispatch-capability <yours> --type escalation --subject question\`; your lead answers in this terminal.`,
+    { dispatchId }
+  )
 }
 
 function runHomeUnreachable(
