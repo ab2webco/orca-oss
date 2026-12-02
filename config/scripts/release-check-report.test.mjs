@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReport, renderMarkdown, renderWhatToTest } from './release-check-report.mjs'
+import { buildReport, redact, renderMarkdown, renderWhatToTest } from './release-check-report.mjs'
 import { rangeEntries } from './release-check-range.mjs'
 
 const range = {
@@ -124,5 +124,37 @@ describe('renderWhatToTest', () => {
 
   it('is empty when nothing has a line', () => {
     expect(renderWhatToTest(buildReport({ range, prs: new Map(), repo }))).toBe('')
+  })
+})
+
+describe('redact', () => {
+  it('hides emails, home paths and local host names from copied PR text', () => {
+    expect(
+      redact('Ask dev@example.test, open /home/ana/repo/x.ts or C:\\Users\\ana\\x on box.local')
+    ).toBe('Ask [email], open [path] or [path] on [host]')
+  })
+
+  it('keeps package versions such as tar@7.5.24', () => {
+    expect(redact('override tar@7.5.24 and @types/node')).toBe(
+      'override tar@7.5.24 and @types/node'
+    )
+  })
+
+  it('applies to the what-to-test line and the live note in the report', () => {
+    const one = {
+      from: 'a',
+      to: 'b',
+      entries: rangeEntries(['fix: x (ORCA-1) (#1)'])
+    }
+    const data = new Map([
+      [
+        1,
+        { body: '## What to test\n\nRun on mac.lan\nVerified live: no - asked a@b.test', files: [] }
+      ]
+    ])
+    const markdown = renderMarkdown(buildReport({ range: one, prs: data, repo }))
+    expect(markdown).toContain('Run on [host]')
+    expect(markdown).toContain('asked [email]')
+    expect(markdown).not.toMatch(/mac\.lan|a@b\.test/)
   })
 })
