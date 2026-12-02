@@ -8,7 +8,7 @@ import type {
 } from './orchestrator-game-account-pick'
 import { ticketOfMember } from './orchestrator-game-fleet-verbs'
 import type { GameAccountProvider } from './orchestrator-game-member-agent'
-import type { GameAgent } from './orchestrator-game-state'
+import type { GameAgent, GameMemberAccount } from './orchestrator-game-state'
 
 /** Tickets of members launched in this same command, by account id, not yet in game.state. */
 export type GameLaunchedOnAccount = Map<string, string[]>
@@ -18,17 +18,36 @@ const windowOf = (
 ): GameQuotaWindow | null =>
   window ? { usedPercent: window.usedPercent, resetsAt: window.resetsAt } : null
 
-/** Each member's ticket (or name) under the account id it runs on. */
-export function gameMembersByAccountOf(agents: readonly GameAgent[]): Map<string, string[]> {
-  const byAccount = new Map<string, string[]>()
-  for (const agent of agents) {
-    if (agent.isMember && !agent.isLeader && agent.account) {
-      const tickets = byAccount.get(agent.account.id) ?? []
-      tickets.push(ticketOfMember(agent) ?? agent.displayName ?? agent.paneKey)
-      byAccount.set(agent.account.id, tickets)
-    }
-  }
-  return byAccount
+const REMOTE_ACCOUNT_ID_PREFIX = 'remote:'
+
+/** The home-side id of a paired-host member's account; the host keeps its own ids (ORCA-798). */
+export function remoteGameAccountIdOf(environmentId: string, email: string): string {
+  return `${REMOTE_ACCOUNT_ID_PREFIX}${environmentId}:${email}`
+}
+
+// Why the email for a paired host's member: its id is home-side, but the quota belongs to the account (ORCA-1539).
+function runsOnAccount(
+  account: GameMemberAccount,
+  entry: { provider: GameAccountProvider; id: string; email: string }
+): boolean {
+  return (
+    account.id === entry.id ||
+    (account.id.startsWith(REMOTE_ACCOUNT_ID_PREFIX) &&
+      account.provider === entry.provider &&
+      account.email.toLowerCase() === entry.email.toLowerCase())
+  )
+}
+
+/** Each member's ticket (or name) running on this account, here or on a paired host. */
+function gameMembersOnAccountOf(
+  agents: readonly GameAgent[],
+  entry: { provider: GameAccountProvider; id: string; email: string }
+): string[] {
+  return agents.flatMap((agent) =>
+    agent.isMember && !agent.isLeader && agent.account && runsOnAccount(agent.account, entry)
+      ? [ticketOfMember(agent) ?? agent.displayName ?? agent.paneKey]
+      : []
+  )
 }
 
 /** Accounts `accounts: auto` may pick: on this host, Anthropic or OpenAI sign-ins, not known broken. */
@@ -124,7 +143,6 @@ export function gameAccountUsagesOf(args: {
   launched?: GameLaunchedOnAccount
   allowed?: readonly string[]
 }): GameAccountUsage[] {
-  const members = gameMembersByAccountOf(args.agents)
   const stopped = stoppedByAccountOf(args.agents, args.entries)
   return args.entries
     .filter(
@@ -139,7 +157,10 @@ export function gameAccountUsagesOf(args: {
         email: entry.email,
         session: windowOf(quota?.session),
         weekly: windowOf(quota?.weekly),
-        members: [...(members.get(entry.id) ?? []), ...(args.launched?.get(entry.id) ?? [])],
+        members: [
+          ...gameMembersOnAccountOf(args.agents, entry),
+          ...(args.launched?.get(entry.id) ?? [])
+        ],
         ...(stopped.has(entry.id) ? { stopped: stopped.get(entry.id) } : {}),
         ...(hasVerifiedLongLivedToken(entry) ? { tokenVerified: true as const } : {})
       }

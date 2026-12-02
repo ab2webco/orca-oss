@@ -182,6 +182,28 @@ describe('orca game accounts', () => {
     expect(text).toMatch(/bo@example\.com\s+5h 10%.*free\s+CIN-2/)
   })
 
+  // Why (ORCA-1539): a paired host keeps its own account ids, so the home gives its members a home-side id.
+  it('lists paired-host members under the account with the same email', async () => {
+    const remote = (paneKey: string, ticket: string, email: string) => ({
+      ...member(paneKey, ticket, { provider: 'claude', id: `remote:env_m1:${email}`, email }),
+      paneKey: `remote:${paneKey}`
+    })
+    const agents = [
+      remote('d1', 'CIN-3', 'CY@example.com'),
+      remote('d2', 'CIN-4', 'cy@example.com'),
+      remote('d3', 'CIN-5', 'bo@example.com')
+    ]
+    const { client } = fakeClient({ ...STATE, agents })
+
+    await run(client, false)
+
+    const text = output.join('\n')
+    expect(text).toMatch(/cy@example\.com\s+5h 95%.*near\s+CIN-3, CIN-4/)
+    expect(text).toMatch(/ana@example\.com\s+5h 100%.*limited\s+-/)
+    // A codex account with the same email is another account.
+    expect(text).toMatch(/bo@example\.com\s+5h 10%.*free\s+-/)
+  })
+
   it('shows an account whose member stopped on a spend limit as limited, with when it is back (ORCA-896)', async () => {
     const stopped = {
       ...member('m2', 'CIN-2', { provider: 'codex', id: 'acct_bo', email: 'bo@example.com' }),

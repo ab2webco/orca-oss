@@ -1,6 +1,7 @@
 import type Database from '../sqlite/sync-database'
 import { detectAgentStatusFromTitle } from '../../shared/agent-title-status'
 import type { RemoteMemberAgent } from '../../shared/orchestrator-game-remote-agent'
+import { remoteGameAccountIdOf } from '../../shared/orchestrator-game-account-usage'
 import {
   gameAgentStateOf,
   gameReviewOf,
@@ -334,7 +335,7 @@ export async function remoteGameMembersOf(
           ? {
               account: {
                 ...agent.account,
-                id: `remote:${source.environmentId}:${agent.account.email}`
+                id: remoteGameAccountIdOf(source.environmentId, agent.account.email)
               }
             }
           : agent?.globalLogin
