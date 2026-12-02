@@ -61,6 +61,15 @@ describe('gameLeadBriefOf', () => {
     expect(brief).not.toContain('never more model than')
   })
 
+  // Why (ORCA-1537): a lead read uptime on its own Mac (load 2.7) and cleared E2E runs on hosts at load 14 and 20.
+  it("reads a host's resources only from game fleet, never from the lead's own shell", () => {
+    const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
+    expect(brief).toContain(
+      "A host's CPU, memory and load come only from `orca game fleet --json` `hostCapacity`, never from `uptime`"
+    )
+    expect(brief).toContain("which reads your machine, not the member's host")
+  })
+
   it('names the fleet verbs: status, a wave from the To Do, a verified sweep and a push', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
 
