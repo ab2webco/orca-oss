@@ -91,6 +91,7 @@ import {
   MIN_SSH_RELAY_GRACE_PERIOD_SECONDS
 } from '../../shared/ssh-types'
 import { windowsRelayLaunchCommand } from './ssh-relay-windows-launch-command'
+import { RELAY_NATIVE_DEPS } from './ssh-relay-native-dep-versions'
 
 export type RelayDeployResult = {
   transport: MultiplexerTransport
@@ -696,12 +697,7 @@ function uploadStageNamespaceIfSupported(
   return usesSystemSsh ? undefined : namespace
 }
 
-const NODE_PTY_VERSION = '1.1.0'
 const NODE_PTY_CONSOLE_LIST_PATCH_FILENAME = 'node-pty-1.1.0-console-list-agent-patch.cjs'
-const RELAY_NATIVE_DEPS = {
-  'node-pty': NODE_PTY_VERSION,
-  '@parcel/watcher': '2.5.6'
-} as const
 
 type RelayNativeDepName = keyof typeof RELAY_NATIVE_DEPS
 const RELAY_NATIVE_DEP_NAMES = Object.keys(RELAY_NATIVE_DEPS) as RelayNativeDepName[]
@@ -718,6 +714,19 @@ function nativeDepsProbeJs(successToken: string): string {
     'require("node-pty"); require("node-pty/lib/utils").loadNativeModule(process.platform==="win32"&&Number(require("os").release().split(".")[2])>=18309?"conpty":"pty");' +
     `if(process.platform==="win32"){require("./${NODE_PTY_CONSOLE_LIST_PATCH_FILENAME}").assertPatchedNodePtyConsoleListAgent(process.cwd())}`
   return `(()=>{const missing=[];try{${loadNodePty}}catch{missing.push("node-pty")}try{require("@parcel/watcher")}catch{missing.push("@parcel/watcher")}if(missing.length){console.log("${NATIVE_DEPS_MISSING_PREFIX}"+missing.join(","));process.exitCode=1}else{console.log(${JSON.stringify(successToken)})}})()`
+}
+
+const NATIVE_DEPS_REUSED_TOKEN = 'ORCA-NATIVE-DEPS-REUSED'
+
+// Exits 0 only when every native dep is installed at its pinned version and loads.
+function reusableNativeDepsProbeJs(): string {
+  const versionMismatch = Object.entries(RELAY_NATIVE_DEPS)
+    .map(
+      ([dep, version]) =>
+        `require(${JSON.stringify(`${dep}/package.json`)}).version!==${JSON.stringify(version)}`
+    )
+    .join('||')
+  return `if(${versionMismatch})process.exit(1);${nativeDepsProbeJs('ORCA-NATIVE-DEPS-OK')}`
 }
 
 function missingNativeDepsFromProbe(output: string): RelayNativeDepName[] {
@@ -983,6 +992,7 @@ async function installNativeDeps(
   // Why: type:commonjs pins module resolution against Node default flips or a remote ~/.npmrc type=module.
   await writeRelayPackageJson(RELAY_NATIVE_DEPS)
 
+  let reused = false
   try {
     const installArgs = Object.entries(RELAY_NATIVE_DEPS)
       .map(([dep, version]) => shellEscape(`${dep}@${version}`))
@@ -990,6 +1000,13 @@ async function installNativeDeps(
     // Why: npm reports a present package as up to date even if a native file was deleted; reset only deps the probe found broken.
     const resetCommand = resetNativeDepsCommand(hostPlatform, resetDeps)
     const resetPrefix = resetCommand ? `${resetCommand}; ` : ''
+    const npmInstall = `npm install --ignore-scripts=false --omit=dev --no-audit --no-fund ${installArgs} 2>&1`
+    // Why: re-deploying a dir that lost a JS artifact keeps its node_modules; npm would still hit the
+    // registry to confirm them, so a stalled registry failed a connect that needed no download (ORCA-1276).
+    const posixInstall =
+      resetDeps.length === 0
+        ? `if ${shellEscape(nodePath)} -e ${shellEscape(reusableNativeDepsProbeJs())} >/dev/null 2>&1; then echo ${NATIVE_DEPS_REUSED_TOKEN}; else ${npmInstall}; fi`
+        : `${resetPrefix}${npmInstall}`
     const command = isWindowsRemoteHost(hostPlatform)
       ? commandWithNodePath(
           hostPlatform,
@@ -1003,16 +1020,12 @@ async function installNativeDeps(
               ' '
             )}; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; ${windowsNodePtyPatchCommand(nodePath)}`
         )
-      : commandWithNodePath(
-          hostPlatform,
-          nodePath,
-          remoteDir,
-          `${resetPrefix}npm install --ignore-scripts=false --omit=dev --no-audit --no-fund ${installArgs} 2>&1`
-        )
-    await execHostCommand(conn, hostPlatform, command, {
+      : commandWithNodePath(hostPlatform, nodePath, remoteDir, posixInstall)
+    const output = await execHostCommand(conn, hostPlatform, command, {
       timeoutMs: NATIVE_DEPS_COMMAND_TIMEOUT_MS,
       signal
     })
+    reused = output.split(/\r?\n/).some((line) => line.trim() === NATIVE_DEPS_REUSED_TOKEN)
   } catch (err) {
     if (isUnconfirmedSshCommandTermination(err)) {
       throw err
@@ -1073,6 +1086,10 @@ async function installNativeDeps(
   }
 
   await makeNodePtySpawnHelperExecutable(conn, remoteDir, hostPlatform, signal)
+  if (reused) {
+    console.log(`[ssh-relay] Native deps already installed at ${remoteDir}; reused them`)
+    return
+  }
 
   let probe = await probeInstalledNativeDeps(conn, remoteDir, hostPlatform, nodePath, signal)
   if (!probe.available) {
