@@ -190,4 +190,17 @@ describe('the building height', () => {
     fireEvent.doubleClick(handle)
     expect(onResize).toHaveBeenLastCalledWith(null)
   })
+
+  // ORCA-1367: the browser's own press started a text selection over the scene's chips and buttons.
+  it('cancels the browser press on its edge so a drag or double click selects no text, and keeps focus', () => {
+    const { getByRole } = render(
+      <TeamBuildingResizeHandle height={348} min={348} max={580} step={116} onResize={vi.fn()} />
+    )
+    const handle = getByRole('separator')
+    expect(
+      fireEvent.pointerDown(handle, { pointerId: 1, clientY: 10 }),
+      'press not cancelled'
+    ).toBe(false)
+    expect(document.activeElement).toBe(handle)
+  })
 })
