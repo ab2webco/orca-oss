@@ -86,7 +86,8 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "react-native-webview@13.16.1": "patches/react-native-webview@13.16.1.patch"
+      "react-native-webview@13.16.1": "patches/react-native-webview@13.16.1.patch",
+      "query-string@7.1.3": "patches/query-string@7.1.3.patch"
     }
   }
 }
