@@ -39224,6 +39224,100 @@ describe('OrcaRuntimeService', () => {
     expect(summary).toMatchObject({ hasHostSidebarActivity: true, status: 'working' })
   })
 
+  it('marks a dispatched row whose own pane has no live terminal, though a shell pane keeps its worktree live (ORCA-1538)', async () => {
+    const goneLeaf = '55555555-5555-4555-8555-555555555555'
+    const liveLeaf = '66666666-6666-4666-8666-666666666666'
+    const shellLeaf = '77777777-7777-4777-8777-777777777777'
+    const now = Date.now()
+    const hookRow = (tabId: string, leafId: string) => ({
+      paneKey: `${tabId}:${leafId}`,
+      worktreeId: TEST_WORKTREE_ID,
+      tabId,
+      state: 'done' as const,
+      prompt: 'ship it',
+      agentType: 'claude',
+      connectionId: null,
+      receivedAt: now,
+      stateStartedAt: now - 100
+    })
+    const runtime = new OrcaRuntimeService(store, undefined, {
+      getAgentStatusSnapshot: () => [hookRow('tab-1', goneLeaf), hookRow('tab-2', liveLeaf)]
+    })
+    const handles = new Set([
+      runtime.preAllocateHandleForPty('pty-gone'),
+      runtime.preAllocateHandleForPty('pty-live')
+    ])
+    runtime.setOrchestrationDb({
+      getActiveDispatchForTerminal: vi.fn((handle: string) =>
+        handles.has(handle)
+          ? {
+              id: `ctx-${handle}`,
+              task_id: 'task-1',
+              assignee_handle: handle,
+              status: 'dispatched'
+            }
+          : undefined
+      ),
+      getLatestDispatchForTerminal: vi.fn(() => undefined),
+      getTask: vi.fn(() => ({
+        id: 'task-1',
+        task_title: 'CIN-1',
+        display_name: 'CIN-1',
+        spec: 'CIN-1'
+      })),
+      getActiveCoordinatorRun: vi.fn(() => undefined)
+    } as never)
+    // Why: the provider lists only the shell and the live agent; the gone agent's PTY left the host.
+    runtime.setPtyController({
+      write: () => true,
+      kill: () => true,
+      getForegroundProcess: async () => null,
+      listProcesses: async () => [
+        { id: 'pty-shell', cwd: TEST_WORKTREE_PATH, title: 'bash' },
+        { id: 'pty-live', cwd: TEST_WORKTREE_PATH, title: 'claude' }
+      ]
+    })
+    runtime.attachWindow(1)
+    const leaf = (tabId: string, leafId: string, ptyId: string, paneRuntimeId: number) => ({
+      tabId,
+      worktreeId: TEST_WORKTREE_ID,
+      leafId,
+      paneRuntimeId,
+      ptyId
+    })
+    const tab = (tabId: string, leafId: string, title: string) => ({
+      tabId,
+      worktreeId: TEST_WORKTREE_ID,
+      title,
+      activeLeafId: leafId,
+      layout: null
+    })
+    runtime.syncWindowGraph(1, {
+      tabs: [
+        tab('tab-1', goneLeaf, 'Claude'),
+        tab('tab-2', liveLeaf, 'Claude'),
+        tab('tab-3', shellLeaf, 'bash')
+      ],
+      leaves: [
+        leaf('tab-1', goneLeaf, 'pty-gone', 1),
+        leaf('tab-2', liveLeaf, 'pty-live', 2),
+        leaf('tab-3', shellLeaf, 'pty-shell', 3)
+      ]
+    })
+
+    const { worktrees } = await runtime.getWorktreePs()
+    const summary = worktrees.find((w) => w.worktreeId === TEST_WORKTREE_ID)
+
+    expect(summary?.liveTerminalCount).toBe(2)
+    const byPane = new Map(summary?.agents.map((row) => [row.paneKey, row]))
+    expect(byPane.get(`tab-1:${goneLeaf}`)).toMatchObject({
+      dispatched: true,
+      noLiveTerminal: true
+    })
+    expect(byPane.get(`tab-2:${liveLeaf}`)).toMatchObject({ dispatched: true })
+    expect(byPane.get(`tab-2:${liveLeaf}`)).not.toHaveProperty('noLiveTerminal')
+  })
+
   it("tags a pane another host's home placed with that home's Dispatch (ORCA-1513)", async () => {
     // Why: the home skips it as a found row while the member's start receipt is not in yet.
     const leafId = '44444444-4444-4444-8444-444444444444'

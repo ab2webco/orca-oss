@@ -125,4 +125,53 @@ describe("a lead's game state counts other projects' members on its machine (ORC
 
     expect(lead.otherProjectMembers).toEqual([{ host: 'local', repo: 'cineco', running: 1 }])
   })
+
+  it('leaves out another project’s member whose own pane is gone while a shell keeps its worktree live, here and on m1 (ORCA-1538)', async () => {
+    const runtime = new OrcaRuntimeService(null)
+    const gone = {
+      ...agentRow('tab-3:cin', null, true),
+      state: 'done' as const,
+      noLiveTerminal: true as const
+    }
+    vi.spyOn(runtime, 'getWorktreePs').mockResolvedValue({
+      worktrees: [
+        worktree('wt-lead', 'orca-oss', [agentRow('tab-1:lead', null, false)]),
+        worktree('wt-cin-1', 'cineco', [gone]),
+        worktree('wt-cin-2', 'cineco', [agentRow('tab-4:cin', null, true)])
+      ]
+    } as never)
+    const db = new OrchestrationDb(':memory:')
+    const cineco = db.createRun({
+      objective: 'cineco lead',
+      coordinatorHandle: 'term_cin',
+      coordinatorPaneKey: 'tab_cin:22222222-2222-4222-9222-222222222222'
+    })
+    const task = db.createTask({ spec: 'CIN-3', taskTitle: 'CIN-3', runId: cineco.id })
+    const { dispatch } = db.createStartingWorkerDispatch({
+      taskId: task.id,
+      startOptions: { on: 'env_m1', leadWorktreeId: 'wt-cineco-lead' },
+      federation: {
+        environmentId: 'env_m1',
+        environmentName: 'm1',
+        peerFingerprint: 'fp_m1',
+        protocolVersion: 1
+      }
+    })
+    db.updateFederatedDispatchResources({
+      dispatchId: dispatch.id,
+      remoteRuntimeEpoch: 'epoch_m1',
+      worktreeId: 'wt-CIN-3',
+      terminalHandle: 'term_CIN-3'
+    })
+    runtime.setOrchestrationDb(db)
+    const sessions = runtime as unknown as { gameRemoteSessions: { read: () => Promise<unknown> } }
+    vi.spyOn(sessions.gameRemoteSessions, 'read').mockResolvedValue([
+      { environmentId: 'env_m1', host: 'm1', worktrees: [worktree('wt-CIN-3', 'cineco', [gone])] }
+    ])
+
+    const lead = await runtime.getOrchestratorGameState({ paneKey: 'tab-1:lead' })
+
+    expect(lead.otherProjectMembers).toEqual([{ host: 'local', repo: 'cineco', running: 1 }])
+    db.close()
+  })
 })
