@@ -23,8 +23,10 @@ export type GameLaunchResult = GameGlobalLoginLaunch & {
   state: string
   setupQueue?: GameSetupQueue
   lastError?: string
-  /** workerStart's effects; a `lineage_unresolved` one says why the member is not under the lead. */
+  /** workerStart's effects; `lineage_unresolved` and `hook_script_missing` ones carry a warning. */
   effects?: { action?: string; warning?: string }[]
+  /** The paired host a federated member runs on. */
+  server?: { name?: string }
   /** The lead's folder the member runs in, which has no git for a worktree of its own. */
   folder?: string
 }
@@ -39,7 +41,7 @@ export const formatGameLaunch = (launched: GameLaunchResult): string => {
   const what = launched.setupQueue
     ? formatSetupQueue(launched.setupQueue, who)
     : `member ${launched.dispatchId} [${launched.state}] ${who}`
-  return `${launched.ticket}${launched.name ? ` (${launched.name})` : ''}: ${what}${launched.accountWhy ? `\n${launched.accountWhy}` : ''}${launched.globalLogin ? `\n${gameGlobalLoginNoteOf(launched)}` : ''}${launched.lastError ? `\n${launched.lastError}` : ''}${unnestedNoteOf(launched)}${folderNoteOf(launched)}`
+  return `${launched.ticket}${launched.name ? ` (${launched.name})` : ''}: ${what}${launched.accountWhy ? `\n${launched.accountWhy}` : ''}${launched.globalLogin ? `\n${gameGlobalLoginNoteOf(launched)}` : ''}${launched.lastError ? `\n${launched.lastError}` : ''}${unnestedNoteOf(launched)}${deadHookNotesOf(launched)}${folderNoteOf(launched)}`
 }
 
 const folderNoteOf = (launched: GameLaunchResult): string =>
@@ -50,6 +52,15 @@ const folderNoteOf = (launched: GameLaunchResult): string =>
 const unnestedNoteOf = (launched: GameLaunchResult): string => {
   const warning = launched.effects?.find((one) => one.action === 'lineage_unresolved')?.warning
   return warning ? `\nWarning: ${warning}` : ''
+}
+
+// Why once here: the member's Claude repeats the failure on every matching call (ORCA-1543).
+const deadHookNotesOf = (launched: GameLaunchResult): string => {
+  const where = launched.server?.name ? ` on ${launched.server.name}` : ''
+  return (launched.effects ?? [])
+    .filter((one) => one.action === 'hook_script_missing' && one.warning)
+    .map((one) => `\nWarning${where}: ${one.warning}`)
+    .join('')
 }
 
 /** A queued member is on its way, not a failed launch. */

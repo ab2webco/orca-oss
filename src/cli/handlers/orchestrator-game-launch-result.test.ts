@@ -37,3 +37,32 @@ describe('formatGameLaunch nesting warning (ORCA-1116)', () => {
     )
   })
 })
+
+describe('formatGameLaunch missing hook scripts (ORCA-1543)', () => {
+  const missing = (script: string) => ({
+    kind: 'agent_config',
+    action: 'hook_script_missing',
+    warning: `Claude PreToolUse hook script ${script} is missing.`
+  })
+
+  it('names each missing script once, on the paired host the member runs on', () => {
+    const text = formatGameLaunch({
+      ...launched,
+      server: { name: 'koombea' },
+      effects: [{ action: 'reused' }, missing('/w/.claude/hooks/a.sh'), missing('/h/b.py')]
+    })
+
+    expect(text).toBe(
+      'ORCA-7 (Kael): member ctx_1 [ready] claude\n' +
+        'Warning on koombea: Claude PreToolUse hook script /w/.claude/hooks/a.sh is missing.\n' +
+        'Warning on koombea: Claude PreToolUse hook script /h/b.py is missing.'
+    )
+  })
+
+  it('says no host for a member on this one', () => {
+    expect(formatGameLaunch({ ...launched, effects: [missing('/w/a.sh')] })).toBe(
+      'ORCA-7 (Kael): member ctx_1 [ready] claude\n' +
+        'Warning: Claude PreToolUse hook script /w/a.sh is missing.'
+    )
+  })
+})

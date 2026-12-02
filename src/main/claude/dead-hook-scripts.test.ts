@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { findDeadHookScripts, pluginNameFromScriptPath } from './dead-hook-scripts'
 
@@ -82,6 +83,65 @@ describe('findDeadHookScripts', () => {
   it('returns nothing for settings without hooks or with a malformed shape', () => {
     expect(findDeadHookScripts('s', null, () => false)).toEqual([])
     expect(findDeadHookScripts('s', { hooks: { Stop: 'x' } }, () => false)).toEqual([])
+  })
+})
+
+// ORCA-1543: a stale settings file on a paired host named a script the repo had deleted.
+describe('findDeadHookScripts with the session folder', () => {
+  const PROJECT = '/work/orca-1543'
+  const hook = (command: string) => ({
+    hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command }] }] }
+  })
+  const missingUnder = (path: string): boolean => !path.startsWith(`${PROJECT}/.claude/hooks/`)
+
+  it('resolves $CLAUDE_PROJECT_DIR and reports the missing script', () => {
+    const settings = hook('$CLAUDE_PROJECT_DIR/.claude/hooks/pre-release-upstream-check.sh')
+    expect(
+      findDeadHookScripts('/w/.claude/settings.local.json', settings, missingUnder, {
+        projectDir: PROJECT
+      })
+    ).toEqual([
+      {
+        settingsPath: '/w/.claude/settings.local.json',
+        event: 'PreToolUse',
+        name: 'pre-release-upstream-check.sh',
+        plugin: null,
+        scriptPath: `${PROJECT}/.claude/hooks/pre-release-upstream-check.sh`
+      }
+    ])
+    expect(findDeadHookScripts('s', settings, missingUnder)).toEqual([])
+  })
+
+  it('resolves the braced, defaulted, quoted and relative spellings', () => {
+    for (const command of [
+      'bash ${CLAUDE_PROJECT_DIR}/.claude/hooks/a.sh --once',
+      'node "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/a.sh"',
+      'python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/a.sh'
+    ]) {
+      expect(
+        findDeadHookScripts('s', hook(command), () => false, { projectDir: PROJECT }).map(
+          (dead) => dead.scriptPath
+        )
+      ).toEqual([`${PROJECT}/.claude/hooks/a.sh`])
+    }
+    expect(
+      findDeadHookScripts('s', hook('.claude/hooks/a.sh'), () => false, {
+        projectDir: PROJECT
+      }).map((dead) => dead.scriptPath)
+    ).toEqual([join(PROJECT, '.claude/hooks/a.sh')])
+  })
+
+  it('does not read a quoted variable as the absolute path after it', () => {
+    const settings = hook('python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/a.py')
+    expect(findDeadHookScripts('s', settings, () => false)).toEqual([])
+  })
+
+  it('keeps a script that exists and paths under other variables', () => {
+    const settings = hook('$CLAUDE_PROJECT_DIR/.claude/hooks/a.sh; $HOME/hooks/b.sh')
+    expect(findDeadHookScripts('s', settings, () => true, { projectDir: PROJECT })).toEqual([])
+    expect(
+      findDeadHookScripts('s', hook('$HOME/hooks/b.sh'), () => false, { projectDir: PROJECT })
+    ).toEqual([])
   })
 })
 

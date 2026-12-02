@@ -8,6 +8,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { startQueuedFederatedWorker } from './orchestration-federated-worker-queue'
 import { workerDispatchInputOf } from './orchestration-worker-dispatch-input'
 import { nestGameMember } from './orchestration-game-member-nesting'
+import { reportMemberDeadHooks } from './orchestration-member-dead-hooks'
 import { WorkerStartParams, type WorkerStartInput } from './orchestration-worker-start-schema'
 import {
   createExistingWorktreeWorkerTerminal,
@@ -33,7 +34,8 @@ import {
 import {
   requireWorkerStartTask,
   resolveExistingWorkerWorktree,
-  resolveLocalWorkerTopology
+  resolveLocalWorkerTopology,
+  workerStartOptionsOf
 } from './orchestration-worker-start-context'
 
 export const ORCHESTRATION_WORKER_START_METHODS: RpcMethod[] = [
@@ -65,28 +67,10 @@ async function startWorker(
   }
 
   const topology = await resolveLocalWorkerTopology(params, runtime)
-  const { requestedWorktree, createsWorktree, agent, launch, creationWorktree } = topology
+  const { requestedWorktree, agent, launch, creationWorktree } = topology
   let resolvedWorktree = await resolveExistingWorkerWorktree(params, runtime, topology)
 
-  const startOptions = {
-    worktree: requestedWorktree,
-    resolvedWorktreeId: resolvedWorktree?.id ?? null,
-    name: params.name ?? null,
-    repo: params.repo ?? creationWorktree?.repoId ?? null,
-    baseBranch: params.baseBranch ?? null,
-    terminal: params.terminal ?? null,
-    agent: agent ?? null,
-    claudeAccountId: params.claudeAccountId ?? null,
-    codexAccountId: params.codexAccountId ?? null,
-    launch: launch.receipt,
-    timeoutMs: params.timeoutMs ?? 60_000,
-    setup: createsWorktree ? (params.setup ?? 'run') : 'not_applicable',
-    setupSource: createsWorktree
-      ? params.setup
-        ? 'explicit_request'
-        : 'orchestration_default'
-      : 'existing_worktree'
-  }
+  const startOptions = workerStartOptionsOf(params, topology, resolvedWorktree)
   let setupSlot = admittedSlot
   if (creationWorktree && params.setupAdmission === 'queue' && !setupSlot) {
     const label = params.displayName ?? params.name ?? task.id
@@ -237,6 +221,7 @@ async function startWorker(
           : `Agent did not become ready (${wait.status}).`
       )
     }
+    await reportMemberDeadHooks({ runtime, params, agent, terminalHandle, effects })
     // Why (ORCA-191): this is the path the incident ran through. `tui-idle`
     // is satisfied for Codex before the composer accepts input, so the
     // preamble lands in a redraw and the run sits `dispatched` forever.

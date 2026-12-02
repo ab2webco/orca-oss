@@ -1,5 +1,5 @@
 export type FederationEffect = {
-  kind: 'worktree' | 'terminal' | 'setup' | 'dispatch_input'
+  kind: 'worktree' | 'terminal' | 'setup' | 'dispatch_input' | 'agent_config'
   action?: string
   role?: string
   id?: string
@@ -12,6 +12,7 @@ export type FederationEffect = {
   hookFound?: boolean
   startupPolicy?: string
   terminalId?: string
+  warning?: string
 }
 
 export function appendFederationTerminalEffects(

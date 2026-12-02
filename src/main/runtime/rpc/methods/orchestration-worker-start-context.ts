@@ -83,3 +83,31 @@ export async function resolveExistingWorkerWorktree(
   }
   return resolvedWorktree
 }
+
+/** The start options a local start records on its Dispatch. */
+export function workerStartOptionsOf(
+  params: WorkerStartInput,
+  topology: Awaited<ReturnType<typeof resolveLocalWorkerTopology>>,
+  resolvedWorktree: { id: string } | null | undefined
+) {
+  const { requestedWorktree, createsWorktree, agent, launch, creationWorktree } = topology
+  return {
+    worktree: requestedWorktree,
+    resolvedWorktreeId: resolvedWorktree?.id ?? null,
+    name: params.name ?? null,
+    repo: params.repo ?? creationWorktree?.repoId ?? null,
+    baseBranch: params.baseBranch ?? null,
+    terminal: params.terminal ?? null,
+    agent: agent ?? null,
+    claudeAccountId: params.claudeAccountId ?? null,
+    codexAccountId: params.codexAccountId ?? null,
+    launch: launch.receipt,
+    timeoutMs: params.timeoutMs ?? 60_000,
+    setup: createsWorktree ? (params.setup ?? 'run') : 'not_applicable',
+    setupSource: createsWorktree
+      ? params.setup
+        ? 'explicit_request'
+        : 'orchestration_default'
+      : 'existing_worktree'
+  }
+}
