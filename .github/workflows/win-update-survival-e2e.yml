@@ -63,7 +63,9 @@ jobs:
           run_install: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --package-import-method=copy
+        uses: ./.github/actions/pnpm-install
+        with:
+          args: --frozen-lockfile --package-import-method=copy
 
       # Why: cache the built installer keyed on the inputs that affect it, so a
       # harness-only edit skips the ~20 min electron-builder build. The daemon

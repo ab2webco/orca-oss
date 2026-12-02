@@ -94,7 +94,7 @@ jobs:
         uses: ./.github/actions/use-external-node-gyp
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       # Why: building here avoids parallel builds inside Playwright globalSetup;
       # paired-browser specs also need the standalone web bundle.
@@ -177,7 +177,7 @@ jobs:
         uses: ./.github/actions/use-external-node-gyp
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       - name: Download E2E build output
         uses: actions/download-artifact@v8
@@ -277,7 +277,7 @@ jobs:
         uses: ./.github/actions/use-external-node-gyp
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       - name: Download E2E build output
         uses: actions/download-artifact@v8
@@ -388,7 +388,7 @@ jobs:
         uses: ./.github/actions/use-external-node-gyp
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       - name: Download E2E build output
         uses: actions/download-artifact@v8

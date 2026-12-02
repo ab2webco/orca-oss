@@ -48,7 +48,9 @@ jobs:
           run_install: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --package-import-method=copy
+        uses: ./.github/actions/pnpm-install
+        with:
+          args: --frozen-lockfile --package-import-method=copy
 
       # Why: cache the unpacked build keyed on the inputs that affect it, so
       # spike-script-only edits skip the ~15 min electron-builder build.

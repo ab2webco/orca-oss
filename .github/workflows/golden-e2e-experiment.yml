@@ -58,7 +58,7 @@ jobs:
         uses: ./.github/actions/use-external-node-gyp
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
 
       - name: Build Electron app for E2E
         run: npx electron-vite build --mode e2e

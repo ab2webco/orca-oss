@@ -87,7 +87,9 @@ jobs:
       - name: Use external node-gyp to avoid pnpm's bundled copy (Linux only)
         if: runner.os == 'Linux'
         uses: ./.github/actions/use-external-node-gyp
-      - run: pnpm install --frozen-lockfile --package-import-method=${{ startsWith(matrix.os, 'windows') && 'copy' || 'auto' }}
+      - uses: ./.github/actions/pnpm-install
+        with:
+          args: --frozen-lockfile --package-import-method=${{ startsWith(matrix.os, 'windows') && 'copy' || 'auto' }}
       # Why: without --config, bare vitest ignores config/vitest.config.ts (there
       # is no root config) and falls back to the 5s default timeout with no
       # Windows worker cap, so the real csc.exe launcher-compile tests time out
@@ -164,7 +166,7 @@ jobs:
       - uses: pnpm/action-setup@v6
         with:
           run_install: false
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/pnpm-install
       - name: Owner-loss benchmark process cleanup
         run: >-
           pnpm vitest run
@@ -190,7 +192,7 @@ jobs:
       - uses: pnpm/action-setup@v6
         with:
           run_install: false
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/pnpm-install
       - run: pnpm build:computer-macos
       - run: pnpm verify:computer-native
       - run: pnpm build:cli
@@ -216,7 +218,7 @@ jobs:
       # smoke and pr.yml's verify job.
       - name: Use external node-gyp to avoid pnpm's bundled copy (Linux only)
         uses: ./.github/actions/use-external-node-gyp
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/pnpm-install
       - run: pnpm verify:computer-native
       - run: pnpm build:cli
       - run: pnpm build:electron-vite
@@ -235,7 +237,9 @@ jobs:
       - uses: pnpm/action-setup@v6
         with:
           run_install: false
-      - run: pnpm install --frozen-lockfile --package-import-method=copy
+      - uses: ./.github/actions/pnpm-install
+        with:
+          args: --frozen-lockfile --package-import-method=copy
       - run: pnpm verify:computer-native
       - run: pnpm build:cli
       - run: pnpm build:electron-vite

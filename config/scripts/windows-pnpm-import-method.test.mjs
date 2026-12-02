@@ -14,6 +14,9 @@ function readYaml(path) {
 }
 
 function installCommand(step) {
+  if (step.uses === './.github/actions/pnpm-install') {
+    return `pnpm install ${step.with?.args ?? '--frozen-lockfile'}`
+  }
   const command = String(step.run ?? step.with?.command ?? '')
   return /\bpnpm install\b/.test(command) ? command : null
 }
