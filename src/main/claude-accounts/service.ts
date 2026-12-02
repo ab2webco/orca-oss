@@ -87,6 +87,7 @@ import { listClaudeIdentitiesInOtherProfiles } from './claude-profile-account-in
 import { parseWslUncPath } from '../../shared/wsl-paths'
 import { toWindowsWslPath } from '../wsl'
 import { buildEncodedWslBashCommand } from '../wsl-bash-command'
+import { sweepOrphanWslClaudeAuthDirs } from './wsl-orphan-auth-sweep'
 import { buildWindowsCommandInvocation } from './windows-command-invocation'
 import {
   getClaudeSelectionTargetForAccount,
@@ -1923,12 +1924,25 @@ export class ClaudeAccountService {
       { encoding: 'utf-8', timeout: 5000 }
     )
 
+    // Why here: this add already reached the distro, where an add that never finished left its dir.
+    void this.sweepOrphanWslAuthDirs(distro, accountId)
+
     const managedAuthPath = toWindowsWslPath(wslLinuxAuthPath, distro)
     return {
       managedAuthPath: this.assertManagedAuthPath(managedAuthPath, accountId),
       managedAuthRuntime: 'wsl',
       wslDistro: distro,
       wslLinuxAuthPath
+    }
+  }
+
+  private async sweepOrphanWslAuthDirs(distro: string, addingAccountId: string): Promise<void> {
+    const registered = this.store.getSettings().claudeManagedAccounts.map((account) => account.id)
+    const removed = await sweepOrphanWslClaudeAuthDirs(distro, [...registered, addingAccountId])
+    if (removed.length > 0) {
+      console.warn(
+        `[claude-accounts] Removed ${removed.length} unregistered WSL Claude auth dir(s) in ${distro}: ${removed.join(', ')}`
+      )
     }
   }
 
