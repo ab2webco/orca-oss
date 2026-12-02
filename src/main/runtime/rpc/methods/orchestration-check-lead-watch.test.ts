@@ -3,6 +3,7 @@ import type { RpcContext } from '../core'
 import { createOrchestrationRpcHarness } from './orchestration-rpc-test-harness'
 import type { OrchestrationDb } from '../../orchestration/db'
 import type { OrcaRuntimeService } from '../../orca-runtime'
+import { GAME_LEAD_REPORT_TYPES } from '../../../../shared/orchestrator-game-lead-brief'
 
 describe("orchestration.check: the lead's typed watch (ORCA-861)", () => {
   const h = createOrchestrationRpcHarness()
@@ -21,11 +22,11 @@ describe("orchestration.check: the lead's typed watch (ORCA-861)", () => {
       {
         terminal: 'term_coord',
         wait: true,
-        types: 'worker_done,escalation,question,decision_gate',
+        types: GAME_LEAD_REPORT_TYPES,
         timeoutMs: 300
       },
       ctx
-    ) as Promise<{ messages: { id: string }[]; timedOut: boolean }>
+    ) as Promise<{ messages: { id: string; type: string }[]; timedOut: boolean }>
 
   it("wakes on another lead's status reply", async () => {
     ;({ db, runtime, ctx, activeRunId } = h.setup(true))
@@ -62,5 +63,29 @@ describe("orchestration.check: the lead's typed watch (ORCA-861)", () => {
     runtime.notifyMessageArrived(`run:${activeRunId}`, 'status')
 
     expect((await waiting).timedOut).toBe(true)
+  })
+
+  it("wakes on a member's finished PR and leaves its Dispatch open (ORCA-1544)", async () => {
+    ;({ db, runtime, ctx, activeRunId } = h.setup(true))
+    const task = db.createTask({ spec: 'eight planned PRs', runId: activeRunId })
+    const dispatch = db.createDispatchContext(task.id, 'term_worker')
+    const waiting = watch()
+    await h.call(
+      'orchestration.send',
+      {
+        from: 'term_worker',
+        type: 'merge_ready',
+        subject: 'PR #1558 ready',
+        body: 'Part 1 of 8 at 0123abc',
+        payload: JSON.stringify({ taskId: task.id, dispatchId: dispatch.id })
+      },
+      ctx
+    )
+
+    const result = await waiting
+    expect(result.timedOut).toBe(false)
+    expect(result.messages.map((row) => row.type)).toEqual(['merge_ready'])
+    expect(db.getDispatchContextById(dispatch.id)?.status).toBe('dispatched')
+    expect(db.getTask(task.id)?.status).not.toBe('completed')
   })
 })

@@ -176,6 +176,26 @@ describe('gameMemberReportOf', () => {
     expect(report.notes).toEqual(['terminal: closed'])
   })
 
+  it("reads a finished PR's merge_ready as the member's last report (ORCA-1544)", () => {
+    const report = gameMemberReportOf({
+      agent,
+      terminalLines: null,
+      dispatches: [],
+      current: null,
+      messages: [
+        message('term_m', 'term_lead', 'question', 'Which API?', '2026-10-16 10:30:00'),
+        message('term_m', 'term_lead', 'merge_ready', 'PR #12 ready', '2026-10-16 11:00:00')
+      ],
+      leadHandle: 'term_lead',
+      commits: [],
+      notes: []
+    })
+
+    expect(report.since.lastReport).toEqual(
+      expect.objectContaining({ type: 'merge_ready', body: 'PR #12 ready' })
+    )
+  })
+
   it('names the model that serves the member and who chose it (ORCA-851)', () => {
     const report = gameMemberReportOf({
       agent: {

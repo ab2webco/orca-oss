@@ -1,5 +1,5 @@
 ---
-sourceHash: 86327597c1570347
+sourceHash: 6b990b01683e4a61
 ---
 
 # El juego orquestador de Agent Teams
@@ -1325,6 +1325,10 @@ fijan el criterio:
 
 - **La espera** incluye `decision_gate` junto a `worker_done`, `escalation` y `question`, así que un
   miembro que se bloquea en una compuerta llega al líder sin un segundo monitor.
+- **Un PR terminado de un ticket más largo.** Un miembro cuyo ticket lleva varios PR informa cada PR
+  menos el último con `merge_ready` (un comando de su preámbulo de dispatch), que la espera también
+  incluye. El líder revisa y hace merge de ese PR como tras un `worker_done`, y no libera al miembro:
+  solo `worker_done` cierra el dispatch, y el miembro lo envía una vez, tras su último PR (ORCA-1544).
 - **Respuestas.** El líder responde a una pregunta o una compuerta con `orca orchestration reply`. Si
   eso falla, envía la respuesta al handle de terminal del miembro con `orca orchestration send --to`,
   y ejecuta `orca game push` cuando el miembro está inactivo. Cada respuesta se registra como
@@ -1376,8 +1380,9 @@ fijan el criterio:
   `orca.yaml` local sin seguimiento, el registro de hosts) antes de decir que hace falta un arreglo.
 - **Los miembros** reciben las mismas lecciones con su ticket (`GAME_MEMBER_REPORT_RULES` en
   [`orchestrator-game-lead.ts`](../../../src/shared/orchestrator-game-lead.ts)): un plan de división
-  antes de un primer commit de más de unas 400 líneas, worker_done enviado una vez, y un CI rojo ajeno
-  a su cambio nombrado (job, id de corrida, causa, quién lo arregla) en vez de quedarse inactivo.
+  antes de un primer commit de más de unas 400 líneas, worker_done enviado una vez tras el último PR,
+  y un CI rojo ajeno a su cambio nombrado (job, id de corrida, causa, quién lo arregla) en vez de
+  quedarse inactivo.
 - **Las reglas del proyecto ganan.** `orchestrator.rules` se imprimen después, sin cambios, bajo
   `## Project rules`, con una línea que dice que ganan donde difieren.
 

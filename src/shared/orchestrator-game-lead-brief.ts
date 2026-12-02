@@ -4,6 +4,9 @@ import { gameMergePolicyBriefLines } from './orchestrator-game-merge-policy'
 import { personLanguageNameOf } from './person-language-rule'
 import type { SupportedUiLocale } from './ui-locale'
 
+/** The mail a lead's report wait wakes for; merge_ready is a finished PR that keeps its member working (ORCA-1544). */
+export const GAME_LEAD_REPORT_TYPES = 'worker_done,merge_ready,escalation,question,decision_gate'
+
 /**
  * The standing rules that turn a session into the project's lead; `orca game lead` prints them.
  * `cli` is the Orca CLI this session runs, so a dev build never falls back to an older `orca`.
@@ -68,11 +71,13 @@ export function gameLeadBriefOf(
     '  gone from its host, limited, needing you, idle with no PR or on red CI, per merged PR, and per merge-queue',
     `  entry that failed, was dropped or is past its budget. Act on each alert; read ${run('game sweep')} with it.`,
     '- Wait for reports with',
-    `  ${run('orchestration check --wait --watch --types worker_done,escalation,question,decision_gate --timeout-ms 900000 --json')},`,
+    `  ${run(`orchestration check --wait --watch --types ${GAME_LEAD_REPORT_TYPES} --timeout-ms 900000 --json`)},`,
     '  in the background when your agent can (Claude Code: the Monitor tool), so the person can keep',
     '  talking to you. Never poll with sleep. --watch returns only when a message arrives. Each result',
     '  carries a `deliveryId`; once you handled every message in it, wait again with',
-    `  ${run('orchestration check --ack <deliveryId> --wait --watch --types worker_done,escalation,question,decision_gate --timeout-ms 900000 --json')}.`,
+    `  ${run(
+      `orchestration check --ack <deliveryId> --wait --watch --types ${GAME_LEAD_REPORT_TYPES} --timeout-ms 900000 --json`
+    )}.`,
     '  Until you ack it, every check replays the same messages and newer reports wait behind them.',
     '  A watch event cuts long text: when a result lists `readInFull`, run each of those commands before you act on its message.',
     '  A result listing `unansweredQuestions` names questions you acked without a reply: each member still waits',
@@ -136,6 +141,8 @@ export function gameLeadBriefOf(
     '  A member ending a turn is not news.',
     '- A report is a claim. Check its PR, CI and ticket before saying it is done, then free its tab with',
     `  ${run('orchestration worker-release --dispatch <dispatch_id> --json')}.`,
+    '- A `merge_ready` is one finished PR of a ticket that has more: check and drive that PR to merge like a',
+    '  worker_done, but never release its member, which keeps working and sends worker_done after its last PR.',
     '- A verified PR is not done until it merges. Act on each drop from the merge queue, red queue run or entry stuck',
     '  past its budget: find the cause, then fix it or queue it again. After each merge, in the same turn: the ticket',
     '  to done with a product-level comment, its worktree and branch removed on their host, its member freed.',

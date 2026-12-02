@@ -120,6 +120,68 @@ describe('federation relay parsing', () => {
 })
 
 describe('federation relay acknowledgments', () => {
+  it("imports a paired-host member's finished PR as merge_ready mail and keeps its Dispatch open (ORCA-1544)", async () => {
+    const db = new OrchestrationDb(':memory:')
+    const run = db.createRun({
+      objective: 'Multi-PR ticket',
+      coordinatorHandle: 'term_coordinator',
+      coordinatorPaneKey: 'tab_coordinator:11111111-1111-4111-8111-111111111111'
+    })
+    const task = db.createTask({ spec: 'Eight planned PRs', runId: run.id })
+    const { dispatch } = db.createStartingWorkerDispatch({
+      taskId: task.id,
+      startOptions: {},
+      federation: {
+        environmentId: 'environment_windows',
+        environmentName: 'windows',
+        peerFingerprint: 'windows_peer_fingerprint',
+        protocolVersion: 3
+      }
+    })
+    db.recordWorkerStage({ dispatchId: dispatch.id, stage: 'ready', state: 'ready' })
+    const runtime = new OrcaRuntimeService()
+    runtime.setOrchestrationDb(db)
+    vi.spyOn(runtime, 'resolveOrchestrationWorkerServer').mockReturnValue({
+      peerFingerprint: 'windows_peer_fingerprint'
+    } as never)
+    vi.spyOn(runtime, 'callOrchestrationWorkerServer').mockImplementation(
+      async (_environmentId, method) => {
+        if (method === 'orchestration.federationPull') {
+          return {
+            runtimeEpoch: 'remote_epoch_1',
+            items: [
+              {
+                dispatch_id: dispatch.id,
+                direction: 'to_home' as const,
+                sequence: 1,
+                message_id: 'msg_federated_pr_1',
+                kind: 'merge_ready',
+                payload: JSON.stringify({
+                  subject: 'PR #1558 ready',
+                  body: 'Part 1 of 8',
+                  type: 'merge_ready',
+                  payload: JSON.stringify({ taskId: task.id, dispatchId: dispatch.id })
+                })
+              }
+            ]
+          }
+        }
+        if (method === 'orchestration.federationAck') {
+          return { acknowledgedThrough: 1 }
+        }
+        throw new Error(`Unexpected method ${method}`)
+      }
+    )
+
+    await syncFederatedDispatch(runtime, dispatch.id)
+
+    expect(
+      db.getUnreadMessages(`run:${run.id}`, ['merge_ready']).map((row) => row.subject)
+    ).toEqual(['PR #1558 ready'])
+    expect(db.getWorkerDispatch(dispatch.id)?.state).toBe('ready')
+    expect(db.getTask(task.id)?.status).not.toBe('completed')
+  })
+
   it('does not wake a waiter for an acknowledged duplicate replay', async () => {
     const db = new OrchestrationDb(':memory:')
     const run = db.createRun({

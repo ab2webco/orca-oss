@@ -82,6 +82,8 @@ Slack, GitHub comments, or any other channel to reach a human during the run.
   # is done or --outcome failed when it is not. Never encode failure only in
   # prose and never silently exit. Include BOTH taskId and dispatchId so a late
   # completion from a failed retry cannot complete the current dispatch.
+  # On a task with several PRs, send it after the last one and report each
+  # earlier PR with merge_ready below.
   #
   # RULE: worker_done carries a typed envelope. Write it to a JSON file with
   # your own file-writing tool first — never inline it in the shell, which
@@ -119,7 +121,7 @@ Slack, GitHub comments, or any other channel to reach a human during the run.
   # other work. It proves this brief reached you: a dispatch with no lifecycle
   # signal within ${DISPATCH_FIRST_SIGNAL_DEADLINE_MIN} minutes is failed. Do not send more heartbeats
   # and do not start a loop or timer for them: Orca watches your terminal and
-  # agent state itself. Use \`ask\`, \`escalation\` or \`worker_done\` for anything the
+  # agent state itself. Use \`ask\`, \`escalation\`, \`merge_ready\` or \`worker_done\` for anything the
   # coordinator must act on.
   #
   # Include BOTH taskId and dispatchId: the coordinator attributes the
@@ -147,6 +149,13 @@ ${askLanguageNote}  ${cli} orchestration ask --from ${params.workerHandle}${capa
     --question "<your question>" \\
     --options "<optional,comma,separated>" \\
     --timeout-ms 600000
+
+  # Report one finished PR of a task with several PRs. Unlike worker_done it
+  # keeps this Dispatch open: carry on with the next PR afterwards.
+  ${cli} orchestration send --from ${params.workerHandle}${capabilityFlag} \\
+    --type merge_ready --subject "PR #<number> ready" \\
+    --body "<the PR, its head sha, what it covers and which PRs remain>" \\
+    --task-id ${params.taskId} --dispatch-id ${params.dispatchId}
 
   # Escalate a blocker or failure (pre-completion, when you need the
   # coordinator to do something before you can continue):

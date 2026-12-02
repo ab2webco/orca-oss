@@ -11,7 +11,7 @@ describe('gameLeadBriefOf', () => {
     expect(brief).toContain('Never edit code')
     expect(brief).toContain('orca game launch <ticket>')
     expect(brief).toContain('At most 3 members run at once')
-    expect(brief).toContain('worker_done,escalation,question,decision_gate')
+    expect(brief).toContain('worker_done,merge_ready,escalation,question,decision_gate')
     expect(brief).not.toContain('Project rules')
   })
 
@@ -157,7 +157,7 @@ describe('gameLeadBriefOf', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
 
     expect(brief).toContain(
-      '`orca orchestration check --ack <deliveryId> --wait --watch --types worker_done,escalation,question,decision_gate --timeout-ms 900000 --json`'
+      '`orca orchestration check --ack <deliveryId> --wait --watch --types worker_done,merge_ready,escalation,question,decision_gate --timeout-ms 900000 --json`'
     )
     expect(brief).toContain('`orca orchestration check --ack <deliveryId> --json`')
     expect(brief).toContain('replays the same messages')
@@ -302,7 +302,7 @@ describe('gameLeadBriefOf', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
 
     expect(brief).toContain(
-      '--types worker_done,escalation,question,decision_gate --timeout-ms 900000'
+      '--types worker_done,merge_ready,escalation,question,decision_gate --timeout-ms 900000'
     )
   })
 
