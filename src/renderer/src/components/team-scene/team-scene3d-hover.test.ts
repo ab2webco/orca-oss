@@ -58,6 +58,21 @@ describe('the lit mark under a 3D figure', () => {
     expect(m.depthTest).toBe(true)
   })
 
+  // ORCA-1551: a fixed 0.6 ring hid under a figure drawn at 1.6.
+  it('grows with the figure’s drawn scale when no neighbour is near', () => {
+    const parent = new THREE.Group()
+    const mark = scene3dHoverMark(parent, '#0369a1')
+    const small = figure(0)
+    mark.place(small)
+    const atOne = mark.ring.scale.x
+    const big = figure(0)
+    big.scale.setScalar(1.6)
+    mark.place(big)
+    expect(mark.ring.scale.x).toBeCloseTo(atOne * 1.6)
+    // The band's outer edge clears the 0.75 a member's head reaches at 1.6.
+    expect(mark.ring.scale.x).toBeGreaterThan(1)
+  })
+
   it('lies on the surface a raised figure stands on, centred under its feet, inside its neighbours', () => {
     // The world the ring hangs in is offset, and the figure stands on a booth 1.2 above the ground.
     const world = new THREE.Group()
