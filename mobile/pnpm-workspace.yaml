@@ -30,11 +30,13 @@ overrides:
   js-yaml@^4: 4.3.2
   # GHSA-238p-pmpm-9mq7; the desktop app already runs mermaid on katex 0.18 (ORCA-994)
   mermaid>katex: 0.18.10
-  # GHSA-5x38-2vff-x55p, GHSA-j8rw-jp99-435v, GHSA-w4xr-hqv8-ch44, GHSA-6cv4-p8m7-4r25 and 6 more node-forge advisories
-  node-forge@^1: 1.4.3
+  # GHSA-w73w-hhm4-q25p, GHSA-5x38-2vff-x55p, GHSA-j8rw-jp99-435v, GHSA-w4xr-hqv8-ch44 and 7 more node-forge advisories
+  node-forge@^1: 1.4.4
   # GHSA-pqg4-j6r4-53mv (critical)
   shell-quote@^1: 1.11.0
   # GHSA-68fv-2mgg-jv7q
   source-map-js@^1: 1.2.2
+  # GHSA-6jpm-p5cq-9q44; metro-minify-terser 0.83.7 pins 5.46.2
+  terser@^5: 5.51.4
   # GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr (critical)
   tinypool@^2: 2.1.2
