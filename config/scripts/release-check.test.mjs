@@ -77,6 +77,11 @@ describe('parseArgs', () => {
     expect(parseArgs(['--no-plane']).plane).toBe(false)
   })
 
+  it('reads Plane for the escapes section and refuses it with --no-plane', () => {
+    expect(parseArgs(['--section', 'escapes']).plane).toBe(true)
+    expect(() => parseArgs(['--section', 'escapes', '--no-plane'])).toThrow(/--no-plane/)
+  })
+
   it('refuses a section it does not know', () => {
     expect(() => parseArgs(['--section', 'nope'])).toThrow(/--section/)
   })

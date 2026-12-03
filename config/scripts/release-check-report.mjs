@@ -1,4 +1,5 @@
 // The release check's report and its Markdown (ORCA-1339).
+import { ESCAPE_CHECKS, ESCAPE_LABEL } from './release-check-escapes.mjs'
 import { PARITY_DOC } from './release-check-parity.mjs'
 import { parsePrBody } from './release-check-pr-body.mjs'
 
@@ -32,7 +33,7 @@ function prItem(entry, data) {
   }
 }
 
-export function buildReport({ range, prs, repo, plans = null, parity = null }) {
+export function buildReport({ range, prs, repo, plans = null, parity = null, escapes = null }) {
   const items = range.entries.map((entry) => prItem(entry, prs.get(entry.pr)))
   const tickets = new Map()
   for (const item of items) {
@@ -56,6 +57,7 @@ export function buildReport({ range, prs, repo, plans = null, parity = null }) {
     userVisible,
     plans,
     parity,
+    escapes,
     counts: {
       tickets: tickets.size,
       prs: items.length,
@@ -64,7 +66,8 @@ export function buildReport({ range, prs, repo, plans = null, parity = null }) {
       userVisibleWithoutCaptures: count(userVisible, (item) => item.captures.urls.length === 0),
       unread: count(items, (item) => !item.read),
       ticketsWithPartsLeft: plans?.tickets.length ?? null,
-      parityGaps: parity?.pairs.reduce((sum, pair) => sum + pair.gaps.length, 0) ?? null
+      parityGaps: parity?.pairs.reduce((sum, pair) => sum + pair.gaps.length, 0) ?? null,
+      openEscapes: escapes?.items?.filter((one) => one.open).length ?? null
     }
   }
 }
@@ -83,12 +86,13 @@ export function renderMarkdown(report) {
       ? ''
       : ` Multi-PR tickets with a part left: ${counts.ticketsWithPartsLeft}.`
   const gaps = counts.parityGaps === null ? '' : ` Parity gaps: ${counts.parityGaps}.`
+  const escaped = counts.openEscapes === null ? '' : ` Open escaped defects: ${counts.openEscapes}.`
   const lines = [
     `# Release check: ${report.from}..${report.to}`,
     '',
     `${counts.tickets} tickets in ${counts.prs} PRs. Missing a what-to-test line: ${counts.missingWhatToTest}. ` +
       `Not verified live: ${counts.notVerifiedLive}. User-visible without captures: ${counts.userVisibleWithoutCaptures}. ` +
-      `PR bodies not read: ${counts.unread}.${gaps}${partsLeft}`,
+      `PR bodies not read: ${counts.unread}.${gaps}${partsLeft}${escaped}`,
     '',
     '## What to test',
     '',
@@ -120,7 +124,9 @@ export function renderMarkdown(report) {
     '',
     ...renderParity(report),
     '',
-    ...renderPlans(report.plans)
+    ...renderPlans(report.plans),
+    '',
+    ...renderEscapes(report.escapes)
   ]
   return `${lines.join('\n')}\n`
 }
@@ -174,6 +180,40 @@ function renderPlans(plans) {
       ...ticket.parts.map(part)
     ]),
     ...plans.unread.map(({ id, error }) => `- **${id}**: **Plane not read** (${redact(error)})`)
+  ]
+}
+
+/** Also printed alone by `--section escapes`, the open list a reviewer reads. */
+export function renderEscapes(escapes) {
+  const lines = ['## Escaped defects', '']
+  if (escapes === null) {
+    return [...lines, '_Not checked: run without `--no-plane` where Orca can read Plane._']
+  }
+  if (escapes.error) {
+    return [...lines, `**Plane not read** (${redact(escapes.error)})`]
+  }
+  const { items, from } = escapes
+  const open = items.filter((one) => one.open).length
+  const closed = from ? `, ${items.length - open} filed since ${from} and closed` : ''
+  const check = ({ check, readError }) => {
+    if (readError) {
+      return `**comments not read** (${redact(readError)})`
+    }
+    if (check === null) {
+      return '**no check named**'
+    }
+    const known = check.kind ? '' : ` (**not one of ${ESCAPE_CHECKS.join(', ')}**)`
+    return `missed by ${redact(check.text)}${known}`
+  }
+  return [
+    ...lines,
+    `Defects found after a release, labelled \`${ESCAPE_LABEL}\` in Plane: ${open} open${closed}.`,
+    '',
+    ...(items.length === 0 ? ['_None._'] : []),
+    ...items.map(
+      (one) =>
+        `- **${one.id}** ${redact(one.title)} (${one.state ?? 'state not read'}): ${check(one)}`
+    )
   ]
 }
 

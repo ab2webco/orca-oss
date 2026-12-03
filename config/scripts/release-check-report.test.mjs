@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { buildReport, redact, renderMarkdown, renderWhatToTest } from './release-check-report.mjs'
+import {
+  buildReport,
+  redact,
+  renderEscapes,
+  renderMarkdown,
+  renderWhatToTest
+} from './release-check-report.mjs'
 import { rangeEntries } from './release-check-range.mjs'
 
 const range = {
@@ -86,7 +92,8 @@ describe('buildReport', () => {
       userVisibleWithoutCaptures: 1,
       unread: 1,
       ticketsWithPartsLeft: null,
-      parityGaps: null
+      parityGaps: null,
+      openEscapes: null
     })
   })
 })
@@ -248,5 +255,54 @@ describe('redact', () => {
     expect(markdown).toContain('Run on [host]')
     expect(markdown).toContain('asked [email]')
     expect(markdown).not.toMatch(/mac\.lan|a@b\.test/)
+  })
+})
+
+describe('the escaped defects section', () => {
+  const escapes = {
+    from: 'v1.0.0-lab.1',
+    items: [
+      {
+        id: 'ORCA-7',
+        title: 'scene broke on box.lan',
+        state: 'Todo',
+        open: true,
+        check: { kind: 'parity', text: 'parity: 2D -> 3D, "Each member\'s state"' }
+      },
+      { id: 'ORCA-8', title: 'no check', state: 'In Progress', open: true, check: null },
+      {
+        id: 'ORCA-6',
+        title: 'odd',
+        state: 'Done',
+        open: false,
+        check: { kind: null, text: 'luck' }
+      },
+      { id: 'ORCA-5', title: 'unread', state: 'Todo', open: true, check: null, readError: 'gone' }
+    ]
+  }
+
+  it('lists each escape with the check that should have caught it, flagging none or an unknown one', () => {
+    const report = buildReport({ range, prs, repo, escapes })
+    expect(report.counts.openEscapes).toBe(3)
+    const markdown = renderMarkdown(report)
+    expect(markdown).toContain('Open escaped defects: 3.')
+    expect(markdown).toContain(
+      'labelled `release-escape` in Plane: 3 open, 1 filed since v1.0.0-lab.1 and closed.'
+    )
+    expect(markdown).toContain(
+      '- **ORCA-7** scene broke on [host] (Todo): missed by parity: 2D -> 3D, "Each member\'s state"'
+    )
+    expect(markdown).toContain('- **ORCA-8** no check (In Progress): **no check named**')
+    expect(markdown).toMatch(
+      /- \*\*ORCA-6\*\* odd \(Done\): missed by luck \(\*\*not one of what-to-test, /
+    )
+    expect(markdown).toContain('- **ORCA-5** unread (Todo): **comments not read** (gone)')
+  })
+
+  it('says when Plane was not read, or had no escapes', () => {
+    expect(renderEscapes(null).join('\n')).toContain('_Not checked: run without `--no-plane`')
+    expect(renderEscapes({ error: 'down' }).join('\n')).toContain('**Plane not read** (down)')
+    expect(renderEscapes({ from: null, items: [] })).toContain('_None._')
+    expect(renderMarkdown(buildReport({ range, prs, repo }))).not.toContain('Open escaped defects:')
   })
 })
