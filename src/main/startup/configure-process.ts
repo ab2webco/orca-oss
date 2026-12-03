@@ -227,6 +227,15 @@ export function configureOrcaUserDataPathEnv(): void {
   process.env.ORCA_USER_DATA_PATH = app.getPath('userData')
 }
 
+// Why: an Orca started from another Orca's pane inherits that pane's CLI, so its own panes would call back into the other runtime.
+const INHERITED_PANE_CLI_ENV = ['ORCA_AGENT_TEAMS_SHIM_BIN', 'ORCA_GAME_CLI'] as const
+
+export function dropInheritedPaneCliEnv(): void {
+  for (const key of INHERITED_PANE_CLI_ENV) {
+    delete process.env[key]
+  }
+}
+
 export function shouldInstallManagedHooks(isDev: boolean): boolean {
   void isDev
   // Why: managed hooks now target Orca-owned Codex homes, not ~/.codex, so keep install on for all agents until each gets its own seam.

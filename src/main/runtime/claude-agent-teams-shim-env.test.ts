@@ -1,15 +1,23 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { dirname, join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildClaudeAgentTeamsLaunchPlan,
   ensureClaudeAgentTeamsShimDir,
   resolveClaudeAgentTeamsShimBin,
-  windowsClaudeAgentTeamsShimScript
+  windowsClaudeAgentTeamsShimScript,
+  type RunningOrcaApp
 } from './claude-agent-teams-shim-env'
+
+// Why: a packaged app without its bundled launcher is the only build that still searches PATH.
+const packaged: RunningOrcaApp = {
+  isPackaged: true,
+  userDataPath: join(tmpdir(), 'orca-no-user-data'),
+  resourcesPath: null
+}
 
 const roots: string[] = []
 
@@ -43,6 +51,7 @@ describe('claude agent teams shim env', () => {
       command: "claude 'hello'",
       mode: 'native-panes-shim',
       baseEnv: { PATH: root },
+      running: packaged,
       createTeamEnv: (shimDir, shimBin) => {
         capturedShimBin = shimBin
         return {
@@ -74,6 +83,7 @@ describe('claude agent teams shim env', () => {
         command: "echo ok; claude 'hello'",
         mode: 'native-panes-shim',
         baseEnv: {},
+        running: packaged,
         createTeamEnv: () => ({})
       })
     ).resolves.toBeNull()
@@ -89,6 +99,7 @@ describe('claude agent teams shim env', () => {
         command: 'claude',
         mode: 'in-process',
         baseEnv: {},
+        running: packaged,
         createTeamEnv: () => ({}),
         game,
         gameShell
@@ -122,6 +133,7 @@ describe('claude agent teams shim env', () => {
         command: 'claude',
         mode: 'native-panes-shim',
         baseEnv: { PATH: root },
+        running: packaged,
         createTeamEnv: () => ({ TMUX_PANE: '%1' }),
         game
       })
@@ -129,6 +141,7 @@ describe('claude agent teams shim env', () => {
         command: 'claude',
         mode: 'in-process',
         baseEnv: {},
+        running: packaged,
         createTeamEnv: () => ({}),
         game
       })
@@ -136,6 +149,7 @@ describe('claude agent teams shim env', () => {
         command: 'echo ok',
         mode: 'native-panes-shim',
         baseEnv: { PATH: root },
+        running: packaged,
         createTeamEnv: () => ({}),
         game
       })
@@ -162,7 +176,59 @@ describe('claude agent teams shim env', () => {
       await chmod(cliPath, 0o755)
     }
 
-    expect(resolveClaudeAgentTeamsShimBin({ PATH: root })).toBe(cliPath)
+    expect(resolveClaudeAgentTeamsShimBin({ PATH: root }, packaged)).toBe(cliPath)
+  })
+
+  async function installedAndDanglingOrcaOnPath(): Promise<string> {
+    const pathDir = await mkdtemp(join(tmpdir(), 'orca-agent-teams-path-'))
+    roots.push(pathDir)
+    for (const name of ['orca', 'orca-ide', 'orca.cmd', 'orca-dev.cmd']) {
+      await writeFile(join(pathDir, name), '#!/usr/bin/env sh\n', 'utf8')
+      await chmod(join(pathDir, name), 0o755)
+    }
+    // The reported /usr/local/bin/orca-dev: a link into a deleted worktree (Windows needs rights for a link).
+    if (process.platform !== 'win32') {
+      await symlink(join(pathDir, 'deleted-worktree', 'orca-dev.mjs'), join(pathDir, 'orca-dev'))
+    }
+    return pathDir
+  }
+
+  it("resolves a dev build's own launcher ahead of the installed CLI on PATH", async () => {
+    const pathDir = await installedAndDanglingOrcaOnPath()
+    const userDataPath = await mkdtemp(join(tmpdir(), 'orca-dev-user-data-'))
+    roots.push(userDataPath)
+    const own = join(
+      userDataPath,
+      'cli',
+      'bin',
+      process.platform === 'win32' ? 'orca-dev.cmd' : 'orca-dev'
+    )
+    await mkdir(dirname(own), { recursive: true })
+    await writeFile(own, '#!/usr/bin/env sh\n', 'utf8')
+    await chmod(own, 0o755)
+
+    expect(
+      resolveClaudeAgentTeamsShimBin(
+        { PATH: pathDir },
+        { isPackaged: false, userDataPath, resourcesPath: null }
+      )
+    ).toBe(own)
+  })
+
+  it('never hands a dev build the installed CLI when its own launcher is missing', async () => {
+    const pathDir = await installedAndDanglingOrcaOnPath()
+    const userDataPath = await mkdtemp(join(tmpdir(), 'orca-dev-user-data-'))
+    roots.push(userDataPath)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    expect(
+      resolveClaudeAgentTeamsShimBin(
+        { PATH: pathDir },
+        { isPackaged: false, userDataPath, resourcesPath: null }
+      )
+    ).toBeNull()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(join(userDataPath, 'cli', 'bin')))
+    warn.mockRestore()
   })
 
   it('refuses to resolve a CLI through relative PATH entries or a bare override', async () => {
@@ -176,15 +242,15 @@ describe('claude agent teams shim env', () => {
       }
     }
 
-    expect(resolveClaudeAgentTeamsShimBin({ PATH: '.' })).toBeNull()
-    expect(resolveClaudeAgentTeamsShimBin({ PATH: '' })).toBeNull()
+    expect(resolveClaudeAgentTeamsShimBin({ PATH: '.' }, packaged)).toBeNull()
+    expect(resolveClaudeAgentTeamsShimBin({ PATH: '' }, packaged)).toBeNull()
     expect(
-      resolveClaudeAgentTeamsShimBin({ PATH: '.', ORCA_AGENT_TEAMS_SHIM_BIN: 'orca' })
+      resolveClaudeAgentTeamsShimBin({ PATH: '.', ORCA_AGENT_TEAMS_SHIM_BIN: 'orca' }, packaged)
     ).toBeNull()
     // Why: a bare override is still honored when it maps to a real absolute PATH entry.
-    expect(resolveClaudeAgentTeamsShimBin({ PATH: root, ORCA_AGENT_TEAMS_SHIM_BIN: 'orca' })).toBe(
-      join(root, 'orca')
-    )
+    expect(
+      resolveClaudeAgentTeamsShimBin({ PATH: root, ORCA_AGENT_TEAMS_SHIM_BIN: 'orca' }, packaged)
+    ).toBe(join(root, 'orca'))
   })
 
   it.skipIf(process.platform !== 'win32')(
@@ -195,7 +261,7 @@ describe('claude agent teams shim env', () => {
       const cliPath = join(root, 'orca.cmd')
       await writeFile(cliPath, '@echo off\r\n', 'utf8')
 
-      expect(resolveClaudeAgentTeamsShimBin({ Path: root })).toBe(cliPath)
+      expect(resolveClaudeAgentTeamsShimBin({ Path: root }, packaged)).toBe(cliPath)
     }
   )
 
@@ -209,6 +275,7 @@ describe('claude agent teams shim env', () => {
         command: 'claude',
         mode: 'native-panes-shim',
         baseEnv: { PATH: '.' },
+        running: packaged,
         createTeamEnv
       })
     ).resolves.toEqual({

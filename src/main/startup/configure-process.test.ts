@@ -313,6 +313,23 @@ describe('configureOrcaUserDataPathEnv', () => {
   })
 })
 
+describe('dropInheritedPaneCliEnv', () => {
+  it("drops the CLI another Orca's pane exported, so this app's panes never call back into it", async () => {
+    const { dropInheritedPaneCliEnv } = await import('./configure-process')
+    vi.stubEnv('ORCA_AGENT_TEAMS_SHIM_BIN', '/opt/Orca/resources/bin/orca-ide')
+    vi.stubEnv('ORCA_GAME_CLI', '/opt/Orca/resources/bin/orca-ide')
+
+    try {
+      dropInheritedPaneCliEnv()
+
+      expect(process.env).not.toHaveProperty('ORCA_AGENT_TEAMS_SHIM_BIN')
+      expect(process.env).not.toHaveProperty('ORCA_GAME_CLI')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
+
 describe('shouldInstallManagedHooks', () => {
   it('keeps managed hook auto-install enabled for default dev runs', async () => {
     const { shouldInstallManagedHooks } = await import('./configure-process')

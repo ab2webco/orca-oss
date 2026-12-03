@@ -707,7 +707,8 @@ import type {
 import {
   buildClaudeAgentTeamsLaunchPlan,
   ensureClaudeAgentTeamsShimDir,
-  resolveClaudeAgentTeamsShimBin
+  resolveClaudeAgentTeamsShimBin,
+  type RunningOrcaApp
 } from './claude-agent-teams-shim-env'
 import {
   addClaudeTeammateModeAuto,
@@ -3970,6 +3971,7 @@ export class OrcaRuntimeService {
   private removeManagedWorktreeInFlight = new Map<string, RuntimeWorktreeRemovalInFlight>()
   private preservedBranchCleanupByScope = new Map<string, PreservedBranchCleanupTarget>()
   private readonly getLocalProviderFn: (() => IPtyProvider) | null
+  private readonly runningApp: RunningOrcaApp
   private readonly getSshProviderFn: ((connectionId: string) => IPtyProvider | undefined) | null
   private readonly onPtyStopped: ((ptyId: string) => void) | null
   private readonly onTerminalAgentStatus: ((event: RuntimeTerminalAgentStatusEvent) => void) | null
@@ -4440,6 +4442,8 @@ export class OrcaRuntimeService {
       // runs under `orca serve`, so remote/SSH hosts would silently drop
       // managed-Codex sessions. The runtime ctor runs in BOTH window and serve.
       getAdditionalAiVaultCodexHomePaths?: () => readonly string[]
+      // Why: resolved once by the caller, so the terminal path never calls Electron's app directly.
+      runningApp?: RunningOrcaApp
       getAdditionalAiVaultClaudeProjectsPaths?: () => readonly string[]
       prepareAiVaultSessionResume?: (
         args: AiVaultPrepareSessionResumeArgs
@@ -4465,6 +4469,12 @@ export class OrcaRuntimeService {
     if (stats) {
       this.stats = stats
       this.agentDetector = new AgentDetector(stats)
+    }
+    // Why the default: without a caller-resolved app the runtime keeps the bundled-then-PATH lookup.
+    this.runningApp = deps?.runningApp ?? {
+      isPackaged: true,
+      userDataPath: '',
+      resourcesPath: process.resourcesPath ?? null
     }
     this.getAgentStatusSnapshotFn = deps?.getAgentStatusSnapshot ?? null
     this.getAgentProviderSessionSnapshotFn =
@@ -29353,6 +29363,7 @@ export class OrcaRuntimeService {
                   ...process.env,
                   ...baseEnv
                 },
+                running: this.runningApp,
                 createTeamEnv: (shimDir, shimBin) =>
                   this.claudeAgentTeams.createLaunchEnv({
                     leaderHandle: preAllocatedHandle,
@@ -34088,7 +34099,7 @@ export class OrcaRuntimeService {
       ...args.baseEnv
     }
     const shimDir = await ensureClaudeAgentTeamsShimDir()
-    const shimBin = resolveClaudeAgentTeamsShimBin(baseEnv)
+    const shimBin = resolveClaudeAgentTeamsShimBin(baseEnv, this.runningApp)
     return this.claudeAgentTeams.createLaunchEnv({
       leaderHandle: args.handle,
       baseEnv,
@@ -35122,7 +35133,7 @@ export class OrcaRuntimeService {
         worktreeId: scope.id,
         projectRuntime: this.resolveProjectRuntimeForWorktree(scope.id)
       }),
-      hostCli: resolveClaudeAgentTeamsShimBin(process.env),
+      hostCli: resolveClaudeAgentTeamsShimBin(process.env, this.runningApp),
       platform: process.platform
     })
     return cli === null ? {} : { ORCA_GAME_CLI: cli }

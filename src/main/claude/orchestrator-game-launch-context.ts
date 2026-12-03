@@ -6,6 +6,7 @@ import { app } from 'electron'
 import { resolveClaudeCommand } from '../codex-cli/command'
 import { getPreferredSystemLocale } from '../i18n/main-i18n'
 import { resolveClaudeAgentTeamsShimBin } from '../runtime/claude-agent-teams-shim-env'
+import { runningOrcaApp } from '../runtime/running-orca-app'
 import { readWorktreeOrcaYaml } from '../worktree-orca-yaml'
 import { createClaudeCodeVersionDetector } from './claude-code-version-detector'
 import {
@@ -98,7 +99,9 @@ export async function prepareOrchestratorGameLaunch(args: {
       args.pluginDir === undefined ? await bundledOrchestratorGamePluginDir() : args.pluginDir,
     // Why: the same absolute CLI the Agent Teams tmux shim runs, so Linux never hits the screen reader.
     orcaCli: orchestratorGameCliPathOf(
-      args.orcaCli === undefined ? resolveClaudeAgentTeamsShimBin(process.env) : args.orcaCli,
+      args.orcaCli === undefined
+        ? resolveClaudeAgentTeamsShimBin(process.env, runningOrcaApp())
+        : args.orcaCli,
       args.platform ?? process.platform
     ),
     locale: orchestratorGameLocaleOf(

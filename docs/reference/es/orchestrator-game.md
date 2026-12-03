@@ -1,5 +1,5 @@
 ---
-sourceHash: 454e68a99af693cf
+sourceHash: e4d549a641f68870
 ---
 
 # El juego orquestador de Agent Teams
@@ -53,6 +53,11 @@ Solo se carga cuando se cumplen todas estas condiciones; si no, Claude arranca e
 `ORCA_GAME_CLI` lleva la ruta absoluta de la CLI de Orca que ya ejecuta el shim de tmux de Agent Teams.
 El mod consulta solo esa ruta y nunca un `orca` a secas, que en Linux es el lector de pantalla de
 GNOME. Sin él la escena se sigue dibujando y la banda dice que el estado no está disponible.
+Una build de desarrollo entrega solo su propio lanzador (`<userData>/cli/bin/orca-dev`), nunca un
+`orca` u `orca-dev` encontrado en el PATH, que puede ser la app instalada o un enlace a un worktree
+borrado; sin ese lanzador el panel no recibe CLI y el log principal lo dice. Orca descarta al
+arrancar un `ORCA_GAME_CLI` y un `ORCA_AGENT_TEAMS_SHIM_BIN` heredados, así que una build iniciada
+desde el panel de otro Orca nunca entrega la CLI de ese Orca.
 
 `ORCA_GAME_LOCALE` es el idioma de la interfaz de Orca resuelto igual que lo hace el renderer
 (`system` lee el locale del sistema operativo; un paquete de idioma de plugin se asigna por su tag),
