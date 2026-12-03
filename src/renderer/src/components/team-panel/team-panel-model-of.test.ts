@@ -424,9 +424,22 @@ describe('teamPanelModelOf', () => {
 
     expect(teamPanelModelOf(args({ state: withOffer }))?.arcade).toEqual({
       credits: 2,
-      offerPr: 923
+      offerLabel: '#923'
     })
-    expect(teamPanelModelOf(args({ state: kept }))?.arcade).toEqual({ credits: 3, offerPr: null })
+    expect(teamPanelModelOf(args({ state: kept }))?.arcade).toEqual({
+      credits: 3,
+      offerLabel: null
+    })
+  })
+
+  it("names a GitLab perfect merge in GitLab's form, !12", () => {
+    teamCardsOf.mockReturnValue(CARDS)
+    const gitlab = state({ arcade: { credits: 1, offer: { provider: 'gitlab', number: 12 } } })
+
+    expect(teamPanelModelOf(args({ state: gitlab }))?.arcade).toEqual({
+      credits: 1,
+      offerLabel: '!12'
+    })
   })
 
   it('reads a host older than the saved plays as no arcade', () => {

@@ -15,11 +15,19 @@ export type GameStateRendererSeed = {
 }
 
 /** A review in game.state's shape. */
-export const seededReview = (number: number, state: string, ci: string) => ({
-  provider: 'github',
+export const seededReview = (
+  number: number,
+  state: string,
+  ci: string,
+  provider: 'github' | 'gitlab' = 'github'
+) => ({
+  provider,
   number,
-  title: `PR ${number}`,
-  url: `https://github.com/example/repo/pull/${number}`,
+  title: `${provider === 'gitlab' ? 'MR' : 'PR'} ${number}`,
+  url:
+    provider === 'gitlab'
+      ? `https://gitlab.com/example/repo/-/merge_requests/${number}`
+      : `https://github.com/example/repo/pull/${number}`,
   state,
   ci
 })

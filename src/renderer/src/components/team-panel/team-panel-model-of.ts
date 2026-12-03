@@ -25,6 +25,7 @@ import {
 } from '../../../../shared/team-panel-work-tabs'
 import { teamTodoTicketsOf } from '../../../../shared/team-todo-tickets'
 import type { TeamXp } from '../../../../shared/team-xp-model'
+import { teamPrNumberText } from './team-card-text'
 
 const prFailureTexts = (): TeamPrFailureTexts => ({
   providerFailed: translate(
@@ -81,7 +82,10 @@ function teamXpOf(state: OrchestratorGameState, total: number | null | undefined
 
 function arcadeOf(state: OrchestratorGameState): TeamPanelGameModel['arcade'] {
   return state.arcade
-    ? { credits: state.arcade.credits, offerPr: state.arcade.offer?.number ?? null }
+    ? {
+        credits: state.arcade.credits,
+        offerLabel: state.arcade.offer ? teamPrNumberText(state.arcade.offer) : null
+      }
     : null
 }
 

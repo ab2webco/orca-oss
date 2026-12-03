@@ -17497,7 +17497,7 @@
     },
     "arcade": {
       "label": "Arcade",
-      "offerTitle": "Perfect merge of #{{pr}}",
+      "offerTitle": "Perfect merge of {{pr}}",
       "offerText": "You won a play. It stays saved until you want it.",
       "play": "Play",
       "keep": "Keep",

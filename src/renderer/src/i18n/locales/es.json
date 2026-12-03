@@ -16604,7 +16604,7 @@
     },
     "arcade": {
       "label": "Arcade",
-      "offerTitle": "Merge perfecto de #{{pr}}",
+      "offerTitle": "Merge perfecto de {{pr}}",
       "offerText": "Ganaste una partida. Queda guardada hasta que quieras jugarla.",
       "play": "Jugar",
       "keep": "Guardar",

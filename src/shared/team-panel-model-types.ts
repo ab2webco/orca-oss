@@ -346,7 +346,8 @@ export type TeamPanelGameModel = TeamPanelTabs & {
   /** The team's level; null outside the Game look or without rewards. */
   xp: TeamXp | null
   /** Saved arcade plays and the perfect merge that offers one; null when the arcade is off. */
-  arcade: { credits: number; offerPr: number | null } | null
+  /** `offerLabel` names the perfect merge as its provider does: #12 on GitHub, !12 on GitLab. */
+  arcade: { credits: number; offerLabel: string | null } | null
   /** The project's STOP; null when clear. */
   /** `membersRunning`: members the STOP left running, which it does not stop; absent reads as none. */
   stopped: { since: string | null; by: string | null; membersRunning?: number } | null

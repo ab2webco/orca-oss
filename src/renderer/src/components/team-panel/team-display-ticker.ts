@@ -1,10 +1,8 @@
 import { translate } from '@/i18n/i18n'
 import type { TeamMemberCard, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
+import { teamPrNumberText } from './team-card-text'
 
 export type TeamDisplayTickerLine = { text: string; alert: boolean }
-
-const prLabelOf = (pr: NonNullable<TeamMemberCard['pr']>): string =>
-  `${pr.provider === 'gitlab' ? '!' : '#'}${pr.number}`
 
 const nameOf = (card: TeamMemberCard): string => card.ticket?.identifier ?? card.name
 
@@ -27,7 +25,7 @@ export function teamDisplayTickerOf(model: TeamPanelGameModel): TeamDisplayTicke
               'teamPanel.display.ticker.failing',
               '{{pr}} checks failing, {{name}} on it',
               {
-                pr: prLabelOf(card.pr),
+                pr: teamPrNumberText(card.pr),
                 name: nameOf(card)
               }
             ),
