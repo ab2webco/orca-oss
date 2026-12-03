@@ -34,6 +34,10 @@ Fixes ORCA-
 
 Verified live:
 
+<!-- A feature with two forms (2D and 3D team scene, desktop and phone, local and paired host): update its row in docs/reference/release-parity.md and name the row, or `n/a`. -->
+
+Parity:
+
 ## Testing
 
 <!-- How did you verify this? Steps a reviewer can follow. Which platforms did you actually test (macOS / Linux / Windows / SSH)? -->

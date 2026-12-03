@@ -85,7 +85,8 @@ describe('buildReport', () => {
       notVerifiedLive: 3,
       userVisibleWithoutCaptures: 1,
       unread: 1,
-      ticketsWithPartsLeft: null
+      ticketsWithPartsLeft: null,
+      parityGaps: null
     })
   })
 })
@@ -156,6 +157,51 @@ describe('the multi-PR section', () => {
     expect(markdown).toContain('## Multi-PR tickets with a part left')
     expect(markdown).toContain('_Not checked: run without `--no-plane`')
     expect(markdown).not.toContain('Multi-PR tickets with a part left:')
+  })
+})
+
+describe('the parity section', () => {
+  const parity = {
+    pairs: [
+      {
+        pair: 'Desktop -> phone',
+        rows: 3,
+        gaps: [
+          {
+            behaviour: 'Answer an ask',
+            port: 'partial: text only',
+            state: 'partial',
+            ticket: 'ORCA-7'
+          },
+          { behaviour: 'Team scene', port: 'no', state: 'no', ticket: '' }
+        ]
+      },
+      { pair: 'Local -> paired host', rows: 2, gaps: [] }
+    ],
+    changed: [{ pair: 'Desktop -> phone', behaviour: 'Answer an ask', from: 'no', to: 'partial' }]
+  }
+
+  it('lists each pair with its gaps, and the rows changed in the range', () => {
+    const report = buildReport({ range, prs, repo, parity })
+    expect(report.counts.parityGaps).toBe(2)
+    const markdown = renderMarkdown(report)
+    expect(markdown).toContain('Parity gaps: 2.')
+    expect(markdown).toContain('### Desktop -> phone: 2 of 3 behaviours not fully ported')
+    expect(markdown).toContain('- Answer an ask: **partial**: text only (ORCA-7)')
+    expect(markdown).toContain('- Team scene: **no**\n')
+    expect(markdown).toContain('### Local -> paired host: 0 of 2 behaviours not fully ported')
+    expect(markdown).toContain('### Rows changed since v1.0.0-lab.1')
+    expect(markdown).toContain('- Desktop -> phone, Answer an ask: no -> partial')
+  })
+
+  it('says none changed, or that the table is missing at the range end', () => {
+    const quiet = renderMarkdown(
+      buildReport({ range, prs, repo, parity: { ...parity, changed: [] } })
+    )
+    expect(quiet).toMatch(/### Rows changed since v1\.0\.0-lab\.1\n\n_None\._/)
+    const missing = renderMarkdown(buildReport({ range, prs, repo }))
+    expect(missing).toContain('_Not checked: `docs/reference/release-parity.md` is not in HEAD._')
+    expect(missing).not.toContain('Parity gaps:')
   })
 })
 

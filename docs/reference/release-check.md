@@ -7,12 +7,13 @@ Before the owner tests a release, the lead runs `pnpm release:check` (flags: `--
 Tickets and PRs come from each squash subject's trailer, `… (ORCA-123) (#456)`. PR bodies and
 files come from one `gh api graphql` call per 40 PRs, since the GitHub budget is shared.
 
-| Section                                                                                                 | Flagged                         |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| What to test: each PR's `## What to test` line, by ticket                                               | **no what-to-test line**        |
-| Merged without live verification: `Verified live: no - …`, or an older body's unchecked manual-test box | every PR not marked `yes`       |
-| User-visible changes: non-test files under `src/renderer/`, `mobile/src/`, `mobile/app/`, or captures   | **no captures**                 |
-| Multi-PR tickets with a part left: each ticket's split plan, read from Plane                            | **neither merged nor ticketed** |
+| Section                                                                                                   | Flagged                         |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| What to test: each PR's `## What to test` line, by ticket                                                 | **no what-to-test line**        |
+| Merged without live verification: `Verified live: no - …`, or an older body's unchecked manual-test box   | every PR not marked `yes`       |
+| User-visible changes: non-test files under `src/renderer/`, `mobile/src/`, `mobile/app/`, or captures     | **no captures**                 |
+| Parity: each port's gaps in [`release-parity.md`](./release-parity.md), and its rows changed in the range | every `partial` or `no` row     |
+| Multi-PR tickets with a part left: each ticket's split plan, read from Plane                              | **neither merged nor ticketed** |
 
 A capture is an image or video under `## Visual Proof`; a ticket or doc link is not one. Emails,
 home-directory paths and `.local`/`.lan`/`.internal` host names in copied PR text print as
@@ -38,3 +39,11 @@ names the ticket, since this fork's history also holds upstream PRs with the sam
 ticketed part is listed until its ticket is done or cancelled. A plan written in another shape, such
 as `PR1 #456` inline, is not read. Plane reads run 4 at a time and retry twice, since the runtime can
 drop one of many back-to-back CLI calls; a ticket still unread prints **Plane not read**.
+
+## Parity
+
+[`release-parity.md`](./release-parity.md) lists, for each feature that exists in two forms, the
+original's behaviours and whether the port has each one. The section reads the table at `--to`,
+lists every row whose port is `partial` or `no`, and every row added or changed since `--from`, by
+comparing the table at both refs. It needs no Plane or GitHub, so it also runs with `--no-plane`.
+A PR that changes either form updates its row and names it on the template's `Parity:` line.
