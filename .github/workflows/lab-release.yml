@@ -419,7 +419,7 @@ jobs:
           ref: ${{ needs.version.outputs.build_ref }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -502,7 +502,7 @@ jobs:
           ref: ${{ needs.version.outputs.build_ref }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -549,7 +549,7 @@ jobs:
           ref: ${{ needs.version.outputs.build_ref }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v6

@@ -76,9 +76,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: package.json
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+      - uses: ./.github/actions/setup-pnpm
       - if: runner.os == 'Linux'
         run: bash config/scripts/ci-apt.sh update && bash config/scripts/ci-apt.sh install -y python3 python3-gi gir1.2-atspi-2.0 at-spi2-core gedit xvfb xclip xdotool
       # Why: pnpm's bundled node-gyp can ship gyp_main.py without execute
@@ -163,9 +161,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: package.json
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+      - uses: ./.github/actions/setup-pnpm
       - uses: ./.github/actions/pnpm-install
       - name: Owner-loss benchmark process cleanup
         run: >-
@@ -189,9 +185,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: package.json
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+      - uses: ./.github/actions/setup-pnpm
       - uses: ./.github/actions/pnpm-install
       - run: pnpm build:computer-macos
       - run: pnpm verify:computer-native
@@ -210,9 +204,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: package.json
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+      - uses: ./.github/actions/setup-pnpm
       - run: bash config/scripts/ci-apt.sh update && bash config/scripts/ci-apt.sh install -y build-essential python3 python3-gi gir1.2-atspi-2.0 gedit at-spi2-core xvfb xclip xdotool
       # Why: keep scheduled Linux e2e on the same native install path as PR
       # smoke and pr.yml's verify job.
@@ -234,9 +226,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: package.json
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+      - uses: ./.github/actions/setup-pnpm
       - uses: ./.github/actions/pnpm-install
         with:
           args: --frozen-lockfile --package-import-method=copy

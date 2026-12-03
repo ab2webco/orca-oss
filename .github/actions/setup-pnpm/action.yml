@@ -1,0 +1,50 @@
+name: Setup pnpm with a timeout
+description: Installs the pnpm version pinned in packageManager under a per-attempt timeout and retry, and puts it on PATH.
+
+inputs:
+  package-json-file:
+    description: package.json whose packageManager names the pnpm version, relative to the workspace.
+    required: false
+    default: package.json
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned pnpm version
+      id: version
+      shell: bash
+      env:
+        PACKAGE_JSON_FILE: ${{ inputs.package-json-file }}
+      run: |
+        version=$(sed -n 's/.*"packageManager": *"pnpm@\([0-9][^"+]*\).*/\1/p' "$PACKAGE_JSON_FILE")
+        if [ -z "$version" ]; then
+          echo "::error::$PACKAGE_JSON_FILE has no packageManager pnpm@<version>"
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    # Why: pnpm/action-setup runs `npm ci` and `pnpm self-update` with no timeout or retry, and
+    # npm sat 5 and 8 minutes on one stalled registry connection (ORCA-1558, ORCA-1560).
+    # A healthy install takes 2 to 9 s.
+    - name: Install pnpm (timeout and retry)
+      uses: nick-fields/retry@v4
+      with:
+        timeout_minutes: 3
+        max_attempts: 3
+        retry_wait_seconds: 10
+        shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
+        command: npm install --prefix "${{ runner.temp }}/setup-pnpm" --no-save --no-audit --no-fund pnpm@${{ steps.version.outputs.version }}
+
+    - name: Put pnpm on PATH
+      shell: bash
+      env:
+        PNPM_BIN: ${{ runner.temp }}/setup-pnpm/node_modules/.bin
+        PNPM_VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        echo "$PNPM_BIN" >> "$GITHUB_PATH"
+        echo "PNPM_HOME=$PNPM_BIN" >> "$GITHUB_ENV"
+        installed=$("$PNPM_BIN/pnpm" --version)
+        if [ "$installed" != "$PNPM_VERSION" ]; then
+          echo "::error::installed pnpm $installed, expected $PNPM_VERSION"
+          exit 1
+        fi

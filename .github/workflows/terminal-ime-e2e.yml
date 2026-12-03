@@ -41,9 +41,7 @@ jobs:
           node-version-file: package.json
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Use external node-gyp to avoid pnpm bundled copy
         uses: ./.github/actions/use-external-node-gyp
