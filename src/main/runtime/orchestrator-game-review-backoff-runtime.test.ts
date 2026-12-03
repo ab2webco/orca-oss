@@ -15,6 +15,7 @@ vi.mock('../source-control/forge-provider', async (importOriginal) => ({
 }))
 
 import { OrcaRuntimeService } from './orca-runtime'
+import type { GameProjectWorkCache } from './orchestrator-game-project-work'
 import { GAME_SLOW_SOURCE_BUDGET_MS, GameSlowSources } from './orchestrator-game-slow-sources'
 import { __resetHostedReviewBranchCacheForTests } from '../source-control/hosted-review-branch-cache'
 
@@ -61,6 +62,11 @@ function hostWithForge() {
     internals as { getHostedReviewExecutionOptions: () => unknown },
     'getHostedReviewExecutionOptions'
   ).mockReturnValue(undefined)
+  // Why: its real read runs git in the dir and outlives the test, so Windows refuses afterAll's rm (ORCA-1555).
+  vi.spyOn(internals.gameProjectWork as GameProjectWorkCache, 'read').mockResolvedValue({
+    reviews: null,
+    todo: null
+  })
   return { runtime, worktreeId: worktree.id }
 }
 
