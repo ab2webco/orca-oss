@@ -81,6 +81,30 @@ describe('Codex trust config rollback', () => {
     }
   })
 
+  // Why: open(2) masks the requested mode with the umask; hosts with umask 0077 lost group bits.
+  it('recreates the captured mode under a strict umask', () => {
+    const posix = process.platform !== 'win32'
+    const configPath = tempConfigPath()
+    writeFileSync(configPath, '[hooks]\n')
+    chmodSync(configPath, 0o640)
+    const snapshot = captureCodexTrustConfig(configPath)
+    rmSync(configPath)
+
+    const originalUmask = posix ? process.umask(0o077) : undefined
+    try {
+      restoreCodexTrustConfig(configPath, snapshot)
+    } finally {
+      if (originalUmask !== undefined) {
+        process.umask(originalUmask)
+      }
+    }
+
+    expect(readFileSync(configPath, 'utf8')).toBe('[hooks]\n')
+    if (posix) {
+      expect(statSync(configPath).mode & 0o777).toBe(0o640)
+    }
+  })
+
   it.skipIf(process.platform === 'win32')(
     'restores a symlink target without replacing the config.toml symlink',
     () => {

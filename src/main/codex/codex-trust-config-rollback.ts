@@ -100,6 +100,8 @@ export function restoreCodexTrustConfig(
   const tempPath = `${restorePath}.${process.pid}.${randomUUID()}.rollback.tmp`
   try {
     writeFileSync(tempPath, snapshot.contents, { mode: snapshot.mode })
+    // Why: the create mode is masked by the umask; chmod before the rename restores it exactly.
+    chmodSync(tempPath, snapshot.mode)
     renameFileWithWindowsRetry(tempPath, restorePath)
   } catch (error) {
     try {
