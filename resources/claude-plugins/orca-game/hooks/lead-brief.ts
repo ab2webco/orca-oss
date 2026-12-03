@@ -23,7 +23,7 @@ export const leadBriefOf = (source: LeadBriefSource, fleet: string): string =>
       ? [
           '',
           'If the summary lost your standing rules, run `"$ORCA_GAME_CLI" game lead` again before acting.',
-          'Re-arm your report wait and `game watch --lead` now if either is not running, then act on every NEXT above.'
+          'Re-arm `game watch --lead` with the Monitor tool now if it is not running (it carries your reports and alerts), then act on every NEXT above.'
         ]
       : [])
   ].join('\n')
@@ -35,7 +35,7 @@ const NOT_LEAD_WORDS: Readonly<Record<GameLocale, (handle: string) => string>> =
 
 /** What a former lead reads when it comes back while another pane leads (ORCA-728). */
 export const notLeadBriefOf = (handle: string): string =>
-  `Orca: this session is no longer the project's lead: ${handle} leads it. Do not act as the lead: stop any report watcher you armed, do not arm one, and do not launch, dispatch, release or resume members. Tell the person that ${handle} is the lead pane, then keep working here as a plain session.`
+  `Orca: this session is no longer the project's lead: ${handle} leads it. Do not act as the lead: stop any watch you armed (\`game watch --lead\`, or an older report wait), do not arm one, and do not launch, dispatch, release or resume members. Tell the person that ${handle} is the lead pane, then keep working here as a plain session.`
 
 /** `lead` for this pane's started lead, the other pane's handle when one leads instead. */
 async function returningLeadOf(

@@ -34,12 +34,12 @@ allowed-tools: Bash
    stays a plain one. Otherwise the printed rules are your standing rules for the rest of the session,
    project rules included, and they win over any habit of doing the ticket work yourself.
 
-2. **Watcher.** Start the report wait from the rules in the background (Claude Code: the Monitor
-   tool), so a member's `worker_done`, question or escalation reaches you while the person keeps
-   talking to you. The watch returns only for a message; if it ends anyway (connection lost or
-   cancelled), start it again, silently. Start `"$ORCA_GAME_CLI" game watch --lead` the same way:
-   it prints an `alert` line for each member or merge-queue entry that needs you to act, and runs
-   until Orca closes; restart it silently when it ends.
+2. **Watcher.** Start `"$ORCA_GAME_CLI" game watch --lead` with the Monitor tool (never a plain
+   background command, which tells you only when it exits), so a member's `worker_done`,
+   question, escalation or gate (`report` lines) and each member or merge-queue entry that needs
+   you to act (`alert` lines) reach you while the person keeps talking to you. It is your one
+   watch: it acks each report it printed, and runs until Orca closes. If it ends anyway, start it
+   again, silently.
 
 3. **Fleet.** Finish with one short status in the person's language, from
    `"$ORCA_GAME_CLI" game state --json`: each member (`isMember`) with its ticket, state,
@@ -55,5 +55,5 @@ allowed-tools: Bash
 5. **Decisions.** Answer a member's question or decision gate yourself first, as the printed rules
    say, and record each answer where they say (never on the tracker when the project sets
    `orchestrator.recordAnswersOnTicket: false`). Ask the person only what only they can decide, quoting
-   the member, and consult an advisor tool once for a hard call when your agent offers one. The wait in
-   step 2 includes `decision_gate`, so a gate reaches you while the person keeps talking to you.
+   the member, and consult an advisor tool once for a hard call when your agent offers one. The watch in
+   step 2 carries `decision_gate`, so a gate reaches you while the person keeps talking to you.

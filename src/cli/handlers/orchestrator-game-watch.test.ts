@@ -282,3 +282,57 @@ describe('orca game watch --lead: an entry that leaves the merge queue (ORCA-127
     )
   })
 })
+
+describe('orca game watch --lead: reports in the same watch (ORCA-1338)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it("prints the lead's report beside its alerts, and ends the watch when the report wait stops", async () => {
+    const output: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      output.push(line)
+    })
+    stubLeadPane()
+    const checks: Record<string, unknown>[] = []
+    const client = {
+      call: async (method: string, params: Record<string, unknown>) => {
+        if (method === 'orchestration.check') {
+          checks.push(params)
+          if (checks.length > 1) {
+            throw END
+          }
+          const done = { id: 'msg_1', from_handle: 'term_1', type: 'worker_done', subject: 'done' }
+          return { ok: true, result: { deliveryId: 'dlv_1', messages: [done], count: 1 } }
+        }
+        const side = leadSideCall(method)
+        if (side) {
+          return side
+        }
+        // Why never: the fleet stays quiet, so only the report wait can end this watch.
+        return new Promise(() => {})
+      }
+    } as unknown as RuntimeClient
+
+    await expect(
+      ORCHESTRATOR_GAME_WATCH_HANDLERS['game watch']({
+        flags: new Map([['lead', true]]),
+        client,
+        cwd: '/repo',
+        json: false
+      })
+    ).rejects.toBe(END)
+
+    expect(checks[0]).toMatchObject({
+      terminal: 'term_lead',
+      terminalPaneKey: 'pane-lead',
+      wait: true
+    })
+    expect(checks[1]).toMatchObject({ ack: 'dlv_1' })
+    expect(output[0]).toMatch(/^report \{.*"deliveryId":"dlv_1"/)
+    expect(output.at(-1)).toBe(
+      'alert watch stopped: the report wait failed: test ended. Start it again: orca game watch --lead'
+    )
+  })
+})

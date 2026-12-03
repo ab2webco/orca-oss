@@ -1,5 +1,5 @@
 ---
-sourceHash: 52e9dabee9ba0fa3
+sourceHash: 0407b7b81e14f2cd
 ---
 
 # El juego orquestador de Agent Teams
@@ -1350,9 +1350,10 @@ fijan el criterio:
   ticket; los lanzamientos nuevos solo llenan huecos liberados por trabajo con merge. El líder elimina
   de inmediato el worktree y la rama de un miembro con merge, para que no se acumulen workspaces sin
   terminar ni con merge.
-- **Vigilancia.** En cada inicio, reanudación o compactación el líder arma dos vigilancias en
-  segundo plano sin que se lo pidan, y vuelve a armar cada una cuando termina: la espera de reportes
-  y `orca game watch --lead`. Esta imprime `alert <línea>` una vez por cada situación que pide actuar:
+- **Vigilancia.** En cada inicio, reanudación o compactación el líder arma una sola vigilancia en
+  segundo plano sin que se lo pidan, `orca game watch --lead`, con la herramienta de streaming de su
+  agente (el Monitor de Claude Code; un comando en segundo plano simple solo avisa al terminar), y la
+  vuelve a armar cuando termina. Imprime `alert <línea>` una vez por cada situación que pide actuar:
   un miembro que desapareció de su host, limitado, que te necesita, huérfano, inactivo sin PR, con CI
   rojo, con su PR mergeado, en pausa, o con un lanzamiento en cola 20+ min; un miembro que
   `game sweep` liberaría; una entrada de la merge queue que falló, salió, se mergeó, esperó 3 h o
@@ -1364,8 +1365,20 @@ fijan el criterio:
   vuelve se imprime otra vez. Lee `game.state`, el mismo estado en caché que lee la banda, en cada
   cambio de la flota y como mucho una vez por minuto si no, así que no agrega sondeo a GitHub; los
   relojes que GitHub no da (los checks de una corrida, un lanzamiento en cola) empiezan cuando la
-  vigilancia los ve por primera vez. Tras una compactación su contexto le recuerda volver a armar
-  ambas.
+  vigilancia los ve por primera vez. Tras una compactación su contexto le recuerda volver a armarla.
+- **Los reportes van en la misma vigilancia** (ORCA-1338). `game watch --lead` también corre la
+  espera de reportes del líder
+  ([`orchestrator-game-lead-reports.ts`](../../../src/cli/handlers/orchestrator-game-lead-reports.ts)):
+  `orchestration check --wait` sobre el correo del líder para worker_done, merge_ready, escalation,
+  question y decision_gate, e imprime cada entrega como una línea `report <json>`, el resultado que
+  da `check --wait --json` (`readInFull` y `unansweredQuestions` primero). La siguiente espera le
+  hace ack, enviada después de vaciar la línea, así que el líder nunca hace ack a mano y un reporte
+  atendido no vuelve; solo una vigilancia matada entre imprimir y esa siguiente espera repite su
+  última entrega una vez. La espera de reportes se reconecta junto con la de alertas y calla mientras
+  Orca está perdido (lo dice la de alertas). Mientras otra espera retiene el correo del Run
+  (`waiter_exists`, como la espera de reportes armada a mano de un líder antiguo) imprime una alerta
+  y reintenta cada 30 s hasta tomar su lugar. Mientras espera, Orca no escribe el aviso "You have N
+  orchestration messages" en el pane del líder, como antes.
 - **La vigilancia del líder sobrevive a un runtime perdido** (ORCA-1338). Cuando el runtime de Orca
   deja de responder (un reinicio, un socket ocupado), `game watch --lead` reintenta a los 2, 5, 10 y
   15 s, y luego cada 30 s, en vez de terminar. En el primer reintento que lo encuentra caído 20 s o
@@ -1924,7 +1937,8 @@ dispatch, o se reinicia la app. `game inbox` lo lee por participante en lugar de
   en el host le falta). Un host más antiguo dibuja su propia escena, o Quest. Un `worker-start --on`
   simple no le da al miembro ni nombre ni juego. Todavía no hay un mapa de repos del host, así que
   `--repo` nombra el repo propio del host.
-- El watch del líder es `orchestration check --wait --watch`: una ventana tranquila vuelve a esperar
+- El watch del líder es la espera de reportes dentro de `game watch --lead` (antes de ORCA-1338, un
+  `orchestration check --wait --watch` aparte): una ventana tranquila vuelve a esperar
   en silencio y solo regresa con un mensaje, así que una hora inactiva no le cuesta al líder ningún
   turno (ORCA-746 T6b).
 - A un lote que el check del líder entregó no se le vuelve a señalar ("You have N orchestration

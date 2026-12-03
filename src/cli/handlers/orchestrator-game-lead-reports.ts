@@ -1,0 +1,129 @@
+import type { RuntimeClient } from '../runtime-client'
+import {
+  prepareOrchestrationCheckOutput,
+  type OrchestrationCheckOutput
+} from '../../shared/orchestration-check-output'
+import { GAME_LEAD_REPORT_TYPES } from '../../shared/orchestrator-game-lead-brief'
+import {
+  codeOf,
+  isConnectionLost,
+  messageOf,
+  RECONNECT_MS,
+  START_AGAIN,
+  type LeadWatchDeps
+} from './orchestrator-game-lead-watch'
+
+/** The lead's report wait inside `orca game watch --lead`, so the lead arms one watch, not two (ORCA-1338). */
+
+export type LeadReportDeps = LeadWatchDeps & { flush: () => Promise<void> }
+
+const flushStdout = (): Promise<void> =>
+  new Promise((resolve, reject) => {
+    process.stdout.write('', (error) => (error ? reject(error) : resolve()))
+  })
+
+export const flushingLeadReportDeps = (deps: LeadWatchDeps): LeadReportDeps => ({
+  ...deps,
+  flush: flushStdout
+})
+
+const REPORT_WAIT_MS = 900_000
+// Why slow: another wait holds the Run's mail until it ends, often a lead's old hand-armed report wait.
+const HELD_RETRY_MS = 30_000
+
+type CheckResult = OrchestrationCheckOutput
+
+const RPC_CLI_NAMES: ReadonlySet<string> = new Set(['orca', 'orca-ide', 'orca-dev'])
+
+const isWorthALine = (result: CheckResult): boolean =>
+  result.count > 0 ||
+  (result.retired?.count ?? 0) > 0 ||
+  (result.unansweredQuestions ?? []).length > 0
+
+export type LeadReportCaller = {
+  terminal: string | undefined
+  paneKey: string | undefined
+  /** The CLI the lead runs, so the reads a line names are not a bare `orca` that may be another program. */
+  cli: string
+}
+
+/**
+ * Waits on the lead's mail and prints each delivery as one `report <json>` line. The delivery is acked
+ * by the next wait, sent only after the line is flushed, so a report is never acked unseen and the lead
+ * never acks by hand. Reconnects through a lost runtime; the fleet loop says when it is lost.
+ */
+export async function watchLeadReports(
+  client: RuntimeClient,
+  caller: LeadReportCaller,
+  deps: LeadReportDeps
+): Promise<never> {
+  const { terminal, paneKey, cli } = caller
+  if (!terminal) {
+    deps.print(
+      `alert watch stopped: this shell has no Orca terminal handle, so it cannot wait for reports. Run it in the lead's pane. ${START_AGAIN}`
+    )
+    throw new Error('no caller terminal')
+  }
+  let ack: string | undefined
+  let attempt = 0
+  let isHeldReported = false
+  for (;;) {
+    try {
+      const { result } = await client.call<CheckResult>('orchestration.check', {
+        terminal,
+        terminalPaneKey: paneKey,
+        types: GAME_LEAD_REPORT_TYPES,
+        // Why: the host accepts only these names, and ORCA_GAME_CLI can be a path.
+        compatibilityCliCommand: RPC_CLI_NAMES.has(cli) ? cli : undefined,
+        ack,
+        wait: true,
+        timeoutMs: REPORT_WAIT_MS
+      })
+      ack = undefined
+      attempt = 0
+      isHeldReported = false
+      if (isWorthALine(result)) {
+        deps.print(
+          `report ${JSON.stringify(prepareOrchestrationCheckOutput(result, terminal, false, cli))}`
+        )
+        await deps.flush()
+      }
+      ack = result.deliveryId ?? undefined
+      const compatibilityAck = result.legacyCompatibility?.ackMessageIds ?? []
+      if (compatibilityAck.length > 0) {
+        await client.call('orchestration.check', {
+          terminal,
+          compatibilityAck: JSON.stringify({
+            messageIds: compatibilityAck,
+            types: GAME_LEAD_REPORT_TYPES.split(',')
+          })
+        })
+      }
+    } catch (error) {
+      const code = codeOf(error)
+      // Why: a delivery the host no longer holds has nothing left to ack.
+      if (code === 'stale_delivery' && ack) {
+        ack = undefined
+        continue
+      }
+      if (code === 'waiter_exists') {
+        if (!isHeldReported) {
+          deps.print(
+            "alert another report wait holds the lead's mail: stop it, since game watch --lead now carries reports. It takes over when that wait ends."
+          )
+          isHeldReported = true
+        }
+        await deps.sleep(HELD_RETRY_MS)
+        continue
+      }
+      if (!isConnectionLost(error)) {
+        deps.print(
+          `alert watch stopped: the report wait failed: ${messageOf(error)}. ${START_AGAIN}`
+        )
+        throw error
+      }
+      await deps.sleep(RECONNECT_MS[Math.min(attempt, RECONNECT_MS.length - 1)])
+      attempt += 1
+    }
+  }
+}

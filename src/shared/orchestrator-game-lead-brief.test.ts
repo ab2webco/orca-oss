@@ -11,7 +11,7 @@ describe('gameLeadBriefOf', () => {
     expect(brief).toContain('Never edit code')
     expect(brief).toContain('orca game launch <ticket>')
     expect(brief).toContain('At most 3 members run at once')
-    expect(brief).toContain('worker_done,merge_ready,escalation,question,decision_gate')
+    expect(brief).toContain('worker_done, merge_ready, escalation, question, decision_gate')
     expect(brief).not.toContain('Project rules')
   })
 
@@ -161,33 +161,37 @@ describe('gameLeadBriefOf', () => {
     expect(brief).toContain('Never just repeat that line')
   })
 
-  // Why: an unacknowledged Delivery replays in front of every later worker_done (ORCA-701).
-  it('acknowledges each Delivery it handled before it waits again', () => {
+  // Why: an unacknowledged Delivery replays in front of every later worker_done (ORCA-701); the watch acks it now (ORCA-1338).
+  it('lets its one watch ack each delivery it printed, and acks a pointed-at batch by hand', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
 
     expect(brief).toContain(
-      '`orca orchestration check --ack <deliveryId> --wait --watch --types worker_done,merge_ready,escalation,question,decision_gate --timeout-ms 900000 --json`'
+      'The watch acks each delivery once it printed it, so you never ack by hand'
     )
     expect(brief).toContain('`orca orchestration check --ack <deliveryId> --json`')
-    expect(brief).toContain('replays the same messages')
+    expect(brief).not.toContain('orchestration check --ack <deliveryId> --wait')
   })
 
   // Why: leads added status to --types to hear other leads, and woke on every member ping (ORCA-861).
-  it('says mail from outside its members wakes the watch, so status stays out of --types', () => {
+  it('says mail from outside its members reaches the watch, and names the report types it carries', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
 
-    expect(brief).toContain('Mail from another lead or the person wakes it whatever its type')
-    expect(brief).toContain('never add `status` to --types')
+    expect(brief).toContain('Mail from another lead or the person reaches it whatever its type')
+    expect(brief).toContain(
+      '(the worker_done, merge_ready, escalation, question, decision_gate mail)'
+    )
     expect(brief).not.toContain('decision_gate,status')
   })
 
-  // Why: a quiet timeout used to print a result the lead had to re-arm for, one turn per window with no event (ORCA-746 T6b).
-  it('watches with --watch so a quiet window never wakes the lead', () => {
+  // Why: a lead re-armed its watchers as plain background commands and was blind for hours (ORCA-1338).
+  it('arms one watch with a streaming tool, never a plain background command or a second report wait', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
 
-    expect(brief).toContain('`orca orchestration check --wait --watch --types')
-    expect(brief).not.toContain('it timed out')
-    expect(brief).not.toContain('wait again without `--ack`')
+    expect(brief).toContain('arm one background watch, `orca game watch --lead`,')
+    expect(brief).toContain('never a plain background command, which tells you')
+    expect(brief).toContain('Never poll with sleep.')
+    expect(brief).not.toContain('orchestration check --wait')
+    expect(brief).not.toContain('two background watches')
   })
 
   it('hands a non-implementation task to a member with --prompt', () => {
@@ -211,7 +215,7 @@ describe('gameLeadBriefOf', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco', '/opt/orca-dev')
 
     expect(brief).toContain('`/opt/orca-dev game launch <ticket>`')
-    expect(brief).toContain('`/opt/orca-dev orchestration check --wait')
+    expect(brief).toContain('`/opt/orca-dev game watch --lead`')
     expect(brief).not.toMatch(/`orca /)
   })
 
@@ -307,12 +311,11 @@ describe('gameLeadBriefOf', () => {
   })
 
   // Why: ORCA-770's member sent a decision_gate and blocked; the lead saw it only through its own monitor.
-  it('waits on decision gates too, so a member gate reaches the lead', () => {
+  it('says its watch carries decision gates too, so a member gate reaches the lead', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
 
-    expect(brief).toContain(
-      '--types worker_done,merge_ready,escalation,question,decision_gate --timeout-ms 900000'
-    )
+    expect(brief).toContain("members' reports, questions, escalations and gates")
+    expect(brief).toContain('decision_gate mail)')
   })
 
   it('answers member questions and gates itself, falls back to a send, and records the answer', () => {
@@ -374,13 +377,12 @@ describe('gameLeadBriefOf', () => {
 
     it('arms and re-arms its watches on every start, resume or compaction', () => {
       expect(brief).toContain(
-        'On every start, resume or compaction, without being asked, arm two background watches'
+        'On every start, resume or compaction, without being asked, arm one background watch'
       )
-      expect(brief).toContain('and re-arm each one')
-      expect(brief).toContain('`orca game watch --lead`, which prints one `alert` line')
-      expect(brief).toContain(
-        'entry that failed, was dropped or is past its budget. Act on each alert'
-      )
+      expect(brief).toContain('Re-arm it when it ends.')
+      expect(brief).toContain('one `report <json>` line per delivery')
+      expect(brief).toContain('and one `alert` line per member gone from its host')
+      expect(brief).toContain('or is past its budget. Act on each line')
     })
 
     it('settles each gone-from-host row and never mails a gone session', () => {

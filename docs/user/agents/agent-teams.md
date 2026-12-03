@@ -25,7 +25,7 @@ step by step.
    the tracker for the To Do, the lead's rules, the scene. It writes only what you confirm to the
    project's `orca.yaml`.
 
-The built-in rules have the lead re-arm its report wait and `orca game watch --lead` on every start,
+The built-in rules have the lead re-arm its one watch, `orca game watch --lead`, on every start,
 resume or compaction, plan parallel lanes by the files they touch, ask members for a split plan
 before a large first commit, and treat a pull request as done only once it merges. Your project's
 `orchestratorGame.orchestrator.rules` in `orca.yaml` print after them, unchanged, and win wherever

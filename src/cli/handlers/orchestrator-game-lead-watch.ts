@@ -22,7 +22,7 @@ type GameFleetWait = { version: number; changed: boolean }
 const WAIT_MS = 25_000
 // Why the grace: the socket must outlast the host's own wait, or a quiet fleet reads as a dead Orca.
 const SOCKET_GRACE_MS = 10_000
-const RECONNECT_MS = [2_000, 5_000, 10_000, 15_000, 30_000]
+export const RECONNECT_MS = [2_000, 5_000, 10_000, 15_000, 30_000]
 // Why not at once: one refused connection under load is not worth a lead's turn.
 const LOST_REPORT_MS = 20_000
 export const LEAD_WATCH_GIVE_UP_MS = 30 * 60_000
@@ -36,16 +36,16 @@ const CONNECTION_LOST_CODES: ReadonlySet<string> = new Set([
   'runtime_timeout'
 ])
 
-const isConnectionLost = (error: unknown): boolean =>
+export const isConnectionLost = (error: unknown): boolean =>
   error instanceof RuntimeClientError && CONNECTION_LOST_CODES.has(error.code)
 
-const codeOf = (error: unknown): string =>
+export const codeOf = (error: unknown): string =>
   error instanceof RuntimeClientError ? error.code : 'error'
 
-const messageOf = (error: unknown): string =>
+export const messageOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
 
-const START_AGAIN = 'Start it again: orca game watch --lead'
+export const START_AGAIN = 'Start it again: orca game watch --lead'
 
 /** The alerts this lead was already told; on its host so a restarted watch repeats none. */
 export type LeadWatchCursor = { printed: Set<string>; save: () => Promise<void> }

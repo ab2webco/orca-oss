@@ -1271,9 +1271,9 @@ state the bar:
 - **Finish before starting.** The lead drives each member to merge before it launches another ticket;
   new launches only fill slots freed by merged work. The lead removes a merged member's worktree and
   branch right away, so no unfinished or merged workspaces pile up.
-- **Watches.** On every start, resume or compaction the lead arms two background watches without
-  being asked, and re-arms each when it ends: the report wait, and `orca game watch --lead`. The lead
-  watch prints `alert <line>` once per condition to act on: a member gone from its host, limited,
+- **Watch.** On every start, resume or compaction the lead arms one background watch without being
+  asked, `orca game watch --lead`, with its agent's streaming tool (Claude Code's Monitor; a plain
+  background command notifies only when it exits), and re-arms it when it ends. The watch prints `alert <line>` once per condition to act on: a member gone from its host, limited,
   needing you, orphaned, idle with no PR, on red CI, with a merged PR, paused, or with a launch
   queued 20+ min; a member `game sweep` would free; a merge-queue entry that failed, was dropped,
   merged, waited 3 h or ran its checks 1 h. Each line names its evidence. Red CI alerts only while the PR is out of the merge queue and
@@ -1282,7 +1282,18 @@ state the bar:
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again. It reads `game.state`, the cached state the
   band reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
   the queue clocks it cannot read from GitHub (a run's checks, a queued launch) start when the watch
-  first sees them. After a compaction the lead's context says to re-arm both.
+  first sees them. After a compaction the lead's context says to re-arm it.
+- **Reports ride the same watch** (ORCA-1338). `game watch --lead` also runs the lead's report wait
+  ([`orchestrator-game-lead-reports.ts`](../../src/cli/handlers/orchestrator-game-lead-reports.ts)):
+  `orchestration check --wait` on the lead's mail for worker_done, merge_ready, escalation, question
+  and decision_gate, printing each delivery as one `report <json>` line, the result
+  `check --wait --json` gives (`readInFull` and `unansweredQuestions` first). The next wait acks it,
+  sent after the line is flushed, so the lead never acks by hand and a handled report never comes
+  back; only a watch killed between printing and that next wait replays its last delivery once. The
+  report wait reconnects with the alert loop and stays silent while Orca is lost (the alert loop says
+  so). While another wait holds the Run's mail (`waiter_exists`, as a lead's old hand-armed report
+  wait does) it prints one alert and retries every 30 s until it takes over. While it waits, Orca
+  types no "You have N orchestration messages" pointer into the lead's pane, as before.
 - **The lead watch outlives a lost runtime** (ORCA-1338). When Orca's runtime stops answering (a
   restart, a busy socket), `game watch --lead` retries after 2, 5, 10 and 15 s, then every 30 s,
   instead of ending. At the first retry that finds it down 20 s or more (about 30 s after the
@@ -1794,7 +1805,8 @@ or the app restarts. `game inbox` reads it by party instead of by terminal handl
   git-excluded, so a new host worktree lacks it). An older host draws its own scene, or Quest. A plain
   `worker-start --on` gives the member neither a name nor the game. There is no host repo map
   yet, so `--repo` names the host's own repo.
-- The lead's watch is `orchestration check --wait --watch`: a quiet window waits again silently and
+- The lead's watch is the report wait inside `game watch --lead` (before ORCA-1338, a separate
+  `orchestration check --wait --watch`): a quiet window waits again silently and
   returns only for a message, so an idle hour costs the lead no turn (ORCA-746 T6b).
 - A batch the lead's check handed out is not pointed at again ("You have N orchestration messages")
   until the pane restarts; the watch's delivery is the one wake for that event (ORCA-746 T6b).
