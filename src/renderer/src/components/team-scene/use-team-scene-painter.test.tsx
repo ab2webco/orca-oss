@@ -131,6 +131,35 @@ describe('useTeamScenePainter', () => {
     expect(createPixelPainter).toHaveBeenCalledTimes(1)
   })
 
+  // ORCA-660: the light was read once, so the sky kept the hour its painter was made at.
+  it("moves Pixel's light with the clock, rebuilding its painter only as the quarter hour turns", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 2, 11, 50), toFake: ['Date', 'setInterval'] })
+    try {
+      const hourDrawn = () => vi.mocked(createPixelPainter).mock.calls.at(-1)![0].light.hour
+      await render('pixel', QUEST)
+      expect(hourDrawn()).toBe(11.75)
+      await act(async () => vi.advanceTimersByTime(9 * 60_000))
+      expect(createPixelPainter).toHaveBeenCalledTimes(1)
+      await act(async () => vi.advanceTimersByTime(60_000))
+      expect(createPixelPainter).toHaveBeenCalledTimes(2)
+      expect(hourDrawn()).toBe(12)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the Figures painter as the quarter hour turns, since only Pixel reads the hour', async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 2, 11, 50), toFake: ['Date', 'setInterval'] })
+    try {
+      await render('figures', QUEST)
+      expect(seen.at(-1)).toBe(IMAGE)
+      await act(async () => vi.advanceTimersByTime(30 * 60_000))
+      expect(createImagePainter).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('holds the stage rather than draw one style in the art of another', async () => {
     await render('figures', QUEST)
     expect(seen.at(-1)).toBe(IMAGE)

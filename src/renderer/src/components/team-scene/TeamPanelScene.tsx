@@ -35,12 +35,8 @@ export function TeamPanelScene({
   diorama,
   children
 }: Props): React.JSX.Element {
-  const timezone = model.metrics.kind === 'ready' ? model.metrics.value.timezone : 'local'
-  const { drawn, art, painter, makePainter } = useTeamScenePainter({
-    style,
-    scene: model.scene,
-    timezone
-  })
+  const { timezone = 'local', ...scene } = model.scene
+  const { drawn, art, painter, makePainter } = useTeamScenePainter({ style, scene, timezone })
   const input = useMemo(
     () => ({ ...teamSceneInputOf(model), ...(unconfirmed ? { unconfirmed: true as const } : {}) }),
     [model, unconfirmed]

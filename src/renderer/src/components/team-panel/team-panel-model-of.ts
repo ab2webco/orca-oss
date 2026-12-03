@@ -163,7 +163,8 @@ export function teamPanelModelOf(args: {
     // Why guarded: a paired host on an older build may send neither.
     scene: {
       id: typeof state.config?.scene === 'string' ? state.config.scene : null,
-      extensions: state.extensions?.scenes ?? []
+      extensions: state.extensions?.scenes ?? [],
+      ...(typeof state.config?.timezone === 'string' ? { timezone: state.config.timezone } : {})
     },
     actions: teamActionsOf(state),
     todo: teamTodoTicketsOf(state, cards.members),

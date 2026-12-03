@@ -325,6 +325,8 @@ export type TeamSceneSource = {
   id: string | null
   /** Plugin and file scene definitions the host carried; built-ins are resolved by id. */
   extensions: OrchestratorGameSceneExtension[]
+  /** `config.timezone`, the zone Pixel's day and night follow; absent when the host did not say. */
+  timezone?: string
 }
 
 /** A To Do ticket no member holds yet, with what work-on sends the lead for it (ORCA-717). */

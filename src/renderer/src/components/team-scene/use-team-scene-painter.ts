@@ -20,6 +20,21 @@ import { teamSceneQuestArtOf, teamSceneQuestArtUrl } from './team-scene-quest-ar
 import { useTeamSceneStatusColors } from './team-scene-status-colors'
 
 const QUEST = 'quest'
+// Why a quarter: hd's sky draws the hour in quarters, so a finer clock would only rebuild the painter.
+const QUARTER_MS = 15 * 60_000
+const CLOCK_CHECK_MS = 60_000
+
+const quarterOf = (epochMs: number): number => Math.floor(epochMs / QUARTER_MS) * QUARTER_MS
+
+/** The current quarter hour; every IANA offset is a whole number of quarters, so it is the zone's too. */
+function useQuarterHour(): number {
+  const [quarter, setQuarter] = useState(() => quarterOf(Date.now()))
+  useEffect(() => {
+    const timer = setInterval(() => setQuarter(quarterOf(Date.now())), CLOCK_CHECK_MS)
+    return () => clearInterval(timer)
+  }, [])
+  return quarter
+}
 
 /** What the Team model carries as `scene`; a null id reads as Quest, as it does for Pixel. */
 type TeamScenePainterScene = {
@@ -93,9 +108,13 @@ export function useTeamScenePainter(args: TeamScenePainterArgs): TeamSceneStage 
     }
   }, [request, artStyle])
 
+  const nowMs = useQuarterHour()
+  // Why null for art: only Pixel reads the hour, so a new quarter must not rebuild an image painter.
   const pixelScene = useMemo(() => {
+    if (artStyle !== null) {
+      return null
+    }
     const { id, extensions } = JSON.parse(sceneKey) as TeamScenePainterScene
-    const nowMs = Date.now()
     return {
       scene: teamScenePixelSceneOf({
         sceneId: id ?? QUEST,
@@ -105,12 +124,12 @@ export function useTeamScenePainter(args: TeamScenePainterArgs): TeamSceneStage 
       }),
       light: daylightAt(hourOf(nowMs, timezone))
     }
-  }, [sceneKey, timezone])
+  }, [artStyle, sceneKey, timezone, nowMs])
 
   const image = request !== null && loaded?.key === request.key ? loaded.art : null
   // Why a maker: each floor of the building draws with its own painter, which keeps its own effects.
   const makePainter = useCallback((): TeamScenePainter | null => {
-    if (artStyle === null) {
+    if (pixelScene !== null) {
       return createPixelPainter({ ...pixelScene, colors })
     }
     const builds = artStyle === 'figures' ? 'castle' : 'office'
