@@ -61,12 +61,17 @@ test("Pixel's sky follows the project's zone and turns with the clock", async ({
       orcaPage.evaluate((at) => {
         Date.now = () => at
       }, epochMs)
+    // Why the hour before the sky: the zone lands with the panel's next read and the clock with its
+    // minute tick, so a sky read sooner is the machine's own hour, light or dark (ORCA-1563).
+    const stageHour = (): Promise<string | null> => scene.getAttribute('data-team-scene-hour')
     // Why no remount: the panel's own minute tick must relight the stage it already shows.
     await fixNow(TOKYO_NOON)
-    await expect.poll(skyLightness, { timeout: 90_000, intervals: [2_000] }).toBeGreaterThan(100)
+    await expect.poll(stageHour, { timeout: 90_000, intervals: [2_000] }).toBe('12.00')
+    await expect.poll(skyLightness, { timeout: 30_000 }).toBeGreaterThan(100)
     const noon = await shoot('noon')
     await fixNow(TOKYO_NIGHT)
-    await expect.poll(skyLightness, { timeout: 90_000, intervals: [2_000] }).toBeLessThan(noon / 2)
+    await expect.poll(stageHour, { timeout: 90_000, intervals: [2_000] }).toBe('23.00')
+    await expect.poll(skyLightness, { timeout: 30_000 }).toBeLessThan(noon / 2)
     const night = await shoot('night')
     expect(noon, 'the noon sky stayed light through its screenshots').toBeGreaterThan(100)
     expect(night, 'the night sky stayed dark through its screenshots').toBeLessThan(noon / 2)

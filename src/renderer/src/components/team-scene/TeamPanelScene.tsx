@@ -36,7 +36,11 @@ export function TeamPanelScene({
   children
 }: Props): React.JSX.Element {
   const { timezone = 'local', ...scene } = model.scene
-  const { drawn, art, painter, makePainter } = useTeamScenePainter({ style, scene, timezone })
+  const { drawn, art, painter, lightHour, makePainter } = useTeamScenePainter({
+    style,
+    scene,
+    timezone
+  })
   const input = useMemo(
     () => ({ ...teamSceneInputOf(model), ...(unconfirmed ? { unconfirmed: true as const } : {}) }),
     [model, unconfirmed]
@@ -66,6 +70,9 @@ export function TeamPanelScene({
           data-team-scene={drawn}
           data-team-scene-art={art}
           data-team-scene-webgl={webgl ? (noWebgl ? 'off' : 'on') : undefined}
+          // Why exposed: the zone and the clock reach the stage on their own reads, and a spec
+          // must know which hour the sky it measures was lit for (ORCA-1563).
+          data-team-scene-hour={lightHour === null ? undefined : lightHour.toFixed(2)}
         >
           {/* Why Office and Pixel: a floor per machine; one machine keeps its single stage. */}
           {diorama && drawn === 'figures' && !noWebgl ? (
