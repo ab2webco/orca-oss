@@ -30,7 +30,10 @@ export type GameInherited = {
   unread: string[]
 }
 
-type OwnerQuestionsRead = { questions: GameOwnerQuestion[]; undelivered?: GameOwnerQuestion[] }
+export type OwnerQuestionsRead = {
+  questions: GameOwnerQuestion[]
+  undelivered?: GameOwnerQuestion[]
+}
 
 const RECENT_DECISIONS = 5
 const TEXT_MAX = 100
@@ -131,14 +134,22 @@ async function readBoard<T>(
   return valid(result) ? result : null
 }
 
-export async function readGameInherited(
-  client: Client,
-  state: Parameters<typeof gameFleetReportOf>[0]
-): Promise<GameInherited> {
+/** The person's open questions and the project's decision trail; null for a record this Orca lacks. */
+export async function readGameLeadRecords(
+  client: Client
+): Promise<{ owner: OwnerQuestionsRead | null; trail: GameDecisionList | null }> {
   const [owner, trail] = await Promise.all([
     readBoard(client, 'game.ownerQuestions', isOwnerRead),
     readBoard(client, 'game.decisions', isTrail)
   ])
+  return { owner, trail }
+}
+
+export async function readGameInherited(
+  client: Client,
+  state: Parameters<typeof gameFleetReportOf>[0]
+): Promise<GameInherited> {
+  const { owner, trail } = await readGameLeadRecords(client)
   return gameInheritedOf(state, owner, trail)
 }
 

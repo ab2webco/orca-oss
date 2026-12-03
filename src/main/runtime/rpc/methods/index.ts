@@ -63,6 +63,7 @@ import { ORCHESTRATOR_GAME_LEAD_WATCH_METHODS } from './orchestrator-game-lead-w
 import { ORCHESTRATOR_GAME_EFFORT_PLAN_METHODS } from './orchestrator-game-effort-plan'
 import { ORCHESTRATOR_GAME_STEWARD_LOG_METHODS } from './orchestrator-game-steward-log'
 import { ORCHESTRATOR_GAME_DECISION_METHODS } from './orchestrator-game-decisions'
+import { ORCHESTRATOR_GAME_HANDOFF_METHODS } from './orchestrator-game-handoff'
 
 // Why: a flat manifest keeps registration order explicit and provides one
 // grep-point for "what methods does the RPC server expose?" — useful when
@@ -91,6 +92,7 @@ export const ALL_RPC_METHODS: readonly RpcAnyMethod[] = [
   ...ORCHESTRATOR_GAME_EFFORT_PLAN_METHODS,
   ...ORCHESTRATOR_GAME_STEWARD_LOG_METHODS,
   ...ORCHESTRATOR_GAME_DECISION_METHODS,
+  ...ORCHESTRATOR_GAME_HANDOFF_METHODS,
   ...AUTOMATION_METHODS,
   ...REPO_METHODS,
   ...WORKTREE_METHODS,

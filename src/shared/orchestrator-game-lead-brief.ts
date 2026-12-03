@@ -124,6 +124,8 @@ export function gameLeadBriefOf(
     '  and each thing left for later with `--follow-up <text>` in place of --decision, so it outlives your chat.',
     `  On every start, resume or compaction read ${run('game decision list')}: the trail every lead of this project`,
     `  kept, and the follow-ups still pending. Close one when it is done with ${run('game decision done <id>')}.`,
+    `- Before you hand over to a new lead, run ${run('game handoff')}: Orca writes your members, PRs, open`,
+    '  questions and decisions from its state, keeps it on its host, and you give the person its path.',
     '- For a hard technical call, if your agent offers an advisor tool, consult it once for that decision,',
     '  never for a status update. Without one, decide by the bar above.',
     '- When Orca types "You have N orchestration messages" into your terminal, the person did not',
