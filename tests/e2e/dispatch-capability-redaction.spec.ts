@@ -22,15 +22,19 @@ import { readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { setTheme } from './helpers/settings-window'
 import type { AgentHookEndpoint } from '../../src/shared/agent-hook-endpoint-file'
 import { writeSettings } from './helpers/settings-write'
+import {
+  CAPABILITY,
+  FRAGMENT,
+  LEAK,
+  LONG,
+  wrappedRows
+} from './helpers/dispatch-capability-fixture-tokens'
 
-const CAPABILITY = `dcap_${'Q'.repeat(20)}e2e${'Z'.repeat(20)}`
 // The three ways a capability reaches text: a spaced flag, an `=` flag and a bare token.
 const COMMAND = `orca orchestration send --dispatch-capability ${CAPABILITY} --type heartbeat`
 const ASK = `orca orchestration ask --dispatch-capability=${CAPABILITY} --question "Merge?"`
 const REPLY = `Heartbeat sent; my capability is ${CAPABILITY}.`
 const WIDTHS = [1440, 390]
-// Why the body too: a token wrapped across terminal rows leaves its tail without the prefix.
-const LEAK = /dcap_|QQQQ|ZZZZ/
 
 async function postClaudeHook(
   endpoint: AgentHookEndpoint,
@@ -283,25 +287,6 @@ test('a seeded dispatch capability is visible on no agent surface', async ({
   }
 })
 
-// Why only Q, X, J and Z in the body: no other sheet text holds them, so three in a row is a fragment.
-const WRAPPED = `dcap_${'QXJZ'.repeat(11).slice(0, 43)}`
-const FRAGMENT = /dcap|[QXJZ]{3}/
-
-/** A Claude-style hanging-indent wrap ending in a 3-char fragment, a terminal wrap mid-row, longer rows around. */
-function wrappedRows(cols: number): string {
-  return [
-    'x'.repeat(cols - 1),
-    `${'p'.repeat(cols - 20)} ${WRAPPED} done`,
-    `  ⎿  send --dispatch-capability ${WRAPPED.slice(0, 6)}`,
-    `     ${WRAPPED.slice(6, 22)}`,
-    `     ${WRAPPED.slice(22, 38)}`,
-    `     ${WRAPPED.slice(38, 45)}`,
-    `     ${WRAPPED.slice(45)} --type heartbeat`,
-    'y'.repeat(cols - 1),
-    ''
-  ].join('\n')
-}
-
 test('a capability wrapped across rows leaves no fragment in the narrow grid', async ({
   electronApp,
   orcaPage
@@ -358,9 +343,6 @@ test('a capability wrapped across rows leaves no fragment in the narrow grid', a
     await orcaPage.screenshot({ path: testInfo.outputPath(`wrapped-grid-${width}.png`) })
   }
 })
-
-// ORCA-1142: a 221-char fake capability in a prompt echo, hard-wrapped by the terminal over 3+ rows.
-const LONG = `dcap_${'QXJZ'.repeat(54)}`
 
 test('a long token wrapped over three rows leaves no tail row in the grid', async ({
   electronApp,
