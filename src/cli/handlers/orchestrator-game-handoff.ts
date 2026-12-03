@@ -16,6 +16,7 @@ import {
   type GameFleetRow,
   type GameMemberPhase
 } from '../../shared/orchestrator-game-fleet-verbs'
+import { leadCompactionsLineOf } from '../../shared/orchestrator-game-lead-compactions'
 
 export type GameHandoffMember = {
   name: string
@@ -37,6 +38,8 @@ export type GameHandoff = {
   project: string
   lead: string | null
   slots: string
+  /** The outgoing lead's compactions line; absent from an older host's state (ORCA-1338). */
+  compactions: string | null
   members: GameHandoffMember[]
   paused: string[]
   openPrs: string[]
@@ -109,6 +112,7 @@ export function gameHandoffOf(
     // Why the caller's: a lead pane with no agent row yet is still the one the host let write it.
     lead: state.agents.find((agent) => agent.isLeader)?.terminalHandle ?? callerHandle,
     slots: inherited.slots,
+    compactions: leadCompactionsLineOf(state.leadCompactions),
     members: fleet.rows.map(memberOf),
     paused: inherited.paused,
     openPrs: openPrsOf(state, fleet.rows),
@@ -142,6 +146,7 @@ export function formatGameHandoff(handoff: GameHandoff): string {
     '',
     `Written ${handoff.at} by lead ${handoff.lead ?? '(unknown handle)'} from Orca's state: the fleet, PRs, owner questions and the decision trail.`,
     `Slots: ${handoff.slots}`,
+    ...(handoff.compactions ? [handoff.compactions] : []),
     ...section('Members', handoff.members.map(memberLine)),
     ...section('Paused', handoff.paused),
     ...section('Open PRs', handoff.openPrs),

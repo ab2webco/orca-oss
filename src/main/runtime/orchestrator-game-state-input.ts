@@ -10,6 +10,7 @@ import type { GameScreenStateOf } from './orchestrator-game-screen-state'
 import type { CarriedGameScene } from './orchestrator-game-carried-scene'
 import type { GameActivityMemory } from './orchestrator-game-activity-memory'
 import type { GameSlowSources, GameSourceHealth } from './orchestrator-game-slow-sources'
+import type { GameLeadCompactions } from '../../shared/orchestrator-game-lead-compactions'
 import type { GameHostProfile } from '../../shared/orchestrator-game-lead'
 import type { GameActivityCall } from '../../shared/orchestrator-game-activity'
 import type { OrchestratorGameSceneSource } from '../../shared/orchestrator-game-scene'
@@ -94,6 +95,8 @@ export type OrchestratorGameStateInput = {
   readLinear: () => Promise<TrackerItem | null>
   readLinkedStatus?: ReadLinkedStatus
   accountOf?: GameMemberAccountOf
+  /** The lead pane's compactions this host counted; null when it counted none (ORCA-1338). */
+  leadCompactionsOf?: (paneKey: string) => GameLeadCompactions | null
   globalLoginOf?: GameMemberGlobalLoginOf
   limitOf?: GameMemberLimitOf
   screenStateOf?: GameScreenStateOf

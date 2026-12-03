@@ -120,6 +120,13 @@ export const CLAUDE_EVENTS: readonly ClaudeHookEventSpec[] = [
     eventName: 'SessionStart',
     minVersion: '1.0.66',
     definition: { matcher: 'startup|resume', hooks: [{ type: 'command', command: '' }] }
+  },
+  // Why: counts a lead's compactions on its host (ORCA-1338); a mod's session.compact can be skipped by
+  // another plugin. 2.1.101 is the floor that ignores unknown keys, so an older client keeps its settings.
+  {
+    eventName: 'PostCompact',
+    minVersion: '2.1.101',
+    definition: { hooks: [{ type: 'command', command: '' }] }
   }
 ]
 

@@ -4,14 +4,14 @@ import type {
   GameOwnerQuestion,
   GameOwnerQuestionProject
 } from '../../src/shared/orchestrator-game-owner-questions'
-import {
-  statusGroupOfName,
-  type GameAgent,
-  type OrchestratorGameState,
-  type GameMemberAccount,
-  type GameReview,
-  type GameWorkItem
+import type {
+  GameAgent,
+  OrchestratorGameState,
+  GameMemberAccount,
+  GameReview,
+  GameWorkItem
 } from '../../src/shared/orchestrator-game-state'
+import { statusGroupOfName } from '../../src/shared/orchestrator-game-status-group'
 import { leadProjectState } from './mock-server-lead-project'
 import { showcaseProjectState } from './mock-server-showcase-project'
 import { LEAD_PANE_KEY } from './mock-server-lead-sessions'

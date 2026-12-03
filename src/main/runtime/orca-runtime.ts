@@ -807,11 +807,11 @@ import {
 import { readPluginGameSceneSources } from '../plugins/plugin-game-scene-sources'
 import {
   gameAgentStateOf,
-  statusGroupOfJira,
   type GameAgent,
   type GameMemberAccount,
   type OrchestratorGameState
 } from '../../shared/orchestrator-game-state'
+import { statusGroupOfJira } from '../../shared/orchestrator-game-status-group'
 import {
   parseRemoteMemberAgent,
   remoteMemberAgentOf,
@@ -940,6 +940,8 @@ import { GameArcadeLedger } from './orchestrator-game-arcade-ledger'
 import { GameTeamXpLedger } from './orchestrator-game-team-xp-ledger'
 import { GameDecisionTrail } from './orchestrator-game-decision-trail'
 import { GameLeadHandoffs } from './orchestrator-game-lead-handoffs'
+import { GameLeadCompactionLog } from './orchestrator-game-lead-compactions'
+import type { ClaudeCompaction } from '../agent-hooks/claude-compaction-tap'
 import type {
   GameOwnerQuestion,
   GameOwnerQuestionProject
@@ -3986,6 +3988,8 @@ export class OrcaRuntimeService {
     | ((listener: (event: AgentStatusEventSource) => void) => () => void)
     | null
   private readonly readGameMcpCallsFn: ((paneKey: string) => readonly GameActivityCall[]) | null
+  // Why null without the hook server: no PostCompact can reach it, so the lead's state says nothing.
+  private readonly gameLeadCompactions: GameLeadCompactionLog | null
   private readonly gameActivityMemory = new GameActivityMemory()
   private readonly gameSuggestedView = createGameSuggestedView()
   private readonly claudePaneSessions = new ClaudePaneLiveSessions()
@@ -4436,6 +4440,8 @@ export class OrcaRuntimeService {
       subscribeAgentStatusEvents?: (listener: (event: AgentStatusEventSource) => void) => () => void
       // Why: the game's activity rules read recent MCP calls the hook server keeps in memory.
       readGameMcpCalls?: (paneKey: string) => readonly GameActivityCall[]
+      // Why: a lead's compactions come from Claude's PostCompact hook, which the hook server hears (ORCA-1338).
+      subscribeClaudeCompactions?: (listener: (compaction: ClaudeCompaction) => void) => () => void
       onTerminalSideEffects?: (batch: TerminalSideEffectBatch) => void
       // Why: agent status mostly arrives via hooks (agent-hooks/server), not OSC
       // terminal output. worktree.ps reads this at query time so mobile shows the
@@ -4529,6 +4535,13 @@ export class OrcaRuntimeService {
     this.onTerminalAgentStatus = deps?.onTerminalAgentStatus ?? null
     this.subscribeAgentStatusEventsFn = deps?.subscribeAgentStatusEvents ?? null
     this.readGameMcpCallsFn = deps?.readGameMcpCalls ?? null
+    const compactions = deps?.subscribeClaudeCompactions
+      ? new GameLeadCompactionLog({
+          filePath: join(app.getPath('userData'), 'orchestrator-game-lead-compactions.json')
+        })
+      : null
+    this.gameLeadCompactions = compactions
+    deps?.subscribeClaudeCompactions?.((one) => void compactions?.record(one))
     this.buildAgentHookPtyEnv = deps?.buildAgentHookPtyEnv ?? null
     this.getDesktopWindowStatusFn = deps?.getDesktopWindowStatus ?? (() => 'openable')
     this.prepareAiVaultSessionResumeFn = deps?.prepareAiVaultSessionResume ?? null
@@ -32108,6 +32121,14 @@ export class OrcaRuntimeService {
     return this.gameLeadHandoffs
   }
 
+  private readonly leadCompactionsOf = (paneKey: string) => {
+    const handle = this.getTerminalHandleForPaneKey(paneKey)
+    const sessionId = handle
+      ? (this.getExactWorkerProviderSessionIdentity(handle, 0)?.providerSession.id ?? null)
+      : null
+    return this.gameLeadCompactions?.of(paneKey, sessionId) ?? null
+  }
+
   /** What each pane running the mod reports now, for a panel with no lead to read it through. */
   getGamePaneAdvisors(paneKeys: readonly string[]): {
     advisors: { paneKey: string; advisor: GameMemberAdvisor }[]
@@ -33363,6 +33384,7 @@ export class OrcaRuntimeService {
           return { review, linkedWorkItem: member.linkedWorkItem }
         }),
       accountOf: (member) => this.gameMemberAccountFor(member, worktreesById),
+      ...(this.gameLeadCompactions ? { leadCompactionsOf: this.leadCompactionsOf } : {}),
       globalLoginOf: (member) =>
         this.readGameMemberSeat(member, worktreesById, isGameMemberOnGlobalLogin) === true,
       limitOf: (member) => this.gameMemberLimitFor(member),

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { gameAgentOf, gameReviewOf } from './orchestrator-game-state'
 import {
-  gameAgentOf,
-  gameReviewOf,
   statusGroupOfJira,
   statusGroupOfName,
   statusGroupOfPlane
-} from './orchestrator-game-state'
+} from './orchestrator-game-status-group'
 
 describe('statusGroupOfPlane', () => {
   it('maps Plane state groups, with review read from the state name', () => {

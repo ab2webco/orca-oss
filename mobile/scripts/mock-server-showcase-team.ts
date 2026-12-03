@@ -5,11 +5,8 @@ import type {
   GameOwnerQuestion,
   GameOwnerQuestionProject
 } from '../../src/shared/orchestrator-game-owner-questions'
-import {
-  statusGroupOfName,
-  type GameAgent,
-  type GameReview
-} from '../../src/shared/orchestrator-game-state'
+import type { GameAgent, GameReview } from '../../src/shared/orchestrator-game-state'
+import { statusGroupOfName } from '../../src/shared/orchestrator-game-status-group'
 import {
   createShowcaseQuestionProjects,
   GIT,

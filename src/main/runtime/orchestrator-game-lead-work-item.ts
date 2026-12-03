@@ -1,8 +1,5 @@
-import {
-  statusGroupOfName,
-  statusGroupOfPlane,
-  type GameWorkItem
-} from '../../shared/orchestrator-game-state'
+import type { GameWorkItem } from '../../shared/orchestrator-game-state'
+import { statusGroupOfName, statusGroupOfPlane } from '../../shared/orchestrator-game-status-group'
 
 export type TrackerItem = { identifier: string; title: string; url: string; stateName: string }
 

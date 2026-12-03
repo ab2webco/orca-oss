@@ -24,13 +24,12 @@ import {
   type GameTodoProvider,
   type OrchestratorGameTodoSource
 } from '../../shared/orchestrator-game-project-work'
+import type { GameStatusGroup, GameWorkItem } from '../../shared/orchestrator-game-state'
 import {
   statusGroupOfJira,
   statusGroupOfName,
-  statusGroupOfPlane,
-  type GameStatusGroup,
-  type GameWorkItem
-} from '../../shared/orchestrator-game-state'
+  statusGroupOfPlane
+} from '../../shared/orchestrator-game-status-group'
 
 import { mergeTodoLists, todoSourcesOf, type TodoSource } from './orchestrator-game-todo-sources'
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: 2d529372551f4ac0
+sourceHash: b3790253528f5502
 ---
 
 # El juego orquestador de Agent Teams
@@ -1338,6 +1338,13 @@ matches …` (ORCA-866).
   PRs abiertos y la cola de merge, quién espera a quién, las reglas propias del proyecto, los
   seguimientos y las decisiones recientes. El host guarda un archivo Markdown por proyecto en sus
   datos de la app (`orchestrator-game-handoffs`), nunca en el repo, e imprime su ruta.
+- Las compactaciones del líder (ORCA-1338): Orca instala el hook `PostCompact` de Claude para un
+  Claude 2.1.101 o posterior, y el host cuenta cada compactación por pane y conversación en
+  `orchestrator-game-lead-compactions.json` dentro de sus datos de la app
+  ([`orchestrator-game-lead-compactions.ts`](../../../src/main/runtime/orchestrator-game-lead-compactions.ts)).
+  `game state`, `game fleet` y `game handoff` imprimen `Lead compactions: <n>` para la conversación
+  actual del líder, o `unknown` cuando ningún `PostCompact` llegó a su host, nunca 0. Un líder en un
+  host SSH lee unknown por ahora, porque ahí Orca instala solo los hooks base.
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — trae de vuelta a los miembros
   que un reinicio dejó en pausa, más abajo.
 

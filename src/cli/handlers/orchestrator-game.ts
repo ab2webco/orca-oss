@@ -20,6 +20,7 @@ import {
   readGameInherited,
   type GameInherited
 } from './orchestrator-game-inherited'
+import { leadCompactionsLineOf } from '../../shared/orchestrator-game-lead-compactions'
 
 type GameLeadRegistration = {
   registered?: boolean
@@ -114,6 +115,7 @@ export const paneReportParams = (): { advisor?: unknown; steward?: unknown } => 
 })
 
 function formatGameState(state: OrchestratorGameState): string {
+  const compactions = leadCompactionsLineOf(state.leadCompactions)
   const lines = [
     `Game: ${state.config.mode} (scene ${state.config.scene}, mode from ${state.sources.mode})`,
     // Why optional: an older host sends neither key.
@@ -123,7 +125,8 @@ function formatGameState(state: OrchestratorGameState): string {
           `Render: ${state.config.render} (from ${state.sources.render}), timezone ${state.config.timezone} (from ${state.sources.timezone})`
         ]),
     `Agents: ${state.agents.length}`,
-    ...(state.hostCapacity ? formatGameHostCapacity(state.hostCapacity) : [])
+    ...(state.hostCapacity ? formatGameHostCapacity(state.hostCapacity) : []),
+    ...(compactions ? [compactions] : [])
   ]
   if (state.review) {
     lines.push(
