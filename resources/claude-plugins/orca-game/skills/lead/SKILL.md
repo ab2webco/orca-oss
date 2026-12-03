@@ -25,8 +25,9 @@ allowed-tools: Bash
 
    When the person asks to rotate to a fresh lead (`/orca-game:lead fresh`, "lead nuevo", "rotate
    the lead"), run `"$ORCA_GAME_CLI" game lead --fresh` instead: it retires the closed lead's stored
-   conversation and makes this session the new lead rather than reopening it. The outgoing lead
-   must be closed first; with it still live, the output says so.
+   conversation and makes this session the new lead rather than reopening it, and takes over its
+   Run, so its members report to you. The outgoing lead must be closed first; with it still live,
+   the output says so.
 
    If it says a lead launched this session, stop here and tell the person this is a member
    session. If it starts with `Not the lead:`, stop here too: tell the person, in their language,

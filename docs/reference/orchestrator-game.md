@@ -931,6 +931,10 @@ The lead's verbs, run from the lead's terminal
 - `orca game lead --fresh` — rotates the lead: with the outgoing lead's pane closed, Orca retires the
   project's stored lead conversation and this session becomes the new lead instead of reopening it.
   A live lead still wins, and an older host that drops the flag reopens the old one and says so.
+  The new lead takes over the Run the outgoing lead's pane coordinated (ORCA-1338), so its members'
+  reports (`Run home`) reach the new pane, and the output names that Run
+  ([`orchestrator-game-lead-run-takeover.ts`](../../src/main/runtime/orchestrator-game-lead-run-takeover.ts)).
+  A Run with live legacy work keeps its coordinator, and the fresh lead still leads.
 - Under its rules, `game lead` and `game lead --fresh` print an **Inherited** section (ORCA-1429),
   one line per item, from the same read as `game fleet` plus the project record: the slots line,
   members running, finished ones whose pane is still open (`game sweep --close`), leftovers with

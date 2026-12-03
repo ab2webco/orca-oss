@@ -1,5 +1,5 @@
 ---
-sourceHash: 20a054df09a96c81
+sourceHash: 04505f83b7947c94
 ---
 # Agent Teams
 
@@ -38,7 +38,8 @@ un primer commit grande y dé un pull request por terminado solo cuando se merge
 Un proyecto tiene un solo líder. Cuando ya lo tiene, **+** muestra un grupo **Team** en lugar de una
 segunda entrada **Claude Agent Teams**: **Go to lead** y **Add member…** mientras el líder corre,
 **Reopen team** y **Start fresh lead…** después de cerrarlo. `/orca-game:lead fresh`
-(`orca game lead --fresh`) inicia una conversación de líder nueva en lugar de reabrir la anterior.
+(`orca game lead --fresh`) inicia una conversación de líder nueva en lugar de reabrir la anterior,
+y sus miembros siguen reportando al líder nuevo.
 
 ## 2. Agrega miembros
 

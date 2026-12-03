@@ -34,6 +34,8 @@ export type GameLeadsDeps = {
   paneUnreadable?: (handle: string) => Promise<boolean>
   /** `starting` is anything that is neither Claude nor a shell, and an unreadable pane. */
   paneState?: (handle: string) => Promise<'running' | 'shell' | 'starting'>
+  /** Binds the Run the outgoing lead's pane coordinates to a fresh lead's pane; its id, or null. */
+  takeOverRun?: (fromPaneKey: string, to: { handle: string; paneKey: string }) => string | null
 }
 
 export type GameLeadListing = {
@@ -68,4 +70,6 @@ export type GameLeadRegistration = {
   resumed?: { handle: string }
   /** Why the stored conversation did not reopen, so the caller became a new lead. */
   resumeError?: string
+  /** The outgoing lead's Run a fresh lead took over, so its members report to it (ORCA-1338). */
+  boundRun?: string
 }
