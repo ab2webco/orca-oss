@@ -932,7 +932,7 @@ import {
   type RemoteMemberOwnerAnswers
 } from './orchestrator-game-member-owner-answer-check'
 import { leadWorktreeIdOfStartOptions } from './orchestrator-game-dispatch-start-repo'
-import { GameBranchReviews } from './orchestrator-game-branch-reviews'
+import { GameBranchReviews, gameBranchReviewKeyOf } from './orchestrator-game-branch-reviews'
 import { GameSlowSources } from './orchestrator-game-slow-sources'
 import { withProjectLead } from './orchestrator-game-project-lead'
 import { GameArcadeLedger } from './orchestrator-game-arcade-ledger'
@@ -1635,6 +1635,11 @@ function sanitizeNestedRepoRuntimeImportError(context: string, error: unknown): 
   console.warn(`[project-groups] ${context}`, error)
   return 'Repository could not be imported'
 }
+
+type GameReviewForBranchArgs = Omit<
+  Parameters<OrcaRuntimeService['getHostedReviewForBranch']>[0],
+  'onStaleAnswer'
+>
 
 type RuntimeAccountServices = {
   claudeAccounts: ClaudeAccountService
@@ -22720,6 +22725,7 @@ export class OrcaRuntimeService {
     linkedBitbucketPR?: number | null
     linkedAzureDevOpsPR?: number | null
     linkedGiteaPR?: number | null
+    onStaleAnswer?: () => void
   }): Promise<HostedReviewInfo | null> {
     const repo = await this.resolveRepoSelector(args.repoSelector)
     const executionOptions = this.getHostedReviewExecutionOptions(repo)
@@ -22735,6 +22741,7 @@ export class OrcaRuntimeService {
       linkedBitbucketPR: args.linkedBitbucketPR ?? null,
       linkedAzureDevOpsPR: args.linkedAzureDevOpsPR ?? null,
       linkedGiteaPR: args.linkedGiteaPR ?? null,
+      ...(args.onStaleAnswer ? { onStaleAnswer: args.onStaleAnswer } : {}),
       ...executionOptions
     })
     if (review?.provider === 'github' && this.stats && !this.stats.hasCountedPR(review.url)) {
@@ -22753,20 +22760,25 @@ export class OrcaRuntimeService {
   // Why `fallbackGitHubPR` apart: worktree.ps takes it from the renderer's PR cache, and as a linked
   // number it skipped the branch lookup, so a closed PR hid the branch's open one (ORCA-1435).
   private async getGameReviewForBranch(
-    args: Parameters<OrcaRuntimeService['getHostedReviewForBranch']>[0]
+    args: GameReviewForBranchArgs
   ): ReturnType<typeof withGameReviewFacts> {
     const { fallbackGitHubPR, ...exact } = args
     const withFacts = async (review: HostedReviewInfo | null) =>
       review ? withGameReviewFacts(review, await this.resolveRepoSelector(args.repoSelector)) : null
     const fallback = exact.linkedGitHubPR == null ? fallbackGitHubPR : null
-    // Why the linked number in the key: it asks for one exact PR, a different question (ORCA-1170).
-    const branchKey = JSON.stringify([args.repoSelector, args.branch, exact.linkedGitHubPR ?? null])
     return this.gameReviews.read(JSON.stringify(args), () =>
-      this.gameBranchReviews.read(branchKey, {
-        byBranch: async () => withFacts(await this.getHostedReviewForBranch(exact)),
+      this.gameBranchReviews.read(gameBranchReviewKeyOf(args), {
+        byBranch: async (onStaleAnswer) =>
+          withFacts(await this.getHostedReviewForBranch({ ...exact, onStaleAnswer })),
         ...(fallback != null && {
-          byNumber: async () =>
-            withFacts(await this.getHostedReviewForBranch({ ...exact, linkedGitHubPR: fallback }))
+          byNumber: async (onStaleAnswer) =>
+            withFacts(
+              await this.getHostedReviewForBranch({
+                ...exact,
+                linkedGitHubPR: fallback,
+                onStaleAnswer
+              })
+            )
         })
       })
     )
@@ -33223,6 +33235,16 @@ export class OrcaRuntimeService {
     const inFolder = folderLead !== null || (leadRepo ? isFolderRepo(leadRepo) : false)
     const summaries = (await this.getWorktreePs()).worktrees
     const summary = worktree ? summaries.find((row) => row.worktreeId === worktree.id) : undefined
+    const reviewArgs: GameReviewForBranchArgs | null =
+      worktree?.repoId && summary?.branch
+        ? {
+            repoSelector: `id:${worktree.repoId}`,
+            branch: summary.branch,
+            currentHeadOid: worktree.head || null,
+            fallbackGitHubPR: summary.linkedPR?.number ?? null,
+            linkedGitLabMR: summary.linkedGitLabMR ?? null
+          }
+        : null
     // Why: a folder has no worktree per agent, so the lead's other unlaunched sessions there are found ones (ORCA-1135).
     const ownRows =
       inFolder && args.paneKey
@@ -33405,16 +33427,12 @@ export class OrcaRuntimeService {
           { fresh: args.fresh === true }
         )
       },
-      readReview: async () =>
-        worktree?.repoId && summary?.branch
-          ? await this.getGameReviewForBranch({
-              repoSelector: `id:${worktree.repoId}`,
-              branch: summary.branch,
-              currentHeadOid: worktree.head || null,
-              fallbackGitHubPR: summary.linkedPR?.number ?? null,
-              linkedGitLabMR: summary.linkedGitLabMR ?? null
-            })
-          : null,
+      readReview: async () => (reviewArgs ? await this.getGameReviewForBranch(reviewArgs) : null),
+      // Why: a lookup in backoff answers its cached review or none, so only this says it failed (ORCA-1552).
+      readReviewHealth: () =>
+        reviewArgs
+          ? this.gameBranchReviews.healthOf(gameBranchReviewKeyOf(reviewArgs))
+          : 'answered',
       readPlane: async () => {
         const current = worktree
           ? await this.planeResolveCurrentWorkItem({ worktreeId: worktree.id })
