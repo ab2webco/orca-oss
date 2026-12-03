@@ -66,8 +66,15 @@ describe('parseArgs', () => {
       to: 'abc',
       json: true,
       section: 'what-to-test',
-      repo: undefined
+      repo: undefined,
+      plane: false
     })
+  })
+
+  it('reads Plane for the full report unless --no-plane is given', () => {
+    expect(parseArgs([]).plane).toBe(true)
+    expect(parseArgs(['--json']).plane).toBe(true)
+    expect(parseArgs(['--no-plane']).plane).toBe(false)
   })
 
   it('refuses a section it does not know', () => {

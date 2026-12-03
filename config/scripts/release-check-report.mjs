@@ -31,7 +31,7 @@ function prItem(entry, data) {
   }
 }
 
-export function buildReport({ range, prs, repo }) {
+export function buildReport({ range, prs, repo, plans = null }) {
   const items = range.entries.map((entry) => prItem(entry, prs.get(entry.pr)))
   const tickets = new Map()
   for (const item of items) {
@@ -53,13 +53,15 @@ export function buildReport({ range, prs, repo }) {
     untracked: items.filter((item) => item.tickets.length === 0),
     notVerifiedLive,
     userVisible,
+    plans,
     counts: {
       tickets: tickets.size,
       prs: items.length,
       missingWhatToTest: count(items, (item) => item.whatToTest === null),
       notVerifiedLive: notVerifiedLive.length,
       userVisibleWithoutCaptures: count(userVisible, (item) => item.captures.urls.length === 0),
-      unread: count(items, (item) => !item.read)
+      unread: count(items, (item) => !item.read),
+      ticketsWithPartsLeft: plans?.tickets.length ?? null
     }
   }
 }
@@ -73,12 +75,16 @@ export function renderMarkdown(report) {
   const head = (item) => `${item.tickets.join(', ') || 'no ticket'} ${pr(item)}`
   const toTest = (item) =>
     `${pr(item)}: ${item.read ? (item.whatToTest ?? '**no what-to-test line**') : '**PR body not read**'}`
+  const partsLeft =
+    counts.ticketsWithPartsLeft === null
+      ? ''
+      : ` Multi-PR tickets with a part left: ${counts.ticketsWithPartsLeft}.`
   const lines = [
     `# Release check: ${report.from}..${report.to}`,
     '',
     `${counts.tickets} tickets in ${counts.prs} PRs. Missing a what-to-test line: ${counts.missingWhatToTest}. ` +
       `Not verified live: ${counts.notVerifiedLive}. User-visible without captures: ${counts.userVisibleWithoutCaptures}. ` +
-      `PR bodies not read: ${counts.unread}.`,
+      `PR bodies not read: ${counts.unread}.${partsLeft}`,
     '',
     '## What to test',
     '',
@@ -106,9 +112,35 @@ export function renderMarkdown(report) {
     ...report.userVisible.map((item) => {
       const links = item.captures.urls.map((url, index) => `[capture ${index + 1}](${url})`)
       return `- ${head(item)}: ${links.join(', ') || '**no captures**'}`
-    })
+    }),
+    '',
+    ...renderPlans(report.plans)
   ]
   return `${lines.join('\n')}\n`
+}
+
+function renderPlans(plans) {
+  const lines = ['## Multi-PR tickets with a part left', '']
+  if (plans === null) {
+    return [...lines, '_Not checked: run without `--no-plane` where Orca can read Plane._']
+  }
+  const part = ({ id, title, state, prs, ticketStates }) => {
+    const left =
+      state === 'open'
+        ? `**neither merged nor ticketed**${prs.length > 0 ? ` (unmerged ${prs.map((n) => `#${n}`).join(', ')})` : ''}`
+        : `in ${ticketStates.map((one) => `${one.id} (${one.state ?? 'state not read'})`).join(', ')}`
+    return `  - ${id} ${redact(title)}: ${left}`
+  }
+  return [
+    ...lines,
+    `${plans.planned} tickets in this release carry a split plan; ${plans.tickets.length} have a part left.`,
+    '',
+    ...plans.tickets.flatMap((ticket) => [
+      `- **${ticket.id}** (${ticket.state ?? 'state not read'})`,
+      ...ticket.parts.map(part)
+    ]),
+    ...plans.unread.map(({ id, error }) => `- **${id}**: **Plane not read** (${redact(error)})`)
+  ]
 }
 
 /** The release notes' list: only lines a person can follow, so no N/A and nothing missing. */
