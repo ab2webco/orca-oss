@@ -59,9 +59,7 @@ jobs:
           node-version: 24
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
@@ -93,8 +91,16 @@ jobs:
       - name: Expo prebuild
         run: npx expo prebuild --platform ios --no-install
 
-      - name: Install CocoaPods
-        run: npx pod-install ios
+      # Why: npx fetches pod-install from the npm registry, where npm sat 5 and 8 minutes on one
+      # stalled connection (ORCA-1558); a healthy step takes about 2 minutes.
+      - name: Install CocoaPods (timeout and retry)
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 8
+          max_attempts: 2
+          retry_wait_seconds: 10
+          shell: bash
+          command: cd mobile && npx pod-install ios
 
       # Why: `-allowProvisioningUpdates` + the App Store Connect API key can
       # create/refresh provisioning profiles, but it cannot recreate the

@@ -109,3 +109,145 @@ describe('every CI npm install has a per-attempt timeout and a retry', () => {
     }
   )
 })
+
+function allSteps() {
+  return yamlFiles().flatMap((path) => {
+    const file = relative(repoRoot, path).split(sep).join('/')
+    const doc = parse(readFileSync(path, 'utf8'))
+    return [
+      ...Object.entries(doc?.jobs ?? {}).flatMap(([job, body]) =>
+        (body.steps ?? []).map((step, index, steps) => ({ file, job, body, step, steps, index }))
+      ),
+      ...(doc?.runs?.steps ?? []).map((step, index, steps) => ({
+        file,
+        job: 'composite',
+        body: {},
+        step,
+        steps,
+        index
+      }))
+    ]
+  })
+}
+
+const where = ({ file, job, step }) => `${file}#${job}#${step.name ?? step.uses ?? step.run}`
+
+// Why: pnpm/action-setup runs `npm ci` and `pnpm self-update` with no timeout, input or retry,
+// the same unbounded registry fetches as ORCA-1548 and ORCA-1558 (ORCA-1560).
+describe('every CI pnpm setup has a per-attempt timeout and a retry', () => {
+  const steps = allSteps()
+
+  it('no step uses pnpm/action-setup', () => {
+    const direct = steps.filter(({ step }) => (step.uses ?? '').startsWith('pnpm/action-setup@'))
+    expect(direct.map(where), 'use ./.github/actions/setup-pnpm').toEqual([])
+  })
+
+  it('the shared action installs the packageManager pnpm under a timeout and retry', () => {
+    const action = parse(
+      readFileSync(join(repoRoot, '.github/actions/setup-pnpm/action.yml'), 'utf8')
+    )
+    const install = action.runs.steps.find((step) =>
+      (step.uses ?? '').startsWith('nick-fields/retry@')
+    )
+    expectTimeoutAndRetry(install)
+    expect(install.with.command).toMatch(
+      /^npm install --prefix .* pnpm@\$\{\{ steps\.version\.outputs\.version \}\}$/
+    )
+    expect(
+      steps.filter(({ step }) => step.uses === './.github/actions/setup-pnpm').length
+    ).toBeGreaterThan(30)
+  })
+})
+
+function engineNode() {
+  return JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).engines.node
+}
+
+function requestedNodeVersions({ body, step }) {
+  const requested =
+    step.with?.['node-version-file'] === 'package.json' ? engineNode() : step.with?.['node-version']
+  const matrixKey = /^\$\{\{ matrix\.(\w+) \}\}$/.exec(String(requested ?? ''))?.[1]
+  return matrixKey ? body.strategy.matrix[matrixKey].map(String) : [String(requested ?? '')]
+}
+
+function retriedSetupNode({ step, steps, index }) {
+  const retry = steps[index + 1]
+  return (
+    step.id &&
+    step['continue-on-error'] === true &&
+    step['timeout-minutes'] > 0 &&
+    retry?.uses === step.uses &&
+    retry.if === `steps.${step.id}.outcome == 'failure'` &&
+    retry['timeout-minutes'] > 0 &&
+    JSON.stringify(retry.with) === JSON.stringify(step.with)
+  )
+}
+
+// Why: setup-node finds engines.node in the runner image's tool cache ("Found in cache" on Ubuntu,
+// macOS and Windows runners), but downloads any other major with no stall timeout (ORCA-1560).
+describe('every CI Node setup that downloads has a per-attempt timeout and a retry', () => {
+  const steps = allSteps()
+  const setups = steps.filter(({ step }) => (step.uses ?? '').startsWith('actions/setup-node@'))
+  const callers = steps.filter(
+    ({ step }) => step.uses === './.github/actions/install-node-dependencies'
+  )
+
+  it('the repo Node is a bare major the runner images cache', () => {
+    expect(engineNode()).toMatch(/^\d+$/)
+  })
+
+  it.each(setups.map((entry) => [where(entry), entry]))('%s', (_where, entry) => {
+    expect(entry.step.with?.['check-latest'], 'check-latest always downloads').not.toBe(true)
+    if (entry.step.with?.['node-version'] === '${{ inputs.node-version }}') {
+      return
+    }
+    const downloads = requestedNodeVersions(entry).some((version) => version !== engineNode())
+    if (downloads && !(entry.step.name ?? '').endsWith('(retry)')) {
+      expect(retriedSetupNode(entry), 'add timeout-minutes and a retry step').toBeTruthy()
+    }
+  })
+
+  it.each(callers.map((entry) => [where(entry), entry]))(
+    '%s requests the cached Node',
+    (_where, entry) => {
+      if (entry.step.with?.['node-version']) {
+        expect(requestedNodeVersions(entry)).toEqual([engineNode()])
+      }
+    }
+  )
+})
+
+function dependencyNames() {
+  return new Set(
+    ['package.json', 'mobile/package.json', 'site/package.json'].flatMap((file) => {
+      const manifest = JSON.parse(readFileSync(join(repoRoot, file), 'utf8'))
+      return Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
+    })
+  )
+}
+
+// Why: npx of a package the repo does not depend on fetches it from the npm registry (ORCA-1560).
+describe('every CI npx fetch has a per-attempt timeout and a retry', () => {
+  const deps = dependencyNames()
+  const fetches = allSteps().flatMap((entry) => {
+    const command = String(entry.step.run ?? entry.step.with?.command ?? '')
+    const packages = [...command.matchAll(/\bnpx (?:-\S* )*([@\w][\w./@-]*)/g)].map(
+      (match) => match[1]
+    )
+    return packages.some((name) => !deps.has(name)) ? [entry] : []
+  })
+
+  it('finds the npx pod-install of the iOS release', () => {
+    expect(fetches.map(where)).toContain(
+      '.github/workflows/mobile-ios-release.yml#ios-build#Install CocoaPods (timeout and retry)'
+    )
+  })
+
+  it.each(fetches.map((entry) => [where(entry), entry]))(
+    '%s runs under a timeout and retries',
+    (_where, entry) => {
+      expect(entry.step.run, 'wrap the npx fetch in nick-fields/retry').toBeUndefined()
+      expectTimeoutAndRetry(entry.step)
+    }
+  )
+})

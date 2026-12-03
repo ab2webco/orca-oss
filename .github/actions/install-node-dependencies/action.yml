@@ -16,9 +16,7 @@ runs:
   steps:
     # setup-node needs pnpm on PATH to locate and restore its store.
     - name: Setup pnpm
-      uses: pnpm/action-setup@v6
-      with:
-        run_install: false
+      uses: ./.github/actions/setup-pnpm
 
     - name: Setup Node.js
       if: inputs.node-version == ''

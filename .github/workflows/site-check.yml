@@ -37,10 +37,9 @@ jobs:
         working-directory: site
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v6
+      - uses: ./.github/actions/setup-pnpm
         with:
-          package_json_file: site/package.json
-          run_install: false
+          package-json-file: site/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: 24

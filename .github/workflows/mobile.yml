@@ -43,9 +43,7 @@ jobs:
           node-version: 24
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Install dependencies as the release jobs do
         uses: ./.github/actions/pnpm-install
@@ -77,9 +75,7 @@ jobs:
           ruby-version: '3.3'
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       # Why: the mobile typecheck imports shared types from ../src/shared, and
       # some of those files import runtime deps (tweetnacl, ws) resolved from

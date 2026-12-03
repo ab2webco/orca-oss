@@ -82,9 +82,7 @@ jobs:
         run: node config/scripts/split-e2e-suite-specs.mjs
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       # Why: this job runs the same pnpm install path as pr.yml's verify
       # job, so it needs the same pinned node-gyp override to avoid pnpm's
@@ -162,9 +160,7 @@ jobs:
           node-version-file: package.json
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       # Why: this job runs the same pnpm install path as pr.yml's verify
       # job, so it needs the same pinned node-gyp override to avoid pnpm's
@@ -269,9 +265,7 @@ jobs:
           node-version-file: package.json
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Use external node-gyp to avoid pnpm's bundled copy
         uses: ./.github/actions/use-external-node-gyp
@@ -377,9 +371,7 @@ jobs:
           node-version-file: package.json
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       # Why: same Linux-only node-gyp pin as build/e2e jobs so the workaround
       # stays consistent across workflows even while this job is ubuntu-24.04.
