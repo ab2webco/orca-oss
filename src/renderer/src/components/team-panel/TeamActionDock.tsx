@@ -21,8 +21,9 @@ export type TeamActionDockProps = {
   lead: TeamLeadTurn | null
   onRun: (action: TeamAction) => Promise<boolean>
   onOpenLead: () => void
-  onNewAction: () => void
-  onEditActions: () => void
+  /** Null when the project has no settings pane (a folder workspace). */
+  onNewAction: (() => void) | null
+  onEditActions: (() => void) | null
 }
 
 // Why 9 s: V30 keeps the result line that long, then the row stands alone again.

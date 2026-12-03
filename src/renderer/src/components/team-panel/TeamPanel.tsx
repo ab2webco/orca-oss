@@ -49,14 +49,19 @@ export default function TeamPanel(): React.JSX.Element {
       dock={(model) => (
         <TeamActionDockConnected
           model={model}
-          onOpenActions={(repoId) => {
-            openSettingsTarget({
-              pane: 'repo',
-              repoId,
-              sectionId: getRepositoryGameActionsSectionId(repoId)
-            })
-            openSettingsPage()
-          }}
+          // Why null: a folder workspace's group has no settings pane to open (ORCA-1348).
+          onOpenActions={
+            hasRepoSettings(model.repoId)
+              ? (repoId) => {
+                  openSettingsTarget({
+                    pane: 'repo',
+                    repoId,
+                    sectionId: getRepositoryGameActionsSectionId(repoId)
+                  })
+                  openSettingsPage()
+                }
+              : null
+          }
         />
       )}
     />

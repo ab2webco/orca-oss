@@ -14,7 +14,8 @@ export function TeamActionDockConnected({
   onOpenActions
 }: {
   model: TeamPanelGameModel
-  onOpenActions: (repoId: string) => void
+  /** Null when the project has no settings pane; the menu then says why. */
+  onOpenActions: ((repoId: string) => void) | null
 }): React.JSX.Element | null {
   const send = useTeamLeadPrompt()
   const { lead } = model
@@ -35,11 +36,14 @@ export function TeamActionDockConnected({
           : false
       }
       onOpenLead={() => void openTeamSession(lead, lead.name)}
-      onNewAction={() => {
-        requestNewGameAction(model.repoId)
-        onOpenActions(model.repoId)
-      }}
-      onEditActions={() => onOpenActions(model.repoId)}
+      onNewAction={
+        onOpenActions &&
+        (() => {
+          requestNewGameAction(model.repoId)
+          onOpenActions(model.repoId)
+        })
+      }
+      onEditActions={onOpenActions && (() => onOpenActions(model.repoId))}
     />
   )
 }

@@ -16922,7 +16922,8 @@
         "orca": "De Orca",
         "none": "Ninguna acción con ese nombre.",
         "new": "Nueva acción",
-        "edit": "Editar"
+        "edit": "Editar",
+        "noSettings": "Un espacio de trabajo de carpeta no tiene ajustes de proyecto. Agrega sus acciones a orca.yaml en la carpeta."
       }
     },
     "display": {
