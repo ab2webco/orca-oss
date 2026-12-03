@@ -3,15 +3,8 @@ import {
   OFFICE3D_DEPTH,
   type Office3dFloor
 } from '../../../../shared/team-scene/team-office3d-layout'
-import { dioramaChip } from './team-diorama-fx'
+import { dioramaChip, dioramaChipScale } from './team-diorama-fx'
 
-// Why a floor of its own: a chip sized in world units shrank with the building, so at a 219 px
-// panel the floor names could not be read (owner, ORCA-1302).
-
-/** The smallest a floor's chip is drawn on screen, in CSS px tall; ~12 px text in it. */
-export const OFFICE3D_LABEL_MIN_PX = 20
-/** The chip's height in world units at the default zoom, as the diorama's island chips. */
-const CHIP_UNITS = 0.62
 const MAX_NAME = 14
 /** The shortest a cut name gets: three letters and the ellipsis. */
 const MIN_NAME = 4
@@ -34,23 +27,6 @@ export function office3dLabelOf(
   return floor.reachable
     ? `${name} · ${floor.used}/${floor.seats.length}`
     : `${name} · ${words.offline}`
-}
-
-/**
- * The chip's world scale so it is never under `OFFICE3D_LABEL_MIN_PX` on screen. `pxPerUnit` is
- * how many CSS px one world unit takes at the camera's zoom; `aspect` is the chip's width/height.
- */
-export function office3dLabelScale(pxPerUnit: number, aspect: number): [number, number] {
-  const h = Math.max(CHIP_UNITS, OFFICE3D_LABEL_MIN_PX / Math.max(pxPerUnit, 1e-6))
-  return [h * aspect, h]
-}
-
-/** Keeps `chip` legible for the camera's current px per world unit. */
-export function keepOffice3dLabelLegible(chip: THREE.Sprite, pxPerUnit: number): void {
-  const aspect = chip.userData.aspect ?? chip.scale.x / chip.scale.y
-  chip.userData.aspect = aspect
-  const [w, h] = office3dLabelScale(pxPerUnit, aspect)
-  chip.scale.set(w, h, 1)
 }
 
 type WingSpan = { left: number; top: number; bottom: number }
@@ -119,7 +95,7 @@ export function office3dFloorChip(
   const frameLeft = camera.position.dot(right) + camera.left + margin
   const corner = [at.dot(right), at.dot(up)] as const
   const fits = (chip: THREE.Sprite) => {
-    const size = office3dLabelScale(pxPerUnit, chip.scale.x / chip.scale.y)
+    const size = dioramaChipScale(pxPerUnit, chip.scale.x / chip.scale.y)
     return corner[0] + clearOfWing(wing, corner, size, margin) >= frameLeft
   }
   let text = office3dLabelOf(floor, words)
@@ -158,11 +134,15 @@ export function office3dFloorChips(
 /**
  * Slides each floor chip back inside the camera's frame, along the screen's right and up, so no
  * chip is cut by the band's edge: following the lead, the frame shows only part of the building,
- * and a chip hung from a slab can fall outside it (owner, 410 x 760 panel).
+ * and a chip hung from a slab can fall outside it (owner, 410 x 760 panel). The frame's top
+ * `covered` world units are the camera buttons': a chip there went under Follow the lead
+ * (ORCA-1561).
  */
 export function keepOffice3dChipsInFrame(
   chips: readonly THREE.Sprite[],
-  camera: THREE.OrthographicCamera
+  camera: THREE.OrthographicCamera,
+  covered = 0,
+  seated: readonly THREE.Object3D[] = []
 ): void {
   const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
   const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
@@ -182,10 +162,60 @@ export function keepOffice3dChipsInFrame(
     const span = wing ? wingSpanOf(wing, right, up) : undefined
     const left = at + clearOfWing(span, [at, top], [chip.scale.x, chip.scale.y], margin)
     const dx = left - at + into(left, chip.scale.x, cx - halfW + margin, cx + halfW - margin)
-    const dy = into(top - chip.scale.y, chip.scale.y, cy - halfH + margin, cy + halfH - margin)
+    const dy = into(
+      top - chip.scale.y,
+      chip.scale.y,
+      cy - halfH + margin,
+      cy + halfH - margin - covered
+    )
     // Why hidden, not moved up or down: its floor is out of frame, and two floors' chips slid to
     // one edge landed on each other.
     chip.visible = Math.abs(dy) < 1e-6
-    chip.position.copy(base).addScaledVector(right, dx)
+    // Why below the row: slid to a 219 px frame's left edge, a cut chip covered two seated members
+    // when following (ORCA-1561); under them it still names their floor, else it is hidden.
+    const x0 = at + dx
+    const low = lowestUnder(seated, [x0, x0 + chip.scale.x], [top - chip.scale.y, top], right, up)
+    const drop = low === null ? 0 : top - (low - margin)
+    if (drop > 0 && top - drop - chip.scale.y < cy - halfH + margin) {
+      chip.visible = false
+    }
+    chip.position.copy(base).addScaledVector(right, dx).addScaledVector(up, -Math.max(0, drop))
   }
+}
+
+/**
+ * The lowest bottom edge, along `up`, of the seated figures whose screen box meets the span
+ * `xs` x `ys`, following each one it reaches down; null when none meets it.
+ */
+function lowestUnder(
+  seated: readonly THREE.Object3D[],
+  xs: readonly [number, number],
+  ys: readonly [number, number],
+  right: THREE.Vector3,
+  up: THREE.Vector3
+): number | null {
+  const boxes = seated.map((f) => {
+    const b = new THREE.Box3().setFromObject(f)
+    const pts = [b.min.x, b.max.x].flatMap((x) =>
+      [b.min.y, b.max.y].flatMap((y) => [b.min.z, b.max.z].map((z) => new THREE.Vector3(x, y, z)))
+    )
+    const rs = pts.map((p) => p.dot(right))
+    const us = pts.map((p) => p.dot(up))
+    return { r: [Math.min(...rs), Math.max(...rs)], u: [Math.min(...us), Math.max(...us)] }
+  })
+  let [top, bottom] = [ys[1], ys[0]]
+  let low: number | null = null
+  for (let moved = true; moved; ) {
+    moved = false
+    for (const b of boxes) {
+      const meets = b.r[0] < xs[1] && xs[0] < b.r[1] && b.u[0] < top && bottom < b.u[1]
+      if (meets && (low === null || b.u[0] < low)) {
+        low = b.u[0]
+        top = low
+        bottom = low - (ys[1] - ys[0])
+        moved = true
+      }
+    }
+  }
+  return low
 }

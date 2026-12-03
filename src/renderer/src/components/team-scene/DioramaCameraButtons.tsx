@@ -4,6 +4,12 @@ import type { DioramaCameraMode } from './team-diorama-view'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 
+/**
+ * The px the buttons' row covers at the scene's top, with a gap under it: `top-2` and an `h-6`
+ * button. Following the lead keeps figures below it (ORCA-1561).
+ */
+export const DIORAMA_CAMERA_BAND = 40
+
 /** Follow the lead or Show all, over a 3D scene's corner: Figures' diorama and the 3D Office. */
 export function DioramaCameraButtons({
   mode,

@@ -6,12 +6,8 @@ import {
 } from '../../../../shared/team-scene/team-office3d-layout'
 import { DAY, dioramaKit } from './team-diorama-kit'
 import { OFFICE3D_DAY } from './team-office3d-floor'
-import {
-  OFFICE3D_LABEL_MIN_PX,
-  keepOffice3dChipsInFrame,
-  office3dLabelOf,
-  office3dLabelScale
-} from './team-office3d-labels'
+import { DIORAMA_CHIP_MIN_PX, dioramaChipScale } from './team-diorama-fx'
+import { keepOffice3dChipsInFrame, office3dLabelOf } from './team-office3d-labels'
 import { office3dControlRoom, office3dLeadOffice } from './team-office3d-wing'
 
 const status = { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' }
@@ -88,10 +84,10 @@ describe('floor labels', () => {
 
   it('never draws a chip under the minimum on-screen height, as in a 219 px panel', () => {
     // A narrow panel gives few px per world unit; at 14 the diorama's 0.62-unit chip is 9 px tall.
-    const [, small] = office3dLabelScale(14, 4)
-    expect(small * 14).toBeGreaterThanOrEqual(OFFICE3D_LABEL_MIN_PX)
+    const [, small] = dioramaChipScale(14, 4)
+    expect(small * 14).toBeGreaterThanOrEqual(DIORAMA_CHIP_MIN_PX)
     // Large views keep the diorama's chip size.
-    expect(office3dLabelScale(120, 4)).toEqual([0.62 * 4, 0.62])
+    expect(dioramaChipScale(120, 4)).toEqual([0.62 * 4, 0.62])
   })
 })
 

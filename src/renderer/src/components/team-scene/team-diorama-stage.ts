@@ -9,6 +9,8 @@ import { dioramaAdvisor, DIORAMA_TOWER } from './team-diorama-advisor'
 import { dioramaFitCamera, dioramaGrowFit } from './team-diorama-camera'
 import { dioramaCast } from './team-diorama-cast'
 import { dioramaCueEffects } from './team-diorama-cue-meshes'
+import { placeDioramaChips } from './team-diorama-chips'
+import { keepDioramaChipLegible } from './team-diorama-fx'
 import { DAY, NIGHT, dioramaKit } from './team-diorama-kit'
 import { dioramaLeadActor } from './team-diorama-lead-actor'
 import { scene3dHoverMark, scene3dPick } from './team-scene3d-pick'
@@ -76,6 +78,8 @@ export function dioramaStage(
     words?: DioramaWords
     /** The Orca steward's visits, kept across reads like the cues. */
     steward?: Scene3dStewardVisits
+    /** How many px at the frame's top the camera buttons cover; chips keep clear of them. */
+    covered?: number
   }
 ): DioramaStage {
   const { input, layout, views, cues } = args
@@ -155,6 +159,13 @@ export function dioramaStage(
   })
   sun.shadow.camera.updateProjectionMatrix()
 
+  const heights = new Map(
+    [...bodies.values()].map(
+      (f) => [f, new THREE.Box3().setFromObject(f.g).getSize(new THREE.Vector3()).y] as const
+    )
+  )
+  const pxPerUnit = args.width / (fit.camera.right - fit.camera.left)
+
   return {
     height: fit.height,
     fitted: fitted.height,
@@ -163,6 +174,17 @@ export function dioramaStage(
         tick(t)
       }
       dioramaAim(args.view, fit, lead.figure.g.position, args.width, t)
+      for (const chip of built.chips) {
+        keepDioramaChipLegible(chip.sprite, pxPerUnit * fit.camera.zoom)
+      }
+      const drawn = [...bodies.values()].filter((f) => f.g.visible)
+      placeDioramaChips(
+        built.chips,
+        drawn.map((f) => ({ feet: f.g.position, tall: heights.get(f) ?? 0 })),
+        fit.camera,
+        { width: args.width, height: fit.height },
+        args.covered ?? 0
+      )
       // Why each frame: the lit figure may be walking.
       // Why not a hidden one: a member still arriving is not drawn, so its ring would float on ground.
       const f = lit ? figures.get(lit) : undefined

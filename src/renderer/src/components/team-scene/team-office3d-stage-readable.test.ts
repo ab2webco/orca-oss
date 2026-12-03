@@ -11,6 +11,7 @@ import type {
   TeamSceneMemberInput
 } from '../../../../shared/team-scene/team-scene-types'
 import { dioramaView } from './team-diorama-view'
+import { office3dPassOf } from './team-office3d-floor-passes'
 import { office3dStage } from './team-office3d-stage'
 
 // ORCA-1358: what a viewer must be able to see in the 3D Office: the lead and its asker clear of
@@ -209,6 +210,92 @@ describe('the 3D Office stage, readable at every width', () => {
       if (mode === 'all') {
         expect([...picked].sort()).toEqual([...keys, 'fi', 'gu'].sort())
       }
+      stage.dispose()
+    }
+  })
+
+  // ORCA-1561: following the lead, at 279 px "This computer · 7/7" reached under the camera
+  // buttons, and at 219 the cut chip lay over two seated members.
+  it('following the lead keeps the floor chip below the camera buttons and off the seated', () => {
+    const band = 40
+    const keys = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    const ctx: object = new Proxy(
+      {},
+      {
+        get: (_, key) =>
+          key === 'measureText' ? (text: string) => ({ width: text.length * 16 }) : () => ctx,
+        set: () => true
+      }
+    )
+    vi.stubGlobal('document', {
+      createElement: () => ({ width: 0, height: 0, getContext: () => ctx })
+    })
+    onTestFinished(() => {
+      vi.stubGlobal('document', undefined)
+    })
+    for (const width of [219, 279, 447, 1119]) {
+      const r = renderer()
+      const stage = office3dStage(r.fake, {
+        width,
+        height: 176,
+        ...args,
+        input: input(keys.map((k) => member(k, 'working'))),
+        layout: teamOffice3dLayoutOf([floor('', keys)], { leadAdvisor: true }),
+        view: dioramaView(),
+        covered: band
+      })
+      for (let t = 0; t < 8; t += 0.1) {
+        stage.draw(t)
+      }
+      const cam = r.cameras.at(-1)!
+      const scene = r.scenes.at(-1)!
+      cam.updateMatrixWorld(true)
+      scene.updateMatrixWorld(true)
+      const toPx = (p: THREE.Vector3) => {
+        const n = p.clone().project(cam)
+        return { x: ((n.x + 1) / 2) * width, y: ((1 - n.y) / 2) * stage.height }
+      }
+      const seated: [string, THREE.Object3D][] = []
+      scene.traverse((o) => {
+        if (o.userData.seated) {
+          seated.push([o.userData.seated, o])
+        }
+      })
+      // The seven at their desks, Jev on its balcony and the lead.
+      expect(seated.map(([who]) => who).sort()).toEqual(
+        ['advisor', 'lead', ...keys.map(() => 'member')].sort()
+      )
+      const ppu = width / ((cam.right - cam.left) / cam.zoom)
+      scene.traverse((o) => {
+        if ((o as THREE.Sprite).isSprite && o.userData.base && o.visible) {
+          const top = toPx(o.position).y
+          expect(
+            top,
+            `a floor chip is under the camera buttons at ${width}`
+          ).toBeGreaterThanOrEqual(band)
+          expect(top + o.scale.y * ppu).toBeLessThanOrEqual(stage.height)
+          // ORCA-1561: drawn after every floor, so no later floor's slab paints over the chip.
+          expect(office3dPassOf(o, 1)).toBe(1)
+          // ORCA-1561: at 219 the cut "This compu… · 7/7" lay over two seated members.
+          const left = toPx(o.position).x
+          const chip = { x0: left, x1: left + o.scale.x * ppu, y0: top, y1: top + o.scale.y * ppu }
+          for (const [who, figure] of seated) {
+            const box = new THREE.Box3().setFromObject(figure)
+            const pts = [box.min.x, box.max.x].flatMap((x) =>
+              [box.min.y, box.max.y].flatMap((y) =>
+                [box.min.z, box.max.z].map((z) => toPx(new THREE.Vector3(x, y, z)))
+              )
+            )
+            const [xs, ys] = [pts.map((p) => p.x), pts.map((p) => p.y)]
+            const meets =
+              chip.x0 < Math.max(...xs) &&
+              Math.min(...xs) < chip.x1 &&
+              chip.y0 < Math.max(...ys) &&
+              Math.min(...ys) < chip.y1
+            expect(meets, `a floor chip covers ${who} at ${width}`).toBe(false)
+          }
+        }
+      })
       stage.dispose()
     }
   })
