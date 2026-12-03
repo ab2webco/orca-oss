@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // `pnpm release:check` (ORCA-1339): see docs/reference/release-check.md.
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { parseArgs as parseNodeArgs } from 'node:util'
-import { readRange } from './release-check-range.mjs'
+import { orcaCliCommand } from './merged-worktree-close.mjs'
+import { unfinishedPlans } from './release-check-plane.mjs'
+import { mergedPrTickets, readRange } from './release-check-range.mjs'
 import { buildReport, renderMarkdown, renderWhatToTest } from './release-check-report.mjs'
 
 const SECTIONS = ['all', 'what-to-test']
@@ -13,13 +15,21 @@ const STRING = { type: 'string' }
 export function parseArgs(argv) {
   const { values } = parseNodeArgs({
     args: argv,
-    options: { from: STRING, to: STRING, repo: STRING, section: STRING, json: { type: 'boolean' } }
+    options: {
+      from: STRING,
+      to: STRING,
+      repo: STRING,
+      section: STRING,
+      json: { type: 'boolean' },
+      'no-plane': { type: 'boolean' }
+    }
   })
   const { from, to = 'HEAD', repo, section = 'all', json = false } = values
+  const plane = !values['no-plane'] && section === 'all'
   if (!SECTIONS.includes(section)) {
     throw new Error(`--section must be one of ${SECTIONS.join(', ')}, not "${String(section)}".`)
   }
-  return { from, to, repo, section, json }
+  return { from, to, repo, section, json, plane }
 }
 
 export function repoFromRemote(url) {
@@ -69,7 +79,41 @@ function gh(args) {
   }
 }
 
-function main() {
+function cliError(stdout) {
+  try {
+    return JSON.parse(stdout).error?.message ?? null
+  } catch {
+    return null
+  }
+}
+
+function orcaRunner(command) {
+  return (args) =>
+    new Promise((resolve, reject) => {
+      const options = { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 60_000 }
+      execFile(command, args, options, (error, stdout, stderr) => {
+        const reason = cliError(stdout) ?? String(stderr).trim().split('\n').at(-1)
+        if (error) {
+          reject(new Error(reason || error.message))
+        } else {
+          resolve(stdout)
+        }
+      })
+    })
+}
+
+// Why only in Orca's terminals or with ORCA_CLI_COMMAND: Plane is read through the person's login.
+async function readPlans(range, ticketIds, warn) {
+  const command = orcaCliCommand(process.env)
+  if (!command) {
+    warn('No Orca CLI here (set ORCA_CLI_COMMAND), so split plans were not read from Plane.')
+    return null
+  }
+  const mergedPrs = mergedPrTickets(process.cwd(), range.to)
+  return unfinishedPlans({ ids: ticketIds, mergedPrs, runOrca: orcaRunner(command) })
+}
+
+async function main() {
   const options = parseArgs(process.argv.slice(2))
   const origin = () => execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' })
   const repo = options.repo ?? repoFromRemote(origin())
@@ -79,7 +123,10 @@ function main() {
   const range = readRange(process.cwd(), options)
   const numbers = range.entries.map((entry) => entry.pr).filter((number) => number !== null)
   const warn = (line) => process.stderr.write(`${line}\n`)
-  const report = buildReport({ range, prs: fetchPrs({ repo, numbers, run: gh, warn }), repo })
+  const prs = fetchPrs({ repo, numbers, run: gh, warn })
+  const ticketIds = [...new Set(range.entries.flatMap((entry) => entry.tickets))]
+  const plans = options.plane ? await readPlans(range, ticketIds, warn) : null
+  const report = buildReport({ range, prs, repo, plans })
   if (options.json) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
   } else if (options.section === 'what-to-test') {
@@ -90,10 +137,8 @@ function main() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  try {
-    main()
-  } catch (error) {
+  main().catch((error) => {
     process.stderr.write(`release-check: ${messageOf(error)}\n`)
     process.exitCode = 1
-  }
+  })
 }

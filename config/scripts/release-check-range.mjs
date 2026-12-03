@@ -42,3 +42,19 @@ export function readRange(cwd, { from, to = 'HEAD' } = {}) {
   const subjects = git(['log', '--no-merges', '--pretty=%s', `${start}..${to}`]).split('\n')
   return { from: start, to, entries: rangeEntries(subjects) }
 }
+
+/** Each PR whose squash commit is in `to`'s history, with the tickets its subject names. */
+export function mergedPrTickets(cwd, to = 'HEAD') {
+  const subjects = execFileSync('git', ['log', '--pretty=%s', to], {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28
+  })
+  const merged = new Map()
+  for (const { pr, tickets } of subjects.split('\n').map(parseSubject)) {
+    if (pr !== null) {
+      merged.set(pr, [...(merged.get(pr) ?? []), ...tickets])
+    }
+  }
+  return merged
+}

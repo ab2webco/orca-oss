@@ -1,5 +1,14 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { lastFinalTag, parseSubject, rangeEntries } from './release-check-range.mjs'
+import {
+  lastFinalTag,
+  mergedPrTickets,
+  parseSubject,
+  rangeEntries
+} from './release-check-range.mjs'
 
 describe('parseSubject', () => {
   it('takes the trailing ticket and PR of a squash subject', () => {
@@ -51,5 +60,28 @@ describe('rangeEntries', () => {
       'fix(game): one (ORCA-1) (#2)'
     ])
     expect(entries.map((one) => one.pr)).toEqual([2])
+  })
+})
+
+describe('mergedPrTickets', () => {
+  it('maps each PR whose squash commit is in the ref to its tickets', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'release-check-range-'))
+    const git = (...args) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args], {
+        cwd: dir,
+        stdio: 'pipe'
+      })
+    try {
+      git('init', '-q')
+      git('checkout', '-q', '-b', 'main')
+      git('commit', '-q', '--allow-empty', '-m', 'feat: one (ORCA-1) (#1)')
+      git('commit', '-q', '--allow-empty', '-m', 'chore(release): bump version')
+      git('checkout', '-q', '-b', 'open-pr')
+      git('commit', '-q', '--allow-empty', '-m', 'feat: two (ORCA-1) (#2)')
+      expect([...mergedPrTickets(dir, 'main')]).toEqual([[1, ['ORCA-1']]])
+      expect(mergedPrTickets(dir, 'open-pr').get(2)).toEqual(['ORCA-1'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

@@ -25,6 +25,13 @@ describe('parsePrBody what to test', () => {
     expect(parsed.whatToTest).toBe('Open the Team panel, then hover a member.')
   })
 
+  it('drops list markers, so the release notes never print "- - step"', () => {
+    const parsed = parsePrBody(
+      body({ 'What to test': '- Quit Orca Lab.\n* Run orca game fleet.\n2. Read the line.' })
+    )
+    expect(parsed.whatToTest).toBe('Quit Orca Lab. Run orca game fleet. Read the line.')
+  })
+
   it('is null when the section is missing or holds only comments', () => {
     expect(parsePrBody(body({ Testing: 'ran tests' })).whatToTest).toBeNull()
     expect(

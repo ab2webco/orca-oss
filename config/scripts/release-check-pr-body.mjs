@@ -70,7 +70,7 @@ function readCaptures(lines) {
 export function parsePrBody(body) {
   const sections = sectionsOf(body ?? '')
   const whatToTest = (sections.get('what to test') ?? [])
-    .map((line) => line.trim())
+    .map((line) => line.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, ''))
     .filter((line) => line !== '' && !VERIFIED_LINE.test(line))
     .join(' ')
   return {

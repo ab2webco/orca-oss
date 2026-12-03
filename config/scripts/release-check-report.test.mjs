@@ -84,7 +84,8 @@ describe('buildReport', () => {
       missingWhatToTest: 2,
       notVerifiedLive: 3,
       userVisibleWithoutCaptures: 1,
-      unread: 1
+      unread: 1,
+      ticketsWithPartsLeft: null
     })
   })
 })
@@ -110,6 +111,51 @@ describe('renderMarkdown', () => {
     expect(markdown).toContain('## User-visible changes and their captures')
     expect(markdown).toMatch(/#30\S*\): \*\*no captures\*\*/)
     expect(markdown).toContain('[capture 1](https://github.com/user-attachments/assets/x1)')
+  })
+})
+
+describe('the multi-PR section', () => {
+  const plans = {
+    planned: 2,
+    tickets: [
+      {
+        id: 'ORCA-2',
+        state: 'In Progress',
+        parts: [
+          { id: 'P2', title: 'phone side on box.lan', state: 'open', prs: [], tickets: [] },
+          { id: 'P3', title: 'scene', state: 'open', prs: [40], tickets: [] },
+          {
+            id: 'P4',
+            title: 'parity',
+            state: 'ticketed',
+            prs: [],
+            tickets: ['ORCA-5'],
+            ticketStates: [{ id: 'ORCA-5', state: 'Todo' }]
+          }
+        ]
+      }
+    ],
+    unread: [{ id: 'ORCA-3', error: 'runtime closed the connection' }]
+  }
+
+  it('lists each part left, with what it is waiting on', () => {
+    const report = buildReport({ range, prs, repo, plans })
+    expect(report.counts.ticketsWithPartsLeft).toBe(1)
+    const markdown = renderMarkdown(report)
+    expect(markdown).toContain('Multi-PR tickets with a part left: 1.')
+    expect(markdown).toContain('2 tickets in this release carry a split plan; 1 have a part left.')
+    expect(markdown).toContain('- **ORCA-2** (In Progress)')
+    expect(markdown).toContain('  - P2 phone side on [host]: **neither merged nor ticketed**')
+    expect(markdown).toContain('  - P3 scene: **neither merged nor ticketed** (unmerged #40)')
+    expect(markdown).toContain('  - P4 parity: in ORCA-5 (Todo)')
+    expect(markdown).toContain('- **ORCA-3**: **Plane not read** (runtime closed the connection)')
+  })
+
+  it('says the section was not checked when Plane was not read', () => {
+    const markdown = renderMarkdown(buildReport({ range, prs, repo }))
+    expect(markdown).toContain('## Multi-PR tickets with a part left')
+    expect(markdown).toContain('_Not checked: run without `--no-plane`')
+    expect(markdown).not.toContain('Multi-PR tickets with a part left:')
   })
 })
 
