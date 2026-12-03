@@ -62,6 +62,8 @@ export type TeamSceneStage = {
   drawn: GamePanelStyle
   art: OrchestratorGameSceneArtSource
   painter: TeamScenePainter | null
+  /** The project's hour Pixel's light is drawn for; null for an art style, which has no hour. */
+  lightHour: number | null
   /** A fresh painter of the same art, for a building floor that draws apart from the stage's. */
   makePainter: () => TeamScenePainter | null
 }
@@ -137,5 +139,6 @@ export function useTeamScenePainter(args: TeamScenePainterArgs): TeamSceneStage 
     return image ? createImagePainter({ art: image, colors, builds, back }) : null
   }, [artStyle, image, pixelScene, colors])
   const painter = useMemo(makePainter, [makePainter])
-  return { drawn: art.drawn, art: art.art, painter, makePainter }
+  const lightHour = pixelScene?.light.hour ?? null
+  return { drawn: art.drawn, art: art.art, painter, lightHour, makePainter }
 }

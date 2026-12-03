@@ -143,6 +143,8 @@ describe('useTeamScenePainter', () => {
       await act(async () => vi.advanceTimersByTime(60_000))
       expect(createPixelPainter).toHaveBeenCalledTimes(2)
       expect(hourDrawn()).toBe(12)
+      // ORCA-1563: the stage names the hour it is lit for, so a spec reads the sky only once it is.
+      expect(stages.at(-1)?.lightHour).toBe(12)
     } finally {
       vi.useRealTimers()
     }
@@ -153,6 +155,7 @@ describe('useTeamScenePainter', () => {
     try {
       await render('figures', QUEST)
       expect(seen.at(-1)).toBe(IMAGE)
+      expect(stages.at(-1)?.lightHour).toBeNull()
       await act(async () => vi.advanceTimersByTime(30 * 60_000))
       expect(createImagePainter).toHaveBeenCalledTimes(1)
     } finally {
