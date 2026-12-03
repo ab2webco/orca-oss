@@ -709,6 +709,7 @@ import {
   ensureClaudeAgentTeamsShimDir,
   resolveClaudeAgentTeamsShimBin
 } from './claude-agent-teams-shim-env'
+import { runningOrcaApp } from './running-orca-app'
 import {
   addClaudeTeammateModeAuto,
   addClaudeTeammateModeInProcess,
@@ -29350,6 +29351,7 @@ export class OrcaRuntimeService {
                   ...process.env,
                   ...baseEnv
                 },
+                running: runningOrcaApp(),
                 createTeamEnv: (shimDir, shimBin) =>
                   this.claudeAgentTeams.createLaunchEnv({
                     leaderHandle: preAllocatedHandle,
@@ -34084,7 +34086,7 @@ export class OrcaRuntimeService {
       ...args.baseEnv
     }
     const shimDir = await ensureClaudeAgentTeamsShimDir()
-    const shimBin = resolveClaudeAgentTeamsShimBin(baseEnv)
+    const shimBin = resolveClaudeAgentTeamsShimBin(baseEnv, runningOrcaApp())
     return this.claudeAgentTeams.createLaunchEnv({
       leaderHandle: args.handle,
       baseEnv,
@@ -35118,7 +35120,7 @@ export class OrcaRuntimeService {
         worktreeId: scope.id,
         projectRuntime: this.resolveProjectRuntimeForWorktree(scope.id)
       }),
-      hostCli: resolveClaudeAgentTeamsShimBin(process.env),
+      hostCli: resolveClaudeAgentTeamsShimBin(process.env, runningOrcaApp()),
       platform: process.platform
     })
     return cli === null ? {} : { ORCA_GAME_CLI: cli }

@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -170,6 +178,58 @@ describe('prepareOrchestratorGameLaunch', () => {
     })
 
     expect(launch).toEqual({ args: [], env: {} })
+  })
+
+  // Why skipped on Windows: the dangling link needs symlink rights, and the reported surface is a POSIX PATH.
+  describe.skipIf(process.platform === 'win32')('in a dev build', () => {
+    function devUserDataWithInstalledOrcaOnPath(): string {
+      const pathDir = mkdtempSync(join(tmpdir(), 'orca-path-'))
+      dirs.push(pathDir)
+      for (const name of ['orca', 'orca-ide']) {
+        writeFileSync(join(pathDir, name), '#!/bin/sh\n')
+        chmodSync(join(pathDir, name), 0o755)
+      }
+      // The reported /usr/local/bin/orca-dev: a link into a deleted worktree.
+      symlinkSync(join(pathDir, 'gone', 'orca-dev.mjs'), join(pathDir, 'orca-dev'))
+      vi.stubEnv('PATH', pathDir)
+      vi.stubEnv('ORCA_AGENT_TEAMS_SHIM_BIN', '')
+      const userData = mkdtempSync(join(tmpdir(), 'orca-dev-user-data-'))
+      dirs.push(userData)
+      electronApp.userData = userData
+      return userData
+    }
+    const launchWithoutCli = () =>
+      prepareOrchestratorGameLaunch({
+        pluginDir: base.pluginDir,
+        detectClaudeVersion: base.detectClaudeVersion,
+        settings: undefined,
+        repoId: null,
+        worktreePath: null
+      })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it("hands the pane the dev build's own CLI, not the installed one on PATH", async () => {
+      const userData = devUserDataWithInstalledOrcaOnPath()
+      const own = join(userData, 'cli', 'bin', 'orca-dev')
+      mkdirSync(join(userData, 'cli', 'bin'), { recursive: true })
+      writeFileSync(own, '#!/bin/sh\n')
+      chmodSync(own, 0o755)
+
+      expect((await launchWithoutCli()).env.ORCA_GAME_CLI).toBe(own)
+    })
+
+    it('hands the pane no CLI when the dev launcher is missing', async () => {
+      devUserDataWithInstalledOrcaOnPath()
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      const launch = await launchWithoutCli()
+      warn.mockRestore()
+
+      expect(launch.env.ORCA_GAME_MODE).toBeDefined()
+      expect(launch.env).not.toHaveProperty('ORCA_GAME_CLI')
+    })
   })
 
   it("honors an SSH worktree's orca.yaml read from its host", async () => {

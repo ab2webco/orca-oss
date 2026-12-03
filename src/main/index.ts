@@ -143,6 +143,7 @@ import {
   configureElectronNetworkCompatibility,
   configureDevUserDataPath,
   configureOrcaUserDataPathEnv,
+  dropInheritedPaneCliEnv,
   disableUnsupportedChromiumFeatures,
   pinLinuxWindowClass,
   enableMainProcessGpuFeatures,
@@ -848,6 +849,7 @@ configurePackagedLinuxUserDataPath()
 // mueve ~/Library/Application Support/Orca en el primero que mergee.
 configurePackagedMacosUserDataPath()
 configureOrcaUserDataPathEnv()
+dropInheritedPaneCliEnv()
 installServeSupervisorDisconnectQuit(isServeMode)
 
 // Why: just past createMainWindow's 10s ready-to-show fallback, so a window revealed that way still gets its tray icon.

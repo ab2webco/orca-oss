@@ -9,12 +9,20 @@ import {
   type ClaudeAgentTeamsMode
 } from '../../shared/claude-agent-teams-tmux-compat'
 import { getOrcaCliCommandNameForPlatform } from '../../shared/orca-cli-command-name'
+import { resolveOrcaCliAbsolutePath } from '../cli/orca-cli-absolute-path'
 import type { AgentStartupShell } from '../../shared/tui-agent-startup-shell'
 import { resolvePathEnvKey } from '../pty/windows-path-segment-merge'
 import {
   withOrchestratorGameArgs,
   type OrchestratorGameLaunch
 } from '../claude/orchestrator-game-launch'
+
+/** The build that is running; a dev build only ever hands its panes its own dev launcher. */
+export type RunningOrcaApp = {
+  isPackaged: boolean
+  userDataPath: string
+  resourcesPath: string | null
+}
 
 export type ClaudeAgentTeamsLaunchPlan = {
   command: string
@@ -36,6 +44,7 @@ export async function buildClaudeAgentTeamsLaunchPlan(args: {
   command: string | undefined
   mode: ClaudeAgentTeamsMode | undefined
   baseEnv: Record<string, string | undefined>
+  running: RunningOrcaApp
   createTeamEnv: (shimDir: string, shimBin: string) => Record<string, string>
   /** Resolved only for a team launch; the caller limits it to local panes the game can load in. */
   game?: () => Promise<OrchestratorGameLaunch>
@@ -62,9 +71,9 @@ export async function buildClaudeAgentTeamsLaunchPlan(args: {
 async function buildTeamPlan(
   command: string,
   mode: ClaudeAgentTeamsMode,
-  args: { baseEnv: Record<string, string | undefined> } & Pick<
+  args: Pick<
     Parameters<typeof buildClaudeAgentTeamsLaunchPlan>[0],
-    'createTeamEnv'
+    'baseEnv' | 'running' | 'createTeamEnv'
   >
 ): Promise<ClaudeAgentTeamsLaunchPlan> {
   if (mode === 'in-process' || process.platform === 'win32') {
@@ -73,7 +82,7 @@ async function buildTeamPlan(
       env: { CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: '1' }
     }
   }
-  const shimBin = resolveClaudeAgentTeamsShimBin(args.baseEnv)
+  const shimBin = resolveClaudeAgentTeamsShimBin(args.baseEnv, args.running)
   if (!shimBin) {
     // Why: without an absolute CLI path the shim would resolve a bare `orca` against the pane cwd, so degrade instead.
     return {
@@ -91,7 +100,8 @@ async function buildTeamPlan(
 
 /** Absolute path to the Orca CLI that backs the tmux shim, or null when none can be qualified. */
 export function resolveClaudeAgentTeamsShimBin(
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined>,
+  running: RunningOrcaApp
 ): string | null {
   // Why: Windows callers pass an env spelt `Path`; reading only `PATH` there would find no CLI at all.
   const pathValue = env[resolvePathEnvKey(env, process.platform)]
@@ -103,9 +113,15 @@ export function resolveClaudeAgentTeamsShimBin(
       return qualified
     }
   }
-  const bundled = bundledLauncherPath()
-  if (bundled && isExecutableFile(bundled)) {
-    return bundled
+  const own = resolveOrcaCliAbsolutePath(running)
+  if (own) {
+    return own
+  }
+  if (!running.isPackaged) {
+    // Why: PATH's `orca`/`orca-dev` in a dev build can be the installed app or a dangling worktree link,
+    // and a pane reading it would show production's game state.
+    warnDevCliMissing(running.userDataPath)
+    return null
   }
   return (
     findExecutableOnPath(process.platform === 'win32' ? 'orca-dev.cmd' : 'orca-dev', pathValue) ??
@@ -113,24 +129,21 @@ export function resolveClaudeAgentTeamsShimBin(
   )
 }
 
-function defaultShimRoot(): string {
-  return join(homedir(), '.orca', 'claude-agent-teams-bin')
+const warnedDevCliMissing = new Set<string>()
+
+function warnDevCliMissing(userDataPath: string): void {
+  if (warnedDevCliMissing.has(userDataPath)) {
+    return
+  }
+  warnedDevCliMissing.add(userDataPath)
+  console.warn(
+    `[agent-teams] No dev Orca CLI at ${join(userDataPath, 'cli', 'bin')}; Agent Teams panes get no Orca CLI ` +
+      'instead of the installed one. Start the dev app with `pnpm dev` to write it.'
+  )
 }
 
-function bundledLauncherPath(): string | null {
-  if (!process.resourcesPath) {
-    return null
-  }
-  if (process.platform === 'darwin') {
-    return join(process.resourcesPath, 'bin', 'orca')
-  }
-  if (process.platform === 'linux') {
-    return join(process.resourcesPath, 'bin', 'orca-ide')
-  }
-  if (process.platform === 'win32') {
-    return join(process.resourcesPath, 'bin', 'orca.exe')
-  }
-  return null
+function defaultShimRoot(): string {
+  return join(homedir(), '.orca', 'claude-agent-teams-bin')
 }
 
 function findExecutableOnPath(command: string, pathValue: string | undefined): string | null {

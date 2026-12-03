@@ -47,6 +47,11 @@ It loads only when all of these hold, and otherwise Claude starts exactly as bef
 `ORCA_GAME_CLI` carries the absolute Orca CLI the Agent Teams tmux shim already runs. The mod polls
 only that path and never a bare `orca`, which on Linux is the GNOME screen reader. Without it the
 scene still draws and the band says the state is unavailable.
+A dev build hands only its own launcher (`<userData>/cli/bin/orca-dev`), never an `orca` or
+`orca-dev` found on PATH, which can be the installed app or a link into a deleted worktree; without
+that launcher the pane gets no CLI and the main log says so. Orca drops an inherited `ORCA_GAME_CLI`
+and `ORCA_AGENT_TEAMS_SHIM_BIN` at startup, so a build started from another Orca's pane never hands
+out that Orca's CLI.
 
 `ORCA_GAME_LOCALE` is Orca's UI language resolved like the renderer does (`system` reads the OS
 locale; a plugin language pack maps by its tag), one of `en`, `es`, else `en`. The mod translates
