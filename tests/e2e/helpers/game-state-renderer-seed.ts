@@ -10,6 +10,8 @@ export type GameStateRendererSeed = {
   fields?: Record<string, Record<string, unknown>>
   /** Fields laid over game.state's result, such as hostCapacity. */
   state?: Record<string, unknown>
+  /** Fields merged into game.state's config, keeping the rest of it (scene, render). */
+  config?: Record<string, unknown>
 }
 
 /** A review in game.state's shape. */
@@ -30,14 +32,14 @@ export async function seedRendererGameState(
   app: ElectronApplication,
   seed: GameStateRendererSeed
 ): Promise<void> {
-  await app.evaluate(({ ipcMain }, { agents = [], fields = {}, state = {} }) => {
+  await app.evaluate(({ ipcMain }, { agents = [], fields = {}, state = {}, config = {} }) => {
     const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, RuntimeCall> })
       ._invokeHandlers
     const real = handlers.get('runtime:call')!
     ipcMain.removeHandler('runtime:call')
     ipcMain.handle('runtime:call', async (event, args: { method: string }) => {
       const response = (await real(event, args)) as {
-        result?: { agents?: { paneKey: string }[] }
+        result?: { agents?: { paneKey: string }[]; config?: Record<string, unknown> }
       }
       if (args.method === 'game.state' && response?.result?.agents) {
         response.result.agents = [
@@ -45,6 +47,9 @@ export async function seedRendererGameState(
           ...agents
         ]
         Object.assign(response.result, state)
+        if (Object.keys(config).length > 0) {
+          response.result.config = { ...response.result.config, ...config }
+        }
       }
       return response
     })
