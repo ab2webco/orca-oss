@@ -133,7 +133,11 @@ export function TeamSceneCanvas({
       }
       const ratio = window.devicePixelRatio || 1
       const { height } = painter
-      if (canvas.width !== Math.round(width * ratio)) {
+      // Why the height too: a style change keeps this canvas, and each style has its own height.
+      if (
+        canvas.width !== Math.round(width * ratio) ||
+        canvas.height !== Math.round(height * ratio)
+      ) {
         canvas.width = Math.round(width * ratio)
         canvas.height = Math.round(height * ratio)
       }
@@ -279,17 +283,20 @@ export function TeamSceneCanvas({
     }
   }, [reducedMotion, paint])
 
+  useEffect(() => () => painter.dispose(), [painter])
+
+  // Why on unmount only: a new painter (Pixel's light each quarter hour) paints over the last
+  // frame, where a zeroed canvas showed one blank frame (ORCA-1559).
   useEffect(() => {
     const canvas = canvasRef.current
     return () => {
-      painter.dispose()
       // Why: a zero-size canvas lets the browser free its backing store right away.
       if (canvas) {
         canvas.width = 0
         canvas.height = 0
       }
     }
-  }, [painter])
+  }, [])
 
   // Why measured: a tag is as wide as its name, and no bubble may cover it (ORCA-1139).
   useLayoutEffect(() => {
