@@ -66,7 +66,7 @@ function leadOutcomeText(result: GameLeadResult, project: string): string | null
 }
 
 // Why the folder: a primary worktree's display name is its branch, and an SSH path may use either separator.
-const projectNameOf = (worktree: OrchestratorGameState['worktree']): string =>
+export const projectNameOf = (worktree: OrchestratorGameState['worktree']): string =>
   worktree?.path.split(/[\\/]/).findLast((part) => part !== '') ?? 'this project'
 
 // Why: the game mod runs inside the Agent Teams pane, so the pane's own env names its worktree.

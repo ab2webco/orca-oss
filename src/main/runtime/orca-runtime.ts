@@ -939,6 +939,7 @@ import { withProjectLead } from './orchestrator-game-project-lead'
 import { GameArcadeLedger } from './orchestrator-game-arcade-ledger'
 import { GameTeamXpLedger } from './orchestrator-game-team-xp-ledger'
 import { GameDecisionTrail } from './orchestrator-game-decision-trail'
+import { GameLeadHandoffs } from './orchestrator-game-lead-handoffs'
 import type {
   GameOwnerQuestion,
   GameOwnerQuestionProject
@@ -4263,6 +4264,13 @@ export class OrcaRuntimeService {
   private readonly gameDecisions = new GameDecisionTrail({
     store: this.gameHistory,
     projectOf: (caller) => this.gameBoardProjectOf(caller)
+  })
+  private readonly gameLeadHandoffs = new GameLeadHandoffs({
+    dirOf: () => join(app.getPath('userData'), 'orchestrator-game-handoffs'),
+    projectOf: (caller) => this.gameBoardProjectOf(caller),
+    liveLeadOf: (projectKey) => this.gameLeads.liveLeadOf(projectKey),
+    paneOf: (handle) => this.getPaneKeyForTerminalHandle(handle) ?? null,
+    names: this.gameStoreNames
   })
   private readonly gameBoard = new GameBoard({
     store: this.gameHistory,
@@ -32086,6 +32094,10 @@ export class OrcaRuntimeService {
 
   getGameDecisions(): GameDecisionTrail {
     return this.gameDecisions
+  }
+
+  getGameLeadHandoffs(): GameLeadHandoffs {
+    return this.gameLeadHandoffs
   }
 
   /** What each pane running the mod reports now, for a panel with no lead to read it through. */

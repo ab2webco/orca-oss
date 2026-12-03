@@ -1247,6 +1247,12 @@ matches …` (ORCA-866).
 - `orca game decision add (--decision | --follow-up) [--ticket] [--why] [--evidence]`,
   `orca game decision list [--ticket] [--all]` and `orca game decision done <id>` — the project's
   decision trail and pending follow-ups, below.
+- `orca game handoff` — the lead's handoff for the next lead, built from Orca's state and never from
+  the lead's memory (ORCA-1338): each member with its host, handle, branch, PR and next step (a
+  member with a branch and no PR is named, since its commits may be only in its worktree), open PRs
+  and the merge queue, who waits on whom, the project's own rules, follow-ups and recent decisions.
+  The host keeps one Markdown file per project under its app data (`orchestrator-game-handoffs`),
+  never in the repo, and prints its path.
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — brings back the members a
   restart left paused, below.
 

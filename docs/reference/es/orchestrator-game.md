@@ -1,5 +1,5 @@
 ---
-sourceHash: 5037d01e10af88c3
+sourceHash: 0137df8547e318c6
 ---
 
 # El juego orquestador de Agent Teams
@@ -1323,6 +1323,12 @@ matches …` (ORCA-866).
 - `orca game decision add (--decision | --follow-up) [--ticket] [--why] [--evidence]`,
   `orca game decision list [--ticket] [--all]` y `orca game decision done <id>` — el registro de
   decisiones del proyecto y sus seguimientos pendientes, más abajo.
+- `orca game handoff` — el traspaso del líder al siguiente, armado desde el estado de Orca y nunca
+  desde la memoria del líder (ORCA-1338): cada miembro con su host, handle, rama, PR y próximo paso
+  (un miembro con rama y sin PR aparece, porque sus commits pueden estar solo en su worktree), los
+  PRs abiertos y la cola de merge, quién espera a quién, las reglas propias del proyecto, los
+  seguimientos y las decisiones recientes. El host guarda un archivo Markdown por proyecto en sus
+  datos de la app (`orchestrator-game-handoffs`), nunca en el repo, e imprime su ruta.
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — trae de vuelta a los miembros
   que un reinicio dejó en pausa, más abajo.
 

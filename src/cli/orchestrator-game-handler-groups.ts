@@ -191,6 +191,12 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
         .ORCHESTRATOR_GAME_RETIRE_LEAD_HANDLERS
   },
   {
+    name: 'orchestrator-game-handoff',
+    keys: ['game handoff'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-handoff.js')).ORCHESTRATOR_GAME_HANDOFF_HANDLERS
+  },
+  {
     name: 'orchestrator-game-leads',
     keys: ['game leads'],
     load: async () =>
