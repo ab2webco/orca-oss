@@ -36,6 +36,7 @@ import { removeInheritedNoColor } from '../pty/terminal-color-env'
 import { removeAppImageRuntimeEnv } from '../pty/appimage-terminal-env'
 import { stripInheritedBuildModeEnv } from '../pty/build-mode-env'
 import { stripInheritedClaudeSessionEnv } from '../pty/claude-session-env'
+import { stripInheritedPackageManagerEnv } from '../pty/package-manager-launcher-env'
 import { resolvePathEnvKey } from '../pty/windows-environment-path'
 import { parseWslPath } from '../wsl'
 import { addWslEnvKeys } from '../wsl-env'
@@ -629,7 +630,9 @@ export function createPtySubprocess(opts: PtySubprocessOptions): SubprocessHandl
   const size = normalizePtySize(opts.cols, opts.rows)
   const env: Record<string, string> = {
     ...mergeGitConfigEnvProtocol(
-      stripInheritedClaudeSessionEnv(stripInheritedBuildModeEnv(process.env)),
+      stripInheritedClaudeSessionEnv(
+        stripInheritedBuildModeEnv(stripInheritedPackageManagerEnv(process.env))
+      ),
       opts.env
     ),
     TERM: 'xterm-256color',

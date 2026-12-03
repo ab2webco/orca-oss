@@ -2,6 +2,10 @@ import type * as GitRunner from './git/runner'
 
 import { describe, expect, it, vi } from 'vitest'
 import { makeHookTestRepo } from './hooks-test-fixtures'
+import {
+  leakedLauncherEnvKeys,
+  withPackageManagerLauncherEnv
+} from './pty/package-manager-launcher-env-test-fixture'
 
 // Mock fs used by loadHooks
 vi.mock('fs', () => ({
@@ -133,6 +137,25 @@ describe('runHook', () => {
         process.env.SHELL = originalShell
       }
     }
+  })
+
+  it('runs setup hooks without the corepack/pnpm env of the launcher that started Orca', async () => {
+    // Why: COREPACK_ROOT makes `pnpm install` in setup refuse the packageManager pin (ORCA-714).
+    execMock.mockReset()
+    execMock.mockImplementation((_script, _options, callback) => {
+      callback?.(null, '', '')
+      return {} as never
+    })
+    const fs = await import('node:fs')
+    vi.mocked(fs.existsSync).mockReturnValue(true)
+    vi.mocked(fs.readFileSync).mockReturnValue('scripts:\n  setup: |\n    pnpm install\n')
+
+    const { runHook } = await import('./hooks')
+    await withPackageManagerLauncherEnv(() => runHook('setup', '/repo/worktree', makeRepo()))
+
+    const env = execMock.mock.calls.at(-1)?.[1].env
+    expect(env.ORCA_WORKTREE_PATH).toBe('/repo/worktree')
+    expect(leakedLauncherEnvKeys(env)).toEqual([])
   })
 
   it('runs WSL hooks through wsl.exe and translates env paths to Linux', async () => {

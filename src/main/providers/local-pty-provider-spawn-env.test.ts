@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { delimiter } from 'node:path'
 import type * as MacosTccLoginShell from './macos-tcc-login-shell'
 import { stripLegacyTerminalShimEnv } from '../pty/legacy-terminal-shim-dir'
+import {
+  leakedLauncherEnvKeys,
+  withPackageManagerLauncherEnv
+} from '../pty/package-manager-launcher-env-test-fixture'
 
 const {
   existsSyncMock,
@@ -208,6 +212,14 @@ describe('LocalPtyProvider', () => {
       const expectedEnv = { PATH: process.env.PATH ?? '' }
       stripLegacyTerminalShimEnv(expectedEnv, process.platform)
       expect(spawnCall[2].env.PATH).toBe(expectedEnv.PATH)
+    })
+
+    it('does not inherit the corepack/pnpm env of the launcher that started Orca', async () => {
+      // Why: COREPACK_ROOT makes pnpm refuse the repo's packageManager pin (ORCA-714).
+      await withPackageManagerLauncherEnv(() => provider.spawn({ cols: 80, rows: 24 }))
+
+      const spawnCall = spawnMock.mock.calls.at(-1)!
+      expect(leakedLauncherEnvKeys(spawnCall[2].env)).toEqual([])
     })
 
     it('keeps an explicitly requested NODE_ENV for spawned terminals', async () => {
