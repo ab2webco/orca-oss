@@ -141,7 +141,10 @@ function renderParity({ parity, from, to }) {
       '',
       `### ${pair}: ${gaps.length} of ${rows} behaviours not fully ported`,
       '',
-      ...gaps.map((row) => `- ${row.behaviour}: **${row.port}**${ticket(row)}`)
+      ...gaps.map(
+        (row) =>
+          `- ${row.behaviour}: **${row.state}**${row.port.slice(row.state.length)}${ticket(row)}`
+      )
     ]),
     '',
     `### Rows changed since ${from}`,

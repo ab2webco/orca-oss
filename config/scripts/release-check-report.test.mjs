@@ -167,8 +167,13 @@ describe('the parity section', () => {
         pair: 'Desktop -> phone',
         rows: 3,
         gaps: [
-          { behaviour: 'Answer an ask', port: 'partial: text only', ticket: 'ORCA-7' },
-          { behaviour: 'Team scene', port: 'no', ticket: '' }
+          {
+            behaviour: 'Answer an ask',
+            port: 'partial: text only',
+            state: 'partial',
+            ticket: 'ORCA-7'
+          },
+          { behaviour: 'Team scene', port: 'no', state: 'no', ticket: '' }
         ]
       },
       { pair: 'Local -> paired host', rows: 2, gaps: [] }
@@ -182,7 +187,7 @@ describe('the parity section', () => {
     const markdown = renderMarkdown(report)
     expect(markdown).toContain('Parity gaps: 2.')
     expect(markdown).toContain('### Desktop -> phone: 2 of 3 behaviours not fully ported')
-    expect(markdown).toContain('- Answer an ask: **partial: text only** (ORCA-7)')
+    expect(markdown).toContain('- Answer an ask: **partial**: text only (ORCA-7)')
     expect(markdown).toContain('- Team scene: **no**\n')
     expect(markdown).toContain('### Local -> paired host: 0 of 2 behaviours not fully ported')
     expect(markdown).toContain('### Rows changed since v1.0.0-lab.1')
