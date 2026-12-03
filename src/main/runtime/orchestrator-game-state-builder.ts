@@ -220,6 +220,11 @@ export async function buildOrchestratorGameState(
           worktreeId: input.worktree?.id ?? null
         })
       : null
+  // Why the lead's alone: another pane of the project would read its own count as the lead's.
+  const leadCompactions =
+    !isMember && !leadElsewhere && input.leaderPaneKey && input.leadCompactionsOf
+      ? { leadCompactions: input.leadCompactionsOf(input.leaderPaneKey) }
+      : {}
   const sceneList = sceneFile?.scene ? [sceneFile.scene, ...scenes.scenes] : scenes.scenes
   const locale = orchestratorGameLocaleOf(input.settings?.uiLanguage, input.systemLocale ?? '')
   // Why: a heading names the lead as its Team card does (ORCA-1140), and neither takes a roster name (ORCA-1304).
@@ -259,6 +264,7 @@ export async function buildOrchestratorGameState(
     ...(leadElsewhere ? { leadElsewhere: { handle: leadElsewhere } } : {}),
     ...(duplicateLead ? { duplicateLead } : {}),
     ...(leadAccount ? { leadAccount } : {}),
+    ...leadCompactions,
     review: gameReview,
     workItem,
     extensions: { scenes: sceneList },

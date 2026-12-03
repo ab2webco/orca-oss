@@ -1261,6 +1261,13 @@ matches …` (ORCA-866).
   and the merge queue, who waits on whom, the project's own rules, follow-ups and recent decisions.
   The host keeps one Markdown file per project under its app data (`orchestrator-game-handoffs`),
   never in the repo, and prints its path.
+- The lead's compactions (ORCA-1338): Orca installs Claude's `PostCompact` hook for a Claude of
+  2.1.101 or later, and the host counts each compaction per pane and conversation in
+  `orchestrator-game-lead-compactions.json` under its app data
+  ([`orchestrator-game-lead-compactions.ts`](../../src/main/runtime/orchestrator-game-lead-compactions.ts)).
+  `game state`, `game fleet` and `game handoff` print `Lead compactions: <n>` for the lead's
+  current conversation, or `unknown` when no `PostCompact` reached its host, never 0. A lead on an
+  SSH host reads unknown for now, since Orca installs only the base hooks there.
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — brings back the members a
   restart left paused, below.
 

@@ -27,6 +27,10 @@ import {
   LOCAL_GAME_HOST,
   type GameHostLoad
 } from '../../shared/orchestrator-game-host-load'
+import {
+  leadCompactionsLineOf,
+  type GameLeadCompactions
+} from '../../shared/orchestrator-game-lead-compactions'
 
 /** Text output of `orca game fleet|wave|sweep|push`; `--json` prints the results as they are. */
 export type GameWaveResult = GameWavePlan & {
@@ -186,6 +190,7 @@ export type GameFleetWithBudget = GameFleet & {
   dropped?: GameFleetDroppedRow[]
   githubBudget?: GameGitHubBudget
   hostCapacity?: GameHostCapacity[]
+  leadCompactions?: GameLeadCompactions | null
 }
 
 export function formatFleet(fleet: GameFleetWithBudget, now: number = Date.now()): string {
@@ -202,7 +207,8 @@ export function formatFleet(fleet: GameFleetWithBudget, now: number = Date.now()
       ? [`Hosts: ${gameHostLoadLineOf(fleet.hosts)}`]
       : []
   const budget = fleet.githubBudget ? formatGameGitHubBudget(fleet.githubBudget, now) : []
-  const top = [head, ...hosts, ...budget]
+  const compactions = leadCompactionsLineOf(fleet.leadCompactions)
+  const top = [head, ...hosts, ...budget, ...(compactions ? [compactions] : [])]
   const paused = [
     ...formatQueued(fleet),
     ...formatPaused(fleet),

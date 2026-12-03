@@ -69,14 +69,15 @@ export const ORCHESTRATOR_GAME_FLEET_HANDLERS: Record<string, CommandHandler> = 
   'game fleet': async ({ client, json }) => {
     const response = await readCallerGameState(client)
     await postGameEvents(client, observedGameEventsOf(response.result.agents))
-    const { githubBudget, localHost } = response.result
+    const { githubBudget, localHost, leadCompactions } = response.result
     // Why alone too: this machine's row is where other projects' share of its cap shows (ORCA-1284).
     const hostCapacity = response.result.hostCapacity ?? (localHost?.others ? [localHost] : null)
     const fleet = {
       ...gameFleetReportOf(response.result),
       ...gameFleetDroppedOf(response.result),
       ...(githubBudget ? { githubBudget } : {}),
-      ...(hostCapacity ? { hostCapacity } : {})
+      ...(hostCapacity ? { hostCapacity } : {}),
+      ...(leadCompactions === undefined ? {} : { leadCompactions })
     }
     printResult({ ...response, result: fleet }, json, formatFleet)
   },

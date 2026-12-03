@@ -90,6 +90,11 @@ import {
   mcpToolCallOfHookBody,
   type GameMcpCall
 } from './orchestrator-game-mcp-calls'
+import {
+  claudeCompactionOfHookBody,
+  claudeCompactionOfRelayed,
+  type ClaudeCompaction
+} from './claude-compaction-tap'
 
 export type { AgentHookSource }
 
@@ -635,6 +640,7 @@ export class AgentHookServer {
   // plugin event bus (and future consumers) need an additive subscription
   // that also works in headless serve, where no window listener exists.
   private enrichedStatusListeners = new Set<(payload: EnrichedAgentHookEventPayload) => void>()
+  private compactionListeners = new Set<(compaction: ClaudeCompaction) => void>()
   // Why: raw MCP input stays here in memory; game.state only ever gets the id and URL a rule builds.
   private readonly gameMcpCalls = new GameMcpCallLog()
   // Why: set via start()'s userDataPath so the class has no direct Electron dependency (mockable in vitest node env).
@@ -713,6 +719,27 @@ export class AgentHookServer {
     this.enrichedStatusListeners.add(listener)
     return () => {
       this.enrichedStatusListeners.delete(listener)
+    }
+  }
+
+  /** Each Claude compaction this host hears, whether or not its status row changes (ORCA-1338). */
+  subscribeClaudeCompactions(listener: (compaction: ClaudeCompaction) => void): () => void {
+    this.compactionListeners.add(listener)
+    return () => {
+      this.compactionListeners.delete(listener)
+    }
+  }
+
+  private emitClaudeCompaction(compaction: ClaudeCompaction | null): void {
+    if (!compaction) {
+      return
+    }
+    for (const listener of this.compactionListeners) {
+      try {
+        listener(compaction)
+      } catch (err) {
+        console.error('[agent-hooks] compaction listener threw', err)
+      }
     }
   }
 
@@ -2041,6 +2068,8 @@ export class AgentHookServer {
       return
     }
     const tabId = paneKey !== physicalPaneKey ? parsedPaneKey.tabId : reportedTabId
+    // Why before the compact gate: it drops a PostCompact without its PreCompact, yet that is a compaction.
+    this.emitClaudeCompaction(claudeCompactionOfRelayed(envelope, paneKey))
     const hookEventName =
       typeof envelope.hookEventName === 'string' && envelope.hookEventName.trim().length > 0
         ? envelope.hookEventName.trim()
@@ -2256,7 +2285,11 @@ export class AgentHookServer {
         }
 
         trackEmptyPaneKeyHook(body)
-        this.ingestLocalHookBody(source, this.normalizeHookBodyPaneKeyAlias(body))
+        const aliasedBody = this.normalizeHookBodyPaneKeyAlias(body)
+        if (source === 'claude') {
+          this.emitClaudeCompaction(claudeCompactionOfHookBody(aliasedBody))
+        }
+        this.ingestLocalHookBody(source, aliasedBody)
 
         res.writeHead(204)
         res.end()

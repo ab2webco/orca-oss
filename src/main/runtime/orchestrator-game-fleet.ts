@@ -1,7 +1,6 @@
 import {
   gameAgentOf,
   gameReviewOf,
-  statusGroupOfName,
   type GameActivity,
   type GameAgent,
   type GameMemberAccount,
@@ -9,6 +8,7 @@ import {
   type GameStatusGroup,
   type GameWorkItem
 } from '../../shared/orchestrator-game-state'
+import { statusGroupOfName } from '../../shared/orchestrator-game-status-group'
 import {
   gameMemberStateOf,
   type GameMemberLimit
