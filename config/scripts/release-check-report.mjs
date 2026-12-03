@@ -1,4 +1,5 @@
 // The release check's report and its Markdown (ORCA-1339).
+import { PARITY_DOC } from './release-check-parity.mjs'
 import { parsePrBody } from './release-check-pr-body.mjs'
 
 const isTestPath = (path) =>
@@ -31,7 +32,7 @@ function prItem(entry, data) {
   }
 }
 
-export function buildReport({ range, prs, repo, plans = null }) {
+export function buildReport({ range, prs, repo, plans = null, parity = null }) {
   const items = range.entries.map((entry) => prItem(entry, prs.get(entry.pr)))
   const tickets = new Map()
   for (const item of items) {
@@ -54,6 +55,7 @@ export function buildReport({ range, prs, repo, plans = null }) {
     notVerifiedLive,
     userVisible,
     plans,
+    parity,
     counts: {
       tickets: tickets.size,
       prs: items.length,
@@ -61,7 +63,8 @@ export function buildReport({ range, prs, repo, plans = null }) {
       notVerifiedLive: notVerifiedLive.length,
       userVisibleWithoutCaptures: count(userVisible, (item) => item.captures.urls.length === 0),
       unread: count(items, (item) => !item.read),
-      ticketsWithPartsLeft: plans?.tickets.length ?? null
+      ticketsWithPartsLeft: plans?.tickets.length ?? null,
+      parityGaps: parity?.pairs.reduce((sum, pair) => sum + pair.gaps.length, 0) ?? null
     }
   }
 }
@@ -79,12 +82,13 @@ export function renderMarkdown(report) {
     counts.ticketsWithPartsLeft === null
       ? ''
       : ` Multi-PR tickets with a part left: ${counts.ticketsWithPartsLeft}.`
+  const gaps = counts.parityGaps === null ? '' : ` Parity gaps: ${counts.parityGaps}.`
   const lines = [
     `# Release check: ${report.from}..${report.to}`,
     '',
     `${counts.tickets} tickets in ${counts.prs} PRs. Missing a what-to-test line: ${counts.missingWhatToTest}. ` +
       `Not verified live: ${counts.notVerifiedLive}. User-visible without captures: ${counts.userVisibleWithoutCaptures}. ` +
-      `PR bodies not read: ${counts.unread}.${partsLeft}`,
+      `PR bodies not read: ${counts.unread}.${gaps}${partsLeft}`,
     '',
     '## What to test',
     '',
@@ -114,9 +118,36 @@ export function renderMarkdown(report) {
       return `- ${head(item)}: ${links.join(', ') || '**no captures**'}`
     }),
     '',
+    ...renderParity(report),
+    '',
     ...renderPlans(report.plans)
   ]
   return `${lines.join('\n')}\n`
+}
+
+function renderParity({ parity, from, to }) {
+  const lines = ['## Parity', '']
+  if (parity === null) {
+    return [...lines, `_Not checked: \`${PARITY_DOC}\` is not in ${to}._`]
+  }
+  const ticket = (row) => (row.ticket ? ` (${row.ticket})` : '')
+  const changed = parity.changed.map(
+    (row) => `- ${row.pair}, ${row.behaviour}: ${row.from ?? 'new row'} -> ${row.to}`
+  )
+  return [
+    ...lines,
+    `Each port's gaps against its original, from \`${PARITY_DOC}\`.`,
+    ...parity.pairs.flatMap(({ pair, rows, gaps }) => [
+      '',
+      `### ${pair}: ${gaps.length} of ${rows} behaviours not fully ported`,
+      '',
+      ...gaps.map((row) => `- ${row.behaviour}: **${row.port}**${ticket(row)}`)
+    ]),
+    '',
+    `### Rows changed since ${from}`,
+    '',
+    ...(changed.length > 0 ? changed : ['_None._'])
+  ]
 }
 
 function renderPlans(plans) {

@@ -23,6 +23,7 @@ function sectionsOf(body) {
 }
 
 const VERIFIED_LINE = /^verified live:\s*(.*)$/i
+const PARITY_LINE = /^parity:/i
 const MANUAL_BOX = /^\s*-\s*\[([ xX])\]\s*I manually tested these changes locally/m
 
 function readVerifiedLive(sections) {
@@ -71,7 +72,7 @@ export function parsePrBody(body) {
   const sections = sectionsOf(body ?? '')
   const whatToTest = (sections.get('what to test') ?? [])
     .map((line) => line.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, ''))
-    .filter((line) => line !== '' && !VERIFIED_LINE.test(line))
+    .filter((line) => line !== '' && !VERIFIED_LINE.test(line) && !PARITY_LINE.test(line))
     .join(' ')
   return {
     whatToTest: whatToTest || null,

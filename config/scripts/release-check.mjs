@@ -5,6 +5,7 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { parseArgs as parseNodeArgs } from 'node:util'
 import { orcaCliCommand } from './merged-worktree-close.mjs'
+import { parityReport, readParityAt } from './release-check-parity.mjs'
 import { unfinishedPlans } from './release-check-plane.mjs'
 import { mergedPrTickets, readRange } from './release-check-range.mjs'
 import { buildReport, renderMarkdown, renderWhatToTest } from './release-check-report.mjs'
@@ -126,7 +127,11 @@ async function main() {
   const prs = fetchPrs({ repo, numbers, run: gh, warn })
   const ticketIds = [...new Set(range.entries.flatMap((entry) => entry.tickets))]
   const plans = options.plane ? await readPlans(range, ticketIds, warn) : null
-  const report = buildReport({ range, prs, repo, plans })
+  const parity = parityReport({
+    before: readParityAt(process.cwd(), range.from),
+    after: readParityAt(process.cwd(), range.to)
+  })
+  const report = buildReport({ range, prs, repo, plans, parity })
   if (options.json) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
   } else if (options.section === 'what-to-test') {

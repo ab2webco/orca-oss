@@ -25,6 +25,13 @@ describe('parsePrBody what to test', () => {
     expect(parsed.whatToTest).toBe('Open the Team panel, then hover a member.')
   })
 
+  it('leaves the Parity line out of what to test', () => {
+    const parsed = parsePrBody(
+      body({ 'What to test': 'Open the phone Team sheet.\nVerified live: yes\nParity: n/a' })
+    )
+    expect(parsed.whatToTest).toBe('Open the phone Team sheet.')
+  })
+
   it('drops list markers, so the release notes never print "- - step"', () => {
     const parsed = parsePrBody(
       body({ 'What to test': '- Quit Orca Lab.\n* Run orca game fleet.\n2. Read the line.' })

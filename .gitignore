@@ -110,6 +110,7 @@ docs/**
 !docs/reference/git-compatibility.md
 !docs/reference/lab-release-smoke-check.md
 !docs/reference/release-check.md
+!docs/reference/release-parity.md
 !docs/reference/plugin-development.md
 !docs/reference/orchestrator-game.md
 !docs/reference/game-data-migrations.md
