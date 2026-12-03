@@ -10,8 +10,13 @@ import type { GameBoardProject } from './orchestrator-game-board'
 const OLD_PANE = '11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222'
 const NEW_PANE = '33333333-3333-4333-8333-333333333333:44444444-4444-4444-8444-444444444444'
 const directories: string[] = []
+const databases: OrchestrationDb[] = []
 
 afterEach(() => {
+  // Why first: Windows refuses to remove a database file that is still open.
+  for (const db of databases.splice(0)) {
+    db.close()
+  }
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true })
   }
@@ -20,7 +25,9 @@ afterEach(() => {
 function database(): OrchestrationDb {
   const directory = mkdtempSync(join(tmpdir(), 'orca-1338-takeover-'))
   directories.push(directory)
-  return new OrchestrationDb(join(directory, 'orchestration.db'))
+  const db = new OrchestrationDb(join(directory, 'orchestration.db'))
+  databases.push(db)
+  return db
 }
 
 describe('takeOverGameLeadRun (ORCA-1338)', () => {
