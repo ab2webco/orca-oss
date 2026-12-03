@@ -152,6 +152,31 @@ export function dioramaSignal(k: DioramaKit): THREE.Sprite {
   return s
 }
 
+// Why a floor: a chip sized in world units shrank with the world, so at a 219 px panel the floor
+// and island names could not be read (owner, ORCA-1302; ORCA-1561).
+
+/** The smallest a chip is drawn on screen, in CSS px tall; ~12 px text in it. */
+export const DIORAMA_CHIP_MIN_PX = 20
+/** The chip's height in world units at the default zoom. */
+const CHIP_UNITS = 0.62
+
+/**
+ * The chip's world scale so it is never under `DIORAMA_CHIP_MIN_PX` on screen. `pxPerUnit` is how
+ * many CSS px one world unit takes at the camera's zoom; `aspect` is the chip's width/height.
+ */
+export function dioramaChipScale(pxPerUnit: number, aspect: number): [number, number] {
+  const h = Math.max(CHIP_UNITS, DIORAMA_CHIP_MIN_PX / Math.max(pxPerUnit, 1e-6))
+  return [h * aspect, h]
+}
+
+/** Keeps `chip` legible for the camera's current px per world unit. */
+export function keepDioramaChipLegible(chip: THREE.Sprite, pxPerUnit: number): void {
+  const aspect = chip.userData.aspect ?? chip.scale.x / chip.scale.y
+  chip.userData.aspect = aspect
+  const [w, h] = dioramaChipScale(pxPerUnit, aspect)
+  chip.scale.set(w, h, 1)
+}
+
 /** A dark rounded label, as the prototype names each island. */
 export function dioramaChip(text: string): THREE.Sprite {
   const drawn = canvas2d()
@@ -171,7 +196,7 @@ export function dioramaChip(text: string): THREE.Sprite {
   g.textBaseline = 'middle'
   g.fillText(text, 16, 25)
   const s = spriteOf(c, 10)
-  s.scale.set((0.62 * w) / 48, 0.62, 1)
+  s.scale.set((CHIP_UNITS * w) / 48, CHIP_UNITS, 1)
   s.center.set(0, 0)
   return s
 }

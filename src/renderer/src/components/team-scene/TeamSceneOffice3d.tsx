@@ -23,6 +23,7 @@ import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { OFFICE3D_HEIGHT_KEY, office3dDefaultHeight } from './team-office3d-height'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
 import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
 
 const FRAME_MS = 1000 / 30
 // The arrow keys' step: one 2D floor strip.
@@ -125,6 +126,7 @@ export function TeamSceneOffice3d({
       view: camera.view.current,
       traffic: traffic.current,
       steward: stewardVisits,
+      covered: DIORAMA_CAMERA_BAND,
       words: {
         thisMachine: localHostDisplayLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline'),

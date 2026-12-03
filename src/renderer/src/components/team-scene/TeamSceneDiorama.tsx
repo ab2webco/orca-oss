@@ -24,6 +24,7 @@ import { useDioramaCameraInput } from './use-diorama-camera-input'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
 import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { translate } from '@/i18n/i18n'
 
@@ -132,6 +133,7 @@ export function TeamSceneDiorama({
       view: camera.view.current,
       height,
       steward: stewardVisits,
+      covered: DIORAMA_CAMERA_BAND,
       words: {
         thisMachine: localHostDisplayLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline')

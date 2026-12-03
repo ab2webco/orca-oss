@@ -24,11 +24,8 @@ import {
   OFFICE3D_NIGHT,
   office3dFloor
 } from './team-office3d-floor'
-import {
-  keepOffice3dChipsInFrame,
-  keepOffice3dLabelLegible,
-  office3dFloorChips
-} from './team-office3d-labels'
+import { keepOffice3dChipsInFrame, office3dFloorChips } from './team-office3d-labels'
+import { keepDioramaChipLegible } from './team-diorama-fx'
 import { paintOffice3dBoard, paintOffice3dScreen, paintOffice3dWall } from './team-office3d-screens'
 import { OFFICE3D_SIT_Y, poseOffice3dSeated } from './team-office3d-seated-poses'
 import { office3dLeadActor } from './team-office3d-lead-actor'
@@ -44,7 +41,7 @@ import {
 import type { Scene3dStewardSays } from './team-scene3d-steward-actor'
 import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
 import { office3dControlRoom, office3dLeadOffice } from './team-office3d-wing'
-import { office3dRenderByFloor } from './team-office3d-floor-passes'
+import { office3dAcrossFloors, office3dRenderByFloor } from './team-office3d-floor-passes'
 import { scene3dHoverMark, scene3dPick } from './team-scene3d-pick'
 
 export type Office3dStage = {
@@ -83,6 +80,8 @@ export function office3dStage(
     traffic?: Office3dTraffic
     /** The Orca steward's visits, kept across reads like the traffic. */
     steward?: Scene3dStewardVisits
+    /** How many px at the frame's top the camera buttons cover; chips keep clear of them. */
+    covered?: number
     words: { thisMachine: string; offline: string; lobby?: string }
   }
 ): Office3dStage {
@@ -255,6 +254,8 @@ export function office3dStage(
   // A chip's size depends on how many px a world unit takes at this width, sized in each draw.
   const pxPerUnit = args.width / (fit.camera.right - fit.camera.left)
   chips.push(...office3dFloorChips(chipFloors, args.words, fit.camera, pxPerUnit))
+  // Why after every floor: a later floor's pass painted its slab over a dropped chip (ORCA-1561).
+  chips.forEach(office3dAcrossFloors)
   world.add(...chips)
   const reach = fit.ground.getSize(new THREE.Vector3()).length() / 2 + 2
   sun.target.position.copy(fit.center)
@@ -308,10 +309,11 @@ export function office3dStage(
         dioramaAim(args.view, fit, aim, args.width, t)
       }
       // Why each frame: a chip sized for the whole building grew with the follow zoom over the lead.
-      for (const chip of chips) {
-        keepOffice3dLabelLegible(chip, pxPerUnit * fit.camera.zoom)
-      }
-      keepOffice3dChipsInFrame(chips, fit.camera)
+      chips.forEach((chip) => keepDioramaChipLegible(chip, pxPerUnit * fit.camera.zoom))
+      const band =
+        args.view?.mode === 'lead' ? (args.covered ?? 0) / (pxPerUnit * fit.camera.zoom) : 0
+      const seated = [...figures.values()].filter((f) => f.visible && f.userData.seated)
+      keepOffice3dChipsInFrame(chips, fit.camera, band, seated)
       // Why each frame: the lit figure may be walking; a hidden one would leave its ring floating.
       const f = lit ? figures.get(lit) : undefined
       mark.place(f?.visible ? f : null, figures.values())

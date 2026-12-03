@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/team-scene/team-diorama-layout'
 import { dioramaStandClear } from '../../../../shared/team-scene/team-diorama-roads'
 import { dioramaKeep, type DioramaTick } from './team-diorama-buildings'
+import { dioramaChipSpots } from './team-diorama-chips'
 import { dioramaChip } from './team-diorama-fx'
 import { dioramaOffKit, type DioramaKit } from './team-diorama-kit'
 import { dioramaPlot, type DioramaPlotStand } from './team-diorama-plots'
@@ -26,6 +27,8 @@ export type DioramaWorld = {
   /** Each member's place on its plot, as its state draws it. */
   stands: Map<string, { at: DioramaPoint; stand: DioramaPlotStand }>
   ticks: DioramaTick[]
+  /** The islands' name chips and where each may hang, sized and placed by the stage each frame. */
+  chips: { sprite: THREE.Sprite; spots: ReturnType<typeof dioramaChipSpots> }[]
 }
 
 /** An unreachable machine's island drifts under a slow fog. */
@@ -76,6 +79,7 @@ export function dioramaWorld(
   const world = new THREE.Group()
   const ticks: DioramaTick[] = []
   const stands: DioramaWorld['stands'] = new Map()
+  const chips: DioramaWorld['chips'] = []
   const sea = k.mesh(
     new THREE.PlaneGeometry(600, 600),
     k.mat(k.p.sea, { rough: 0.35, metal: 0.05 }),
@@ -155,9 +159,12 @@ export function dioramaWorld(
     }
     const text = chipOf(isl, words)
     if (text) {
-      const chip = dioramaChip(text)
-      chip.position.set(isl.rect.x - isl.rect.hw - 0.35, 0.4, isl.rect.z + isl.rect.hd + 0.35)
-      parent.add(chip)
+      const sprite = dioramaChip(text)
+      const spots = dioramaChipSpots(isl.rect)
+      sprite.center.set(0.5, 1)
+      sprite.position.copy(spots[0]!.at)
+      parent.add(sprite)
+      chips.push({ sprite, spots })
     }
   }
   for (const r of layout.roads) {
@@ -170,5 +177,5 @@ export function dioramaWorld(
     dioramaTravelDock(k, world, d.end[0], 8.3, 1.8, 1)
   }
   ticks.push(dioramaKeep(k, world, DIORAMA_KEEP[0], DIORAMA_KEEP[1]))
-  return { world, stands, ticks }
+  return { world, stands, ticks, chips }
 }
