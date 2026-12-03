@@ -9,9 +9,12 @@ const TOKEN =
  * Why no `<` stays: the lead publishes the page, so no tag may survive or be decoded back.
  */
 export function plainText(text) {
-  return String(text ?? '')
-    .replace(/<br\s*\/?>|<\/(?:p|li|h\d|div|tr)>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
+  let plain = String(text ?? '').replace(/<br\s*\/?>|<\/(?:p|li|h\d|div|tr)>/gi, '\n')
+  for (let previous = null; previous !== plain; ) {
+    previous = plain
+    plain = plain.replace(/<[^>]*>/g, '')
+  }
+  return plain
     .replace(/</g, '')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
