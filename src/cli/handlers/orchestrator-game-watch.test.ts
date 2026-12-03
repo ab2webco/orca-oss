@@ -336,3 +336,64 @@ describe('orca game watch --lead: reports in the same watch (ORCA-1338)', () => 
     )
   })
 })
+
+describe('orca game watch --lead outside a pane (ORCA-1338)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('keeps printing fleet alerts when there is no terminal handle to wait for reports on', async () => {
+    const output: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      output.push(line)
+    })
+    vi.stubEnv('ORCA_TERMINAL_HANDLE', '')
+    vi.stubEnv('ORCA_PANE_KEY', 'pane-lead')
+    const member = {
+      paneKey: 'p',
+      displayName: 'CIN-1 Cartelera',
+      agentType: 'claude',
+      state: 'idle',
+      toolName: null,
+      isLeader: false,
+      isMember: true,
+      terminalHandle: 'term_1'
+    }
+    const waits = [{ version: 1, changed: false }]
+    const checks: unknown[] = []
+    const client = {
+      call: async (method: string, params: unknown) => {
+        if (method === 'orchestration.check') {
+          checks.push(params)
+        }
+        const side = leadSideCall(method)
+        if (side) {
+          return side
+        }
+        if (method === 'game.state') {
+          return { ok: true, result: { agents: [member], lead: { cap: 4 } } }
+        }
+        const reply = waits.shift()
+        if (!reply) {
+          throw END
+        }
+        return { ok: true, result: reply }
+      }
+    } as unknown as RuntimeClient
+
+    await expect(
+      ORCHESTRATOR_GAME_WATCH_HANDLERS['game watch']({
+        flags: new Map([['lead', true]]),
+        client,
+        cwd: '/repo',
+        json: false
+      })
+    ).rejects.toBe(END)
+
+    expect(checks).toEqual([])
+    expect(output[0]).toMatch(/^alert reports are not in this watch/)
+    expect(output).toContain('alert CIN-1 idle with no PR (no branch read): push')
+    expect(output.at(-1)).toBe(STOPPED)
+  })
+})

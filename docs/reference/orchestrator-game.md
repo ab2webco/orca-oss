@@ -1292,7 +1292,9 @@ state the bar:
   back; only a watch killed between printing and that next wait replays its last delivery once. The
   report wait reconnects with the alert loop and stays silent while Orca is lost (the alert loop says
   so). While another wait holds the Run's mail (`waiter_exists`, as a lead's old hand-armed report
-  wait does) it prints one alert and retries every 30 s until it takes over. While it waits, Orca
+  wait does) it prints one alert and retries every 30 s until it takes over. Run where the shell has
+  no Orca terminal handle, it prints one `alert reports are not in this watch` line and the alerts
+  keep coming. While it waits, Orca
   types no "You have N orchestration messages" pointer into the lead's pane, as before.
 - **The lead watch outlives a lost runtime** (ORCA-1338). When Orca's runtime stops answering (a
   restart, a busy socket), `game watch --lead` retries after 2, 5, 10 and 15 s, then every 30 s,

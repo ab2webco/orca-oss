@@ -60,9 +60,10 @@ export async function watchLeadReports(
   const { terminal, paneKey, cli } = caller
   if (!terminal) {
     deps.print(
-      `alert watch stopped: this shell has no Orca terminal handle, so it cannot wait for reports. Run it in the lead's pane. ${START_AGAIN}`
+      "alert reports are not in this watch: this shell has no Orca terminal handle, so it cannot wait for them. Run it in the lead's pane; alerts keep coming."
     )
-    throw new Error('no caller terminal')
+    // Why never settle: the race would end the alert loop too, and outside a pane alerts still matter.
+    return new Promise<never>(() => {})
   }
   let ack: string | undefined
   let attempt = 0

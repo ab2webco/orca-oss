@@ -171,17 +171,22 @@ describe('game watch --lead carries the report wait (ORCA-1338)', () => {
     expect(Object.keys(printed)[0]).toBe('readInFull')
   })
 
-  it('stops with a line naming the restart when the shell has no Orca terminal', async () => {
+  it('without an Orca terminal says once that reports are not in the watch, and never ends it', async () => {
     const host = fakeHost([])
     const { lines, deps } = fakeDeps(host.events)
 
-    await expect(
-      watchLeadReports(host.client, { ...lead, terminal: undefined }, deps)
-    ).rejects.toThrow()
+    const outcome = await Promise.race([
+      watchLeadReports(host.client, { ...lead, terminal: undefined }, deps).then(
+        () => 'ended',
+        () => 'ended'
+      ),
+      new Promise((resolve) => setTimeout(() => resolve('still running'), 20))
+    ])
 
+    expect(outcome).toBe('still running')
     expect(host.checks).toEqual([])
     expect(lines).toEqual([
-      "alert watch stopped: this shell has no Orca terminal handle, so it cannot wait for reports. Run it in the lead's pane. Start it again: orca game watch --lead"
+      "alert reports are not in this watch: this shell has no Orca terminal handle, so it cannot wait for them. Run it in the lead's pane; alerts keep coming."
     ])
   })
 })
