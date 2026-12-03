@@ -4,10 +4,10 @@ import { planStatus } from './release-check-plan.mjs'
 const DONE_GROUPS = new Set(['completed', 'cancelled'])
 
 const RETRY_DELAYS_MS = [1000, 3000]
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // Why retries: the runtime can drop one of many back-to-back CLI calls (runtime_unavailable).
-async function withRetries(read, sleep) {
+export async function withRetries(read, sleep = wait) {
   for (const delay of RETRY_DELAYS_MS) {
     try {
       return await read()
@@ -38,7 +38,7 @@ export async function readTicket(id, runOrca, sleep = wait) {
 }
 
 // Why a small cap: each read is one `orca` process and one Plane request.
-async function readAll(ids, runOrca, concurrency, sleep) {
+export async function readAll(ids, runOrca, concurrency = 4, sleep = wait) {
   const queue = [...new Set(ids)]
   const read = new Map()
   const worker = async () => {

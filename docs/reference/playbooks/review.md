@@ -14,6 +14,9 @@ Copy each line into your todo list. Keep it, or mark it `skip: <reason>` ([how](
       confirm a test goes red
       ([trap 4](../agent-verification-traps.md#4-a-new-test-proves-a-fix-only-if-it-fails-without-it)).
       _Enforced in part_: `test-result-guard.py` reads the result. The mutation is unenforced.
+- [ ] **Read the open escaped defects** (`pnpm release:check --section escapes`): when the diff
+      touches the area of one, say whether it adds the check named on its `Missed by:` line
+      ([release-check.md](../release-check.md#escaped-defects)). _Unenforced._
 - [ ] **Trace the callers for each reachability claim**
       ([trap 3](../agent-verification-traps.md#3-verify-the-claim-that-was-made-including-its-callers)).
       _Unenforced._

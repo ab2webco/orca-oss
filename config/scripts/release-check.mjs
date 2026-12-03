@@ -5,12 +5,18 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { parseArgs as parseNodeArgs } from 'node:util'
 import { orcaCliCommand } from './merged-worktree-close.mjs'
+import { readEscapes } from './release-check-escapes.mjs'
 import { parityReport, readParityAt } from './release-check-parity.mjs'
 import { unfinishedPlans } from './release-check-plane.mjs'
-import { mergedPrTickets, readRange } from './release-check-range.mjs'
-import { buildReport, renderMarkdown, renderWhatToTest } from './release-check-report.mjs'
+import { mergedPrTickets, parseSubject, readRange } from './release-check-range.mjs'
+import {
+  buildReport,
+  renderEscapes,
+  renderMarkdown,
+  renderWhatToTest
+} from './release-check-report.mjs'
 
-const SECTIONS = ['all', 'what-to-test']
+const SECTIONS = ['all', 'what-to-test', 'escapes']
 const STRING = { type: 'string' }
 
 export function parseArgs(argv) {
@@ -26,9 +32,12 @@ export function parseArgs(argv) {
     }
   })
   const { from, to = 'HEAD', repo, section = 'all', json = false } = values
-  const plane = !values['no-plane'] && section === 'all'
+  const plane = !values['no-plane'] && section !== 'what-to-test'
   if (!SECTIONS.includes(section)) {
     throw new Error(`--section must be one of ${SECTIONS.join(', ')}, not "${String(section)}".`)
+  }
+  if (section === 'escapes' && !plane) {
+    throw new Error('--section escapes reads Plane, so it cannot run with --no-plane.')
   }
   return { from, to, repo, section, json, plane }
 }
@@ -104,14 +113,23 @@ function orcaRunner(command) {
 }
 
 // Why only in Orca's terminals or with ORCA_CLI_COMMAND: Plane is read through the person's login.
-async function readPlans(range, ticketIds, warn) {
+function planeRunner(warn) {
   const command = orcaCliCommand(process.env)
   if (!command) {
-    warn('No Orca CLI here (set ORCA_CLI_COMMAND), so split plans were not read from Plane.')
+    warn('No Orca CLI here (set ORCA_CLI_COMMAND), so Plane was not read.')
     return null
   }
-  const mergedPrs = mergedPrTickets(process.cwd(), range.to)
-  return unfinishedPlans({ ids: ticketIds, mergedPrs, runOrca: orcaRunner(command) })
+  return orcaRunner(command)
+}
+
+// Why recent history too: a range just after a release names no ticket, yet escapes stay open.
+function escapesOf(range, ticketIds, runOrca) {
+  const git = (args) => execFileSync('git', args, { encoding: 'utf8' })
+  const since = git(['log', '-1', '--format=%cI', range.from]).trim()
+  const recent = git(['log', '-200', '--pretty=%s', range.to]).split('\n').map(parseSubject)
+  const ids = [...ticketIds, ...recent.flatMap((one) => one.tickets)]
+  const keys = [...new Set(ids.map((id) => id.split('-')[0]))]
+  return readEscapes({ runOrca, keys, from: range.from, since })
 }
 
 async function main() {
@@ -124,14 +142,22 @@ async function main() {
   const range = readRange(process.cwd(), options)
   const numbers = range.entries.map((entry) => entry.pr).filter((number) => number !== null)
   const warn = (line) => process.stderr.write(`${line}\n`)
-  const prs = fetchPrs({ repo, numbers, run: gh, warn })
   const ticketIds = [...new Set(range.entries.flatMap((entry) => entry.tickets))]
-  const plans = options.plane ? await readPlans(range, ticketIds, warn) : null
+  const runOrca = options.plane ? planeRunner(warn) : null
+  const escapes = runOrca ? await escapesOf(range, ticketIds, runOrca) : null
+  if (options.section === 'escapes') {
+    const out = options.json ? JSON.stringify(escapes, null, 2) : renderEscapes(escapes).join('\n')
+    process.stdout.write(`${out}\n`)
+    return
+  }
+  const prs = fetchPrs({ repo, numbers, run: gh, warn })
+  const mergedPrs = runOrca ? mergedPrTickets(process.cwd(), range.to) : null
+  const plans = runOrca ? await unfinishedPlans({ ids: ticketIds, mergedPrs, runOrca }) : null
   const parity = parityReport({
     before: readParityAt(process.cwd(), range.from),
     after: readParityAt(process.cwd(), range.to)
   })
-  const report = buildReport({ range, prs, repo, plans, parity })
+  const report = buildReport({ range, prs, repo, plans, parity, escapes })
   if (options.json) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
   } else if (options.section === 'what-to-test') {

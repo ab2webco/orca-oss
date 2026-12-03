@@ -1,7 +1,7 @@
 # Release check
 
 Before the owner tests a release, the lead runs `pnpm release:check` (flags: `--from`, `--to`,
-`--section what-to-test`, `--json`, `--no-plane`) and publishes the page, so nothing merged since the last final
+`--section what-to-test|escapes`, `--json`, `--no-plane`) and publishes the page, so nothing merged since the last final
 `vX.Y.Z-lab.N` tag is forgotten or half done (ORCA-1339).
 
 Tickets and PRs come from each squash subject's trailer, `… (ORCA-123) (#456)`. PR bodies and
@@ -14,6 +14,7 @@ files come from one `gh api graphql` call per 40 PRs, since the GitHub budget is
 | User-visible changes: non-test files under `src/renderer/`, `mobile/src/`, `mobile/app/`, or captures     | **no captures**                 |
 | Parity: each port's gaps in [`release-parity.md`](./release-parity.md), and its rows changed in the range | every `partial` or `no` row     |
 | Multi-PR tickets with a part left: each ticket's split plan, read from Plane                              | **neither merged nor ticketed** |
+| Escaped defects: open `release-escape` tickets in Plane, and those filed since `--from`                   | **no check named**              |
 
 A capture is an image or video under `## Visual Proof`; a ticket or doc link is not one. Emails,
 home-directory paths and `.local`/`.lan`/`.internal` host names in copied PR text print as
@@ -47,3 +48,22 @@ original's behaviours and whether the port has each one. The section reads the t
 lists every row whose port is `partial` or `no`, and every row added or changed since `--from`, by
 comparing the table at both refs. It needs no Plane or GitHub, so it also runs with `--no-plane`.
 A PR that changes either form updates its row and names it on the template's `Parity:` line.
+
+## Escaped defects
+
+A defect the owner finds after a release is a Plane ticket with the `release-escape` label, kept in
+Plane because this repo is public. One comment names the check that should have caught it, on a line
+that starts `Missed by:` and then one of `what-to-test`, `parity`, `smoke`, `e2e`, `unit`, `review`
+or `none`, then which one:
+
+```text
+Missed by: parity: Desktop -> phone, "The team scene"
+Missed by: e2e: a team-scene spec at 390 px
+Missed by: none: only a real paired host shows it
+```
+
+The section reads the label with one `orca plane search` and lists every open escape, and every
+closed one filed since `--from`, with its check; one with no `Missed by:` line is flagged. Only the
+projects of the tickets in the range count, since the search spans every connected Plane project.
+`--section escapes` prints this section alone, without reading GitHub: the review playbook has
+reviewers read it, so the next PR in that area adds the missing check.
