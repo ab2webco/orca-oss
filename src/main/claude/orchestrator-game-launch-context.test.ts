@@ -223,7 +223,10 @@ describe('prepareOrchestratorGameLaunch', () => {
       writeFileSync(own, '#!/bin/sh\n')
       chmodSync(own, 0o755)
 
-      expect((await launchWithoutCli()).env.ORCA_GAME_CLI).toBe(own)
+      // Why: on Windows the pane gets forward slashes, so Git Bash runs it as a path.
+      expect((await launchWithoutCli()).env.ORCA_GAME_CLI).toBe(
+        process.platform === 'win32' ? own.replaceAll('\\', '/') : own
+      )
     })
 
     it('hands the pane no CLI when the dev launcher is missing', async () => {
