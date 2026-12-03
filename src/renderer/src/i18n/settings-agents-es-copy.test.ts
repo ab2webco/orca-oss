@@ -55,6 +55,15 @@ describe('Settings > Agents es copy', () => {
     expect(untranslated).toEqual([])
   })
 
+  // ORCA-1348: 'override del comando', 'prompts de permisos' and 'checks manuales' read half English.
+  it('keeps no English word in the Agents pane lines', () => {
+    const spanish = es.auto.components.settings.AgentsPane as Record<string, string>
+    const mixed = Object.entries(spanish).filter(([, text]) =>
+      /\b(override|prompts?|checks?)\b/i.test(text)
+    )
+    expect(mixed.map(([key]) => key)).toEqual([])
+  })
+
   it('keeps placeholders the English source has', () => {
     expect(lookup(es, 'resumeVault.section.manageWithCount')).toContain('{{value0}}')
   })
