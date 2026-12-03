@@ -73,6 +73,55 @@ describe('reviewFactsOf', () => {
     ])
   })
 
+  // ORCA-1553: #1616 at a380cd2f40 read SUCCESS while PR Checks sat queued with no job for 30 minutes.
+  describe('CI still waiting on the head', () => {
+    const suite = (runId: number | null, name: string, status: string) => ({
+      status,
+      workflowRun: runId === null ? null : { databaseId: runId, workflow: { name } }
+    })
+    const factsWithSuites = (suites: unknown[]) =>
+      reviewFactsOf(
+        response({
+          reviewThreads: { totalCount: 0 },
+          reopened: { totalCount: 0, filteredCount: 0 },
+          forcePushes: { nodes: [] },
+          commits: { nodes: [{ commit: head('a380cd2f40', 'SUCCESS') }] },
+          head: { nodes: [{ commit: { checkSuites: { nodes: suites } } }] }
+        })
+      )
+
+    it('names a workflow run that has not finished, even with no check run in the rollup', () => {
+      const facts = factsWithSuites([
+        suite(1, 'CodeQL', 'COMPLETED'),
+        suite(2, 'PR text', 'COMPLETED'),
+        suite(3, 'PR Checks', 'QUEUED'),
+        suite(4, 'Site check', 'IN_PROGRESS')
+      ])
+
+      expect(facts?.ciWaiting).toEqual(['PR Checks', 'Site check'])
+      expect(facts?.ciHistory).toEqual([{ headSha: 'a380cd2f40', ci: 'success' }])
+    })
+
+    it('has nothing waiting once every workflow run finished', () => {
+      const facts = factsWithSuites([
+        suite(1, 'CodeQL', 'COMPLETED'),
+        suite(3, 'PR Checks', 'COMPLETED')
+      ])
+
+      expect(facts).not.toHaveProperty('ciWaiting')
+    })
+
+    it("reads each workflow's latest run and ignores suites of apps with no workflow run", () => {
+      const facts = factsWithSuites([
+        suite(5, 'PR text', 'QUEUED'),
+        suite(9, 'PR text', 'COMPLETED'),
+        suite(null, 'github-advanced-security', 'QUEUED')
+      ])
+
+      expect(facts).not.toHaveProperty('ciWaiting')
+    })
+  })
+
   it('has no facts when the pull request or one of its counts is missing', () => {
     expect(reviewFactsOf(response(null))).toBeNull()
     expect(reviewFactsOf({ errors: [{ message: 'rate limited' }] })).toBeNull()

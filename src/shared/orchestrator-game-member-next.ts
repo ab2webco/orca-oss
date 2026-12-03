@@ -33,7 +33,7 @@ export function idleNextOf(review: GameAgent['review'], queued = NONE_QUEUED): s
     return 'push: CI failing'
   }
   if (review.ci === 'pending') {
-    return 'wait for CI'
+    return review.ciWaiting?.length ? `wait for CI: ${review.ciWaiting.join(', ')}` : 'wait for CI'
   }
   // Why only a lead's gate: a member's own state carries none, and an unread gate offers nothing (ORCA-1516).
   if (review.gate === 'none' && review.ci === 'success') {

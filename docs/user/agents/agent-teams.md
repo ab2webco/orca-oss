@@ -88,7 +88,9 @@ answer goes to the lead's mail, and the lead carries on. The phone shows the sam
 
 The lead merges. It checks each member's work, merges it or queues it once CI is green, and acts on
 a red run or a stuck queue entry. A member reads its own CI with `orca game state --json`:
-`review.ci`, and `review.mergeState`, where only `clean` can merge. After each merge the lead moves
+`review.ci`, which stays pending while any workflow on the head has not finished,
+`review.ciWaiting`, which names those workflows, and `review.mergeState`, where only `clean` can
+merge. After each merge the lead moves
 the ticket to done, removes the worktree and its branch, and frees the member with
 `orca game sweep --close`, which records it in the history.
 
