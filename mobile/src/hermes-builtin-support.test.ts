@@ -15,6 +15,10 @@ const MISSING_STATIC_METHODS = new Set([
   'Promise.withResolvers'
 ])
 
+// Why 15 s: CI took 3.0-5.2 s when every file was parsed twice (ORCA-1353); one parse cut the
+// local time by ~40%, so the budget only trips on a walk that grows several times over.
+const SCAN_BUDGET_MS = 15_000
+
 const mobileRoot = fileURLToPath(new URL('..', import.meta.url))
 const sourceExtension = /\.[jt]sx?$/
 const testOnlyFile = /\.test\.[jt]sx?$|-test-(?:harness|fakes)\.[jt]sx?$/
@@ -25,9 +29,12 @@ function mobileTsconfig(): ts.ParsedCommandLine {
   return ts.parseJsonConfigFileContent(config, ts.sys, mobileRoot, undefined, configPath)
 }
 
+// Why no parent nodes: nothing reads them, and skipping them makes each parse cheaper.
+const parseSource = (fileName: string, source: string): ts.SourceFile =>
+  ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false)
+
 // Why: `import type` is erased before Metro bundles, so only value imports reach the phone.
-function runtimeImportSpecifiers(fileName: string, source: string): string[] {
-  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true)
+function runtimeImportSpecifiers(sourceFile: ts.SourceFile): string[] {
   const specifiers: string[] = []
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -70,14 +77,31 @@ const slashPath = (path: string): string => path.split(sep).join('/')
 
 // Why: mobile bundles repo-root src/shared modules (see metro.config.js), so follow the import
 // graph out of mobile/ instead of keeping a hand list that the next import silently outgrows.
-function sharedRuntimeFiles(entryFiles: string[]): { files: string[]; unresolved: string[] } {
-  const { options } = mobileTsconfig()
+// Each file is parsed once here and its tree kept for the built-in scan (ORCA-1353).
+function runtimeSourceGraph(
+  entryFiles: string[],
+  options: ts.CompilerOptions
+): { sources: ts.SourceFile[]; sharedFiles: string[]; unresolved: string[] } {
+  const resolutionCache = ts.createModuleResolutionCache(
+    mobileRoot,
+    (fileName) => (ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase()),
+    options
+  )
   const seen = new Set(entryFiles)
   const queue = [...entryFiles]
+  const sources: ts.SourceFile[] = []
   const unresolved: string[] = []
   for (let path = queue.pop(); path !== undefined; path = queue.pop()) {
-    for (const specifier of runtimeImportSpecifiers(path, readFileSync(path, 'utf8'))) {
-      const resolved = ts.resolveModuleName(specifier, path, options, ts.sys).resolvedModule
+    const sourceFile = parseSource(path, readFileSync(path, 'utf8'))
+    sources.push(sourceFile)
+    for (const specifier of runtimeImportSpecifiers(sourceFile)) {
+      const resolved = ts.resolveModuleName(
+        specifier,
+        path,
+        options,
+        ts.sys,
+        resolutionCache
+      ).resolvedModule
       // A local import the resolver drops would hide its whole subtree from the scan.
       if (!resolved && /^(?:\.|@\/)/.test(specifier) && !assetSpecifier.test(specifier)) {
         unresolved.push(`${relative(mobileRoot, path)} -> ${specifier}`)
@@ -95,7 +119,7 @@ function sharedRuntimeFiles(entryFiles: string[]): { files: string[]; unresolved
     }
   }
   const entries = new Set(entryFiles)
-  return { files: [...seen].filter((path) => !entries.has(path)), unresolved }
+  return { sources, sharedFiles: [...seen].filter((path) => !entries.has(path)), unresolved }
 }
 
 function productionFiles(directory: string): string[] {
@@ -108,21 +132,20 @@ function productionFiles(directory: string): string[] {
   })
 }
 
-function missingHermesBuiltinCalls(fileName: string, source: string): string[] {
-  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true)
+function missingHermesBuiltinCalls(sourceFile: ts.SourceFile, label: string): string[] {
   const found: string[] = []
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const { expression: receiver, name } = node.expression
       const qualified = ts.isIdentifier(receiver) ? `${receiver.text}.${name.text}` : ''
-      const label = MISSING_STATIC_METHODS.has(qualified)
+      const method = MISSING_STATIC_METHODS.has(qualified)
         ? qualified
         : MISSING_INSTANCE_METHODS.has(name.text)
           ? `.${name.text}`
           : null
-      if (label) {
-        const { line } = sourceFile.getLineAndCharacterOfPosition(name.getStart())
-        found.push(`${fileName}:${line + 1} ${label}()`)
+      if (method) {
+        const { line } = sourceFile.getLineAndCharacterOfPosition(name.getStart(sourceFile))
+        found.push(`${label}:${line + 1} ${method}()`)
       }
     }
     ts.forEachChild(node, visit)
@@ -140,7 +163,7 @@ describe('Hermes built-in support', () => {
       'xs.toReversed()',
       '[...xs].sort(cmp)'
     ].join('\n')
-    expect(missingHermesBuiltinCalls('probe.ts', source)).toEqual([
+    expect(missingHermesBuiltinCalls(parseSource('probe.ts', source), 'probe.ts')).toEqual([
       'probe.ts:1 .toSorted()',
       'probe.ts:2 Object.groupBy()'
     ])
@@ -158,7 +181,7 @@ describe('Hermes built-in support', () => {
       "const i = require('./required')",
       "const j = import('./lazy')"
     ].join('\n')
-    expect(runtimeImportSpecifiers('probe.ts', source)).toEqual([
+    expect(runtimeImportSpecifiers(parseSource('probe.ts', source))).toEqual([
       './mixed',
       './default',
       './side-effect',
@@ -168,20 +191,32 @@ describe('Hermes built-in support', () => {
     ])
   })
 
-  it('finds none in mobile production sources or the src/shared modules they import', () => {
-    // Why the app tsconfig's files: one it excludes, the Team scene engine, runs in a WebView.
-    const appFiles = new Set(mobileTsconfig().fileNames.map(slashPath))
-    const entryFiles = ['src', 'app']
-      .flatMap((folder) => productionFiles(join(mobileRoot, folder)).map(slashPath))
-      .filter((path) => appFiles.has(path))
-    const { files: sharedFiles, unresolved } = sharedRuntimeFiles(entryFiles)
-    // Guards the walker itself: a resolver that stops at mobile/ would pass with nothing to scan.
-    expect(unresolved).toEqual([])
-    expect(sharedFiles.some((path) => path.includes('/src/shared/'))).toBe(true)
-    const found = [...entryFiles, ...sharedFiles].flatMap((path) =>
-      missingHermesBuiltinCalls(relative(mobileRoot, path), readFileSync(path, 'utf8'))
-    )
-    expect(found).toEqual([])
-    // Why 30 s: it parses every production file; a green CI run took 3.4 s of the default 5 s.
-  }, 30_000)
+  it(
+    'finds none in mobile production sources or the src/shared modules they import',
+    () => {
+      const startedAt = performance.now()
+      const tsconfig = mobileTsconfig()
+      // Why the app tsconfig's files: one it excludes, the Team scene engine, runs in a WebView.
+      const appFiles = new Set(tsconfig.fileNames.map(slashPath))
+      const entryFiles = ['src', 'app']
+        .flatMap((folder) => productionFiles(join(mobileRoot, folder)).map(slashPath))
+        .filter((path) => appFiles.has(path))
+      const { sources, sharedFiles, unresolved } = runtimeSourceGraph(entryFiles, tsconfig.options)
+      // Guards the walker itself: a resolver that stops at mobile/ would pass with nothing to scan.
+      expect(unresolved).toEqual([])
+      expect(sharedFiles.some((path) => path.includes('/src/shared/'))).toBe(true)
+      const found = sources.flatMap((sourceFile) =>
+        missingHermesBuiltinCalls(sourceFile, relative(mobileRoot, sourceFile.fileName))
+      )
+      expect(found).toEqual([])
+      const elapsedMs = Math.round(performance.now() - startedAt)
+      expect(
+        elapsedMs,
+        `scanned ${sources.length} files in ${elapsedMs} ms, over the ${SCAN_BUDGET_MS} ms budget`
+      ).toBeLessThan(SCAN_BUDGET_MS)
+      // Why the timeout sits above the budget: a slow run fails on the budget with its duration,
+      // not on a bare Vitest timeout.
+    },
+    2 * SCAN_BUDGET_MS
+  )
 })
