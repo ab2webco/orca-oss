@@ -857,6 +857,10 @@ import {
 import { GameDroppedAgentStore } from './orchestrator-game-dropped-agent-store'
 import { GameReviewRecords, withoutEndedReviewers } from './orchestrator-game-review-records'
 import { GameAutoReviewClaims } from './orchestrator-game-auto-review-claims'
+import {
+  GameLeadWatchCursors,
+  type GameLeadWatchCursor
+} from './orchestrator-game-lead-watch-cursor'
 import { withGameReviewGates } from '../../shared/orchestrator-game-review-gate'
 import {
   splitDroppedGameAgents,
@@ -4049,6 +4053,9 @@ export class OrcaRuntimeService {
   )
   private readonly gameAutoReviewClaims = new GameAutoReviewClaims(() =>
     join(app.getPath('userData'), 'orchestrator-game-reviews')
+  )
+  private readonly gameLeadWatchCursors = new GameLeadWatchCursors(() =>
+    join(app.getPath('userData'), 'orchestrator-game-lead-watch')
   )
   // Why one gate for every game read of a host: a host silent to one read is skipped by all (ORCA-1199).
   private readonly gameHostAnswers = new GameHostAnswerGate({ downForMs: GAME_HOST_SILENT_SKIP_MS })
@@ -33511,6 +33518,15 @@ export class OrcaRuntimeService {
   /** True for the one `game watch --lead` that may start autoReview's reviewer on this PR head (ORCA-1520). */
   claimGameAutoReview(head: { url: string; headSha: string }): Promise<boolean> {
     return this.gameAutoReviewClaims.claim(head)
+  }
+
+  /** Where a lead's `game watch --lead` left off, so a restarted watch repeats nothing (ORCA-1338). */
+  readGameLeadWatchCursor(key: string): Promise<GameLeadWatchCursor | null> {
+    return this.gameLeadWatchCursors.read(key)
+  }
+
+  ackGameLeadWatch(key: string, alerts: readonly string[]): Promise<void> {
+    return this.gameLeadWatchCursors.ack(key, alerts)
   }
 
   /** The review records, with the verdicts the lead's Run took from its reviewers' worker_done (ORCA-1515). */

@@ -3,7 +3,6 @@ import type { RuntimeClient } from '../runtime-client'
 import {
   emptyGameLeadAlertMemory,
   gameLeadAlertsOf,
-  newGameLeadAlertsOf,
   queueLeftOf,
   type GameLeadAlertMemory
 } from '../../shared/orchestrator-game-lead-alerts'
@@ -12,6 +11,16 @@ import type { OrchestratorGameState } from '../../shared/orchestrator-game-state
 import { readCallerGameState } from './orchestrator-game-board-call'
 import { gameAutoReviewTick } from './orchestrator-game-auto-review'
 import { startGameReview } from './orchestrator-game-review'
+import {
+  freshLeadAlertsOf,
+  LEAD_WATCH_SETTLE_MS,
+  readLeadWatchCursor,
+  realLeadWatchDeps,
+  sweepAlertsOf,
+  watchLeadFleet,
+  type LeadWatchCursor,
+  type LeadWatchDeps
+} from './orchestrator-game-lead-watch'
 
 type GameFleetWait = { version: number; changed: boolean }
 
@@ -21,25 +30,22 @@ const SOCKET_GRACE_MS = 10_000
 // Why a minute: queue and PR state come from the host's 90 s cache; reading faster spends nothing but sees nothing new.
 const LEAD_READ_MS = 60_000
 
-type FleetTick = (changed: boolean) => Promise<void>
+type FleetTick = (changed: boolean, connected: boolean) => Promise<void>
 
 // Why it never returns: the orca-game mod streams it for the session and restarts it when it dies.
-async function watchFleet(client: RuntimeClient, onTick: FleetTick | null): Promise<never> {
+async function watchFleet(client: RuntimeClient): Promise<never> {
   let since = (await client.call<GameFleetWait>('game.fleetWait', {})).result.version
   console.log(`ready ${since}`)
-  await onTick?.(true)
   for (;;) {
     const { result } = await client.call<GameFleetWait>(
       'game.fleetWait',
       { since, timeoutMs: WAIT_MS },
       { timeoutMs: WAIT_MS + SOCKET_GRACE_MS }
     )
-    // Why: the lead's watch wakes its agent per line, so it prints alerts only.
-    if (result.changed && onTick === null) {
+    if (result.changed) {
       console.log(`fleet ${result.version}`)
     }
     since = result.version
-    await onTick?.(result.changed)
   }
 }
 
@@ -68,12 +74,20 @@ async function readQueueDepartures(
 type AutoReview = (state: OrchestratorGameState) => Promise<string[]>
 
 /** The lead's watch: one line per new condition to act on, from the same cached state the band reads. */
-function leadTick(client: RuntimeClient, autoReview: AutoReview): FleetTick {
+function leadTick(
+  client: RuntimeClient,
+  autoReview: AutoReview,
+  cursor: LeadWatchCursor,
+  deps: LeadWatchDeps
+): FleetTick {
   const memory = emptyGameLeadAlertMemory()
-  const printed = new Set<string>()
   let readAt = Number.NEGATIVE_INFINITY
-  return async (changed) => {
-    const now = Date.now()
+  let settleUntil = Number.NEGATIVE_INFINITY
+  return async (changed, connected) => {
+    const now = deps.now()
+    if (connected) {
+      settleUntil = now + LEAD_WATCH_SETTLE_MS
+    }
     if (!changed && now - readAt < LEAD_READ_MS) {
       return
     }
@@ -84,12 +98,14 @@ function leadTick(client: RuntimeClient, autoReview: AutoReview): FleetTick {
       return
     }
     await readQueueDepartures(client, state.result, memory)
-    for (const alert of newGameLeadAlertsOf(gameLeadAlertsOf(state.result, memory, now), printed)) {
-      console.log(`alert ${alert.line}`)
+    const alerts = [...gameLeadAlertsOf(state.result, memory, now), ...sweepAlertsOf(state.result)]
+    for (const alert of freshLeadAlertsOf(alerts, cursor.printed, now < settleUntil)) {
+      deps.print(`alert ${alert.line}`)
     }
+    await cursor.save()
     // Why settle: a failed start must not end the watch; the next read tries the claim again.
     for (const line of await autoReview(state.result).catch(() => [])) {
-      console.log(`alert ${line}`)
+      deps.print(`alert ${line}`)
     }
   }
 }
@@ -105,10 +121,22 @@ const startReviewOf =
     return reviewed
   }
 
+/** The lead's watch: through a lost runtime, and never repeating an alert the lead was told (ORCA-1338). */
+export async function watchAsLead(
+  client: RuntimeClient,
+  autoReview: AutoReview,
+  deps: LeadWatchDeps = realLeadWatchDeps
+): Promise<never> {
+  const key = process.env.ORCA_PANE_KEY || process.env.ORCA_TERMINAL_HANDLE || undefined
+  const cursor = await readLeadWatchCursor(client, key)
+  return watchLeadFleet(client, leadTick(client, autoReview, cursor, deps), deps)
+}
+
 export const ORCHESTRATOR_GAME_WATCH_HANDLERS: Record<string, CommandHandler> = {
   'game watch': async ({ client, flags, cwd }) => {
-    const lead = flags.get('lead') === true
-    const autoReview = gameAutoReviewTick(client, startReviewOf(client, cwd))
-    await watchFleet(client, lead ? leadTick(client, autoReview) : null)
+    if (flags.get('lead') !== true) {
+      return watchFleet(client)
+    }
+    return watchAsLead(client, gameAutoReviewTick(client, startReviewOf(client, cwd)))
   }
 }

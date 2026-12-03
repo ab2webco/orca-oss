@@ -3,6 +3,28 @@ import { ORCHESTRATOR_GAME_WATCH_HANDLERS } from './orchestrator-game-watch'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 
 const GONE = new RuntimeClientError('runtime_unavailable', 'Orca closed')
+// Why not GONE: the lead's watch reconnects through a lost runtime, so its tests end on another failure.
+const END = new RuntimeClientError('test_end', 'test ended')
+const STOPPED = 'alert watch stopped: test ended. Start it again: orca game watch --lead'
+
+/** The lead's own mailbox and cursor calls: no mail, no cursor, so its tests read the fleet alone. */
+function leadSideCall(method: string): Promise<unknown> | null {
+  if (method === 'orchestration.check') {
+    return new Promise(() => {})
+  }
+  if (method === 'game.leadWatchCursor') {
+    return Promise.resolve({ ok: true, result: { cursor: null } })
+  }
+  if (method === 'game.leadWatchAck') {
+    return Promise.resolve({ ok: true, result: { acked: true } })
+  }
+  return null
+}
+
+const stubLeadPane = () => {
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', 'term_lead')
+  vi.stubEnv('ORCA_PANE_KEY', 'pane-lead')
+}
 
 /** Answers each `game.fleetWait` with the next reply, then fails as a closed Orca does. */
 function fakeClient(replies: { version: number; changed: boolean }[]) {
@@ -90,13 +112,17 @@ describe('orca game watch', () => {
       const calls: string[] = []
       const client = {
         call: async (method: string) => {
+          const side = leadSideCall(method)
+          if (side) {
+            return side
+          }
           calls.push(method)
           if (method === 'game.state') {
             return { ok: true, result: { agents: [idleNoPr], lead: { cap: 4 } } }
           }
           const reply = waits.shift()
           if (!reply) {
-            throw GONE
+            throw END
           }
           if (reply.afterMs) {
             vi.setSystemTime(Date.now() + reply.afterMs)
@@ -115,6 +141,11 @@ describe('orca game watch', () => {
         json: false
       })
 
+    beforeEach(stubLeadPane)
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
     it('prints each alert once and no fleet ticks, which would wake the lead for nothing', async () => {
       const { client } = leadClient([
         { version: 1, changed: false },
@@ -122,9 +153,13 @@ describe('orca game watch', () => {
         { version: 3, changed: true }
       ])
 
-      await expect(runLead(client)).rejects.toBe(GONE)
+      await expect(runLead(client)).rejects.toBe(END)
 
-      expect(output).toEqual(['ready 1', 'alert CIN-1 idle with no PR (no branch read): push'])
+      expect(output).toEqual([
+        'ready 1',
+        'alert CIN-1 idle with no PR (no branch read): push',
+        STOPPED
+      ])
     })
 
     it('reads the state on each fleet change, and on a quiet fleet once a minute at most', async () => {
@@ -135,7 +170,7 @@ describe('orca game watch', () => {
         { version: 1, changed: false, afterMs: 31_000 },
         { version: 2, changed: true }
       ])
-      await expect(runLead(client)).rejects.toBe(GONE)
+      await expect(runLead(client)).rejects.toBe(END)
       vi.useRealTimers()
 
       expect(calls).toEqual([
@@ -206,8 +241,13 @@ describe('orca game watch --lead: an entry that leaves the merge queue (ORCA-127
       { version: 2, changed: true }
     ]
     const asked: unknown[] = []
+    stubLeadPane()
     const client = {
       call: async (method: string, params: unknown) => {
+        const side = leadSideCall(method)
+        if (side) {
+          return side
+        }
         if (method === 'game.state') {
           return { ok: true, result: states.shift() }
         }
@@ -220,7 +260,7 @@ describe('orca game watch --lead: an entry that leaves the merge queue (ORCA-127
         }
         const reply = waits.shift()
         if (!reply) {
-          throw GONE
+          throw END
         }
         return { ok: true, result: reply }
       }
@@ -233,7 +273,8 @@ describe('orca game watch --lead: an entry that leaves the merge queue (ORCA-127
         cwd: '/repo',
         json: false
       })
-    ).rejects.toBe(GONE)
+    ).rejects.toBe(END)
+    vi.unstubAllEnvs()
 
     expect(asked).toEqual([expect.objectContaining({ number: 42 })])
     expect(output).toContain(
