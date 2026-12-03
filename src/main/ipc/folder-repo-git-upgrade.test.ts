@@ -10,8 +10,11 @@ import type { Repo } from '../../shared/repo-types'
 
 // Why: the watch must stay one stat per folder project per tick — counting the real
 // calls is what keeps a directory-listing fan-out from creeping back in.
-const { statCalls, readdirSpy, gitProbes } = vi.hoisted(() => ({
+const { statCalls, statTimes, readdirSpy, gitProbes, gitProbeMs } = vi.hoisted(() => ({
   statCalls: [] as string[],
+  // Why: when the watch runs slow, a failure must show where the time went, not just a count.
+  statTimes: [] as number[],
+  gitProbeMs: [] as number[],
   readdirSpy: vi.fn(),
   // Why: the rejected-marker cache exists to stop git respawning every tick; counting the
   // real probes is the only way that guarantee stays true.
@@ -24,7 +27,12 @@ vi.mock('../git/repo', async (importOriginal) => {
     ...actual,
     isGitRepo: (path: string) => {
       gitProbes.push(path)
-      return actual.isGitRepo(path)
+      const startedAt = performance.now()
+      try {
+        return actual.isGitRepo(path)
+      } finally {
+        gitProbeMs.push(Math.round(performance.now() - startedAt))
+      }
     }
   }
 })
@@ -35,6 +43,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     ...actual,
     stat: (path: string, ...rest: never[]) => {
       statCalls.push(path)
+      statTimes.push(performance.now())
       return actual.stat(path, ...rest)
     },
     readdir: (path: string, ...rest: never[]) => {
@@ -144,7 +153,9 @@ describe('folder repo git upgrade watch', () => {
     symlinkedRoot = `${root}-link`
     await symlink(root, symlinkedRoot, 'dir')
     statCalls.length = 0
+    statTimes.length = 0
     gitProbes.length = 0
+    gitProbeMs.length = 0
   })
 
   afterEach(async () => {
@@ -158,12 +169,21 @@ describe('folder repo git upgrade watch', () => {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS * times + POLL_MS))
   }
 
-  /** Why: a tick that spawns git can outrun a fixed wait on a loaded machine. */
-  async function waitForStats(count: number): Promise<void> {
-    const deadline = Date.now() + 5_000
-    while (statCalls.length < count && Date.now() < deadline) {
+  /**
+   * Why: a tick that spawns git can outrun a fixed wait on a loaded machine. Returns what
+   * the watch did in the wait, so a slow run fails with the timing instead of a bare count.
+   */
+  async function waitForStats(count: number, timeoutMs = 5_000): Promise<string> {
+    const startedAt = performance.now()
+    while (statCalls.length < count && performance.now() - startedAt < timeoutMs) {
       await new Promise((resolve) => setTimeout(resolve, POLL_MS))
     }
+    const statAtMs = statTimes.map((at) => Math.round(at - startedAt))
+    return (
+      `${statCalls.length} stats in ${Math.round(performance.now() - startedAt)} ms ` +
+      `(interval ${POLL_MS} ms) at [${statAtMs.join(', ')}] ms; ` +
+      `${gitProbes.length} git probes taking [${gitProbeMs.join(', ')}] ms`
+    )
   }
 
   it('upgrades a local folder repo once an external git init creates .git', async () => {
@@ -307,11 +327,11 @@ describe('folder repo git upgrade watch', () => {
       pollIntervalMs: POLL_MS,
       idlePollIntervalMs: IDLE_POLL_MS
     })
-    await waitForStats(4)
+    const observed = await waitForStats(4)
 
     // The marker is still stat'd every tick; git is not re-run for it.
-    expect(statCalls.length).toBeGreaterThanOrEqual(4)
-    expect(gitProbes).toHaveLength(1)
+    expect(statCalls.length, observed).toBeGreaterThanOrEqual(4)
+    expect(gitProbes, observed).toHaveLength(1)
   })
 
   it('re-probes once the rejected marker itself changes', async () => {
