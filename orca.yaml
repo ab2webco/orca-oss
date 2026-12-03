@@ -26,10 +26,12 @@ orchestratorGame:
       icon: tag
       pin: true
       prompt: |
-        Prepare the next Orca Lab release. Compare the latest v*-lab.N tag with main, list the
-        merged PRs and their tickets, build a what-to-test list per ticket, and name the tickets
-        waiting on a release for their live check. Then ask me with game ask-owner whether to
-        cut it. Tag or publish nothing without my yes.
+        Prepare the next Orca Lab release. From an up-to-date main, run
+        `node config/scripts/release-check.mjs > <file>.md` (docs/reference/release-check.md),
+        publish it with `orca artifacts share <file>.md`,
+        and send me its link with the tickets waiting on a release for their live check and every
+        flagged line. Then ask me with game ask-owner whether to cut it. Tag or publish nothing
+        without my yes.
     - label: Board
       command: board
       icon: list
@@ -50,3 +52,5 @@ orchestratorGame:
         and its Claude scratchpad with its captures.
       - Never remove a worktree that has changes before showing its diff.
       - On every lead start, check this project's worktrees on every host and clean what merged.
+      - Before the owner tests a release or RC, publish the release check page (the Release
+        action) and send its link; never hand a release over with a flagged line unexplained.

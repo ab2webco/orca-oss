@@ -67,3 +67,16 @@ closed one filed since `--from`, with its check; one with no `Missed by:` line i
 projects of the tickets in the range count, since the search spans every connected Plane project.
 `--section escapes` prints this section alone, without reading GitHub: the review playbook has
 reviewers read it, so the next PR in that area adds the missing check.
+
+## The page and the release notes
+
+The lead's **Release** action in `orca.yaml` runs the check from an up-to-date `main`, shares the
+Markdown with `orca artifacts share` and sends the owner its link before an RC or a release is cut,
+so the owner tests from the page and every flagged line has an answer.
+
+The Lab Release workflow builds the notes' **Qué probar** section with
+`release-check.mjs --section what-to-test --no-plane --to <tag>`: the same lines, read with the
+workflow's `GITHUB_TOKEN` (`pull-requests: read` on the `finalize` job), from the last final tag.
+If the script fails, the release still publishes, with a warning in the log and a line in the notes
+saying the list could not be built. `config/scripts/lab-release-what-to-test.test.mjs` runs that
+step against a scratch repository.

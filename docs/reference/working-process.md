@@ -33,8 +33,9 @@ porqué de cada guarda: todas nacieron de una falla real, no de una buena intenc
    estado viejo es peor que no tener board.
 9. **Cerrar lo mergeado.** Tras el merge se cierran solas la worktree, la rama local y la remota
    (ver [Cierre de worktrees mergeadas](#cierre-de-worktrees-mergeadas)).
-10. **Release** sólo con el checklist de `lab-release-smoke-check.md` pasado y sin worktrees
-    mergeadas abiertas (ver [Release: desktop y mobile](#release-desktop-y-mobile)).
+10. **Release** sólo con la página de [`release-check.md`](./release-check.md) publicada para el
+    dueño, el checklist de `lab-release-smoke-check.md` pasado y sin worktrees mergeadas
+    abiertas (ver [Release: desktop y mobile](#release-desktop-y-mobile)).
 
 ## Las guardas, y la falla que las originó
 

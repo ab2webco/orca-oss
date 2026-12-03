@@ -19,6 +19,10 @@ catches, and it is the class that reaches users.
 
 ## Cut and install the candidate
 
+Before cutting it, the lead publishes the [release check](./release-check.md) page: what to test
+per ticket, parity gaps, unfinished split plans and open escaped defects. Test from that list, then
+run the checks below.
+
 ```sh
 gh workflow run "Lab Release" -R ab2webco/orca-oss --ref main -f release_candidate=true
 ```
