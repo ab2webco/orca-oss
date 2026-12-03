@@ -1,7 +1,8 @@
 /**
- * Invariant: a cluster's summary line ("3 AGENTS · 1 WORKSPACES") on the Agent Map never cuts its
- * own ring's outline or reaches another cluster, at 1440, 768, 390 and 320, in both themes and both
- * languages; and the Grid's sticky filter strip paints the sheet's surface (ORCA-1127).
+ * Invariant: a cluster's project name and summary line ("3 AGENTS · 1 WORKSPACES") on the Agent Map
+ * never cut its own ring's outline or reach another cluster, at 1440, 768, 390 and 320, in both
+ * themes and both languages (ORCA-1137); and the Grid's sticky filter strip paints the sheet's
+ * surface (ORCA-1127).
  * Needs E2E: the label's extent is the real font's, and the ring's is the pop-out's fitted zoom.
  * ORCA_E2E_CAPTURE=1 also saves the map and the Grid at every width, theme and language.
  */
@@ -80,9 +81,12 @@ async function capture(page: Page, testInfo: TestInfo, name: string): Promise<vo
   }
 }
 
-/** Shown summary lines whose glyphs, with their 2 px halo, cut their ring's outline or reach another. */
-async function crossingSummaries(popout: Page): Promise<{ shown: number; crossing: string[] }> {
-  return popout.evaluate(() => {
+/** Shown labels whose glyphs, with their 2 px halo, cut their ring's outline or reach another. */
+async function crossingLabels(
+  popout: Page,
+  selector: string
+): Promise<{ shown: number; clusters: number; crossing: string[] }> {
+  return popout.evaluate((selector) => {
     const HALO = 2
     const clusters = [...document.querySelectorAll('[data-agent-map-project-id]')].map((group) => {
       const ring = group.querySelector('.agent-map-project-ring')!.getBoundingClientRect()
@@ -91,7 +95,7 @@ async function crossingSummaries(popout: Page): Promise<{ shown: number; crossin
         cx: ring.left + r,
         cy: ring.top + r,
         r,
-        label: group.querySelector('.agent-map-project-count')
+        label: group.querySelector(selector)
       }
     })
     const crossing: string[] = []
@@ -123,8 +127,8 @@ async function crossingSummaries(popout: Page): Promise<{ shown: number; crossin
         )
       }
     }
-    return { shown, crossing }
-  })
+    return { shown, clusters: clusters.length, crossing }
+  }, selector)
 }
 
 test('a cluster summary label never crosses a ring and the Grid strip paints the sheet', async ({
@@ -202,11 +206,18 @@ test('a cluster summary label never crosses a ring and the Grid strip paints the
       await setTheme([orcaPage, popout], theme)
       for (const width of WIDTHS) {
         await resize(electronApp, popout, 'popout.html', width)
-        const { shown, crossing } = await crossingSummaries(popout)
+        const { shown, crossing } = await crossingLabels(popout, '.agent-map-project-count')
+        const names = await crossingLabels(popout, '.agent-map-project-label')
         if (width === 1440) {
           shownAtWidest += shown
         }
         expect.soft(crossing, `summary crosses a ring at ${width} ${theme} ${language}`).toEqual([])
+        expect
+          .soft(names.crossing, `project name crosses a ring at ${width} ${theme} ${language}`)
+          .toEqual([])
+        expect
+          .soft(names.shown, `every project name drawn at ${width} ${theme} ${language}`)
+          .toBe(names.clusters)
         await capture(popout, testInfo, `map-${width}-${theme}-${language}`)
       }
     }

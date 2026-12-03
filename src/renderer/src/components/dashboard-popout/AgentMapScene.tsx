@@ -13,6 +13,7 @@ import { AGENT_MAP_LINEAGE_RELATION, shouldAggregateAgentMapWorktree } from './a
 import {
   AGENT_MAP_PROJECT_COUNT_BASELINE,
   agentMapProjectCountText,
+  agentMapProjectNameFrame,
   selectVisibleAgentMapLabels
 } from './agent-map-label-declutter'
 import { agentMapDirectLineageChevronPath } from './agent-map-lineage-chevron-path'
@@ -135,7 +136,10 @@ export const AgentMapScene = memo(function AgentMapScene({
     <>
       {layout.projects.map((project) => {
         const worktreesById = new Map(project.worktrees.map((worktree) => [worktree.id, worktree]))
-        const projectLabelHalfWidth = project.radius * mapScale
+        const namePlacement = visibleLabels.projectNames.get(project.id)
+        const nameFrame = namePlacement
+          ? agentMapProjectNameFrame(project, mapScale, namePlacement)
+          : null
         const projectHostsById = new Map<string, AgentMapWorktreeRing>()
         for (const worktree of project.worktrees) {
           if (worktree.hostKind === 'ssh' || worktree.hostKind === 'remote') {
@@ -245,38 +249,38 @@ export const AgentMapScene = memo(function AgentMapScene({
                 )
               )}
             </g>
-            <g
-              transform={`translate(${project.x} ${project.y - project.radius}) scale(${labelScale})`}
-            >
-              <foreignObject
-                className="agent-map-project-label-frame"
-                x={-projectLabelHalfWidth}
-                y={3}
-                width={projectLabelHalfWidth * 2}
-                height={18}
-              >
-                <div className="agent-map-project-label">
-                  <RepoIconGlyph
-                    repoIcon={repoIconsByRepoId?.[project.id] ?? null}
-                    className="size-3 shrink-0"
-                    iconClassName="size-3"
-                  />
-                  <span className="agent-map-project-name min-w-0 truncate">
-                    {project.name.toUpperCase()}
-                  </span>
-                  {projectHosts.map((host) => (
-                    <DashboardHostBadge
-                      key={`${host.hostKind}:${host.executionHostId ?? ''}`}
-                      hostKind={host.hostKind}
-                      executionHostId={host.executionHostId}
-                      hostLabel={host.hostLabel}
-                      keyboardFocusable
-                      className="agent-map-project-host-badge"
+            {nameFrame ? (
+              <g transform={`translate(${project.x} ${nameFrame.anchorY}) scale(${labelScale})`}>
+                <foreignObject
+                  className="agent-map-project-label-frame"
+                  x={nameFrame.x}
+                  y={nameFrame.y}
+                  width={nameFrame.width}
+                  height={nameFrame.height}
+                >
+                  <div className="agent-map-project-label">
+                    <RepoIconGlyph
+                      repoIcon={repoIconsByRepoId?.[project.id] ?? null}
+                      className="size-3 shrink-0"
+                      iconClassName="size-3"
                     />
-                  ))}
-                </div>
-              </foreignObject>
-            </g>
+                    <span className="agent-map-project-name min-w-0 truncate">
+                      {project.name.toUpperCase()}
+                    </span>
+                    {projectHosts.map((host) => (
+                      <DashboardHostBadge
+                        key={`${host.hostKind}:${host.executionHostId ?? ''}`}
+                        hostKind={host.hostKind}
+                        executionHostId={host.executionHostId}
+                        hostLabel={host.hostLabel}
+                        keyboardFocusable
+                        className="agent-map-project-host-badge"
+                      />
+                    ))}
+                  </div>
+                </foreignObject>
+              </g>
+            ) : null}
             {visibleLabels.projectCountIds.has(project.id) ? (
               <text
                 className="agent-map-project-count"
