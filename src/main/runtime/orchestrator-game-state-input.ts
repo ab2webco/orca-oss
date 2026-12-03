@@ -9,7 +9,7 @@ import type {
 import type { GameScreenStateOf } from './orchestrator-game-screen-state'
 import type { CarriedGameScene } from './orchestrator-game-carried-scene'
 import type { GameActivityMemory } from './orchestrator-game-activity-memory'
-import type { GameSlowSources } from './orchestrator-game-slow-sources'
+import type { GameSlowSources, GameSourceHealth } from './orchestrator-game-slow-sources'
 import type { GameHostProfile } from '../../shared/orchestrator-game-lead'
 import type { GameActivityCall } from '../../shared/orchestrator-game-activity'
 import type { OrchestratorGameSceneSource } from '../../shared/orchestrator-game-scene'
@@ -88,6 +88,8 @@ export type OrchestratorGameStateInput = {
   /** Puts the network reads under one deadline per state read; absent waits on them as before. */
   slowSources?: GameSlowSources
   readReview: () => Promise<Parameters<typeof gameReviewOf>[0]>
+  /** How readReview's last lookup went, since it answers a cached review when the lookup fails. */
+  readReviewHealth?: () => GameSourceHealth
   readPlane: () => Promise<(TrackerItem & { stateGroup: string }) | null>
   readLinear: () => Promise<TrackerItem | null>
   readLinkedStatus?: ReadLinkedStatus

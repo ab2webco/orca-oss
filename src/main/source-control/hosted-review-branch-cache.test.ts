@@ -211,6 +211,54 @@ describe('hosted review branch cache (#11532)', () => {
     expect(lookup).toHaveBeenCalledTimes(2)
   })
 
+  it('tells the caller each time it serves the cached review in place of a lookup (ORCA-1552)', async () => {
+    const lookup = vi
+      .fn<() => Promise<HostedReviewInfo | null>>()
+      .mockResolvedValueOnce(openReview)
+      .mockRejectedValueOnce(new Error('transient'))
+    const served: string[] = []
+    const ask = (label: string) =>
+      withHostedReviewBranchCache(
+        identity,
+        { headOid: null, onStaleAnswer: () => served.push(label) },
+        lookup
+      )
+
+    await ask('fresh lookup')
+    vi.setSystemTime(1_000_000 + 30_000)
+    await ask('fresh cache')
+    vi.setSystemTime(1_000_000 + 60_001)
+    await expect(ask('failed lookup')).resolves.toEqual(openReview)
+    vi.setSystemTime(1_000_000 + 60_001 + 1_000)
+    await expect(ask('backing off')).resolves.toEqual(openReview)
+
+    expect(served).toEqual(['failed lookup', 'backing off'])
+  })
+
+  it('tells every caller that joined a lookup the deadline gave up on (ORCA-1552)', async () => {
+    const answered = vi.fn<() => Promise<HostedReviewInfo | null>>(async () => openReview)
+    await withHostedReviewBranchCache(identity, { headOid: null }, answered)
+    vi.setSystemTime(1_000_000 + 60_001)
+    const stuck = stuckLookup()
+    const onStaleAnswer = vi.fn()
+
+    const first = withHostedReviewBranchCache(
+      identity,
+      { headOid: null, onStaleAnswer },
+      stuck.lookup
+    )
+    const joined = withHostedReviewBranchCache(
+      identity,
+      { headOid: null, onStaleAnswer },
+      stuck.lookup
+    )
+    await vi.advanceTimersByTimeAsync(HOSTED_REVIEW_LOOKUP_DEADLINE_MS)
+
+    await expect(Promise.all([first, joined])).resolves.toEqual([openReview, openReview])
+    expect(stuck.lookup).toHaveBeenCalledTimes(1)
+    expect(onStaleAnswer).toHaveBeenCalledTimes(2)
+  })
+
   it('resets the escalation once a lookup succeeds', async () => {
     const lookup = vi
       .fn<() => Promise<HostedReviewInfo | null>>()

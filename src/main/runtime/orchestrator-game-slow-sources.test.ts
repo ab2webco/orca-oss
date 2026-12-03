@@ -91,4 +91,90 @@ describe('GameSlowSources', () => {
     ).resolves.toBeNull()
     expect(read.stale()).toEqual([])
   })
+
+  it('keeps a source stale after a hang while it fails fast, until a load answers (ORCA-1552)', async () => {
+    const sources = new GameSlowSources(1000)
+    let fail: (error: Error) => void = () => {}
+    const hung = sources.begin()
+    const first = hung.read(
+      'review',
+      'r',
+      () => new Promise<string>((_, reject) => (fail = reject))
+    )
+    await vi.advanceTimersByTimeAsync(1000)
+    await first
+    fail(new Error('gh killed after 30s'))
+    await vi.advanceTimersByTimeAsync(0)
+    const backingOff = sources.begin()
+    const answered = sources.begin()
+
+    await expect(
+      backingOff.read('review', 'r', async () => {
+        throw new Error('backing off')
+      })
+    ).resolves.toBeNull()
+    await expect(answered.read('review', 'r', async () => 'pr 14')).resolves.toBe('pr 14')
+    const after = sources.begin()
+    await after.read('review', 'r', async () => {
+      throw new Error('one fast failure')
+    })
+
+    expect(hung.stale()).toEqual(['review'])
+    expect(backingOff.stale()).toEqual(['review'])
+    expect(answered.stale()).toEqual([])
+    // Why stale: the answer before it is now the last known value, as before ORCA-1552.
+    expect(after.stale()).toEqual(['review'])
+  })
+
+  it('treats a load whose health says failed as a failure, so a hang streak stays stale', async () => {
+    const sources = new GameSlowSources(1000)
+    let land: (value: null) => void = () => {}
+    const failed = () => 'failed' as const
+    const hung = sources.begin()
+    const first = hung.read('review', 'r', () => new Promise<null>((r) => (land = r)), failed)
+    await vi.advanceTimersByTimeAsync(1000)
+    await first
+    // Why null: the review read's own cache turns the killed gh call into a null answer.
+    land(null)
+    await vi.advanceTimersByTimeAsync(0)
+    const read = sources.begin()
+
+    await expect(read.read('review', 'r', async () => null, failed)).resolves.toBeNull()
+
+    expect(read.stale()).toEqual(['review'])
+  })
+
+  it('answers an older value its load served, marked stale, and keeps it as the last known', async () => {
+    const sources = new GameSlowSources(1000)
+    const read = sources.begin()
+
+    await expect(
+      read.read(
+        'review',
+        'r',
+        async () => 'pr 12',
+        () => 'older'
+      )
+    ).resolves.toBe('pr 12')
+    const next = sources.begin()
+    const hanging = next.read('review', 'r', never)
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(read.stale()).toEqual(['review'])
+    await expect(hanging).resolves.toBe('pr 12')
+  })
+
+  it('never marks a fast failure with nothing known that its health reports', async () => {
+    const read = new GameSlowSources(1000).begin()
+
+    await expect(
+      read.read(
+        'review',
+        'r',
+        async () => null,
+        () => 'failed'
+      )
+    ).resolves.toBeNull()
+    expect(read.stale()).toEqual([])
+  })
 })

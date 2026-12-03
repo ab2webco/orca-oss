@@ -9,6 +9,7 @@ import {
 import { readSceneFileOrCarried } from './orchestrator-game-scene-file-read'
 import { trackerWorkItemOf } from './orchestrator-game-lead-work-item'
 import type { OrchestratorGameStateInput } from './orchestrator-game-state-input'
+import type { GameSourceHealth } from './orchestrator-game-slow-sources'
 import {
   DEFAULT_ORCHESTRATOR_GAME_CONFIG,
   resolveOrchestratorGameConfig,
@@ -72,8 +73,12 @@ export async function buildOrchestratorGameState(
     read && !isMember ? settle(read) : Promise.resolve(null)
   const slow = input.slowSources?.begin()
   const worktreeKey = input.worktree?.id ?? ''
-  const slowly = <T>(source: GameStaleSource, key: string, read: () => Promise<T | null>) =>
-    slow ? slow.read(source, key, read) : settle(read)
+  const slowly = <T>(
+    source: GameStaleSource,
+    key: string,
+    read: () => Promise<T | null>,
+    healthOf?: () => GameSourceHealth
+  ) => (slow ? slow.read(source, key, read, healthOf) : settle(read))
   const { readLinkedStatus: readStatus, readMemberWork: readWork } = input
   const statusAs = (source: GameStaleSource): ReadLinkedStatus | undefined =>
     readStatus &&
@@ -99,7 +104,9 @@ export async function buildOrchestratorGameState(
     teamXp,
     duplicateLead
   ] = await Promise.all([
-    input.worktree ? slowly('review', `review:${worktreeKey}`, input.readReview) : null,
+    input.worktree
+      ? slowly('review', `review:${worktreeKey}`, input.readReview, input.readReviewHealth)
+      : null,
     tracker ? slowly('workItem', `plane:${worktreeKey}`, input.readPlane) : null,
     tracker ? slowly('workItem', `linear:${worktreeKey}`, input.readLinear) : null,
     readScenes ? settle(readScenes) : Promise.resolve(null),

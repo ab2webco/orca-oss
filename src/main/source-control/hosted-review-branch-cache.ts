@@ -25,6 +25,12 @@ import {
   noteFailure
 } from './hosted-review-lookup-backoff'
 import {
+  hostedReviewBranchCacheKey,
+  KEY_SEPARATOR,
+  repoScope,
+  type HostedReviewBranchCacheIdentity
+} from './hosted-review-branch-cache-key'
+import {
   ACTIVE_REFRESH_INTERVAL_MS,
   HOSTED_REVIEW_LOOKUP_DEADLINE_MS,
   MAX_BRANCH_MAP_ENTRIES,
@@ -58,60 +64,27 @@ type CacheEntry = {
   startedAt: number
 }
 
+/** A lookup's answer; `stale` when it is the cached one served in place of a failed lookup. */
+type LookupAnswer = { review: HostedReviewInfo | null; stale: boolean }
+
 type InflightRecord = {
   /** Identity, so a detached lookup can only ever clear its own entry. */
   token: object
   startedAt: number
-  promise: Promise<HostedReviewInfo | null>
+  promise: Promise<LookupAnswer>
   /** Releases the callers and unpins the branch; idempotent. */
   expire: () => void
 }
 
 const entries = new Map<string, CacheEntry>()
 const inflight = new Map<string, InflightRecord>()
-// Why: NUL is the one byte a repo path or branch name cannot contain, so a
-// scope prefix cannot straddle a component boundary — invalidating `/a/b` must
-// not also flush the unrelated repo at `/a/b c`.
-const KEY_SEPARATOR = '\0'
-
-export type HostedReviewBranchCacheIdentity = {
-  repoPath: string
-  connectionId?: string | null
-  branch: string
-  linkedGitHubPR?: number | null
-  fallbackGitHubPR?: number | null
-  linkedGitLabMR?: number | null
-  linkedBitbucketPR?: number | null
-  linkedAzureDevOpsPR?: number | null
-  linkedGiteaPR?: number | null
-  localGitExecOptions?: unknown
-}
-
 export type HostedReviewBranchCacheOptions = {
   /** The worktree's checked-out HEAD oid, for merged-at-head visibility. */
   headOid: string | null
   /** Set by surfaces that only ever render the selected worktree. */
   active?: boolean
-}
-
-/** Repo-scoped prefix so a single repo's entries can be dropped without a full flush. */
-function repoScope(repoPath: string, connectionId?: string | null): string {
-  return `${connectionId ?? ''}${KEY_SEPARATOR}${repoPath}`
-}
-
-export function hostedReviewBranchCacheKey(identity: HostedReviewBranchCacheIdentity): string {
-  return [
-    repoScope(identity.repoPath, identity.connectionId),
-    identity.branch,
-    // Each linked id selects a different lookup, so it belongs in the identity.
-    identity.linkedGitHubPR ?? '',
-    identity.fallbackGitHubPR ?? '',
-    identity.linkedGitLabMR ?? '',
-    identity.linkedBitbucketPR ?? '',
-    identity.linkedAzureDevOpsPR ?? '',
-    identity.linkedGiteaPR ?? '',
-    identity.localGitExecOptions ? JSON.stringify(identity.localGitExecOptions) : ''
-  ].join(KEY_SEPARATOR)
+  /** Told when the answer is the cached one, served because the lookup failed or backs off. */
+  onStaleAnswer?: () => void
 }
 
 // Why: a merged review is the one answer that depends on the inspected head —
@@ -265,16 +238,16 @@ function startLookup(
   scope: string,
   headOid: string | null,
   lookup: () => Promise<HostedReviewInfo | null>
-): Promise<HostedReviewInfo | null> {
+): Promise<LookupAnswer> {
   const startedAt = Date.now()
   const generation = scopeGeneration(scope)
   const token = {}
   /** The deadline released the callers; the lookup itself runs on, detached. */
   let timedOut = false
   let completed = false
-  let release: (review: HostedReviewInfo | null) => void = () => {}
+  let release: (answer: LookupAnswer) => void = () => {}
   let fail: (error: unknown) => void = () => {}
-  const promise = new Promise<HostedReviewInfo | null>((resolve, reject) => {
+  const promise = new Promise<LookupAnswer>((resolve, reject) => {
     release = resolve
     fail = reject
   })
@@ -300,7 +273,7 @@ function startLookup(
     noteDetachedLookup()
     const stale = entries.get(key)
     if (stale) {
-      release(stale.review)
+      release({ review: stale.review, stale: true })
       return
     }
     fail(
@@ -343,7 +316,7 @@ function startLookup(
       if (stored && !timedOut) {
         clearFailures(key)
       }
-      release(review)
+      release({ review, stale: false })
     } catch (error) {
       // Why: the deadline already counted this lookup as a failure and released
       // its callers; counting the late rejection again would double-escalate.
@@ -360,7 +333,7 @@ function startLookup(
       // An invalidation drops the entry, so this cannot revive a retired answer.
       const stale = entries.get(key)
       if (stale) {
-        release(stale.review)
+        release({ review: stale.review, stale: true })
         return
       }
       fail(error)
@@ -411,7 +384,7 @@ export async function withHostedReviewBranchCache(
 
   const pending = inflight.get(key)
   if (pending) {
-    return pending.promise
+    return answerOf(await pending.promise, options)
   }
 
   const unavailable = lookupUnavailableReason(key)
@@ -419,10 +392,22 @@ export async function withHostedReviewBranchCache(
     // Why: a stale answer beats an error card, but with nothing cached the
     // caller must hear the failure rather than read it as "no review".
     if (cached) {
+      options.onStaleAnswer?.()
       return cached.review
     }
     throw new Error(unavailable)
   }
 
-  return startLookup(key, repoScope(identity.repoPath, identity.connectionId), headOid, lookup)
+  const scope = repoScope(identity.repoPath, identity.connectionId)
+  return answerOf(await startLookup(key, scope, headOid, lookup), options)
+}
+
+function answerOf(
+  answer: LookupAnswer,
+  options: HostedReviewBranchCacheOptions
+): HostedReviewInfo | null {
+  if (answer.stale) {
+    options.onStaleAnswer?.()
+  }
+  return answer.review
 }
