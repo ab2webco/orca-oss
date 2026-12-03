@@ -22,7 +22,7 @@ type LocalDefaultBaseRefGitOptions = {
 
 const DEFAULT_BASE_REF_PROBE_TIMEOUT_MS = 15_000
 
-type GitRepoProbeResult = 'repo' | 'not-repo' | 'indeterminate'
+export type GitRepoProbeResult = 'repo' | 'not-repo' | 'indeterminate'
 type GitMarkerScanResult = { status: 'valid'; rootPath: string } | { status: 'absent' | 'invalid' }
 
 function gitExecOptions(
@@ -70,7 +70,11 @@ export function isGitRepo(path: string): boolean {
   }
 
   // Ask git directly first — authoritative for work trees, linked worktrees, submodules, and bare repos.
-  const gitProbeResult = probeGitRepo(path)
+  return acceptGitRepoProbe(path, probeGitRepo(path))
+}
+
+/** isGitRepo's verdict once git has answered; shared with the async probe. */
+export function acceptGitRepoProbe(path: string, gitProbeResult: GitRepoProbeResult): boolean {
   if (gitProbeResult === 'repo') {
     return true
   }
@@ -215,7 +219,7 @@ export function normalizeGitRepoRootForInputPath(inputPath: string, rootPath: st
  * reject a garbage `.git` file (validation from 18ed7b27d): accepts a `.git` dir/file with real gitdir shape
  * or a bare-repo root (HEAD + objects/ + refs/, not a worktree admin dir).
  */
-function scanGitMarkerSync(path: string): GitMarkerScanResult {
+export function scanGitMarkerSync(path: string): GitMarkerScanResult {
   const realPath = resolveRealPathSync(path)
   if (realPath && realPath !== path) {
     const lexicalScan = scanGitMarkerAncestorsSync(path)
