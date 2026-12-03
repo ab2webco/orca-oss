@@ -16627,7 +16627,14 @@
       "retry": "Reintentar",
       "updating": "Actualizando el equipo…",
       "providerErrorTitle": "{{provider}} no respondió",
-      "retryNow": "Reintentar ahora"
+      "retryNow": "Reintentar ahora",
+      "stale": {
+        "text": "Se muestra lo último conocido de {{sources}}: la fuente no respondió a tiempo.",
+        "review": "PR y CI",
+        "workItem": "ticket",
+        "project": "PRs y tickets del proyecto",
+        "members": "PRs y tickets de los miembros"
+      }
     },
     "tabs": {
       "label": "Secciones del panel",

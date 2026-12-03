@@ -9,6 +9,7 @@ import type {
 import type { GameScreenStateOf } from './orchestrator-game-screen-state'
 import type { CarriedGameScene } from './orchestrator-game-carried-scene'
 import type { GameActivityMemory } from './orchestrator-game-activity-memory'
+import type { GameSlowSources } from './orchestrator-game-slow-sources'
 import type { GameHostProfile } from '../../shared/orchestrator-game-lead'
 import type { GameActivityCall } from '../../shared/orchestrator-game-activity'
 import type { OrchestratorGameSceneSource } from '../../shared/orchestrator-game-scene'
@@ -84,6 +85,8 @@ export type OrchestratorGameStateInput = {
   mcpCallsOf?: (paneKey: string) => readonly GameActivityCall[]
   /** Keeps each pane's last match once its call leaves `mcpCallsOf`'s bounded window. */
   activityMemory?: GameActivityMemory
+  /** Puts the network reads under one deadline per state read; absent waits on them as before. */
+  slowSources?: GameSlowSources
   readReview: () => Promise<Parameters<typeof gameReviewOf>[0]>
   readPlane: () => Promise<(TrackerItem & { stateGroup: string }) | null>
   readLinear: () => Promise<TrackerItem | null>

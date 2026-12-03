@@ -189,10 +189,15 @@ export type GameLink = {
 
 type GameStateBase = GameLeadPeersState & GameSavedMembersState
 
+/** A network source a state read showed from its last answer because it did not answer in time (ORCA-708). */
+export type GameStaleSource = 'review' | 'workItem' | 'project' | 'members'
+
 export type OrchestratorGameState = GameStateBase & {
   config: OrchestratorGameConfig
   sources: Record<keyof OrchestratorGameConfig, OrchestratorGameSource>
   warnings: string[]
+  /** The sources shown from their last answer, when any; absent from an older host. */
+  staleSources?: GameStaleSource[]
   worktree: {
     id: string
     path: string

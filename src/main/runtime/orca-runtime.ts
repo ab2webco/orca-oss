@@ -933,6 +933,7 @@ import {
 } from './orchestrator-game-member-owner-answer-check'
 import { leadWorktreeIdOfStartOptions } from './orchestrator-game-dispatch-start-repo'
 import { GameBranchReviews } from './orchestrator-game-branch-reviews'
+import { GameSlowSources } from './orchestrator-game-slow-sources'
 import { withProjectLead } from './orchestrator-game-project-lead'
 import { GameArcadeLedger } from './orchestrator-game-arcade-ledger'
 import { GameTeamXpLedger } from './orchestrator-game-team-xp-ledger'
@@ -3994,6 +3995,8 @@ export class OrcaRuntimeService {
     Date.now,
     { refreshInBackground: true }
   )
+  // Why: a hung GitHub or tracker read made the whole state miss the mod's timeout (ORCA-708).
+  private readonly gameSlowSources = new GameSlowSources()
   // Why TTL 0 otherwise: each pane's own review stays fresh until the GitHub budget runs low (ORCA-877).
   private readonly gameBranchReviews = new GameBranchReviews<
     NonNullable<Awaited<ReturnType<typeof withGameReviewFacts>>>
@@ -33259,6 +33262,7 @@ export class OrcaRuntimeService {
       appearance: orcaGameAppearanceOf(),
       host: gameHostProfileOfThisMachine(),
       readPairedHosts: () => this.gamePairedHosts.read(),
+      slowSources: this.gameSlowSources,
       worktree: worktree
         ? {
             id: worktree.id,

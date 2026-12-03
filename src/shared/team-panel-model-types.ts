@@ -2,7 +2,7 @@ import type { AgentToolStep } from './agent-status-types'
 import type { CheckStatus } from './github/pull-request-types'
 import type { HostedReviewProvider, HostedReviewState } from './hosted-review'
 import type { OrchestratorGameSceneExtension } from './orchestrator-game-scene'
-import type { GameReviewVerdict, GameStatusGroup } from './orchestrator-game-state'
+import type { GameReviewVerdict, GameStaleSource, GameStatusGroup } from './orchestrator-game-state'
 import type { GameLaunchChosenBy, GameTicketKind } from './orchestrator-game-ticket-kind'
 import type { GameReviewGate } from './orchestrator-game-review-gate'
 import type { TeamLeadAction } from './team-panel-list-action'
@@ -357,6 +357,8 @@ export type TeamPanelGameModel = TeamPanelTabs & {
   todo: TeamTodoTicket[]
   /** The agent members run, as orca.yaml names it; absent when the host sends no lead. */
   memberAgent?: string
+  /** What game.state showed from its last answer because the source was slow (ORCA-708). */
+  staleSources?: GameStaleSource[]
 }
 
 /** A row of the no-team Activity view, read from AgentStatusEntry and the worktree. */

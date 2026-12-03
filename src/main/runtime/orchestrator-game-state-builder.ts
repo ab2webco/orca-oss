@@ -1,5 +1,11 @@
 import { readWorktreeOrcaYaml } from '../worktree-orca-yaml'
-import { gameFleetOf, liveLinkedItemOf, settle, withIdleLeader } from './orchestrator-game-fleet'
+import {
+  gameFleetOf,
+  liveLinkedItemOf,
+  settle,
+  withIdleLeader,
+  type ReadLinkedStatus
+} from './orchestrator-game-fleet'
 import { readSceneFileOrCarried } from './orchestrator-game-scene-file-read'
 import { trackerWorkItemOf } from './orchestrator-game-lead-work-item'
 import type { OrchestratorGameStateInput } from './orchestrator-game-state-input'
@@ -29,6 +35,7 @@ import { orchestratorGameLocaleOf } from '../claude/orchestrator-game-launch'
 import {
   gameReviewOf,
   type GameActivity,
+  type GameStaleSource,
   type OrchestratorGameState
 } from '../../shared/orchestrator-game-state'
 import { settleGameStop } from '../../shared/orchestrator-game-stop-state'
@@ -63,6 +70,17 @@ export async function buildOrchestratorGameState(
   const timezone = desktopGameTimezoneOf(resolved.config.timezone)
   const leadOnly = <T>(read: (() => Promise<T>) | undefined): Promise<T | null> =>
     read && !isMember ? settle(read) : Promise.resolve(null)
+  const slow = input.slowSources?.begin()
+  const worktreeKey = input.worktree?.id ?? ''
+  const slowly = <T>(source: GameStaleSource, key: string, read: () => Promise<T | null>) =>
+    slow ? slow.read(source, key, read) : settle(read)
+  const { readLinkedStatus: readStatus, readMemberWork: readWork } = input
+  const statusAs = (source: GameStaleSource): ReadLinkedStatus | undefined =>
+    readStatus &&
+    ((linked) => slowly(source, `linked:${JSON.stringify(linked)}`, () => readStatus(linked)))
+  const readLinkedStatus = statusAs('workItem')
+  const readMemberWork =
+    readWork && ((id: string) => slowly('members', `member:${id}`, () => readWork(id)))
   const [
     review,
     plane,
@@ -81,9 +99,9 @@ export async function buildOrchestratorGameState(
     teamXp,
     duplicateLead
   ] = await Promise.all([
-    input.worktree ? settle(input.readReview) : Promise.resolve(null),
-    tracker ? settle(input.readPlane) : Promise.resolve(null),
-    tracker ? settle(input.readLinear) : Promise.resolve(null),
+    input.worktree ? slowly('review', `review:${worktreeKey}`, input.readReview) : null,
+    tracker ? slowly('workItem', `plane:${worktreeKey}`, input.readPlane) : null,
+    tracker ? slowly('workItem', `linear:${worktreeKey}`, input.readLinear) : null,
     readScenes ? settle(readScenes) : Promise.resolve(null),
     readSceneFileOrCarried(resolved, input.worktree, input.readCarriedScene),
     readStop ? settleGameStop(readStop) : Promise.resolve(null),
@@ -111,15 +129,15 @@ export async function buildOrchestratorGameState(
   }
   const workItem =
     trackerWorkItemOf(plane, linear) ??
-    (tracker
-      ? await liveLinkedItemOf(input.worktree?.linkedWorkItem, input.readLinkedStatus)
-      : null)
+    (tracker ? await liveLinkedItemOf(input.worktree?.linkedWorkItem, readLinkedStatus) : null)
   const gameReview = gameReviewOf(review)
   const readProjectWork = input.readProjectWork
   // Why `tracker`: it is already off for a member, whose band shows no project work.
   const projectWork =
     tracker && readProjectWork
-      ? await settle(() => readProjectWork({ todo: integrations.todo, workItem }))
+      ? await slowly('project', `project:${worktreeKey}`, () =>
+          readProjectWork({ todo: integrations.todo, workItem })
+        )
       : null
   const placeholders = {
     'workItem.identifier': workItem?.identifier,
@@ -168,8 +186,8 @@ export async function buildOrchestratorGameState(
     teamHandles: input.teamHandles,
     terminalHandleOf: input.terminalHandleOf,
     activityOf,
-    readMemberWork: input.readMemberWork,
-    readLinkedStatus: input.readLinkedStatus,
+    readMemberWork,
+    readLinkedStatus: statusAs('members'),
     accountOf: input.accountOf,
     globalLoginOf: input.globalLoginOf,
     limitOf: input.limitOf,
@@ -199,6 +217,7 @@ export async function buildOrchestratorGameState(
   const locale = orchestratorGameLocaleOf(input.settings?.uiLanguage, input.systemLocale ?? '')
   // Why: a heading names the lead as its Team card does (ORCA-1140), and neither takes a roster name (ORCA-1304).
   const leadName = placed.lead.label ?? GAME_LEAD_DEFAULT_NAME
+  const staleSources = slow?.stale() ?? []
   return {
     config,
     // Why: a hidden game's mode comes from the layer that hid it, not the one that chose the view.
@@ -213,6 +232,7 @@ export async function buildOrchestratorGameState(
       ...scenes.warnings,
       ...listActions.warnings
     ],
+    ...(staleSources.length > 0 ? { staleSources } : {}),
     worktree: input.worktree
       ? {
           id: input.worktree.id,
