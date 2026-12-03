@@ -6,6 +6,7 @@ import { readFleetText, refresh, viewOf } from './fleet-sync'
 import { gameLocale } from './game-strings'
 import { rearmLeadOnce, unmarkLeadStarted } from './lead-autostart'
 import { isLeadStarted } from './lead-started'
+import { isLeadWatchRunning, syncLeadWatch } from './lead-watch-delivery'
 
 /** The session starts after which a lead no longer sees its members; a fresh start runs `game lead`. */
 export type LeadBriefSource = 'resume' | 'compact'
@@ -14,7 +15,11 @@ export const isLeadBriefSource = (source: unknown): source is LeadBriefSource =>
   source === 'resume' || source === 'compact'
 
 /** What a lead reads first when it comes back: its members now, paused ones included. */
-export const leadBriefOf = (source: LeadBriefSource, fleet: string): string =>
+export const leadBriefOf = (
+  source: LeadBriefSource,
+  fleet: string,
+  isWatchRunByMod = false
+): string =>
   [
     `Orca: this lead conversation was ${source === 'resume' ? 'resumed' : 'compacted'}. Your members now (\`game fleet\`); answer about them from this or a fresh read, never from memory:`,
     '',
@@ -23,7 +28,9 @@ export const leadBriefOf = (source: LeadBriefSource, fleet: string): string =>
       ? [
           '',
           'If the summary lost your standing rules, run `"$ORCA_GAME_CLI" game lead` again before acting.',
-          'Re-arm `game watch --lead` with the Monitor tool now if it is not running (it carries your reports and alerts), then act on every NEXT above.'
+          isWatchRunByMod
+            ? 'The orca-game mod runs `game watch --lead` for you and submits its report and alert lines as a prompt once you are idle: do not arm it. Act on every NEXT above.'
+            : 'Re-arm `game watch --lead` with the Monitor tool now if it is not running (it carries your reports and alerts), then act on every NEXT above.'
         ]
       : [])
   ].join('\n')
@@ -60,7 +67,7 @@ export async function leadBriefContextOf(
   source: LeadBriefSource
 ): Promise<string | undefined> {
   const fleet = await readFleetText($)
-  return fleet === undefined ? undefined : leadBriefOf(source, fleet)
+  return fleet === undefined ? undefined : leadBriefOf(source, fleet, isLeadWatchRunning())
 }
 
 export const registerLeadBrief = (on: On): void => {
@@ -77,6 +84,7 @@ export const registerLeadBrief = (on: On): void => {
     if ('elsewhere' in returning) {
       // Why: its transcript still says it leads, so it would re-arm a watcher and read the board.
       await unmarkLeadStarted($).catch(() => undefined)
+      await syncLeadWatch($).catch(() => undefined)
       $.ui.toast(NOT_LEAD_WORDS[gameLocale()](returning.elsewhere))
       const brief = notLeadBriefOf(returning.elsewhere)
       return { ...answered, additionalContext: [...(answered.additionalContext ?? []), brief] }

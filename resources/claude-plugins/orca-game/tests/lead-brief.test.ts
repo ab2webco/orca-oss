@@ -37,6 +37,8 @@ const start = async (
     fleetExit?: number
     /** The lead rules ran after this process started the session, as before a compaction. */
     startedLater?: true
+    /** The mod's `game watch --lead` runs; without it the watch cannot start and the lead arms its own. */
+    isWatchLive?: true
   }
 ) => {
   const session = `s${++sessions}`
@@ -80,6 +82,13 @@ const start = async (
       }
     }
   })
+  if (args.isWatchLive) {
+    on('process.spawn', async function* () {
+      await new Promise<void>(() => undefined)
+      yield { stream: 'stdout' as const, text: '' }
+      return { value: { code: 0, signal: null } }
+    })
+  }
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
   await clock.settle()
   if (args.startedLater) {
@@ -98,6 +107,13 @@ describe('lead brief', () => {
     expect(context).toContain('resumed')
     expect(context).toContain('CIN-7    working  fab/cin-7')
     expect(runs.some((argv) => argv.join(' ') === '/opt/orca/bin/orca game fleet')).toBe(true)
+  })
+
+  test("after a compaction says the mod runs the lead's watch, so the lead arms none", async ($, on) => {
+    await start($, on, { isWatchLive: true })
+    const context = contextOf(await $.classic.SessionStart({ source: 'compact' }))
+    expect(context).toContain('The orca-game mod runs `game watch --lead` for you')
+    expect(context).not.toContain('with the Monitor tool')
   })
 
   test('after a compaction also points the lead back to its standing rules', async ($, on) => {

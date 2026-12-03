@@ -1,0 +1,52 @@
+/** What the mod reads from `orca game watch --lead` and what it submits to the lead (ORCA-1338). */
+
+type WatchLines = { lines: string[]; rest: string }
+
+// Why only these: the watch's other output (a usage error, a stack) is not the lead's to act on.
+const DELIVERED = /^(alert|report) /
+
+/** The `alert` and `report` lines in a piece of output, with a line it cut kept for the next piece. */
+export const watchLinesOf = (rest: string, text: string): WatchLines => {
+  const lines = `${rest}${text}`.split('\n')
+  const cut = lines.pop() ?? ''
+  return {
+    lines: lines.map((line) => line.trimEnd()).filter((line) => DELIVERED.test(line)),
+    rest: cut
+  }
+}
+
+// Why a cap: one prompt per batch keeps a burst after a reconnect from flooding a single turn.
+export const LINES_PER_PROMPT = 40
+
+/** The prompt that hands the lead what its watch printed since it last delivered. */
+export const leadWatchPromptOf = (lines: readonly string[]): string =>
+  [
+    'Orca: your lead watch (`game watch --lead`, which the orca-game mod runs for you and restarts when it ends) printed these lines. Act on each as your lead rules say; do not arm another watch.',
+    '',
+    ...lines
+  ].join('\n')
+
+/** What the lead reads when the mod cannot run its watch, so it arms one itself. */
+export const leadWatchFailedPromptOf = (cli: string, why: string): string =>
+  [
+    `Orca: the orca-game mod could not run your lead watch (\`${cli} game watch --lead\` ended at once${why === '' ? '' : `: ${why}`}).`,
+    'Arm it yourself now with the Monitor tool, as your lead rules say, and re-arm it when it ends.'
+  ].join('\n')
+
+/** One delivery: the watch's lines, or the mod's failure with any lines the watch printed first. */
+export const deliveryTextOf = (lines: readonly string[], failure: string | undefined): string =>
+  failure === undefined
+    ? leadWatchPromptOf(lines)
+    : [failure, ...(lines.length > 0 ? ['', 'It printed these lines first:', ...lines] : [])].join(
+        '\n'
+      )
+
+const LEAD_WATCH = /\bgame\s+watch\b[^\n]*--lead\b/
+
+/** Whether a Bash or Monitor command starts the lead's watch. */
+export const isLeadWatchCommand = (command: unknown): boolean =>
+  typeof command === 'string' && LEAD_WATCH.test(command)
+
+/** Why the mod refuses a second lead watch while its own runs. */
+export const LEAD_WATCH_DENY =
+  "Orca's orca-game mod already runs `game watch --lead` for this lead: it submits each `alert` and `report` line to you as a prompt once you are idle at an empty prompt, and restarts the watch when it ends. Do not arm another one (two watches split your reports); act on those prompts. If one says the mod could not run it, arm it yourself then."

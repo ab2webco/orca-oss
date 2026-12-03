@@ -1,5 +1,5 @@
 ---
-sourceHash: 62b78bd84825203d
+sourceHash: e65fddb874efce04
 ---
 # Agent Teams
 
@@ -29,9 +29,10 @@ monta en un proyecto nuevo, paso a paso.
    proyecto solo lo que confirmas.
 
 Las reglas de base hacen que el líder vuelva a armar su única vigilancia, `orca game watch --lead`,
-en cada inicio, reanudación o compactación, planifique carriles en paralelo según los archivos que
-tocan, pida a los miembros un plan de división antes de un primer commit grande y dé un pull request
-por terminado solo cuando se mergea. Las `orchestratorGame.orchestrator.rules` de tu proyecto en
+en cada inicio, reanudación o compactación (en un líder de Claude Agent Teams la corre el mod
+orca-game y le entrega sus líneas entre turnos, así que el líder no arma ninguna), planifique
+carriles en paralelo según los archivos que tocan, pida a los miembros un plan de división antes de
+un primer commit grande y dé un pull request por terminado solo cuando se mergea. Las `orchestratorGame.orchestrator.rules` de tu proyecto en
 `orca.yaml` se imprimen después, sin cambios, y ganan donde difieren.
 
 Un proyecto tiene un solo líder. Cuando ya lo tiene, **+** muestra un grupo **Team** en lugar de una
