@@ -193,4 +193,40 @@ describe('the diorama lead at its boat', () => {
     expect(maxGround).toBeLessThan(0.14)
     expect(maxRise).toBeLessThan(0.2)
   })
+
+  // The boat turned from its moored heading to its course in one frame as the row began.
+  it.each([
+    ['to the remote island', [[5, 'x']] as [number, string | null][], 5],
+    [
+      'back from it',
+      [
+        [5, 'x'],
+        [30, null]
+      ] as [number, string | null][],
+      30
+    ]
+  ])('turns the boat a little at a time %s', (_, reads, from) => {
+    const world = new THREE.Group()
+    const moments = dioramaMoments()
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    for (const [at, asking] of reads) {
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+    }
+    const input = team(reads.at(-1)![1])
+    const lead = dioramaLeadActor(kit(), world, { layout, input, cues, lite: true, pace: 'normal' })
+    const boats = world.children.filter((o) => o !== lead.figure.g)
+    expect(boats.length).toBeGreaterThan(0)
+    lead.tick(from)
+    let last = boats.map((b) => b.rotation.y)
+    let maxTurn = 0
+    for (let t = from + 0.05; t < from + 40; t += 0.05) {
+      lead.tick(t)
+      boats.forEach((b, i) => {
+        const d = Math.abs(((b.rotation.y - last[i]! + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
+        maxTurn = Math.max(maxTurn, d)
+      })
+      last = boats.map((b) => b.rotation.y)
+    }
+    expect(maxTurn).toBeLessThan(Math.PI / 6)
+  })
 })

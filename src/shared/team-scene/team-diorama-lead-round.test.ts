@@ -213,6 +213,45 @@ describe('the boats on a trip', () => {
     expect(far(dioramaBoatAt(round, column, home, 1e5).at, home)).toBeLessThan(0.3)
   })
 
+  // ORCA-1550: a 0.15 stub from the mooring to the grid's first cell swung the boat 90-180 degrees.
+  it('turns the boat a little at a time along every row, on open water, to and from each island', () => {
+    const wide = teamDioramaLayoutOf([
+      machine('', { home: true, members: ['a', 'b'], cap: null }),
+      ...['m2', 'm3', 'm4'].map((key, i) => machine(key, { members: [`x${i}`] }))
+    ])
+    const [wideRoads, wideWater] = [dioramaRoadNet(wide), dioramaWaterGrid(wide)]
+    const angle = (h: [number, number]) => Math.atan2(h[0], h[1])
+    for (const [from, to] of ['x0', 'x1', 'x2'].flatMap((x) => [
+      [null, x],
+      [x, null]
+    ])) {
+      const trip = { from, to, start: 0 }
+      const round = dioramaLeadRoundOf({
+        layout: wide,
+        roads: wideRoads,
+        water: wideWater,
+        pace: 'normal',
+        trip
+      })
+      const row = round.steps.find((s) => s.kind === 'row' && s.dur > 0)!
+      if (row.kind !== 'row') {
+        throw new Error('no row')
+      }
+      for (let d = 0; d <= row.cum.at(-1)!; d += 0.1) {
+        expect(wideWater.free(polyAt(row.pts, row.cum, d).at), `${from} to ${to}`).toBe(true)
+      }
+      const home = wide.homeDocks[row.column]!.boat
+      let last: number | null = null
+      for (let t = row.start + 0.001; t < row.start + row.dur; t += 0.05) {
+        const a = angle(dioramaBoatAt(round, row.column, home, t).heading!)
+        const turn =
+          last === null ? 0 : Math.abs(((a - last + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
+        expect(turn, `${from} to ${to} at ${t.toFixed(2)}`).toBeLessThan(Math.PI / 9)
+        last = a
+      }
+    }
+  })
+
   // ORCA-1550: the walk ended on the dock and the row began on a grid cell 0.74 to 1.03 off it.
   it.each([
     [null, 'x'],

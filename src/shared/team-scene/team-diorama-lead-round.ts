@@ -122,13 +122,10 @@ export function dioramaLeadRoundOf(args: {
     push({ kind: 'walk', pts, cum, start: t, dur: cum.at(-1)! / (WALK * speed) + 0.5 / speed })
     return pts.at(-1)!
   }
-  // Why the moorings at both ends: the grid's path starts and ends at cell centres a bit off them,
-  // so the lead stepped off the dock onto a boat that was not there (ORCA-1550).
+  // Why the moorings in place of the path's ends: the grid starts and ends at cell centres a bit
+  // off them, so the lead stepped onto a boat that was not there; a stub to them turned it (ORCA-1550).
   const row = (column: number, from: DioramaPoint, to: DioramaPoint) => {
-    const grid = water.path(from, to)
-    const pts = [from, ...grid, to].filter(
-      (p, i, all) => i === 0 || p[0] !== all[i - 1]![0] || p[1] !== all[i - 1]![1]
-    )
+    const pts = [from, ...water.path(from, to).slice(1, -1), to]
     const cum = polyLengths(pts)
     push({
       kind: 'row',
