@@ -43,8 +43,9 @@ if (args[0] === 'api' && args.join(' ').includes('rate_limit')) {
   console.log(JSON.stringify({ resources: { core: bucket, graphql: bucket, search: bucket } }))
   process.exit(0)
 }
-// Every PR, CI and list read hangs, as against a GitHub that never answers.
-setInterval(() => {}, 1e9)
+// Every PR, CI and list read hangs past the 4 s budget and Orca's 30 s kill, as against a GitHub
+// that never answers. Why it ends at 40 s: an orphan held the Linux worker's teardown past 120 s.
+setTimeout(() => process.exit(1), 40000)
 `
 const fakeGhPath = path.join(fakeGhDir, process.platform === 'win32' ? 'gh.cmd' : 'gh')
 if (process.platform === 'win32') {
