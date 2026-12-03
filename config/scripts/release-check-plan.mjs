@@ -47,7 +47,7 @@ export function partMentions(texts) {
     return mentions.get(id)
   }
   for (const text of texts) {
-    for (const sentence of plainText(text).split(/\n|(?<=[.;!?])\s+/)) {
+    for (const sentence of plainText(text).split(/\n|(?<=[.;!?]["'”’)\]`]*)\s+/)) {
       let current = null
       const named = []
       for (const [, part, hash, pull, ticket, dropped] of sentence.matchAll(TOKEN)) {
@@ -73,8 +73,10 @@ export function partMentions(texts) {
 }
 
 /**
- * Each part's state: `merged` (a linked PR is in `mergedPrs`), `ticketed` (linked to another
- * ticket), `dropped`, or `open` (neither merged nor ticketed). The newest plan text wins.
+ * Each part's state: `merged`, `ticketed` (linked to another ticket), `dropped`, or `open`
+ * (neither merged nor ticketed). The newest plan text wins. `mergedPrs` maps each merged PR to
+ * its squash subject's tickets: a fork's history holds upstream PRs with the same numbers, so a
+ * PR counts as merged only when its subject names this ticket.
  */
 export function planStatus({ self, texts, mergedPrs }) {
   const plan = texts.map(planParts).find((parts) => parts.length > 0) ?? []
@@ -87,7 +89,7 @@ export function planStatus({ self, texts, mergedPrs }) {
     }
     const prs = [...linked.prs]
     const tickets = [...linked.tickets].filter((ticket) => ticket !== self)
-    const merged = prs.filter((pr) => mergedPrs.has(pr))
+    const merged = prs.filter((pr) => mergedPrs.get(pr)?.includes(self))
     const state =
       merged.length > 0
         ? 'merged'

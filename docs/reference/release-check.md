@@ -33,7 +33,8 @@ P2 (~150) the panel -> ORCA-130
 
 Mark each part in a later comment, one sentence per part, since a `#<pr>` or `ORCA-<id>` belongs to
 the nearest part named before it in its sentence: `P1 merged in #456.`, `P2 -> ORCA-130.`,
-`P3 dropped: <why>.` A part is merged once its PR's squash commit is in `--to`; a ticketed part is
-listed until its ticket is done or cancelled. A plan written in another shape, such as `PR1 #456`
-inline, is not read. Plane reads run 4 at a time and retry twice, since the runtime can drop one of
-many back-to-back CLI calls; a ticket still unread prints **Plane not read**.
+`P3 dropped: <why>.` A part is merged once its PR's squash commit is in `--to` and that subject
+names the ticket, since this fork's history also holds upstream PRs with the same numbers. A
+ticketed part is listed until its ticket is done or cancelled. A plan written in another shape, such
+as `PR1 #456` inline, is not read. Plane reads run 4 at a time and retry twice, since the runtime can
+drop one of many back-to-back CLI calls; a ticket still unread prints **Plane not read**.

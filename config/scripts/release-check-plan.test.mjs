@@ -51,6 +51,13 @@ describe('partMentions', () => {
     expect(mentions.has('P4')).toBe(false)
   })
 
+  it('ends a sentence after a closing quote or bracket too', () => {
+    const mentions = partMentions([
+      'Mark it as "P3 -> ORCA-<id>." Plans written as PR1 #456 are not read.'
+    ])
+    expect(mentions.has('P3')).toBe(false)
+  })
+
   it('marks every part a dropped or superseded sentence names', () => {
     const mentions = partMentions(['P3 and P4 dropped by the lead, 2026-12-01.', 'P5: superseded'])
     expect(mentions.get('P3').dropped).toBe(true)
@@ -60,7 +67,7 @@ describe('partMentions', () => {
 })
 
 describe('planStatus', () => {
-  const status = (texts, mergedPrs = new Set([1606])) =>
+  const status = (texts, mergedPrs = new Map([[1606, ['ORCA-7']]])) =>
     Object.fromEntries(
       planStatus({ self: 'ORCA-7', texts, mergedPrs }).map((part) => [part.id, part])
     )
@@ -77,6 +84,18 @@ describe('planStatus', () => {
     expect(parts.P4.state).toBe('dropped')
   })
 
+  it('counts a PR as merged only when its squash subject names the ticket', () => {
+    const upstream = new Map([
+      [1606, ['ORCA-7']],
+      [1614, []],
+      [456, ['ORCA-569']]
+    ])
+    const parts = status(['P1 merged in #1606. P2 is #1614. P3 is #456.', PLAN], upstream)
+    expect(parts.P1.state).toBe('merged')
+    expect(parts.P2).toMatchObject({ state: 'open', prs: [1614] })
+    expect(parts.P3.state).toBe('ticketed')
+  })
+
   it('reads the newest plan text first', () => {
     const revised = '## Revised plan\nP1 one\nP2 two\nP3 three'
     expect(Object.keys(status([revised, PLAN]))).toEqual(['P1', 'P2', 'P3'])
@@ -84,7 +103,7 @@ describe('planStatus', () => {
 
   it('has no parts when no text is a plan', () => {
     expect(
-      planStatus({ self: 'ORCA-7', texts: ['Merged P1 in #1606.'], mergedPrs: new Set() })
+      planStatus({ self: 'ORCA-7', texts: ['Merged P1 in #1606.'], mergedPrs: new Map() })
     ).toEqual([])
   })
 })

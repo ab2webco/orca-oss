@@ -78,7 +78,7 @@ describe('unfinishedPlans', () => {
     })
     const result = await unfinishedPlans({
       ids: ['ORCA-1', 'ORCA-2', 'ORCA-3', 'ORCA-4'],
-      mergedPrs: new Set([10, 20, 21]),
+      mergedPrs: new Map([10, 20, 21].map((pr) => [pr, ['ORCA-1', 'ORCA-2']])),
       runOrca,
       sleep: noSleep
     })
@@ -113,7 +113,7 @@ describe('unfinishedPlans', () => {
     })
     const result = await unfinishedPlans({
       ids: ['ORCA-1'],
-      mergedPrs: new Set(),
+      mergedPrs: new Map(),
       runOrca,
       sleep: noSleep
     })

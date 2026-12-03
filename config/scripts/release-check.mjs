@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs as parseNodeArgs } from 'node:util'
 import { orcaCliCommand } from './merged-worktree-close.mjs'
 import { unfinishedPlans } from './release-check-plane.mjs'
-import { mergedPrNumbers, readRange } from './release-check-range.mjs'
+import { mergedPrTickets, readRange } from './release-check-range.mjs'
 import { buildReport, renderMarkdown, renderWhatToTest } from './release-check-report.mjs'
 
 const SECTIONS = ['all', 'what-to-test']
@@ -109,7 +109,7 @@ async function readPlans(range, ticketIds, warn) {
     warn('No Orca CLI here (set ORCA_CLI_COMMAND), so split plans were not read from Plane.')
     return null
   }
-  const mergedPrs = mergedPrNumbers(process.cwd(), range.to)
+  const mergedPrs = mergedPrTickets(process.cwd(), range.to)
   return unfinishedPlans({ ids: ticketIds, mergedPrs, runOrca: orcaRunner(command) })
 }
 
