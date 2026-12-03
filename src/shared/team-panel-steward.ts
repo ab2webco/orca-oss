@@ -79,8 +79,12 @@ const isSamePick = (a: GameStewardPick, b: GameStewardPick): boolean =>
   a.model === b.model && a.effort === b.effort
 
 // Why from the pick, not the plugin: its gate words an unchanged pick as effort-only and any hold as
-// moving the effort, and records from every plugin version carry from and to (ORCA-1363).
+// moving the effort, and records from every plugin version carry from and to (ORCA-1363). A plugin
+// before ORCA-1355 noted a switch that landed with a compaction as cold.
 const cacheWhyOf = (decision: GameStewardDecision, why: string): string => {
+  if (decision.moment === 'compacted' && why === 'cold') {
+    return 'compacted'
+  }
   if (!isSamePick(decision.from, decision.to)) {
     return why
   }

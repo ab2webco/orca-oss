@@ -17015,7 +17015,7 @@
       "lowered": "Baja a {{to}}: {{reason}}",
       "cache": {
         "line": "{{time}} la caché estaba {{state}} · {{ttl}} · {{tokens}} tokens: {{why}}",
-        "unknown": "{{time}} la caché aún no se había leído, cuenta como caliente: {{why}}",
+        "unknown": "{{time}} la caché aún no se había leído, contaba como caliente: {{why}}",
         "warm": "caliente",
         "cold": "fría",
         "ttl1h": "1 h",
@@ -17026,6 +17026,7 @@
           "warmHold": "mantuvo el modelo y solo movió el esfuerzo",
           "warmHoldKept": "mantuvo el modelo y el esfuerzo",
           "cold": "la caché estaba fría, así que cambió el modelo",
+          "compacted": "una compactación reescribió la caché, así que el modelo cambió con ella",
           "quota": "una ventana de uso pasó el 85 %",
           "paysBack": "el cambio paga la reescritura de su caché",
           "upward": "el trabajo pedía un modelo mayor"

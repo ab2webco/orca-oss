@@ -29,7 +29,7 @@ export type StewardCacheNote = {
   known: boolean
   ttl: CacheTtl
   contextTokens: number
-  why: CacheGateWhy
+  why: CacheGateWhy | 'compacted'
   extraUsd: number | null
   breakEven: number | null
 }

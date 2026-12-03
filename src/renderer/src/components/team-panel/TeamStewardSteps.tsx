@@ -4,16 +4,16 @@ import {
   teamStewardCacheText,
   teamStewardMomentText,
   teamStewardPlanText,
+  teamStewardStampOf,
   teamStewardTimingText
 } from './team-steward-text'
-
-const timeOf = (at: number): string =>
-  new Date(at).toLocaleTimeString(getIntlLocale(), { hour: '2-digit', minute: '2-digit' })
 
 /** The steward's plan line and its latest moves, oldest first, in the open member card (ORCA-1242). */
 export function TeamStewardSteps({ row }: { row: TeamSteward }): React.JSX.Element {
   const plan = teamStewardPlanText(row)
   const notApplied = translate('teamPanel.steward.notApplied', 'not applied')
+  const [now, locale] = [Date.now(), getIntlLocale()]
+  const timeOf = (at: number): string => teamStewardStampOf(at, now, locale)
   return (
     <div data-team-steward="" className="flex min-w-0 flex-col gap-0.5">
       {plan ? <span data-team-steward-plan={row.plan}>{plan}</span> : null}

@@ -99,6 +99,17 @@ export function teamStewardPlanText(row: TeamSteward): string | null {
   }
 }
 
+/** Hour and minute, with the day too when it is not today, so yesterday's note never reads as now. */
+export function teamStewardStampOf(at: number, now: number, locale: string): string {
+  const date = new Date(at)
+  const clock = { hour: '2-digit', minute: '2-digit' } as const
+  const isToday = date.toDateString() === new Date(now).toDateString()
+  return new Intl.DateTimeFormat(
+    locale,
+    isToday ? clock : { day: 'numeric', month: 'short', ...clock }
+  ).format(date)
+}
+
 export const teamStewardTimingText = (): string =>
   translate(
     'teamPanel.steward.timing',
@@ -119,6 +130,11 @@ function cacheWhyText(why: string): string {
       return translate(
         'teamPanel.steward.cache.why.cold',
         'the cache was cold, so the model switched'
+      )
+    case 'compacted':
+      return translate(
+        'teamPanel.steward.cache.why.compacted',
+        'a compaction rewrote the cache, so the model switched with it'
       )
     case 'quota':
       return translate('teamPanel.steward.cache.why.quota', 'a usage window is past 85 %')

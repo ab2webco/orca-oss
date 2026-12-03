@@ -17919,6 +17919,7 @@
           "warmHold": "kept the model, moved only effort",
           "warmHoldKept": "kept the model and the effort",
           "cold": "the cache was cold, so the model switched",
+          "compacted": "a compaction rewrote the cache, so the model switched with it",
           "quota": "a usage window is past 85 %",
           "paysBack": "the switch pays for its cache rewrite",
           "upward": "the work needed a bigger model"

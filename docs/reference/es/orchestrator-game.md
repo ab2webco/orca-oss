@@ -441,13 +441,15 @@ Por eso:
   para implement y review, Sonnet 5.5 para audit y captures) y varía el esfuerzo por fase: map y
   captures `medium`, design, implement y test-fix `high`, pr-ci `low`. Sin plan, el steward conserva
   el modelo de la sesión y mueve el esfuerzo igual. `orca game plan` avisa cuando un plan mezcla
-  modelos; escribe otro modelo solo para una fase lo bastante larga como para pagar la reescritura.
-- Mientras la caché está caliente (el último pedido está dentro de su TTL: 1 h con suscripción, 5 min
-  con API key; por encima del plan ve 5 min solo por la escritura de caché del propio pedido), el steward retiene un cambio de modelo hacia abajo y aplica solo
-  su esfuerzo, salvo que una ventana de uso pase el 85 % o que los pedidos que le quedan a la fase
-  paguen el cambio (N*, a partir de la página de precios, el tamaño del contexto y el TTL). El cambio
-  retenido entra cuando la caché se enfría o una compactación reescribe el historial. Una subida por
-  riesgo o por un piso siempre pasa.
+  modelos (`mixedModelNote` con `--json`); escribe otro modelo solo para una fase lo bastante larga
+  como para pagar la reescritura.
+- Mientras la caché está caliente (el último pedido está dentro de su TTL: 1 h con suscripción,
+  5 min con API key; por encima del plan ve 5 min solo por la escritura de caché del propio pedido),
+  el steward retiene un cambio de modelo hacia abajo y aplica solo su esfuerzo, salvo que una
+  ventana de uso pase el 85 % o que los pedidos que le quedan a la fase paguen el cambio (N*, a
+  partir de la página de precios, el tamaño del contexto y el TTL). El cambio retenido entra cuando
+  la caché se enfría o una compactación reescribe el historial. Una subida por riesgo o por un piso
+  siempre pasa.
 - Se hace a un lado mientras Claude Code cambia de modelo por su cuenta: bajo `opusplan` (el setting
   `model`, o `--model opusplan` u `opusplan[1m]` en la línea de comandos, leído una vez por sesión del
   propio proceso del miembro con `ps`, así que no en Windows), durante un paso cuando un paso de Opus
@@ -462,10 +464,12 @@ Por eso:
   la tarjeta del miembro (ORCA-1351). Un `/clear` mueve la marca al nuevo id de sesión, y cada pane
   que Orca lanza empieza con ella vacía.
 - Cada decisión registra la caché: caliente o fría, TTL, tokens de contexto, por qué el modelo se
-  quedó o cambió, el costo extra del cambio y N*. Las filas del steward en la tarjeta del miembro
-  muestran la última, con su hora, como "21:20 la caché estaba caliente · 1 h · 120k tokens: mantuvo
-  el modelo y solo movió el esfuerzo", y la ocultan mientras el steward se hace a un lado.
-  `orca game steward-log` la imprime por decisión, con los turnos que de verdad tomó cada fase que dejó.
+  quedó o cambió (`compacted`, no `cold`, para un cambio que entra con una compactación), el costo
+  extra del cambio y N*. Las filas del steward en la tarjeta del miembro muestran la última, con su
+  hora, y su fecha cuando no es de hoy, como "21:20 la caché estaba caliente · 1 h · 120k tokens:
+  mantuvo el modelo y solo movió el esfuerzo", y la ocultan mientras el steward se hace a un lado.
+  `orca game steward-log` la imprime por decisión, con los turnos que de verdad tomó cada fase que
+  dejó.
 
 `rewardWeights` se fusiona clave por clave como `orchestrator`: el proyecto puede bajar una recompensa
 en `orca.yaml` mientras un dev desactiva otra en el JSON de Settings del proyecto. Igual que las listas

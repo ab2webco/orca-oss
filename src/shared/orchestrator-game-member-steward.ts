@@ -38,7 +38,7 @@ export type GameStewardCache = {
   known: boolean
   ttl: '5m' | '1h'
   contextTokens: number
-  /** effort-only, warm-hold, cold, quota, pays-back or upward. */
+  /** effort-only, warm-hold, cold, compacted, quota, pays-back or upward. */
   why: string
   extraUsd: number | null
   breakEven: number | null
