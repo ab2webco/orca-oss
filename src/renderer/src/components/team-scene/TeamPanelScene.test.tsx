@@ -21,8 +21,13 @@ import { teamSceneQuestArtOf } from './team-scene-quest-art'
 import { recordingContext } from './team-scene-recording-context'
 import { useTeamSceneArtHostStore } from './team-scene-art-host'
 import { useAppStore } from '@/store'
+import { hourOf } from '../../../../../resources/claude-plugins/orca-game/hooks/hd-daylight'
 
 vi.mock('./team-scene-art-load', () => ({ loadTeamSceneArt: vi.fn() }))
+vi.mock('../../../../../resources/claude-plugins/orca-game/hooks/hd-daylight', async (load) => {
+  const real = await load<{ hourOf: typeof hourOf }>()
+  return { ...real, hourOf: vi.fn(real.hourOf) }
+})
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -338,6 +343,14 @@ describe('TeamPanelScene', () => {
     )
     expect(canvasHeight()).toBe('126px')
     expect(host.querySelector('[data-scene-bubble="lead"]')?.textContent).toContain('Merge #923?')
+  })
+
+  // ORCA-660: metrics are lead-only and were not ready, so Pixel's sky read the machine's clock.
+  it("lights Pixel on the project's zone while the metrics still load", () => {
+    vi.mocked(hourOf).mockClear()
+    const zoned = model({ id: 'quest', extensions: [], timezone: 'Asia/Tokyo' })
+    act(() => root.render(<TeamPanelScene model={zoned} style="pixel" />))
+    expect(vi.mocked(hourOf).mock.calls.map(([, zone]) => zone)).toEqual(['Asia/Tokyo'])
   })
 
   it('draws the building in Office only when the team spans more than one machine, never in Figures', async () => {

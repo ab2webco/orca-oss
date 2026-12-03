@@ -401,6 +401,20 @@ describe('teamPanelModelOf', () => {
     expect(teamPanelModelOf(args())?.scene).toEqual({ id: null, extensions: [] })
   })
 
+  // ORCA-660: metrics are lead-only, so the scene's zone comes from the config every host publishes.
+  it("carries the project's zone for the scene's day and night", () => {
+    teamCardsOf.mockReturnValue(CARDS)
+    const model = teamPanelModelOf(
+      args({
+        state: state({
+          config: { scene: 'quest', timezone: 'Asia/Tokyo' }
+        } as unknown as Partial<OrchestratorGameState>)
+      })
+    )
+
+    expect(model?.scene).toEqual({ id: 'quest', extensions: [], timezone: 'Asia/Tokyo' })
+  })
+
   it("carries the host's saved plays and the perfect merge that offers one", () => {
     teamCardsOf.mockReturnValue(CARDS)
     const withOffer = state({
