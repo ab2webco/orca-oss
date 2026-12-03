@@ -180,17 +180,18 @@ describe('prepareOrchestratorGameLaunch', () => {
     expect(launch).toEqual({ args: [], env: {} })
   })
 
-  // Why skipped on Windows: the dangling link needs symlink rights, and the reported surface is a POSIX PATH.
-  describe.skipIf(process.platform === 'win32')('in a dev build', () => {
+  describe('in a dev build', () => {
     function devUserDataWithInstalledOrcaOnPath(): string {
       const pathDir = mkdtempSync(join(tmpdir(), 'orca-path-'))
       dirs.push(pathDir)
-      for (const name of ['orca', 'orca-ide']) {
+      for (const name of ['orca', 'orca-ide', 'orca.cmd', 'orca-dev.cmd']) {
         writeFileSync(join(pathDir, name), '#!/bin/sh\n')
         chmodSync(join(pathDir, name), 0o755)
       }
-      // The reported /usr/local/bin/orca-dev: a link into a deleted worktree.
-      symlinkSync(join(pathDir, 'gone', 'orca-dev.mjs'), join(pathDir, 'orca-dev'))
+      // The reported /usr/local/bin/orca-dev: a link into a deleted worktree (Windows needs rights for a link).
+      if (process.platform !== 'win32') {
+        symlinkSync(join(pathDir, 'gone', 'orca-dev.mjs'), join(pathDir, 'orca-dev'))
+      }
       vi.stubEnv('PATH', pathDir)
       vi.stubEnv('ORCA_AGENT_TEAMS_SHIM_BIN', '')
       const userData = mkdtempSync(join(tmpdir(), 'orca-dev-user-data-'))
@@ -212,7 +213,12 @@ describe('prepareOrchestratorGameLaunch', () => {
 
     it("hands the pane the dev build's own CLI, not the installed one on PATH", async () => {
       const userData = devUserDataWithInstalledOrcaOnPath()
-      const own = join(userData, 'cli', 'bin', 'orca-dev')
+      const own = join(
+        userData,
+        'cli',
+        'bin',
+        process.platform === 'win32' ? 'orca-dev.cmd' : 'orca-dev'
+      )
       mkdirSync(join(userData, 'cli', 'bin'), { recursive: true })
       writeFileSync(own, '#!/bin/sh\n')
       chmodSync(own, 0o755)

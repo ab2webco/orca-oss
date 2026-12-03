@@ -182,54 +182,54 @@ describe('claude agent teams shim env', () => {
   async function installedAndDanglingOrcaOnPath(): Promise<string> {
     const pathDir = await mkdtemp(join(tmpdir(), 'orca-agent-teams-path-'))
     roots.push(pathDir)
-    for (const name of ['orca', 'orca-ide']) {
+    for (const name of ['orca', 'orca-ide', 'orca.cmd', 'orca-dev.cmd']) {
       await writeFile(join(pathDir, name), '#!/usr/bin/env sh\n', 'utf8')
       await chmod(join(pathDir, name), 0o755)
     }
-    // The reported /usr/local/bin/orca-dev: a link into a deleted worktree.
-    await symlink(join(pathDir, 'deleted-worktree', 'orca-dev.mjs'), join(pathDir, 'orca-dev'))
+    // The reported /usr/local/bin/orca-dev: a link into a deleted worktree (Windows needs rights for a link).
+    if (process.platform !== 'win32') {
+      await symlink(join(pathDir, 'deleted-worktree', 'orca-dev.mjs'), join(pathDir, 'orca-dev'))
+    }
     return pathDir
   }
 
-  // Why skipped on Windows: the dangling link needs symlink rights, and a Windows team pane never runs the shim.
-  it.skipIf(process.platform === 'win32')(
-    "resolves a dev build's own launcher ahead of the installed CLI on PATH",
-    async () => {
-      const pathDir = await installedAndDanglingOrcaOnPath()
-      const userDataPath = await mkdtemp(join(tmpdir(), 'orca-dev-user-data-'))
-      roots.push(userDataPath)
-      const own = join(userDataPath, 'cli', 'bin', 'orca-dev')
-      await mkdir(dirname(own), { recursive: true })
-      await writeFile(own, '#!/usr/bin/env sh\n', 'utf8')
-      await chmod(own, 0o755)
+  it("resolves a dev build's own launcher ahead of the installed CLI on PATH", async () => {
+    const pathDir = await installedAndDanglingOrcaOnPath()
+    const userDataPath = await mkdtemp(join(tmpdir(), 'orca-dev-user-data-'))
+    roots.push(userDataPath)
+    const own = join(
+      userDataPath,
+      'cli',
+      'bin',
+      process.platform === 'win32' ? 'orca-dev.cmd' : 'orca-dev'
+    )
+    await mkdir(dirname(own), { recursive: true })
+    await writeFile(own, '#!/usr/bin/env sh\n', 'utf8')
+    await chmod(own, 0o755)
 
-      expect(
-        resolveClaudeAgentTeamsShimBin(
-          { PATH: pathDir },
-          { isPackaged: false, userDataPath, resourcesPath: null }
-        )
-      ).toBe(own)
-    }
-  )
+    expect(
+      resolveClaudeAgentTeamsShimBin(
+        { PATH: pathDir },
+        { isPackaged: false, userDataPath, resourcesPath: null }
+      )
+    ).toBe(own)
+  })
 
-  it.skipIf(process.platform === 'win32')(
-    'never hands a dev build the installed CLI when its own launcher is missing',
-    async () => {
-      const pathDir = await installedAndDanglingOrcaOnPath()
-      const userDataPath = await mkdtemp(join(tmpdir(), 'orca-dev-user-data-'))
-      roots.push(userDataPath)
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  it('never hands a dev build the installed CLI when its own launcher is missing', async () => {
+    const pathDir = await installedAndDanglingOrcaOnPath()
+    const userDataPath = await mkdtemp(join(tmpdir(), 'orca-dev-user-data-'))
+    roots.push(userDataPath)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-      expect(
-        resolveClaudeAgentTeamsShimBin(
-          { PATH: pathDir },
-          { isPackaged: false, userDataPath, resourcesPath: null }
-        )
-      ).toBeNull()
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining(join(userDataPath, 'cli', 'bin')))
-      warn.mockRestore()
-    }
-  )
+    expect(
+      resolveClaudeAgentTeamsShimBin(
+        { PATH: pathDir },
+        { isPackaged: false, userDataPath, resourcesPath: null }
+      )
+    ).toBeNull()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(join(userDataPath, 'cli', 'bin')))
+    warn.mockRestore()
+  })
 
   it('refuses to resolve a CLI through relative PATH entries or a bare override', async () => {
     const root = await mkdtemp(join(tmpdir(), 'orca-agent-teams-cli-'))
