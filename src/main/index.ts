@@ -376,6 +376,7 @@ import { resolveBundledPluginRoot } from './plugins/plugin-bundled-bootstrap'
 import { resolvePluginHostEntryPath } from './plugins/plugin-host-entry-path'
 import { createPluginWorkerFactory, resolvePluginWorkerHome } from './plugins/plugin-worker-home'
 import { resolveOrcaCliAbsolutePath } from './cli/orca-cli-absolute-path'
+import { runningOrcaApp } from './runtime/running-orca-app'
 import { resolveDevSharedVaultWorkerBlockReason } from './plugins/plugin-dev-shared-vault-gate'
 import { getMainE2EConfig } from './e2e-config'
 import { startDeadClaudeHookReporter } from './claude/dead-hook-report'
@@ -2855,6 +2856,7 @@ void app.whenReady().then(async () => {
       )
   }
   const runtimeService = new OrcaRuntimeService(store, stats, {
+    runningApp: runningOrcaApp(),
     agentSessionClaimSigner: loadAgentSessionClaimSigner(
       getProfileUserDataPath(),
       getProfileUserDataPath()
