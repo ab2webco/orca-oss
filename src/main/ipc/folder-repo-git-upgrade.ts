@@ -121,17 +121,24 @@ async function resolveUpgrade(
 
 type UpgradeResult = 'upgraded' | 'blocked' | 'rejected'
 
+/** The repo as the store has it now, or null when it must not be upgraded. */
+function readUpgradableRepo(watch: UpgradeWatch, repoId: string): Repo | null {
+  const repo = watch.store.getRepo(repoId)
+  if (!repo || !isUpgradeCandidate(repo) || hasExtraFolderWorkspaces(watch.store, repo)) {
+    return null
+  }
+  return repo
+}
+
 async function upgradeFolderRepo(watch: UpgradeWatch, repoId: string): Promise<UpgradeResult> {
   // Re-read after the marker stat: the repo can be removed or already upgraded mid-tick.
-  const current = watch.store.getRepo(repoId)
-  if (!current || !isUpgradeCandidate(current)) {
-    return 'blocked'
-  }
-  if (hasExtraFolderWorkspaces(watch.store, current)) {
+  const current = readUpgradableRepo(watch, repoId)
+  if (!current) {
     return 'blocked'
   }
   const updates = await resolveUpgrade(current.path)
-  if (watch.disposed) {
+  // Why: the probe can take seconds; a workspace added or a repo changed meanwhile wins.
+  if (watch.disposed || readUpgradableRepo(watch, repoId)?.path !== current.path) {
     return 'blocked'
   }
   if (!updates) {

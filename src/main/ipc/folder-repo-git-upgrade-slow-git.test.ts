@@ -32,7 +32,10 @@ function makeWindow(): unknown {
   }
 }
 
-function makeStore(repos: Repo[]): {
+function makeStore(
+  repos: Repo[],
+  worktreeMeta: Record<string, unknown> = {}
+): {
   getRepos: () => Repo[]
   getRepo: (id: string) => Repo | undefined
   updateRepo: ReturnType<typeof vi.fn>
@@ -40,7 +43,7 @@ function makeStore(repos: Repo[]): {
   getSettings: () => Record<string, never>
 } {
   return {
-    getAllWorktreeMeta: () => ({}),
+    getAllWorktreeMeta: () => worktreeMeta,
     getRepos: () => repos,
     getRepo: (id) => repos.find((repo) => repo.id === id),
     updateRepo: vi.fn((id: string, updates: Partial<Repo>) => {
@@ -219,6 +222,32 @@ describe.skipIf(process.platform === 'win32')(
       await new Promise((resolve) => setTimeout(resolve, GIT_DELAY_S * 1000 * 4))
 
       expect(store.updateRepo).not.toHaveBeenCalled()
+    }, 30_000)
+
+    it('leaves the repo a folder when a folder workspace is added while git is answering', async () => {
+      const repoPath = join(root, 'my-project')
+      await mkdir(repoPath)
+      execFileSync('git', ['init', '-q', '-b', 'main'], {
+        cwd: repoPath,
+        stdio: 'ignore'
+      })
+      const worktreeMeta: Record<string, unknown> = {}
+      const repos = [makeFolderRepo('folder-repo', repoPath)]
+      const store = makeStore(repos, worktreeMeta)
+
+      startFolderRepoGitUpgradeWatch(store as never, makeWindow() as never, {
+        pollIntervalMs: POLL_MS,
+        idlePollIntervalMs: POLL_MS * 10
+      })
+      await waitFor(() => readGitCalls().some((call) => call.startsWith('rev-parse')), 10_000)
+      worktreeMeta[`folder-repo::${repoPath}::workspace:11111111-1111-1111-1111-111111111111`] = {
+        displayName: 'draft'
+      }
+      // Why: the upgrade probe takes three sleeping spawns; let all of them finish.
+      await new Promise((resolve) => setTimeout(resolve, GIT_DELAY_S * 1000 * 4))
+
+      expect(store.updateRepo).not.toHaveBeenCalled()
+      expect(repos[0].kind).toBe('folder')
     }, 30_000)
   }
 )
