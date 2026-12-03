@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setRendererUiLanguage } from '@/i18n/i18n'
 import { agentMapProjectCountText, selectVisibleAgentMapLabels } from './agent-map-label-declutter'
-import type { AgentMapLayout, AgentMapProjectRing, AgentMapWorktreeRing } from './agent-map-layout'
+import type { DashboardCard } from '../../../../shared/dashboard-snapshot'
+import {
+  deriveAgentMapLayout,
+  type AgentMapLayout,
+  type AgentMapProjectRing,
+  type AgentMapWorktreeRing
+} from './agent-map-layout'
 import {
   agentMapQuietCount,
   emptyAgentMapStatusCounts,
@@ -155,6 +161,60 @@ describe('selectVisibleAgentMapLabels', () => {
     )
 
     expect([...projectCountIds]).not.toContain('project-1')
+  })
+
+  it('keeps a stacked parent summary line and its child name above the child ring', () => {
+    const cards = ['parent', 'child'].map(
+      (id, index): DashboardCard => ({
+        paneKey: id,
+        ptyId: id,
+        agentType: 'codex',
+        bucket: 'working',
+        dotState: 'working',
+        task: id,
+        repoId: `repo-${id}`,
+        worktreeId: `worktree-${id}`,
+        tabId: 'tab',
+        leafId: id,
+        repoName: `${id}-checkout-with-a-long-name`,
+        worktreeName: id,
+        startedAt: 0,
+        finishedAt: null,
+        stateChangedAt: 0,
+        unseen: false,
+        parentPaneKey: index === 1 ? 'parent' : undefined
+      })
+    )
+    const layout = deriveAgentMapLayout(cards, 60_000)
+
+    const { projectNames, projectCountIds } = selectVisibleAgentMapLabels(layout, 1, 1)
+
+    expect(Object.fromEntries(projectNames)).toEqual({
+      'repo-parent': 'above',
+      'repo-child': 'above'
+    })
+    expect(projectCountIds).toContain('repo-parent')
+  })
+
+  it('moves a name under its ring when a cluster sits above it, and hides it when boxed in', () => {
+    const [project] = layoutOf([]).projects
+    const target = { ...project, id: 'target', y: 0 }
+    const above = { ...project, id: 'above', y: -(2 * project.radius + 12) }
+    const below = { ...project, id: 'below', y: 2 * project.radius + 12 }
+
+    const fallback = selectVisibleAgentMapLabels(
+      { ...layoutOf([]), projects: [target, above] },
+      1,
+      1
+    ).projectNames
+    const boxedIn = selectVisibleAgentMapLabels(
+      { ...layoutOf([]), projects: [target, above, below] },
+      1,
+      1
+    ).projectNames
+
+    expect(fallback.get('target')).toBe('below')
+    expect(boxedIn.has('target')).toBe(false)
   })
 
   it('admits more labels as zooming in shrinks their world footprint', () => {

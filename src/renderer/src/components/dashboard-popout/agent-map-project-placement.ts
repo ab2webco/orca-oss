@@ -1,6 +1,9 @@
 import { layoutAgentMapWorktreeLineage } from './agent-map-worktree-lineage-layout'
 
 const PROJECT_GAP = 32
+/** Packed and stacked rings sit this much further apart on every side, so a child's name
+ *  and its parent's summary line both fit between them at the fitted zoom. */
+const PROJECT_LABEL_ROOM = 10
 
 type ProjectCircle = {
   id: string
@@ -26,7 +29,9 @@ export function placeAgentMapProjects<T extends ProjectCircle>(
   worldMargin: number
 ): { projects: T[]; width: number; height: number } {
   const positioned = projects.some((project) => project.clusterParentId)
-    ? layoutAgentMapWorktreeLineage(projects)
+    ? layoutAgentMapWorktreeLineage(
+        projects.map((project) => ({ ...project, radius: project.radius + PROJECT_LABEL_ROOM }))
+      ).map((project) => ({ ...project, radius: project.radius - PROJECT_LABEL_ROOM }))
     : placeUnlinkedProjects(projects)
   const left = Math.min(...positioned.map((project) => project.x - project.radius))
   const right = Math.max(...positioned.map((project) => project.x + project.radius))

@@ -4,14 +4,12 @@ import type { AgentMapLayout, AgentMapProjectRing, AgentMapWorktreeRing } from '
 /** Metrics for the label styles in agent-map.css. Estimating text extents from
  *  the character count avoids a per-frame DOM measure of every label. */
 const WORKTREE_LABEL_FONT_PX = 12
-const PROJECT_LABEL_FONT_PX = 13
 const COUNT_FONT_PX = 11
 const GLYPH_WIDTH_RATIO = 0.56
-/** Uppercase project text runs wider per glyph than a mixed-case worktree name. */
+/** Uppercase summary text runs wider per glyph than a mixed-case worktree name. */
 const UPPERCASE_GLYPH_WIDTH_RATIO = 0.66
 const ASCENT_RATIO = 0.8
 const DESCENT_RATIO = 0.2
-const PROJECT_LABEL_ICON_PX = 16
 /** Local-unit breathing room so two labels never appear to touch. */
 const LABEL_GAP_X_PX = 3
 const LABEL_GAP_Y_PX = 1
@@ -22,11 +20,14 @@ const RING_CLEARANCE_PX = 4
 const WORKTREE_LABEL_BASELINE = 18
 /** Under the ring's bottom edge: inside, under the name, the chord is narrower than the line. */
 export const AGENT_MAP_PROJECT_COUNT_BASELINE = 14
-const PROJECT_NAME_TOP = 3
-const PROJECT_NAME_BOTTOM = 21
+/** Label units between a ring and its name's frame; a hovered ring grows ~2 world units into it. */
+const PROJECT_NAME_RING_GAP = 4
+const PROJECT_NAME_RING_CLEARANCE = 2
+const PROJECT_NAME_HEIGHT = 18
 /** Past this many candidates the pass stops admitting labels; a map that dense
  *  is unreadable long before the cap, and this bounds the work. */
 const MAX_LABEL_CANDIDATES = 600
+const PROJECT_NAME_PLACEMENTS = ['above', 'below'] as const
 const DECLUTTER_GRID_PX = 96
 
 /** A label box in world units, matching what the scene actually renders. */
@@ -39,7 +40,22 @@ type LabelBox = {
 
 type LabelGrid = Map<number, Map<number, LabelBox[]>>
 
+/** Outside the ring, never across its arc: above it, or under it when a neighbour takes that room. */
+export type AgentMapProjectNamePlacement = (typeof PROJECT_NAME_PLACEMENTS)[number]
+
+/** The name's frame in its group's label units, anchored on the ring's top or bottom edge. */
+export type AgentMapProjectNameFrame = {
+  anchorY: number
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export type AgentMapVisibleLabels = {
+  /** Where each project name draws. A project missing here has no room outside its ring
+   *  at this zoom without crossing another cluster, so its name waits for a closer zoom. */
+  projectNames: Map<string, AgentMapProjectNamePlacement>
   /** Worktree ring ids whose name can render without colliding. */
   worktreeIds: Set<string>
   /** Project ids whose agent/workspace count line still has room. The count is
@@ -168,6 +184,38 @@ export function agentMapProjectCountText(project: AgentMapProjectRing): string {
   }).toUpperCase()
 }
 
+/** Never wider than the ring, so names in a row of rings stay apart at any zoom. */
+export function agentMapProjectNameFrame(
+  project: AgentMapProjectRing,
+  mapScale: number,
+  placement: AgentMapProjectNamePlacement
+): AgentMapProjectNameFrame {
+  const halfWidth = project.radius * Math.min(mapScale, 1)
+  const above = placement === 'above'
+  return {
+    anchorY: above ? project.y - project.radius : project.y + project.radius,
+    x: -halfWidth,
+    y: above ? -(PROJECT_NAME_RING_GAP + PROJECT_NAME_HEIGHT) : PROJECT_NAME_RING_GAP,
+    width: halfWidth * 2,
+    height: PROJECT_NAME_HEIGHT
+  }
+}
+
+function projectNameBox(
+  project: AgentMapProjectRing,
+  labelScale: number,
+  mapScale: number,
+  placement: AgentMapProjectNamePlacement
+): LabelBox {
+  const frame = agentMapProjectNameFrame(project, mapScale, placement)
+  return {
+    left: project.x + frame.x * labelScale,
+    right: project.x + (frame.x + frame.width) * labelScale,
+    top: frame.anchorY + frame.y * labelScale,
+    bottom: frame.anchorY + (frame.y + frame.height) * labelScale
+  }
+}
+
 /** True when the box comes within clearance of any project's ring disc. */
 function touchesAnyRing(layout: AgentMapLayout, box: LabelBox, clearance: number): boolean {
   return layout.projects.some((project) => {
@@ -217,19 +265,19 @@ export function selectVisibleAgentMapLabels(
   addAgentExclusionBoxes(agentGrid, layout, mapScale)
   const grid: LabelGrid = new Map()
   addAgentExclusionBoxes(grid, layout, mapScale)
-  for (const project of layout.projects) {
-    const name = project.name.toUpperCase()
-    addBox(
-      grid,
-      centeredBox(
-        project.x,
-        project.y - project.radius,
-        labelScale,
-        PROJECT_LABEL_ICON_PX + textWidth(name, PROJECT_LABEL_FONT_PX, UPPERCASE_GLYPH_WIDTH_RATIO),
-        PROJECT_NAME_TOP,
-        PROJECT_NAME_BOTTOM
-      )
-    )
+  const projectNames = new Map<string, AgentMapProjectNamePlacement>()
+  // Every name tries above first, so one name's fallback never takes another's first choice.
+  for (const placement of PROJECT_NAME_PLACEMENTS) {
+    for (const project of layout.projects) {
+      if (projectNames.has(project.id)) {
+        continue
+      }
+      const box = projectNameBox(project, labelScale, mapScale, placement)
+      if (!touchesAnyRing(layout, box, PROJECT_NAME_RING_CLEARANCE) && !collides(grid, box)) {
+        addBox(grid, box)
+        projectNames.set(project.id, placement)
+      }
+    }
   }
 
   const candidates: AgentMapWorktreeRing[] = []
@@ -287,5 +335,5 @@ export function selectVisibleAgentMapLabels(
     projectCountIds.add(project.id)
   }
 
-  return { worktreeIds, projectCountIds }
+  return { projectNames, worktreeIds, projectCountIds }
 }
