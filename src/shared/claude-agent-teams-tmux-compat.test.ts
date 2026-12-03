@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addClaudeTeammateModeAuto,
+  addClaudeTeammateModeInProcess,
   isDirectClaudeCommand,
   parseTmuxArgs,
   renderTmuxFormat,
@@ -58,6 +59,21 @@ describe('claude agent teams tmux compat primitives', () => {
     )
     expect(addClaudeTeammateModeAuto('claude --teammate-mode in-process')).toBe(
       'claude --teammate-mode in-process'
+    )
+  })
+
+  it('keeps a --teammate-mode the startup plan already quoted for its shell (ORCA-1249)', () => {
+    expect(addClaudeTeammateModeAuto("claude '--teammate-mode' 'auto' '--resume' 'x'")).toBe(
+      "claude '--teammate-mode' 'auto' '--resume' 'x'"
+    )
+    expect(addClaudeTeammateModeAuto("claude '--teammate-mode=in-process'")).toBe(
+      "claude '--teammate-mode=in-process'"
+    )
+    expect(addClaudeTeammateModeInProcess('claude "--teammate-mode" "auto"')).toBe(
+      'claude "--teammate-mode" "auto"'
+    )
+    expect(addClaudeTeammateModeAuto("claude '--teammate-modes'")).toBe(
+      "claude --teammate-mode auto '--teammate-modes'"
     )
   })
 })
