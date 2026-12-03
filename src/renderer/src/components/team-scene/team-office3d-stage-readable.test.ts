@@ -214,9 +214,9 @@ describe('the 3D Office stage, readable at every width', () => {
     }
   })
 
-  // ORCA-1561: following the lead, at 279 px "This computer · 7/7" reached under the camera
-  // buttons, and at 219 the cut chip lay over two seated members.
-  it('following the lead keeps the floor chip below the camera buttons and off the seated', () => {
+  // ORCA-1561: following the lead put Jev's balcony and the desk row at the frame's top edge, under
+  // Follow the lead and Show all, and at 279 px "This computer · 7/7" reached under them.
+  it('following the lead keeps Jev, every desk and the floor chip below the camera buttons', () => {
     const band = 40
     const keys = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
     const ctx: object = new Proxy(
@@ -265,6 +265,14 @@ describe('the 3D Office stage, readable at every width', () => {
       expect(seated.map(([who]) => who).sort()).toEqual(
         ['advisor', 'lead', ...keys.map(() => 'member')].sort()
       )
+      for (const [who, figure] of seated) {
+        const box = new THREE.Box3().setFromObject(figure)
+        const [top, feet] = [toPx(box.max), toPx(box.min)]
+        expect(top.y, `${who} is under the camera buttons at ${width}`).toBeGreaterThanOrEqual(band)
+        expect(feet.y, `${who} is below the frame at ${width}`).toBeLessThanOrEqual(stage.height)
+        expect(Math.min(top.x, feet.x)).toBeGreaterThanOrEqual(0)
+        expect(Math.max(top.x, feet.x)).toBeLessThanOrEqual(width)
+      }
       const ppu = width / ((cam.right - cam.left) / cam.zoom)
       scene.traverse((o) => {
         if ((o as THREE.Sprite).isSprite && o.userData.base && o.visible) {
