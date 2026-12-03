@@ -1,5 +1,5 @@
 import { DIORAMA_GATE, type DioramaLayout, type DioramaPoint } from './team-diorama-layout'
-import { polyAt, polyLengths, type DioramaGrid } from './team-diorama-nav'
+import { polyLengths, type DioramaGrid } from './team-diorama-nav'
 import { DIORAMA_BODY_CLEAR, type DioramaRoadNet } from './team-diorama-roads'
 
 // Why a plan, not a simulation: the lead's trip is laid out once per read of the team, so any
@@ -22,6 +22,19 @@ export const dioramaPaceOf = (pace: string | undefined): DioramaPaceFactors => (
 export type DioramaLeadStep =
   | { kind: 'walk'; pts: DioramaPoint[]; cum: number[]; start: number; dur: number }
   | { kind: 'row'; column: number; pts: DioramaPoint[]; cum: number[]; start: number; dur: number }
+  /**
+   * Getting into its moored boat (`into`) or out of it: a step between the dock's end and the boat,
+   * or sitting down in it or standing up (`sitting`, where `from` and `to` are the boat).
+   */
+  | {
+      kind: 'board'
+      from: DioramaPoint
+      to: DioramaPoint
+      into: boolean
+      sitting: boolean
+      start: number
+      dur: number
+    }
   | { kind: 'jump'; from: DioramaPoint; to: DioramaPoint; start: number; dur: number }
   | {
       kind: 'hold'
@@ -45,6 +58,9 @@ export const DIORAMA_VIEW_XZ: DioramaPoint = [1, 1]
 
 const WALK = 1.8
 const ROW = 1.5
+/** A step into or out of the boat takes this long on top of its walk, and so does sitting down. */
+const STEP_IN = 0.3
+const SIT_DOWN = 0.6
 const JUMP = 1.6
 const TALK_APART = 1.3
 const TALK_FROM: DioramaPoint[] = [
@@ -106,8 +122,13 @@ export function dioramaLeadRoundOf(args: {
     push({ kind: 'walk', pts, cum, start: t, dur: cum.at(-1)! / (WALK * speed) + 0.5 / speed })
     return pts.at(-1)!
   }
+  // Why the moorings at both ends: the grid's path starts and ends at cell centres a bit off them,
+  // so the lead stepped off the dock onto a boat that was not there (ORCA-1550).
   const row = (column: number, from: DioramaPoint, to: DioramaPoint) => {
-    const pts = water.path(from, to)
+    const grid = water.path(from, to)
+    const pts = [from, ...grid, to].filter(
+      (p, i, all) => i === 0 || p[0] !== all[i - 1]![0] || p[1] !== all[i - 1]![1]
+    )
     const cum = polyLengths(pts)
     push({
       kind: 'row',
@@ -117,6 +138,21 @@ export function dioramaLeadRoundOf(args: {
       start: t,
       dur: cum.at(-1)! / (ROW * speed) + 1.2 / speed
     })
+  }
+  const board = (dockEnd: DioramaPoint, boat: DioramaPoint, into: boolean) => {
+    const walkDur = Math.hypot(boat[0] - dockEnd[0], boat[1] - dockEnd[1]) / (WALK * speed)
+    const stepOf = (sitting: boolean) =>
+      sitting
+        ? { from: boat, to: boat, sitting, dur: SIT_DOWN / speed }
+        : {
+            from: into ? dockEnd : boat,
+            to: into ? boat : dockEnd,
+            sitting,
+            dur: walkDur + STEP_IN / speed
+          }
+    for (const sitting of into ? [false, true] : [true, false]) {
+      push({ kind: 'board', into, start: t, ...stepOf(sitting) })
+    }
   }
   const placeOf = (key: string | null) => {
     for (const island of key === null ? [] : layout.islands) {
@@ -192,13 +228,12 @@ export function dioramaLeadRoundOf(args: {
         continue
       }
       const outbound = island === toIsland
-      here = walk(here, outbound ? dock.end : island.dock!.end)
-      row(
-        island.column,
-        outbound ? dock.boat : island.dock!.boat,
-        outbound ? island.dock!.boat : dock.boat
-      )
-      here = outbound ? island.dock!.end : dock.end
+      const [setOff, landAt] = outbound ? [dock, island.dock!] : [island.dock!, dock]
+      walk(here, setOff.end)
+      board(setOff.end, setOff.boat, true)
+      row(island.column, setOff.boat, landAt.boat)
+      board(landAt.end, landAt.boat, false)
+      here = landAt.end
     }
   }
   if (!same && here !== end) {
@@ -210,100 +245,4 @@ export function dioramaLeadRoundOf(args: {
       : { kind: 'hold', at: end, face: null, pose: 'idle', start: t, dur: Infinity }
   )
   return { steps, total: Infinity }
-}
-
-/** The step the trip is on at `t`: where the lead stood before it, then each step, then its last hold. */
-export function dioramaLeadStepAt(round: DioramaLeadRound, t: number): DioramaLeadStep {
-  const live = round.steps.filter((s) => s.dur > 0)
-  return live.find((s) => t >= s.start && t < s.start + s.dur) ?? live.at(-1)!
-}
-
-const easeInOut = (x: number): number => {
-  const k = Math.min(1, Math.max(0, x))
-  return k * k * (3 - 2 * k)
-}
-
-/** Where the lead is at `t`, its heading and pose; `blink` shrinks it while the mage sends it. */
-export function dioramaLeadAt(
-  round: DioramaLeadRound,
-  t: number
-): {
-  at: DioramaPoint
-  heading: DioramaPoint | null
-  pose: 'walk' | 'sit' | 'talk' | 'idle'
-  blink: number
-  column: number | null
-} {
-  const s = dioramaLeadStepAt(round, t)
-  const k = Math.min(1, Math.max(0, (t - s.start) / s.dur))
-  if (s.kind === 'walk' || s.kind === 'row') {
-    const p = polyAt(s.pts, s.cum, easeInOut(k) * s.cum.at(-1)!)
-    return {
-      at: p.at,
-      heading: p.heading,
-      pose: s.kind === 'row' ? 'sit' : 'walk',
-      blink: 1,
-      column: s.kind === 'row' ? s.column : null
-    }
-  }
-  if (s.kind === 'jump') {
-    return {
-      at: k < 0.5 ? s.from : s.to,
-      heading: null,
-      pose: 'idle',
-      blink: Math.max(0.02, Math.abs(1 - 2 * k)),
-      column: null
-    }
-  }
-  return {
-    at: s.at,
-    heading: s.face ? [s.face[0] - s.at[0], s.face[1] - s.at[1]] : null,
-    pose: s.pose,
-    blink: 1,
-    column: null
-  }
-}
-
-/** Where a column's boat is at `t`: moored where its last trip in the round left it. */
-export function dioramaBoatAt(
-  round: DioramaLeadRound,
-  column: number,
-  home: DioramaPoint,
-  t: number
-): { at: DioramaPoint; heading: DioramaPoint | null; moving: boolean } {
-  const tt = t
-  let out: { at: DioramaPoint; heading: DioramaPoint | null; moving: boolean } = {
-    at: home,
-    heading: null,
-    moving: false
-  }
-  for (const s of round.steps) {
-    if (s.kind !== 'row' || s.column !== column || s.start > tt) {
-      continue
-    }
-    if (tt < s.start + s.dur) {
-      const p = polyAt(s.pts, s.cum, easeInOut((tt - s.start) / s.dur) * s.cum.at(-1)!)
-      return { at: p.at, heading: p.heading, moving: true }
-    }
-    const n = s.pts.length
-    out = {
-      at: s.pts[n - 1]!,
-      heading:
-        n > 1 ? [s.pts[n - 1]![0] - s.pts[n - 2]![0], s.pts[n - 1]![1] - s.pts[n - 2]![1]] : null,
-      moving: false
-    }
-  }
-  return out
-}
-
-/** The jump the court mage is sending the lead on at `t`, and how far along it is; else null. */
-export function dioramaLeadJumpAt(
-  round: DioramaLeadRound,
-  t: number
-): { from: DioramaPoint; to: DioramaPoint; k: number } | null {
-  const s = dioramaLeadStepAt(round, t)
-  if (s.kind !== 'jump' || s.dur <= 0) {
-    return null
-  }
-  return { from: s.from, to: s.to, k: Math.min(1, Math.max(0, (t - s.start) / s.dur)) }
 }

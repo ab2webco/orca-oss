@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DIORAMA_GATE, teamDioramaLayoutOf, type DioramaMachine } from './team-diorama-layout'
+import { dioramaBoatAt, dioramaLeadAt, dioramaLeadJumpAt } from './team-diorama-lead-at'
 import {
-  dioramaBoatAt,
-  dioramaLeadAt,
-  dioramaLeadJumpAt,
   dioramaLeadRoundOf,
   dioramaStandOf,
   DIORAMA_VIEW_XZ,
@@ -213,5 +211,42 @@ describe('the boats on a trip', () => {
     const home = layout.homeDocks[column]!.boat
     expect(far(dioramaBoatAt(round, column, home, 5).at, home)).toBeGreaterThan(1)
     expect(far(dioramaBoatAt(round, column, home, 1e5).at, home)).toBeLessThan(0.3)
+  })
+
+  // ORCA-1550: the walk ended on the dock and the row began on a grid cell 0.74 to 1.03 off it.
+  it.each([
+    [null, 'x'],
+    ['x', null]
+  ] as const)('steps from %s to %s into and out of the boat a walk frame at a time', (from, to) => {
+    const round = tripOf(from, to, 10)
+    const column = layout.islands.find((i) => !i.home)!.column
+    const home = layout.homeDocks[column]!.boat
+    const moorings = [home, layout.islands.find((i) => !i.home)!.dock!.boat]
+    let last = dioramaLeadAt(round, 10)
+    let boat = dioramaBoatAt(round, column, home, 10).at
+    const [stepping, sitting] = [new Set<number>(), new Set<number>()]
+    for (let t = 10.05; t < arrivalOf(round) + 1; t += 0.05) {
+      const at = dioramaLeadAt(round, t)
+      // A walk frame at its eased peak: 1.5 x 1.8 u/s x 0.05 s.
+      expect(far(at.at, last.at), `t=${t.toFixed(2)}`).toBeLessThan(0.14)
+      expect(Math.abs(at.aboard - last.aboard), `t=${t.toFixed(2)}`).toBeLessThan(0.15)
+      expect(Math.abs(at.seat - last.seat), `t=${t.toFixed(2)}`).toBeLessThan(0.15)
+      const next = dioramaBoatAt(round, column, home, t).at
+      expect(far(next, boat), `boat t=${t.toFixed(2)}`).toBeLessThan(0.14)
+      if (at.aboard > 0 && at.aboard < 1) {
+        // It steps down onto the deck standing, and sits only once it is on it, where the boat is.
+        expect(at.seat).toBe(0)
+        stepping.add(Math.round(t))
+      }
+      if (at.seat > 0 && at.seat < 1) {
+        expect([at.aboard, far(at.at, next)]).toEqual([1, 0])
+        sitting.add(Math.round(t))
+      }
+      ;[last, boat] = [at, next]
+    }
+    // Into the boat at one dock and out of it at the other.
+    expect(stepping.size).toBeGreaterThanOrEqual(2)
+    expect(sitting.size).toBeGreaterThanOrEqual(2)
+    expect(moorings.some((m) => far(boat, m) < 1e-9)).toBe(true)
   })
 })
