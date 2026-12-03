@@ -6,7 +6,8 @@ import { dioramaCuesAfter, dioramaMoments, dioramaViewsOf } from './team-diorama
 import { dioramaStage } from './team-diorama-stage'
 import { dioramaView, type DioramaCameraMode } from './team-diorama-view'
 
-// ORCA-1561: in Show all at a 219 px panel the Figures "This computer" chip was 5 px tall.
+// ORCA-1561: what a viewer must reach in Figures. Following the lead drew Jev's tower under the
+// camera buttons, and in Show all at a 219 px panel the "This computer" chip was 5 px tall.
 
 const BAND = 40
 const status = { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' }
@@ -52,14 +53,24 @@ function stageAt(width: number, mode: DioramaCameraMode) {
   )
   const cameras: THREE.OrthographicCamera[] = []
   const scenes: THREE.Scene[] = []
+  // Each render's layer mask and the meshes it would draw, for the overlay pass.
+  const passes: { mask: number; drawn: THREE.Object3D[] }[] = []
   const renderer = {
     shadowMap: { enabled: false },
     setPixelRatio: vi.fn(),
+    clearDepth: vi.fn(),
     setClearColor: vi.fn(),
     setSize: vi.fn(),
     render: (scene: THREE.Scene, camera: THREE.OrthographicCamera) => {
       scenes.push(scene)
       cameras.push(camera)
+      const drawn: THREE.Object3D[] = []
+      scene.traverseVisible((o) => {
+        if ((o as THREE.Mesh).isMesh && o.layers.test(camera.layers)) {
+          drawn.push(o)
+        }
+      })
+      passes.push({ mask: camera.layers.mask, drawn })
     }
   } as unknown as THREE.WebGLRenderer
   const view = dioramaView()
@@ -89,10 +100,74 @@ function stageAt(width: number, mode: DioramaCameraMode) {
     const n = p.clone().project(camera)
     return { x: ((n.x + 1) / 2) * width, y: ((1 - n.y) / 2) * stage.height }
   }
-  return { stage, scene: scenes.at(-1)!, camera, size, toPx }
+  return { stage, scene: scenes.at(-1)!, camera, size, toPx, passes, renderer }
+}
+
+/** Every px, on a 3 px grid round `at`, where a pointer picks `key`. */
+function pickedPx(
+  { stage, size }: ReturnType<typeof stageAt>,
+  key: string,
+  at: { x: number; y: number }
+): { x: number; y: number }[] {
+  const hits: { x: number; y: number }[] = []
+  for (let y = Math.max(0, at.y - 90); y < Math.min(size.height, at.y + 30); y += 3) {
+    for (let x = Math.max(0, at.x - 40); x < Math.min(size.width, at.x + 40); x += 3) {
+      if (stage.pick({ x, y }, size) === key) {
+        hits.push({ x, y })
+      }
+    }
+  }
+  return hits
+}
+
+/** Where `key`'s ring lights: its feet, the spot its figure stands on. */
+function feetOf(s: ReturnType<typeof stageAt>, key: string): THREE.Vector3 {
+  s.stage.light(key)
+  s.stage.draw(8)
+  let ring: THREE.Object3D | null = null
+  s.scene.traverse((o) => {
+    if ((o as THREE.Mesh).geometry?.type === 'RingGeometry' && o.renderOrder === 10) {
+      ring = o
+    }
+  })
+  s.stage.light(null)
+  return (ring as unknown as THREE.Object3D).getWorldPosition(new THREE.Vector3())
 }
 
 describe('Figures, readable under the camera buttons', () => {
+  it('following the lead at 219, 279 and 1119 px, Jev and the lead are reached below the buttons', () => {
+    for (const width of [219, 279, 1119]) {
+      const s = stageAt(width, 'lead')
+      for (const key of ['advisor', 'lead']) {
+        const hits = pickedPx(s, key, s.toPx(feetOf(s, key)))
+        expect(hits.length, `no pointer reaches ${key} at ${width}`).toBeGreaterThan(0)
+        const top = Math.min(...hits.map((h) => h.y))
+        expect(top, `${key} is under the camera buttons at ${width}`).toBeGreaterThanOrEqual(BAND)
+      }
+      s.stage.dispose()
+    }
+  })
+
+  // ORCA-1561: following framed the whole island and the tower's roof hid Jev's lit ring.
+  it('draws a lit figure and its ring again over the scenery, depth cleared first', () => {
+    const s = stageAt(1119, 'lead')
+    s.stage.light('advisor')
+    s.passes.length = 0
+    s.stage.draw(9)
+    expect(s.passes.map((p) => p.mask)).toEqual([1, 2])
+    expect(s.renderer.clearDepth).toHaveBeenCalled()
+    const over = s.passes[1]!.drawn
+    const rings = over.filter((o) => (o as THREE.Mesh).geometry.type === 'RingGeometry')
+    expect(rings, 'the ring and its ink').toHaveLength(2)
+    expect(over.length, 'Jev itself, before its ring').toBeGreaterThan(rings.length)
+    // Unlit, nothing is drawn over the frame.
+    s.stage.light(null)
+    s.passes.length = 0
+    s.stage.draw(9.1)
+    expect(s.passes.map((p) => p.mask)).toEqual([1])
+    s.stage.dispose()
+  })
+
   it('in Show all at 219 and 279 px, the "This computer" chip is 20 px tall and covers no figure', () => {
     for (const width of [219, 279]) {
       const s = stageAt(width, 'all')

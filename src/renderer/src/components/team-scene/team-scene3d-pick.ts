@@ -111,3 +111,42 @@ export function scene3dHoverMark(parent: THREE.Object3D, color: string) {
     }
   }
 }
+
+/** The layer a lit figure and its ring are drawn on again, over the scenery, after the scene. */
+const OVER = 1
+
+/** Puts `figure`'s meshes on the overlay layer, or takes them off it. */
+export function scene3dMarkOver(figure: THREE.Object3D, on: boolean): void {
+  figure.traverse((o) => (on ? o.layers.enable(OVER) : o.layers.disable(OVER)))
+}
+
+/**
+ * Draws the overlay layer again over the frame just rendered, depth cleared first: Jev's ring on
+ * its tower was hidden by the tower's roof when following framed the whole island (ORCA-1561).
+ * The lit figure is drawn first, so it still hides the ring's far arc.
+ */
+export function scene3dDrawOver(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  ring: THREE.Object3D
+): void {
+  if (!ring.visible) {
+    return
+  }
+  ring.traverse((o) => o.layers.enable(OVER))
+  scene.traverse((o) => {
+    if ((o as THREE.Light).isLight) {
+      o.layers.enable(OVER)
+    }
+  })
+  const [autoClear, shadows] = [renderer.autoClear, renderer.shadowMap.autoUpdate]
+  renderer.autoClear = false
+  renderer.shadowMap.autoUpdate = false
+  renderer.clearDepth()
+  camera.layers.set(OVER)
+  renderer.render(scene, camera)
+  camera.layers.set(0)
+  renderer.autoClear = autoClear
+  renderer.shadowMap.autoUpdate = shadows
+}

@@ -13,10 +13,15 @@ import { placeDioramaChips } from './team-diorama-chips'
 import { keepDioramaChipLegible } from './team-diorama-fx'
 import { DAY, NIGHT, dioramaKit } from './team-diorama-kit'
 import { dioramaLeadActor } from './team-diorama-lead-actor'
-import { scene3dHoverMark, scene3dPick } from './team-scene3d-pick'
+import {
+  scene3dDrawOver,
+  scene3dHoverMark,
+  scene3dMarkOver,
+  scene3dPick
+} from './team-scene3d-pick'
 import { dioramaRises } from './team-diorama-rise'
 import { dioramaHomeProps } from './team-diorama-camp'
-import { dioramaAim, type DioramaView } from './team-diorama-view'
+import { dioramaAim, dioramaFollow, dioramaSpanOf, type DioramaView } from './team-diorama-view'
 import { dioramaWorld, type DioramaWords } from './team-diorama-world-meshes'
 import { FIGURES_STEWARD_LOOK } from '../../../../shared/team-scene/team-scene-member-looks'
 import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
@@ -78,7 +83,7 @@ export function dioramaStage(
     words?: DioramaWords
     /** The Orca steward's visits, kept across reads like the cues. */
     steward?: Scene3dStewardVisits
-    /** How many px at the frame's top the camera buttons cover; chips keep clear of them. */
+    /** How many px at the frame's top the camera buttons cover; following keeps clear of them. */
     covered?: number
   }
 ): DioramaStage {
@@ -159,11 +164,36 @@ export function dioramaStage(
   })
   sun.shadow.camera.updateProjectionMatrix()
 
+  // Following the lead keeps its island's members and, at home, Jev's tower in view below the
+  // camera buttons: the tower stood at the follow frame's top edge, under them (ORCA-1561).
   const heights = new Map(
     [...bodies.values()].map(
       (f) => [f, new THREE.Box3().setFromObject(f.g).getSize(new THREE.Vector3()).y] as const
     )
   )
+  const bodyOf = (f: DioramaFigure, at = f.g.position) => [
+    at,
+    at.clone().setY(at.y + (heights.get(f) ?? 0))
+  ]
+  const tower = advisor ? bodyOf(advisor.figure, DIORAMA_TOWER.clone()) : []
+  const keeps = layout.islands.map((isl) => ({
+    rect: isl.rect,
+    figures: isl.plots.flatMap((p) => (p.key && cast.figures.get(p.key)) || []),
+    tower: isl.home ? tower : []
+  }))
+  const follow = () => {
+    const at = lead.figure.g.position
+    const on = keeps.find(
+      ({ rect }) => Math.abs(at.x - rect.x) <= rect.hw && Math.abs(at.z - rect.z) <= rect.hd
+    )
+    const members = (on?.figures ?? []).filter((f) => f.g.visible)
+    const keep = dioramaSpanOf([
+      ...bodyOf(lead.figure),
+      ...members.flatMap((f) => bodyOf(f)),
+      ...(on?.tower ?? [])
+    ])
+    return dioramaFollow(fit, at, keep, args.width, args.covered ?? 0)
+  }
   const pxPerUnit = args.width / (fit.camera.right - fit.camera.left)
 
   return {
@@ -173,7 +203,8 @@ export function dioramaStage(
       for (const tick of ticks) {
         tick(t)
       }
-      dioramaAim(args.view, fit, lead.figure.g.position, args.width, t)
+      const { aim, zoom } = follow()
+      dioramaAim(args.view, fit, aim, args.width, t, zoom)
       for (const chip of built.chips) {
         keepDioramaChipLegible(chip.sprite, pxPerUnit * fit.camera.zoom)
       }
@@ -191,10 +222,19 @@ export function dioramaStage(
       const ground = lit === 'lead' ? lead.ground() : lit ? bodies.get(lit)?.baseY : undefined
       mark.place(f?.visible ? f : null, figures.values(), ground)
       renderer.render(scene, fit.camera)
+      scene3dDrawOver(renderer, scene, fit.camera, mark.ring)
     },
     pick: (at, size) => scene3dPick(fit.camera, figures, at, size),
     light: (key) => {
+      const was = lit ? figures.get(lit) : undefined
+      if (was) {
+        scene3dMarkOver(was, false)
+      }
       lit = key
+      const now = key ? figures.get(key) : undefined
+      if (now) {
+        scene3dMarkOver(now, true)
+      }
     },
     steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.

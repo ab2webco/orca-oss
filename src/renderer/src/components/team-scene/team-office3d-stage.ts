@@ -13,6 +13,7 @@ import type { TeamSceneStatusColors } from './team-scene-painter-marks'
 import type { Office3dTraffic } from '../../../../shared/team-scene/team-office3d-traffic'
 import { dioramaFitCamera } from './team-diorama-camera'
 import { dioramaAim, dioramaLeadZoom, type DioramaView } from './team-diorama-view'
+import { office3dCameraAims } from './team-office3d-follow'
 import type { DioramaFigure } from './team-diorama-figures'
 import { DAY, NIGHT, dioramaKit } from './team-diorama-kit'
 import type { DioramaRenderLimits } from './team-diorama-stage'
@@ -80,7 +81,7 @@ export function office3dStage(
     traffic?: Office3dTraffic
     /** The Orca steward's visits, kept across reads like the traffic. */
     steward?: Scene3dStewardVisits
-    /** How many px at the frame's top the camera buttons cover; chips keep clear of them. */
+    /** How many px at the frame's top the camera buttons cover; following keeps clear of them. */
     covered?: number
     words: { thisMachine: string; offline: string; lobby?: string }
   }
@@ -254,7 +255,8 @@ export function office3dStage(
   // A chip's size depends on how many px a world unit takes at this width, sized in each draw.
   const pxPerUnit = args.width / (fit.camera.right - fit.camera.left)
   chips.push(...office3dFloorChips(chipFloors, args.words, fit.camera, pxPerUnit))
-  // Why after every floor: a later floor's pass painted its slab over a dropped chip (ORCA-1561).
+  // Why after every floor: a chip moved below its desk row lay under the next floor's slab, and a
+  // later pass painted that over it (ORCA-1561).
   chips.forEach(office3dAcrossFloors)
   world.add(...chips)
   const reach = fit.ground.getSize(new THREE.Vector3()).length() / 2 + 2
@@ -268,31 +270,10 @@ export function office3dStage(
     far: 40 + reach * 2
   })
   sun.shadow.camera.updateProjectionMatrix()
-
-  // Why clamped: centred on a lead at the bottom floor, half the frame showed nothing under it.
-  const right = new THREE.Vector3().setFromMatrixColumn(fit.camera.matrixWorld, 0)
-  const up = new THREE.Vector3().setFromMatrixColumn(fit.camera.matrixWorld, 1)
-  const { min, max } = fit.ground
-  const corners = [min.x, max.x].flatMap((x) =>
-    [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new THREE.Vector3(x, y, z)))
-  )
-  const span = (axis: THREE.Vector3) => {
-    const d = corners.map((c) => c.dot(axis))
-    return [Math.min(...d), Math.max(...d)] as const
-  }
-  const [rights, ups] = [span(right), span(up)]
-  const clampAxis = (v: number, [lo, hi]: readonly [number, number], half: number) =>
-    hi - lo <= 2 * half ? (lo + hi) / 2 : Math.min(hi - half, Math.max(lo + half, v))
-  const keepInside = (p: THREE.Vector3, zoom: number): THREE.Vector3 => {
-    const r = p.dot(right)
-    const u = p.dot(up)
-    const r2 = clampAxis(r, rights, fit.camera.right / zoom)
-    const u2 = clampAxis(u, ups, fit.camera.top / zoom)
-    return p
-      .clone()
-      .addScaledVector(right, r2 - r)
-      .addScaledVector(up, u2 - u)
-  }
+  const aims = office3dCameraAims(fit, layout, lead.g, {
+    width: args.width,
+    covered: args.covered ?? 0
+  })
 
   return {
     height: fit.height,
@@ -304,15 +285,22 @@ export function office3dStage(
       if (args.view) {
         // Why above the steward: room for its line. dioramaAim follows this in 'lead' only.
         const low = (fit.height / 2 - 24) * args.view.unitsPerPx
-        const visit = steward?.focus()?.clone().addScaledVector(up, low)
-        const aim = keepInside(visit ?? lead.g.position, dioramaLeadZoom(fit.span))
-        dioramaAim(args.view, fit, aim, args.width, t)
+        const visit = steward?.focus()?.clone().addScaledVector(aims.up, low)
+        if (visit) {
+          const aim = aims.keepInside(visit, dioramaLeadZoom(fit.span))
+          dioramaAim(args.view, fit, aim, args.width, t)
+        } else {
+          const { aim, zoom } = aims.follow()
+          dioramaAim(args.view, fit, aim, args.width, t, zoom)
+        }
       }
       // Why each frame: a chip sized for the whole building grew with the follow zoom over the lead.
-      chips.forEach((chip) => keepDioramaChipLegible(chip, pxPerUnit * fit.camera.zoom))
-      const band =
-        args.view?.mode === 'lead' ? (args.covered ?? 0) / (pxPerUnit * fit.camera.zoom) : 0
+      for (const chip of chips) {
+        keepDioramaChipLegible(chip, pxPerUnit * fit.camera.zoom)
+      }
+      const following = args.view?.mode === 'lead'
       const seated = [...figures.values()].filter((f) => f.visible && f.userData.seated)
+      const band = following ? aims.band(fit.camera.zoom) : 0
       keepOffice3dChipsInFrame(chips, fit.camera, band, seated)
       // Why each frame: the lit figure may be walking; a hidden one would leave its ring floating.
       const f = lit ? figures.get(lit) : undefined

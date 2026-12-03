@@ -41,6 +41,7 @@ const stageOf = () => {
   const renderer = {
     shadowMap: { enabled: false },
     setPixelRatio: vi.fn(),
+    clearDepth: vi.fn(),
     setClearColor: vi.fn(),
     setSize: vi.fn(),
     render: (scene: THREE.Scene, camera: THREE.Camera) => {
