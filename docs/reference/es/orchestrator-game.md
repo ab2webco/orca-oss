@@ -1,5 +1,5 @@
 ---
-sourceHash: 5daebc542aa503ab
+sourceHash: 52e9dabee9ba0fa3
 ---
 
 # El juego orquestador de Agent Teams
@@ -1354,8 +1354,9 @@ fijan el criterio:
   segundo plano sin que se lo pidan, y vuelve a armar cada una cuando termina: la espera de reportes
   y `orca game watch --lead`. Esta imprime `alert <línea>` una vez por cada situación que pide actuar:
   un miembro que desapareció de su host, limitado, que te necesita, huérfano, inactivo sin PR, con CI
-  rojo, con su PR mergeado, en pausa, o con un lanzamiento en cola 20+ min; una entrada de la merge
-  queue que falló, salió, se mergeó, esperó 3 h o lleva 1 h en checks. Cada línea nombra su evidencia.
+  rojo, con su PR mergeado, en pausa, o con un lanzamiento en cola 20+ min; un miembro que
+  `game sweep` liberaría; una entrada de la merge queue que falló, salió, se mergeó, esperó 3 h o
+  lleva 1 h en checks. Cada línea nombra su evidencia.
   El CI rojo solo alerta mientras el PR está fuera de la merge queue y el merge state de GitHub no es
   `clean` ni `unstable` (ambos significan que solo están en rojo checks que ninguna regla exige);
   inactivo sin PR se omite mientras un PR abierto o en cola nombra el ticket; una respuesta del owner
@@ -1365,6 +1366,21 @@ fijan el criterio:
   relojes que GitHub no da (los checks de una corrida, un lanzamiento en cola) empiezan cuando la
   vigilancia los ve por primera vez. Tras una compactación su contexto le recuerda volver a armar
   ambas.
+- **La vigilancia del líder sobrevive a un runtime perdido** (ORCA-1338). Cuando el runtime de Orca
+  deja de responder (un reinicio, un socket ocupado), `game watch --lead` reintenta a los 2, 5, 10 y
+  15 s, y luego cada 30 s, en vez de terminar. En el primer reintento que lo encuentra caído 20 s o
+  más (unos 30 s tras la pérdida) imprime una vez
+  `alert watch lost Orca's runtime (<código>)`, y `alert watch reconnected … after <n> s` cuando
+  vuelve. Solo termina tras 30 min sin respuesta, o ante cualquier otro fallo, con una línea
+  `alert watch stopped: …` que nombra el comando para iniciarla de nuevo. Las alertas que ya imprimió
+  se guardan en el host
+  ([`orchestrator-game-lead-watch-cursor.ts`](../../../src/main/runtime/orchestrator-game-lead-watch-cursor.ts),
+  `game.leadWatchCursor` y `game.leadWatchAck`, en `userData/orchestrator-game-lead-watch/`),
+  por pane del líder, así que una vigilancia reiniciada tras expirar un Monitor o reiniciar Orca no
+  imprime ninguna alerta dos veces, y un líder nuevo en otro pane empieza con todas. Durante 3 min
+  tras cada (re)conexión una alerta que parece resuelta sigue contada como avisada, porque un Orca
+  recién reiniciado lista como idos a los miembros cuyos panes aún no se reconectaron. Un host sin
+  esos métodos responde unknown-method y la vigilancia recuerda solo en memoria, como antes.
 - **Tras una compactación.** Una compactación no termina al líder; sigue coordinando. El hook de Orca
   reinyecta el `game fleet` actual y le indica responder desde ahí o desde una lectura nueva, nunca
   desde el resumen, y volver a correr `game lead` si el resumen perdió sus reglas. La skill

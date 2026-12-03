@@ -1275,14 +1275,28 @@ state the bar:
   being asked, and re-arms each when it ends: the report wait, and `orca game watch --lead`. The lead
   watch prints `alert <line>` once per condition to act on: a member gone from its host, limited,
   needing you, orphaned, idle with no PR, on red CI, with a merged PR, paused, or with a launch
-  queued 20+ min; a merge-queue entry that failed, was dropped, merged, waited 3 h or ran its checks
-  1 h. Each line names its evidence. Red CI alerts only while the PR is out of the merge queue and
+  queued 20+ min; a member `game sweep` would free; a merge-queue entry that failed, was dropped,
+  merged, waited 3 h or ran its checks 1 h. Each line names its evidence. Red CI alerts only while the PR is out of the merge queue and
   GitHub's merge state is not `clean` or `unstable` (both mean only checks no rule requires are red);
   idle with no PR is skipped while an open or queued PR names the ticket; an owner answer stops once
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again. It reads `game.state`, the cached state the
   band reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
   the queue clocks it cannot read from GitHub (a run's checks, a queued launch) start when the watch
   first sees them. After a compaction the lead's context says to re-arm both.
+- **The lead watch outlives a lost runtime** (ORCA-1338). When Orca's runtime stops answering (a
+  restart, a busy socket), `game watch --lead` retries after 2, 5, 10 and 15 s, then every 30 s,
+  instead of ending. At the first retry that finds it down 20 s or more (about 30 s after the
+  loss), it prints `alert watch lost Orca's runtime (<code>)` once, and
+  `alert watch reconnected … after <n> s` when it is back. It ends only after 30 min without an
+  answer, or on any other failure, with an `alert watch stopped: …` line that names the command to
+  start it again. The alerts it already printed are kept on the host
+  ([`orchestrator-game-lead-watch-cursor.ts`](../../src/main/runtime/orchestrator-game-lead-watch-cursor.ts),
+  `game.leadWatchCursor` and `game.leadWatchAck`, in `userData/orchestrator-game-lead-watch/`),
+  keyed by the lead's pane, so a watch restarted after a Monitor expiry or an Orca restart prints no
+  alert twice, and a fresh lead in another pane starts with every alert. For 3 min after each
+  (re)connect an alert that reads as cleared stays told, because a just-restarted Orca lists members
+  whose panes have not reconnected as gone. A host without those methods answers unknown-method and
+  the watch remembers in memory only, as before.
 - **After a compaction.** A compaction does not end the lead; it keeps coordinating. Orca's hook
   re-injects the current `game fleet` and tells the lead to answer from it or a fresh read, never from
   the summary, and to run `game lead` again if the summary lost its rules. The `/orca-game:lead`
