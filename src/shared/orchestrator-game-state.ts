@@ -2,6 +2,7 @@ import type { AgentStatusState } from './agent-status-types'
 import type { CheckStatus, PRReviewDecision } from './github/pull-request-types'
 import type { HostedReviewProvider, HostedReviewState } from './hosted-review'
 import type { GameMergeReady, GameReviewGate } from './orchestrator-game-review-gate'
+import { gameReviewCiOf } from './orchestrator-game-review-ci'
 import type { OrchestratorGameConfig, OrchestratorGameSource } from './orchestrator-game-config'
 import type { OrchestratorGameViewId, OrchestratorGameViewScope } from './orchestrator-game-view'
 import type { GameAction } from './orchestrator-game-actions'
@@ -125,6 +126,8 @@ export type GameReview = {
   url: string
   state: HostedReviewState
   ci: CheckStatus | 'none'
+  /** CI on the head that has not reported yet, by name; while any waits, ci is never success (ORCA-1553). */
+  ciWaiting?: string[]
   /** The host's review decision; absent without one (GitLab) or from an older host (ORCA-686). */
   verdict?: GameReviewVerdict
   /** GitHub's merge state; only `clean` is mergeable. Not folded into ci: two accessory checks read green while verify never ran (ORCA-1103). */
@@ -363,6 +366,7 @@ export function gameReviewOf(
     ciHistory?: readonly GameReviewHeadCi[]
     commentCount?: number
     reopenCount?: number
+    ciWaiting?: readonly string[]
   } | null
 ): GameReview | null {
   if (!review || review.provider === 'unsupported') {
@@ -374,7 +378,7 @@ export function gameReviewOf(
     title: review.title,
     url: review.url,
     state: review.state,
-    ci: review.status,
+    ...gameReviewCiOf(review.status, review.ciWaiting),
     ...(review.reviewDecision ? { verdict: REVIEW_VERDICT[review.reviewDecision] } : {}),
     ...(review.mergeStateStatus
       ? { mergeState: gameReviewMergeStateOf(review.mergeStateStatus) }

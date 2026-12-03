@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { HostedReviewInfo } from '../../shared/hosted-review'
-import type { PullRequestReviewFacts } from '../github/pull-request-review-facts'
+import { gameMergeReadyOf } from '../../shared/orchestrator-game-merge-ready'
+import { idleNextOf } from '../../shared/orchestrator-game-member-next'
+import { gameReviewOf } from '../../shared/orchestrator-game-state'
+import { reviewFactsOf, type PullRequestReviewFacts } from '../github/pull-request-review-facts'
 import { withGameReviewFacts } from './orchestrator-game-review-facts'
 
 const github: HostedReviewInfo = {
@@ -64,5 +67,90 @@ describe('withGameReviewFacts', () => {
     expect(
       await withGameReviewFacts(github, { path: '/repo', connectionId: 'ssh-1' }, read)
     ).toEqual(github)
+  })
+})
+
+// ORCA-1553: #1616 read green from the rollup while PR Checks sat queued with no job, and its member reported it ready.
+describe('game review CI while a workflow has not reported', () => {
+  const open: HostedReviewInfo = { ...github, number: 1616, state: 'open', headSha: 'a380cd2f40' }
+  const prChecks = (status: string) =>
+    reviewFactsOf({
+      data: {
+        repository: {
+          pullRequest: {
+            reviewThreads: { totalCount: 0 },
+            reopened: { totalCount: 0, filteredCount: 0 },
+            forcePushes: { nodes: [] },
+            commits: {
+              nodes: [{ commit: { oid: 'a380cd2f40', statusCheckRollup: { state: 'SUCCESS' } } }]
+            },
+            head: {
+              nodes: [
+                {
+                  commit: {
+                    checkSuites: {
+                      nodes: [
+                        {
+                          status: 'COMPLETED',
+                          workflowRun: { databaseId: 1, workflow: { name: 'CodeQL' } }
+                        },
+                        {
+                          status,
+                          workflowRun: { databaseId: 47018287154, workflow: { name: 'PR Checks' } }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    })
+  const gameReviewWith = async (status: string) => {
+    const { read } = reader(prChecks(status))
+    return gameReviewOf(await withGameReviewFacts(open, { path: '/repo' }, read))
+  }
+
+  it('reads pending and names the queued workflow, so neither member nor lead calls it ready', async () => {
+    const review = await gameReviewWith('QUEUED')
+
+    expect(review?.ci).toBe('pending')
+    expect(review?.ciWaiting).toEqual(['PR Checks'])
+    expect(idleNextOf(review ?? undefined)).toBe('wait for CI: PR Checks')
+    expect(review && gameMergeReadyOf(review, undefined)).toEqual({
+      verdict: 'blocked',
+      blockedBy: 'ci',
+      why: 'CI pending on PR #1616, waiting on PR Checks'
+    })
+  })
+
+  it('reads success once that workflow finished green', async () => {
+    const review = await gameReviewWith('COMPLETED')
+
+    expect(review?.ci).toBe('success')
+    expect(review).not.toHaveProperty('ciWaiting')
+  })
+
+  it('keeps a red rollup red while another workflow still waits', async () => {
+    const { read } = reader(prChecks('QUEUED'))
+    const review = gameReviewOf(
+      await withGameReviewFacts({ ...open, status: 'failure' }, { path: '/repo' }, read)
+    )
+
+    expect(review?.ci).toBe('failure')
+    expect(review).not.toHaveProperty('ciWaiting')
+  })
+
+  // Why: GitLab's pipeline status already counts a queued job, through the provider's own read.
+  it("keeps another provider's aggregate status as the provider sent it", async () => {
+    const gitlab: HostedReviewInfo = { ...open, provider: 'gitlab', status: 'pending' }
+    const { asked, read } = reader(prChecks('QUEUED'))
+
+    expect(gameReviewOf(await withGameReviewFacts(gitlab, { path: '/repo' }, read))?.ci).toBe(
+      'pending'
+    )
+    expect(asked).toEqual([])
   })
 })

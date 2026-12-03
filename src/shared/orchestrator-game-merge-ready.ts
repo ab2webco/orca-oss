@@ -52,7 +52,8 @@ export function gameMergeReadyOf(
     return reviewBlock
   }
   if (review.ci !== 'success') {
-    return blocked('ci', `CI ${review.ci} on ${pr}`)
+    const waiting = review.ciWaiting?.length ? `, waiting on ${review.ciWaiting.join(', ')}` : ''
+    return blocked('ci', `CI ${review.ci} on ${pr}${waiting}`)
   }
   // Why absent passes: GitLab and older hosts send no merge state, and CI already read green.
   if (review.mergeState && review.mergeState !== 'clean') {

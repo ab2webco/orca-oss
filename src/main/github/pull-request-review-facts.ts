@@ -14,6 +14,8 @@ export type PullRequestReviewFacts = {
   ciHistory: PullRequestHeadCi[]
   commentCount: number
   reopenCount: number
+  /** Workflows on the head that have not finished; absent when none wait. */
+  ciWaiting?: string[]
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -47,6 +49,36 @@ const headCiOf = (commit: unknown): PullRequestHeadCi | null => {
   }
 }
 
+type HeadWorkflow = { runId: number; name: string; finished: boolean }
+
+const headWorkflowOf = (suite: unknown): HeadWorkflow | null => {
+  const run = isRecord(suite) ? suite.workflowRun : undefined
+  const workflow = isRecord(run) ? run.workflow : undefined
+  if (!isRecord(run) || typeof run.databaseId !== 'number' || !isRecord(workflow)) {
+    return null
+  }
+  return {
+    runId: run.databaseId,
+    name:
+      typeof workflow.name === 'string' && workflow.name ? workflow.name : `run ${run.databaseId}`,
+    finished: isRecord(suite) && suite.status === 'COMPLETED'
+  }
+}
+
+// Why the suites: the rollup lists only check runs, so a workflow queued with no job, or one whose
+// `needs:` jobs are not created yet, is missing and the rollup reads SUCCESS (ORCA-1553).
+// Why workflow runs only: another app's suite can stay queued forever with nothing to run.
+const ciWaitingOf = (head: unknown): string[] => {
+  const latest = new Map<string, HeadWorkflow>()
+  for (const one of nodesOf(isRecord(head) ? head.checkSuites : undefined).map(headWorkflowOf)) {
+    const seen = one ? latest.get(one.name) : undefined
+    if (one && (!seen || seen.runId < one.runId)) {
+      latest.set(one.name, one)
+    }
+  }
+  return [...latest.values()].filter((one) => !one.finished).map((one) => one.name)
+}
+
 export function reviewFactsOf(response: unknown): PullRequestReviewFacts | null {
   const data = isRecord(response) ? response.data : undefined
   const repository = isRecord(data) ? data.repository : undefined
@@ -71,7 +103,9 @@ export function reviewFactsOf(response: unknown): PullRequestReviewFacts | null 
       ciHistory.push(one)
     }
   }
-  return { ciHistory, commentCount, reopenCount }
+  const headNode = nodesOf(pr.head)[0]
+  const ciWaiting = ciWaitingOf(isRecord(headNode) ? headNode.commit : null)
+  return { ciHistory, commentCount, reopenCount, ...(ciWaiting.length > 0 ? { ciWaiting } : {}) }
 }
 
 const REVIEW_FACTS_QUERY = `query($owner: String!, $repo: String!, $pr: Int!) {
@@ -83,6 +117,9 @@ const REVIEW_FACTS_QUERY = `query($owner: String!, $repo: String!, $pr: Int!) {
         nodes { ... on HeadRefForcePushedEvent { beforeCommit { oid statusCheckRollup { state } } } }
       }
       commits(last: 100) { nodes { commit { oid statusCheckRollup { state } } } }
+      head: commits(last: 1) {
+        nodes { commit { checkSuites(first: 50) { nodes { status workflowRun { databaseId workflow { name } } } } } }
+      }
     }
   }
 }`

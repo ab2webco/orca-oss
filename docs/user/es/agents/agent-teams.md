@@ -1,5 +1,5 @@
 ---
-sourceHash: e65fddb874efce04
+sourceHash: 20a054df09a96c81
 ---
 # Agent Teams
 
@@ -90,9 +90,11 @@ GitHub, **Merge queue** va arriba con el estado de cada entrada.
 
 El líder mergea. Revisa el trabajo de cada miembro, lo mergea o lo encola cuando el CI está en verde,
 y actúa ante una ejecución en rojo o una entrada atascada en la cola. Un miembro lee su propio CI
-con `orca game state --json`: `review.ci`, y `review.mergeState`, donde solo `clean` se puede
-mergear. Después de cada merge, el líder pasa el ticket a terminado, elimina el worktree y su rama,
-y libera al miembro con `orca game sweep --close`, que lo registra en el historial.
+con `orca game state --json`: `review.ci`, que sigue en pendiente mientras algún workflow del head
+no termina, `review.ciWaiting`, que nombra esos workflows, y `review.mergeState`, donde solo
+`clean` se puede mergear. Después de cada merge, el líder pasa el ticket a terminado, elimina el
+worktree y su rama, y libera al miembro con `orca game sweep --close`, que lo registra en el
+historial.
 
 ## 6. Machines
 
