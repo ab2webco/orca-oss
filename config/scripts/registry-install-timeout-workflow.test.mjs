@@ -231,7 +231,7 @@ describe('every CI npx fetch has a per-attempt timeout and a retry', () => {
   const deps = dependencyNames()
   const fetches = allSteps().flatMap((entry) => {
     const command = String(entry.step.run ?? entry.step.with?.command ?? '')
-    const packages = [...command.matchAll(/\bnpx (?:--?\S+ )*([@\w][\w./@-]*)/g)].map(
+    const packages = [...command.matchAll(/\bnpx (?:-\S* )*([@\w][\w./@-]*)/g)].map(
       (match) => match[1]
     )
     return packages.some((name) => !deps.has(name)) ? [entry] : []
