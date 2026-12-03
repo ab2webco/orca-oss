@@ -36,7 +36,8 @@ they differ.
 A project has one lead. Once it has one, **+** shows a **Team** group instead of a second
 **Claude Agent Teams** entry: **Go to lead** and **Add member…** while the lead runs, **Reopen
 team** and **Start fresh lead…** after you close it. `/orca-game:lead fresh` (`orca game lead
---fresh`) starts a new lead conversation instead of reopening the old one.
+--fresh`) starts a new lead conversation instead of reopening the old one, and its members keep
+reporting to the new lead.
 
 ## 2. Add members
 

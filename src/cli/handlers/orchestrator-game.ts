@@ -26,6 +26,7 @@ type GameLeadRegistration = {
   live?: { handle: string }
   resumed?: { handle: string }
   resumeError?: string
+  boundRun?: string
 }
 
 type GameLeadResult = {
@@ -40,6 +41,8 @@ type GameLeadResult = {
   handle?: string
   resumeError?: string
   fresh?: boolean
+  /** The outgoing lead's Run a fresh lead took over, so its members report here (ORCA-1338). */
+  boundRun?: string
   /** What this lead takes over; absent unless the brief prints (ORCA-1429). */
   inherited?: GameInherited
 }
@@ -198,7 +201,14 @@ export const ORCHESTRATOR_GAME_HANDLERS: Record<string, CommandHandler> = {
       role === 'member' || elsewhere || gap === 'missing'
         ? null
         : gameLeadBriefOf(lead, project, gameLeadCliOf(process.env), state.locale)
-    const inherited = brief === null ? null : await readGameInherited(client, state)
+    // Why read again: the state before the claim had none of the Run's members this pane now leads.
+    const leads = registration.boundRun
+      ? await client
+          .call<OrchestratorGameState>('game.state', callerParams())
+          .then((one) => one.result)
+          .catch(() => state)
+      : state
+    const inherited = brief === null ? null : await readGameInherited(client, leads)
     const result: GameLeadResult = {
       role,
       lead,
@@ -210,7 +220,8 @@ export const ORCHESTRATOR_GAME_HANDLERS: Record<string, CommandHandler> = {
         : {}),
       ...(gap !== null && gap !== 'missing' && !elsewhere ? { noGameMod: gap } : {}),
       ...(registration.resumeError ? { resumeError: registration.resumeError } : {}),
-      ...(fresh ? { fresh: true } : {})
+      ...(fresh ? { fresh: true } : {}),
+      ...(registration.boundRun ? { boundRun: registration.boundRun } : {})
     }
     printResult<GameLeadResult>({ ...response, result }, json, (one) => {
       if (one.role === 'member') {
@@ -227,8 +238,11 @@ export const ORCHESTRATOR_GAME_HANDLERS: Record<string, CommandHandler> = {
       if (one.resumeError) {
         return `Orca could not reopen ${project}'s previous lead conversation (${one.resumeError}), so this session is a new lead.\n\n${text}`
       }
+      const run = one.boundRun
+        ? ` Its Run ${one.boundRun} is now yours, so its members report to you.`
+        : ''
       return one.fresh
-        ? `Orca retired ${project}'s previous lead conversation, so this session is the new lead.\n\n${text}`
+        ? `Orca retired ${project}'s previous lead conversation, so this session is the new lead.${run}\n\n${text}`
         : text
     })
   }

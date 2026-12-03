@@ -501,6 +501,29 @@ describe('orca game state', () => {
     expect(output.join('\n')).toContain('You are the lead of cineco')
   })
 
+  it('says a fresh lead took over the outgoing Run, and reads the state again for what it inherits (ORCA-1338)', async () => {
+    const calls: string[] = []
+    const host = leadHost({ registered: true, boundRun: 'run_old' })
+    const client = {
+      call: async (method: string, params: unknown) => {
+        calls.push(method)
+        return host.call(method, params)
+      }
+    } as unknown as RuntimeClient
+
+    await ORCHESTRATOR_GAME_HANDLERS['game lead']({
+      flags: new Map([['fresh', true]]),
+      client,
+      cwd: '/tmp',
+      json: false
+    })
+
+    expect(output.join('\n')).toMatch(
+      /^Orca retired cineco's previous lead conversation, so this session is the new lead\. Its Run run_old is now yours, so its members report to you\./
+    )
+    expect(calls.slice(0, 3)).toEqual(['game.state', 'game.leadRegister', 'game.state'])
+  })
+
   it('says to close the live lead first when --fresh finds one (ORCA-822)', async () => {
     await ORCHESTRATOR_GAME_HANDLERS['game lead']({
       flags: new Map([['fresh', true]]),

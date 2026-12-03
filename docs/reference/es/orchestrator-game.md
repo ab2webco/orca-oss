@@ -1,5 +1,5 @@
 ---
-sourceHash: 4355a7f31218ddf6
+sourceHash: 2d529372551f4ac0
 ---
 
 # El juego orquestador de Agent Teams
@@ -975,7 +975,11 @@ Los verbos del líder, ejecutados desde la terminal del líder
 - `orca game lead --fresh` — rota el líder: con el pane del líder saliente cerrado, Orca retira la
   conversación de líder guardada del proyecto y esta sesión pasa a ser el nuevo líder en lugar de
   reabrirla. Un líder vivo sigue ganando, y un host más antiguo que descarta el flag reabre el
-  anterior y lo dice.
+  anterior y lo dice. El líder nuevo toma el Run que coordinaba el pane del líder saliente
+  (ORCA-1338), así que los reportes de sus miembros (`Run home`) llegan al pane nuevo, y la salida
+  nombra ese Run
+  ([`orchestrator-game-lead-run-takeover.ts`](../../../src/main/runtime/orchestrator-game-lead-run-takeover.ts)).
+  Un Run con trabajo legacy vivo conserva su coordinador, y el líder nuevo igual lidera.
 - Bajo sus reglas, `game lead` y `game lead --fresh` imprimen una sección **Inherited** (ORCA-1429),
   una línea por ítem, de la misma lectura que `game fleet` más el registro del proyecto: la línea de
   slots, los miembros en curso, los terminados con el pane aún abierto (`game sweep --close`), los

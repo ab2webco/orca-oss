@@ -953,6 +953,7 @@ import { GameInboxChangeSignal } from './orchestrator-game-inbox-change'
 import { GameFleetChangeSignal, type GameFleetWait } from './orchestrator-game-fleet-change'
 import { replyToMemberAsLead } from './orchestrator-game-owner-member-reply'
 import { GameLeads, type GameLeadSession } from './orchestrator-game-leads'
+import { takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
 import { GameLeadRoster } from './orchestrator-game-lead-roster'
 import {
   GameLeadSessions,
@@ -4250,7 +4251,14 @@ export class OrcaRuntimeService {
     },
     // Why the read itself: isGameLeadPaneRunning lists a pane it cannot read, as over a down SSH relay.
     paneUnreadable: async (handle) =>
-      !(await this.inspectTerminalProcess(handle).catch(() => null))?.foregroundProcess
+      !(await this.inspectTerminalProcess(handle).catch(() => null))?.foregroundProcess,
+    takeOverRun: (fromPaneKey, to) =>
+      takeOverGameLeadRun(
+        this.getOrchestrationDb(),
+        (key) => this.cancelMessageWaiters(key),
+        fromPaneKey,
+        to
+      )
   })
   private readonly gameArcade = new GameArcadeLedger({
     store: this.gameHistory,
