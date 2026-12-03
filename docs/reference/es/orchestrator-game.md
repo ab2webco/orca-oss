@@ -1,5 +1,5 @@
 ---
-sourceHash: e4d549a641f68870
+sourceHash: 5037d01e10af88c3
 ---
 
 # El juego orquestador de Agent Teams
@@ -1414,8 +1414,10 @@ fijan el criterio:
   menos de 10 s (un CLI sin `--lead`, un `ORCA_GAME_CLI` malo) no se reintenta: el mod entrega un
   prompt que nombra la primera línea de stderr y le pide al líder armar la vigilancia él mismo, y
   el rechazo se levanta. Una línea que la vigilancia imprimió queda confirmada en el host, así que
-  una línea que aún espera en el mod cuando termina la sesión se pierde, como una que espera en un
-  Monitor. Se detiene cuando otro pane pasa a liderar. Los demás agentes arman la vigilancia ellos
+  el mod guarda cada línea sin entregar en el `$.state` de la sesión (`leadWatchPending`): una
+  detención (el estado que dice por un momento que otro pane lidera) o una recarga del mod la
+  conservan, y se entrega cuando la vigilancia vuelve a correr, nunca mientras está detenida. Una
+  línea que aún espera cuando termina la sesión se pierde, como una que espera en un Monitor. Se detiene cuando otro pane pasa a liderar. Los demás agentes arman la vigilancia ellos
   mismos, como arriba.
 - **Tras una compactación.** Una compactación no termina al líder; sigue coordinando. El hook de Orca
   reinyecta el `game fleet` actual y le indica responder desde ahí o desde una lectura nueva, nunca

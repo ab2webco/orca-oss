@@ -454,6 +454,8 @@ declare module 'claude-code' {
       absorbing: boolean
       /** A beat the live line redraws on while a turn runs or waits. */
       live: number
+      /** Lead-watch lines the host already acked that the lead has not been handed yet (ORCA-1338). */
+      leadWatchPending: string[]
     }
     // Read, never depended on: hooks/allies.ts checks the shape at runtime.
     'orca-jev-mod-skills': { advisor: unknown; routerSticky: unknown }

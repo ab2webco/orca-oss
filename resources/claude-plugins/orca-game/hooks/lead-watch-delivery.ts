@@ -1,3 +1,4 @@
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { cliInvocationOf } from './cli-invocation'
@@ -27,13 +28,15 @@ const WHY_MAX = 300
 
 type Watch = { isStopped: boolean; child?: AsyncGenerator<unknown, unknown> }
 
-// Module state: one watch per session, and a reload starts it again with nothing pending.
+// Why session state: the host acked each line once the CLI printed it, so a stop or a reload must keep it.
+const pendingLines = atom({ plugin: 'orca-game', key: 'leadWatchPending' } as const, [] as string[])
+
+// Module state: one watch per session; a reload starts it again and delivers what is still pending.
 let watch: Watch | undefined
 let hasGivenUp = false
 let isTurnRunning = false
 let isDeliveryArmed = false
 let isSubmitting = false
-let pending: string[] = []
 let failure: string | undefined
 
 /** Whether the mod runs the lead's watch now, so a second one the lead arms is refused. */
@@ -60,8 +63,16 @@ function deliverSoon($: EngineInterface, ms: number): void {
   })
 }
 
+async function pendingOf($: EngineInterface): Promise<string[]> {
+  return read($, pendingLines).catch((): string[] => [])
+}
+
 async function deliver($: EngineInterface): Promise<void> {
-  if (isSubmitting || isTurnRunning || (pending.length === 0 && failure === undefined)) {
+  // Why only while it runs: a stopped watch may mean another pane leads; its restart delivers these.
+  if (isSubmitting || isTurnRunning || (watch === undefined && failure === undefined)) {
+    return
+  }
+  if ((await pendingOf($)).length === 0 && failure === undefined) {
     return
   }
   // Why: never start a turn over what the person is typing; turn.complete delivers after a turn.
@@ -73,20 +84,25 @@ async function deliver($: EngineInterface): Promise<void> {
   if (isTurnRunning) {
     return
   }
-  const lines = pending.slice(0, LINES_PER_PROMPT)
   const note = failure
-  pending = pending.slice(lines.length)
+  const take = note === undefined ? LINES_PER_PROMPT : Infinity
+  let lines: string[] = []
+  await update($, pendingLines, (all) => {
+    lines = all.slice(0, take)
+    return all.slice(lines.length)
+  })
   failure = undefined
   isSubmitting = true
   const result = await $.prompt.submit({ text: deliveryTextOf(lines, note) }).catch(() => undefined)
   isSubmitting = false
   if (result === undefined || result.drop !== undefined) {
-    pending = [...lines, ...pending]
+    const kept = lines
+    await update($, pendingLines, (all) => [...kept, ...all]).catch(() => undefined)
     failure ??= note
     deliverSoon($, RESUBMIT_MS)
     return
   }
-  if (pending.length > 0) {
+  if ((await pendingOf($)).length > 0) {
     deliverSoon($, BURST_MS)
   }
 }
@@ -123,7 +139,8 @@ async function runWatch($: EngineInterface, own: Watch): Promise<void> {
         const read = watchLinesOf(rest, piece.text)
         rest = read.rest
         if (read.lines.length > 0) {
-          pending.push(...read.lines)
+          const lines = read.lines
+          await update($, pendingLines, (all) => [...all, ...lines]).catch(() => undefined)
           deliverSoon($, BURST_MS)
         }
       }
@@ -137,7 +154,8 @@ async function runWatch($: EngineInterface, own: Watch): Promise<void> {
       // Why give up: the lead must arm its own watch, and a mod retrying would split its reports.
       hasGivenUp = true
       failure = deliveryFailureOf(argv?.[0] ?? 'orca', stderr)
-      deliverSoon($, 0)
+      // Why not deliverSoon: the lead has no watch now, so this must not wait behind a burst timer.
+      $.clock.after(0, () => void deliver($).catch(() => undefined))
       return
     }
     await sleep($, RESTART_MS)
@@ -160,7 +178,6 @@ function stopLeadWatch(): void {
   watch.isStopped = true
   void watch.child?.return(undefined).catch(() => undefined)
   watch = undefined
-  pending = []
 }
 
 /** Runs the lead's watch while this session is the project's lead, and stops it once it is not. */
@@ -180,6 +197,7 @@ export async function syncLeadWatch($: EngineInterface): Promise<void> {
   }
   const own: Watch = { isStopped: false }
   watch = own
+  deliverSoon($, BURST_MS)
   void runWatch($, own)
     .catch(() => undefined)
     .finally(() => {

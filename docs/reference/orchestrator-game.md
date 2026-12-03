@@ -1327,9 +1327,11 @@ state the bar:
   reason, since two watches split the lead's reports, and the compaction brief says the mod runs it.
   A watch that ends within 10 s (a CLI without `--lead`, a bad `ORCA_GAME_CLI`) is not retried: the
   mod submits one prompt that names the first stderr line and tells the lead to arm the watch
-  itself, and the refusal stops. A line the watch printed is acked on the host, so a line still
-  waiting in the mod when the session ends is lost, as one waiting in a Monitor is. It stops once
-  another pane leads. Other agents arm the watch themselves, as above.
+  itself, and the refusal stops. A line the watch printed is acked on the host, so the mod keeps
+  each undelivered line in the session's `$.state` (`leadWatchPending`): a stop (the state briefly
+  saying another pane leads) or a reload of the mod keeps it, and it is handed over once the watch
+  runs again, never while it is stopped. A line still waiting when the session ends is lost, as one
+  waiting in a Monitor is. It stops once another pane leads. Other agents arm the watch themselves, as above.
 - **After a compaction.** A compaction does not end the lead; it keeps coordinating. Orca's hook
   re-injects the current `game fleet` and tells the lead to answer from it or a fresh read, never from
   the summary, and to run `game lead` again if the summary lost its rules. The `/orca-game:lead`

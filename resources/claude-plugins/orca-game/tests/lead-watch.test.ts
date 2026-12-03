@@ -150,6 +150,27 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts).toHaveLength(1)
   })
 
+  test('keeps a report across a stop when the state flaps, and hands it over once after the restart', async ($, on) => {
+    const world: World = { state: STATE, isStarted: true, draft: '' }
+    const lead = await start($, on, world)
+    await $.turn.start({ text: 'Check the queue', turnId: 't1' })
+    await lead.print(`${REPORT}\n`)
+
+    world.state = { ...STATE, leadElsewhere: { handle: 'term_a' } }
+    await lead.clock.advance(65_000)
+    await lead.clock.settle()
+    await $.turn.complete(TURN_END)
+    await lead.clock.advance(5000)
+    await lead.clock.settle()
+    expect(lead.prompts).toEqual([])
+
+    world.state = STATE
+    await lead.clock.advance(65_000)
+    await lead.clock.settle()
+    expect(lead.leadWatches()).toHaveLength(2)
+    expect(lead.prompts.filter((one) => one.includes(REPORT))).toHaveLength(1)
+  })
+
   test('refuses a second lead watch the lead arms while its own runs', async ($, on) => {
     const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
     const answer: unknown = await $.tool
