@@ -6,15 +6,26 @@ description: Installs the one Claude Code release the mod tests and the E2E suit
 runs:
   using: composite
   steps:
-    - name: Install the pinned Claude Code
+    # Why the retry: npm can sit minutes on one stalled registry connection (ORCA-1558); the quotes
+    # stop pwsh reading the leading @ as splatting.
+    - name: Install the pinned Claude Code (timeout and retry)
+      uses: nick-fields/retry@v4
+      env:
+        DISABLE_AUTOUPDATER: '1'
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+      with:
+        timeout_minutes: 3
+        max_attempts: 3
+        retry_wait_seconds: 10
+        shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
+        command: npm install --global --no-audit --no-fund '@anthropic-ai/claude-code@2.1.319'
+
+    - name: Check the installed Claude Code runs
       shell: bash
       env:
         DISABLE_AUTOUPDATER: '1'
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
-      run: |
-        set -euo pipefail
-        npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.319
-        claude --version
+      run: claude --version
 
     # Why: Orca's terminals start a login shell, which must find it too.
     - name: Find Claude Code from a login shell

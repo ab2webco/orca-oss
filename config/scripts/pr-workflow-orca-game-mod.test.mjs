@@ -90,11 +90,13 @@ describe('orca-game mod checks on a PR push', () => {
     for (const dir of ['.github/workflows', '.github/actions/install-claude-code']) {
       for (const file of readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))) {
         const text = readFileSync(join(dir, file), 'utf8')
-        pins.push(...[...text.matchAll(/@anthropic-ai\/claude-code@\S+/g)].map((m) => m[0]))
+        pins.push(...[...text.matchAll(/@anthropic-ai\/claude-code@[^\s'"]+/g)].map((m) => m[0]))
       }
     }
     expect(pins).toEqual([expect.stringMatching(/^@anthropic-ai\/claude-code@\d+\.\d+\.\d+$/)])
-    expect(installAction.runs.steps.map((step) => step.run).join('\n')).toContain(pins[0])
+    expect(
+      installAction.runs.steps.map((step) => step.run ?? step.with?.command).join('\n')
+    ).toContain(pins[0])
     for (const steps of [
       job.steps,
       workflow.jobs['verify-windows'].steps,

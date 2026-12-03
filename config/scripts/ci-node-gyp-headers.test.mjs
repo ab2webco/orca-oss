@@ -23,9 +23,10 @@ describe('CI node-gyp setup', () => {
   // cache dir; a half-written common.gypi failed the install with gyp "SyntaxError" (ORCA-1148).
   it('fetches the Node headers once before any native build runs', () => {
     const action = parse(readFileSync(join(githubDir, sharedAction), 'utf8'))
-    const script = action.runs.steps.map((step) => step.run ?? '').join('\n')
-    expect(script).toMatch(/npm install -g node-gyp@\d+\.\d+\.\d+/)
+    const script = action.runs.steps.map((step) => step.run ?? step.with?.command ?? '').join('\n')
+    expect(script).toMatch(
+      /npm install -g node-gyp@\d+\.\d+\.\d+ && node "\$\(npm root -g\)\/node-gyp\/bin\/node-gyp\.js" install/
+    )
     expect(script).toContain('npm_config_node_gyp=')
-    expect(script).toMatch(/node "\$node_gyp" install/)
   })
 })
