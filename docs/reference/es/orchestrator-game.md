@@ -1,5 +1,5 @@
 ---
-sourceHash: 16d3bd0a0f64a370
+sourceHash: 4355a7f31218ddf6
 ---
 
 # El juego orquestador de Agent Teams
@@ -451,13 +451,14 @@ Por eso:
   la caché se enfría o una compactación reescribe el historial. Una subida por riesgo o por un piso
   siempre pasa.
 - Se hace a un lado mientras Claude Code cambia de modelo por su cuenta: bajo `opusplan` (el setting
-  `model`, o `--model opusplan` u `opusplan[1m]` en la línea de comandos, leído una vez por sesión del
-  propio proceso del miembro con `ps`, así que no en Windows), durante un paso cuando un paso de Opus
-  corre en una sesión de Sonnet (el `model: opus` de un skill), y por el resto de un turno que
+  `model`, o `--model opusplan` u `opusplan[1m]` en la línea de comandos, leído una vez por sesión
+  del propio proceso del miembro con `ps`, así que no en Windows), durante un paso cuando un paso de
+  Opus corre en una sesión de Sonnet (el `model: opus` de un skill), y por el resto de un turno que
   respondió un fallback automático. El flag de la línea de comandos vale para toda la sesión: un
   `/model sonnet` posterior no lo borra, así que el steward queda fuera de la elección de modelo
-  hasta que la sesión termina. `ANTHROPIC_MODEL=opusplan` en el entorno no se detecta; la lectura con
-  `ps` se probó en vivo solo con un miembro headless `claude -p`.
+  hasta que la sesión termina. `ANTHROPIC_MODEL=opusplan` en el entorno no se detecta; la lectura
+  con `ps` se probó en vivo con un miembro headless `claude -p` y con un miembro que Orca lanzó con
+  `--model opusplan` (ORCA-1355).
 - Solo dirige la sesión que Orca lanzó en el pane. Esa sesión marca su entorno con su id
   (`ORCA_GAME_PANE_SESSION`), así que un `claude` iniciado dentro del pane, que hereda
   `ORCA_GAME_ROLE=member`, no se dirige, no guarda registro del steward ni manda reporte de Jev para

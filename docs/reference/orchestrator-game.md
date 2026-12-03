@@ -428,11 +428,12 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   for risk or a floor always goes through.
 - It stands down while Claude Code switches models itself: under `opusplan` (the `model` setting, or
   `--model opusplan` or `opusplan[1m]` on the command line, read once per session from the member's
-  own process with `ps`, so not on Windows), for one step when an Opus step runs in a Sonnet
-  session (a skill's `model: opus`), and for the rest of a turn an automatic fallback answered.
-  The command-line flag counts for the whole session: a later `/model sonnet` does not clear it, so
-  the steward stays out of the model choice until the session ends. `ANTHROPIC_MODEL=opusplan` in
-  the env is not detected; the `ps` read was proven live on a headless `claude -p` member only.
+  own process with `ps`, so not on Windows), for one step when an Opus step runs in a Sonnet session
+  (a skill's `model: opus`), and for the rest of a turn an automatic fallback answered. The
+  command-line flag counts for the whole session: a later `/model sonnet` does not clear it, so the
+  steward stays out of the model choice until the session ends. `ANTHROPIC_MODEL=opusplan` in the
+  env is not detected; the `ps` read was proven live on a headless `claude -p` member and on a
+  member Orca launched with `--model opusplan` (ORCA-1355).
 - It steers only the session Orca launched in the pane. That session marks its env with its id
   (`ORCA_GAME_PANE_SESSION`), so a `claude` started inside the pane, which inherits
   `ORCA_GAME_ROLE=member`, is not steered, keeps no steward record and sends no Jev report for the
