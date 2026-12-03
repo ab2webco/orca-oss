@@ -394,6 +394,7 @@ describe('STA-4325 message and delivery identity', () => {
   })
 
   it('keeps repaired committed mail after takeover and restart', async () => {
+    vi.useFakeTimers()
     const created = createLegacyStorageCutoverFixture()
     temporaryDirectories.push(created.tempDir)
     const db = new OrchestrationDb(created.fixture.dbPath)
@@ -438,6 +439,8 @@ describe('STA-4325 message and delivery identity', () => {
       messages: [expect.objectContaining({ id: done.id })]
     })
     expect(reopened.getMessageById(done.id)?.to_handle).toBe(`run:${runId}`)
+    // Why: the pointer's 500 ms Enter timer would otherwise fire on the closed database when a loaded worker outlives this file.
+    await vi.advanceTimersByTimeAsync(500)
     reopened.close()
   })
 })
