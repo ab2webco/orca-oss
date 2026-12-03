@@ -17520,7 +17520,14 @@
       "retry": "Try again",
       "updating": "Updating the team…",
       "providerErrorTitle": "{{provider}} did not answer",
-      "retryNow": "Retry now"
+      "retryNow": "Retry now",
+      "stale": {
+        "text": "Showing the last known {{sources}}: the source did not answer in time.",
+        "review": "PR and CI",
+        "workItem": "ticket",
+        "project": "project PRs and tickets",
+        "members": "members' PRs and tickets"
+      }
     },
     "tabs": {
       "label": "Panel sections",

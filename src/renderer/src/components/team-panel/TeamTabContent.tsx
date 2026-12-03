@@ -10,6 +10,7 @@ import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '../team-scene/team-sce
 import { TeamMemberCardRow } from './TeamMemberCardRow'
 import { TeamLeadCardRow } from './TeamLeadCardRow'
 import { TeamReadNotice } from './team-panel-read-error'
+import { TeamStaleNotice } from './team-panel-stale-notice'
 import type { SelectTeamPanelTab } from './team-panel-tab-definition'
 import { TeamArcadeSection, type TeamArcadeActions } from './TeamArcadeSection'
 import { TeamDroppedSection } from './TeamDroppedSection'
@@ -144,6 +145,7 @@ export function TeamTabContent({
       />
       {model.advisor ? <AdvisorCardRow advisor={model.advisor} showName={game} /> : null}
       <TeamReadNotice />
+      <TeamStaleNotice sources={model.staleSources} />
       {model.members.length === 0 ? (
         <div className="flex flex-col gap-1 px-3 py-6 text-xs text-muted-foreground">
           <p className="text-[13px] font-medium text-foreground">

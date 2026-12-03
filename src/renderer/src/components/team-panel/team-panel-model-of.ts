@@ -169,6 +169,7 @@ export function teamPanelModelOf(args: {
     actions: teamActionsOf(state),
     todo: teamTodoTicketsOf(state, cards.members),
     ...(state.lead?.agent ? { memberAgent: state.lead.agent } : {}),
+    ...(state.staleSources?.length ? { staleSources: state.staleSources } : {}),
     inbox: inboxOf(state, questions),
     prs: teamPrSectionOf(work),
     queue: teamQueueSectionOf(work),
