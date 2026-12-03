@@ -1,5 +1,5 @@
 ---
-sourceHash: 3e0f5b79f6ca5b97
+sourceHash: 62b78bd84825203d
 ---
 # Agent Teams
 
@@ -28,7 +28,7 @@ monta en un proyecto nuevo, paso a paso.
    pregunta: el tracker del To Do, las reglas del líder, la escena. Escribe en el `orca.yaml` del
    proyecto solo lo que confirmas.
 
-Las reglas de base hacen que el líder vuelva a armar su espera de informes y `orca game watch --lead`
+Las reglas de base hacen que el líder vuelva a armar su única vigilancia, `orca game watch --lead`,
 en cada inicio, reanudación o compactación, planifique carriles en paralelo según los archivos que
 tocan, pida a los miembros un plan de división antes de un primer commit grande y dé un pull request
 por terminado solo cuando se mergea. Las `orchestratorGame.orchestrator.rules` de tu proyecto en

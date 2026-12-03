@@ -106,7 +106,8 @@ describe('lead brief', () => {
     expect(context).toContain('compacted')
     expect(context).toContain('CIN-7')
     expect(context).toContain('game lead')
-    expect(context).toContain('Re-arm your report wait and `game watch --lead` now')
+    expect(context).toContain('Re-arm `game watch --lead` with the Monitor tool now')
+    expect(context).not.toContain('report wait')
   })
 
   test('runs the lead skill again for a resumed lead, so its rules and report watcher come back', async ($, on) => {
@@ -149,7 +150,7 @@ describe('lead brief', () => {
     const context = contextOf(await $.classic.SessionStart({ source: 'resume' }))
     expect(context).toContain('no longer')
     expect(context).toContain('term_other')
-    expect(context).toContain('watcher')
+    expect(context).toContain('stop any watch you armed (`game watch --lead`')
     expect(context).not.toContain('CIN-7')
     expect(runs.some((argv) => argv.includes('fleet'))).toBe(false)
     expect(toasts.some((one) => one.includes('term_other'))).toBe(true)

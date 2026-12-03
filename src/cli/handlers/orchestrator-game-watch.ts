@@ -21,6 +21,8 @@ import {
   type LeadWatchCursor,
   type LeadWatchDeps
 } from './orchestrator-game-lead-watch'
+import { flushingLeadReportDeps, watchLeadReports } from './orchestrator-game-lead-reports'
+import { gameLeadCliOf } from './orchestrator-game-lead-pane'
 
 type GameFleetWait = { version: number; changed: boolean }
 
@@ -137,6 +139,18 @@ export const ORCHESTRATOR_GAME_WATCH_HANDLERS: Record<string, CommandHandler> = 
     if (flags.get('lead') !== true) {
       return watchFleet(client)
     }
-    return watchAsLead(client, gameAutoReviewTick(client, startReviewOf(client, cwd)))
+    // Why one race: either loop ending ends the watch, so the lead's Monitor ends and the lead re-arms it.
+    return Promise.race([
+      watchAsLead(client, gameAutoReviewTick(client, startReviewOf(client, cwd))),
+      watchLeadReports(
+        client,
+        {
+          terminal: process.env.ORCA_TERMINAL_HANDLE || undefined,
+          paneKey: process.env.ORCA_PANE_KEY || undefined,
+          cli: gameLeadCliOf(process.env)
+        },
+        flushingLeadReportDeps(realLeadWatchDeps)
+      )
+    ])
   }
 }
