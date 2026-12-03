@@ -132,7 +132,8 @@ test('a Team card click expands it, and its terminal icon opens the session', as
     await seedRendererGameState(electronApp, {
       fields: {
         [pane.paneKey]: { launch: { model: 'Opus 5.5', effort: 'high', source: 'session' } },
-        [member.paneKey]: { review: seededReview(924, 'open', 'success') }
+        // Why GitLab: its merge request reads !924, never GitHub's #924 (ORCA-1089).
+        [member.paneKey]: { review: seededReview(924, 'open', 'success', 'gitlab') }
       }
     })
 
@@ -174,6 +175,7 @@ test('a Team card click expands it, and its terminal icon opens the session', as
     await expect(knightToggle).toHaveAttribute('aria-expanded', 'true')
     await expect(knight.locator('[data-team-card-detail]')).toBeVisible()
     await expect(knight.locator('[data-team-detail="tool"]')).toContainText('team-panel')
+    await expect(knight.locator('[data-team-pr-chip]')).toHaveText(/^!924\b/)
     expect(await activeTab(orcaPage), 'expanding a member opened its terminal').toBe(leadTab)
     await capture('member-expanded')
 
@@ -196,11 +198,22 @@ test('a Team card click expands it, and its terminal icon opens the session', as
 
     const icon = knight.getByRole('button', { name: 'Open terminal' })
     await icon.hover()
-    await expect(orcaPage.getByRole('tooltip')).toHaveText('Open terminal')
+    // Why by name: the sidebar's first-run board hint is a second tooltip for its first 12 s.
+    await expect(orcaPage.getByRole('tooltip', { name: 'Open terminal' })).toBeVisible()
     await panel.screenshot({ path: testInfo.outputPath('terminal-icon-tooltip.png') })
     await icon.click()
     await expect.poll(() => activeTab(orcaPage)).toBe(memberTab)
     await expect(knightToggle).toHaveAttribute('aria-expanded', 'false')
+    const header = orcaPage.locator('[data-team-member-header]')
+    await expect(header).toContainText('!924')
+    await expect(header).not.toContainText('#924')
+    for (const theme of ['dark', 'light'] as const) {
+      await setTheme(orcaPage, theme)
+      await header.screenshot({
+        animations: 'disabled',
+        path: testInfo.outputPath(`member-pane-header-${theme}.png`)
+      })
+    }
   } finally {
     agent.dispose()
   }

@@ -83,6 +83,16 @@ describe('TeamMemberPaneHeader', () => {
     expect(markup).not.toContain('Waiting for you')
   })
 
+  it('names a GitLab merge request !12, as GitLab does', () => {
+    memberOfTab = member({
+      pr: { ...member().pr!, provider: 'gitlab', number: 12, url: 'https://example.test/mr/12' }
+    })
+    const markup = render()
+
+    expect(markup).toContain('!12 · CI failing')
+    expect(markup).not.toContain('#12')
+  })
+
   it('names a member launched by its ticket once', () => {
     memberOfTab = member({ name: 'ORCA-1044' })
 

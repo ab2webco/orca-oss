@@ -6,6 +6,7 @@ import {
   teamCiText,
   teamModelCreditText,
   teamModelText,
+  teamPrNumberText,
   teamStatusTone,
   teamTicketBesideName
 } from './team-card-text'
@@ -64,7 +65,7 @@ function OpenTeamMemberPaneHeader({ tabId }: { tabId: string }): React.JSX.Eleme
             rel="noreferrer"
             className="whitespace-nowrap underline underline-offset-2 hover:text-foreground"
           >
-            {`#${card.pr.number}${ci ? ` · ${ci}` : ''}`}
+            {`${teamPrNumberText(card.pr)}${ci ? ` · ${ci}` : ''}`}
           </a>
         ) : null}
         {card.needsYou ? (

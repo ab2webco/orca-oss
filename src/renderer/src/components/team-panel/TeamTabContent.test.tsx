@@ -528,7 +528,7 @@ describe('TeamTabContent', () => {
       play: vi.fn(async () => {}),
       keep: vi.fn(async () => {})
     })
-    const saved = { credits: 2, offerPr: 923 }
+    const saved = { credits: 2, offerLabel: '#923' }
     const section = (container: HTMLElement): Element | null =>
       container.querySelector('[data-arcade-offer], [data-arcade-credits]')
 

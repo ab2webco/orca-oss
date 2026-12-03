@@ -43,7 +43,7 @@ export function TeamArcadeSection({
       {translate('teamPanel.arcade.play', 'Play')}
     </Button>
   )
-  if (arcade.offerPr !== null) {
+  if (arcade.offerLabel !== null) {
     return (
       <section
         data-arcade-offer=""
@@ -51,8 +51,8 @@ export function TeamArcadeSection({
         className="mx-3 my-2 flex flex-col gap-2 rounded-lg bg-muted/60 p-2.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-300"
       >
         <span className="text-[13px] font-semibold">
-          {translate('teamPanel.arcade.offerTitle', 'Perfect merge of #{{pr}}', {
-            pr: arcade.offerPr
+          {translate('teamPanel.arcade.offerTitle', 'Perfect merge of {{pr}}', {
+            pr: arcade.offerLabel
           })}
         </span>
         <p className="text-xs text-muted-foreground">
