@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { watchLeadReports, type LeadReportDeps } from './orchestrator-game-lead-reports'
+import { GAME_LEAD_REPORT_TYPES } from '../../shared/orchestrator-game-lead-brief'
 
 const END = new RuntimeClientError('test_end', 'test ended')
 const GONE = new RuntimeClientError('runtime_unavailable', 'Orca closed')
@@ -187,6 +188,97 @@ describe('game watch --lead carries the report wait (ORCA-1338)', () => {
     expect(host.checks).toEqual([])
     expect(lines).toEqual([
       "alert reports are not in this watch: this shell has no Orca terminal handle, so it cannot wait for them. Run it in the lead's pane; alerts keep coming."
+    ])
+  })
+})
+
+describe('game watch --lead: legacy mail to a lead with no Run (ORCA-1554)', () => {
+  // The host facts this relies on are pinned in orchestration-check-lead-watch.test.ts.
+  const legacyRefused = new RuntimeClientError(
+    'legacy_read_only',
+    'Legacy orchestration messages are inspect-only; use --peek or --all. No acknowledgment was applied.'
+  )
+  const message = (id: string, type = 'escalation') => ({
+    id,
+    run_id: 'run_legacy_local',
+    from_handle: 'term_person',
+    type,
+    subject: id
+  })
+  const peeked = (...ids: string[]) => ({
+    messages: ids.map((id) => message(id)),
+    count: ids.length
+  })
+
+  it('shows the legacy message, keeps waiting, and delivers the later report once a Run binds', async () => {
+    const later = { ...message('msg_later', 'worker_done'), run_id: 'run_1' }
+    const host = fakeHost([
+      { error: legacyRefused },
+      { result: peeked('msg_legacy_1') },
+      { error: legacyRefused },
+      { result: peeked('msg_legacy_1', 'msg_legacy_2') },
+      // Why both legacy messages again: a Run that binds delivers the lead's unread handle mail.
+      {
+        result: {
+          deliveryId: 'dlv_1',
+          messages: [message('msg_legacy_1'), message('msg_legacy_2'), later],
+          count: 3
+        }
+      }
+    ])
+    const { lines, slept, deps } = fakeDeps(host.events)
+
+    await expect(watchLeadReports(host.client, lead, deps)).rejects.toBe(END)
+
+    const reports = lines
+      .filter((line) => line.startsWith('report '))
+      .map((line) => JSON.parse(line.slice('report '.length)) as { messages: { id: string }[] })
+    expect(reports.map((report) => report.messages.map((row) => row.id))).toEqual([
+      ['msg_legacy_1'],
+      ['msg_legacy_2'],
+      ['msg_later']
+    ])
+    const alerts = lines.filter((line) => line.startsWith('alert'))
+    expect(alerts).toHaveLength(2)
+    expect(alerts[0]).toMatch(/^alert legacy mail reached the lead before a Run bound this pane/)
+    expect(alerts[1]).toBe(STOPPED)
+    expect(slept).toEqual([30_000, 30_000])
+    expect(host.checks.filter((check) => check.peek === true)).toEqual([
+      {
+        terminal: 'term_lead',
+        terminalPaneKey: 'tab:leaf',
+        types: GAME_LEAD_REPORT_TYPES,
+        peek: true
+      },
+      {
+        terminal: 'term_lead',
+        terminalPaneKey: 'tab:leaf',
+        types: GAME_LEAD_REPORT_TYPES,
+        peek: true
+      }
+    ])
+    expect(host.checks.at(-1)).toMatchObject({ ack: 'dlv_1', wait: true })
+  })
+
+  it('acks a delivery that holds only messages it already showed, without a line', async () => {
+    const host = fakeHost([
+      { error: legacyRefused },
+      { result: peeked('msg_legacy_1') },
+      { result: { deliveryId: 'dlv_1', messages: [message('msg_legacy_1')], count: 1 } },
+      { result: { deliveryId: 'dlv_2', messages: [message('msg_legacy_1')], count: 1 } }
+    ])
+    const { lines, deps } = fakeDeps(host.events)
+
+    await expect(watchLeadReports(host.client, lead, deps)).rejects.toBe(END)
+
+    // Why the last one prints: once delivered, the message is no longer one only peeked at.
+    expect(lines.filter((line) => line.startsWith('report '))).toHaveLength(2)
+    expect(host.checks.map((check) => check.ack)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      'dlv_1',
+      'dlv_2'
     ])
   })
 })

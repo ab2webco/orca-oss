@@ -17,7 +17,7 @@ import {
 
 export type LeadReportDeps = LeadWatchDeps & { flush: () => Promise<void> }
 
-const flushStdout = (): Promise<void> =>
+export const flushStdout = (): Promise<void> =>
   new Promise((resolve, reject) => {
     process.stdout.write('', (error) => (error ? reject(error) : resolve()))
   })
@@ -34,6 +34,17 @@ const HELD_RETRY_MS = 30_000
 type CheckResult = OrchestrationCheckOutput
 
 const RPC_CLI_NAMES: ReadonlySet<string> = new Set(['orca', 'orca-ide', 'orca-dev'])
+
+const LEGACY_HELD_ALERT =
+  'alert legacy mail reached the lead before a Run bound this pane: the host keeps it read-only, so the watch shows it unacked and keeps waiting. It is acked once a Run binds.'
+
+/** Drops the messages a read-only peek already printed, so a Run that binds later does not repeat them. */
+function withoutShown(result: CheckResult, shown: Set<string>): CheckResult {
+  const messages = result.messages.filter((message) => !shown.delete(message.id))
+  return messages.length === result.messages.length
+    ? result
+    : { ...result, messages, count: messages.length }
+}
 
 const isWorthALine = (result: CheckResult): boolean =>
   result.count > 0 ||
@@ -68,8 +79,38 @@ export async function watchLeadReports(
   let ack: string | undefined
   let attempt = 0
   let isHeldReported = false
+  let isLegacyHeld = false
+  let isLegacyReported = false
+  const shown = new Set<string>()
+  const printReport = async (result: CheckResult): Promise<void> => {
+    deps.print(
+      `report ${JSON.stringify(prepareOrchestrationCheckOutput(result, terminal, false, cli))}`
+    )
+    await deps.flush()
+  }
   for (;;) {
     try {
+      if (isLegacyHeld) {
+        // Why peek: the host refuses a consuming read while legacy mail is unread (ORCA-1554).
+        const { result } = await client.call<CheckResult>('orchestration.check', {
+          terminal,
+          terminalPaneKey: paneKey,
+          types: GAME_LEAD_REPORT_TYPES,
+          peek: true
+        })
+        if (!isLegacyReported) {
+          deps.print(LEGACY_HELD_ALERT)
+          isLegacyReported = true
+        }
+        const unseen = result.messages.filter((message) => !shown.has(message.id))
+        if (unseen.length > 0) {
+          await printReport({ ...result, messages: unseen, count: unseen.length })
+          unseen.forEach((message) => shown.add(message.id))
+        }
+        isLegacyHeld = false
+        await deps.sleep(HELD_RETRY_MS)
+        continue
+      }
       const { result } = await client.call<CheckResult>('orchestration.check', {
         terminal,
         terminalPaneKey: paneKey,
@@ -83,11 +124,10 @@ export async function watchLeadReports(
       ack = undefined
       attempt = 0
       isHeldReported = false
-      if (isWorthALine(result)) {
-        deps.print(
-          `report ${JSON.stringify(prepareOrchestrationCheckOutput(result, terminal, false, cli))}`
-        )
-        await deps.flush()
+      isLegacyReported = false
+      const fresh = withoutShown(result, shown)
+      if (isWorthALine(fresh)) {
+        await printReport(fresh)
       }
       ack = result.deliveryId ?? undefined
       const compatibilityAck = result.legacyCompatibility?.ackMessageIds ?? []
@@ -115,6 +155,10 @@ export async function watchLeadReports(
           isHeldReported = true
         }
         await deps.sleep(HELD_RETRY_MS)
+        continue
+      }
+      if (code === 'legacy_read_only') {
+        isLegacyHeld = true
         continue
       }
       if (!isConnectionLost(error)) {

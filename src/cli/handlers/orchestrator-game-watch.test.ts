@@ -21,6 +21,15 @@ function leadSideCall(method: string): Promise<unknown> | null {
   return null
 }
 
+// Why every test: a --lead watch that ends exits the process, and here it must not end the test worker (ORCA-1554).
+let exited: number[] = []
+beforeEach(() => {
+  exited = []
+  vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+    exited.push(code ?? 0)
+  }) as never)
+})
+
 const stubLeadPane = () => {
   vi.stubEnv('ORCA_TERMINAL_HANDLE', 'term_lead')
   vi.stubEnv('ORCA_PANE_KEY', 'pane-lead')
@@ -334,6 +343,37 @@ describe('orca game watch --lead: reports in the same watch (ORCA-1338)', () => 
     expect(output.at(-1)).toBe(
       'alert watch stopped: the report wait failed: test ended. Start it again: orca game watch --lead'
     )
+  })
+
+  it('exits non-zero when the report wait stops, though the fleet loop is still polling (ORCA-1554)', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    stubLeadPane()
+    let fleetWaits = 0
+    const client = {
+      call: async (method: string) => {
+        if (method === 'orchestration.check') {
+          throw END
+        }
+        if (method === 'game.fleetWait') {
+          fleetWaits += 1
+        }
+        const side = leadSideCall(method)
+        // Why never: the fleet loop stays alive, as its pending wait keeps a real process alive.
+        return side ?? new Promise(() => {})
+      }
+    } as unknown as RuntimeClient
+
+    await expect(
+      ORCHESTRATOR_GAME_WATCH_HANDLERS['game watch']({
+        flags: new Map([['lead', true]]),
+        client,
+        cwd: '/repo',
+        json: false
+      })
+    ).rejects.toBe(END)
+
+    expect(fleetWaits).toBe(1)
+    expect(exited).toEqual([1])
   })
 })
 

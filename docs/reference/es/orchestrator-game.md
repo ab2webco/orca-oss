@@ -1,5 +1,5 @@
 ---
-sourceHash: 0137df8547e318c6
+sourceHash: 16d3bd0a0f64a370
 ---
 
 # El juego orquestador de Agent Teams
@@ -1388,7 +1388,12 @@ fijan el criterio:
   última entrega una vez. La espera de reportes se reconecta junto con la de alertas y calla mientras
   Orca está perdido (lo dice la de alertas). Mientras otra espera retiene el correo del Run
   (`waiter_exists`, como la espera de reportes armada a mano de un líder antiguo) imprime una alerta
-  y reintenta cada 30 s hasta tomar su lugar. En una shell sin handle de terminal de Orca imprime
+  y reintenta cada 30 s hasta tomar su lugar. Si un líder sin Run ligado recibe correo legacy, el
+  host rechaza la espera que consume (`legacy_read_only`, ORCA-1554): el watch imprime una alerta,
+  imprime cada uno de esos mensajes una vez como línea `report` sin ack, leída con `--peek`, y
+  reintenta cada 30 s; cuando un Run se liga, la entrega que repite esos mensajes los omite. Si
+  cualquiera de los dos bucles termina, el proceso sale con código distinto de cero, así su Monitor
+  o el mod ve que el watch terminó y lo reinicia. En una shell sin handle de terminal de Orca imprime
   una línea `alert reports are not in this watch` y las alertas siguen llegando. Mientras espera, Orca no escribe el aviso "You have N
   orchestration messages" en el pane del líder, como antes.
 - **La vigilancia del líder sobrevive a un runtime perdido** (ORCA-1338). Cuando el runtime de Orca

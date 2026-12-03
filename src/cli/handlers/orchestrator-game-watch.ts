@@ -21,7 +21,11 @@ import {
   type LeadWatchCursor,
   type LeadWatchDeps
 } from './orchestrator-game-lead-watch'
-import { flushingLeadReportDeps, watchLeadReports } from './orchestrator-game-lead-reports'
+import {
+  flushingLeadReportDeps,
+  flushStdout,
+  watchLeadReports
+} from './orchestrator-game-lead-reports'
 import { gameLeadCliOf } from './orchestrator-game-lead-pane'
 
 type GameFleetWait = { version: number; changed: boolean }
@@ -140,7 +144,7 @@ export const ORCHESTRATOR_GAME_WATCH_HANDLERS: Record<string, CommandHandler> = 
       return watchFleet(client)
     }
     // Why one race: either loop ending ends the watch, so the lead's Monitor ends and the lead re-arms it.
-    return Promise.race([
+    const watch = Promise.race([
       watchAsLead(client, gameAutoReviewTick(client, startReviewOf(client, cwd))),
       watchLeadReports(
         client,
@@ -152,5 +156,11 @@ export const ORCHESTRATOR_GAME_WATCH_HANDLERS: Record<string, CommandHandler> = 
         flushingLeadReportDeps(realLeadWatchDeps)
       )
     ])
+    return watch.catch(async (error: unknown) => {
+      // Why exit: the loop that lost the race keeps polling, so the process would outlive the watch (ORCA-1554).
+      await flushStdout().catch(() => undefined)
+      process.exit(1)
+      throw error
+    })
   }
 }

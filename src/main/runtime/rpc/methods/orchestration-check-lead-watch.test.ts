@@ -4,6 +4,7 @@ import { createOrchestrationRpcHarness } from './orchestration-rpc-test-harness'
 import type { OrchestrationDb } from '../../orchestration/db'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { GAME_LEAD_REPORT_TYPES } from '../../../../shared/orchestrator-game-lead-brief'
+import { ORCHESTRATION_LEGACY_RUN_ID } from '../../../../shared/orchestration-rpc-contract'
 
 describe("orchestration.check: the lead's typed watch (ORCA-861)", () => {
   const h = createOrchestrationRpcHarness()
@@ -87,5 +88,46 @@ describe("orchestration.check: the lead's typed watch (ORCA-861)", () => {
     expect(result.messages.map((row) => row.type)).toEqual(['merge_ready'])
     expect(db.getDispatchContextById(dispatch.id)?.status).toBe('dispatched')
     expect(db.getTask(task.id)?.status).not.toBe('completed')
+  })
+})
+
+// Why: `game watch --lead` reads legacy mail through these three host answers (ORCA-1554).
+describe('orchestration.check: legacy mail to a lead with no Run (ORCA-1554)', () => {
+  const h = createOrchestrationRpcHarness()
+
+  afterEach(() => {
+    h.cleanup()
+  })
+
+  const check = (ctx: RpcContext, params: Record<string, unknown>) =>
+    h.call(
+      'orchestration.check',
+      { terminal: 'term_coord', types: GAME_LEAD_REPORT_TYPES, ...params },
+      ctx
+    ) as Promise<{ messages: { id: string }[]; deliveryId?: string | null }>
+
+  it('refuses the consuming wait, shows it to a peek, and delivers it once a Run binds', async () => {
+    const { db, ctx } = h.setup(false)
+    const legacy = db.insertMessage({
+      from: 'term_person',
+      to: 'term_coord',
+      subject: 'Blocked: CI',
+      type: 'escalation',
+      runId: ORCHESTRATION_LEGACY_RUN_ID
+    })
+
+    await expect(check(ctx, { wait: true, timeoutMs: 300 })).rejects.toMatchObject({
+      code: 'legacy_read_only'
+    })
+    expect((await check(ctx, { peek: true })).messages.map((row) => row.id)).toEqual([legacy.id])
+
+    db.createRun({
+      objective: 'Lead',
+      coordinatorHandle: 'term_coord',
+      coordinatorPaneKey: h.coordinatorPaneKey
+    })
+    const bound = await check(ctx, { wait: true, timeoutMs: 300 })
+    expect(bound.deliveryId).toEqual(expect.any(String))
+    expect(bound.messages.map((row) => row.id)).toEqual([legacy.id])
   })
 })
