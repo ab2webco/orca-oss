@@ -33,8 +33,14 @@ vi.mock('@/store', () => ({
 vi.mock('@/store/selectors', () => ({
   useActiveWorktree: () => (store.activeRepoId ? { repoId: store.activeRepoId } : null)
 }))
-// Why: the dock reads the lead pane from the store; its own tests cover it, these cover the tabs.
-vi.mock('./TeamActionDockConnected', () => ({ TeamActionDockConnected: () => null }))
+// Why: the dock reads the lead pane from the store; its own tests cover it, these cover its wiring.
+let dockOpenActions: ((repoId: string) => void) | null | undefined
+vi.mock('./TeamActionDockConnected', () => ({
+  TeamActionDockConnected: (props: { onOpenActions: ((repoId: string) => void) | null }) => {
+    dockOpenActions = props.onOpenActions
+    return null
+  }
+}))
 let global: OrchestratorGameLayer | undefined
 vi.mock('./team-panel-setting-layers', () => ({
   useTeamPanelSettingLayers: () => ({ global, project: undefined, local: undefined })
@@ -190,5 +196,25 @@ describe('TeamPanel gear', () => {
   it("opens the global settings for a folder workspace's team", async () => {
     model = { ...team, repoId: 'folder-workspace:group-1' }
     expect(await gearTarget()).toMatchObject({ pane: 'agents', repoId: null })
+  })
+})
+
+describe('TeamPanel action dock', () => {
+  it("opens the project's game actions from a git worktree's team", async () => {
+    await render({})
+    dockOpenActions?.('repo-1')
+    expect(openSettingsTarget).toHaveBeenCalledWith({
+      pane: 'repo',
+      repoId: 'repo-1',
+      sectionId: 'repo-repo-1-game-actions'
+    })
+  })
+
+  // ORCA-1348: the menu sent a folder team to {pane:'repo', repoId:'folder-workspace:…'}, which no pane draws.
+  it("gives a folder workspace's team no settings link, so its menu says why", async () => {
+    model = { ...team, repoId: 'folder-workspace:group-1' }
+    dockOpenActions = undefined
+    await render({})
+    expect(dockOpenActions).toBeNull()
   })
 })

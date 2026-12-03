@@ -15,8 +15,9 @@ export type TeamActionMenuProps = {
   onRun: (action: TeamAction) => void
   /** Stop asks first, in the dock. */
   onStop: () => void
-  onNewAction: () => void
-  onEditActions: () => void
+  /** Null when the project has no settings pane (a folder workspace); the footer then says why. */
+  onNewAction: (() => void) | null
+  onEditActions: (() => void) | null
   /** The dock, which the menu spans; the trigger when absent. */
   anchor?: React.RefObject<HTMLElement | null>
 }
@@ -171,28 +172,40 @@ export function TeamActionMenu({
             )
           )}
         </div>
-        <div className="flex flex-none gap-0.5 border-t border-border px-2 pb-2 pt-1">
-          <button
-            type="button"
-            className={cn(ROW, 'flex-1 text-muted-foreground')}
-            onClick={leave(onNewAction)}
+        {onNewAction && onEditActions ? (
+          <div className="flex flex-none gap-0.5 border-t border-border px-2 pb-2 pt-1">
+            <button
+              type="button"
+              className={cn(ROW, 'flex-1 text-muted-foreground')}
+              onClick={leave(onNewAction)}
+            >
+              <Plus className="size-3.5" aria-hidden />
+              <span className="min-w-0 truncate">
+                {translate('teamPanel.actions.menu.new', 'New action')}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={cn(ROW, 'flex-1 text-muted-foreground')}
+              onClick={leave(onEditActions)}
+            >
+              <Settings2 className="size-3.5" aria-hidden />
+              <span className="min-w-0 truncate">
+                {translate('teamPanel.actions.menu.edit', 'Edit')}
+              </span>
+            </button>
+          </div>
+        ) : (
+          <p
+            data-team-actions-no-settings=""
+            className="flex-none border-t border-border px-4 pb-2.5 pt-2 text-xs text-muted-foreground"
           >
-            <Plus className="size-3.5" aria-hidden />
-            <span className="min-w-0 truncate">
-              {translate('teamPanel.actions.menu.new', 'New action')}
-            </span>
-          </button>
-          <button
-            type="button"
-            className={cn(ROW, 'flex-1 text-muted-foreground')}
-            onClick={leave(onEditActions)}
-          >
-            <Settings2 className="size-3.5" aria-hidden />
-            <span className="min-w-0 truncate">
-              {translate('teamPanel.actions.menu.edit', 'Edit')}
-            </span>
-          </button>
-        </div>
+            {translate(
+              'teamPanel.actions.menu.noSettings',
+              'A folder workspace has no project settings. Add its actions to orca.yaml in the folder.'
+            )}
+          </p>
+        )}
       </PopoverContent>
     </Popover>
   )

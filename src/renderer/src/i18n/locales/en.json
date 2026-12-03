@@ -17815,7 +17815,8 @@
         "orca": "From Orca",
         "none": "No action with that name.",
         "new": "New action",
-        "edit": "Edit"
+        "edit": "Edit",
+        "noSettings": "A folder workspace has no project settings. Add its actions to orca.yaml in the folder."
       }
     },
     "display": {

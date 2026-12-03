@@ -1,6 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { enablePluginSystem } from './helpers/game-cycle-contract'
@@ -14,6 +15,52 @@ import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
 import { writeSettings } from './helpers/settings-write'
 
 const WIDTHS = [1440, 768, 390, 320]
+const MENU_WIDTHS = [1440, 768, 640, 390, 320]
+const CAPTURE_EVIDENCE = process.env.ORCA_CAPTURE_EVIDENCE === '1'
+const NO_SETTINGS = {
+  en: 'A folder workspace has no project settings. Add its actions to orca.yaml in the folder.',
+  es: 'Un espacio de trabajo de carpeta no tiene ajustes de proyecto. Agrega sus acciones a orca.yaml en la carpeta.'
+} as const
+
+// Why: the app's star and update cards can open over the panel's foot, where the dock is.
+async function clickPastAppCards(page: Page, target: Locator): Promise<void> {
+  await expect(async () => {
+    for (const name of [/^(Later|Más tarde)$/, /^(Dismiss|Descartar)$/]) {
+      for (const one of await page.getByRole('button', { name }).all()) {
+        if (await one.isVisible().catch(() => false)) {
+          await one.click()
+        }
+      }
+    }
+    await target.click({ trial: true, timeout: 2_000 })
+  }).toPass({ timeout: 30_000 })
+  await target.click()
+}
+
+/** ORCA-1348: a folder group has no settings pane, so the dock's menu says so instead of opening none. */
+async function expectMenuSaysNoSettings(
+  page: Page,
+  panel: Locator,
+  language: 'en' | 'es',
+  capture?: string
+): Promise<void> {
+  const label = language === 'en' ? 'All actions' : 'Todas las acciones'
+  await clickPastAppCards(
+    page,
+    panel.locator('[data-team-action-dock]').getByRole('button', { name: label })
+  )
+  const menu = page.getByRole('menu', { name: label })
+  await expect(menu.locator('[data-team-actions-no-settings]')).toHaveText(NO_SETTINGS[language])
+  await expect(
+    menu.getByRole('button', { name: /^(New action|Nueva acción|Edit|Editar)$/ })
+  ).toHaveCount(0)
+  if (capture) {
+    await page.waitForTimeout(300)
+    await panel.screenshot({ animations: 'disabled', path: capture })
+  }
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+}
 
 // Why Claude: the lead and the other session are Claude panes, as in the live check; the
 // launched Codex member then has the global login to itself.
@@ -213,6 +260,27 @@ for (const [plugins, group] of [false, true].flatMap((one) =>
           })
         }
       }
+
+      // Why one variant for the sweep: the menu does not depend on plugins or the group's kind.
+      const sweep = CAPTURE_EVIDENCE && !plugins && group.parentPath
+      for (const language of ['en', 'es'] as const) {
+        await writeSettings(orcaPage, { uiLanguage: language })
+        for (const width of sweep ? MENU_WIDTHS : [1440]) {
+          await orcaPage.setViewportSize({ width, height: 900 })
+          for (const theme of sweep ? (['light', 'dark'] as const) : (['dark'] as const)) {
+            await writeSettings(orcaPage, { theme })
+            await expectMenuSaysNoSettings(
+              orcaPage,
+              panel,
+              language,
+              sweep
+                ? testInfo.outputPath(`folder-menu-${language}-${width}-${theme}.png`)
+                : undefined
+            )
+          }
+        }
+      }
+      await writeSettings(orcaPage, { uiLanguage: 'en' })
     } finally {
       agent.dispose()
       rmSync(folder, { recursive: true, force: true })

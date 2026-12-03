@@ -137,6 +137,17 @@ describe('TeamActionMenu', () => {
     expect(props.onEditActions).toHaveBeenCalled()
   })
 
+  it('says why a project with no settings pane has no New action or Edit (ORCA-1348)', async () => {
+    const { open } = await render({ onNewAction: null, onEditActions: null })
+    await open()
+    const footer = [...(menu()?.querySelectorAll('button') ?? [])].map((one) => one.textContent)
+    expect(footer).not.toContain('New action')
+    expect(footer).not.toContain('Edit')
+    expect(menu()?.textContent).toContain(
+      'A folder workspace has no project settings. Add its actions to orca.yaml in the folder.'
+    )
+  })
+
   // Why StrictMode: the dev app replays refs on mount, which left Radix measuring a detached trigger.
   it('opens over the dock it spans, under StrictMode too', async () => {
     const rect = vi

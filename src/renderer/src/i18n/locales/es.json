@@ -5995,8 +5995,8 @@
           "0d9e293a02": "Refrescar",
           "c9b33eb5c0": "Actualizando…",
           "13647f9f80": "Vuelve a leer el PATH de tu shell y vuelve a detectar los agentes instalados",
-          "dc4a2ffdc0": "Expandir override del comando",
-          "cea7d97be1": "Contraer override del comando",
+          "dc4a2ffdc0": "Expandir la personalización del comando",
+          "cea7d97be1": "Contraer la personalización del comando",
           "db9e9e5887": "Personalizar comando",
           "959b67385b": "Establecer predeterminado",
           "24e032fa34": "Predeterminado",
@@ -6009,7 +6009,7 @@
           "agentPermissions": "Permisos de los agentes",
           "agentPermissionsInfo": "Información de permisos de los agentes",
           "agentPermissionsTooltip": "No se aplica a agentes con argumentos de lanzamiento sobrescritos.",
-          "agentPermissionsDescription": "Elige si Orca Lab lanza agentes con menos prompts de permisos o con checks manuales.",
+          "agentPermissionsDescription": "Elige si Orca Lab lanza agentes con menos solicitudes de permiso o con confirmación manual.",
           "agentPermissionsYolo": "Yolo",
           "agentPermissionsManual": "Manual",
           "3f1bdf3cb4": "El texto de entorno es demasiado grande para analizarlo de forma segura.",
@@ -16922,7 +16922,8 @@
         "orca": "De Orca",
         "none": "Ninguna acción con ese nombre.",
         "new": "Nueva acción",
-        "edit": "Editar"
+        "edit": "Editar",
+        "noSettings": "Un espacio de trabajo de carpeta no tiene ajustes de proyecto. Agrega sus acciones a orca.yaml en la carpeta."
       }
     },
     "display": {
