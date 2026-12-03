@@ -35,6 +35,16 @@ describe('planParts', () => {
     expect(plainText(html)).toContain('P1 & the store\n')
     expect(planParts(html).map((part) => part.title)).toEqual(['& the store', 'the CLI'])
   })
+
+  it('never leaves or decodes a tag', () => {
+    expect(plainText('<scr<script>ipt>alert(1)</p>&lt;b&gt;')).toBe('ipt>alert(1)\n&lt;b&gt;')
+  })
+
+  it('reads a long run of markers in linear time', () => {
+    const started = performance.now()
+    expect(planParts(`plan\n${'#'.repeat(50000)}x\nP1 a\nP2 b`)).toHaveLength(2)
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
 })
 
 describe('partMentions', () => {

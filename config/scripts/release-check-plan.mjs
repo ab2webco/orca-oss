@@ -1,16 +1,18 @@
 // A ticket's split plan and the state of each part, from its Plane text (ORCA-1339).
 
-const PART_LINE = /^\s*(?:[-*>#]+\s*)*(?:\*\*)?\s*P(\d+[a-z]?)\b\s*(?:\*\*)?\s*(?:[:·]|-(?!>))?\s*/
+const PART_LINE = /^[\s>#*-]*P(\d+[a-z]?)\b\s*(?:\*\*)?\s*(?:[:·]|-(?!>))?\s*/
 const TOKEN =
   /\bP(\d+[a-z]?)\b|#(\d+)\b|\/pull\/(\d+)\b|\b([A-Z][A-Z0-9]*-\d+)\b|\b([Dd]ropped|[Ss]uperseded)\b/g
 
-/** Plane descriptions can be HTML; parts and mentions are read line by line from plain text. */
+/**
+ * Plane descriptions can be HTML; parts and mentions are read line by line from plain text.
+ * Why no `<` stays: the lead publishes the page, so no tag may survive or be decoded back.
+ */
 export function plainText(text) {
   return String(text ?? '')
     .replace(/<br\s*\/?>|<\/(?:p|li|h\d|div|tr)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+    .replace(/<[^>]*>/g, '')
+    .replace(/</g, '')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&')
