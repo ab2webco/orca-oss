@@ -599,6 +599,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: lab-release
+    # Why pull-requests: the notes' what-to-test list reads each merged PR's body.
+    permissions:
+      contents: write
+      pull-requests: read
     env:
       RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
     steps:
@@ -654,6 +658,15 @@ jobs:
           tag="${{ needs.version.outputs.tag }}"
           title="${{ needs.version.outputs.title }}"
           prev_tag="$(git tag --list 'v*lab*' --sort=-creatordate | grep -v "^${tag}$" | head -n 1)"
+          # Why --no-plane: the runner has no Orca runtime or Plane login; PR bodies need only GH_TOKEN.
+          # Why a warning and not a failure: the assets are already published, so a missing list must not hold them.
+          what_to_test_read=1
+          if ! what_to_test="$(node config/scripts/release-check.mjs --section what-to-test --no-plane \
+            --to "$tag" --repo "$GITHUB_REPOSITORY")"; then
+            echo "::warning::release-check could not build the what-to-test list for ${tag}."
+            what_to_test=""
+            what_to_test_read=0
+          fi
           {
             echo "# ${title}"
             echo
@@ -673,6 +686,19 @@ jobs:
             echo
             echo "- Apple Silicon — \`orca-macos-arm64.dmg\`"
             echo "- Intel — \`orca-macos-x64.dmg\`"
+            echo
+            # ORCA-1339: the same list the lead publishes with `pnpm release:check` before an RC.
+            echo "## Qué probar"
+            echo
+            if [[ -n "$what_to_test" ]]; then
+              echo "Un paso por PR desde el último release final, tal como lo escribió su autor."
+              echo
+              printf '%s\n' "$what_to_test"
+            elif [[ "$what_to_test_read" == "1" ]]; then
+              echo "Ningún PR desde el último release final trae un paso de qué probar."
+            else
+              echo "No se pudo armar la lista de qué probar; el log del workflow dice por qué."
+            fi
             echo
             if [[ -n "$prev_tag" ]]; then
               # Why split by type: the raw log is up to 50 subjects of chores,
