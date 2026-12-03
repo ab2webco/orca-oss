@@ -199,5 +199,26 @@ describe.skipIf(process.platform === 'win32')(
         'rev-parse --is-bare-repository'
       ])
     }, 30_000)
+
+    it('does not write the store when the watch stops while git is still answering', async () => {
+      const repoPath = join(root, 'my-project')
+      await mkdir(repoPath)
+      execFileSync('git', ['init', '-q', '-b', 'main'], {
+        cwd: repoPath,
+        stdio: 'ignore'
+      })
+      const store = makeStore([makeFolderRepo('folder-repo', repoPath)])
+
+      startFolderRepoGitUpgradeWatch(store as never, makeWindow() as never, {
+        pollIntervalMs: POLL_MS,
+        idlePollIntervalMs: POLL_MS * 10
+      })
+      await waitFor(() => readGitCalls().some((call) => call.startsWith('rev-parse')), 10_000)
+      stopFolderRepoGitUpgradeWatch()
+      // Why: the upgrade probe takes three sleeping spawns; let all of them finish.
+      await new Promise((resolve) => setTimeout(resolve, GIT_DELAY_S * 1000 * 4))
+
+      expect(store.updateRepo).not.toHaveBeenCalled()
+    }, 30_000)
   }
 )
