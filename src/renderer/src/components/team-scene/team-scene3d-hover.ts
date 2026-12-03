@@ -34,7 +34,7 @@ export function linkScene3dHover(args: {
     // Why only our own: leaving the stage keeps a row the Team list is lighting.
     const own = hold.own
     if (key !== own && (key !== null || useTeamSceneHover.getState().key === own)) {
-      useTeamSceneHover.getState().set(key)
+      useTeamSceneHover.getState().set(key, 'scene')
     }
     hold.own = key
   }

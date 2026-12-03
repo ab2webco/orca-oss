@@ -48,7 +48,7 @@ export function useTeamScenePointer(args: {
     }
     // Why only our own: the Team list may be lighting a member, and leaving the stage keeps that.
     if (key !== null || useTeamSceneHover.getState().key === own.current) {
-      setHover(key)
+      setHover(key, 'scene')
     }
     own.current = key
     setOver(key !== null)
