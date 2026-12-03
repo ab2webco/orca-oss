@@ -5,7 +5,6 @@ import {
   type Office3dSeatView
 } from '../../../../shared/team-scene/team-office3d-actions'
 import {
-  OFFICE3D_DEPTH,
   OFFICE3D_SEAT_Z,
   type Office3dLayout
 } from '../../../../shared/team-scene/team-office3d-layout'
@@ -15,7 +14,6 @@ import type { Office3dTraffic } from '../../../../shared/team-scene/team-office3
 import { dioramaFitCamera } from './team-diorama-camera'
 import { dioramaAim, dioramaLeadZoom, type DioramaView } from './team-diorama-view'
 import type { DioramaFigure } from './team-diorama-figures'
-import { dioramaChip } from './team-diorama-fx'
 import { DAY, NIGHT, dioramaKit } from './team-diorama-kit'
 import type { DioramaRenderLimits } from './team-diorama-stage'
 import { office3dDev } from './team-office3d-dev'
@@ -29,7 +27,7 @@ import {
 import {
   keepOffice3dChipsInFrame,
   keepOffice3dLabelLegible,
-  office3dLabelOf
+  office3dFloorChips
 } from './team-office3d-labels'
 import { paintOffice3dBoard, paintOffice3dScreen, paintOffice3dWall } from './team-office3d-screens'
 import { OFFICE3D_SIT_Y, poseOffice3dSeated } from './team-office3d-seated-poses'
@@ -112,6 +110,8 @@ export function office3dStage(
   const members = new Map(input.members.map((m) => [m.key, m] as const))
   const ticks: ((t: number) => void)[] = []
   const chips: THREE.Sprite[] = []
+  // Why after the fit: a chip's name is cut to the room it has in the whole-building frame.
+  const chipFloors: Parameters<typeof office3dFloorChips>[0][number][] = []
   const views = new Map<string, Office3dSeatView>()
   const doors: THREE.Mesh[][] = []
   const drawn = new Set<string>()
@@ -130,12 +130,17 @@ export function office3dStage(
       world.add(tv.group)
       ticks.push(tv.tick)
     }
+    // The floor's wing: the lead's office and Jev's room, which its chip must keep clear of.
+    const wing = new THREE.Box3()
     if (floor.office) {
-      world.add(office3dLeadOffice(kit, X, floor))
+      const office = office3dLeadOffice(kit, X, floor)
+      world.add(office)
+      wing.expandByObject(office)
     }
     const room = office3dControlRoom(kit, X, floor, dark)
     if (room && floor.controlRoom) {
       world.add(room.group)
+      wing.expandByObject(room.group)
       const advisor = office3dDev(`advisor:${floor.key}`, 'advisor')
       const [cx, cz] = floor.controlRoom.chair
       advisor.g.position.set(cx, 0, cz)
@@ -157,12 +162,7 @@ export function office3dStage(
         )
       })
     }
-    const chip = dioramaChip(office3dLabelOf(floor, args.words))
-    // Why hung from the slab's front edge: above it, a chip kept legible at 219 px covered the row.
-    chip.center.set(0, 1)
-    chip.position.set(0.4, floor.y - 0.8, OFFICE3D_DEPTH + 0.4)
-    world.add(chip)
-    chips.push(chip)
+    chipFloors.push({ floor, wing: wing.isEmpty() ? null : wing })
 
     for (const [j, seat] of floor.seats.entries()) {
       const m = seat.key ? members.get(seat.key) : undefined
@@ -254,6 +254,8 @@ export function office3dStage(
   renderer.setSize(args.width, fit.height, true)
   // A chip's size depends on how many px a world unit takes at this width, sized in each draw.
   const pxPerUnit = args.width / (fit.camera.right - fit.camera.left)
+  chips.push(...office3dFloorChips(chipFloors, args.words, fit.camera, pxPerUnit))
+  world.add(...chips)
   const reach = fit.ground.getSize(new THREE.Vector3()).length() / 2 + 2
   sun.target.position.copy(fit.center)
   sun.position.copy(fit.center).add(new THREE.Vector3(-14, 26, 10))

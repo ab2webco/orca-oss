@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { TeamSceneActor } from '../../../../shared/team-scene/team-scene-types'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import {
@@ -11,6 +11,7 @@ import {
   useTeamSceneHoverRow
 } from './team-scene-hit'
 import type { TeamScenePainter } from './team-scene-painter'
+import { linkScene3dHover } from './team-scene3d-hover'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
 import { useTeamScenePointer } from './use-team-scene-pointer'
 
@@ -153,6 +154,53 @@ describe('a Team row in the hover link', () => {
     // A figure pointed at in the scene lights the row; leaving another row keeps it.
     act(() => useTeamSceneHover.getState().set(key))
     expect(result.current.lit).toBe(true)
+  })
+})
+
+// ORCA-1358: with seven rows the lit row sat below the fold, so a figure lit a row nobody saw.
+describe('a Team row lit from the scene', () => {
+  afterEach(() => act(() => useTeamSceneHover.getState().set(null)))
+
+  function Row({ id }: { id: string }) {
+    const { rowProps } = useTeamSceneHoverRow(id)
+    return <article data-testid={id} {...rowProps} />
+  }
+
+  it('scrolls into view when its 3D figure is pointed at, and not when the pointer is on it', () => {
+    const scrolled: string[] = []
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+      arg?: boolean | ScrollIntoViewOptions
+    ) {
+      expect(arg).toEqual({ block: 'nearest' })
+      scrolled.push(this.dataset.testid ?? '')
+    })
+    onTestFinished(() => scroll.mockRestore())
+    const view = render(
+      <>
+        <Row id="a" />
+        <Row id="b" />
+      </>
+    )
+    const canvas = document.createElement('canvas')
+    const unlink = linkScene3dHover({
+      el: canvas,
+      pick: () => 'b',
+      light: () => {},
+      open: () => {},
+      hold: { own: null, down: null }
+    })
+    act(() => {
+      canvas.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }))
+    })
+    expect(scrolled).toEqual(['b'])
+    act(() => {
+      canvas.dispatchEvent(new PointerEvent('pointerleave'))
+    })
+    fireEvent.pointerEnter(view.getByTestId('a'))
+    expect(useTeamSceneHover.getState().key).toBe('a')
+    expect(scrolled).toEqual(['b'])
+    unlink()
   })
 })
 

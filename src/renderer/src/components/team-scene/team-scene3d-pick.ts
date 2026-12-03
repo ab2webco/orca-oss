@@ -41,6 +41,9 @@ const RING_INK = 0.08
 const RING_GAP = 0.05
 // Why 0.06: a Figures member stands on its plot's 0.05 pad; the ring lies above it, not in it.
 const RING_LIFT = 0.06
+// Why: a figure a body's height above or below stands on another level, so its ring can never
+// reach it; Office Jev's balcony chair is 0.5 across from the lead's desk, 4.6 above (ORCA-1358).
+const LEVEL_HEIGHT = 1.3
 
 /** A ring on the surface the lit figure stands on, under its feet, never reaching a neighbour. */
 export function scene3dHoverMark(parent: THREE.Object3D, color: string) {
@@ -91,10 +94,14 @@ export function scene3dHoverMark(parent: THREE.Object3D, color: string) {
         ground === undefined || !figure.parent
           ? at.y
           : figure.parent.localToWorld(floor.set(figure.position.x, ground, figure.position.z)).y
-      let radius = RING_RADIUS * figure.getWorldScale(scale).x
+      const size = figure.getWorldScale(scale).x
+      let radius = RING_RADIUS * size
       for (const o of others) {
         if (o !== figure && o.visible) {
           o.getWorldPosition(other)
+          if (Math.abs(other.y - at.y) > LEVEL_HEIGHT * size) {
+            continue
+          }
           const half = Math.hypot(other.x - at.x, other.z - at.z) / 2 - RING_GAP
           radius = Math.min(radius, half / (1 + RING_INK))
         }

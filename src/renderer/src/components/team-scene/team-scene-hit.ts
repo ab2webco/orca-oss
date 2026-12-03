@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { create } from 'zustand'
 import type { TeamSceneActor } from '../../../../shared/team-scene/team-scene-types'
 import type { TeamScenePainter } from './team-scene-painter'
@@ -43,9 +44,16 @@ export function teamSceneMemberAt(
 }
 
 /** The member pointed at in the scene or in the Team list, so each lights the other. */
-export const useTeamSceneHover = create<{ key: string | null; set: (key: string | null) => void }>(
-  (set) => ({ key: null, set: (key) => set({ key }) })
-)
+export const useTeamSceneHover = create<{
+  key: string | null
+  /** Whether the scene lit `key`, as opposed to the pointer on its row. */
+  fromScene: boolean
+  set: (key: string | null, from?: 'scene' | 'row') => void
+}>((set) => ({
+  key: null,
+  fromScene: false,
+  set: (key, from = 'row') => set({ key, fromScene: key !== null && from === 'scene' })
+}))
 
 /** What the scene says about a member under the pointer, and how to open it as its row does. */
 export type TeamSceneWho = { title: string; detail: string; open: () => void }
@@ -72,10 +80,19 @@ export const TEAM_ROW_LIT_CLASS =
 /** A Team row's half of the link: lit while its figure is pointed at, and lighting it on hover. */
 export function useTeamSceneHoverRow(key: string) {
   const lit = useTeamSceneHover((s) => s.key === key)
+  const litByScene = useTeamSceneHover((s) => s.key === key && s.fromScene)
   const set = useTeamSceneHover((s) => s.set)
+  const row = useRef<HTMLElement | null>(null)
+  // Why: with seven rows the lit one sat below the fold, so a figure lit a row nobody saw (ORCA-1358).
+  useEffect(() => {
+    if (litByScene) {
+      row.current?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [litByScene])
   return {
     lit,
     rowProps: {
+      ref: row,
       'data-team-card-lit': lit ? '' : undefined,
       onPointerEnter: () => set(key),
       onPointerLeave: () => useTeamSceneHover.getState().key === key && set(null)
