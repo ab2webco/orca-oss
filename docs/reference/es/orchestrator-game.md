@@ -1,5 +1,5 @@
 ---
-sourceHash: e4d549a641f68870
+sourceHash: 5037d01e10af88c3
 ---
 
 # El juego orquestador de Agent Teams
@@ -1400,6 +1400,25 @@ fijan el criterio:
   tras cada (re)conexión una alerta que parece resuelta sigue contada como avisada, porque un Orca
   recién reiniciado lista como idos a los miembros cuyos panes aún no se reconectaron. Un host sin
   esos métodos responde unknown-method y la vigilancia recuerda solo en memoria, como antes.
+- **En un pane de Claude Agent Teams el mod corre la vigilancia** (ORCA-1338). Cuando una sesión
+  es el líder del proyecto (corrió `game lead`, o volvió como líder), el mod orca-game corre
+  `game watch --lead` por su cuenta durante toda la sesión
+  ([`lead-watch-delivery.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
+  y la reinicia 5 s después de que termina, así que ningún Monitor que expira deja ciego al líder.
+  Entrega las líneas `alert` y `report` al líder como un solo prompt (`$.prompt.submit`, hasta 40
+  líneas, 2 s después de una ráfaga), y solo mientras el líder está ocioso en su prompt: nunca
+  durante un turno o una pregunta abierta, y nunca mientras la persona tiene texto escrito en la
+  caja del prompt (vuelve a mirar cada 15 s). Mientras corre, una llamada Bash o Monitor que inicia
+  `game watch --lead` se rechaza con el motivo, porque dos vigilancias se reparten los reportes del
+  líder, y el aviso tras una compactación dice que la corre el mod. Una vigilancia que termina en
+  menos de 10 s (un CLI sin `--lead`, un `ORCA_GAME_CLI` malo) no se reintenta: el mod entrega un
+  prompt que nombra la primera línea de stderr y le pide al líder armar la vigilancia él mismo, y
+  el rechazo se levanta. Una línea que la vigilancia imprimió queda confirmada en el host, así que
+  el mod guarda cada línea sin entregar en el `$.state` de la sesión (`leadWatchPending`): una
+  detención (el estado que dice por un momento que otro pane lidera) o una recarga del mod la
+  conservan, y se entrega cuando la vigilancia vuelve a correr, nunca mientras está detenida. Una
+  línea que aún espera cuando termina la sesión se pierde, como una que espera en un Monitor. Se detiene cuando otro pane pasa a liderar. Los demás agentes arman la vigilancia ellos
+  mismos, como arriba.
 - **Tras una compactación.** Una compactación no termina al líder; sigue coordinando. El hook de Orca
   reinyecta el `game fleet` actual y le indica responder desde ahí o desde una lectura nueva, nunca
   desde el resumen, y volver a correr `game lead` si el resumen perdió sus reglas. La skill

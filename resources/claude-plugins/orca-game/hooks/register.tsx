@@ -3,7 +3,7 @@ import type { Register } from 'claude-code'
 import { registerActionCommands } from './action-commands'
 import { dropAdvisorCall } from './advisor-state'
 import { actOutGate, registerAdvisor } from './advisor-sync'
-import { POLL_EVERY_MS, refreshSoon } from './fleet-sync'
+import { POLL_EVERY_MS, refresh, refreshSoon } from './fleet-sync'
 import { watchFleet } from './fleet-watch'
 import { questSessionStart, registerQuest } from './quest'
 import { registerStewardCompact } from './steward-step'
@@ -21,6 +21,7 @@ import { noteSubagentCall, noteSubagentDone, runningLeadSubagents } from './lead
 import { questLeadActive, questToolCall, questTurnComplete } from './quest-turns'
 import { bumpLive, liveAsk, liveTurnEnd, liveTurnStart } from './live-turn'
 import { gameToolDenyOf } from './tool-guards'
+import { noteLeadWatchTurnEnd, noteLeadWatchTurnStart, syncLeadWatch } from './lead-watch-delivery'
 
 export const register: Register = (on) => {
   registerQuest(on)
@@ -41,15 +42,20 @@ export const register: Register = (on) => {
     $.clock.every(POLL_EVERY_MS, () => {
       void refreshSoon($).catch(() => undefined)
       void syncLeadName($).catch(() => undefined)
+      void syncLeadWatch($).catch(() => undefined)
     })
     void watchFleet($, () => void refreshSoon($).catch(() => undefined)).catch(() => undefined)
     // Why not awaited: the skill runs once the session is idle, and session.start must not wait on it.
-    void startOrRearmLead($).catch(() => undefined)
+    void startOrRearmLead($)
+      .catch(() => undefined)
+      .then(() => syncLeadWatch($))
+      .catch(() => undefined)
     return started
   })
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
+      noteLeadWatchTurnStart()
       liveTurnStart(await $.clock.now())
       void bumpLive($)
     }
@@ -60,6 +66,7 @@ export const register: Register = (on) => {
     questTurnComplete(e.agentId)
     noteStewardTurnComplete($, e.agentId)
     if (e.agentId === undefined) {
+      noteLeadWatchTurnEnd($)
       liveTurnEnd(e, await $.clock.now())
       void bumpLive($)
       if (dropAdvisorCall()) {
@@ -102,6 +109,11 @@ export const register: Register = (on) => {
         await (isMadeLeadOutput(answered.result) ? markLeadStarted($) : unmarkLeadStarted($)).catch(
           () => undefined
         )
+        // Why before the result returns: the lead's next step is arming a watch the mod now runs.
+        await syncLeadWatch($).catch(() => undefined)
+        void refresh($)
+          .then(() => syncLeadWatch($))
+          .catch(() => undefined)
         return answered
       }
     }

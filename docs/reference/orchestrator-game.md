@@ -1315,6 +1315,23 @@ state the bar:
   (re)connect an alert that reads as cleared stays told, because a just-restarted Orca lists members
   whose panes have not reconnected as gone. A host without those methods answers unknown-method and
   the watch remembers in memory only, as before.
+- **In a Claude Agent Teams pane the mod runs the watch** (ORCA-1338). Once a session is the
+  project's lead (it ran `game lead`, or came back as the lead), the orca-game mod runs
+  `game watch --lead` itself for the session's life
+  ([`lead-watch-delivery.ts`](../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
+  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It submits the
+  `alert` and `report` lines to the lead as one prompt (`$.prompt.submit`, at most 40 lines, 2 s
+  after a burst), and only while the lead is idle at its prompt: never during a turn or an open
+  question, and never while the person has text typed in the prompt box (it checks again every
+  15 s). While it runs, a Bash or Monitor call that starts `game watch --lead` is refused with the
+  reason, since two watches split the lead's reports, and the compaction brief says the mod runs it.
+  A watch that ends within 10 s (a CLI without `--lead`, a bad `ORCA_GAME_CLI`) is not retried: the
+  mod submits one prompt that names the first stderr line and tells the lead to arm the watch
+  itself, and the refusal stops. A line the watch printed is acked on the host, so the mod keeps
+  each undelivered line in the session's `$.state` (`leadWatchPending`): a stop (the state briefly
+  saying another pane leads) or a reload of the mod keeps it, and it is handed over once the watch
+  runs again, never while it is stopped. A line still waiting when the session ends is lost, as one
+  waiting in a Monitor is. It stops once another pane leads. Other agents arm the watch themselves, as above.
 - **After a compaction.** A compaction does not end the lead; it keeps coordinating. Orca's hook
   re-injects the current `game fleet` and tells the lead to answer from it or a fresh read, never from
   the summary, and to run `game lead` again if the summary lost its rules. The `/orca-game:lead`

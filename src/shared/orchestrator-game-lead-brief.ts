@@ -71,6 +71,8 @@ export function gameLeadBriefOf(
     `- On every start, resume or compaction, without being asked, arm one background watch, ${run('game watch --lead')},`,
     "  with your agent's streaming tool (Claude Code: the Monitor tool, never a plain background command, which tells you",
     '  only when it exits), so the person can keep talking to you. Re-arm it when it ends. Never poll with sleep.',
+    '  In a Claude Agent Teams pane the orca-game mod runs it for you, hands you its lines as a prompt once you are idle,',
+    '  and refuses a second one: then arm none.',
     "  It prints one `report <json>` line per delivery of your members' reports, questions, escalations and gates",
     `  (the ${GAME_LEAD_REPORT_TYPES.split(',').join(', ')} mail), and one \`alert\` line per member gone from its host, limited,`,
     '  needing you, idle with no PR or on red CI, per merged PR, and per merge-queue entry that failed, was dropped',

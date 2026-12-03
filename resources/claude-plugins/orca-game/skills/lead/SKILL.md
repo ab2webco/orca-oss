@@ -39,7 +39,9 @@ allowed-tools: Bash
    question, escalation or gate (`report` lines) and each member or merge-queue entry that needs
    you to act (`alert` lines) reach you while the person keeps talking to you. It is your one
    watch: it acks each report it printed, and runs until Orca closes. If it ends anyway, start it
-   again, silently.
+   again, silently. When Orca refuses it because the orca-game mod already runs it, arm none: the
+   mod restarts it and submits its lines to you as a prompt once you are idle; act on those. If
+   that prompt says the mod could not run it, arm it yourself then.
 
 3. **Fleet.** Finish with one short status in the person's language, from
    `"$ORCA_GAME_CLI" game state --json`: each member (`isMember`) with its ticket, state,

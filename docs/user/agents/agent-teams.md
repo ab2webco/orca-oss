@@ -26,8 +26,10 @@ step by step.
    project's `orca.yaml`.
 
 The built-in rules have the lead re-arm its one watch, `orca game watch --lead`, on every start,
-resume or compaction, plan parallel lanes by the files they touch, ask members for a split plan
-before a large first commit, and treat a pull request as done only once it merges. Your project's
+resume or compaction (in a Claude Agent Teams lead the orca-game mod runs it and hands its lines to
+the lead between turns, so the lead arms none), plan parallel lanes by the files they touch, ask
+members for a split plan before a large first commit, and treat a pull request as done only once it
+merges. Your project's
 `orchestratorGame.orchestrator.rules` in `orca.yaml` print after them, unchanged, and win wherever
 they differ.
 

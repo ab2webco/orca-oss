@@ -119,6 +119,13 @@ export const gameWatchArgvOf = (cli: string | null | undefined): readonly string
   return path === undefined ? undefined : [path, 'game', 'watch']
 }
 
+export const gameLeadWatchArgvOf = (
+  cli: string | null | undefined
+): readonly string[] | undefined => {
+  const watch = gameWatchArgvOf(cli)
+  return watch === undefined ? undefined : [...watch, '--lead']
+}
+
 // Orca issues `term_<uuid>`; the shape also keeps a handle from ever reading as a CLI flag.
 const TERMINAL_HANDLE = /^term_[A-Za-z0-9_-]{1,128}$/
 
