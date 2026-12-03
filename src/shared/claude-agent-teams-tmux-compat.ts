@@ -178,15 +178,18 @@ export function isDirectClaudeCommand(command: string | undefined): boolean {
   return first === 'claude' || first.endsWith('/claude')
 }
 
+// Why quotes: a resume plan quotes each arg for its shell, so a reopened lead's flag reads '--teammate-mode' (ORCA-1249).
+const TEAMMATE_MODE_FLAG = /(^|\s)(['"]?)--teammate-mode(?:\2(?=\s|$)|=)/
+
 export function addClaudeTeammateModeAuto(command: string): string {
-  if (/(^|\s)--teammate-mode(?:\s|=|$)/.test(command)) {
+  if (TEAMMATE_MODE_FLAG.test(command)) {
     return command
   }
   return command.replace(/^(\S+)/, '$1 --teammate-mode auto')
 }
 
 export function addClaudeTeammateModeInProcess(command: string): string {
-  if (/(^|\s)--teammate-mode(?:\s|=|$)/.test(command)) {
+  if (TEAMMATE_MODE_FLAG.test(command)) {
     return command
   }
   return command.replace(/^(\S+)/, '$1 --teammate-mode in-process')

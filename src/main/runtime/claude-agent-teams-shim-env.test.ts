@@ -11,6 +11,9 @@ import {
   windowsClaudeAgentTeamsShimScript,
   type RunningOrcaApp
 } from './claude-agent-teams-shim-env'
+import { buildAgentResumeStartupPlan } from '../../shared/tui-agent-startup'
+import { addClaudeTeammateModeAuto } from '../../shared/claude-agent-teams-tmux-compat'
+import { leadResumeArgsOf } from './orchestrator-game-lead-sessions'
 
 // Why: a packaged app without its bundled launcher is the only build that still searches PATH.
 const packaged: RunningOrcaApp = {
@@ -112,6 +115,33 @@ describe('claude agent teams shim env', () => {
       "claude '--plugin-dir' 'C:\\Program Files\\Orca\\orca-game' --teammate-mode in-process"
     )
     expect((await launch('powershell'))?.env).toMatchObject({ ORCA_GAME_MODE: 'on' })
+  })
+
+  it('reopens a game lead with one --teammate-mode in its command and its kept launch (ORCA-1249)', async () => {
+    const resume = buildAgentResumeStartupPlan({
+      agent: 'claude',
+      providerSession: { key: 'session_id', id: 'lead-session' },
+      cmdOverrides: {},
+      platform: 'darwin',
+      agentArgs: leadResumeArgsOf({
+        agentCommand: "claude '--plugin-dir' '/orca-game' --teammate-mode auto",
+        agentArgs: ''
+      })
+    })
+    const plan = await buildClaudeAgentTeamsLaunchPlan({
+      command: resume?.launchCommand,
+      mode: 'in-process',
+      baseEnv: {},
+      running: packaged,
+      createTeamEnv: () => ({}),
+      game: async () => ({ args: ['--plugin-dir', '/orca-game'], env: {} })
+    })
+    const kept = addClaudeTeammateModeAuto(resume?.launchConfig.agentCommand ?? '')
+
+    expect(plan?.command).toBe(
+      "claude '--plugin-dir' '/orca-game' '--teammate-mode' 'auto' '--resume' 'lead-session'"
+    )
+    expect(kept).toBe("claude '--teammate-mode' 'auto'")
   })
 
   // Why skipped on Windows: a native-panes team launches in-process there, so the command differs.
