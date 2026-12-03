@@ -3,6 +3,7 @@ import { teamStewardOf } from '../../../../shared/team-panel-steward'
 import {
   teamStewardCacheText,
   teamStewardMomentText,
+  teamStewardStampOf,
   teamStewardVisitText
 } from './team-steward-text'
 
@@ -95,8 +96,63 @@ describe('teamStewardCacheText', () => {
     )
   })
 
+  // ORCA-1355: a switch that landed with a compaction, from this plugin or one before it.
+  it('says a compaction switched the model, not that the cache was cold', () => {
+    const cold = { ...cache, warm: false, why: 'compacted' }
+    expect(teamStewardCacheText(cold, '09:20 PM')).toBe(
+      '09:20 PM the cache was cold · 1 h · 120k tokens: a compaction rewrote the cache, so the model switched with it'
+    )
+    const opus = { model: 'claude-opus-5-5', effort: 'low' }
+    const sonnet = { model: 'claude-sonnet-5-5', effort: 'low' }
+    const row = teamStewardOf({
+      session: 's1',
+      ticket: 'ORCA-12',
+      model: sonnet.model,
+      effort: sonnet.effort,
+      phase: 'pr-ci',
+      plan: 'none',
+      standDown: null,
+      pinned: { model: false, effort: false },
+      stepsSeen: 3,
+      decisions: [
+        {
+          at: 1,
+          moment: 'compacted',
+          phase: 'pr-ci',
+          from: opus,
+          to: sonnet,
+          applied: true,
+          source: 'cache',
+          why: 'a compaction rewrote the history: the held switch lands with it',
+          cache: { ...cache, warm: false, extraUsd: null, breakEven: null, why: 'cold' }
+        }
+      ]
+    }).steward?.cache
+    expect(row?.why).toBe('compacted')
+  })
+
   it('names the moments a held switch lands on', () => {
     expect(teamStewardMomentText('cold')).toBe('the cache went cold')
     expect(teamStewardMomentText('compacted')).toBe('a compaction rewrote the history')
+  })
+})
+
+// ORCA-1355: the card's steward rows date a note that is not from today, in each language.
+describe('teamStewardStampOf', () => {
+  const now = new Date(2026, 10, 23, 10, 5).getTime()
+  const today = new Date(2026, 10, 23, 9, 20).getTime()
+  const yesterday = new Date(2026, 10, 22, 21, 20).getTime()
+  // Why: newer ICU puts a narrow no-break space before AM/PM.
+  const stamp = (at: number, locale: string) =>
+    teamStewardStampOf(at, now, locale).replace(/\s/g, ' ')
+
+  it('shows only the time for a note from today', () => {
+    expect(stamp(today, 'en-US')).toBe('09:20 AM')
+    expect(stamp(today, 'es-ES')).toBe('09:20')
+  })
+
+  it('adds the day for a note from another day', () => {
+    expect(stamp(yesterday, 'en-US')).toBe('Nov 22, 09:20 PM')
+    expect(stamp(yesterday, 'es-ES')).toBe('22 nov, 21:20')
   })
 })

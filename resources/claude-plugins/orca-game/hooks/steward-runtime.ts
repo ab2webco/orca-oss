@@ -132,12 +132,13 @@ export async function note($: EngineInterface, entry: Omit<StewardDecision, 'at'
   await saveRecord($)
 }
 
+// Why compacted over cold: a compaction is the planned switch point, not a cache that timed out.
 export const cacheNoteOf = (state: CacheState, gate: CacheGate): StewardCacheNote => ({
   warm: state.warm,
   known: state.known,
   ttl: state.ttl,
   contextTokens: state.contextTokens,
-  why: gate.why,
+  why: gate.why === 'cold' && runtime.cache.isCompacted ? 'compacted' : gate.why,
   extraUsd: gate.cost?.extraUsd ?? null,
   breakEven: gate.cost?.breakEven ?? null
 })

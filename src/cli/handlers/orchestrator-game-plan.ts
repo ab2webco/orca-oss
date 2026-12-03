@@ -4,6 +4,7 @@ import { printResult } from '../format'
 import { RuntimeClientError } from '../runtime-client'
 import { callGameBoard, gameBoardCaller } from './orchestrator-game-board-call'
 import {
+  gameEffortPlanMixedNote,
   gameEffortPlanText,
   parseGameEffortPlan,
   type GameEffortPlan
@@ -13,7 +14,13 @@ import type {
   GameStewardDecision
 } from '../../shared/orchestrator-game-member-steward'
 
-export type GameEffortPlanResult = { ticket: string; known: boolean; plan: GameEffortPlan | null }
+export type GameEffortPlanResult = {
+  ticket: string
+  known: boolean
+  plan: GameEffortPlan | null
+  /** Set by the CLI, so an older Orca's answer carries it too (ORCA-1355). */
+  mixedModelNote?: string | null
+}
 
 const TICKET = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/
 
@@ -98,6 +105,12 @@ export const ORCHESTRATOR_GAME_PLAN_HANDLERS: Record<string, CommandHandler> = {
       { ...gameBoardCaller(), ticket, ...(phases ? { phases } : {}) },
       'effort plans'
     )
-    printResult(response, json, formatGameEffortPlan)
+    const plan = response.result.plan
+    const mixedModelNote = plan ? gameEffortPlanMixedNote(plan) : null
+    printResult(
+      { ...response, result: { ...response.result, mixedModelNote } },
+      json,
+      formatGameEffortPlan
+    )
   }
 }

@@ -74,6 +74,39 @@ describe('orca game plan', () => {
     expect(printed.join('')).toContain('No member is saved for ORCA-8 in this project.')
   })
 
+  // ORCA-1355: --json carries the note the text prints for a plan that mixes models.
+  it('adds the mixed-model note to --json, and null for a one-model plan', async () => {
+    const mixed = {
+      source: 'lead',
+      kind: null,
+      phases: [
+        { phase: 'map', model: 'claude-sonnet-5-5', effort: 'medium', why: 'read' },
+        { phase: 'implement', model: 'claude-opus-5-5', effort: 'high', why: 'risky path' }
+      ]
+    }
+    await run(
+      fakeClient({ ticket: 'ORCA-7', known: true, plan: mixed }).client,
+      [['ticket', 'ORCA-7']],
+      true
+    )
+    const parsed = JSON.parse(printed.join('')) as { result: Record<string, unknown> }
+    expect(parsed.result.mixedModelNote).toBe(
+      '2 models in one session; each switch rewrites its prompt cache. Keep one model and move effort, unless a phase outlasts the switch cost.'
+    )
+    expect(parsed.result.plan).toEqual(mixed)
+
+    printed = []
+    const one = { ticket: 'ORCA-7', known: true, plan: gameKindEffortPlanOf('implement') }
+    await run(fakeClient(one).client, [['ticket', 'ORCA-7']], true)
+    expect(JSON.parse(printed.join('')).result.mixedModelNote).toBeNull()
+
+    printed = []
+    await run(fakeClient({ ticket: 'ORCA-7', known: true, plan: mixed }).client, [
+      ['ticket', 'ORCA-7']
+    ])
+    expect(printed.join('')).toContain('  note: 2 models in one session;')
+  })
+
   it('says to update Orca when the runtime has no plans yet', async () => {
     const { client } = fakeClient(new RuntimeClientError('method_not_found', 'Unknown method'))
     await expect(run(client, [['ticket', 'ORCA-7']])).rejects.toThrow('Update or restart Orca Lab')

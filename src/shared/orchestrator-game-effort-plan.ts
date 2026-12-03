@@ -173,6 +173,14 @@ export function gameKindEffortPlanOf(kind: GameTicketKind): GameEffortPlan {
   }
 }
 
+/** Why a plan that names more than one model costs cache rewrites; null for one model. */
+export function gameEffortPlanMixedNote(plan: GameEffortPlan): string | null {
+  const models = new Set(plan.phases.map(({ model }) => model)).size
+  return models > 1
+    ? `${models} models in one session; each switch rewrites its prompt cache. Keep one model and move effort, unless a phase outlasts the switch cost.`
+    : null
+}
+
 /** The plan as a person reads it in a terminal. */
 export function gameEffortPlanText(plan: GameEffortPlan): string {
   const head =
@@ -185,13 +193,8 @@ export function gameEffortPlanText(plan: GameEffortPlan): string {
   })
   const nameWidth = Math.max(...rows.map(([name]) => name.length))
   const modelWidth = Math.max(...rows.map(([, model]) => model.length))
-  const models = new Set(plan.phases.map(({ model }) => model)).size
-  const note =
-    models > 1
-      ? [
-          `  note: ${models} models in one session; each switch rewrites its prompt cache. Keep one model and move effort, unless a phase outlasts the switch cost.`
-        ]
-      : []
+  const mixed = gameEffortPlanMixedNote(plan)
+  const note = mixed ? [`  note: ${mixed}`] : []
   return [
     head,
     ...rows.map(

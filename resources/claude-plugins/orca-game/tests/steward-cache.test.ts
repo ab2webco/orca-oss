@@ -218,7 +218,11 @@ describe('the steward and the prompt cache (ORCA-1350)', () => {
     await $.session.compact({ trigger: 'manual', messages: [SUMMARY, SUMMARY] } as never)
     await step($, 2, { messageCount: 3 })
     expect(picks(seen).at(-1)).toBe('claude-sonnet-5-5/low')
-    expect(decisionsOf(world).at(-1)).toMatchObject({ moment: 'compacted', applied: true })
+    expect(decisionsOf(world).at(-1)).toMatchObject({
+      moment: 'compacted',
+      applied: true,
+      cache: { warm: false, why: 'compacted' }
+    })
   })
 
   test('a /rewind keeps the cache warm, so a held switch stays held', async ($, on) => {
