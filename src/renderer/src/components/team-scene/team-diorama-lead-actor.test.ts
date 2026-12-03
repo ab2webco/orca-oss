@@ -136,8 +136,7 @@ describe('the diorama lead whose asker is answered on the way', () => {
       let standing = 0
       for (let t = reads.at(-1)![0]; t < 120; t += 0.05) {
         const at = where(lead, t)
-        // Why 1.2 on the ground: stepping into or out of a boat already moves it about 1.03.
-        expect(Math.hypot(at.x - last.x, at.z - last.z)).toBeLessThan(1.2)
+        expect(Math.hypot(at.x - last.x, at.z - last.z)).toBeLessThan(0.14)
         standing += at.distanceTo(answeredSpot) < 1e-3 ? 0.05 : 0
         last = at
       }
@@ -148,4 +147,86 @@ describe('the diorama lead whose asker is answered on the way', () => {
       expect(end ? at.distanceTo(end) : fromGate(at)).toBeLessThan(0.05)
     }
   )
+})
+
+// ORCA-1550: the lead stepped about 1 unit and dropped to its seat in one frame at the boat.
+describe('the diorama lead at its boat', () => {
+  const trip = (reads: [number, string | null][]) => {
+    const moments = dioramaMoments()
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    for (const [at, asking] of reads) {
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+    }
+    const input = team(reads.at(-1)![1])
+    return dioramaLeadActor(kit(), new THREE.Group(), {
+      layout,
+      input,
+      cues,
+      lite: true,
+      pace: 'normal'
+    })
+  }
+  it.each([
+    ['to the remote island', [[5, 'x']] as [number, string | null][], 5],
+    [
+      'back from it',
+      [
+        [5, 'x'],
+        [30, null]
+      ] as [number, string | null][],
+      30
+    ]
+  ])('steps in and out of it a frame at a time %s', (_, reads, from) => {
+    const lead = trip(reads)
+    lead.tick(from)
+    let last = lead.figure.g.position.clone()
+    let maxGround = 0
+    let maxRise = 0
+    for (let t = from + 0.05; t < from + 40; t += 0.05) {
+      lead.tick(t)
+      const at = lead.figure.g.position
+      maxGround = Math.max(maxGround, Math.hypot(at.x - last.x, at.z - last.z))
+      maxRise = Math.max(maxRise, Math.abs(at.y - last.y))
+      last = at.clone()
+    }
+    // A walk frame at its eased peak: 1.5 x 1.8 u/s x 0.05 s; it sinks 1.5 over the step, not at once.
+    expect(maxGround).toBeLessThan(0.14)
+    expect(maxRise).toBeLessThan(0.2)
+  })
+
+  // The boat turned from its moored heading to its course in one frame as the row began.
+  it.each([
+    ['to the remote island', [[5, 'x']] as [number, string | null][], 5],
+    [
+      'back from it',
+      [
+        [5, 'x'],
+        [30, null]
+      ] as [number, string | null][],
+      30
+    ]
+  ])('turns the boat a little at a time %s', (_, reads, from) => {
+    const world = new THREE.Group()
+    const moments = dioramaMoments()
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    for (const [at, asking] of reads) {
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+    }
+    const input = team(reads.at(-1)![1])
+    const lead = dioramaLeadActor(kit(), world, { layout, input, cues, lite: true, pace: 'normal' })
+    const boats = world.children.filter((o) => o !== lead.figure.g)
+    expect(boats.length).toBeGreaterThan(0)
+    lead.tick(from)
+    let last = boats.map((b) => b.rotation.y)
+    let maxTurn = 0
+    for (let t = from + 0.05; t < from + 40; t += 0.05) {
+      lead.tick(t)
+      boats.forEach((b, i) => {
+        const d = Math.abs(((b.rotation.y - last[i]! + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
+        maxTurn = Math.max(maxTurn, d)
+      })
+      last = boats.map((b) => b.rotation.y)
+    }
+    expect(maxTurn).toBeLessThan(Math.PI / 6)
+  })
 })

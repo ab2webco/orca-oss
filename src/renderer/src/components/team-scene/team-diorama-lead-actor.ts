@@ -2,11 +2,10 @@ import { FIGURES_LEAD_LOOK } from '../../../../shared/team-scene/team-scene-memb
 import type * as THREE from 'three'
 import { dioramaAskerOf, type DioramaCue } from '../../../../shared/team-scene/team-diorama-cues'
 import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
+import { dioramaBoatAt, dioramaLeadAt } from '../../../../shared/team-scene/team-diorama-lead-at'
 import {
   type DioramaLeadTrip,
   type DioramaPace,
-  dioramaBoatAt,
-  dioramaLeadAt,
   dioramaLeadRoundOf
 } from '../../../../shared/team-scene/team-diorama-lead-round'
 import { dioramaWaterGrid } from '../../../../shared/team-scene/team-diorama-nav'
@@ -16,7 +15,7 @@ import { DIORAMA_BOAT_DECK, DIORAMA_BOAT_SEAT, dioramaBoat } from './team-dioram
 import { dioramaFigure, type DioramaFigure } from './team-diorama-figures'
 import type { DioramaKit } from './team-diorama-kit'
 import { dioramaMage } from './team-diorama-mage'
-import { poseDioramaFigure } from './team-diorama-poses'
+import { DIORAMA_SIT_LIFT, poseDioramaFigure } from './team-diorama-poses'
 
 const tripOf = (cues: readonly DioramaCue[], asker: string | null): DioramaLeadTrip => {
   const attend = cues.find((c) => c.kind === 'attend')
@@ -77,9 +76,11 @@ export function dioramaLeadActor(
     const at = dioramaLeadAt(round, t)
     lead.g.position.x = at.at[0]
     lead.g.position.z = at.at[1]
-    lead.baseY = at.pose === 'sit' ? DIORAMA_BOAT_SEAT : 0
-    ground = at.pose === 'sit' ? DIORAMA_BOAT_DECK : 0
     lead.g.scale.setScalar(leadScale * at.blink)
+    // Why eased: it steps down onto the deck, then sits from standing there to its seat (ORCA-1550).
+    ground = at.aboard * DIORAMA_BOAT_DECK
+    const standing = ground - DIORAMA_SIT_LIFT * lead.g.scale.y
+    lead.baseY = at.pose === 'sit' ? standing + (DIORAMA_BOAT_SEAT - standing) * at.seat : ground
     // Why eased: a snapped turn reads as a jump; it turns toward its heading over a few frames.
     if (at.heading && Math.hypot(at.heading[0], at.heading[1]) > 1e-6) {
       const goal = Math.atan2(at.heading[0], at.heading[1])

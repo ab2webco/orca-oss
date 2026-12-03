@@ -32,6 +32,9 @@ export const POSE_OF_ACTION: Record<DioramaAction, DioramaPose> = {
   gone: 'idle'
 }
 
+/** How far a seated figure sinks below where it stands, at its own size. */
+export const DIORAMA_SIT_LIFT = -0.3
+
 /** Poses `f` at time `t` (seconds); a still frame when `t` stays put, as under reduced motion. */
 export function poseDioramaFigure(f: DioramaFigure, pose: DioramaPose, t: number): void {
   const [lL, lR] = f.legs
@@ -92,7 +95,7 @@ export function poseDioramaFigure(f: DioramaFigure, pose: DioramaPose, t: number
     lL!.rotation.x = lR!.rotation.x = -1.45
     aL!.rotation.x = aR!.rotation.x = -0.6
     f.head.rotation.x = 0.12 + Math.sin(t * 0.9) * 0.05
-    lift = -0.3
+    lift = DIORAMA_SIT_LIFT
   } else {
     f.body.scale.y = 1 + Math.sin(t * 2.2) * 0.015
     aL!.rotation.z = -0.06

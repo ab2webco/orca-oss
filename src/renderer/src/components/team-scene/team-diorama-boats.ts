@@ -18,6 +18,8 @@ const HULL_Y = -0.86
 const HULL_HEIGHT = 0.2
 /** How far the boat bobs on the swell. */
 const BOB = 0.03
+/** How fast it swings toward its course: a share of the turn left per second, slower than a walker. */
+const TURN = 3
 /** The top of the hull's floor at the boat's highest bob: what the seated lead rests on. */
 export const DIORAMA_BOAT_DECK =
   SEA * (1 - DIORAMA_UNIT_SCALE) + (HULL_Y + HULL_HEIGHT / 2) * DIORAMA_UNIT_SCALE + BOB
@@ -63,6 +65,8 @@ export function dioramaBoat(k: DioramaKit, parent: THREE.Object3D): DioramaBoat 
   wake.position.set(0, -0.92, -0.6)
   g.add(wake)
   let heading: DioramaPoint = [0, 1]
+  let yaw: number | null = null
+  let lastT: number | null = null
   return {
     g: outer,
     place: (at, next, t, moving) => {
@@ -70,7 +74,15 @@ export function dioramaBoat(k: DioramaKit, parent: THREE.Object3D): DioramaBoat 
         heading = next
       }
       outer.position.set(at[0], Math.sin(t * 1.4) * BOB, at[1])
-      outer.rotation.y = Math.atan2(heading[0], heading[1])
+      // Why eased: it swung from its mooring to its course in one frame as a row began (ORCA-1550).
+      const goal = Math.atan2(heading[0], heading[1])
+      const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT))
+      yaw =
+        yaw === null
+          ? goal
+          : yaw + (((goal - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * TURN)
+      lastT = t
+      outer.rotation.y = yaw
       outer.rotation.z = Math.sin(t * 1.1) * 0.03
       for (const [oar, sx] of oars) {
         oar.rotation.x = moving ? Math.sin(t * 3.2) * 0.6 : 0.2

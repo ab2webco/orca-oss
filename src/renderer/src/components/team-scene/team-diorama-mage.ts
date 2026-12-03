@@ -1,9 +1,7 @@
 import * as THREE from 'three'
 import type { DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
-import {
-  dioramaLeadJumpAt,
-  type DioramaLeadRound
-} from '../../../../shared/team-scene/team-diorama-lead-round'
+import { dioramaLeadJumpAt } from '../../../../shared/team-scene/team-diorama-lead-at'
+import type { DioramaLeadRound } from '../../../../shared/team-scene/team-diorama-lead-round'
 import { DIORAMA_MAGE_LOOK, dioramaFigure } from './team-diorama-figures'
 import type { DioramaKit } from './team-diorama-kit'
 import { poseDioramaFigure } from './team-diorama-poses'

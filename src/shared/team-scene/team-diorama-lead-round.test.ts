@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DIORAMA_GATE, teamDioramaLayoutOf, type DioramaMachine } from './team-diorama-layout'
+import { dioramaBoatAt, dioramaLeadAt, dioramaLeadJumpAt } from './team-diorama-lead-at'
 import {
-  dioramaBoatAt,
-  dioramaLeadAt,
-  dioramaLeadJumpAt,
   dioramaLeadRoundOf,
   dioramaStandOf,
   DIORAMA_VIEW_XZ,
@@ -213,5 +211,81 @@ describe('the boats on a trip', () => {
     const home = layout.homeDocks[column]!.boat
     expect(far(dioramaBoatAt(round, column, home, 5).at, home)).toBeGreaterThan(1)
     expect(far(dioramaBoatAt(round, column, home, 1e5).at, home)).toBeLessThan(0.3)
+  })
+
+  // ORCA-1550: a 0.15 stub from the mooring to the grid's first cell swung the boat 90-180 degrees.
+  it('turns the boat a little at a time along every row, on open water, to and from each island', () => {
+    const wide = teamDioramaLayoutOf([
+      machine('', { home: true, members: ['a', 'b'], cap: null }),
+      ...['m2', 'm3', 'm4'].map((key, i) => machine(key, { members: [`x${i}`] }))
+    ])
+    const [wideRoads, wideWater] = [dioramaRoadNet(wide), dioramaWaterGrid(wide)]
+    const angle = (h: [number, number]) => Math.atan2(h[0], h[1])
+    for (const [from, to] of ['x0', 'x1', 'x2'].flatMap((x) => [
+      [null, x],
+      [x, null]
+    ])) {
+      const trip = { from, to, start: 0 }
+      const round = dioramaLeadRoundOf({
+        layout: wide,
+        roads: wideRoads,
+        water: wideWater,
+        pace: 'normal',
+        trip
+      })
+      const row = round.steps.find((s) => s.kind === 'row' && s.dur > 0)!
+      if (row.kind !== 'row') {
+        throw new Error('no row')
+      }
+      for (let d = 0; d <= row.cum.at(-1)!; d += 0.1) {
+        expect(wideWater.free(polyAt(row.pts, row.cum, d).at), `${from} to ${to}`).toBe(true)
+      }
+      const home = wide.homeDocks[row.column]!.boat
+      let last: number | null = null
+      for (let t = row.start + 0.001; t < row.start + row.dur; t += 0.05) {
+        const a = angle(dioramaBoatAt(round, row.column, home, t).heading!)
+        const turn =
+          last === null ? 0 : Math.abs(((a - last + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
+        expect(turn, `${from} to ${to} at ${t.toFixed(2)}`).toBeLessThan(Math.PI / 9)
+        last = a
+      }
+    }
+  })
+
+  // ORCA-1550: the walk ended on the dock and the row began on a grid cell 0.74 to 1.03 off it.
+  it.each([
+    [null, 'x'],
+    ['x', null]
+  ] as const)('steps from %s to %s into and out of the boat a walk frame at a time', (from, to) => {
+    const round = tripOf(from, to, 10)
+    const column = layout.islands.find((i) => !i.home)!.column
+    const home = layout.homeDocks[column]!.boat
+    const moorings = [home, layout.islands.find((i) => !i.home)!.dock!.boat]
+    let last = dioramaLeadAt(round, 10)
+    let boat = dioramaBoatAt(round, column, home, 10).at
+    const [stepping, sitting] = [new Set<number>(), new Set<number>()]
+    for (let t = 10.05; t < arrivalOf(round) + 1; t += 0.05) {
+      const at = dioramaLeadAt(round, t)
+      // A walk frame at its eased peak: 1.5 x 1.8 u/s x 0.05 s.
+      expect(far(at.at, last.at), `t=${t.toFixed(2)}`).toBeLessThan(0.14)
+      expect(Math.abs(at.aboard - last.aboard), `t=${t.toFixed(2)}`).toBeLessThan(0.15)
+      expect(Math.abs(at.seat - last.seat), `t=${t.toFixed(2)}`).toBeLessThan(0.15)
+      const next = dioramaBoatAt(round, column, home, t).at
+      expect(far(next, boat), `boat t=${t.toFixed(2)}`).toBeLessThan(0.14)
+      if (at.aboard > 0 && at.aboard < 1) {
+        // It steps down onto the deck standing, and sits only once it is on it, where the boat is.
+        expect(at.seat).toBe(0)
+        stepping.add(Math.round(t))
+      }
+      if (at.seat > 0 && at.seat < 1) {
+        expect([at.aboard, far(at.at, next)]).toEqual([1, 0])
+        sitting.add(Math.round(t))
+      }
+      ;[last, boat] = [at, next]
+    }
+    // Into the boat at one dock and out of it at the other.
+    expect(stepping.size).toBeGreaterThanOrEqual(2)
+    expect(sitting.size).toBeGreaterThanOrEqual(2)
+    expect(moorings.some((m) => far(boat, m) < 1e-9)).toBe(true)
   })
 })
