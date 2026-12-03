@@ -159,6 +159,13 @@ async function poseFrames(page: Page, who: Who): Promise<Set<string>> {
 
 const disjoint = (a: Set<string>, b: Set<string>): boolean => [...a].every((one) => !b.has(one))
 
+/** An Etc zone where it is now 12:xx, so the run stays in full daylight for hours. */
+function middayZone(now = new Date()): string {
+  const offset = 12 - now.getUTCHours()
+  // Etc names count the other way: Etc/GMT-5 is five hours ahead of UTC.
+  return offset === 0 ? 'Etc/GMT' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`
+}
+
 // A real lead and member driven through idle, working, waiting and done by their own hooks.
 test('every Team scene style draws idle, working, waiting and done apart, as V28 does', async ({
   electronApp,
@@ -264,6 +271,8 @@ test('every Team scene style draws idle, working, waiting and done apart, as V28
       .toBe('working')
     expect(await agentState(true), 'a lead that never reported is idle').toBe('idle')
 
+    // Why midday: near dusk Pixel relights the land each quarter hour, which a held pose would show.
+    await seedRendererGameState(electronApp, { config: { timezone: middayZone() } })
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
     await orcaPage.evaluate(() => {
       const state = window.__store!.getState()
