@@ -10,6 +10,7 @@ import { iterateLfScriptLines } from './setup-runner-script-text'
 import { promptGuardShellEnv } from './git/runner'
 import { toLinuxPath } from './wsl'
 import { addWorktreeSetupWslInteropEnv } from './pty/wsl-orca-env'
+import { stripInheritedPackageManagerEnv } from './pty/package-manager-launcher-env'
 import type { HookRuntimeTarget } from './hook-runtime-target'
 import type { OrcaHooks } from '../shared/orca-yaml-hook-types'
 import type { Repo } from '../shared/repo-types'
@@ -142,7 +143,10 @@ export function runHook(
     for (const [key, value] of Object.entries(envVars)) {
       wslEnv[key] = toLinuxPath(value)
     }
-    const hookEnv: NodeJS.ProcessEnv = { ...process.env, ...wslEnv }
+    const hookEnv: NodeJS.ProcessEnv = {
+      ...stripInheritedPackageManagerEnv(process.env),
+      ...wslEnv
+    }
     // Why: wsl.exe only imports Windows env vars named in WSLENV; without
     // registering them the setup vars never reach the guest (#9206).
     addWorktreeSetupWslInteropEnv(hookEnv)
@@ -213,7 +217,7 @@ export function runHook(
         shell: getHookShell(),
         // Why: hooks run unattended; block Git Credential Manager's interactive prompt while keeping cached auth (issue #7652).
         env: promptGuardShellEnv({
-          ...process.env,
+          ...stripInheritedPackageManagerEnv(process.env),
           ...getSetupEnvVars(repo, cwd)
         })
       },

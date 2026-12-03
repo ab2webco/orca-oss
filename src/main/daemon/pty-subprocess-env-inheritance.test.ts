@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { delimiter } from 'node:path'
 import { createPtySubprocess } from './pty-subprocess'
 import { mockPtyProcess, useDaemonPtySubprocessEnv } from './pty-subprocess-test-harness'
+import {
+  leakedLauncherEnvKeys,
+  withPackageManagerLauncherEnv
+} from '../pty/package-manager-launcher-env-test-fixture'
 
 import type * as LocalPtyUtils from '../providers/local-pty-utils'
 
@@ -233,6 +237,34 @@ describe('createPtySubprocess', () => {
     expect(env.NODE_ENV).toBeUndefined()
     const expectedEnv = { PATH: process.env.PATH ?? '' }
     expect(env.PATH).toBe(expectedEnv.PATH)
+  })
+
+  it('does not inherit the corepack/pnpm env of the launcher that started Orca', async () => {
+    // Why: COREPACK_ROOT makes pnpm refuse the repo's packageManager pin (ORCA-714).
+    spawnMock.mockReturnValue(mockPtyProcess())
+
+    await withPackageManagerLauncherEnv(() =>
+      createPtySubprocess({ sessionId: 'test', cols: 80, rows: 24 })
+    )
+
+    const env = spawnMock.mock.calls.at(-1)?.[2].env
+    expect(leakedLauncherEnvKeys(env)).toEqual([])
+  })
+
+  it('keeps package-manager env a caller explicitly requests', async () => {
+    spawnMock.mockReturnValue(mockPtyProcess())
+
+    await withPackageManagerLauncherEnv(() =>
+      createPtySubprocess({
+        sessionId: 'test',
+        cols: 80,
+        rows: 24,
+        env: { npm_config_registry: 'https://registry.example.test' }
+      })
+    )
+
+    const env = spawnMock.mock.calls.at(-1)?.[2].env
+    expect(env.npm_config_registry).toBe('https://registry.example.test')
   })
 
   it('keeps an explicitly requested NODE_ENV for daemon PTY shells', () => {

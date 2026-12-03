@@ -44,6 +44,7 @@ import { removeInheritedNoColor } from '../pty/terminal-color-env'
 import { removeAppImageRuntimeEnv } from '../pty/appimage-terminal-env'
 import { stripInheritedBuildModeEnv } from '../pty/build-mode-env'
 import { stripInheritedClaudeSessionEnv } from '../pty/claude-session-env'
+import { stripInheritedPackageManagerEnv } from '../pty/package-manager-launcher-env'
 import { SessionNotFoundError } from '../daemon/daemon-errors'
 import { resolvePathEnvKey } from '../pty/windows-environment-path'
 import { isHostCodexHomeForWsl, isWslCodexHomeForHost } from '../pty/codex-home-wsl-env'
@@ -710,7 +711,9 @@ export class LocalPtyProvider implements IPtyProvider {
 
     const spawnEnv: Record<string, string> = {
       ...mergeGitConfigEnvProtocol(
-        stripInheritedClaudeSessionEnv(stripInheritedBuildModeEnv(process.env)),
+        stripInheritedClaudeSessionEnv(
+          stripInheritedBuildModeEnv(stripInheritedPackageManagerEnv(process.env))
+        ),
         args.env
       ),
       TERM: 'xterm-256color',
