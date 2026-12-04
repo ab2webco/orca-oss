@@ -5,12 +5,12 @@ import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type * as FsPromises from 'node:fs/promises'
-import type * as GitRepo from '../git/repo'
+import type * as GitRepoProbeAsync from '../git/repo-probe-async'
 import type { Repo } from '../../shared/repo-types'
 
 // Why: the watch must stay one stat per folder project per tick — counting the real
 // calls is what keeps a directory-listing fan-out from creeping back in.
-const { statCalls, statTimes, readdirSpy, gitProbes, gitProbeMs } = vi.hoisted(() => ({
+const { statCalls, statTimes, readdirSpy, gitProbes, gitProbeMs, gitInFlight } = vi.hoisted(() => ({
   statCalls: [] as string[],
   // Why: when the watch runs slow, a failure must show where the time went, not just a count.
   statTimes: [] as number[],
@@ -18,20 +18,32 @@ const { statCalls, statTimes, readdirSpy, gitProbes, gitProbeMs } = vi.hoisted((
   readdirSpy: vi.fn(),
   // Why: the rejected-marker cache exists to stop git respawning every tick; counting the
   // real probes is the only way that guarantee stays true.
-  gitProbes: [] as string[]
+  gitProbes: [] as string[],
+  // Why: the probe no longer blocks the test's timers, so a wait must also outlast it.
+  gitInFlight: { count: 0 }
 }))
 
-vi.mock('../git/repo', async (importOriginal) => {
-  const actual = await importOriginal<typeof GitRepo>()
+vi.mock('../git/repo-probe-async', async (importOriginal) => {
+  const actual = await importOriginal<typeof GitRepoProbeAsync>()
   return {
     ...actual,
-    isGitRepo: (path: string) => {
+    isGitRepoAsync: async (path: string) => {
       gitProbes.push(path)
+      gitInFlight.count += 1
       const startedAt = performance.now()
       try {
-        return actual.isGitRepo(path)
+        return await actual.isGitRepoAsync(path)
       } finally {
+        gitInFlight.count -= 1
         gitProbeMs.push(Math.round(performance.now() - startedAt))
+      }
+    },
+    getGitRepoRootAsync: async (path: string) => {
+      gitInFlight.count += 1
+      try {
+        return await actual.getGitRepoRootAsync(path)
+      } finally {
+        gitInFlight.count -= 1
       }
     }
   }
@@ -167,6 +179,12 @@ describe('folder repo git upgrade watch', () => {
   // Real timers: the tick awaits real filesystem stats, which fake timers cannot flush.
   async function tick(times = 1): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS * times + POLL_MS))
+    const startedAt = performance.now()
+    while (gitInFlight.count > 0 && performance.now() - startedAt < 5_000) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    // Lets the store update and notifiers that follow a settled probe run.
+    await new Promise((resolve) => setTimeout(resolve, 5))
   }
 
   /**
@@ -370,6 +388,8 @@ describe('folder repo git upgrade watch', () => {
     await tick()
 
     window.destroyed = true
+    // Why: a tick whose .git stat is already in flight must settle before git init lands.
+    await tick()
     gitInit(repoPath)
     statCalls.length = 0
     await tick(3)

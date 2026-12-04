@@ -9,7 +9,7 @@ import { isFolderRepo } from '../../shared/repo-kind'
 import { FOLDER_WORKSPACE_INSTANCE_SEPARATOR } from '../../shared/worktree/id'
 import { normalizeRuntimePathForComparison } from '../../shared/cross-platform-path'
 import { isWslUncPath } from '../../shared/wsl-paths'
-import { getGitRepoRoot, isGitRepo } from '../git/repo'
+import { getGitRepoRootAsync, isGitRepoAsync } from '../git/repo-probe-async'
 import { prepareLocalWorktreeRootForRepo } from '../worktree-root-preparation'
 import { invalidateAuthorizedRootsCache } from './registered-worktree-roots-cache'
 import { notifyReposChanged } from './repos'
@@ -44,6 +44,9 @@ let activeWatch: UpgradeWatch | null = null
 // Why: git's verdict on a marker only changes when the marker does, and probing spawns git.
 // A rejected marker must not respawn git every tick forever.
 const rejectedMarkers = new Map<string, string>()
+
+// Why: the probe is async now, so a stop and restart mid-probe must not spawn a second one.
+const probesInFlight = new Set<string>()
 
 // Why: `git init` on an SSH host or behind a WSL UNC root is not observable with a
 // local stat, and those roots are exactly the ones the base watcher already refuses
@@ -101,11 +104,13 @@ function resolveRealPath(pathValue: string): string {
  *   the path the user picked; when a symlinked parent makes those differ, the root reads
  *   as an *external* worktree, and hiding those would hide the project's only workspace.
  */
-function resolveUpgrade(repoPath: string): { externalWorktreeVisibility?: 'hide' } | null {
-  if (!isGitRepo(repoPath)) {
+async function resolveUpgrade(
+  repoPath: string
+): Promise<{ externalWorktreeVisibility?: 'hide' } | null> {
+  if (!(await isGitRepoAsync(repoPath))) {
     return null
   }
-  const gitRoot = getGitRepoRoot(repoPath)
+  const gitRoot = await getGitRepoRootAsync(repoPath)
   if (resolveRealPath(gitRoot) !== resolveRealPath(repoPath)) {
     return null
   }
@@ -116,16 +121,26 @@ function resolveUpgrade(repoPath: string): { externalWorktreeVisibility?: 'hide'
 
 type UpgradeResult = 'upgraded' | 'blocked' | 'rejected'
 
+/** The repo as the store has it now, or null when it must not be upgraded. */
+function readUpgradableRepo(watch: UpgradeWatch, repoId: string): Repo | null {
+  const repo = watch.store.getRepo(repoId)
+  if (!repo || !isUpgradeCandidate(repo) || hasExtraFolderWorkspaces(watch.store, repo)) {
+    return null
+  }
+  return repo
+}
+
 async function upgradeFolderRepo(watch: UpgradeWatch, repoId: string): Promise<UpgradeResult> {
   // Re-read after the marker stat: the repo can be removed or already upgraded mid-tick.
-  const current = watch.store.getRepo(repoId)
-  if (!current || !isUpgradeCandidate(current)) {
+  const current = readUpgradableRepo(watch, repoId)
+  if (!current) {
     return 'blocked'
   }
-  if (hasExtraFolderWorkspaces(watch.store, current)) {
+  const updates = await resolveUpgrade(current.path)
+  // Why: the probe can take seconds; a workspace added or a repo changed meanwhile wins.
+  if (watch.disposed || readUpgradableRepo(watch, repoId)?.path !== current.path) {
     return 'blocked'
   }
-  const updates = resolveUpgrade(current.path)
   if (!updates) {
     return 'rejected'
   }
@@ -162,11 +177,16 @@ async function pollOnce(watch: UpgradeWatch): Promise<void> {
     const key = normalizeRuntimePathForComparison(repo.path)
     liveKeys.add(key)
     const signature = await readGitMarkerSignature(repo.path)
-    if (signature === null || rejectedMarkers.get(key) === signature) {
+    if (signature === null || rejectedMarkers.get(key) === signature || probesInFlight.has(key)) {
       continue
     }
-    if ((await upgradeFolderRepo(watch, repo.id)) === 'rejected') {
-      rejectedMarkers.set(key, signature)
+    probesInFlight.add(key)
+    try {
+      if ((await upgradeFolderRepo(watch, repo.id)) === 'rejected') {
+        rejectedMarkers.set(key, signature)
+      }
+    } finally {
+      probesInFlight.delete(key)
     }
   }
   for (const key of rejectedMarkers.keys()) {
