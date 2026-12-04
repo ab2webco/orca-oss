@@ -23,16 +23,39 @@ const TARGET_WORKTREE_COUNT = 6
 const MIN_STAGED_BUFFER_CELLS = 1_000_000
 const MAX_RETAINED_CELL_FRACTION = 0.45
 /**
- * Same class as MAX_HIDDEN_FLOOD_LAG_MS, and worse (ORCA-199): the eviction
- * window closes when parking settles — 224ms and 244ms on CI — so a 500ms
- * ceiling was above the window itself and could not fail at all. Measured
- * 34.6ms (31923503662) and 52.1ms (31923470791). 150 is 2.9x the worse one.
- * Only two samples back it, so a red here is a signal to sample more, not to
- * raise the number: what a ceiling above the window length bought was a green
- * that meant nothing.
+ * The parking write's block is one task: the settings write re-renders every settings subscriber,
+ * and the parking unmount commits in the same task (ORCA-1557). Production parks from a timer and
+ * pays no settings render, so the eviction's own lag is that block minus a control: the same write
+ * with nothing to park, measured on the same page just before. CI run 47256279118 (8 samples):
+ * net 38.7-54.4ms against a 53-60ms control; 150 is 2.8x the worst, and 30ms injected per
+ * evicted pane read 180-230ms.
  */
 const MAX_EVICTION_LAG_MS = 150
+/** Median of three, so one GC or runner stall in a control cannot hide an eviction's cost. */
+const SETTINGS_WRITE_CONTROL_COUNT = 3
 const MAX_HEAP_GROWTH_BYTES = 16 * 1024 * 1024
+
+async function measureSettingsWriteControlBlockMs(page: Page): Promise<number> {
+  const blocks: number[] = []
+  for (let index = 1; index <= SETTINGS_WRITE_CONTROL_COUNT; index += 1) {
+    const probe = await startRendererMainThreadBlockProbe(page)
+    let measured = false
+    try {
+      // Already false: the store still publishes a new settings object, so every subscriber renders.
+      await writeSettings(page, { terminalHiddenViewParking: false })
+      blocks.push(
+        (await readRendererBlockWindow(probe, `paired parking control write ${index}`)).maxBlockMs
+      )
+      measured = true
+    } finally {
+      if (!measured) {
+        await probe.evaluate((handle) => handle.stop()).catch(() => undefined)
+      }
+      await probe.dispose()
+    }
+  }
+  return blocks.toSorted((a, b) => a - b)[Math.floor(blocks.length / 2)]
+}
 
 export async function runPairedTerminalParkingOracle(
   page: Page,
@@ -133,8 +156,9 @@ export async function runPairedTerminalParkingOracle(
     )
     expect(baseline.bufferCells).toBeGreaterThan(MIN_STAGED_BUFFER_CELLS)
 
+    const settingsWriteBlockMs = await measureSettingsWriteControlBlockMs(page)
     const lagProbe = await startRendererMainThreadBlockProbe(page)
-    let maxLagMs = Number.POSITIVE_INFINITY
+    let parkingWriteBlockMs = Number.POSITIVE_INFINITY
     let lagProbeStopped = false
     try {
       await writeSettings(page, { terminalHiddenViewParking: true })
@@ -172,7 +196,8 @@ export async function runPairedTerminalParkingOracle(
           parked: TARGET_WORKTREE_COUNT - 1,
           retentionBudgetEnabled: false
         })
-      maxLagMs = (await readRendererBlockWindow(lagProbe, 'paired parking eviction')).maxBlockMs
+      parkingWriteBlockMs = (await readRendererBlockWindow(lagProbe, 'paired parking eviction'))
+        .maxBlockMs
       lagProbeStopped = true
     } finally {
       if (!lagProbeStopped) {
@@ -186,7 +211,12 @@ export async function runPairedTerminalParkingOracle(
     )
     expect(after.bufferCells).toBeLessThanOrEqual(baseline.bufferCells * MAX_RETAINED_CELL_FRACTION)
     expect(after.mountedTargetManagers).toBe(1)
-    expect(maxLagMs).toBeLessThan(MAX_EVICTION_LAG_MS)
+    const evictionLagMs = parkingWriteBlockMs - settingsWriteBlockMs
+    console.log(
+      `[block-probe] paired parking eviction lag=${evictionLagMs.toFixed(1)}ms ` +
+        `(parking write ${parkingWriteBlockMs.toFixed(1)}ms - control ${settingsWriteBlockMs.toFixed(1)}ms)`
+    )
+    expect(evictionLagMs).toBeLessThan(MAX_EVICTION_LAG_MS)
     if (baseline.heapBytes !== null && after.heapBytes !== null) {
       expect(after.heapBytes).toBeLessThanOrEqual(baseline.heapBytes + MAX_HEAP_GROWTH_BYTES)
     }
