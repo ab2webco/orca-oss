@@ -30,6 +30,7 @@ import { gameLeadCliOf } from './orchestrator-game-lead-pane'
 import {
   actOnCompactionLimit,
   compactionLimitAlertsOf,
+  freshLeadAnswerOf,
   isCompactionLimitAlert
 } from './orchestrator-game-compaction-limit'
 
@@ -92,6 +93,8 @@ function leadTick(
   deps: LeadWatchDeps
 ): FleetTick {
   const memory = emptyGameLeadAlertMemory()
+  // Why in memory: a restarted watch loses it, and its first line already told the lead to rotate on a yes.
+  let freshLeadQuestion: string | null = null
   let readAt = Number.NEGATIVE_INFINITY
   let settleUntil = Number.NEGATIVE_INFINITY
   return async (changed, connected) => {
@@ -115,10 +118,23 @@ function leadTick(
       ...compactionLimitAlertsOf(state.result, cursor.printed)
     ]
     for (const alert of freshLeadAlertsOf(alerts, cursor.printed, now < settleUntil)) {
-      const line = isCompactionLimitAlert(alert)
-        ? await actOnCompactionLimit(client, state.result, alert)
-        : alert.line
-      deps.print(`alert ${line}`)
+      if (!isCompactionLimitAlert(alert)) {
+        deps.print(`alert ${alert.line}`)
+        continue
+      }
+      const action = await actOnCompactionLimit(client, state.result, alert)
+      freshLeadQuestion = action.question
+      deps.print(`alert ${action.line}`)
+    }
+    // Why settle: an unread answer is read again on the next tick.
+    const answered = freshLeadQuestion
+      ? await freshLeadAnswerOf(client, freshLeadQuestion).catch(() => null)
+      : null
+    if (answered !== null) {
+      freshLeadQuestion = null
+      if (answered) {
+        deps.print(`alert ${answered}`)
+      }
     }
     await cursor.save()
     // Why settle: a failed start must not end the watch; the next read tries the claim again.

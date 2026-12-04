@@ -21,9 +21,22 @@ const leadState = (
 })
 
 /** One host: each fleet wait changes, a state read takes the next state, and every board call is logged. */
-function fakeHost(states: unknown[], cursors: Map<string, string[]>, waits = states.length) {
+type HostOpts = {
+  answer?: string | null
+  hasRotate?: boolean
+  rotateFails?: boolean
+  askFails?: boolean
+}
+
+function fakeHost(
+  states: unknown[],
+  cursors: Map<string, string[]>,
+  opts: HostOpts = {},
+  waits = states.length
+) {
   const asked: unknown[] = []
   const saved: string[] = []
+  const rotations: unknown[] = []
   let left = waits
   const queue = [...states]
   const client = {
@@ -42,8 +55,28 @@ function fakeHost(states: unknown[], cursors: Map<string, string[]>, waits = sta
           saved.push(params.text as string)
           return { ok: true, result: { path: '/handoffs/project.md' } }
         case 'game.ownerAsk':
+          if (opts.askFails) {
+            throw new RuntimeClientError('runtime_error', 'board is busy')
+          }
           asked.push(params)
           return { ok: true, result: { question: { id: `oq_${asked.length}` } } }
+        case 'game.ownerQuestion':
+          return {
+            ok: true,
+            result: { question: { answer: opts.answer ? { text: opts.answer } : null } }
+          }
+        case 'game.rotateLead':
+          if (opts.hasRotate === false) {
+            throw new RuntimeClientError('method_not_found', method)
+          }
+          rotations.push(params)
+          if (opts.rotateFails) {
+            throw new RuntimeClientError(
+              'runtime_error',
+              "Only the project's live lead can rotate it"
+            )
+          }
+          return { ok: true, result: { rotated: true, lead: 'term_new', closed: 'term_lead' } }
         case 'game.fleetWait':
           if (left-- <= 0) {
             throw END
@@ -54,7 +87,7 @@ function fakeHost(states: unknown[], cursors: Map<string, string[]>, waits = sta
       }
     }
   } as unknown as RuntimeClient
-  return { client, asked, saved }
+  return { client, asked, saved, rotations }
 }
 
 function fakeDeps() {
@@ -73,8 +106,12 @@ function fakeDeps() {
   return { lines, deps }
 }
 
-async function watch(states: unknown[], cursors = new Map<string, string[]>()) {
-  const host = fakeHost(states, cursors)
+async function watch(
+  states: unknown[],
+  cursors = new Map<string, string[]>(),
+  opts: HostOpts = {}
+) {
+  const host = fakeHost(states, cursors, opts)
   const { lines, deps } = fakeDeps()
   await expect(watchAsLead(host.client, async () => [], deps)).rejects.toBe(END)
   return {
@@ -110,7 +147,7 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
       })
     ])
     expect(first.lines).toEqual([
-      "alert The lead's conversation reached 3 compactions, at its limit of 3. Handoff: /handoffs/project.md. Asked the person oq_1 whether to start a fresh lead. On a yes, close this pane and run orca game lead --fresh in a new Claude Agent Teams tab."
+      "alert The lead's conversation reached 3 compactions, at its limit of 3. Handoff: /handoffs/project.md. Asked the person oq_1 whether to start a fresh lead; on a yes this watch runs orca game rotate-lead."
     ])
     expect([restarted.saved, restarted.asked, restarted.lines]).toEqual([[], [], []])
   })
@@ -148,14 +185,74 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
     expect([saved, asked, lines]).toEqual([[], [], []])
   })
 
-  it('offers under freshLeadAtLimit: auto too, since rotate-lead is not in Orca yet', async () => {
-    const { asked, lines } = await watch([
+  it("rotates on the person's yes, and not before it", async () => {
+    const atLimit = leadState({ sessionId: 's-1', count: 3 })
+    const waiting = await watch([atLimit, atLimit], new Map(), { answer: null })
+    const yes = await watch([atLimit, atLimit], new Map(), { answer: 'Yes, start a fresh lead' })
+
+    expect(waiting.rotations).toEqual([])
+    expect(yes.rotations).toHaveLength(1)
+    expect(yes.lines.at(-1)).toBe(
+      "alert Rotated: the fresh lead term_new took over this project's Run, and Orca closed term_lead."
+    )
+  })
+
+  it('asks the host once when the rotation fails after a yes, and says so once', async () => {
+    const atLimit = leadState({ sessionId: 's-1', count: 3 })
+
+    const { rotations, lines } = await watch([atLimit, atLimit, atLimit, atLimit], new Map(), {
+      answer: 'Yes, start a fresh lead',
+      rotateFails: true
+    })
+
+    expect(rotations).toHaveLength(1)
+    expect(lines.filter((line) => line.includes('Could not rotate'))).toEqual([
+      "alert Could not rotate the lead (Only the project's live lead can rotate it): run orca game rotate-lead."
+    ])
+  })
+
+  it('says the question failed and waits on no answer when the ask fails', async () => {
+    const atLimit = leadState({ sessionId: 's-1', count: 3 })
+
+    const { rotations, lines } = await watch([atLimit, atLimit], new Map(), {
+      askFails: true,
+      answer: 'Yes, start a fresh lead'
+    })
+
+    expect(lines[0]).toContain(
+      'Could not ask the person (board is busy): ask with orca game ask-owner'
+    )
+    expect(rotations).toEqual([])
+  })
+
+  it('does not rotate when the person answers not now', async () => {
+    const atLimit = leadState({ sessionId: 's-1', count: 3 })
+
+    const { rotations } = await watch([atLimit, atLimit], new Map(), { answer: 'Not now' })
+
+    expect(rotations).toEqual([])
+  })
+
+  it('rotates at once under freshLeadAtLimit: auto, and tells the person instead of asking', async () => {
+    const { rotations, asked, lines } = await watch([
       leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })
     ])
 
-    expect(asked).toHaveLength(1)
-    expect(lines[0]).toContain('at its limit of 2')
-    expect(lines[0]).toContain('run orca game lead --fresh')
+    expect(rotations).toHaveLength(1)
+    expect(asked).toEqual([expect.objectContaining({ options: ['OK'] })])
+    expect(lines[0]).toContain('Rotated: the fresh lead term_new')
+  })
+
+  it('says to rotate by hand on a host without rotate-lead', async () => {
+    const { lines } = await watch(
+      [leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })],
+      new Map(),
+      { hasRotate: false }
+    )
+
+    expect(lines[0]).toContain(
+      'cannot rotate the lead in one step: close this pane and run orca game lead --fresh'
+    )
   })
 })
 

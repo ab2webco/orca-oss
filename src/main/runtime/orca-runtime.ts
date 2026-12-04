@@ -940,6 +940,11 @@ import { GameArcadeLedger } from './orchestrator-game-arcade-ledger'
 import { GameTeamXpLedger } from './orchestrator-game-team-xp-ledger'
 import { GameDecisionTrail } from './orchestrator-game-decision-trail'
 import { GameLeadHandoffs } from './orchestrator-game-lead-handoffs'
+import {
+  FRESH_LEAD_PROMPT,
+  rotateGameLead,
+  type GameLeadRotation
+} from './orchestrator-game-lead-rotation'
 import { GameLeadCompactionLog } from './orchestrator-game-lead-compactions'
 import type { ClaudeCompaction } from '../agent-hooks/claude-compaction-tap'
 import type {
@@ -32157,6 +32162,32 @@ export class OrcaRuntimeService {
 
   getGameLeads(): GameLeads {
     return this.gameLeads
+  }
+
+  /** `orca game rotate-lead` (ORCA-1338): a fresh lead in a new tab of the lead's worktree, then the old pane closes. */
+  async rotateGameLead(caller: GameBoardCaller): Promise<GameLeadRotation | null> {
+    return this.gameLeads.rotating(caller, async ({ projectKey, outgoing }) => {
+      const paneKey = this.getPaneKeyForTerminalHandle(outgoing)
+      const worktreeId = paneKey ? this.getTerminalWorktreeIdForPaneKey(paneKey) : null
+      if (!worktreeId) {
+        return { rotated: false, reason: 'unreadable', lead: null }
+      }
+      return rotateGameLead(outgoing, {
+        tailOf: async (handle) => (await this.readTerminal(handle, { limit: 40 })).tail,
+        launch: async () =>
+          (
+            await this.launchAgentTerminal(`id:${worktreeId}`, {
+              agent: 'claude-agent-teams',
+              prompt: FRESH_LEAD_PROMPT
+            })
+          ).handle,
+        liveLead: () => this.gameLeads.liveLeadOf(projectKey),
+        close: async (handle) => {
+          await this.closeTerminal(handle)
+        },
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      })
+    })
   }
 
   /** The desktop and paired clients showing the lead's worktree open its Team panel (ORCA-1414). */

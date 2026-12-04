@@ -801,7 +801,7 @@ orchestratorGame:
     recordAnswersOnTicket: false # optional: keep owner and member answers off the tracker (recorded on the ticket by default)
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
     compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default)
-    freshLeadAtLimit: offer # optional: offer (default) asks the person for a fresh lead; auto does the same for now, until the one-step rotate-lead ships
+    freshLeadAtLimit: offer # optional: offer (default) asks the person and rotates on a yes; auto runs orca game rotate-lead at once and tells the person
     memberGame: false # optional: launch members as plain Claude, without their member band (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
@@ -1275,10 +1275,18 @@ matches …` (ORCA-866).
   At `compactionLimit` (orca.yaml, 3 by default) `game watch --lead` acts once per conversation, and
   a restarted watch does not repeat it: it writes the handoff as `game handoff` does, asks the person
   with an owner question whether to start a fresh lead, and prints one `alert` line with the
-  handoff's path and the question id. On a yes the lead's pane is closed and `orca game lead --fresh`
-  runs in a new Claude Agent Teams tab, by hand for now. An unknown count never triggers it.
-  `freshLeadAtLimit: auto` behaves as `offer` until the one-step `rotate-lead` ships
+  handoff's path and the question id. On a yes the watch runs `orca game rotate-lead`. An unknown
+  count never triggers it. With `freshLeadAtLimit: auto` the watch rotates right after the handoff
+  and tells the person with an owner question that has one option, OK
   ([`orchestrator-game-compaction-limit.ts`](../../src/cli/handlers/orchestrator-game-compaction-limit.ts)).
+- `orca game rotate-lead` — run from the live lead's pane, hands the lead over in one step: Orca
+  opens a Claude Agent Teams tab in the lead's worktree that runs `/orca-game:lead fresh`, so the
+  new lead takes over the Run as with `game lead --fresh`, and closes the old pane only after the new
+  lead registered. It never closes a pane with text typed in its input box, and refuses before it
+  opens anything when the box is not empty or Orca cannot read the pane. When the new tab does not
+  become the lead within 2 minutes, the old lead keeps leading. An older host answers that it cannot,
+  and names the steps by hand
+  ([`orchestrator-game-lead-rotation.ts`](../../src/main/runtime/orchestrator-game-lead-rotation.ts)).
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — brings back the members a
   restart left paused, below.
 

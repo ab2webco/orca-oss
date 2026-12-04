@@ -1,5 +1,5 @@
 ---
-sourceHash: 9cefd0c13a980ce3
+sourceHash: aeb74dcda1b7c2e3
 ---
 
 # El juego orquestador de Agent Teams
@@ -835,7 +835,7 @@ orchestratorGame:
     recordAnswersOnTicket: false # optional: keep owner and member answers off the tracker (recorded on the ticket by default)
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
     compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default)
-    freshLeadAtLimit: offer # optional: offer (default) asks the person for a fresh lead; auto does the same for now, until the one-step rotate-lead ships
+    freshLeadAtLimit: offer # optional: offer (default) asks the person and rotates on a yes; auto runs orca game rotate-lead at once and tells the person
     memberGame: false # optional: launch members as plain Claude, without their member band (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
@@ -1352,11 +1352,19 @@ matches …` (ORCA-866).
   Al llegar a `compactionLimit` (orca.yaml, 3 por defecto) `game watch --lead` actúa una vez por
   conversación, y un watch reiniciado no lo repite: escribe el handoff como `game handoff`, le
   pregunta a la persona con una owner question si arranca un líder nuevo, e imprime una línea
-  `alert` con la ruta del handoff y el id de la pregunta. Ante un sí se cierra el pane del líder y
-  `orca game lead --fresh` corre en una pestaña nueva de Claude Agent Teams, a mano por ahora. Una
-  cuenta desconocida nunca lo dispara. `freshLeadAtLimit: auto` se comporta como `offer` hasta que
-  llegue `rotate-lead` en un paso
+  `alert` con la ruta del handoff y el id de la pregunta. Ante un sí el watch corre
+  `orca game rotate-lead`. Una cuenta desconocida nunca lo dispara. Con `freshLeadAtLimit: auto` el
+  watch rota justo después del handoff y se lo cuenta a la persona con una owner question de una sola
+  opción, OK
   ([`orchestrator-game-compaction-limit.ts`](../../../src/cli/handlers/orchestrator-game-compaction-limit.ts)).
+- `orca game rotate-lead` — desde el pane del líder vivo, pasa el liderazgo en un paso: Orca abre una
+  pestaña de Claude Agent Teams en el worktree del líder que corre `/orca-game:lead fresh`, así el
+  líder nuevo toma el Run como con `game lead --fresh`, y cierra el pane viejo solo después de que el
+  nuevo se registró. Nunca cierra un pane con texto escrito en su caja de entrada, y se niega antes
+  de abrir nada cuando la caja no está vacía o Orca no puede leer el pane. Si la pestaña nueva no se
+  vuelve el líder en 2 minutos, el líder viejo sigue liderando. Un host más viejo responde que no
+  puede, y nombra los pasos a mano
+  ([`orchestrator-game-lead-rotation.ts`](../../../src/main/runtime/orchestrator-game-lead-rotation.ts)).
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — trae de vuelta a los miembros
   que un reinicio dejó en pausa, más abajo.
 
