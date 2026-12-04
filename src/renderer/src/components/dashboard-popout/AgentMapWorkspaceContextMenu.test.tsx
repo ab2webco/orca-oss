@@ -106,8 +106,11 @@ describe('Agent Map workspace context menu', () => {
     })
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup()
+    // Why: a closed Radix menu restores focus from a 0 ms timer; left queued, it
+    // fires in the next test and dismisses that test's menu as focus-outside.
+    await new Promise((resolve) => setTimeout(resolve, 0))
     useAppStore.setState(initialState, true)
     vi.restoreAllMocks()
   })
