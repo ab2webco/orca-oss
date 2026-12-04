@@ -681,6 +681,13 @@ const api = {
       return () => {
         ipcRenderer.removeListener('plugins:changed', listener)
       }
+    },
+    onMarketplacesChanged: (callback): (() => void) => {
+      const listener = (): void => callback()
+      ipcRenderer.on('plugins:marketplacesChanged', listener)
+      return () => {
+        ipcRenderer.removeListener('plugins:marketplacesChanged', listener)
+      }
     }
   } satisfies PreloadApi['plugins'],
 

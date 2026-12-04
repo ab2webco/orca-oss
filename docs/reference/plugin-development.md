@@ -993,7 +993,12 @@ committed `node_modules` will blow it.
   would make the listing irreproducible. Listings in the `themes`, `icons`,
   `icon-themes`, `terminal-themes` or `skills` categories are hidden in this
   build because those contributions are not accepted yet
-  ([`:28-49`](../../src/shared/plugins/plugin-marketplace.ts)).
+  ([`:28-49`](../../src/shared/plugins/plugin-marketplace.ts)). Orca re-fetches
+  every source in the background shortly after launch and then hourly, one
+  source at a time, skipping one fetched in the last 10 minutes and backing off
+  a source that fails while its cached listings stay up, so a published update
+  appears without a manual Refresh
+  ([`plugin-marketplace-auto-refresh.ts`](../../src/main/plugins/plugin-marketplace-auto-refresh.ts)).
 
 The "Official" badge is host-derived and cannot be self-awarded: it needs the
 reserved `ab2web.orca-*` identity, served from the `ab2webco` organisation, via

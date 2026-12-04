@@ -370,6 +370,7 @@ import { forwardOrcaNotificationsToPlugins } from './plugins/plugin-notification
 import { getAutomationAction } from '../shared/automation-action'
 import { getPluginsDataDir } from './plugins/plugin-discovery'
 import { PluginMarketplaceService } from './plugins/plugin-marketplace-service'
+import { PluginMarketplaceAutoRefresh } from './plugins/plugin-marketplace-auto-refresh'
 import { PluginMarketplaceInstaller } from './plugins/plugin-marketplace-installer'
 import { PluginBundledBootstrapCoordinator } from './plugins/plugin-bundled-bootstrap-coordinator'
 import { resolveBundledPluginRoot } from './plugins/plugin-bundled-bootstrap'
@@ -3232,6 +3233,22 @@ void app.whenReady().then(async () => {
   })
   requestBundledPluginBootstrap()
   requestOfficialMarketplaceSeed()
+  // Why: the seed serves any cached snapshot, so without this a released plugin
+  // update stays hidden until the user presses Refresh (ORCA-1573).
+  new PluginMarketplaceAutoRefresh({
+    marketplace: pluginMarketplaceService,
+    isEnabled: () => store?.getSettings().pluginSystemEnabled === true,
+    onChanged: () => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (!window.isDestroyed()) {
+          window.webContents.send('plugins:marketplacesChanged')
+        }
+      }
+    },
+    onError: (sourceId, error) => {
+      console.warn(`[plugins] background marketplace refresh failed for ${sourceId}:`, error)
+    }
+  }).start()
   // v0 plugin event seams: agent status (hook pipeline tap), worktree
   // lifecycle and relayed notifications (runtime taps). Server-side filtered
   // per plugin subscription and capability.

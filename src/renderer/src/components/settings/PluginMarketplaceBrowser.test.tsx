@@ -132,6 +132,7 @@ function installApi(overrides: Record<string, unknown> = {}): void {
         }),
         addMarketplace: vi.fn(),
         removeMarketplace: vi.fn(),
+        onMarketplacesChanged: vi.fn().mockReturnValue(() => undefined),
         ...overrides
       }
     }
@@ -212,6 +213,30 @@ describe('PluginMarketplaceBrowser', () => {
     })
     expect(onInstalled).toHaveBeenCalledWith(listing.pluginKey)
     act(() => root.unmount())
+  })
+
+  it('reloads the catalog when a background refresh changes a marketplace', async () => {
+    let notifyChanged: (() => void) | undefined
+    const unsubscribe = vi.fn()
+    installApi({
+      listMarketplacePlugins: vi
+        .fn()
+        .mockResolvedValueOnce([listing])
+        .mockResolvedValue([{ ...listing, description: 'Released update.' }]),
+      onMarketplacesChanged: vi.fn((callback: () => void) => {
+        notifyChanged = callback
+        return unsubscribe
+      })
+    })
+    const { root, container } = await renderBrowser()
+    expect(container.textContent).toContain('Notes for active worktrees.')
+
+    await act(async () => notifyChanged?.())
+
+    expect(container.textContent).toContain('Released update.')
+    expect(window.api.plugins.refreshMarketplaces).not.toHaveBeenCalled()
+    act(() => root.unmount())
+    expect(unsubscribe).toHaveBeenCalledOnce()
   })
 
   it('omits the worker network note for a panel-only preview with no worker', async () => {

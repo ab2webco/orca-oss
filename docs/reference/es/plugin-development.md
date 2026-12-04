@@ -1,5 +1,5 @@
 ---
-sourceHash: cd48608b52620aa3
+sourceHash: 27c7146236463c08
 ---
 # Escribir un plugin de Orca
 
@@ -996,7 +996,12 @@ que incluye todo lo que hay en la carpeta, no solo los artefactos declarados. Un
   haría que el listado no fuera reproducible. Los listados en las categorías `themes`, `icons`,
   `icon-themes`, `terminal-themes` o `skills` están ocultos en este
   build porque esas contribuciones todavía no se aceptan
-  ([`:28-49`](../../../src/shared/plugins/plugin-marketplace.ts)).
+  ([`:28-49`](../../../src/shared/plugins/plugin-marketplace.ts)). Orca vuelve a
+  descargar cada fuente en segundo plano poco después de abrir y luego cada hora,
+  una fuente a la vez, salta la que se descargó en los últimos 10 minutos y
+  espera más antes de reintentar una que falla mientras sus listados en caché
+  siguen visibles, así una actualización publicada aparece sin pulsar Refresh
+  ([`plugin-marketplace-auto-refresh.ts`](../../../src/main/plugins/plugin-marketplace-auto-refresh.ts)).
 
 La insignia "Official" la deriva el host y no se puede autoasignar: necesita la
 identidad reservada `ab2web.orca-*`, servida desde la organización `ab2webco`, a través del
