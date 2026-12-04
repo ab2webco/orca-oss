@@ -26,7 +26,9 @@ const MAX_RETAINED_CELL_FRACTION = 0.45
  * The parking write's block is one task: the settings write re-renders every settings subscriber,
  * and the parking unmount commits in the same task (ORCA-1557). Production parks from a timer and
  * pays no settings render, so the eviction's own lag is that block minus a control: the same write
- * with nothing to park, measured on the same page just before.
+ * with nothing to park, measured on the same page just before. CI run 47256279118 (8 samples):
+ * net 38.7-54.4ms against a 53-60ms control; 150 is 2.8x the worst, and 30ms injected per
+ * evicted pane read 180-230ms.
  */
 const MAX_EVICTION_LAG_MS = 150
 /** Median of three, so one GC or runner stall in a control cannot hide an eviction's cost. */
