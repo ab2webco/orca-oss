@@ -1,10 +1,11 @@
 ---
-sourceHash: 3fffd0e3b602025d
+sourceHash: 90aa73ed2864b78b
 ---
 # orca-sonar en Orca
 
-orca-sonar (`ab2webco/orca-sonar`, id de plugin `ab2web.orca-sonar`) les da a los agentes búsqueda rápida de
-archivos y símbolos con menos tokens. Orca lo invoca mediante `orca sonar <command>`.
+orca-sonar (`ab2webco/orca-sonar`, id de plugin `ab2web.orca-sonar`) les da a los agentes búsqueda de
+archivos y símbolos que imprime muchos menos tokens que grep. Ahorra tokens, no tiempo: una búsqueda no
+es más rápida que grep. Orca lo invoca mediante `orca sonar <command>`.
 
 ## Integración
 

@@ -1,7 +1,8 @@
 # orca-sonar in Orca
 
-orca-sonar (`ab2webco/orca-sonar`, plugin id `ab2web.orca-sonar`) gives agents fast file
-and symbol lookup with fewer tokens. Orca reaches it through `orca sonar <command>`.
+orca-sonar (`ab2webco/orca-sonar`, plugin id `ab2web.orca-sonar`) gives agents file and
+symbol lookup that prints far fewer tokens than grep. It saves tokens, not time: a lookup is no
+quicker than grep. Orca reaches it through `orca sonar <command>`.
 
 ## Wiring
 
