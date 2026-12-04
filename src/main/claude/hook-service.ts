@@ -246,7 +246,11 @@ export class ClaudeHookService {
   }
 
   // Why: install the Claude hook on the remote box (via SFTP); POSIX-only by design (Windows-remote deferred).
-  async installRemote(sftp: SFTPWrapper, remoteHome: string): Promise<AgentHookInstallStatus> {
+  async installRemote(
+    sftp: SFTPWrapper,
+    remoteHome: string,
+    claudeVersion: string | null = null
+  ): Promise<AgentHookInstallStatus> {
     // Why: remote Windows is unsupported; local process.platform cannot identify the remote OS.
     const remoteConfigPath = getRemoteConfigPath(remoteHome, this.options.settings)
     const remoteScriptFileName = getPosixManagedScriptFileName(this.options.settings)
@@ -265,15 +269,14 @@ export class ClaudeHookService {
       }
 
       // Why: settings resolve HOME at runtime while SFTP still targets the discovered remote home.
-      // Why: the remote's Claude version is unknown and unprobed here, so inject
-      // only the always-safe base events — an older remote client would otherwise
-      // reject the entire settings.json on a gated key.
+      // Why: the relay probes the remote's Claude version; when unknown, inject only the always-safe
+      // base events, since an older remote client would reject the whole settings.json on a gated key.
       const hook = buildManagedCommandHook(getRemoteManagedCommand(remoteScriptPath))
       const nextConfig = applyManagedHooks(
         config,
         hook,
         remoteScriptFileName,
-        resolveRemoteEligibleEvents(this.options.versionGated)
+        resolveRemoteEligibleEvents(this.options.versionGated, claudeVersion)
       )
 
       // Why: write scripts before settings to avoid settings pointing to missing scripts.

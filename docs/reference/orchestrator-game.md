@@ -1266,8 +1266,10 @@ matches …` (ORCA-866).
   `orchestrator-game-lead-compactions.json` under its app data
   ([`orchestrator-game-lead-compactions.ts`](../../src/main/runtime/orchestrator-game-lead-compactions.ts)).
   `game state`, `game fleet` and `game handoff` print `Lead compactions: <n>` for the lead's
-  current conversation, or `unknown` when no `PostCompact` reached its host, never 0. A lead on an
-  SSH host reads unknown for now, since Orca installs only the base hooks there.
+  current conversation, or `unknown` when no `PostCompact` reached its host, never 0. On an SSH host
+  the relay reads that host's `claude --version` before it installs the hooks, so a lead there is
+  counted too; when the version can't be read, Orca installs only the base hooks and the lead
+  reads unknown.
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — brings back the members a
   restart left paused, below.
 
