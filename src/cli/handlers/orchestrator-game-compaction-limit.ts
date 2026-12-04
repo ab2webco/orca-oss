@@ -49,6 +49,14 @@ export function compactionLimitAlertsOf(
 const messageOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
 
+// Why a failed request is a line, not a retry: it can fail after the new tab opened, and a retry opens another.
+const rotationLineOf = (client: RuntimeClient): Promise<string> =>
+  requestLeadRotation(client).then(
+    leadRotationLineOf,
+    (error: unknown) =>
+      `Could not rotate the lead (${messageOf(error)}): run orca game rotate-lead.`
+  )
+
 export const FRESH_LEAD_YES = 'Yes, start a fresh lead'
 
 /** What the limit step did: the lead's line, and the question whose yes rotates the lead. */
@@ -56,10 +64,11 @@ export type CompactionLimitAction = { line: string; question: string | null }
 
 type Ask = { question: string; options: string[]; context?: string }
 
-const ask = (client: RuntimeClient, one: Ask): Promise<string> =>
-  client
-    .call<{ question: { id: string } }>('game.ownerAsk', { ...gameBoardCaller(), ...one })
-    .then(({ result }) => result.question.id)
+const ask = (client: RuntimeClient, one: Ask): Promise<{ id: string } | { error: string }> =>
+  client.call<{ question: { id: string } }>('game.ownerAsk', { ...gameBoardCaller(), ...one }).then(
+    ({ result }) => ({ id: result.question.id }),
+    (error: unknown) => ({ error: messageOf(error) })
+  )
 
 /**
  * Writes the handoff, then under `offer` asks the person whether to start a fresh lead, and under
@@ -80,27 +89,22 @@ export async function actOnCompactionLimit(
     path === null ? 'Could not write the handoff: run orca game handoff.' : `Handoff: ${path}.`
   const context = path === null ? {} : { context: `Handoff: ${path}` }
   if (state.lead?.freshLeadAtLimit === 'auto') {
-    const rotated = await requestLeadRotation(client).then(
-      leadRotationLineOf,
-      (error: unknown) =>
-        `Could not rotate the lead (${messageOf(error)}): run orca game rotate-lead.`
-    )
-    // Why settle: the person is told best-effort; the rotation already happened or said why not.
-    await ask(client, { question: `${alert.line} ${rotated}`, options: ['OK'], ...context }).catch(
-      () => null
-    )
+    const rotated = await rotationLineOf(client)
+    // Why the result unread: the person is told best-effort; the rotation already happened or said why not.
+    await ask(client, { question: `${alert.line} ${rotated}`, options: ['OK'], ...context })
     return { line: `${alert.line} ${handoff} ${rotated}`, question: null }
   }
-  const question = await ask(client, {
+  const asked = await ask(client, {
     question: `${alert.line} Start a fresh lead from its handoff?`,
     options: [FRESH_LEAD_YES, 'Not now'],
     ...context
-  }).catch((error: unknown) => messageOf(error))
-  const isAsked = question.startsWith('oq_')
-  const asked = isAsked
-    ? `Asked the person ${question} whether to start a fresh lead; on a yes this watch runs orca game rotate-lead.`
-    : `Could not ask the person (${question}): ask with orca game ask-owner, and on a yes run orca game rotate-lead.`
-  return { line: `${alert.line} ${handoff} ${asked}`, question: isAsked ? question : null }
+  })
+  if ('error' in asked) {
+    const line = `Could not ask the person (${asked.error}): ask with orca game ask-owner, and on a yes run orca game rotate-lead.`
+    return { line: `${alert.line} ${handoff} ${line}`, question: null }
+  }
+  const line = `Asked the person ${asked.id} whether to start a fresh lead; on a yes this watch runs orca game rotate-lead.`
+  return { line: `${alert.line} ${handoff} ${line}`, question: asked.id }
 }
 
 /** Rotates once the person picked yes; null while the question waits, and a line once it settled. */
@@ -115,5 +119,5 @@ export async function freshLeadAnswerOf(
   if (answer === undefined) {
     return result.question.withdrawn ? '' : null
   }
-  return answer === FRESH_LEAD_YES ? leadRotationLineOf(await requestLeadRotation(client)) : ''
+  return answer === FRESH_LEAD_YES ? rotationLineOf(client) : ''
 }

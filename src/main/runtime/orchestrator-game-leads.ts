@@ -212,7 +212,6 @@ export class GameLeads {
     return storedLeadOf(this.deps, caller)
   }
 
-  /** The project's live lead, for a caller that is no terminal: the person's Inbox. */
   /**
    * Runs `rotate` while a fresh claim may replace the caller, the project's live lead, before its pane
    * closes (ORCA-1338). Null when the caller is not that lead.
@@ -237,6 +236,7 @@ export class GameLeads {
     }
   }
 
+  /** The project's live lead, for a caller that is no terminal: the person's Inbox. */
   async liveLeadOf(projectKey: string): Promise<string | null> {
     await this.settle(projectKey)
     return (await this.leadOf(projectKey))?.handle ?? null
