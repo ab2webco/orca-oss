@@ -2,7 +2,6 @@ import type { GameBoardCaller } from './orchestrator-game-board'
 import {
   UNPLACED_PROJECT,
   duplicateLeadOf,
-  panesOfLeadConversation,
   storedLeadOf
 } from './orchestrator-game-lead-conversation'
 import {
@@ -13,6 +12,7 @@ import {
 import type { GameLeadRecord } from './orchestrator-game-lead-roster'
 import { GameLeadRecords } from './orchestrator-game-lead-records'
 import { freshLeadRunOf } from './orchestrator-game-lead-run-takeover'
+import { resumeStoredLead, type GameLeadParts } from './orchestrator-game-lead-resume'
 import {
   gameLeadRetireCandidatesOf,
   gameLeadRetireTargetOf,
@@ -24,7 +24,6 @@ import type {
   GameLeadListing,
   GameLeadRegistration,
   GameLeadRestoring,
-  GameLeadSession,
   GameLeadsDeps
 } from './orchestrator-game-lead-types'
 
@@ -46,9 +45,15 @@ export class GameLeads {
   private readonly directory = new GameLeadDirectory()
   private readonly queues = new Map<string, Promise<unknown>>()
   private readonly records: GameLeadRecords
+  /** Project key to the outgoing lead a `rotate-lead` lets a fresh claim replace while it is open. */
+  private readonly rotations = new Map<string, string>()
 
   constructor(private readonly deps: GameLeadsDeps) {
     this.records = new GameLeadRecords(deps)
+  }
+
+  private get leadParts(): GameLeadParts {
+    return { directory: this.directory, records: this.records, deps: this.deps }
   }
 
   /**
@@ -86,7 +91,8 @@ export class GameLeads {
       await this.settle(project.key)
       const live =
         (await this.leadOf(project.key)) ?? (await this.afterRestore(project.key, callerPane))
-      if (live && !this.isCaller(live.handle, caller, callerPane)) {
+      const isRotating = args.fresh === true && this.rotations.get(project.key) === live?.handle
+      if (live && !this.isCaller(live.handle, caller, callerPane) && !isRotating) {
         await this.deps.focus?.(live.handle).catch(() => undefined)
         return { registered: false, live: { handle: live.handle } }
       }
@@ -95,7 +101,7 @@ export class GameLeads {
       const stored =
         live || args.fresh ? null : await this.deps.sessions?.read(project.key).catch(() => null)
       if (stored && stored.sessionId !== mine?.sessionId) {
-        const reopened = await this.resumeStored(stored, entryOf)
+        const reopened = await resumeStoredLead(this.leadParts, stored, entryOf)
         if (reopened.resumed || reopened.live) {
           return reopened
         }
@@ -140,37 +146,8 @@ export class GameLeads {
         label: args.label,
         at
       })
-      return stored ? this.resumeStored(stored, entryOf) : { registered: false }
+      return stored ? resumeStoredLead(this.leadParts, stored, entryOf) : { registered: false }
     })
-  }
-
-  /** Reopens the kept conversation in its own pane and lists that pane as the project's lead. */
-  private async resumeStored(
-    stored: GameLeadSession,
-    entryOf: (handle: string) => GameLeadEntry
-  ): Promise<GameLeadRegistration> {
-    const [holding] = await panesOfLeadConversation(this.deps, stored)
-    if (holding) {
-      // Why: resuming beside a live pane runs two leads on one conversation (ORCA-1283).
-      const entry = entryOf(holding)
-      this.directory.register(entry)
-      await this.records.remember(entry, this.deps.paneOf?.(holding) ?? null, stored)
-      await this.deps.focus?.(holding).catch(() => undefined)
-      return { registered: false, live: { handle: holding } }
-    }
-    if (!this.deps.resume) {
-      return { registered: false }
-    }
-    try {
-      const handle = await this.deps.resume(stored)
-      const entry = entryOf(handle)
-      this.directory.register(entry)
-      await this.records.remember(entry, this.deps.paneOf?.(handle) ?? null, stored)
-      return { registered: false, resumed: { handle } }
-    } catch (error) {
-      const resumeError = error instanceof Error ? error.message : String(error)
-      return { registered: false, resumeError }
-    }
   }
 
   /** The panes that all run the project's lead conversation, when more than one does. */
@@ -236,6 +213,30 @@ export class GameLeads {
   }
 
   /** The project's live lead, for a caller that is no terminal: the person's Inbox. */
+  /**
+   * Runs `rotate` while a fresh claim may replace the caller, the project's live lead, before its pane
+   * closes (ORCA-1338). Null when the caller is not that lead.
+   */
+  async rotating<T>(
+    caller: GameBoardCaller,
+    rotate: (lead: { projectKey: string; outgoing: string }) => Promise<T>
+  ): Promise<T | null> {
+    const project = await this.deps.projectOf(caller)
+    const live = project.lead ? await this.liveLeadOf(project.key) : null
+    if (!project.lead || project.isMember || !live) {
+      return null
+    }
+    if (!this.isCaller(live, project.lead.handle, project.lead.paneKey)) {
+      return null
+    }
+    this.rotations.set(project.key, live)
+    try {
+      return await rotate({ projectKey: project.key, outgoing: live })
+    } finally {
+      this.rotations.delete(project.key)
+    }
+  }
+
   async liveLeadOf(projectKey: string): Promise<string | null> {
     await this.settle(projectKey)
     return (await this.leadOf(projectKey))?.handle ?? null

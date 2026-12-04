@@ -197,6 +197,13 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('./handlers/orchestrator-game-handoff.js')).ORCHESTRATOR_GAME_HANDOFF_HANDLERS
   },
   {
+    name: 'orchestrator-game-rotate-lead',
+    keys: ['game rotate-lead'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-rotate-lead.js'))
+        .ORCHESTRATOR_GAME_ROTATE_LEAD_HANDLERS
+  },
+  {
     name: 'orchestrator-game-leads',
     keys: ['game leads'],
     load: async () =>
