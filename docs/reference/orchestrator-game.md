@@ -800,6 +800,8 @@ orchestratorGame:
     askBeforeResume: true # optional: ask the person before resuming paused members (resumes at once by default)
     recordAnswersOnTicket: false # optional: keep owner and member answers off the tracker (recorded on the ticket by default)
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
+    compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default)
+    freshLeadAtLimit: offer # optional: offer (default) asks the person for a fresh lead; auto does the same for now, until the one-step rotate-lead ships
     memberGame: false # optional: launch members as plain Claude, without their member band (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
@@ -1270,6 +1272,13 @@ matches …` (ORCA-866).
   the relay reads that host's `claude --version` before it installs the hooks, so a lead there is
   counted too; when the version can't be read, Orca installs only the base hooks and the lead
   reads unknown.
+  At `compactionLimit` (orca.yaml, 3 by default) `game watch --lead` acts once per conversation, and
+  a restarted watch does not repeat it: it writes the handoff as `game handoff` does, asks the person
+  with an owner question whether to start a fresh lead, and prints one `alert` line with the
+  handoff's path and the question id. On a yes the lead's pane is closed and `orca game lead --fresh`
+  runs in a new Claude Agent Teams tab, by hand for now. An unknown count never triggers it.
+  `freshLeadAtLimit: auto` behaves as `offer` until the one-step `rotate-lead` ships
+  ([`orchestrator-game-compaction-limit.ts`](../../src/cli/handlers/orchestrator-game-compaction-limit.ts)).
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — brings back the members a
   restart left paused, below.
 

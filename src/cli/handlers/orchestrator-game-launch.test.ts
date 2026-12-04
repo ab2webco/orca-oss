@@ -5,7 +5,7 @@ import {
   GAME_MEMBER_CI_NOTE,
   GAME_MEMBER_REPORT_RULES,
   withGameMemberNotes
-} from '../../shared/orchestrator-game-lead'
+} from '../../shared/orchestrator-game-member-notes'
 
 describe('orca game launch', () => {
   const saved = { ...process.env }

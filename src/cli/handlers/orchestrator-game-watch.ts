@@ -27,6 +27,11 @@ import {
   watchLeadReports
 } from './orchestrator-game-lead-reports'
 import { gameLeadCliOf } from './orchestrator-game-lead-pane'
+import {
+  actOnCompactionLimit,
+  compactionLimitAlertsOf,
+  isCompactionLimitAlert
+} from './orchestrator-game-compaction-limit'
 
 type GameFleetWait = { version: number; changed: boolean }
 
@@ -104,9 +109,16 @@ function leadTick(
       return
     }
     await readQueueDepartures(client, state.result, memory)
-    const alerts = [...gameLeadAlertsOf(state.result, memory, now), ...sweepAlertsOf(state.result)]
+    const alerts = [
+      ...gameLeadAlertsOf(state.result, memory, now),
+      ...sweepAlertsOf(state.result),
+      ...compactionLimitAlertsOf(state.result, cursor.printed)
+    ]
     for (const alert of freshLeadAlertsOf(alerts, cursor.printed, now < settleUntil)) {
-      deps.print(`alert ${alert.line}`)
+      const line = isCompactionLimitAlert(alert)
+        ? await actOnCompactionLimit(client, state.result, alert)
+        : alert.line
+      deps.print(`alert ${line}`)
     }
     await cursor.save()
     // Why settle: a failed start must not end the watch; the next read tries the claim again.

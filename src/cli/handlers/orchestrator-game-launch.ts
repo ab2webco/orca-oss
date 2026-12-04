@@ -6,11 +6,8 @@ import { gamePausedRefusalOf } from './orchestrator-game-paused-refusal'
 import { gameFleetReportOf } from '../../shared/orchestrator-game-fleet-verbs'
 import { gameHostRefusalOf } from '../../shared/orchestrator-game-host-load'
 import { openPrCapRefusalOf } from '../../shared/orchestrator-game-open-prs'
-import {
-  DEFAULT_GAME_LEAD,
-  renderGameLaunchPrompt,
-  withGameMemberNotes
-} from '../../shared/orchestrator-game-lead'
+import { DEFAULT_GAME_LEAD, renderGameLaunchPrompt } from '../../shared/orchestrator-game-lead'
+import { withGameMemberNotes } from '../../shared/orchestrator-game-member-notes'
 import {
   gameLaunchChoiceOf,
   parseGameLaunchFlags,
