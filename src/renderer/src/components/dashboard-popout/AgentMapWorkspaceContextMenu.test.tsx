@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import '@testing-library/jest-dom/vitest'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store'
@@ -96,6 +96,16 @@ const card: DashboardCard = {
 }
 
 describe('Agent Map workspace context menu', () => {
+  // Why: the first case would otherwise pay the menus' cold lazy imports
+  // (seconds under CPU load) inside its 5 s findByText.
+  beforeAll(async () => {
+    await Promise.all([
+      import('./AgentMapWorkspaceContextMenu'),
+      import('@/components/sidebar/WorktreeContextMenu'),
+      import('./AgentMapProjectContextMenu')
+    ])
+  })
+
   beforeEach(() => {
     useAppStore.setState({
       repos: [repo],
