@@ -9,11 +9,15 @@
  *     [--gate-job <name>]... [--exclude-job <name>]...
  */
 
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { classifyRunJobs } from './ci-failure-class.mjs'
-import { renderAnnotations, renderJobSummary } from './ci-failure-class-report.mjs'
+import {
+  renderAnnotations,
+  renderJobSummary,
+  renderUnclassifiable
+} from './ci-failure-class-report.mjs'
 import {
   collectWorkflowJobDefinitions,
   createJobDefinitionResolver
@@ -70,8 +74,31 @@ function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
 
+function writeSummary(options, summary) {
+  if (options.summary) {
+    appendFileSync(options.summary, `${summary}\n`)
+  } else {
+    process.stdout.write(`${summary}\n`)
+  }
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2))
+  // A missing input is an API outage that outlasted the retries; this job never
+  // gates, so it says so and stays green (ORCA-1570).
+  const missingInputs = [
+    [options.run, "this run's record"],
+    [options.jobs, "this run's jobs listing"]
+  ]
+    .filter(([path]) => !existsSync(path))
+    .map(([, label]) => label)
+  if (missingInputs.length > 0) {
+    const { annotation, summary } = renderUnclassifiable(missingInputs)
+    process.stdout.write(`${annotation}\n`)
+    writeSummary(options, summary)
+    return
+  }
+
   const run = readJson(options.run)
   const jobsPayload = readJson(options.jobs)
   const jobs = Array.isArray(jobsPayload) ? jobsPayload : (jobsPayload.jobs ?? [])
@@ -91,12 +118,7 @@ function main() {
   for (const annotation of renderAnnotations(classified)) {
     process.stdout.write(`${annotation}\n`)
   }
-  const summary = renderJobSummary(classified)
-  if (options.summary) {
-    appendFileSync(options.summary, `${summary}\n`)
-  } else {
-    process.stdout.write(`${summary}\n`)
-  }
+  writeSummary(options, renderJobSummary(classified))
 }
 
 main()

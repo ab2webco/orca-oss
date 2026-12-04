@@ -1062,11 +1062,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_PATH: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
         # Why the retry script: one GitHub 502 here turned PR #521 red (ORCA-659).
+        # Why `|| true`: run 47231633917's jobs listing 502'd for ~40 minutes, past any
+        # retry budget. A read that never loads leaves no file, and the report step
+        # says it could not classify instead of this job going red (ORCA-1570).
         run: |
           set -euo pipefail
-          node config/scripts/gh-api-with-retry.mjs --output "$RUNNER_TEMP/ci-run.json" -- "$RUN_PATH"
-          node config/scripts/gh-api-with-retry.mjs --output "$RUNNER_TEMP/ci-jobs.ndjson" -- --paginate "$RUN_PATH/jobs?per_page=100" --jq '.jobs[]'
-          jq -s '{jobs: .}' "$RUNNER_TEMP/ci-jobs.ndjson" > "$RUNNER_TEMP/ci-jobs.json"
+          node config/scripts/gh-api-with-retry.mjs --output "$RUNNER_TEMP/ci-run.json" -- "$RUN_PATH" || true
+          if node config/scripts/gh-api-with-retry.mjs --output "$RUNNER_TEMP/ci-jobs.ndjson" -- --paginate "$RUN_PATH/jobs?per_page=100" --jq '.jobs[]'; then
+            jq -s '{jobs: .}' "$RUNNER_TEMP/ci-jobs.ndjson" > "$RUNNER_TEMP/ci-jobs.json"
+          fi
 
       # Why only failed jobs: a watchdog kill and a red test are the same shape in
       # the jobs API, and only the log separates them (ORCA-263). One request per
@@ -1077,6 +1081,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ci-job-logs"
+          [ -f "$RUNNER_TEMP/ci-jobs.json" ] || exit 0
           jq -r '.jobs[] | select(.conclusion == "failure") | .id' "$RUNNER_TEMP/ci-jobs.json" \
             | while read -r job_id; do
                 gh api "repos/${{ github.repository }}/actions/jobs/$job_id/logs" \

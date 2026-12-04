@@ -101,8 +101,10 @@ passes a `readJobLog` function, so classification stays reproducible off saved p
 - The reporter never gates. `verify` remains the merge gate and is untouched.
 - The two API reads go through `config/scripts/gh-api-with-retry.mjs`: a 5xx or a dropped
   connection is retried with 5/15/45 s waits, a 4xx (429 included) fails on the first attempt,
-  and the output file is written only on success (ORCA-659). A sustained outage still turns the
-  reporter red; it names the endpoint and the final status.
+  and the output file is written only on success (ORCA-659). An outage that outlasts the retries
+  (run `47231633917`'s jobs listing answered 502 for about 40 minutes) leaves that file missing,
+  and the reporter stays green with a `could not classify` warning and summary; the capture step's
+  log names the endpoint and the final status (ORCA-1570).
 - One consumer does gate: `lab-release.yml`'s release signal gate classifies its own test jobs
   with `classifyRunJobs` before publishing (`config/scripts/release-signal-gate.mjs`). It blocks
   on every class, including `hang` and `timeout` — a run that did not finish cannot be read as

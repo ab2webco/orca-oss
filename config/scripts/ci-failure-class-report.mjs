@@ -75,6 +75,23 @@ export function renderJobSummary(classified) {
   ].join('\n')
 }
 
+/** For a run whose API inputs never loaded: say so, and leave each job's own result standing. */
+export function renderUnclassifiable(missingInputs) {
+  const missing = missingInputs.join(' and ')
+  const message = `${missing} did not load from the GitHub API, so no job in this run was classified; each job's own result stands.`
+  return {
+    annotation: `::warning title=ci failure class: could not classify::${message}`,
+    summary: [
+      '## CI failure class',
+      '',
+      `Could not classify: ${message}`,
+      '',
+      "The step `Capture this run's jobs` names the endpoint and the last HTTP status.",
+      ''
+    ].join('\n')
+  }
+}
+
 export function renderAnnotations(classified) {
   return sortClassifiedJobs(classified)
     .filter((entry) => entry.failureClass !== CI_FAILURE_CLASS.PENDING)
