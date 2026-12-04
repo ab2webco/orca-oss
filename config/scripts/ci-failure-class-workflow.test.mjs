@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 
@@ -44,5 +47,69 @@ describe('the CI failure-class reporter job', () => {
     expect(calls[0]).toContain('"$RUN_PATH"')
     expect(calls[1]).toContain('--paginate "$RUN_PATH/jobs?per_page=100"')
     expect(capture.run).not.toMatch(/^\s*gh api/m)
+  })
+})
+
+// Runs the job's own shell steps against a fake `gh`. Run 47231633917's jobs
+// listing answered 502 for ~40 minutes while the run record loaded, and the
+// capture step's exit 1 turned this non-gating job red (ORCA-1570).
+describe.skipIf(process.platform === 'win32')('the reporter job during a jobs-API outage', () => {
+  function runJobSteps(jobsAnswer) {
+    const dir = mkdtempSync(join(tmpdir(), 'ci-failure-class-job-'))
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/usr/bin/env bash
+case "$*" in
+  *"/jobs?"*) ${jobsAnswer} ;;
+  *) echo '{"id":1,"conclusion":null,"status":"in_progress"}' ;;
+esac
+`
+    )
+    chmodSync(join(bin, 'gh'), 0o755)
+    const summary = join(dir, 'summary.md')
+    writeFileSync(summary, '')
+    const env = {
+      ...process.env,
+      PATH: `${bin}${delimiter}${process.env.PATH}`,
+      GH_TOKEN: 'unused',
+      RUN_PATH: 'repos/o/r/actions/runs/1',
+      RUNNER_TEMP: dir,
+      GITHUB_STEP_SUMMARY: summary,
+      ORCA_TRANSIENT_RETRY_BACKOFF_MS: '0,0,0'
+    }
+    const steps = reporter.steps
+      .filter((step) => step.run)
+      .map((step) => {
+        const script = step.run.replaceAll('${{ github.repository }}', 'o/r')
+        // GitHub's default for a `run:` step on Linux is `bash -e {0}`.
+        const result = spawnSync('bash', ['-e', '-c', script], { env, encoding: 'utf8' })
+        return { name: step.name, status: result.status, stderr: result.stderr }
+      })
+    return { steps, summary: readFileSync(summary, 'utf8') }
+  }
+
+  it('keeps every step green and reports that it could not classify', () => {
+    const { steps, summary } = runJobSteps(`echo 'gh: Server Error (HTTP 502)' >&2; exit 1`)
+    expect(steps.map((step) => step.name)).toEqual([
+      "Capture this run's jobs",
+      'Capture logs for failed jobs',
+      'Report CI failure classes'
+    ])
+    for (const step of steps) {
+      expect({ name: step.name, status: step.status }, step.stderr).toEqual({
+        name: step.name,
+        status: 0
+      })
+    }
+    expect(summary).toContain('Could not classify')
+    expect(summary).toContain("this run's jobs listing")
+  })
+
+  it('still classifies when the jobs listing loads', () => {
+    const { steps, summary } = runJobSteps('true')
+    expect(steps.every((step) => step.status === 0)).toBe(true)
+    expect(summary).toContain('Every job in this run succeeded.')
   })
 })
