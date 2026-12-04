@@ -89,7 +89,11 @@ export function PluginMarketplaceBrowser({
   useEffect(() => {
     mountedRef.current = true
     void loadMarketplaceData()
+    const unsubscribe = window.api.plugins.onMarketplacesChanged(() => {
+      void loadMarketplaceData()
+    })
     return () => {
+      unsubscribe()
       mountedRef.current = false
       requestRef.current += 1
       previewRequestRef.current += 1

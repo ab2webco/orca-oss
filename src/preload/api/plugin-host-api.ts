@@ -238,4 +238,6 @@ export type PluginsApi = {
   refresh: () => Promise<PluginHostListEntry[]>
   /** Fires whenever installed plugins, worker states, panels, or content packs change. */
   onChanged: (callback: (event: PluginChangeEvent) => void) => () => void
+  /** Fires after a background refresh changed a marketplace snapshot. */
+  onMarketplacesChanged: (callback: () => void) => () => void
 }
