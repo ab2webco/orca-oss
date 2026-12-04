@@ -1,6 +1,6 @@
 import type { CommandHandler } from '../dispatch'
 import { printResult } from '../format'
-import { RuntimeClientError } from '../runtime-client'
+import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { gameBoardCaller } from './orchestrator-game-board-call'
 import { readCallerGameState } from './orchestrator-game-launch'
 import { projectNameOf } from './orchestrator-game'
@@ -168,6 +168,33 @@ export function formatGameHandoff(handoff: GameHandoff): string {
   ].join('\n')
 }
 
+/** Writes the lead's handoff from state and saves it on the host; path is null on an older host. */
+export async function writeGameHandoff(
+  client: RuntimeClient,
+  state: OrchestratorGameState
+): Promise<{ handoff: GameHandoff; text: string; path: string | null }> {
+  const { owner, trail } = await readGameLeadRecords(client)
+  const handoff = gameHandoffOf(
+    state,
+    owner,
+    trail,
+    Date.now(),
+    process.env.ORCA_TERMINAL_HANDLE ?? null
+  )
+  const text = formatGameHandoff(handoff)
+  // Why only an older host prints unsaved: a refusal (another pane leads) must not read as success.
+  const path = await client
+    .call<{ path: string }>('game.handoffSave', { ...gameBoardCaller(), text })
+    .then((one) => one.result.path)
+    .catch((error: unknown) => {
+      if (error instanceof RuntimeClientError && error.code === 'method_not_found') {
+        return null
+      }
+      throw error
+    })
+  return { handoff, text, path }
+}
+
 export const ORCHESTRATOR_GAME_HANDOFF_HANDLERS: Record<string, CommandHandler> = {
   'game handoff': async ({ client, json }) => {
     const response = await readCallerGameState(client)
@@ -178,25 +205,7 @@ export const ORCHESTRATOR_GAME_HANDOFF_HANDLERS: Record<string, CommandHandler> 
         'A member writes no handoff: it reports to its lead.'
       )
     }
-    const { owner, trail } = await readGameLeadRecords(client)
-    const handoff = gameHandoffOf(
-      state,
-      owner,
-      trail,
-      Date.now(),
-      process.env.ORCA_TERMINAL_HANDLE ?? null
-    )
-    const text = formatGameHandoff(handoff)
-    // Why only an older host prints unsaved: a refusal (another pane leads) must not read as success.
-    const saved = await client
-      .call<{ path: string }>('game.handoffSave', { ...gameBoardCaller(), text })
-      .then((one) => one.result.path)
-      .catch((error: unknown) => {
-        if (error instanceof RuntimeClientError && error.code === 'method_not_found') {
-          return null
-        }
-        throw error
-      })
+    const { handoff, text, path: saved } = await writeGameHandoff(client, state)
     const result: GameHandoffResult = { ...handoff, text, path: saved }
     printResult({ ...response, result }, json, (one) =>
       [

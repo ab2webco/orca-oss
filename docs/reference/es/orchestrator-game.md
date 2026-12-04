@@ -1,5 +1,5 @@
 ---
-sourceHash: b021961f2caad3ce
+sourceHash: 9cefd0c13a980ce3
 ---
 
 # El juego orquestador de Agent Teams
@@ -834,6 +834,8 @@ orchestratorGame:
     askBeforeResume: true # optional: ask the person before resuming paused members (resumes at once by default)
     recordAnswersOnTicket: false # optional: keep owner and member answers off the tracker (recorded on the ticket by default)
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
+    compactionLimit: 3 # opcional: compactaciones de la conversación del líder antes de que game watch --lead escriba el handoff y ofrezca un líder nuevo (3 por defecto)
+    freshLeadAtLimit: offer # opcional: offer (por defecto) le pregunta a la persona por un líder nuevo; auto hace lo mismo por ahora, hasta que llegue rotate-lead en un paso
     memberGame: false # optional: launch members as plain Claude, without their member band (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
@@ -1347,6 +1349,14 @@ matches …` (ORCA-866).
   el relay lee el `claude --version` de ese host antes de instalar los hooks, así que también cuenta
   a un líder ahí; si no puede leer la versión, Orca instala solo los hooks base y el líder lee
   unknown.
+  Al llegar a `compactionLimit` (orca.yaml, 3 por defecto) `game watch --lead` actúa una vez por
+  conversación, y un watch reiniciado no lo repite: escribe el handoff como `game handoff`, le
+  pregunta a la persona con una owner question si arranca un líder nuevo, e imprime una línea
+  `alert` con la ruta del handoff y el id de la pregunta. Ante un sí se cierra el pane del líder y
+  `orca game lead --fresh` corre en una pestaña nueva de Claude Agent Teams, a mano por ahora. Una
+  cuenta desconocida nunca lo dispara. `freshLeadAtLimit: auto` se comporta como `offer` hasta que
+  llegue `rotate-lead` en un paso
+  ([`orchestrator-game-compaction-limit.ts`](../../../src/cli/handlers/orchestrator-game-compaction-limit.ts)).
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — trae de vuelta a los miembros
   que un reinicio dejó en pausa, más abajo.
 
