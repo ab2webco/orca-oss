@@ -34,7 +34,11 @@ const {
   mergePersistedWindowsPathMock: vi.fn()
 }))
 
-vi.mock('electron', () => ({ ipcMain: { handle: handleMock } }))
+vi.mock('electron', () => ({
+  ipcMain: { handle: handleMock },
+  // Why: packaged with no resourcesPath, so this app has no launcher of its own and only PATH counts.
+  app: { isPackaged: true, getPath: () => '' }
+}))
 
 vi.mock('child_process', () => {
   const execFileWithPromisify = Object.assign(execFileMock, {

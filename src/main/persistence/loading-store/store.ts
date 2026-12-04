@@ -1183,10 +1183,10 @@ export class Store {
         ) {
           this.loadNeedsSave = true
         }
-        if (
+        const claudeAgentTeamsDisabledByImport =
           !claudeAgentTeamsDefaultDisabledMigrated &&
           !migratedDisabledTuiAgents.includes('claude-agent-teams')
-        ) {
+        if (claudeAgentTeamsDisabledByImport) {
           migratedDisabledTuiAgents.push('claude-agent-teams')
         }
         const migratedWindowsRuntimeDefault =
@@ -1361,6 +1361,7 @@ export class Store {
             disabledTuiAgents: migratedDisabledTuiAgents,
             ...migratedAgentYoloDefaults,
             claudeAgentTeamsDefaultDisabledMigrated: true,
+            ...(claudeAgentTeamsDisabledByImport ? { claudeAgentTeamsDisabledByImport: true } : {}),
             openInApplications: normalizeOpenInApplications(parsed.settings?.openInApplications, {
               seedDefaults: true
             }),

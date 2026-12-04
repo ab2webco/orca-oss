@@ -61,6 +61,10 @@ import {
 import { getSettingOwnershipSummary } from './setting-ownership'
 import { translate } from '@/i18n/i18n'
 import { AgentCliSelfUpdateNotice } from './AgentCliSelfUpdateNotice'
+import {
+  ClaudeAgentTeamsAvailabilityHint,
+  resolveClaudeAgentTeamsHint
+} from './ClaudeAgentTeamsAvailabilityHint'
 import { useAgentCliSelfUpdate } from './use-agent-cli-self-update'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import { parseAgentDefaultEnvDraft, stringifyAgentDefaultEnvDraft } from './agent-default-env-draft'
@@ -893,6 +897,12 @@ export function AgentsPane({
   const inProcessAgents = agentsPartition.inProcess
   const undetectedAgents = agentsPartition.available
   const inProcessRuntimeLabel = detectionRuntime === 'wsl' ? 'WSL' : 'Windows'
+  const agentTeamsHint = resolveClaudeAgentTeamsHint({
+    detectedIds,
+    disabledAgents,
+    disabledByImport: settings.claudeAgentTeamsDisabledByImport,
+    runtime: detectionRuntime
+  })
 
   // Why: 'blank' is an explicit no-agent preference, not an auto fallback,
   // so the Auto pill should only light up when the default is null OR when a
@@ -1059,6 +1069,9 @@ export function AgentsPane({
                   status={selfUpdate.statusByAgentId.get(agent.id) ?? null}
                   onRepair={selfUpdate.repair}
                 />
+                {agent.id === 'claude-agent-teams' && (
+                  <ClaudeAgentTeamsAvailabilityHint reason={agentTeamsHint} />
+                )}
               </div>
             ))}
           </div>
@@ -1133,26 +1146,30 @@ export function AgentsPane({
 
           <div className="divide-y divide-border/40">
             {undetectedAgents.map((agent) => (
-              <AgentRow
-                key={agent.id}
-                agentId={agent.id}
-                label={agent.label}
-                homepageUrl={agent.homepageUrl}
-                defaultCmd={agent.cmd}
-                defaultArgs={getTuiAgentDefaultArgs(agent.id)}
-                defaultEnv={getTuiAgentDefaultEnv(agent.id)}
-                isDetected={false}
-                isEnabled={isTuiAgentEnabled(agent.id, disabledAgents)}
-                isDefault={false}
-                cmdOverride={undefined}
-                argsOverride={resolveTuiAgentLaunchArgs(agent.id, agentDefaultArgs)}
-                envOverride={resolveTuiAgentLaunchEnv(agent.id, agentDefaultEnv)}
-                onSetDefault={() => {}}
-                onSetEnabled={(enabled) => setAgentEnabled(agent.id, enabled)}
-                onSaveOverride={() => {}}
-                onSaveArgs={(v) => saveAgentArgs(agent.id, v)}
-                onSaveEnv={(v) => saveAgentEnv(agent.id, v)}
-              />
+              <div key={agent.id}>
+                <AgentRow
+                  agentId={agent.id}
+                  label={agent.label}
+                  homepageUrl={agent.homepageUrl}
+                  defaultCmd={agent.cmd}
+                  defaultArgs={getTuiAgentDefaultArgs(agent.id)}
+                  defaultEnv={getTuiAgentDefaultEnv(agent.id)}
+                  isDetected={false}
+                  isEnabled={isTuiAgentEnabled(agent.id, disabledAgents)}
+                  isDefault={false}
+                  cmdOverride={undefined}
+                  argsOverride={resolveTuiAgentLaunchArgs(agent.id, agentDefaultArgs)}
+                  envOverride={resolveTuiAgentLaunchEnv(agent.id, agentDefaultEnv)}
+                  onSetDefault={() => {}}
+                  onSetEnabled={(enabled) => setAgentEnabled(agent.id, enabled)}
+                  onSaveOverride={() => {}}
+                  onSaveArgs={(v) => saveAgentArgs(agent.id, v)}
+                  onSaveEnv={(v) => saveAgentEnv(agent.id, v)}
+                />
+                {agent.id === 'claude-agent-teams' && (
+                  <ClaudeAgentTeamsAvailabilityHint reason={agentTeamsHint} />
+                )}
+              </div>
             ))}
           </div>
         </section>
