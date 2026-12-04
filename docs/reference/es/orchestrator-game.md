@@ -834,8 +834,8 @@ orchestratorGame:
     askBeforeResume: true # optional: ask the person before resuming paused members (resumes at once by default)
     recordAnswersOnTicket: false # optional: keep owner and member answers off the tracker (recorded on the ticket by default)
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
-    compactionLimit: 3 # opcional: compactaciones de la conversación del líder antes de que game watch --lead escriba el handoff y ofrezca un líder nuevo (3 por defecto)
-    freshLeadAtLimit: offer # opcional: offer (por defecto) le pregunta a la persona por un líder nuevo; auto hace lo mismo por ahora, hasta que llegue rotate-lead en un paso
+    compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default)
+    freshLeadAtLimit: offer # optional: offer (default) asks the person for a fresh lead; auto does the same for now, until the one-step rotate-lead ships
     memberGame: false # optional: launch members as plain Claude, without their member band (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
