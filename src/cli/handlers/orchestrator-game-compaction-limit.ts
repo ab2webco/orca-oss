@@ -30,6 +30,21 @@ export function compactionLimitAlertOf(state: OrchestratorGameState): GameLeadAl
     : null
 }
 
+/**
+ * The limit alerts to hold this read. Why the told ones stay while the count is unknown: the cursor forgets
+ * a key whose alert stops holding, and a read that cannot count (a restart, a reload) is not below the limit.
+ */
+export function compactionLimitAlertsOf(
+  state: OrchestratorGameState,
+  printed: ReadonlySet<string>
+): GameLeadAlert[] {
+  const limit = compactionLimitAlertOf(state)
+  if (limit || state.leadCompactions) {
+    return limit ? [limit] : []
+  }
+  return [...printed].filter((key) => key.startsWith(KEY_PREFIX)).map((key) => ({ key, line: '' }))
+}
+
 const messageOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
 

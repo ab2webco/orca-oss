@@ -29,7 +29,7 @@ import {
 import { gameLeadCliOf } from './orchestrator-game-lead-pane'
 import {
   actOnCompactionLimit,
-  compactionLimitAlertOf,
+  compactionLimitAlertsOf,
   isCompactionLimitAlert
 } from './orchestrator-game-compaction-limit'
 
@@ -109,11 +109,10 @@ function leadTick(
       return
     }
     await readQueueDepartures(client, state.result, memory)
-    const limit = compactionLimitAlertOf(state.result)
     const alerts = [
       ...gameLeadAlertsOf(state.result, memory, now),
       ...sweepAlertsOf(state.result),
-      ...(limit ? [limit] : [])
+      ...compactionLimitAlertsOf(state.result, cursor.printed)
     ]
     for (const alert of freshLeadAlertsOf(alerts, cursor.printed, now < settleUntil)) {
       const line = isCompactionLimitAlert(alert)

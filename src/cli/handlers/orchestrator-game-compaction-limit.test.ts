@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { watchAsLead } from './orchestrator-game-watch'
-import type { LeadWatchDeps } from './orchestrator-game-lead-watch'
+import { LEAD_WATCH_SETTLE_MS, type LeadWatchDeps } from './orchestrator-game-lead-watch'
 import { parseGameLead } from '../../shared/orchestrator-game-lead'
 
 const END = new RuntimeClientError('test_end', 'test ended')
@@ -61,8 +61,8 @@ function fakeDeps() {
   const clock = { now: Date.parse('2026-12-03T20:00:00Z') }
   const lines: string[] = []
   const deps: LeadWatchDeps = {
-    now: () => clock.now,
-    // Why past the settle window: a just-connected watch would otherwise hold every alert as told.
+    // Why each read past the settle window: a just-connected watch holds every alert as told.
+    now: () => (clock.now += LEAD_WATCH_SETTLE_MS + 1),
     sleep: async (ms) => {
       clock.now += ms
     },
@@ -113,6 +113,16 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
       "alert The lead's conversation reached 3 compactions, at its limit of 3. Handoff: /handoffs/project.md. Asked the person oq_1 whether to start a fresh lead. On a yes, close this pane and run orca game lead --fresh in a new Claude Agent Teams tab."
     ])
     expect([restarted.saved, restarted.asked, restarted.lines]).toEqual([[], [], []])
+  })
+
+  it('asks once when a read in between cannot count, as after an Orca restart', async () => {
+    const { saved, asked } = await watch([
+      leadState({ sessionId: 's-1', count: 3 }),
+      leadState(null),
+      leadState({ sessionId: 's-1', count: 3 })
+    ])
+
+    expect([saved, asked]).toEqual([[expect.any(String)], [expect.anything()]])
   })
 
   it('acts again for a new conversation that reaches the limit', async () => {
