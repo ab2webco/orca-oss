@@ -1,10 +1,16 @@
 import { dirname } from 'node:path'
+import { withE2EAppLangSwitch } from './e2e-app-locale'
 
-export function getOrcaElectronLaunchArgs(mainPath: string, headful: boolean): string[] {
+export function getOrcaElectronLaunchArgs(
+  mainPath: string,
+  headful: boolean,
+  chromiumSwitches: readonly string[] = []
+): string[] {
   // Launch through package.json so app version and resource paths match a packaged app.
   const appPath = dirname(dirname(dirname(mainPath)))
+  const switches = withE2EAppLangSwitch(chromiumSwitches)
   if (headful || process.platform !== 'linux') {
-    return [appPath]
+    return [...switches, appPath]
   }
 
   // Why: Ubuntu CI cannot run Electron's setuid chrome-sandbox (not root-owned
@@ -14,6 +20,7 @@ export function getOrcaElectronLaunchArgs(mainPath: string, headful: boolean): s
   // GPU flags keep headless under Xvfb on a software path when the GPU
   // subprocess cannot initialize.
   return [
+    ...switches,
     '--no-sandbox',
     '--disable-gpu',
     '--disable-gpu-compositing',

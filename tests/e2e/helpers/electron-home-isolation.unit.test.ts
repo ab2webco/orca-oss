@@ -62,6 +62,34 @@ describe('createElectronHomeIsolation', () => {
     ).not.toThrow()
   })
 
+  it('pins the app locale to English over a host in another language', () => {
+    const isolation = createElectronHomeIsolation({
+      inheritedEnv: { LANG: 'es_ES.UTF-8', LC_ALL: 'es_ES.UTF-8', LANGUAGE: 'es_CO:es' },
+      launchEnv: {},
+      extraEnv: {},
+      userDataDir: createUserDataDir(),
+      realHome: '/real/home'
+    })
+
+    expect(isolation.env).toMatchObject({
+      LANG: 'en_US.UTF-8',
+      LC_ALL: 'en_US.UTF-8',
+      LANGUAGE: 'en_US:en'
+    })
+  })
+
+  it('lets a spec ask for another locale on purpose', () => {
+    const isolation = createElectronHomeIsolation({
+      inheritedEnv: { LANG: 'de_DE.UTF-8' },
+      launchEnv: { LANG: 'es_ES.UTF-8' },
+      extraEnv: { LC_ALL: 'es_ES.UTF-8' },
+      userDataDir: createUserDataDir(),
+      realHome: '/real/home'
+    })
+
+    expect(isolation.env).toMatchObject({ LANG: 'es_ES.UTF-8', LC_ALL: 'es_ES.UTF-8' })
+  })
+
   it('rejects generic fixture overlays that could escape the boundary', () => {
     expect(() =>
       createElectronHomeIsolation({
