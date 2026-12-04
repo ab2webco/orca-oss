@@ -1,5 +1,5 @@
 import type { GlobalSettings } from '../../../shared/global-settings-types'
-import { normalizeDisabledTuiAgents } from '../../../shared/tui-agent-selection'
+import { sanitizeDisabledTuiAgentsUpdate } from '../../../shared/disabled-tui-agents-update'
 import {
   normalizeTuiAgentArgsRecord,
   normalizeTuiAgentEnvRecord
@@ -77,7 +77,10 @@ export function updateSettings(
     sanitizedUpdates.statusColors = normalizeStatusColorOverrides(updates.statusColors)
   }
   if ('disabledTuiAgents' in updates) {
-    sanitizedUpdates.disabledTuiAgents = normalizeDisabledTuiAgents(updates.disabledTuiAgents)
+    Object.assign(
+      sanitizedUpdates,
+      sanitizeDisabledTuiAgentsUpdate(updates.disabledTuiAgents, operations.state.settings)
+    )
   }
   if ('worktreeVisibilityDefaults' in updates) {
     sanitizedUpdates.worktreeVisibilityDefaults = {

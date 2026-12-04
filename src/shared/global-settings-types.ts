@@ -7,7 +7,7 @@ import type { TaskProvider } from './task-providers'
 import type { KeybindingOverrides, TerminalShortcutPolicy } from './keybindings'
 import type { AppIconId } from './app-icon'
 import type { SourceControlAiSettings } from './source-control-ai-types'
-import type { ClaudeAgentTeamsMode } from './claude-agent-teams-tmux-compat'
+import type { ClaudeAgentTeamsSettings } from './claude-agent-teams-settings-types'
 import type { OrchestratorGameLayer } from './orchestrator-game-config'
 import type { TerminalCustomTheme } from './terminal-custom-themes'
 import type { StatusColorOverrides } from './status-colors'
@@ -51,8 +51,9 @@ import type { WorktreeVisibilityDefaults } from './repo-types'
 
 export type { WorktreeVisibilityDefaults }
 
-// Why the intersection: sidebar list options live in their own module to keep this file under max-lines.
-export type GlobalSettings = SidebarListSettings & {
+// Why the intersection: sidebar list and Agent Teams options live in their own modules to keep this file under max-lines.
+type SplitOutSettings = SidebarListSettings & ClaudeAgentTeamsSettings
+export type GlobalSettings = SplitOutSettings & {
   workspaceDir: string
   /** Host-owned defaults used when a repository has no explicit visibility override. */
   worktreeVisibilityDefaults?: WorktreeVisibilityDefaults
@@ -184,8 +185,6 @@ export type GlobalSettings = SidebarListSettings & {
   terminalAllowOsc52Clipboard: boolean
   /** One-shot stamp: profiles saved under the old off default get flipped on once, after which an explicit opt-out sticks. */
   terminalAllowOsc52ClipboardDefaultedOnForAllUsers?: boolean
-  /** Experimental Claude Agent Teams; native panes use a tmux-compatible shim so teammate output stays on the normal PTY path. */
-  claudeAgentTeamsMode?: ClaudeAgentTeamsMode
   /** Global layer of the Agent Teams orchestrator game; unset fields fall through to the defaults. */
   orchestratorGame?: OrchestratorGameLayer
   /** This machine's per-project override of the game, keyed by repo id; wins over the project's orca.yaml. */
@@ -341,8 +340,6 @@ export type GlobalSettings = SidebarListSettings & {
   /** Subset of `devPluginPaths` the user trusts: content edits there keep consent;
    *  capability changes still re-prompt. */
   trustedDevPluginPaths: string[]
-  /** One-shot guard: start Claude Agent Teams hidden for existing profiles without overriding later opt-ins. */
-  claudeAgentTeamsDefaultDisabledMigrated?: boolean
   /** Why: worktree deletion is destructive (rm -rf of the working dir), so confirm by default. */
   skipDeleteWorktreeConfirm: boolean
   /** Why: closing a terminal with child processes kills foreground work; keep this skip separate from other confirmations. */

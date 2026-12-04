@@ -15,7 +15,7 @@ import { normalizeTaskProviderSettings } from '../../../../shared/task-providers
 import { normalizeOpenInApplications } from '../../../../shared/open-in-applications'
 import { createSettingsSearchState, type SettingsSearchState } from './settings-search-state'
 import { isRuntimeCatalogListingStale } from './runtime-status-hydration'
-import { normalizeDisabledTuiAgents } from '../../../../shared/tui-agent-selection'
+import { sanitizeDisabledTuiAgentsUpdate } from '../../../../shared/disabled-tui-agents-update'
 import {
   normalizeTuiAgentArgsRecord,
   normalizeTuiAgentEnvRecord
@@ -103,7 +103,10 @@ function normalizeSettingsUpdates(
     })
   }
   if ('disabledTuiAgents' in updates) {
-    sanitizedUpdates.disabledTuiAgents = normalizeDisabledTuiAgents(updates.disabledTuiAgents)
+    Object.assign(
+      sanitizedUpdates,
+      sanitizeDisabledTuiAgentsUpdate(updates.disabledTuiAgents, currentSettings)
+    )
   }
   if ('agentDefaultArgs' in updates) {
     sanitizedUpdates.agentDefaultArgs = normalizeTuiAgentArgsRecord(updates.agentDefaultArgs)

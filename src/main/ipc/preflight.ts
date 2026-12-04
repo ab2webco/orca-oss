@@ -12,6 +12,7 @@ import { mergePersistedWindowsPathAsync } from '../pty/windows-environment-path'
 import { getActiveMultiplexer } from './ssh'
 import { detectWslCommandsOnPath, type WslPreflightTarget } from './preflight-wsl-agent-detection'
 import { detectCommandsInInstallDirs } from './local-agent-install-dir-detection'
+import { detectOwnOrcaCliCommands } from './own-orca-cli-detection'
 import { getPreflightWslTarget, type PreflightRuntimeContext } from './preflight-runtime-target'
 import { hydrateShellPathForAgentDetection } from './agent-detection-shell-path'
 import { probeRepairableAgentCliSelfUpdates } from './agent-cli-self-update-probe'
@@ -115,11 +116,12 @@ export async function detectInstalledAgents(context?: PreflightRuntimeContext): 
   // Why: PATH may still be unhydrated on a cold GUI launch; bulk resolution
   // computes user install dirs once instead of blocking once per missed CLI.
   const installDirCommands = detectCommandsInInstallDirs(missedCommands)
-  const foundCommands = new Set(
-    pathChecks
+  const foundCommands = new Set([
+    ...pathChecks
       .filter(({ cmd, installedOnPath }) => installedOnPath || installDirCommands.has(cmd))
-      .map(({ cmd }) => cmd)
-  )
+      .map(({ cmd }) => cmd),
+    ...detectOwnOrcaCliCommands(process.platform)
+  ])
   return resolveDetectedTuiAgentIds(
     KNOWN_TUI_AGENT_DETECTION_COMMANDS,
     foundCommands,
