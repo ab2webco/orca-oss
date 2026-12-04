@@ -2,6 +2,7 @@ import { mkdirSync, realpathSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { ElectronApplication } from '@stablyai/playwright-test'
+import { E2E_APP_LOCALE_ENV } from './e2e-app-locale'
 
 const RESTRICTED_ENV_KEYS = new Set([
   'HOME',
@@ -86,6 +87,7 @@ export function createElectronHomeIsolation({
     realHome,
     env: {
       ...stripAmbientHomeAndCodexEnv(inheritedEnv),
+      ...E2E_APP_LOCALE_ENV,
       ...launchEnv,
       ...extraEnv,
       HOME: isolatedHome,
