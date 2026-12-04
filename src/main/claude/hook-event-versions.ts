@@ -61,8 +61,11 @@ export function resolveLocalEligibleEvents(
     : CLAUDE_EVENTS
 }
 
-// Why: the remote box's version is unknown and unprobed, so gate conservatively
-// to the always-safe base set; ungated agents keep the full set.
-export function resolveRemoteEligibleEvents(versionGated: boolean): readonly ClaudeHookEventSpec[] {
-  return versionGated ? selectClaudeEventsForVersion(null) : CLAUDE_EVENTS
+// Why: the remote's version comes from the relay's probe; null (older relay, SFTP or WSL path, failed
+// probe) gates to the always-safe base set. Ungated agents keep the full set.
+export function resolveRemoteEligibleEvents(
+  versionGated: boolean,
+  detectedVersion: string | null = null
+): readonly ClaudeHookEventSpec[] {
+  return versionGated ? selectClaudeEventsForVersion(detectedVersion) : CLAUDE_EVENTS
 }

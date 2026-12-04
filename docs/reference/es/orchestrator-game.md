@@ -1,5 +1,5 @@
 ---
-sourceHash: b3790253528f5502
+sourceHash: b021961f2caad3ce
 ---
 
 # El juego orquestador de Agent Teams
@@ -1343,8 +1343,10 @@ matches …` (ORCA-866).
   `orchestrator-game-lead-compactions.json` dentro de sus datos de la app
   ([`orchestrator-game-lead-compactions.ts`](../../../src/main/runtime/orchestrator-game-lead-compactions.ts)).
   `game state`, `game fleet` y `game handoff` imprimen `Lead compactions: <n>` para la conversación
-  actual del líder, o `unknown` cuando ningún `PostCompact` llegó a su host, nunca 0. Un líder en un
-  host SSH lee unknown por ahora, porque ahí Orca instala solo los hooks base.
+  actual del líder, o `unknown` cuando ningún `PostCompact` llegó a su host, nunca 0. En un host SSH
+  el relay lee el `claude --version` de ese host antes de instalar los hooks, así que también cuenta
+  a un líder ahí; si no puede leer la versión, Orca instala solo los hooks base y el líder lee
+  unknown.
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — trae de vuelta a los miembros
   que un reinicio dejó en pausa, más abajo.
 

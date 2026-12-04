@@ -4,6 +4,7 @@ import { homedir, userInfo } from 'node:os'
 import { promisify } from 'node:util'
 import { installRemoteManagedAgentHooks } from './remote-managed-hook-installers'
 import type { AgentHookTarget } from '../../shared/agent-hook-types'
+import { probeRelayClaudeVersion } from './relay-claude-version-probe'
 import { createManagedHookLocalFilesystem } from './managed-hook-local-filesystem'
 import { withManagedHookInstallLock } from './managed-hook-install-lock'
 import {
@@ -86,6 +87,10 @@ export async function installManagedHooks(options?: {
   }
   const home = homedir()
   const grokHomeDir = await resolveRelayGrokHome(home, options?.signal)
+  // Why: lets the install add Claude's version-gated events, PostCompact among them (ORCA-1338).
+  const claudeVersion = agents.includes('claude')
+    ? await probeRelayClaudeVersion(resolveLoginShell(), options?.signal)
+    : null
   options?.signal?.throwIfAborted()
   const hostIdentity = scopeManagedHookHostIdentity(
     await readManagedHookHostIdentity(),
@@ -100,6 +105,7 @@ export async function installManagedHooks(options?: {
         home,
         {
           grokHomeDir,
+          claudeVersion,
           signal: options?.signal,
           agents
         }
