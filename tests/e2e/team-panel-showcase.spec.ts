@@ -421,6 +421,10 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
       // Why before any take: the lead's pane is a third of every window clip, and it must not be empty.
       const ptyId = await waitForActivePanePtyId(orcaPage)
       await sendToTerminal(orcaPage, ptyId, OWNER_PROMPT)
+      // Why wait: Claude seeds keys typed while it starts into the composer and drops their Enter.
+      await expect
+        .poll(async () => screenText(orcaPage), { timeout: 20_000 })
+        .toContain(OWNER_PROMPT)
       await sendToTerminal(orcaPage, ptyId, '\r')
       // Why the content, not a count: Claude Code may add its own side requests to the same API.
       await expect
