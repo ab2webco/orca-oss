@@ -1,8 +1,11 @@
 import type { ChildProcess } from 'node:child_process'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import type { ElectronApplication } from '@stablyai/playwright-test'
+import { getDaemonFallbackDirectory } from '../../../src/main/daemon/daemon-artifact-paths'
+import { RUNTIME_SOCKET_LAST_RESORT_ROOT } from '../../../src/main/runtime/runtime-socket-path'
 
 const GRACEFUL_CLOSE_TIMEOUT_MS = 10_000
 const PROCESS_EXIT_TIMEOUT_MS = 5_000
@@ -160,8 +163,7 @@ export async function closeElectronAppForE2E(app: ElectronApplication): Promise<
   }
 }
 
-function readDaemonPidFiles(userDataDir: string): number[] {
-  const daemonDir = path.join(userDataDir, 'daemon')
+function readDaemonPidFiles(daemonDir: string): number[] {
   if (!existsSync(daemonDir)) {
     return []
   }
@@ -191,7 +193,21 @@ export async function cleanupE2EDaemons(userDataDir: string): Promise<void> {
   // Why: app quit intentionally leaves daemon PTYs alive for warm reattach.
   // E2E temp profiles are deleted after each test, so their detached daemons
   // must be stopped explicitly or CI accumulates orphan Electron/shell trees.
-  for (const pid of readDaemonPidFiles(userDataDir)) {
-    await forceKillPidTree(pid)
+  const runtimeDir = path.join(userDataDir, 'daemon')
+  // Why: a profile path past sun_path moves the daemon's socket and pid into a temp fallback directory.
+  const fallbackDirs = [
+    ...new Set(
+      [os.tmpdir(), RUNTIME_SOCKET_LAST_RESORT_ROOT].map((root) =>
+        getDaemonFallbackDirectory(runtimeDir, root)
+      )
+    )
+  ]
+  for (const daemonDir of [runtimeDir, ...fallbackDirs]) {
+    for (const pid of readDaemonPidFiles(daemonDir)) {
+      await forceKillPidTree(pid)
+    }
+  }
+  for (const fallbackDir of fallbackDirs) {
+    rmSync(fallbackDir, { recursive: true, force: true })
   }
 }
