@@ -13,6 +13,8 @@ export type GameLeadRotationDeps = {
   tailOf: (handle: string) => Promise<string[]>
   /** Opens the new lead's tab and returns its handle. */
   launch: () => Promise<string>
+  /** Submits FRESH_LEAD_PROMPT in the new tab once its agent takes input; throws when it never does. */
+  submit: (handle: string) => Promise<void>
   liveLead: () => Promise<string | null>
   close: (handle: string) => Promise<void>
   sleep: (ms: number) => Promise<void>
@@ -37,6 +39,22 @@ async function unsentIn(
   return markClaudeUnsentInput(lines).unsent === null ? null : 'unsent'
 }
 
+async function registered(next: string, deps: GameLeadRotationDeps): Promise<boolean> {
+  try {
+    await deps.submit(next)
+  } catch {
+    return false
+  }
+  let polls = 0
+  while ((await deps.liveLead()) !== next) {
+    if (++polls >= REGISTER_POLLS || deps.signal?.aborted) {
+      return false
+    }
+    await deps.sleep(REGISTER_POLL_MS)
+  }
+  return true
+}
+
 /**
  * Closes the outgoing lead only after the new one registered, and never over text typed in it: the
  * person may be mid-message, and a closed pane loses it. Checked before the launch and again before
@@ -51,14 +69,10 @@ export async function rotateGameLead(
     return { rotated: false, reason: before, lead: null }
   }
   const next = await deps.launch()
-  let polls = 0
-  while ((await deps.liveLead()) !== next) {
-    if (++polls >= REGISTER_POLLS || deps.signal?.aborted) {
-      // Why: a tab that never became the lead would otherwise stay open, empty, after every try.
-      await deps.close(next).catch(() => {})
-      return { rotated: false, reason: 'not-registered', lead: next }
-    }
-    await deps.sleep(REGISTER_POLL_MS)
+  if (!(await registered(next, deps))) {
+    // Why: a tab that never became the lead would otherwise stay open, empty, after every try.
+    await deps.close(next).catch(() => {})
+    return { rotated: false, reason: 'not-registered', lead: next }
   }
   const after = await unsentIn(outgoing, deps)
   if (after) {
