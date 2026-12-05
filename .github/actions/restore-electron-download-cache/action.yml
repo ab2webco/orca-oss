@@ -1,0 +1,23 @@
+name: Restore the Electron download cache
+description: Restores the Electron zip that install-electron-package-binary.mjs reads before it downloads, and saves it after a miss.
+
+# Why: five retries over 72 s still lost to one github.com connect outage (run 45057271401,
+# ORCA-1343). The cache comes from Actions storage, not github.com; the script re-checks the
+# zip against Electron's checksums.json and downloads again when it does not match.
+# Run it after dependencies are installed: the key reads node_modules/electron's version.
+runs:
+  using: composite
+  steps:
+    - name: Resolve the Electron version
+      id: electron
+      shell: bash
+      run: |
+        version="$(node -p "require('./node_modules/electron/package.json').version")"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "ORCA_ELECTRON_CACHE_DIR=$RUNNER_TEMP/orca-electron-download-cache" >> "$GITHUB_ENV"
+
+    - name: Restore the Electron download cache
+      uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/orca-electron-download-cache
+        key: electron-download-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron.outputs.version }}

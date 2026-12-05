@@ -127,6 +127,8 @@ jobs:
         with:
           native-runtime: node
 
+      - uses: ./.github/actions/restore-electron-download-cache
+
       - name: Install Electron package binary for tests
         run: node config/scripts/install-electron-package-binary.mjs
 

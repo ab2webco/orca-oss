@@ -197,6 +197,103 @@ describe('install-electron-package-binary', () => {
     }
   })
 
+  // Run 45057271401: five attempts over 72 s all hit UND_ERR_CONNECT_TIMEOUT to github.com:443.
+  it('installs from the restored download cache when every download attempt fails', () => {
+    const projectDir = mkTempProject()
+    const cacheDir = join(projectDir, 'restored-cache')
+
+    try {
+      writeFakeElectronPackage(projectDir)
+      writeFakeElectronGet(projectDir, {
+        downloadFailures: 5,
+        downloadErrorCode: 'UND_ERR_CONNECT_TIMEOUT'
+      })
+      writeFakeExtractor(projectDir, { createExecutable: true })
+      mkdirSync(cacheDir, { recursive: true })
+      writeFileSync(join(cacheDir, 'electron.zip'), 'cached zip')
+
+      const result = runInstallScript(projectDir, {
+        ORCA_ELECTRON_CACHE_DIR: cacheDir,
+        ORCA_ELECTRON_PACKAGE_RETRY_DELAYS_MS: '0,0'
+      })
+
+      expect(result.status, result.stderr).toBe(0)
+      expect(readFileSync(join(projectDir, 'electron-get.log'), 'utf8')).toBe(
+        `cacheRoot=${cacheDir} platform=linux arch=x64 force=undefined cache=hit\n`
+      )
+      expect(readFileSync(join(projectDir, 'node_modules', 'electron', 'path.txt'), 'utf8')).toBe(
+        'electron'
+      )
+      expect(existsSync(join(cacheDir, 'electron.zip'))).toBe(true)
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps the download cache across retries so a miss can still fill it', () => {
+    const projectDir = mkTempProject()
+    const cacheDir = join(projectDir, 'restored-cache')
+
+    try {
+      writeFakeElectronPackage(projectDir)
+      writeFakeElectronGet(projectDir, { downloadFailures: 1, downloadErrorCode: 'ECONNRESET' })
+      writeFakeExtractor(projectDir, { createExecutable: true })
+      mkdirSync(cacheDir, { recursive: true })
+      writeFileSync(join(cacheDir, 'keep.marker'), '')
+
+      const result = runInstallScript(projectDir, {
+        ORCA_ELECTRON_CACHE_DIR: cacheDir,
+        ORCA_ELECTRON_PACKAGE_RETRY_DELAYS_MS: '0,0'
+      })
+
+      expect(result.status, result.stderr).toBe(0)
+      expect(existsSync(join(cacheDir, 'keep.marker'))).toBe(true)
+      expect(readFileSync(join(cacheDir, 'electron.zip'), 'utf8')).toBe('fake zip')
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true })
+    }
+  })
+
+  it('names the network cause in the step summary when every attempt fails', () => {
+    const projectDir = mkTempProject()
+    const summaryPath = join(projectDir, 'step-summary.md')
+
+    try {
+      writeFakeElectronPackage(projectDir)
+      writeFakeElectronGet(projectDir, {
+        downloadFailures: 5,
+        downloadErrorCode: 'UND_ERR_CONNECT_TIMEOUT',
+        downloadErrorMessage:
+          'Connect Timeout Error (attempted address: github.com:443, timeout: 10000ms)'
+      })
+      writeFakeExtractor(projectDir, { createExecutable: true })
+
+      const result = runInstallScript(projectDir, {
+        GITHUB_ACTIONS: 'true',
+        GITHUB_STEP_SUMMARY: summaryPath,
+        ORCA_ELECTRON_PACKAGE_RETRY_DELAYS_MS: '0,0'
+      })
+
+      expect(result.status).toBe(1)
+      const headline =
+        'Electron 41.5.0 download for linux-x64 failed after 3 attempts: UND_ERR_CONNECT_TIMEOUT ' +
+        '(Connect Timeout Error (attempted address: github.com:443, timeout: 10000ms))'
+      expect(readFileSync(summaryPath, 'utf8')).toBe(
+        [
+          '### Electron download failed (setup, not a test)',
+          '',
+          `${headline}.`,
+          '',
+          'The job stopped while installing the Electron package binary; no test ran.',
+          ''
+        ].join('\n')
+      )
+      expect(result.stderr).toContain(`::error title=Electron download failed (setup)::${headline}`)
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true })
+    }
+  })
+
   it('rejects invalid Electron download retry delays before downloading', () => {
     const projectDir = mkTempProject()
 
@@ -342,6 +439,7 @@ function writeFakeElectronGet(
     downloadNeverSettles = false,
     downloadFailures = 0,
     downloadErrorCode = 'ECONNRESET',
+    downloadErrorMessage = 'download failed',
     downloadHttpStatus = null
   } = {}
 ) {
@@ -350,15 +448,22 @@ function writeFakeElectronGet(
   writeFileSync(
     join(getDir, 'index.js'),
     `
-const { mkdirSync, writeFileSync, appendFileSync } = require('node:fs')
+const { existsSync, mkdirSync, writeFileSync, appendFileSync } = require('node:fs')
 const { join } = require('node:path')
 let downloadAttempt = 0
 exports.downloadArtifact = async function downloadArtifact(details) {
   downloadAttempt += 1
+  const artifactPath = join(details.cacheRoot, 'electron.zip')
+  // Like @electron/get: force skips the cache, otherwise a cached zip is returned offline.
+  const cacheHit = !details.force && existsSync(artifactPath)
   appendFileSync(
     'electron-get.log',
-    'cacheRoot=' + details.cacheRoot + ' platform=' + details.platform + ' arch=' + details.arch + '\\n'
+    'cacheRoot=' + details.cacheRoot + ' platform=' + details.platform + ' arch=' + details.arch +
+      (details.force ? '' : ' force=undefined cache=' + (cacheHit ? 'hit' : 'miss')) + '\\n'
   )
+  if (cacheHit) {
+    return artifactPath
+  }
   if (${JSON.stringify(downloadNeverSettles)}) {
     return new Promise(() => {})
   }
@@ -368,13 +473,12 @@ exports.downloadArtifact = async function downloadArtifact(details) {
       error.response = { status: ${JSON.stringify(downloadHttpStatus)} }
       throw error
     }
-    const cause = Object.assign(new Error('download failed'), {
+    const cause = Object.assign(new Error(${JSON.stringify(downloadErrorMessage)}), {
       code: ${JSON.stringify(downloadErrorCode)}
     })
     throw Object.assign(new TypeError('fetch failed'), { cause })
   }
   mkdirSync(details.cacheRoot, { recursive: true })
-  const artifactPath = join(details.cacheRoot, 'electron.zip')
   writeFileSync(artifactPath, 'fake zip')
   return artifactPath
 }
