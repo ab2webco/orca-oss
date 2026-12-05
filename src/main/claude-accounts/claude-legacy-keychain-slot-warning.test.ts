@@ -1,5 +1,9 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  configureLegacyClaudeKeychainSlotWarning,
   isClaudeLegacyKeychainBlobUnusable,
   noteLegacyClaudeKeychainSlotBlob,
   resetLegacyClaudeKeychainSlotWarningForTests
@@ -137,5 +141,81 @@ describe('noteLegacyClaudeKeychainSlotBlob', () => {
     noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
     await vi.waitFor(() => expect(warnSpy).toHaveBeenCalledTimes(1))
     await new Promise((resolve) => setImmediate(resolve))
+  })
+
+  it('keeps the warning line but shows no dialog when Orca does not use the slot', async () => {
+    configureLegacyClaudeKeychainSlotWarning({
+      isSlotUnusedByOrca: () => true,
+      dismissalPath: null
+    })
+    noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    expect(showMessageBoxMock).not.toHaveBeenCalled()
+  })
+
+  it('says the CLI ended the login on its time limit and offers setup-token', async () => {
+    noteLegacyClaudeKeychainSlotBlob(
+      blob({ accessToken: '', expiresAt: 0, loginEnded: 'time_limit' }),
+      NOW
+    )
+    await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(1))
+    const options = showMessageBoxMock.mock.calls[0][0] as {
+      message: string
+      detail: string
+      buttons: string[]
+    }
+    expect(options.message).toContain('time limit')
+    expect(options.detail).toContain('/login')
+    expect(options.detail).toContain('claude setup-token')
+    expect(options.buttons).toEqual(['OK', "Don't show again"])
+  })
+
+  describe("Don't show again", () => {
+    let dir: string
+    let dismissalPath: string
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'orca-legacy-slot-'))
+      dismissalPath = join(dir, 'claude-legacy-slot-dismissal.json')
+    })
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true })
+    })
+
+    function nextRun(): void {
+      resetLegacyClaudeKeychainSlotWarningForTests()
+      configureLegacyClaudeKeychainSlotWarning({ isSlotUnusedByOrca: () => false, dismissalPath })
+    }
+
+    it('silences the same slot across restarts and returns when the slot changes', async () => {
+      nextRun()
+      showMessageBoxMock.mockResolvedValue({ response: 1 })
+      noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
+      await vi.waitFor(() => expect(readFileSync(dismissalPath, 'utf8')).toContain('dismissed'))
+      expect(readFileSync(dismissalPath, 'utf8')).not.toContain('test-access-value')
+
+      nextRun()
+      noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(showMessageBoxMock).toHaveBeenCalledTimes(1)
+      expect(warnSpy).toHaveBeenCalledTimes(2)
+
+      nextRun()
+      noteLegacyClaudeKeychainSlotBlob(blob({ expiresAt: NOW - 5000 }), NOW)
+      await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(2))
+    })
+
+    it('records nothing when the person only closes the dialog', async () => {
+      nextRun()
+      noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
+      await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(1))
+      await new Promise((resolve) => setImmediate(resolve))
+
+      nextRun()
+      noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
+      await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(2))
+    })
   })
 })
