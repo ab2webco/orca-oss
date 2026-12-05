@@ -83,6 +83,10 @@ jobs:
       - name: Use external node-gyp to avoid pnpm's bundled copy
         uses: ./.github/actions/use-external-node-gyp
 
+      # Why the guard: inputs.ref can name a tree that predates the action.
+      - uses: ./.github/actions/restore-electron-download-cache
+        if: hashFiles('config/scripts/resolve-locked-electron-version.mjs') != ''
+
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
 

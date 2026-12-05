@@ -58,15 +58,15 @@ function stepLists() {
   return lists
 }
 
-// Jobs that prepare the Electron runtime through ensure-native-runtime or the package-binary
-// installer: packaging, lab release, release-cut and the Electron unit-test jobs (ORCA-1579).
+// Jobs that download Electron: the packaging, lab release and release-cut paths (ORCA-1579) and
+// every job whose scripted root install runs the postinstall, the E2E ones included (ORCA-1582).
 // The job text includes matrix values, where release-cut keeps its release command.
 const electronRuntimeJobs = stepLists()
   .filter(
     ([, steps, text]) =>
       /ensure-native-runtime\.mjs --runtime=electron|install-electron-package-binary\.mjs/.test(
         text
-      ) || steps.some((step) => usesAction(step, GLIBC_FLOOR))
+      ) || steps.some(downloadsElectron)
   )
   .map(([name, steps]) => [name, steps])
 
@@ -85,6 +85,30 @@ describe('Electron download cache in CI', () => {
         'win-update-survival-e2e.yml survival',
         'windows-signing-rehearsal.yml rehearse',
         'action verify-packaged-plugin-seal'
+      ])
+    )
+  })
+
+  it('finds the E2E and other jobs whose full install runs the postinstall', () => {
+    const names = electronRuntimeJobs.map(([name]) => name)
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'e2e.yml build',
+        'e2e.yml e2e',
+        'e2e.yml changed-e2e',
+        'e2e.yml ssh-docker-watcher-isolation',
+        'computer-e2e.yml native-smoke',
+        'computer-e2e.yml mac-native-owner-smoke',
+        'computer-e2e.yml mac',
+        'computer-e2e.yml linux',
+        'computer-e2e.yml windows',
+        'windows-terminal-restart-e2e.yml windows-terminal-restart',
+        'terminal-ime-e2e.yml linux-x11',
+        'terminal-perf.yml terminal-perf',
+        'golden-e2e-experiment.yml golden-e2e',
+        'daemon-relocation-spike.yml spike',
+        'win-update-e2e.yml update-e2e',
+        'linux-wayland-gpu-sandbox.yml verify'
       ])
     )
   })
