@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto'
 import { chmodSync, lstatSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { UNIX_SOCKET_PATH_LIMIT_BYTES } from '../runtime/runtime-socket-path'
+import {
+  RUNTIME_SOCKET_LAST_RESORT_ROOT,
+  UNIX_SOCKET_PATH_LIMIT_BYTES
+} from '../runtime/runtime-socket-path'
 
 export type DaemonArtifactPaths = {
   socketPath: string
@@ -13,6 +16,7 @@ export type DaemonArtifactPaths = {
 type DaemonArtifactPathOptions = {
   platform?: NodeJS.Platform
   temporaryDirectory?: string
+  lastResortRoot?: string
   hasExistingDaemon?: (paths: DaemonArtifactPaths) => boolean
 }
 
@@ -85,25 +89,35 @@ export function getDaemonArtifactPaths(
 
   const limit =
     platform === 'linux' ? UNIX_SOCKET_PATH_LIMIT_BYTES.linux : UNIX_SOCKET_PATH_LIMIT_BYTES.darwin
-  const primaryBytes = Buffer.byteLength(primary.socketPath, 'utf8')
   const existingDaemon = options.hasExistingDaemon ?? hasExistingDaemon
-  if (primaryBytes < limit || existingDaemon(primary)) {
+  if (Buffer.byteLength(primary.socketPath, 'utf8') < limit || existingDaemon(primary)) {
     return primary
   }
 
-  const fallbackDirectory = getDaemonFallbackDirectory(
-    runtimeDir,
-    options.temporaryDirectory ?? tmpdir()
-  )
-  const fallback = daemonPaths(fallbackDirectory, protocolVersion)
-  const fallbackBytes = Buffer.byteLength(fallback.socketPath, 'utf8')
-  if (fallbackBytes >= limit) {
-    throw new Error(
-      `Unix daemon socket path exceeds the ${limit}-byte ${platformDisplayName(platform)} sun_path limit: ` +
-        `primary endpoint is ${primaryBytes} bytes and fallback endpoint is ${fallbackBytes} bytes`
+  const candidateDirectories = [
+    getDaemonFallbackDirectory(runtimeDir, options.temporaryDirectory ?? tmpdir()),
+    // Why: a long TMPDIR (Nix shells, sandboxes, agent scratchpads) can put its fallback past sun_path too.
+    getDaemonFallbackDirectory(
+      runtimeDir,
+      options.lastResortRoot ?? RUNTIME_SOCKET_LAST_RESORT_ROOT
     )
+  ]
+  const rejected = [primary.socketPath]
+  for (const fallbackDirectory of new Set(candidateDirectories)) {
+    const fallback = daemonPaths(fallbackDirectory, protocolVersion)
+    if (Buffer.byteLength(fallback.socketPath, 'utf8') < limit) {
+      ensurePrivateDirectory(fallbackDirectory)
+      return fallback
+    }
+    rejected.push(fallback.socketPath)
   }
 
-  ensurePrivateDirectory(fallbackDirectory)
-  return fallback
+  const lengths = rejected
+    .map((socketPath) => `${socketPath} is ${Buffer.byteLength(socketPath, 'utf8')} bytes`)
+    .join('; ')
+  const error = new Error(
+    `Unix daemon socket path exceeds the ${limit}-byte ${platformDisplayName(platform)} sun_path limit: ${lengths}`
+  ) as NodeJS.ErrnoException
+  error.code = 'ENAMETOOLONG'
+  throw error
 }
