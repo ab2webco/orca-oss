@@ -2169,7 +2169,8 @@ export function AccountsPane({
           {codexConfigSyncWarning ? (
             <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              <span>
+              {/* Why: the sentence embeds a full config path, an unbreakable run that would widen the pane. */}
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 {codexConfigSyncWarning === 'managed-home-unavailable'
                   ? translate(
                       'auto.components.settings.AccountsPane.codexConfigSyncManagedHomeUnavailable',

@@ -185,7 +185,9 @@ test('settings panes fit the window without horizontal overflow at every width',
   await setWindowWidth(electronApp, orcaPage, 1440)
   await openPane(orcaPage, { pane: 'mobile-emulator', repoId: null })
   // Why: the toolchain rows render after an async availability probe; measuring earlier misses them.
-  await expect(orcaPage.getByText('Android SDK', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(orcaPage.getByText('Android SDK', { exact: true })).toBeVisible({
+    timeout: 15_000
+  })
   await checkPane(
     electronApp,
     orcaPage,
@@ -220,6 +222,41 @@ test('settings panes fit the window without horizontal overflow at every width',
     failures
   )
 
+  expect(failures, 'settings content overflows horizontally').toEqual([])
+})
+
+test('the Codex config-sync warning wraps a long config path at every width', async ({
+  electronApp,
+  orcaPage
+}, testInfo) => {
+  test.setTimeout(180_000)
+  await waitForSessionReady(orcaPage)
+  // Why a stub: the warning only renders when this host's ~/.codex is missing, blank or unreadable.
+  const longPath = `/Users/someone/Library/CloudStorage/GoogleDrive-someone@example.com/My-Drive/${'synced-dotfiles-folder/'.repeat(6)}.codex/config.toml`
+  await electronApp.evaluate(({ ipcMain }, systemConfigPath) => {
+    ipcMain.removeHandler('codexConfigSync:status')
+    ipcMain.handle('codexConfigSync:status', () => ({
+      state: 'stalled',
+      reason: 'missing-source',
+      systemConfigPath
+    }))
+  }, longPath)
+
+  await setWindowWidth(electronApp, orcaPage, 1440)
+  await openPane(orcaPage, { pane: 'accounts', repoId: null })
+  await expect(orcaPage.getByText(longPath, { exact: false })).toBeVisible({
+    timeout: 15_000
+  })
+
+  const failures: string[] = []
+  await checkPane(
+    electronApp,
+    orcaPage,
+    testInfo,
+    'accounts-codex-sync',
+    '#accounts-codex',
+    failures
+  )
   expect(failures, 'settings content overflows horizontally').toEqual([])
 })
 
