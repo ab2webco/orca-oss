@@ -203,9 +203,19 @@ describe('apt mirror fallback', () => {
       expect(fallBack(bare).stderr).toContain('no Ubuntu apt source on this image')
       expect(existsSync(join(bare, 'etc/apt', ADDED))).toBe(true)
 
+      // indextargets lists only fetched indexes, so the image's last update is laid down here.
       const ubuntu = nobleRoot({ 'ubuntu.sources': UBUNTU_SOURCES })
+      const arch = spawnSync('dpkg', ['--print-architecture'], { encoding: 'utf8' }).stdout.trim()
+      mkdirSync(join(ubuntu, 'var/lib/apt/lists'), { recursive: true })
+      writeFileSync(
+        join(
+          ubuntu,
+          `var/lib/apt/lists/archive.ubuntu.com_ubuntu_dists_noble_universe_binary-${arch}_Packages`
+        ),
+        ''
+      )
       const result = fallBack(ubuntu)
-      expect(result.stderr).not.toContain('indextargets failed')
+      expect(result.stderr).not.toContain('no Ubuntu apt source')
       expect(existsSync(join(ubuntu, 'etc/apt', ADDED))).toBe(false)
     }
   )
