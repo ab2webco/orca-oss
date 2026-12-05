@@ -70,6 +70,8 @@ import {
 } from './terminal-output-path-candidates'
 import { RecentPtyOutputBuffer } from './recent-pty-output-buffer'
 import { HeadlessEmulator } from '../daemon/headless-emulator'
+import { createHeadlessAgentDispatcher } from '../automations/headless-agent-dispatcher'
+import type { Automation } from '../../shared/automations-types'
 import {
   HEADLESS_RUNTIME_WINDOW_ID,
   type RuntimeMobileSessionTabsResult,
@@ -4610,6 +4612,112 @@ describe('OrcaRuntimeService', () => {
     expect(spawn).toHaveBeenCalledWith(
       expect.objectContaining({ cwd: '/tmp/workspaces/refused-member' })
     )
+  })
+
+  describe('a new-per-run Claude Agent Teams automation (ORCA-1587)', () => {
+    const automation = {
+      id: 'auto-1587',
+      name: 'Nightly triage',
+      prompt: 'triage the open bugs',
+      agentId: 'claude-agent-teams',
+      workspaceMode: 'new_per_run',
+      workspaceId: null,
+      setupDecision: 'skip'
+    } as unknown as Automation
+
+    /** A git create whose startup tab runs a Claude that reaches idle (or not) and takes its turn. */
+    function agentTeamsWorkspaceRuntime(opts: { idle: boolean }) {
+      const metaById: Record<string, WorktreeMeta> = {}
+      const runtime = new OrcaRuntimeService({
+        ...store,
+        getAllWorktreeMeta: () => metaById,
+        getWorktreeMeta: (worktreeId: string) => metaById[worktreeId],
+        setWorktreeMeta: (worktreeId: string, meta: Partial<WorktreeMeta>) => {
+          metaById[worktreeId] = { ...(metaById[worktreeId] ?? makeWorktreeMeta()), ...meta }
+          return metaById[worktreeId]
+        }
+      } as never)
+      const write = vi.fn(() => true)
+      runtime.setPtyController({
+        spawn: vi.fn().mockResolvedValue({ id: 'pty-auto-1587' }),
+        write,
+        kill: () => true,
+        getForegroundProcess: async () => 'claude'
+      })
+      runtime.setNotifier({ worktreesChanged: vi.fn() } as never)
+      computeWorktreePathMock.mockReturnValue('/tmp/workspaces/auto-1587')
+      ensurePathWithinWorkspaceMock.mockReturnValue('/tmp/workspaces/auto-1587')
+      vi.mocked(listWorktrees).mockResolvedValue([
+        {
+          path: '/tmp/workspaces/auto-1587',
+          head: 'def',
+          branch: 'auto-1587',
+          isBare: false,
+          isMainWorktree: false
+        }
+      ])
+      const calls: string[] = []
+      vi.spyOn(runtime, 'waitForTerminal').mockImplementation(async (handle, options) => {
+        calls.push(options?.timeoutMs === undefined ? 'wait run idle' : 'wait startup idle')
+        return { handle, condition: 'tui-idle', satisfied: opts.idle, status: 'idle' } as never
+      })
+      vi.spyOn(runtime, 'waitForAgentComposerReady').mockImplementation(async () => {
+        calls.push('wait composer')
+        return { ready: true, proven: true, state: 'ready', signal: null, waitedMs: 0 } as never
+      })
+      vi.spyOn(runtime, 'isTerminalStartupCommandWithheld').mockReturnValue(false)
+      vi.spyOn(runtime, 'isTerminalRunningAgent').mockResolvedValue(true)
+      vi.spyOn(runtime, 'sendTerminalAgentPromptObservingTurn').mockImplementation(
+        async (handle, prompt) => {
+          calls.push(`send ${prompt}`)
+          return {
+            send: { handle, accepted: true, bytesWritten: prompt.length } as never,
+            turnAcceptance: Promise.resolve({ accepted: true, evidence: null, waitedMs: 0 }),
+            submit: null
+          }
+        }
+      )
+      vi.spyOn(runtime, 'readTerminal').mockResolvedValue({ tail: [] } as never)
+      return { runtime, calls, write }
+    }
+
+    function dispatch(runtime: OrcaRuntimeService) {
+      return createHeadlessAgentDispatcher(runtime)({
+        automation,
+        run: { id: 'run-1587', title: 'Nightly triage', scheduledFor: 0 } as never,
+        target: { ok: true, repo: store.getRepo(TEST_REPO_ID) } as never
+      })
+    }
+
+    it('submits the prompt once Claude is idle and its composer takes input, before the run waits', async () => {
+      const { runtime, calls, write } = agentTeamsWorkspaceRuntime({ idle: true })
+
+      const launch = await dispatch(runtime)
+
+      await expect(launch.completion).resolves.toMatchObject({ status: 'completed' })
+      expect(calls).toEqual([
+        'wait startup idle',
+        'wait composer',
+        'send triage the open bugs',
+        'wait run idle'
+      ])
+      expect(write).not.toHaveBeenCalledWith('pty-auto-1587', 'triage the open bugs\r')
+    })
+
+    it('fails the run, naming the tab, when the prompt never reached Claude', async () => {
+      const { runtime, calls } = agentTeamsWorkspaceRuntime({ idle: false })
+
+      const launch = await dispatch(runtime)
+
+      await expect(launch.completion).resolves.toEqual({
+        status: 'dispatch_failed',
+        outputSnapshot: null,
+        error: expect.stringMatching(
+          /^The agent in \S+ started, but its prompt was not delivered: the tab \S+ never reached an idle Claude$/
+        )
+      })
+      expect(calls).toEqual(['wait startup idle'])
+    })
   })
 
   it('still reports a create whose startup command has no agent as a warning', async () => {

@@ -24798,18 +24798,17 @@ export class OrcaRuntimeService {
       })
   }
 
-  private sendStartupFollowupWhenReady(handle: string, followup: WorktreeStartupFollowup): void {
-    void this.waitForStartupFollowupReady(handle, followup.expectedProcess)
-      .then((ptyId) => {
-        if (!ptyId) {
-          console.warn('[worktree-create] agent did not become ready for follow-up prompt')
-          return
-        }
-        this.ptyController?.write(ptyId, `${followup.prompt}\r`)
-      })
-      .catch((error) => {
-        console.warn('[worktree-create] failed to send startup follow-up prompt:', error)
-      })
+  /** Delivers in the background; `onDelivery` lets an in-process caller await it (ORCA-1587). */
+  private sendStartupFollowupWhenReady(
+    handle: string,
+    followup: WorktreeStartupFollowup,
+    onDelivery?: (delivery: Promise<void>) => void
+  ): void {
+    const delivery = this.deliverLaunchFollowup(handle, followup)
+    delivery.catch((error) => {
+      console.warn('[worktree-create] startup follow-up prompt was not delivered:', error)
+    })
+    onDelivery?.(delivery)
   }
 
   private async createDefaultTabTerminals(
@@ -25095,6 +25094,8 @@ export class OrcaRuntimeService {
     startupDraft?: string
     startupDraftPaste?: WorktreeStartupDraftPaste
     lineage?: WorktreeLineageInput
+    /** In-process only: receives the startup follow-up's delivery, which rejects when the prompt was lost. */
+    onStartupPromptDelivery?: (delivery: Promise<void>) => void
   }): Promise<CreateWorktreeResult> {
     if (!this.store) {
       throw new Error('runtime_unavailable')
@@ -25258,7 +25259,11 @@ export class OrcaRuntimeService {
             this.pasteStartupDraftWhenReady(terminal.handle, effectiveDraftPaste)
           }
           if (effectiveStartupFollowup) {
-            this.sendStartupFollowupWhenReady(terminal.handle, effectiveStartupFollowup)
+            this.sendStartupFollowupWhenReady(
+              terminal.handle,
+              effectiveStartupFollowup,
+              args.onStartupPromptDelivery
+            )
           }
           didSpawnStartup = true
           startupTerminal = {
@@ -26077,7 +26082,11 @@ export class OrcaRuntimeService {
           this.pasteStartupDraftWhenReady(terminal.handle, effectiveDraftPaste)
         }
         if (effectiveStartupFollowup) {
-          this.sendStartupFollowupWhenReady(terminal.handle, effectiveStartupFollowup)
+          this.sendStartupFollowupWhenReady(
+            terminal.handle,
+            effectiveStartupFollowup,
+            args.onStartupPromptDelivery
+          )
         }
         didSpawnStartup = true
         startupTerminalHandle = terminal.handle
@@ -26309,6 +26318,7 @@ export class OrcaRuntimeService {
       startup?: WorktreeStartupLaunch
       startupFollowup?: WorktreeStartupFollowup
       startupDraftPaste?: WorktreeStartupDraftPaste
+      onStartupPromptDelivery?: (delivery: Promise<void>) => void
     }
   ): Promise<CreateWorktreeResult> {
     if (!this.store) {
@@ -26444,7 +26454,11 @@ export class OrcaRuntimeService {
           this.pasteStartupDraftWhenReady(terminal.handle, args.startupDraftPaste)
         }
         if (args.startupFollowup) {
-          this.sendStartupFollowupWhenReady(terminal.handle, args.startupFollowup)
+          this.sendStartupFollowupWhenReady(
+            terminal.handle,
+            args.startupFollowup,
+            args.onStartupPromptDelivery
+          )
         }
         didSpawnStartup = true
         startupTerminalHandle = terminal.handle
