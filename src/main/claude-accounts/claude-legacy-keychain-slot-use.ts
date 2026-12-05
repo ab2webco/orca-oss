@@ -9,21 +9,28 @@ export type ClaudeLegacySlotUseSettings = Pick<
   | 'activeClaudeManagedAccountIdsByRuntime'
 >
 
-// Why: the CLI ranks the vault's token above any stored login, so such an account never
-// reads the machine-wide `Claude Code-credentials` item (ORCA-1430).
-function launchesOnLongLivedToken(account: ClaudeManagedAccount): boolean {
-  return account.tokenOnly === true || account.longLivedTokenSetAt != null
+// Why: the CLI ranks the vault's token above any stored login (ORCA-1430), and a custom
+// endpoint reads its own key from the vault's settings.json env with no keychain seed
+// (seedInjectedHostAccountKeychain), so neither reads `Claude Code-credentials`.
+function authenticatesWithoutMachineWideLogin(account: ClaudeManagedAccount): boolean {
+  return (
+    account.authMethod === 'custom-endpoint' ||
+    account.tokenOnly === true ||
+    account.longLivedTokenSetAt != null
+  )
 }
 
 /**
  * Whether Orca has no use for the machine-wide Claude login: every managed account launches on
- * a long-lived token and the host selection is one of them, not the system default.
+ * a long-lived token or a custom endpoint, and the host selection is one of them. A system-default
+ * selection keeps the dialog: unpinned terminals then launch with no CLAUDE_CONFIG_DIR and the CLI
+ * reads the machine-wide item, so "Don't show again" is the answer there.
  */
 export function isClaudeMachineWideSlotUnusedByOrca(
   settings: ClaudeLegacySlotUseSettings
 ): boolean {
   const accounts = settings.claudeManagedAccounts ?? []
-  if (accounts.length === 0 || !accounts.every(launchesOnLongLivedToken)) {
+  if (accounts.length === 0 || !accounts.every(authenticatesWithoutMachineWideLogin)) {
     return false
   }
   const hostAccountId = getSelectedClaudeAccountIdForTarget(settings, { runtime: 'host' })

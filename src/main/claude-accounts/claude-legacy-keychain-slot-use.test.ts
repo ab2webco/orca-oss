@@ -53,4 +53,17 @@ describe('isClaudeMachineWideSlotUnusedByOrca', () => {
   it('is false when the selection names an account that no longer exists', () => {
     expect(isClaudeMachineWideSlotUnusedByOrca(settings([account('a')], 'gone'))).toBe(false)
   })
+
+  it('is true when a custom-endpoint account sits beside long-lived-token accounts', () => {
+    const endpoint = account('glm', { authMethod: 'custom-endpoint', longLivedTokenSetAt: null })
+    const accounts = [account('a'), account('b'), account('c'), account('d'), endpoint]
+    expect(isClaudeMachineWideSlotUnusedByOrca(settings(accounts, 'a'))).toBe(true)
+    expect(isClaudeMachineWideSlotUnusedByOrca(settings(accounts, 'glm'))).toBe(true)
+  })
+
+  it('keeps the dialog for that same set of accounts while nothing is selected', () => {
+    const endpoint = account('glm', { authMethod: 'custom-endpoint', longLivedTokenSetAt: null })
+    const accounts = [account('a'), account('b'), account('c'), account('d'), endpoint]
+    expect(isClaudeMachineWideSlotUnusedByOrca(settings(accounts, null))).toBe(false)
+  })
 })
