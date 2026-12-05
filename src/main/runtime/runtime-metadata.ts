@@ -1,10 +1,35 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { getRuntimeMetadataPath, type RuntimeMetadata } from '../../shared/runtime-bootstrap'
+import {
+  getRuntimeBindFailurePath,
+  getRuntimeMetadataPath,
+  type RuntimeMetadata
+} from '../../shared/runtime-bootstrap'
 import { writeSecureJsonFile } from '../../shared/secure-file'
 
 export function writeRuntimeMetadata(userDataPath: string, metadata: RuntimeMetadata): void {
   const metadataPath = getRuntimeMetadataPath(userDataPath)
   writeMetadataFile(metadataPath, metadata)
+}
+
+// Why: best-effort — the bind error itself is what start() must surface, not a failed write of it.
+export function recordRuntimeBindFailure(userDataPath: string, pid: number, error: unknown): void {
+  try {
+    writeSecureJsonFile(getRuntimeBindFailurePath(userDataPath), {
+      pid,
+      message: error instanceof Error ? error.message : String(error),
+      failedAt: Date.now()
+    })
+  } catch (writeError) {
+    console.error('[runtime] Failed to record the runtime socket bind failure:', writeError)
+  }
+}
+
+export function clearRuntimeBindFailure(userDataPath: string): void {
+  try {
+    rmSync(getRuntimeBindFailurePath(userDataPath), { force: true })
+  } catch {
+    // Why: the CLI only trusts a record whose pid is alive and has no metadata, so a leftover is harmless.
+  }
 }
 
 export function readRuntimeMetadata(userDataPath: string): RuntimeMetadata | null {

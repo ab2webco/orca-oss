@@ -47,3 +47,17 @@ const PRIMARY_RUNTIME_METADATA_FILE = 'orca-runtime.json'
 export function getRuntimeMetadataPath(userDataPath: string): string {
   return join(userDataPath, PRIMARY_RUNTIME_METADATA_FILE)
 }
+
+/** Written by a running app whose runtime socket never bound, so the CLI can say why
+ *  no metadata exists instead of reporting an unreadable file. */
+export type RuntimeBindFailure = {
+  pid: number
+  message: string
+  failedAt: number
+}
+
+const RUNTIME_BIND_FAILURE_FILE = 'orca-runtime-bind-failure.json'
+
+export function getRuntimeBindFailurePath(userDataPath: string): string {
+  return join(userDataPath, RUNTIME_BIND_FAILURE_FILE)
+}

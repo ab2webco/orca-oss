@@ -3,7 +3,9 @@ import { join, sep } from 'node:path'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import {
   findTransport,
+  getRuntimeBindFailurePath,
   getRuntimeMetadataPath,
+  type RuntimeBindFailure,
   type RuntimeMetadata
 } from '../../shared/runtime-bootstrap'
 import { localAttachRecoveryData } from './local-attach-recovery'
@@ -35,11 +37,34 @@ export function readMetadata(userDataPath: string): RuntimeMetadata {
     if (error instanceof RuntimeClientError) {
       throw error
     }
+    const bindFailure = readLiveBindFailure(userDataPath)
+    if (bindFailure) {
+      throw new RuntimeClientError(
+        'runtime_unavailable',
+        `Orca Lab is running (pid ${bindFailure.pid}), but its runtime could not bind its socket: ${bindFailure.message}`,
+        localAttachRecoveryData()
+      )
+    }
     throw new RuntimeClientError(
       'runtime_unavailable',
       `Could not read Orca Lab runtime metadata at ${metadataPath}.${describeOtherSearchedPaths(userDataPath)}`,
       localAttachRecoveryData()
     )
+  }
+}
+
+/** A bind failure only explains the missing metadata while the app that wrote it is still up. */
+function readLiveBindFailure(userDataPath: string): RuntimeBindFailure | null {
+  try {
+    const record = JSON.parse(
+      readFileSync(getRuntimeBindFailurePath(userDataPath), 'utf8')
+    ) as Partial<RuntimeBindFailure> | null
+    if (typeof record?.pid !== 'number' || typeof record.message !== 'string') {
+      return null
+    }
+    return isProcessRunning(record.pid) ? (record as RuntimeBindFailure) : null
+  } catch {
+    return null
   }
 }
 

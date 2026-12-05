@@ -9,8 +9,13 @@ export const UNIX_SOCKET_PATH_LIMIT_BYTES = {
   linux: 108
 } as const
 
+// Why: TMPDIR can be long enough (Nix shells, sandboxes, agent scratchpads) that a fallback under it
+// still passes sun_path, so the last resort is the fixed short system temp root.
+export const RUNTIME_SOCKET_LAST_RESORT_ROOT = '/tmp'
+
 type RuntimeSocketPathOptions = {
   temporaryDirectory?: string
+  lastResortRoot?: string
 }
 
 function unixSocketPathLimit(platform: NodeJS.Platform): number {
@@ -42,13 +47,18 @@ export function getRuntimeSocketFallbackDirectory(
 export function getRuntimeSocketDirectories(
   userDataPath: string,
   platform: NodeJS.Platform,
-  temporaryDirectory = tmpdir()
+  temporaryDirectory = tmpdir(),
+  lastResortRoot = RUNTIME_SOCKET_LAST_RESORT_ROOT
 ): string[] {
   if (platform === 'win32') {
     return []
   }
-  const fallbackDirectory = getRuntimeSocketFallbackDirectory(userDataPath, temporaryDirectory)
-  return fallbackDirectory === userDataPath ? [userDataPath] : [userDataPath, fallbackDirectory]
+  const directories = [
+    userDataPath,
+    getRuntimeSocketFallbackDirectory(userDataPath, temporaryDirectory),
+    getRuntimeSocketFallbackDirectory(userDataPath, lastResortRoot)
+  ]
+  return directories.filter((directory, index) => directories.indexOf(directory) === index)
 }
 
 function ensurePrivateFallbackDirectory(directory: string): void {
@@ -94,24 +104,33 @@ export function createRuntimeTransportMetadata(
 
   const socketName = runtimeSocketName(pid, endpointSuffix)
   const limit = unixSocketPathLimit(platform)
-  const primaryEndpoint = join(userDataPath, socketName)
+  const [primaryDirectory, ...fallbackDirectories] = getRuntimeSocketDirectories(
+    userDataPath,
+    platform,
+    options.temporaryDirectory,
+    options.lastResortRoot
+  )
+  const primaryEndpoint = join(primaryDirectory, socketName)
   if (Buffer.byteLength(primaryEndpoint, 'utf8') < limit) {
     return { kind: 'unix', endpoint: primaryEndpoint }
   }
 
-  const fallbackDirectory = getRuntimeSocketFallbackDirectory(
-    userDataPath,
-    options.temporaryDirectory
-  )
-  const fallbackEndpoint = join(fallbackDirectory, socketName)
-  const fallbackBytes = Buffer.byteLength(fallbackEndpoint, 'utf8')
-  if (fallbackBytes >= limit) {
-    throw new Error(
-      `Unix socket path exceeds the ${limit}-byte ${platformDisplayName(platform)} sun_path limit: ` +
-        `primary endpoint is ${Buffer.byteLength(primaryEndpoint, 'utf8')} bytes and fallback endpoint is ${fallbackBytes} bytes`
-    )
+  const rejected = [primaryEndpoint]
+  for (const fallbackDirectory of fallbackDirectories) {
+    const fallbackEndpoint = join(fallbackDirectory, socketName)
+    if (Buffer.byteLength(fallbackEndpoint, 'utf8') < limit) {
+      ensurePrivateFallbackDirectory(fallbackDirectory)
+      return { kind: 'unix', endpoint: fallbackEndpoint }
+    }
+    rejected.push(fallbackEndpoint)
   }
 
-  ensurePrivateFallbackDirectory(fallbackDirectory)
-  return { kind: 'unix', endpoint: fallbackEndpoint }
+  const lengths = rejected
+    .map((endpoint) => `${endpoint} is ${Buffer.byteLength(endpoint, 'utf8')} bytes`)
+    .join('; ')
+  const error = new Error(
+    `Unix socket path exceeds the ${limit}-byte ${platformDisplayName(platform)} sun_path limit: ${lengths}`
+  ) as NodeJS.ErrnoException
+  error.code = 'ENAMETOOLONG'
+  throw error
 }

@@ -6,7 +6,11 @@ import { join } from 'node:path'
 import type { RuntimeMetadata, RuntimeTransportMetadata } from '../../shared/runtime-bootstrap'
 import type { OrcaRuntimeService } from './orca-runtime'
 import { NETWORK_EXPOSURE_FAILED_GUIDANCE } from './network-exposure-guidance'
-import { writeRuntimeMetadata } from './runtime-metadata'
+import {
+  clearRuntimeBindFailure,
+  recordRuntimeBindFailure,
+  writeRuntimeMetadata
+} from './runtime-metadata'
 import {
   RUNTIME_METADATA_OWNERSHIP_POLL_MS,
   watchRuntimeMetadataOwnership,
@@ -1288,12 +1292,18 @@ export class OrcaRuntimeRpcServer {
       sweepOrphanedRuntimeSockets(this.userDataPath, this.pid, this.platform)
     }
 
-    const transportMeta = createRuntimeTransportMetadata(
-      this.userDataPath,
-      this.pid,
-      this.platform,
-      this.runtime.getRuntimeId()
-    )
+    let transportMeta: RuntimeTransportMetadata
+    try {
+      transportMeta = createRuntimeTransportMetadata(
+        this.userDataPath,
+        this.pid,
+        this.platform,
+        this.runtime.getRuntimeId()
+      )
+    } catch (error) {
+      recordRuntimeBindFailure(this.userDataPath, this.pid, error)
+      throw error
+    }
 
     const socketTransport = new UnixSocketTransport({
       endpoint: transportMeta.endpoint,
@@ -1323,7 +1333,12 @@ export class OrcaRuntimeRpcServer {
         })
     })
 
-    await socketTransport.start()
+    try {
+      await socketTransport.start()
+    } catch (error) {
+      recordRuntimeBindFailure(this.userDataPath, this.pid, error)
+      throw error
+    }
 
     const activeTransports: RpcTransport[] = [socketTransport]
     const transportsMeta: RuntimeTransportMetadata[] = [transportMeta]
@@ -1376,6 +1391,7 @@ export class OrcaRuntimeRpcServer {
       await Promise.all(activeTransports.map((t) => t.stop().catch(() => {}))).catch(() => {})
       throw error
     }
+    clearRuntimeBindFailure(this.userDataPath)
 
     this.metadataOwnershipWatch = watchRuntimeMetadataOwnership({
       userDataPath: this.userDataPath,
