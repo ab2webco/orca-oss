@@ -397,11 +397,19 @@ function mkTempProject() {
 }
 
 function runInstallScript(projectDir, extraEnv = {}) {
+  // Why: CI jobs export these (restore-electron-download-cache, Actions itself); a test sets
+  // them only on purpose.
+  const {
+    ORCA_ELECTRON_CACHE_DIR: _cacheDir,
+    GITHUB_ACTIONS: _githubActions,
+    GITHUB_STEP_SUMMARY: _stepSummary,
+    ...inheritedEnv
+  } = process.env
   return spawnSync(process.execPath, ['config/scripts/install-electron-package-binary.mjs'], {
     cwd: projectDir,
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...inheritedEnv,
       npm_config_platform: 'linux',
       npm_config_arch: 'x64',
       ORCA_ELECTRON_PACKAGE_EXTRACTOR: join(projectDir, 'fake-extractor.cjs'),
