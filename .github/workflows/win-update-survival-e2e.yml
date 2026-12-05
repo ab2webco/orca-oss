@@ -60,6 +60,8 @@ jobs:
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
 
+      - uses: ./.github/actions/restore-electron-download-cache
+
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
         with:

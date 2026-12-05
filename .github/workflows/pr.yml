@@ -643,6 +643,8 @@ jobs:
           node-version-file: package.json
           cache: pnpm
 
+      - uses: ./.github/actions/restore-electron-download-cache
+
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
         with:
@@ -655,8 +657,6 @@ jobs:
 
       - name: Rebuild better-sqlite3 for Node
         run: pnpm rebuild better-sqlite3
-
-      - uses: ./.github/actions/restore-electron-download-cache
 
       - name: Install Electron package binary for tests
         run: node config/scripts/install-electron-package-binary.mjs
@@ -742,6 +742,8 @@ jobs:
           key: electron-builder-windows-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             electron-builder-windows-
+
+      - uses: ./.github/actions/restore-electron-download-cache
 
       # Why copy: tsgo realpaths tsc.exe and its inputs, and a store hard link can resolve to
       # D:/.pnpm-store/..., away from lib.d.ts (ORCA-1527). The env-var form is ignored on Windows.
