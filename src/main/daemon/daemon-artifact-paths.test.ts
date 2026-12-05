@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -98,22 +98,62 @@ describe('daemon artifact paths', () => {
   })
 
   it.each([
+    ['darwin', 104],
+    ['linux', 108]
+  ] as const)(
+    'binds %s under the short last-resort root when a 150-char TMPDIR fallback is too long',
+    (platform, limit) => {
+      const base = join(tmpdir(), `daemon-1581-${process.pid}-`)
+      const temporaryDirectory = base + 't'.repeat(Math.max(1, 150 - base.length))
+      const runtimeDir = join(temporaryDirectory, 'orca-profile', 'daemon')
+      mkdirSync(runtimeDir, { recursive: true })
+      createdPaths.push(temporaryDirectory)
+
+      const paths = getDaemonArtifactPaths(runtimeDir, 28, { platform, temporaryDirectory })
+
+      const lastResortDirectory = getDaemonFallbackDirectory(runtimeDir, '/tmp')
+      createdPaths.push(lastResortDirectory)
+      expect(paths.socketPath).toBe(join(lastResortDirectory, 'daemon-v28.sock'))
+      expect(Buffer.byteLength(paths.socketPath, 'utf8')).toBeLessThan(limit)
+      const stat = statSync(lastResortDirectory)
+      expect(stat.isDirectory()).toBe(true)
+      expect(stat.mode & 0o777).toBe(0o700)
+    }
+  )
+
+  it.each([
     ['darwin', 104, 'macOS'],
     ['linux', 108, 'Linux']
   ] as const)(
-    'reports measured %s endpoints when no path fits',
+    'reports every measured %s candidate with ENAMETOOLONG when no path fits',
     (platform, limit, platformName) => {
       const runtimeDir = join(tmpdir(), 'u'.repeat(limit), 'daemon')
       const temporaryDirectory = join(tmpdir(), 't'.repeat(limit))
+      const lastResortRoot = join(tmpdir(), 'r'.repeat(limit))
 
-      expect(() =>
-        getDaemonArtifactPaths(runtimeDir, 28, { platform, temporaryDirectory })
-      ).toThrow(
+      let thrown: NodeJS.ErrnoException | undefined
+      try {
+        getDaemonArtifactPaths(runtimeDir, 28, { platform, temporaryDirectory, lastResortRoot })
+      } catch (error) {
+        thrown = error as NodeJS.ErrnoException
+      }
+
+      expect(thrown?.code).toBe('ENAMETOOLONG')
+      expect(thrown?.message).toMatch(
         new RegExp(
-          `Unix daemon socket path exceeds the ${limit}-byte ${platformName} sun_path limit: ` +
-            `primary endpoint is \\d+ bytes and fallback endpoint is \\d+ bytes`
+          `^Unix daemon socket path exceeds the ${limit}-byte ${platformName} sun_path limit: ` +
+            `[^;]+ is \\d+ bytes; [^;]+ is \\d+ bytes; [^;]+ is \\d+ bytes$`
         )
       )
+      for (const candidate of [
+        join(runtimeDir, 'daemon-v28.sock'),
+        join(getDaemonFallbackDirectory(runtimeDir, temporaryDirectory), 'daemon-v28.sock'),
+        join(getDaemonFallbackDirectory(runtimeDir, lastResortRoot), 'daemon-v28.sock')
+      ]) {
+        expect(thrown?.message).toContain(
+          `${candidate} is ${Buffer.byteLength(candidate, 'utf8')} bytes`
+        )
+      }
     }
   )
 })
