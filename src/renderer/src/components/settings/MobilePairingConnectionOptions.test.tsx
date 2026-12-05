@@ -122,6 +122,26 @@ describe('MobilePairingConnectionOptions', () => {
     expect(relay).toHaveTextContent(/isn’t available in this build/i)
   })
 
+  it('shows LAN checked, not the unavailable Relay, when the build has no relay', () => {
+    mocks.state = {
+      ...mocks.state,
+      orcaProfileAuthStatus: {
+        activeProfileId: 'profile-1',
+        configured: false,
+        state: 'unconfigured',
+        persistence: 'none'
+      }
+    }
+    render(<MobilePairingConnectionOptions value="automatic" onChange={vi.fn()} />)
+
+    const relay = screen.getByRole('radio', { name: /Orca Relay/i })
+    const lan = screen.getByRole('radio', { name: /^LAN\b/i })
+    expect(relay).toHaveAttribute('aria-checked', 'false')
+    expect(relay).toHaveAttribute('aria-disabled', 'true')
+    expect(lan).toHaveAttribute('aria-checked', 'true')
+    expect(lan).toHaveAttribute('tabindex', '0')
+  })
+
   it('keeps Relay unavailable and unselectable while LAN is selected', async () => {
     mocks.state = {
       ...mocks.state,

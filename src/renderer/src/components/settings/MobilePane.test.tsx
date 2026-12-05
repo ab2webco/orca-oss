@@ -22,7 +22,7 @@ type PairedDevicesProps = {
 }
 
 type StoreState = {
-  orcaProfileAuthStatus: { state: 'connected' | 'local' }
+  orcaProfileAuthStatus: { state: 'connected' | 'local' | 'unconfigured'; configured?: boolean }
   settingsSearchQuery: string
   settings: {
     mobileAutoRestoreFitMs: number | null
@@ -404,13 +404,13 @@ describe('MobilePane pairing connection mode', () => {
     expect(screen.getByTestId('mode')).toHaveTextContent('local-only')
   })
 
-  it('restores a saved local-only preference without user interaction', () => {
-    mocks.holder.state.settings = {
-      mobileAutoRestoreFitMs: null,
-      mobilePairingConnectionMode: 'local-only'
-    }
+  it('pairs over LAN without a choice when the build has no relay', async () => {
+    mocks.holder.state.orcaProfileAuthStatus = { state: 'unconfigured', configured: false }
     render(<MobilePane />)
     expect(screen.getByTestId('mode')).toHaveTextContent('local-only')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Generate' }))
+    await waitFor(() => expect(getPairingQR).toHaveBeenCalledWith({ connectionMode: 'local-only' }))
+    expect(updateSettings).not.toHaveBeenCalled()
   })
 
   it('restores a saved custom address for future pairing codes', async () => {
