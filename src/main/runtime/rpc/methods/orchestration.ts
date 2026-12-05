@@ -1349,6 +1349,14 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
             })
           : undefined
       const from = identityless || runConsumer ? original.to_handle : sender.handle
+      const federated = federatedSenderOf(db, original.from_handle)
+      if (identityless && federated) {
+        throw new OrchestrationError(
+          'orchestration_sender_unauthenticated',
+          `Message ${original.id} came from a member on ${federated.environment_name}; a reply from a shell with no Orca identity cannot reach its host, so none was saved. Reply from the lead's terminal, or pass --from <the lead's terminal handle>.`,
+          { effectsApplied: false }
+        )
+      }
       if (
         !identityless &&
         !runConsumer &&
@@ -1361,10 +1369,10 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
       const threadId = original.thread_id ?? original.id
       // Why (ORCA-1267): a remote member's mail is imported as from dispatch:<id>; a reply written
       // only at home never reaches its host, so relay it first and record it only once queued.
-      const federated = runConsumer ? federatedSenderOf(db, original.from_handle) : undefined
-      // Why: a reply is no work order; a settled or released member is not reopened, so its
-      // reply is kept at home and the lead is told the member will not see it.
-      const live = federated && db.getWorkerDispatch(federated.dispatch_id)?.state === 'ready'
+      // A reply is no work order: a settled or released member is not reopened, so its reply is
+      // kept at home; a starting one's waits on the relay until it is ready (ORCA-1344).
+      const memberState = federated && db.getWorkerDispatch(federated.dispatch_id)?.state
+      const live = federated && (memberState === 'ready' || memberState === 'starting')
       const relayed = live
         ? await relayFederatedControlMail(
             runtime,

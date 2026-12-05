@@ -1797,8 +1797,16 @@ or the app restarts. `game inbox` reads it by party instead of by terminal handl
   mail sent to `run:<id>` from that Run's current consumer, so the lead can answer a member's status
   mail, not only its question. A remote member's mail arrives as from `dispatch:<id>`: while that
   member is live the reply goes over the relay to its host, and the CLI says whether the host took
-  it. A reply to a member that reported or was released never reopens it: it is kept at home only,
-  and the CLI says so; `orchestration send --to dispatch:<id>` gives it more work.
+  it. A reply to a member that is still starting waits on the relay and reaches its host once the
+  member is ready; the CLI says it is held (ORCA-1344). A reply to a member that reported or was
+  released never reopens it: it is kept at home only, and the CLI says so;
+  `orchestration send --to dispatch:<id>` gives it more work. A live member on a host too old for
+  control mail refuses the reply with `capability_unsupported`, nothing is saved and its mail keeps
+  waiting on the lead: tell the member in its pane with
+  `orca terminal send --environment <host> --terminal <handle>`, and update Orca on that host before
+  its next member. A reply to a remote member's mail from a shell with no Orca identity is refused
+  with the reason, since it could never reach the host: reply from the lead's terminal or pass
+  `--from <the lead's handle>`.
 - What the lead asks the person is a record, not chat text (ORCA-782): `game ask-owner` keeps the
   question with its ticket, up to 6 options, a context line and the time asked in the project's board
   file, next to its events ([`orchestrator-game-owner-questions.ts`](../../src/shared/orchestrator-game-owner-questions.ts)).

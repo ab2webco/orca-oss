@@ -218,6 +218,91 @@ describe('orchestration federation control mail', () => {
     })
   })
 
+  // ORCA-1344: a member still starting got a home-only reply it never saw.
+  it("holds the lead's reply to a starting remote member and delivers it once the member is ready", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
+    try {
+      vi.spyOn(homeRuntime, 'ensureOrchestrationFederationRelay').mockImplementation(() => {})
+      const starting = startRemoteMember('term_starting')
+      const escalation = homeDb.insertMessage({
+        from: `dispatch:${starting}`,
+        to: `run:${runId}`,
+        subject: 'Blocked',
+        body: 'Which port?',
+        type: 'escalation',
+        runId
+      })
+
+      const pending = homeDispatcher.dispatch({
+        id: 'reply-starting',
+        authToken: 'coordinator-token',
+        orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
+        orchestrationRequestId: 'reply-starting-request',
+        method: 'orchestration.reply',
+        params: { from: 'term_coord', id: escalation.id, body: 'Use 8080' }
+      })
+      await vi.advanceTimersByTimeAsync(RELAY_DELIVERY_WAIT_MS + 1_000)
+      await expect(pending).resolves.toMatchObject({
+        ok: true,
+        result: {
+          message: { thread_id: escalation.id },
+          relay: { dispatchId: starting, delivered: false, heldUntilReady: true }
+        }
+      })
+      await homeRuntime.syncOrchestrationFederation()
+      expect(homeDb.listPendingFederationRelay(starting, 'to_worker')).toHaveLength(1)
+
+      homeDb.markWorkerDispatchReady(starting)
+      workerDb.markRemoteAttachmentReady(starting)
+      await homeRuntime.syncOrchestrationFederation()
+
+      expect(homeDb.listPendingFederationRelay(starting, 'to_worker')).toHaveLength(0)
+      await expect(
+        workerDispatcher.dispatch(
+          checkRequest('check-starting-reply', false, 5_000, undefined, 'term_starting')
+        )
+      ).resolves.toMatchObject({
+        ok: true,
+        result: { count: 1, messages: [{ subject: 'Re: Blocked', body: 'Use 8080' }] }
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // ORCA-1344: a shell with no Orca identity saved its reply to remote mail at home only.
+  it('refuses a reply to remote mail from a shell with no Orca identity, with the reason', async () => {
+    vi.spyOn(homeRuntime, 'ensureOrchestrationFederationRelay').mockImplementation(() => {})
+    const escalation = homeDb.insertMessage({
+      from: `dispatch:${dispatchId}`,
+      to: `run:${runId}`,
+      subject: 'Blocked',
+      body: 'Which port?',
+      type: 'escalation',
+      runId
+    })
+
+    const replied = await homeDispatcher.dispatch({
+      id: 'reply-identityless',
+      authToken: 'coordinator-token',
+      orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
+      orchestrationRequestId: 'reply-identityless-request',
+      method: 'orchestration.reply',
+      params: { id: escalation.id, body: 'Use 8080' }
+    })
+
+    expect(replied).toMatchObject({
+      ok: false,
+      error: {
+        code: 'orchestration_sender_unauthenticated',
+        message: expect.stringContaining('--from')
+      }
+    })
+    expect(homeDb.getMessageById(escalation.id)?.read).toBe(0)
+    expect(homeDb.getUnreadMessages(`dispatch:${dispatchId}`)).toHaveLength(0)
+    expect(homeDb.listPendingFederationRelay(dispatchId, 'to_worker')).toHaveLength(0)
+  })
+
   // ORCA-1439: a question sent with `send --type question` has no host record, so the host refused
   // the lead's reply and every relay queued behind it stayed 'host has not taken it' for hours.
   it('delivers a reply to a question the member sent instead of asked, and the mail behind it', async () => {
@@ -600,14 +685,67 @@ describe('orchestration federation control mail', () => {
     })
   })
 
-  function checkRequest(id: string, wait = false, timeoutMs = 5_000, types?: string): RpcRequest {
+  // A second remote member that Orca is still starting on both ends (ORCA-1344).
+  function startRemoteMember(terminalHandle: string): string {
+    const paneKey = 'tab_starting:cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const incarnation = 'worker-runtime:pty:2'
+    vi.mocked(workerRuntime.getTerminalPaneKey).mockImplementation((handle) =>
+      handle === 'term_worker' ? workerPaneKey : handle === terminalHandle ? paneKey : null
+    )
+    vi.mocked(workerRuntime.getTerminalProcessIncarnation).mockImplementation((handle) =>
+      handle === 'term_worker' ? processIncarnation : handle === terminalHandle ? incarnation : null
+    )
+    const task = homeDb.createTask({ spec: 'Still starting', runId })
+    const started = homeDb.createStartingWorkerDispatch({
+      taskId: task.id,
+      startOptions: {},
+      federation: {
+        environmentId: 'environment_worker',
+        environmentName: 'worker',
+        peerFingerprint: workerPeerFingerprint,
+        protocolVersion: 2
+      }
+    })
+    const id = started.dispatch.id
+    workerDb.createRemoteDispatchAttachment({
+      dispatchId: id,
+      taskId: task.id,
+      homePeerFingerprint: homeFingerprint,
+      protocolVersion: 2,
+      runtimeEpoch: workerRuntime.getRuntimeId(),
+      mutationReceipt: {
+        callerFingerprint: homeFingerprint,
+        requestId: 'attach-starting',
+        method: 'orchestration.federationAttachStart',
+        payloadHash: 'attach-starting-payload'
+      }
+    })
+    workerDb.prepareRemoteAttachmentAuthority({
+      dispatchId: id,
+      paneKey,
+      processIncarnation: incarnation,
+      worktreeId: 'repo::starting',
+      terminalHandle,
+      setupState: 'not_applicable',
+      effects: []
+    })
+    return id
+  }
+
+  function checkRequest(
+    id: string,
+    wait = false,
+    timeoutMs = 5_000,
+    types?: string,
+    terminal = 'term_worker'
+  ): RpcRequest {
     return {
       id,
       authToken: workerToken,
       orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
       method: 'orchestration.check',
       params: {
-        terminal: 'term_worker',
+        terminal,
         wait,
         timeoutMs,
         types

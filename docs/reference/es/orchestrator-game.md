@@ -1,5 +1,5 @@
 ---
-sourceHash: aeb74dcda1b7c2e3
+sourceHash: 99182ce0852cf520
 ---
 
 # El juego orquestador de Agent Teams
@@ -1927,9 +1927,16 @@ dispatch, o se reinicia la app. `game inbox` lo lee por participante en lugar de
   `orchestration reply` acepta el correo enviado a `run:<id>` desde el consumidor actual de ese Run,
   así que el líder puede responder el correo de estado de un miembro, no sólo su pregunta. El correo
   de un miembro remoto llega como de `dispatch:<id>`: mientras ese miembro está vivo la respuesta va
-  por el relay a su host, y el CLI dice si el host la tomó. Una respuesta a un miembro que ya reportó
-  o fue liberado nunca lo reabre: queda sólo en casa, y el CLI lo dice;
-  `orchestration send --to dispatch:<id>` le da más trabajo.
+  por el relay a su host, y el CLI dice si el host la tomó. Una respuesta a un miembro que aún está
+  arrancando espera en el relay y llega a su host cuando el miembro está listo; el CLI dice que está
+  retenida (ORCA-1344). Una respuesta a un miembro que ya reportó o fue liberado nunca lo reabre:
+  queda sólo en casa, y el CLI lo dice; `orchestration send --to dispatch:<id>` le da más trabajo. Un
+  miembro vivo en un host demasiado viejo para el correo de control rechaza la respuesta con
+  `capability_unsupported`, no se guarda nada y su correo sigue esperando al líder: avísale al miembro
+  en su panel con `orca terminal send --environment <host> --terminal <handle>`, y actualiza Orca en
+  ese host antes de su próximo miembro. Una respuesta al correo de un miembro remoto desde una shell
+  sin identidad de Orca se rechaza con el motivo, porque nunca llegaría al host: responde desde la
+  terminal del líder o pasa `--from <el handle del líder>`.
 - Lo que el líder le pregunta a la persona es un registro, no texto de chat (ORCA-782): `game ask-owner`
   guarda la pregunta con su ticket, hasta 6 opciones, una línea de contexto y la hora en que se
   preguntó en el archivo del tablero del proyecto, junto a sus eventos ([`orchestrator-game-owner-questions.ts`](../../../src/shared/orchestrator-game-owner-questions.ts)).

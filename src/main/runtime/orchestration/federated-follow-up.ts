@@ -17,7 +17,8 @@ export function routeFederatedMail(
 ): FederatedMailRoute {
   const dispatchId = federated.dispatch_id
   const worker = db.getWorkerDispatch(dispatchId)
-  if (worker?.state === 'ready') {
+  // Why (ORCA-1344): a starting member has not settled; the relay hands its mail over once it is ready.
+  if (worker?.state === 'ready' || worker?.state === 'starting') {
     return { kind: 'control_message' }
   }
   const host = federated.environment_name

@@ -123,6 +123,8 @@ type OrchestrationSendResult =
         deliveredAt?: string | null
         /** Why the home's last hand-over of this Dispatch's mail failed; absent from an older home (ORCA-1439). */
         hostRefusal?: string
+        /** The member is still starting, so its home holds the mail until it is ready (ORCA-1344). */
+        heldUntilReady?: boolean
       }
       lifecycle?: LifecycleSendResult
     }
@@ -132,6 +134,9 @@ type WorkerRelay = Extract<OrchestrationSendResult, { relay: unknown }>['relay']
 function workerRelayLineOf(relay: WorkerRelay): string {
   if (relay.delivered === true) {
     return `Delivered ${relay.messageId} to worker Dispatch ${relay.dispatchId}'s host at ${relay.deliveredAt}`
+  }
+  if (relay.delivered === false && relay.heldUntilReady) {
+    return `Queued ${relay.messageId} for worker Dispatch ${relay.dispatchId}, held until it is ready: the member is still starting, and its home hands the mail to its host once it is. orca game state shows when it does.`
   }
   if (relay.delivered === false && relay.hostRefusal) {
     return `Queued ${relay.messageId} for worker Dispatch ${relay.dispatchId}, NOT delivered: its host did not take this Dispatch's queued mail (${relay.hostRefusal}). The member has not seen it; reach its pane with orca terminal send.`
