@@ -5,6 +5,8 @@ import { stripTerminalControl } from '../../shared/terminal-control-stripping'
 
 export const FRESH_LEAD_PROMPT = '/orca-game:lead fresh'
 const REGISTER_POLL_MS = 1_000
+// Why three seconds: the CLI in the outgoing pane reads the answer and prints it within milliseconds.
+export const OUTGOING_LEAD_CLOSE_DELAY_MS = 3_000
 // Why two minutes: a new Claude tab loads its plugins and runs the lead skill before it registers.
 const REGISTER_POLLS = 120
 
@@ -17,6 +19,8 @@ export type GameLeadRotationDeps = {
   submit: (handle: string) => Promise<void>
   liveLead: () => Promise<string | null>
   close: (handle: string) => Promise<void>
+  /** Runs `close` once the answer has left; the asking CLI runs in the outgoing pane. */
+  afterAnswer: (close: () => Promise<void>) => void
   sleep: (ms: number) => Promise<void>
   /** Aborted when the asking CLI disconnects: the wait ends as if the new lead never registered. */
   signal?: AbortSignal
@@ -78,6 +82,7 @@ export async function rotateGameLead(
   if (after) {
     return { rotated: false, reason: after, lead: next }
   }
-  await deps.close(outgoing)
+  // Why after the answer: closing first killed the CLI before it printed the result (ORCA-1580).
+  deps.afterAnswer(() => deps.close(outgoing))
   return { rotated: true, lead: next, closed: outgoing }
 }
