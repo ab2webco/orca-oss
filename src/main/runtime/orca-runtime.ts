@@ -32165,7 +32165,10 @@ export class OrcaRuntimeService {
   }
 
   /** `orca game rotate-lead` (ORCA-1338): a fresh lead in a new tab of the lead's worktree, then the old pane closes. */
-  async rotateGameLead(caller: GameBoardCaller): Promise<GameLeadRotation | null> {
+  async rotateGameLead(
+    caller: GameBoardCaller,
+    signal?: AbortSignal
+  ): Promise<GameLeadRotation | null> {
     return this.gameLeads.rotating(caller, async ({ projectKey, outgoing }) => {
       const paneKey = this.getPaneKeyForTerminalHandle(outgoing)
       const worktreeId = paneKey ? this.getTerminalWorktreeIdForPaneKey(paneKey) : null
@@ -32185,7 +32188,8 @@ export class OrcaRuntimeService {
         close: async (handle) => {
           await this.closeTerminal(handle)
         },
-        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        signal
       })
     })
   }

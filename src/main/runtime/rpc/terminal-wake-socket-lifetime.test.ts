@@ -23,11 +23,14 @@ afterEach(async () => {
   }
 })
 
-async function startRuntimeHoldingAWake(): Promise<{ endpoint: string; authToken: string }> {
+async function startRuntimeHoldingAWake(
+  rotateGameLead: (caller: unknown, signal?: AbortSignal) => Promise<never> = () =>
+    new Promise(() => {})
+): Promise<{ endpoint: string; authToken: string }> {
   const userDataPath = mkdtempSync(join(tmpdir(), 'orca-wake-keepalive-'))
   const runtime = new OrcaRuntimeService()
   const held = (): Promise<never> => new Promise(() => {})
-  Object.assign(runtime, { wakeTerminal: held, wakeGameMember: held })
+  Object.assign(runtime, { wakeTerminal: held, wakeGameMember: held, rotateGameLead })
   const server = new OrcaRuntimeRpcServer({
     runtime,
     userDataPath,
@@ -74,10 +77,12 @@ async function waitFor(predicate: () => boolean, timeoutMs = 10_000): Promise<vo
   }
 }
 
-describe('a held terminal wake over the real runtime socket', () => {
+describe('a held terminal wake or lead rotation over the real runtime socket', () => {
   it.each([
     ['terminal.wake', { terminal: 'term_asleep' }],
-    ['game.memberWake', { dispatchId: 'ctx_remote' }]
+    ['game.memberWake', { dispatchId: 'ctx_remote' }],
+    // Why: a rotation waits up to two minutes for the new lead to register (ORCA-1580).
+    ['game.rotateLead', { terminalHandle: 'term_lead' }]
   ])('%s writes keepalive frames while the pane is still starting', async (method, params) => {
     const target = await startRuntimeHoldingAWake()
 
@@ -85,5 +90,24 @@ describe('a held terminal wake over the real runtime socket', () => {
 
     await waitFor(() => frames().filter((line) => line.includes('_keepalive')).length >= 2)
     expect(frames().every((line) => line.includes('_keepalive'))).toBe(true)
+  })
+
+  it('aborts a lead rotation once its CLI disconnects (ORCA-1580)', async () => {
+    let signal: AbortSignal | undefined
+    const target = await startRuntimeHoldingAWake((_caller, received) => {
+      signal = received
+      return new Promise(() => {})
+    })
+
+    const frames = collectFrames(target, {
+      id: 'req-rotate-1',
+      method: 'game.rotateLead',
+      params: { terminalHandle: 'term_lead' }
+    })
+    await waitFor(() => frames().length >= 1)
+    expect(signal?.aborted).toBe(false)
+    sockets.pop()?.destroy()
+
+    await waitFor(() => signal?.aborted === true)
   })
 })

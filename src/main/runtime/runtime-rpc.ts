@@ -540,6 +540,10 @@ function longPollClassOf(request: RpcRequest): LongPollClass | null {
   if (request.method === 'terminal.wake' || request.method === 'game.memberWake') {
     return 'wait'
   }
+  // Why: a rotation waits up to two minutes for the new lead to register (ORCA-1580).
+  if (request.method === 'game.rotateLead') {
+    return 'wait'
+  }
   if (request.method === 'orchestration.check') {
     const params = request.params as { wait?: unknown } | undefined
     return params?.wait === true ? 'wait' : null

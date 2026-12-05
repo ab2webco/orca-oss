@@ -16,6 +16,8 @@ export type GameLeadRotationDeps = {
   liveLead: () => Promise<string | null>
   close: (handle: string) => Promise<void>
   sleep: (ms: number) => Promise<void>
+  /** Aborted when the asking CLI disconnects: the wait ends as if the new lead never registered. */
+  signal?: AbortSignal
 }
 
 export type GameLeadRotation =
@@ -51,7 +53,9 @@ export async function rotateGameLead(
   const next = await deps.launch()
   let polls = 0
   while ((await deps.liveLead()) !== next) {
-    if (++polls >= REGISTER_POLLS) {
+    if (++polls >= REGISTER_POLLS || deps.signal?.aborted) {
+      // Why: a tab that never became the lead would otherwise stay open, empty, after every try.
+      await deps.close(next).catch(() => {})
       return { rotated: false, reason: 'not-registered', lead: next }
     }
     await deps.sleep(REGISTER_POLL_MS)

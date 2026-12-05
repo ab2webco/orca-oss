@@ -89,7 +89,7 @@ describe('orca game rotate-lead on the host (ORCA-1338)', () => {
     expect(events).toEqual([])
   })
 
-  it('keeps the old lead when the new one never registers', async () => {
+  it('keeps the old lead and closes the new tab when the new one never registers', async () => {
     const { deps, events } = host({ screens: [claudeScreen('')], registersAfter: 1_000 })
 
     await expect(rotateGameLead('term_old', deps)).resolves.toEqual({
@@ -97,6 +97,23 @@ describe('orca game rotate-lead on the host (ORCA-1338)', () => {
       reason: 'not-registered',
       lead: 'term_new'
     })
-    expect(events).toEqual(['launch'])
+    expect(events).toEqual(['launch', 'close term_new'])
+  })
+
+  it('stops waiting and closes the new tab once the asking CLI disconnects (ORCA-1580)', async () => {
+    const { deps, events } = host({ screens: [claudeScreen('')], registersAfter: 1_000 })
+    const disconnect = new AbortController()
+    let sleeps = 0
+    deps.sleep = async () => {
+      if (++sleeps === 3) {
+        disconnect.abort()
+      }
+    }
+
+    await expect(
+      rotateGameLead('term_old', { ...deps, signal: disconnect.signal })
+    ).resolves.toEqual({ rotated: false, reason: 'not-registered', lead: 'term_new' })
+    expect(sleeps).toBe(3)
+    expect(events).toEqual(['launch', 'close term_new'])
   })
 })
