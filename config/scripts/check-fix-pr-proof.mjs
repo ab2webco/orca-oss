@@ -164,23 +164,48 @@ export function scanWeakenedAssertions(cwd, base) {
   return findWeakenedAssertions(parseUnifiedDiff(diff))
 }
 
-/** The PR under judgment: the event (a merge group reads the live PR), flags when run by hand. */
-async function readPr() {
-  const args = process.argv.slice(2)
+/**
+ * A re-run reuses the push's pull_request payload, so its body is read live: an exemption added
+ * after the push counts on the re-run (ORCA-1571). The title stays the payload's, since pr.yml
+ * gated the install on it.
+ */
+export async function livePullRequestBody(pullRequest, fetchPr) {
+  try {
+    return (await fetchPr(pullRequest.number)).body
+  } catch (error) {
+    console.warn(
+      `Could not read PR #${pullRequest.number} live (${error.message}); using its body from the push.`
+    )
+    return pullRequest.body
+  }
+}
+
+/** The PR under judgment: the event (its body read live), or flags when run by hand. */
+export async function readPr({
+  argv = process.argv.slice(2),
+  env = process.env,
+  cwd = process.cwd(),
+  fetchPr = fetchPrFromApi
+} = {}) {
   // pnpm passes the `--` of `pnpm run check:fix-pr-proof -- --title …` through.
   const { values } = parseArgs({
-    args: args[0] === '--' ? args.slice(1) : args,
+    args: argv[0] === '--' ? argv.slice(1) : argv,
     options: { base: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' } }
   })
-  const eventName = process.env.GITHUB_EVENT_NAME ?? ''
-  if (eventName === 'pull_request' || eventName === 'merge_group') {
-    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
-    const pr = await prTextForEvent({ eventName, event, fetchPr: fetchPrFromApi })
-    const queued = eventName === 'merge_group'
-    const base = queued
-      ? event.merge_group.base_sha
-      : pullRequestBase(process.cwd(), event.pull_request)
-    return { title: pr.title, body: pr.body, base, queued }
+  const eventName = env.GITHUB_EVENT_NAME ?? ''
+  if (eventName === 'pull_request') {
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))
+    return {
+      title: event.pull_request.title,
+      body: await livePullRequestBody(event.pull_request, fetchPr),
+      base: pullRequestBase(cwd, event.pull_request),
+      queued: false
+    }
+  }
+  if (eventName === 'merge_group') {
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))
+    const pr = await prTextForEvent({ eventName, event, fetchPr })
+    return { title: pr.title, body: pr.body, base: event.merge_group.base_sha, queued: true }
   }
   return {
     title: values.title ?? '',
