@@ -87,6 +87,8 @@ jobs:
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
 
+      - uses: ./.github/actions/restore-electron-download-cache
+
       # Why: the harness only needs its runtime deps (the Playwright Electron
       # driver); it drives already-built installer artifacts, so no app build.
       - name: Install dependencies

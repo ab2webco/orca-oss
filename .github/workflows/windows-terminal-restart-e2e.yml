@@ -40,6 +40,8 @@ jobs:
           node-version-file: package.json
           cache: pnpm
 
+      - uses: ./.github/actions/restore-electron-download-cache
+
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
         with:

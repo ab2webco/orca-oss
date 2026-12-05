@@ -46,6 +46,8 @@ jobs:
       - name: Use external node-gyp to avoid pnpm bundled copy
         uses: ./.github/actions/use-external-node-gyp
 
+      - uses: ./.github/actions/restore-electron-download-cache
+
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
 

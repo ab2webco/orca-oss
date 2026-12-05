@@ -85,6 +85,7 @@ jobs:
       - name: Use external node-gyp to avoid pnpm's bundled copy (Linux only)
         if: runner.os == 'Linux'
         uses: ./.github/actions/use-external-node-gyp
+      - uses: ./.github/actions/restore-electron-download-cache
       - uses: ./.github/actions/pnpm-install
         with:
           args: --frozen-lockfile --package-import-method=${{ startsWith(matrix.os, 'windows') && 'copy' || 'auto' }}
@@ -162,6 +163,7 @@ jobs:
         with:
           node-version-file: package.json
       - uses: ./.github/actions/setup-pnpm
+      - uses: ./.github/actions/restore-electron-download-cache
       - uses: ./.github/actions/pnpm-install
       - name: Owner-loss benchmark process cleanup
         run: >-
@@ -186,6 +188,7 @@ jobs:
         with:
           node-version-file: package.json
       - uses: ./.github/actions/setup-pnpm
+      - uses: ./.github/actions/restore-electron-download-cache
       - uses: ./.github/actions/pnpm-install
       - run: pnpm build:computer-macos
       - run: pnpm verify:computer-native
@@ -210,6 +213,7 @@ jobs:
       # smoke and pr.yml's verify job.
       - name: Use external node-gyp to avoid pnpm's bundled copy (Linux only)
         uses: ./.github/actions/use-external-node-gyp
+      - uses: ./.github/actions/restore-electron-download-cache
       - uses: ./.github/actions/pnpm-install
       - run: pnpm verify:computer-native
       - run: pnpm build:cli
@@ -227,6 +231,7 @@ jobs:
         with:
           node-version-file: package.json
       - uses: ./.github/actions/setup-pnpm
+      - uses: ./.github/actions/restore-electron-download-cache
       - uses: ./.github/actions/pnpm-install
         with:
           args: --frozen-lockfile --package-import-method=copy
