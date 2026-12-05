@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { proveFixPr, pullRequestBase } from './check-fix-pr-proof.mjs'
+import { proveFixPr, pullRequestBase, readPr } from './check-fix-pr-proof.mjs'
 import { judgeProof } from './fix-pr-proof-scope.mjs'
 
 const GIT_ENV = {
@@ -161,5 +161,61 @@ describe('fix PR proof against a fixture repo', () => {
     expect(pullRequestBase(cwd, pullRequest)).toBe(newerBase)
     git(cwd, 'checkout', '-q', head)
     expect(pullRequestBase(cwd, pullRequest)).toBe(eventBase)
+  })
+})
+
+// Why: a re-run reuses the push's payload, so an exemption added after the push lives only in
+// the live PR (ORCA-1571).
+describe('readPr on a pull_request event', () => {
+  function pullRequestEnv(body) {
+    const dir = mkdtempSync(join(tmpdir(), 'fix-proof-event-'))
+    repos.push(dir)
+    const eventPath = join(dir, 'event.json')
+    const pullRequest = {
+      number: 7,
+      title: 'fix: x',
+      body,
+      base: { sha: 'b' },
+      head: { sha: 'h' }
+    }
+    writeFileSync(eventPath, JSON.stringify({ pull_request: pullRequest }))
+    return {
+      cwd: dir,
+      env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: eventPath }
+    }
+  }
+
+  it('judges the live body, so a re-run sees an exemption added after the push', async () => {
+    const { cwd, env } = pullRequestEnv('no exemption at push time')
+    const fetched = []
+    const pr = await readPr({
+      argv: [],
+      env,
+      cwd,
+      fetchPr: async (number) => {
+        fetched.push(number)
+        return { title: 'fix: x', body: 'Fix-proof exemption: added later' }
+      }
+    })
+    expect(fetched).toEqual([7])
+    expect(pr).toEqual({
+      title: 'fix: x',
+      body: 'Fix-proof exemption: added later',
+      base: 'b',
+      queued: false
+    })
+  })
+
+  it('falls back to the body from the push when the PR cannot be read', async () => {
+    const { cwd, env } = pullRequestEnv('body at push time')
+    const pr = await readPr({
+      argv: [],
+      env,
+      cwd,
+      fetchPr: async () => {
+        throw new Error('GET pulls/7 returned 502')
+      }
+    })
+    expect(pr.body).toBe('body at push time')
   })
 })

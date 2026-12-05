@@ -32,7 +32,8 @@ matcher and a test changed to `skip` or `todo`, each named with `file:line` in t
 PR titled `fix:`, `fix(...)` or `fix!:` it also runs those test files on the merge base with the
 PR's non-test changes reverted: a fix PR whose tests all pass there fails. A
 `Fix-proof exemption: <reason>` line in the PR body excuses both; re-run the job after adding it,
-since the script reads the body live. E2E specs are listed as not checked. In the merge queue it
+since the script reads the body from the API rather than the push's payload, which a re-run reuses
+(ORCA-1571). E2E specs are listed as not checked. In the merge queue it
 runs only the scan, because the PR's own push already ran the proof (ORCA-1511).
 
 `packaged-plugin-seal.yml` now runs on `merge_group` (and `workflow_dispatch`). A merge group

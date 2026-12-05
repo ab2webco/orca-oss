@@ -909,7 +909,8 @@ jobs:
           claude plugin test .
 
   # Why here and not in a workflow of its own: `verify` can only need a job in this workflow,
-  # and the script reads the PR body live, so re-running it judges an exemption added later.
+  # and the script reads the PR body from the API, not the push's payload, so re-running it
+  # judges an exemption added later (ORCA-1571).
   fix_proof:
     name: fix PR proof
     runs-on: ubuntu-24.04
