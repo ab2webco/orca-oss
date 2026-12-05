@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { translateMain } from '../i18n/main-i18n'
 import { writeFileAtomically } from '../codex-accounts/fs-utils'
@@ -58,10 +57,16 @@ function readLoginEndedReason(credentialsJson: string): string | null {
   }
 }
 
-// Why a hash: the dismissal must outlive a restart and end when the CLI rewrites the slot,
-// without persisting anything a credential could be read back from.
+// Why only non-secret fields: the dismissal must outlive a restart and end when the CLI
+// rewrites the slot, without the token ever being hashed or persisted.
 function slotFingerprint(credentialsJson: string): string {
-  return createHash('sha256').update(credentialsJson).digest('hex')
+  const oauth = parseClaudeOauthBlob(credentialsJson)
+  const accessToken = oauth?.accessToken
+  return JSON.stringify({
+    expiresAt: typeof oauth?.expiresAt === 'number' ? oauth.expiresAt : null,
+    hasAccessToken: typeof accessToken === 'string' && accessToken.trim() !== '',
+    loginEnded: readLoginEndedReason(credentialsJson)
+  })
 }
 
 function readDismissedFingerprint(): string | null {
