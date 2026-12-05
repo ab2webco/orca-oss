@@ -22,15 +22,30 @@ export type AgentTerminalTailReadPtys = (
  */
 export function useAgentTerminalTails(
   ptyIds: readonly string[],
-  options: { readPtys?: AgentTerminalTailReadPtys; intervalMs?: number; lines: number }
+  options: {
+    readPtys?: AgentTerminalTailReadPtys
+    intervalMs?: number
+    lines: number
+    /** Ptys whose last tail outlives leaving `ptyIds`, so a cell a filter hid
+     *  comes back on its tail, not its fallback (ORCA-1312). */
+    keepPtyIds?: readonly string[]
+  }
 ): ReadonlyMap<string, AgentTerminalTailReading> {
-  const [tails, setTails] = useState<ReadonlyMap<string, AgentTerminalTailReading>>(
-    () => new Map()
-  )
+  const [tails, setTails] = useState<ReadonlyMap<string, AgentTerminalTailReading>>(() => new Map())
   const signature = ptyIds.toSorted().join(' ')
+  const keepSignature = options.keepPtyIds ? options.keepPtyIds.toSorted().join(' ') : signature
   const readPtys = options.readPtys
   const intervalMs = options.intervalMs ?? AGENT_TERMINAL_TAIL_POLL_MS
   const lines = options.lines
+
+  // Separate from the poll so agents arriving or leaving never restart its timer.
+  useEffect(() => {
+    const keep = new Set(keepSignature === '' ? [] : keepSignature.split(' '))
+    setTails((current) => {
+      const kept = new Map([...current].filter(([ptyId]) => keep.has(ptyId)))
+      return kept.size === current.size ? current : kept
+    })
+  }, [keepSignature])
 
   useEffect(() => {
     const ptys = signature === '' ? [] : signature.split(' ')
@@ -38,7 +53,6 @@ export function useAgentTerminalTails(
     // hot, the preload only on app restart, so the channel can be missing.
     const read = readPtys ?? window.api.agentTerminalTail?.readPtys
     if (!read || ptys.length === 0) {
-      setTails(new Map())
       return undefined
     }
     let cancelled = false
@@ -50,7 +64,15 @@ export function useAgentTerminalTails(
         return
       }
       if (!cancelled) {
-        setTails(new Map(next.map((reading) => [reading.ptyId, reading.tail])))
+        // A polled pty main left out still drops, as before; only ptys this
+        // read did not ask for keep their last tail.
+        setTails((current) => {
+          const merged = new Map([...current].filter(([ptyId]) => !ptys.includes(ptyId)))
+          for (const reading of next) {
+            merged.set(reading.ptyId, reading.tail)
+          }
+          return merged
+        })
       }
     }
     void tick()

@@ -160,12 +160,18 @@ export function AgentGridView({
     () => visiblePtyKey.split('\u0000').filter((id) => id.length > 0),
     [visiblePtyKey]
   )
+  const gridPtyKey = allCells.map((entry) => entry.cell.card.ptyId ?? '').join('\u0000')
+  const gridPtyIds = useMemo(
+    () => gridPtyKey.split('\u0000').filter((id) => id.length > 0),
+    [gridPtyKey]
+  )
   // Why wait for the measure: reading before it costs one batch at the wrong
   // line budget, then a second at the right one.
   const tails = useAgentTerminalTails(measuredHeight > 0 ? visiblePtyIds : [], {
     readPtys,
     intervalMs: pollIntervalMs,
-    lines: tailLines
+    lines: tailLines,
+    keepPtyIds: gridPtyIds
   })
   const handleReveal = useCallback(
     (cell: AgentGridCellModel) => {

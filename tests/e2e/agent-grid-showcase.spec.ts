@@ -241,9 +241,31 @@ test('agent grid groups live agents into buckets and filters them', async ({
     await expect.poll(() => gridCells(page).count()).toBe(2)
     await page.waitForTimeout(HOLD_MS)
 
+    // Why an observer: the fallback lasted one frame while the read was in flight (ORCA-1312).
+    await page.evaluate(() => {
+      const seen: string[] = []
+      const observer = new MutationObserver(() => {
+        for (const cell of document.querySelectorAll<HTMLElement>('[data-agent-grid-cell]')) {
+          if (!cell.querySelector('[data-terminal-tail]')) {
+            seen.push(cell.dataset.agentGridCell ?? '')
+          }
+        }
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+      Object.assign(window, { __gridFallbackSeen: seen, __gridFallbackObserver: observer })
+    })
     await glideAndClick(page, bucketButton(page, /Done/))
     await expect.poll(() => gridCells(page).count()).toBe(1)
     await page.waitForTimeout(HOLD_MS)
+    const fallbackSeen = await page.evaluate(() => {
+      const state = window as unknown as {
+        __gridFallbackSeen: string[]
+        __gridFallbackObserver: MutationObserver
+      }
+      state.__gridFallbackObserver.disconnect()
+      return state.__gridFallbackSeen
+    })
+    expect(fallbackSeen, 'a cell the filter brought back drew its fallback').toEqual([])
 
     // The filter is single-select, so the active bucket clears when pressed again.
     await glideAndClick(page, bucketButton(page, /Done/))
