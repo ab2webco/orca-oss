@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const source = readFileSync(join(__dirname, 'index.ts'), 'utf8')
+// Why this file: the headless dispatcher moved out of index.ts so it can be tested (ORCA-1587).
+const source = readFileSync(join(__dirname, 'automations', 'headless-agent-dispatcher.ts'), 'utf8')
 
 function sourceBetween(startPattern: string, endPattern: string): string {
   const start = source.indexOf(startPattern)
