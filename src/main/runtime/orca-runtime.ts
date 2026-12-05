@@ -941,11 +941,12 @@ import { GameTeamXpLedger } from './orchestrator-game-team-xp-ledger'
 import { GameDecisionTrail } from './orchestrator-game-decision-trail'
 import { GameLeadHandoffs } from './orchestrator-game-lead-handoffs'
 import {
+  FRESH_LEAD_PROMPT,
   OUTGOING_LEAD_CLOSE_DELAY_MS,
   rotateGameLead,
   type GameLeadRotation
 } from './orchestrator-game-lead-rotation'
-import { submitFreshLeadPrompt } from './orchestrator-game-fresh-lead-prompt'
+import { submitAgentStartupPrompt } from './agent-startup-prompt'
 import { GameLeadCompactionLog } from './orchestrator-game-lead-compactions'
 import type { ClaudeCompaction } from '../agent-hooks/claude-compaction-tap'
 import type {
@@ -29948,7 +29949,7 @@ export class OrcaRuntimeService {
     } else {
       this.markLocalWorkspaceTrustedForAgent(opts.agent, worktree.path)
     }
-    return await this.createTerminal(`id:${worktree.id}`, {
+    const terminal = await this.createTerminal(`id:${worktree.id}`, {
       command: startup.startup.command,
       env: startup.startup.env,
       ...(startup.startup.launchConfig ? { launchConfig: startup.startup.launchConfig } : {}),
@@ -29959,6 +29960,30 @@ export class OrcaRuntimeService {
       ...(opts.claudeAccountId ? { claudeAccountId: opts.claudeAccountId } : {}),
       ...(opts.codexAccountId ? { codexAccountId: opts.codexAccountId } : {})
     })
+    if (startup.followup) {
+      await this.deliverLaunchFollowup(terminal.handle, startup.followup)
+    }
+    return terminal
+  }
+
+  /** The prompt of a stdin-after-start agent (ORCA-1586); throws, naming the tab, when it was not delivered. */
+  private async deliverLaunchFollowup(
+    handle: string,
+    followup: WorktreeStartupFollowup
+  ): Promise<void> {
+    try {
+      if (followup.expectedProcess === 'claude') {
+        await submitAgentStartupPrompt(this, handle, followup.prompt)
+        return
+      }
+      const ptyId = await this.waitForStartupFollowupReady(handle, followup.expectedProcess)
+      if (!ptyId || !this.ptyController?.write(ptyId, `${followup.prompt}\r`)) {
+        throw new Error(`${followup.expectedProcess} never took the foreground`)
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new Error(`The agent in ${handle} started, but its prompt was not delivered: ${reason}`)
+    }
   }
 
   // Why: dedupes a worktree.create whose response was lost when a mobile
@@ -32185,7 +32210,7 @@ export class OrcaRuntimeService {
               prompt: ''
             })
           ).handle,
-        submit: (handle) => submitFreshLeadPrompt(this, handle),
+        submit: (handle) => submitAgentStartupPrompt(this, handle, FRESH_LEAD_PROMPT),
         liveLead: () => this.gameLeads.liveLeadOf(projectKey),
         close: async (handle) => {
           await this.closeTerminal(handle)
