@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import type { MobileRelayStatus } from '../../../../shared/mobile-relay-status'
 import type { MobilePairingConnectionMode } from '../../../../shared/mobile-pairing-connection-mode'
 import { MobilePairingPathOption } from './MobilePairingPathOption'
+import { isMobileRelayUnavailableInBuild } from '../mobile/use-mobile-pairing-connection-mode'
 
 function relayStatusLabel(status: MobileRelayStatus): string {
   if (status === 'registered') {
@@ -64,8 +65,10 @@ export function MobilePairingConnectionOptions({
   const configured = authStatus?.configured !== false
   const needsSignIn = value === 'automatic' && !signedIn && configured
   // Availability is a property of the build, not of the current selection.
-  const relayUnavailable = !signedIn && !configured
+  const relayUnavailable = isMobileRelayUnavailableInBuild(authStatus)
   const relayDisabled = relayMintRetrying || relayUnavailable
+  // Why: an option that cannot be used must not read as the current choice.
+  const selectedMode: MobilePairingConnectionMode = relayUnavailable ? 'local-only' : value
   const optionRefs = useRef<Record<MobilePairingConnectionMode, HTMLDivElement | null>>({
     automatic: null,
     'local-only': null
@@ -83,12 +86,12 @@ export function MobilePairingConnectionOptions({
     if (!(target instanceof HTMLElement) || target.getAttribute('role') !== 'radio') {
       return
     }
-    if (relayDisabled && value !== 'automatic') {
+    if (relayDisabled && selectedMode !== 'automatic') {
       return
     }
     event.preventDefault()
     const next: MobilePairingConnectionMode =
-      relayDisabled || value === 'automatic' ? 'local-only' : 'automatic'
+      relayDisabled || selectedMode === 'automatic' ? 'local-only' : 'automatic'
     onChange(next)
     optionRefs.current[next]?.focus()
   }
@@ -134,8 +137,8 @@ export function MobilePairingConnectionOptions({
         className="overflow-hidden rounded-md border border-border"
       >
         <MobilePairingPathOption
-          selected={value === 'automatic'}
-          tabIndex={value === 'automatic' && !relayDisabled ? 0 : -1}
+          selected={selectedMode === 'automatic'}
+          tabIndex={selectedMode === 'automatic' && !relayDisabled ? 0 : -1}
           disabled={relayDisabled}
           positionInSet={1}
           setSize={2}
@@ -232,8 +235,8 @@ export function MobilePairingConnectionOptions({
         ) : null}
         <div className="border-t border-border" />
         <MobilePairingPathOption
-          selected={value === 'local-only'}
-          tabIndex={value === 'local-only' || relayDisabled ? 0 : -1}
+          selected={selectedMode === 'local-only'}
+          tabIndex={selectedMode === 'local-only' || relayDisabled ? 0 : -1}
           positionInSet={2}
           setSize={2}
           optionRef={(el) => {
