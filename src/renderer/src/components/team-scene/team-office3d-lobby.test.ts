@@ -84,6 +84,26 @@ describe('the lobby TV', () => {
     expect(screen.fills).toHaveLength(1)
   })
 
+  it('paints a dark screen once and leaves it alone until someone sits at the console', () => {
+    const screen = recorder()
+    vi.stubGlobal('document', {
+      createElement: () => ({ width: 0, height: 0, getContext: () => screen.g })
+    })
+    let here = new Set<string>()
+    const tv = office3dLobbyTv(dioramaKit(DAY, status), lobby, 0, () => here)
+    tv.tick(1)
+    expect(screen.fills).toHaveLength(1)
+    screen.fills.length = 0
+    // Later frames, one past the game's repaint interval and one from a clock that went back.
+    for (const t of [1.05, 1.2, 2, 60, 0.5]) {
+      tv.tick(t)
+    }
+    expect(screen.fills).toEqual([])
+    here = new Set(['console:0:0'])
+    tv.tick(61)
+    expect(screen.fills.length).toBeGreaterThan(5)
+  })
+
   it('repaints a running game at most 12 times a second', () => {
     const screen = recorder()
     vi.stubGlobal('document', {
