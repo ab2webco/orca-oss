@@ -10,7 +10,8 @@ function runApt(
   result,
   args = ['install', '-y', 'build-essential', 'python3'],
   timeoutOverride = '',
-  installed = ''
+  installed = '',
+  ubuntuCodename = ''
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'orca-ci-apt-'))
   const makeCommand = (name, body) =>
@@ -24,7 +25,8 @@ function runApt(
   )
   makeCommand(
     'apt-get',
-    `echo "$*" >> "$CI_APT_CALL_LOG"
+    `case " $* " in *' indextargets '*) printf 'noble main Packages\\n'; exit 0 ;; esac
+echo "$*" >> "$CI_APT_CALL_LOG"
 case "$CI_APT_RESULT" in
   success) echo installed; exit 0 ;;
   fail-once) [ "$(wc -l < "$CI_APT_CALL_LOG")" -eq 1 ] && exit 100 || exit 0 ;;
@@ -36,6 +38,10 @@ esac`
   const mirrorList = join(dir, 'etc/apt/apt-mirrors.txt')
   mkdirSync(join(dir, 'etc/apt'), { recursive: true })
   writeFileSync(mirrorList, 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\n')
+  if (ubuntuCodename) {
+    writeFileSync(join(dir, 'etc/os-release'), `UBUNTU_CODENAME=${ubuntuCodename}\n`)
+  }
+  const addedSource = join(dir, 'etc/apt/sources.list.d/orca-ubuntu-fallback.sources')
   const callLog = join(dir, 'calls')
   const timeoutLog = join(dir, 'timeouts')
   const output = spawnSync('bash', [script, ...args], {
@@ -62,7 +68,14 @@ esac`
     ...output,
     calls: lines(callLog),
     timeouts: lines(timeoutLog),
-    mirrors: readFileSync(mirrorList, 'utf8')
+    mirrors: readFileSync(mirrorList, 'utf8'),
+    addedSource: (() => {
+      try {
+        return readFileSync(addedSource, 'utf8')
+      } catch {
+        return ''
+      }
+    })()
   }
 }
 
@@ -117,6 +130,25 @@ describe('bounded CI apt', () => {
     expect(result.status).toBe(0)
     expect(result.calls.map((call) => call.split(' ').at(-1))).toEqual(['zsh', 'update', 'zsh'])
     expect(result.timeouts[1]).toContain('--kill-after=10s 120s apt-get')
+  })
+
+  // Why (2026-11-19): e2e 1-of-15 landed on a runner image whose only apt source was
+  // packages.microsoft.com; the retry must add an Ubuntu source before it updates again.
+  it('adds an Ubuntu source before retrying an install on an image that has none', () => {
+    const result = runApt('fail-once', ['install', '-y', 'build-essential'], '', '', 'noble')
+    expect(result.status).toBe(0)
+    expect(result.addedSource).toContain('Suites: noble noble-updates noble-security')
+    expect(result.calls.map((call) => call.split(' ').at(-1))).toEqual([
+      'build-essential',
+      'update',
+      'build-essential'
+    ])
+    expect(result.stderr).toContain('no Ubuntu apt source on this image; added')
+  })
+
+  it('adds no Ubuntu source when the first attempt succeeds', () => {
+    const result = runApt('success', ['install', '-y', 'zsh'], '', '', 'noble')
+    expect(result.addedSource).toBe('')
   })
 
   // Why (2026-11-11): build e2e app timed out on apt for packages the image already ships.
