@@ -314,7 +314,14 @@ describe('AgentGridView', () => {
     ]
     renderGrid(
       cards,
-      [{ paneKey: 'p1', agent: 'claude', sessionId: 's1', session: working('prose summary', 'Edit') }],
+      [
+        {
+          paneKey: 'p1',
+          agent: 'claude',
+          sessionId: 's1',
+          session: working('prose summary', 'Edit')
+        }
+      ],
       [
         { ptyId: 'pty-1', tail: { read: true, lines: ['$ npm test', '  12 passed'] } },
         { ptyId: 'pty-2', tail: { read: true, lines: ['Running eslint…'] } }
@@ -356,9 +363,11 @@ describe('AgentGridView', () => {
   })
 
   it('names an unreadable terminal instead of leaving its cell blank', async () => {
-    renderGrid([card({ paneKey: 'p1', ptyId: 'pty-1', task: '' })], [], [
-      { ptyId: 'pty-1', tail: { read: false, reason: 'terminal-unreadable' } }
-    ])
+    renderGrid(
+      [card({ paneKey: 'p1', ptyId: 'pty-1', task: '' })],
+      [],
+      [{ ptyId: 'pty-1', tail: { read: false, reason: 'terminal-unreadable' } }]
+    )
     await waitFor(() =>
       expect(screen.getAllByText('Terminal output unavailable').length).toBeGreaterThan(0)
     )
@@ -385,21 +394,31 @@ describe('AgentGridView', () => {
   it('falls back to the session log while no terminal has been read', async () => {
     renderGrid(
       [card({ paneKey: 'p1', ptyId: 'pty-1' })],
-      [{ paneKey: 'p1', agent: 'claude', sessionId: 's1', session: working('rewriting the parser', null) }],
+      [
+        {
+          paneKey: 'p1',
+          agent: 'claude',
+          sessionId: 's1',
+          session: working('rewriting the parser', null)
+        }
+      ],
       []
     )
     await waitFor(() => expect(screen.getByText('rewriting the parser')).toBeInTheDocument())
   })
 
   it('names why the session log is unreadable when there is no terminal either', async () => {
-    renderGrid([card({ paneKey: 'p1', ptyId: undefined, task: '' })], [
-      {
-        paneKey: 'p1',
-        agent: null,
-        sessionId: null,
-        session: { read: false, reason: 'agent-session-unknown' }
-      }
-    ])
+    renderGrid(
+      [card({ paneKey: 'p1', ptyId: undefined, task: '' })],
+      [
+        {
+          paneKey: 'p1',
+          agent: null,
+          sessionId: null,
+          session: { read: false, reason: 'agent-session-unknown' }
+        }
+      ]
+    )
     await waitFor(() =>
       expect(
         screen.getAllByText("No live terminal — this agent's pane has closed.").length
@@ -407,11 +426,56 @@ describe('AgentGridView', () => {
     )
   })
 
-  it('asks for every visible pane and pty in one batch call each', async () => {
+  // The landing clip pressed Working, then Done: the done cell came back on its
+  // one-line fallback until the next read landed (ORCA-1312).
+  it('keeps the last tail of a cell a status filter hid and brought back', async () => {
     const cards = [
-      card({ paneKey: 'p1', ptyId: 'pty-1' }),
-      card({ paneKey: 'p2', ptyId: 'pty-2' })
+      card({ paneKey: 'p1', ptyId: 'pty-1', dotState: 'working', task: 'API work' }),
+      card({
+        paneKey: 'p2',
+        ptyId: 'pty-2',
+        bucket: 'done',
+        dotState: 'done',
+        unseen: true,
+        task: 'LUM-15 Onboarding copy'
+      })
     ]
+    const { readPtys } = renderGrid(
+      cards,
+      [],
+      [
+        { ptyId: 'pty-1', tail: { read: true, lines: ['$ npm test'] } },
+        { ptyId: 'pty-2', tail: { read: true, lines: ['Done. Copy tightened.'] } }
+      ]
+    )
+    // Main answers only the ptys it was asked for.
+    const answered = readPtys.getMockImplementation() as (
+      ids: string[]
+    ) => Promise<AgentTerminalTailPtyReading[]>
+    readPtys.mockImplementation(async (ids: string[]) =>
+      (await answered(ids)).filter((reading) => ids.includes(reading.ptyId))
+    )
+    await waitFor(() =>
+      expect(document.querySelector('[data-terminal-tail="pty-2"]')).not.toBeNull()
+    )
+
+    const strip = document.querySelector<HTMLElement>('[data-agent-grid-controls]') as HTMLElement
+    fireEvent.click(within(strip).getByRole('button', { name: /Working/ }))
+    await waitFor(() => expect(document.querySelector('[data-pane-key="p2"]')).toBeNull())
+    const callsBeforeDone = readPtys.mock.calls.length
+    // Why never settle: the flash lived exactly while this read was in flight.
+    readPtys.mockImplementation(() => new Promise<AgentTerminalTailPtyReading[]>(() => {}))
+    fireEvent.click(within(strip).getByRole('button', { name: /Done/ }))
+
+    await waitFor(() => expect(readPtys.mock.calls.length).toBeGreaterThan(callsBeforeDone))
+    expect(document.querySelector('[data-terminal-tail="pty-2"]')?.textContent).toBe(
+      'Done. Copy tightened.'
+    )
+    expect(screen.queryByText('LUM-15 Onboarding copy')).not.toBeInTheDocument()
+  })
+
+  it('asks for every visible pane and pty in one batch call each', async () => {
+    const cards = [card({ paneKey: 'p1', ptyId: 'pty-1' }), card({ paneKey: 'p2', ptyId: 'pty-2' })]
     const { readPanes, readPtys } = renderGrid(cards, [])
     await waitFor(() => expect(readPanes).toHaveBeenCalledTimes(1))
     expect(readPanes).toHaveBeenCalledWith(['p1', 'p2'])
