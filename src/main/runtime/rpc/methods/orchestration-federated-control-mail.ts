@@ -59,6 +59,8 @@ export async function relayFederatedControlMail(
   )
   const hostRefusal =
     deliveredAt === null ? federationImportRefusalOf(runtime, dispatchId) : undefined
+  const heldUntilReady =
+    deliveredAt === null && db.getWorkerDispatch(dispatchId)?.state === 'starting'
   return {
     relay: {
       messageId: relay.message_id,
@@ -68,7 +70,8 @@ export async function relayFederatedControlMail(
       accepted: true as const,
       delivered: deliveredAt !== null,
       deliveredAt,
-      ...(hostRefusal ? { hostRefusal } : {})
+      ...(hostRefusal ? { hostRefusal } : {}),
+      ...(heldUntilReady ? { heldUntilReady } : {})
     },
     ...(followUp ? { reopenedDispatchId: dispatchId } : {})
   }

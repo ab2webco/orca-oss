@@ -98,3 +98,13 @@ it('says a reply to a settled remote member was kept at home only', async () => 
     'at home only'
   )
 })
+
+// Why (ORCA-1344): a reply to a starting member read as lost while its home only waited for it.
+it('says a reply to a starting remote member is held until it is ready', async () => {
+  const relay = { messageId: 'relay_1', sequence: 1, dispatchId: 'ctx_1', destination: 'worker' }
+  await expect(
+    replyLineFor({
+      relay: { ...relay, accepted: true, delivered: false, deliveredAt: null, heldUntilReady: true }
+    })
+  ).resolves.toContain('held until it is ready')
+})
