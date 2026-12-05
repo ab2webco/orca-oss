@@ -193,7 +193,7 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
     expect(waiting.rotations).toEqual([])
     expect(yes.rotations).toHaveLength(1)
     expect(yes.lines.at(-1)).toBe(
-      "alert Rotated: the fresh lead term_new took over this project's Run, and Orca closed term_lead."
+      "alert Rotated: the fresh lead term_new took over this project's Run, and Orca closes term_lead in a few seconds."
     )
   })
 

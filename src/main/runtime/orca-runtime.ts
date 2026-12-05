@@ -940,7 +940,11 @@ import { GameArcadeLedger } from './orchestrator-game-arcade-ledger'
 import { GameTeamXpLedger } from './orchestrator-game-team-xp-ledger'
 import { GameDecisionTrail } from './orchestrator-game-decision-trail'
 import { GameLeadHandoffs } from './orchestrator-game-lead-handoffs'
-import { rotateGameLead, type GameLeadRotation } from './orchestrator-game-lead-rotation'
+import {
+  OUTGOING_LEAD_CLOSE_DELAY_MS,
+  rotateGameLead,
+  type GameLeadRotation
+} from './orchestrator-game-lead-rotation'
 import { submitFreshLeadPrompt } from './orchestrator-game-fresh-lead-prompt'
 import { GameLeadCompactionLog } from './orchestrator-game-lead-compactions'
 import type { ClaudeCompaction } from '../agent-hooks/claude-compaction-tap'
@@ -32185,6 +32189,9 @@ export class OrcaRuntimeService {
         liveLead: () => this.gameLeads.liveLeadOf(projectKey),
         close: async (handle) => {
           await this.closeTerminal(handle)
+        },
+        afterAnswer: (close) => {
+          setTimeout(() => void close().catch(() => {}), OUTGOING_LEAD_CLOSE_DELAY_MS)
         },
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         signal

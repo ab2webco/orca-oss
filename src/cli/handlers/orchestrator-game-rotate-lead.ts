@@ -15,7 +15,7 @@ export function leadRotationLineOf(rotation: GameLeadRotation | null): string {
     return `This Orca host cannot rotate the lead in one step: ${BY_HAND}.`
   }
   if (rotation.rotated) {
-    return `Rotated: the fresh lead ${rotation.lead} took over this project's Run, and Orca closed ${rotation.closed}.`
+    return `Rotated: the fresh lead ${rotation.lead} took over this project's Run, and Orca closes ${rotation.closed} in a few seconds.`
   }
   switch (rotation.reason) {
     case 'unsent':

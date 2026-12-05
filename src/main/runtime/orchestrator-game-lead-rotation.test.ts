@@ -50,21 +50,37 @@ function host(opts: {
     close: async (handle) => {
       events.push(`close ${handle}`)
     },
+    afterAnswer: (close) => {
+      events.push('answer')
+      answered.push(close)
+    },
     sleep: async () => {}
   }
-  return { deps, events }
+  const answered: (() => Promise<void>)[] = []
+  return { deps, events, answered }
 }
 
 describe('orca game rotate-lead on the host (ORCA-1338)', () => {
   it('closes the old lead only after the new one registered', async () => {
-    const { deps, events } = host({ screens: [claudeScreen('')], registersAfter: 3 })
+    const { deps, events, answered } = host({ screens: [claudeScreen('')], registersAfter: 3 })
 
     await expect(rotateGameLead('term_old', deps)).resolves.toEqual({
       rotated: true,
       lead: 'term_new',
       closed: 'term_old'
     })
-    expect(events).toEqual(['launch', 'submit term_new', 'registered', 'close term_old'])
+    expect(events).toEqual(['launch', 'submit term_new', 'registered', 'answer'])
+
+    await Promise.all(answered.map((close) => close()))
+    expect(events).toEqual(['launch', 'submit term_new', 'registered', 'answer', 'close term_old'])
+  })
+
+  it('leaves the old pane open until its CLI has the answer (ORCA-1580)', async () => {
+    const { deps, events } = host({ screens: [claudeScreen('')] })
+
+    await rotateGameLead('term_old', deps)
+
+    expect(events).not.toContain('close term_old')
   })
 
   it('refuses, opening nothing, while text is typed in the old lead', async () => {
