@@ -859,6 +859,10 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/use-external-node-gyp
 
+      # Why the guard: this job checks out a release ref, which can predate the action.
+      - uses: ./.github/actions/restore-electron-download-cache
+        if: hashFiles('config/scripts/resolve-locked-electron-version.mjs') != ''
+
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
 
@@ -929,6 +933,10 @@ jobs:
       - name: Use external node-gyp to avoid pnpm's bundled copy (Linux only)
         if: runner.os == 'Linux'
         uses: ./.github/actions/use-external-node-gyp
+
+      # Why the guard: this job checks out a release ref, which can predate the action.
+      - uses: ./.github/actions/restore-electron-download-cache
+        if: hashFiles('config/scripts/resolve-locked-electron-version.mjs') != ''
 
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
@@ -1060,6 +1068,10 @@ jobs:
           key: electron-builder-${{ matrix.platform }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             electron-builder-${{ matrix.platform }}-
+
+      # Why the guard: this job checks out a release ref, which can predate the action.
+      - uses: ./.github/actions/restore-electron-download-cache
+        if: hashFiles('config/scripts/resolve-locked-electron-version.mjs') != ''
 
       # Why: pnpm install triggers electron's postinstall, which downloads the
       # Electron binary from GitHub release assets. GitHub's download CDN

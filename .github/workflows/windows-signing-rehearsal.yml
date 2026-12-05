@@ -64,6 +64,8 @@ jobs:
           restore-keys: |
             electron-builder-win-
 
+      - uses: ./.github/actions/restore-electron-download-cache
+
       - name: Install dependencies
         uses: nick-fields/retry@v4
         with:

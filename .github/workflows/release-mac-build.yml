@@ -58,6 +58,10 @@ jobs:
           restore-keys: |
             electron-builder-mac-
 
+      # Why the guard: this job checks out a release ref, which can predate the action.
+      - uses: ./.github/actions/restore-electron-download-cache
+        if: hashFiles('config/scripts/resolve-locked-electron-version.mjs') != ''
+
       # Why: pnpm install triggers electron's postinstall, which downloads the
       # Electron binary from GitHub release assets. GitHub's download CDN
       # occasionally returns 504s that fail the whole release. Retry on

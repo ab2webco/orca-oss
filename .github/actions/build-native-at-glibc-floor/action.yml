@@ -7,7 +7,9 @@ description: Builds Linux native modules in the manylinux_2_28 container and che
 runs:
   using: composite
   steps:
+    # Why the env check: a caller whose `pnpm install` runs scripts restores the cache before it.
     - uses: ./.github/actions/restore-electron-download-cache
+      if: env.ORCA_ELECTRON_CACHE_DIR == ''
 
     - name: Build native modules at the glibc floor
       shell: bash
