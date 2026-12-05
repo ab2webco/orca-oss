@@ -25,3 +25,28 @@ for sources in "$root/etc/apt/sources.list" "$root"/etc/apt/sources.list.d/*.sou
 done
 
 echo "apt sources now use $mirror" >&2
+
+# Why (2026-11-19): a runner image listed no Ubuntu archive at all, so the rewrite above left apt
+# with no source for build-essential; apt's own target list tells a missing archive apart.
+codename=$(sed -n 's/^UBUNTU_CODENAME=//p' "$root/etc/os-release" 2> /dev/null | tr -d '"' || true)
+[ -n "$codename" ] || exit 0
+if ! targets=$(apt-get ${root:+-o "Dir=$root"} indextargets \
+  --format '$(RELEASE) $(COMPONENT) $(IDENTIFIER)'); then
+  echo 'apt-get indextargets failed; not adding an Ubuntu apt source' >&2
+  exit 0
+fi
+grep -qx "$codename universe Packages" <<< "$targets" && exit 0
+
+added="$root/etc/apt/sources.list.d/orca-ubuntu-fallback.sources"
+mkdir -p "$(dirname "$added")"
+{
+  echo 'Types: deb'
+  echo "URIs: $mirror"
+  echo "Suites: $codename $codename-updates $codename-security"
+  echo 'Components: main universe'
+  keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+  if [ -f "$root$keyring" ]; then
+    echo "Signed-By: $keyring"
+  fi
+} > "$added"
+echo "no Ubuntu apt source on this image; added ${added#"$root"} for $codename on $mirror" >&2
