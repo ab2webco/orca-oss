@@ -26,6 +26,8 @@ export function isUnknownMutationOutcomeCode(code: string): boolean {
     'runtime_unavailable',
     'remote_runtime_unavailable',
     'runtime_timeout',
+    // Why: the runtime cut a request it had taken, so a mutation may have applied (ORCA-1580).
+    'runtime_request_cut',
     'invalid_runtime_response'
   ].includes(code)
 }

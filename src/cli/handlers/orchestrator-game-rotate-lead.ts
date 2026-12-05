@@ -25,7 +25,7 @@ export function leadRotationLineOf(rotation: GameLeadRotation | null): string {
     case 'unreadable':
       return `Not rotated: Orca could not read this lead's pane, so it cannot tell whether text is typed in it. ${BY_HAND[0].toUpperCase()}${BY_HAND.slice(1)} once it is clear.`
     case 'not-registered':
-      return `Not rotated: the new tab ${rotation.lead} did not become the lead within 2 minutes, so this lead keeps leading. Check that tab, or close it.`
+      return `Not rotated: the new tab ${rotation.lead} did not become the lead within 2 minutes, so Orca closed it and this lead keeps leading.`
   }
 }
 

@@ -20,8 +20,8 @@ export const ORCHESTRATOR_GAME_HANDOFF_METHODS: RpcMethod[] = [
   defineMethod({
     name: 'game.rotateLead',
     params: z.object({ worktreeId: z.string().optional(), terminalHandle: z.string().optional() }),
-    handler: async (caller, { runtime }) => {
-      const rotation = await runtime.rotateGameLead(caller)
+    handler: async (caller, { runtime, signal }) => {
+      const rotation = await runtime.rotateGameLead(caller, signal)
       if (rotation === null) {
         throw new Error("Only the project's live lead can rotate it, from its own pane.")
       }

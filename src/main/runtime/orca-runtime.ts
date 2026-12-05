@@ -940,11 +940,8 @@ import { GameArcadeLedger } from './orchestrator-game-arcade-ledger'
 import { GameTeamXpLedger } from './orchestrator-game-team-xp-ledger'
 import { GameDecisionTrail } from './orchestrator-game-decision-trail'
 import { GameLeadHandoffs } from './orchestrator-game-lead-handoffs'
-import {
-  FRESH_LEAD_PROMPT,
-  rotateGameLead,
-  type GameLeadRotation
-} from './orchestrator-game-lead-rotation'
+import { rotateGameLead, type GameLeadRotation } from './orchestrator-game-lead-rotation'
+import { submitFreshLeadPrompt } from './orchestrator-game-fresh-lead-prompt'
 import { GameLeadCompactionLog } from './orchestrator-game-lead-compactions'
 import type { ClaudeCompaction } from '../agent-hooks/claude-compaction-tap'
 import type {
@@ -32165,7 +32162,10 @@ export class OrcaRuntimeService {
   }
 
   /** `orca game rotate-lead` (ORCA-1338): a fresh lead in a new tab of the lead's worktree, then the old pane closes. */
-  async rotateGameLead(caller: GameBoardCaller): Promise<GameLeadRotation | null> {
+  async rotateGameLead(
+    caller: GameBoardCaller,
+    signal?: AbortSignal
+  ): Promise<GameLeadRotation | null> {
     return this.gameLeads.rotating(caller, async ({ projectKey, outgoing }) => {
       const paneKey = this.getPaneKeyForTerminalHandle(outgoing)
       const worktreeId = paneKey ? this.getTerminalWorktreeIdForPaneKey(paneKey) : null
@@ -32178,14 +32178,16 @@ export class OrcaRuntimeService {
           (
             await this.launchAgentTerminal(`id:${worktreeId}`, {
               agent: 'claude-agent-teams',
-              prompt: FRESH_LEAD_PROMPT
+              prompt: ''
             })
           ).handle,
+        submit: (handle) => submitFreshLeadPrompt(this, handle),
         liveLead: () => this.gameLeads.liveLeadOf(projectKey),
         close: async (handle) => {
           await this.closeTerminal(handle)
         },
-        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        signal
       })
     })
   }
