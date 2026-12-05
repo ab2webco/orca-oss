@@ -375,6 +375,8 @@ jobs:
         with:
           native-runtime: node
 
+      - uses: ./.github/actions/restore-electron-download-cache
+
       - name: Install Electron package binary for tests
         run: node config/scripts/install-electron-package-binary.mjs
 
@@ -416,6 +418,8 @@ jobs:
         with:
           native-runtime: node
           node-version: ${{ matrix.node }}
+
+      - uses: ./.github/actions/restore-electron-download-cache
 
       - name: Install Electron package binary for tests
         run: node config/scripts/install-electron-package-binary.mjs
@@ -651,6 +655,8 @@ jobs:
 
       - name: Rebuild better-sqlite3 for Node
         run: pnpm rebuild better-sqlite3
+
+      - uses: ./.github/actions/restore-electron-download-cache
 
       - name: Install Electron package binary for tests
         run: node config/scripts/install-electron-package-binary.mjs
@@ -937,6 +943,9 @@ jobs:
         if: env.IS_FIX_PR == 'true'
         with:
           native-runtime: node
+
+      - uses: ./.github/actions/restore-electron-download-cache
+        if: env.IS_FIX_PR == 'true'
 
       - name: Install Electron package binary for tests
         if: env.IS_FIX_PR == 'true'

@@ -7,6 +7,8 @@ description: Builds Linux native modules in the manylinux_2_28 container and che
 runs:
   using: composite
   steps:
+    - uses: ./.github/actions/restore-electron-download-cache
+
     - name: Build native modules at the glibc floor
       shell: bash
       run: |

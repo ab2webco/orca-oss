@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -124,8 +125,15 @@ function repairElectronPathFile() {
 async function installElectronPackageBinary() {
   const electronDistDir = resolve(electronPackageDir, 'dist')
   const tempDir = mkdtempSync(resolve(tmpdir(), 'orca-electron-'))
-  const cacheRoot = join(tempDir, 'cache')
+  // Why: CI restores this directory with actions/cache, so a github.com outage that outlasts
+  // every retry still installs (run 45057271401, ORCA-1343). @electron/get re-checks a cached
+  // zip against checksums.json and downloads again when it does not match.
+  const persistentCacheRoot = process.env.ORCA_ELECTRON_CACHE_DIR || null
+  const cacheRoot = persistentCacheRoot ?? join(tempDir, 'cache')
   const extractDir = join(tempDir, 'extract')
+  if (persistentCacheRoot) {
+    console.log(`[electron-package] Using the Electron download cache at ${persistentCacheRoot}`)
+  }
 
   try {
     const downloadOptions = {
@@ -134,11 +142,13 @@ async function installElectronPackageBinary() {
       platform: targetPlatform,
       arch: targetArch,
       cacheRoot,
-      force: true,
+      ...(persistentCacheRoot ? {} : { force: true }),
       tempDirectory: tempDir,
       ...(shouldUseRemoteChecksums() ? {} : { checksums: electronRequire('./checksums.json') })
     }
-    const zipPath = await downloadElectronArtifactWithRetry(downloadOptions)
+    const zipPath = await downloadElectronArtifactWithRetry(downloadOptions, {
+      keepCacheRoot: Boolean(persistentCacheRoot)
+    })
 
     // Why: CI has observed partial extracts directly under node_modules/electron
     // that leave only dist/locales. Verify in temp before replacing package dist.
@@ -163,7 +173,7 @@ async function installElectronPackageBinary() {
   }
 }
 
-async function downloadElectronArtifactWithRetry(downloadOptions) {
+async function downloadElectronArtifactWithRetry(downloadOptions, { keepCacheRoot }) {
   const retryDelays = getDownloadRetryDelays()
 
   for (let attempt = 0; ; attempt += 1) {
@@ -172,6 +182,7 @@ async function downloadElectronArtifactWithRetry(downloadOptions) {
     } catch (error) {
       const retryDelay = retryDelays[attempt]
       if (retryDelay === undefined || !isTransientDownloadError(error)) {
+        reportDownloadFailure(error, attempt + 1)
         throw error
       }
 
@@ -179,10 +190,50 @@ async function downloadElectronArtifactWithRetry(downloadOptions) {
         `[electron-package] Transient Electron download failure (${formatDownloadError(error)}); ` +
           `retrying in ${retryDelay}ms (${attempt + 2}/${retryDelays.length + 1}).`
       )
-      rmSync(downloadOptions.cacheRoot, { recursive: true, force: true })
+      if (!keepCacheRoot) {
+        rmSync(downloadOptions.cacheRoot, { recursive: true, force: true })
+      }
       await new Promise((resolveDelay) => setTimeout(resolveDelay, retryDelay))
     }
   }
+}
+
+// Why: the run summary page is read without opening the log, so it must say the job died in
+// setup on the network and that no test ran (docs/reference/ci-failure-classification.md).
+function reportDownloadFailure(error, attempts) {
+  const cause = describeDownloadError(error)
+  const headline =
+    `Electron ${electronVersion} download for ${targetPlatform}-${targetArch} failed ` +
+    `after ${attempts} attempt${attempts === 1 ? '' : 's'}: ${cause}`
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    console.error(`::error title=Electron download failed (setup)::${headline}`)
+  }
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY
+  if (!summaryPath) {
+    return
+  }
+  try {
+    appendFileSync(
+      summaryPath,
+      [
+        '### Electron download failed (setup, not a test)',
+        '',
+        `${headline}.`,
+        '',
+        'The job stopped while installing the Electron package binary; no test ran.',
+        ''
+      ].join('\n')
+    )
+  } catch (summaryError) {
+    console.error('[electron-package] Could not write the step summary.', summaryError)
+  }
+}
+
+function describeDownloadError(error) {
+  const label = formatDownloadError(error)
+  const chain = getErrorChain(error)
+  const deepestMessage = chain.at(-1)?.message
+  return deepestMessage && deepestMessage !== label ? `${label} (${deepestMessage})` : label
 }
 
 function getDownloadRetryDelays() {
