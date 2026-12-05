@@ -17394,7 +17394,10 @@
     "legacySlotUnusable": {
       "title": "Claude login needs repair",
       "message": "The system-wide Claude Code login is no longer usable.",
-      "detail": "Your Orca Lab-managed Claude accounts are unaffected. To restore the system-wide login, run claude outside Orca Lab and complete /login once."
+      "messageTimeLimit": "Claude Code ended the system-wide login when it reached its time limit.",
+      "detail": "Your Orca Lab-managed Claude accounts are unaffected. To restore the system-wide login, run claude outside Orca Lab and complete /login once. For a login that does not end this way, run claude setup-token and add the long-lived token to an account in Orca Lab.",
+      "ok": "OK",
+      "dontShowAgain": "Don't show again"
     }
   },
   "resumeVault": {

@@ -299,6 +299,8 @@ import { ClaudeAccountService } from './claude-accounts/service'
 import { notifyWorktreesChanged } from './ipc/worktree-remote'
 import { attachClaudeTerminalAccountSwitchServices } from './runtime/claude-terminal-account-switch-service'
 import { ClaudeRuntimeAuthService } from './claude-accounts/runtime-auth-service'
+import { configureLegacyClaudeKeychainSlotWarning } from './claude-accounts/claude-legacy-keychain-slot-warning'
+import { isClaudeMachineWideSlotUnusedByOrca } from './claude-accounts/claude-legacy-keychain-slot-use'
 import {
   attachClaudeLivePtyPersistence,
   attachLiveClaudeTerminalDescriptions,
@@ -2740,6 +2742,10 @@ void app.whenReady().then(async () => {
   rateLimits.setClaudeAuthPreparationResolver((target) =>
     claudeRuntimeAuth!.prepareForRateLimitFetch(target)
   )
+  configureLegacyClaudeKeychainSlotWarning({
+    isSlotUnusedByOrca: () => isClaudeMachineWideSlotUnusedByOrca(store!.getSettings()),
+    dismissalPath: join(getCanonicalUserDataPath(), 'claude-legacy-slot-dismissal.json')
+  })
   rateLimits.setClaudeAccountIdResolver((target) =>
     getSelectedClaudeAccountIdForTarget(store!.getSettings(), target)
   )

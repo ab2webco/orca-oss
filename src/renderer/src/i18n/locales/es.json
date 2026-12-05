@@ -16490,7 +16490,10 @@
     "legacySlotUnusable": {
       "title": "El inicio de sesión de Claude necesita reparación",
       "message": "El inicio de sesión de Claude Code de todo el sistema ya no es utilizable.",
-      "detail": "Tus cuentas de Claude administradas por Orca Lab no se ven afectadas. Para restaurar el inicio de sesión de todo el sistema, ejecuta claude fuera de Orca Lab y completa /login una vez."
+      "messageTimeLimit": "Claude Code cerró el inicio de sesión de todo el sistema al alcanzar su límite de tiempo.",
+      "detail": "Tus cuentas de Claude administradas por Orca Lab no se ven afectadas. Para restaurar el inicio de sesión de todo el sistema, ejecuta claude fuera de Orca Lab y completa /login una vez. Para un inicio de sesión que no termine así, ejecuta claude setup-token y agrega el token de larga duración a una cuenta en Orca Lab.",
+      "ok": "Aceptar",
+      "dontShowAgain": "No volver a mostrar"
     }
   },
   "resumeVault": {
