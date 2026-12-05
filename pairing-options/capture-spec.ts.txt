@@ -1,0 +1,37 @@
+import { test, expect } from './helpers/orca-app'
+import { waitForSessionReady } from './helpers/store'
+import { writeSettings } from './helpers/settings-write'
+
+// Throwaway capture for ORCA-1278's PR proof; not committed.
+for (const theme of ['light', 'dark'] as const) {
+  test(`ORCA-1278 pairing options with no relay (${theme})`, async ({ orcaPage }, testInfo) => {
+    await waitForSessionReady(orcaPage)
+    await writeSettings(orcaPage, { theme })
+    const auth = await orcaPage.evaluate(async () => {
+      const state = window.__store!.getState()
+      await state.fetchOrcaProfileAuthStatus()
+      state.setSettingsSearchQuery('')
+      state.openSettingsTarget({ pane: 'mobile', repoId: null } as Parameters<
+        typeof state.openSettingsTarget
+      >[0])
+      state.openSettingsPage()
+      const status = window.__store!.getState().orcaProfileAuthStatus
+      return { configured: status?.configured, state: status?.state }
+    })
+    console.log('auth status', JSON.stringify(auth))
+    const group = orcaPage.getByRole('radiogroup', { name: 'How the phone reaches this computer' })
+    await expect(group).toBeVisible({ timeout: 15_000 })
+    const relay = group.getByRole('radio', { name: /Orca Relay/i })
+    const lan = group.getByRole('radio', { name: /^LAN\b/i })
+    console.log(
+      'relay aria-checked',
+      await relay.getAttribute('aria-checked'),
+      'lan aria-checked',
+      await lan.getAttribute('aria-checked')
+    )
+    await group.scrollIntoViewIfNeeded()
+    await group.screenshot({ path: testInfo.outputPath(`pairing-options-${theme}.png`) })
+    await expect(relay).toHaveAttribute('aria-checked', 'false')
+    await expect(lan).toHaveAttribute('aria-checked', 'true')
+  })
+}
