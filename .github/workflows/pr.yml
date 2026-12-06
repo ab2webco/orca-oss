@@ -560,6 +560,7 @@ jobs:
           python3 config/scripts/check-claude-hooks-load.py
           pnpm exec vitest run --config config/vitest.config.ts \
             config/scripts/check-claude-hooks-load.test.mjs \
+            config/scripts/command-text.test.mjs \
             config/scripts/board-state-guard.test.mjs \
             config/scripts/main-merge-guard.test.mjs \
             config/scripts/no-verify-guard.test.mjs \
