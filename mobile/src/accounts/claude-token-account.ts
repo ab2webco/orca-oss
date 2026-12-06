@@ -40,6 +40,12 @@ function verdictOf(rateLimits: AccountsSnapshot['rateLimits'], accountId: string
   }
 }
 
+/** The host checked this account's long-lived token and it signs in. */
+export const claudeTokenVerified = (
+  rateLimits: AccountsSnapshot['rateLimits'],
+  accountId: string
+): boolean => verdictOf(rateLimits, accountId)?.token?.state === 'verified'
+
 const formatDay = (timestamp: number): string =>
   new Date(timestamp).toLocaleDateString('en-US', {
     month: 'short',

@@ -7,6 +7,11 @@ import {
 } from './new-tab-account-choices'
 
 const T = 1_700_000_000_000
+const tokenVerdict = (accountId: string, state: string) => ({
+  accountId,
+  state: 'authenticated',
+  token: { state, checkedAt: T }
+})
 const snapshotOf = (activeAccountId: string | null) =>
   decodeAccountsSnapshot({
     claude: {
@@ -14,6 +19,7 @@ const snapshotOf = (activeAccountId: string | null) =>
         { id: 'oauth', email: 'shared@acme.dev' },
         { id: 'tok-1', email: 'one@acme.dev', longLivedTokenSetAt: T },
         { id: 'tok-2', email: 'two@acme.dev', longLivedTokenSetAt: T },
+        { id: 'tok-bad', email: 'bad@acme.dev', longLivedTokenSetAt: T },
         {
           id: 'wsl',
           email: 'wsl@acme.dev',
@@ -25,11 +31,22 @@ const snapshotOf = (activeAccountId: string | null) =>
       activeAccountId
     },
     codex: { accounts: [{ id: 'cx', email: 'cx@acme.dev', updatedAt: T }], activeAccountId: null },
-    rateLimits: { claude: null, codex: null, inactiveClaudeAccounts: [], inactiveCodexAccounts: [] }
+    rateLimits: {
+      claude: null,
+      codex: null,
+      inactiveClaudeAccounts: [],
+      inactiveCodexAccounts: [],
+      claudeAccountAuth: [
+        tokenVerdict('tok-1', 'verified'),
+        tokenVerdict('tok-2', 'verified'),
+        tokenVerdict('tok-bad', 'rejected'),
+        tokenVerdict('wsl', 'verified')
+      ]
+    }
   })
 
 describe('newTabAccountChoicesOf', () => {
-  it('offers only host Claude accounts with a long-lived token, since a phone cannot /login', () => {
+  it('offers only host Claude accounts whose long-lived token the host verified, since a phone cannot /login', () => {
     const choices = newTabAccountChoicesOf(snapshotOf(null), 'claude', T)
     expect(choices.accounts.map((one) => one.id)).toEqual(['tok-1', 'tok-2'])
     expect(choices.defaultId).toBe('tok-1')

@@ -61,7 +61,7 @@ export function useNewTabAccount(args: {
   const sectionOf = useCallback(
     (provider: GameAccountProvider): ActionSheetSection | null => {
       const choices = choicesOf(provider)
-      if (!choices || choices.accounts.length < 2) {
+      if (!choices || choices.accounts.length === 0) {
         return null
       }
       const selected = chosen[provider] ?? choices.defaultId

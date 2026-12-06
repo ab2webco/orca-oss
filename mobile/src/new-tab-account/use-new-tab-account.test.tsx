@@ -24,7 +24,17 @@ const snapshot = {
     activeAccountId: 'tok-1'
   },
   codex: { accounts: [], activeAccountId: null },
-  rateLimits: { claude: null, codex: null, inactiveClaudeAccounts: [], inactiveCodexAccounts: [] }
+  rateLimits: {
+    claude: null,
+    codex: null,
+    inactiveClaudeAccounts: [],
+    inactiveCodexAccounts: [],
+    claudeAccountAuth: ['tok-1', 'tok-2'].map((accountId) => ({
+      accountId,
+      state: 'authenticated',
+      token: { state: 'verified', checkedAt: T }
+    }))
+  }
 }
 
 type Hook = ReturnType<typeof useNewTabAccount>

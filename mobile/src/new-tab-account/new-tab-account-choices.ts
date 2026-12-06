@@ -1,5 +1,6 @@
 import type { GameAccountProvider } from '../../../src/shared/orchestrator-game-member-agent'
 import type { TuiAgent } from '../../../src/shared/tui-agent'
+import { claudeTokenVerified } from '../accounts/claude-token-account'
 import type { AccountsSnapshot } from '../components/accounts-snapshot'
 import { addMemberAccountsOf, type AddMemberAccount } from '../new-tab-team/add-member-options'
 
@@ -19,7 +20,7 @@ const PROVIDER_OF_AGENT: Partial<Record<TuiAgent, GameAccountProvider>> = {
 export const newTabAccountProviderOf = (agent: TuiAgent | undefined): GameAccountProvider | null =>
   agent ? (PROVIDER_OF_AGENT[agent] ?? null) : null
 
-/** Host accounts a phone tab can start on: a Claude account only with a long-lived token, since a phone cannot /login. */
+/** Host accounts a phone tab can start on: a Claude account only with a verified long-lived token, since a phone cannot /login. */
 export function newTabAccountChoicesOf(
   snapshot: AccountsSnapshot,
   provider: GameAccountProvider,
@@ -29,7 +30,9 @@ export function newTabAccountChoicesOf(
     provider === 'claude'
       ? snapshot.claude.accounts.filter(
           (account) =>
-            (account.managedAuthRuntime ?? 'host') === 'host' && account.longLivedTokenSetAt != null
+            (account.managedAuthRuntime ?? 'host') === 'host' &&
+            account.longLivedTokenSetAt != null &&
+            claudeTokenVerified(snapshot.rateLimits, account.id)
         )
       : snapshot.codex.accounts.filter(
           (account) => (account.managedHomeRuntime ?? 'host') === 'host'
