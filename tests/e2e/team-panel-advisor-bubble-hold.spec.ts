@@ -25,13 +25,14 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
   // Why first: the team setup sets its own width, and the default is one of the three read.
   const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
   const team = { members: asking('working'), jev: 'Watching the team' }
-  const { scene, dispose } = await openOfficeTeam(electronApp, orcaPage, team)
+  const { dispose } = await openOfficeTeam(electronApp, orcaPage, team)
   try {
     // Why low: the 2D Figures stage, the one whose bubbles flashed; Illustrated draws it in 3D.
     await writeSettings(orcaPage, {
       pluginSystemEnabled: true,
       orchestratorGame: { panel: { look: 'game', style: 'figures', quality: 'low' } }
     })
+    const scene = orcaPage.getByTestId('team-panel').locator('[data-team-scene="figures"]')
     const stage = scene.getByRole('img', { name: 'Live team scene' }).first()
     await expect(stage).toBeVisible({ timeout: 30_000 })
     const jevX = () => readSceneNumber(scene, 'data-scene-advisor-x')
