@@ -6,6 +6,7 @@ import { dirname, join, win32 as pathWin32 } from 'node:path'
 
 import { MANAGED_HOOK_TIMEOUT_SECONDS } from '../agent-hooks/installer-utils'
 import { POSIX_HOOK_STDIN_DRAIN_COMMAND } from '../agent-hooks/hook-stdin-contract'
+import { spawnSyncWithFileStdin } from '../spawn-sync-file-stdin-test-fixtures'
 import {
   computeTrustKey,
   computeTrustedHash,
@@ -185,10 +186,12 @@ describe('Codex WSL runtime hook install', () => {
       const command = installed.hooks.UserPromptSubmit[0]?.hooks?.[0]?.command
       expect(command).toBe(expectedManagedCommand(plan.commandScriptPath))
 
-      const result = spawnSync('/bin/sh', ['-c', command!], {
-        input: Buffer.alloc(1_000_000, 'x'),
-        timeout: 20_000
-      })
+      const result = spawnSyncWithFileStdin(
+        '/bin/sh',
+        ['-c', command!],
+        Buffer.alloc(1_000_000, 'x'),
+        { timeout: 20_000 }
+      )
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(0)
     }
