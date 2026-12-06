@@ -135,37 +135,27 @@ describe('main merge guard static contract', () => {
   })
 })
 
+// ORCA-1023: the primary workspace used to exit early, against working-process.md step 7, which
+// puts the guarantee on the server because lead and workers share one gh identity.
 describe('main merge guard session workspace', () => {
   it.each([
-    ['native', (path) => path, false],
-    [
-      'folder workspace',
-      (path) => `${path}::workspace:123e4567-e89b-12d3-a456-426614174000`,
-      false
-    ],
-    ['WSL UNC', (path) => `\\\\wsl.localhost\\Ubuntu${path.replaceAll('/', '\\')}`, false],
-    ['WSL legacy UNC', (path) => `\\\\wsl$\\Ubuntu${path.replaceAll('/', '\\')}`, false],
-    ['malformed folder workspace', (path) => `${path}::workspace:x`, true]
-  ])('handles a coordinator subdirectory with a %s identity', (_kind, identityPath, denied) => {
-    const repo = makeRepo('git@github.com:ab2webco/orca-oss.git')
-    const nested = join(repo, 'nested')
-    mkdirSync(nested)
+    ['native', (path) => path],
+    ['folder workspace', (path) => `${path}::workspace:123e4567-e89b-12d3-a456-426614174000`],
+    ['WSL UNC', (path) => `\\\\wsl.localhost\\Ubuntu${path.replaceAll('/', '\\')}`]
+  ])(
+    'refuses a push to main from the primary worktree with a %s identity',
+    (_kind, identityPath) => {
+      const repo = makeRepo('git@github.com:ab2webco/orca-oss.git')
+      const nested = join(repo, 'nested')
+      mkdirSync(nested)
 
-    const result = runGuard('git push origin main', {
-      cwd: nested,
-      workspacePath: identityPath(repo)
-    })
-    expect(result.denied).toBe(denied)
-  })
-
-  it('refuses a worker that enters the primary worktree', () => {
-    const repo = makeRepo('git@github.com:ab2webco/orca-oss.git')
-    const worker = `${repo}-worker`
-    tempDirs.push(worker)
-    git(repo, ['worktree', 'add', '--quiet', worker, 'feature'])
-
-    expect(runGuard('git push origin main', { cwd: repo, workspacePath: worker }).denied).toBe(true)
-  })
+      const result = runGuard('git push origin main', {
+        cwd: nested,
+        workspacePath: identityPath(repo)
+      })
+      expect(result.denied).toBe(true)
+    }
+  )
 })
 
 // Why: el `gh` falso es un script `#!/bin/sh` y el PATH se arma con `:`.
@@ -221,6 +211,21 @@ describe.skipIf(process.platform === 'win32')('main merge guard', () => {
 
     it('refuses a merge hidden after another command in the same call', () => {
       expect(runGuard('npm test && gh pr merge 73', { ghBase: 'main' }).denied).toBe(true)
+    })
+
+    // ORCA-1023: each of these ran the merge unchecked; the guard split on spaces only and read
+    // `pr merge` only right after `gh`.
+    it.each([
+      ['gh pr -R ab2webco/orca-oss merge 73 --admin', '`-R` before `merge`'],
+      ['gh -R ab2webco/orca-oss pr merge 73 --admin', '`-R` before `pr`'],
+      ['cd sub\ngh pr merge 73 --admin', 'a newline'],
+      ['true&&gh pr merge 73 --admin', '`&&` with no spaces'],
+      ['if true; then gh pr merge 73 --admin; fi', '`then`'],
+      ["bash -c 'gh pr merge 73 --admin'", '`bash -c`'],
+      ['true&&git push origin main', 'a push after `&&` with no spaces'],
+      ['cd sub\ngit push origin main', 'a push after a newline']
+    ])('refuses `%s` (%s)', (command) => {
+      expect(runGuard(command, { ghBase: 'main', requiredChecks: ['verify'] }).denied).toBe(true)
     })
 
     it('refuses a command it cannot parse rather than letting it through', () => {
@@ -305,6 +310,17 @@ describe.skipIf(process.platform === 'win32')('main merge guard', () => {
       })
       expect(denied).toBe(true)
       expect(reason).toContain('`verify`')
+    })
+
+    // ORCA-1023: with no primary-workspace exemption, the lead's own commands must pass on their
+    // merits from the primary checkout on main.
+    it.each([
+      'gh pr merge 1709 --repo ab2webco/orca-oss --squash --auto --match-head-commit 0123456789abcdef0123456789abcdef01234567',
+      'gh pr merge 1709 -R ab2webco/orca-oss --auto --squash',
+      `gh api graphql -f query='mutation { dequeuePullRequest(input:{id:"X"}) { clientMutationId } }'`
+    ])('allows the lead command `%s` from the primary checkout on main', (command) => {
+      const repo = makeRepo('git@github.com:ab2webco/orca-oss.git')
+      expect(runGuard(command, { ...gated, cwd: repo, workspacePath: repo }).denied).toBe(false)
     })
 
     it('still refuses a push to main when the checks are required', () => {
