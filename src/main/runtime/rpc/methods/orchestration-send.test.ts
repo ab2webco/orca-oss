@@ -382,10 +382,25 @@ describe('orchestration RPC methods', () => {
       expect(() => method.params!.parse({ to: 'b' })).toThrow()
     })
 
-    it('rejects invalid enum values', () => {
-      const method = findMethod('orchestration.send')
-      expect(() => method.params!.parse({ to: 'b', subject: 'hi', type: 'typo' })).toThrow()
-      expect(() => method.params!.parse({ to: 'b', subject: 'hi', priority: 'medium' })).toThrow()
+    it.each([
+      [
+        { type: 'decision' },
+        "--type: 'decision' is not one of status|dispatch|worker_done|merge_ready|escalation|handoff|decision_gate|question|heartbeat"
+      ],
+      [{ priority: 'medium' }, "--priority: 'medium' is not one of normal|high|urgent"]
+    ])('names the flag and its allowed values for an invalid %o', async (invalid, message) => {
+      setup()
+      const dispatcher = new RpcDispatcher({ runtime, methods: ORCHESTRATION_METHODS })
+
+      const response = await dispatcher.dispatch(
+        makeRequest('orchestration.send', { to: 'b', subject: 'hi', ...invalid })
+      )
+
+      expect(response).toMatchObject({
+        ok: false,
+        error: { code: 'invalid_argument', message }
+      })
+      expect(db.getInbox(100)).toHaveLength(0)
     })
 
     it.each(['@all', '@idle', '@worktree:wt_1', '@codex', '@nobody'])(
