@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { app } from 'electron'
 import type { ClaudeManagedAccount } from '../../shared/types'
+import { launchesOnLongLivedToken } from './claude-long-lived-token'
 import type {
   ManagedClaudeRefreshChainAliasConflictSet,
   ManagedClaudeRefreshChainAliasReport,
@@ -219,12 +220,6 @@ async function reconcileProfileAliases(
       }
     }
   }
-}
-
-// Why: the CLI ranks the vault's token above the stored login, so no launch rotates that chain;
-// a shared stored login there is no alias to pause rotation for (ORCA-1430).
-function launchesOnLongLivedToken(account: ClaudeManagedAccount): boolean {
-  return account.tokenOnly === true || account.longLivedTokenSetAt != null
 }
 
 function writeAliasRecord(path: string, record: AliasRecord): void {

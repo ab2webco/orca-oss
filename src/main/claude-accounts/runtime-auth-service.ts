@@ -39,6 +39,7 @@ import {
   reserveInjectedClaudeAccountLaunch,
   reserveSharedClaudeAccountLaunch
 } from './live-pty-gate'
+import { launchesOnLongLivedToken } from './claude-long-lived-token'
 import { createGlobalTerminalLaunchBlockError } from './live-pty-blocker-description'
 import { readLiveProcessEnvironmentValue } from './live-process-environment'
 import type { SharedClaudePtyOwnerProbe } from './shared-claude-pty-owner'
@@ -199,9 +200,11 @@ export class ClaudeRuntimeAuthService {
     // read a static token from their own universe's settings.json), so a live
     // shared terminal on the same account is not a fork hazard — and the failover
     // target is always custom-endpoint, so exempting it keeps failover launchable.
+    // A vault on a long-lived token never refreshes the stored chain (ORCA-1593).
     const injectedCandidateForksOauth =
       Boolean(injectedCandidate) &&
       injectedCandidate?.authMethod !== 'custom-endpoint' &&
+      !(injectedCandidate && launchesOnLongLivedToken(injectedCandidate)) &&
       !isLiveInjectedReattach
     if (
       injectedCandidate &&
@@ -220,11 +223,13 @@ export class ClaudeRuntimeAuthService {
             allowLiveSharedPtys: !injectedCandidateForksOauth
           })
         : undefined
+    const sharedAccountId = getSelectedClaudeAccountIdForTarget(settings, effectiveTarget)
+    const sharedAccount = this.getActiveAccount(settings.claudeManagedAccounts, sharedAccountId)
     const sharedReservationId =
       !injectedCandidate && !effectiveTarget?.overrideAccountId && options?.reservePtyAccount
-        ? reserveSharedClaudeAccountLaunch(
-            getSelectedClaudeAccountIdForTarget(settings, effectiveTarget)
-          )
+        ? reserveSharedClaudeAccountLaunch(sharedAccountId, {
+            allowLiveInjectedPtys: sharedAccount !== null && launchesOnLongLivedToken(sharedAccount)
+          })
         : undefined
     try {
       const injectedAccount = await this.resolveInjectedAccount(effectiveTarget, settings)
@@ -431,9 +436,14 @@ export class ClaudeRuntimeAuthService {
         .map((account) => this.ensureOwnedManagedAuthPath(account))
     )
     this.managedRefreshDeferredByLivePtyAccountId = null
-    if (activeAccount && hasLiveInjectedClaudePtysForAccount(activeAccount.id)) {
+    if (
+      activeAccount &&
+      !launchesOnLongLivedToken(activeAccount) &&
+      hasLiveInjectedClaudePtysForAccount(activeAccount.id)
+    ) {
       // Why: a pinned CLI owns this account's single-use refresh chain. Copying
       // or reconciling it into shared auth would fork that chain mid-session.
+      // One on a long-lived token never refreshes it (ORCA-1593).
       throw new Error(
         'This Claude account is in use by an assigned worktree. Close that Claude terminal before selecting or refreshing the account globally.'
       )

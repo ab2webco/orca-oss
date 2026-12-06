@@ -1,3 +1,5 @@
+import type { ClaudeManagedAccount } from '../../shared/managed-account-types'
+
 /**
  * A `claude setup-token` credential kept in an account's vault `settings.json` env.
  * The CLI applies that env at startup and ranks `CLAUDE_CODE_OAUTH_TOKEN` above the
@@ -75,4 +77,15 @@ export function readLongLivedTokenFromVaultSettings(settingsJson: string | null)
 
 export function vaultSettingsHaveLongLivedToken(settingsJson: string | null): boolean {
   return readLongLivedTokenFromVaultSettings(settingsJson) !== null
+}
+
+/**
+ * Whether launches on this account's vault run on its long-lived token. Setting or clearing the
+ * token is refused while the account has a live terminal, so every live vault terminal of such an
+ * account started on the token and never refreshes the stored login's chain (ORCA-1430, ORCA-1593).
+ */
+export function launchesOnLongLivedToken(
+  account: Pick<ClaudeManagedAccount, 'tokenOnly' | 'longLivedTokenSetAt'>
+): boolean {
+  return account.tokenOnly === true || account.longLivedTokenSetAt != null
 }
