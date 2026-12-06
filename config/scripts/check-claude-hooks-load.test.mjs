@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -14,8 +14,8 @@ afterAll(() => {
   }
 })
 
-function check(project) {
-  const result = spawnSync('python3', [checker, project], { encoding: 'utf8' })
+function check(project, env = process.env) {
+  const result = spawnSync('python3', [checker, project], { encoding: 'utf8', env })
   return { status: result.status, out: result.stdout + result.stderr }
 }
 
@@ -45,7 +45,17 @@ const cliHelper =
 
 describe.skipIf(process.platform === 'win32')('check-claude-hooks-load', () => {
   it('passes on the repo hooks and only imports orca_cli.py', () => {
-    const { status, out } = check(projectDir)
+    // Why a stub: session-start-plane-board reads the board, and from a pane that is the real one.
+    const bin = mkdtempSync(join(tmpdir(), 'orca-check-claude-hooks-bin-'))
+    tempDirs.push(bin)
+    writeFileSync(join(bin, 'orca'), '#!/bin/sh\nexit 1\n')
+    chmodSync(join(bin, 'orca'), 0o755)
+    const env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      ORCA_CLI_COMMAND: join(bin, 'orca')
+    }
+    const { status, out } = check(projectDir, env)
     expect(status, out).toBe(0)
     expect(out).toContain('helper .claude/hooks/orca_cli.py: ok')
     expect(out).toContain('hook   .claude/hooks/board-state-guard.py: ok')
