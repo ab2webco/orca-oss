@@ -1,7 +1,5 @@
----
-sourceHash: 04505f83b7947c94
----
 # Agent Teams
+<!-- sourceHash: 5bf8b599ba3ab4c2 -->
 
 Un equipo es un **líder** y sus **miembros**. El líder es una sesión de Claude que habla contigo,
 elige tickets e inicia un miembro por ticket, cada uno en su propio worktree. Los miembros trabajan,
@@ -19,6 +17,7 @@ monta en un proyecto nuevo, paso a paso.
 </figure>
 
 ## 1. Inicia un líder
+<!-- sourceHash: eabf0aa86285ab0f -->
 
 1. Abre el proyecto y elige **+** al final de la barra de pestañas. En **Agents**, elige
    **Claude Agent Teams**. Si no aparece, ponlo en **Enabled** en **Settings > Agents**.
@@ -42,6 +41,7 @@ segunda entrada **Claude Agent Teams**: **Go to lead** y **Add member…** mient
 y sus miembros siguen reportando al líder nuevo.
 
 ## 2. Agrega miembros
+<!-- sourceHash: 5c9ba48ee75ef2b0 -->
 
 - Pídeselo al líder con palabras simples ("toma LUM-14 y LUM-17").
 - O abre **+ > Add member…**, elige una cuenta en **Member account** y un ticket del To Do
@@ -51,6 +51,7 @@ y sus miembros siguen reportando al líder nuevo.
   lanzamiento; [Machines](#6-machines) explica cuándo.
 
 ## 3. Lee el panel Team
+<!-- sourceHash: bdb2ea90f9953f96 -->
 
 Abre **Team** en la barra lateral derecha. Sin equipo, el mismo elemento se llama **Your work** y
 lista tus propias sesiones de agente en **Activity**. Con equipo, la cabecera nombra el proyecto,
@@ -72,6 +73,7 @@ asesor está instalado va después, y luego una tarjeta por miembro:
   **Merged**), sus ayudantes y el uso de su cuenta en **5 h** y **Week**. Otro clic la pliega.
 
 ## 4. Responde desde el Inbox
+<!-- sourceHash: a6e1a973c01b4ccd -->
 
 Cuando un miembro o el líder necesita una decisión, la pregunta llega al **Inbox** con un contador
 rojo, y su notificación abre el panel ahí. **Inbox** tiene **For you**, **Waiting**, **Threads** y
@@ -84,6 +86,7 @@ Elige una de las opciones de la pregunta, o elige **Answer**, escribe en **Your 
 preguntas; consulta [Móvil](../mobile.md).
 
 ## 5. Del pull request al merge
+<!-- sourceHash: 81f5d961d32f8cf1 -->
 
 **PRs** lista los pull requests abiertos del equipo, cada uno con lo que espera: **Check failed**,
 **Conflict**, **In review**, **Ready**, etc. Cuando la rama por defecto usa la merge queue de
@@ -98,6 +101,7 @@ worktree y su rama, y libera al miembro con `orca game sweep --close`, que lo re
 historial.
 
 ## 6. Machines
+<!-- sourceHash: 6b38a8ce8e1037cd -->
 
 **Machines** (**Hosts** cuando el panel es angosto) lista **This computer** y cada host emparejado
 que el equipo puede usar. Sin otro host dice **Only this machine**; [Hosts emparejados y SSH](../ssh.md)
@@ -133,17 +137,20 @@ host con un Orca Lab más antiguo no informa de los miembros de otros proyectos,
 cuentan.
 
 ## 7. Niveles
+<!-- sourceHash: 17c7fba6e8fe12d5 -->
 
 En la apariencia **Game**, la cabecera muestra el nivel del equipo (**Lv 3**) y su XP. La XP premia
 solo lo que llegó: cada miembro que termina con su pull request mergeado suma 100 XP, y uno que
 termina en QA suma 50. El nivel 2 pide 100 XP, y cada nivel siguiente 100 más que el anterior.
 
 ## Apariencias, escenas y ajustes
+<!-- sourceHash: dc22fa431545f0e3 -->
 
 Las apariencias, estilos y escenas del panel, qué capa de ajustes gana y qué cambia al momento están
 en [Escenas, estilos y ajustes](scenes-and-settings.md).
 
 ## Historial y lecciones
+<!-- sourceHash: e8f405ab6b96372e -->
 
 - `orca game history` lista los miembros liberados del proyecto con su resultado, PR y personaje.
 - Cuando un miembro termina, Orca guarda una lección breve de su resultado (merge, fallo, límite de la

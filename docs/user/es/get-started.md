@@ -1,12 +1,11 @@
----
-sourceHash: 311dc9a728cf111a
----
 # Primeros pasos
+<!-- sourceHash: 4e8f18bd46030cbf -->
 
 Seis pasos te llevan de la descarga a un pull request mergeado que abrió un agente. Cada paso
 enlaza a la página completa cuando quieras saber más.
 
 ## 1. Instala Orca Lab
+<!-- sourceHash: 14ddec3363106f3e -->
 
 Descarga el build para tu plataforma desde la
 [última versión](https://github.com/ab2webco/orca-oss/releases/latest) y ábrelo.
@@ -22,6 +21,7 @@ comandos sin preguntarte antes. Desmárcalo si quieres aprobar cada uno.
 ![El primer arranque, en Pick your default agent](../../assets/get-started/first-launch.png)
 
 ## 2. Inicia sesión en tu agente
+<!-- sourceHash: a85732784ac7f467 -->
 
 Un agente que ya tiene la sesión iniciada en esta máquina funciona tal cual. Para tener varias
 cuentas y ver cuánto le queda del límite a cada una, abre **Settings > AI Provider Accounts** y
@@ -29,6 +29,7 @@ elige **Add Account**. [Uso y cuentas](agents/usage-tracking.md) explica cómo c
 los tokens de larga duración.
 
 ## 3. Abre un repositorio
+<!-- sourceHash: 16d150411422403f -->
 
 En **Add a project**, elige **Browse folder** y selecciona un repositorio Git de tu máquina, o
 elige **Clone from URL**. El proyecto aparece en **Projects**, en la barra lateral izquierda.
@@ -36,6 +37,7 @@ elige **Clone from URL**. El proyecto aparece en **Projects**, en la barra later
 ![El diálogo Add a project con Browse folder, Clone from URL y Create new project](../../assets/get-started/add-a-project.png)
 
 ## 4. Crea un worktree con un agente
+<!-- sourceHash: 8f48ca83d9e26b4d -->
 
 Haz clic en **+** arriba en la barra lateral (**New workspace**) o pulsa `Mod+N` (Cmd en macOS,
 Ctrl en Windows y Linux). Revisa el **Project**, escribe un nombre para la tarea, elige un
@@ -50,6 +52,7 @@ muestra en qué está el agente, con un indicador mientras trabaja y una marca c
 ![La barra lateral con el nuevo worktree y su agente trabajando](../../assets/get-started/agent-working.png)
 
 ## 5. Abre el pull request
+<!-- sourceHash: 3f8b57ed7d2937d0 -->
 
 Cuando el agente haya hecho commit de su trabajo, abre **Source Control** en la barra lateral
 derecha (`Mod+Shift+G`). En **New pull request**, revisa el título y la **Base branch**, y elige
@@ -58,11 +61,13 @@ derecha (`Mod+Shift+G`). En **New pull request**, revisa el título y la **Base 
 ![Source Control con el formulario New pull request y el botón Create PR](../../assets/get-started/create-pr.png)
 
 ## 6. Haz el merge
+<!-- sourceHash: 25ba50de4aaee6d0 -->
 
 El mismo panel muestra después los checks y el estado de revisión del pull request. Cuando están en
 verde, elige **Merge**, o **Enable auto-merge** para que GitHub lo mergee en cuanto lo estén.
 
 ## Siguiente: dirige un equipo con Orca Game
+<!-- sourceHash: 0f6f428d1593a3d7 -->
 
 Un agente en un worktree es la unidad básica. Orca Game pone un agente lead encima: le das
 tickets, inicia un member por ticket en su propio worktree y solo te trae lo que tienes que decidir.

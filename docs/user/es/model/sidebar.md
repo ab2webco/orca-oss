@@ -1,12 +1,11 @@
----
-sourceHash: 6c00f5df487efdb5
----
 # Barra lateral y pestañas nuevas
+<!-- sourceHash: 37ab13432cf1b2d1 -->
 
 La barra lateral izquierda lista cada workspace de cada host, una línea por cada uno. El botón **+**
 al final de la barra de pestañas abre terminales, agentes y, en un proyecto con líder, su equipo.
 
 ## Hosts y filas
+<!-- sourceHash: fd9079190ae0550d -->
 
 - Cada host es una fila del árbol con su nombre y cuántos de sus workspaces están activos, es decir,
   con un agente trabajando o esperando tu permiso. Tu propia máquina se llama **This computer** aquí y
@@ -19,6 +18,7 @@ al final de la barra de pestañas abre terminales, agentes y, en un proyecto con
   corona y su rama; sus miembros van debajo, y uno que te necesita muestra un signo de interrogación.
 
 ## Un workspace con un solo agente
+<!-- sourceHash: d55ffccce8b6e650 -->
 
 Un workspace con exactamente un agente vivo se dibuja como una sola fila: su estado, un icono de PR o
 de rama, el nombre y la antigüedad, y después lo que el agente hace ahora: su pregunta mientras
@@ -36,6 +36,7 @@ detalles y las acciones habituales del workspace. Cuando la tarjeta no cabe junt
 lateral, se abre debajo de la fila.
 
 ## Agrupar y filtrar
+<!-- sourceHash: 8c6c10149f37e096 -->
 
 Abre **Workspace options** (el botón de controles deslizantes en la parte superior de la lista).
 
@@ -51,6 +52,7 @@ Cuando los filtros ocultan algo, una línea bajo la lista dice cuántas filas es
 filters** en esa línea abre el mismo menú.
 
 ## Qué muestra una fila
+<!-- sourceHash: 41bea3c49ae62925 -->
 
 **Card layout** (**Detailed** o **Compact**) y **Show properties** en el mismo menú eligen qué lleva
 cada fila.
@@ -68,6 +70,7 @@ Las marcas de estado y de no leído siempre se muestran. Si nunca cambiaste tus 
 estos valores por defecto; un perfil que personalizaste conserva sus elecciones.
 
 ## El menú +
+<!-- sourceHash: 0395aa87abb57ce1 -->
 
 **+** (**New tab**) abre un menú con hasta tres grupos:
 

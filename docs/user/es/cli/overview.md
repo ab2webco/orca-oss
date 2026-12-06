@@ -1,14 +1,12 @@
----
-sourceHash: 3c314e567f77c695
----
-
 # CLI
+<!-- sourceHash: 644323a29047d187 -->
 
 El comando `orca` controla una instancia de Orca Lab en ejecución desde cualquier terminal. Los scripts y los
 agentes lo usan para crear worktrees, controlar terminales, coordinar agentes, dirigir un equipo y compartir
 artifacts.
 
 ## Instalación
+<!-- sourceHash: 0b0f6b09530f8014 -->
 
 Abre **Settings > General > Orca Lab CLI** y elige **Register** en **Shell command**.
 
@@ -21,6 +19,7 @@ Abre **Settings > General > Orca Lab CLI** y elige **Register** en **Shell comma
 Usa **Remove** en el mismo lugar para deshacer el registro.
 
 ## Grupos de comandos principales
+<!-- sourceHash: c9a14b0314f2c289 -->
 
 - `orca open`, `orca status` y `orca serve`: inician Orca Lab, comprueban que está en ejecución o lo ejecutan sin
   ventana en un servidor.
@@ -41,6 +40,7 @@ Ejecuta `orca --help` u `orca <group> --help` para ver la lista completa de subc
 comandos aceptan `--json` para una salida legible por máquina.
 
 ## Dirigir un equipo: orca game
+<!-- sourceHash: 77a71100d5d63edb -->
 
 Ejecútalos desde la terminal del líder, o desde cualquier terminal de Orca del proyecto en el caso de los de solo
 lectura. [Agent Teams](../agents/agent-teams.md) explica el líder y sus miembros.
@@ -75,6 +75,7 @@ orca game history --since 2026-11-01
 ```
 
 ## Terminales y worktrees
+<!-- sourceHash: 37418cfe4480d8e0 -->
 
 - `orca terminal wake --terminal <handle>` despierta una terminal de agente dormida y retoma su conversación en la
   misma cuenta, como cuando haces clic en ella en la ventana. Agrega `--environment <host>` para una terminal en
@@ -93,6 +94,7 @@ orca worktree rm --worktree id:wt-1 --force-member
 ```
 
 ## Cuentas
+<!-- sourceHash: 3be70d4c132fa40f -->
 
 - `orca account list` muestra cada cuenta administrada de Claude y Codex con su cuota en caché. Nunca imprime
   credenciales.
@@ -109,6 +111,7 @@ orca account token set --account me@example.com
 ```
 
 ## Orca Sonar
+<!-- sourceHash: dd80c580fb1ee95b -->
 
 Con el plugin Orca Sonar activado, `orca sonar find <words...>` encuentra las líneas que contienen todas las
 palabras y `orca sonar symbol <name>` encuentra las declaraciones con ese nombre exacto, desde un índice en lugar
@@ -116,6 +119,7 @@ de una búsqueda completa. `orca sonar status` muestra qué contiene el índice.
 [Orca Sonar](../../../reference/orca-sonar.md).
 
 ## Cómo se conecta
+<!-- sourceHash: 94391786b7857072 -->
 
 La CLI lee un archivo de runtime en la carpeta de datos de Orca Lab y se comunica con la app en ejecución por un
 socket local. Necesita que Orca Lab esté en ejecución, excepto para `orca open`.

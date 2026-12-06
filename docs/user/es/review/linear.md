@@ -1,7 +1,5 @@
----
-sourceHash: e651f4c6addbda76
----
 # Trackers y tareas
+<!-- sourceHash: 37c91a5c5f0c0aaa -->
 
 Orca Lab lee tus tickets de GitHub, GitLab, Linear, Jira y Plane. La página **Tasks** los lista, un
 clic arranca un espacio de trabajo para uno, y los mismos trackers llenan el To Do que un lead
@@ -17,6 +15,7 @@ reparte entre sus miembros.
 </figure>
 
 ## Conecta un tracker
+<!-- sourceHash: 42f418ba06b6239e -->
 
 Abre **Settings > Integrations**. **Review providers** reúne GitHub y GitLab, que usan las
 herramientas de línea de comandos `gh` y `glab`: ejecuta `gh auth login` o `glab auth login` en
@@ -34,6 +33,7 @@ conexión, y **Add workspace** o **Add Jira site** agrega otra.
 ![El diálogo Connect Plane workspace con Plane base URL, Workspace slug y Personal access token](../../../assets/trackers/connect-plane.png)
 
 ## La página Tasks
+<!-- sourceHash: c4668972e0aaf517 -->
 
 Elige **Tasks** arriba de la barra lateral. Escoge una fuente en el selector de arriba y luego
 acota la lista:
@@ -52,6 +52,7 @@ tracker que no usas, abre **Settings > Task Sources**, elige su tarjeta y elige 
 **Show in Tasks**.
 
 ## Arranca un espacio de trabajo desde un ticket
+<!-- sourceHash: 4b0d96c2b3db5c30 -->
 
 Elige **Start workspace** en un ticket (**Start** para un issue o un pull request de GitHub,
 **Resume** si ya tiene uno). Orca Lab abre el diálogo de espacio de trabajo nuevo con el ticket
@@ -66,6 +67,7 @@ con `{{identifier}}` y `{{url}}`. El texto del ticket nunca se copia; el agente 
 enlace.
 
 ## El To Do de un equipo
+<!-- sourceHash: 43c9587bc75dd6e9 -->
 
 Cuando un lead dirige el proyecto, **+ > Add member…** lista el To Do: los tickets abiertos de los
 trackers del proyecto que ningún miembro tiene todavía. Junta el tracker indicado en el
@@ -83,6 +85,7 @@ orchestratorGame:
 `orca.yaml`.
 
 ## Vincula un ticket a mano
+<!-- sourceHash: c97d5d3f801c3956 -->
 
 Haz clic derecho sobre un worktree en la barra lateral y elige **Update**. En
 **Edit Worktree Details**, escribe un número de issue o una URL de GitHub o Linear en **Issue**, o

@@ -1,8 +1,5 @@
----
-sourceHash: 99182ce0852cf520
----
-
 # El juego orquestador de Agent Teams
+<!-- sourceHash: a1a54c814df59f18 -->
 
 Los panes de Claude Agent Teams (`orca claude-teams`) cargan un plugin de Claude Code que convierte
 la sesión en un pequeño juego: una escena pixel-art en el spinner, respuestas encabezadas por su fase,
@@ -21,6 +18,7 @@ pixel dentro del pane está apagada por defecto (`band: false`, consulta
 la CLI y la configuración.
 
 ## Cuándo se carga
+<!-- sourceHash: 4b0703d598bae55d -->
 
 Las dos formas de entrar a un equipo lo cargan con `--plugin-dir <bundled plugin>` y el entorno `ORCA_GAME_*`
 ([`orchestrator-game-launch.ts`](../../../src/main/claude/orchestrator-game-launch.ts)):
@@ -66,6 +64,7 @@ caracteres de ancho 1, así que un carácter ancho dentro del pixel art (un comp
 archivo en CJK que informe un agente) se dibuja como `?`.
 
 ### El pane de un miembro
+<!-- sourceHash: 2159fa2419e73b9d -->
 
 Un pane iniciado con `ORCA_GAME_ROLE=member`, o uno al que `game state` llama miembro, dibuja la
 misma capa de texto que el pane del líder, sin banda
@@ -79,6 +78,7 @@ archivo que dibuja el líder, y `game state` lee la copia del líder a través d
 miembro antes de volver a Quest (ORCA-870).
 
 ### El brief de una línea de un miembro
+<!-- sourceHash: 67d32b1079074edb -->
 
 A un miembro que `game launch` inicia en una terminal creada por Orca se le escribe una sola línea,
 `Read your Orca Lab brief at .orca/briefs/<dispatchId>.md (task <taskId>) and follow it.`, en lugar
@@ -101,6 +101,7 @@ siempre. Un `orchestration dispatch` posterior a un miembro que ya está en marc
 el preámbulo completo.
 
 ### En Windows
+<!-- sourceHash: dcd8866f6c9971ce -->
 
 El shell del pane interpreta la línea de lanzamiento, así que `--plugin-dir` se entrecomilla para él
 ([`orchestrator-game-pane-shell.ts`](../../../src/main/claude/orchestrator-game-pane-shell.ts) elige
@@ -139,6 +140,7 @@ Qué se verifica y dónde:
   build de desarrollo ejecutado a través de cmd.exe por el motor de Claude Code.
 
 ## Capas de configuración
+<!-- sourceHash: dd0a0236b45c7967 -->
 
 Para empezar desde cero el `orca.yaml` de un proyecto, ejecuta `/orca-game:setup` en un pane de
 Claude del repo: lee lo que usa el proyecto (claves del tracker, servidores MCP, reglas de `CLAUDE.md`,
@@ -209,6 +211,7 @@ el pane se lanza como Claude a secas y `orca game state` informa `mode: off`, co
 `show` como origen.
 
 ### La banda del terminal
+<!-- sourceHash: b6c3b78b97d98901 -->
 
 `band` (**Show the band**, `false` por defecto) es el pixel art dentro de un pane de Agent Teams: la
 escena del spinner y el HUD sobre el prompt. El juego se dibuja en el panel del equipo, así que la
@@ -233,6 +236,7 @@ mod anterior lee `flat` como desconocido y sigue dibujando, como antes. Un host 
 hoy; `band` es una clave opcional nueva, que ese host informa como desconocida e ignora.
 
 ### Vistas
+<!-- sourceHash: 1a5071e74ee8ce7f -->
 
 El selector de vistas nombra una única lista de vistas
 ([`orchestrator-game-view.ts`](../../../src/shared/orchestrator-game-view.ts), reflejada en el
@@ -322,6 +326,7 @@ Settings, Agents, Panel; el engranaje del panel abre la primera con equipo y la 
 anterior a `panel` lo informa como ajuste desconocido y lo ignora.
 
 ### Figures: el diorama
+<!-- sourceHash: f3972bd41e5c2e7e -->
 
 Desde ORCA-1296 Figures dibuja el equipo como una base 3D de islas
 ([`TeamSceneDiorama.tsx`](../../../src/renderer/src/components/team-scene/TeamSceneDiorama.tsx), con
@@ -368,6 +373,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
+<!-- sourceHash: 905be55425821e9d -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -481,6 +487,7 @@ entera en lugar de fusionarla. Settings no tiene editor para ellas; `orca.yaml` 
 y un valor en una capa de Settings se valida de la misma forma.
 
 ## Enlaces del proyecto y actividad
+<!-- sourceHash: 7598c72bff2181a2 -->
 
 Cada proyecto muestra sus propias integraciones en la escena. Las de Orca (la revisión, su CI y el
 work item) vienen incorporadas; cualquier otra, como un gestor de pruebas al que se accede a través de
@@ -537,6 +544,7 @@ Nada específico de un proyecto vive en Orca: el ejemplo de cineco de Koombea (s
 claves) está en el propio `orca.yaml` de ese proyecto.
 
 ## Lo que lee el juego: `orca game state --json`
+<!-- sourceHash: 8fbff1058f5f776a -->
 
 El plugin lee esto cuando Orca empuja un cambio en la flota, cada 30 segundos y después de cada turno.
 El aviso es `orca game watch`, que el mod mantiene en streaming durante la sesión: hace long-polling
@@ -616,6 +624,7 @@ campos opcionales nuevos: un mod compilado antes de ellos lee el estado exactame
 este mod conserva solo las entradas completas con una URL `http(s)` (como mucho 32 enlaces).
 
 ## Enlaces en la banda y en el panel Fleet
+<!-- sourceHash: 5b3993d5c55bc3e8 -->
 
 Cada enlace es un hipervínculo de terminal (OSC 8); Orca lo abre con Cmd/Ctrl-clic o desde su
 popover de enlaces.
@@ -638,6 +647,7 @@ popover de enlaces.
   menú mantiene `r` (Refresh) y `q` (Close); Pet es `p`.
 
 ## Disposición del Panel
+<!-- sourceHash: 035ca1cf29fd4293 -->
 
 Esta sección es el pane Fleet de la terminal, no el panel nativo Team. Las secciones del panel Fleet son Team (las tarjetas y la tarjeta del advisor), Review (las filas de la
 revisión y del work item), My PRs, To Do, Actions y Metrics, en ese orden. Un Panel nuevo muestra solo
@@ -685,6 +695,7 @@ más nueva se dibuja como la predeterminada y nunca se sobrescribe (ver
 clave, junto a `fleet`.
 
 ## My PRs y To Do
+<!-- sourceHash: 3fe591101df8cf5b -->
 
 La banda también muestra dos chips de todo el proyecto, para que un líder en `main` sin PR propio siga
 viendo el trabajo abierto del equipo. Ambos se leen en el proceso principal y se guardan en caché
@@ -736,6 +747,7 @@ El panel Fleet lista ambos, cada elemento un enlace coloreado según su CI o su 
 que falla solo cuesta su propio chip.
 
 ## Acciones: botones y comandos slash
+<!-- sourceHash: bb13073a445018ee -->
 
 Un proyecto da a su líder hasta 6 botones ([`orchestrator-game-actions.ts`](../../../src/shared/orchestrator-game-actions.ts)).
 Cada uno envía al líder un prompt como un turno o ejecuta una herramienta MCP desde el propio mod, y
@@ -802,6 +814,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
+<!-- sourceHash: c53b279c43a5d432 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1369,6 +1382,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
+<!-- sourceHash: afbea36c754165e9 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1492,6 +1506,7 @@ fijan el criterio:
   `## Project rules`, con una línea que dice que ganan donde difieren.
 
 ### Una instalación a la vez
+<!-- sourceHash: cedc4118f245f54c -->
 
 El worktree nuevo de un miembro ejecuta la instalación del proyecto (`pnpm install` y similares).
 Cuatro a la vez junto a cinco agentes forzaron el cierre de Orca Lab en un Mac de 16 GB (ORCA-746),
@@ -1538,6 +1553,7 @@ piden a `orchestration.workerStart` que ponga el inicio en cola con `setupAdmiss
   sin ella, la CLI dice que las instalaciones corren al mismo tiempo y lanza de inmediato, como antes.
 
 ### Miembros en pausa tras un reinicio
+<!-- sourceHash: bd2740b7f49f8d46 -->
 
 Cuando Orca Lab se cierra o la máquina se reinicia, el agente de cada miembro se detiene con ella. Los
 miembros del líder se guardan mientras corren, así que el equipo retoma donde estaba:
@@ -1637,6 +1653,7 @@ resumed`, así que nunca se reabren dos agentes en un mismo worktree. Cada host 
   `game resume-members` ahí dice que actualices Orca.
 
 ### Cuentas y miembros limitados
+<!-- sourceHash: a89785bfb5e022d8 -->
 
 `accounts: auto`, también cuando no está fijado (orca.yaml o **Member accounts** en los Settings del
 proyecto), pone cada miembro nuevo que `game launch` o `game wave` inicia sin `--account` en la cuenta
@@ -1717,6 +1734,7 @@ retransmite ese estado en `agent`, que una casa más antigua ya lee como needs-y
 antiguo sigue retransmitiendo `working`.
 
 ### La XP del líder
+<!-- sourceHash: 68f5f0e55028ee90 -->
 
 Un líder en la rama base no tiene PR ni ticket propios, así que su XP viene de sus miembros
 ([`fleet-rewards.ts`](../../../resources/claude-plugins/orca-game/hooks/fleet-rewards.ts)). Cada
@@ -1758,6 +1776,7 @@ sola vez. Un host más antiguo no envía `merges`, y la primera lista que lee un
 merge registrado mientras no se podían leer los hechos de su revisión cuenta como no perfecto.
 
 ### La tabla de puntuación: `orchestratorGame.rewardWeights`
+<!-- sourceHash: 6fb204ccf109b86e -->
 
 Cada recompensa viene de un hecho que Orca observa en dos sondeos de `game state`, nunca de lo que
 reporta un agente (el cuerpo o el sobre de un `worker_done`, texto del chat), así que una afirmación
@@ -1789,6 +1808,7 @@ El registro también acepta filas que restan XP, para las señales de calidad qu
 puntuación muestran el signo menos (`-30 XP`, en rojo en la línea de puntuación plana).
 
 #### Un solo total del equipo (ORCA-1264)
+<!-- sourceHash: 1c1cda6a13558b2f -->
 
 El registro del mod vive en su propio store, pero cada recompensa que muestra en un toast también se
 reporta al host de Orca que corre el líder con `orca game xp --rewards <json>` (RPC `game.xp`). El
@@ -1811,6 +1831,7 @@ sobrante del total
 Con movimiento reducido la fila cambia de una vez y la razón queda como una línea debajo durante 4 s.
 
 ### El merge perfecto
+<!-- sourceHash: 8ec913820acc294f -->
 
 `review.perfectMerge` es la compuerta de calidad del dueño (ORCA-686), y el arcade (ORCA-775) lo lee
 para desbloquear una partida ([`orchestrator-game-state.ts`](../../../src/shared/orchestrator-game-state.ts)).
@@ -1843,6 +1864,7 @@ panel Fleet hasta que su turno se completa o pasa diez minutos sin hacer ninguna
 El registro del líder es por sesión, los 50 más recientes ([`lead-started.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-started.ts)).
 
 ## El tablero compartido: eventos, STOP e inboxes
+<!-- sourceHash: e54a6354eae31e5d -->
 
 Lo que un miembro hizo o preguntó sobrevive a su pestaña y a su cuenta, así que el líder puede
 responder a partir de ello después de un reinicio. Todo esto vive en el host de Orca que ejecuta al
@@ -2075,6 +2097,7 @@ de `game.state`. Una CLI contra un host más antiguo pide actualizar Orca para `
 guardar uno.
 
 ## Escenas integradas
+<!-- sourceHash: 9866f9b158a98b2c -->
 
 El mod incluye cuatro conjuntos de arte ([`hooks/scenes/`](../../../resources/claude-plugins/orca-game/hooks/scenes)),
 listados para Settings en `ORCHESTRATOR_GAME_BUILT_IN_SCENES`
@@ -2104,6 +2127,7 @@ nombres; una prueba del mod fija que ambos sean iguales) y viste cada nombre des
 un [personaje](#personajes-un-look-por-nombre-del-roster) propio.
 
 ## Render: classic, hd o hd-compact
+<!-- sourceHash: b21b2a3398860e2b -->
 
 `render` elige cómo se dibuja la escena del spinner
 ([`orchestrator-game-render.ts`](../../../src/shared/orchestrator-game-render.ts) lo valida a él y a
@@ -2214,6 +2238,7 @@ el mod le pasa a su Raster en un navegador: no son capturas de pantalla de una t
 y la gamma de una terminal difieren.
 
 ## El archivo de escena propio de un proyecto
+<!-- sourceHash: aa9c573705aa0e4d -->
 
 Un proyecto puede dibujar su propia escena sin escribir un plugin: `orchestratorGame.sceneFile` es una
 ruta a un JSON de escena **relativa a la raíz del worktree**
@@ -2306,6 +2331,7 @@ vista previa dibuja Quest, como lo haría el pane. Un `sceneFile` heredado de `o
 motivo bajo la fila.
 
 ## El elenco: una mascota y el advisor de Jev
+<!-- sourceHash: 63aa963ec9182485 -->
 
 El `cast` opcional de una escena agrega dos personajes junto a su héroe
 ([`cast-shape.ts`](../../../resources/claude-plugins/orca-game/hooks/scenes/cast-shape.ts),
@@ -2462,6 +2488,7 @@ burbuja es solo el comando.
   casi blanco de un tema claro ocultaría.
 
 ## Personajes: un look por nombre del roster
+<!-- sourceHash: d65159153d4dbc8b -->
 
 Un miembro es una sola figura: el mismo sprite en la banda, en el Panel y en el final, en cada fase, así
 que la fase se ve por su etiqueta, su objeto y el fondo y no por un cambio de vestuario. Una entrada del
@@ -2509,6 +2536,7 @@ de ese nombre
   roster como su casilla del Panel (`sheet-roster-scene-file-<phase>.png`).
 
 ## Escenas de plugins
+<!-- sourceHash: 60d21d0fa9f1e6bd -->
 
 Un plugin de Orca puede agregar más escenas como JSON (`contributes.gameScenes`); `game.state`
 envía las válidas en un `extensions.scenes` opcional, cada una como `{ id, pluginId, definition }`
@@ -2520,6 +2548,7 @@ de las tarjetas y del narrador pueden ser por idioma (`{ "en": …, "es": … }`
 [Escenas del juego](./plugin-development.md#escenas-del-juego).
 
 ## Archivos de juegos del arcade
+<!-- sourceHash: fe1144d449f73443 -->
 
 Un juego que el arcade ofrece después de un merge perfecto son datos para uno de los motores integrados
 del juego, nunca código. Los motores son `runner` (una tecla para saltar), `snake` (girar para comer
@@ -2598,6 +2627,7 @@ Un bloque `portrait` opcional, `{ field }`, se juega en su lugar cuando la pesta
 ancha al empezar la partida, como en `bricks`.
 
 ### El runner
+<!-- sourceHash: bf6898c1773a5d38 -->
 
 El mod juega su propia copia del runner integrado
 ([`arcade-runner-data.ts`](../../../resources/claude-plugins/orca-game/hooks/arcade-runner-data.ts)); una
@@ -2673,6 +2703,7 @@ recarga, o uno que la antigua cuenta atrás ya ofreció, nunca se celebra dos ve
 `/orca-game:demo offer` (o `/quest demo offer`) reproduce la misma celebración y no guarda nada.
 
 ## Otros plugins en un pane del juego
+<!-- sourceHash: 69fb4044fb4ab966 -->
 
 Otros plugins de Claude Code siguen funcionando en un pane del equipo y dibujan sus propias líneas de
 estado y bandas; desde ORCA-1055 el juego ya no los guarda en una franja. Mientras el juego está activo,
@@ -2691,6 +2722,7 @@ el mod conserva una sola cosa sobre el prompt
   líneas del juego.
 
 ## Panes estrechos
+<!-- sourceHash: 47a79a6bfd916a32 -->
 
 La banda se distribuye según el ancho del pane
 ([`chip-rows.ts`](../../../resources/claude-plugins/orca-game/hooks/chip-rows.ts)): los chips de estado

@@ -1,7 +1,5 @@
----
-sourceHash: c0d9f9a6b24deffa
----
 # Servidor Linux sin interfaz gráfica
+<!-- sourceHash: 26124c7a6a6a514d -->
 
 Usa esta guía cuando quieras ejecutar `orca serve` en una máquina Linux sin
 sesión de escritorio, como un VPS con Ubuntu o una máquina remota de compilación.
@@ -19,6 +17,7 @@ estable actual de Debian: cualquier sistema con glibc 2.31 o posterior (consulta
 los paquetes pueden variar en otras distribuciones derivadas de Debian.
 
 ## Requisitos previos en Ubuntu y Debian
+<!-- sourceHash: c4a0c91a4826f36a -->
 
 Instala la dependencia de runtime del AppImage y Xvfb:
 
@@ -60,6 +59,7 @@ command -v Xvfb
 ```
 
 ## Ejecución en primer plano
+<!-- sourceHash: 41db71f667517b19 -->
 
 Empieza con una ejecución en primer plano antes de crear un servicio:
 
@@ -139,6 +139,7 @@ estables son `disabled_by_operator`, `websocket_unavailable`,
 `invalid_advertised_endpoint`.
 
 ## Servicio de systemd
+<!-- sourceHash: 2c1d72b8989e2ed4 -->
 
 Crea un usuario de servicio dedicado y un directorio de instalación. Ejecuta el
 servicio con ese usuario en lugar de root para que el AppImage pueda mantener
@@ -225,6 +226,7 @@ arranque; si no aparece, revisa los diagnósticos anteriores para encontrar el
 motivo exacto del emparejamiento, el error del listener o la biblioteca que falta.
 
 ## Servicio de Xvfb administrado
+<!-- sourceHash: be49062601f4d814 -->
 
 Si prefieres que systemd controle el ciclo de vida del display virtual, ejecuta
 Xvfb como un servicio aparte y define `DISPLAY=:99` para Orca.
@@ -282,6 +284,7 @@ sudo systemctl enable --now orca-xvfb.service orca-serve.service
 ```
 
 ## Nota sobre la instalación de la CLI
+<!-- sourceHash: 457729daabc38fe2 -->
 
 En un host sin interfaz gráfica no necesitas abrir la UI de escritorio solo para
 ejecutar el servidor. Invoca el AppImage directamente:
@@ -302,6 +305,7 @@ y sin privilegios, sobre todo cuando el listener es alcanzable más allá de
 localhost.
 
 ## Solución de problemas de emparejamiento
+<!-- sourceHash: 0defefda2b72e3ab -->
 
 - Una oferta de emparejamiento es una capability que contiene una credencial de
   dispositivo y material E2EE. Compártela solo con el cliente previsto y no la
@@ -331,6 +335,7 @@ systemd para que los reinicios del servicio no dependan de un perfil de shell
 interactivo.
 
 ## Actualización
+<!-- sourceHash: 4d292e425a68977d -->
 
 `orca serve` nunca se actualiza solo. En modo sin interfaz gráfica, Orca no conecta
 ningún actualizador automático: el actualizador integrado solo corre en la GUI de
@@ -355,6 +360,7 @@ Dos hechos hacen que esto sea seguro y predecible:
 El rollback es el caso que requiere cuidado; consulta [Rollback](#rollback).
 
 ### Registra la versión que despliegas
+<!-- sourceHash: 05fa125d77a63e6e -->
 
 Orca no tiene un comando de versión en modo sin interfaz gráfica: no hay flag
 `--version` ni subcomando `version`, y `orca serve` solo imprime su endpoint. Elige
@@ -363,6 +369,7 @@ regístralo junto al binario para que las actualizaciones se puedan auditar. Los
 pasos siguientes guardan ese registro en `/opt/orca/VERSION`.
 
 ### Pasos de actualización
+<!-- sourceHash: a916b98fe646453b -->
 
 Nunca descargues directamente sobre `/opt/orca/orca-linux.AppImage`. El AppImage
 está montado con FUSE, así que sobrescribirlo directamente mientras el servicio
@@ -537,6 +544,7 @@ completos. Si usas la unidad de Xvfb administrada, solo hay que reiniciar
 `orca-serve.service`; deja `orca-xvfb.service` en ejecución.
 
 ### Verificación
+<!-- sourceHash: 19b1d4260401ed72 -->
 
 ```bash
 sudo journalctl -u orca-serve.service -f
@@ -564,6 +572,7 @@ Cada directorio `.ready` es una generación de rollback autocontenida; nunca
 combines archivos de paquetes distintos.
 
 ### Rollback
+<!-- sourceHash: aac179e1fa4bc1d4 -->
 
 Un rollback **no** es seguro si solo cambias el binario. Una vez que un build más
 nuevo ha arrancado, puede reescribir `orca-data.json` en el esquema actual. Si
@@ -778,6 +787,7 @@ posteriores a la actualización se conservan en `/opt/orca` con el mismo sufijo
 política de retención una vez resuelto el rollback.
 
 ## Registrar cuentas de agentes sin escritorio
+<!-- sourceHash: 721026619ec45366 -->
 
 Un servidor sin cuenta administrada inicia los agentes con el login que tenga el
 propio `~/.claude` o `~/.codex` del usuario, que en un host recién instalado es
@@ -858,6 +868,7 @@ un minuto. Dos procesos `orca serve` que comparten un login de Claude se van a
 seguir cerrando la sesión el uno al otro.
 
 ## Instalar skills de agentes sin escritorio
+<!-- sourceHash: 2fe013d06f308129 -->
 
 Las skills de agentes de Orca (uso de la CLI, orquestación, computer use, etc.)
 normalmente se instalan desde Orca Settings, que deja precargado en una terminal un
@@ -936,6 +947,7 @@ se niegan a ejecutarse ahí e imprimen el comando que debes ejecutar en la máqu
 que quieras.
 
 ## Solución de problemas
+<!-- sourceHash: b7600275640ec1bc -->
 
 - `dlopen(): error loading libfuse.so.2`: instala `libfuse2`.
 - `Missing X server or $DISPLAY`: instala `xvfb`, o inicia el servicio de Xvfb

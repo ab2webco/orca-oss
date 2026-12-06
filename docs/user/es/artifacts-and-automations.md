@@ -1,13 +1,12 @@
----
-sourceHash: ab9570708d067aa4
----
 # Artefactos y automatizaciones
+<!-- sourceHash: 80b26e3368eafa05 -->
 
 Dos maneras de poner trabajo frente a otras personas, o en un horario: un **artefacto** comparte un
 archivo HTML o Markdown como un enlace público, y una **automatización** arranca un agente con un
 prompt en los momentos que elijas.
 
 ## Artefactos
+<!-- sourceHash: 68818981a962b4cc -->
 
 Un artefacto es un archivo HTML o Markdown local, de menos de 800 KB, subido a un enlace que
 cualquiera con la URL puede abrir. Compartir está desactivado hasta que lo actives.
@@ -27,6 +26,7 @@ cualquiera con la URL puede abrir. Compartir está desactivado hasta que lo acti
 `orca artifacts share|update|unshare|list|delete`.
 
 ## Automatizaciones
+<!-- sourceHash: 7629f7881fd9a8d6 -->
 
 Una automatización ejecuta un agente con un prompt, o un comando, según un horario.
 

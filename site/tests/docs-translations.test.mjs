@@ -15,7 +15,6 @@ import { BASE, REPO_URL } from '../site.config.mjs'
 import {
   headingSlugs,
   LOCALES,
-  sourceHash,
   stampTranslation,
   translationPath,
   translationStatus
@@ -103,26 +102,43 @@ describe('translationStatus', () => {
     stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir)
     assert.match(
       readFileSync(path.join(dir, 'docs/user/es/install.md'), 'utf8'),
-      /^---\nsourceHash: [0-9a-f]{16}\n---\n# Instalación/
+      /^# Instalación\n<!-- sourceHash: [0-9a-f]{16} -->\n\n## Primer arranque\n<!-- sourceHash: [0-9a-f]{16} -->\n/
     )
     assert.equal(translationStatus('docs/user/install.md', 'es', dir).state, 'current')
 
     write('docs/user/install.md', `${source}\nOne more line.\n`)
-    assert.equal(translationStatus('docs/user/install.md', 'es', dir).state, 'stale')
+    assert.deepEqual(translationStatus('docs/user/install.md', 'es', dir), {
+      repoPath: 'docs/user/install.md',
+      target: 'docs/user/es/install.md',
+      state: 'stale',
+      reason: 'section "First run" changed'
+    })
+  })
+
+  it('restamps only the section whose English changed', () => {
+    write('docs/user/install.md', source)
+    stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir)
+    const before = readFileSync(path.join(dir, 'docs/user/es/install.md'), 'utf8').split('\n')
+    write('docs/user/install.md', source.replace('# Install', '# Install Orca'))
+    const { changed } = stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir)
+    const after = readFileSync(path.join(dir, 'docs/user/es/install.md'), 'utf8').split('\n')
+    assert.equal(changed, 1)
+    assert.deepEqual(
+      after.flatMap((line, i) => (line === before[i] ? [] : [i])),
+      [1]
+    )
   })
 
   it('reports a translation that dropped a heading or changed a command as misshapen', () => {
     write('docs/user/install.md', source)
-    const hash = sourceHash(source)
-    write(
-      'docs/user/es/install.md',
-      `---\nsourceHash: ${hash}\n---\n# Instalación\n\n\`\`\`sh\norca open\n\`\`\`\n`
-    )
+    write('docs/user/es/install.md', '# Instalación\n\n```sh\norca open\n```\n')
     assert.equal(translationStatus('docs/user/install.md', 'es', dir).state, 'misshapen')
+    assert.throws(() => stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir))
     write(
       'docs/user/es/install.md',
-      `---\nsourceHash: ${hash}\n---\n# Instalación\n\n## Primer arranque\n\n\`\`\`sh\norca abrir\n\`\`\`\n`
+      '# Instalación\n\n## Primer arranque\n\n```sh\norca abrir\n```\n'
     )
+    stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir)
     assert.equal(translationStatus('docs/user/install.md', 'es', dir).state, 'misshapen')
   })
 

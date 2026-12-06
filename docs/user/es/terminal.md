@@ -1,12 +1,11 @@
----
-sourceHash: 2b5cf57193d559ed
----
 # Terminal
+<!-- sourceHash: 69a82be3f42c7526 -->
 
 Cada worktree tiene pestañas de terminal. Una pestaña se puede dividir en panes, y cada pane ejecuta su propio
 shell o agente.
 
 ## Pestañas y panes
+<!-- sourceHash: 9308e1c85ab409df -->
 
 - `Mod+T` abre una nueva pestaña de terminal.
 - `Mod+Alt+T` abre una nueva pestaña de agente con el agente predeterminado en macOS.
@@ -17,6 +16,7 @@ shell o agente.
 - `Mod+F` busca en el pane activo. `Mod+K` lo limpia.
 
 ## Pestañas en una ventana estrecha
+<!-- sourceHash: 9ff392c13343d1a1 -->
 
 Las pestañas se encogen a medida que la ventana se estrecha. Por debajo de unos 120 píxeles de barra
 de pestañas, como en un pane del ancho de un teléfono, cada pestaña muestra solo su icono, al pasar el
@@ -24,6 +24,7 @@ puntero sobre una pestaña el icono se cambia por su botón de cerrar, y un bot�
 pestañas. Haz clic en él para listarlas por nombre y elegir una.
 
 ## Windows y WSL
+<!-- sourceHash: 93f7ad087baf228f -->
 
 **Settings > Terminal > Windows Shell** define el **Default Shell** de los panes nuevos (PowerShell,
 Command Prompt, Git Bash cuando está instalado) y el **Default project runtime**: **Windows** o
@@ -36,6 +37,7 @@ Command Prompt, Git Bash cuando está instalado) y el **Default project runtime*
   Settings vuelve a comprobar cuando su lista tiene un minuto.
 
 ## Entre reinicios
+<!-- sourceHash: c89b4bb16219ba13 -->
 
 Las terminales se ejecutan en un proceso en segundo plano. Cuando vuelves a abrir Orca Lab, la app se reconecta a
 las terminales que siguen en ejecución y restaura su salida reciente.
