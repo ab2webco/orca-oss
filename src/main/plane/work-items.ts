@@ -18,12 +18,8 @@ import { getCachedViewer, getPlaneWorkspaceId, setCachedViewer } from './plane-w
 import { filterNeedsViewer, filterPlaneWorkItems } from './plane-work-item-filter'
 import { applyPlaneQuery, parsePlaneQuery, queryNeedsViewer } from './plane-pql-filter'
 import { runBoundedIntegrationFanout } from '../integration-fanout'
-import {
-  INTEGRATION_PAGINATION_MAX_ITEMS,
-  INTEGRATION_PAGINATION_MAX_PAGES,
-  IntegrationPaginationBudget
-} from '../integration-pagination-budget'
-import { fetchAllPlanePages, type PlanePage } from './plane-cursor-pagination'
+import { INTEGRATION_PAGINATION_MAX_ITEMS } from '../integration-pagination-budget'
+import { fetchProjectWorkItemRaws, workItemsBase } from './plane-work-item-list-pages'
 import { fetchAcrossClients } from './plane-work-item-fanout'
 import {
   resolveWorkItemReferences,
@@ -48,28 +44,9 @@ const IDENTIFIER_RE = /^[A-Z0-9]+-\d+$/
 
 type PlaneRecord = Record<string, unknown>
 
-// Exported: plane-work-item-writes.ts (Slice 5) reuses this path builder for
-// update/comment endpoints, all nested under the same project-scoped route.
-export function workItemsBase(
-  client: PlaneClientForWorkspace,
-  projectId: string | undefined
-): string {
-  const workspace = `/api/v1/workspaces/${encodeURIComponent(client.workspaceSlug)}`
-  return projectId
-    ? `${workspace}/projects/${encodeURIComponent(projectId)}/work-items/`
-    : `${workspace}/work-items/`
-}
-
-function listQuery(pql: string | undefined, cursor: string | undefined): string {
-  const params = new URLSearchParams({ per_page: '100' })
-  if (pql) {
-    params.set('pql', pql)
-  }
-  if (cursor) {
-    params.set('cursor', cursor)
-  }
-  return params.toString()
-}
+// Re-exported: the write, link, attachment and relation slices build their
+// routes from here.
+export { workItemsBase }
 
 async function buildProjectsById(
   client: PlaneClientForWorkspace
@@ -106,16 +83,7 @@ async function fetchProjectWorkItems(
   pql: string | undefined,
   projectsById: Map<string, PlaneProject>
 ): Promise<PlaneWorkItem[]> {
-  const budget = new IntegrationPaginationBudget()
-  const raws = await fetchAllPlanePages<PlaneRecord>(
-    (cursor) =>
-      planeRequest<PlanePage<PlaneRecord>>(
-        client,
-        `${workItemsBase(client, projectId)}?${listQuery(pql, cursor)}`
-      ),
-    budget,
-    INTEGRATION_PAGINATION_MAX_PAGES
-  )
+  const raws = await fetchProjectWorkItemRaws(client, projectId, pql)
   const references = await resolveWorkItemReferences(client, projectId, raws)
   return raws.map((raw) => toWorkItem(raw, client, projectsById, references))
 }
