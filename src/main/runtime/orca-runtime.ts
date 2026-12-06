@@ -109,6 +109,7 @@ import {
 } from '../../shared/agent-prompt-injection'
 import {
   awaitWindowsHostGitEnvironmentReady,
+  ghExecFileAsync,
   gitExecFileAsync,
   gitSpawnAfterWindowsEnvironmentReady,
   nonInteractiveGitEnv
@@ -859,6 +860,13 @@ import {
 import { GameDroppedAgentStore } from './orchestrator-game-dropped-agent-store'
 import { GameReviewRecords, withoutEndedReviewers } from './orchestrator-game-review-records'
 import { GameAutoReviewClaims } from './orchestrator-game-auto-review-claims'
+import { GameRedCheckRecords } from './orchestrator-game-red-check-records'
+import { fetchGameRedCheck, gameRedCheckPrOf } from './orchestrator-game-red-check-fetch'
+import {
+  gameRedCheckSummaryOf,
+  isRedOnBase,
+  withGameRedChecks
+} from '../../shared/orchestrator-game-red-check'
 import {
   GameLeadWatchCursors,
   type GameLeadWatchCursor
@@ -4080,6 +4088,9 @@ export class OrcaRuntimeService {
     join(app.getPath('userData'), 'orchestrator-game-reviews')
   )
   private readonly gameAutoReviewClaims = new GameAutoReviewClaims(() =>
+    join(app.getPath('userData'), 'orchestrator-game-reviews')
+  )
+  private readonly gameRedCheckRecords = new GameRedCheckRecords(() =>
     join(app.getPath('userData'), 'orchestrator-game-reviews')
   )
   private readonly gameLeadWatchCursors = new GameLeadWatchCursors(() =>
@@ -33713,9 +33724,26 @@ export class OrcaRuntimeService {
       await hostReadings,
       repos ? gameHostLaunchesOf(repos, visible.lead?.memberRepos) : null
     )
-    return placed.role === 'lead'
-      ? withGameReviewGates(placed, await this.readGameReviewRecords(args.paneKey))
-      : placed
+    if (placed.role !== 'lead') {
+      return placed
+    }
+    const gated = withGameReviewGates(placed, await this.readGameReviewRecords(args.paneKey))
+    // Why a failed read is no check: the state must still draw when the file is unreadable.
+    return withGameRedChecks(gated, await this.gameRedCheckRecords.read().catch(() => []))
+  }
+
+  /**
+   * `orca game red-check`: CI's per-test proof for the PR's current head, kept on this Orca so
+   * the PR's state shows it until its head moves (ORCA-1596). Sends back only the red tests.
+   */
+  async runGameRedCheck(url: string) {
+    const { host } = gameRedCheckPrOf(url)
+    const gh = async (args: string[]) => (await ghExecFileAsync(args, { host })).stdout
+    const { headSha, runId, runUrl, proof } = await fetchGameRedCheck(url, gh)
+    const summary = gameRedCheckSummaryOf(proof)
+    const checkedAt = new Date().toISOString()
+    await this.gameRedCheckRecords.save({ url, headSha, runId, checkedAt, summary })
+    return { url, runUrl, summary, proof: { ...proof, tests: proof.tests.filter(isRedOnBase) } }
   }
 
   /** A reviewer `orca game review` started on a PR head; its gate reads running until the verdict (ORCA-1516). */

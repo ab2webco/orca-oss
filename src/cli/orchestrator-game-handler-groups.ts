@@ -21,6 +21,13 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
         .ORCHESTRATOR_GAME_REVIEW_WITH_CODEX_HANDLERS
   },
   {
+    name: 'orchestrator-game-red-check',
+    keys: ['game red-check'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-red-check.js'))
+        .ORCHESTRATOR_GAME_RED_CHECK_HANDLERS
+  },
+  {
     name: 'orchestrator-game-fleet',
     keys: ['game fleet', 'game wave', 'game sweep', 'game push', 'game stop'],
     load: async () =>
