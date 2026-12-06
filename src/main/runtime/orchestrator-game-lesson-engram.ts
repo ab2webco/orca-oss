@@ -14,6 +14,13 @@ const SEARCH_LIMIT = 100
 const RETRY_AFTER_MS = 5 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 1500
 
+/** Engram answered with a non-OK status, as opposed to not answering at all. */
+export class EngramHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Engram answered ${status}`)
+  }
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -32,7 +39,7 @@ export function engramRequestOf(
     })
     if (!response.ok) {
       await cancelUnreadResponseBody(response)
-      throw new Error(`Engram answered ${response.status}`)
+      throw new EngramHttpError(response.status)
     }
     return response.json()
   }
@@ -77,7 +84,13 @@ export class EngramLessonMirror implements GameLessonMirror {
       project: project.name,
       limit: String(SEARCH_LIMIT)
     })
-    const rows = await this.call(`/search?${query.toString()}`)
+    const rows = await this.call(`/search?${query.toString()}`).catch((error: unknown) => {
+      // Why: Engram 3.6 answers 404, not [], for a project it holds no session for yet.
+      if (error instanceof EngramHttpError && error.status === 404) {
+        return []
+      }
+      throw error
+    })
     return (Array.isArray(rows) ? rows : []).flatMap((row) => {
       if (
         !isRecord(row) ||
@@ -104,7 +117,10 @@ export class EngramLessonMirror implements GameLessonMirror {
     try {
       return await this.request(path, body)
     } catch (error) {
-      this.unavailableUntil = this.now() + RETRY_AFTER_MS
+      // Why: a 4xx is Engram answering; only no answer or a 5xx means it is down.
+      if (!(error instanceof EngramHttpError && error.status < 500)) {
+        this.unavailableUntil = this.now() + RETRY_AFTER_MS
+      }
       throw error
     }
   }
