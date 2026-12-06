@@ -816,7 +816,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: a357f9a2c551f1f8 -->
+<!-- sourceHash: 51561a7105e82f6e -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
