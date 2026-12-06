@@ -215,6 +215,13 @@ jobs:
             (
               image="${spec%%|*}"
               version="${spec#*|}"
+              # Why pull first: the suite's 10 s per-command deadline must time the run, not a
+              # Docker Hub pull (ORCA-1589).
+              for attempt in 1 2; do
+                docker pull --quiet "$image" && break
+                [ "$attempt" = 2 ] && exit 1
+                sleep 5
+              done
               ORCA_GIT_COMPAT_IMAGE="$image" ORCA_GIT_COMPAT_VERSION="$version" \
                 pnpm exec vitest run --config config/vitest.config.ts \
                 src/shared/git-binary-compatibility.test.ts
