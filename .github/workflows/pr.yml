@@ -760,6 +760,15 @@ jobs:
           src/main/runtime/worktree-scan-admin-fingerprint-gate.test.ts
           src/shared/secure-file-fsync-flags.test.ts
 
+      # Why here and not in the unit shards: the 7za toolset the signing gates use
+      # downloads from GitHub releases, which this job already depends on (ORCA-1144).
+      - name: Test the 7za toolset download the signing gates use
+        env:
+          ORCA_7ZA_LIVE_DOWNLOAD: '1'
+        run: >-
+          pnpm exec vitest run --config config/vitest.config.ts
+          config/scripts/resolve-7za-path.live.test.mjs
+
       - name: Build package inputs
         run: pnpm run build:release
 

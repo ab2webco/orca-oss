@@ -59,7 +59,20 @@ async function withStdoutDivertedToStderr(run) {
   }
 }
 
-export async function resolve7zaPath(projectDir = process.cwd()) {
+// The toolset is cached after the first download, so a release build has
+// already paid this cost by the time the signing gate runs.
+function downloadToolset7za() {
+  const { getPath7za } = require('app-builder-lib/out/toolsets/7zip.js')
+  return getPath7za()
+}
+
+// Why injectable: the default reaches GitHub releases on a cold cache, so the unit
+// run passes a fixture and the real download is checked where packaging already
+// depends on it (ORCA-1144).
+export async function resolve7zaPath(
+  projectDir = process.cwd(),
+  { resolveToolset7za = downloadToolset7za } = {}
+) {
   const override = process.env.ELECTRON_BUILDER_7ZIP_PATH
   if (override && isFile(override)) {
     return override
@@ -77,10 +90,7 @@ export async function resolve7zaPath(projectDir = process.cwd()) {
     delete process.env.ELECTRON_BUILDER_7ZIP_PATH
   }
   try {
-    // The toolset is cached after the first download, so a release build has
-    // already paid this cost by the time the signing gate runs.
-    const { getPath7za } = require('app-builder-lib/out/toolsets/7zip.js')
-    const toolsetPath = await withStdoutDivertedToStderr(() => getPath7za())
+    const toolsetPath = await withStdoutDivertedToStderr(() => resolveToolset7za())
     if (!existsSync(toolsetPath)) {
       throw new Error(`app-builder-lib returned a 7za path that does not exist: ${toolsetPath}`)
     }
