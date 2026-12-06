@@ -2,7 +2,6 @@ import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
-import { waitForRuntimeWorktree } from './helpers/game-cycle-contract'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
@@ -85,8 +84,6 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
       run: run.result.run.id,
       callerTerminalHandle: lead
     })
-    // Why: right after launch the runtime's worktree scan may not list the lead's worktree yet (ORCA-1145).
-    await waitForRuntimeWorktree(client, worktreeId)
     await client.call('orchestration.workerStart', {
       task: task.result.task.id,
       from: lead,

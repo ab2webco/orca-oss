@@ -6,7 +6,6 @@ import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endp
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
-import { waitForRuntimeWorktree } from './helpers/game-cycle-contract'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { OrchestratorGameState } from '../../src/shared/orchestrator-game-state'
@@ -320,7 +319,6 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
       prompt: 'Lead'
     })
 
-    await waitForRuntimeWorktree(client, worktreeId)
     const run = await client.call<{ run: { id: string } }>('orchestration.runCreate', {
       objective: 'Action dock',
       from: lead
