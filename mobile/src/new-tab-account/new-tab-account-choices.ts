@@ -4,9 +4,14 @@ import { claudeTokenVerified } from '../accounts/claude-token-account'
 import type { AccountsSnapshot } from '../components/accounts-snapshot'
 import { addMemberAccountsOf, type AddMemberAccount } from '../new-tab-team/add-member-options'
 
+export type NewTabAccountChoice = AddMemberAccount & {
+  /** The email, plus the workspace or organization when another choice shares the email. */
+  label: string
+}
+
 export type NewTabAccountChoices = {
   provider: GameAccountProvider
-  accounts: AddMemberAccount[]
+  accounts: NewTabAccountChoice[]
   /** The account the host launches on when the phone sends none (pin, then global, then pick); a best guess, since the phone cannot see the worktree pin. */
   defaultId: string | null
 }
@@ -48,9 +53,21 @@ export function newTabAccountChoicesOf(
   const picked = addMemberAccountsOf(scoped, provider, now)
   const selection =
     snapshot[provider].activeAccountIdsByRuntime?.host ?? snapshot[provider].activeAccountId
+  // Why: one login under two workspaces gives both accounts the same email, as on desktop's restart prompt.
+  const workspaceById = new Map<string, string | null | undefined>(
+    provider === 'claude'
+      ? snapshot.claude.accounts.map((account) => [account.id, account.organizationName])
+      : snapshot.codex.accounts.map((account) => [account.id, account.workspaceLabel])
+  )
   return {
     provider,
-    accounts: picked.accounts,
+    accounts: picked.accounts.map((account) => {
+      const sharesEmail = picked.accounts.some(
+        (other) => other.id !== account.id && other.email === account.email
+      )
+      const workspace = sharesEmail ? workspaceById.get(account.id) : null
+      return { ...account, label: workspace ? `${account.email} (${workspace})` : account.email }
+    }),
     defaultId: selection && ids.has(selection) ? selection : picked.defaultId
   }
 }

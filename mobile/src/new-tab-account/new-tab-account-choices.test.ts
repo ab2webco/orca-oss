@@ -64,6 +64,44 @@ describe('newTabAccountChoicesOf', () => {
   })
 })
 
+describe('newTabAccountChoicesOf labels', () => {
+  it('names the workspace only when two choices share an email, so the rows can be told apart', () => {
+    const snapshot = decodeAccountsSnapshot({
+      claude: {
+        accounts: [
+          { id: 'c-1', email: 'me@acme.dev', organizationName: 'Acme', longLivedTokenSetAt: T },
+          { id: 'c-2', email: 'me@acme.dev', organizationName: null, longLivedTokenSetAt: T },
+          { id: 'c-3', email: 'solo@acme.dev', organizationName: 'Acme', longLivedTokenSetAt: T }
+        ],
+        activeAccountId: null
+      },
+      codex: {
+        accounts: [
+          { id: 'x-1', email: 'me@acme.dev', workspaceLabel: 'Personal', updatedAt: T },
+          { id: 'x-2', email: 'me@acme.dev', workspaceLabel: 'Acme Team', updatedAt: T }
+        ],
+        activeAccountId: null
+      },
+      rateLimits: {
+        claude: null,
+        codex: null,
+        inactiveClaudeAccounts: [],
+        inactiveCodexAccounts: [],
+        claudeAccountAuth: ['c-1', 'c-2', 'c-3'].map((id) => tokenVerdict(id, 'verified'))
+      }
+    })
+    expect(newTabAccountChoicesOf(snapshot, 'codex', T).accounts.map((one) => one.label)).toEqual([
+      'me@acme.dev (Personal)',
+      'me@acme.dev (Acme Team)'
+    ])
+    expect(newTabAccountChoicesOf(snapshot, 'claude', T).accounts.map((one) => one.label)).toEqual([
+      'me@acme.dev (Acme)',
+      'me@acme.dev',
+      'solo@acme.dev'
+    ])
+  })
+})
+
 describe('newTabAccountParamsOf', () => {
   it('sends no id for the default, so the worktree pin still wins on the host', () => {
     expect(newTabAccountParamsOf('claude', null)).toEqual({})

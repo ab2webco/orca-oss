@@ -69,7 +69,7 @@ export function useNewTabAccount(args: {
         title: PROVIDER_TITLE[provider],
         actions: choices.accounts.map(
           (account): ActionSheetAction => ({
-            label: account.id === choices.defaultId ? `${account.email} (default)` : account.email,
+            label: account.id === choices.defaultId ? `${account.label} (default)` : account.label,
             hint: usageHintOf(account.usedPercent),
             icon: account.id === selected ? Check : UserRound,
             skipAutoClose: true,

@@ -100,13 +100,21 @@ describe('restart on account', () => {
     const rows = relaunchAccountRowsOf(
       {
         provider: 'claude',
-        accounts: [{ id: 'tok-2', email: 'two@acme.dev', usedPercent: 40, weeklyPercent: null }],
+        accounts: [
+          {
+            id: 'tok-2',
+            email: 'two@acme.dev',
+            label: 'two@acme.dev (Acme)',
+            usedPercent: 40,
+            weeklyPercent: null
+          }
+        ],
         defaultId: null
       },
       onPick
     )
     rows[0].onPress()
-    expect(rows[0]).toMatchObject({ label: 'two@acme.dev', hint: '40% of session used' })
+    expect(rows[0]).toMatchObject({ label: 'two@acme.dev (Acme)', hint: '40% of session used' })
     expect(onPick).toHaveBeenCalledWith('tok-2')
     expect(relaunchAccountRowsOf(null, onPick)[0].loading).toBe(true)
   })

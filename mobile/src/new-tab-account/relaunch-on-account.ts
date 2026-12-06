@@ -43,7 +43,7 @@ export function relaunchAccountRowsOf(
     return [{ label: 'No Account With a Token', disabled: true, onPress: () => {} }]
   }
   return choices.accounts.map((account) => ({
-    label: account.id === choices.defaultId ? `${account.email} (default)` : account.email,
+    label: account.id === choices.defaultId ? `${account.label} (default)` : account.label,
     hint: account.usedPercent === null ? undefined : `${account.usedPercent}% of session used`,
     icon: UserRound,
     onPress: () => onPick(account.id)
