@@ -57,7 +57,8 @@ import type {
   SshTargetAddResult,
   SshTarget,
   PortForwardEntry,
-  EnrichedDetectedPort
+  EnrichedDetectedPort,
+  SshCredentialRequest
 } from '../shared/ssh-types'
 import {
   admitSshConnectionStateForAuthorityReconciliation,
@@ -5061,23 +5062,9 @@ const api = {
       pathFlavor: FilesystemPathFlavor
     }> => ipcRenderer.invoke('ssh:browseDir', args),
 
-    onCredentialRequest: (
-      callback: (data: {
-        requestId: string
-        targetId: string
-        kind: 'passphrase' | 'password'
-        detail: string
-      }) => void
-    ): (() => void) => {
-      const listener = (
-        _event: Electron.IpcRendererEvent,
-        data: {
-          requestId: string
-          targetId: string
-          kind: 'passphrase' | 'password'
-          detail: string
-        }
-      ) => callback(data)
+    onCredentialRequest: (callback: (data: SshCredentialRequest) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, data: SshCredentialRequest) =>
+        callback(data)
       ipcRenderer.on('ssh:credential-request', listener)
       return () => ipcRenderer.removeListener('ssh:credential-request', listener)
     },

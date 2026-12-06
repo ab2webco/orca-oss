@@ -1,5 +1,10 @@
 import type { ConnectConfig } from 'ssh2'
-import type { SshTarget, SshConnectionState } from '../../shared/ssh-types'
+import type {
+  SshTarget,
+  SshConnectionState,
+  SshCredentialKind as SharedSshCredentialKind,
+  SshHostKeyPrompt
+} from '../../shared/ssh-types'
 import type { SshResolvedConfig } from './ssh-config-parser'
 import {
   findEncryptedPrivateKeyPath,
@@ -18,7 +23,7 @@ export {
   wrapRemoteCommandForPosixShell
 } from './ssh-remote-command-encoding'
 
-export type SshCredentialKind = 'passphrase' | 'password'
+export type SshCredentialKind = Exclude<SharedSshCredentialKind, 'host-key'>
 
 export type SshConnectionCallbacks = {
   onStateChange: (targetId: string, state: SshConnectionState) => void
@@ -27,6 +32,8 @@ export type SshConnectionCallbacks = {
     kind: SshCredentialKind,
     detail: string
   ) => Promise<string | null>
+  /** Resolves true only when the person trusts the key; absent where no window can ask. */
+  onHostKeyConsent?: (targetId: string, prompt: SshHostKeyPrompt) => Promise<boolean>
 }
 
 export function isPassphraseError(err: Error): boolean {

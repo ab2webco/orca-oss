@@ -1,11 +1,14 @@
 import { vi } from 'vitest'
 import type * as trustSources from './ssh-host-key-trust-sources'
 import type { HostKeyTrustSources } from './ssh-host-key-trust-sources'
+import { parseKnownHosts } from './ssh-known-hosts'
+import { knownHostsLine } from './ssh-host-key-test-keys'
 
 type TrustSourcesModule = typeof trustSources
 
-const emptyTrustSources = (): HostKeyTrustSources => ({
-  knownHosts: [],
+// Why: the harness's default server key is known for every host, so only host key tests meet first contact.
+const defaultTrustSources = (): HostKeyTrustSources => ({
+  knownHosts: parseKnownHosts(knownHostsLine('*', 'ssh-ed25519', 1)),
   trustSourceUnreadable: false,
   orcaStore: []
 })
@@ -16,7 +19,7 @@ export const rememberHostKeyMock = vi.fn<TrustSourcesModule['rememberHostKey']>(
 
 export function resetHostKeyTrustSourcesMocks(): void {
   loadHostKeyTrustSourcesMock.mockReset()
-  loadHostKeyTrustSourcesMock.mockImplementation(async () => emptyTrustSources())
+  loadHostKeyTrustSourcesMock.mockImplementation(async () => defaultTrustSources())
   rememberHostKeyMock.mockReset()
   rememberHostKeyMock.mockResolvedValue(undefined)
 }

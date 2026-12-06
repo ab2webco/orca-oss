@@ -1,6 +1,6 @@
 import { ipcMain, type BrowserWindow } from 'electron'
 import { randomUUID } from 'node:crypto'
-import type { SshCredentialKind } from '../ssh/ssh-connection-utils'
+import type { SshCredentialKind, SshHostKeyPrompt } from '../../shared/ssh-types'
 
 const CREDENTIAL_TIMEOUT_MS = 120_000
 const pendingRequests = new Map<string, { resolve: (value: string | null) => void }>()
@@ -19,7 +19,8 @@ export function requestCredential(
   getMainWindow: () => BrowserWindow | null,
   targetId: string,
   kind: SshCredentialKind,
-  detail: string
+  detail: string,
+  hostKey?: SshHostKeyPrompt
 ): Promise<string | null> {
   const requestId = randomUUID()
   return new Promise((resolve) => {
@@ -39,7 +40,7 @@ export function requestCredential(
 
     const win = getMainWindow()
     if (win && !win.isDestroyed()) {
-      win.webContents.send('ssh:credential-request', { requestId, targetId, kind, detail })
+      win.webContents.send('ssh:credential-request', { requestId, targetId, kind, detail, hostKey })
     } else {
       pendingRequests.delete(requestId)
       clearTimeout(timer)
