@@ -68,7 +68,9 @@ describe('7za path resolution for the Windows signing gates (#6487)', () => {
   it('prefers a real legacy binary over the downloaded toolset', async () => {
     const legacy = fixtureFile('project', ...legacy7zaRelativePath())
     await expect(
-      resolve7zaPath(join(scratch, 'project'), { resolveToolset7za: toolsetMustNotRun })
+      resolve7zaPath(join(scratch, 'project'), {
+        resolveToolset7za: toolsetMustNotRun
+      })
     ).resolves.toBe(legacy)
   })
 
@@ -77,14 +79,18 @@ describe('7za path resolution for the Windows signing gates (#6487)', () => {
     fixtureFile('project', ...legacy7zaRelativePath())
     process.env.ELECTRON_BUILDER_7ZIP_PATH = override
     await expect(
-      resolve7zaPath(join(scratch, 'project'), { resolveToolset7za: toolsetMustNotRun })
+      resolve7zaPath(join(scratch, 'project'), {
+        resolveToolset7za: toolsetMustNotRun
+      })
     ).resolves.toBe(override)
   })
 
   it('falls back to the toolset when neither an override nor the legacy binary exists', async () => {
     const toolset = fixtureFile('toolset', 'bin', '7za')
     await expect(
-      resolve7zaPath(emptyProjectDir(), { resolveToolset7za: async () => toolset })
+      resolve7zaPath(emptyProjectDir(), {
+        resolveToolset7za: async () => toolset
+      })
     ).resolves.toBe(toolset)
   })
 
@@ -95,7 +101,9 @@ describe('7za path resolution for the Windows signing gates (#6487)', () => {
     const toolset = fixtureFile('toolset', 'bin', '7za')
     process.env.ELECTRON_BUILDER_7ZIP_PATH = scratch
     await expect(
-      resolve7zaPath(emptyProjectDir(), { resolveToolset7za: async () => toolset })
+      resolve7zaPath(emptyProjectDir(), {
+        resolveToolset7za: async () => toolset
+      })
     ).resolves.toBe(toolset)
   })
 
@@ -133,7 +141,9 @@ describe('7za path resolution for the Windows signing gates (#6487)', () => {
   it('rejects a toolset path that does not exist', async () => {
     const missing = join(scratch, 'toolset', 'bin', '7za')
     await expect(
-      resolve7zaPath(emptyProjectDir(), { resolveToolset7za: async () => missing })
+      resolve7zaPath(emptyProjectDir(), {
+        resolveToolset7za: async () => missing
+      })
     ).rejects.toThrow(`app-builder-lib returned a 7za path that does not exist: ${missing}`)
   })
 
@@ -201,5 +211,21 @@ describe('7za path resolution for the Windows signing gates (#6487)', () => {
     const job = workflow.slice(start, nextJob === -1 ? undefined : start + 1 + nextJob)
     expect(job).toContain("ORCA_7ZA_LIVE_DOWNLOAD: '1'")
     expect(job).toContain('config/scripts/resolve-7za-path.live.test.mjs')
+  })
+
+  // Why: Windows runners check out with autocrlf, and Vitest cannot import a module
+  // whose shebang ends in CRLF, so the live check failed to parse there (ORCA-1144).
+  it('keeps the resolver checked out with LF endings on every platform', () => {
+    const result = spawnSync(
+      'git',
+      ['check-attr', 'eol', '--', 'config/scripts/resolve-7za-path.mjs'],
+      {
+        cwd: projectRoot,
+        encoding: 'utf8'
+      }
+    )
+
+    expect(result.status).toBe(0)
+    expect(result.stdout.trim()).toBe('config/scripts/resolve-7za-path.mjs: eol: lf')
   })
 })
