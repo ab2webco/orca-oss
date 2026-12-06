@@ -2,7 +2,9 @@ import { writeFile } from 'node:fs/promises'
 import { test, expect } from './helpers/orca-app'
 import { setTheme, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
-import { waitForSessionReady } from './helpers/store'
+import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
+import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { openOfficeTeam, readSceneNumber, seedOfficeTeam } from './helpers/team-office-seed'
 
 // A shorter stretch of Jev's bubble between two drops is a flash, not a line anyone can read.
@@ -24,9 +26,21 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
   await waitForSessionReady(orcaPage)
   // Why first: the team setup sets its own width, and the default is one of the three read.
   const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
-  const team = { members: asking('working'), jev: 'Watching the team' }
+  const worktreeId = await waitForActiveWorktree(orcaPage)
+  await ensureTerminalVisible(orcaPage)
+  await waitForActivePanePtyId(orcaPage)
+  const leadPane = await waitForActivePaneHookDescriptor(orcaPage)
+  // Why short: the flash was measured for bubbles 66 to 80 px wide; one digit keeps each round's width.
+  const team = { members: asking('working'), jev: 'Watch' }
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, team)
   try {
+    // Why a tool step: with none the lead has no bubble, and Jev's never yields to it.
+    await emitCodexHookStatus(await readHookEndpoint(electronApp), {
+      paneKey: leadPane.paneKey,
+      worktreeId,
+      state: 'working',
+      tool: 'exec_command'
+    })
     // Why low: the 2D Figures stage, the one whose bubbles flashed; Illustrated draws it in 3D.
     await writeSettings(orcaPage, {
       pluginSystemEnabled: true,
@@ -35,10 +49,15 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
     const scene = orcaPage.getByTestId('team-panel').locator('[data-team-scene="figures"]')
     const stage = scene.getByRole('img', { name: 'Live team scene' }).first()
     await expect(stage).toBeVisible({ timeout: 30_000 })
+    await expect(scene.locator('[data-scene-bubble="lead"]')).toHaveText('Exec command', {
+      timeout: 30_000
+    })
     const jevX = () => readSceneNumber(scene, 'data-scene-advisor-x')
     await expect.poll(jevX, { timeout: 30_000, message: 'no Jev on the stage' }).not.toBeNaN()
     const track: Record<string, unknown> = {}
     let said = 0
+    // Each a new line, so Jev says it; one digit, so each is as wide as the one measured before it.
+    const nextLine = (): string => `${team.jev} · ${(++said % 9) + 1}`
     const setPanel = async (width: number): Promise<number> => {
       await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
       await orcaPage.waitForTimeout(800)
@@ -76,10 +95,9 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
         observer.observe(root, { attributes: true, childList: true, subtree: true })
         Object.assign(window, { __jevBubble: { log, observer } })
       })
-      said += 1
       await seedOfficeTeam(electronApp, {
         members: asking('working'),
-        jev: `${team.jev}, round ${said}`
+        jev: nextLine()
       })
       await orcaPage.waitForTimeout(WALK_MS)
       const log = await orcaPage.evaluate(() => {
@@ -114,23 +132,32 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
       ['default', defaultWidth],
       ['max', 4000]
     ] as const) {
-      await walkHome(label, await setPanel(width))
+      const stageWidth = await setPanel(width)
+      // Captured while Jev's new line is up: its bubble fades 6 s after it.
+      await seedOfficeTeam(electronApp, {
+        members: asking('working'),
+        jev: nextLine()
+      })
+      await expect
+        .poll(jevBubbleWidth, { timeout: 5000, message: `Jev's bubble never showed at ${label}` })
+        .not.toBeNaN()
       for (const theme of THEMES) {
         await setTheme(orcaPage, theme)
-        await orcaPage.waitForTimeout(600)
-        await scene.screenshot({
-          path: testInfo.outputPath(`team-scene-advisor-hold-${label}-${theme}.png`)
+        await orcaPage.waitForTimeout(400)
+        await orcaPage.getByTestId('team-panel').screenshot({
+          path: testInfo.outputPath(`team-panel-advisor-hold-${label}-${theme}.png`)
         })
       }
+      await walkHome(label, stageWidth)
     }
 
-    // Where it flashed: with one member, a stage 254 to 264 px wider than Jev's bubble (director
-    // probe, ORCA-1173), so each walk sets the stage from the bubble as this host measures it.
-    for (const extra of [256, 259, 262]) {
+    // Where it flashed: with one member, a stage 259 to 264 px wider than Jev's bubble (director
+    // probe, bubbles 66 to 80 px wide, ORCA-1173), so each walk sets the stage from the bubble as this host measures it.
+    for (const extra of [259, 261, 263]) {
       let stageWidth = await setPanel(defaultWidth)
       await seedOfficeTeam(electronApp, {
         members: asking('working'),
-        jev: `${team.jev}, round ${++said}`
+        jev: nextLine()
       })
       await expect
         .poll(jevBubbleWidth, { timeout: 10_000, message: "Jev's bubble never showed" })
