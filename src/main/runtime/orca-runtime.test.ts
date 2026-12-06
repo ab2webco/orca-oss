@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: runtime behavior is stateful and cross-cutting, so these tests stay in one file to preserve the end-to-end invariants around handles, waits, and graph sync. */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type * as GitUsernameModule from '../git/git-username'
 import { performance } from 'node:perf_hooks'
 import { EventEmitter } from 'node:events'
@@ -928,6 +928,46 @@ function resetRuntimeTestMocks(): void {
 
 beforeEach(resetRuntimeTestMocks)
 afterEach(resetRuntimeTestMocks)
+
+type LegacyRecoveryRetry = { timer: ReturnType<typeof setTimeout> | null }
+type LegacyRecoveryRetryOwner = {
+  legacyWorkerTerminalRecoveryRetries: Map<string, LegacyRecoveryRetry>
+}
+const legacyRecoveryRetryInternals = OrcaRuntimeService.prototype as unknown as {
+  armLegacyWorkerTerminalRecoveryRetry(
+    this: LegacyRecoveryRetryOwner,
+    scopeKey: string,
+    retry: LegacyRecoveryRetry
+  ): void
+}
+const armLegacyRecoveryRetry = legacyRecoveryRetryInternals.armLegacyWorkerTerminalRecoveryRetry
+const realClockLegacyRecoveryRetries = new Map<
+  LegacyRecoveryRetry,
+  { runtime: LegacyRecoveryRetryOwner; scopeKey: string }
+>()
+legacyRecoveryRetryInternals.armLegacyWorkerTerminalRecoveryRetry = function (scopeKey, retry) {
+  armLegacyRecoveryRetry.call(this, scopeKey, retry)
+  if (!vi.isFakeTimers()) {
+    realClockLegacyRecoveryRetries.set(retry, { runtime: this, scopeKey })
+  }
+}
+// Why (ORCA-1590): a deferred legacy worker re-arms its retry for as long as its runtime lives, so one left on the
+// real clock fires inside a later test's fake-timer window and leaves that test's fake clock with timers it never made.
+afterEach(() => {
+  const leakedScopes: string[] = []
+  for (const [retry, { runtime, scopeKey }] of realClockLegacyRecoveryRetries) {
+    if (
+      retry.timer !== null &&
+      runtime.legacyWorkerTerminalRecoveryRetries.get(scopeKey) === retry
+    ) {
+      clearTimeout(retry.timer)
+      runtime.legacyWorkerTerminalRecoveryRetries.delete(scopeKey)
+      leakedScopes.push(scopeKey)
+    }
+  }
+  realClockLegacyRecoveryRetries.clear()
+  expect(leakedScopes, 'legacy worker recovery retry left armed on the real clock').toEqual([])
+})
 
 function syncSinglePty(
   runtime: OrcaRuntimeService,
@@ -22758,12 +22798,18 @@ describe('OrcaRuntimeService', () => {
   })
 
   it('keeps recovery fenced when the renderer omits the exact reveal identity', async () => {
+    // Why: the worker stays deferred, so its recovery retry must die with this test's clock.
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const harness = makePostRevealWorkerRecoveryHarness(() => false)
     harness.revealTerminalSession.mockResolvedValue({ tabId: 'legacy-post-reveal' })
 
-    await expect(
-      harness.runtime.reconcileLegacyWorkerTerminals({ materializeRenderer: true })
-    ).resolves.toMatchObject({
+    const reconcile = harness.runtime.reconcileLegacyWorkerTerminals({ materializeRenderer: true })
+    // The pause between the two reveal attempts.
+    await vi.advanceTimersByTimeAsync(100)
+    await expect(reconcile).resolves.toMatchObject({
       adoptedDispatchIds: [],
       exitedDispatchIds: [],
       deferredDispatchIds: ['dispatch-post-reveal']
@@ -22887,6 +22933,11 @@ describe('OrcaRuntimeService', () => {
   })
 
   it('keeps the legacy worker resume fence in memory when persistence fails', async () => {
+    // Why: the worker stays deferred, so its recovery retry must die with this test's clock.
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const workerPaneKey = `legacy-worker:${HEADLESS_LEAF_ID}`
     const incarnationId = '99999999-9999-4999-8999-999999999999'
     const session: WorkspaceSessionState = {
@@ -23618,6 +23669,11 @@ describe('OrcaRuntimeService', () => {
   })
 
   it('keeps live workers fenced without exact controller identity evidence', async () => {
+    // Why: the worker stays deferred, so its recovery retry must die with this test's clock.
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const incarnationId = '56565656-5656-4656-8656-565656565656'
     const cases = [
       {
