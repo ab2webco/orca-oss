@@ -5,7 +5,7 @@ import {
   type AgentProviderSessionMetadata
 } from '../../shared/agent-session-resume'
 import { SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV } from '../../shared/setup-agent-sequencing'
-import { leadPaneStateOf } from '../runtime/orchestrator-game-lead-sessions'
+import { resumedPaneStateOf } from '../runtime/orchestrator-game-lead-sessions'
 
 export type ConversationHolderDeps = {
   statuses: () => readonly AgentStatusIpcPayload[]
@@ -15,6 +15,8 @@ export type ConversationHolderDeps = {
   persistedPtyIdOf: (paneKey: string) => string | undefined
   /** The PTY's foreground process name; null when it is gone or unreadable. */
   foregroundOf: (ptyId: string) => Promise<string | null>
+  /** A fresh process scan of the PTY; null when the provider has none or cannot tell. */
+  confirmForegroundOf?: (ptyId: string) => Promise<string | null>
   now?: () => number
 }
 
@@ -24,6 +26,8 @@ export type ConversationResume = {
   connectionId: string | null
   paneKey: string | null
   ptyId?: string
+  /** An ensureAgentSession request, which owner routing already sends to the pane it opened. */
+  viaEnsure?: boolean
 }
 
 /** Settle with the spawned PTY, or null when the spawn failed. */
@@ -40,8 +44,25 @@ export function foregroundRunsAgent(agent: string, foreground: string | null): b
     return false
   }
   return agent === 'claude'
-    ? leadPaneStateOf(foreground) === 'running'
+    ? resumedPaneStateOf(foreground) === 'running'
     : recognizeAgentProcess(foreground)?.agent === agent
+}
+
+/**
+ * Whether a PTY runs this agent in front now. Why the scan (ORCA-1292): every `orca` command reads
+ * as the Agent Teams wrapper, so `orca … --wait` after Claude exited looked like Claude.
+ */
+async function ptyRunsAgent(
+  deps: ConversationHolderDeps,
+  agent: string,
+  ptyId: string
+): Promise<{ runs: boolean; foreground: string | null }> {
+  const foreground = await deps.foregroundOf(ptyId).catch(() => null)
+  if (agent !== 'claude' || recognizeAgentProcess(foreground)?.agent !== 'claude-agent-teams') {
+    return { runs: foregroundRunsAgent(agent, foreground), foreground }
+  }
+  const confirmed = (await deps.confirmForegroundOf?.(ptyId).catch(() => null)) ?? null
+  return { runs: foregroundRunsAgent(agent, confirmed), foreground }
 }
 
 /** Another pane whose agent runs this conversation in the foreground now. */
@@ -60,11 +81,7 @@ export async function paneHoldingConversation(
     )
   for (const one of holders) {
     const ptyId = deps.boundPtyIdOf(one.paneKey) ?? deps.persistedPtyIdOf(one.paneKey)
-    if (
-      ptyId &&
-      ptyId !== ask.ptyId &&
-      foregroundRunsAgent(ask.agent, await deps.foregroundOf(ptyId).catch(() => null))
-    ) {
+    if (ptyId && ptyId !== ask.ptyId && (await ptyRunsAgent(deps, ask.agent, ptyId)).runs) {
       return one.paneKey
     }
   }
@@ -83,6 +100,7 @@ type RestoreClaim = {
   ptyId?: string
   at: number
   spawned: boolean
+  viaEnsure: boolean
 }
 
 /** One resume per conversation at a time: two panes restored together must not both resume it. */
@@ -121,7 +139,8 @@ export class ConversationRestores {
     ask: ConversationResume
   ): Promise<RestoreAdmission> {
     const claim = this.claims.get(key)
-    if (claim && claim.owner !== owner) {
+    // Why (ORCA-1292): a second ensure for one session must reach the pane the first opened, not a shell.
+    if (claim && claim.owner !== owner && !(claim.viaEnsure && ask.viaEnsure)) {
       if (await this.holds(claim)) {
         return { heldBy: claim.paneKey ?? claim.owner, settle: () => undefined }
       }
@@ -140,7 +159,8 @@ export class ConversationRestores {
       agent: ask.agent,
       ...(ask.ptyId ? { ptyId: ask.ptyId } : {}),
       at: this.now(),
-      spawned: false
+      spawned: false,
+      viaEnsure: ask.viaEnsure === true
     }
     this.claims.set(key, mine)
     return {
@@ -164,12 +184,12 @@ export class ConversationRestores {
       return age < CLAIM_PENDING_MAX_MS
     }
     const ptyId = (claim.paneKey && this.deps.boundPtyIdOf(claim.paneKey)) || claim.ptyId
-    const foreground = ptyId ? await this.deps.foregroundOf(ptyId).catch(() => null) : null
+    if (!ptyId) {
+      return false
+    }
+    const { runs, foreground } = await ptyRunsAgent(this.deps, claim.agent, ptyId)
     // Why the starting window: the spawned pane shows its shell until the agent takes over.
-    return (
-      foregroundRunsAgent(claim.agent, foreground) ||
-      (foreground !== null && age < CLAIM_STARTING_MS)
-    )
+    return runs || (foreground !== null && age < CLAIM_STARTING_MS)
   }
 
   private now(): number {

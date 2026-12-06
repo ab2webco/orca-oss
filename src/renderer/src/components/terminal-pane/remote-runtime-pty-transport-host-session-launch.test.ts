@@ -348,6 +348,49 @@ describe('createRemoteRuntimePtyTransport', () => {
     )
   })
 
+  // Why (ORCA-1292): an old host omits the field, so its restore shows no notice and still connects.
+  it.each([
+    ['a host that dropped the resume', { agentResumeUnavailable: true }, true],
+    ['an older host that sends no such field', {}, undefined]
+  ])('reports a resume-unavailable notice from %s', async (_, hostReply, notice) => {
+    const statusAnswer = runtimeCall.getMockImplementation()!
+    runtimeCall.mockImplementation(async (args: { method?: string }) =>
+      args.method === 'terminal.ensureAgentSession'
+        ? {
+            id: 'rpc-ensure',
+            ok: true,
+            result: {
+              terminal: {
+                handle: 'term-remote',
+                worktreeId: 'repo1::/remote/wt',
+                title: null,
+                surface: 'background',
+                ...hostReply
+              },
+              disposition: 'created'
+            },
+            _meta: { runtimeId: 'runtime-remote' }
+          }
+        : statusAnswer(args)
+    )
+    const { createRemoteRuntimePtyTransport } = await import('./remote-runtime-pty-transport')
+    const transport = createRemoteRuntimePtyTransport('env-1', {
+      worktreeId: 'repo1::/remote/wt',
+      launchAgent: 'claude',
+      resumeProviderSession: { key: 'session_id', id: 'provider-session' },
+      tabId: 'tab-1',
+      leafId: '11111111-1111-4111-8111-111111111111'
+    })
+
+    const result = await transport.connect({ url: '', callbacks: {} })
+
+    expect(result).toEqual({
+      id: 'remote:env-1@@term-remote',
+      replay: '',
+      ...(notice ? { agentResumeUnavailable: true } : {})
+    })
+  })
+
   it('treats an explicitly killed remote session as normal retirement', async () => {
     runtimeCall.mockImplementation(async (args: { method?: string }) =>
       args.method === 'terminal.create'

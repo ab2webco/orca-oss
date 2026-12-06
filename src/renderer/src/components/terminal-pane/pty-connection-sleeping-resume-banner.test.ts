@@ -248,7 +248,11 @@ describe('connectPanePty', () => {
     expect(mockStoreState.consumeSleepingAgentSession).toHaveBeenCalledWith(paneKey)
   })
 
-  it('says the fresh-spawn resume started fresh when main declined it', async () => {
+  // Why (ORCA-1292): a paired client's pane connects through the remote transport and must say so too.
+  it.each([
+    ['main', undefined],
+    ['a paired host', 'env-1']
+  ])('says the fresh-spawn resume started fresh when %s declined it', async (_, environmentId) => {
     // Why: the primary #10757 path — the sidebar resumes a sleeping agent into a new tab,
     // so there is no restored PTY and the spawn is fresh, not a cold restore.
     const { connectPanePty } = await import('./pty-connection')
@@ -275,7 +279,8 @@ describe('connectPanePty', () => {
       },
       settings: {
         ...mockStoreState.settings,
-        agentCmdOverrides: {}
+        agentCmdOverrides: {},
+        ...(environmentId ? { activeRuntimeEnvironmentId: environmentId } : {})
       },
       agentStatusByPaneKey: {},
       sleepingAgentSessionsByPaneKey: {
@@ -310,6 +315,8 @@ describe('connectPanePty', () => {
     spawn.resolve({ id: 'fresh-pty', agentResumeUnavailable: true })
     await flushAsyncTicks(10)
 
+    const { createRemoteRuntimePtyTransport } = await import('./remote-runtime-pty-transport')
+    expect(vi.mocked(createRemoteRuntimePtyTransport).mock.calls.length).toBe(environmentId ? 1 : 0)
     expect(deps.onShowSessionRestoredBanner).toHaveBeenCalledTimes(1)
     expect(deps.onShowSessionRestoredBanner).toHaveBeenCalledWith(2, 'resume-unavailable')
   })

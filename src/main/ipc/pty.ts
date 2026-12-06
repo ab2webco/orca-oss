@@ -4953,6 +4953,30 @@ export function registerPtyHandlers(
     }
   }
 
+  const readConversationForeground = async (
+    ptyId: string,
+    read: (provider: IPtyProvider) => Promise<string | null>
+  ): Promise<string | null> => {
+    // Why: during cold start the daemon swap is in flight and the fallback knows no daemon PTY.
+    const startup = getLocalPtyProviderStartupPromise(
+      ptyOwnership.get(ptyId) ?? parseAppSshPtyId(ptyId)?.connectionId
+    )
+    if (startup) {
+      await startup
+    }
+    const provider = tryGetProviderForPty(ptyId)
+    if (!provider) {
+      return null
+    }
+    // Why bounded: a slow SSH relay must not stall the restore; unknown keeps the resume.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    return Promise.race([
+      read(provider).catch(() => null),
+      new Promise<null>((done) => {
+        timer = setTimeout(() => done(null), CONVERSATION_FOREGROUND_READ_MS)
+      })
+    ]).finally(() => clearTimeout(timer))
+  }
   // Why (ORCA-1283): a cold restore resumed a conversation another pane still ran, or two restores both did.
   const conversationRestores = new ConversationRestores({
     statuses: () => {
@@ -4967,27 +4991,13 @@ export function registerPtyHandlers(
       indexPersistedPaneKeyPtyIds(store?.getWorkspaceSession().terminalLayoutsByTabId ?? {}).get(
         paneKey
       ),
-    foregroundOf: async (ptyId) => {
-      // Why: during cold start the daemon swap is in flight and the fallback knows no daemon PTY.
-      const startup = getLocalPtyProviderStartupPromise(
-        ptyOwnership.get(ptyId) ?? parseAppSshPtyId(ptyId)?.connectionId
+    foregroundOf: (ptyId) =>
+      readConversationForeground(ptyId, (provider) => provider.getForegroundProcess(ptyId)),
+    confirmForegroundOf: (ptyId) =>
+      readConversationForeground(
+        ptyId,
+        (provider) => provider.confirmForegroundProcess?.(ptyId) ?? Promise.resolve(null)
       )
-      if (startup) {
-        await startup
-      }
-      const provider = tryGetProviderForPty(ptyId)
-      if (!provider) {
-        return null
-      }
-      // Why bounded: a slow SSH relay must not stall the restore; unknown keeps the resume.
-      let timer: ReturnType<typeof setTimeout> | undefined
-      return Promise.race([
-        provider.getForegroundProcess(ptyId).catch(() => null),
-        new Promise<null>((done) => {
-          timer = setTimeout(() => done(null), CONVERSATION_FOREGROUND_READ_MS)
-        })
-      ]).finally(() => clearTimeout(timer))
-    }
   })
   // Why sync for a non-resume: an extra tick reorders the pane-spawn reservation races.
   const resumeAdmission = (args: {
@@ -4997,6 +5007,7 @@ export function registerPtyHandlers(
     tabId?: string
     leafId?: string
     sessionId?: string
+    agentSessionEnsure?: unknown
   }): Promise<RestoreAdmission> | null =>
     args.launchAgent && args.resumeProviderSession
       ? conversationRestores
@@ -5008,7 +5019,8 @@ export function registerPtyHandlers(
               args.tabId && args.leafId && isTerminalLeafId(args.leafId)
                 ? makePaneKey(args.tabId, args.leafId)
                 : null,
-            ...(args.sessionId ? { ptyId: getAppPtyId(args.connectionId, args.sessionId) } : {})
+            ...(args.sessionId ? { ptyId: getAppPtyId(args.connectionId, args.sessionId) } : {}),
+            ...(args.agentSessionEnsure ? { viaEnsure: true } : {})
           })
           .catch(() => NOT_CLAIMED)
       : null
@@ -5055,7 +5067,8 @@ export function registerPtyHandlers(
               : args
           )
           spawnedPtyId = spawned.id
-          return spawned
+          // Why (ORCA-1292): a paired client's pane says so too, like the desktop's pty:spawn.
+          return heldBy ? { ...spawned, agentResumeUnavailable: true as const } : spawned
         } finally {
           settle(spawnedPtyId)
         }

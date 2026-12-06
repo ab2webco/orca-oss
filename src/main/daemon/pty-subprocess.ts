@@ -1137,6 +1137,8 @@ export function createPtySubprocess(opts: PtySubprocessOptions): SubprocessHandl
           !fallbackProcess ||
           (fallbackRecognition !== null &&
             process.platform !== 'win32' &&
+            // Why (ORCA-1292): every `orca` command reads as the Agent Teams wrapper; only a scan finds its Claude.
+            fallbackRecognition.agent !== 'claude-agent-teams' &&
             !shouldInspectOuterWrapperForegroundProcess(fallbackRecognition)) ||
           (process.platform !== 'win32' && !shouldInspectFallbackForegroundProcess(fallbackProcess))
         ) {
