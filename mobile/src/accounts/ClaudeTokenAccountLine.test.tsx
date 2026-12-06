@@ -32,23 +32,24 @@ describe('ClaudeAccountRowNotice', () => {
       .map((node) => [node.props.children].flat().join(''))
   }
 
-  it("shows a token account's check, term and saved date instead of the stored login's error", () => {
+  it("shows a token account's check, term and saved date, then why its usage is unknown", () => {
     const shown = texts(
       createElement(ClaudeAccountRowNotice, {
         token: TOKEN,
-        usageError: 'Invalid authentication credentials'
+        usageUnknown: 'Usage unknown: rate limited, retrying later.'
       })
     )
 
     expect(shown).toEqual([
       'Token rejected — run claude setup-token again',
       'Expires about Nov 15, 2027 ·',
-      'Saved Nov 15, 2026'
+      'Saved Nov 15, 2026',
+      'Usage unknown: rate limited, retrying later.'
     ])
   })
 
   it('wraps the saved date onto a second line at narrow widths instead of cutting it', () => {
-    texts(createElement(ClaudeAccountRowNotice, { token: TOKEN, usageError: null }))
+    texts(createElement(ClaudeAccountRowNotice, { token: TOKEN, usageUnknown: null }))
     const term = mounted
       .renderer!.root.findAllByType('Text' as never)
       .filter((node) => /^(Expires|Saved)/.test([node.props.children].flat().join('')))
@@ -63,18 +64,21 @@ describe('ClaudeAccountRowNotice', () => {
     }
   })
 
-  it("keeps today's usage error for an account without a token", () => {
+  it('shows why usage is unknown for an account without a token', () => {
     expect(
       texts(
-        createElement(ClaudeAccountRowNotice, { token: null, usageError: 'OAuth API returned 500' })
+        createElement(ClaudeAccountRowNotice, {
+          token: null,
+          usageUnknown: 'Usage unknown: the host could not read it.'
+        })
       )
-    ).toEqual(['OAuth API returned 500'])
+    ).toEqual(['Usage unknown: the host could not read it.'])
   })
 
   it('draws nothing for a plain account with no error', () => {
-    expect(texts(createElement(ClaudeAccountRowNotice, { token: null, usageError: null }))).toEqual(
-      []
-    )
+    expect(
+      texts(createElement(ClaudeAccountRowNotice, { token: null, usageUnknown: null }))
+    ).toEqual([])
   })
 
   it("labels the token account with the desktop's badge", () => {
