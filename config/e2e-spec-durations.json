@@ -40,6 +40,7 @@
     "tests/e2e/claude-long-lived-token-settings.spec.ts": 96,
     "tests/e2e/claude-setup-token-generate.spec.ts": 66,
     "tests/e2e/claude-token-account-add.spec.ts": 62,
+    "tests/e2e/claude-token-account-default.spec.ts": 75,
     "tests/e2e/closed-agent-tab-stays-closed-after-restart.spec.ts": 9,
     "tests/e2e/closed-lead-tab-stays-closed-after-restart.spec.ts": 24,
     "tests/e2e/closed-terminal-tabs-stay-closed-after-restart.spec.ts": 139,
