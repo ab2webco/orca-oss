@@ -204,7 +204,11 @@ describe('7za path resolution for the Windows signing gates (#6487)', () => {
   // Why pin the job: the live check is the only place the real download is
   // exercised before a release, so dropping it from CI must fail here.
   it('runs the live toolset download check in the Windows packaging job', () => {
-    const workflow = readFileSync(join(projectRoot, '.github/workflows/pr.yml'), 'utf8')
+    // Why normalise: Windows checks the workflow out with CRLF endings.
+    const workflow = readFileSync(join(projectRoot, '.github/workflows/pr.yml'), 'utf8').replaceAll(
+      '\r\n',
+      '\n'
+    )
     const start = workflow.indexOf('\n  package_windows:\n')
     expect(start).toBeGreaterThan(-1)
     const nextJob = workflow.slice(start + 1).search(/\n {2}[a-z][\w-]*:\n/)
