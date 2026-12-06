@@ -1,13 +1,12 @@
----
-sourceHash: 1194db3cd3065065
----
 # Documentación de usuario de Orca Lab
+<!-- sourceHash: 13e0bce2d8da69c8 -->
 
 Orca Lab es una app de escritorio para ejecutar varios agentes de programación en paralelo, cada uno en su propio
 worktree de git, con terminales, un explorador de archivos, un navegador integrado y vínculos de tareas a tu gestor
 de issues.
 
 ## Temas
+<!-- sourceHash: 2c3dd52013d0c325 -->
 
 - [Instalación](install.md): builds de escritorio para macOS, Windows y Linux, la CLI y hosts sin interfaz gráfica.
 - [Proyectos y espacios de trabajo](projects.md): agrega un repositorio o una carpeta, un espacio por tarea, la barra lateral, las pestañas, las terminales y el navegador.

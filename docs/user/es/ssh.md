@@ -1,7 +1,5 @@
----
-sourceHash: adc19f2a11fed59b
----
 # Hosts emparejados y SSH
+<!-- sourceHash: fa5e3b9fa763f734 -->
 
 Orca Lab puede ejecutar tu trabajo en otra máquina, para que los agentes corran junto al código o
 en un equipo más potente, mientras esta ventana sigue siendo donde trabajas. Hay dos tipos de host:
@@ -17,6 +15,7 @@ otra máquina con Orca Lab, que **emparejas**, y cualquier máquina a la que lle
 </figure>
 
 ## ¿Host emparejado o host SSH?
+<!-- sourceHash: 9ad2905dd26872ce -->
 
 | | Host emparejado con Orca Lab | Host SSH |
 | --- | --- | --- |
@@ -26,6 +25,7 @@ otra máquina con Orca Lab, que **emparejas**, y cualquier máquina a la que lle
 | Necesita | Orca Lab en esa máquina | Node.js 18 o más reciente y npm |
 
 ## Empareja otra máquina
+<!-- sourceHash: 026b0bb5a4b7495a -->
 
 En la máquina que quieres usar como host:
 
@@ -45,6 +45,7 @@ necesita un Orca Lab más reciente.
 ![Settings > Remote Orca Lab Servers con Connect to a host, Share this host y Cloud VM](../../assets/hosts/remote-servers.png)
 
 ## Agrega un host SSH
+<!-- sourceHash: c5e8e08d93811651 -->
 
 Abre **Settings > SSH Hosts** y elige **Add Target**: un **Label**, el **Host or alias**, un
 **Username**, un **Port** y un **Identity File** (vacío usa ssh-agent). **Advanced** tiene un
@@ -62,6 +63,7 @@ reinicias, o durante un tiempo que defines en **Advanced** con **Keep terminals 
 desactivado (de 60 segundos a 7 días).
 
 ## Trabaja en un host
+<!-- sourceHash: bd0ac69a37f26aa3 -->
 
 - **Agrega el proyecto ahí**: en **Add a project**, elige el host en el selector **Host**. Para un
   host SSH, elige **Open project on SSH host** e introduce el **Host path**. **Add remote host** en
@@ -74,6 +76,7 @@ desactivado (de 60 segundos a 7 días).
   **Remove host…**.
 
 ## Miembros en un host emparejado
+<!-- sourceHash: 9fe059b7b48e5caa -->
 
 Un líder puede iniciar un miembro en un host emparejado:
 
@@ -94,6 +97,7 @@ Los agentes en un host inician sesión con los logins de ese host: inicia sesió
 cuentas en él con `orca account add`.
 
 ## Qué se guarda en tu equipo
+<!-- sourceHash: 8dd90dc9a80de046 -->
 
 La configuración de los hosts se guarda en el archivo de datos de Orca Lab en tu equipo. Las
 contraseñas y las frases de contraseña no se guardan.

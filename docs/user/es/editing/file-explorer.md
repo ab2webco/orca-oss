@@ -1,11 +1,10 @@
----
-sourceHash: 109ffb23ef8b5736
----
 # Explorador de archivos
+<!-- sourceHash: 2d7cb22ff2007eba -->
 
 El explorador de archivos muestra los archivos del worktree actual en la barra lateral.
 
 ## Trabajar con archivos
+<!-- sourceHash: cceb9aff8c40d93c -->
 
 Haz clic derecho en un archivo o una carpeta para:
 
@@ -20,6 +19,7 @@ Haz clic derecho en un archivo o una carpeta para:
 - agregar la carpeta como proyecto
 
 ## Barra de herramientas
+<!-- sourceHash: 9da258270f525ecb -->
 
 - **Show Git Ignored Files** y **Show Dotfiles** cambian qué archivos se listan.
 - **Refresh Explorer** recarga el árbol.
@@ -27,6 +27,7 @@ Haz clic derecho en un archivo o una carpeta para:
 - El cuadro de búsqueda puede buscar por nombres de archivo o por contenido de los archivos.
 
 ## Arrastrar y soltar
+<!-- sourceHash: 107844eb64d9c1a7 -->
 
 - Arrastra archivos desde el explorador a una terminal para pegar sus rutas en ella. Las rutas se entrecomillan para el shell de esa terminal, también por SSH.
 - Arrastra un solo archivo al navegador para abrirlo ahí.

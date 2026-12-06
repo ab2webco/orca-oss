@@ -1,12 +1,11 @@
----
-sourceHash: cf489f89b4dcaace
----
 # Seguimiento de uso y cuentas
+<!-- sourceHash: d2839131514112c5 -->
 
 Orca Lab muestra qué parte de su límite de tasa han consumido tus cuentas de Claude y Codex, y te permite cambiar entre
 cuentas sin volver a iniciar sesión.
 
 ## Uso
+<!-- sourceHash: efb7965740593422 -->
 
 - Orca Lab comprueba el uso de Claude y Codex cada 15 minutos de forma predeterminada, y nunca más de una vez cada 30 segundos.
 - Usa **Refresh rate limits** para comprobarlo ahora.
@@ -18,6 +17,7 @@ cuentas sin volver a iniciar sesión.
 Las cuentas que usan un endpoint personalizado no tienen seguimiento de uso.
 
 ## Cambiar de cuenta
+<!-- sourceHash: 173eee0e8dcb209c -->
 
 - Usa **Switch to** en la lista de cuentas, o `orca account switch --to <email|id>` desde la CLI.
 - El cambio está disponible para las cuentas de Claude desde la CLI. En Claude, la misma terminal se vuelve a lanzar y retoma la misma conversación. Si el relanzamiento falla, Orca Lab restaura la cuenta anterior.
@@ -26,6 +26,7 @@ Las cuentas que usan un endpoint personalizado no tienen seguimiento de uso.
 - `orca account list` muestra la cuota en caché. Nunca imprime credenciales.
 
 ## Tokens de larga duración
+<!-- sourceHash: 8078d76b8ef8b6d9 -->
 
 El inicio de sesión de una cuenta de Claude rota, y un inicio de sesión que termina en un host puede
 cerrar la sesión de los agentes en otro. Un token de larga duración de `claude setup-token` dura
@@ -55,6 +56,7 @@ orca account token clear --account me@example.com
 ```
 
 ## Dónde se guardan las credenciales
+<!-- sourceHash: a5888af2b20f789f -->
 
 Las credenciales administradas de Claude y Codex permanecen en tu dispositivo, en la carpeta de datos de Orca Lab.
 En macOS, las credenciales de Claude también se guardan en el Llavero con el nombre "Orca Claude Code Managed

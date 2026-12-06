@@ -1,7 +1,5 @@
----
-sourceHash: 66ff1e7249193879
----
 # Plugins, el asesor y skills
+<!-- sourceHash: 52d3bb6dd31046f4 -->
 
 Los plugins agregan paneles, comandos, escenas y skills de agente a Orca Lab. El asesor Jev es uno
 de ellos, y las skills enseñan a tus agentes a usar Orca Lab y tus trackers. Esta página es para
@@ -17,6 +15,7 @@ usarlos; [Plugins](../../reference/plugin-development.md) explica cómo escribir
 </figure>
 
 ## Activa los plugins
+<!-- sourceHash: ed2074eb2bfddbc7 -->
 
 Los plugins son experimentales y vienen desactivados. Abre **Settings > Plugins** y activa
 **Plugin system**. Todavía no corre nada: cada plugin espera a que lo revises y lo habilites. Los
@@ -25,6 +24,7 @@ plugins corren en este equipo, incluso para espacios de trabajo SSH.
 ![Settings > Plugins con el interruptor Plugin system](../../assets/plugins/plugin-system.png)
 
 ## Instala un plugin
+<!-- sourceHash: d7a0645dfcb9e7ea -->
 
 - **Desde un marketplace**: la pestaña **All** lista los plugins de cada marketplace que tengas,
   primero el oficial. **Manage sources** agrega otro marketplace de Git. Elige **Install** en un
@@ -37,6 +37,7 @@ Instalar copia el plugin y muestra sus permisos; ningún código del plugin corr
 habilitas.
 
 ## Revisa y habilita
+<!-- sourceHash: 96708b326bb75b38 -->
 
 Un plugin nuevo dice **Needs review**. **Review & enable** abre sus permisos: quién lo publicó, de
 dónde viene y una lista **This plugin can**, más los atajos de teclado, las automatizaciones
@@ -53,6 +54,7 @@ La tarjeta de cada plugin tiene un interruptor para apagarlo, **Configure** para
 de trabajo.
 
 ## El asesor Jev
+<!-- sourceHash: f8142065148e0a40 -->
 
 Jev es un plugin que observa cada paso de un agente y elige el modelo y el esfuerzo para ese paso,
 diciendo por qué. Con él instalado y los plugins activos, el panel Team muestra su último consejo en
@@ -66,6 +68,7 @@ en `orca.yaml` hace lo mismo para todos en el repo. La fila solo aparece mientra
 instalado.
 
 ## Skills
+<!-- sourceHash: 6882c5b8da871132 -->
 
 Una skill es un conjunto de instrucciones que un agente carga cuando la necesita. A tus agentes les
 llegan tres tipos:

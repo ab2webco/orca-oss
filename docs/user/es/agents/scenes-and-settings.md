@@ -1,7 +1,5 @@
----
-sourceHash: 363fbf87d04f78be
----
 # Escenas, estilos y ajustes
+<!-- sourceHash: d9f3e93d726ba054 -->
 
 El panel Team puede verse como un juego, como un tablero o como una lista simple. Esta página cubre
 sus apariencias, estilos y escenas, qué ajuste gana cuando varios dicen cosas distintas, qué cambia
@@ -9,6 +7,7 @@ al momento y qué espera, y qué pasa cuando llevas un equipo a un proyecto que 
 marcha.
 
 ## Apariencias y estilos
+<!-- sourceHash: 49ca2e2d2c594dcf -->
 
 El panel tiene tres apariencias con los mismos datos y acciones: **Game** (una escena, niveles y
 XP), **Display** (un carrusel de métricas del equipo) y **Plain**. En la apariencia **Game** la
@@ -61,6 +60,7 @@ estado (**Needs you**, **At risk**, **Working**, **Verified**, **Idle**), para c
 panel y la escena los usan.
 
 ## Escenas
+<!-- sourceHash: 60fd75f08a4097cd -->
 
 Una escena es una de las incluidas (**Quest**, **Night Watch**, **Crystal Saga**, **Beast Tamer**),
 una que agrega un plugin o un archivo de escena del proyecto. Una escena cambia Pixel; Figures y
@@ -68,6 +68,7 @@ Office siempre usan el arte propio de Orca, y una nota en Settings lo dice cuand
 que no es Quest. La vista previa en Settings muestra la escena elegida en el estilo elegido.
 
 ## Qué ajuste gana
+<!-- sourceHash: 86f74eec96492929 -->
 
 Los mismos ajustes existen en tres lugares, y cada campo se resuelve por separado: gana la capa
 posterior.
@@ -98,6 +99,7 @@ y `orca.yaml` gana a tus ajustes globales. Para ver qué resolvió un panel y qu
 campo, ejecuta `/orca-game:state` en él.
 
 ## Qué cambia al momento y qué espera
+<!-- sourceHash: 3fe660f43b10ef47 -->
 
 - **El panel**: una apariencia, un estilo o una escena elegidos en Settings se ven al momento. Un
   cambio en `orca.yaml` se ve en la siguiente lectura del estado del juego que hace el panel, en
@@ -113,6 +115,7 @@ campo, ejecuta `/orca-game:state` en él.
   **Teammate HUD** aparecen mientras está activa. Un panel toma la banda cuando arranca.
 
 ## Un proyecto existente
+<!-- sourceHash: 2703e98d024975f5 -->
 
 Un proyecto no tiene que ser nuevo. Abre **+ > Claude Agent Teams** en él y ejecuta
 `/orca-game:lead` como en [Agent Teams](agent-teams.md#1-inicia-un-líder); `orca.yaml` es opcional,

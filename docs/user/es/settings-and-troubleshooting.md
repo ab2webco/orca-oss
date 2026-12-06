@@ -1,13 +1,12 @@
----
-sourceHash: e266125be25f1f5a
----
 # Ajustes y solución de problemas
+<!-- sourceHash: ec815fe57a8f4168 -->
 
 Orca Lab guarda los ajustes en tres lugares, y la mayoría de los problemas muestran un mensaje que
 dice qué hacer. Esta página ordena ambas cosas: dónde vive un ajuste, y qué hacer cuando un login,
 el límite de una cuenta, un miembro o un check se interponen.
 
 ## Tres capas de ajustes
+<!-- sourceHash: 12c8ba7f84cf5522 -->
 
 <figure class="orca-diagram" aria-label="Dónde viven los ajustes, de todos los proyectos al archivo de un proyecto en el repo">
 <ol class="orca-chain">
@@ -40,6 +39,7 @@ Cuando dos capas definen lo mismo:
   **Always trust `orca.yaml`** evita la pregunta para ese repo.
 
 ## Venció el login de un agente
+<!-- sourceHash: 4e90d881c9279328 -->
 
 **Settings > AI Provider Accounts** marca la cuenta con **Sign-in expired — re-authenticate this
 account**. Elige **Re-authenticate**, o **Check sign-in** para probarla antes. Una cuenta de token
@@ -48,6 +48,7 @@ rechazada dice que vuelvas a ejecutar `claude setup-token`. Un miembro sin sesi�
 que pase su ticket a otra cuenta.
 
 ## Una cuenta llegó a su límite
+<!-- sourceHash: 74dcdc4cbb543e1a -->
 
 La barra de estado muestra **Limited**, el selector de cuentas **Limit reached** y la tarjeta de un
 miembro **Usage limit reached**. Con **Auto-switch Limited Agents** activo (en
@@ -61,6 +62,7 @@ Cuando todas las cuentas están cerca de su límite, un lanzamiento dice cuándo
 disponible la primera.
 
 ## Un miembro no arranca
+<!-- sourceHash: 4c86ac3e12278a97 -->
 
 | Qué dice | Qué hacer |
 | --- | --- |
@@ -76,6 +78,7 @@ disponible la primera.
 lo resuelve. Un Claude anterior a 2.1.287 arranca sin el juego; actualiza Claude Code.
 
 ## Leer el CI
+<!-- sourceHash: 24bf0474387e1b4e -->
 
 - **La barra lateral** colorea el icono de un pull request: pasando, pendiente, fallando.
 - **Checks** lista cada check (**Successful**, **Failed**, **In progress**, **Queued**…) y el botón
@@ -88,6 +91,7 @@ lo resuelve. Un Claude anterior a 2.1.287 arranca sin el juego; actualiza Claude
   `unstable` tiene un check que falla o espera aprobación.
 
 ## Otros habituales
+<!-- sourceHash: 458429f8ab8c5c67 -->
 
 - **GitHub CLI is not authenticated**: ejecuta `gh auth login` en una terminal (`glab auth login`
   para GitLab) y luego **Re-check** en **Settings > Integrations**.
@@ -102,6 +106,7 @@ lo resuelve. Un Claude anterior a 2.1.287 arranca sin el juego; actualiza Claude
 ![Settings > Terminal > Manage Sessions sin sesiones, con sus botones Kill all sessions (papelera) y Restart daemon](../../assets/troubleshooting/manage-sessions.png)
 
 ## Diagnóstico
+<!-- sourceHash: 75177cf1b6d46a3e -->
 
 **Settings > Privacy & Telemetry**, en **Send app diagnostics to support**, tiene
 **Create diagnostic file**: revísalo con **Open review file** y luego **Send to support** o

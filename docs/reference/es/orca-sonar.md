@@ -1,13 +1,12 @@
----
-sourceHash: 90aa73ed2864b78b
----
 # orca-sonar en Orca
+<!-- sourceHash: 92069ec298f70e47 -->
 
 orca-sonar (`ab2webco/orca-sonar`, id de plugin `ab2web.orca-sonar`) les da a los agentes búsqueda de
 archivos y símbolos que imprime muchos menos tokens que grep. Ahorra tokens, no tiempo: una búsqueda no
 es más rápida que grep. Orca lo invoca mediante `orca sonar <command>`.
 
 ## Integración
+<!-- sourceHash: 0c1c5b049d66032b -->
 
 - **Instalación única** en Settings → Plugins desde `https://github.com/ab2webco/orca-sonar.git#<ref>`.
   La ref es obligatoria. Los plugins necesitan `pluginSystemEnabled`.
@@ -39,6 +38,7 @@ es más rápida que grep. Orca lo invoca mediante `orca sonar <command>`.
   No se escribe nada en un repositorio, en un worktree ni en `.claude/`.
 
 ## Modos de fallo
+<!-- sourceHash: d05649ddb8ea9465 -->
 
 | Situación                          | Resultado                                                                     |
 | ---------------------------------- | ----------------------------------------------------------------------------- |
@@ -51,6 +51,7 @@ es más rápida que grep. Orca lo invoca mediante `orca sonar <command>`.
 | Instalado y en ejecución           | la salida y el código de salida propios de la CLI                             |
 
 ## Aún no incluido en esta integración
+<!-- sourceHash: b01330473a67c019 -->
 
 - **Hosts remotos:** el índice debe construirse donde están los archivos, y la CLI debe estar instalada
   ahí. Se rechaza de forma explícita hasta que el dueño decida la distribución remota.
@@ -59,6 +60,7 @@ es más rápida que grep. Orca lo invoca mediante `orca sonar <command>`.
 - **Panes de Codex:** acceden a la CLI y a la guía, no a una skill del plugin.
 
 ## Comprobaciones
+<!-- sourceHash: 28effe725f6fc481 -->
 
 - `src/shared/sonar-cli-location.test.ts`, `src/cli/sonar-command.test.ts`: el puntero, las rutas de no instalado
   y de host remoto, cada estado en el que Orca no ejecutaría el plugin, un runtime inalcanzable, el reenvío de

@@ -1,7 +1,5 @@
----
-sourceHash: 27c7146236463c08
----
 # Escribir un plugin de Orca
+<!-- sourceHash: ebbba93f15492199 -->
 
 Todo lo que sigue está verificado contra el código fuente de este repositorio; cada afirmación cita
 `file:line`. Toda la superficie de plugins es **experimental**: no hay promesas de
@@ -27,6 +25,7 @@ Este repo incluye dos ejemplos completos:
 ejercita todo lo de esta página). Copia el segundo.
 
 ## Ponerlo en marcha
+<!-- sourceHash: 504941aead71ad52 -->
 
 El sistema de plugins viene desactivado: `pluginSystemEnabled`
 ([`global-settings-types.ts:328`](../../../src/shared/global-settings-types.ts),
@@ -43,6 +42,7 @@ identidad ([`plugin-discovery.ts:238-251`](../../../src/main/plugins/plugin-disc
 Editar el HTML de un panel recarga el frame sin reinstalar.
 
 ## El manifiesto
+<!-- sourceHash: cce9f8c3584f8e73 -->
 
 `orca-plugin.json` lo interpreta `pluginManifestSchema`
 ([`plugin-manifest.ts:107-177`](../../../src/shared/plugins/plugin-manifest.ts)).
@@ -50,6 +50,7 @@ Editar el HTML de un panel recarga el frame sin reinstalar.
 manifiesto, y por eso también un plugin no puede "agregar después" un campo.
 
 ### Identidad y restricciones
+<!-- sourceHash: 834cd588ed1b4197 -->
 
 | Campo | Regla |
 | ----- | ----- |
@@ -77,6 +78,7 @@ la organización `ab2webco` por Git
 Elige otra cosa.
 
 ### Qué acepta `contributes`
+<!-- sourceHash: fc63544de0aecb06 -->
 
 | Clave | Límite | Notas |
 | ----- | ------ | ----- |
@@ -113,6 +115,7 @@ entrada del panel 10 MB, entrada del worker 50 MB, ícono del plugin 2 MB, langu
 VM recipe 256 KB, perfil de agente 1 MB, `SKILL.md` 256 KB, escena del juego 64 KB.
 
 ## Capabilities y consentimiento
+<!-- sourceHash: 95bf737cc11780f6 -->
 
 Existen once tipos de capability, y solo esos
 ([`plugin-capabilities.ts:14-26`](../../../src/shared/plugins/plugin-capabilities.ts)).
@@ -142,6 +145,7 @@ Un plugin desactivado, uno desconocido y uno con consentimiento obsoleto fallan
 de forma idéntica (`consent_required`), para que el código del plugin no pueda sondear la diferencia.
 
 ### La huella de consentimiento, y por qué las actualizaciones vuelven a preguntar
+<!-- sourceHash: 8da6d519c34b0029 -->
 
 El consentimiento se registra como `<publisher>.<id> → fingerprint`
 ([`plugin-consent-state.ts:12-27`](../../../src/shared/plugins/plugin-consent-state.ts)).
@@ -189,6 +193,7 @@ vuelve a preguntar una vez, porque la huella pasa del árbol a la identidad
 de confianza. Las carpetas sin confianza y los plugins instalados conservan el hash del árbol.
 
 ## Paneles
+<!-- sourceHash: 1f0c425374aa0fa5 -->
 
 Un panel aporta `{ id, title, entry, icon?, surface? }`
 ([`plugin-manifest.ts:67-81`](../../../src/shared/plugins/plugin-manifest.ts)).
@@ -215,6 +220,7 @@ el host sanea. Cualquier cosa no reconocida recurre al ícono de enchufe
 ([`:101-112`](../../../src/renderer/src/components/right-sidebar/plugin-panel-icon.tsx)).
 
 ### Lo que el host pone alrededor de tu HTML
+<!-- sourceHash: 8c0a92fc80799f35 -->
 
 Tu documento se _anexa a_ un shell generado por el host, así que el `<head>` del shell
 se interpreta primero ([`plugin-panel-shell.ts:88-200`](../../../src/shared/plugins/plugin-panel-shell.ts)).
@@ -250,6 +256,7 @@ existentes conserven el aspecto con el que se publicaron: igualar la app es tare
 tu CSS siempre gana porque se interpreta después en el mismo documento.
 
 ### Los design tokens que de verdad recibes
+<!-- sourceHash: 6b0f05d309b96574 -->
 
 Exactamente estos 22, capturados del documento vivo e inyectados como custom
 properties en `:root`
@@ -279,6 +286,7 @@ uno de los dos temas. A los valores se les quitan `{}<>;` antes de inyectarlos, 
 nada de lo que contenga un token puede escaparse del bloque `<style>`.
 
 ### Hablar con el host: el bridge de postMessage
+<!-- sourceHash: 3c26f152d7bcd082 -->
 
 El panel envía mensajes a `window.parent` con `targetOrigin: '*'`: el origen del frame
 es opaco, así que cualquier cosa más estricta se descarta en silencio; el host identifica la
@@ -354,6 +362,7 @@ el comando de replicación mediante `panel.runCommand`.
 ([`plugin-panel-bridge.ts:83-92`](../../../src/shared/plugins/plugin-panel-bridge.ts)).
 
 ### El presupuesto de mensajes, y el bug que provoca
+<!-- sourceHash: 89136acec00e1981 -->
 
 Por plugin, el bridge admite **30 mensajes por ventana deslizante de 10 000 ms**, y
 limita un mensaje individual a **64 KiB**
@@ -385,6 +394,7 @@ No hagas polling. Llama ante acciones explícitas del usuario, y comprueba siemp
 tocar `value`.
 
 ### Nunca retornes sin decir por qué
+<!-- sourceHash: 6cbaa754ebc88ea1 -->
 
 Este es el error que todos cometen, y lo que lo hace difícil de detectar es que
 el código parece defensivo. Comprobar `ok` y retornar es solo la mitad; la
@@ -438,6 +448,7 @@ No borres el input del usuario, ni pintes un estado de éxito, antes de que la e
 con `ok`. Ambas cosas le dicen que pasó algo que no pasó.
 
 ### Entrega los controles deshabilitados hasta que el script los haya conectado
+<!-- sourceHash: f7ce8c3fc9d05671 -->
 
 El documento del panel no es de larga vida. El host lo vuelve a interpretar desde cero cada
 vez que reconstruye el frame, y lo reconstruye siempre que cambia la captura del tema incrustada
@@ -472,6 +483,7 @@ panel no recibe aviso ni hook de desmontaje. Todo lo que deba sobrevivir a eso
 pertenece a `storage.*`, y por eso esta página lo repite tanto.
 
 ### Una superficie, varios flujos
+<!-- sourceHash: 6e65271f94b07b29 -->
 
 Un panel que escribe su línea de estado y su lista desde más de un lugar tiene que
 decidir qué escritura gana. Los flujos no terminan en el orden en que empezaron: un
@@ -502,6 +514,7 @@ y un panel que no cumple el plazo del pong de **5 000 ms** pasa a una
 insignia de error y queda suspendido ([`:37`](../../../src/shared/plugins/plugin-panel-bridge.ts)).
 
 ## Storage, secrets y settings
+<!-- sourceHash: 632df81d88c51d36 -->
 
 Tres almacenes separados, todos por plugin, todos bajo
 `<userData>/plugins-data/<publisher>.<id>/`
@@ -523,6 +536,7 @@ una escritura que superaría un tope vuelve como error, no como truncamiento
 Un archivo de almacén corrupto se lee como vacío en lugar de bloquear el plugin.
 
 ### Settings declarativos
+<!-- sourceHash: e89814188fc97695 -->
 
 `contributes.settings` nombra las claves y Orca renderiza el formulario; los valores van
 a los mismos almacenes que ya leen `settings:own` y `secrets`, así que no interviene ninguna
@@ -544,6 +558,7 @@ un string vacío cuenta como no configurado, no solo uno ausente
 ([`plugin-settings-contribution.ts:169-182`](../../../src/shared/plugins/plugin-settings-contribution.ts)).
 
 ## El worker
+<!-- sourceHash: 542982cfd6ee8795 -->
 
 `main` se importa como módulo ES por URL de archivo, y su **export por defecto es la
 función activate** ([`plugin-host-runtime.ts:82-90`](../../../src/main/plugins/plugin-host-runtime.ts)).
@@ -571,6 +586,7 @@ El objeto `orca` son exactamente cuatro cosas
 más `log(message)`.
 
 ### Lo que el worker no puede hacer
+<!-- sourceHash: 379baddc3de6c5ff -->
 
 Se ejecuta bajo el **modelo de permisos de Node**, con este `execArgv` fijo y nunca
 los flags propios de Orca ([`plugin-worker-sandbox-args.ts:4-23`](../../../src/main/plugins/plugin-worker-sandbox-args.ts)):
@@ -617,6 +633,7 @@ Si _sí_ se concede `process:spawn`, ten en cuenta que la línea de consentimien
 los programas que inicia el plugin **no** están restringidos por nada de lo anterior.
 
 ### Ejecutar la CLI de Orca desde un worker
+<!-- sourceHash: 5cd9cab988531505 -->
 
 Nunca lances un `orca` a secas. En Linux ese nombre pertenece al lector de pantalla de GNOME
 (`/usr/bin/orca`), que rechaza los argumentos de Orca y sigue en ejecución, así que la llamada
@@ -646,6 +663,7 @@ carpeta, así que este launcher local es el correcto: la CLI llega a los hosts r
 de la app en ejecución.
 
 ### Timeouts y supervisión
+<!-- sourceHash: 5dbc143e9dc3c809 -->
 
 | Límite | Valor |
 | ------ | ----- |
@@ -678,6 +696,7 @@ con el manifiesto sin cambios, no lo detiene: el worker en ejecución conserva e
 hasta que se detiene (recogida por inactividad, desactivar y volver a activar, o reiniciar la app).
 
 ### Payloads de eventos
+<!-- sourceHash: 623ccdb4cd7e99e1 -->
 
 Proyecciones acotadas, validadas antes de llegar a cualquier plugin
 ([`plugin-events.ts:14-63`](../../../src/shared/plugins/plugin-events.ts)):
@@ -741,6 +760,7 @@ orca.events.on('notification.dispatched', async ({ source, title, body, worktree
 ```
 
 ## Automatizaciones
+<!-- sourceHash: a565d18155c0c2c7 -->
 
 `contributes.automations` declara trabajo programado que Orca crea para el usuario
 cuando el plugin se activa y elimina cuando se desactiva o se desinstala
@@ -789,6 +809,7 @@ hash de contenido; consulta más arriba. El diálogo de consentimiento muestra e
 y el comando literalmente ([`plugin-automation-contribution.ts:110-131`](../../../src/shared/plugins/plugin-automation-contribution.ts)).
 
 ## Escenas del juego
+<!-- sourceHash: efc719cf37cde1bc -->
 
 Un plugin puede agregar conjuntos de arte al juego de Agent Teams
 ([`orchestrator-game.md`](./orchestrator-game.md)) como JSON plano. No se necesita
@@ -932,6 +953,7 @@ válidas en `extensions.scenes`. Una escena inválida se descarta y se nombra en
 en `scenes/night-shift.json`.
 
 ## Ciclo de vida: qué estado muestra qué
+<!-- sourceHash: 3f124bfcadd562a4 -->
 
 El estado que viaja por el wire es uno de `running`, `restarting`, `idle`, `pending`,
 `disabled`, `errored`, `invalid`
@@ -959,8 +981,10 @@ Si tu panel está en blanco después de una actualización, revisa el estado ant
 HTML: el host nunca lo pidió.
 
 ## Publicación
+<!-- sourceHash: 0ad42428ad402d26 -->
 
 ### Estructura de la instalación
+<!-- sourceHash: 17f5866a58d5e7d3 -->
 
 Las instalaciones son inmutables y direccionadas por hash, detrás de un cambio atómico de puntero
 ([`plugin-discovery.ts:26-36`](../../../src/main/plugins/plugin-discovery.ts)):
@@ -981,6 +1005,7 @@ que incluye todo lo que hay en la carpeta, no solo los artefactos declarados. Un
 `node_modules` en el commit lo hará superar el tope.
 
 ### Orígenes
+<!-- sourceHash: 36e1a62d2b5b2d36 -->
 
 - **Ruta local**: la carpeta debe contener `orca-plugin.json`
   ([`plugin-install.ts:68-87`](../../../src/main/plugins/plugin-install.ts)).
@@ -1009,6 +1034,7 @@ identidad reservada `ab2web.orca-*`, servida desde la organización `ab2webco`, 
 [`plugin-marketplace.ts:16-26, 137-140`](../../../src/shared/plugins/plugin-marketplace.ts)).
 
 ### Actualizar
+<!-- sourceHash: 4a7db81bbca0bba1 -->
 
 Una actualización se instala en un nuevo directorio de hash y cambia el puntero. Que al
 usuario se le vuelva a preguntar depende solo de la huella: un conjunto de capabilities
@@ -1019,6 +1045,7 @@ Sube `version` en el manifiesto para las personas; la identidad para el host es 
 de contenido, no el string de versión.
 
 ## Checklist antes de publicar
+<!-- sourceHash: f12aa2fcaf5000de -->
 
 - `orca-plugin.json` se interpreta bien; la comprobación más rápida es el test de fixture:
   `npx vitest run --config config/vitest.config.ts src/shared/plugins/plugin-demo-fixture.test.ts`

@@ -1,7 +1,5 @@
----
-sourceHash: 7111214452bcf130
----
 # Proyectos y espacios de trabajo
+<!-- sourceHash: 042179073fdc6e11 -->
 
 Un proyecto es un repositorio o una carpeta que agregas una sola vez. Después, cada tarea tiene su
 propio espacio de trabajo dentro de él, y cada espacio tiene sus pestañas: terminales, agentes,
@@ -17,6 +15,7 @@ archivos y un navegador.
 </figure>
 
 ## Agrega un proyecto
+<!-- sourceHash: 96e6b7e62b359781 -->
 
 Haz clic en **Add Project**, la carpeta con un signo más junto a **Projects** en la barra lateral.
 **Browse folder** acepta un repositorio Git, una carpeta normal o una carpeta que contiene varios
@@ -37,6 +36,7 @@ Lo que hace Orca Lab depende de la carpeta que elijas:
 ![El diálogo Open as Folder para una carpeta que no es un repositorio Git](../../assets/projects/open-as-folder.png)
 
 ## Un espacio de trabajo por tarea
+<!-- sourceHash: 36f4639edc7791e8 -->
 
 Pulsa `Mod+N` (Cmd en macOS, Ctrl en Windows y Linux), o haz clic en el **+** junto a
 **Projects**, para crear un espacio de trabajo.
@@ -51,6 +51,7 @@ Pulsa `Mod+N` (Cmd en macOS, Ctrl en Windows y Linux), o haz clic en el **+** ju
 [Worktrees](model/worktrees.md) explica cómo cambiar entre ellos y el menú del clic derecho.
 
 ## La barra lateral
+<!-- sourceHash: 73d4771519aafe9d -->
 
 La barra lateral izquierda lista tus proyectos bajo **Projects**, una fila por espacio de trabajo,
 con la tarea actual de su agente debajo. Una fila muestra qué hace el agente y su pull request con
@@ -65,6 +66,7 @@ Windows y Linux, busca cualquier espacio de trabajo por su nombre.
 puede mostrar cada fila.
 
 ## Pestañas y terminales
+<!-- sourceHash: 43b42c30aec8d409 -->
 
 El **+** al final de la barra de pestañas (**New tab**) abre una **New Terminal**, una
 **New Browser Tab**, un archivo Markdown o cualquier agente que Orca Lab encontró en tu sistema.
@@ -78,6 +80,7 @@ terminales corren en un proceso de fondo, y Orca Lab se reconecta a las que sigu
 lo vuelves a abrir. [Terminal](terminal.md) tiene todos los atajos, las shells de Windows y WSL.
 
 ## La barra lateral derecha
+<!-- sourceHash: 253c6ca2367acea1 -->
 
 La barra lateral derecha reúne los paneles del espacio activo: **Explorer** para los archivos,
 **Agents** para las sesiones anteriores, **Source Control** y **Checks** en un repositorio,
@@ -85,6 +88,7 @@ La barra lateral derecha reúne los paneles del espacio activo: **Explorer** par
 proyecto.
 
 ## El navegador
+<!-- sourceHash: 7de7c299c645878e -->
 
 `Mod+Shift+B` abre una pestaña de navegador dentro del espacio de trabajo. Apúntala al servidor de
 desarrollo que arrancó tu agente, como `localhost:5173`, y podrás tomar un elemento de la página y
@@ -92,6 +96,7 @@ devolvérselo al agente como comentario. [Navegador y Design Mode](browser/desig
 cómo.
 
 ## Siguiente
+<!-- sourceHash: dc44cb316907e2f8 -->
 
 Con un espacio de trabajo y su agente en marcha, los pasos 5 y 6 de
 [Primeros pasos](get-started.md) llevan el trabajo a un pull request y lo mergean.

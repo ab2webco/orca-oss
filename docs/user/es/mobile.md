@@ -1,7 +1,5 @@
----
-sourceHash: bc33233db47ac4bb
----
 # Móvil
+<!-- sourceHash: a2750ebd71ee28a8 -->
 
 La app de Orca Lab se empareja con tu escritorio y te pone los agentes en el bolsillo. Esta página
 describe la versión 0.0.64.
@@ -16,6 +14,7 @@ describe la versión 0.0.64.
 </figure>
 
 ## Instalar
+<!-- sourceHash: cea75203fdebca28 -->
 
 Abre **Settings > Mobile** en el escritorio, u **Orca Lab Mobile** en la barra lateral. Enlazan el
 build de [TestFlight](https://testflight.apple.com/join/xbePNDGj) para iPhone y el
@@ -23,6 +22,7 @@ build de [TestFlight](https://testflight.apple.com/join/xbePNDGj) para iPhone y 
 App Store ni en Google Play.
 
 ## Emparejar
+<!-- sourceHash: 274b768697365272 -->
 
 En **Pair a phone**, elige cómo llega el teléfono a este equipo:
 
@@ -39,6 +39,7 @@ de **Copy pairing code**. **Paired Devices** lista cada teléfono; revocar uno l
 momento.
 
 ## Inicio
+<!-- sourceHash: d7b004a618a5a18e -->
 
 - Cada escritorio emparejado tiene una tarjeta con su estado y sus worktrees.
 - Mientras el escritorio está conectado, la tarjeta muestra su equipo: cuántos miembros hay, cuántos
@@ -50,6 +51,7 @@ momento.
 - Los escritorios antiguos que no comparten su equipo no muestran línea de equipo.
 
 ## Cuentas
+<!-- sourceHash: d7612efc55c5b755 -->
 
 Toca una tarjeta **Account usage** en Inicio, o el icono de persona en la lista de worktrees de un
 escritorio.
@@ -62,6 +64,7 @@ escritorio.
 - Agrega cuentas o inicia sesión en ellas desde el escritorio.
 
 ## Cajón del equipo e Inbox
+<!-- sourceHash: 591b936c0b3470ba -->
 
 - **Cajón del equipo.** En la terminal de un líder, una barra en la parte inferior abre el cajón con
   **Team** e **Inbox**, más **PRs** y **Hosts** cuando el escritorio los comparte:
@@ -82,6 +85,7 @@ escritorio.
   de un líder abre la terminal del líder con el cajón del equipo.
 
 ## También en el teléfono
+<!-- sourceHash: 5021db0435dc2b83 -->
 
 - **Terminales en vivo.** Mira en directo la salida de la terminal de cualquier agente y escribe en
   ella. El texto tenue sobre un fondo oscuro se eleva a un contraste legible.
