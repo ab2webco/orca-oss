@@ -73,6 +73,33 @@ describe('plane RPC methods', () => {
     })
   })
 
+  it('carries plane list --state, --priority and --limit to the runtime (ORCA-1591)', async () => {
+    const runtime = {
+      getRuntimeId: () => 'test-runtime',
+      planeListWorkItems: vi.fn().mockResolvedValue([])
+    } as unknown as OrcaRuntimeService
+    const dispatcher = new RpcDispatcher({ runtime, methods: PLANE_METHODS })
+
+    await dispatcher.dispatch(
+      makeRequest('plane.listWorkItems', {
+        projectId: 'proj-1',
+        state: 'Todo',
+        priority: 'high',
+        limit: 10
+      })
+    )
+
+    expect(runtime.planeListWorkItems).toHaveBeenCalledWith({
+      projectId: 'proj-1',
+      filter: 'all',
+      workspaceId: undefined,
+      omitDescription: undefined,
+      state: 'Todo',
+      priority: 'high',
+      limit: 10
+    })
+  })
+
   it('lets a work item update clear a date with null while an empty string stays unset', async () => {
     const runtime = {
       getRuntimeId: () => 'test-runtime',

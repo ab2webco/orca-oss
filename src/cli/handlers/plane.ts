@@ -9,16 +9,12 @@ import type {
   PlaneWorkItem,
   PlaneWorkItemUpdate
 } from '../../shared/plane-types'
+import { runPlaneList } from './plane-list'
 import type { CommandHandler, HandlerContext } from '../dispatch'
 import { printResult } from '../format'
 import { RuntimeClientError } from '../runtime-client'
+import { getOptionalStringFlag, getRequiredStringFlag } from '../flags'
 import {
-  getOptionalPositiveIntegerFlag,
-  getOptionalStringFlag,
-  getRequiredStringFlag
-} from '../flags'
-import {
-  getPlaneListFilter,
   getPlanePriorityFlag,
   getPlaneStateGroupFlag,
   readPlaneBody,
@@ -33,7 +29,6 @@ import {
 import type { RuntimeRpcSuccess } from '../runtime-client'
 import {
   formatPlaneLabels,
-  formatPlaneList,
   formatPlaneMembers,
   formatPlaneProjectList,
   formatPlaneSearch,
@@ -106,29 +101,7 @@ export const PLANE_HANDLERS: Record<string, CommandHandler> = {
     }
     printResult({ ...response, result: view }, json, formatPlaneWorkItem)
   },
-  'plane list': async ({ flags, client, json }) => {
-    const filter = getPlaneListFilter(flags)
-    const response = await client.call<PlaneWorkItem[]>('plane.listWorkItems', {
-      projectId: getOptionalStringFlag(flags, 'project'),
-      filter,
-      workspaceId: getOptionalStringFlag(flags, 'workspace')
-    })
-    const limit = getOptionalPositiveIntegerFlag(flags, 'limit')
-    // Why: --state/--priority filter client-side because the self-hosted REST v1
-    // ignores server-side pql (see plane-pql-filter); state matches on name,
-    // priority on the static enum, both case-insensitive.
-    const stateFilter = getOptionalStringFlag(flags, 'state')?.toLowerCase()
-    const priorityFilter = getOptionalStringFlag(flags, 'priority')?.toLowerCase()
-    const filtered = response.result.filter(
-      (item) =>
-        (stateFilter === undefined || item.state.name.toLowerCase() === stateFilter) &&
-        (priorityFilter === undefined || (item.priority ?? 'none').toLowerCase() === priorityFilter)
-    )
-    const items = limit === undefined ? filtered : filtered.slice(0, limit)
-    printResult({ ...response, result: items }, json, (rows) =>
-      formatPlaneList(rows, { filter, matched: filtered.length })
-    )
-  },
+  'plane list': runPlaneList,
   'plane search': async ({ flags, client, json }) => {
     const response = await client.call<PlaneWorkItem[]>('plane.searchWorkItems', {
       query: getRequiredStringFlag(flags, 'query'),

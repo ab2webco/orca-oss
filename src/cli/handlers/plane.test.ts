@@ -117,7 +117,8 @@ describe('orca plane CLI handlers', () => {
     expect(callMock).toHaveBeenCalledWith('plane.listWorkItems', {
       projectId: undefined,
       filter: 'assigned',
-      workspaceId: undefined
+      workspaceId: undefined,
+      limit: 1
     })
     const printed = JSON.parse(logs.join('\n')) as { result: { id: string }[] }
     expect(printed.result.map((item) => item.id)).toEqual(['wi1'])
@@ -146,6 +147,47 @@ describe('orca plane CLI handlers', () => {
     expect(logs.join('\n')).toContain(
       'Showing 1 of 3 matched items (--filter all) \u2014 raise --limit for the rest.'
     )
+  })
+
+  it('sends --state, --priority and --limit so the host can stop paging (ORCA-1591)', async () => {
+    queueFixtures(callMock, okFixture('req', [workItem()]))
+    await main(
+      [
+        'plane',
+        'list',
+        '--project',
+        'p1',
+        '--state',
+        'Todo',
+        '--priority',
+        'high',
+        '--limit',
+        '10'
+      ],
+      '/tmp/repo'
+    )
+    expect(callMock).toHaveBeenCalledWith('plane.listWorkItems', {
+      projectId: 'p1',
+      filter: 'all',
+      workspaceId: undefined,
+      state: 'Todo',
+      priority: 'high',
+      limit: 10
+    })
+  })
+
+  it('does not claim a total when the host returned exactly --limit matches', async () => {
+    const logs: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((value: unknown) => {
+      logs.push(String(value))
+    })
+    queueFixtures(callMock, okFixture('req', [workItem(), workItem({ id: 'wi2' })]))
+    await main(['plane', 'list', '--state', 'todo', '--limit', '2'], '/tmp/repo')
+    const output = logs.join('\n')
+    expect(output).toContain(
+      'Showing 2 matched items (--filter all) \u2014 more may match; raise --limit to see them.'
+    )
+    expect(output).not.toContain('2 items (--filter all).')
   })
 
   it('counts matched items after --state narrowing, not the whole fetch', async () => {

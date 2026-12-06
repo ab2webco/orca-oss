@@ -130,12 +130,12 @@ beforeEach(async () => {
 })
 
 describe('listWorkItems: no expand + client-side reference resolution (ORCA-333)', () => {
-  it('builds list URLs with per_page=100 and pql but never expand; retrieve still expands', async () => {
+  it('builds list URLs with per_page=1000 and pql but never expand; retrieve still expands', async () => {
     planeRequestMock.mockImplementation(
       routeRequest({
         workItems: (params) => {
           expect(params.has('expand')).toBe(false)
-          expect(params.get('per_page')).toBe('100')
+          expect(params.get('per_page')).toBe('1000')
           expect(params.get('pql')).toBeTruthy()
           return page([bareRawWorkItem('wi-1', 1)])
         },

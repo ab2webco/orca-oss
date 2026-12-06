@@ -43,7 +43,12 @@ export const ListWorkItems = z
     projectId: OptionalString,
     filter: z.enum(VALID_FILTERS).optional(),
     workspaceId: OptionalString,
-    omitDescription: z.boolean().optional()
+    omitDescription: z.boolean().optional(),
+    // `orca plane list --state/--priority/--limit`: a host that predates them strips
+    // them and returns the full list, which the CLI still narrows itself.
+    state: OptionalString,
+    priority: OptionalString,
+    limit: z.number().int().positive().optional()
   })
   .optional()
 
