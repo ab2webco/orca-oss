@@ -23,6 +23,10 @@ const ROW_KEYWORDS: Record<GameRowId, (string | SearchKeywordSpec)[]> = {
   advisor: [spec('OrchestratorGamePanelSetting.advisor', 'Advisor')],
   arcade: [spec('OrchestratorGamePanelSetting.arcade', 'Arcade')],
   timezone: [spec('OrchestratorGameRenderSetting.timezone', 'Time zone')],
+  statusColors: [
+    { key: 'settings.appearance.statusColors.title', fallback: 'Status colors' },
+    spec('GameStatusColorsRow.change', 'Change status colors')
+  ],
   show: [spec('OrchestratorGameViewSetting.show', 'Show the game')],
   view: [spec('OrchestratorGameViewSetting.view', 'Default view'), 'zen', 'flat'],
   hud: [spec('OrchestratorGameSetting.hud', 'Teammate HUD'), 'hud'],

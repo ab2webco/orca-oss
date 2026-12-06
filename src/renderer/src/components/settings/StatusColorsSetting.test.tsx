@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import { StatusColorsSetting } from './StatusColorsSetting'
+import { scrollSubsectionIntoView } from './settings-subsection-scroll'
+import { STATUS_COLORS_SETTING_ID } from './status-colors-setting-target'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, values?: Record<string, string>) =>
@@ -60,6 +62,18 @@ async function pick(input: HTMLInputElement, value: string): Promise<void> {
 }
 
 describe('StatusColorsSetting', () => {
+  // ORCA-1182: Agent Teams settings deep-link here; focus lands on the named section.
+  it('is the deep link target, and takes focus when Settings scrolls to it', async () => {
+    await render(undefined)
+
+    scrollSubsectionIntoView(STATUS_COLORS_SETTING_ID, container)
+
+    const focused = document.activeElement as HTMLElement | null
+    expect(focused?.id).toBe(STATUS_COLORS_SETTING_ID)
+    expect(focused?.getAttribute('role')).toBe('group')
+    expect(focused?.getAttribute('aria-label')).toBe('Status colors')
+  })
+
   it('shows the five tones with the current theme defaults', async () => {
     await render(undefined)
 

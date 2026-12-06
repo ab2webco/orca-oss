@@ -1,6 +1,7 @@
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from './settings-search-keywords'
+import { STATUS_COLORS_SETTING_ID } from './status-colors-setting-target'
 
 /** Stable Settings deep-link / scroll target for the Used/Remaining control. */
 export const USAGE_PERCENTAGE_DISPLAY_SETTING_ID = 'usage-percentage-display'
@@ -17,6 +18,9 @@ export function resolveAppearanceAccordionDeepLink(
 ): AppearanceAccordionSection | null {
   if (sectionId === USAGE_PERCENTAGE_DISPLAY_SETTING_ID) {
     return 'window'
+  }
+  if (sectionId === STATUS_COLORS_SETTING_ID) {
+    return 'interface'
   }
   return null
 }

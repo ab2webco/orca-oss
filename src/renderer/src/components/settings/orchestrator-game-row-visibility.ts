@@ -68,6 +68,8 @@ export const GAME_ROWS = [
     group: 'panel',
     shows: (f: GameRowFacts) => f.look !== 'plain' || (bandDraws(f) && f.render !== 'classic')
   },
+  // Why always: the colours are global and every surface uses them, game shown or not (ORCA-1182).
+  { id: 'statusColors', group: 'panel', shows: () => true },
   { id: 'show', group: 'terminal', shows: () => true },
   { id: 'view', group: 'terminal', shows: (f: GameRowFacts) => f.show },
   {

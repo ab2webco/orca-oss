@@ -236,7 +236,16 @@ const sectionGapsOf = (panel: Locator) =>
     }
   })
 
-const PANEL_ROWS = ['look', 'style', 'stylePreview', 'scene', 'prs', 'machines', 'timezone']
+const PANEL_ROWS = [
+  'look',
+  'style',
+  'stylePreview',
+  'scene',
+  'prs',
+  'machines',
+  'timezone',
+  'statusColors'
+]
 const RUNNING_ROWS = ['show', 'view', 'hud', 'rewards', 'openLinks', 'tracker']
 const BAND_ROWS = ['band', 'bandPreview', 'render']
 const DIORAMA_ROWS = [
@@ -250,7 +259,11 @@ const DIORAMA_ROWS = [
 // Why these five: the views that drop rows (Off, Flat) and each scene style a pixel view draws.
 const CHOICES = [
   { name: 'off', layer: { mode: 'off' }, rows: [...PANEL_ROWS, 'show', 'view'] },
-  { name: 'flat', layer: { mode: 'flat' }, rows: ['look', 'prs', 'machines', ...RUNNING_ROWS] },
+  {
+    name: 'flat',
+    layer: { mode: 'flat' },
+    rows: ['look', 'prs', 'machines', 'statusColors', ...RUNNING_ROWS]
+  },
   {
     name: 'pixel',
     layer: { mode: 'on', band: true, panel: { look: 'game', style: 'pixel' } },
