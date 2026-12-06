@@ -197,6 +197,19 @@ describe('remote member accounts across hosts (ORCA-798)', () => {
     expect(workerRuntime.createManagedWorktree).not.toHaveBeenCalled()
   })
 
+  // Why (ORCA-1027): the host says "this host", so a lead reading the failure could not tell which one lacked the account.
+  it('names the host that refused and the account it lacks in the failure', async () => {
+    const task = createHomeTask()
+
+    const response = await homeDispatcher.dispatch(
+      claudeStart(task.id, { remoteAccount: 'scloud@netsat.co' })
+    )
+
+    const result = (response as { result: { lastError: string; dispatchId: string } }).result
+    expect(result.lastError).toMatch(/^imac refused the start: scloud@netsat\.co is not a Claude/)
+    expect(homeDb.getWorkerDispatch(result.dispatchId)?.last_error).toBe(result.lastError)
+  })
+
   it('refuses an account for a remote older than member accounts by name', async () => {
     workerCapabilities = workerCapabilities.filter(
       (capability) => capability !== ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_RUNTIME_CAPABILITY
