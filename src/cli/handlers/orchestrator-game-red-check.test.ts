@@ -8,6 +8,7 @@ const PR_URL = 'https://github.com/o/r/pull/41'
 
 const member: GameAgent = {
   paneKey: 'tab:author',
+  displayName: 'Pip · CIN-12 Cartelera page',
   agentType: 'claude',
   state: 'idle',
   toolName: null,
