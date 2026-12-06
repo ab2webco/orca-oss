@@ -43,6 +43,7 @@ export async function installSsh2HostKeyVerification(
     resolved: SshResolvedConfig | null
     isCurrentAttempt: () => boolean
     onAcceptedFingerprint: (fingerprint: string) => void
+    consentedKey?: Buffer
   }
 ): Promise<Ssh2HostKeyVerdict> {
   const { resolved } = options
@@ -77,6 +78,7 @@ export async function installSsh2HostKeyVerification(
     trustSourceUnreadable: sources.trustSourceUnreadable,
     knownHosts: sources.knownHosts,
     orcaStore: sources.orcaStore,
+    consentedKey: options.consentedKey,
     rememberHostKey: (record) => {
       if (!options.isCurrentAttempt()) {
         return
@@ -89,10 +91,11 @@ export async function installSsh2HostKeyVerification(
       if (!options.isCurrentAttempt()) {
         return
       }
-      if (decision.action === 'reject') {
+      if (decision.action === 'reject' || decision.action === 'ask') {
         verdict.rejection = new HostKeyVerificationError(
           decision.reason ?? 'Host key verification failed.',
-          decision.outcome
+          decision.outcome,
+          decision.consent
         )
       } else if (decision.fingerprint) {
         options.onAcceptedFingerprint(decision.fingerprint)

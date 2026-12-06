@@ -1,5 +1,6 @@
 /** Host key policy for ssh2 connections; the system OpenSSH transport verifies keys itself. */
 import { createHash } from 'node:crypto'
+import type { SshHostKeyPrompt } from '../../shared/ssh-types'
 import {
   matchKnownHosts,
   readHostKeyType,
@@ -7,7 +8,7 @@ import {
   type KnownHostsOutcome
 } from './ssh-known-hosts'
 
-type HostKeyAction = 'accept' | 'accept-and-remember' | 'reject'
+type HostKeyAction = 'accept' | 'accept-and-remember' | 'ask' | 'reject'
 
 export type HostKeyDecision = {
   action: HostKeyAction
@@ -36,11 +37,15 @@ export function isHostKeyCheckingOff(strictHostKeyChecking: string): boolean {
   return LAX_VALUES.has(strictHostKeyChecking.toLowerCase())
 }
 
+/** An unknown key refused under StrictHostKeyChecking ask, which the person may still accept. */
+export type HostKeyConsent = { prompt: SshHostKeyPrompt; key: Buffer }
+
 /** Typed so the connect path can stop before any credential is offered to the refused host. */
 export class HostKeyVerificationError extends Error {
   constructor(
     message: string,
-    readonly outcome: KnownHostsOutcome
+    readonly outcome: KnownHostsOutcome,
+    readonly consent?: HostKeyConsent
   ) {
     super(message)
     this.name = 'HostKeyVerificationError'
@@ -106,13 +111,17 @@ export function decideHostKey(input: HostKeyDecisionInput): HostKeyDecision {
   if (input.trustSourceUnreadable) {
     return reject(input, outcome, 'A known_hosts file could not be read, so the key is unchecked.')
   }
-  // ssh would prompt here and Orca has no prompt yet; a CA-managed host never needs a pinned plain key.
+  // A CA-managed host never needs a pinned plain key, so it is not worth a prompt.
   if (outcome === 'ca-only' && strict === 'ask') {
     return reject(
       input,
       outcome,
       'Only a @cert-authority line names this host, and it sent a plain key.'
     )
+  }
+  if (strict === 'ask') {
+    const detail = 'The host is not in known_hosts and its key was not accepted.'
+    return { ...reject(input, outcome, detail), action: 'ask' }
   }
   // accept-new semantics: first contact is recorded in Orca's own store, never in known_hosts.
   return { action: 'accept-and-remember', outcome }
@@ -130,8 +139,12 @@ export type HostKeyVerifierDeps = Omit<
   isHostKeyAlias?: boolean
   knownHosts: readonly KnownHostsEntry[]
   orcaStore: readonly KnownHostsEntry[]
+  /** The key the person accepted at the prompt for this connect; only that exact key is trusted. */
+  consentedKey?: Buffer
   rememberHostKey: (record: { host: string; port: number; keyType: string; key: Buffer }) => void
-  onDecision?: (decision: HostKeyDecision & { fingerprint?: string }) => void
+  onDecision?: (
+    decision: HostKeyDecision & { fingerprint?: string; consent?: HostKeyConsent }
+  ) => void
 }
 
 type VerifyCallback = (accept: boolean) => void
@@ -152,6 +165,7 @@ export function createHostKeyVerifier(
   return (key, verify) => {
     let decision: HostKeyDecision
     let fingerprint: string
+    let consent: HostKeyConsent | undefined
     try {
       const keyType = readHostKeyType(key)
       if (!keyType) {
@@ -166,15 +180,22 @@ export function createHostKeyVerifier(
         displayHost: deps.host
       })
       fingerprint = hostKeyFingerprintOf(key)
+      if (decision.action === 'ask' && deps.consentedKey?.equals(key)) {
+        decision = { action: 'accept-and-remember', outcome: decision.outcome }
+      }
       if (decision.action === 'accept-and-remember') {
         deps.rememberHostKey(query)
+      }
+      if (decision.action === 'ask') {
+        const prompt = { host: deps.host, port: deps.port, keyType, fingerprint }
+        consent = { prompt, key: Buffer.from(key) }
       }
     } catch {
       // A throw inside ssh2's verifier can hang the handshake instead of failing it.
       return deny(verify, 'The host key could not be checked.')
     }
-    deps.onDecision?.({ ...decision, fingerprint })
-    verify(decision.action !== 'reject')
+    deps.onDecision?.({ ...decision, fingerprint, consent })
+    verify(decision.action === 'accept' || decision.action === 'accept-and-remember')
     return undefined
   }
 }

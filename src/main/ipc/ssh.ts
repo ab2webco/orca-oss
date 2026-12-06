@@ -27,6 +27,7 @@ import type {
   SshConnectionState,
   DirectSshAuthority
 } from '../../shared/ssh-types'
+import { SSH_HOST_KEY_ACCEPT } from '../../shared/ssh-types'
 import { SSH_TERMINATE_RECONNECT_REQUIRED } from '../../shared/constants'
 import { quitTeardownStartGate } from '../quit-teardown-start-gate'
 import { isRuntimeOwnedSshTargetId } from '../../shared/execution-host'
@@ -681,6 +682,18 @@ function createSshConnectionCallbacks(): SshConnectionCallbacks {
     onCredentialRequest: (targetId, kind, detail) => {
       credentialRequestedForTarget.add(targetId)
       return requestCredential(getCurrentMainWindow, targetId, kind, detail)
+    },
+    // Why: with no window, or a dismissed or timed-out prompt, the answer is null and the key is refused.
+    onHostKeyConsent: async (targetId, prompt) => {
+      const detail = `${prompt.host}:${prompt.port}`
+      const answer = await requestCredential(
+        getCurrentMainWindow,
+        targetId,
+        'host-key',
+        detail,
+        prompt
+      )
+      return answer === SSH_HOST_KEY_ACCEPT
     },
     onStateChange: (targetId: string, state: SshConnectionState) => {
       if (testingTargets.has(targetId)) {
