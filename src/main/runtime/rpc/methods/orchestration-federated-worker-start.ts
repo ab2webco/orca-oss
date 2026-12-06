@@ -233,7 +233,9 @@ export async function startFederatedWorker(args: {
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     if (error instanceof OrchestrationError && isKnownRemoteStartFailure(error.code)) {
-      const worker = db.failWorkerStart(started.dispatch.id, 'remote_attach', reason)
+      // Why: the host's text says "this host"; the lead must read which host refused (ORCA-1027).
+      const refused = `${server.name} refused the start: ${reason}`
+      const worker = db.failWorkerStart(started.dispatch.id, 'remote_attach', refused)
       return {
         runId,
         taskId: task.id,
