@@ -15,10 +15,7 @@ function usage(error: string | null, windows = false) {
 // ORCA-1593: every bar on a token host was a bare dash with no reason.
 describe('usageUnknownReason', () => {
   it.each([
-    [
-      'No credentials',
-      'Usage unknown: no stored sign-in to read it, and a token cannot read usage.'
-    ],
+    ['No credentials', 'Usage unknown: no stored sign-in to read it.'],
     ['Rate limited by the token endpoint', 'Usage unknown: rate limited, retrying later.'],
     [
       'Claude usage refresh is waiting for the live Claude terminal to rotate its credentials.',
@@ -30,6 +27,14 @@ describe('usageUnknownReason', () => {
     ]
   ])('names the reason for %s without the raw host text', (error, reason) => {
     expect(usageUnknownReason(usage(error))).toBe(reason)
+  })
+
+  // System default on a host with no shared login has no token, so it must not blame one.
+  it('blames the token only on a token row when there is no stored sign-in', () => {
+    expect(usageUnknownReason(usage('No credentials'), false, true)).toBe(
+      'Usage unknown: no stored sign-in to read it, and a token cannot read usage.'
+    )
+    expect(usageUnknownReason(usage('No credentials'))).not.toMatch(/token/)
   })
 
   it('says nothing when both windows have a figure or a read is in flight', () => {

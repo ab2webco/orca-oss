@@ -29,8 +29,9 @@ export function ClaudeAccountRowNotice({
   usageUnknown: string | null
 }) {
   if (!token) {
+    // Why not red: an unknown figure is not a failure, and Home and token rows draw it muted.
     return usageUnknown ? (
-      <Text style={styles.error} numberOfLines={2}>
+      <Text style={styles.meta} numberOfLines={2}>
         {usageUnknown}
       </Text>
     ) : null
@@ -95,9 +96,5 @@ const styles = StyleSheet.create({
   },
   soon: {
     color: colors.statusAmber
-  },
-  error: {
-    fontSize: typography.metaSize,
-    color: colors.statusRed
   }
 })

@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClaudeAccountRowNotice, ClaudeTokenBadge } from './ClaudeTokenAccountLine'
+import { colors } from '../theme/mobile-theme'
 
 vi.mock('react-native', () => ({
   StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
@@ -73,6 +74,17 @@ describe('ClaudeAccountRowNotice', () => {
         })
       )
     ).toEqual(['Usage unknown: the host could not read it.'])
+  })
+
+  it('draws the reason muted on a plain account, as on a token account and Home, not red', () => {
+    texts(
+      createElement(ClaudeAccountRowNotice, {
+        token: null,
+        usageUnknown: 'Usage unknown: rate limited, retrying later.'
+      })
+    )
+    const [reason] = mounted.renderer!.root.findAllByType('Text' as never)
+    expect(reason.props.style.color).toBe(colors.textSecondary)
   })
 
   it('draws nothing for a plain account with no error', () => {

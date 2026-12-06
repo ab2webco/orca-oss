@@ -333,7 +333,7 @@ export default function AccountsScreen() {
                     </View>
                     <ClaudeAccountRowNotice
                       token={token}
-                      usageUnknown={usageUnknownReason(usage, isFetching)}
+                      usageUnknown={usageUnknownReason(usage, isFetching, token !== null)}
                     />
                     <AccountMembersLine
                       names={accountMemberNamesOf(memberStates, provider, account)}

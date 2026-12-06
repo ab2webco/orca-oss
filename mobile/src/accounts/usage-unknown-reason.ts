@@ -9,7 +9,8 @@ const WAITING_FOR_LIVE_TERMINAL = 'waiting for the live Claude terminal'
 /** Why a usage window shows no figure, or null when there is nothing to explain. */
 export function usageUnknownReason(
   usage: Pick<ProviderRateLimits, 'session' | 'weekly' | 'error' | 'status'> | null,
-  isFetching = false
+  isFetching = false,
+  onToken = false
 ): string | null {
   if (!usage || isFetching || usage.status === 'fetching' || usage.status === 'idle') {
     return null
@@ -19,7 +20,10 @@ export function usageUnknownReason(
   }
   const error = usage.error ?? ''
   if (error === NO_STORED_LOGIN) {
-    return 'Usage unknown: no stored sign-in to read it, and a token cannot read usage.'
+    // Why the token clause only on a token row: System default and plain accounts have no token.
+    return onToken
+      ? 'Usage unknown: no stored sign-in to read it, and a token cannot read usage.'
+      : 'Usage unknown: no stored sign-in to read it.'
   }
   if (error.startsWith(THROTTLED_PREFIX)) {
     return 'Usage unknown: rate limited, retrying later.'
