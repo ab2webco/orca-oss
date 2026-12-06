@@ -212,7 +212,7 @@ describe('hd characters', () => {
     const heroRows = (rows: number): number => {
       const columns = 90
       const grid = hdSceneGridOf(
-        input({ columns, rows, phase: 'working', isResting: true, caption: '' })
+        input({ columns, rows, phase: undefined, isResting: true, caption: '' })
       )
       return Array.from({ length: rows * 2 }, (_, y) =>
         Array.from({ length: columns }, (_, x) => pixelOf(grid, columns, x, y)).includes(outline)

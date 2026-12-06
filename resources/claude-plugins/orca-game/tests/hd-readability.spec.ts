@@ -130,7 +130,7 @@ describe('hd readability on every scene', () => {
       const tick = 30
       const grid = hdSceneGridOf({
         scene: { ...scene, cast: undefined },
-        phase: 'working',
+        phase: undefined,
         columns: WIDTH,
         rows: ROWS,
         tick,

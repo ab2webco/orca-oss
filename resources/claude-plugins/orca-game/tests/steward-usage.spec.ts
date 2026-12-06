@@ -66,8 +66,8 @@ describe('stewardUsageWith (ORCA-1387)', () => {
       cacheRead: 200_000,
       cacheWrite: 20_000
     })
-    expect(two[0].usd).toBeCloseTo(0.126, 9)
-    expect(two[0].baselineUsd).toBeCloseTo(0.252, 9)
+    expect(two[0]?.usd).toBeCloseTo(0.126, 9)
+    expect(two[0]?.baselineUsd).toBeCloseTo(0.252, 9)
   })
 
   it('keeps another phase or served model in its own row, and an unpriced model as null', () => {
@@ -85,6 +85,6 @@ describe('stewardUsageWith (ORCA-1387)', () => {
       'pr-ci/claude-next-9'
     ])
     expect(rows[2]).toMatchObject({ usd: null })
-    expect(rows[2].baselineUsd).toBeCloseTo(0.126, 9)
+    expect(rows[2]?.baselineUsd).toBeCloseTo(0.126, 9)
   })
 })

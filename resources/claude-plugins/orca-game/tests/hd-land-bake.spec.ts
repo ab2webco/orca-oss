@@ -27,7 +27,7 @@ const frameAt = (scroll: number, look = QUEST.looks.working, light = NOON) =>
 const gridAt = (tick: number, isResting: boolean) =>
   hdSceneGridOf({
     scene: QUEST,
-    phase: 'working',
+    phase: undefined,
     columns: WIDTH,
     rows: ROWS,
     tick,

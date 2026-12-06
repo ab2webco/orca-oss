@@ -31,6 +31,7 @@
     "tests/scene-shape.spec.ts",
     "tests/scene-template.spec.ts",
     "tests/scene-theme.spec.ts",
+    "tests/test-budget.spec.ts",
     "tests/view-sync.spec.ts"
   ]
 }

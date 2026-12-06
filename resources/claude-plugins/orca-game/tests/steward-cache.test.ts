@@ -425,8 +425,8 @@ describe('the steward and the prompt cache (ORCA-1350)', () => {
       cacheWrite: 2_994
     })
     // 3 × (2 × 4 + 119k × 0.2 + 998 × 8 + 500 × 20) / 1M at Opus 5.5, which is also the launch model.
-    expect(Math.abs(Number(usage.rows[0].usd) - 0.125376) < 1e-9).toBe(true)
-    expect(Math.abs(Number(usage.rows[0].baselineUsd) - 0.125376) < 1e-9).toBe(true)
+    expect(Math.abs(Number(usage.rows[0]?.usd) - 0.125376) < 1e-9).toBe(true)
+    expect(Math.abs(Number(usage.rows[0]?.baselineUsd) - 0.125376) < 1e-9).toBe(true)
     const counted = decisionsOf(world).flatMap(
       (one) => (Reflect.get(one, 'usage') as typeof usage | undefined)?.rows ?? []
     )

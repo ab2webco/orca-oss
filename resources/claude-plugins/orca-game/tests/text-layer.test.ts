@@ -76,7 +76,7 @@ const SCOUT: Plugin = {
 type Status = { text: string | undefined; origin: string }
 
 const start = async (
-  $: Parameters<Parameters<typeof test>[2]>[0],
+  $: Parameters<NonNullable<Parameters<typeof test>[2]>>[0],
   on: On,
   env: Record<string, string>,
   statuses: Status[] = []

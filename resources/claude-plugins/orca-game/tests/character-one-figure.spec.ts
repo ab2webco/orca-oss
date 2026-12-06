@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { GameAgent, GameState } from '../types'
+import type { FlowPhase, GameAgent, GameState } from '../types'
 import { ACCESSORIES, characterColorOf, characterCostumeOf } from '../hooks/character-look'
 import { hudGridOf } from '../hooks/fleet-hud'
 import { heroNameOf, NAMED_TICKET, shortMemberNameOf } from '../hooks/member-character'
@@ -52,7 +52,7 @@ describe('one member, one figure', () => {
   it('colors a white-bodied member by what its palette changed, not by its white', () => {
     const white = { ...BARE.costumes.working, rows: ['WWRR'], colors: { W: 0xfcfcfc, R: 0xd82800 } }
     const costumes = Object.fromEntries(PHASES.map((phase) => [phase, white]))
-    const scene = { ...BARE, costumes, roster: NAMES } as SceneDefinition
+    const scene = { ...BARE, costumes, roster: NAMES } as unknown as SceneDefinition
     const colors = NAMES.map((name) => characterColorOf(scene, name))
     expect(colors).not.toContain(0xfcfcfc)
     expect(new Set(colors).size).toBe(8)
@@ -100,7 +100,7 @@ describe('one member, one figure', () => {
   })
 
   it('draws the hero as its owner in the classic and hd scenes, whatever the phase', () => {
-    const classic = (phase: ScenePhase, hero?: string) =>
+    const classic = (phase: FlowPhase, hero?: string) =>
       JSON.stringify(
         sceneGridOf(PLAIN, phase, 60, 0, '', -Infinity, undefined, true, undefined, undefined, hero)
       )
@@ -109,6 +109,7 @@ describe('one member, one figure', () => {
       JSON.stringify(
         hdSceneGridOf({
           scene: PLAIN,
+          phase: undefined,
           columns: 80,
           rows: 9,
           tick: 0,

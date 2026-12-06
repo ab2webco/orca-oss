@@ -90,7 +90,7 @@ describe("the Panel's hero wears the band's crown", () => {
       expect(costumeSpriteOf(costume, 0, false).colors).toEqual(costume.colors)
       const band = hdSceneGridOf({
         scene,
-        phase: 'working',
+        phase: undefined,
         columns: 120,
         rows: HD_ROWS,
         tick: 0,
