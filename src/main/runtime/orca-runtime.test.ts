@@ -35250,17 +35250,17 @@ describe('OrcaRuntimeService', () => {
       )
     })
 
-    it('leaves the global managed selection to the PTY', async () => {
+    it('launches on the global managed selection in its own vault, not the shared login', async () => {
       const { runtime, spawn } = runtimeWithAccounts({
-        accounts: [tokenAccount('scloud'), tokenAccount('fabiana')],
-        activeAccountId: 'fabiana'
+        accounts: [tokenAccount('scloud'), tokenAccount('fabianal')],
+        activeAccountId: 'fabianal'
       })
 
-      await runtime.createMobileSessionTerminal(`id:${TEST_WORKTREE_ID}`, { agent: 'claude' })
+      await runtime.createMobileSessionTerminal(`id:${TEST_WORKTREE_ID}`, {
+        agent: 'claude-agent-teams'
+      })
 
-      expect(spawn).toHaveBeenCalledWith(
-        expect.not.objectContaining({ claudeAccountId: expect.anything() })
-      )
+      expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ claudeAccountId: 'fabianal' }))
     })
 
     it('carries the account to the renderer when a desktop window owns the tab', async () => {

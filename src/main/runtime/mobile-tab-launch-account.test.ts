@@ -81,13 +81,17 @@ describe('mobileTabLaunchAccountOf', () => {
     ).toEqual({ claudeAccountId: 'picked' })
   })
 
-  it('leaves a worktree pin or the global selection to the PTY, which resolves them itself', () => {
+  it('passes the worktree pin, then the global selection, as the explicit account', () => {
     expect(
-      mobileTabLaunchAccountOf({ ...base, worktreePin: { claude: 'pinned', codex: null } })
-    ).toEqual({})
+      mobileTabLaunchAccountOf({
+        ...base,
+        worktreePin: { claude: 'pinned', codex: null },
+        globalActiveId: { claude: 'global', codex: null }
+      })
+    ).toEqual({ claudeAccountId: 'pinned' })
     expect(
       mobileTabLaunchAccountOf({ ...base, globalActiveId: { claude: 'global', codex: null } })
-    ).toEqual({})
+    ).toEqual({ claudeAccountId: 'global' })
   })
 
   it('keeps the global login only when no usable managed account exists', () => {

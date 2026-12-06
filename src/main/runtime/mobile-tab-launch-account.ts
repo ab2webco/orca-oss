@@ -21,8 +21,7 @@ const idKeyOf = (provider: Provider): keyof MobileTabLaunchAccount =>
 
 /**
  * The managed account a phone-created agent tab launches on (ORCA-1592): the phone's choice,
- * else the worktree pin or the global selection (the PTY resolves those itself), else the member
- * pick. Never the shared login while a usable managed account exists, since a phone cannot /login.
+ * else the worktree pin, else the global selection, else the member pick. Never the shared login while a usable managed account exists, since a phone cannot /login.
  */
 export function mobileTabLaunchAccountOf(args: {
   agent: TuiAgent | undefined
@@ -52,7 +51,13 @@ export function mobileTabLaunchAccountOf(args: {
   if (explicit) {
     return { [key]: explicit }
   }
-  if (args.worktreePin[provider] || args.globalActiveId[provider] || !args.entries) {
+  // Why explicit: a global selection launches on the shared home with the account's stored
+  // OAuth login, which can expire; an explicit id starts in the account's vault with its token.
+  const selected = args.worktreePin[provider] ?? args.globalActiveId[provider]
+  if (selected) {
+    return { [key]: selected }
+  }
+  if (!args.entries) {
     return {}
   }
   const usages = gameAccountUsagesOf({
