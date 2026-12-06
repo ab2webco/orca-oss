@@ -48,14 +48,14 @@ export function resolveSetupRunnerCommand(
     if (isWslUncPath(runnerScriptPath)) {
       const linuxPath = wslUncToLinuxPath(runnerScriptPath)
       return {
-        command: `bash ${quotePosixArg(linuxPath)}`,
+        command: buildGuardedBashRunnerCommand(linuxPath),
         runnerScriptPathForShell: linuxPath,
         shell: 'posix'
       }
     }
     if (runnerScriptPath.startsWith('/') && !isWindowsAbsolutePathLike(runnerScriptPath)) {
       return {
-        command: `bash ${quotePosixArg(runnerScriptPath)}`,
+        command: buildGuardedBashRunnerCommand(runnerScriptPath),
         runnerScriptPathForShell: runnerScriptPath,
         shell: 'posix'
       }
@@ -68,7 +68,7 @@ export function resolveSetupRunnerCommand(
       if (isWslExecutable(shell?.executable)) {
         const wslPath = nativeWindowsPathToWslShellPath(runnerScriptPath)
         return {
-          command: `bash ${quotePosixArg(wslPath)}`,
+          command: buildGuardedBashRunnerCommand(wslPath),
           runnerScriptPathForShell: wslPath,
           shell: 'posix'
         }
@@ -76,7 +76,7 @@ export function resolveSetupRunnerCommand(
       // Why: queued setup launches can outlive the process that generated them, so convert native paths before handing off to POSIX shells.
       const posixPath = nativeWindowsPathToPosixShellPath(runnerScriptPath)
       return {
-        command: `bash ${quotePosixArg(posixPath)}`,
+        command: buildGuardedBashRunnerCommand(posixPath),
         runnerScriptPathForShell: posixPath,
         shell: 'posix'
       }
@@ -97,10 +97,20 @@ export function resolveSetupRunnerCommand(
   }
 
   return {
-    command: `bash ${quotePosixArg(runnerScriptPath)}`,
+    command: buildGuardedBashRunnerCommand(runnerScriptPath),
     runnerScriptPathForShell: runnerScriptPath,
     shell: 'posix'
   }
+}
+
+// Why: a queued tab can launch after its runner was deleted (ORCA-1043), and bare `bash <path>`
+// then exits 127 with only bash's localized ENOENT line. The guard stays one single-quoted `bash -c`
+// with no backslash or single quote inside, so zsh, fish, PowerShell and Git Bash pass it verbatim.
+const MISSING_RUNNER_GUARD =
+  '[ -f "$1" ] || { echo "Orca: runner script not found: $1 (it was removed after this tab was queued, for example with its worktree)" >&2; exit 127; }; exec bash "$1"'
+
+export function buildGuardedBashRunnerCommand(runnerScriptPathForShell: string): string {
+  return `bash -c '${MISSING_RUNNER_GUARD}' orca-runner ${quotePosixArg(runnerScriptPathForShell)}`
 }
 
 /** True when the runner file is a batch script, which only cmd can execute. */

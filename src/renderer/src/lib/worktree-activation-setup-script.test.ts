@@ -6,6 +6,10 @@ import {
   registerWorktreeActivationReset,
   setSetupScriptLaunchMode
 } from './worktree-activation-test-harness'
+import {
+  guardedBashLaunch,
+  nestedInSingleQuotes
+} from '../../../shared/setup-runner-launch-test-fixture'
 
 registerWorktreeActivationReset()
 
@@ -30,7 +34,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
       recordInteraction: false
     })
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith('tab-2', {
-      command: 'bash /tmp/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'),
       env: {
         ORCA_ROOT_PATH: '/tmp/repo',
         ORCA_WORKTREE_PATH: '/tmp/worktrees/wt-1'
@@ -54,7 +58,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     })
 
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith('tab-2', {
-      command: 'bash /c/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/c/repo/.git/orca/setup-runner.sh'),
       env: {
         ORCA_ROOT_PATH: 'C:\\repo',
         ORCA_WORKTREE_PATH: 'C:\\worktrees\\wt-1'
@@ -115,7 +119,9 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith(
       'tab-2',
       expect.objectContaining({
-        command: expect.stringContaining('bash /tmp/repo/.git/orca/setup-runner.sh')
+        command: expect.stringContaining(
+          nestedInSingleQuotes(guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'))
+        )
       })
     )
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith(
@@ -142,7 +148,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     })
 
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith('tab-2', {
-      command: 'bash /mnt/c/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/mnt/c/repo/.git/orca/setup-runner.sh'),
       env: {
         ORCA_ROOT_PATH: 'C:\\repo',
         ORCA_WORKTREE_PATH: 'C:\\worktrees\\wt-1'
@@ -194,7 +200,9 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith(
       'tab-2',
       expect.objectContaining({
-        command: expect.stringContaining('bash /tmp/repo/.git/orca/setup-runner.sh')
+        command: expect.stringContaining(
+          nestedInSingleQuotes(guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'))
+        )
       })
     )
     expect(store.queueTabSetupSplit).not.toHaveBeenCalled()
@@ -220,7 +228,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
       command: 'claude'
     })
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith('tab-2', {
-      command: 'bash /tmp/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'),
       env: { ORCA_ROOT_PATH: '/tmp/repo' }
     })
   })
@@ -249,7 +257,9 @@ describe('ensureWorktreeHasInitialTerminal', () => {
       })
     )
     expect(store.queueTabSetupSplit).toHaveBeenCalledWith('tab-1', {
-      command: expect.stringContaining('bash /tmp/repo/.git/orca/setup-runner.sh'),
+      command: expect.stringContaining(
+        nestedInSingleQuotes(guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'))
+      ),
       env: { ORCA_ROOT_PATH: '/tmp/repo' },
       direction: 'vertical'
     })
@@ -287,7 +297,9 @@ describe('ensureWorktreeHasInitialTerminal', () => {
       })
     )
     expect(store.queueTabSetupSplit).toHaveBeenCalledWith('tab-1', {
-      command: expect.stringContaining('bash /mnt/c/repo/.git/orca/setup-runner.sh'),
+      command: expect.stringContaining(
+        nestedInSingleQuotes(guardedBashLaunch('/mnt/c/repo/.git/orca/setup-runner.sh'))
+      ),
       env: { ORCA_ROOT_PATH: 'C:\\repo' },
       direction: 'vertical'
     })
@@ -303,7 +315,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     })
 
     expect(store.queueTabSetupSplit).toHaveBeenCalledWith('tab-1', {
-      command: 'bash /tmp/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'),
       env: { ORCA_ROOT_PATH: '/tmp/repo' },
       direction: 'vertical'
     })
@@ -319,7 +331,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     })
 
     expect(store.queueTabSetupSplit).toHaveBeenCalledWith('tab-1', {
-      command: 'bash /tmp/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'),
       env: { ORCA_ROOT_PATH: '/tmp/repo' },
       direction: 'horizontal'
     })
@@ -345,7 +357,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
       recordInteraction: false
     })
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith('tab-2', {
-      command: 'bash /tmp/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'),
       env: { ORCA_ROOT_PATH: '/tmp/repo' }
     })
     expect(store.queueTabSetupSplit).not.toHaveBeenCalled()

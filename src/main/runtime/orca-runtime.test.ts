@@ -25,6 +25,10 @@ import {
   reviewHeadRemoteRefComponent,
   REVIEW_HEAD_FETCH_TIMEOUT_MS
 } from '../../shared/review-head-tracking-ref'
+import {
+  guardedBashLaunch,
+  nestedInSingleQuotes
+} from '../../shared/setup-runner-launch-test-fixture'
 
 // Why: durable review-head refs are scoped by remote identity (name + URL hash).
 const ORIGIN_REMOTE_URL = 'git@example.com:group/repo.git'
@@ -6554,7 +6558,9 @@ describe('OrcaRuntimeService', () => {
         expect.objectContaining({
           cwd: '/remote/mobile-setup',
           command: expect.stringContaining(
-            'bash /remote/repo/.git/worktrees/mobile-setup/orca/setup-runner.sh'
+            nestedInSingleQuotes(
+              guardedBashLaunch('/remote/repo/.git/worktrees/mobile-setup/orca/setup-runner.sh')
+            )
           ),
           worktreeId: result.worktree.id
         })
@@ -45814,7 +45820,7 @@ describe('OrcaRuntimeService', () => {
       2,
       expect.objectContaining({
         cwd: '/tmp/workspaces/runtime-hook-skip',
-        command: 'bash /tmp/repo/.git/orca/setup-runner.sh',
+        command: guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'),
         // Why: createTerminal stamps ORCA_PANE_KEY/TAB_ID/WORKTREE_ID so hook-based agent status can attribute events to a stable pane.
         env: expect.objectContaining({
           ORCA_ROOT_PATH: '/tmp/repo',
@@ -45908,7 +45914,7 @@ describe('OrcaRuntimeService', () => {
     expect(spawn).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        command: 'bash /mnt/c/repo/.git/orca/setup-runner.sh',
+        command: guardedBashLaunch('/mnt/c/repo/.git/orca/setup-runner.sh'),
         env: expect.objectContaining({
           ORCA_ROOT_PATH: 'C:\\repo',
           ORCA_WORKTREE_PATH: 'C:\\workspaces\\runtime-hook-wsl',
@@ -46000,7 +46006,7 @@ describe('OrcaRuntimeService', () => {
     expect(spawn).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        command: 'bash /c/repo/.git/orca/setup-runner.sh',
+        command: guardedBashLaunch('/c/repo/.git/orca/setup-runner.sh'),
         worktreeId: result.worktree.id
       })
     )
@@ -46157,7 +46163,9 @@ describe('OrcaRuntimeService', () => {
     expect(startupCommand.length).toBeLessThan(256)
     expect(startupScript).toContain('exec claude')
     expect(startupScript).toContain('/mnt/c/tmp/repo/.git/orca/setup-runner.sh')
-    expect(setupCommand).toContain('bash /mnt/c/tmp/repo/.git/orca/setup-runner.sh')
+    expect(setupCommand).toContain(
+      nestedInSingleQuotes(guardedBashLaunch('/mnt/c/tmp/repo/.git/orca/setup-runner.sh'))
+    )
     expect(setupCommand).toContain('printf')
     expect(setupCommand).toContain(`${nonceMatch![1]} "$status"`)
     expect(result.setup).toBeUndefined()
@@ -46305,7 +46313,9 @@ describe('OrcaRuntimeService', () => {
 
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(2))
     const setupCommand = (spawn.mock.calls[1]![0] as { command: string }).command
-    expect(setupCommand).toContain('bash /mnt/c/tmp/repo/.git/orca/setup-runner.sh')
+    expect(setupCommand).toContain(
+      nestedInSingleQuotes(guardedBashLaunch('/mnt/c/tmp/repo/.git/orca/setup-runner.sh'))
+    )
     expect(setupCommand).toContain('__ORCA_SETUP_COMPLETE__:')
   })
 
@@ -47643,7 +47653,9 @@ describe('OrcaRuntimeService', () => {
       2,
       expect.objectContaining({
         cwd: '/tmp/workspaces/runtime-startup-setup-split',
-        command: expect.stringContaining('bash /tmp/repo/.git/orca/setup-runner.sh'),
+        command: expect.stringContaining(
+          nestedInSingleQuotes(guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'))
+        ),
         env: expect.objectContaining({
           ORCA_ROOT_PATH: '/tmp/repo',
           ORCA_WORKTREE_PATH: '/tmp/workspaces/runtime-startup-setup-split',
@@ -47761,7 +47773,9 @@ describe('OrcaRuntimeService', () => {
       expect.any(String),
       expect.objectContaining({
         runnerScriptPath: 'C:\\tmp\\repo\\.git\\orca\\setup-runner.sh',
-        command: expect.stringContaining('bash /mnt/c/tmp/repo/.git/orca/setup-runner.sh')
+        command: expect.stringContaining(
+          nestedInSingleQuotes(guardedBashLaunch('/mnt/c/tmp/repo/.git/orca/setup-runner.sh'))
+        )
       }),
       undefined,
       undefined

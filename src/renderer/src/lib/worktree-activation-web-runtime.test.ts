@@ -6,6 +6,10 @@ import {
   registerWorktreeActivationReset
 } from './worktree-activation-test-harness'
 import { useAppStore } from '@/store'
+import {
+  guardedBashLaunch,
+  nestedInSingleQuotes
+} from '../../../shared/setup-runner-launch-test-fixture'
 
 registerWorktreeActivationReset()
 
@@ -82,7 +86,9 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith(
       'tab-2',
       expect.objectContaining({
-        command: expect.stringContaining('bash /tmp/repo/.git/orca/setup-runner.sh')
+        command: expect.stringContaining(
+          nestedInSingleQuotes(guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'))
+        )
       })
     )
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith(

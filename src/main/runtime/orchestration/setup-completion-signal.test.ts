@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildObservedSetupCommand, createSetupCompletionScanner } from './setup-completion-signal'
+import {
+  guardedBashLaunch,
+  nestedInSingleQuotes
+} from '../../../shared/setup-runner-launch-test-fixture'
 
 describe('orchestration setup completion signal', () => {
   it('preserves a POSIX setup exit code in a visible completion signal', () => {
@@ -9,7 +13,9 @@ describe('orchestration setup completion signal', () => {
       'token-posix'
     )
 
-    expect(command).toContain('bash /repo/.git/orca/setup-runner.sh')
+    expect(command).toContain(
+      nestedInSingleQuotes(guardedBashLaunch('/repo/.git/orca/setup-runner.sh'))
+    )
     expect(command).toContain('__ORCA_SETUP_COMPLETE__:token-posix:%s\\n')
     expect(command).toContain('"$status"')
     expect(command).toContain('exit "$status"')
@@ -36,7 +42,9 @@ describe('orchestration setup completion signal', () => {
       'token-wsl'
     )
 
-    expect(command).toContain('bash /repo/.git/orca/setup-runner.sh')
+    expect(command).toContain(
+      nestedInSingleQuotes(guardedBashLaunch('/repo/.git/orca/setup-runner.sh'))
+    )
     expect(command).toContain('__ORCA_SETUP_COMPLETE__:token-wsl:%s\\n')
     expect(command).toContain('exit "$status"')
   })
@@ -49,8 +57,10 @@ describe('orchestration setup completion signal', () => {
       { family: 'posix', executable: 'wsl.exe' }
     )
 
-    expect(command).toContain('bash /mnt/c/repo/.git/orca/setup-runner.sh')
-    expect(command).not.toContain('bash /c/repo')
+    expect(command).toContain(
+      nestedInSingleQuotes(guardedBashLaunch('/mnt/c/repo/.git/orca/setup-runner.sh'))
+    )
+    expect(command).not.toContain('orca-runner /c/repo')
   })
 
   it('keeps a Git Bash runner on the MSYS drive form', () => {
@@ -61,7 +71,9 @@ describe('orchestration setup completion signal', () => {
       { family: 'posix' }
     )
 
-    expect(command).toContain('bash /c/repo/.git/orca/setup-runner.sh')
+    expect(command).toContain(
+      nestedInSingleQuotes(guardedBashLaunch('/c/repo/.git/orca/setup-runner.sh'))
+    )
   })
 
   it('keeps a batch runner on the Windows completion path from a Git Bash pane', () => {

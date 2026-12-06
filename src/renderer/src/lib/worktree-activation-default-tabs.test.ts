@@ -4,6 +4,7 @@ import {
   createMockStore,
   registerWorktreeActivationReset
 } from './worktree-activation-test-harness'
+import { guardedBashLaunch } from '../../../shared/setup-runner-launch-test-fixture'
 
 registerWorktreeActivationReset()
 
@@ -120,7 +121,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     })
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith('tab-1', { command: 'pnpm dev' })
     expect(store.queueTabStartupCommand).toHaveBeenCalledWith('tab-2', {
-      command: 'bash /tmp/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'),
       env: { ORCA_WORKTREE_PATH: '/tmp/worktrees/wt-1' }
     })
   })

@@ -18,6 +18,7 @@ import {
   DEFAULT_SETUP_AGENT_STARTUP_POLICY,
   shouldWaitForSetupBeforeAgentStartup
 } from './setup-agent-startup-policy'
+import { guardedBashLaunch, nestedInSingleQuotes } from './setup-runner-launch-test-fixture'
 
 const TEMP_DIRS: string[] = []
 const WINDOWS_PROCESS_TEST_TIMEOUT_MS = 30_000
@@ -62,7 +63,9 @@ describe('createSequencedSetupAgentCommands', () => {
     })
 
     expect(result.setupCommand).toMatch(/^bash -lc /)
-    expect(result.setupCommand).toContain('bash /repo/.git/orca/setup-runner.sh')
+    expect(result.setupCommand).toContain(
+      nestedInSingleQuotes(guardedBashLaunch('/repo/.git/orca/setup-runner.sh'))
+    )
     expect(result.setupCommand).toContain('printf')
     expect(result.setupCommand).toContain('nonce-123 "$status"')
     expect(result.setupCommand).toContain(
@@ -170,7 +173,9 @@ describe('createSequencedSetupAgentCommands', () => {
 
     expect(getSetupAgentSequenceShellForTests(resultPathWsl(), 'windows')).toBe('posix')
     expect(result.setupCommand).toContain(
-      'bash /home/jin/repo/.git/worktrees/feature/orca/setup-runner.sh'
+      nestedInSingleQuotes(
+        guardedBashLaunch('/home/jin/repo/.git/worktrees/feature/orca/setup-runner.sh')
+      )
     )
     expect(result.setupCommand).toContain(
       '/home/jin/repo/.git/worktrees/feature/orca/setup-runner.sh.nonce-wsl.done'
@@ -187,7 +192,9 @@ describe('createSequencedSetupAgentCommands', () => {
     })
 
     expect(result.setupCommand).toContain(
-      'bash /remote/repo/.git/worktrees/feature/orca/setup-runner.sh'
+      nestedInSingleQuotes(
+        guardedBashLaunch('/remote/repo/.git/worktrees/feature/orca/setup-runner.sh')
+      )
     )
     expect(result.startupEnv?.[SETUP_AGENT_SEQUENCE_STARTUP_SCRIPT_ENV]).toContain(
       '[ "$seen" = nonce-remote ]'
@@ -203,7 +210,9 @@ describe('createSequencedSetupAgentCommands', () => {
       nonce: 'nonce-wsl-shell'
     })
 
-    expect(result.setupCommand).toContain('bash /mnt/c/repo/.git/orca/setup-runner.sh')
+    expect(result.setupCommand).toContain(
+      nestedInSingleQuotes(guardedBashLaunch('/mnt/c/repo/.git/orca/setup-runner.sh'))
+    )
     expect(result.setupCommand).toContain(
       '/mnt/c/repo/.git/orca/setup-runner.sh.nonce-wsl-shell.done'
     )

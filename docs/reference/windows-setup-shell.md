@@ -42,7 +42,9 @@ POSIX one-liner stored there needs its own `#!` line to run under bash on Window
 ## What the `#!` line does and does not select
 
 The generated runner is always executed by bash (`bash <runner>`; Git Bash on native Windows), on
-every platform. The `#!` line therefore does two things:
+every platform. The typed launch first checks that the runner still exists, because a queued tab can
+start after its worktree was removed: a missing runner prints
+`Orca: runner script not found: <path>` and exits 127. The `#!` line therefore does two things:
 
 - It declares the script is written for a POSIX shell, which is what selects the bash runner.
 - Its option flags are replayed with `set`, so `#!/usr/bin/env -S bash -euo pipefail` really does
