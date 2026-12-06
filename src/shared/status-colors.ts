@@ -60,6 +60,17 @@ export const STATUS_COLOR_DEFAULTS: Record<StatusColorTheme, Record<StatusColorT
   }
 }
 
+/** Every tone of both themes: the person's override where valid, else the default. */
+export function resolveStatusColors(
+  value: unknown
+): Record<StatusColorTheme, Record<StatusColorTone, string>> {
+  const overrides = normalizeStatusColorOverrides(value)
+  return {
+    light: { ...STATUS_COLOR_DEFAULTS.light, ...overrides.light },
+    dark: { ...STATUS_COLOR_DEFAULTS.dark, ...overrides.dark }
+  }
+}
+
 export const STATUS_COLOR_BACKGROUND: Record<StatusColorTheme, string> = {
   light: '#ffffff',
   dark: '#0a0a0a'

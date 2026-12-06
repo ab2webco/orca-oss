@@ -18,6 +18,7 @@ import type { GameArcadeCredits } from './orchestrator-game-arcade-credits'
 import type { OrchestratorGameSceneExtension } from './orchestrator-game-scene'
 import type { RuntimeWorktreeAgentRow } from './runtime-types'
 import type { GameStop } from './orchestrator-game-stop-state'
+import type { StatusColorTheme, StatusColorTone } from './status-colors'
 import type { GameInboxSummary } from './orchestrator-game-inbox'
 import type { GameGitHubBudget } from './orchestrator-game-github-budget'
 import type { GameMetricsSummary } from './orchestrator-game-metrics-summary'
@@ -265,6 +266,8 @@ export type OrchestratorGameState = GameStateBase & {
   locale?: SupportedUiLocale
   /** Orca's light or dark look, for the agent terminal's colours; absent where the host cannot tell. */
   appearance?: 'dark' | 'light'
+  /** The person's status colours in both themes, for the agent terminal's colours; absent from an older host. */
+  statusColors?: Record<StatusColorTheme, Record<StatusColorTone, string>>
   /** The lead's name for the session, as its Team card and headings show it; absent from an older host. */
   leadName?: string
   /** The members' latest recorded merges, oldest first; only for the lead, absent from an older host. */

@@ -108,8 +108,11 @@ describe('installOrchestratorGamePlugin', () => {
       rule: '#5a5d64',
       ask: '#ffb7b8',
       askRule: '#614f55',
+      working: '#4fc3f7',
       waiting: '#ff6568',
-      done: '#8fce8f'
+      done: '#8fce8f',
+      failure: '#ff6568',
+      warn: '#f5b342'
     })
   })
 

@@ -17,6 +17,7 @@ import {
   resolveOrchestratorGameRewardWeights
 } from '../../shared/orchestrator-game-config'
 import { resolveOrchestratorGamePanel } from '../../shared/orchestrator-game-panel-layers'
+import { resolveStatusColors } from '../../shared/status-colors'
 import { gamePanelPublishedOf } from '../../shared/orchestrator-game-panel'
 import { gameLeadOverPairedHostsOf } from './orchestrator-game-paired-hosts'
 import { builtInGameActivityRules, gameActivityOf } from '../../shared/orchestrator-game-activity'
@@ -286,6 +287,7 @@ export async function buildOrchestratorGameState(
     ...(actions.length > 0 ? { actions } : {}),
     locale,
     ...(leadName ? { leadName } : {}),
-    ...(input.appearance ? { appearance: input.appearance } : {})
+    ...(input.appearance ? { appearance: input.appearance } : {}),
+    statusColors: resolveStatusColors(input.settings?.statusColors)
   }
 }

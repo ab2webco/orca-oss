@@ -110,15 +110,15 @@ const start = async (
 
 describe('the text layer above the prompt', () => {
   test(
-    'draws a failed CI and a stop in red, and none of Jev’s other lines',
+    'draws a failed CI and a stop in the Needs you red, and none of Jev’s other lines',
     { plugins: [JEV] },
     async ($, on) => {
       const advisor = advisorWith({ level: 'block', text: 'Stopped: git push --force' })
       const ui = await start($, on, { TEST_ADVISOR: JSON.stringify(advisor) })
       const failed = await ui.find({ type: 'Text', text: 'Jev · CI abc1234 failed: lint' })
       const stopped = await ui.find({ type: 'Text', text: /^Jev · ✖ Stopped: git push --force$/ })
-      expect(failed?.props.color).toBe('red')
-      expect(stopped?.props.color).toBe('red')
+      expect(failed?.props.color).toBe('#ff6568')
+      expect(stopped?.props.color).toBe('#ff6568')
       for (const quiet of [/jev · 2 agents/, /Opus 5\.5/, /CI def5678/]) {
         expect(await ui.find({ type: 'Text', text: quiet })).toBeUndefined()
       }
@@ -126,12 +126,12 @@ describe('the text layer above the prompt', () => {
     }
   )
 
-  test('draws an escalation in yellow', { plugins: [JEV] }, async ($, on) => {
+  test('draws an escalation in the At risk amber', { plugins: [JEV] }, async ($, on) => {
     const warned = await start($, on, {
       TEST_ADVISOR: JSON.stringify(advisorWith({ level: 'warn', text: 'Run /clear soon' }))
     })
     expect((await warned.find({ type: 'Text', text: /Run \/clear soon/ }))?.props.color).toBe(
-      'yellow'
+      '#f5b342'
     )
     await warned.unmount()
   })

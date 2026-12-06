@@ -355,6 +355,8 @@ export type GameState = {
   locale?: GameLocale
   /** Orca's light or dark look, which the agent terminal's colours follow; absent from an older host. */
   appearance?: 'dark' | 'light'
+  /** The person's status colours per look, which the agent terminal draws; absent from an older host. */
+  statusColors?: Partial<Record<'dark' | 'light', Partial<Record<string, string>>>>
   /** The scopes Orca can store a view in for this pane; absent from an older host. */
   viewScopes?: ('project' | 'global')[]
   /** The view this machine's resources suggest; absent from an older host. */

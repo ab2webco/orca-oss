@@ -87,8 +87,9 @@ describe('the live line', () => {
     expect((await ui.find({ type: 'Text', text: 'Castillo' }))?.props.bold).toBe(true)
     expect(await ui.find({ type: 'Text', text: /^[·✢✳✶✻✽]$/ })).toBeDefined()
     // Why truncate: a pane a few columns wide broke the name and verb mid-word (live check 2).
+    // Why the working blue: ORCA-1182 draws each state in its status colour, as the sidebar marks it.
     expect((await ui.find({ type: 'Text', text: 'Castillo' }))?.props).toMatchObject({
-      color: '#e6e8ec',
+      color: '#4fc3f7',
       wrap: 'truncate-end'
     })
     expect((await ui.find({ type: 'Text', text: / 0:04$/ }))?.props.wrap).toBe('truncate-end')
@@ -151,6 +152,21 @@ describe('the live line', () => {
     const done = await $.ui.mount(idle)
     expect((await done.find({ type: 'Text', text: '✓' }))?.props.color).toBe('#15803d')
     await done.unmount()
+  })
+
+  test("it waits in the person's Needs you colour once Orca sends one", async ($, on) => {
+    const purple = { dark: { attention: '#c084fc' }, light: { attention: '#7e22ce' } }
+    const clock = await start($, on, {}, { ...MEMBER_STATE, statusColors: purple })
+    await $.turn.start({ text: 'Review #923', turnId: 't1' })
+    await clock.advance(3_000)
+    await $.turn.complete({ ...TURN_END, answer: 'Should I merge #923?' })
+    const ui = await $.ui.mount({
+      ...ABOVE_PROMPT,
+      props: { ...ABOVE_PROMPT.props, isWorking: false }
+    })
+    expect((await ui.find({ type: 'Text', text: '◆' }))?.props.color).toBe('#c084fc')
+    expect((await ui.find({ type: 'Text', text: 'Castillo' }))?.props.color).toBe('#c084fc')
+    await ui.unmount()
   })
 
   test('an interrupted turn claims neither done nor working', async ($, on) => {

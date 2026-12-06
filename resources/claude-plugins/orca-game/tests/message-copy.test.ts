@@ -228,7 +228,7 @@ describe('message copy', () => {
     await row.unmount()
   })
 
-  // Why the panel's light tokens: V30 is dark only; --agent-question-text, --muted-foreground.
+  // Why the panel's light tokens: V30 is dark only; Needs you 80% over the text, --muted-foreground.
   test("in Orca's light look the heading takes the panel's light colours", async ($, on) => {
     const clock = await start($, on, {}, { ...MEMBER_STATE, appearance: 'light' })
     await $.turn.start({ text: 'Fix the build', turnId: 't1' })
@@ -242,9 +242,9 @@ describe('message copy', () => {
     await answer.unmount()
     const ask = await reply($, 'Green.\n\nShall I open the PR?', false)
     expect((await ask.find({ type: 'Text', text: /^Castillo · asks you$/ }))?.props.color).toBe(
-      '#b60010'
+      '#b80212'
     )
-    expect((await ask.find({ type: 'Text', text: /^ {3,}$/ }))?.props.color).toBe('#ebb8bc')
+    expect((await ask.find({ type: 'Text', text: /^ {3,}$/ }))?.props.color).toBe('#ebb8bd')
     await ask.unmount()
   })
 
