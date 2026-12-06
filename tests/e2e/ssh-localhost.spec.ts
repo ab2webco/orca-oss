@@ -10,6 +10,10 @@ import {
   waitForActiveTerminalManager,
   waitForTerminalOutput
 } from './helpers/terminal'
+import {
+  SSH_HOST_KEY_ACCEPT,
+  readLocalSshHostKeyFingerprints
+} from './helpers/ssh-host-key-fingerprints'
 
 type LocalhostSshTarget = {
   label: string
@@ -159,14 +163,21 @@ test.describe('Localhost SSH', () => {
 
     const target = readLocalhostSshTarget()
     const remote = await orcaPage.evaluate(
-      async ({ remotePath, target }) => {
+      async ({ remotePath, target, hostKeyFingerprints, hostKeyAccept }) => {
         const store = window.__store
         if (!store) {
           throw new Error('Store unavailable')
         }
 
+        // Why: trust a new host key only when it is the server's own, as a person checking it would.
         const credentialUnsub = window.api.ssh.onCredentialRequest((request) => {
-          void window.api.ssh.submitCredential({ requestId: request.requestId, value: null })
+          const trusted =
+            request.kind === 'host-key' &&
+            hostKeyFingerprints.includes(request.hostKey?.fingerprint ?? '')
+          void window.api.ssh.submitCredential({
+            requestId: request.requestId,
+            value: trusted ? hostKeyAccept : null
+          })
         })
 
         try {
@@ -234,7 +245,12 @@ test.describe('Localhost SSH', () => {
           credentialUnsub()
         }
       },
-      { remotePath: testRepoPath, target }
+      {
+        remotePath: testRepoPath,
+        target,
+        hostKeyFingerprints: readLocalSshHostKeyFingerprints(),
+        hostKeyAccept: SSH_HOST_KEY_ACCEPT
+      }
     )
 
     await expect(remote.targetId).toBeTruthy()

@@ -5,6 +5,7 @@ import {
   DOCKER_SSH_RELAY_REMOTE_REPO_PATH,
   type DockerSshRelayTarget
 } from './helpers/docker-ssh-relay-target'
+import { SSH_HOST_KEY_ACCEPT } from './helpers/ssh-host-key-fingerprints'
 
 export type ConnectedDockerRemote = {
   targetId: string
@@ -30,13 +31,20 @@ export async function connectDockerRemote(
   target: DockerSshRelayTarget
 ): Promise<ConnectedDockerRemote> {
   const remote = await page.evaluate(
-    async ({ target, remotePath }) => {
+    async ({ target, remotePath, hostKeyAccept }) => {
       const store = window.__store
       if (!store) {
         throw new Error('Store unavailable')
       }
+      // Why: trust a new host key only when it is the server's own, as a person checking it would.
       const credentialUnsub = window.api.ssh.onCredentialRequest((request) => {
-        void window.api.ssh.submitCredential({ requestId: request.requestId, value: null })
+        const trusted =
+          request.kind === 'host-key' &&
+          target.hostKeyFingerprints.includes(request.hostKey?.fingerprint ?? '')
+        void window.api.ssh.submitCredential({
+          requestId: request.requestId,
+          value: trusted ? hostKeyAccept : null
+        })
       })
       try {
         const { target: createdTarget, repoReadoptions } = await window.api.ssh.addTarget({
@@ -75,7 +83,11 @@ export async function connectDockerRemote(
         credentialUnsub()
       }
     },
-    { target, remotePath: DOCKER_SSH_RELAY_REMOTE_REPO_PATH }
+    {
+      target,
+      remotePath: DOCKER_SSH_RELAY_REMOTE_REPO_PATH,
+      hostKeyAccept: SSH_HOST_KEY_ACCEPT
+    }
   )
 
   await expect
