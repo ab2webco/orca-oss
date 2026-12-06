@@ -336,8 +336,9 @@ for (const one of CASES) {
   })
 }
 
-// ORCA-1182 Proposal A: each state in the person's status colours, at the agent pane's min width
-// (the right sidebar at its widest), its default and its max (both sidebars closed).
+// ORCA-1182 Proposal A: each state in the person's status colours, at the agent pane's min width,
+// its default and its max (both sidebars closed). Min is the right sidebar dragged to its widest,
+// which leaves 320 px beside it; with the left sidebar open too it would float over the pane instead.
 const PURPLE = { dark: { attention: '#c084fc' }, light: { attention: '#7e22ce' } }
 type Colours = 'default' | 'purple'
 type StateRole = 'working' | 'waiting' | 'ask'
@@ -358,7 +359,7 @@ async function setPaneWidth(page: Page, width: (typeof WIDTHS)[number], start: L
   await page.evaluate(
     ([at, layout]) => {
       const store = window.__store!.getState()
-      store.setSidebarOpen(at !== 'max' && layout.sidebarOpen)
+      store.setSidebarOpen(at === 'default' && layout.sidebarOpen)
       store.setRightSidebarOpen(at === 'min' || (at === 'default' && layout.rightOpen))
       store.setRightSidebarWidth(at === 'min' ? 4000 : layout.rightWidth)
     },
@@ -380,7 +381,7 @@ const paneWidthOf = (page: Page): Promise<number> =>
 /** Polls until `needle`'s first `cells` cells draw about `colour`, as a resize redraws a while. */
 async function expectDrawn(page: Page, needle: string, colour: string, cells = needle.length) {
   let drawn = 'nothing'
-  await expect
+  const polled = expect
     .poll(
       async () => {
         const box = await cellsOf(page, needle)
@@ -392,9 +393,12 @@ async function expectDrawn(page: Page, needle: string, colour: string, cells = n
         drawn = await drawnColourOf(page, shown, false)
         return distanceOf(drawn, colour)
       },
-      { timeout: 20_000, message: `"${needle}" drew ${drawn}, expected about ${colour}` }
+      { timeout: 20_000 }
     )
     .toBeLessThanOrEqual(TOLERANCE)
+  await polled.catch(() => {
+    throw new Error(`"${needle}" drew ${drawn}, expected about ${colour}`)
+  })
 }
 
 for (const look of ['dark', 'light'] as const) {
