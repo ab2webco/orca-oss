@@ -3,7 +3,7 @@ import { mergeAttributes } from '@tiptap/core'
 import { DOMSerializer, Schema } from '@tiptap/pm/model'
 import { describe, expect, it } from 'vitest'
 
-// GHSA-cp6q-959q-f8rh, fixed by config/patches/@tiptap__core@3.22.5.patch until ORCA-1035 bumps tiptap.
+// GHSA-cp6q-959q-f8rh, fixed upstream in @tiptap/core 3.30.4 (ORCA-1035 dropped Orca's local patch).
 describe('tiptap mergeAttributes', () => {
   it('keeps an own __proto__ key from becoming inherited DOM attributes', () => {
     const attributes = mergeAttributes(
