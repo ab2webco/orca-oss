@@ -325,7 +325,7 @@ function normalizeSubagentSnapshot(value: unknown): AgentSubagentSnapshot | null
   }
 }
 
-function normalizeSubagentsField(value: unknown): AgentSubagentSnapshot[] | undefined {
+export function normalizeSubagentsField(value: unknown): AgentSubagentSnapshot[] | undefined {
   if (!Array.isArray(value) || value.length === 0) {
     return undefined
   }

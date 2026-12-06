@@ -1,6 +1,18 @@
-import type { AgentSubagentSnapshot } from '../../../../shared/agent-status-types'
+import type {
+  AgentSubagentSnapshot,
+  AgentSubagentState
+} from '../../../../shared/agent-status-types'
 
-export type TeamHelper = { id: string; label: string; state: 'working' | 'done' }
+/** One subagent as its nested Team row shows it; null fields are ones its hooks did not name. */
+export type TeamHelper = {
+  id: string
+  agentType: string | null
+  task: string | null
+  model: string | null
+  state: AgentSubagentState
+  /** When it started, ms on its host's clock; null when unknown. */
+  startedAt: number | null
+}
 
 export type TeamHelpers = { running: number; helpers: TeamHelper[] }
 
@@ -11,9 +23,11 @@ export function teamHelpersOf(
   const helpers = (subagents ?? []).map(
     (one): TeamHelper => ({
       id: one.id,
-      label: one.description ?? one.agentType ?? one.id,
-      // Why idle reads done: an idle teammate finished its turn and no longer works for the member.
-      state: one.state === 'idle' ? 'done' : 'working'
+      agentType: one.agentType || null,
+      task: one.description || null,
+      model: one.model || null,
+      state: one.state,
+      startedAt: one.startedAt > 0 ? one.startedAt : null
     })
   )
   return { running: helpers.filter((one) => one.state === 'working').length, helpers }

@@ -18,43 +18,14 @@ import {
   statusToneOfCi,
   teamBranchParts,
   teamCiText,
-  teamHelperStateText,
   teamLiveText,
   teamModelCreditText,
   teamPrNumberText,
   teamUsageBarClass
 } from './team-card-text'
 import { teamAccountWindowsOf } from './team-account-usage'
-import { teamHelpersOf } from './team-member-helpers'
 import { TeamStewardSteps } from './TeamStewardSteps'
 import { TeamReviewGateBadge } from './TeamReviewGateBadge'
-
-/** One line per helper (subagent) in the member's session, from the pane's live roster. */
-function HelpersList({ paneKey }: { paneKey: string }): React.JSX.Element | null {
-  const subagents = useAppStore((state) => state.agentStatusByPaneKey[paneKey]?.subagents)
-  const { helpers } = teamHelpersOf(subagents)
-  if (helpers.length === 0) {
-    return null
-  }
-  return (
-    <ul data-team-helpers-list="" className="flex min-w-0 flex-col gap-1">
-      {helpers.map((helper) => (
-        <li key={helper.id} data-team-helper="" className="flex min-w-0 justify-between gap-3">
-          <span className="min-w-0 break-words text-foreground">{helper.label}</span>
-          <span
-            className={
-              helper.state === 'working'
-                ? 'shrink-0 text-status-info'
-                : 'shrink-0 text-muted-foreground'
-            }
-          >
-            {teamHelperStateText(helper.state)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 /** `wraps`: a sentence that must read whole at 320, where a path or tool may be cut. */
 export type TeamFact = { key: string; label: string; value: ReactNode; wraps?: true }
@@ -284,7 +255,6 @@ export function TeamMemberCardDetail({
           {gate ? <TeamReviewGateBadge gate={gate} /> : null}
         </div>
       ) : null}
-      <HelpersList paneKey={card.paneKey} />
       {card.account ? <AccountUsage account={card.account} now={now} /> : null}
       {remove}
     </div>

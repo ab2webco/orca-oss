@@ -266,7 +266,8 @@ describe('TeamMemberCardDetail helpers', () => {
     useAppStore.setState({ agentStatusByPaneKey: {} })
   })
 
-  it("lists one line per helper the member's session runs, with its description and state", async () => {
+  // ORCA-1012: subagents sit in nested rows under the card, so the open card does not list them again.
+  it("lists none of the member's subagents, which the nested rows under the card show", async () => {
     useAppStore.setState({
       agentStatusByPaneKey: {
         'tab-7:leaf': {
@@ -278,14 +279,8 @@ describe('TeamMemberCardDetail helpers', () => {
       } as never
     })
     const container = await render(card())
-    const lines = [...container.querySelectorAll('[data-team-helper]')].map(
-      (one) => one.textContent
-    )
-    expect(lines).toEqual(['Map sidebar rowsWorking', 'ExploreDone'])
-  })
-
-  it('shows no helper lines when the session runs none', async () => {
-    const container = await render(card())
     expect(container.querySelector('[data-team-helper]')).toBeNull()
+    expect(container.querySelector('[data-team-subagents]')).toBeNull()
+    expect(container.textContent).not.toContain('Map sidebar rows')
   })
 })

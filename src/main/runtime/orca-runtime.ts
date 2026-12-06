@@ -817,6 +817,7 @@ import {
   remoteMemberAgentOf,
   type RemoteMemberAgent
 } from '../../shared/orchestrator-game-remote-agent'
+import { gameSubagentsOf } from '../../shared/orchestrator-game-subagents'
 import type { GameActivityCall } from '../../shared/orchestrator-game-activity'
 import { GameActivityMemory } from './orchestrator-game-activity-memory'
 import { GameMemberAdvisors } from './orchestrator-game-member-advisors'
@@ -33527,6 +33528,7 @@ export class OrcaRuntimeService {
       advisorOf: (paneKey) => this.gameMemberAdvisors.of(paneKey, Date.now()),
       stewardOf: (paneKey) => this.gameMemberStewardFor(paneKey),
       launchOf: (paneKey) => this.gameMemberLaunchFor(paneKey),
+      subagentsOf: (paneKey) => gameSubagentsOf(this.getAgentStatusSnapshotFn?.() ?? [], paneKey),
       // Why no terminal too: a running pane keeps a 'live' record; the host's remote check is the same (ORCA-915).
       asleepHandleOf: (member) =>
         member.worktreeId && this.getTerminalHandleForPaneKey(member.paneKey) === null

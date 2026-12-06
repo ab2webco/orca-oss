@@ -16,6 +16,7 @@ import {
   type GameMemberSteward
 } from './orchestrator-game-member-steward'
 import { gameToolInputOf } from './orchestrator-game-tool-input'
+import { parseGameSubagents, type GameAgentSubagent } from './orchestrator-game-subagents'
 
 /**
  * A remote member's agent as its host's Claude/Codex hooks report it, relayed on
@@ -43,6 +44,8 @@ export type RemoteMemberAgent = {
   steward?: GameMemberSteward
   /** The model its hooks named, else its launch's; absent when neither named one or from an older host. */
   launch?: GameMemberLaunch
+  /** The pane's live subagents (ORCA-1012); absent with none or from an older host. */
+  subagents?: GameAgentSubagent[]
 }
 
 const TOOL_NAME_MAX = 64
@@ -56,13 +59,15 @@ export function remoteMemberAgentOf(
   if (!entry || entry.restoredUnconfirmed || entry.providerSessionOnly) {
     return null
   }
+  const subagents = parseGameSubagents(entry.subagents)
   return {
     state: entry.state,
     agentType: entry.agentType ?? null,
     updatedAt: entry.receivedAt,
     ...(Number.isFinite(entry.stateStartedAt) ? { stateStartedAt: entry.stateStartedAt } : {}),
     ...(entry.toolName ? { toolName: entry.toolName } : {}),
-    ...toolInputField(entry.toolInput)
+    ...toolInputField(entry.toolInput),
+    ...(subagents ? { subagents } : {})
   }
 }
 
@@ -78,7 +83,10 @@ export function parseRemoteMemberAgent(value: unknown): RemoteMemberAgent | null
   }
   const { state, agentType, updatedAt, stateStartedAt, limit, account, globalLogin } =
     value as Record<string, unknown>
-  const { toolName, toolInput, advisor, steward, launch } = value as Record<string, unknown>
+  const { toolName, toolInput, advisor, steward, launch, subagents } = value as Record<
+    string,
+    unknown
+  >
   if (
     !AGENT_STATUS_STATES.includes(state as AgentStatusState) ||
     typeof updatedAt !== 'number' ||
@@ -91,6 +99,7 @@ export function parseRemoteMemberAgent(value: unknown): RemoteMemberAgent | null
   const relayedAdvisor = relayedAdvisorOf(advisor)
   const relayedLaunch = gameMemberLaunchOf(launch)
   const relayedSteward = parseRelayedGameMemberSteward(steward)
+  const relayedSubagents = parseGameSubagents(subagents)
   return {
     state: state as AgentStatusState,
     agentType: typeof agentType === 'string' ? agentType : null,
@@ -120,7 +129,8 @@ export function parseRemoteMemberAgent(value: unknown): RemoteMemberAgent | null
     ...toolInputField(toolInput),
     ...(relayedAdvisor ? { advisor: relayedAdvisor } : {}),
     ...(relayedSteward ? { steward: relayedSteward } : {}),
-    ...(relayedLaunch ? { launch: relayedLaunch } : {})
+    ...(relayedLaunch ? { launch: relayedLaunch } : {}),
+    ...(relayedSubagents ? { subagents: relayedSubagents } : {})
   }
 }
 

@@ -34,6 +34,7 @@ import type { GameGitHubBudget } from '../../shared/orchestrator-game-github-bud
 import type { GameMetricsSummary } from '../../shared/orchestrator-game-metrics-summary'
 import type { GameMemberAdvisor } from '../../shared/orchestrator-game-member-advisor'
 import type { GameMemberSteward } from '../../shared/orchestrator-game-member-steward'
+import type { GameAgentSubagent } from '../../shared/orchestrator-game-subagents'
 import type { GameMemberLaunch } from '../../shared/orchestrator-game-member-launch'
 import type { WorkspaceLinkedItem } from '../../shared/worktree/types'
 import type { PairedGameHostEntry } from './orchestrator-game-paired-hosts'
@@ -108,6 +109,8 @@ export type OrchestratorGameStateInput = {
   advisorOf?: (paneKey: string) => GameMemberAdvisor | null
   stewardOf?: (paneKey: string) => GameMemberSteward | null
   launchOf?: (paneKey: string) => GameMemberLaunch | null
+  /** A pane's live subagents (ORCA-1012). */
+  subagentsOf?: (paneKey: string) => GameAgentSubagent[] | null
   asleepHandleOf?: (member: { paneKey: string; worktreeId: string | null }) => string | null
   /** A member worktree's own review and linked ticket; read only for members outside the lead's. */
   readMemberWork?: (worktreeId: string) => Promise<GameMemberWork | null>

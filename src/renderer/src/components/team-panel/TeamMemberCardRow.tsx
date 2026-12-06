@@ -24,13 +24,12 @@ import { gameMoveTicketOf } from '../../../../shared/orchestrator-game-move-prom
 import type { SelectTeamPanelTab } from './team-panel-tab-definition'
 import { openTeamSession } from './team-session-open'
 import { teamHostWorktreeMissing } from './team-session-host-worktree'
-import { teamHelpersOf } from './team-member-helpers'
+import { TeamSubagentRows, useTeamHelpers } from './TeamSubagentRows'
 import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '../team-scene/team-scene-hit'
 
 /** The live count of helpers (subagents) inside a member's session; nothing once they stop. */
-function HelpersMark({ paneKey }: { paneKey: string }): React.JSX.Element | null {
-  const subagents = useAppStore((state) => state.agentStatusByPaneKey[paneKey]?.subagents)
-  const { running } = teamHelpersOf(subagents)
+function HelpersMark({ card }: { card: TeamMemberCard }): React.JSX.Element | null {
+  const { running } = useTeamHelpers(card)
   if (running === 0) {
     return null
   }
@@ -208,12 +207,13 @@ export function TeamMemberCardRow({
                 : null
             ]}
           />
-          <HelpersMark paneKey={card.paneKey} />
+          <HelpersMark card={card} />
         </span>
       </button>
       <span className="absolute right-2 top-2">
         <TeamOpenTerminalButton session={card} name={shownName} />
       </span>
+      <TeamSubagentRows card={card} now={now} inset={showName ? 'face' : 'status'} />
       {/* Why empty:hidden: Move draws nothing without a lead pane, and its padding must go with it. */}
       {action && !expanded ? <div className="px-3 pb-2 empty:hidden">{action}</div> : null}
       {expanded ? (

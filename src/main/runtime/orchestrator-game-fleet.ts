@@ -16,6 +16,7 @@ import {
 import type { GameMemberAdvisor } from '../../shared/orchestrator-game-member-advisor'
 import type { GameMemberSteward } from '../../shared/orchestrator-game-member-steward'
 import type { GameMemberLaunch } from '../../shared/orchestrator-game-member-launch'
+import type { GameAgentSubagent } from '../../shared/orchestrator-game-subagents'
 import type { RuntimeWorktreeAgentRow } from '../../shared/runtime-types'
 import type { WorkspaceLinkedItem } from '../../shared/worktree/types'
 import { screenCheckedAgentOf, type GameScreenStateOf } from './orchestrator-game-screen-state'
@@ -126,6 +127,8 @@ export async function gameFleetOf(args: {
   stewardOf?: (paneKey: string) => GameMemberSteward | null
   /** The model and effort Orca dispatched a member on; read only for members. */
   launchOf?: (paneKey: string) => GameMemberLaunch | null
+  /** A pane's live subagents (ORCA-1012); read only for the lead and members. */
+  subagentsOf?: (paneKey: string) => GameAgentSubagent[] | null
   /** The lead's worktree, where a member without one of its own runs. */
   leadWorktreeId?: string | null
   /** The wake handle of a member pane a restart left asleep; null when it is awake. */
@@ -195,8 +198,9 @@ export async function gameFleetOf(args: {
               })
             )
           : null
-      const advisor =
-        isMember || row.paneKey === leaderPaneKey ? (args.advisorOf?.(row.paneKey) ?? null) : null
+      const teamPane = isMember || row.paneKey === leaderPaneKey
+      const advisor = teamPane ? (args.advisorOf?.(row.paneKey) ?? null) : null
+      const subagents = teamPane ? (args.subagentsOf?.(row.paneKey) ?? null) : null
       const launch = isMember ? (args.launchOf?.(row.paneKey) ?? null) : null
       const steward = isMember ? (args.stewardOf?.(row.paneKey) ?? null) : null
       const asleepHandle = isMember ? (args.asleepHandleOf?.(seat) ?? null) : null
@@ -216,6 +220,7 @@ export async function gameFleetOf(args: {
         ...(limit ? { limit } : {}),
         ...(advisor ? { advisor } : {}),
         ...(steward ? { steward } : {}),
+        ...(subagents ? { subagents } : {}),
         ...(launch ? { launch } : {}),
         ...(isMember && row.lastActivityAt ? { lastActivityAt: row.lastActivityAt } : {}),
         ...(isMember && row.stateStartedAt && !row.restoredUnconfirmed
