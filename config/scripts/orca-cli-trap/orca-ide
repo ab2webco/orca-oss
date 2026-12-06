@@ -1,0 +1,5 @@
+#!/bin/sh
+# A unit test reached the Orca CLI without stubbing it; vitest-orca-cli-seal.ts fails its file.
+if [ -n "$ORCA_CLI_TRAP_LOG" ]; then printf '%s %s\n' "$(basename "$0")" "$*" >>"$ORCA_CLI_TRAP_LOG"; fi
+echo "orca-cli-trap: a test ran $(basename "$0") $* without a stub" >&2
+exit 97
