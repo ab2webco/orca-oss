@@ -73,7 +73,9 @@ export function runCompatCommand(
         ? `exited (code ${exit.code}, signal ${exit.signal}) but its stdout/stderr stayed open`
         : `still running${await readProcState(child.pid)}`
       const extraState = options.describeStuckState
-        ? await options.describeStuckState().catch((error: unknown) => `unavailable: ${error}`)
+        ? await options
+            .describeStuckState()
+            .catch((error: unknown) => `unavailable: ${String(error)}`)
         : undefined
 
       const stderrBeforeQuit = stderr.length
