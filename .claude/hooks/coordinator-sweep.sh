@@ -15,7 +15,7 @@ sweep_line() {
   cd "$ROOT" 2>/dev/null || { echo "SWEEP: repo missing at $ROOT"; return; }
 
   local prs green held unverified red pending dirty stale board buckets gates review
-  prs=$(gh pr list -R "$REPO" --state open --json number,url,mergeStateStatus,statusCheckRollup,baseRefName,body 2>/dev/null) || prs='[]'
+  prs=$(gh pr list -R "$REPO" --state open --json number,url,title,mergeStateStatus,statusCheckRollup,baseRefName,body 2>/dev/null) || prs='[]'
 
   # Why game state: green and CLEAN is not ready while a member PR's review or policy holds it, and
   # Orca's one readiness rule (ORCA-1517) decides that; a PR no member owns has no verdict there.
@@ -51,9 +51,10 @@ sweep_line() {
   # Leftover means: no open PR AND nothing unpushed to show for it. A worker still
   # committing has neither, and main never has a PR — flagging either is noise that
   # trains you to ignore the line.
-  local live
-  live=$(orca terminal list --json 2>/dev/null |
-    jq -r '[.result.terminals[]?|select(.liveness=="running")|.worktreePath]|join("\n")' 2>/dev/null)
+  local live terminals
+  terminals=$(orca terminal list --json 2>/dev/null | jq -c '[.result.terminals[]?]' 2>/dev/null)
+  [ -n "$terminals" ] || terminals='[]'
+  live=$(jq -r '[.[]|select(.liveness=="running")|.worktreePath]|join("\n")' <<<"$terminals" 2>/dev/null)
 
   # Unshipped: commits past main, no PR, untouched for a day. Skipping these as "in progress"
   # left ORCA-560 finished and invisible for three days (ORCA-562).
@@ -95,27 +96,29 @@ sweep_line() {
   board=$(orca plane list --project "$PROJECT" --json 2>/dev/null |
     jq -r 'if .ok then ([..|objects|select(.identifier?)]|length|tostring) else empty end' 2>/dev/null)
 
-  # Deriva del board: tickets In Progress cuyo PR ya mergeó. El harness sólo mira el
-  # board al abrir el PR, así que nadie los mueve — 8 de 11 el día que se midió (ORCA-471).
-  # Una sola llamada a `gh` y una a `orca`: N consultas por tick chocan el rate limit.
-  local drift merged inprog board_read
-  merged=$(gh pr list -R "$REPO" --state merged --limit 60 --json title 2>/dev/null |
-    grep -oiE 'ORCA-[0-9]+' | tr 'a-z' 'A-Z' | sort -u)
+  # Deriva del board: tickets In Progress cuyo PR ya mergeó. Un merge con `--auto` sólo encola,
+  # así que ningún hook lo ve terminar: el barrido mueve a Done el ticket que la línea `Fixes`
+  # del PR entregó y nombra el resto (ORCA-471, ORCA-1020).
+  # Una sola llamada a `gh` para todos: N consultas por tick chocan el rate limit. Plane se lee sólo
+  # para los tickets que se cerrarían.
+  local closing merged board_read
+  merged=$(gh pr list -R "$REPO" --state merged --limit 60 --json number,title,body,mergeCommit,mergedAt 2>/dev/null) || merged='[]'
   # Why `.ok` aparte de la lista: un board sano sin nada en progreso devuelve la misma
   # lista vacía que una caída, y `?` sobre un board sano enseña a ignorar el contador.
   board_read=$(orca plane list --project "$PROJECT" --state "In Progress" --json 2>/dev/null)
-  inprog=$(jq -r 'if .ok then ([..|objects|select(.identifier?)|.identifier]|join("\n")) else empty end' <<<"$board_read" 2>/dev/null)
   jq -e '.ok' <<<"$board_read" >/dev/null 2>&1 || board_read=''
   if [ -z "$board_read" ]; then
-    drift="?"
-  elif [ -z "$inprog" ]; then
-    drift=""
+    closing="board-closed:? | board-drift:?"
   else
-    drift=$(comm -12 <(sort -u <<<"$inprog") <(echo "$merged") | tr '\n' ' ' | sed 's/ $//')
+    # Why stdin and not --argjson: 60 PR bodies pass 128 KB, the most one argument may hold on Linux.
+    closing=$(printf '%s\n' "$board_read" "${merged:-[]}" "${prs:-[]}" "$terminals" |
+      jq -s '{inProgress:[.[0]|..|objects|select(.identifier?)|.identifier], merged:.[1], open:.[2], terminals:.[3]}' 2>/dev/null |
+      ORCA_CLI_COMMAND="${orca_cli_path:-}" node "$ROOT/config/scripts/merged-ticket-close.mjs" 2>/dev/null)
+    [ -n "$closing" ] || closing="board-closed:? | board-drift:?"
   fi
 
   stale=${stale# } unshipped=${unshipped# }
-  echo "SWEEP $(date '+%H:%M') | mergeable:${green:-none} | held:${held:-none} | review:${review:-none} | unverified:${unverified:-none} | red:${red:-none} | pending:${pending:-none} | conflictivos:${dirty:-none} | leftover-worktrees:${stale:-none} | unshipped:${unshipped:-none} | board-drift:${drift:-none} | board-open:${board:-?}"
+  echo "SWEEP $(date '+%H:%M') | mergeable:${green:-none} | held:${held:-none} | review:${review:-none} | unverified:${unverified:-none} | red:${red:-none} | pending:${pending:-none} | conflictivos:${dirty:-none} | leftover-worktrees:${stale:-none} | unshipped:${unshipped:-none} | ${closing} | board-open:${board:-?}"
 }
 
 if [ "${1:-}" = "--once" ]; then

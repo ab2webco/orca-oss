@@ -121,7 +121,8 @@ Until step 3 is applied, the `merge_group` jobs never run, and a PR merges after
 set. That is weaker than before this change, so apply the ruleset when this merges.
 
 `gh pr merge <n> --auto --squash` keeps working. Once the PR's `verify` is green, GitHub adds the PR
-to the queue, and the `post-merge-board-close` hook still waits for the `MERGED` state.
+to the queue. No hook sees the merge land: the lead's coordinator sweep moves the ticket to `Done`
+on its next tick ([the ticket lifecycle](./working-process.md#ciclo-de-vida-de-un-ticket)).
 `main-merge-guard.py` still requires `verify` in the ruleset.
 
 ## Costs and limits

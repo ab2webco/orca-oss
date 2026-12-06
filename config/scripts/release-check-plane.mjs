@@ -18,7 +18,7 @@ export async function withRetries(read, sleep = wait) {
   return read()
 }
 
-/** `{ state, texts }` for one ticket, newest text first, or `{ error }` once retries run out. */
+/** `{ state, updatedAt, texts }` for one ticket, newest text first, or `{ error }` once retries run out. */
 export async function readTicket(id, runOrca, sleep = wait) {
   const args = ['plane', 'issue', id, '--comments', '--json']
   try {
@@ -28,6 +28,7 @@ export async function readTicket(id, runOrca, sleep = wait) {
     )
     return {
       state: result?.workItem?.state ?? null,
+      updatedAt: result?.workItem?.updatedAt ?? null,
       texts: [...comments.map((comment) => comment.body), result?.workItem?.description]
     }
   } catch (error) {
@@ -54,8 +55,16 @@ export async function readAll(ids, runOrca, concurrency = 4, sleep = wait) {
  * Every ticket in `ids` whose split plan has a part left: `open` (neither merged nor ticketed) or
  * `ticketed` to a ticket that is not done. Tickets Plane did not answer come back in `unread`.
  */
-export async function unfinishedPlans({ ids, mergedPrs, runOrca, concurrency = 4, sleep = wait }) {
-  const tickets = await readAll(ids, runOrca, concurrency, sleep)
+export async function unfinishedPlans({
+  ids,
+  mergedPrs,
+  runOrca,
+  concurrency = 4,
+  sleep = wait,
+  tickets: read
+}) {
+  // Why `tickets`: the merged-ticket closer has already read these tickets, and each read is a Plane call.
+  const tickets = read ?? (await readAll(ids, runOrca, concurrency, sleep))
   const plans = []
   for (const id of ids) {
     const read = tickets.get(id)

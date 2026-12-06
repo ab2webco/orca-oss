@@ -158,9 +158,11 @@ def main() -> None:
     if merging:
         if state == "Done":
             note(f"board: {ticket} ya está en Done.")
+        # Why no command to run: `--auto` sólo encola; el barrido mueve el ticket cuando el PR
+        # mergea, si su cuerpo dice `Fixes {ticket}` (ORCA-1020).
         note(
-            f"board: {ticket} está en «{state}». Después de mergear, movelo:\n  "
-            + fix_command(ticket, "Done")
+            f"board: {ticket} está en «{state}». El barrido del lead lo mueve a Done cuando el PR "
+            f"mergee, si el cuerpo dice «Fixes {ticket}»."
         )
 
     if state != REQUIRED_STATE:
@@ -170,7 +172,7 @@ def main() -> None:
             f"Movelo y volvé a abrir el PR:\n\n  {fix_command(ticket, REQUIRED_STATE)}"
         )
 
-    note(f"board: {ticket} en «{state}» — al mergear, movelo a Done.")
+    note(f"board: {ticket} en «{state}» — el barrido lo mueve a Done cuando el PR mergee.")
 
 
 main()

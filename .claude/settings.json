@@ -102,12 +102,6 @@
           },
           {
             "type": "command",
-            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/post-merge-board-close.py",
-            "if": "Bash(gh pr merge*)",
-            "timeout": 30
-          },
-          {
-            "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/merged-worktree-close-hook.mjs\"",
             "timeout": 90
           }
