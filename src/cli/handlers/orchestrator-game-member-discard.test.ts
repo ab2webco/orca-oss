@@ -16,7 +16,12 @@ const paused = (ticket: string) => ({
 })
 
 /** A runtime whose discard frees only what its store holds, as `GameMemberResume.discard` does. */
-function fakeClient(args: { store: string[]; pausedMembers?: unknown[]; olderHost?: boolean }) {
+function fakeClient(args: {
+  store: string[]
+  pausedMembers?: unknown[]
+  queued?: string[]
+  olderHost?: boolean
+}) {
   const calls: [string, Record<string, unknown>][] = []
   const store = new Set(args.store)
   const client = {
@@ -30,6 +35,16 @@ function fakeClient(args: { store: string[]; pausedMembers?: unknown[]; olderHos
             agents: [LEAD],
             lead: { autostart: false, cap: 4, agent: 'claude' },
             pausedMembers: args.pausedMembers ?? [],
+            ...(args.queued
+              ? {
+                  queuedMembers: args.queued.map((ticket, index) => ({
+                    ticket,
+                    name: `Merlin · ${ticket}`,
+                    position: index + 1,
+                    waitingOn: 'ORCA-1'
+                  }))
+                }
+              : {}),
             ...(args.olderHost ? {} : { savedMemberTickets: [...store] })
           }
         }
@@ -38,7 +53,11 @@ function fakeClient(args: { store: string[]; pausedMembers?: unknown[]; olderHos
         const asked = params.tickets as string[] | 'all'
         const discarded = [...store].filter((one) => asked === 'all' || asked.includes(one))
         discarded.forEach((one) => store.delete(one))
-        return { ok: true, result: { discarded, setAside: null } }
+        const withdrawn = discarded.filter((one) => args.queued?.includes(one))
+        return {
+          ok: true,
+          result: { discarded, setAside: null, ...(withdrawn.length > 0 ? { withdrawn } : {}) }
+        }
       }
       return { ok: true, result: {} }
     }
@@ -137,5 +156,27 @@ describe('orca game resume-members --discard agrees with its --dry-run (ORCA-154
 
     expect(dryRun).toMatchObject({ wouldFree: ['CIN-1', 'CIN-9'] })
     expect(JSON.parse(takeOutput()).result).toMatchObject({ discarded: ['CIN-1', 'CIN-9'] })
+  })
+
+  // Why (ORCA-1037): the real run withdrew a queued member's start, and the dry run never said it would.
+  it('says it would withdraw a queued start, and withdraws nothing', async () => {
+    const { client, calls } = fakeClient({ store: ['ORCA-976'], queued: ['ORCA-976'] })
+    const named: [string, string | boolean] = ['tickets', 'ORCA-976']
+
+    await run(client, [DISCARD, named, DRY_RUN], true)
+    const dryRun = JSON.parse(takeOutput()).result
+    await run(client, [DISCARD, named, DRY_RUN], false)
+    const dryText = takeOutput()
+    const callsOfDryRuns = calls.map(([m]) => m)
+    await run(client, [DISCARD, named], false)
+
+    expect(callsOfDryRuns).not.toContain('game.memberDiscard')
+    expect(dryRun).toMatchObject({ wouldFree: ['ORCA-976'], wouldWithdraw: ['ORCA-976'] })
+    expect(dryText).toBe(
+      'Would free 1: ORCA-976\nWould withdraw the queued start of ORCA-976; it never starts.'
+    )
+    expect(takeOutput()).toBe(
+      'Freed 1: ORCA-976\nWithdrew the queued start of ORCA-976; it never starts.'
+    )
   })
 })
