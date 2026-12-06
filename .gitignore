@@ -156,6 +156,9 @@ playwright-report/
 /.agents/skills/
 /skills-lock.json
 
+# Claude Code writes its machine-local permissions here; never track it again (ORCA-1022)
+/.claude/settings.local.json
+
 # Generated Clawpatch state includes machine-local paths and review records.
 /.clawpatch/
 /mobile/.clawpatch/
