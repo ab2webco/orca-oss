@@ -64,7 +64,7 @@ export function cacheTtlOf(
 
 const isOn = (value: string | undefined): boolean =>
   value !== undefined && value !== '' && value !== '0'
-const PROVIDER_ENV = [
+export const PROVIDER_ENV = [
   'CLAUDE_CODE_USE_BEDROCK',
   'CLAUDE_CODE_USE_VERTEX',
   'CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS'
@@ -88,7 +88,7 @@ export function cacheEnvOf(env: Readonly<Record<string, string | undefined>>): C
   return { login, ttl }
 }
 
-const TTL_MS: Readonly<Record<CacheTtl, number>> = { '5m': 5 * 60_000, '1h': 60 * 60_000 }
+export const TTL_MS: Readonly<Record<CacheTtl, number>> = { '5m': 5 * 60_000, '1h': 60 * 60_000 }
 
 /** The last main request the steward saw: when it started, its whole prompt and its TTL. */
 export type CacheRequest = {

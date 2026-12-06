@@ -8,7 +8,9 @@
     "../src/preload/**/*",
     "../src/shared/**/*",
     "../src/relay/**/*",
-    "../src/types/**/*"
+    "../src/types/**/*",
+    "../resources/claude-plugins/orca-game/hooks/steward-cache.ts",
+    "../resources/claude-plugins/orca-game/hooks/steward-rules.ts"
   ],
   "compilerOptions": {
     "composite": true,

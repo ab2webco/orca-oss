@@ -31,6 +31,7 @@ vi.mock('./keychain', () => createKeychainMock())
 
 type VaultSettings = {
   theme?: string
+  hooks?: Record<string, { matcher?: string; hooks: { command: string; args?: string[] }[] }[]>
   autoCompactWindow?: number | string
   modelSettings?: Record<string, { autoCompactWindow?: number | string; effort?: string }>
 }
@@ -98,6 +99,15 @@ describe('ClaudeRuntimeAuthService autocompact window seed (ORCA-1030)', () => {
 
     expect(vault.autoCompactWindow).toBe(700000)
     expect(vault.modelSettings).toBeUndefined()
+  })
+
+  it('gives the pinned vault the PreCompact gate on automatic compaction', async () => {
+    const vault = await launchPinnedVault({})
+
+    const gate = vault.hooks?.PreCompact?.[0]
+    expect(gate?.matcher).toBe('auto')
+    const hook = gate?.hooks[0]
+    expect([hook?.command, ...(hook?.args ?? [])].join(' ')).toContain('claude-precompact-gate')
   })
 
   it('leaves a modelSettings value it cannot read untouched', async () => {

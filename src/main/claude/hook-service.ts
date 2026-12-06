@@ -17,6 +17,7 @@ import { refreshManagedScriptIfPresent } from '../agent-hooks/managed-hook-scrip
 import { getManagedStatusLineScript } from './statusline-script'
 import { installManagedStatusLine, parseVaultConfig } from './hook-service-vault-statusline'
 import { seedAutoCompactWindow } from './auto-compact-window-seed'
+import * as preCompactGate from './precompact-gate-install'
 import type { ManagedHookWritePolicy } from './managed-hook-placement'
 import {
   applyManagedHooks,
@@ -69,6 +70,7 @@ const DEFAULT_CLAUDE_HOOK_SERVICE_OPTIONS: ClaudeHookServiceOptions = {
 export class ClaudeHookService {
   private readonly options: ClaudeHookServiceOptions
   private localEventsCache: readonly ClaudeHookEventSpec[] | null = null
+  private localVersionCache: { version: string | null } | null = null
   private homeManagedHookPolicy: ManagedHookWritePolicy = 'replace'
 
   constructor(options: Partial<ClaudeHookServiceOptions> = {}) {
@@ -85,8 +87,31 @@ export class ClaudeHookService {
   // install() and getStatus() share the list so an older client (which omits
   // gated keys) can't report perpetual "partial".
   private getLocalEligibleEvents(): readonly ClaudeHookEventSpec[] {
-    this.localEventsCache ??= resolveLocalEligibleEvents(this.options)
+    const detectVersion = (): string | null => this.getLocalVersion()
+    this.localEventsCache ??= resolveLocalEligibleEvents({ ...this.options, detectVersion })
     return this.localEventsCache
+  }
+
+  private getLocalVersion(): string | null {
+    this.localVersionCache ??= { version: this.options.detectVersion() }
+    return this.localVersionCache.version
+  }
+
+  private errorStatus(configPath: string, detail: string): AgentHookInstallStatus {
+    return {
+      agent: this.options.agent,
+      state: 'error',
+      configPath,
+      managedHooksPresent: false,
+      detail
+    }
+  }
+
+  private parseError(configPath: string, where = ''): AgentHookInstallStatus {
+    return this.errorStatus(
+      configPath,
+      `Could not parse ${where}${this.options.displayName} settings.json`
+    )
   }
 
   getStatus(): AgentHookInstallStatus {
@@ -94,13 +119,7 @@ export class ClaudeHookService {
     const scriptPath = getManagedScriptPath(this.options.settings)
     const config = readHooksJson(configPath)
     if (!config) {
-      return {
-        agent: this.options.agent,
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: `Could not parse ${this.options.displayName} settings.json`
-      }
+      return this.parseError(configPath)
     }
 
     // Why: report partial registration instead of a false installed state.
@@ -146,6 +165,7 @@ export class ClaudeHookService {
       getStatusLineScriptPath(this.options.settings),
       getManagedStatusLineScript('local')
     )
+    await preCompactGate.refreshPreCompactGateScript()
   }
 
   /** Applies to the shared home settings only; vaults belong to this instance's profile. */
@@ -158,13 +178,7 @@ export class ClaudeHookService {
     const scriptPath = getManagedScriptPath(this.options.settings)
     const config = readHooksJson(configPath)
     if (!config) {
-      return {
-        agent: this.options.agent,
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: `Could not parse ${this.options.displayName} settings.json`
-      }
+      return this.parseError(configPath)
     }
 
     const hook = getManagedLifecycleHook(scriptPath, this.options.settings)
@@ -175,6 +189,8 @@ export class ClaudeHookService {
       this.getLocalEligibleEvents(),
       this.homeManagedHookPolicy
     )
+    // Why: keep-existing hands back the same object when the installed Orca owns the home (ORCA-1113).
+    const keptInstalledEntries = nextConfig === config
     writeManagedScript(
       scriptPath,
       getManagedScript('local', { skipWhenDevinImportsClaude: this.options.agent === 'claude' })
@@ -186,6 +202,9 @@ export class ClaudeHookService {
         this.options.settings,
         this.homeManagedHookPolicy
       )
+      if (!keptInstalledEntries) {
+        nextConfig = preCompactGate.applyLocalPreCompactGate(nextConfig, this.getLocalVersion())
+      }
     }
     writeHooksJson(configPath, nextConfig)
     return this.getStatus()
@@ -216,7 +235,7 @@ export class ClaudeHookService {
     )
     // Why: the statusline usage feed is Claude-only — OpenClaude data would be misattributed.
     if (this.options.agent === 'claude') {
-      nextConfig = seedAutoCompactWindow(nextConfig)
+      nextConfig = preCompactGate.applyLocalPreCompactGate(seedAutoCompactWindow(nextConfig))
       const statusLineScriptPath = getStatusLineScriptPath(this.options.settings)
       writeManagedScript(statusLineScriptPath, getManagedStatusLineScript('local'))
       nextConfig = applyManagedStatusLine(
@@ -261,25 +280,27 @@ export class ClaudeHookService {
     try {
       const config = await readHooksJsonRemote(sftp, remoteConfigPath)
       if (!config) {
-        return {
-          agent: this.options.agent,
-          state: 'error',
-          configPath: remoteConfigPath,
-          managedHooksPresent: false,
-          detail: `Could not parse remote ${this.options.displayName} settings.json`
-        }
+        return this.parseError(remoteConfigPath, 'remote ')
       }
 
       // Why: settings resolve HOME at runtime while SFTP still targets the discovered remote home.
       // Why: the relay probes the remote's Claude version; when unknown, inject only the always-safe
       // base events, since an older remote client would reject the whole settings.json on a gated key.
       const hook = buildManagedCommandHook(getRemoteManagedCommand(remoteScriptPath))
-      const nextConfig = applyManagedHooks(
+      let nextConfig = applyManagedHooks(
         config,
         hook,
         remoteScriptFileName,
         resolveRemoteEligibleEvents(this.options.versionGated, claudeVersion)
       )
+      if (this.options.agent === 'claude') {
+        nextConfig = await preCompactGate.applyRemotePreCompactGate(
+          sftp,
+          remoteHome,
+          nextConfig,
+          claudeVersion
+        )
+      }
 
       // Why: write scripts before settings to avoid settings pointing to missing scripts.
       // Why: SSH scripts always use POSIX .sh paths, regardless of the local OS.
@@ -301,13 +322,7 @@ export class ClaudeHookService {
         detail: null
       }
     } catch (err) {
-      return {
-        agent: this.options.agent,
-        state: 'error',
-        configPath: remoteConfigPath,
-        managedHooksPresent: false,
-        detail: err instanceof Error ? err.message : String(err)
-      }
+      return this.errorStatus(remoteConfigPath, err instanceof Error ? err.message : String(err))
     }
   }
 
@@ -315,23 +330,19 @@ export class ClaudeHookService {
     const configPath = getConfigPath(this.options.settings)
     const config = readHooksJson(configPath)
     if (!config) {
-      return {
-        agent: this.options.agent,
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: `Could not parse ${this.options.displayName} settings.json`
-      }
+      return this.parseError(configPath)
     }
     const { config: hooksRemoved, changed: hooksChanged } = removeManagedHooks(
       config,
       getManagedScriptFileName(this.options.settings)
     )
-    const { config: nextConfig, changed: statusLineChanged } = removeManagedStatusLine(
+    const { config: lineRemoved, changed: statusLineChanged } = removeManagedStatusLine(
       hooksRemoved,
       getStatusLineScriptFileName(this.options.settings)
     )
-    if (hooksChanged || statusLineChanged) {
+    const { config: nextConfig, changed: gateChanged } =
+      preCompactGate.removePreCompactGate(lineRemoved)
+    if (hooksChanged || statusLineChanged || gateChanged) {
       writeHooksJson(configPath, nextConfig)
     }
     if (this.options.agent === 'claude') {
