@@ -87,7 +87,7 @@ function sweepAfterMerge(body) {
       number: 12,
       title: 'fix: algo (ORCA-99) (#12)',
       body,
-      mergedAt: '2026-12-05T19:00:00Z',
+      mergedAt: '2026-12-06T19:00:00Z',
       mergeCommit: { oid: '34eaee350c0123456789' }
     }
   ])
@@ -99,7 +99,13 @@ function sweepAfterMerge(body) {
   writeStub(bin, 'git', '#!/bin/sh\nexit 0\n')
   const issue = JSON.stringify({
     ok: true,
-    result: { workItem: { state: { name: 'In Progress', group: 'started' } }, comments: [] }
+    result: {
+      workItem: {
+        state: { name: 'In Progress', group: 'started' },
+        updatedAt: '2026-12-06T10:00:00Z'
+      },
+      comments: []
+    }
   })
   writeStub(
     bin,

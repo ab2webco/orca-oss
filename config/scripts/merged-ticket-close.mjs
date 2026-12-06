@@ -14,6 +14,9 @@ const FIXES_LINE = /^[\s>*-]*Fixes:?\s+(ORCA-\d+(?:\s*(?:,|&|\band\b)\s*ORCA-\d+
 const HOLD_LINE = /^\s*(keep open|close)\s*:/i
 // Same window as the merged-worktree closer: a pane that printed in the last 10 minutes is working.
 const ACTIVE_TERMINAL_MS = 10 * 60_000
+// Why a floor: merges before the sweep could close left tickets that people kept open in prose
+// (ORCA-698, ORCA-1570); those stay reported, never closed.
+export const CLOSES_MERGES_FROM = '2026-12-06T00:00:00Z'
 
 const ids = (text) => [
   ...new Set((String(text ?? '').match(TICKET) ?? []).map((id) => id.toUpperCase()))
@@ -83,16 +86,19 @@ export function candidates({ inProgress, merged, open, terminals, now }) {
     )
     const skip = !fixer
       ? 'no-fixes-line'
-      : openPr
-        ? `open-pr#${openPr.number}`
-        : liveMember(id, terminals, now)
-          ? 'live-member'
-          : null
+      : !(Date.parse(fixer.mergedAt) >= Date.parse(CLOSES_MERGES_FROM))
+        ? 'merged-before-sweep'
+        : openPr
+          ? `open-pr#${openPr.number}`
+          : liveMember(id, terminals, now)
+            ? 'live-member'
+            : null
     result.push({
       id,
       skip,
       fix: fixer && {
         pr: fixer.number,
+        mergedAt: fixer.mergedAt,
         sha: String(fixer.mergeCommit?.oid ?? '').slice(0, 10),
         line: fixesLines(fixer.body).find((fix) => fix.id === id).line
       }
@@ -104,7 +110,7 @@ export function candidates({ inProgress, merged, open, terminals, now }) {
 export function closeComment({ pr, sha, line }) {
   return (
     `Done by the coordinator sweep: #${pr} merged as ${sha}, and its body says "${line}". ` +
-    'If this close is wrong, move the ticket back and comment "Keep open: <why>".'
+    'If this close is wrong, move the ticket back to In Progress: a ticket changed after its merge is never closed again.'
   )
 }
 
@@ -141,13 +147,20 @@ export async function closeMergedTickets({ input, runOrca, now = Date.now(), sle
       const plan = plans.tickets.find((ticket) => ticket.id === one.id)
       // Why the description is dropped: only a comment can hold a ticket open.
       const held = read.error ? null : keepOpenLine(read.texts.slice(0, -1))
+      // Why updatedAt: Plane's CLI has no state history, and any later comment, reopen or move
+      // bumps it, so a ticket touched after the merge is a person's call, not the sweep's.
+      const updated = read.error ? Number.NaN : Date.parse(read.updatedAt)
       const skip = read.error
         ? 'plane-unread'
-        : held
-          ? 'keep-open'
-          : plan
-            ? `plan-${plan.parts.map((part) => part.id).join('-')}-left`
-            : null
+        : Number.isNaN(updated)
+          ? 'state-time-unread'
+          : updated > Date.parse(one.fix.mergedAt)
+            ? 'changed-after-merge'
+            : held
+              ? 'keep-open'
+              : plan
+                ? `plan-${plan.parts.map((part) => part.id).join('-')}-left`
+                : null
       if (skip) {
         drift.push(`${one.id}(${skip})`)
         continue

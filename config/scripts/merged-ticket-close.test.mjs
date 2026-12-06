@@ -1,26 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { closeMergedTickets, fixesLines, keepOpenLine } from './merged-ticket-close.mjs'
 
-const NOW = Date.parse('2026-12-05T20:00:00Z')
+const NOW = Date.parse('2026-12-06T20:00:00Z')
 
-function mergedPr({ number = 12, body = 'Fixes ORCA-99', title = 'fix: algo (ORCA-99)' } = {}) {
+function mergedPr({
+  number = 12,
+  body = 'Fixes ORCA-99',
+  title = 'fix: algo (ORCA-99)',
+  mergedAt = '2026-12-06T19:00:00Z'
+} = {}) {
   return {
     number,
     title,
     body,
-    mergedAt: '2026-12-05T19:00:00Z',
+    mergedAt,
     mergeCommit: { oid: '34eaee350c0123456789' }
   }
 }
 
-function issue({ comments = [], description = '' } = {}) {
+/** A ticket last touched before the merge at 19:00 unless `updatedAt` says otherwise. */
+function issue({ comments = [], description = '', updatedAt = '2026-12-06T10:00:00Z' } = {}) {
   return JSON.stringify({
     ok: true,
     result: {
-      workItem: { state: { name: 'In Progress', group: 'started' }, description },
+      workItem: { state: { name: 'In Progress', group: 'started' }, description, updatedAt },
       comments: comments.map((body, index) => ({
         body,
-        createdAt: `2026-12-05T1${index}:00:00Z`
+        createdAt: `2026-12-06T0${index}:00:00Z`
       }))
     }
   })
@@ -183,6 +189,72 @@ describe('what keeps a merged ticket open', () => {
 
     expect(moved(calls)).toEqual([])
     expect(line).toBe('board-closed:none | board-drift:ORCA-99(plan-P2-left)')
+  })
+
+  // The review's case: a Fixes PR proves the ticket was done when it merged, not that it still is.
+  it('a ticket reopened, commented or moved after its Fixes PR merged', async () => {
+    const orca = fakeOrca({ 'ORCA-99': issue({ updatedAt: '2026-12-06T19:30:00Z' }) })
+    const { line, calls } = await sweep({}, orca)
+
+    expect(moved(calls)).toEqual([])
+    expect(line).toBe('board-closed:none | board-drift:ORCA-99(changed-after-merge)')
+  })
+
+  it('a ticket whose last change time cannot be read', async () => {
+    const orca = fakeOrca({ 'ORCA-99': issue({ updatedAt: null }) })
+    const { line, calls } = await sweep({}, orca)
+
+    expect(moved(calls)).toEqual([])
+    expect(line).toBe('board-closed:none | board-drift:ORCA-99(state-time-unread)')
+  })
+
+  // Real shapes from 2026-12-05: In Progress with work left, each with a merged Fixes PR, no open
+  // PR, no live member and no Keep open comment.
+  it('ORCA-698 and ORCA-1570, whose Fixes PRs merged before the sweep could close', async () => {
+    const orca = fakeOrca({
+      'ORCA-698': issue({
+        comments: ['Merged in #1659. Left open until the owner confirms on a clean Intel Mac.'],
+        updatedAt: '2026-12-04T15:49:37Z'
+      }),
+      'ORCA-1570': issue({ updatedAt: '2026-12-04T01:45:16Z' })
+    })
+    const { line, calls } = await sweep(
+      {
+        inProgress: ['ORCA-698', 'ORCA-1570'],
+        merged: [
+          mergedPr({
+            number: 1659,
+            body: 'Fixes ORCA-698',
+            title: 'fix (ORCA-698)',
+            mergedAt: '2026-12-04T15:42:59Z'
+          }),
+          mergedPr({
+            number: 1655,
+            body: 'Fixes ORCA-1570',
+            title: 'fix (ORCA-1570)',
+            mergedAt: '2026-12-04T04:20:17Z'
+          })
+        ]
+      },
+      orca
+    )
+
+    expect(calls).toEqual([])
+    expect(line).toBe(
+      'board-closed:none | board-drift:ORCA-698(merged-before-sweep),ORCA-1570(merged-before-sweep)'
+    )
+
+    // The same 698 shape after the floor: its post-merge comment holds it.
+    const later = await sweep(
+      {
+        inProgress: ['ORCA-698'],
+        merged: [
+          mergedPr({ number: 1659, body: 'Fixes ORCA-698', mergedAt: '2026-12-06T15:42:59Z' })
+        ]
+      },
+      fakeOrca({ 'ORCA-698': issue({ updatedAt: '2026-12-06T15:49:37Z' }) })
+    )
+    expect(later.line).toBe('board-closed:none | board-drift:ORCA-698(changed-after-merge)')
   })
 
   it('a ticket Plane did not answer', async () => {

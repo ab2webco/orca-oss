@@ -39,6 +39,7 @@ describe('readTicket', () => {
     })
     expect(await readTicket('ORCA-1', runOrca, noSleep)).toEqual({
       state: { name: 'In Progress', group: 'started' },
+      updatedAt: null,
       texts: ['new', 'old', 'desc']
     })
   })

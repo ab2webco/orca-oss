@@ -65,23 +65,32 @@ nombra en una línea que empieza con `Fixes ORCA-<n>`. Después comenta el PR, e
 línea `Fixes` que leyó, para que un cierre equivocado se rastree y se revierta. Un ticket que el
 barrido no cierra queda en `board-drift:` con el motivo:
 
-| Motivo               | Cuándo                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `no-fixes-line`      | El PR mergeado lo nombra, pero no con `Fixes`: `Part of` y `Refs` nunca cierran                         |
-| `open-pr#<n>`        | Otro PR abierto lo nombra en el título o en su `Fixes`                                                  |
-| `live-member`        | Una terminal en una worktree o rama con su id imprimió en los últimos 10 minutos                        |
-| `keep-open`          | Su comentario más nuevo que empieza con `Keep open:` o `Close:` es un `Keep open:`                      |
-| `plan-<partes>-left` | Su plan de división tiene partes sin mergear ni pasadas a otro ticket, leído como en `release-check.md` |
-| `plane-unread`       | Plane no respondió; el siguiente barrido lo reintenta                                                   |
-| `move-failed`        | `orca plane status set` falló; no se comenta nada                                                       |
+| Motivo                | Cuándo                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `no-fixes-line`       | El PR mergeado lo nombra, pero no con `Fixes`: `Part of` y `Refs` nunca cierran                                                                  |
+| `merged-before-sweep` | El PR mergeó antes del 2026-12-06, cuando el barrido empezó a cerrar: esos tickets se retuvieron en prosa y quedan para una persona              |
+| `open-pr#<n>`         | Otro PR abierto lo nombra en el título o en su `Fixes`                                                                                           |
+| `live-member`         | Una terminal en una worktree o rama con su id imprimió en los últimos 10 minutos                                                                 |
+| `keep-open`           | Su comentario más nuevo que empieza con `Keep open:` o `Close:` es un `Keep open:`                                                               |
+| `plan-<partes>-left`  | Su plan de división tiene partes sin mergear ni pasadas a otro ticket, leído como en `release-check.md`                                          |
+| `changed-after-merge` | El ticket cambió después del merge (un comentario, una reapertura, un movimiento): un `Fixes` prueba que estaba hecho al mergear, no que lo siga |
+| `state-time-unread`   | Plane no dio la hora del último cambio del ticket, así que no se puede descartar que se reabriera                                                |
+| `plane-unread`        | Plane no respondió; el siguiente barrido lo reintenta                                                                                            |
+| `move-failed`         | `orca plane status set` falló; no se comenta nada                                                                                                |
 
 Por qué sólo `Fixes`: PRs parciales cerraron antes de tiempo ORCA-792, ORCA-686 y ORCA-775. Un PR que
 entrega una parte dice `Part of ORCA-<n>`; el último dice `Fixes ORCA-<n>`.
 
-Para retener un ticket después de su merge (capturas, una verificación en vivo, un seguimiento), el
-lead comenta con una primera línea `Keep open: <por qué>`. Se suelta con un comentario que empieza
-con `Close: <por qué>` o moviéndolo a mano. Un cierre equivocado se revierte igual: devolver el
-ticket a `In Progress` y comentar `Keep open:`.
+La CLI de Plane no da el historial de estados, así que el barrido compara el `updatedAt` del ticket
+con la hora del merge: cualquier cambio posterior (un comentario, volverlo a `In Progress`, moverlo)
+lo deja para una persona. Por eso un ticket que el barrido cerró y alguien reabrió no se vuelve a
+cerrar con el mismo PR.
+
+Para retener un ticket desde antes del merge (capturas, una verificación en vivo, un seguimiento),
+el lead comenta con una primera línea `Keep open: <por qué>`; un comentario posterior que empieza con
+`Close: <por qué>` la suelta. Después del merge basta cualquier comentario, porque el ticket ya
+cambió, y lo cierra a mano quien lo retuvo. Un cierre equivocado se revierte devolviendo el ticket a
+`In Progress`.
 
 El barrido sólo ve las terminales de la máquina del lead, así que un member en otro host cuenta
 como vivo sólo si tiene un PR abierto o un plan con partes pendientes.

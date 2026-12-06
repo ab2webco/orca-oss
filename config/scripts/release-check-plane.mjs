@@ -18,7 +18,7 @@ export async function withRetries(read, sleep = wait) {
   return read()
 }
 
-/** `{ state, texts }` for one ticket, newest text first, or `{ error }` once retries run out. */
+/** `{ state, updatedAt, texts }` for one ticket, newest text first, or `{ error }` once retries run out. */
 export async function readTicket(id, runOrca, sleep = wait) {
   const args = ['plane', 'issue', id, '--comments', '--json']
   try {
@@ -28,6 +28,7 @@ export async function readTicket(id, runOrca, sleep = wait) {
     )
     return {
       state: result?.workItem?.state ?? null,
+      updatedAt: result?.workItem?.updatedAt ?? null,
       texts: [...comments.map((comment) => comment.body), result?.workItem?.description]
     }
   } catch (error) {
