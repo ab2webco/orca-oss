@@ -6222,7 +6222,7 @@
           "longLivedTokenRestart": "Restart live Claude terminals on this account so they use it.",
           "tokenAccountRemoteHint": "Update {{value0}} to add an account from a token there.",
           "addWithToken": "Add with token",
-          "tokenOnlyBadgeHint": "Added from a long-lived token, with no stored login. It runs agents and members assigned to it, never the shared login.",
+          "tokenOnlyBadgeHint": "Added from a long-lived token, with no stored login. Orca terminals on it, as the default too, run on its token and never touch the shared login.",
           "tokenOnlyBadge": "Token only"
         },
         "AdvancedPane": {
