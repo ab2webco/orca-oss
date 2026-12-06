@@ -75,8 +75,7 @@ runs `rebuild-native-deps.mjs --force` inside a digest-pinned `manylinux_2_28` i
 runner's own Node. The `build-native-at-glibc-floor` action wraps it, and both the Linux
 job in `lab-release.yml` (what ships) and the merge queue's `package` job use it on
 `ubuntu-26.04` with `ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1`. Without that variable,
-electron-builder's `beforeBuild` rebuilds on the runner. `release-cut.yml` builds
-nothing from this fork, because its `cut` job only runs on `stablyai/orca` (ORCA-1285).
+electron-builder's `beforeBuild` rebuilds on the runner (ORCA-1285).
 
 > The gate is a static invariant, not an integration test. The load path was
 > verified by hand for this fix (real Ubuntu 20.04, x64 + arm64: `require`

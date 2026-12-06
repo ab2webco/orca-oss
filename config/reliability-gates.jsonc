@@ -11095,7 +11095,7 @@
       },
       "flakeHistory": {
         "status": "not-started",
-        "evidence": "Runs nightly only while the per-platform diff threshold stabilizes; the destination is the release-blocking terminal-rendering-golden suite in release-cut.yml."
+        "evidence": "Runs nightly only while the per-platform diff threshold stabilizes; the destination is a release-blocking terminal-rendering-golden suite, which lab-release.yml does not run yet."
       },
       "redGreenEvidence": {
         "status": "missing",
@@ -11108,7 +11108,7 @@
       "promotionCriteria": [
         "Productize the existing stale-render repro harness with the refresh-repair oracle and failure artifacts.",
         "Establish a stable material-diff threshold across platforms via nightly runs.",
-        "Promotion means membership in the release-blocking terminal-rendering-golden suite that release-cut.yml runs against every release tag; never PR-blocking.",
+        "Promotion means membership in a release-blocking terminal-rendering-golden suite run against every release tag, which lab-release.yml does not have yet; never PR-blocking.",
         "Register the gate command as a direct spec-file invocation; the checker rejects --grep tag selectors, so do not reuse the existing --grep-based golden script as the command."
       ],
       "knownGaps": [

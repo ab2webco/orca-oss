@@ -38,7 +38,7 @@ describe('release push token contract', () => {
         .filter((j) => !j.runsHere)
         .map((j) => j.id)
         .sort()
-    ).toEqual(['readme-downloads-badge.yml:update', 'release-cut.yml:cut'])
+    ).toEqual([])
   })
 
   // ORCA-635: main's required-checks ruleset refuses GITHUB_TOKEN; only the release app may bypass it.

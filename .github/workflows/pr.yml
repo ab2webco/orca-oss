@@ -892,8 +892,8 @@ jobs:
       contents: read
     # Why here and not in e2e.yml: the full-suite trigger multiplies PR runs, and
     # a run for a commit that is no longer the PR head is one nobody is waiting
-    # on. Keyed to the PR number so it can never reach the scheduled run or the
-    # release-cut dispatch, which share e2e.yml and are not superseded by a push.
+    # on. Keyed to the PR number so it can never reach the scheduled run or a
+    # manual dispatch, which share e2e.yml and are not superseded by a push.
     concurrency:
       group: pr-e2e-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true

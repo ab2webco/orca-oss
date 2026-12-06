@@ -66,13 +66,4 @@ describe('native modules built at the glibc floor', () => {
       expect(packageStep.run, jobName).not.toContain('ensure-native-runtime')
     }
   })
-
-  it('leaves release-cut alone only while it ships nothing from this fork', () => {
-    const releaseCut = parse(readFileSync('.github/workflows/release-cut.yml', 'utf8'))
-
-    // Why: if this fork starts cutting releases here, its linux-x64 and linux-arm64 builds need
-    // the same container step (arm64 on GLIBC_FLOOR_IMAGES.arm64) before they ship.
-    expect(releaseCut.jobs.cut.if).toBe("github.repository == 'stablyai/orca'")
-    expect(releaseCut.jobs.build.needs).toContain('cut')
-  })
 })

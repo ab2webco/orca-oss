@@ -57,7 +57,7 @@ jobs:
   resolve:
     name: resolve release commit
     # Why: gate to the fork so this workflow no-ops if the file ever reaches
-    # upstream or another fork (mirrors release-cut.yml's canonical-repo guard).
+    # upstream or another fork.
     if: github.repository == 'ab2webco/orca-oss'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

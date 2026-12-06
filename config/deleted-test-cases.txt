@@ -156,3 +156,18 @@ src/shared/team-scene/team-scene-lead-rounds.test.ts # ORCA-1336 give round remo
 # one row per crossing', 'goes by magic at the direct pace, and arrives sooner at the fast one', 'seats the
 # lead while it rows, and leaves the boat at the island while it stays'.
 src/shared/team-scene/team-diorama-lead-round.test.ts # ORCA-1336 looping round removed, see above
+
+# ORCA-1036: release-cut.yml, release-mac-build.yml, readme-downloads-badge.yml and
+# track-community-prs.yaml ran only on stablyai/orca and were removed. The cases that also
+# guarded lab-release.yml moved to package-electron-runtime-contract and the skill manifest suite.
+config/scripts/create-draft-release.test.mjs # release-cut's draft release script, removed
+config/scripts/latest-stable-release.test.mjs # release-cut's stable-version lookup, removed
+config/scripts/publish-complete-draft-releases.test.mjs # release-cut's RC draft publisher, removed
+config/scripts/release-rc-history.test.mjs # release-cut's RC numbering, removed
+config/scripts/verify-release-required-assets.test.mjs # release-cut's asset check, removed
+config/scripts/release-mac-build-workflow-dispatch.test.mjs # release-cut's mac build dispatch, removed
+config/scripts/release-cut-signpath-slack.test.mjs # release-cut's SignPath Slack pings
+config/scripts/release-e2e-dispatch-contract.test.mjs # release-cut's post-release E2E; e2e.yml cases kept in e2e-workflow-dispatch-contract
+config/scripts/rebuild-native-at-glibc-floor.test.mjs # release-cut stayed gated to stablyai/orca
+config/scripts/windows-signing-gate-toolset.test.mjs # release-cut's 7za and inner-signature gate; the rehearsal keeps its cases
+config/scripts/windows-signing-workflow-contract.test.mjs # release-cut's SignPath step order; the install action keeps its cases
