@@ -1,7 +1,7 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { layoutHeldTeamSceneBubbles, type TeamSceneBubbleHeld } from './team-scene-bubble-hold'
 import {
-  layoutTeamSceneBubbles,
   teamSceneCellUnder,
   teamSceneTailRunsOf,
   type TeamSceneBubbleBox,
@@ -94,6 +94,9 @@ export function TeamSceneBubbles({
 }: Props): React.JSX.Element {
   const refs = useRef(new Map<string, HTMLSpanElement>())
   const [boxes, setBoxes] = useState<TeamSceneBubbleBox[]>([])
+  const heldRef = useRef<TeamSceneBubbleHeld>(new Map())
+  // Why a tick: a held bubble's room can outlast its hold with nothing else changing to lay it out.
+  const [recheck, setRecheck] = useState<{ in: number | null; tick: number }>({ in: null, tick: 0 })
   // Why a content key: callers rebuild the array each render, and layout sets state.
   const layoutKey = [
     // Why attending too: it changes where a lead's bubble may go, with no other change to see.
@@ -150,17 +153,33 @@ export function TeamSceneBubbles({
         ...size
       }
     })
-    const laid = layoutTeamSceneBubbles(
+    const held = layoutHeldTeamSceneBubbles(
       requests,
       { width, height, top: visibleTop },
-      { beside: Boolean(cloudPixel), obstacles }
+      { beside: Boolean(cloudPixel), obstacles },
+      heldRef.current,
+      performance.now()
     )
+    heldRef.current = held.held
+    const laid = held.boxes
     setBoxes(laid)
+    setRecheck((old) => (old.in === held.recheckIn ? old : { ...old, in: held.recheckIn }))
     // Why clamped too: a line cut to one in its bubble is not whole there either, so its card shows it.
     const whole = new Set(laid.filter((b) => !b.clamped).map((b) => b.key))
     onUnplaced?.(speeches.filter((s) => !whole.has(s.key)).map((s) => s.key))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- layoutKey stands for speeches and obstacles
-  }, [layoutKey, width, height, cloudPixel, visibleTop])
+  }, [layoutKey, width, height, cloudPixel, visibleTop, recheck.tick])
+
+  useEffect(() => {
+    if (recheck.in === null) {
+      return
+    }
+    const timer = window.setTimeout(
+      () => setRecheck((old) => ({ in: null, tick: old.tick + 1 })),
+      recheck.in
+    )
+    return () => window.clearTimeout(timer)
+  }, [recheck])
 
   return (
     <div

@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TeamSceneBubbles } from './TeamSceneBubbles'
+import { TEAM_SCENE_BUBBLE_HOLD_MS } from './team-scene-bubble-hold'
 import type { TeamSceneRect } from './team-scene-bubble-layout'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -38,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  vi.useRealTimers()
   host.remove()
   vi.restoreAllMocks()
 })
@@ -88,6 +90,7 @@ describe('TeamSceneBubbles', () => {
 
   // Lead decision A: on Pixel's 219 px stage a member's tag leaves room for the lead's bubble only.
   it("hides the advisor's bubble while a tag needs its room, and shows it again once the tag goes", () => {
+    vi.useFakeTimers()
     const shown = (obstacles: TeamSceneRect[]) => {
       act(() =>
         root.render(
@@ -114,7 +117,55 @@ describe('TeamSceneBubbles', () => {
         .map((one) => one.dataset.sceneBubble)
     }
     expect(shown([{ left: 4, top: 46, width: 58, height: 18 }])).toEqual(['lead'])
+    // ORCA-1173: it comes back once its room has lasted the hold, not on the first layout with room.
+    expect(shown([])).toEqual(['lead'])
+    act(() => vi.advanceTimersByTime(TEAM_SCENE_BUBBLE_HOLD_MS))
     expect(shown([])).toEqual(['advisor', 'lead'])
+  })
+
+  // ORCA-1173: on the 320 px Figures stage the lead walking home and Jev stepping home took turns by
+  // 4 px, and Jev's bubble flashed back for 5 frames between two drops (director probe, frames 958-965).
+  it("keeps the advisor's bubble off through a short return of room, and shows it once the room lasts", () => {
+    vi.useFakeTimers()
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(59)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(25)
+    const shown = (jev: number, lead: number) => {
+      act(() =>
+        root.render(
+          <TeamSceneBubbles
+            speeches={[
+              {
+                key: 'advisor',
+                text: 'Opus 5.5 · high',
+                anchor: { x: jev, top: 96 },
+                align: 'end',
+                yields: true
+              },
+              { key: 'lead', text: 'exec_command', anchor: { x: lead, top: 99 } }
+            ]}
+            width={320}
+            height={176}
+          />
+        )
+      )
+      return [...host.querySelectorAll<HTMLElement>('[data-scene-bubble]')]
+        .filter((one) => one.style.visibility === 'visible')
+        .map((one) => one.dataset.sceneBubble)
+    }
+    expect(shown(232, 180)).toEqual(['advisor', 'lead'])
+    expect(shown(232, 184)).toEqual(['lead'])
+    // Jev's step home gives the room back for a moment; the lead's next step takes it again.
+    expect(shown(236, 184)).toEqual(['lead'])
+    act(() => vi.advanceTimersByTime(80))
+    expect(shown(236, 188)).toEqual(['lead'])
+    // Room that lasts brings the bubble back with no other change to lay it out again.
+    expect(shown(236, 150)).toEqual(['lead'])
+    act(() => vi.advanceTimersByTime(1000))
+    expect(
+      [...host.querySelectorAll<HTMLElement>('[data-scene-bubble]')]
+        .filter((one) => one.style.visibility === 'visible')
+        .map((one) => one.dataset.sceneBubble)
+    ).toEqual(['advisor', 'lead'])
   })
 
   // Why: Pixel's two-line cloud has no room by an asker's tag on a narrow stage (run 42985493201).
