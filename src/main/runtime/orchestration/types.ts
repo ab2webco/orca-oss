@@ -1,18 +1,10 @@
-export const MESSAGE_TYPES = [
-  'status',
-  'dispatch',
-  'worker_done',
-  'merge_ready',
-  'escalation',
-  'handoff',
-  'decision_gate',
-  'question',
-  'heartbeat'
-] as const
+import { MESSAGE_PRIORITIES, MESSAGE_TYPES } from '../../../shared/orchestration-message-kinds'
+
+export { MESSAGE_PRIORITIES, MESSAGE_TYPES }
 
 export type MessageType = (typeof MESSAGE_TYPES)[number]
 
-export type MessagePriority = 'normal' | 'high' | 'urgent'
+export type MessagePriority = (typeof MESSAGE_PRIORITIES)[number]
 
 export type MessageDeliveryContract = 'legacy_direct' | 'current_delivery' | 'audit_only'
 

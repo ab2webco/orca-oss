@@ -10,7 +10,7 @@ import {
   type OrchestrationDb,
   type TaskStatus
 } from '../../orchestration/db'
-import { MESSAGE_TYPES } from '../../orchestration/types'
+import { MESSAGE_PRIORITIES, MESSAGE_TYPES } from '../../orchestration/types'
 import { buildDispatchPreamble } from '../../orchestration/preamble'
 import { formatMessageBanner } from '../../orchestration/formatter'
 import { isGroupAddress, resolveGroupAddress } from '../../orchestration/groups'
@@ -91,26 +91,22 @@ function isWorkerReportOutcome(value: unknown): value is 'succeeded' | 'failed' 
   return value === 'succeeded' || value === 'failed'
 }
 
+// Why: the CLI shows only this message, so it must name the flag and every allowed value.
+function invalidFlagValue(flag: string, allowed: readonly string[]) {
+  return (issue: { input?: unknown }) =>
+    `--${flag}: '${String(issue.input)}' is not one of ${allowed.join('|')}`
+}
+
 const SendParams = z
   .object({
     to: OptionalString,
     subject: requiredString('Missing --subject'),
     from: OptionalString,
     body: OptionalString,
-    type: z
-      .enum([
-        'status',
-        'dispatch',
-        'worker_done',
-        'merge_ready',
-        'escalation',
-        'handoff',
-        'decision_gate',
-        'question',
-        'heartbeat'
-      ])
+    type: z.enum(MESSAGE_TYPES, { error: invalidFlagValue('type', MESSAGE_TYPES) }).optional(),
+    priority: z
+      .enum(MESSAGE_PRIORITIES, { error: invalidFlagValue('priority', MESSAGE_PRIORITIES) })
       .optional(),
-    priority: z.enum(['normal', 'high', 'urgent']).optional(),
     threadId: OptionalString,
     payload: OptionalString,
     // Why: pane key is the remint-stable identity used to verify worker_done/heartbeat ownership; the from handle stays routing metadata.
