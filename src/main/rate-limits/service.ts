@@ -32,12 +32,14 @@ import { findUnresetExhaustedWindow } from '../../shared/rate-limit-exhausted-wi
 import type { ClaudeStatusLineRateLimits } from '../../shared/claude-statusline-rate-limits'
 import { consumeCodexRateLimitResetCredit, fetchCodexRateLimits } from './codex-fetcher'
 import type { ClaudeRuntimeAuthPreparation } from '../claude-accounts/runtime-auth-service'
-import { runManagedClaudeAccountRead } from '../claude-accounts/run-managed-claude-account-mutation'
+import {
+  managedAccountLaunchesOnLongLivedToken,
+  runManagedClaudeAccountRead
+} from '../claude-accounts/run-managed-claude-account-mutation'
 import {
   hasLiveClaudePtysUsingAccount,
   hasLiveSharedClaudePtysForAccount
 } from '../claude-accounts/live-pty-gate'
-import { managedAccountLaunchesOnLongLivedToken } from '../claude-accounts/run-managed-claude-account-mutation'
 import { reconcileLiveClaudePtyGate } from '../claude-accounts/live-claude-pty-gate-reconciliation'
 import type { NetworkProxySettings } from '../../shared/network-proxy'
 import {
