@@ -17941,6 +17941,14 @@
       "title": "Start a team",
       "setup": "in a Claude session here names your lead and sets up the project's game.",
       "lead": "starts the lead. Give it a ticket: it launches one member per ticket."
+    },
+    "leadNotice": {
+      "title": "{{project}} has a team.",
+      "titleUnnamed": "This project has a team.",
+      "closed": "Its lead is closed, and Orca kept its conversation.",
+      "liveIn": "Its lead is in tab “{{tab}}” of {{worktree}}.",
+      "live": "Its lead is live in another pane.",
+      "dismiss": "Dismiss"
     }
   },
   "claudeDeadHooks": {

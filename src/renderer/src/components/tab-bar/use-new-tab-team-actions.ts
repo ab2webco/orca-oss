@@ -13,7 +13,8 @@ import type { NewTabTeamMenu } from './use-new-tab-team-menu'
 export type NewTabTeamActions = {
   onGoToLead: () => void
   onAddMember: (ticket: TeamTodoTicket, accountId: string | null) => void
-  onReopen: () => Promise<void>
+  /** True once the host reopened the lead; a failure is toasted. */
+  onReopen: () => Promise<boolean>
   onRetire: () => Promise<void>
   onStartFresh: (accountId: string | null) => void
 }
@@ -76,6 +77,7 @@ export function useNewTabTeamActions(args: {
         if (failure) {
           toast.error(failure)
         }
+        return failure === null
       },
       // Why by worktree: the kept lead has no pane, and its project is the one this menu shows.
       onRetire: async () => {
