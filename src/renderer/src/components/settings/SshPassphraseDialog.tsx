@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
+import { SshHostKeyDialog } from './SshHostKeyDialog'
 
 export function SshPassphraseDialog(): React.JSX.Element | null {
   const request = useAppStore((s) => s.sshCredentialQueue[0] ?? null)
@@ -103,6 +104,9 @@ export function SshPassphraseDialog(): React.JSX.Element | null {
 
   if (!request) {
     return null
+  }
+  if (request.kind === 'host-key') {
+    return <SshHostKeyDialog key={request.requestId} request={request} />
   }
 
   const label = targetLabels.get(request.targetId) ?? request.targetId

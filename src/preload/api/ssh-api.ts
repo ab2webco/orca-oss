@@ -6,6 +6,7 @@ import type {
   SshConfigHostResolution,
   SshConfigImportResult,
   SshConnectionState,
+  SshCredentialRequest,
   SshTarget,
   SshTargetAddResult
 } from '../../shared/ssh-types'
@@ -65,14 +66,7 @@ export type SshApi = {
     resolvedPath: string
     pathFlavor: FilesystemPathFlavor
   }>
-  onCredentialRequest: (
-    callback: (data: {
-      requestId: string
-      targetId: string
-      kind: 'passphrase' | 'password'
-      detail: string
-    }) => void
-  ) => () => void
+  onCredentialRequest: (callback: (data: SshCredentialRequest) => void) => () => void
   onCredentialResolved: (callback: (data: { requestId: string }) => void) => () => void
   submitCredential: (args: { requestId: string; value: string | null }) => Promise<void>
 }

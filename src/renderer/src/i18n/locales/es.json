@@ -17138,5 +17138,17 @@
       "retireKept": "Retirar líder guardado…",
       "retired": "Líder guardado retirado"
     }
+  },
+  "ssh": {
+    "hostKeyPrompt": {
+      "title": "¿Confiar en este host SSH?",
+      "description": "Orca no tiene registrada la clave de host de {{label}}. Compara la huella con la del servidor antes de conectar.",
+      "host": "Host",
+      "keyType": "Tipo de clave",
+      "fingerprint": "Huella",
+      "refuse": "Cancelar",
+      "accept": "Confiar y conectar",
+      "answerFailed": "No se pudo responder a la solicitud de clave de host"
+    }
   }
 }

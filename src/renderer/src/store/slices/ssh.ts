@@ -4,7 +4,8 @@ import type {
   SshConnectionState,
   PortForwardEntry,
   EnrichedDetectedPort,
-  SshTarget
+  SshTarget,
+  SshCredentialRequest
 } from '../../../../shared/ssh-types'
 import {
   buildRemovedSshTargetCleanupPatch,
@@ -21,12 +22,7 @@ export type RemoteWorkspaceSyncStatus = {
   message?: string
 }
 
-export type SshCredentialRequest = {
-  requestId: string
-  targetId: string
-  kind: 'passphrase' | 'password'
-  detail: string
-}
+export type { SshCredentialRequest } from '../../../../shared/ssh-types'
 
 export type SshSlice = {
   sshConnectionStates: Map<string, SshConnectionState>
