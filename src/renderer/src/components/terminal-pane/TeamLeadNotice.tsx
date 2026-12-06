@@ -98,8 +98,8 @@ function PlainClaudeTeamLeadNotice({
             place
           )
         : translate('teamPanel.leadNotice.live', 'Its lead is live in another pane.')
-  // Why a truncating label: beside both sidebars the center can be narrower than the button.
-  const action = 'min-w-0 max-w-full shrink'
+  // Why grow and a wrapping label: alone on its row the button fills it, and a narrow center wraps its label whole, never cut.
+  const action = 'min-w-0 max-w-full grow h-auto min-h-6 whitespace-normal'
   return (
     <div
       data-team-lead-notice={notice.kind}
@@ -109,7 +109,7 @@ function PlainClaudeTeamLeadNotice({
       {/* Why the dismiss apart: it stays in the corner while the text and action wrap. */}
       <div className="flex min-h-8 items-start gap-1 py-1 pr-1 pl-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
-          <span className="flex min-w-0 flex-1 basis-48 items-center gap-1.5">
+          <span className="flex min-w-0 flex-[999_1_12rem] items-center gap-1.5">
             <Crown className="size-3.5 shrink-0" aria-hidden />
             <span className="min-w-0">
               <span className="font-medium text-foreground">{title}</span> {detail}
@@ -118,7 +118,7 @@ function PlainClaudeTeamLeadNotice({
           {notice.kind === 'go-to-lead' ? (
             <Button size="xs" variant="outline" className={action} onClick={actions.onGoToLead}>
               <Crown aria-hidden />
-              <span className="truncate">
+              <span data-team-lead-notice-label>
                 {translate('newTabMenu.team.goToLeadUnnamed', 'Go to lead')}
               </span>
             </Button>
@@ -145,7 +145,9 @@ function PlainClaudeTeamLeadNotice({
               ) : (
                 <RotateCcw aria-hidden />
               )}
-              <span className="truncate">{translate('newTabMenu.team.reopen', 'Reopen team')}</span>
+              <span data-team-lead-notice-label>
+                {translate('newTabMenu.team.reopen', 'Reopen team')}
+              </span>
             </Button>
           )}
         </div>

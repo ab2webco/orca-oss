@@ -51,6 +51,21 @@ async function captureEach(page: Page, name: string, path: (file: string) => str
         `${shot.width}px: a notice button is cut off`
       ).toBeLessThanOrEqual(box!.x + box!.width)
     }
+    for (const label of await notice.locator('[data-team-lead-notice-label]').all()) {
+      const fit = await label.evaluate((el) => {
+        const button = el.closest('button')!
+        return {
+          text: el.textContent ?? '',
+          label: el.scrollWidth <= el.clientWidth,
+          button: button.scrollWidth <= button.clientWidth
+        }
+      })
+      expect(fit, `${shot.width}px: the action label "${fit.text}" is cut`).toEqual({
+        text: fit.text,
+        label: true,
+        button: true
+      })
+    }
     await page.screenshot({
       animations: 'disabled',
       path: path(`team-lead-notice-${name}-${shot.width}-${shot.theme}.png`)
