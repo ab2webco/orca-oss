@@ -6,7 +6,8 @@ import { startStatusWatchdog } from './live-remote-status-watchdog.mjs'
 
 describe('startStatusWatchdog', () => {
   // Why a stub and not the real `orca status`: from a pane that is the live app (ORCA-1029).
-  it.skipIf(process.platform === 'win32')('collects status samples and stops cleanly', async () => {
+  // On Windows the sh stub fails to spawn, which the watchdog records as a sample too.
+  it('collects status samples and stops cleanly', async () => {
     const cliCommand = join(mkdtempSync(join(tmpdir(), 'orca-status-watchdog-')), 'orca')
     writeFileSync(cliCommand, '#!/bin/sh\necho \'{"ok":true}\'\n')
     chmodSync(cliCommand, 0o755)
