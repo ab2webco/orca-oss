@@ -161,6 +161,9 @@ export const CreateTerminalTab = WorktreeTabSelector.extend({
     })
     .optional(),
   viewMode: z.enum(['terminal', 'chat']).optional(),
+  // Why: a phone cannot /login, so it names the managed account the agent launches on (ORCA-1592).
+  claudeAccountId: z.string().min(1).max(512).optional(),
+  codexAccountId: z.string().min(1).max(512).optional(),
   activate: z.boolean().optional(),
   select: z.boolean().optional(),
   navigation: z.enum(RUNTIME_NAVIGATION_TARGETS).optional(),

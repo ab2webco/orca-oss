@@ -708,6 +708,9 @@ type RuntimeTerminalCreateBaseRequestPayload = {
   resumeProviderSession?: AgentProviderSessionMetadata
   launchToken?: string
   launchAgent?: TuiAgent
+  /** The managed account a phone-created agent tab launches on (ORCA-1592). */
+  claudeAccountId?: string
+  codexAccountId?: string
   viewMode?: 'terminal' | 'chat'
   startupCommandDelivery?: StartupCommandDelivery
   title?: string
