@@ -110,6 +110,27 @@ describe('Electron runtime package contract', () => {
     expect(packageJson.scripts['build:web']).toContain('node config/scripts/verify-web-build.mjs')
   })
 
+  it('prepares the Electron native runtime before lab release packaging', () => {
+    const labRelease = parse(
+      readFileSync(join(projectDir, '.github/workflows/lab-release.yml'), 'utf8')
+    )
+    for (const [jobName, stepName] of [
+      ['mac', 'Package and publish macOS artifacts'],
+      ['windows', 'Package and publish Windows artifacts']
+    ]) {
+      const step = labRelease.jobs[jobName].steps.find(({ name }) => name === stepName)
+      const command = step.run.replace(/^\s*#.*$/gm, '')
+      const ensureIndex = command.indexOf(
+        'node config/scripts/ensure-native-runtime.mjs --runtime=electron'
+      )
+
+      expect(ensureIndex, jobName).toBeGreaterThanOrEqual(0)
+      expect(command.indexOf('pnpm exec electron-builder'), jobName).toBeGreaterThan(ensureIndex)
+      // Why bash: its -e stops a failed runtime prep; pwsh would run electron-builder anyway.
+      expect([undefined, 'bash'], jobName).toContain(step.shell)
+    }
+  })
+
   it('guards release publishing before electron-builder runs', () => {
     const releaseWorkflow = readFileSync(
       join(projectDir, '.github/workflows/release-cut.yml'),
@@ -385,6 +406,24 @@ describe('Electron runtime package contract', () => {
     expect(versionStep.run).toContain('tag_matches_current_ref')
     expect(versionStep.run).toContain('cutting the next version instead of reusing stale artifacts')
     expect(versionStep.run).toContain('git rev-parse "$existing_rc_tag"')
+  })
+
+  it('refuses a lab release version that is current or already tagged', () => {
+    const versionJob = parse(
+      readFileSync(join(projectDir, '.github/workflows/lab-release.yml'), 'utf8')
+    ).jobs.version
+    const checkoutStep = versionJob.steps.find((step) => step.name === 'Checkout main')
+    const versionStep = versionJob.steps.find((step) => step.name === 'Compute next lab version')
+
+    // Why: a reused or regressing version breaks auto-update for every installed lab build,
+    // and the tag check sees only the tags the checkout fetched.
+    expect(checkoutStep.with['fetch-depth']).toBe(0)
+    expect(versionStep.run).toMatch(
+      /if \[\[ "\$next" == "\$current" \]\]; then\s+[^\n]*\n\s+exit 1/
+    )
+    expect(versionStep.run).toMatch(
+      /if git rev-parse -q --verify "refs\/tags\/v\$next" >\/dev\/null; then\s+[^\n]*\n\s+exit 1/
+    )
   })
 
   it('installs the Electron package binary in PR checks without changing native module ABI', () => {

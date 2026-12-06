@@ -596,4 +596,30 @@ describe('skill bundle manifest generator', () => {
       expect(step.run, step.name).not.toMatch(/--write|generate:skill-bundle-manifest/)
     }
   })
+
+  // Why: skill artifacts are content-addressed, so the release tag must carry exactly the
+  // reviewed ones. The lab release bump commits package.json alone, and no step of any of its
+  // jobs regenerates or stages a skill.
+  it('keeps the lab release off skill regeneration', async () => {
+    const workflow = parse(
+      await readFile(path.join(REPO_ROOT, '.github/workflows/lab-release.yml'), 'utf8')
+    )
+    const runSteps = Object.values(workflow.jobs)
+      .flatMap((job) => job.steps ?? [])
+      .filter((step) => typeof step.run === 'string')
+      .map((step) => ({ name: step.name ?? '(unnamed)', run: step.run.replace(/^\s*#.*$/gm, '') }))
+    const bumpStep = runSteps.find((step) => step.name === 'Bump, commit, tag and push')
+    const stagedPaths = [...bumpStep.run.matchAll(/\bgit add (.+)$/gm)].flatMap((match) =>
+      match[1].trim().split(/\s+/)
+    )
+
+    expect(stagedPaths).toEqual(['package.json'])
+    // `-a`, `-am` and `--all` would sweep unstaged artifacts into the release commit.
+    expect(bumpStep.run).not.toMatch(/\bcommit\b[^\n]*(?:\s-[a-z]*a[a-z]*\b|\s--all\b)/)
+    for (const step of runSteps) {
+      expect(step.run, step.name).not.toMatch(
+        /resources[/\\]skills|--write|generate[:-]skill-bundle-manifest/
+      )
+    }
+  })
 })
