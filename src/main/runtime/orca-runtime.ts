@@ -42575,6 +42575,9 @@ export class OrcaRuntimeService {
     filter: PlaneWorkItemFilter
     workspaceId?: PlaneWorkspaceSelection
     omitDescription?: boolean
+    state?: string
+    priority?: string
+    limit?: number
   }): ReturnType<typeof listPlaneWorkItems> {
     return listPlaneWorkItems(args)
   }

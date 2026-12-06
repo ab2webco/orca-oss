@@ -15,7 +15,7 @@ import {
   type PlaneClientForWorkspace
 } from './client'
 import { getCachedViewer, getPlaneWorkspaceId, setCachedViewer } from './plane-workspace-store'
-import { filterNeedsViewer, filterPlaneWorkItems } from './plane-work-item-filter'
+import { filterNeedsViewer, planeWorkItemMatchesFilter } from './plane-work-item-filter'
 import { applyPlaneQuery, parsePlaneQuery, queryNeedsViewer } from './plane-pql-filter'
 import { runBoundedIntegrationFanout } from '../integration-fanout'
 import { INTEGRATION_PAGINATION_MAX_ITEMS } from '../integration-pagination-budget'
@@ -27,6 +27,7 @@ import {
 } from './plane-work-item-reference-resolution'
 import { listProjectsForClient } from './plane-work-item-reads'
 import { mapPlaneWorkItem } from './plane-work-item-mappers'
+import { planeWorkItemMatchesListFlags } from '../../shared/plane-list-flag-match'
 import type {
   PlaneProject,
   PlaneWorkItem,
@@ -47,6 +48,13 @@ type PlaneRecord = Record<string, unknown>
 // Re-exported: the write, link, attachment and relation slices build their
 // routes from here.
 export { workItemsBase }
+
+// Stops a project's page walk once `count` items match, so `--limit` reads only
+// the pages it needs.
+type PlaneListStop = {
+  matches: (item: PlaneWorkItem) => boolean
+  count: number
+}
 
 async function buildProjectsById(
   client: PlaneClientForWorkspace
@@ -81,11 +89,26 @@ async function fetchProjectWorkItems(
   client: PlaneClientForWorkspace,
   projectId: string,
   pql: string | undefined,
-  projectsById: Map<string, PlaneProject>
+  projectsById: Map<string, PlaneProject>,
+  stop: PlaneListStop | undefined
 ): Promise<PlaneWorkItem[]> {
-  const raws = await fetchProjectWorkItemRaws(client, projectId, pql)
-  const references = await resolveWorkItemReferences(client, projectId, raws)
-  return raws.map((raw) => toWorkItem(raw, client, projectsById, references))
+  const toItems = (raws: readonly PlaneRecord[], references: PlaneWorkItemReferenceMaps) =>
+    raws.map((raw) => toWorkItem(raw, client, projectsById, references))
+  const isEnough =
+    stop &&
+    (async (raws: readonly PlaneRecord[]) => {
+      // Why states only: they are all a list filter reads (assignee and creator ids
+      // stay raw), and resolving members from a partial walk would cache a map
+      // that misses the ids of later pages.
+      const states = await resolveWorkItemReferences(
+        client,
+        projectId,
+        raws.map((raw) => ({ state: raw.state }))
+      )
+      return toItems(raws, states).filter(stop.matches).length >= stop.count
+    })
+  const raws = await fetchProjectWorkItemRaws(client, projectId, pql, isEnough)
+  return toItems(raws, await resolveWorkItemReferences(client, projectId, raws))
 }
 
 // Fetches work items for one connected Plane workspace. Plane's public REST API
@@ -95,7 +118,8 @@ async function fetchProjectWorkItems(
 async function fetchWorkItemsForClient(
   client: PlaneClientForWorkspace,
   projectId: string | undefined,
-  pql: string | undefined
+  pql: string | undefined,
+  stop?: PlaneListStop
 ): Promise<PlaneWorkItem[]> {
   const projectsById = await buildProjectsById(client)
   const projectIds = projectId ? [projectId] : [...projectsById.keys()]
@@ -104,7 +128,7 @@ async function fetchWorkItemsForClient(
   }
   const fanout = await runBoundedIntegrationFanout(
     projectIds,
-    (pid) => fetchProjectWorkItems(client, pid, pql, projectsById),
+    (pid) => fetchProjectWorkItems(client, pid, pql, projectsById, stop),
     (items) => items
   )
   return fanout.results.flat()
@@ -157,6 +181,15 @@ export async function listWorkItems(args: {
    * the list and would render the detail empty. Absent means the full item.
    */
   omitDescription?: boolean
+  /** `orca plane list --state/--priority`, applied here so `limit` can stop paging. */
+  state?: string
+  priority?: string
+  /**
+   * Stop paging once this many items match. Order is kept: each project's walk
+   * stops after its own first `limit` matches, and projects and workspaces are
+   * concatenated in order, so the first `limit` are those of the full walk.
+   */
+  limit?: number
 }): Promise<PlaneWorkItem[]> {
   const entries = await getClients(args.workspaceId)
   if (entries.length === 0) {
@@ -173,13 +206,17 @@ export async function listWorkItems(args: {
     entries,
     args.workspaceId,
     async (client) => {
-      const fetched = await fetchWorkItemsForClient(client, args.projectId, pql)
       const viewerId = filterNeedsViewer(args.filter) ? await resolveViewerId(client) : null
-      return filterPlaneWorkItems(fetched, args.filter, viewerId)
+      const matches = (item: PlaneWorkItem) =>
+        planeWorkItemMatchesFilter(item, args.filter, viewerId) &&
+        planeWorkItemMatchesListFlags(item, args)
+      const stop = args.limit === undefined ? undefined : { matches, count: args.limit }
+      const fetched = await fetchWorkItemsForClient(client, args.projectId, pql, stop)
+      return fetched.filter(matches)
     },
     true
   )
-  const page = items.slice(0, INTEGRATION_PAGINATION_MAX_ITEMS)
+  const page = items.slice(0, Math.min(args.limit ?? Infinity, INTEGRATION_PAGINATION_MAX_ITEMS))
   return args.omitDescription === true ? page.map(withoutDescription) : page
 }
 

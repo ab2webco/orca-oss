@@ -71,7 +71,10 @@ const PLANE_BASE_METHODS: RpcMethod[] = [
         projectId: params?.projectId,
         filter: params?.filter ?? 'all',
         workspaceId: params?.workspaceId,
-        omitDescription: params?.omitDescription
+        omitDescription: params?.omitDescription,
+        state: params?.state,
+        priority: params?.priority,
+        limit: params?.limit
       })
   }),
   defineMethod({

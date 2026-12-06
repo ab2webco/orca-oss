@@ -183,6 +183,104 @@ describe('Plane list paging (ORCA-1591)', () => {
     expect(ids(listed)).toEqual(items.map((item) => item.id))
   })
 
+  it('stops after the first page once --limit Todo items are found, with the same first 10', async () => {
+    const plane = fakePlane({
+      [ALPHA.id]: board(ALPHA.id, BOARD_SIZE, mixedState)
+    })
+    const full = await listWorkItems({
+      projectId: ALPHA.id,
+      filter: 'all',
+      state: 'todo'
+    })
+    const fullPages = plane.workItemPages().length
+    plane.requests.length = 0
+
+    const limited = await listWorkItems({
+      projectId: ALPHA.id,
+      filter: 'all',
+      state: 'todo',
+      limit: 10
+    })
+
+    expect(fullPages).toBe(2)
+    expect(plane.workItemPages()).toHaveLength(1)
+    expect(full.length).toBeGreaterThan(10)
+    expect(ids(limited)).toEqual(ids(full).slice(0, 10))
+    expect(limited.every((item) => item.state.name === 'Todo')).toBe(true)
+  })
+
+  it('keeps paging while the matches lie past the first page', async () => {
+    const lateTodo = (index: number) => (index >= 1200 && index % 7 === 0 ? 'st-todo' : 'st-doing')
+    const plane = fakePlane({
+      [ALPHA.id]: board(ALPHA.id, BOARD_SIZE, lateTodo)
+    })
+    const full = await listWorkItems({
+      projectId: ALPHA.id,
+      filter: 'all',
+      state: 'Todo'
+    })
+    plane.requests.length = 0
+
+    const limited = await listWorkItems({
+      projectId: ALPHA.id,
+      filter: 'all',
+      state: 'Todo',
+      limit: 10
+    })
+
+    expect(plane.workItemPages()).toHaveLength(2)
+    expect(ids(limited)).toEqual(ids(full).slice(0, 10))
+  })
+
+  it('keeps the full-walk order across projects when each one stops at --limit', async () => {
+    const fewTodo = (index: number) => (index < 4 ? 'st-todo' : 'st-doing')
+    fakePlane({
+      [ALPHA.id]: board(ALPHA.id, 1200, fewTodo),
+      [BETA.id]: board(BETA.id, BOARD_SIZE, mixedState)
+    })
+    const full = await listWorkItems({
+      filter: 'all',
+      state: 'todo'
+    })
+
+    const limited = await listWorkItems({
+      filter: 'all',
+      state: 'todo',
+      limit: 10
+    })
+
+    expect(ids(limited)).toEqual(ids(full).slice(0, 10))
+    expect(ids(limited).filter((id) => id.startsWith(ALPHA.id))).toHaveLength(4)
+  })
+
+  it('stops early on --filter assigned from the raw assignee ids, without the member list', async () => {
+    getCachedViewerMock.mockReturnValue({
+      id: 'me',
+      displayName: 'Me',
+      email: null
+    })
+    const items: RawItem[] = board(ALPHA.id, BOARD_SIZE, mixedState).map((item, index) => ({
+      ...item,
+      assignees: index % 10 === 0 ? ['me'] : []
+    }))
+    const plane = fakePlane({ [ALPHA.id]: items })
+
+    const limited = await listWorkItems({
+      projectId: ALPHA.id,
+      filter: 'assigned',
+      limit: 5
+    })
+
+    expect(plane.workItemPages()).toHaveLength(1)
+    expect(ids(limited)).toEqual(
+      items
+        .filter((_item, index) => index % 10 === 0)
+        .slice(0, 5)
+        .map((item) => item.id)
+    )
+    expect(limited[0].assignees).toEqual([{ id: 'me', displayName: 'Me' }])
+  })
+
   it('pages correctly when the server silently clamps per_page to 100', async () => {
     const items = board(ALPHA.id, BOARD_SIZE, mixedState)
     const plane = fakePlane({ [ALPHA.id]: items }, { clampTo: 100 })

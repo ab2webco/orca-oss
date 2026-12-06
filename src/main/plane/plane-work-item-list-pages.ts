@@ -61,7 +61,8 @@ function walkPages(
   client: PlaneClientForWorkspace,
   projectId: string,
   pql: string | undefined,
-  perPage: number
+  perPage: number,
+  isEnough: ((raws: readonly PlaneRecord[]) => Promise<boolean>) | undefined
 ): Promise<PlaneRecord[]> {
   return fetchAllPlanePages<PlaneRecord>(
     (cursor) =>
@@ -70,21 +71,23 @@ function walkPages(
         `${workItemsBase(client, projectId)}?${listQuery(pql, cursor, perPage)}`
       ),
     new IntegrationPaginationBudget(),
-    INTEGRATION_PAGINATION_MAX_PAGES
+    INTEGRATION_PAGINATION_MAX_PAGES,
+    isEnough
   )
 }
 
 // Cursor paging is kept as is, so a server that silently clamps per_page still
-// walks every page.
+// walks every page; `isEnough` ends the walk once the caller has what it needs.
 export async function fetchProjectWorkItemRaws(
   client: PlaneClientForWorkspace,
   projectId: string,
-  pql: string | undefined
+  pql: string | undefined,
+  isEnough?: (raws: readonly PlaneRecord[]) => Promise<boolean>
 ): Promise<PlaneRecord[]> {
   const workspaceKey = `${client.baseUrl}\n${client.workspaceSlug}`
   if (!fallbackWorkspaces.has(workspaceKey)) {
     try {
-      return await walkPages(client, projectId, pql, PLANE_LIST_PAGE_SIZE)
+      return await walkPages(client, projectId, pql, PLANE_LIST_PAGE_SIZE, isEnough)
     } catch (error) {
       if (!isPageSizeRefusal(error)) {
         throw error
@@ -95,5 +98,5 @@ export async function fetchProjectWorkItemRaws(
       )
     }
   }
-  return walkPages(client, projectId, pql, PLANE_LIST_FALLBACK_PAGE_SIZE)
+  return walkPages(client, projectId, pql, PLANE_LIST_FALLBACK_PAGE_SIZE, isEnough)
 }

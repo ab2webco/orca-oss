@@ -84,6 +84,8 @@ function formatWorkItemRow(item: PlaneWorkItem): string {
 export type PlaneListSummary = {
   readonly filter: PlaneWorkItemFilter
   readonly matched: number
+  /** False when the host stopped paging at --limit, so `matched` is only a floor. */
+  readonly matchedIsTotal?: boolean
 }
 
 function widerFilterHint(filter: PlaneWorkItemFilter): string {
@@ -95,9 +97,11 @@ export function formatPlaneList(items: PlaneWorkItem[], summary: PlaneListSummar
     return `No Plane work items found (--filter ${summary.filter}).${widerFilterHint(summary.filter)}`
   }
   const footer =
-    items.length < summary.matched
-      ? `Showing ${items.length} of ${summary.matched} matched items (--filter ${summary.filter}) — raise --limit for the rest.`
-      : `${summary.matched} item${summary.matched === 1 ? '' : 's'} (--filter ${summary.filter}).`
+    summary.matchedIsTotal === false
+      ? `Showing ${items.length} matched item${items.length === 1 ? '' : 's'} (--filter ${summary.filter}) — more may match; raise --limit to see them.`
+      : items.length < summary.matched
+        ? `Showing ${items.length} of ${summary.matched} matched items (--filter ${summary.filter}) — raise --limit for the rest.`
+        : `${summary.matched} item${summary.matched === 1 ? '' : 's'} (--filter ${summary.filter}).`
   return [...items.map(formatWorkItemRow), '', footer].join('\n')
 }
 

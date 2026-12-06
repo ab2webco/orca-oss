@@ -13,7 +13,9 @@ export type PlanePage<T> = {
 export async function fetchAllPlanePages<T>(
   fetchPage: (cursor: string | undefined) => Promise<PlanePage<T>>,
   budget: IntegrationPaginationBudget,
-  maxPages: number
+  maxPages: number,
+  // Returns true once the caller has what it needs, so no further page is requested.
+  isEnough?: (items: readonly T[]) => Promise<boolean>
 ): Promise<T[]> {
   const items: T[] = []
   let cursor: string | undefined
@@ -25,7 +27,7 @@ export async function fetchAllPlanePages<T>(
       break
     }
     items.push(...pageResults)
-    if (!page.next_page_results) {
+    if (!page.next_page_results || (isEnough && (await isEnough(items)))) {
       break
     }
     if (!budget.canRequestPage) {
