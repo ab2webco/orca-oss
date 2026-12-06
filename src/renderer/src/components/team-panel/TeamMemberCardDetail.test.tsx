@@ -260,3 +260,27 @@ describe('TeamMemberCardDetail', () => {
     expect(text(container, '[data-team-account-label]')).toBe('Codex · dev@example.com')
   })
 })
+
+describe('TeamMemberCardDetail helpers', () => {
+  afterEach(() => {
+    useAppStore.setState({ agentStatusByPaneKey: {} })
+  })
+
+  // ORCA-1012: subagents sit in nested rows under the card, so the open card does not list them again.
+  it("lists none of the member's subagents, which the nested rows under the card show", async () => {
+    useAppStore.setState({
+      agentStatusByPaneKey: {
+        'tab-7:leaf': {
+          subagents: [
+            { id: 'a1', description: 'Map sidebar rows', state: 'working', startedAt: 1 },
+            { id: 'a2', agentType: 'Explore', state: 'idle', startedAt: 2 }
+          ]
+        }
+      } as never
+    })
+    const container = await render(card())
+    expect(container.querySelector('[data-team-helper]')).toBeNull()
+    expect(container.querySelector('[data-team-subagents]')).toBeNull()
+    expect(container.textContent).not.toContain('Map sidebar rows')
+  })
+})
