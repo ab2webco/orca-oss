@@ -13,6 +13,7 @@ import { SettingsSegmentedControl } from './SettingsFormControls'
 import { translate } from '@/i18n/i18n'
 import { resolveDocumentTheme } from '@/lib/document-theme'
 import { applyStatusColorOverrides } from '@/lib/status-color-overrides'
+import { STATUS_COLORS_SETTING_ID } from './status-colors-setting-target'
 
 type Props = {
   settings: GlobalSettings
@@ -105,14 +106,21 @@ export function StatusColorsSetting({ settings, updateSettings }: Props): React.
 
   const palette = { ...STATUS_COLOR_DEFAULTS[theme], ...draft[theme] }
   const edited = Object.keys(draft[theme] ?? {}).length > 0
+  const title = translate('settings.appearance.statusColors.title', 'Status colors')
 
   return (
-    <div className="space-y-1 py-3">
+    // Why focusable: Agent Teams settings deep-link here and move keyboard focus to it (ORCA-1182).
+    <div
+      id={STATUS_COLORS_SETTING_ID}
+      role="group"
+      aria-label={title}
+      tabIndex={-1}
+      data-settings-focus-on-open
+      className="space-y-1 rounded-md py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-48 space-y-1">
-          <p className="text-sm font-medium">
-            {translate('settings.appearance.statusColors.title', 'Status colors')}
-          </p>
+          <p className="text-sm font-medium">{title}</p>
           <p className="text-xs text-muted-foreground">
             {translate(
               'settings.appearance.statusColors.description',

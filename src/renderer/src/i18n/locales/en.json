@@ -11883,6 +11883,9 @@
         "ClaudeAgentTeamsAvailabilityHint": {
           "turnedOffByImport": "Turned off when Orca loaded settings from an older version. Turn it on to use it in the agent picker.",
           "needsClaude": "Needs Claude Code. Install the claude CLI, then refresh this list."
+        },
+        "GameStatusColorsRow": {
+          "change": "Change status colors"
         }
       },
       "right": {

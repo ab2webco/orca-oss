@@ -122,7 +122,8 @@ describe('inherited project rows show the applied value (ORCA-1112 D3)', () => {
   it('ends every row that has a control with one source line in the same place', () => {
     const view = renderProject(EVERYTHING)
     const rows = Array.from(view.container.querySelectorAll<HTMLElement>('[data-game-row]')).filter(
-      (row) => !['stylePreview', 'bandPreview'].includes(row.dataset.gameRow ?? '')
+      // Why not Status colors: it links to the one global value, which no project overrides (ORCA-1182).
+      (row) => !['stylePreview', 'bandPreview', 'statusColors'].includes(row.dataset.gameRow ?? '')
     )
 
     for (const row of rows) {

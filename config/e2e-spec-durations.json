@@ -265,6 +265,7 @@
     "tests/e2e/settings-search-shortcuts-pane.spec.ts": 16,
     "tests/e2e/settings-set-cdp-promise-lifetime.spec.ts": 32,
     "tests/e2e/settings-skill-detection.spec.ts": 20,
+    "tests/e2e/settings-status-colors-link.spec.ts": 15,
     "tests/e2e/settings-terminal-wsl-runtime.spec.ts": 27,
     "tests/e2e/setup-guide-sidebar.spec.ts": 16,
     "tests/e2e/setup-script-import.spec.ts": 58,

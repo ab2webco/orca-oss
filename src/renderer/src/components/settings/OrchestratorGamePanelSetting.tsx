@@ -42,6 +42,7 @@ import { GamePanelDioramaRows, ProjectGamePanelDioramaRows } from './GamePanelDi
 import { OrchestratorGameTimezoneRow } from './OrchestratorGameRenderSetting'
 import { gameRowFactsOf, shownGameRows } from './orchestrator-game-row-visibility'
 import { GameRowGroupView, type GameRowDrawers } from './GameRowList'
+import { GameStatusColorsRow } from './GameStatusColorsRow'
 import {
   gamePanelChoicesOf as choicesOf,
   gamePanelRowCopy as copy,
@@ -184,7 +185,8 @@ export function GamePanelSetting({
           updateSettings({ orchestratorGame: withOrchestratorGameField(layer, 'timezone', value) })
         }
       />
-    )
+    ),
+    statusColors: () => <GameStatusColorsRow />
   }
   return (
     <SearchableSetting
@@ -302,6 +304,7 @@ export function ProjectGamePanelRows({
     machines: row('machines'),
     advisor: row('advisor'),
     arcade: row('arcade'),
+    statusColors: () => <GameStatusColorsRow />,
     ...drawers
   }
   return <GameRowGroupView group="panel" shown={shown} draw={draw} />

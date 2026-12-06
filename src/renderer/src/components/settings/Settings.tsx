@@ -82,6 +82,7 @@ import { SettingsSetupGuidePane } from './SettingsSetupGuidePane'
 import { ActiveSettingsSectionProvider, SettingsSection } from './SettingsSection'
 import { getSettingsSectionSearchEntries, rankSettingsSearchItems } from './settings-search'
 import { resolveAppearanceAccordionDeepLink } from './appearance-usage-percentage-search'
+import { getSettingsScrollTarget, scrollSubsectionIntoView } from './settings-subsection-scroll'
 import { cn } from '@/lib/utils'
 import { isIntentionalAppRestartInProgress } from '@/lib/updater-beforeunload'
 import { registerWindowCloseGuard } from '../window-close-request-coordinator'
@@ -249,33 +250,6 @@ function hasReadyVoiceModel(
     return true
   }
   return modelStates.some((state) => state.status === 'ready')
-}
-
-function getSettingsScrollTarget(
-  sectionId: string,
-  container?: HTMLElement | null
-): HTMLElement | null {
-  return (
-    container?.querySelector<HTMLElement>(`[data-settings-section="${CSS.escape(sectionId)}"]`) ??
-    document.getElementById(sectionId)
-  )
-}
-
-function scrollSubsectionIntoView(targetId: string, container?: HTMLElement | null): void {
-  // Why: the pane is swapped in wholesale, so a subsection deep link only nudges inner scroll when the pane exceeds the viewport.
-  const target = getSettingsScrollTarget(targetId, container)
-  if (!target) {
-    return
-  }
-  if (!container) {
-    target.scrollIntoView({ block: 'start' })
-    return
-  }
-  const containerRect = container.getBoundingClientRect()
-  const targetRect = target.getBoundingClientRect()
-  const targetTop = targetRect.top - containerRect.top + container.scrollTop
-  const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight)
-  container.scrollTo({ top: Math.min(Math.max(0, targetTop - 16), maxScrollTop) })
 }
 
 function readSourceControlAiSettings(settings: GlobalSettings): SourceControlAiSettings {

@@ -2,7 +2,8 @@
 
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useAppStore } from '@/store'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import type { OrchestratorGameLayer } from '../../../../shared/orchestrator-game-config'
 import { GamePanelSetting, ProjectGamePanelRows } from './OrchestratorGamePanelSetting'
@@ -290,5 +291,47 @@ describe('the panel style preview', () => {
 
     expect(drawn(view.container)).toBeUndefined()
     view.unmount()
+  })
+})
+
+// ORCA-1182: colours stay global (owner, 2026-11-12), so both pages link to Appearance.
+describe('the Status colors row', () => {
+  const openSettingsTarget = vi.fn()
+  const initial = useAppStore.getState().openSettingsTarget
+  afterEach(() => {
+    useAppStore.setState({ openSettingsTarget: initial })
+    openSettingsTarget.mockReset()
+  })
+
+  const hidden: GameSettings = {
+    orchestratorGame: { mode: 'off', show: false, panel: { look: 'plain' } }
+  }
+
+  it('opens Appearance at Status colors from the global and the project page, game hidden or not', () => {
+    useAppStore.setState({ openSettingsTarget })
+    const pages = [
+      <GamePanelSetting key="global" settings={hidden} updateSettings={() => {}} />,
+      <ProjectGamePanelRows
+        key="project"
+        repoId="r1"
+        settings={hidden}
+        projectLayer={undefined}
+        advisorPlugin="installed"
+        updateSettings={() => {}}
+      />
+    ]
+    for (const page of pages) {
+      const view = render(page)
+      const button = Array.from(
+        view.container.querySelectorAll<HTMLButtonElement>('[data-game-row="statusColors"] button')
+      ).find((one) => one.textContent?.trim() === 'Change status colors')
+      expect(button).toBeTruthy()
+      act(() => button?.click())
+      view.unmount()
+    }
+    expect(openSettingsTarget.mock.calls).toEqual([
+      [{ pane: 'appearance', repoId: null, sectionId: 'appearance-status-colors' }],
+      [{ pane: 'appearance', repoId: null, sectionId: 'appearance-status-colors' }]
+    ])
   })
 })

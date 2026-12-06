@@ -38,6 +38,7 @@ describe('the game row table', () => {
       'advisor',
       'arcade',
       'timezone',
+      'statusColors',
       'show',
       'view',
       'hud',
@@ -49,10 +50,17 @@ describe('the game row table', () => {
       'render'
     ])
     expect(GAME_ROWS.map((row) => row.group)).toEqual([
-      ...Array(10).fill('panel'),
+      ...Array(11).fill('panel'),
       ...Array(6).fill('terminal'),
       ...Array(3).fill('band')
     ])
+  })
+
+  // ORCA-1182: the one way from the team's settings to the global status colours.
+  it('shows Status colors on both pages, whatever the look, even with the game hidden', () => {
+    for (const page of ['global', 'project'] as const) {
+      expect(shown({ page, look: 'plain', show: false, view: 'off' })).toContain('statusColors')
+    }
   })
 
   it('shows every row when everything is in use on a project', () => {
