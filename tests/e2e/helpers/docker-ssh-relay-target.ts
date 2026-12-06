@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { getDockerSshRelayImage } from './docker-ssh-relay-image'
+import { parseSshKeygenFingerprints } from './ssh-host-key-fingerprints'
 
 import type { TestInfo } from '@stablyai/playwright-test'
 
@@ -15,6 +16,8 @@ export type DockerSshRelayTarget = {
   containerName: string
   containerIp: string
   host: string
+  /** What Orca's first-contact prompt must show before the E2E trusts this container. */
+  hostKeyFingerprints: string[]
   identityFile: string
   port: number
   tempDir: string
@@ -192,15 +195,40 @@ export function startDockerSshRelayTarget(testInfo: TestInfo): DockerSshRelayTar
     if (!containerIp) {
       throw new Error(`Unable to read container IP for ${containerName}`)
     }
-    target = { containerName, containerIp, host, identityFile, port, tempDir }
+    target = {
+      containerName,
+      containerIp,
+      host,
+      hostKeyFingerprints: [],
+      identityFile,
+      port,
+      tempDir
+    }
     waitForSsh(target)
+    target.hostKeyFingerprints = parseSshKeygenFingerprints(
+      execDockerSshRelayTargetControlCommand(
+        target,
+        'for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -l -E sha256 -f "$f"; done'
+      )
+    )
+    if (target.hostKeyFingerprints.length === 0) {
+      throw new Error(`No SSH host key fingerprints found in ${containerName}`)
+    }
     seedRemoteRepo(target, DOCKER_SSH_RELAY_REMOTE_REPO_PATH)
     seedRemoteRepo(target, DOCKER_SSH_PROXY_JUMP_REMOTE_REPO_PATH)
     seedRemoteRepo(target, DOCKER_SSH_SECOND_HUB_REMOTE_REPO_PATH)
     return target
   } catch (error) {
     cleanupDockerSshRelayTarget(
-      target ?? { containerName, containerIp: '', host, identityFile, port: 0, tempDir }
+      target ?? {
+        containerName,
+        containerIp: '',
+        host,
+        hostKeyFingerprints: [],
+        identityFile,
+        port: 0,
+        tempDir
+      }
     )
     throw error
   }

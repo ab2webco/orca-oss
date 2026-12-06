@@ -3,6 +3,7 @@ import { parseKnownHosts } from './ssh-known-hosts'
 import {
   createHostKeyVerifier,
   decideHostKey,
+  hostKeyFingerprintOf,
   orderServerHostKeyAlgorithms,
   type HostKeyVerifierDeps
 } from './ssh-host-key-verifier'
@@ -62,8 +63,11 @@ describe('decideHostKey', () => {
     expect(decide({ storeOutcome: 'match' }).action).toBe('accept')
   })
 
-  it('remembers first contact only when nothing forbids it', () => {
-    expect(decide().action).toBe('accept-and-remember')
+  it('asks on first contact under ask, and remembers it only under accept-new', () => {
+    const asked = decide()
+    expect(asked.action).toBe('ask')
+    expect(asked.reason).toMatch(/^Host key verification failed for /)
+    expect(decide({ strictHostKeyChecking: 'accept-new' }).action).toBe('accept-and-remember')
     expect(decide({ strictHostKeyChecking: 'true' }).action).toBe('reject')
     expect(decide({ strictHostKeyChecking: 'false' }).action).toBe('accept')
     expect(decide({ ephemeral: true }).action).toBe('accept')
@@ -109,13 +113,49 @@ describe('createHostKeyVerifier', () => {
   }
 
   it('answers through the callback and returns undefined, never a Promise', () => {
-    const deps = verifierDeps()
+    const deps = verifierDeps({ strictHostKeyChecking: 'accept-new' })
     const verify = vi.fn()
     expect(createHostKeyVerifier(deps)(hostKeyBlob(ED, 1), verify)).toBeUndefined()
     expect(verify).toHaveBeenCalledWith(true)
     expect(deps.rememberHostKey).toHaveBeenCalledWith(
       expect.objectContaining({ host: 'host.example', port: 22, keyType: ED })
     )
+  })
+
+  it('refuses an unknown key under ask and hands back what the prompt shows, recording nothing', () => {
+    const deps = verifierDeps({ port: 2222 })
+    const verify = vi.fn()
+    expect(createHostKeyVerifier(deps)(hostKeyBlob(ED, 1), verify)).toBeUndefined()
+    expect(verify).toHaveBeenCalledWith(false)
+    expect(deps.rememberHostKey).not.toHaveBeenCalled()
+    expect(deps.onDecision).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'ask',
+        consent: {
+          prompt: {
+            host: 'host.example',
+            port: 2222,
+            keyType: ED,
+            fingerprint: hostKeyFingerprintOf(hostKeyBlob(ED, 1))
+          },
+          key: hostKeyBlob(ED, 1)
+        }
+      })
+    )
+  })
+
+  it('trusts and records only the exact key the person accepted', () => {
+    const accepted = verifierDeps({ consentedKey: hostKeyBlob(ED, 1) })
+    const verify = vi.fn()
+    createHostKeyVerifier(accepted)(hostKeyBlob(ED, 1), verify)
+    expect(verify).toHaveBeenCalledWith(true)
+    expect(accepted.rememberHostKey).toHaveBeenCalledTimes(1)
+
+    const other = verifierDeps({ consentedKey: hostKeyBlob(ED, 1) })
+    const refuse = vi.fn()
+    createHostKeyVerifier(other)(hostKeyBlob(ED, 2), refuse)
+    expect(refuse).toHaveBeenCalledWith(false)
+    expect(other.rememberHostKey).not.toHaveBeenCalled()
   })
 
   it('refuses a key that differs from known_hosts and records nothing', () => {

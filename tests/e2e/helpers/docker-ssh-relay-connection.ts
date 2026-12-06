@@ -5,6 +5,7 @@ import {
   DOCKER_SSH_RELAY_REMOTE_REPO_PATH,
   type DockerSshRelayTarget
 } from './docker-ssh-relay-target'
+import { SSH_HOST_KEY_ACCEPT } from './ssh-host-key-fingerprints'
 
 export type ConnectedDockerSshRelayTarget = {
   targetId: string
@@ -24,13 +25,20 @@ export async function connectDockerSshRelayTarget(
   options: DockerSshRelayConnectionOptions = {}
 ): Promise<ConnectedDockerSshRelayTarget> {
   return page.evaluate(
-    async ({ target, remotePath, relayGracePeriodSeconds, viaProxyJump }) => {
+    async ({ target, remotePath, relayGracePeriodSeconds, viaProxyJump, hostKeyAccept }) => {
       const store = window.__store
       if (!store) {
         throw new Error('Store unavailable')
       }
+      // Why: trust a new host key only when it is the server's own, as a person checking it would.
       const credentialUnsub = window.api.ssh.onCredentialRequest((request) => {
-        void window.api.ssh.submitCredential({ requestId: request.requestId, value: null })
+        const trusted =
+          request.kind === 'host-key' &&
+          target.hostKeyFingerprints.includes(request.hostKey?.fingerprint ?? '')
+        void window.api.ssh.submitCredential({
+          requestId: request.requestId,
+          value: trusted ? hostKeyAccept : null
+        })
       })
       try {
         const { target: createdTarget, repoReadoptions } = await window.api.ssh.addTarget({
@@ -168,7 +176,8 @@ export async function connectDockerSshRelayTarget(
           ? DOCKER_SSH_PROXY_JUMP_REMOTE_REPO_PATH
           : DOCKER_SSH_RELAY_REMOTE_REPO_PATH),
       viaProxyJump: options.viaProxyJump ?? false,
-      relayGracePeriodSeconds: options.relayGracePeriodSeconds ?? 1
+      relayGracePeriodSeconds: options.relayGracePeriodSeconds ?? 1,
+      hostKeyAccept: SSH_HOST_KEY_ACCEPT
     }
   )
 }

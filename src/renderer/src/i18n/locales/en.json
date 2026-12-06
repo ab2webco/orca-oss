@@ -18031,5 +18031,17 @@
       "retireKept": "Retire kept lead…",
       "retired": "Kept lead retired"
     }
+  },
+  "ssh": {
+    "hostKeyPrompt": {
+      "title": "Trust this SSH host?",
+      "description": "Orca has no record of {{label}}'s host key. Compare the fingerprint with the server's before you connect.",
+      "host": "Host",
+      "keyType": "Key type",
+      "fingerprint": "Fingerprint",
+      "refuse": "Cancel",
+      "accept": "Trust and connect",
+      "answerFailed": "Failed to answer the host key prompt"
+    }
   }
 }

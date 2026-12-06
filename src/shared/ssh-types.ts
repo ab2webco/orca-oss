@@ -147,6 +147,27 @@ export type SavedPortForward = {
   label?: string
 }
 
+/** What the first-contact prompt shows before an unknown host key is trusted. */
+export type SshHostKeyPrompt = {
+  host: string
+  port: number
+  keyType: string
+  fingerprint: string
+}
+
+export type SshCredentialKind = 'passphrase' | 'password' | 'host-key'
+
+/** The renderer's answer that trusts a `host-key` request; anything else refuses. */
+export const SSH_HOST_KEY_ACCEPT = 'accept'
+
+export type SshCredentialRequest = {
+  requestId: string
+  targetId: string
+  kind: SshCredentialKind
+  detail: string
+  hostKey?: SshHostKeyPrompt
+}
+
 export type SshConnectionStatus =
   | 'disconnected'
   | 'connecting'
