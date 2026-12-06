@@ -2,7 +2,11 @@ import type { CommandHandler } from '../dispatch'
 import { printResult } from '../format'
 import { RuntimeClientError } from '../runtime-client'
 import { launchGameMember, readCallerGameState } from './orchestrator-game-launch'
-import { parseGameLaunchFlags } from './orchestrator-game-launch-options'
+import {
+  parseGameLaunchFlags,
+  type GameLaunchFlags,
+  type GameRemotePlacement
+} from './orchestrator-game-launch-options'
 import { assertLaunchUnderway, formatGameLaunch } from './orchestrator-game-launch-result'
 import { launchBusyRefusalOf, refuseUnlessPast } from './orchestrator-game-launch-gates'
 import { refuseWhileStopped } from './orchestrator-game-hold'
@@ -11,8 +15,15 @@ import { formatSetupQueue, runtimeCapabilitiesOf } from './orchestrator-game-set
 import { gameFleetReportOf, ticketOfMember } from '../../shared/orchestrator-game-fleet-verbs'
 import { gameHostRefusalOf } from '../../shared/orchestrator-game-host-load'
 import { gameReviewUrlKeyOf } from '../../shared/orchestrator-game-review-gate'
-import { renderGameReviewBrief } from '../../shared/orchestrator-game-review-brief'
-import { gameReviewerKeyOf, reviewedTicketOf } from '../../shared/orchestrator-game-reviewer-key'
+import {
+  renderGameReviewBrief,
+  type GameReviewBriefInput
+} from '../../shared/orchestrator-game-review-brief'
+import {
+  gameReviewerKeyOf,
+  reviewedTicketOf,
+  type GameReviewerKind
+} from '../../shared/orchestrator-game-reviewer-key'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
 import { openHostRuntimeClient } from './orchestrator-game-host-client'
@@ -118,7 +129,7 @@ const flagText = (flags: Map<string, string | boolean>, name: string): string | 
   return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : undefined
 }
 
-const hostCapabilities: HostCapabilitiesReader = async (host) =>
+export const hostCapabilities: HostCapabilitiesReader = async (host) =>
   runtimeCapabilitiesOf(await openHostRuntimeClient(host))
 
 const branchOf = (author: GameAgent): string | undefined =>
@@ -131,7 +142,7 @@ export function gameReviewHandlers(
   return { 'game review': (ctx) => runGameReview(ctx, capabilitiesOf) }
 }
 
-type GameReviewArgs = Pick<Parameters<CommandHandler>[0], 'flags' | 'client' | 'cwd'>
+export type GameReviewArgs = Pick<Parameters<CommandHandler>[0], 'flags' | 'client' | 'cwd'>
 
 async function runGameReview(
   { flags, client, cwd, json }: Parameters<CommandHandler>[0],
@@ -149,17 +160,17 @@ async function runGameReview(
   )
 }
 
-/** Starts the reviewer `game review` names, for the verb and for autoReview's watch (ORCA-1520); prints nothing. */
-export async function startGameReview(
-  { flags, client, cwd }: GameReviewArgs,
-  capabilitiesOf: HostCapabilitiesReader = hostCapabilities
+/** The PR a reviewer of this kind reviews, its author and its head; refuses a busy reviewer key. */
+export async function readGameReviewSubject(
+  { flags, client }: Pick<GameReviewArgs, 'flags' | 'client'>,
+  kind: GameReviewerKind = 'review'
 ) {
   const target = gameReviewTargetOf(flags.get('target'))
   const response = await readCallerGameState(client)
   const state = response.result
   const author = gameReviewAuthorOf(state, target)
   const ticket = ticketOfMember(author) as string
-  const key = gameReviewerKeyOf(ticket)
+  const key = gameReviewerKeyOf(ticket, kind)
   const { review } = author
   if (!review.headSha) {
     throw new RuntimeClientError(
@@ -168,18 +179,53 @@ export async function startGameReview(
     )
   }
   refuseBusyReviewer(state, key)
-  const fleet = gameFleetReportOf(state)
-  const typed = parseGameLaunchFlags(flags)
+  return { response, state, author, ticket, key, review: { ...review, headSha: review.headSha } }
+}
+
+export type GameReviewSubject = Awaited<ReturnType<typeof readGameReviewSubject>>
+
+/** Starts the reviewer `game review` names, for the verb and for autoReview's watch (ORCA-1520); prints nothing. */
+export async function startGameReview(
+  ctx: GameReviewArgs,
+  capabilitiesOf: HostCapabilitiesReader = hostCapabilities
+) {
+  const subject = await readGameReviewSubject(ctx)
+  const { state, author, key } = subject
+  const typed = parseGameLaunchFlags(ctx.flags)
   const placement = await gameReviewerPlacementOf({
     state,
-    hosts: fleet.hosts ?? [],
+    hosts: gameFleetReportOf(state).hosts ?? [],
     author,
     key,
-    on: flagText(flags, 'on'),
-    repo: flagText(flags, 'repo') ?? null,
+    on: flagText(ctx.flags, 'on'),
+    repo: flagText(ctx.flags, 'repo') ?? null,
     account: typed.account,
     capabilitiesOf
   })
+  return launchGameReviewer({
+    ctx,
+    subject,
+    placement,
+    // Why auto by default: Orca's own selection could land on the author's account.
+    overrides: { ...typed, account: typed.account ?? 'auto' },
+    ...(author.account ? { authorAccount: author.account } : {})
+  })
+}
+
+/** Starts a placed reviewer under game launch's host gates, and opens its running gate. */
+export async function launchGameReviewer(args: {
+  ctx: GameReviewArgs
+  subject: GameReviewSubject
+  placement: { remote: GameRemotePlacement | null; why: string }
+  overrides: GameLaunchFlags
+  label?: string
+  second?: GameReviewBriefInput['second']
+  authorAccount?: { id: string; email: string }
+}) {
+  const { flags, client, cwd } = args.ctx
+  const { response, state, author, ticket, key, review } = args.subject
+  const { placement } = args
+  const fleet = gameFleetReportOf(state)
   const on = placement.remote?.on ?? null
   const refusal = gameHostRefusalOf(fleet.hosts ?? [], fleet, on, key)
   if (refusal) {
@@ -199,18 +245,19 @@ export async function startGameReview(
     remote: placement.remote,
     flags,
     cwd,
-    // Why auto by default: Orca's own selection could land on the author's account.
-    overrides: { ...typed, kind: 'review', playbook: 'review', account: typed.account ?? 'auto' },
+    overrides: { ...args.overrides, kind: 'review', playbook: 'review' },
     review: {
       ticket,
       brief: renderGameReviewBrief({
         ticket,
         ticketUrl: item?.url ?? author.workItem?.url,
-        review: { ...review, headSha: review.headSha },
-        branch
+        review,
+        branch,
+        ...(args.second ? { second: args.second } : {})
       }),
+      ...(args.label ? { label: args.label } : {}),
       ...(branch ? { baseBranch: `origin/${branch}` } : {}),
-      ...(author.account ? { authorAccount: author.account } : {})
+      ...(args.authorAccount ? { authorAccount: args.authorAccount } : {})
     }
   })
   assertLaunchUnderway(launched)
@@ -232,5 +279,3 @@ export async function startGameReview(
   const account = launched.account ? `, as ${launched.account}` : ''
   return { response, launched, reviewed, ticket, key, account }
 }
-
-export const ORCHESTRATOR_GAME_REVIEW_HANDLERS = gameReviewHandlers()

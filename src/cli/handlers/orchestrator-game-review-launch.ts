@@ -4,6 +4,8 @@ import { RuntimeClientError } from '../runtime-client'
 export type GameReviewLaunch = {
   ticket: string
   brief: string
+  /** What the member's title calls it after the ticket; `review` when absent. */
+  label?: string
   /** The author's branch on origin, which the reviewer's new worktree starts from. */
   baseBranch?: string
   /** The author's account, which the reviewer never runs on. */

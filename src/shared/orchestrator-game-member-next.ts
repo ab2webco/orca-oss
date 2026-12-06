@@ -1,11 +1,7 @@
 import type { GameAgent } from './orchestrator-game-state'
 import type { GameMemberPhase } from './orchestrator-game-member-phase'
 import { ticketInText } from './orchestrator-game-ticket-id'
-import {
-  gameReviewerKeyOf,
-  namesGameReviewerOf,
-  reviewedTicketOf
-} from './orchestrator-game-reviewer-key'
+import { gameReviewerKeyInTextOf, reviewedTicketOf } from './orchestrator-game-reviewer-key'
 import { isAskUserQuestionTool } from './agent-question-answered-intent'
 import { agentToolLabelOf } from './agent-tool-label'
 import {
@@ -129,9 +125,10 @@ export function ticketOfMember(agent: GameAgent): string | null {
     texts.map((text) => ticketInText(text)).find(Boolean) ??
     null
   // Why: a ticket's reviewer must never answer for its author in game move, member or stop (ORCA-1516).
-  return ticket && texts.some((text) => namesGameReviewerOf(text, ticket))
-    ? gameReviewerKeyOf(ticket)
-    : ticket
+  const reviewer = ticket
+    ? texts.map((text) => gameReviewerKeyInTextOf(text, ticket)).find(Boolean)
+    : null
+  return reviewer ?? ticket
 }
 
 /** What the lead does next for a member, from its phase alone. */

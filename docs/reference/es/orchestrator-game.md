@@ -814,7 +814,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: c53b279c43a5d432 -->
+<!-- sourceHash: bd1c7e88f44a0228 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -886,6 +886,20 @@ del autor salvo que `--account` nombre otra cuenta.
 Su brief incluido da el head del PR y el ticket, ninguna nota del líder, y pide el veredicto en el campo
 `review` de `worker_done`; `gate` se lee `running` desde el inicio. El siguiente paso del miembro ofrece
 `game review N` en un PR en verde sin revisión, y la fila de un revisor inactivo dice que lea su reporte.
+
+`orca game review <ticket> --codex` inicia un segundo revisor de otro proveedor
+([`orchestrator-game-codex-review.ts`](../../../src/cli/handlers/orchestrator-game-codex-review.ts), ORCA-1600),
+porque un mismo modelo que revisa dos veces suele pasar por alto los mismos errores. Es su propio miembro,
+`<TICKET>-CODEX`, así que corre junto a `<TICKET>-REVIEW`, con el agente `codex` en una cuenta de Codex administrada.
+Corre solo en un host emparejado, nunca en el Orca del propio lead, y elige el host por sí mismo (rechaza
+`--on` y `--agent`): un host con espacio, la capacidad de veredicto y una cuenta de Codex con cuota en su
+`accounts.snapshot` en caché, que nunca es la propia cuenta de Codex del autor (`--account` nombra una
+allí, incluso una sin lectura de uso todavía)
+([`orchestrator-game-codex-review-host.ts`](../../../src/cli/handlers/orchestrator-game-codex-review-host.ts)).
+Su brief pide hallazgos numerados F1, F2, … para que cada uno se clasifique por su número, y su veredicto
+cae en la misma compuerta ligada al head que la de cualquier revisor, así que un push posterior lo deja en otro head. Sin
+ese host falla abierto: no inicia nada, no retiene el PR e imprime el motivo con el sha del head.
+Revisa cualquier PR que el lead nombre; la comprobación de que el PR toca un área riesgosa llega después.
 
 Con `mergePolicy.autoReview: true` (el interruptor **Auto review** de Settings; apagado por defecto),
 `game watch --lead` inicia ese revisor por su cuenta, por el mismo camino, cuando la regla de

@@ -50,6 +50,14 @@ describe('reviewer key (ORCA-1516)', () => {
     expect(reviewedTicketOf('-REVIEW')).toBeNull()
   })
 
+  it('round-trips the Codex reviewer key, its own beside the default one (ORCA-1600)', () => {
+    expect(gameReviewerKeyOf('cin-12', 'codex')).toBe('CIN-12-CODEX')
+    expect(reviewedTicketOf('CIN-12-CODEX')).toBe('CIN-12')
+    expect(reviewedTicketOf('-CODEX')).toBeNull()
+    expect(namesGameReviewerOf('bo/cin-12-codex', 'CIN-12')).toBe(true)
+    expect(namesGameReviewerOf('bo/cin-12-codexer', 'CIN-12')).toBe(false)
+  })
+
   it('names a reviewer only by its key, never by a title that starts with Review', () => {
     expect(namesGameReviewerOf('bo/cin-12-review', 'CIN-12')).toBe(true)
     expect(namesGameReviewerOf('Pip · CIN-12 Review gate', 'CIN-12')).toBe(false)
@@ -64,6 +72,21 @@ describe('ticketOfMember with a reviewer beside its author', () => {
   it('keeps the ticket for the author and gives the reviewer its own key', () => {
     expect(ticketOfMember(member())).toBe('CIN-12')
     expect(ticketOfMember(reviewer())).toBe('CIN-12-REVIEW')
+  })
+
+  it('gives the Codex reviewer its own key, apart from the default reviewer (ORCA-1600)', () => {
+    const codex = reviewer({
+      displayName: 'Bo · CIN-12 Codex review',
+      worktree: {
+        id: 'wt_codex',
+        branch: 'refs/heads/bo/cin-12-codex',
+        displayName: 'Bo · CIN-12 Codex review'
+      }
+    })
+    expect(ticketOfMember(codex)).toBe('CIN-12-CODEX')
+    expect(phaseNextOf(codex, 'idle')).toBe(
+      'read its review in your inbox, then game stop CIN-12-CODEX'
+    )
   })
 
   it('gives the reviewer its key even when its worktree carries the linked ticket', () => {

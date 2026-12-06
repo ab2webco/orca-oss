@@ -839,6 +839,20 @@ brief gives the PR head and the ticket, none of the lead's notes, and asks for t
 `worker_done`'s `review` field; `gate` reads `running` from the start. The member next step offers
 `game review N` on a green PR with no review, and an idle reviewer's row says to read its report.
 
+`orca game review <ticket> --codex` starts a second reviewer from another provider
+([`orchestrator-game-codex-review.ts`](../../src/cli/handlers/orchestrator-game-codex-review.ts), ORCA-1600),
+because one model checking twice tends to miss the same mistakes. It is its own member,
+`<TICKET>-CODEX`, so it runs beside `<TICKET>-REVIEW`, with agent `codex` on a managed Codex account.
+It runs only on a paired host, never on the lead's own Orca, and picks the host itself (it refuses
+`--on` and `--agent`): a host with room, the verdict capability and a Codex account with quota in its
+cached `accounts.snapshot`, which is never the author's own Codex account (`--account` names one
+there, even one with no usage reading yet)
+([`orchestrator-game-codex-review-host.ts`](../../src/cli/handlers/orchestrator-game-codex-review-host.ts)).
+Its brief asks for findings numbered F1, F2, … so each can be triaged by its number, and its verdict
+lands on the same head-bound gate as any reviewer's, so a later push leaves it at another head. With
+no such host it fails open: it starts nothing, does not hold the PR, and prints the reason with the
+head sha. It reviews whatever PR the lead names; a check that the PR touches a risky area comes next.
+
 With `mergePolicy.autoReview: true` (the **Auto review** switch in Settings; off by default),
 `game watch --lead` starts that reviewer itself, through the same path, when the readiness rule holds a
 launched member's open PR only for its review (`review.ready.blockedBy: unreviewed`: CI green, merge
