@@ -212,6 +212,8 @@ describe('weakened assertion scan against a fixture repo', () => {
     const blocked = run()
     expect(blocked.status).toBe(1)
     expect(blocked.stdout).toContain('`src/math.test.ts:3 (base)` removed expect')
+    // The fixture has no vitest, so the report-only base run errors and still never fails the job.
+    expect(blocked.stdout).toContain('Report only, not a fix PR: the base run failed')
     expect(run('--body', 'Fix-proof exemption: the zero case is covered elsewhere').status).toBe(0)
   })
 })

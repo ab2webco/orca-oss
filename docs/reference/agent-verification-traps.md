@@ -74,7 +74,9 @@ If the fix is already committed, revert the source file to the base commit inste
 
 CI runs this for you on a PR titled `fix:`, `fix(...)` or `fix!:`: the `fix PR proof` job in
 `pr.yml` (which `verify` needs) runs the PR's added and changed vitest files on the merge base with
-its non-test changes reverted, and fails when they all pass there. The job also flags weakened
+its non-test changes reverted, and fails when they all pass there. On any other PR that changes a
+vitest file it runs the same proof as a report that never fails, and every run lists each test red
+on the base in its summary and in the `fix-pr-proof` artifact. The job also flags weakened
 assertions on every PR. A `Fix-proof exemption: <reason>` line in the PR body excuses either; what
 the job does is in [`ci-merge-queue.md`](./ci-merge-queue.md#what-runs-where). Run it locally on a
 clean tree with `pnpm run check:fix-pr-proof -- --base origin/main --title "fix: …"`.

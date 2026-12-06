@@ -1,5 +1,6 @@
 // Pure rules of the fix PR proof (trap 4): which PRs it judges, which changed files it runs,
 // which it reverts to the merge base, and the verdict. Git and vitest live in check-fix-pr-proof.mjs.
+import { formatTestSummary } from './fix-pr-proof-record.mjs'
 
 // Mirrors `test.include` in config/vitest.config.ts; a test pins the two together.
 export const VITEST_INCLUDE = [
@@ -81,30 +82,42 @@ export function planProof(changes) {
 /**
  * @param {{ results: { path: string, head: string, base: string }[], exemption: string | null }} input
  */
-export function judgeProof({ results, exemption }) {
+export function judgeProof({ results, exemption, enforced = true }) {
+  const kind = enforced ? 'fix' : 'change'
   const redOnHead = results.filter((result) => result.head !== 'pass')
-  if (redOnHead.length > 0) {
-    return { ok: false, reason: `${redOnHead.length} checked test file(s) fail on the PR itself.` }
-  }
   let gap = null
   if (results.length === 0) {
-    gap = 'The fix PR adds or changes no vitest test file.'
+    gap = `The ${enforced ? 'fix ' : ''}PR adds or changes no vitest test file.`
   } else if (results.every((result) => result.base === 'pass')) {
-    gap = 'Every new or changed test passes on the base too, so none proves the fix.'
+    gap = `Every new or changed test passes on the base too, so none proves the ${kind}.`
   }
-  if (gap === null) {
-    return {
+  // Why separate from ok: a PR that is not a fix is judged the same way but never fails.
+  const flagged = gap !== null
+  let verdict
+  if (redOnHead.length > 0) {
+    verdict = {
+      ok: false,
+      reason: `${redOnHead.length} checked test file(s) fail on the PR itself.`
+    }
+  } else if (gap === null) {
+    verdict = {
       ok: true,
       reason: 'At least one new or changed test fails on the base and passes on the PR.'
     }
+  } else if (exemption !== null) {
+    verdict = { ok: true, reason: `${gap} Exempt: ${exemption}` }
+  } else if (enforced) {
+    verdict = {
+      ok: false,
+      reason: `${gap} Add a test that fails without the fix, or a \`${EXEMPTION_LABEL} <reason>\` line to the PR body.`
+    }
+  } else {
+    verdict = { ok: true, reason: gap }
   }
-  if (exemption !== null) {
-    return { ok: true, reason: `${gap} Exempt: ${exemption}` }
+  if (!enforced) {
+    return { ok: true, flagged, reason: `Report only, not a fix PR: ${verdict.reason}` }
   }
-  return {
-    ok: false,
-    reason: `${gap} Add a test that fails without the fix, or a \`${EXEMPTION_LABEL} <reason>\` line to the PR body.`
-  }
+  return { ...verdict, flagged }
 }
 
 function readsAs({ head, base }) {
@@ -116,7 +129,7 @@ function readsAs({ head, base }) {
     : 'regression test (red on base, green on head)'
 }
 
-export function formatSummary({ mergeBase, results, e2e, verdict }) {
+export function formatSummary({ mergeBase, results, tests = [], e2e, verdict }) {
   const lines = [
     '## Fix PR proof',
     '',
@@ -133,6 +146,9 @@ export function formatSummary({ mergeBase, results, e2e, verdict }) {
       lines.push(`| \`${result.path}\` | ${result.head} | ${result.base} | ${readsAs(result)} |`)
     }
     lines.push('')
+    if (tests.length > 0) {
+      lines.push(formatTestSummary(tests))
+    }
   }
   if (e2e.length > 0) {
     lines.push(

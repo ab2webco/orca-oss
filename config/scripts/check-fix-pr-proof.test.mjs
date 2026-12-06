@@ -3,7 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { proveFixPr, pullRequestBase, readPr } from './check-fix-pr-proof.mjs'
+import {
+  planTestRun,
+  proveFixPr,
+  pullRequestBase,
+  readPr,
+  runVitest
+} from './check-fix-pr-proof.mjs'
 import { judgeProof } from './fix-pr-proof-scope.mjs'
 
 const GIT_ENV = {
@@ -53,13 +59,14 @@ function fixtureRepo(base, pr) {
 }
 
 // Why node and not vitest: the fixture repo has no node_modules; this keeps the git
-// revert path real while each fixture test is a plain script that throws when red.
+// revert path real while each fixture test is a plain script that throws when red. Each
+// script reads as one test named after its file.
 const runWithNode = (cwd) => (files) =>
   new Map(
-    files.map((file) => [
-      file,
-      spawnSync(process.execPath, [file], { cwd }).status === 0 ? 'pass' : 'fail'
-    ])
+    files.map((file) => {
+      const status = spawnSync(process.execPath, [file], { cwd }).status === 0 ? 'pass' : 'fail'
+      return [file, { status, tests: [{ name: file, status }] }]
+    })
   )
 
 function prove(cwd, exemption = null) {
@@ -76,6 +83,14 @@ describe('fix PR proof against a fixture repo', () => {
     const { proof, verdict } = prove(cwd)
     expect(proof.results).toEqual([
       { path: 'config/scripts/math.test.mjs', head: 'pass', base: 'fail' }
+    ])
+    expect(proof.tests).toEqual([
+      {
+        path: 'config/scripts/math.test.mjs',
+        name: 'config/scripts/math.test.mjs',
+        head: 'pass',
+        base: 'fail'
+      }
     ])
     expect(verdict.ok).toBe(true)
   })
@@ -199,6 +214,8 @@ describe('readPr on a pull_request event', () => {
     })
     expect(fetched).toEqual([7])
     expect(pr).toEqual({
+      number: 7,
+      headSha: 'h',
       title: 'fix: x',
       body: 'Fix-proof exemption: added later',
       base: 'b',
@@ -218,4 +235,55 @@ describe('readPr on a pull_request event', () => {
     })
     expect(pr.body).toBe('body at push time')
   })
+})
+
+describe('planTestRun', () => {
+  function eventEnv(eventName, payload) {
+    const dir = mkdtempSync(join(tmpdir(), 'fix-proof-plan-'))
+    repos.push(dir)
+    const eventPath = join(dir, 'event.json')
+    writeFileSync(eventPath, JSON.stringify(payload))
+    return { GITHUB_EVENT_NAME: eventName, GITHUB_EVENT_PATH: eventPath }
+  }
+
+  function pullRequestFor(cwd) {
+    return {
+      pull_request: {
+        head: { sha: git(cwd, 'rev-parse', 'HEAD').trim() },
+        base: { sha: git(cwd, 'rev-parse', 'main').trim() }
+      }
+    }
+  }
+
+  // Why: the job installs dependencies only when this says the proof will run vitest.
+  it('runs the base proof for any PR that adds or changes a vitest file', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': BUGGY_ADD },
+      { 'config/scripts/math.mjs': FIXED_ADD, 'config/scripts/math.test.mjs': ADD_TEST }
+    )
+    expect(planTestRun({ cwd, env: eventEnv('pull_request', pullRequestFor(cwd)) })).toBe(true)
+  })
+
+  it('skips a PR with no vitest file and the merge queue', () => {
+    const cwd = fixtureRepo(
+      { 'config/scripts/math.mjs': BUGGY_ADD },
+      { 'config/scripts/math.mjs': FIXED_ADD, 'tests/e2e/math.spec.ts': 'spec\n' }
+    )
+    expect(planTestRun({ cwd, env: eventEnv('pull_request', pullRequestFor(cwd)) })).toBe(false)
+    expect(planTestRun({ cwd, env: { GITHUB_EVENT_NAME: 'merge_group' } })).toBe(false)
+  })
+})
+
+// Why the real repo: the per-test names come from vitest's JSON report, which a fixture without
+// node_modules cannot produce.
+describe('runVitest', () => {
+  it('reads each test of a file from the JSON report', () => {
+    const statuses = runVitest(process.cwd(), ['config/scripts/fix-pr-proof-scope.test.mjs'])
+    const file = statuses.get('config/scripts/fix-pr-proof-scope.test.mjs')
+    expect(file.status).toBe('pass')
+    expect(file.tests).toContainEqual({
+      name: 'fix PR proof scope judges only conventional fix titles',
+      status: 'pass'
+    })
+  }, 60_000)
 })
