@@ -1,12 +1,21 @@
 #!/usr/bin/env node
 // "A new test proves a fix only if it fails without it" (trap 4) was prose the lead asked for
-// by hand (ORCA-1511). For a `fix` PR this runs the vitest files it adds or changes on the PR,
-// then again with the PR's non-test changes reverted to the merge base. Every PR also gets a
-// scan of its changed tests for weakened assertions.
+// by hand (ORCA-1511). This runs the vitest files a PR adds or changes on the PR, then again with
+// its non-test changes reverted to the merge base, and records each test's result for the lead
+// (ORCA-1596); only a `fix` PR fails on it. Every PR also gets a scan of its changed tests for
+// weakened assertions.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative, sep } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -19,6 +28,7 @@ import {
   judgeProof,
   planProof
 } from './fix-pr-proof-scope.mjs'
+import { buildProofRecord, compareTests } from './fix-pr-proof-record.mjs'
 import { findWeakenedAssertions, formatWeakened, parseUnifiedDiff } from './weakened-assertions.mjs'
 
 function git(cwd, args) {
@@ -56,7 +66,7 @@ function revertNonTest(cwd, mergeBase, changes) {
 }
 
 /**
- * @param {{ cwd: string, base: string, runTests: (files: string[]) => Map<string, string> }} input
+ * @param {{ cwd: string, base: string, runTests: (files: string[]) => Map<string, import('./fix-pr-proof-record.mjs').FileRun> }} input
  */
 export function proveFixPr({ cwd, base, runTests }) {
   // Why refuse: the base run rewrites tracked files and a hard reset puts HEAD back.
@@ -66,7 +76,7 @@ export function proveFixPr({ cwd, base, runTests }) {
   const mergeBase = git(cwd, ['merge-base', base, 'HEAD']).trim()
   const plan = planProof(changedPaths(cwd, mergeBase))
   if (plan.checked.length === 0) {
-    return { mergeBase, ...plan, results: [] }
+    return { mergeBase, ...plan, results: [], tests: [] }
   }
   const onHead = runTests(plan.checked)
   let onBase
@@ -78,13 +88,18 @@ export function proveFixPr({ cwd, base, runTests }) {
   }
   const results = plan.checked.map((path) => ({
     path,
-    head: onHead.get(path) ?? 'missing',
-    base: onBase.get(path) ?? 'missing'
+    head: onHead.get(path)?.status ?? 'missing',
+    base: onBase.get(path)?.status ?? 'missing'
   }))
-  return { mergeBase, ...plan, results }
+  const tests = plan.checked.flatMap((path) =>
+    compareTests({ path, head: onHead.get(path), base: onBase.get(path) })
+  )
+  return { mergeBase, ...plan, results, tests }
 }
 
-/** Runs the files with the repo config and reads each file's status from the JSON report. */
+const TEST_STATUS = { passed: 'pass', failed: 'fail' }
+
+/** Runs the files with the repo config and reads each file's and test's status from the JSON report. */
 export function runVitest(cwd, files) {
   const dir = mkdtempSync(join(tmpdir(), 'fix-pr-proof-'))
   const outputFile = join(dir, 'report.json')
@@ -109,7 +124,13 @@ export function runVitest(cwd, files) {
     const statuses = new Map()
     for (const file of report.testResults ?? []) {
       const path = relative(cwd, file.name).split(sep).join('/')
-      statuses.set(path, file.status === 'failed' ? 'fail' : 'pass')
+      statuses.set(path, {
+        status: file.status === 'failed' ? 'fail' : 'pass',
+        tests: (file.assertionResults ?? []).map((test) => ({
+          name: test.fullName,
+          status: TEST_STATUS[test.status] ?? 'skip'
+        }))
+      })
     }
     return statuses
   } finally {
@@ -180,6 +201,20 @@ export async function livePullRequestBody(pullRequest, fetchPr) {
   }
 }
 
+function parseCliArgs(argv) {
+  // pnpm passes the `--` of `pnpm run check:fix-pr-proof -- --title …` through.
+  return parseArgs({
+    args: argv[0] === '--' ? argv.slice(1) : argv,
+    options: {
+      base: { type: 'string' },
+      title: { type: 'string' },
+      body: { type: 'string' },
+      record: { type: 'string' },
+      plan: { type: 'boolean' }
+    }
+  }).values
+}
+
 /** The PR under judgment: the event (its body read live), or flags when run by hand. */
 export async function readPr({
   argv = process.argv.slice(2),
@@ -187,15 +222,13 @@ export async function readPr({
   cwd = process.cwd(),
   fetchPr = fetchPrFromApi
 } = {}) {
-  // pnpm passes the `--` of `pnpm run check:fix-pr-proof -- --title …` through.
-  const { values } = parseArgs({
-    args: argv[0] === '--' ? argv.slice(1) : argv,
-    options: { base: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' } }
-  })
+  const values = parseCliArgs(argv)
   const eventName = env.GITHUB_EVENT_NAME ?? ''
   if (eventName === 'pull_request') {
     const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))
     return {
+      number: event.pull_request.number,
+      headSha: event.pull_request.head.sha,
       title: event.pull_request.title,
       body: await livePullRequestBody(event.pull_request, fetchPr),
       base: pullRequestBase(cwd, event.pull_request),
@@ -208,6 +241,8 @@ export async function readPr({
     return { title: pr.title, body: pr.body, base: event.merge_group.base_sha, queued: true }
   }
   return {
+    number: null,
+    headSha: git(cwd, ['rev-parse', 'HEAD']).trim(),
     title: values.title ?? '',
     body: values.body ?? '',
     base: values.base ?? 'origin/main',
@@ -215,24 +250,78 @@ export async function readPr({
   }
 }
 
+/**
+ * Whether the proof will run vitest, so the job installs dependencies only then: a
+ * pull_request that adds or changes a vitest file. Reads no API, unlike readPr.
+ */
+export function planTestRun({ env = process.env, cwd = process.cwd() } = {}) {
+  if ((env.GITHUB_EVENT_NAME ?? '') !== 'pull_request') {
+    return false
+  }
+  const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))
+  const mergeBase = git(cwd, [
+    'merge-base',
+    pullRequestBase(cwd, event.pull_request),
+    'HEAD'
+  ]).trim()
+  return planProof(changedPaths(cwd, mergeBase)).checked.length > 0
+}
+
+function writeRecord(path, record) {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`)
+}
+
+/** Runs the proof, reports it and writes its record; returns whether it passed. */
+function runProof({ cwd, pr, exemption, enforced, recordPath }) {
+  const proof = proveFixPr({ cwd, base: pr.base, runTests: (files) => runVitest(cwd, files) })
+  if (!enforced && proof.checked.length === 0) {
+    report(
+      `## Fix PR proof\n\nNot a fix PR (title \`${pr.title}\`) and no vitest file changed, so there is nothing to prove.`
+    )
+    return true
+  }
+  const verdict = judgeProof({ results: proof.results, exemption, enforced })
+  report(formatSummary({ ...proof, verdict }))
+  if (recordPath) {
+    const { mergeBase } = proof
+    const record = { pr: pr.number, headSha: pr.headSha, mergeBase, enforced, verdict, proof }
+    writeRecord(recordPath, buildProofRecord(record))
+  }
+  return verdict.ok
+}
+
 async function main() {
-  const pr = await readPr()
+  const values = parseCliArgs(process.argv.slice(2))
   const cwd = process.cwd()
+  if (values.plan) {
+    const run = planTestRun({ cwd })
+    console.log(run ? 'The PR changes vitest files: run them.' : 'No vitest file to run.')
+    if (process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, `run=${run}\n`)
+    }
+    return
+  }
+  const pr = await readPr()
   const exemption = findExemption(pr.body)
   const weakened = scanWeakenedAssertions(cwd, pr.base)
   report(formatWeakened(weakened, exemption))
   let ok = weakened.findings.length === 0 || exemption !== null
+  const enforced = isFixTitle(pr.title)
+  const recordPath = values.record ?? process.env.FIX_PR_PROOF_RECORD
   if (pr.queued) {
     report(
       "## Fix PR proof\n\nNot run in the merge queue: a batch can hold several PRs, so each PR's own pull_request run is the proof."
     )
-  } else if (!isFixTitle(pr.title)) {
-    report(`## Fix PR proof\n\nNot a fix PR (title \`${pr.title}\`), so there is nothing to prove.`)
+  } else if (enforced) {
+    ok = runProof({ cwd, pr, exemption, enforced, recordPath }) && ok
   } else {
-    const proof = proveFixPr({ cwd, base: pr.base, runTests: (files) => runVitest(cwd, files) })
-    const verdict = judgeProof({ results: proof.results, exemption })
-    report(formatSummary({ ...proof, verdict }))
-    ok = ok && verdict.ok
+    // Why caught: the proof only reports on a PR that is not a fix, so it never fails the job.
+    try {
+      runProof({ cwd, pr, exemption, enforced, recordPath })
+    } catch (error) {
+      report(`## Fix PR proof\n\nReport only, not a fix PR: the base run failed: ${error.message}`)
+    }
   }
   if (!ok) {
     process.exitCode = 1

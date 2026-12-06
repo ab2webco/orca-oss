@@ -30,7 +30,12 @@ scope` job matches those paths, so any other push schedules no runner for it (OR
 `fix PR proof` scans every PR's changed vitest test files for a removed `expect`, a loosened
 matcher and a test changed to `skip` or `todo`, each named with `file:line` in the run summary. On a
 PR titled `fix:`, `fix(...)` or `fix!:` it also runs those test files on the merge base with the
-PR's non-test changes reverted: a fix PR whose tests all pass there fails. A
+PR's non-test changes reverted: a fix PR whose tests all pass there fails. Any other PR that changes
+a vitest file gets the same run as a report only, flagged but never failed, and the job installs
+dependencies only when the PR changes one. Each run lists every test red on the base and uploads
+`fix-pr-proof.json` (PR head sha, merge base, per-file and per-test results, verdict) as the
+`fix-pr-proof` artifact, so the lead reads the proof from CI, not from a member's worktree
+(ORCA-1596). A
 `Fix-proof exemption: <reason>` line in the PR body excuses both; re-run the job after adding it,
 since the script reads the body from the API rather than the push's payload, which a re-run reuses
 (ORCA-1571). E2E specs are listed as not checked. In the merge queue it
