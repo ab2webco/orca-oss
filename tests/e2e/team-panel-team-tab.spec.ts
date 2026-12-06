@@ -473,7 +473,7 @@ test('the Team tab shows the live lead and its members from the lead game state'
       }
     )
 
-    // Subagents are helpers inside the member's session: a live count on its row, a line each when open.
+    // Subagents are helpers inside the member's session: a live count on its row, a nested row each.
     await orcaPage.evaluate((paneKey) => {
       window.__store!.setState((state) => ({
         agentStatusByPaneKey: {
@@ -502,7 +502,7 @@ test('the Team tab shows the live lead and its members from the lead game state'
         await expect(asker.locator('[data-team-helpers]')).toHaveText(
           language === 'en' ? '2 helpers' : '2 ayudantes'
         )
-        await expect(asker.locator('[data-team-helper]')).toHaveCount(3)
+        await expect(asker.locator('[data-team-subagent]')).toHaveCount(3)
       }
     )
     await writeSettings(orcaPage, { uiLanguage: 'en' })

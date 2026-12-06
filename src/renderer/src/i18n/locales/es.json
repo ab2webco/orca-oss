@@ -16735,7 +16735,11 @@
       "helpers_other": "{{count}} ayudantes",
       "helper": {
         "working": "Trabajando",
-        "done": "Terminado"
+        "blocked": "Bloqueado",
+        "waiting": "Te necesita",
+        "idle": "En espera",
+        "untyped": "Subagente",
+        "list": "Subagentes"
       },
       "detail": {
         "branch": "Rama",

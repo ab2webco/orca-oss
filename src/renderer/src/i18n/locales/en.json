@@ -17628,7 +17628,11 @@
       "helpers_other": "{{count}} helpers",
       "helper": {
         "working": "Working",
-        "done": "Done"
+        "blocked": "Blocked",
+        "waiting": "Needs you",
+        "idle": "Idle",
+        "untyped": "Subagent",
+        "list": "Subagents"
       },
       "detail": {
         "branch": "Branch",

@@ -25,6 +25,7 @@ import type { GameMetricsSummary } from './orchestrator-game-metrics-summary'
 import type { GameRemoteHost } from './orchestrator-game-remote-host'
 import type { GameMemberAdvisor } from './orchestrator-game-member-advisor'
 import type { GameMemberSteward } from './orchestrator-game-member-steward'
+import type { GameAgentSubagent } from './orchestrator-game-subagents'
 import type { SupportedUiLocale } from './ui-locale'
 import type { GameMemberLaunch } from './orchestrator-game-member-launch'
 import { gameToolInputOf } from './orchestrator-game-tool-input'
@@ -79,6 +80,8 @@ export type GameAgent = {
   advisor?: GameMemberAdvisor
   /** A member's Orca steward (ORCA-1242): its pick, plan and latest decisions; absent from an older host. */
   steward?: GameMemberSteward
+  /** Its live subagents, oldest first (ORCA-1012); absent with none or from an older host. */
+  subagents?: GameAgentSubagent[]
   /** The model and effort Orca dispatched the member on; absent when it chose neither or from an older host. */
   launch?: GameMemberLaunch
   /** When the host last saw the member's terminal work (ORCA-746); absent when unknown or from an older host. */

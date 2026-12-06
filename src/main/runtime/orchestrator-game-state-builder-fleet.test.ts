@@ -157,6 +157,47 @@ describe('buildOrchestratorGameState fleet', () => {
     expect(state.agents[0]).not.toHaveProperty('stateSince')
   })
 
+  it("carries the lead's and each member's live subagents, never another pane's (ORCA-1012)", async () => {
+    const row = {
+      state: 'working' as const,
+      agentType: 'claude',
+      displayName: null,
+      taskTitle: null,
+      toolName: null
+    }
+    const helper = { id: 'a1', agentType: 'Explore', state: 'working' as const, startedAt: 5 }
+    const asked: string[] = []
+    const state = await buildOrchestratorGameState({
+      settings: undefined,
+      worktree: null,
+      agents: [
+        { ...row, paneKey: 'tab-1:lead' },
+        { ...row, paneKey: 'tab-4:member', parentPaneKey: 'tab-1:lead' },
+        { ...row, paneKey: 'tab-5:quiet', parentPaneKey: 'tab-1:lead' },
+        { ...row, paneKey: 'tab-9:solo' }
+      ],
+      members: [],
+      leaderPaneKey: 'tab-1:lead',
+      terminalHandleOf: () => null,
+      teamHandles: null,
+      subagentsOf: (paneKey) => {
+        asked.push(paneKey)
+        return paneKey === 'tab-5:quiet' ? null : [{ ...helper, id: paneKey }]
+      },
+      readReview: none,
+      readPlane: none,
+      readLinear: none
+    })
+
+    const byPane = new Map(state.agents.map((agent) => [agent.paneKey, agent]))
+    expect(byPane.get('tab-1:lead')?.subagents).toEqual([{ ...helper, id: 'tab-1:lead' }])
+    expect(byPane.get('tab-4:member')?.subagents).toEqual([{ ...helper, id: 'tab-4:member' }])
+    // Why absent, not empty: the row stays identical to what an older host sends.
+    expect(byPane.get('tab-5:quiet')).not.toHaveProperty('subagents')
+    expect(byPane.get('tab-9:solo')).not.toHaveProperty('subagents')
+    expect(asked).not.toContain('tab-9:solo')
+  })
+
   it("gives each member in its own worktree that worktree's PR, CI and ticket", async () => {
     const row = {
       state: 'working' as const,

@@ -142,6 +142,7 @@ export function TeamTabContent({
         expanded={expanded === LEAD_KEY}
         onToggle={() => toggle(LEAD_KEY)}
         selectTab={selectTab}
+        now={now}
       />
       {model.advisor ? <AdvisorCardRow advisor={model.advisor} showName={game} /> : null}
       <TeamReadNotice />

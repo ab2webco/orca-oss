@@ -197,6 +197,7 @@ function memberCardOf(
     account: accountOf(agent, state),
     ...gameAdvisorDecisionsOf(agent.advisor),
     ...teamStewardOf(agent.steward),
+    ...(agent.subagents ? { subagents: agent.subagents } : {}),
     characterKey: given ? characterKeyOf(roster, given) : characterOf(roster, agent.displayName),
     ticket,
     branch:
@@ -279,6 +280,7 @@ export function teamCardsOf(
     model: teamAgentModelOf(leader, state.lead),
     account: accountOf(leader, state),
     ...gameAdvisorDecisionsOf(leader.advisor),
+    ...(leader.subagents ? { subagents: leader.subagents } : {}),
     characterKey: null,
     isNameDefault: !state.lead?.label,
     branch: state.worktree?.branch?.replace(/^refs\/heads\//, '') ?? null,

@@ -1,3 +1,4 @@
+import type { GameAgentSubagent } from './orchestrator-game-subagents'
 import type { AgentToolStep } from './agent-status-types'
 import type { CheckStatus } from './github/pull-request-types'
 import type { HostedReviewProvider, HostedReviewState } from './hosted-review'
@@ -126,6 +127,8 @@ export type TeamAgentFacts = TeamSessionRef & {
   decisions?: TeamAdvisorDecision[]
   /** Orca's steward in a member pane (ORCA-1242); absent without one or from an older host. */
   steward?: TeamSteward
+  /** Its live subagents from game.state (ORCA-1012); absent with none or from an older host. */
+  subagents?: GameAgentSubagent[]
 }
 
 /** One decision Jev made in a pane: its id, verdict and the gesture the game plays for it. */

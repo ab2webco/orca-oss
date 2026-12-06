@@ -318,6 +318,7 @@ export async function remoteGameMembersOf(
             : {}),
         ...(agent?.advisor ? { advisor: agent.advisor } : {}),
         ...(agent?.steward ? { steward: agent.steward } : {}),
+        ...(agent?.subagents ? { subagents: agent.subagents } : {}),
         ...(launch ? { launch } : {}),
         ...(lastActivityAt ? { lastActivityAt } : {}),
         ...(agent?.stateStartedAt ? { stateSince: agent.stateStartedAt } : {})
