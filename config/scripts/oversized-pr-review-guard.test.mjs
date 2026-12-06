@@ -183,7 +183,9 @@ describe('oversized-pr-review-guard', () => {
     'gh pr merge 885 --auto --squash 2>&1 | tail -5',
     'gh pr merge --auto --squash 885 >&2'
   ])('notes the size for any merge form: %s', (command) => {
-    sized(runGuard(command, { number: '885', files: prOf776 }), 776)
+    const result = runGuard(command, { number: '885', files: prOf776 })
+    sized(result, 776)
+    expect(result.note).toContain('#885')
   })
 
   // ORCA-1023: the guard's lexer read `#` as a comment to the end of the whole command, because
