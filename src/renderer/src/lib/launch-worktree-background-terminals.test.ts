@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { worktreeSlugOf } from '../../../shared/worktree/slug'
+import { guardedBashLaunch } from '../../../shared/setup-runner-launch-test-fixture'
 
 const mockSpawn = vi.fn()
 const mockKill = vi.fn()
@@ -143,7 +144,7 @@ describe('launchWorktreeBackgroundTerminals', () => {
     expect(mockSpawn).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        command: 'bash /tmp/setup.sh',
+        command: guardedBashLaunch('/tmp/setup.sh'),
         env: expect.objectContaining({
           ORCA_WORKTREE_PATH: '/repo/worktree',
           ORCA_WORKTREE_SLUG: worktreeSlugOf('wt-1')
@@ -179,7 +180,7 @@ describe('launchWorktreeBackgroundTerminals', () => {
     expect(mockSpawn).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        command: 'bash /tmp/setup.sh',
+        command: guardedBashLaunch('/tmp/setup.sh'),
         tabId: 'tab-1',
         leafId: '00000000-0000-4000-8000-000000000002'
       })
@@ -214,7 +215,7 @@ describe('launchWorktreeBackgroundTerminals', () => {
     expect(mockSpawn).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        command: 'bash /tmp/setup.sh',
+        command: guardedBashLaunch('/tmp/setup.sh'),
         tabId: 'tab-2',
         leafId: '00000000-0000-4000-8000-000000000002'
       })
@@ -279,7 +280,7 @@ describe('launchWorktreeBackgroundTerminals', () => {
     expect(mockSpawn).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        command: 'bash /mnt/c/repo/.git/worktrees/wt/orca/setup-runner.sh',
+        command: guardedBashLaunch('/mnt/c/repo/.git/worktrees/wt/orca/setup-runner.sh'),
         connectionId: null
       })
     )
@@ -312,7 +313,7 @@ describe('launchWorktreeBackgroundTerminals', () => {
     expect(mockSpawn).toHaveBeenNthCalledWith(
       3,
       expect.objectContaining({
-        command: 'bash /tmp/setup.sh',
+        command: guardedBashLaunch('/tmp/setup.sh'),
         tabId: 'tab-3'
       })
     )

@@ -5,6 +5,7 @@ import {
   registerWorktreeActivationReset,
   setSetupScriptLaunchMode
 } from './worktree-activation-test-harness'
+import { guardedBashLaunch } from '../../../shared/setup-runner-launch-test-fixture'
 
 registerWorktreeActivationReset()
 
@@ -26,7 +27,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     expect(store.setActiveTab).toHaveBeenCalledWith('tab-1')
     expect(store.queueTabSetupSplit).not.toHaveBeenCalled()
     expect(store.queueTabIssueCommandSplit).toHaveBeenCalledWith('tab-1', {
-      command: 'bash /tmp/repo/.git/orca/issue-command-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/issue-command-runner.sh'),
       env: {
         ORCA_ROOT_PATH: '/tmp/repo',
         ORCA_WORKTREE_PATH: '/tmp/worktrees/wt-1'
@@ -44,7 +45,7 @@ describe('ensureWorktreeHasInitialTerminal', () => {
     })
 
     expect(store.queueTabIssueCommandSplit).toHaveBeenCalledWith('tab-1', {
-      command: 'bash /mnt/c/repo/.git/orca/issue-command-runner.sh',
+      command: guardedBashLaunch('/mnt/c/repo/.git/orca/issue-command-runner.sh'),
       env: { ORCA_ROOT_PATH: 'C:\\repo' }
     })
   })
@@ -69,12 +70,12 @@ describe('ensureWorktreeHasInitialTerminal', () => {
 
     expect(store.queueTabStartupCommand).not.toHaveBeenCalled()
     expect(store.queueTabSetupSplit).toHaveBeenCalledWith('tab-1', {
-      command: 'bash /tmp/repo/.git/orca/setup-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/setup-runner.sh'),
       env: { ORCA_ROOT_PATH: '/tmp/repo' },
       direction: 'vertical'
     })
     expect(store.queueTabIssueCommandSplit).toHaveBeenCalledWith('tab-1', {
-      command: 'bash /tmp/repo/.git/orca/issue-command-runner.sh',
+      command: guardedBashLaunch('/tmp/repo/.git/orca/issue-command-runner.sh'),
       env: { ORCA_ROOT_PATH: '/tmp/repo' }
     })
   })

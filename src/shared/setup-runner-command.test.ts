@@ -5,6 +5,7 @@ import {
   nativeWindowsPathToPosixShellPath,
   resolveSetupRunnerCommand
 } from './setup-runner-command'
+import { guardedBashLaunch } from './setup-runner-launch-test-fixture'
 
 describe('buildSetupRunnerCommand', () => {
   it('uses bash for WSL UNC runner scripts regardless of host casing', () => {
@@ -13,7 +14,7 @@ describe('buildSetupRunnerCommand', () => {
         '\\\\WSL.LOCALHOST\\Ubuntu\\home\\jin\\repo\\.git\\worktrees\\feature\\orca\\setup-runner.sh',
         'windows'
       )
-    ).toBe('bash /home/jin/repo/.git/worktrees/feature/orca/setup-runner.sh')
+    ).toBe(guardedBashLaunch('/home/jin/repo/.git/worktrees/feature/orca/setup-runner.sh'))
   })
 
   it('uses bash with Linux paths for forward-slash WSL UNC runner scripts', () => {
@@ -22,7 +23,7 @@ describe('buildSetupRunnerCommand', () => {
         '//wsl.localhost/Ubuntu/home/jin/repo/.git/worktrees/feature/orca/setup-runner.sh',
         'windows'
       )
-    ).toBe('bash /home/jin/repo/.git/worktrees/feature/orca/setup-runner.sh')
+    ).toBe(guardedBashLaunch('/home/jin/repo/.git/worktrees/feature/orca/setup-runner.sh'))
   })
 
   it('keeps generic forward-slash UNC runner scripts on cmd.exe', () => {
@@ -36,7 +37,7 @@ describe('buildSetupRunnerCommand', () => {
       buildSetupRunnerCommand('C:\\repo\\.git\\orca\\setup-runner.sh', 'windows', {
         family: 'posix'
       })
-    ).toBe('bash /c/repo/.git/orca/setup-runner.sh')
+    ).toBe(guardedBashLaunch('/c/repo/.git/orca/setup-runner.sh'))
   })
 
   it('uses the active WSL shell with WSL paths for native Windows POSIX runners', () => {
@@ -45,7 +46,7 @@ describe('buildSetupRunnerCommand', () => {
         family: 'posix',
         executable: 'wsl.exe'
       })
-    ).toBe('bash /mnt/c/repo/.git/orca/setup-runner.sh')
+    ).toBe(guardedBashLaunch('/mnt/c/repo/.git/orca/setup-runner.sh'))
   })
 
   it('keeps cmd.exe launch semantics for cmd setup runners', () => {
@@ -58,6 +59,18 @@ describe('buildSetupRunnerCommand', () => {
 
   it('infers generated POSIX runner shell semantics from extension when metadata is absent', () => {
     expect(buildSetupRunnerCommand('C:\\repo\\.git\\orca\\setup-runner.sh', 'windows')).toBe(
+      'bash /c/repo/.git/orca/setup-runner.sh'
+    )
+  })
+
+  it.each([
+    ['no tab shell', undefined],
+    ['a cmd tab', { family: 'cmd' as const }],
+    ['a PowerShell tab', { family: 'cmd' as const, executable: 'powershell.exe' }]
+  ])('keeps the unguarded bash launch for a .sh runner typed into %s', (_label, shell) => {
+    // Why: cmd parses the guard's `||` and `>&2` itself, and PowerShell 5.1 strips its inner
+    // double quotes on the way to bash, so the guard would break every such Setup.
+    expect(buildSetupRunnerCommand('C:\\repo\\.git\\orca\\setup-runner.sh', 'windows', shell)).toBe(
       'bash /c/repo/.git/orca/setup-runner.sh'
     )
   })
@@ -104,7 +117,7 @@ describe('buildSetupRunnerCommand', () => {
       buildSetupRunnerCommand('C:\\repo\\.git\\orca\\setup-runner.sh', 'windows', {
         family: 'posix'
       })
-    ).toBe('bash /c/repo/.git/orca/setup-runner.sh')
+    ).toBe(guardedBashLaunch('/c/repo/.git/orca/setup-runner.sh'))
   })
 })
 
@@ -193,7 +206,7 @@ describe('buildSetupRunnerCommand cmd metacharacter guard', () => {
         family: 'posix',
         executable: 'wsl.exe'
       })
-    ).toBe("bash '/mnt/c/repo/a&b/.git/orca/setup-runner.sh'")
+    ).toBe(guardedBashLaunch("'/mnt/c/repo/a&b/.git/orca/setup-runner.sh'"))
   })
 })
 
