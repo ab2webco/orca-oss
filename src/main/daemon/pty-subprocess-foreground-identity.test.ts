@@ -622,4 +622,35 @@ describe('createPtySubprocess', () => {
       }
     }
   })
+
+  // Why (ORCA-1292): node-pty names any `orca` command `Orca`, Agent Teams or `orca … --wait` alike.
+  it.each([
+    ['the Claude an Agent Teams wrapper runs', 'claude', 'claude'],
+    ['the wrapper name when no Claude runs under it', 'Orca', 'orca']
+  ])(
+    'confirms an `orca` foreground with a fresh scan, naming %s',
+    async (_, scanned, confirmed) => {
+      const proc = mockPtyProcess()
+      proc.process = 'Orca'
+      spawnMock.mockReturnValue(proc)
+      const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+      Object.defineProperty(process, 'platform', { value: 'darwin' })
+      resolveAgentForegroundProcessMock.mockResolvedValue({ available: true, processName: scanned })
+
+      try {
+        const handle = createPtySubprocess({ sessionId: 'test', cols: 80, rows: 24 })
+
+        await expect(handle.confirmForegroundProcess!()).resolves.toBe(confirmed)
+        expect(resolveAgentForegroundProcessMock).toHaveBeenCalledWith(
+          proc.pid,
+          'Orca',
+          expect.objectContaining({ fresh: true })
+        )
+      } finally {
+        if (platform) {
+          Object.defineProperty(process, 'platform', platform)
+        }
+      }
+    }
+  )
 })

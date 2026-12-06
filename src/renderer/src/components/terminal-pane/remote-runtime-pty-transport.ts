@@ -2328,7 +2328,11 @@ export function createRemoteRuntimePtyTransport(
         return {
           id: remotePtyId,
           replay: '',
-          ...(createdTerminal.isReattach === true ? { isReattach: true } : {})
+          ...(createdTerminal.isReattach === true ? { isReattach: true } : {}),
+          // Why: the pane says this is a new session, as the desktop does (ORCA-1292).
+          ...(createdTerminal.agentResumeUnavailable === true
+            ? { agentResumeUnavailable: true as const }
+            : {})
         } satisfies PtyConnectResult
       } catch (error) {
         if (!destroyed && lifecycleEpoch === connectLifecycleEpoch) {

@@ -751,6 +751,8 @@ export type RuntimeTerminalCreate = {
   agentSessionDisposition?: 'created' | 'adopted'
   /** The host attached this request to the existing stable pane owner. */
   isReattach?: true
+  /** The host dropped the resume because another live pane runs that conversation; absent on older hosts. */
+  agentResumeUnavailable?: true
 }
 
 export type RuntimeTerminalSplit = {

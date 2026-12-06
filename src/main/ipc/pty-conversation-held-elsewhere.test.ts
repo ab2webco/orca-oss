@@ -33,6 +33,7 @@ function deps(args: {
   bound?: Record<string, string>
   persisted?: Record<string, string>
   foregrounds: Record<string, string | null>
+  scans?: Record<string, string | null>
   now?: () => number
 }): ConversationHolderDeps & { probed: string[] } {
   const probed: string[] = []
@@ -45,6 +46,7 @@ function deps(args: {
       probed.push(ptyId)
       return args.foregrounds[ptyId] ?? null
     },
+    ...(args.scans ? { confirmForegroundOf: async (ptyId) => args.scans?.[ptyId] ?? null } : {}),
     ...(args.now ? { now: args.now } : {})
   }
 }
@@ -137,8 +139,31 @@ describe('paneHoldingConversation: which pane holds it', () => {
   })
 })
 
+// Why (ORCA-1292): node-pty names every `orca` command `Orca`; only a scan finds Claude under it.
+describe('paneHoldingConversation: an `orca` process in front', () => {
+  const holderWith = (scans?: Record<string, string | null>) =>
+    deps({
+      statuses: [status('tab-lead:leaf')],
+      persisted: { 'tab-lead:leaf': 'pty-lead' },
+      foregrounds: { 'pty-lead': 'Orca' },
+      ...(scans ? { scans } : {})
+    })
+
+  it('counts the pane when a fresh scan finds Claude under the Agent Teams wrapper', async () => {
+    await expect(paneHoldingConversation(holderWith({ 'pty-lead': 'claude' }), ASK)).resolves.toBe(
+      'tab-lead:leaf'
+    )
+  })
+
+  it('never counts an `orca … --wait` command, or a wrapper no scan can see into', async () => {
+    for (const holder of [holderWith({ 'pty-lead': 'orca' }), holderWith({}), holderWith()]) {
+      await expect(paneHoldingConversation(holder, ASK)).resolves.toBeNull()
+    }
+  })
+})
+
 describe('foregroundRunsAgent', () => {
-  it('matches Claude by its name, the Agent Teams wrapper and its native binary', () => {
+  it('matches Claude by its name and its native binary', () => {
     for (const foreground of ['claude', '2.1.328']) {
       expect(foregroundRunsAgent('claude', foreground)).toBe(true)
     }
@@ -147,7 +172,7 @@ describe('foregroundRunsAgent', () => {
 
   // Why: after the agent exits the pane can run anything, and a WSL pane shows wsl.exe in front.
   it('never matches another program, a shell, WSL, or an unknown foreground', () => {
-    for (const foreground of ['vim', 'npm', 'node', 'ssh', 'zsh', 'wsl.exe', null]) {
+    for (const foreground of ['vim', 'npm', 'node', 'ssh', 'zsh', 'wsl.exe', 'Orca', null]) {
       expect(foregroundRunsAgent('claude', foreground)).toBe(false)
     }
     expect(foregroundRunsAgent('codex', 'claude')).toBe(false)

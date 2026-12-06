@@ -90,8 +90,12 @@ describe('a cold restore of a conversation another live pane runs', () => {
     recoveredAgentSurface
   } = setupPtyIpcSuite()
 
-  /** `foregrounds` is what each live PTY runs in front; a PTY left out is gone. */
-  function daemonWith(foregrounds: Record<string, string>, runtime?: Record<string, unknown>) {
+  /** `foregrounds` is what each live PTY runs in front; a PTY left out is gone. `scans` is a fresh scan. */
+  function daemonWith(
+    foregrounds: Record<string, string>,
+    runtime?: Record<string, unknown>,
+    scans: Record<string, string> = {}
+  ) {
     const spawn = vi.fn(async (options: { sessionId?: string; command?: string }) => ({
       id: options.sessionId ?? 'pty-new'
     }))
@@ -108,6 +112,7 @@ describe('a cold restore of a conversation another live pane runs', () => {
       onExit: vi.fn(() => vi.fn()),
       listProcesses: vi.fn(async () => []),
       getForegroundProcess: vi.fn(async (id: string) => foregrounds[id] ?? null),
+      confirmForegroundProcess: vi.fn(async (id: string) => scans[id] ?? null),
       probePtyLiveness: vi.fn(async (id: string) => id in foregrounds)
     } as never)
     registerPtyHandlers(
@@ -294,7 +299,7 @@ describe('a cold restore of a conversation another live pane runs', () => {
         resumeProviderSession: SESSION,
         claudeAccountId: null
       })
-    ).resolves.toMatchObject({ id: expect.any(String) })
+    ).resolves.toMatchObject({ id: expect.any(String), agentResumeUnavailable: true })
     expect(spawn.mock.calls.at(-1)![0].command).toBeUndefined()
   })
 
@@ -307,6 +312,27 @@ describe('a cold restore of a conversation another live pane runs', () => {
 
     expect(spawn.mock.calls.at(-1)![0].command).toContain('sess-lead')
     expect(spawned.agentResumeUnavailable).toBeUndefined()
+  })
+
+  // Why (ORCA-1292): node-pty names every `orca` command `Orca`, so the wrapper name alone proves nothing.
+  it('still resumes when the other pane runs an `orca … --wait` command after Claude exited', async () => {
+    getAgentStatusSnapshotMock.mockReturnValue([statusOf('tab-lead:leaf-lead', 'sess-lead')])
+    const spawn = daemonWith({ 'pty-lead': 'Orca' }, undefined, { 'pty-lead': 'orca' })
+
+    const spawned = await coldRestore()
+
+    expect(spawn.mock.calls.at(-1)![0].command).toContain('sess-lead')
+    expect(spawned.agentResumeUnavailable).toBeUndefined()
+  })
+
+  it('opens a plain shell when the other pane runs Claude under the Agent Teams wrapper', async () => {
+    getAgentStatusSnapshotMock.mockReturnValue([statusOf('tab-lead:leaf-lead', 'sess-lead')])
+    const spawn = daemonWith({ 'pty-lead': 'Orca' }, undefined, { 'pty-lead': 'claude' })
+
+    const spawned = await coldRestore()
+
+    expect(spawn.mock.calls.at(-1)![0].command).toBeUndefined()
+    expect(spawned.agentResumeUnavailable).toBe(true)
   })
 
   // Why: a failed first restore must not leave the conversation running nowhere.
@@ -387,6 +413,89 @@ describe('a cold restore of a conversation another live pane runs', () => {
       expect(provider.spawn).not.toHaveBeenCalled()
     } finally {
       clearProviderPtyState('pty-lead')
+    }
+  })
+
+  // Why (ORCA-1292): a client retry found the first request's pending claim and opened a stray shell.
+  it('sends a second ensure request for one session to the pane the first one opened', async () => {
+    getAgentStatusSnapshotMock.mockReturnValue([])
+    const claim = { ...recoveredAgentClaim, agent: 'claude' as const }
+    const sessions: {
+      id: string
+      incarnationId: string
+      cwd: string
+      title: string
+      agentSessionOwners: AgentSessionOwnerBinding[]
+    }[] = []
+    const spawn = vi.fn(async (options: { command?: string; agentSessionEnsure?: unknown }) => {
+      if (!options.agentSessionEnsure) {
+        return { id: 'pty-stray-shell' }
+      }
+      const owner: AgentSessionOwnerBinding = {
+        claim,
+        generation: 'generation-restored',
+        phase: 'live',
+        ptyId: 'pty-restored',
+        surface: recoveredAgentSurface
+      }
+      const incarnationId = 'inc-restored'
+      sessions.push({
+        id: owner.ptyId,
+        incarnationId,
+        cwd: '/tmp',
+        title: 'Claude',
+        agentSessionOwners: [owner]
+      })
+      return {
+        id: owner.ptyId,
+        incarnationId,
+        agentSessionEnsure: { disposition: 'created' as const, owner }
+      }
+    })
+    const provider = createAgentClaimProvider({ sessions, spawn })
+    provider.getForegroundProcess.mockResolvedValue('claude')
+    setLocalPtyProvider(provider as never)
+    let controller: Controller | undefined
+    registerPtyHandlers(
+      mainWindow as never,
+      {
+        setPtyController: vi.fn((next: Controller) => {
+          controller = next
+        }),
+        createPreAllocatedTerminalHandle: vi.fn(() => 'term_restored'),
+        registerPreAllocatedHandleForPty: vi.fn(),
+        registerPty: vi.fn()
+      } as never,
+      undefined,
+      undefined,
+      undefined,
+      STORE as never
+    )
+    const ensure = (tabId: string) =>
+      controller!.spawn({
+        cols: 80,
+        rows: 24,
+        cwd: '/tmp',
+        command: RESUME,
+        launchAgent: 'claude',
+        resumeProviderSession: SESSION,
+        claudeAccountId: null,
+        tabId,
+        leafId: recoveredAgentSurface.leafId,
+        agentSessionEnsure: { claim, surface: { ...recoveredAgentSurface, tabId } }
+      })
+
+    try {
+      const replies = await Promise.all([
+        ensure(recoveredAgentSurface.tabId),
+        ensure('33333333-3333-4333-8333-333333333333')
+      ])
+
+      expect(replies).toMatchObject([{ id: 'pty-restored' }, { id: 'pty-restored' }])
+      expect(spawn).toHaveBeenCalledOnce()
+      expect(spawn.mock.calls[0][0].command).toContain('sess-lead')
+    } finally {
+      clearProviderPtyState('pty-restored')
     }
   })
 })

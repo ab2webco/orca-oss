@@ -2380,6 +2380,8 @@ type RuntimePtyController = {
     wslDistro?: string
     stablePaneOwner?: { handle: string; tabId: string; leafId: string }
     agentSessionEnsure?: AgentSessionClaimedSpawnResult
+    /** The resume was dropped because another live pane runs that conversation. */
+    agentResumeUnavailable?: true
   }>
   write(ptyId: string, data: string): boolean
   /** Attach-only adoption of a live local daemon session so its output streams
@@ -29693,6 +29695,7 @@ export class OrcaRuntimeService {
           ...(result.agentSessionEnsure
             ? { agentSessionDisposition: result.agentSessionEnsure.disposition }
             : {}),
+          ...(result.agentResumeUnavailable ? { agentResumeUnavailable: true as const } : {}),
           ...(adoptedStablePane ? { isReattach: true as const } : {}),
           ...(warning ? { warning } : {})
         }
