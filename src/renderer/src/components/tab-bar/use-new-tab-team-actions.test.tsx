@@ -80,7 +80,7 @@ describe('useNewTabTeamActions', () => {
   it('reopens the kept lead through the host and opens no pane of its own', async () => {
     reopenTeamLead.mockResolvedValue({ kind: 'lead', handle: 'term_r' })
 
-    await actionsFor(CLOSED).onReopen()
+    await expect(actionsFor(CLOSED).onReopen()).resolves.toBe(true)
 
     expect(reopenTeamLead).toHaveBeenCalledWith(
       { kind: 'local' },
@@ -97,7 +97,7 @@ describe('useNewTabTeamActions', () => {
   ])('says the team did not reopen when the host answers %j', async (answer) => {
     reopenTeamLead.mockResolvedValue(answer)
 
-    await actionsFor(CLOSED).onReopen()
+    await expect(actionsFor(CLOSED).onReopen()).resolves.toBe(false)
 
     expect(toastError).toHaveBeenCalledTimes(1)
     expect(launchAgentInNewTab).not.toHaveBeenCalled()

@@ -8,6 +8,7 @@ import TerminalPane from './TerminalPane'
 import { closeTerminalTab } from '../terminal/terminal-tab-actions'
 import { shouldDeferParkedPtyExitTabClose } from './terminal-parked-tab-watchers'
 import { TeamMemberPaneHeader } from '../team-panel/TeamMemberPaneHeader'
+import { TeamLeadNotice } from './TeamLeadNotice'
 
 const HAS_CSS_ANCHOR_POSITIONING =
   typeof CSS !== 'undefined' &&
@@ -271,6 +272,11 @@ export const TerminalOverlaySlot = memo(function TerminalOverlaySlot({
       onFocusCapture={focusGroup}
     >
       <TeamMemberPaneHeader tabId={terminalTabId} />
+      <TeamLeadNotice
+        tabId={terminalTabId}
+        worktreeId={worktreeId}
+        isWorktreeActive={isWorktreeActive}
+      />
       {/* Why always wrapped: a wrapper added only with the header would remount the terminal. */}
       <div className="relative min-h-0 min-w-0 flex-1">{terminalPane}</div>
       {/* The chat/terminal toggle now lives in the pane header's action cluster

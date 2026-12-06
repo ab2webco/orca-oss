@@ -17048,6 +17048,14 @@
       "title": "Arma un equipo",
       "setup": "en una sesión de Claude aquí le pone nombre a tu lead y configura el juego del proyecto.",
       "lead": "inicia el lead. Dale un ticket: lanza un member por ticket."
+    },
+    "leadNotice": {
+      "title": "{{project}} tiene un equipo.",
+      "titleUnnamed": "Este proyecto tiene un equipo.",
+      "closed": "Su lead está cerrado, y Orca guardó su conversación.",
+      "liveIn": "Su lead está en la pestaña “{{tab}}” de {{worktree}}.",
+      "live": "Su lead está activo en otro panel.",
+      "dismiss": "Descartar"
     }
   },
   "claudeDeadHooks": {
