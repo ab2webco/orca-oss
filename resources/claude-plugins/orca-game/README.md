@@ -207,3 +207,11 @@ integers or `#rrggbb` strings, as Orca's parser takes them.
   After one such load, `npx tsc -p resources/claude-plugins/orca-game` type-checks the mod. Without
   it, point a `tsconfig.json` kept outside the folder at the declaration file the plugin-authoring
   skill writes and include `hooks`, `types` and `tests`.
+- CI type-checks the mod in the `typecheck` job: `node config/scripts/write-claude-mod-types.mjs`
+  writes the declarations with the pinned Claude Code (an unauthenticated interactive start, which
+  lays them before its login screen), then `pnpm run check:orca-game-mod-typecheck-ratchet` holds
+  the errors to `config/orca-game-mod-typecheck-baseline.txt`, which may only shrink. Specs that
+  import `src/` are excluded from the mod's `tsconfig.json` and checked by
+  `config/tsconfig.orca-game-app-specs.json` with the app's settings; a new one goes in both lists.
+  After bumping the Claude Code pin, run both commands locally with the new release on `PATH` and
+  fix what the newer declarations report.

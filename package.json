@@ -55,6 +55,7 @@
     "typecheck:cli": "tsc --noEmit -p config/tsconfig.tc.cli.json",
     "typecheck:web": "tsc --noEmit -p config/tsconfig.tc.web.json",
     "check:tests-typecheck-ratchet": "node config/scripts/check-tests-typecheck-ratchet.mjs",
+    "check:orca-game-mod-typecheck-ratchet": "node config/scripts/check-orca-game-mod-typecheck-ratchet.mjs",
     "typecheck": "tsc --noEmit -p config/tsconfig.node.json && tsc --noEmit -p config/tsconfig.tc.cli.json && tsc --noEmit -p config/tsconfig.tc.web.json && pnpm run check:tests-typecheck-ratchet",
     "typecheck:tsc:node": "tsc --noEmit -p config/tsconfig.node.json --composite false",
     "typecheck:tsc:cli": "tsc --noEmit -p config/tsconfig.cli.json --composite false",

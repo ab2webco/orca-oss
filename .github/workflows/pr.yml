@@ -172,6 +172,16 @@ jobs:
 
       - run: pnpm typecheck
 
+      # Why here and not in a job of its own: the mod check needs only the pinned Claude Code on
+      # top of this job's install, and a push already fills the org's job cap (ORCA-1083).
+      - uses: ./.github/actions/install-claude-code
+
+      - name: Write the orca-game mod declarations with the pinned Claude Code
+        run: node config/scripts/write-claude-mod-types.mjs
+
+      - name: Typecheck the orca-game mod against its baseline
+        run: pnpm run check:orca-game-mod-typecheck-ratchet
+
   git_compatibility:
     name: Git compatibility
     if: github.event_name == 'merge_group'

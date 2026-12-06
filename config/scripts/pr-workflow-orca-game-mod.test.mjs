@@ -107,6 +107,23 @@ describe('orca-game mod checks on a PR push', () => {
     }
   })
 
+  // ORCA-1083: on every push, not only a mod push, since the mod specs import app sources.
+  it('typechecks the mod on every push in the required typecheck job, declarations first', () => {
+    const steps = workflow.jobs.typecheck.steps
+    expect(workflow.jobs.typecheck.if).toBeUndefined()
+    expect(workflow.jobs.verify.needs).toContain('typecheck')
+    const install = steps.findIndex((step) => step.uses === INSTALL)
+    const write = steps.findIndex(
+      (step) => step.run === 'node config/scripts/write-claude-mod-types.mjs'
+    )
+    const ratchet = steps.findIndex(
+      (step) => step.run === 'pnpm run check:orca-game-mod-typecheck-ratchet'
+    )
+    expect(install).toBeGreaterThanOrEqual(0)
+    expect(write).toBeGreaterThan(install)
+    expect(ratchet).toBeGreaterThan(write)
+  })
+
   it('gates the required verify check on the job', () => {
     expect(workflow.jobs.verify.needs).toContain('orca_game_mod')
     expect(verifyStep.env.ORCA_GAME_MOD).toBe('${{ needs.orca_game_mod.result }}')
