@@ -32,6 +32,7 @@ import {
 } from './installer-utils'
 import { POSIX_HOOK_STDIN_DRAIN_COMMAND } from './hook-stdin-contract'
 import { wrapRuntimeHomeHookCommand } from './runtime-home-hook-command'
+import { spawnSyncWithFileStdin } from '../spawn-sync-file-stdin-test-fixtures'
 
 let tmpDir: string
 let configPath: string
@@ -497,10 +498,12 @@ describe('wrapPosixHookCommand', () => {
     () => {
       const scriptPath = join(tmpDir, 'directory-hook.sh')
       mkdirSync(scriptPath)
-      const result = spawnSync('/bin/sh', ['-c', wrapPosixHookCommand(scriptPath)], {
-        input: Buffer.alloc(1_000_000, 'x'),
-        timeout: 20_000
-      })
+      const result = spawnSyncWithFileStdin(
+        '/bin/sh',
+        ['-c', wrapPosixHookCommand(scriptPath)],
+        Buffer.alloc(1_000_000, 'x'),
+        { timeout: 20_000 }
+      )
 
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(0)
@@ -513,10 +516,12 @@ describe('wrapPosixHookCommand', () => {
       const scriptPath = join(tmpDir, 'unreadable-hook.sh')
       writeFileSync(scriptPath, '#!/bin/sh\nexit 0\n', 'utf-8')
       chmodSync(scriptPath, 0o111)
-      const result = spawnSync('/bin/sh', ['-c', wrapPosixHookCommand(scriptPath)], {
-        input: Buffer.alloc(1_000_000, 'x'),
-        timeout: 20_000
-      })
+      const result = spawnSyncWithFileStdin(
+        '/bin/sh',
+        ['-c', wrapPosixHookCommand(scriptPath)],
+        Buffer.alloc(1_000_000, 'x'),
+        { timeout: 20_000 }
+      )
 
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(0)
@@ -727,8 +732,7 @@ describe('wrapRuntimeHomeHookCommand', () => {
       process.platform === 'win32'
         ? join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe')
         : '/bin/sh'
-    const result = spawnSync(shell, ['-c', command], {
-      input: Buffer.alloc(1_000_000, 'x'),
+    const result = spawnSyncWithFileStdin(shell, ['-c', command], Buffer.alloc(1_000_000, 'x'), {
       timeout: 20_000
     })
 
