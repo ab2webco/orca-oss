@@ -20,6 +20,7 @@ import {
   resolveManagedClaudeAccountIdentityKey
 } from './claude-managed-refresh-chain'
 import type { ClaudeRefreshChainIdentityKey } from './claude-refresh-chain-identity'
+import { launchesOnLongLivedToken } from './claude-long-lived-token'
 import {
   inspectManagedClaudeRefreshChainAliases,
   type ManagedClaudeRefreshChainAliasStatus
@@ -136,7 +137,9 @@ export async function tryRunManagedClaudeAccountBackgroundRotation<T>(
   const inherited = managedClaudeAccountMutationContext.getStore()
   if (!inherited?.has(accountId)) {
     try {
-      beginManagedClaudeAccountMutation(accountId)
+      beginManagedClaudeAccountMutation(accountId, {
+        allowLiveInjectedPtys: managedAccountLaunchesOnLongLivedToken(accountId)
+      })
     } catch {
       return { acquired: false }
     }
@@ -164,6 +167,12 @@ export async function tryRunManagedClaudeAccountBackgroundRotation<T>(
       endManagedClaudeAccountMutation(accountId)
     }
   }
+}
+
+/** Whether this account's vault terminals run on its long-lived token, so they hold no chain. */
+export function managedAccountLaunchesOnLongLivedToken(accountId: string): boolean {
+  const account = getManagedClaudeRefreshAccounts().find((entry) => entry.id === accountId)
+  return account ? launchesOnLongLivedToken(account) : false
 }
 
 async function warnAliasConflict(accountIds: readonly string[]): Promise<void> {
@@ -194,7 +203,9 @@ async function isRefreshChainAvailableLocally(
   candidate: ClaudeRefreshChainFingerprint,
   readManagedCredentials: (accountId: string) => Promise<string | null>
 ): Promise<boolean> {
-  const ownership = getLiveClaudeRotationOwnership()
+  const ownership = getLiveClaudeRotationOwnership(
+    (accountId) => !managedAccountLaunchesOnLongLivedToken(accountId)
+  )
   if (ownership.hasUnknownAccount) {
     return false
   }

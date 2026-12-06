@@ -7,6 +7,8 @@ import { ClaudeRefreshChainLeaseStore } from './claude-refresh-chain-lease'
 import { shouldTrackClaudePtyCredentials } from './claude-pty-credential-location'
 import { markClaudePtyExited, markInjectedClaudePtySpawned } from './live-pty-gate'
 import { tryRunManagedClaudeAccountBackgroundRotation } from './run-managed-claude-account-mutation'
+import { configureManagedClaudeRefreshAccounts } from './claude-managed-refresh-chain'
+import type { ClaudeManagedAccount } from '../../shared/managed-account-types'
 
 const roots: string[] = []
 
@@ -151,4 +153,35 @@ describe('managed Claude background rotation', () => {
     expect(result).toEqual({ acquired: false, reason: 'refresh-chain-alias' })
     expect(operation).not.toHaveBeenCalled()
   })
+
+  // ORCA-1593: waiting on a vault terminal that runs on its token left the stored login to expire.
+  it.each([
+    [10, { acquired: true, value: 'rotated' }],
+    [null, { acquired: false }]
+  ] as const)(
+    'rotates the stored login under a live vault terminal only when it runs on a token (%s)',
+    async (longLivedTokenSetAt, expected) => {
+      const chain = credentials()
+      configureManagedClaudeRefreshAccounts(() => [
+        { id: 'account-live', longLivedTokenSetAt } as ClaudeManagedAccount
+      ])
+      markInjectedClaudePtySpawned('live-account', 'account-live')
+      try {
+        const result = await tryRunManagedClaudeAccountBackgroundRotation(
+          'account-live',
+          chain,
+          async () => 'rotated',
+          {
+            leaseStore: leaseStore(),
+            inspectAliases: async () => ({ status: 'unique' }),
+            readManagedCredentials: async () => chain,
+            resolveIdentityKey: () => null
+          }
+        )
+        expect(result).toEqual(expected)
+      } finally {
+        configureManagedClaudeRefreshAccounts(() => [])
+      }
+    }
+  )
 })
