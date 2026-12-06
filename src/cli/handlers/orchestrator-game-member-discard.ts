@@ -13,7 +13,12 @@ type Client = Parameters<CommandHandler>[0]['client']
 
 type DiscardState = Pick<
   OrchestratorGameState,
-  'agents' | 'pausedMembers' | 'unlistedMembers' | 'pausedMembersError' | 'savedMemberTickets'
+  | 'agents'
+  | 'pausedMembers'
+  | 'queuedMembers'
+  | 'unlistedMembers'
+  | 'pausedMembersError'
+  | 'savedMemberTickets'
 >
 
 export type GameDiscardPlan = {
@@ -83,16 +88,34 @@ export async function discardGameMembers(
     const wouldFree =
       plan.tickets === 'all' ? (state.savedMemberTickets ?? listedTicketsOf(state)) : plan.tickets
     const setAside = plan.tickets === 'all' && state.pausedMembersError !== undefined
+    // Why: the runtime withdraws the queued start of each record it frees (ORCA-1037).
+    const wouldWithdraw = (state.queuedMembers ?? [])
+      .map((one) => one.ticket)
+      .filter((ticket) => wouldFree.includes(ticket))
     printResult(
       {
         ...response,
-        result: { dryRun: true, wouldFree, held: plan.held, unsaved: plan.unsaved, setAside }
+        result: {
+          dryRun: true,
+          wouldFree,
+          wouldWithdraw,
+          held: plan.held,
+          unsaved: plan.unsaved,
+          setAside
+        }
       },
       args.json,
       (result) =>
         result.setAside
           ? 'Would set the unreadable members file aside, kept, and start a new record.'
-          : `Would free ${result.wouldFree.length}: ${result.wouldFree.join(', ') || 'none'}${heldText(result.held)}${unsavedText(result.unsaved)}`
+          : [
+              `Would free ${result.wouldFree.length}: ${result.wouldFree.join(', ') || 'none'}${heldText(result.held)}${unsavedText(result.unsaved)}`,
+              ...(result.wouldWithdraw.length > 0
+                ? [
+                    `Would withdraw the queued start of ${result.wouldWithdraw.join(', ')}; it never starts.`
+                  ]
+                : [])
+            ].join('\n')
     )
     return
   }
