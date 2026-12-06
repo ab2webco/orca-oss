@@ -1,0 +1,290 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TODO_ITEM, fakeClient, stateWith } from './orchestrator-game-launch-test-fixtures'
+import { gameReviewWithCodexHandlers } from './orchestrator-game-codex-review'
+import type { HostCapabilitiesReader } from './orchestrator-game-review-host'
+import type { HostAccountsReader } from './orchestrator-game-codex-review-host'
+import type { RuntimeClient } from '../runtime-client'
+import type { GameAgent } from '../../shared/orchestrator-game-state'
+import type { RuntimeAccountsSnapshot } from '../../shared/managed-account-list-entries'
+import {
+  ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY as EXCLUDES,
+  ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY as TAKES_REVIEW,
+  ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY,
+  ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY
+} from '../../shared/protocol-version'
+
+const PR_URL = 'https://github.com/koombea/cineco/pull/41'
+const HEAD = 'a1b2c3d4e5f6a7b8'
+
+const author = (overrides: Partial<GameAgent> = {}): GameAgent => ({
+  paneKey: 'tab:author',
+  displayName: 'Pip · CIN-12 Cartelera page',
+  agentType: 'claude',
+  state: 'working',
+  toolName: null,
+  isLeader: false,
+  isMember: true,
+  worktree: { id: 'repo1::/wt/cin-12', branch: 'refs/heads/ana/cin-12', displayName: 'CIN-12' },
+  account: { provider: 'claude', id: 'acct_ana', email: 'ana@example.com' },
+  review: {
+    provider: 'github',
+    number: 41,
+    title: 'feat: cartelera (CIN-12)',
+    url: PR_URL,
+    state: 'open',
+    ci: 'success',
+    headSha: HEAD,
+    gate: 'none'
+  },
+  ...overrides
+})
+
+// Why the default reviewer live: the Codex one has its own key, so it starts beside it.
+const defaultReviewer = author({
+  paneKey: 'tab:reviewer',
+  displayName: 'Bo · CIN-12 review',
+  worktree: {
+    id: 'repo1::/wt/cin-12-review',
+    branch: 'refs/heads/bo/cin-12-review',
+    displayName: 'Bo · CIN-12 review'
+  },
+  review: undefined
+})
+
+const machine = {
+  cpuCoreCount: 8,
+  totalMemory: 64 * 1024 ** 3,
+  availableMemory: 40 * 1024 ** 3,
+  loadAverage1m: 1
+}
+const hostRepo = (id: string) => ({
+  kind: 'ready',
+  repo: { id, displayName: 'cineco', path: '/r', remoteKey: 'github.com/koombea/cineco' }
+})
+
+// Why m2 has more room: the Codex reviewer must pass it over for the host with a Codex account.
+const leadState = (agents: GameAgent[] = [author(), defaultReviewer], paired = true) =>
+  stateWith({
+    role: 'lead',
+    agents,
+    worktree: { id: 'repo1::/repo', path: '/repo', branch: 'main', displayName: 'cineco' },
+    lead: { autostart: false, cap: 6, agent: 'claude' },
+    project: { reviews: null, todo: { provider: 'jira', total: 1, url: null, items: [TODO_ITEM] } },
+    hosts: [
+      { host: 'local', cap: 4, status: 'ok' },
+      { host: 'm2', id: 'env_m2', cap: 4, status: 'ok' },
+      { host: 'contabo', id: 'env_contabo', cap: 2, status: 'ok' }
+    ].slice(0, paired ? 3 : 1),
+    hostCapacity: [
+      { host: 'local', running: 0, status: 'ok', ...machine },
+      { host: 'm2', running: 0, status: 'ok', ...machine, launch: hostRepo('repo_m2') },
+      { host: 'contabo', running: 0, status: 'ok', ...machine, launch: hostRepo('repo_c') }
+    ].slice(0, paired ? 3 : 1)
+  })
+
+const codexReading = (used: number) => ({
+  provider: 'codex',
+  status: 'ok',
+  session: { usedPercent: used, windowMinutes: 300, resetsAt: null, resetDescription: null },
+  weekly: { usedPercent: used, windowMinutes: 10080, resetsAt: null, resetDescription: null },
+  updatedAt: Date.now(),
+  error: null
+})
+
+// Why `used: null`: an account Orca never read has no usage, which is unverified, not free.
+const snapshot = (codex: { id: string; email: string; used: number | null }[]) =>
+  ({
+    claude: { accounts: [], activeAccountId: null },
+    codex: { accounts: codex.map(({ id, email }) => ({ id, email })), activeAccountId: null },
+    rateLimits: {
+      claude: null,
+      codex: null,
+      inactiveClaudeAccounts: [],
+      inactiveCodexAccounts: codex.map(({ id, used }) => ({
+        accountId: id,
+        rateLimits: used === null ? null : codexReading(used),
+        updatedAt: Date.now(),
+        isFetching: false
+      }))
+    }
+  }) as unknown as RuntimeAccountsSnapshot
+
+const HOST_ACCOUNTS: Record<string, RuntimeAccountsSnapshot> = {
+  m2: snapshot([]),
+  contabo: snapshot([{ id: 'cx_1', email: 'cx@example.com', used: 20 }])
+}
+
+const HOME_CAPS = [
+  ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY,
+  ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY,
+  EXCLUDES
+]
+const STARTS = {
+  'game.reviewStarted': { records: 1 },
+  'status.get': { capabilities: HOME_CAPS }
+}
+
+const capsOf: HostCapabilitiesReader = async () => [TAKES_REVIEW, EXCLUDES]
+
+const codexReview = (
+  client: RuntimeClient,
+  extra: [string, string | boolean][] = [],
+  accounts: Record<string, RuntimeAccountsSnapshot> = HOST_ACCOUNTS
+) => {
+  const accountsOf: HostAccountsReader = async (host) => accounts[host] ?? snapshot([])
+  return gameReviewWithCodexHandlers(capsOf, { accountsOf })['game review']({
+    flags: new Map<string, string | boolean>([['target', 'CIN-12'], ['codex', true], ...extra]),
+    client,
+    cwd: '/repo',
+    json: true
+  })
+}
+
+const paramsOf = (calls: [string, unknown][], method: string) =>
+  calls.find(([name]) => name === method)?.[1] as Record<string, unknown> | undefined
+
+describe('orca game review --codex (ORCA-1600)', () => {
+  const saved = { ...process.env }
+  let output: string[] = []
+
+  beforeEach(() => {
+    output = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      output.push(line)
+    })
+    process.env.ORCA_WORKTREE_ID = 'repo1::/repo'
+    process.env.ORCA_TERMINAL_HANDLE = 'h1'
+    process.env.ORCA_PANE_KEY = 'tab:leaf'
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    process.env = { ...saved }
+  })
+
+  it('starts codex beside the default reviewer, on the paired host whose Codex account has quota', async () => {
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+
+    await codexReview(client)
+
+    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({
+      on: 'contabo',
+      repo: 'id:repo_c',
+      name: 'cin-12-codex',
+      agent: 'codex',
+      baseBranch: 'origin/ana/cin-12',
+      remoteAccount: 'cx@example.com'
+    })
+    expect(paramsOf(calls, 'game.memberRecord')).toMatchObject({
+      member: { ticket: 'CIN-12-CODEX' }
+    })
+    expect(paramsOf(calls, 'game.reviewStarted')).toEqual({
+      url: PR_URL,
+      headSha: HEAD,
+      dispatchId: 'dispatch_1'
+    })
+    const spec = paramsOf(calls, 'orchestration.taskCreate')?.spec as string
+    expect(spec).toContain('You are its second reviewer, on Codex')
+    expect(spec).toContain('Number each finding F1, F2')
+    expect(paramsOf(calls, 'orchestration.taskCreate')?.taskTitle).toMatch(/CIN-12 Codex review$/)
+    expect(JSON.parse(output.join('\n')).result.review).toEqual({
+      url: PR_URL,
+      number: 41,
+      headSha: HEAD,
+      gate: 'running',
+      where: 'on contabo, a paired host with room and a Codex account with quota'
+    })
+  })
+
+  it('never starts on this Orca: with no paired host it fails open and says why', async () => {
+    const { client, calls } = fakeClient(leadState(undefined, false), { id: 'run_1' }, STARTS)
+
+    await codexReview(client)
+
+    expect(paramsOf(calls, 'orchestration.taskCreate')).toBeUndefined()
+    expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
+    expect(paramsOf(calls, 'game.reviewStarted')).toBeUndefined()
+    expect(JSON.parse(output.join('\n')).result).toEqual({
+      skipped: {
+        url: PR_URL,
+        number: 41,
+        headSha: HEAD,
+        reason: 'no paired host with this project has room'
+      }
+    })
+  })
+
+  it('fails open when every paired Codex account is out of quota, naming each host', async () => {
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+    const spent = {
+      ...HOST_ACCOUNTS,
+      contabo: snapshot([{ id: 'cx_1', email: 'cx@example.com', used: 100 }])
+    }
+
+    await codexReview(client, [], spent)
+
+    expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
+    expect(JSON.parse(output.join('\n')).result.skipped.reason).toBe(
+      'm2 has no Codex account; contabo has no Codex account with quota left'
+    )
+  })
+
+  it('fails open on an unread Codex account, which runs only when --account names it', async () => {
+    const unread = {
+      ...HOST_ACCOUNTS,
+      contabo: snapshot([{ id: 'cx_1', email: 'cx@example.com', used: null }])
+    }
+    const auto = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+    await codexReview(auto.client, [], unread)
+    expect(paramsOf(auto.calls, 'orchestration.workerStart')).toBeUndefined()
+    expect(JSON.parse(output.join('\n')).result.skipped.reason).toBe(
+      'm2 has no Codex account; contabo has no usage reading for cx@example.com; name one with --account to use it anyway'
+    )
+
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+    await codexReview(client, [['account', 'cx@example.com']], unread)
+    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({
+      on: 'contabo',
+      remoteAccount: 'cx@example.com'
+    })
+  })
+
+  it("never picks a Codex author's own account, but a Claude author's email is no Codex login", async () => {
+    const shared = {
+      ...HOST_ACCOUNTS,
+      contabo: snapshot([
+        { id: 'cx_ana', email: 'ana@example.com', used: 5 },
+        { id: 'cx_1', email: 'cx@example.com', used: 40 }
+      ])
+    }
+    const claudeAuthor = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+    await codexReview(claudeAuthor.client, [], shared)
+    expect(paramsOf(claudeAuthor.calls, 'orchestration.workerStart')).toMatchObject({
+      remoteAccount: 'ana@example.com'
+    })
+
+    const codexAuthor = author({
+      agentType: 'codex',
+      account: { provider: 'codex', id: 'remote:env_c:ana@example.com', email: 'ana@example.com' }
+    })
+    const { client, calls } = fakeClient(leadState([codexAuthor]), { id: 'run_1' }, STARTS)
+    await codexReview(client, [], shared)
+    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({
+      remoteAccount: 'cx@example.com'
+    })
+  })
+
+  it('refuses --agent or --on before anything starts', async () => {
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+
+    for (const extra of [
+      ['agent', 'claude'],
+      ['on', 'local']
+    ] as [string, string][]) {
+      await expect(codexReview(client, [extra])).rejects.toThrow(
+        '--codex runs codex on a paired host it picks itself; leave --agent and --on out.'
+      )
+    }
+    expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
+  })
+})

@@ -92,7 +92,7 @@ async function startGameMember(
   // Why the ticket then a space: the character's name must read back from the title.
   const title = memberDisplayNameOf(
     name,
-    review ? `${itemId} review` : item ? `${item.id} ${item.title}` : ticket,
+    review ? `${itemId} ${review.label ?? 'review'}` : item ? `${item.id} ${item.title}` : ticket,
     DISPLAY_NAME_MAX,
     item?.id ?? itemId
   )

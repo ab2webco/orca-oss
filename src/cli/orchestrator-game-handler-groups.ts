@@ -14,10 +14,11 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('./handlers/orchestrator-game-launch.js')).ORCHESTRATOR_GAME_LAUNCH_HANDLERS
   },
   {
-    name: 'orchestrator-game-review',
+    name: 'orchestrator-game-codex-review',
     keys: ['game review'],
     load: async () =>
-      (await import('./handlers/orchestrator-game-review.js')).ORCHESTRATOR_GAME_REVIEW_HANDLERS
+      (await import('./handlers/orchestrator-game-codex-review.js'))
+        .ORCHESTRATOR_GAME_REVIEW_WITH_CODEX_HANDLERS
   },
   {
     name: 'orchestrator-game-fleet',

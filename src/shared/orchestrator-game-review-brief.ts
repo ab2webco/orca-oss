@@ -7,6 +7,20 @@ export type GameReviewBriefInput = {
   review: Pick<GameReview, 'provider' | 'number' | 'url'> & { headSha: string }
   /** The author's branch, which the reviewer's worktree starts from; absent when Orca cannot tell. */
   branch?: string
+  /** A second reviewer from another provider (ORCA-1600), and the risky areas the PR touches when Orca read them. */
+  second?: { provider: string; areas: readonly string[] }
+}
+
+function secondLinesOf(second: GameReviewBriefInput['second']): string[] {
+  if (!second) {
+    return []
+  }
+  const areas =
+    second.areas.length > 0 ? ` It touches ${second.areas.join(', ')}: look hardest there.` : ''
+  return [
+    `- You are its second reviewer, on ${second.provider}, so you catch what one model checking twice would miss.${areas}`,
+    '- Number each finding F1, F2, … in your report, most severe first: the lead accepts, rejects or defers each by its number on the ticket.'
+  ]
 }
 
 // Why per provider: the head of a PR from a fork is only reachable through the host's own ref.
@@ -45,6 +59,7 @@ export function renderGameReviewBrief(input: GameReviewBriefInput): string {
     '- Each finding has file:line, a concrete failing scenario (input or state → wrong result) and a severity: a bug the PR adds, a bug that was already there, or a nit. Rank them most severe first.',
     '- Sort every finding into act-on, consider, noted or dismissed, with a one-line reason. A finding two independent reviewers raise is high signal; a lone one is lower.',
     '- For each bot or tool comment on the PR, say whether to fix it, dismiss it (with a concrete reason) or ask about it.',
+    ...secondLinesOf(input.second),
     '- Write the whole review to a file and give its path as reportPath.',
     '',
     `Report once with worker_done (status success only when the review is finished). Its envelope carries a review field: verdict findings when any finding is act-on, else clean, and the count in each group:`,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TODO_ITEM, fakeClient, stateWith } from './orchestrator-game-launch-test-fixtures'
 import {
-  ORCHESTRATOR_GAME_REVIEW_HANDLERS,
+  gameReviewHandlers,
   gameReviewAuthorOf,
   gameReviewTargetOf
 } from './orchestrator-game-review'
@@ -84,7 +84,7 @@ const TWO_ACCOUNTS = {
 }
 
 const review = (client: RuntimeClient, target = 'cin-12', extra: [string, string][] = []) =>
-  ORCHESTRATOR_GAME_REVIEW_HANDLERS['game review']({
+  gameReviewHandlers()['game review']({
     flags: new Map([['target', target], ...extra]),
     client,
     cwd: '/repo',
