@@ -1896,6 +1896,8 @@ export function useIpcEvents(): void {
                 : {}),
               ...(data.launchToken ? { launchToken: data.launchToken } : {}),
               ...(data.launchAgent ? { launchAgent: data.launchAgent } : {}),
+              ...(data.claudeAccountId ? { claudeAccountId: data.claudeAccountId } : {}),
+              ...(data.codexAccountId ? { codexAccountId: data.codexAccountId } : {}),
               ...(data.startupCommandDelivery
                 ? { startupCommandDelivery: data.startupCommandDelivery }
                 : {})

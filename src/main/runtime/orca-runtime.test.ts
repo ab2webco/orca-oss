@@ -35147,6 +35147,152 @@ describe('OrcaRuntimeService', () => {
     )
   })
 
+  describe('mobile New Tab agent account (ORCA-1592)', () => {
+    const NOW = Date.now()
+    const tokenAccount = (id: string) => ({
+      id,
+      email: `${id}@example.com`,
+      authMethod: 'subscription-oauth',
+      longLivedTokenSetAt: NOW - 1_000,
+      createdAt: NOW,
+      updatedAt: NOW,
+      lastAuthenticatedAt: NOW
+    })
+    function runtimeWithAccounts(args: {
+      accounts: ReturnType<typeof tokenAccount>[]
+      activeAccountId?: string | null
+    }) {
+      const spawn = vi.fn().mockResolvedValue({ id: 'pty-agent-account' })
+      const runtime = new OrcaRuntimeService({
+        ...store,
+        getSettings: () => ({
+          ...store.getSettings(),
+          disabledTuiAgents: [],
+          agentCmdOverrides: {}
+        })
+      } as never)
+      runtime.setPtyController({
+        spawn,
+        write: () => true,
+        kill: () => true,
+        getForegroundProcess: async () => null
+      })
+      runtime.setAccountServices({
+        claudeAccounts: {
+          listAccounts: () => ({
+            accounts: args.accounts,
+            activeAccountId: args.activeAccountId ?? null
+          })
+        },
+        codexAccounts: { listAccounts: () => ({ accounts: [], activeAccountId: null }) },
+        rateLimits: {
+          getState: () => ({
+            claude: null,
+            codex: null,
+            inactiveClaudeAccounts: [],
+            inactiveCodexAccounts: [],
+            claudeAccountAuth: args.accounts.map((account) => ({
+              accountId: account.id,
+              state: 'authenticated',
+              token: { state: 'verified', checkedAt: NOW }
+            }))
+          })
+        }
+      } as never)
+      runtime.syncWindowGraph(0, { tabs: [], leaves: [] })
+      return { runtime, spawn }
+    }
+
+    it('launches a phone-created Agent Teams tab on a verified-token account, not the shared login', async () => {
+      const { runtime, spawn } = runtimeWithAccounts({ accounts: [tokenAccount('scloud')] })
+
+      await runtime.createMobileSessionTerminal(`id:${TEST_WORKTREE_ID}`, {
+        agent: 'claude-agent-teams'
+      })
+
+      expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ claudeAccountId: 'scloud' }))
+    })
+
+    it('launches on the account the phone chose', async () => {
+      const { runtime, spawn } = runtimeWithAccounts({
+        accounts: [tokenAccount('scloud'), tokenAccount('fabiana')]
+      })
+
+      await runtime.createMobileSessionTerminal(`id:${TEST_WORKTREE_ID}`, {
+        agent: 'claude',
+        claudeAccountId: 'fabiana'
+      })
+
+      expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ claudeAccountId: 'fabiana' }))
+    })
+
+    it('refuses a chosen account this host no longer has', async () => {
+      const { runtime, spawn } = runtimeWithAccounts({ accounts: [tokenAccount('scloud')] })
+
+      await expect(
+        runtime.createMobileSessionTerminal(`id:${TEST_WORKTREE_ID}`, {
+          agent: 'claude',
+          claudeAccountId: 'gone'
+        })
+      ).rejects.toThrow('That Claude account no longer exists.')
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('keeps the global login, expired or not, only when the host has no managed account', async () => {
+      const { runtime, spawn } = runtimeWithAccounts({ accounts: [] })
+
+      await runtime.createMobileSessionTerminal(`id:${TEST_WORKTREE_ID}`, {
+        agent: 'claude-agent-teams'
+      })
+
+      expect(spawn).toHaveBeenCalledWith(
+        expect.not.objectContaining({ claudeAccountId: expect.anything() })
+      )
+    })
+
+    it('launches on the global managed selection in its own vault, not the shared login', async () => {
+      const { runtime, spawn } = runtimeWithAccounts({
+        accounts: [tokenAccount('scloud'), tokenAccount('fabianal')],
+        activeAccountId: 'fabianal'
+      })
+
+      await runtime.createMobileSessionTerminal(`id:${TEST_WORKTREE_ID}`, {
+        agent: 'claude-agent-teams'
+      })
+
+      expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ claudeAccountId: 'fabianal' }))
+    })
+
+    it('carries the account to the renderer when a desktop window owns the tab', async () => {
+      const { runtime } = runtimeWithAccounts({ accounts: [tokenAccount('scloud')] })
+      runtime.attachWindow(1)
+      runtime.syncWindowGraph(1, { tabs: [], leaves: [] })
+      const webContents = {
+        isDestroyed: () => false,
+        setBackgroundThrottling: vi.fn(),
+        send: vi.fn((_channel: string, payload: { requestId: string }) => {
+          ipcMain.emit(
+            'terminal:tabCreateReply',
+            { sender: webContents },
+            { requestId: payload.requestId, error: 'stop-after-send' }
+          )
+        })
+      }
+      electronMocks.BrowserWindow.fromId.mockReturnValue({ isDestroyed: () => false, webContents })
+
+      await expect(
+        runtime.createMobileSessionTerminal(`id:${TEST_WORKTREE_ID}`, {
+          agent: 'claude-agent-teams'
+        })
+      ).rejects.toThrow('stop-after-send')
+
+      expect(webContents.send).toHaveBeenCalledWith(
+        'terminal:requestTabCreate',
+        expect.objectContaining({ launchAgent: 'claude-agent-teams', claudeAccountId: 'scloud' })
+      )
+    })
+  })
+
   it('injects mobile quick-command prompts into the host-built agent startup command', async () => {
     const spawn = vi.fn().mockResolvedValue({ id: 'pty-agent-prompt' })
     const runtime = new OrcaRuntimeService({

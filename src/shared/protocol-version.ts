@@ -237,6 +237,8 @@ export const MOBILE_AGENT_TEAMS_SETTINGS_RUNTIME_CAPABILITY =
   'mobile.agent-teams-settings.v1' as const
 // Why apart from the v1 settings: a host with only v1 rejects agentTeamsNames, so the phone hides Names (ORCA-1304).
 export const MOBILE_AGENT_TEAMS_NAMES_RUNTIME_CAPABILITY = 'mobile.agent-teams-names.v1' as const
+// Why: an older host strips claudeAccountId/codexAccountId from session.tabs.createTerminal, so the phone hides its account choice (ORCA-1592).
+export const MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY = 'mobile.new-tab-account.v1' as const
 
 export const RUNTIME_CAPABILITIES = [
   'runtime.status.compat.v1',
@@ -316,7 +318,8 @@ export const RUNTIME_CAPABILITIES = [
   MOBILE_TEAM_SCENE_RUNTIME_CAPABILITY,
   MOBILE_AGENT_TEAMS_SETTINGS_RUNTIME_CAPABILITY,
   MOBILE_AGENT_TEAMS_NAMES_RUNTIME_CAPABILITY,
-  MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY
+  MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY,
+  MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY
 ] as const
 
 export type RuntimeCapability = (typeof RUNTIME_CAPABILITIES)[number] | (string & {})
