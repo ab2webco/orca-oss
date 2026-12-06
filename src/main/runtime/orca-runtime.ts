@@ -1642,6 +1642,8 @@ import { createNestedRepoImportTargetResolver } from '../project-groups/nested-r
 import type { OrcaEvent, OrcaEventFilter } from '../../shared/orca-events'
 import type { AgentStatusEventSource } from '../plugins/plugin-agent-status-event'
 import { subscribeOrcaEvents } from './orca-events/orca-event-stream'
+import { accountListEntriesOf } from '../../shared/managed-account-list-entries'
+import { mobileTabLaunchAccountOf, type MobileTabLaunchAccount } from './mobile-tab-launch-account'
 
 function sanitizeNestedRepoRuntimeImportError(context: string, error: unknown): string {
   console.warn(`[project-groups] ${context}`, error)
@@ -30047,6 +30049,8 @@ export class OrcaRuntimeService {
       startupCommandDelivery?: WorktreeStartupLaunch['startupCommandDelivery']
       agent?: TuiAgent
       agentPrompt?: string
+      claudeAccountId?: string
+      codexAccountId?: string
       launchConfig?: SleepingAgentLaunchConfig
       launchAgent?: TuiAgent
       viewMode?: 'terminal' | 'chat'
@@ -30117,6 +30121,8 @@ export class OrcaRuntimeService {
       startupCommandDelivery?: WorktreeStartupLaunch['startupCommandDelivery']
       agent?: TuiAgent
       agentPrompt?: string
+      claudeAccountId?: string
+      codexAccountId?: string
       launchConfig?: SleepingAgentLaunchConfig
       launchAgent?: TuiAgent
       viewMode?: 'terminal' | 'chat'
@@ -30142,6 +30148,7 @@ export class OrcaRuntimeService {
       afterDesktopTabId = anchor.type === 'terminal' ? anchor.parentTabId : anchor.id
     }
     const startupCommand = await this.resolveMobileSessionTerminalCommand(workspace, opts)
+    const launchAccount = this.resolveMobileTabLaunchAccount(workspace, opts)
     this.assertStableReadyGraph(graphEpoch)
     if (opts.signal?.aborted) {
       throw new Error('client_disconnected')
@@ -30162,6 +30169,7 @@ export class OrcaRuntimeService {
           viewMode: opts.viewMode,
           targetGroupId: opts.targetGroupId,
           launchConfig: startupCommand.launchConfig,
+          ...launchAccount,
           signal: opts.signal
         }
       )
@@ -30218,6 +30226,7 @@ export class OrcaRuntimeService {
           ...(startupCommand.launchConfig ? { launchConfig: startupCommand.launchConfig } : {}),
           ...(startupCommand.launchAgent ? { launchAgent: startupCommand.launchAgent } : {}),
           ...(opts.viewMode ? { viewMode: opts.viewMode } : {}),
+          ...launchAccount,
           startupCommandDelivery: startupCommand.startupCommandDelivery,
           source: 'runtime-session',
           activate: opts.activate
@@ -30287,6 +30296,7 @@ export class OrcaRuntimeService {
             viewMode: opts.viewMode,
             targetGroupId: opts.targetGroupId,
             launchConfig: startupCommand.launchConfig,
+            ...launchAccount,
             signal: opts.signal
           }
         )
@@ -30315,6 +30325,45 @@ export class OrcaRuntimeService {
     } finally {
       releasePublicationThrottle()
     }
+  }
+
+  private resolveMobileTabLaunchAccount(
+    workspace: TerminalWorkspaceLaunchScope,
+    opts: {
+      command?: string
+      agent?: TuiAgent
+      claudeAccountId?: string
+      codexAccountId?: string
+    }
+  ): MobileTabLaunchAccount {
+    const explicit = {
+      ...(opts.claudeAccountId ? { claudeAccountId: opts.claudeAccountId } : {}),
+      ...(opts.codexAccountId ? { codexAccountId: opts.codexAccountId } : {})
+    }
+    // Why: a raw command is not an agent launch plan, so an account cannot ride on it.
+    const agent = opts.command ? undefined : opts.agent
+    const meta = this.store?.getWorktreeMeta(workspace.id)
+    const snapshot = this.accountServices ? this.getAccountsSnapshot() : null
+    const account = mobileTabLaunchAccountOf({
+      agent,
+      explicit,
+      hostLocal: !workspace.connectionId && !isWslUncPath(workspace.path),
+      worktreePin: { claude: meta?.claudeAccountId ?? null, codex: meta?.codexAccountId ?? null },
+      // Why host first: the PTY resolves a host launch's global selection the same way (runtime-selection.ts).
+      globalActiveId: {
+        claude:
+          snapshot?.claude.activeAccountIdsByRuntime?.host ??
+          snapshot?.claude.activeAccountId ??
+          null,
+        codex:
+          snapshot?.codex.activeAccountIdsByRuntime?.host ?? snapshot?.codex.activeAccountId ?? null
+      },
+      entries: snapshot ? accountListEntriesOf(snapshot) : null,
+      now: Date.now()
+    })
+    this.assertCurrentManagedClaudeAccountPins([account])
+    this.assertCurrentManagedCodexAccountPins([account])
+    return account
   }
 
   private async resolveMobileSessionTerminalCommand(
@@ -30416,6 +30465,8 @@ export class OrcaRuntimeService {
       viewMode?: 'terminal' | 'chat'
       targetGroupId?: string
       launchConfig?: SleepingAgentLaunchConfig
+      claudeAccountId?: string
+      codexAccountId?: string
       signal?: AbortSignal
     } = {}
   ): Promise<RuntimeMobileSessionCreateTerminalResult> {
@@ -30434,6 +30485,8 @@ export class OrcaRuntimeService {
       ...(opts.launchConfig ? { launchConfig: opts.launchConfig } : {}),
       ...(opts.launchAgent ? { launchAgent: opts.launchAgent } : {}),
       ...(opts.viewMode ? { viewMode: opts.viewMode } : {}),
+      ...(opts.claudeAccountId ? { claudeAccountId: opts.claudeAccountId } : {}),
+      ...(opts.codexAccountId ? { codexAccountId: opts.codexAccountId } : {}),
       startupCommandDelivery: opts.startupCommandDelivery,
       ...(opts.identity
         ? {

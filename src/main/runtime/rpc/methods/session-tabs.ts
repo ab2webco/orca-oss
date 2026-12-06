@@ -64,6 +64,8 @@ export const SESSION_TAB_METHODS: RpcAnyMethod[] = [
         startupCommandDelivery: params.startupCommandDelivery,
         agent: params.agent,
         ...(params.agentPrompt !== undefined ? { agentPrompt: params.agentPrompt } : {}),
+        ...(params.claudeAccountId ? { claudeAccountId: params.claudeAccountId } : {}),
+        ...(params.codexAccountId ? { codexAccountId: params.codexAccountId } : {}),
         ...(params.launchConfig ? { launchConfig: params.launchConfig } : {}),
         ...(params.launchToken ? { launchToken: params.launchToken } : {}),
         ...(params.launchAgent ? { launchAgent: params.launchAgent } : {}),

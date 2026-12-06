@@ -37,6 +37,8 @@ export type RequestTerminalCreateListenerPayload = {
   cwd?: string
   launchConfig?: SleepingAgentLaunchConfig
   launchAgent?: TuiAgent
+  claudeAccountId?: string
+  codexAccountId?: string
   viewMode?: 'terminal' | 'chat'
   title?: string
   activate?: boolean
