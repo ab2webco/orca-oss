@@ -112,6 +112,52 @@ describe('GameReviewRecords', () => {
     expect(kept.map((one) => one.verdict)).toEqual(['findings'])
   })
 
+  it('triages the Codex verdict at its head, keeps the reviewer kind, and refuses a gap (ORCA-1600)', async () => {
+    const { dir, records } = recordsIn()
+    await records.start({ url: URL, headSha: HEAD, dispatchId: 'ctx_default' })
+    await records.start({ url: URL, headSha: HEAD, dispatchId: 'ctx_codex', reviewer: 'codex' })
+    await records.reportTasks(
+      [
+        {
+          id: 'task_default',
+          result: resultWith({
+            ...SUCCESS_ENVELOPE,
+            review: {
+              ...REVIEW,
+              verdict: 'clean',
+              counts: { actOn: 0, consider: 0, noted: 0, dismissed: 0 }
+            }
+          })
+        },
+        { id: 'task_codex', result: resultWith({ ...SUCCESS_ENVELOPE, review: REVIEW }) }
+      ],
+      (task) => (task === 'task_codex' ? 'ctx_codex' : 'ctx_default')
+    )
+    expect(gameReviewGateOf(await records.read(), { url: URL, headSha: HEAD })).toBe('findings')
+
+    const reject = (id: string) => ({ id, decision: 'reject' as const, reason: 'not reachable' })
+    await expect(
+      records.triage({ url: URL, headSha: HEAD, findings: [reject('F1')] })
+    ).rejects.toThrow('Triage every finding: F2, F3 has no decision')
+    await expect(
+      records.triage({ url: URL, headSha: 'ffff0000', findings: [reject('F1')] })
+    ).rejects.toThrow(`No Codex verdict on ${URL} at ffff0000 to triage yet`)
+
+    const triaged = await records.triage({
+      url: `${URL}/`,
+      headSha: HEAD.slice(0, 10),
+      findings: [reject('F1'), reject('F2'), { id: 'F3', decision: 'defer', reason: 'ORCA-1701' }]
+    })
+
+    expect(triaged).toMatchObject({
+      dispatchId: 'ctx_codex',
+      reviewer: 'codex',
+      triage: { at: AT }
+    })
+    const reopened = await new GameReviewRecords(() => dir).read()
+    expect(gameReviewGateOf(reopened, { url: URL, headSha: HEAD })).toBe('clean')
+  })
+
   it('reads an empty list when the file is missing or not a list', async () => {
     expect(await recordsIn().records.read()).toEqual([])
     const { dir } = recordsIn()

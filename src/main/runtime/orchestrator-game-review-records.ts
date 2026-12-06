@@ -3,10 +3,15 @@ import { join } from 'node:path'
 import { durableWriteTempPath, writeFileDurable } from '../durable-file-write'
 import {
   gameReviewUrlKeyOf,
+  sameGameReviewHead,
   withGameReviewRecord,
   type GameReviewRecord,
   type GameReviewReport
 } from '../../shared/orchestrator-game-review-gate'
+import {
+  gameTriageMissingOf,
+  type GameTriageFinding
+} from '../../shared/orchestrator-game-review-triage'
 import { WorkerReviewSchema } from './orchestration/worker-done-envelope'
 
 const isRecord = (value: unknown): value is GameReviewRecord => {
@@ -61,7 +66,12 @@ export class GameReviewRecords {
   }
 
   /** A reviewer dispatched on a PR head; it reads as running until its verdict comes. */
-  start(review: { url: string; headSha: string; dispatchId: string }): Promise<GameReviewRecord[]> {
+  start(review: {
+    url: string
+    headSha: string
+    dispatchId: string
+    reviewer?: 'codex'
+  }): Promise<GameReviewRecord[]> {
     return this.change((records) =>
       withGameReviewRecord(records, { ...review, startedAt: this.now() })
     )
@@ -86,6 +96,7 @@ export class GameReviewRecords {
           url: review.url,
           headSha: review.headSha,
           dispatchId,
+          ...(started?.reviewer ? { reviewer: started.reviewer } : {}),
           startedAt: started?.startedAt ?? at,
           verdict,
           counts,
@@ -93,6 +104,38 @@ export class GameReviewRecords {
         })
       }, records)
     )
+  }
+
+  /**
+   * The lead's triage of the newest Codex verdict at this PR head (ORCA-1600); refuses a head with
+   * no such verdict and a triage that leaves a numbered finding out.
+   */
+  async triage(args: {
+    url: string
+    headSha: string
+    findings: GameTriageFinding[]
+  }): Promise<GameReviewRecord> {
+    const triaged: { record?: GameReviewRecord } = {}
+    await this.change((records) => {
+      const key = gameReviewUrlKeyOf(args.url)
+      const verdict = records.findLast(
+        (one) =>
+          one.reviewer === 'codex' &&
+          one.verdict !== undefined &&
+          gameReviewUrlKeyOf(one.url) === key &&
+          sameGameReviewHead(one.headSha, args.headSha)
+      )
+      if (!verdict) {
+        throw new Error(`No Codex verdict on ${args.url} at ${args.headSha} to triage yet`)
+      }
+      const missing = gameTriageMissingOf(args.findings, verdict.counts)
+      if (missing.length > 0) {
+        throw new Error(`Triage every finding: ${missing.join(', ')} has no decision`)
+      }
+      triaged.record = { ...verdict, triage: { at: this.now(), findings: args.findings } }
+      return withGameReviewRecord(records, triaged.record)
+    })
+    return triaged.record as GameReviewRecord
   }
 
   /** The verdicts settled tasks carried; each task's result is read once per run of Orca. */

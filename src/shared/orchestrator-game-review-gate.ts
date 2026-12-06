@@ -1,6 +1,7 @@
 import type { GameMergePolicy } from './orchestrator-game-merge-policy'
 import { gameMergeReadyOf } from './orchestrator-game-merge-ready'
 import type { GameReview, OrchestratorGameState } from './orchestrator-game-state'
+import { gameTriageSettles, type GameReviewTriage } from './orchestrator-game-review-triage'
 
 /** Where a member's PR stands with its independent reviewer, at the PR's current head (ORCA-1515). */
 export type GameReviewGate = 'none' | 'running' | 'findings' | 'clean'
@@ -38,6 +39,10 @@ export type GameReviewRecord = {
   verdict?: GameReviewReport['verdict']
   counts?: GameReviewCounts
   reportedAt?: string
+  /** Set for the second-provider Codex reviewer, whose findings the lead triages (ORCA-1600). */
+  reviewer?: 'codex'
+  /** The lead's decision on each finding at this head; one that settles them all opens the gate. */
+  triage?: GameReviewTriage
 }
 
 // Why a cap: the file only answers for open PRs, so the oldest heads can go.
@@ -86,7 +91,10 @@ export function gameReviewGateOf(
   const here = records.filter(
     (one) => gameReviewUrlKeyOf(one.url) === key && sameGameReviewHead(one.headSha, head)
   )
-  if (here.some((one) => one.verdict === 'findings')) {
+  // Why a settled triage counts as clean: every finding was rejected or deferred with a reason.
+  if (
+    here.some((one) => one.verdict === 'findings' && !gameTriageSettles(one.triage, one.counts))
+  ) {
     return 'findings'
   }
   if (here.some((one) => one.verdict === undefined)) {

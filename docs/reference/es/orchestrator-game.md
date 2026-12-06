@@ -816,7 +816,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: a357f9a2c551f1f8 -->
+<!-- sourceHash: 842701d06c5ff090 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -917,6 +917,14 @@ de un miembro nunca calcula su propia prueba. El resultado se guarda para ese he
 `review.redCheck` del PR, y un push lo reinicia. Un PR sin ningún test nuevo o cambiado en rojo en la
 base queda `flagged`, y el `ready.why` de un PR listo termina en
 `red check: no new test fails on the base`; solo el CI de un PR de fix falla por eso.
+
+`orca game triage <ticket> --file <triage.json>` registra la decisión del lead sobre cada hallazgo de Codex
+([`orchestrator-game-triage.ts`](../../../src/cli/handlers/orchestrator-game-triage.ts)): aceptar, rechazar
+o diferir, cada una con un motivo, para cada hallazgo que contó el veredicto de Codex
+([`orchestrator-game-review-triage.ts`](../../../src/shared/orchestrator-game-review-triage.ts)). Queda ligada
+al head que leyó ese veredicto y rechaza otro, así que un push posterior necesita una nueva revisión `--codex`. Si
+no se acepta ningún hallazgo, los hallazgos de Codex dejan de retener el PR en ese head; uno aceptado lo retiene
+hasta que el autor lo corrige y hace push. Publica las decisiones en el ticket, un hallazgo por línea.
 
 Con `mergePolicy.autoReview: true` (el interruptor **Auto review** de Settings; apagado por defecto),
 `game watch --lead` inicia ese revisor por su cuenta, por el mismo camino, cuando la regla de

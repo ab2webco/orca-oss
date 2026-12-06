@@ -195,7 +195,8 @@ describe('orca game review --codex (ORCA-1600)', () => {
     expect(paramsOf(calls, 'game.reviewStarted')).toEqual({
       url: PR_URL,
       headSha: HEAD,
-      dispatchId: 'dispatch_1'
+      dispatchId: 'dispatch_1',
+      reviewer: 'codex'
     })
     const spec = paramsOf(calls, 'orchestration.taskCreate')?.spec as string
     expect(spec).toContain('You are its second reviewer, on Codex')
