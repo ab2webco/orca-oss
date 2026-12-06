@@ -12,10 +12,8 @@ import { currentScene, gameConfig, quest, ready, shownPhase } from './quest-runt
 import { shownSpeaker } from './quest-state'
 import { terminalPalette, type TerminalPalette } from './terminal-palette'
 
-// Why named colors: the terminal's own red, yellow and green read on dark and light themes alike.
-const TONE_COLORS = { failure: 'red', warn: 'yellow' } as const
 const liveColorOf = (state: LiveState, palette: TerminalPalette): string =>
-  state === 'working' ? palette.head : state === 'waiting' ? palette.waiting : palette.done
+  state === 'working' ? palette.working : state === 'waiting' ? palette.waiting : palette.done
 
 // Core's own band is left out, as the game's band did; another plugin's stays beneath.
 const beneathOf = (drawn: RenderElement): RenderElement[] =>
@@ -84,12 +82,13 @@ export const registerTextLayer = (on: On): void => {
       liveRow($, e)
     ])
     const alerts = jevAlertsOf(advisor)
+    const palette = terminalPalette()
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box flexDirection="column">
         {live}
         {alerts.map((alert) => (
-          <Text key={alert.key} color={TONE_COLORS[alert.tone]} wrap="truncate-end">
+          <Text key={alert.key} color={palette[alert.tone]} wrap="truncate-end">
             {`Jev · ${alert.text}`}
           </Text>
         ))}

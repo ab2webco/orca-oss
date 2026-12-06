@@ -22,7 +22,7 @@ import {
 import { gameStateOf, parseGameState } from './game-state'
 import type { GameViewId } from './game-view'
 import { gameLocale, gameStrings, setGameLocale } from './game-strings'
-import { setTerminalAppearance } from './terminal-palette'
+import { setTerminalAppearance, setTerminalStatusColors } from './terminal-palette'
 import { raiseTeamEvent, syncHdTeam } from './hd-team'
 import { fleetPhaseOf, partyOf } from './party'
 import { isLeadStarted } from './lead-started'
@@ -260,7 +260,10 @@ export async function refresh($: EngineInterface): Promise<void> {
       setGameLocale(next.locale)
       $.ui.invalidate('ui.render')
     }
-    if (next.appearance !== undefined && setTerminalAppearance(next.appearance)) {
+    const isLookChanged = next.appearance !== undefined && setTerminalAppearance(next.appearance)
+    const isColorChanged =
+      next.statusColors !== undefined && setTerminalStatusColors(next.statusColors)
+    if (isLookChanged || isColorChanged) {
       $.ui.invalidate('ui.render')
     }
     questLiveConfig($, next.config, next.sources)

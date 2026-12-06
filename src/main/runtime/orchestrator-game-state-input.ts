@@ -41,7 +41,12 @@ import type { TrackerItem } from './orchestrator-game-lead-work-item'
 
 export type OrchestratorGameStateInput = {
   settings:
-    | Partial<Pick<GlobalSettings, 'orchestratorGame' | 'orchestratorGameProjects' | 'uiLanguage'>>
+    | Partial<
+        Pick<
+          GlobalSettings,
+          'orchestratorGame' | 'orchestratorGameProjects' | 'uiLanguage' | 'statusColors'
+        >
+      >
     | undefined
   /** The OS locale behind a `system` UI language. */
   systemLocale?: string

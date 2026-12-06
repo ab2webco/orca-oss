@@ -16,8 +16,8 @@ const ASK = 'Everything is ready to publish.\n\nShall I open the PR?'
 type Look = 'dark' | 'light'
 type Role = 'lead' | 'member'
 
-// V30's values in dark; main.css's light tokens (--foreground, --muted-foreground,
-// --agent-question-text, --destructive, --status-success) in light. A rule is its heading's colour
+// V30's values in dark; main.css's light tokens (--foreground, --muted-foreground, Needs you 80%
+// over the text, --destructive, --status-success) in light. A rule is its heading's colour
 // at .28 over the pane, as V30 draws a translucent line; light has none, since xterm's 4.5:1 floor
 // on a light pane darkens any line that pale.
 type Part = 'head' | 'dim' | 'ask' | 'waiting' | 'done'
@@ -34,7 +34,7 @@ const EXPECTED: Record<Look, Record<Part, string> & { rule?: string; askRule?: s
   light: {
     head: '#0a0a0a',
     dim: '#737373',
-    ask: '#b60010',
+    ask: '#b80212',
     waiting: '#e40014',
     done: '#15803d'
   }
@@ -334,4 +334,142 @@ for (const one of CASES) {
       await rm(band.root, { recursive: true, force: true })
     }
   })
+}
+
+// ORCA-1182 Proposal A: each state in the person's status colours, at the agent pane's min width,
+// its default and its max (both sidebars closed). Min is the right sidebar dragged to its widest,
+// which leaves 320 px beside it; with the left sidebar open too it would float over the pane instead.
+const PURPLE = { dark: { attention: '#c084fc' }, light: { attention: '#7e22ce' } }
+type Colours = 'default' | 'purple'
+type StateRole = 'working' | 'waiting' | 'ask'
+const STATE_EXPECTED: Record<Colours, Record<Look, Record<StateRole, string>>> = {
+  default: {
+    dark: { working: '#4fc3f7', waiting: '#ff6568', ask: '#ffb7b8' },
+    light: { working: '#0369a1', waiting: '#e40014', ask: '#b80212' }
+  },
+  purple: {
+    dark: { working: '#4fc3f7', waiting: '#c084fc', ask: '#d5bbf3' },
+    light: { working: '#0369a1', waiting: '#7e22ce', ask: '#671da7' }
+  }
+}
+const WIDTHS = ['min', 'default', 'max'] as const
+type Layout = { sidebarOpen: boolean; rightOpen: boolean; rightWidth: number }
+
+async function setPaneWidth(page: Page, width: (typeof WIDTHS)[number], start: Layout) {
+  await page.evaluate(
+    ([at, layout]) => {
+      const store = window.__store!.getState()
+      store.setSidebarOpen(at === 'default' && layout.sidebarOpen)
+      store.setRightSidebarOpen(at === 'min' || (at === 'default' && layout.rightOpen))
+      store.setRightSidebarWidth(at === 'min' ? 4000 : layout.rightWidth)
+    },
+    [width, start] as const
+  )
+}
+
+const paneWidthOf = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    for (const manager of window.__paneManagers?.values() ?? []) {
+      const screen = manager.getActivePane?.()?.container.querySelector('.xterm-screen')
+      if (screen) {
+        return Math.round(screen.getBoundingClientRect().width)
+      }
+    }
+    return 0
+  })
+
+/** Polls until `needle`'s first `cells` cells draw about `colour`, as a resize redraws a while. */
+async function expectDrawn(page: Page, needle: string, colour: string, cells = needle.length) {
+  let drawn = 'nothing'
+  const polled = expect
+    .poll(
+      async () => {
+        const box = await cellsOf(page, needle)
+        if (box === null || !box.isRgb) {
+          drawn = box === null ? 'nothing' : 'no truecolor'
+          return Number.POSITIVE_INFINITY
+        }
+        const shown = { ...box, width: (box.width * cells) / needle.length }
+        drawn = await drawnColourOf(page, shown, false)
+        return distanceOf(drawn, colour)
+      },
+      { timeout: 20_000 }
+    )
+    .toBeLessThanOrEqual(TOLERANCE)
+  await polled.catch(() => {
+    throw new Error(`"${needle}" drew ${drawn}, expected about ${colour}`)
+  })
+}
+
+for (const look of ['dark', 'light'] as const) {
+  for (const colours of ['default', 'purple'] as const) {
+    const label = `${look}-${colours}`
+    test(`the agent terminal draws each state in the status colours at min, default and max pane width (${label})`, async ({
+      electronApp,
+      orcaPage,
+      testRepoPath
+    }, testInfo) => {
+      test.setTimeout(300_000)
+      const name = NAMES.member
+      const expected = STATE_EXPECTED[colours][look]
+      const api = await startMessagesApi([
+        { match: /What now/, text: ASK },
+        { match: /Keep going/, text: 'On it.', holdOpen: true }
+      ])
+      await waitForSessionReady(orcaPage)
+      await setWindowWidth(electronApp, orcaPage, 1440)
+      const start = await orcaPage.evaluate(() => {
+        const store = window.__store!.getState()
+        return {
+          sidebarOpen: store.sidebarOpen,
+          rightOpen: store.rightSidebarOpen,
+          rightWidth: store.rightSidebarWidth
+        }
+      })
+      const state = stateOf('member', look)
+      const band = await startGameBand(orcaPage, testRepoPath, {
+        state: colours === 'purple' ? { ...state, statusColors: PURPLE } : state,
+        theme: look,
+        locale: 'en',
+        showcase: { apiUrl: api.url },
+        pluginDir: process.env.ORCA_E2E_ORCA_GAME_DIR || undefined,
+        role: 'member'
+      })
+      const panes: Record<string, number> = {}
+      const sweep = async (shown: string, check: () => Promise<void>) => {
+        for (const width of WIDTHS) {
+          await setPaneWidth(orcaPage, width, start)
+          await check()
+          panes[`${shown}-${width}`] = await paneWidthOf(orcaPage)
+          await orcaPage.screenshot({
+            path: testInfo.outputPath(`agent-terminal-${shown}-${width}-${label}.png`)
+          })
+        }
+      }
+      try {
+        await expect
+          .poll(() => rowsOf(orcaPage), { timeout: 60_000 })
+          .toContainEqual(expect.stringMatching(/❯|>/))
+        await ask(orcaPage, 'What now?', (rows) =>
+          rows.some((row) => row.startsWith(`◆ ${name} Waiting on you`))
+        )
+        await sweep('waiting', async () => {
+          await expectDrawn(orcaPage, `◆ ${name}`, expected.waiting)
+          await expectDrawn(orcaPage, `${name} · asks you`, expected.ask)
+        })
+        await ask(orcaPage, 'Keep going', (rows) =>
+          rows.some((row) => row.includes(`${name} Working`))
+        )
+        await sweep('working', () =>
+          expectDrawn(orcaPage, `${name} Working`, expected.working, name.length)
+        )
+        expect(panes['working-min']!, JSON.stringify(panes)).toBeLessThan(panes['working-default']!)
+        expect(panes['working-default']!, JSON.stringify(panes)).toBeLessThan(panes['working-max']!)
+      } finally {
+        await writeFile(testInfo.outputPath(`${label}-panes.json`), JSON.stringify(panes, null, 2))
+        await api.close()
+        await rm(band.root, { recursive: true, force: true })
+      }
+    })
+  }
 }

@@ -20,10 +20,12 @@ const stateWith = (extra: {
   scene?: string
   callerParentPaneKey?: string
   leaderPaneKey?: string
+  statusColors?: object
 }) =>
   buildOrchestratorGameState({
     settings: {
       uiLanguage: extra.uiLanguage ?? 'en',
+      ...(extra.statusColors ? { statusColors: extra.statusColors } : {}),
       orchestratorGame: {
         ...(extra.scene ? { scene: extra.scene } : {}),
         ...(extra.label ? { orchestrator: { label: extra.label } } : {})
@@ -55,6 +57,23 @@ describe('the appearance the game state hands the mod', () => {
 
   it('sends none when the host cannot tell, so the mod keeps its default', async () => {
     expect((await stateWith({})).appearance).toBeUndefined()
+  })
+})
+
+// Why both themes resolved: the mod draws each state in the person's colour and knows no Settings.
+describe('the status colours the game state hands the mod', () => {
+  it("sends the person's colour where set and the default for every other tone", async () => {
+    const { statusColors } = await stateWith({
+      statusColors: { dark: { attention: '#C084FC' }, light: { attention: 'purple' } }
+    })
+    expect(statusColors?.dark).toEqual({
+      attention: '#c084fc',
+      warning: '#f5b342',
+      info: '#4fc3f7',
+      success: '#34d399',
+      idle: '#a1a1a1'
+    })
+    expect(statusColors?.light.attention).toBe('#e40014')
   })
 })
 
