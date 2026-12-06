@@ -218,7 +218,9 @@ describe('ClaudeAccountService removal and live PTY guards', () => {
     const { ClaudeAccountService } = await import('./service')
     const { releaseInjectedClaudeAccountLaunch, reserveInjectedClaudeAccountLaunch } =
       await import('./live-pty-gate')
-    const service = new ClaudeAccountService({} as never, {} as never, {} as never)
+    // Why a store: selection reads the account to see whether its vault runs on a token.
+    const store = { getSettings: () => ({ claudeManagedAccounts: [] }) }
+    const service = new ClaudeAccountService(store as never, {} as never, {} as never)
     ;(service as unknown as Record<string, ReturnType<typeof vi.fn>>)[privateMethod] = vi.fn(
       async () => operation
     )

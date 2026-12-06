@@ -257,7 +257,11 @@ export function reserveInjectedClaudeAccountLaunch(
   return reservationId
 }
 
-export function reserveSharedClaudeAccountLaunch(accountId: string | null): string {
+export function reserveSharedClaudeAccountLaunch(
+  accountId: string | null,
+  // Why: a vault terminal on a long-lived token holds no refresh chain a shared launch could fork.
+  options: { allowLiveInjectedPtys?: boolean } = {}
+): string {
   if (isClaudeAuthSwitchInProgress()) {
     throw new Error('A Claude account switch is in progress. Try again after it finishes.')
   }
@@ -268,7 +272,11 @@ export function reserveSharedClaudeAccountLaunch(accountId: string | null): stri
   ) {
     throw new Error('This Claude account is being changed. Try again when the change finishes.')
   }
-  if (accountId !== null && hasLiveInjectedClaudePtysForAccount(accountId)) {
+  if (
+    accountId !== null &&
+    !options.allowLiveInjectedPtys &&
+    hasLiveInjectedClaudePtysForAccount(accountId)
+  ) {
     throw createAssignedWorktreeLaunchBlockError(accountId)
   }
   const reservationId = randomUUID()
@@ -286,7 +294,10 @@ export function beginManagedClaudeAccountMutation(
     (!options.allowLiveInjectedPtys && hasLiveInjectedClaudePtysForAccount(accountId)) ||
     (!options.allowLiveSharedPtys && hasLiveSharedClaudePtysForAccount(accountId))
   ) {
-    throw createAccountMutationBlockError(accountId, !options.allowLiveSharedPtys)
+    throw createAccountMutationBlockError(accountId, {
+      injected: !options.allowLiveInjectedPtys,
+      shared: !options.allowLiveSharedPtys
+    })
   }
   assertSharedLaunchAllowsManagedAccountMutation(
     accountId,

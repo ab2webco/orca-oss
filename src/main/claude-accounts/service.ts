@@ -108,6 +108,7 @@ import {
 import { assertRefreshChainNotHeldByOtherAccount } from './claude-refresh-chain-ownership'
 import {
   applyLongLivedTokenToVaultSettings,
+  launchesOnLongLivedToken,
   normalizeLongLivedToken
 } from './claude-long-lived-token'
 import {
@@ -602,11 +603,7 @@ export class ClaudeAccountService {
   }
 
   async selectAccount(accountId: string | null): Promise<ClaudeRateLimitAccountsState> {
-    return this.serializeMutation(() =>
-      accountId
-        ? this.withManagedAccountMutation(accountId, () => this.doSelectAccount(accountId))
-        : this.doSelectAccount(accountId)
-    )
+    return this.selectAccountForTarget(accountId)
   }
 
   async selectAccountForTarget(
@@ -615,9 +612,25 @@ export class ClaudeAccountService {
   ): Promise<ClaudeRateLimitAccountsState> {
     return this.serializeMutation(() =>
       accountId
-        ? this.withManagedAccountMutation(accountId, () => this.doSelectAccount(accountId, target))
+        ? runManagedClaudeAccountMutation(
+            accountId,
+            () => this.doSelectAccount(accountId, target),
+            {
+              intent: 'shared-auth',
+              allowLiveInjectedPtys: this.vaultTerminalsSurviveSharedLoginSwitch(accountId)
+            }
+          )
         : this.doSelectAccount(accountId, target)
     )
+  }
+
+  // Why: selecting writes the account's stored login into the shared ~/.claude. A vault
+  // terminal on a long-lived token never reads that login or refreshes its chain (ORCA-1593).
+  private vaultTerminalsSurviveSharedLoginSwitch(accountId: string): boolean {
+    const account = this.store
+      .getSettings()
+      .claudeManagedAccounts.find((entry) => entry.id === accountId)
+    return account ? launchesOnLongLivedToken(account) : false
   }
 
   cancelPendingLogin(): boolean {
@@ -1346,7 +1359,9 @@ export class ClaudeAccountService {
   ): Promise<ClaudeRateLimitAccountsState> {
     let effectiveTarget = target
     if (accountId !== null) {
-      this.assertAccountAuthIsIdle(accountId)
+      this.assertAccountAuthIsIdle(accountId, {
+        allowLiveInjectedPtys: this.vaultTerminalsSurviveSharedLoginSwitch(accountId)
+      })
       const account = this.requireAccount(accountId)
       // Why: the shared ~/.claude materialization is credential-based; endpoint
       // accounts carry no Anthropic credentials and only work via per-worktree
@@ -1468,9 +1483,12 @@ export class ClaudeAccountService {
     return account
   }
 
-  private assertAccountAuthIsIdle(accountId: string): void {
+  private assertAccountAuthIsIdle(
+    accountId: string,
+    options: { allowLiveInjectedPtys?: boolean } = {}
+  ): void {
     if (
-      !hasLiveInjectedClaudePtysForAccount(accountId) &&
+      (options.allowLiveInjectedPtys || !hasLiveInjectedClaudePtysForAccount(accountId)) &&
       !hasLiveSharedClaudePtysForAccount(accountId)
     ) {
       return

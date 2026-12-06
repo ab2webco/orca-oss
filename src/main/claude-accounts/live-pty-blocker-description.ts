@@ -206,15 +206,17 @@ export function createGlobalTerminalLaunchBlockError(accountId: string): Error {
 
 export function createAccountMutationBlockError(
   accountId: string,
-  // Why: mutations opting into allowLiveSharedPtys are not blocked by shared
-  // terminals, so those must not be named as blockers.
-  includeSharedBlockers: boolean
+  // Why: a mutation that allows one kind of live terminal is not blocked by it,
+  // so those terminals must not be named as blockers.
+  blockers: { injected: boolean; shared: boolean }
 ): Error {
   return new Error(
     buildAccountMutationBlockMessage([
       ...new Set([
-        ...describeBlockingLiveClaudePtys(liveInjectedClaudePtyAccounts, accountId),
-        ...(includeSharedBlockers
+        ...(blockers.injected
+          ? describeBlockingLiveClaudePtys(liveInjectedClaudePtyAccounts, accountId)
+          : []),
+        ...(blockers.shared
           ? describeBlockingLiveClaudePtys(liveSharedClaudePtyAccounts, accountId, true)
           : [])
       ])
