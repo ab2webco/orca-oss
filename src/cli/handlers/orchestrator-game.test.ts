@@ -451,6 +451,52 @@ describe('orca game state', () => {
     expect(text).not.toContain('You are the lead of')
   })
 
+  // ORCA-717: a bare handle left the person unable to find the pane Orca focused.
+  const placedLeadHost = (registration: unknown, terminal: unknown) => {
+    const host = leadHost(registration)
+    return {
+      call: async (method: string) =>
+        method === 'terminal.show' ? { ok: true, result: { terminal } } : host.call(method)
+    } as unknown as RuntimeClient
+  }
+
+  it('names the live lead pane by its tab and worktree', async () => {
+    await ORCHESTRATOR_GAME_HANDLERS['game lead']({
+      flags: new Map(),
+      client: placedLeadHost(
+        { registered: false, live: { handle: 'term_a' } },
+        { handle: 'term_a', title: '◑ Lead', worktreePath: '/Users/me/cineco-lead/' }
+      ),
+      cwd: '/tmp',
+      json: false
+    })
+
+    expect(output.join('\n')).toMatch(
+      /^Not the lead: cineco's lead is live in another pane \(tab "Lead" in worktree cineco-lead, term_a\), and Orca focused it\./
+    )
+  })
+
+  it('names the tab Orca reopened the lead in, and keeps the handle alone when the host cannot place it', async () => {
+    await ORCHESTRATOR_GAME_HANDLERS['game lead']({
+      flags: new Map(),
+      client: placedLeadHost(
+        { registered: false, resumed: { handle: 'term_r' } },
+        { handle: 'term_r', title: null, worktreePath: 'C:\\work\\cineco' }
+      ),
+      cwd: '/tmp',
+      json: false
+    })
+    await ORCHESTRATOR_GAME_HANDLERS['game lead']({
+      flags: new Map(),
+      client: placedLeadHost({ registered: false, live: { handle: 'term_a' } }, undefined),
+      cwd: '/tmp',
+      json: true
+    })
+
+    expect(output[0]).toMatch(/in a new tab \(worktree cineco, term_r\), with its context/)
+    expect(JSON.parse(output.slice(1).join(''))).not.toHaveProperty('result.place')
+  })
+
   it('withholds the lead rules when Orca reopened the closed lead conversation', async () => {
     await ORCHESTRATOR_GAME_HANDLERS['game lead']({
       flags: new Map(),
