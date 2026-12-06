@@ -94,7 +94,7 @@ test('a plain Claude tab in a project with a team offers its lead', async ({
           .__store!.getState()
           .setAgentStatus(
             key,
-            { state: 'idle', prompt: '', agentType: 'claude' },
+            { state: 'done', prompt: '', agentType: 'claude' },
             'Claude Code',
             undefined,
             { worktreeId: id, tabId: key.split(':')[0] }
