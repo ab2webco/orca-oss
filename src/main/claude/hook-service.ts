@@ -16,6 +16,7 @@ import { getManagedScript } from './managed-hook-script'
 import { refreshManagedScriptIfPresent } from '../agent-hooks/managed-hook-script-refresh'
 import { getManagedStatusLineScript } from './statusline-script'
 import { installManagedStatusLine, parseVaultConfig } from './hook-service-vault-statusline'
+import { seedAutoCompactWindow } from './auto-compact-window-seed'
 import type { ManagedHookWritePolicy } from './managed-hook-placement'
 import {
   applyManagedHooks,
@@ -215,6 +216,7 @@ export class ClaudeHookService {
     )
     // Why: the statusline usage feed is Claude-only — OpenClaude data would be misattributed.
     if (this.options.agent === 'claude') {
+      nextConfig = seedAutoCompactWindow(nextConfig)
       const statusLineScriptPath = getStatusLineScriptPath(this.options.settings)
       writeManagedScript(statusLineScriptPath, getManagedStatusLineScript('local'))
       nextConfig = applyManagedStatusLine(
