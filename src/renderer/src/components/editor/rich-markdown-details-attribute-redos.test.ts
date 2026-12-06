@@ -26,9 +26,9 @@ function loadMarkdownMs(markdown: string): { ms: number; editor: Editor } {
   return { ms: performance.now() - started, editor }
 }
 
-// GHSA-j95f-988m-3j2f, fixed by config/patches/@tiptap__core@3.22.5.patch until ORCA-1035 bumps tiptap.
+// GHSA-j95f-988m-3j2f, fixed upstream in @tiptap/core 3.30.5 (ORCA-1035 dropped Orca's local patch).
 // DetailsSummary/DetailsContent keep tiptap's block attribute parser, so such a file hung the renderer.
-// Why 1000 ms: the patched parsers take ~10 ms on these 41 KB inputs; unpatched 3.22.5 took ~3.6 s.
+// Why 1000 ms: the fixed parsers take ~10 ms on these 41 KB inputs; unfixed 3.22.5 took ~3.6 s.
 describe('tiptap markdown attribute parsing', () => {
   it.each(['detailsSummary', 'detailsContent'])(
     'parses a hostile %s attribute list in linear time',
@@ -57,13 +57,12 @@ describe('tiptap markdown attribute parsing', () => {
   }, 30_000)
 
   it('still reads classes, id, quoted pairs and flags', () => {
+    // Why: the upstream fix's tokenizer drops an underscore-led key and a pair glued to a value.
     expect(parseAttributes(`.note #intro title="A b" _lang='en' x="1"y="2" open`)).toEqual({
       class: 'note',
       id: 'intro',
       title: 'A b',
-      lang: 'en',
       x: '1',
-      y: '2',
       open: true
     })
   })

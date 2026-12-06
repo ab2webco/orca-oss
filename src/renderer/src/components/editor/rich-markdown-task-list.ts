@@ -27,7 +27,12 @@ export const RichMarkdownTaskList = TaskList.extend({
   markdownTokenizer: {
     ...baseTokenizer,
     tokenize(src, tokens, lexer) {
-      const token = baseTokenizer.tokenize(src, tokens, lexer)
+      // Why: since 3.30 Tiptap folds aligned continuation lines into the item's
+      // first paragraph; Orca still saves them as their own paragraph.
+      const token = baseTokenizer.tokenize(src, tokens, {
+        ...lexer,
+        isParagraphContinuation: () => false
+      })
       if (token) {
         normalizeTaskListToken(token, lexer)
       }
