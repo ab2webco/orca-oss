@@ -55,6 +55,32 @@ describe('GameLeads while the lead rotates (ORCA-1338)', () => {
     expect(after).toEqual({ registered: false, live: { handle: 'term_old' } })
   })
 
+  it('refuses a second rotation of the project while one runs, so it opens no second tab (ORCA-1607)', async () => {
+    const { game } = await ledByOld()
+    let finish = (): void => {}
+    let started = (): void => {}
+    const running = new Promise<void>((resolve) => (started = resolve))
+    const first = game.rotating({}, async () => {
+      started()
+      await new Promise<void>((resolve) => (finish = resolve))
+      return 'first'
+    })
+    await running
+    const opened: string[] = []
+
+    await expect(
+      game.rotating({}, async () => {
+        opened.push('second tab')
+        return 'second'
+      })
+    ).rejects.toThrow("A rotation of this project's lead is already running")
+    finish()
+
+    await expect(first).resolves.toBe('first')
+    expect(opened).toEqual([])
+    await expect(game.rotating({}, async () => 'after')).resolves.toBe('after')
+  })
+
   it('rotates nothing for a caller that is not the live lead', async () => {
     const { game, call } = await ledByOld()
     call.caller = 'term_b'

@@ -49,12 +49,20 @@ export function compactionLimitAlertsOf(
 const messageOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
 
+/** The lead's line for a rotation, and whether the host already put it in the person's Inbox. */
+type RotationLine = { line: string; ownerTold: boolean }
+
 // Why a failed request is a line, not a retry: it can fail after the new tab opened, and a retry opens another.
-const rotationLineOf = (client: RuntimeClient): Promise<string> =>
+const rotationLineOf = (client: RuntimeClient): Promise<RotationLine> =>
   requestLeadRotation(client).then(
-    leadRotationLineOf,
-    (error: unknown) =>
-      `Could not rotate the lead (${messageOf(error)}): run orca game rotate-lead.`
+    (rotation) => ({
+      line: leadRotationLineOf(rotation),
+      ownerTold: rotation?.rotated === false && rotation.ownerTold === true
+    }),
+    (error: unknown) => ({
+      line: `Could not rotate the lead (${messageOf(error)}): run orca game rotate-lead.`,
+      ownerTold: false
+    })
   )
 
 export const FRESH_LEAD_YES = 'Yes, start a fresh lead'
@@ -91,8 +99,10 @@ export async function actOnCompactionLimit(
   if (state.lead?.freshLeadAtLimit === 'auto') {
     const rotated = await rotationLineOf(client)
     // Why the result unread: the person is told best-effort; the rotation already happened or said why not.
-    await ask(client, { question: `${alert.line} ${rotated}`, options: ['OK'], ...context })
-    return { line: `${alert.line} ${handoff} ${rotated}`, question: null }
+    if (!rotated.ownerTold) {
+      await ask(client, { question: `${alert.line} ${rotated.line}`, options: ['OK'], ...context })
+    }
+    return { line: `${alert.line} ${handoff} ${rotated.line}`, question: null }
   }
   const asked = await ask(client, {
     question: `${alert.line} Start a fresh lead from its handoff?`,
@@ -119,5 +129,5 @@ export async function freshLeadAnswerOf(
   if (answer === undefined) {
     return result.question.withdrawn ? '' : null
   }
-  return answer === FRESH_LEAD_YES ? rotationLineOf(client) : ''
+  return answer === FRESH_LEAD_YES ? (await rotationLineOf(client)).line : ''
 }

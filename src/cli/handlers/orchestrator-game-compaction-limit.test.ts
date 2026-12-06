@@ -26,6 +26,7 @@ type HostOpts = {
   hasRotate?: boolean
   rotateFails?: boolean
   askFails?: boolean
+  rotation?: Record<string, unknown>
 }
 
 function fakeHost(
@@ -76,7 +77,10 @@ function fakeHost(
               "Only the project's live lead can rotate it"
             )
           }
-          return { ok: true, result: { rotated: true, lead: 'term_new', closed: 'term_lead' } }
+          return {
+            ok: true,
+            result: opts.rotation ?? { rotated: true, lead: 'term_new', closed: 'term_lead' }
+          }
         case 'game.fleetWait':
           if (left-- <= 0) {
             throw END
@@ -241,6 +245,61 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
     expect(rotations).toHaveLength(1)
     expect(asked).toEqual([expect.objectContaining({ options: ['OK'] })])
     expect(lines[0]).toContain('Rotated: the fresh lead term_new')
+  })
+
+  it("tells the lead why the new tab did not take over, and leaves the person's notice to the host (ORCA-1607)", async () => {
+    const { asked, lines } = await watch(
+      [leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })],
+      new Map(),
+      {
+        rotation: {
+          rotated: false,
+          reason: 'not-registered',
+          lead: 'term_new',
+          cause: 'not-ready',
+          detail: 'never took its prompt (the tab term_new never reached an idle Claude)',
+          ownerTold: true
+        }
+      }
+    )
+
+    expect(asked).toEqual([])
+    expect(lines[0]).toContain(
+      'Not rotated: the new tab term_new never took its prompt (the tab term_new never reached an idle Claude), so Orca closed it and this lead keeps leading. The person has the same notice in the Inbox.'
+    )
+  })
+
+  it('still tells the person under auto when the host could not (ORCA-1607)', async () => {
+    const { asked, lines } = await watch(
+      [leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })],
+      new Map(),
+      {
+        rotation: {
+          rotated: false,
+          reason: 'not-registered',
+          lead: 'term_new',
+          cause: 'not-registered',
+          detail: 'did not become the lead within 150 s',
+          ownerTold: false
+        }
+      }
+    )
+
+    expect(asked).toEqual([expect.objectContaining({ options: ['OK'] })])
+    expect(lines[0]).toContain('Orca could not tell the person: tell them.')
+  })
+
+  it('reads a failed rotation from a host older than ORCA-1607', async () => {
+    const atLimit = leadState({ sessionId: 's-1', count: 3 })
+
+    const { lines } = await watch([atLimit, atLimit], new Map(), {
+      answer: 'Yes, start a fresh lead',
+      rotation: { rotated: false, reason: 'not-registered', lead: 'term_new' }
+    })
+
+    expect(lines.at(-1)).toBe(
+      'alert Not rotated: the new tab term_new did not become the lead within 2 minutes, so Orca closed it and this lead keeps leading.'
+    )
   })
 
   it('says to rotate by hand on a host without rotate-lead', async () => {
