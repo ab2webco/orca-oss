@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest'
 
 // Why: the inner-binary signing gate silently degraded for four releases because it
 // shelled out to a hardcoded `node_modules/7zip-bin/...` path that electron-builder
-// 26.9+ no longer installs. Pin both workflows to the resolver instead (#6487).
+// 26.9+ no longer installs. Pin the signing workflow to the resolver instead (#6487).
 
 const workflowsDir = resolve(import.meta.dirname, '../..', '.github', 'workflows')
 
-const GATED_WORKFLOWS = ['release-cut.yml', 'windows-signing-rehearsal.yml']
+const GATED_WORKFLOWS = ['windows-signing-rehearsal.yml']
 
 function workflowSource(name) {
   return readFileSync(join(workflowsDir, name), 'utf8')
@@ -89,11 +89,6 @@ function blank(source, spans, kinds) {
   return chars.join('')
 }
 
-/** `source` with comments blanked — for assertions whose subject is a literal the gate prints. */
-function withoutComments(source) {
-  return blank(source, scanSpans(source), ['comment'])
-}
-
 /** `source` with strings and comments blanked — for assertions about executed statements. */
 function codeOf(source) {
   return blank(source, scanSpans(source), ['string', 'comment'])
@@ -132,50 +127,6 @@ function blockAfter(source, marker, from = 0) {
   }
 }
 
-/**
- * The innermost `{ ... }` block enclosing `marker`, plus the keyword introducing it.
- * Needed where the anchor is the block's *contents*: `blockAfter(step, '} catch {')` picks
- * whichever catch comes first in the file, which stopped being the gate's own once the
- * persistence helpers grew their own try/catch.
- */
-function blockEnclosing(source, marker) {
-  const spans = scanSpans(source)
-  const code = blank(source, spans, ['string', 'comment'])
-  // Located in the comment-stripped text (the marker may include a string literal),
-  // then paired in `code`; both blankings preserve length, so indices line up.
-  const markerIndex = blank(source, spans, ['comment']).indexOf(marker)
-  expect(markerIndex, `missing marker: ${marker}`).toBeGreaterThan(-1)
-  let depth = 0
-  let end = -1
-  for (let i = markerIndex; i < code.length && end === -1; i += 1) {
-    if (code[i] === '{') {
-      depth += 1
-    } else if (code[i] === '}') {
-      if (depth === 0) {
-        end = i
-      } else {
-        depth -= 1
-      }
-    }
-  }
-  depth = 0
-  let start = -1
-  for (let i = markerIndex; i >= 0 && start === -1; i -= 1) {
-    if (code[i] === '}') {
-      depth += 1
-    } else if (code[i] === '{') {
-      if (depth === 0) {
-        start = i
-      } else {
-        depth -= 1
-      }
-    }
-  }
-  expect(start, `no block encloses: ${marker}`).toBeGreaterThan(-1)
-  expect(end, `no block encloses: ${marker}`).toBeGreaterThan(-1)
-  return { start, end, keyword: code.slice(0, start).trimEnd().split(/\s+/).pop() }
-}
-
 describe('Windows signing gates resolve 7za through the toolset resolver (#6487)', () => {
   for (const name of GATED_WORKFLOWS) {
     it(`${name} does not hardcode the removed 7zip-bin path`, () => {
@@ -210,97 +161,4 @@ describe('Windows signing gates resolve 7za through the toolset resolver (#6487)
       expect(guard.code).toMatch(/\bthrow\b/)
     })
   }
-
-  // Why sliced to one step: release-cut.yml runs several PowerShell gates that
-  // share idioms (`$failures`, `} catch {`), so a whole-file search silently
-  // asserts against the wrong block.
-  function innerBinaryStep() {
-    const source = workflowSource('release-cut.yml')
-    const start = source.indexOf('- name: Verify Windows inner binary signatures')
-    expect(start).toBeGreaterThan(-1)
-    const end = source.indexOf('\n      - name:', start + 1)
-    expect(end).toBeGreaterThan(start)
-    return source.slice(start, end)
-  }
-
-  // Why parse the function body rather than grep the file: asserting that the
-  // string 'Write-GateVerdict' appears somewhere passes even if the body is
-  // gutted to a Write-Host, which is exactly the silent degradation this gate
-  // exists to prevent.
-  function gateVerdictBlock() {
-    return blockAfter(innerBinaryStep(), 'function Write-GateVerdict')
-  }
-
-  it('persists the verdict to the evidence file the artifact upload collects', () => {
-    const block = gateVerdictBlock()
-    expect(block.text).toMatch(/Set-Content\s+-Path\s+'inner-signing-evidence\.txt'/)
-    expect(block.code).toContain('Add-GateSummary')
-  })
-
-  // Why cross-checked: the upload is `if-no-files-found: ignore`, so renaming the
-  // evidence file on one side and not the other ships a green run with an artifact
-  // that silently omits the verdict — the same class as the bug this PR fixes.
-  it('uploads the exact evidence filename the gate writes', () => {
-    const source = workflowSource('release-cut.yml')
-    const uploadStart = source.indexOf('- name: Upload Windows inner signing evidence')
-    expect(uploadStart).toBeGreaterThan(-1)
-    const uploadEnd = source.indexOf('\n      - name:', uploadStart + 1)
-    expect(uploadEnd).toBeGreaterThan(uploadStart)
-    const upload = source.slice(uploadStart, uploadEnd)
-
-    const step = innerBinaryStep()
-    const written = new Set(
-      [...withoutComments(step).matchAll(/-Path\s+'([\w.-]+\.txt)'/g)].map((m) => m[1])
-    )
-    expect(written.size).toBeGreaterThan(0)
-    for (const file of written) {
-      expect(upload, `${file} is written by the gate but never uploaded`).toContain(file)
-    }
-  })
-
-  it('never lets verdict persistence itself fail a warn-only release', () => {
-    // Every persistence helper is best-effort: a disk-full or read-only runner
-    // must not turn evidence-writing into the thing that fails the release.
-    const step = innerBinaryStep()
-    for (const helper of ['function Add-GateEvidence', 'function Add-GateSummary']) {
-      const code = blockAfter(step, helper).code
-      expect(code, helper).toContain('-ErrorAction Stop')
-      expect(code, helper).toMatch(/\bcatch\b/)
-    }
-    expect(gateVerdictBlock().code).toMatch(/\bcatch\b/)
-  })
-
-  it('records a verdict on every terminal branch of the gate', () => {
-    // Comments stripped: a `# VERDICT: PASSED` note must not stand in for the write.
-    const step = withoutComments(innerBinaryStep())
-    for (const verdict of ['NOT VERIFIED', 'ERRORED', 'VERDICT: FAILED', 'VERDICT: PASSED']) {
-      expect(step).toContain(verdict)
-    }
-  })
-
-  it('throws a required-mode signature failure outside the catch that would mask it', () => {
-    // Why: throwing inside `try` re-enters the catch, whose Set-Content
-    // replaces the per-file report with "ERRORED — <exception>".
-    const step = innerBinaryStep()
-    const policyThrow = codeOf(step).indexOf('if ($policyFailure) { throw $policyFailure }')
-    expect(policyThrow).toBeGreaterThan(-1)
-    // Anchored on the gate's own handler, not the first `catch` in the step: the
-    // persistence helpers have their own, and they sit earlier in the file.
-    const gateCatch = blockEnclosing(step, 'Write-GateVerdict "ERRORED')
-    expect(gateCatch.keyword).toBe('catch')
-    expect(policyThrow).toBeGreaterThan(gateCatch.end)
-  })
-
-  // Why: the assignment is what survives a write failure. With it after the
-  // evidence/summary writes, a throwing Add-Content lands in the catch with
-  // $policyFailure still null — required mode reports ERRORED and overwrites the
-  // per-file report, reintroducing exactly the loss the hoist prevents.
-  it('records the required-mode failure before attempting any evidence write', () => {
-    const branch = blockAfter(innerBinaryStep(), 'if ($failures.Count -gt 0)').code
-    const assignment = branch.indexOf('$policyFailure = $message')
-    expect(assignment).toBeGreaterThan(-1)
-    for (const write of ['Add-GateEvidence', 'Add-GateSummary']) {
-      expect(branch.indexOf(write), write).toBeGreaterThan(assignment)
-    }
-  })
 })

@@ -58,9 +58,8 @@ function stepLists() {
   return lists
 }
 
-// Jobs that download Electron: the packaging, lab release and release-cut paths (ORCA-1579) and
-// every job whose scripted root install runs the postinstall, the E2E ones included (ORCA-1582).
-// The job text includes matrix values, where release-cut keeps its release command.
+// Jobs that download Electron: the packaging and lab release paths (ORCA-1579) and every job
+// whose scripted root install runs the postinstall, the E2E ones included (ORCA-1582).
 const electronRuntimeJobs = stepLists()
   .filter(
     ([, steps, text]) =>
@@ -71,7 +70,7 @@ const electronRuntimeJobs = stepLists()
   .map(([name, steps]) => [name, steps])
 
 describe('Electron download cache in CI', () => {
-  it('finds the packaging, lab release and release-cut paths', () => {
+  it('finds the packaging and lab release paths', () => {
     const names = electronRuntimeJobs.map(([name]) => name)
     expect(names).toEqual(
       expect.arrayContaining([
@@ -79,8 +78,6 @@ describe('Electron download cache in CI', () => {
         'lab-release.yml mac',
         'lab-release.yml linux',
         'lab-release.yml windows',
-        'release-cut.yml build',
-        'release-mac-build.yml build-mac',
         'win-crash-survival-e2e.yml crash-survival',
         'win-update-survival-e2e.yml survival',
         'windows-signing-rehearsal.yml rehearse',

@@ -94,7 +94,7 @@ describe('PR E2E gate contract', () => {
 
   it('cancels a superseded PR E2E without reaching the shared callers', () => {
     // Why on the caller job and not in e2e.yml: a workflow-level block there
-    // would put the scheduled run and release-cut's dispatch in one group, and
+    // would put the scheduled run and a manual dispatch in one group, and
     // neither is superseded by a push. Keyed to the PR number, this can only
     // cancel a run for a commit that is no longer that PR's head.
     expect(prWorkflow.jobs.e2e.concurrency).toEqual({

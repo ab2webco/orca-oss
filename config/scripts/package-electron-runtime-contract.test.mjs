@@ -131,75 +131,7 @@ describe('Electron runtime package contract', () => {
     }
   })
 
-  it('guards release publishing before electron-builder runs', () => {
-    const releaseWorkflow = readFileSync(
-      join(projectDir, '.github/workflows/release-cut.yml'),
-      'utf8'
-    )
-    const parsedWorkflow = parse(releaseWorkflow)
-    const macWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-mac-build.yml'), 'utf8')
-    )
-    const releaseCommands = new Map(
-      parsedWorkflow.jobs.build.strategy.matrix.include.map(({ platform, release_command }) => [
-        platform,
-        release_command
-      ])
-    )
-    const macReleaseCommand = macWorkflow.jobs['build-mac'].steps.find(
-      (step) => step.name === 'Publish release artifacts (macOS)'
-    ).with.command
-
-    expect([...releaseCommands.keys()].sort()).toEqual(['linux-arm64', 'linux-x64', 'win'])
-    for (const command of [...releaseCommands.values(), macReleaseCommand]) {
-      expect(command).toContain('node config/scripts/ensure-native-runtime.mjs --runtime=electron')
-      expect(command).toContain('electron-builder')
-      expect(command.indexOf('ensure-native-runtime')).toBeLessThan(
-        command.indexOf('electron-builder')
-      )
-    }
-    expect(macReleaseCommand).toContain(' && ORCA_MAC_RELEASE=1 ')
-    expect(releaseCommands.get('linux-x64')).toContain(' && pnpm exec electron-builder ')
-    expect(releaseCommands.get('linux-x64')).toContain('--linux AppImage deb rpm --x64')
-    expect(releaseCommands.get('linux-arm64')).toContain('ORCA_LINUX_ARM64_RELEASE=1')
-    expect(releaseCommands.get('linux-arm64')).toContain('--linux AppImage deb rpm --arm64')
-    expect(releaseCommands.get('win')).toContain(
-      '; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; pnpm exec electron-builder '
-    )
-  })
-
-  it('blocks Linux and macOS release packaging on watcher process fault recovery', () => {
-    const releaseWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-cut.yml'), 'utf8')
-    )
-    const macWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-mac-build.yml'), 'utf8')
-    )
-    const assertFaultGate = (steps, publishStepName, expectedCondition) => {
-      const names = steps.map((step) => step.name)
-      const gate = steps.find((step) => step.name === 'Gate runtime file-watcher process isolation')
-
-      expect(gate.if).toBe(expectedCondition)
-      expect(gate['continue-on-error']).toBeUndefined()
-      expect(gate.run).toContain('node config/scripts/runtime-file-watcher-fault-harness.mjs')
-      expect(gate.run).toContain('ELECTRON_RUN_AS_NODE=1 pnpm exec electron')
-      expect(names.indexOf('Build app')).toBeLessThan(names.indexOf(gate.name))
-      expect(names.indexOf(gate.name)).toBeLessThan(names.indexOf(publishStepName))
-    }
-
-    assertFaultGate(
-      releaseWorkflow.jobs.build.steps,
-      'Publish release artifacts (Linux)',
-      "runner.os == 'Linux'"
-    )
-    assertFaultGate(
-      macWorkflow.jobs['build-mac'].steps,
-      'Publish release artifacts (macOS)',
-      undefined
-    )
-  })
-
-  it('packages and release-gates the SSH relay watcher child', () => {
+  it('packages the SSH relay watcher child', () => {
     const relayBuild = readFileSync(join(projectDir, 'config/scripts/build-relay.mjs'), 'utf8')
     const builderConfig = readFileSync(
       join(projectDir, 'config/electron-builder.config.cjs'),
@@ -208,12 +140,6 @@ describe('Electron runtime package contract', () => {
     const remoteCommands = readFileSync(
       join(projectDir, 'src/main/ssh/ssh-remote-commands.ts'),
       'utf8'
-    )
-    const releaseWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-cut.yml'), 'utf8')
-    )
-    const macWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-mac-build.yml'), 'utf8')
     )
 
     expect(relayBuild).toContain("'parcel-watcher-process-entry.ts'")
@@ -225,22 +151,6 @@ describe('Electron runtime package contract', () => {
     expect(remoteCommands).toContain("joinRemotePath(host, remoteRelayDir, 'relay-watcher.js')")
     expect(remoteCommands).toContain(
       "joinRemotePath(host, remoteRelayDir, 'relay-ai-vault-service.js')"
-    )
-
-    const assertRelayGate = (steps, publishStepName) => {
-      const names = steps.map((step) => step.name)
-      const gate = steps.find((step) => step.name === 'Gate SSH relay watcher process isolation')
-      expect(gate['continue-on-error']).toBeUndefined()
-      expect(gate.run).toContain('node config/scripts/relay-watcher-fault-harness.mjs')
-      expect(names.indexOf('Build app')).toBeLessThan(names.indexOf(gate.name))
-      expect(names.indexOf(gate.name)).toBeLessThan(names.indexOf(publishStepName))
-    }
-
-    assertRelayGate(releaseWorkflow.jobs.build.steps, 'Publish release artifacts (Linux)')
-    assertRelayGate(macWorkflow.jobs['build-mac'].steps, 'Publish release artifacts (macOS)')
-    const releaseNames = releaseWorkflow.jobs.build.steps.map((step) => step.name)
-    expect(releaseNames.indexOf('Gate SSH relay watcher process isolation')).toBeLessThan(
-      releaseNames.indexOf('Build Windows release artifacts')
     )
   })
 
@@ -261,84 +171,6 @@ describe('Electron runtime package contract', () => {
     expect(patchAsset).toContain('packageJson.version !== EXPECTED_NODE_PTY_VERSION')
   })
 
-  it('pins the Windows release builder to the VS 2022 runner image', () => {
-    const releaseWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-cut.yml'), 'utf8')
-    )
-    const windowsReleaseEntry = releaseWorkflow.jobs.build.strategy.matrix.include.find(
-      ({ platform }) => platform === 'win'
-    )
-
-    expect(windowsReleaseEntry.os).toBe('windows-2022')
-  })
-
-  it('keeps release-cut signing provenance on GitHub-hosted runners', () => {
-    const releaseWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-cut.yml'), 'utf8')
-    )
-    const buildMatrixRunners = releaseWorkflow.jobs.build.strategy.matrix.include.map(
-      ({ os }) => os
-    )
-    const releaseWorkflowText = readFileSync(
-      join(projectDir, '.github/workflows/release-cut.yml'),
-      'utf8'
-    )
-    const macDispatchStep = releaseWorkflow.jobs['build-mac'].steps.find(
-      (step) => step.name === 'Run isolated macOS release build'
-    )
-
-    expect(releaseWorkflowText).not.toContain('blacksmith-')
-    expect(releaseWorkflow.jobs['build-mac']['runs-on']).toBe('ubuntu-24.04')
-    expect(releaseWorkflow.jobs['build-mac'].permissions.actions).toBe('write')
-    expect(macDispatchStep.run).toBe('node config/scripts/run-release-mac-build-workflow.mjs')
-    expect(macDispatchStep.env.RELEASE_MAC_BUILD_WORKFLOW).toBe('release-mac-build.yml')
-    expect(macDispatchStep.env.RELEASE_MAC_BUILD_TAG).toBe('${{ needs.cut.outputs.tag }}')
-    expect(buildMatrixRunners).not.toContain('blacksmith-6vcpu-macos-15')
-    expect(releaseWorkflow.jobs['publish-release'].needs).toContain('build')
-    expect(releaseWorkflow.jobs['publish-release'].needs).toContain('build-mac')
-  })
-
-  it('runs the macOS release build in an isolated Blacksmith workflow', () => {
-    const releaseMacWorkflowText = readFileSync(
-      join(projectDir, '.github/workflows/release-mac-build.yml'),
-      'utf8'
-    )
-    const releaseMacWorkflow = parse(releaseMacWorkflowText)
-    const buildMacJob = releaseMacWorkflow.jobs['build-mac']
-    const checkoutStep = buildMacJob.steps.find((step) => step.name === 'Checkout')
-    const publishStep = buildMacJob.steps.find(
-      (step) => step.name === 'Publish release artifacts (macOS)'
-    )
-
-    expect(releaseMacWorkflow['run-name']).toBe(
-      'Mac release build ${{ inputs.tag }} (${{ inputs.release_run_id }})'
-    )
-    expect(releaseMacWorkflow.on.workflow_dispatch.inputs.tag.required).toBe(true)
-    expect(releaseMacWorkflow.on.workflow_dispatch.inputs.release_run_id.required).toBe(true)
-    expect(buildMacJob['runs-on']).toBe('blacksmith-6vcpu-macos-15')
-    expect(checkoutStep.with.ref).toBe('refs/tags/${{ inputs.tag }}')
-    expect(publishStep.with.command).toContain('ORCA_MAC_RELEASE=1')
-    expect(publishStep.with.command).toContain('electron-builder')
-    expect(publishStep.with.command).toContain('--mac --publish always')
-    expect(releaseMacWorkflowText).not.toContain('signpath/')
-    expect(releaseMacWorkflowText).not.toContain('SIGNPATH_')
-  })
-
-  it('publishes both Linux release matrix entries', () => {
-    const releaseWorkflow = readFileSync(
-      join(projectDir, '.github/workflows/release-cut.yml'),
-      'utf8'
-    )
-    const parsedWorkflow = parse(releaseWorkflow)
-    const publishLinuxStep = parsedWorkflow.jobs.build.steps.find(
-      (step) => step.name === 'Publish release artifacts (Linux)'
-    )
-
-    expect(publishLinuxStep.if).toContain("matrix.platform == 'linux-x64'")
-    expect(publishLinuxStep.if).toContain("matrix.platform == 'linux-arm64'")
-    expect(publishLinuxStep.with.command).toBe('${{ matrix.release_command }}')
-  })
-
   it('keeps Linux postinstall repairing Chromium sandbox permissions', () => {
     const afterInstallScript = readFileSync(
       join(projectDir, 'resources/linux/packaging/after-install.sh'),
@@ -348,64 +180,6 @@ describe('Electron runtime package contract', () => {
     expect(afterInstallScript).toContain('chrome-sandbox')
     expect(afterInstallScript).toContain('chmod 4755 "$sandbox"')
     expect(afterInstallScript).not.toContain('chmod 0755 "$sandbox"')
-  })
-
-  it('advances only the skill release ledger in a taggable release-cut commit', () => {
-    const releaseWorkflow = readFileSync(
-      join(projectDir, '.github/workflows/release-cut.yml'),
-      'utf8'
-    )
-    const parsedWorkflow = parse(releaseWorkflow)
-    const checkoutStep = parsedWorkflow.jobs.cut.steps.find((step) => step.name === 'Checkout ref')
-    const bumpStep = parsedWorkflow.jobs.cut.steps.find(
-      (step) => step.name === 'Bump package.json and tag'
-    )
-
-    const bumpIndex = bumpStep.run.indexOf(
-      'npm version "$VERSION" --no-git-tag-version --allow-same-version'
-    )
-    const generateIndex = bumpStep.run.indexOf(
-      'node config/scripts/generate-skill-bundle-manifest.mjs --release "$VERSION"'
-    )
-    const commands = bumpStep.run.replace(/^\s*#.*$/gm, '')
-    // Unanchored: a `git add` chained after `&&` stages just as effectively.
-    const stagedPaths = [...commands.matchAll(/\bgit add (.+)$/gm)].flatMap((match) =>
-      match[1].trim().split(/\s+/)
-    )
-    // Quotes trimmed and deduped: the index guard names the row a second time.
-    const mentioned = new Set(commands.match(/resources[/\\]skills[^\s'"]*/g))
-    expect(checkoutStep.with['fetch-depth']).toBe(0)
-    expect(bumpIndex).toBeGreaterThanOrEqual(0)
-    // Why: the cut is the only point that advances the release ledger, so this
-    // tag's revision is never rebuilt later — it appends that row, nothing else.
-    expect(generateIndex).toBeGreaterThan(bumpIndex)
-    expect(bumpStep.run.indexOf('git add package.json')).toBeGreaterThan(generateIndex)
-    expect(stagedPaths).toEqual(['package.json', 'resources/skills/release-mapping.json'])
-    // Every distinct mention must be staged, so a copy, a redirect, or a path
-    // held in a variable cannot reach the content-addressed artifacts. Matched
-    // without a trailing slash so `dir="resources/skills"` still counts.
-    expect([...mentioned]).toEqual(stagedPaths.slice(1))
-    // Regeneration is banned job-wide by the generator suite. Here: `-a`, `-am`,
-    // and `--all` sweep unstaged artifacts in; `--allow-empty` below must not.
-    expect(commands).not.toMatch(/\bcommit\b[^\n]*(?:\s-[a-z]*a[a-z]*\b|\s--all\b)/)
-    expect(bumpStep.run).toContain('git diff --cached --quiet')
-    expect(bumpStep.run).toContain('git commit --allow-empty -m "$commit_message"')
-  })
-
-  it('keeps release-cut RC retries monotonic across stale attempts', () => {
-    const releaseWorkflow = readFileSync(
-      join(projectDir, '.github/workflows/release-cut.yml'),
-      'utf8'
-    )
-    const parsedWorkflow = parse(releaseWorkflow)
-    const versionStep = parsedWorkflow.jobs.cut.steps.find(
-      (step) => step.name === 'Compute next version'
-    )
-
-    expect(versionStep.run).toContain('node config/scripts/release-rc-history.mjs "$1"')
-    expect(versionStep.run).toContain('tag_matches_current_ref')
-    expect(versionStep.run).toContain('cutting the next version instead of reusing stale artifacts')
-    expect(versionStep.run).toContain('git rev-parse "$existing_rc_tag"')
   })
 
   it('refuses a lab release version that is current or already tagged', () => {
@@ -504,9 +278,6 @@ describe('Electron runtime package contract', () => {
     const goldenWorkflow = parse(
       readFileSync(join(projectDir, '.github/workflows/golden-e2e-experiment.yml'), 'utf8')
     )
-    const releaseWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-cut.yml'), 'utf8')
-    )
     const steps = goldenWorkflow.jobs['golden-e2e'].steps
     const goldenPlatformLabels = new Map([
       ['linux', 'Linux'],
@@ -523,12 +294,6 @@ describe('Electron runtime package contract', () => {
 
       return steps.find((step) => step.name === `Run golden E2E tests on ${label}`)
     })
-    const releaseGoldenJob = releaseWorkflow.jobs['terminal-rendering-golden']
-    const releaseEvidenceJob = releaseWorkflow.jobs['terminal-rendering-release-evidence']
-    const releaseBuildNeeds = releaseWorkflow.jobs.build.needs
-    const publishReleaseNeeds = releaseWorkflow.jobs['publish-release'].needs
-    // Why: Windows release evidence is temporarily paused for CI runner PTY readiness.
-    const releaseEvidencePlatforms = ['linux', 'mac']
 
     expect(packageScripts['test:e2e:terminal-rendering-golden']).toContain(
       '@terminal-rendering-golden'
@@ -553,24 +318,5 @@ describe('Electron runtime package contract', () => {
     }
     expect(goldenWorkflow.on.pull_request).toBeUndefined()
     expect(goldenWorkflow.on.workflow_dispatch).toBeDefined()
-    expect(releaseBuildNeeds).not.toContain('terminal-rendering-golden')
-    expect(releaseBuildNeeds).not.toContain('terminal-rendering-release-evidence')
-    expect(publishReleaseNeeds).toContain('terminal-rendering-golden')
-    expect(publishReleaseNeeds).toContain('build')
-    expect(publishReleaseNeeds).not.toContain('terminal-rendering-release-evidence')
-    expect(releaseGoldenJob['continue-on-error']).toBeUndefined()
-    expect(releaseGoldenJob.strategy.matrix.include.map(({ platform }) => platform).sort()).toEqual(
-      goldenPlatforms
-    )
-    expect(releaseGoldenJob.steps.map((step) => step.run ?? '')).toContain(
-      'xvfb-run --auto-servernum env SKIP_BUILD=1 ORCA_E2E_FORWARD_APP_LOGS=1 pnpm run test:e2e:terminal-rendering-golden'
-    )
-    expect(releaseEvidenceJob['continue-on-error']).toBe(true)
-    expect(
-      releaseEvidenceJob.strategy.matrix.include.map(({ platform }) => platform).sort()
-    ).toEqual(releaseEvidencePlatforms)
-    expect(releaseEvidenceJob.steps.map((step) => step.run ?? '')).toContain(
-      'xvfb-run --auto-servernum env SKIP_BUILD=1 ORCA_E2E_FORWARD_APP_LOGS=1 pnpm run test:e2e:terminal-rendering-release-evidence'
-    )
   })
 })
