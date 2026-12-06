@@ -20,7 +20,7 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
   electronApp,
   orcaPage
 }, testInfo) => {
-  test.setTimeout(420_000)
+  test.setTimeout(480_000)
   await waitForSessionReady(orcaPage)
   // Why first: the team setup sets its own width, and the default is one of the three read.
   const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
@@ -39,14 +39,20 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
     await expect.poll(jevX, { timeout: 30_000, message: 'no Jev on the stage' }).not.toBeNaN()
     const track: Record<string, unknown> = {}
     let said = 0
-    for (const [label, width] of [
-      ['min', 220],
-      ['default', defaultWidth],
-      ['max', 4000]
-    ] as const) {
+    const setPanel = async (width: number): Promise<number> => {
       await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
-      const stageWidth = await stage.evaluate((canvas) => canvas.clientWidth)
-      // The lead goes out to Ada, who asks, and stands by her.
+      await orcaPage.waitForTimeout(800)
+      return stage.evaluate((canvas) => canvas.clientWidth)
+    }
+    const jevBubbleWidth = (): Promise<number> =>
+      scene
+        .locator('[data-scene-bubble="advisor"]')
+        .evaluate((one: HTMLElement) =>
+          one.style.visibility === 'visible' ? one.offsetWidth : Number.NaN
+        )
+        .catch(() => Number.NaN)
+    // The lead goes out to Ada, who asks, then walks home past Jev as Jev says a new line.
+    const walkHome = async (label: string, stageWidth: number): Promise<void> => {
       await seedOfficeTeam(electronApp, { members: asking('waiting'), jev: team.jev })
       await expect
         .poll(() => scene.locator('[data-scene-lead-attends="true"]').count(), {
@@ -73,7 +79,7 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
       said += 1
       await seedOfficeTeam(electronApp, {
         members: asking('working'),
-        jev: `Watching the team, round ${said}`
+        jev: `${team.jev}, round ${said}`
       })
       await orcaPage.waitForTimeout(WALK_MS)
       const log = await orcaPage.evaluate(() => {
@@ -101,6 +107,14 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
           `the lead stayed by Ada at ${label}`
         )
         .toBe(0)
+    }
+
+    for (const [label, width] of [
+      ['min', 220],
+      ['default', defaultWidth],
+      ['max', 4000]
+    ] as const) {
+      await walkHome(label, await setPanel(width))
       for (const theme of THEMES) {
         await setTheme(orcaPage, theme)
         await orcaPage.waitForTimeout(600)
@@ -108,6 +122,26 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
           path: testInfo.outputPath(`team-scene-advisor-hold-${label}-${theme}.png`)
         })
       }
+    }
+
+    // Where it flashed: with one member, a stage 254 to 264 px wider than Jev's bubble (director
+    // probe, ORCA-1173), so each walk sets the stage from the bubble as this host measures it.
+    for (const extra of [256, 259, 262]) {
+      let stageWidth = await setPanel(defaultWidth)
+      await seedOfficeTeam(electronApp, {
+        members: asking('working'),
+        jev: `${team.jev}, round ${++said}`
+      })
+      await expect
+        .poll(jevBubbleWidth, { timeout: 10_000, message: "Jev's bubble never showed" })
+        .not.toBeNaN()
+      const target = (await jevBubbleWidth()) + extra
+      stageWidth = await setPanel(defaultWidth + target - stageWidth)
+      expect(
+        Math.abs(stageWidth - target),
+        `stage ${stageWidth} px, wanted ${target}`
+      ).toBeLessThanOrEqual(1)
+      await walkHome(`bubble + ${extra}`, stageWidth)
     }
     await writeFile(testInfo.outputPath('jev-bubble-track.json'), JSON.stringify(track, null, 1))
   } finally {
