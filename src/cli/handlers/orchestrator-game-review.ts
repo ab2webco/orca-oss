@@ -132,7 +132,7 @@ const flagText = (flags: Map<string, string | boolean>, name: string): string | 
 export const hostCapabilities: HostCapabilitiesReader = async (host) =>
   runtimeCapabilitiesOf(await openHostRuntimeClient(host))
 
-const branchOf = (author: GameAgent): string | undefined =>
+export const branchOf = (author: GameAgent): string | undefined =>
   author.worktree?.branch.replace(/^refs\/heads\//, '') || undefined
 
 /** `capabilitiesOf` stands in for a paired host's status.get in tests. */

@@ -7,7 +7,7 @@ export type GameReviewBriefInput = {
   review: Pick<GameReview, 'provider' | 'number' | 'url'> & { headSha: string }
   /** The author's branch, which the reviewer's worktree starts from; absent when Orca cannot tell. */
   branch?: string
-  /** A second reviewer from another provider (ORCA-1600), and the risky areas the PR touches when Orca read them. */
+  /** A second reviewer from another provider (ORCA-1600): the risky areas the PR touches, none with --any-pr. */
   second?: { provider: string; areas: readonly string[] }
 }
 
@@ -29,9 +29,15 @@ const HOST_COMMANDS: Partial<Record<GameReview['provider'], (n: number) => [stri
   gitlab: (n) => [`merge-requests/${n}/head`, `glab mr diff ${n}`]
 }
 
+/** The ref that fetches a PR's head from origin: the host's own PR ref, else the author's branch. */
+export const gameReviewHeadRefOf = (
+  review: Pick<GameReview, 'provider' | 'number'>,
+  branch?: string
+): string | undefined => HOST_COMMANDS[review.provider]?.(review.number)[0] ?? branch
+
 function checkoutLineOf(input: GameReviewBriefInput): string {
   const { review } = input
-  const ref = HOST_COMMANDS[review.provider]?.(review.number)[0] ?? input.branch
+  const ref = gameReviewHeadRefOf(review, input.branch)
   const fetch = ref ? `git fetch origin ${ref} && ` : ''
   return `First pin the head: run \`${fetch}git checkout --detach ${review.headSha}\` and review exactly that commit. If the PR moved past it while you work, finish on ${review.headSha} and say so.`
 }

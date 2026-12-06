@@ -848,10 +848,15 @@ It runs only on a paired host, never on the lead's own Orca, and picks the host 
 cached `accounts.snapshot`, which is never the author's own Codex account (`--account` names one
 there, even one with no usage reading yet)
 ([`orchestrator-game-codex-review-host.ts`](../../src/cli/handlers/orchestrator-game-codex-review-host.ts)).
-Its brief asks for findings numbered F1, F2, … so each can be triaged by its number, and its verdict
-lands on the same head-bound gate as any reviewer's, so a later push leaves it at another head. With
-no such host it fails open: it starts nothing, does not hold the PR, and prints the reason with the
-head sha. It reviews whatever PR the lead names; a check that the PR touches a risky area comes next.
+It is for risky PRs: Orca reads the PR's files with git in the lead's repo, against the merge base
+with the default branch (no GitHub API call), and refuses a PR that touches none of accounts and
+credentials, orchestration and the lead, SSH, the remote wire, or release and CI
+([`orchestrator-game-risk-areas.ts`](../../src/shared/orchestrator-game-risk-areas.ts)); `--any-pr`
+skips that check. Its brief names the risky areas the PR touches and asks for findings numbered F1,
+F2, … so each can be triaged by its number, and its verdict lands on the same head-bound gate as any
+reviewer's, so a later push leaves it at another head. With no such host it fails open: it starts
+nothing, does not hold the PR, and posts the reason with the head sha on the ticket (Plane only;
+another tracker prints the reason to record by hand).
 
 With `mergePolicy.autoReview: true` (the **Auto review** switch in Settings; off by default),
 `game watch --lead` starts that reviewer itself, through the same path, when the readiness rule holds a

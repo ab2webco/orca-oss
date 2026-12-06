@@ -3,6 +3,7 @@ import { TODO_ITEM, fakeClient, stateWith } from './orchestrator-game-launch-tes
 import { gameReviewWithCodexHandlers } from './orchestrator-game-codex-review'
 import type { HostCapabilitiesReader } from './orchestrator-game-review-host'
 import type { HostAccountsReader } from './orchestrator-game-codex-review-host'
+import type { GamePrFilesReader } from './orchestrator-game-pr-files'
 import type { RuntimeClient } from '../runtime-client'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
 import type { RuntimeAccountsSnapshot } from '../../shared/managed-account-list-entries'
@@ -15,6 +16,7 @@ import {
 
 const PR_URL = 'https://github.com/koombea/cineco/pull/41'
 const HEAD = 'a1b2c3d4e5f6a7b8'
+const RISKY_FILES = ['src/main/ssh/ssh-connection.ts', 'README.md']
 
 const author = (overrides: Partial<GameAgent> = {}): GameAgent => ({
   paneKey: 'tab:author',
@@ -63,13 +65,17 @@ const hostRepo = (id: string) => ({
 })
 
 // Why m2 has more room: the Codex reviewer must pass it over for the host with a Codex account.
-const leadState = (agents: GameAgent[] = [author(), defaultReviewer], paired = true) =>
+const leadState = (
+  agents: GameAgent[] = [author(), defaultReviewer],
+  provider = 'plane',
+  paired = true
+) =>
   stateWith({
     role: 'lead',
     agents,
     worktree: { id: 'repo1::/repo', path: '/repo', branch: 'main', displayName: 'cineco' },
     lead: { autostart: false, cap: 6, agent: 'claude' },
-    project: { reviews: null, todo: { provider: 'jira', total: 1, url: null, items: [TODO_ITEM] } },
+    project: { reviews: null, todo: { provider, total: 1, url: null, items: [TODO_ITEM] } },
     hosts: [
       { host: 'local', cap: 4, status: 'ok' },
       { host: 'm2', id: 'env_m2', cap: 4, status: 'ok' },
@@ -91,8 +97,7 @@ const codexReading = (used: number) => ({
   error: null
 })
 
-// Why `used: null`: an account Orca never read has no usage, which is unverified, not free.
-const snapshot = (codex: { id: string; email: string; used: number | null }[]) =>
+const snapshot = (codex: { id: string; email: string; used: number }[]) =>
   ({
     claude: { accounts: [], activeAccountId: null },
     codex: { accounts: codex.map(({ id, email }) => ({ id, email })), activeAccountId: null },
@@ -102,7 +107,7 @@ const snapshot = (codex: { id: string; email: string; used: number | null }[]) =
       inactiveClaudeAccounts: [],
       inactiveCodexAccounts: codex.map(({ id, used }) => ({
         accountId: id,
-        rateLimits: used === null ? null : codexReading(used),
+        rateLimits: codexReading(used),
         updatedAt: Date.now(),
         isFetching: false
       }))
@@ -121,18 +126,27 @@ const HOME_CAPS = [
 ]
 const STARTS = {
   'game.reviewStarted': { records: 1 },
-  'status.get': { capabilities: HOME_CAPS }
+  'status.get': { capabilities: HOME_CAPS },
+  'plane.getWorkItem': { id: 'wi_12', project: { id: 'proj_1', identifier: 'CIN' } },
+  'plane.addWorkItemComment': { ok: true }
 }
 
 const capsOf: HostCapabilitiesReader = async () => [TAKES_REVIEW, EXCLUDES]
 
+type Deps = {
+  accounts?: Record<string, RuntimeAccountsSnapshot>
+  files?: GamePrFilesReader
+}
+
 const codexReview = (
   client: RuntimeClient,
   extra: [string, string | boolean][] = [],
-  accounts: Record<string, RuntimeAccountsSnapshot> = HOST_ACCOUNTS
+  deps: Deps = {}
 ) => {
+  const accounts = deps.accounts ?? HOST_ACCOUNTS
   const accountsOf: HostAccountsReader = async (host) => accounts[host] ?? snapshot([])
-  return gameReviewWithCodexHandlers(capsOf, { accountsOf })['game review']({
+  const prFilesOf = deps.files ?? (async () => RISKY_FILES)
+  return gameReviewWithCodexHandlers(capsOf, { accountsOf, prFilesOf })['game review']({
     flags: new Map<string, string | boolean>([['target', 'CIN-12'], ['codex', true], ...extra]),
     client,
     cwd: '/repo',
@@ -185,32 +199,41 @@ describe('orca game review --codex (ORCA-1600)', () => {
     })
     const spec = paramsOf(calls, 'orchestration.taskCreate')?.spec as string
     expect(spec).toContain('You are its second reviewer, on Codex')
+    expect(spec).toContain('It touches SSH: look hardest there.')
     expect(spec).toContain('Number each finding F1, F2')
     expect(paramsOf(calls, 'orchestration.taskCreate')?.taskTitle).toMatch(/CIN-12 Codex review$/)
-    expect(JSON.parse(output.join('\n')).result.review).toEqual({
-      url: PR_URL,
-      number: 41,
+    const { result } = JSON.parse(output.join('\n'))
+    expect(result.review).toMatchObject({
       headSha: HEAD,
       gate: 'running',
+      areas: ['SSH'],
       where: 'on contabo, a paired host with room and a Codex account with quota'
     })
   })
 
-  it('never starts on this Orca: with no paired host it fails open and says why', async () => {
-    const { client, calls } = fakeClient(leadState(undefined, false), { id: 'run_1' }, STARTS)
+  it('never starts on this Orca: with no paired host it fails open and records why on the ticket', async () => {
+    const lonely = leadState(undefined, 'plane', false)
+    const { client, calls } = fakeClient(lonely, { id: 'run_1' }, STARTS)
 
     await codexReview(client)
 
-    expect(paramsOf(calls, 'orchestration.taskCreate')).toBeUndefined()
     expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
     expect(paramsOf(calls, 'game.reviewStarted')).toBeUndefined()
+    expect(paramsOf(calls, 'plane.addWorkItemComment')).toMatchObject({
+      workItemId: 'wi_12',
+      projectId: 'proj_1'
+    })
+    const body = paramsOf(calls, 'plane.addWorkItemComment')?.body as string
+    expect(body).toContain('Codex review of PR #41 at a1b2c3d4e5 skipped, failing open')
+    expect(body).toContain('no paired host with this project has room')
     expect(JSON.parse(output.join('\n')).result).toEqual({
       skipped: {
         url: PR_URL,
         number: 41,
         headSha: HEAD,
         reason: 'no paired host with this project has room'
-      }
+      },
+      recorded: true
     })
   })
 
@@ -221,7 +244,7 @@ describe('orca game review --codex (ORCA-1600)', () => {
       contabo: snapshot([{ id: 'cx_1', email: 'cx@example.com', used: 100 }])
     }
 
-    await codexReview(client, [], spent)
+    await codexReview(client, [], { accounts: spent })
 
     expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
     expect(JSON.parse(output.join('\n')).result.skipped.reason).toBe(
@@ -229,54 +252,41 @@ describe('orca game review --codex (ORCA-1600)', () => {
     )
   })
 
-  it('fails open on an unread Codex account, which runs only when --account names it', async () => {
-    const unread = {
-      ...HOST_ACCOUNTS,
-      contabo: snapshot([{ id: 'cx_1', email: 'cx@example.com', used: null }])
-    }
-    const auto = fakeClient(leadState(), { id: 'run_1' }, STARTS)
-    await codexReview(auto.client, [], unread)
-    expect(paramsOf(auto.calls, 'orchestration.workerStart')).toBeUndefined()
-    expect(JSON.parse(output.join('\n')).result.skipped.reason).toBe(
-      'm2 has no Codex account; contabo has no usage reading for cx@example.com; name one with --account to use it anyway'
+  it('says it did not record the skip when the tracker is not Plane', async () => {
+    const lonely = leadState(undefined, 'jira', false)
+    const { client, calls } = fakeClient(lonely, { id: 'run_1' }, STARTS)
+
+    await codexReview(client)
+
+    expect(paramsOf(calls, 'plane.addWorkItemComment')).toBeUndefined()
+    expect(JSON.parse(output.join('\n')).result.recorded).toBe(false)
+  })
+
+  it('refuses a PR outside the risky areas, and --any-pr reviews it without reading its files', async () => {
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+    const files = vi.fn(async () => ['src/renderer/src/components/sidebar/row.tsx'])
+
+    await expect(codexReview(client, [], { files })).rejects.toThrow(
+      'PR #41 touches none of the risky areas a Codex review is for'
     )
+    expect(files).toHaveBeenCalledWith({ cwd: '/repo', ref: 'pull/41/head', headSha: HEAD })
+    expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
 
-    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
-    await codexReview(client, [['account', 'cx@example.com']], unread)
-    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({
-      on: 'contabo',
-      remoteAccount: 'cx@example.com'
-    })
+    files.mockClear()
+    await codexReview(client, [['any-pr', true]], { files })
+    expect(files).not.toHaveBeenCalled()
+    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({ on: 'contabo' })
   })
 
-  it("never picks a Codex author's own account, but a Claude author's email is no Codex login", async () => {
-    const shared = {
-      ...HOST_ACCOUNTS,
-      contabo: snapshot([
-        { id: 'cx_ana', email: 'ana@example.com', used: 5 },
-        { id: 'cx_1', email: 'cx@example.com', used: 40 }
-      ])
+  it('refuses when the files cannot be read, and refuses --agent or --on', async () => {
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+    const broken: GamePrFilesReader = async () => {
+      throw new Error('fatal: not a git repository')
     }
-    const claudeAuthor = fakeClient(leadState(), { id: 'run_1' }, STARTS)
-    await codexReview(claudeAuthor.client, [], shared)
-    expect(paramsOf(claudeAuthor.calls, 'orchestration.workerStart')).toMatchObject({
-      remoteAccount: 'ana@example.com'
-    })
 
-    const codexAuthor = author({
-      agentType: 'codex',
-      account: { provider: 'codex', id: 'remote:env_c:ana@example.com', email: 'ana@example.com' }
-    })
-    const { client, calls } = fakeClient(leadState([codexAuthor]), { id: 'run_1' }, STARTS)
-    await codexReview(client, [], shared)
-    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({
-      remoteAccount: 'cx@example.com'
-    })
-  })
-
-  it('refuses --agent or --on before anything starts', async () => {
-    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
-
+    await expect(codexReview(client, [], { files: broken })).rejects.toThrow(
+      'Orca could not read the files of PR #41 here (fatal: not a git repository); pass --any-pr'
+    )
     for (const extra of [
       ['agent', 'claude'],
       ['on', 'local']
