@@ -2405,14 +2405,16 @@ function App(): React.JSX.Element {
                       {stackedSidebarOpen && activeView !== 'automations' ? (
                         <div className="titlebar">{titlebarMainStrip}</div>
                       ) : null}
-                      <div className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
+                      <div className="relative flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden">
                         {/* Why: match the RightSidebar header's 36px/top-0 so the toggle's vertical center is identical open vs closed — else the icon jitters. */}
                         {workspaceChromeActive &&
                           !rightSidebarOpen && (
                             // Why a toggle-only container: a query on the content column would contain its fixed descendants.
                             <div
-                              className={`absolute inset-x-0 top-0 z-10${hasCustomTitleBar ? ' @container' : ''}`}
+                              className={`relative shrink-0 z-10${hasCustomTitleBar ? ' @container' : ''}`}
                             >
+                              {/* Why: a dropped toggle covered the terminal's first line; this band moves the tab strip into its row (ORCA-1247). */}
+                              <div className="hidden h-(--window-controls-height) @max-[178px]:block" />
                               <div
                                 // Why: --window-controls-width keeps the toggle clear of the fixed window-controls overlay (138px on custom chrome, 0px otherwise); no internal spacer — one would cover the pane-actions Ellipsis button with an unclickable div.
                                 // Below 178px (138px controls + the 40px toggle) it has no room beside them, so it drops under them (ORCA-1220).
