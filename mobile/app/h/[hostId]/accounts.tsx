@@ -18,6 +18,7 @@ import {
   ClaudeAccountRowNotice,
   ClaudeTokenBadge
 } from '../../../src/accounts/ClaudeTokenAccountLine'
+import { usageUnknownReason } from '../../../src/accounts/usage-unknown-reason'
 import { useNow } from '../../../src/hooks/use-now'
 import { ClaudeIcon, OpenAIIcon } from '../../../src/components/AgentIcons'
 import {
@@ -330,7 +331,10 @@ export default function AccountsScreen() {
                         resetText={getWindowResetLabel(usage, 'weekly', now)}
                       />
                     </View>
-                    <ClaudeAccountRowNotice token={token} usageError={usage?.error} />
+                    <ClaudeAccountRowNotice
+                      token={token}
+                      usageUnknown={usageUnknownReason(usage, isFetching)}
+                    />
                     <AccountMembersLine
                       names={accountMemberNamesOf(memberStates, provider, account)}
                     />

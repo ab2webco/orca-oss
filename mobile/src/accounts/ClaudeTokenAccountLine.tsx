@@ -19,22 +19,22 @@ export function ClaudeTokenBadge() {
   )
 }
 
-/** Under the usage bars: a token account's own status, else today's usage error. */
+/** Under the usage bars: a token account's own status, and why its usage is unknown. */
 export function ClaudeAccountRowNotice({
   token,
-  usageError
+  usageUnknown
 }: {
   token: ClaudeTokenAccountStatus | null
-  usageError: string | null | undefined
+  /** From usageUnknownReason: a short reason, never the host's raw error. */
+  usageUnknown: string | null
 }) {
   if (!token) {
-    return usageError ? (
-      <Text style={styles.error} numberOfLines={1}>
-        {usageError}
+    return usageUnknown ? (
+      <Text style={styles.error} numberOfLines={2}>
+        {usageUnknown}
       </Text>
     ) : null
   }
-  // Why no usage error: it comes from the stored login, which a token launch does not use.
   return (
     <View style={styles.block}>
       <View style={styles.checkRow}>
@@ -50,6 +50,12 @@ export function ClaudeAccountRowNotice({
         >{`${token.term.expiry} ·`}</Text>
         <Text style={[styles.meta, token.term.soon && styles.soon]}>{token.term.saved}</Text>
       </View>
+      {/* Why shown for a token account too: without it every bar on a token host is a bare dash. */}
+      {usageUnknown ? (
+        <Text style={styles.meta} numberOfLines={2}>
+          {usageUnknown}
+        </Text>
+      ) : null}
     </View>
   )
 }

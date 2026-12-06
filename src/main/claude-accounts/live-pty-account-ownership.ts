@@ -82,15 +82,20 @@ export function hasLiveClaudePtysUsingAccount(accountId: string): boolean {
   )
 }
 
-export function getLiveClaudeRotationOwnership(): {
+export function getLiveClaudeRotationOwnership(
+  // Why: a vault launch on a long-lived token never refreshes the stored chain (ORCA-1593).
+  injectedHoldsChain: (accountId: string) => boolean = () => true
+): {
   accountIds: readonly string[]
   hasUnknownAccount: boolean
 } {
   const sharedAccountIds = [...liveSharedClaudePtyAccounts.values()]
   const reservedSharedAccountIds = [...sharedClaudeLaunchReservations.values()]
   const accountIds = new Set([
-    ...liveInjectedClaudePtyAccounts.values(),
-    ...injectedClaudeLaunchReservations.values(),
+    ...[
+      ...liveInjectedClaudePtyAccounts.values(),
+      ...injectedClaudeLaunchReservations.values()
+    ].filter(injectedHoldsChain),
     ...sharedAccountIds.filter((accountId): accountId is string => accountId !== null),
     ...reservedSharedAccountIds.filter((accountId): accountId is string => accountId !== null)
   ])
