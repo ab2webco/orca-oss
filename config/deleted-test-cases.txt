@@ -171,3 +171,7 @@ config/scripts/release-e2e-dispatch-contract.test.mjs # release-cut's post-relea
 config/scripts/rebuild-native-at-glibc-floor.test.mjs # release-cut stayed gated to stablyai/orca
 config/scripts/windows-signing-gate-toolset.test.mjs # release-cut's 7za and inner-signature gate; the rehearsal keeps its cases
 config/scripts/windows-signing-workflow-contract.test.mjs # release-cut's SignPath step order; the install action keeps its cases
+
+# ORCA-1023: oversized-pr-review-guard became a size note. Its deny cases and the reviewed-4r
+# receipt are gone with that behaviour; the measuring cases moved into it.each tables.
+config/scripts/oversized-pr-review-guard.test.mjs # deny paths and the reviewed-4r receipt
