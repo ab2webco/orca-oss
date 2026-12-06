@@ -236,6 +236,23 @@ describe('board-state-guard', () => {
     expect(output).toEqual({})
   })
 
+  // ORCA-1023: refused live twice. A `|` or `;` inside quotes was read as a separator, so the
+  // quoted text after it looked like a command.
+  it.each([
+    'rg "a | gh pr create" docs',
+    "git log --grep 'x; gh pr create'",
+    'orca plane comment add ORCA-155 --body "opened | gh pr merge 5 next"'
+  ])('ignores a PR command after a quoted separator: %j', (command) => {
+    const cwd = makeRepo('fabolivark/some-branch')
+    expect(runHook({ command, cwd, state: 'Backlog' })).toEqual({})
+  })
+
+  it('sees `gh pr create` with `-R` before the subcommand', () => {
+    const cwd = makeRepo('fabolivark/orca-155-mobile-plane')
+    const output = runHook({ command: 'gh pr -R o/r create --base main', cwd, state: 'Backlog' })
+    expect(decision(output)).toBe('deny')
+  })
+
   it('still sees a PR command after a separator', () => {
     const cwd = makeRepo('fabolivark/orca-155-mobile-plane')
     for (const command of [

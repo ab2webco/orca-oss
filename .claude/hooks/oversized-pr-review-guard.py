@@ -1,26 +1,12 @@
 #!/usr/bin/env python3
-"""Antes de mergear un PR grande, exige nombrar el receipt de review que lo respalda.
+"""Antes de mergear un PR, dice cuántas líneas propias suma cuando pasa de 400. Nunca niega.
 
-Why: MEDIDO — en ORCA-340 dirigí una tajada que salió en 1663 líneas y escribí "una sola
-ronda de review" en su brief. La ronda 1 encontró blockers, y autoricé la 2, la 3 y la 4 en
-vez de cortar. Cuatro rondas, ningún receipt hasta el final, y el PR creció a 2125 líneas
-mientras yo llamaba "corte" a cada paso. Cada ronda encontró algo real: a ese tamaño el
-review no converge, y la respuesta es un candidato más chico, no más pasadas.
-
-El umbral de 400 líneas ya está escrito en dos lugares — el skill `chained-pr` y el tiering
-de las reglas de agente — y las dos veces es texto que un coordinador cansado se pasa por
-alto. Esto lo convierte en una parada.
-
-No es un gate infalsificable: el token de escape se puede escribir sin haber corrido nada,
-igual que `no-ticket:`. Lo único infalsificable vive del lado del servidor (ver ORCA-370).
-Lo que esto compra es que saltárselo sea un acto deliberado que deja dicho contra qué
-lineage, en vez de una deriva de cuatro rondas que nadie nombra.
-
-Why la cola del lead sólo avisa: decisión del dueño, 2026-11-03 (ORCA-981) — "que se mergee
-si ya está todo en verde". `gh pr merge <n> --auto --squash` es el único merge que permite
-`main-merge-guard.py`, y GitHub lo aterriza sólo con `verify` verde sobre el resultado. Negarlo
-por tamaño dejaba cada PR de más de 400 líneas (#871, #883-#885) esperando a que el dueño lo
-encolara a mano. Ahí la guarda informa el tamaño; toda otra forma de merge sigue negada.
+Why una nota y no una parada: nació en ORCA-340, donde un PR de 1663 líneas pasó por cuatro
+rondas de review sin converger, y negaba todo merge grande sin un receipt de review. Desde
+ORCA-981 (2026-11-03) el dueño quiere que se mergee lo que está en verde: el único merge que
+admite `main-merge-guard.py` es `gh pr merge <n> --auto --squash`, que GitHub aterriza sólo con
+`verify` verde. Lo que quedaba de la negación sólo frenaba la cola del lead cuando no podía medir
+(ORCA-1023), así que la guarda informa el tamaño y calla cuando no lo puede medir.
 """
 
 # Why: macOS ships python3 3.9 at /usr/bin; `str | None` crashes there at import, the hook
@@ -30,20 +16,16 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from command_text import strip_heredocs, strip_redirections  # noqa: E402
+from command_text import gh_subcommand, simple_commands  # noqa: E402
 
-# Only a prefilter: the decision is made on the parsed command, never on this match.
-PR_MERGE_HINT = re.compile(r"\bpr\s+merge\b")
-# Why este token y no una frase libre: obliga a nombrar el lineage, que es lo que después
-# se puede ir a leer. "corrí 4 lentes" no se puede verificar seis horas más tarde.
-ACK_RE = re.compile(r"reviewed-4r:\s*(review-[0-9a-f]{8,})")
+# Only a prefilter: the note is decided on the parsed command, never on this match.
+PR_MERGE_HINT = re.compile(r"\bmerge\b")
 THRESHOLD = 400
 
 # Why duplicado y no importado: la fuente es .github/scripts/pr-test-loc-table.mjs y este
@@ -79,9 +61,6 @@ LOCKFILES = frozenset(
     }
 )
 
-OPERATORS = {"&&", "||", ";", "|", "&", "(", ")"}
-ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-PREFIX_COMMANDS = {"sudo", "command", "nohup", "time", "env"}
 CD_OPTIONS = {"-P", "-L", "-e", "-@", "--"}
 # gh pr merge flags whose next argument is a value, not the PR selector.
 MERGE_VALUE_FLAGS = {
@@ -95,7 +74,6 @@ MERGE_VALUE_FLAGS = {
     "--subject",
     "--match-head-commit",
 }
-QUEUE_FLAGS = {"--auto", "--squash"}
 PR_URL = re.compile(r"^https?://[^/]+/(?P<repo>[^/]+/[^/]+)/pull/(?P<number>\d+)")
 REPO_SLUG = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
@@ -121,20 +99,6 @@ def is_lockfile(path: str) -> bool:
     return Path(path.replace("\\", "/")).name in LOCKFILES
 
 
-def deny(detail: str) -> None:
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": detail,
-            }
-        },
-        sys.stdout,
-    )
-    sys.exit(0)
-
-
 def note(message: str) -> None:
     json.dump({"systemMessage": message}, sys.stdout)
     sys.exit(0)
@@ -146,37 +110,6 @@ def run(args: list[str], cwd: str | None, timeout: int = 20) -> tuple[int, str]:
         return done.returncode, done.stdout.strip()
     except Exception:
         return 1, ""
-
-
-def command_tokens(command: str) -> list[str]:
-    # Why: bash ends a command at a newline, so the newline must split segments too.
-    lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    return list(lexer)
-
-
-def segments(tokens: list[str]) -> list[list[str]]:
-    out: list[list[str]] = [[]]
-    for token in tokens:
-        if token in OPERATORS:
-            out.append([])
-        else:
-            out[-1].append(token)
-    return [s for s in out if s]
-
-
-def strip_prefixes(segment: list[str]) -> tuple[dict[str, str], list[str]]:
-    env: dict[str, str] = {}
-    index = 0
-    while index < len(segment):
-        token = segment[index]
-        if ASSIGNMENT.match(token):
-            name, _, value = token.partition("=")
-            env[name] = value
-        elif token not in PREFIX_COMMANDS:
-            break
-        index += 1
-    return env, segment[index:]
 
 
 def cd_target(args: list[str], current: str | None) -> str | None:
@@ -193,27 +126,15 @@ def cd_target(args: list[str], current: str | None) -> str | None:
     return os.path.normpath(os.path.join(current, os.path.expanduser(target)))
 
 
-def merge_args(words: list[str]) -> list[str] | None:
-    """Args of a `gh pr merge` call, gh's options in front included, or None if it is not one."""
-    if not words or words[0] != "gh":
-        return None
-    rest = words[1:]
-    for index in range(len(rest) - 1):
-        if rest[index] == "pr" and rest[index + 1] == "merge":
-            return rest[:index] + rest[index + 2 :]
-    return None
-
-
-def merge_calls(tokens: list[str], cwd: str) -> list[MergeCall]:
+def merge_calls(command: str, cwd: str) -> list[MergeCall]:
     calls: list[MergeCall] = []
     directory: str | None = cwd
-    for segment in segments(tokens):
-        env, words = strip_prefixes(segment)
+    for env, words in simple_commands(command):
         if words[:1] == ["cd"]:
             directory = cd_target(words[1:], directory)
             continue
-        args = merge_args(words)
-        if args is not None:
+        path, args = gh_subcommand(words) or ([], [])
+        if path == ["pr", "merge"]:
             calls.append(MergeCall(directory, env.get("GH_REPO"), args))
     return calls
 
@@ -240,26 +161,6 @@ def parse_merge_args(args: list[str]) -> tuple[str | None, str | None]:
             selector = arg
         index += 1
     return selector, repo
-
-
-def is_queue_command(args: list[str]) -> bool:
-    """`<n> --auto --squash` with an optional `--match-head-commit`, as main-merge-guard admits."""
-    flags: set[str] = set()
-    selectors: list[str] = []
-    index = 0
-    while index < len(args):
-        arg = args[index]
-        if arg == "--match-head-commit" and index + 1 < len(args):
-            index += 2
-            continue
-        if arg.startswith("--match-head-commit="):
-            pass
-        elif arg.startswith("-"):
-            flags.add(arg)
-        else:
-            selectors.append(arg)
-        index += 1
-    return flags == QUEUE_FLAGS and len(selectors) == 1 and selectors[0].isdigit()
 
 
 def repo_slug(value: str) -> str | None:
@@ -308,8 +209,8 @@ def authored_additions(number: str, repo: str, directory: str | None) -> int | N
         directory,
         timeout=90,
     )
-    # Fail-closed: sin lista no hay medición, y el caller deniega. No caer a la
-    # fuente truncada — un número menor que el real es peor que ninguno.
+    # Sin lista no hay medición ni nota. No caer a la fuente truncada: un número
+    # menor que el real es peor que ninguno.
     if code != 0 or not out:
         return None
     total = 0
@@ -324,81 +225,26 @@ def authored_additions(number: str, repo: str, directory: str | None) -> int | N
     return total
 
 
-UNRESOLVED_REPO = (
-    "oversized-pr-review-guard: no se pudo resolver el repositorio de este `gh pr merge`, "
-    "así que no se puede medir el tamaño de su PR.\n\n"
-    "Pasá `-R owner/repo` (o la URL del PR), o corré el merge desde un checkout de ese repo "
-    "con un `cd` a una ruta literal."
-)
-UNRESOLVED_NUMBER = (
-    "oversized-pr-review-guard: no se pudo resolver el número del PR, así que no se "
-    "puede medir su tamaño.\n\n"
-    "Pasá el número explícito (`gh pr merge <n>`), o si de verdad no aplica, agregá "
-    "`# reviewed-4r: <lineage>` con el receipt que respalda este merge."
-)
-
-
-def check_call(call: MergeCall, ack: re.Match[str] | None) -> str | None:
-    """A note for an allowed oversized merge, or None when the merge is under the threshold."""
+def size_note(call: MergeCall) -> str | None:
+    """The size of the PR this merge lands when it passes the threshold, else None."""
     selector, flag = parse_merge_args(call.args)
     url = PR_URL.match(selector or "")
-    # Why fail closed: un selector de rama no se mapea a un número sin consultar, y medir
-    # el PR de la rama actual puede ser otro PR.
+    # Why: a branch selector cannot be mapped to a number without a lookup that may hit another PR.
     if selector is not None and not url and not selector.isdigit():
-        deny(UNRESOLVED_NUMBER)
-
+        return None
     explicit = url.group("repo") if url else flag if flag is not None else call.env_repo
     repo = repo_slug(explicit) if explicit is not None else directory_repo(call.directory)
-    # Why fail closed: sin repo no hay medición, igual que con un diff ilegible (ORCA-803).
     if repo is None:
-        deny(UNRESOLVED_REPO)
-
-    number = url.group("number") if url else selector
-    if number is None:
-        if call.directory is None:
-            deny(UNRESOLVED_REPO)
-        number = pr_number(repo, call.directory)
-    if number is None:
-        deny(UNRESOLVED_NUMBER)
-
-    added = authored_additions(number, repo, call.directory)
-    if added is None:
-        deny(
-            f"oversized-pr-review-guard: no se pudo leer el diff del PR #{number}, así que no "
-            "se puede medir su tamaño.\n\n"
-            "Una guarda que no puede medir y deja pasar es la que no estaba. Reintentá, o "
-            "agregá `# reviewed-4r: <lineage>` si ya verificaste el review a mano."
-        )
-
-    if added <= THRESHOLD:
         return None
-
-    if ack:
-        return (
-            f"review: PR #{number} con {added} líneas propias (sin tests) mergeado contra el "
-            f"lineage {ack.group(1)}."
-        )
-
-    if is_queue_command(call.args):
-        return (
-            f"review: PR #{number} encolado con {added} líneas propias (sin tests), por encima "
-            f"de {THRESHOLD}; el merge queue lo aterriza sólo con `verify` verde. La próxima "
-            "tajada, más chica."
-        )
-
-    deny(
-        f"oversized-pr-review-guard: el PR #{number} suma {added} líneas propias sin contar "
-        f"tests, por encima de las {THRESHOLD} que piden el set 4R completo.\n\n"
-        "Why: en ORCA-340 un PR de este tamaño pasó por cuatro rondas de review y cada una "
-        "encontró algo real — a ese tamaño el review no converge, y la respuesta es un "
-        "candidato más chico, no más pasadas.\n\n"
-        "Dos salidas, y la primera es la buena:\n"
-        "  1. Cortar la tajada. Lo que no está probado sale en el PR siguiente, con su ticket.\n"
-        "  2. Si el 4R sí corrió y hay receipt, nombralo en el comando:\n"
-        "     gh pr merge <n> --squash  # reviewed-4r: review-xxxxxxxx\n\n"
-        "Los receipts viven en .git/gentle-ai/review-transactions/v2/<lineage>/. "
-        "Buscá uno con terminal_state approved y cuatro entradas en selected_lenses; si no "
-        "existe, este PR no tuvo el review que su tamaño pide."
+    number = url.group("number") if url else selector
+    if number is None and call.directory is not None:
+        number = pr_number(repo, call.directory)
+    added = authored_additions(number, repo, call.directory) if number else None
+    if added is None or added <= THRESHOLD:
+        return None
+    return (
+        f"review: el PR #{number} suma {added} líneas propias (sin tests, datos ni lockfiles), "
+        f"por encima de {THRESHOLD}; el merge queue lo aterriza sólo con `verify` verde."
     )
 
 
@@ -408,26 +254,14 @@ def main() -> None:
     except Exception:
         sys.exit(0)
 
-    command = strip_heredocs((payload.get("tool_input") or {}).get("command") or "")
+    command = (payload.get("tool_input") or {}).get("command") or ""
     if not PR_MERGE_HINT.search(command):
         sys.exit(0)
-
     try:
-        tokens = command_tokens(strip_redirections(command))
+        calls = merge_calls(command, payload.get("cwd") or os.getcwd())
     except ValueError:
-        # Why fail closed: un comando ilegible que nombra un merge no se asume inocente.
-        deny(
-            "oversized-pr-review-guard: no se pudo parsear el comando (comillas sin cerrar) "
-            "para saber si mergea un PR."
-        )
-        return
-
-    ack = ACK_RE.search(command)
-    notes: list[str] = []
-    for call in merge_calls(tokens, payload.get("cwd") or os.getcwd()):
-        message = check_call(call, ack)
-        if message:
-            notes.append(message)
+        sys.exit(0)
+    notes = [message for message in map(size_note, calls) if message]
     if notes:
         note("\n".join(notes))
     sys.exit(0)

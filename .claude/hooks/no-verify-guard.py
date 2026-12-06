@@ -11,22 +11,16 @@ from __future__ import annotations
 
 import json
 import re
-import shlex
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from command_text import strip_heredocs, strip_redirections  # noqa: E402
+from command_text import program_name, simple_commands, strip_heredocs  # noqa: E402
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 GIT_HINT = re.compile(r"git", re.IGNORECASE)
 ASSIGNMENT = re.compile(r"^(?:\$env:)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.IGNORECASE | re.DOTALL)
-PREFIX_COMMANDS = {"sudo", "command", "nohup", "time", "env", "exec", "builtin"}
 DECLARE_COMMANDS = {"export", "set", "setx", "declare", "typeset", "local", "readonly"}
-POSIX_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
-WINDOWS_SHELLS = {"cmd", "powershell", "pwsh"}
-SHELL_COMMAND_FLAGS = {"-c", "-lc", "-ic", "/c", "/k", "-command"}
-WSL_VALUE_FLAGS = {"-d", "--distribution", "-u", "--user", "--cd"}
 CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--list", "-l", "get", "list"}
 GIT_GLOBAL_VALUE_FLAGS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 # Why: a value flag eats the next word, so `git commit -m -n` is a message, not `-n`.
@@ -43,45 +37,13 @@ HOOKS_PATH = "core.hookspath"
 SKIPPED_HOOKS = {"commit": ("pre-commit", "commit-msg"), "push": ("pre-push",)}
 
 
-def program_name(token: str) -> str:
-    name = re.split(r"[\\/]", token)[-1].lower()
-    return name[:-4] if name.endswith(".exe") else name
-
-
-def split_words(command: str) -> list[str] | None:
-    try:
-        # Why `;` for a newline: it ends a command the same way, and `\` + newline only wraps one.
-        text = strip_redirections(command).replace("\\\n", " ").replace("\n", " ; ")
-        lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()")
-        lexer.whitespace_split = True
-        return list(lexer)
-    except ValueError:
-        return None
-
-
-def segments(words: list[str]) -> list[list[str]]:
-    out: list[list[str]] = [[]]
-    for word in words:
-        if set(word) <= set(";&|()"):
-            out.append([])
-        else:
-            out[-1].append(word)
-    return [s for s in out if s]
-
-
-def assignment(words: list[str], index: int) -> tuple[str, str, int] | None:
-    """`NAME=value`, `$env:NAME=value` or PowerShell's spaced `$env:NAME = value`."""
-    word = words[index]
-    if word.lower().startswith("$env:") and "=" not in word:
-        if index + 2 < len(words) and words[index + 1] == "=":
-            return word[5:], words[index + 2], index + 3
-        return None
-    match = ASSIGNMENT.match(word)
-    if not match:
-        return None
-    if match.group(2) == "" and word.lower().startswith("$env:") and index + 1 < len(words):
-        return match.group(1), words[index + 1], index + 2
-    return match.group(1), match.group(2), index + 1
+def declared(words: list[str]) -> list[tuple[str, str]]:
+    """Assignments a command makes itself: `export HUSKY=0`, `set X=1`, PowerShell's `$env:X = 1`."""
+    if words[0].lower().startswith("$env:") and words[1:2] == ["="] and len(words) > 2:
+        return [(words[0][5:], words[2])]
+    if program_name(words[0]) not in DECLARE_COMMANDS:
+        return []
+    return [m.groups() for m in map(ASSIGNMENT.match, words[1:]) if m]
 
 
 def git_subcommand(words: list[str]) -> tuple[str, list[str], list[str]] | None:
@@ -148,72 +110,27 @@ def push_skips_hooks(args: list[str]) -> str | None:
     return None
 
 
-def nested_command(program: str, words: list[str]) -> str | None:
-    """The command a shell wrapper runs: `bash -c '…'`, `cmd /c …`, `pwsh -Command …`, `wsl …`."""
-    if program == "wsl":
-        index = 1
-        while index < len(words) and words[index].startswith("-"):
-            index += 2 if words[index] in WSL_VALUE_FLAGS else 1
-        rest = words[index:]
-    elif program in POSIX_SHELLS | WINDOWS_SHELLS:
-        starts = [i for i, w in enumerate(words) if w.lower() in SHELL_COMMAND_FLAGS]
-        if not starts:
-            return None
-        rest = words[starts[0] + 1 :]
-        # Why only the next word: after `bash -c '<script>'` the rest are $0, $1, not script.
-        if program in POSIX_SHELLS:
-            rest = rest[:1]
-    else:
-        return None
-    if not rest:
-        return None
-    # Why `shlex.join`: re-quoting keeps `-m "say -n"` one word when the wrapper got it unquoted.
-    return rest[0] if len(rest) == 1 else shlex.join(rest)
-
-
-def scan(command: str, depth: int = 0) -> tuple[list[str], list[str], set[str]]:
+def scan(command: str) -> tuple[list[str], list[str], set[str]]:
     """(hook-skipping flags, environment or config overrides, `commit`/`push` seen)."""
     flags: list[str] = []
     overrides: list[str] = []
     actions: set[str] = set()
-    words = split_words(command)
-    if words is None:
+    try:
+        commands = simple_commands(command)
+    except ValueError:
         # Why fail closed: an unreadable command that names the flag gets no benefit of the doubt.
         if re.search(r"--no-verify|husky=0|hookspath", command, re.IGNORECASE):
             return ["an unparsable command naming a hook bypass"], [], {"commit"}
         return flags, overrides, actions
-    for segment in segments(words):
-        index = 0
-        while index < len(segment):
-            word = segment[index]
-            found = assignment(segment, index)
-            if found:
-                name, value, index = found
-                if (name.upper() == "HUSKY" and value.strip() == "0") or HOOKS_PATH in (
-                    f"{name}={value}".lower()
-                ):
-                    overrides.append(f"{name}={value}")
-                continue
-            if program_name(word) in PREFIX_COMMANDS | DECLARE_COMMANDS or (
-                word.startswith("-") and index > 0
+    for env, words in commands:
+        for name, value in list(env.items()) + (declared(words) if words else []):
+            if (name.upper() == "HUSKY" and value.strip() == "0") or HOOKS_PATH in (
+                f"{name}={value}".lower()
             ):
-                index += 1
-                continue
-            break
-        rest = segment[index:]
-        if not rest:
+                overrides.append(f"{name}={value}")
+        if not words or program_name(words[0]) != "git":
             continue
-        program = program_name(rest[0])
-        inner = nested_command(program, rest) if depth < 3 else None
-        if inner is not None:
-            nested = scan(inner, depth + 1)
-            flags += nested[0]
-            overrides += nested[1]
-            actions |= nested[2]
-            continue
-        if program != "git":
-            continue
-        parsed = git_subcommand(rest)
+        parsed = git_subcommand(words)
         if not parsed:
             continue
         sub, args, configs = parsed

@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""Rechaza merges a `main` fuera de la sesión del workspace primario, salvo el auto-merge
-que GitHub sólo completa con los checks requeridos en verde."""
+"""Rechaza merges a `main` desde cualquier sesión, salvo el auto-merge que GitHub sólo
+completa con los checks requeridos en verde."""
 
 # Why: el python3 de macOS es 3.9 y ahí `str | None` revienta al importar; la guarda sale
 # con 1 y Claude Code deja pasar el comando sin revisar (ORCA-884).
 from __future__ import annotations
 
 import json
-import os
 import re
-import shlex
 import subprocess
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from command_text import strip_heredocs, strip_redirections  # noqa: E402
+from command_text import gh_subcommand, program_name, simple_commands  # noqa: E402
 
 PROTECTED_BRANCH = "main"
 PROJECT_SLUG = "ab2webco/orca-oss"
@@ -23,10 +21,6 @@ PROJECT_SLUG = "ab2webco/orca-oss"
 # Sin `\b` al final: cubre `merge`, `merges` y `mergePullRequest` de una sola vez.
 # `refs/heads/main` entra aparte: mover la ref por la API no dice "push" ni "merge".
 MERGE_HINT = re.compile(r"\b(?:push|merge)|refs/heads/" + PROTECTED_BRANCH)
-
-OPERATORS = {"&&", "||", ";", "|", "&"}
-ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-PREFIX_COMMANDS = {"sudo", "command", "nohup", "time", "env"}
 
 # Why: `git push -o ci.skip main` — la opción se come el valor siguiente, y si no se
 # saltea, `ci.skip` se leería como refspec y `main` se perdería.
@@ -80,35 +74,6 @@ def deny(detail: str) -> None:
     sys.exit(0)
 
 
-def resolved_git_path(value: str, cwd: str) -> Path:
-    path = Path(value)
-    return (path if path.is_absolute() else Path(cwd) / path).resolve()
-
-
-def is_coordinator_workspace(workspace_id: str | None) -> bool:
-    """El coordinador pertenece al worktree primario del proyecto, parado en `main`."""
-    repo_id, separator, workspace = (workspace_id or "").partition("::")
-    if not repo_id or not separator or not workspace:
-        return False
-    workspace = re.sub(r"::workspace:[0-9a-f-]{36}$", "", workspace, flags=re.IGNORECASE)
-    wsl = re.match(
-        r"^//(?:wsl\.localhost|wsl\$)/[^/]+(?P<path>/.*)?$", workspace.replace("\\", "/"), re.IGNORECASE
-    ) if os.name != "nt" else None
-    workspace = (wsl.group("path") or "/") if wsl else workspace
-    code, common = run(["git", "rev-parse", "--git-common-dir"], workspace)
-    if code != 0:
-        return False
-    code, own = run(["git", "rev-parse", "--git-dir"], workspace)
-    if code != 0 or resolved_git_path(own, workspace) != resolved_git_path(common, workspace):
-        return False
-    code, branch = run(["git", "branch", "--show-current"], workspace)
-    if code != 0 or branch != PROTECTED_BRANCH:
-        return False
-    # Why: la URL evita que otro repo primario en `main` obtenga autoridad.
-    code, origin_url = run(["git", "remote", "get-url", "origin"], workspace)
-    return code == 0 and PROJECT_SLUG in origin_url
-
-
 def run(args: list[str], cwd: str | None) -> tuple[int, str]:
     try:
         done = subprocess.run(
@@ -117,25 +82,6 @@ def run(args: list[str], cwd: str | None) -> tuple[int, str]:
         return done.returncode, done.stdout.strip()
     except Exception:
         return 1, ""
-
-
-def segments(tokens: list[str]) -> list[list[str]]:
-    out: list[list[str]] = [[]]
-    for token in tokens:
-        if token in OPERATORS:
-            out.append([])
-        else:
-            out[-1].append(token)
-    return [s for s in out if s]
-
-
-def strip_prefixes(segment: list[str]) -> list[str]:
-    index = 0
-    while index < len(segment) and (
-        ASSIGNMENT.match(segment[index]) or segment[index] in PREFIX_COMMANDS
-    ):
-        index += 1
-    return segment[index:]
 
 
 def git_push_args(segment: list[str]) -> list[str] | None:
@@ -235,8 +181,39 @@ def pr_base_ref(args: list[str], cwd: str | None) -> str | None:
     return base if code == 0 and base else None
 
 
+def split_repo_flag(args: list[str]) -> tuple[list[str], str | None]:
+    """The args without `-R`/`--repo`, and the repo the last one names (None when absent)."""
+    rest: list[str] = []
+    repo: str | None = None
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg in {"-R", "--repo"} and index + 1 < len(args):
+            repo = args[index + 1]
+            index += 2
+            continue
+        if arg.startswith("--repo="):
+            repo = arg.partition("=")[2]
+        elif arg.startswith("-R") and len(arg) > 2:
+            repo = arg[2:]
+        else:
+            rest.append(arg)
+        index += 1
+    return rest, repo
+
+
+def is_own_repo(repo: str) -> bool:
+    """`ab2webco/orca-oss`, also as `HOST/owner/repo` or a URL: the repo this guard protects."""
+    slug = re.sub(r"\.git$", "", repo.strip().rstrip("/")).split("/")[-2:]
+    return "/".join(slug).lower() == PROJECT_SLUG
+
+
 def is_auto_squash_merge(args: list[str]) -> bool:
-    """Exactamente `<n> --auto --squash`, con `--match-head-commit <sha>` opcional."""
+    """Exactamente `<n> --auto --squash`, con `--match-head-commit <sha>` y `--repo` propio opcionales."""
+    args, repo = split_repo_flag(args)
+    # Why: el lead encola con `--repo ab2webco/orca-oss` desde el worktree primario (ORCA-1023).
+    if repo is not None and not is_own_repo(repo):
+        return False
     flags: set[str] = set()
     selectors: list[str] = []
     index = 0
@@ -256,11 +233,12 @@ def is_auto_squash_merge(args: list[str]) -> bool:
     return flags == AUTO_MERGE_FLAGS and len(selectors) == 1 and selectors[0].isdigit()
 
 
-def main_requires_check(cwd: str | None) -> bool:
+def main_requires_check(cwd: str | None, repo: str | None) -> bool:
     """La ruleset activa de `main` exige `REQUIRED_CHECK`. Ante un error, no."""
+    target = PROJECT_SLUG if repo is not None else "{owner}/{repo}"
     code, contexts = run(
         [
-            "gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{PROTECTED_BRANCH}",
+            "gh", "api", f"repos/{target}/rules/branches/{PROTECTED_BRANCH}",
             "--jq", '.[] | select(.type == "required_status_checks")'
             " | .parameters.required_status_checks[].context",
         ],
@@ -269,9 +247,11 @@ def main_requires_check(cwd: str | None) -> bool:
     return code == 0 and REQUIRED_CHECK in contexts.splitlines()
 
 
-def check_gh(args: list[str], cwd: str | None, raw: str) -> None:
-    if args[:2] == ["pr", "merge"]:
-        base = pr_base_ref(args[2:], cwd)
+def check_gh(words: list[str], cwd: str | None) -> None:
+    raw = " ".join(words)
+    path, args = gh_subcommand(words) or ([], [])
+    if path == ["pr", "merge"]:
+        base = pr_base_ref(args, cwd)
         if base is None:
             # Why: fallar cerrado. Un `gh pr view` que no responde no es permiso.
             deny(
@@ -280,17 +260,17 @@ def check_gh(args: list[str], cwd: str | None, raw: str) -> None:
             )
         if base != PROTECTED_BRANCH:
             return
-        if not is_auto_squash_merge(args[2:]):
+        if not is_auto_squash_merge(args):
             deny(f"Este PR tiene base `{base}` y el comando no es `gh pr merge <n> --auto --squash`.")
         # Why: sin el check requerido, `--auto` sobre un PR limpio mergea en el acto.
-        if not main_requires_check(cwd):
+        if not main_requires_check(cwd, split_repo_flag(args)[1]):
             deny(
                 f"`{PROTECTED_BRANCH}` todavía no exige el check `{REQUIRED_CHECK}` en GitHub "
                 "(o no se pudo leer su ruleset), así que `--auto` no esperaría a los tests."
             )
         return
 
-    if args and args[0] == "api":
+    if words[1:2] == ["api"]:
         if "mergePullRequest" in raw:
             deny("La mutación `mergePullRequest` de la API GraphQL mergea el PR igual que la CLI.")
         if PULL_MERGE_ENDPOINT.search(raw) or re.search(r"/merges\b", raw):
@@ -308,36 +288,31 @@ def main() -> None:
     except Exception:
         sys.exit(0)
 
-    command = strip_heredocs((payload.get("tool_input") or {}).get("command") or "")
+    command = (payload.get("tool_input") or {}).get("command") or ""
     if not MERGE_HINT.search(command):
         sys.exit(0)
 
     cwd = payload.get("cwd")
-
-    if is_coordinator_workspace(os.environ.get("ORCA_WORKTREE_ID")):
-        sys.exit(0)
-
+    # Why no exemption for the primary workspace: lead and workers share one gh identity, so the
+    # guard holds for whoever runs the command (working-process.md, step 7; ORCA-1023).
     try:
-        tokens = shlex.split(strip_redirections(command))
+        commands = simple_commands(command)
     except ValueError:
         # Why: comillas sin cerrar. No se puede leer el comando, y un comando ilegible
         # que nombra un merge se rechaza en vez de asumirse inocente.
         deny("No se pudo parsear el comando (comillas sin cerrar) para saber qué mergea.")
         return
 
-    for segment in segments(tokens):
-        segment = strip_prefixes(segment)
-        if not segment:
-            continue
-        raw = " ".join(segment)
-        if segment[0] == "git":
-            push_args = git_push_args(segment)
+    for _env, words in commands:
+        program = program_name(words[0]) if words else ""
+        if program == "git":
+            push_args = git_push_args(words)
             if push_args is not None:
                 reason = push_targets_protected(push_args, cwd)
                 if reason:
                     deny(reason)
-        elif segment[0] == "gh":
-            check_gh(segment[1:], cwd, raw)
+        elif program == "gh":
+            check_gh(words, cwd)
 
 
 main()

@@ -21,24 +21,15 @@ import subprocess
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from command_text import strip_heredocs  # noqa: E402
+from command_text import gh_subcommand, simple_commands, strip_heredocs  # noqa: E402
 from orca_cli import resolve_orca_cli
 
 PROJECT_ID = "e665c0d5-22e7-495e-9ecf-3effee3ae370"
 TICKET_RE = re.compile(r"ORCA-(\d+)", re.IGNORECASE)
 
 
-def at_command_position(pattern: str) -> re.Pattern[str]:
-    # Why not `\b`: it also matches inside a quoted argument (ORCA-432).
-    return re.compile(
-        r"(?:^|[;&|(){`!]|\b(?:if|then|else|elif|do|while|until)\s)\s*" + pattern,
-        re.MULTILINE,
-    )
-
-
-CREATE_RE = at_command_position(r"gh\s+pr\s+create\b")
-MERGE_RE = at_command_position(r"gh\s+pr\s+merge\b")
-MERGE_NUMBER_RE = at_command_position(r"gh\s+pr\s+merge\s+(\d+)")
+# Only for a command that cannot be parsed: it then fails closed on the raw text.
+GH_PR_TEXT = re.compile(r"\bgh\b.*\bpr\b.*\b(create|merge)\b")
 OPT_OUT_RE = re.compile(r"no-ticket:\s*(\S.*)")
 REQUIRED_STATE = "In Progress"
 
@@ -70,7 +61,29 @@ def run(args: list[str], cwd: str | None, timeout: int = 20) -> tuple[int, str]:
         return 1, ""
 
 
-def ticket_from(command: str, cwd: str | None) -> str | None:
+def pr_actions(command: str) -> tuple[bool, bool, str | None]:
+    """(creates a PR, merges a PR, the first merged PR number) from the commands the line runs."""
+    try:
+        commands = simple_commands(command)
+    except ValueError:
+        actions = {m.group(1) for m in GH_PR_TEXT.finditer(command)}
+        return "create" in actions, "merge" in actions, None
+    creating = merging = False
+    number = None
+    for _env, words in commands:
+        path, args = gh_subcommand(words) or ([], [])
+        creating = creating or path == ["pr", "create"]
+        if path == ["pr", "merge"]:
+            merging = True
+            repo_values = {i + 1 for i, a in enumerate(args) if a in {"-R", "--repo"}}
+            selector = next(
+                (a for i, a in enumerate(args) if i not in repo_values and not a.startswith("-")), ""
+            )
+            number = number or (selector if selector.isdigit() else None)
+    return creating, merging, number
+
+
+def ticket_from(command: str, cwd: str | None, merge_number: str | None) -> str | None:
     # Why the branch before the command: a PR body can quote another ticket in
     # prose, and the branch is what actually carries the work.
     code, branch = run(["git", "branch", "--show-current"], cwd)
@@ -81,10 +94,9 @@ def ticket_from(command: str, cwd: str | None) -> str | None:
     # Why the PR title last: the coordinator merges standing on `main`, so no
     # branch names a ticket and `gh pr merge <n>` carries only a number. Without
     # this the guard denied every merge it was meant to let through.
-    merge = MERGE_NUMBER_RE.search(command)
-    if merge:
+    if merge_number:
         code, title = run(
-            ["gh", "pr", "view", merge.group(1), "--json", "title", "-q", ".title"], cwd
+            ["gh", "pr", "view", merge_number, "--json", "title", "-q", ".title"], cwd
         )
         if code == 0 and title:
             found = TICKET_RE.search(title)
@@ -122,8 +134,7 @@ def main() -> None:
         sys.exit(0)
 
     command = strip_heredocs((payload.get("tool_input") or {}).get("command") or "")
-    creating = bool(CREATE_RE.search(command))
-    merging = bool(MERGE_RE.search(command))
+    creating, merging, merge_number = pr_actions(command)
     if not creating and not merging:
         sys.exit(0)
 
@@ -132,7 +143,7 @@ def main() -> None:
     if opt_out:
         note(f"board: sin ticket por decisión explícita — {opt_out.group(1).strip()}")
 
-    ticket = ticket_from(command, cwd)
+    ticket = ticket_from(command, cwd, merge_number)
     if not ticket:
         deny(
             "Ni la rama ni el comando nombran un ticket ORCA-<n>, así que no se puede "
