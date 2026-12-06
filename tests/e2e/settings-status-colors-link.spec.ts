@@ -8,6 +8,7 @@
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForSessionReady } from './helpers/store'
+import { writeSettings } from './helpers/settings-write'
 
 const WIDTHS = [1440, 768, 390, 320] as const
 const TARGET = 'appearance-status-colors'
@@ -56,7 +57,7 @@ test('Change status colors lands on Appearance → Status colors with focus, fro
   electronApp,
   orcaPage
 }, testInfo) => {
-  test.setTimeout(180_000)
+  test.setTimeout(300_000)
   await waitForSessionReady(orcaPage)
   await orcaPage.evaluate(() => window.api.ui.set({ starNagCompleted: true }))
   const repoId = await orcaPage.evaluate(() => window.__store!.getState().repos[0]?.id ?? '')
@@ -64,12 +65,15 @@ test('Change status colors lands on Appearance → Status colors with focus, fro
 
   for (const width of WIDTHS) {
     await setWindowWidth(electronApp, orcaPage, width)
-    for (const page of [null, repoId]) {
-      await pressAndLand(orcaPage, page)
-      await orcaPage.screenshot({
-        path: testInfo.outputPath(`${page ? 'project' : 'global'}-${width}.png`),
-        animations: 'disabled'
-      })
+    for (const theme of ['dark', 'light'] as const) {
+      await writeSettings(orcaPage, { theme })
+      for (const page of [null, repoId]) {
+        await pressAndLand(orcaPage, page)
+        await orcaPage.screenshot({
+          path: testInfo.outputPath(`${page ? 'project' : 'global'}-${width}-${theme}.png`),
+          animations: 'disabled'
+        })
+      }
     }
   }
 })
