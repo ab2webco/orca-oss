@@ -1,8 +1,6 @@
-import { execFile } from 'node:child_process'
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   isUnsupportedMergeTreeMergeBaseError,
@@ -14,23 +12,29 @@ import {
   isUnsupportedWorktreeListZError
 } from './git-worktree-command-capabilities'
 import { gitCredentialPromptGuardEnv } from './git-credential-prompt-env'
+import { runCompatCommand } from './git-compat-command-runner'
 import {
   githubPullRequestHeadLocalRef,
   gitlabMergeRequestHeadLocalRef,
   reviewHeadRemoteRefComponent
 } from './review-head-tracking-ref'
 
-const execFileAsync = promisify(execFile)
 const image = process.env.ORCA_GIT_COMPAT_IMAGE
 const binary = process.env.ORCA_GIT_COMPAT_BINARY
 const expectedVersion = process.env.ORCA_GIT_COMPAT_VERSION
 const describeBinaryCompatibility = image || binary ? describe : describe.skip
+// Why 10 s: a healthy docker run takes 0.3-2 s on the runner, and deadline plus state capture
+// must end inside the 30 s test timeout so the failure carries the child's state (ORCA-1589).
+const COMMAND_DEADLINE_MS = 10_000
+// Why short: worst case 10 + inspect 4.5 + quit 3 + rm 4.5 s still ends before the 30 s timeout.
+const HELPER_DEADLINE = { deadlineMs: 3000, quitGraceMs: 500 }
 
 type GitResult = { stdout: string; stderr: string }
 
 describeBinaryCompatibility('real Git binary compatibility', () => {
   let repoPath = ''
   let version = { major: 0, minor: 0 }
+  let containerCount = 0
 
   async function runGit(args: string[], env?: NodeJS.ProcessEnv): Promise<GitResult> {
     if (image) {
@@ -38,33 +42,72 @@ describeBinaryCompatibility('real Git binary compatibility', () => {
         typeof process.getuid === 'function' && typeof process.getgid === 'function'
           ? ['--user', `${process.getuid()}:${process.getgid()}`]
           : []
-      return execFileAsync(
-        'docker',
-        [
-          'run',
-          '--rm',
-          '--network=none',
-          ...dockerUser,
-          ...Object.entries(env ?? {}).flatMap(([key, value]) =>
-            value === undefined ? [] : ['--env', `${key}=${value}`]
-          ),
-          '-v',
-          `${repoPath}:/repo`,
-          '-w',
-          '/repo',
-          image,
-          '-c',
-          'safe.directory=/repo',
-          ...args
-        ],
-        { maxBuffer: 2 * 1024 * 1024 }
-      )
+      // Why named: a stuck run is reported with its container's state (ORCA-1589).
+      const container = `orca-git-compat-${process.pid}-${++containerCount}`
+      try {
+        return await runCompatCommand(
+          'docker',
+          [
+            'run',
+            '--rm',
+            '--name',
+            container,
+            '--network=none',
+            ...dockerUser,
+            ...Object.entries(env ?? {}).flatMap(([key, value]) =>
+              value === undefined ? [] : ['--env', `${key}=${value}`]
+            ),
+            '-v',
+            `${repoPath}:/repo`,
+            '-w',
+            '/repo',
+            image,
+            '-c',
+            'safe.directory=/repo',
+            ...args
+          ],
+          {
+            // Why: SIGQUIT then dumps every goroutine of the docker CLI, not just one.
+            env: { ...process.env, GOTRACEBACK: 'all' },
+            deadlineMs: COMMAND_DEADLINE_MS,
+            describeStuckState: () => describeContainer(container)
+          }
+        )
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('did not finish within')) {
+          await runCompatCommand('docker', ['rm', '--force', container], HELPER_DEADLINE).catch(
+            () => undefined
+          )
+        }
+        throw error
+      }
     }
-    return execFileAsync(binary!, args, {
+    return runCompatCommand(binary!, args, {
       cwd: repoPath,
       env: env ? { ...process.env, ...env } : undefined,
-      maxBuffer: 2 * 1024 * 1024
+      deadlineMs: COMMAND_DEADLINE_MS
     })
+  }
+
+  async function describeContainer(container: string): Promise<string> {
+    try {
+      const { stdout } = await runCompatCommand(
+        'docker',
+        [
+          'inspect',
+          '--format',
+          'container {{.State.Status}}, exit {{.State.ExitCode}}, started {{.State.StartedAt}}, finished {{.State.FinishedAt}}',
+          container
+        ],
+        HELPER_DEADLINE
+      )
+      return stdout.trim()
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error)
+      return /no such (object|container)/i.test(text)
+        ? 'container already removed'
+        : `docker inspect failed: ${text.split('\n')[0]}`
+    }
   }
 
   function supports(major: number, minor: number): boolean {
