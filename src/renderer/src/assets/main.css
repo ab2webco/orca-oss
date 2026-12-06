@@ -1062,6 +1062,9 @@ html.native-shell .app-layout {
    the sidebar, or an empty strip opens before the center panel (ORCA-1244). */
 .titlebar-left:not(.titlebar-left-floating) {
   container: titlebar-left / inline-size;
+  /* Why: the sidebar starts at the window's left edge, so this is how far the fixed window controls reach
+     into it; at 320 and 390 they covered Back/Forward (ORCA-1247). 0 when the variable is 0px. */
+  padding-right: max(0px, calc(100% + var(--window-controls-width, 0px) - 100vw));
 }
 
 /* Why 250px with the pad: the Mac traffic-light pad brings the controls to about 247px; below that a
