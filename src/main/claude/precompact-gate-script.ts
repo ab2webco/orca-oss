@@ -1,7 +1,3 @@
-import {
-  PROVIDER_ENV,
-  TTL_MS
-} from '../../../resources/claude-plugins/orca-game/hooks/steward-cache'
 import { POSIX_HOOK_STDIN_READER } from '../agent-hooks/hook-stdin-contract'
 
 // The PreCompact gate (ORCA-1030): Claude Code 2.1.325 asks it before each automatic compaction
@@ -23,10 +19,16 @@ export const PRECOMPACT_GATE_DUE = Math.round(PRECOMPACT_GATE_CEILING * 0.75)
 // Why: the models Claude Code 2.1.325 gives a native 1M window; any other model is unknown and allowed.
 const ONE_MILLION_MODEL = '^claude-(opus-4-[78]|opus-5|sonnet-5|haiku-5-5|fable-5|mythos-5)'
 const TAIL_BYTES = 256 * 1024
-const TTL_5M = TTL_MS['5m'] / 1000
-const TTL_1H = TTL_MS['1h'] / 1000
-// Why: the login decides the TTL a write gets before one names it, as steward-cache's cacheEnvOf.
-const SHORT_TTL_LOGIN_ENV = [...PROVIDER_ENV, 'ANTHROPIC_API_KEY']
+const TTL_5M = 5 * 60
+const TTL_1H = 60 * 60
+// Why: the login decides the TTL a write gets before one names it. The spec pins this to
+// steward-cache's cacheEnvOf, which the CLI project cannot import (its rootDir is src).
+const SHORT_TTL_LOGIN_ENV = [
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS',
+  'ANTHROPIC_API_KEY'
+]
 
 const POSIX_AWK = `
 function lastat(s, k,   i, j) { j = 0; while ((i = index(substr(s, j + 1), k)) > 0) j += i; return j }
