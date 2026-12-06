@@ -11,6 +11,7 @@ import { TeamStatusMark } from './TeamStatusMark'
 import { TeamCardFace } from './TeamCardFace'
 import { MetaLine } from './TeamMemberCardRow'
 import { BranchText, TeamFactsGrid, type TeamFact } from './TeamMemberCardDetail'
+import { TeamSubagentRows } from './TeamSubagentRows'
 import { TeamOpenTerminalButton } from './TeamOpenTerminalButton'
 import { TeamLeadRetireAction } from './TeamLeadRetireAction'
 import type { SelectTeamPanelTab } from './team-panel-tab-definition'
@@ -100,7 +101,8 @@ export function TeamLeadCardRow({
   memberCount,
   expanded,
   onToggle,
-  selectTab
+  selectTab,
+  now
 }: {
   lead: TeamLeadCard
   showName: boolean
@@ -108,6 +110,7 @@ export function TeamLeadCardRow({
   expanded: boolean
   onToggle: () => void
   selectTab: SelectTeamPanelTab
+  now: number
 }): React.JSX.Element {
   const sceneLine = useContext(TeamSceneLeadLineContext)
   const sendToLead = useTeamLeadPrompt()
@@ -184,6 +187,7 @@ export function TeamLeadCardRow({
       <span className="absolute right-2 top-2">
         <TeamOpenTerminalButton session={lead} name={lead.name} />
       </span>
+      <TeamSubagentRows card={lead} now={now} inset={showName ? 'face' : 'status'} />
       {lead.isNameDefault && sendToLead ? (
         <div
           data-team-lead-unnamed=""

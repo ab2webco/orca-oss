@@ -203,6 +203,7 @@ export async function buildOrchestratorGameState(
     advisorOf: input.advisorOf,
     stewardOf: input.stewardOf,
     launchOf: input.launchOf,
+    subagentsOf: input.subagentsOf,
     asleepHandleOf: input.asleepHandleOf,
     leadWorktreeId: input.worktree?.id ?? null
   })

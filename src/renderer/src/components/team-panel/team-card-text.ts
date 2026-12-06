@@ -7,6 +7,7 @@ import {
 } from '../../../../shared/team-panel-agent-model'
 import { TEAM_ADVISOR_NAME } from '../../../../shared/team-model-advisor-words'
 import type { GameTicketKind } from '../../../../shared/orchestrator-game-ticket-kind'
+import type { AgentSubagentState } from '../../../../shared/agent-status-types'
 import { translate } from '@/i18n/i18n'
 import { teamStewardCreditText } from './team-steward-text'
 import type { StatusTone } from '@/components/status-tone'
@@ -323,8 +324,20 @@ export function teamHelpersCountText(count: number): string {
     : translate('teamPanel.card.helpers_other', '{{count}} helpers', { count })
 }
 
-export function teamHelperStateText(state: 'working' | 'done'): string {
-  return state === 'working'
-    ? translate('teamPanel.card.helper.working', 'Working')
-    : translate('teamPanel.card.helper.done', 'Done')
+export function teamHelperStateText(state: AgentSubagentState): string {
+  switch (state) {
+    case 'working':
+      return translate('teamPanel.card.helper.working', 'Working')
+    case 'blocked':
+      return translate('teamPanel.card.helper.blocked', 'Blocked')
+    case 'waiting':
+      return translate('teamPanel.card.helper.waiting', 'Needs you')
+    case 'idle':
+      return translate('teamPanel.card.helper.idle', 'Idle')
+  }
+}
+
+/** A subagent's type, or a plain word when its hooks named none. */
+export function teamHelperTypeText(agentType: string | null): string {
+  return agentType ?? translate('teamPanel.card.helper.untyped', 'Subagent')
 }

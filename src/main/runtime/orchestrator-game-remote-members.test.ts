@@ -243,6 +243,25 @@ describe('remote members of a lead (ORCA-824)', () => {
     expect(member).toMatchObject({ toolName: 'Bash', toolInput: 'gh pr checks 912' })
   })
 
+  it("nests the subagents the member's host relays under its card (ORCA-1012)", async () => {
+    const helper = { id: 'a1', agentType: 'Explore', state: 'working' as const, startedAt: 7 }
+    const show = (agent: Record<string, unknown>) => async () => ({
+      branch: 'b',
+      title: null,
+      liveness: 'running' as const,
+      agent: { state: 'working' as const, agentType: 'claude', updatedAt: 0, ...agent }
+    })
+    const reviewOf = async () => null
+    const [member] = await remoteGameMembersOf([source], {
+      showOf: show({ subagents: [helper] }),
+      reviewOf
+    })
+    const [older] = await remoteGameMembersOf([source], { showOf: show({}), reviewOf })
+
+    expect(member?.subagents).toEqual([helper])
+    expect(older).not.toHaveProperty('subagents')
+  })
+
   it('relays a waiting agent and one stopped by its usage limit (ORCA-837)', async () => {
     const other = { ...source, dispatchId: 'ctx_806', remoteWorktreeId: 'repo::/home/me/orca-806' }
     const members = await remoteGameMembersOf([source, other], {
