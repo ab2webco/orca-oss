@@ -425,6 +425,40 @@ describe('a lead game state settles a remote member its host has nothing left of
     })
   })
 
+  // Why (ORCA-1027): a start m1 refused read "after worker_done", which hid the refusal.
+  it('names a failed start and its reason instead of a worker_done it never sent', async () => {
+    const runId = db.createRun({
+      objective: 'game',
+      coordinatorHandle: 'term_coord',
+      coordinatorPaneKey: COORD_PANE
+    }).id
+    const task = db.createTask({ spec: 'ORCA-774', taskTitle: 'ORCA-774', runId })
+    const { dispatch } = db.createStartingWorkerDispatch({
+      taskId: task.id,
+      startOptions: { on: 'env_m1', serverName: 'm1' },
+      federation: {
+        environmentId: 'env_m1',
+        environmentName: 'm1',
+        peerFingerprint: 'fp_m1',
+        protocolVersion: 1
+      }
+    })
+    const reason = 'm1 refused the start: scloud@netsat.co is not a Claude account on this host.'
+    db.failWorkerStart(dispatch.id, 'remote_attach', reason)
+    vi.spyOn(runtime, 'callOrchestrationWorkerServer').mockRejectedValue(
+      new OrchestrationError('dispatch_not_found', 'gone')
+    )
+    const row = goneRow(dispatch.id)
+
+    await leadReads({ ...row, remote: { ...row.remote!, startFailed: true, startError: reason } })
+
+    await vi.waitFor(() => expect(postEvent).toHaveBeenCalledTimes(1))
+    expect(postEvent.mock.calls[0]?.[0]).toMatchObject({
+      ticket: 'ORCA-774',
+      text: `Released automatically: its start on m1 failed (${reason}); nothing of it is left there.`
+    })
+  })
+
   it('keeps it while its host still has its worktree, or when it never sent worker_done', async () => {
     const kept = remoteMember(true)
     const unreported = remoteMember(false)

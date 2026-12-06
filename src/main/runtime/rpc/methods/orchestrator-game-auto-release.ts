@@ -153,13 +153,19 @@ function settleGoneRemoteMembers(
           ...caller,
           kind: 'stopped',
           ticket: ticketOfMember(agent) ?? undefined,
-          text: `Released automatically: nothing of it is left on ${remote.host} after worker_done.`,
+          text: goneRemoteLineOf(remote).slice(0, GAME_EVENT_TEXT_MAX),
           key: `auto-release:${dispatchId}`
         })
         .catch(() => undefined)
     })()
   }
 }
+
+// Why: a failed start settles its row like a worker_done, but never sent one (ORCA-1027).
+const goneRemoteLineOf = (remote: NonNullable<GameAgent['remote']>): string =>
+  remote.startFailed
+    ? `Released automatically: its start on ${remote.host} failed${remote.startError ? ` (${remote.startError})` : ''}; nothing of it is left there.`
+    : `Released automatically: nothing of it is left on ${remote.host} after worker_done.`
 
 async function release(
   runtime: OrcaRuntimeService,
