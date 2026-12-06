@@ -24,10 +24,14 @@ import { readGrokAuthSession } from './grok-auth'
 import { fetchOpenCodeGoRateLimits } from './opencode-go-usage-fetcher'
 import { hasMiniMaxSessionCookie } from '../minimax/minimax-cookie-store'
 import {
+  markClaudePtyExited,
+  markInjectedClaudePtySpawned,
   releaseInjectedClaudeAccountLaunch,
   reserveInjectedClaudeAccountLaunch
 } from '../claude-accounts/live-pty-gate'
 import { runManagedClaudeAccountMutation } from '../claude-accounts/run-managed-claude-account-mutation'
+import { configureManagedClaudeRefreshAccounts } from '../claude-accounts/claude-managed-refresh-chain'
+import type { ClaudeManagedAccount } from '../../shared/managed-account-types'
 
 vi.mock('./claude-fetcher', () => ({
   fetchClaudeRateLimits: vi.fn(),
@@ -2117,6 +2121,29 @@ describe('RateLimitService', () => {
       )
     } finally {
       releaseInjectedClaudeAccountLaunch(reservationId)
+    }
+  })
+
+  // ORCA-1593: waiting on a vault terminal that runs on its token left usage stuck on "waiting".
+  it('allows token rotation under a live vault terminal that runs on a long-lived token', async () => {
+    const service = new RateLimitService()
+    const account = { id: 'account-1', managedAuthPath: '/tmp/account-1/auth' }
+    service.setInactiveClaudeAccountsResolver(() => [account])
+    configureManagedClaudeRefreshAccounts(() => [
+      { id: account.id, longLivedTokenSetAt: 10 } as ClaudeManagedAccount
+    ])
+    vi.mocked(fetchManagedAccountUsage).mockResolvedValueOnce(okProvider('claude', 33, Date.now()))
+    markInjectedClaudePtySpawned('vault-pty', account.id)
+
+    try {
+      await service.fetchInactiveClaudeAccountsOnOpen()
+      expect(fetchManagedAccountUsage).toHaveBeenCalledWith(
+        account,
+        expect.objectContaining({ allowTokenRotation: true })
+      )
+    } finally {
+      markClaudePtyExited('vault-pty')
+      configureManagedClaudeRefreshAccounts(() => [])
     }
   })
 

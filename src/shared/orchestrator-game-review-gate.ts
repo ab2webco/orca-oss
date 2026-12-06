@@ -53,7 +53,7 @@ export function gameReviewUrlKeyOf(url: string): string {
 }
 
 // Why prefixes: a reviewer may report the short sha `git log --oneline` prints.
-const sameHead = (a: string, b: string): boolean => {
+export const sameGameReviewHead = (a: string, b: string): boolean => {
   const [short, long] = a.length <= b.length ? [a, b] : [b, a]
   return short.length >= 7 && long.toLowerCase().startsWith(short.toLowerCase())
 }
@@ -84,7 +84,7 @@ export function gameReviewGateOf(
   }
   const key = gameReviewUrlKeyOf(review.url)
   const here = records.filter(
-    (one) => gameReviewUrlKeyOf(one.url) === key && sameHead(one.headSha, head)
+    (one) => gameReviewUrlKeyOf(one.url) === key && sameGameReviewHead(one.headSha, head)
   )
   if (here.some((one) => one.verdict === 'findings')) {
     return 'findings'

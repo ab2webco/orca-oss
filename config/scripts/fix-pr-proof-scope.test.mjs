@@ -104,12 +104,38 @@ describe('fix PR proof scope', () => {
     expect(judgeProof({ results, exemption: 'any' }).ok).toBe(false)
   })
 
+  // Why: a PR that is not a fix gets the proof as a report (ORCA-1596), never a red job.
+  it('flags a non-fix PR whose tests all pass on the base without failing it', () => {
+    const green = [{ path: 'a.test.ts', head: 'pass', base: 'pass' }]
+    expect(judgeProof({ results: green, exemption: null, enforced: false })).toEqual({
+      ok: true,
+      flagged: true,
+      reason:
+        'Report only, not a fix PR: Every new or changed test passes on the base too, so none proves the change.'
+    })
+    const red = [{ path: 'a.test.ts', head: 'pass', base: 'fail' }]
+    expect(judgeProof({ results: red, exemption: null, enforced: false })).toMatchObject({
+      ok: true,
+      flagged: false
+    })
+    const broken = [{ path: 'a.test.ts', head: 'fail', base: 'fail' }]
+    expect(judgeProof({ results: broken, exemption: null, enforced: false }).ok).toBe(true)
+    expect(judgeProof({ results: green, exemption: null })).toMatchObject({
+      ok: false,
+      flagged: true
+    })
+  })
+
   it('names each file and what it reads as in the summary', () => {
     const summary = formatSummary({
       mergeBase: '0123456789abcdef',
       results: [
         { path: 'a.test.ts', head: 'pass', base: 'fail' },
         { path: 'b.test.ts', head: 'pass', base: 'pass' }
+      ],
+      tests: [
+        { path: 'a.test.ts', name: 'adds two', head: 'pass', base: 'fail' },
+        { path: 'b.test.ts', name: 'keeps one', head: 'pass', base: 'pass' }
       ],
       e2e: ['tests/e2e/a.spec.ts'],
       verdict: { ok: true, reason: 'ok' }
@@ -118,6 +144,8 @@ describe('fix PR proof scope', () => {
       '| `a.test.ts` | pass | fail | regression test (red on base, green on head) |'
     )
     expect(summary).toContain('| `b.test.ts` | pass | pass | guard only (green on both) |')
+    expect(summary).toContain('1 of 2 test(s) fail on the base and pass on the PR.')
+    expect(summary).toContain('- `a.test.ts` › adds two: head pass, base fail')
     expect(summary).toContain('- `tests/e2e/a.spec.ts`')
   })
 })

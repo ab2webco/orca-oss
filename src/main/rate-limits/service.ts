@@ -32,8 +32,14 @@ import { findUnresetExhaustedWindow } from '../../shared/rate-limit-exhausted-wi
 import type { ClaudeStatusLineRateLimits } from '../../shared/claude-statusline-rate-limits'
 import { consumeCodexRateLimitResetCredit, fetchCodexRateLimits } from './codex-fetcher'
 import type { ClaudeRuntimeAuthPreparation } from '../claude-accounts/runtime-auth-service'
-import { runManagedClaudeAccountRead } from '../claude-accounts/run-managed-claude-account-mutation'
-import { hasLiveClaudePtysUsingAccount } from '../claude-accounts/live-pty-gate'
+import {
+  managedAccountLaunchesOnLongLivedToken,
+  runManagedClaudeAccountRead
+} from '../claude-accounts/run-managed-claude-account-mutation'
+import {
+  hasLiveClaudePtysUsingAccount,
+  hasLiveSharedClaudePtysForAccount
+} from '../claude-accounts/live-pty-gate'
 import { reconcileLiveClaudePtyGate } from '../claude-accounts/live-claude-pty-gate-reconciliation'
 import type { NetworkProxySettings } from '../../shared/network-proxy'
 import {
@@ -1042,11 +1048,16 @@ export class RateLimitService {
    * its protection — reconciliation releases nothing it cannot see is gone.
    */
   private async canRotateClaudeAccountToken(accountId: string): Promise<boolean> {
-    if (!hasLiveClaudePtysUsingAccount(accountId)) {
+    // Why: a vault terminal on a long-lived token never rotates the stored login, so waiting on
+    // it left that login to expire and usage stuck on "waiting" forever (ORCA-1593).
+    const holdsChain = managedAccountLaunchesOnLongLivedToken(accountId)
+      ? hasLiveSharedClaudePtysForAccount
+      : hasLiveClaudePtysUsingAccount
+    if (!holdsChain(accountId)) {
       return true
     }
     await reconcileLiveClaudePtyGate()
-    return !hasLiveClaudePtysUsingAccount(accountId)
+    return !holdsChain(accountId)
   }
 
   async recheckClaudeAccountAuth(accountId: string): Promise<RateLimitState> {

@@ -34,5 +34,21 @@ export const ORCHESTRATOR_GAME_REVIEW_COMMAND_SPECS: CommandSpec[] = [
       'orca game review https://github.com/o/r/pull/1563 --account ana@example.com',
       'orca game review ORCA-1600 --codex'
     ]
+  },
+  {
+    path: ['game', 'red-check'],
+    summary: "Show which of a PR's new tests CI saw fail on the merge base and pass on its head",
+    usage: 'orca game red-check <ticket|PR number|PR url> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'target'],
+    positionalArgs: ['target'],
+    notes: [
+      "It reads the fix-pr-proof artifact of the PR head's 'fix PR proof' job, which ran the PR's added and changed vitest files on the merge base and on the head, so no test runs on any member's machine.",
+      'The result stays on this Orca for that head: the PR shows review.redCheck in game state until a push. A PR with no new test red on the base is FLAGGED, and its ready line says so.',
+      'A ticket or PR number names a member of this lead; any other GitHub PR is named by its URL.'
+    ],
+    examples: [
+      'orca game red-check ORCA-1596',
+      'orca game red-check https://github.com/o/r/pull/1713'
+    ]
   }
 ]

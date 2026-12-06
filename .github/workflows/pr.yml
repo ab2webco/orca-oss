@@ -952,11 +952,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    env:
-      IS_FIX_PR: >-
-        ${{ github.event_name == 'pull_request' && (startsWith(github.event.pull_request.title, 'fix:') ||
-        startsWith(github.event.pull_request.title, 'fix(') ||
-        startsWith(github.event.pull_request.title, 'fix!:')) }}
     steps:
       # Why the default merge ref with full history: base.sha is its first parent, so the
       # merge base exists for fork PRs too.
@@ -966,23 +961,41 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Why only for fix titles: any other PR exits before vitest, so it skips the install.
+      # Why a plan: a PR that adds or changes no vitest file exits before vitest, so it skips
+      # the install. Any other PR runs its tests on the base, a non-fix one as a report only.
+      - name: Plan the base run
+        id: plan
+        run: node config/scripts/check-fix-pr-proof.mjs --plan
+
       - uses: ./.github/actions/install-node-dependencies
-        if: env.IS_FIX_PR == 'true'
+        if: steps.plan.outputs.run == 'true'
         with:
           native-runtime: node
 
       - uses: ./.github/actions/restore-electron-download-cache
-        if: env.IS_FIX_PR == 'true'
+        if: steps.plan.outputs.run == 'true'
 
       - name: Install Electron package binary for tests
-        if: env.IS_FIX_PR == 'true'
+        if: steps.plan.outputs.run == 'true'
         run: node config/scripts/install-electron-package-binary.mjs
 
-      - name: Scan for weakened assertions and run a fix PR's tests on the base
+      - name: Scan for weakened assertions and run the PR's tests on the base
         env:
           GH_TOKEN: ${{ github.token }}
+          FIX_PR_PROOF_RECORD: ${{ runner.temp }}/fix-pr-proof/fix-pr-proof.json
         run: node config/scripts/check-fix-pr-proof.mjs
+
+      # Why an artifact: `orca game red-check` reads each test's base result for the PR head
+      # from here, not from a member's worktree (ORCA-1596).
+      - name: Upload the per-test proof record
+        if: always() && steps.plan.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: fix-pr-proof
+          path: ${{ runner.temp }}/fix-pr-proof/fix-pr-proof.json
+          retention-days: 30
+          if-no-files-found: ignore
+          overwrite: true
 
   verify:
     if: always()

@@ -12,6 +12,7 @@ import { createCallbacks, createResolvedConfig, createTarget } from './ssh-conne
 import { SshConnection } from './ssh-connection'
 import { parseKnownHosts } from './ssh-known-hosts'
 import { hostKeyBlob, knownHostsLine } from './ssh-host-key-test-keys'
+import { HostKeyVerificationError, hostKeyFingerprintOf } from './ssh-host-key-verifier'
 
 vi.mock('ssh2', async () => (await import('./ssh-connection-test-harness')).createSsh2Module())
 vi.mock('./ssh-host-key-trust-sources', async () =>
@@ -41,6 +42,7 @@ function knownHosts(contents: string): void {
 describe('SshConnection host key verification', () => {
   beforeEach(() => {
     resetSshConnectionMocks()
+    knownHosts('')
   })
 
   it('refuses a host whose key differs from known_hosts, without prompting or falling back', async () => {
@@ -73,12 +75,88 @@ describe('SshConnection host key verification', () => {
     expect(connectAttempts).toBe(0)
   })
 
-  it('accepts and remembers a first-contact host key', async () => {
-    const conn = new SshConnection(createTarget({ port: 2222 }), createCallbacks())
+  it('asks before trusting a first-contact key under ask, and connects only once it is accepted', async () => {
+    const callbacks = createCallbacks({
+      onCredentialRequest: vi.fn(async () => 'secret'),
+      onHostKeyConsent: vi.fn(async () => {
+        expect(rememberHostKeyMock).not.toHaveBeenCalled()
+        return true
+      })
+    })
+    const conn = new SshConnection(createTarget({ port: 2222 }), callbacks)
+
+    await conn.connect()
+
+    expect(callbacks.onHostKeyConsent).toHaveBeenCalledTimes(1)
+    expect(callbacks.onHostKeyConsent).toHaveBeenCalledWith('target-1', {
+      host: 'example.com',
+      port: 2222,
+      keyType: 'ssh-ed25519',
+      fingerprint: hostKeyFingerprintOf(hostKeyBlob('ssh-ed25519', 1))
+    })
+    expect(conn.getState().status).toBe('connected')
+    expect(connectAttempts).toBe(2)
+    expect(rememberHostKeyMock).toHaveBeenCalledTimes(1)
+    expect(rememberHostKeyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'example.com', port: 2222, keyType: 'ssh-ed25519' })
+    )
+    expect(callbacks.onCredentialRequest).not.toHaveBeenCalled()
+  })
+
+  it('fails with HostKeyVerificationError when the prompt is dismissed, before any credential or fallback', async () => {
+    const callbacks = createCallbacks({
+      onCredentialRequest: vi.fn(async () => 'secret'),
+      onHostKeyConsent: vi.fn(async () => false)
+    })
+    const conn = new SshConnection(createTarget(), callbacks)
+
+    const failure = conn.connect()
+
+    await expect(failure).rejects.toBeInstanceOf(HostKeyVerificationError)
+    await expect(failure).rejects.toThrow(/Host key verification failed for example\.com/)
+    expect(conn.getState().status).toBe('error')
+    expect(connectAttempts).toBe(1)
+    expect(callbacks.onCredentialRequest).not.toHaveBeenCalled()
+    expect(spawnSystemSshMock).not.toHaveBeenCalled()
+    expect(rememberHostKeyMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a first-contact key under ask when nothing can show the prompt', async () => {
+    const conn = new SshConnection(createTarget(), createCallbacks())
+
+    await expect(conn.connect()).rejects.toBeInstanceOf(HostKeyVerificationError)
+
+    expect(connectAttempts).toBe(1)
+    expect(rememberHostKeyMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses without a second prompt when the retry meets a different key than the one accepted', async () => {
+    const callbacks = createCallbacks({
+      onHostKeyConsent: vi.fn(async () => {
+        ssh2Mock.hostKey = hostKeyBlob('ssh-ed25519', 5)
+        return true
+      })
+    })
+    const conn = new SshConnection(createTarget(), callbacks)
+
+    await expect(conn.connect()).rejects.toBeInstanceOf(HostKeyVerificationError)
+
+    expect(callbacks.onHostKeyConsent).toHaveBeenCalledTimes(1)
+    expect(connectAttempts).toBe(2)
+    expect(rememberHostKeyMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts and remembers a first-contact host key under accept-new without asking', async () => {
+    resolveWithSshGMock.mockResolvedValue(
+      createResolvedConfig({ proxyUseFdpass: false, strictHostKeyChecking: 'accept-new' })
+    )
+    const callbacks = createCallbacks({ onHostKeyConsent: vi.fn(async () => false) })
+    const conn = new SshConnection(createTarget({ port: 2222 }), callbacks)
 
     await conn.connect()
 
     expect(conn.getState().status).toBe('connected')
+    expect(callbacks.onHostKeyConsent).not.toHaveBeenCalled()
     expect(rememberHostKeyMock).toHaveBeenCalledWith(
       expect.objectContaining({
         host: 'example.com',

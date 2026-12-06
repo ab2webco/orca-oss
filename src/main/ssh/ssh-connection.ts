@@ -141,6 +141,7 @@ export class SshConnection {
   private cachedPassphrase: string | null = null
   private cachedPassword: string | null = null
   private hostKeyFingerprint: string | undefined
+  private consentedHostKey: { connectGeneration: number; key: Buffer } | null = null
   private connectGeneration = 0
 
   constructor(target: SshTarget, callbacks: SshConnectionCallbacks) {
@@ -713,7 +714,7 @@ export class SshConnection {
     }
 
     try {
-      await this.doSsh2Connect(config, connectGeneration)
+      await this.doSsh2ConnectAskingForNewHostKey(config, connectGeneration, effectiveProxy)
     } catch (err) {
       // A refused host key must not reach credential prompts or a fallback that skips our check.
       if (!(err instanceof Error) || isHostKeyVerificationError(err)) {
@@ -1178,13 +1179,42 @@ export class SshConnection {
     config.sock = p.sock
   }
 
+  // Why: under StrictHostKeyChecking ask the first handshake refuses an unknown key before
+  // userauth, so nothing is sent until the person accepts; the retry trusts only that key.
+  private async doSsh2ConnectAskingForNewHostKey(
+    config: ConnectConfig,
+    connectGeneration: number,
+    proxy: ReturnType<typeof resolveEffectiveProxy> | null | undefined
+  ): Promise<void> {
+    try {
+      await this.doSsh2Connect(config, connectGeneration)
+    } catch (err) {
+      const consent = isHostKeyVerificationError(err) ? err.consent : undefined
+      if (!consent || !this.callbacks.onHostKeyConsent) {
+        throw err
+      }
+      const accepted = await this.callbacks.onHostKeyConsent(this.target.id, consent.prompt)
+      if (this.disposed || !this.isCurrentConnectAttempt(connectGeneration)) {
+        throw this.createCancelledConnectAttemptError()
+      }
+      if (!accepted) {
+        throw err
+      }
+      this.consentedHostKey = { connectGeneration, key: consent.key }
+      this.respawnProxy(config, proxy)
+      await this.doSsh2Connect(config, connectGeneration)
+    }
+  }
+
   private async doSsh2Connect(config: ConnectConfig, connectGeneration: number): Promise<void> {
     const isCurrentAttempt = (): boolean =>
       !this.disposed && connectGeneration === this.connectGeneration
+    const consented = this.consentedHostKey
     const hostKeyVerdict = await installSsh2HostKeyVerification(config, {
       target: this.target,
       resolved: this.ssh2ResolvedConfig,
       isCurrentAttempt,
+      consentedKey: consented?.connectGeneration === connectGeneration ? consented.key : undefined,
       // Why: the relay uses the accepted server key to isolate shared-home install locks.
       onAcceptedFingerprint: (fingerprint) => {
         this.hostKeyFingerprint = fingerprint

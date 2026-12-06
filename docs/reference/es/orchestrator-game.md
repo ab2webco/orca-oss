@@ -544,7 +544,7 @@ Nada específico de un proyecto vive en Orca: el ejemplo de cineco de Koombea (s
 claves) está en el propio `orca.yaml` de ese proyecto.
 
 ## Lo que lee el juego: `orca game state --json`
-<!-- sourceHash: 8fbff1058f5f776a -->
+<!-- sourceHash: 1b0e1c298cc44ab7 -->
 
 El plugin lee esto cuando Orca empuja un cambio en la flota, cada 30 segundos y después de cada turno.
 El aviso es `orca game watch`, que el mod mantiene en streaming durante la sesión: hace long-polling
@@ -592,7 +592,9 @@ tiene 45 segundos antes de contar como fallida. Resuelve el pane que llama a par
   (dispatch del revisor, veredicto, conteos) en `orchestrator-game-reviews/records.json` dentro de la
   carpeta de datos de Orca. Un push después del veredicto vuelve a leer `none`; lo mismo un head
   desconocido, y se rechaza `clean` con un hallazgo act-on
-  ([gate](../../../src/shared/orchestrator-game-review-gate.ts), ORCA-1515);
+  ([gate](../../../src/shared/orchestrator-game-review-gate.ts), ORCA-1515). `redCheck` (opcional,
+  solo en el estado de un líder) es el resultado de `game red-check` en ese head:
+  `{ redOnBase, tests, flagged, enforced }`, guardado en `orchestrator-game-reviews/red-checks.json`;
 - `workItem`: el elemento vinculado con un estado en vivo para Plane, Linear, Jira, GitHub y GitLab, y
   un `statusGroup` (`backlog`, `todo`, `in_progress`, `review`, `done`, `cancelled`, `unknown`) para
   que el juego nunca necesite conocer el tracker. `tracker: false` lo deja fuera;
@@ -814,7 +816,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 3b8dfd81325fddb2 -->
+<!-- sourceHash: a357f9a2c551f1f8 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -905,6 +907,16 @@ F2, … para que cada uno se clasifique por su número, y su veredicto cae en la
 head que la de cualquier revisor, así que un push posterior lo deja en otro head. Sin ese host falla
 abierto: no inicia nada, no retiene el PR y publica el motivo con el sha del head en el ticket (solo
 Plane; con otro tracker imprime el motivo para registrarlo a mano).
+
+`orca game red-check <ticket|número de PR|url del PR>` muestra cuáles de los tests de vitest que un PR
+agrega o cambia fallan en la base del merge y pasan en su head
+([`orchestrator-game-red-check.ts`](../../../src/shared/orchestrator-game-red-check.ts), ORCA-1596). No
+corre ningún test: el Orca del líder lee el artifact `fix-pr-proof` que subió el job `fix PR proof` del
+head del PR ([`ci-merge-queue.md`](../ci-merge-queue.md)), con tres llamadas a `gh`, así que la máquina
+de un miembro nunca calcula su propia prueba. El resultado se guarda para ese head como
+`review.redCheck` del PR, y un push lo reinicia. Un PR sin ningún test nuevo o cambiado en rojo en la
+base queda `flagged`, y el `ready.why` de un PR listo termina en
+`red check: no new test fails on the base`; solo el CI de un PR de fix falla por eso.
 
 Con `mergePolicy.autoReview: true` (el interruptor **Auto review** de Settings; apagado por defecto),
 `game watch --lead` inicia ese revisor por su cuenta, por el mismo camino, cuando la regla de

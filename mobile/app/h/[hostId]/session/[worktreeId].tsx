@@ -125,6 +125,7 @@ import { isTerminalSendRpcAccepted } from '../../../../src/terminal/terminal-sen
 import { sendMobileTerminalQueryReply } from '../../../../src/terminal/mobile-terminal-query-reply'
 import {
   MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY,
+  MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY,
   TERMINAL_QUERY_REPLY_INPUT_RUNTIME_CAPABILITY
 } from '../../../../../src/shared/protocol-version'
 import { useTerminalLiveInputCommit } from '../../../../src/terminal/use-terminal-live-input-commit'
@@ -289,6 +290,12 @@ import { MOBILE_TEAM_SCENE_CAPABILITY } from '../../../../src/team-drawer/team-s
 import { TEAM_PEEK_HEIGHT, TeamSheet } from '../../../../src/team-drawer/TeamSheet'
 import { useNewTabTeam } from '../../../../src/new-tab-team/use-new-tab-team'
 import { useAddMember } from '../../../../src/new-tab-team/use-add-member'
+import { useNewTabAccount } from '../../../../src/new-tab-account/use-new-tab-account'
+import {
+  relaunchAccountRowsOf,
+  relaunchOnAccountActionsOf
+} from '../../../../src/new-tab-account/relaunch-on-account'
+import { newTabAccountProviderOf } from '../../../../src/new-tab-account/new-tab-account-choices'
 import { AddMemberSheet } from '../../../../src/new-tab-team/AddMemberSheet'
 import { useFreshLead } from '../../../../src/new-tab-team/use-fresh-lead'
 import { FreshLeadSheets } from '../../../../src/new-tab-team/FreshLeadSheets'
@@ -872,6 +879,8 @@ export default function SessionScreen() {
   const [showCreateBrowserModal, setShowCreateBrowserModal] = useState(false)
   const [showHeaderMoreActions, setShowHeaderMoreActions] = useState(false)
   const [actionTarget, setActionTarget] = useState<Terminal | null>(null)
+  const [newTabAccountSupported, setNewTabAccountSupported] = useState(false)
+  const [relaunchTab, setRelaunchTab] = useState<MobileSessionTab | null>(null)
   const [markdownActionTarget, setMarkdownActionTarget] = useState<Extract<
     MobileSessionTab,
     { type: 'markdown' }
@@ -2382,6 +2391,7 @@ export default function SessionScreen() {
     setQuickCommandsSupported(null)
     setShowQuickCommands(false)
     setTeamControlSupported(null)
+    setNewTabAccountSupported(false)
     hostQueryReplyInputSupportedRef.current = false
     setTeamLevelSupported(false)
     setTeamSceneArtSupported(false)
@@ -2392,6 +2402,7 @@ export default function SessionScreen() {
       setAgentSessionHistorySupported(capabilities.includes(MOBILE_AI_VAULT_CAPABILITY))
       setQuickCommandsSupported(supportsMobileQuickCommands(capabilities))
       setTeamControlSupported(capabilities.includes(MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY))
+      setNewTabAccountSupported(capabilities.includes(MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY))
       setTeamLevelSupported(capabilities.includes(MOBILE_TEAM_LEVEL_CAPABILITY))
       setTeamSceneArtSupported(capabilities.includes(MOBILE_TEAM_SCENE_CAPABILITY))
       // Why: hosts without this capability strip inputKind from terminal.send,
@@ -2912,6 +2923,11 @@ export default function SessionScreen() {
     worktreeId
   })
   const addMember = useAddMember({ client, showToast })
+  const newTabAccount = useNewTabAccount({
+    client,
+    supported: newTabAccountSupported,
+    open: showCreateTabDrawer || relaunchTab !== null
+  })
   const freshLead = useFreshLead({
     client,
     hostName: hostName || 'this computer',
@@ -3761,6 +3777,8 @@ export default function SessionScreen() {
     options?: MobileQuickCommandLaunch['options'] & {
       onPromptSent?: () => void
       errorToast?: string
+      account?: { claudeAccountId?: string; codexAccountId?: string }
+      onCreated?: () => void
     }
   ) {
     if (!client || creatingTerminalRef.current) {
@@ -3787,6 +3805,7 @@ export default function SessionScreen() {
           : {}),
         ...(options?.agentPrompt ? { agentPrompt: options.agentPrompt } : {}),
         ...(agent ? { agent } : {}),
+        ...options?.account,
         activate: false,
         select: true,
         navigation: 'caller'
@@ -3882,6 +3901,7 @@ export default function SessionScreen() {
           setActiveHandle(null)
         }
         scheduleDelayedAction(() => void fetchSessionTabs(), 500)
+        options?.onCreated?.()
       } else {
         const message = options?.errorToast ?? 'Failed to create terminal'
         setCreateError(message)
@@ -4164,6 +4184,9 @@ export default function SessionScreen() {
     }
   }
 
+  const actionTargetTab = actionTarget
+    ? sessionTabs.find((tab) => tab.type === 'terminal' && tab.terminal === actionTarget.handle)
+    : undefined
   const bulkCloseActions = createBulkCloseSheetActions({
     sessionTabsRef,
     markdownDocs,
@@ -4307,7 +4330,9 @@ export default function SessionScreen() {
             renderIcon: () => <MobileAgentIcon agentId={option.agent} size={16} />,
             onPress: () => {
               setShowCreateTabDrawer(false)
-              void handleCreateTerminal(option.agent)
+              void handleCreateTerminal(option.agent, {
+                account: newTabAccount.paramsFor(option.agent)
+              })
             }
           }))
         : createTabAgentLoadState === 'loaded'
@@ -5022,7 +5047,16 @@ export default function SessionScreen() {
                 }
               ])
         ]}
-        sections={newTabTeamSection ? [newTabTeamSection] : undefined}
+        sections={[
+          ...(['claude', 'codex'] as const).flatMap((provider) => {
+            const offered = createTabAgentOptions.some(
+              (option) => newTabAccountProviderOf(option.agent) === provider
+            )
+            const section = offered ? newTabAccount.sectionOf(provider) : null
+            return section ? [section] : []
+          }),
+          ...(newTabTeamSection ? [newTabTeamSection] : [])
+        ]}
         onClose={() => setShowCreateTabDrawer(false)}
       />
       {addMember.sheet ? (
@@ -5077,8 +5111,43 @@ export default function SessionScreen() {
           onClose: (target) => void handleCloseTerminal(target),
           onCloseSessionTab: (tab) => void handleCloseSessionTab(tab),
           bulkCloseActions
-        })}
+        }).concat(
+          relaunchOnAccountActionsOf({
+            supported: newTabAccountSupported,
+            launchAgent:
+              actionTargetTab?.type === 'terminal' ? actionTargetTab.launchAgent : undefined,
+            onPress: () => setRelaunchTab(actionTargetTab ?? null)
+          })
+        )}
         onClose={() => setActionTarget(null)}
+      />
+      <ActionSheetModal
+        visible={relaunchTab !== null}
+        title="Restart on Account"
+        message="Starts a new session on the account, then closes this tab."
+        actions={relaunchAccountRowsOf(
+          relaunchTab?.type === 'terminal' && relaunchTab.launchAgent
+            ? newTabAccount.choicesOf(newTabAccountProviderOf(relaunchTab.launchAgent) ?? 'claude')
+            : null,
+          (accountId) => {
+            const tab = relaunchTab
+            setRelaunchTab(null)
+            if (tab?.type !== 'terminal' || !tab.launchAgent) {
+              return
+            }
+            const provider = newTabAccountProviderOf(tab.launchAgent)
+            void handleCreateTerminal(tab.launchAgent, {
+              account:
+                provider === 'codex'
+                  ? { codexAccountId: accountId }
+                  : { claudeAccountId: accountId },
+              errorToast: 'Could not restart on that account',
+              // Why delayed: the close reads render-synced refs, which name the new tab only after it renders.
+              onCreated: () => scheduleDelayedAction(() => void handleCloseSessionTab(tab), 800)
+            })
+          }
+        )}
+        onClose={() => setRelaunchTab(null)}
       />
       <ActionSheetModal
         visible={markdownActionTarget != null}

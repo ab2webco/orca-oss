@@ -73,7 +73,9 @@ import {
   readLastVisitedWorktreeRecord
 } from '../src/worktree/last-visited-worktree-repo'
 import { loadHomeSnapshot, saveHomeSnapshot } from '../src/cache/home-snapshot-cache'
-import { colors, spacing, radii } from '../src/theme/mobile-theme'
+import { colors, spacing, radii, typography } from '../src/theme/mobile-theme'
+import { usageUnknownReason } from '../src/accounts/usage-unknown-reason'
+import { claudeTokenAccountStatusOf } from '../src/accounts/claude-token-account'
 import {
   filterAvailableTaskProviders,
   normalizeVisibleTaskProviders,
@@ -1005,6 +1007,17 @@ export default function HomeScreen() {
                           }
                           const sessionBar = getUsageBarState(limits, 'session')
                           const weeklyBar = getUsageBarState(limits, 'weekly')
+                          const unknownReason = usageUnknownReason(
+                            limits,
+                            false,
+                            provider === 'claude' &&
+                              claudeActive != null &&
+                              claudeTokenAccountStatusOf(
+                                claudeActive,
+                                snapshot.rateLimits,
+                                Date.now()
+                              ) !== null
+                          )
                           return (
                             <View key={provider} style={styles.accountsRow}>
                               <View style={styles.accountsIcon}>
@@ -1032,6 +1045,11 @@ export default function HomeScreen() {
                                     loading={weeklyBar.loading}
                                   />
                                 </View>
+                                {unknownReason ? (
+                                  <Text style={styles.accountsUsageReason} numberOfLines={2}>
+                                    {unknownReason}
+                                  </Text>
+                                ) : null}
                               </View>
                             </View>
                           )
@@ -1335,6 +1353,11 @@ const styles = StyleSheet.create({
   accountsBars: {
     flexDirection: 'row',
     gap: spacing.md,
+    marginTop: 4
+  },
+  accountsUsageReason: {
+    fontSize: typography.metaSize,
+    color: colors.textSecondary,
     marginTop: 4
   },
 

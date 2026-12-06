@@ -555,7 +555,9 @@ the band says `updated <age> ago · retrying`, and the mod reads again after 10 
   reaches home from a paired host through the relay. Home keeps one record per PR or MR URL and head
   (reviewer dispatch, verdict, counts) in `orchestrator-game-reviews/records.json` under Orca's data
   folder. A push after the verdict reads `none` again; so does an unknown head, and `clean` with an
-  act-on finding is refused ([gate](../../src/shared/orchestrator-game-review-gate.ts), ORCA-1515);
+  act-on finding is refused ([gate](../../src/shared/orchestrator-game-review-gate.ts), ORCA-1515).
+  `redCheck` (optional, only in a lead's state) is `game red-check`'s result at that head:
+  `{ redOnBase, tests, flagged, enforced }`, kept in `orchestrator-game-reviews/red-checks.json`;
 - `workItem` — the linked item with a live status for Plane, Linear, Jira, GitHub and GitLab, and
   a `statusGroup` (`backlog`, `todo`, `in_progress`, `review`, `done`, `cancelled`, `unknown`)
   so the game never needs to know the tracker. `tracker: false` leaves it out;
@@ -857,6 +859,15 @@ F2, … so each can be triaged by its number, and its verdict lands on the same 
 reviewer's, so a later push leaves it at another head. With no such host it fails open: it starts
 nothing, does not hold the PR, and posts the reason with the head sha on the ticket (Plane only;
 another tracker prints the reason to record by hand).
+
+`orca game red-check <ticket|PR number|PR url>` shows which of a PR's added or changed vitest tests
+fail on the merge base and pass on its head
+([`orchestrator-game-red-check.ts`](../../src/shared/orchestrator-game-red-check.ts), ORCA-1596). It
+runs no test: the lead's Orca reads the `fix-pr-proof` artifact that the PR head's `fix PR proof` job
+uploaded ([`ci-merge-queue.md`](./ci-merge-queue.md)), three `gh` calls, so a member's machine never
+computes its own proof. The result is kept for that head as the PR's `review.redCheck`; a push resets it.
+A PR with no new or changed test red on the base is `flagged`, and a ready PR's `ready.why` ends with
+`red check: no new test fails on the base`; only a fix PR's CI fails on it.
 
 With `mergePolicy.autoReview: true` (the **Auto review** switch in Settings; off by default),
 `game watch --lead` starts that reviewer itself, through the same path, when the readiness rule holds a

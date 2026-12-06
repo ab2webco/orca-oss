@@ -2,6 +2,7 @@ import type { AgentStatusState } from './agent-status-types'
 import type { CheckStatus, PRReviewDecision } from './github/pull-request-types'
 import type { HostedReviewProvider, HostedReviewState } from './hosted-review'
 import type { GameMergeReady, GameReviewGate } from './orchestrator-game-review-gate'
+import type { GameRedCheckSummary } from './orchestrator-game-red-check'
 import { gameReviewCiOf } from './orchestrator-game-review-ci'
 import type { OrchestratorGameConfig, OrchestratorGameSource } from './orchestrator-game-config'
 import type { OrchestratorGameViewId, OrchestratorGameViewScope } from './orchestrator-game-view'
@@ -151,6 +152,8 @@ export type GameReview = {
   gate?: GameReviewGate
   /** Whether an open PR may merge under the project's policy; only a lead's state has it (ORCA-1517). */
   ready?: GameMergeReady
+  /** `game red-check`'s result from CI at this head; only a lead's state has it (ORCA-1596). */
+  redCheck?: GameRedCheckSummary
 }
 
 export type GameReviewHeadCi = { headSha: string; ci: CheckStatus }
