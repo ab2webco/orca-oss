@@ -211,7 +211,7 @@ integers or `#rrggbb` strings, as Orca's parser takes them.
   writes the declarations with the pinned Claude Code (an unauthenticated interactive start, which
   lays them before its login screen), then `pnpm run check:orca-game-mod-typecheck-ratchet` holds
   the errors to `config/orca-game-mod-typecheck-baseline.txt`, which may only shrink. Specs that
-  import `src/` are excluded from the mod's `tsconfig.json` and checked by
+  import `src/` or `node:` are excluded from the mod's `tsconfig.json` and checked by
   `config/tsconfig.orca-game-app-specs.json` with the app's settings; a new one goes in both lists.
   After bumping the Claude Code pin, run both commands locally with the new release on `PATH` and
   fix what the newer declarations report.

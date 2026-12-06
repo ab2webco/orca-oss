@@ -32,7 +32,7 @@ const SCENE: SceneDefinition = {
       variant: { colors: { O: 0x5f8fd7 }, accessory: 'crown' }
     },
     { name: 'Morgana', variant: { accessory: 'horns', accessoryColor: 0x7a2a8a } },
-    { name: 'Elaine', costumes: byScenePhase(princess) as SceneDefinition['costumes'] }
+    { name: 'Elaine', costumes: byScenePhase(princess) as unknown as SceneDefinition['costumes'] }
   ]
 }
 

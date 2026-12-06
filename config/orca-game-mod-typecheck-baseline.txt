@@ -4,17 +4,3 @@
 # Do NOT raise a number or add a file to get CI green: fix the error instead.
 # Record a fix with: node config/scripts/check-orca-game-mod-typecheck-ratchet.mjs --write
 
-7 resources/claude-plugins/orca-game/hooks/steward-usage.ts
-1 resources/claude-plugins/orca-game/tests/character-look.spec.ts
-3 resources/claude-plugins/orca-game/tests/character-one-figure.spec.ts
-1 resources/claude-plugins/orca-game/tests/fleet-hud-lead.spec.ts
-1 resources/claude-plugins/orca-game/tests/hd-land-bake.spec.ts
-1 resources/claude-plugins/orca-game/tests/hd-readability.spec.ts
-3 resources/claude-plugins/orca-game/tests/message-heading.spec.ts
-1 resources/claude-plugins/orca-game/tests/scene-hd.spec.ts
-1 resources/claude-plugins/orca-game/tests/scene-template.spec.ts
-2 resources/claude-plugins/orca-game/tests/steward-cache.test.ts
-3 resources/claude-plugins/orca-game/tests/steward-usage.spec.ts
-5 resources/claude-plugins/orca-game/tests/test-budget.spec.ts
-1 resources/claude-plugins/orca-game/tests/text-layer.test.ts
-1 src/renderer/src/lib/orca-hook-trust.ts

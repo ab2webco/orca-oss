@@ -26,6 +26,7 @@
     "../resources/claude-plugins/orca-game/tests/scene-shape.spec.ts",
     "../resources/claude-plugins/orca-game/tests/scene-template.spec.ts",
     "../resources/claude-plugins/orca-game/tests/scene-theme.spec.ts",
+    "../resources/claude-plugins/orca-game/tests/test-budget.spec.ts",
     "../resources/claude-plugins/orca-game/tests/view-sync.spec.ts"
   ]
 }

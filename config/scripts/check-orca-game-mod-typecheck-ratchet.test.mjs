@@ -5,18 +5,18 @@ import { describe, expect, it } from 'vitest'
 import { formatBaseline, unpairedAppSpecs } from './check-orca-game-mod-typecheck-ratchet.mjs'
 import { parseBaseline } from './check-tests-typecheck-ratchet.mjs'
 
-// ORCA-1083: mod specs that import app sources are checked with the app's settings, so each must
-// leave the mod config and join the app-specs config, or its app files report hundreds of errors.
+// ORCA-1083: mod specs that import app sources or Node are checked with the app's settings, so each
+// must leave the mod config (no DOM, no Node) and join the app-specs config.
 const MOD_DIR = 'resources/claude-plugins/orca-game'
 const modConfig = JSON.parse(readFileSync(`${MOD_DIR}/tsconfig.json`, 'utf8'))
 const appSpecsConfig = JSON.parse(readFileSync('config/tsconfig.orca-game-app-specs.json', 'utf8'))
 
 describe('orca-game mod typecheck ratchet', () => {
-  it('excludes from the mod config exactly the specs that import app sources', () => {
+  it('excludes from the mod config exactly the specs that import app sources or Node', () => {
     const importingApp = readdirSync(join(MOD_DIR, 'tests'))
       .filter((file) => /\.tsx?$/.test(file))
       .filter((file) =>
-        /from '(\.\.\/)+src\//.test(readFileSync(join(MOD_DIR, 'tests', file), 'utf8'))
+        /from '((\.\.\/)+src\/|node:)/.test(readFileSync(join(MOD_DIR, 'tests', file), 'utf8'))
       )
       .map((file) => `tests/${file}`)
       .sort()
@@ -52,18 +52,10 @@ describe('orca-game mod typecheck ratchet', () => {
     expect(text.indexOf('hooks/a.ts')).toBeLessThan(text.indexOf('tests/b.spec.ts'))
   })
 
-  it('commits a baseline that only counts down from the split', () => {
+  it('commits an empty baseline, so any mod type error fails', () => {
     const baseline = parseBaseline(
       readFileSync('config/orca-game-mod-typecheck-baseline.txt', 'utf8')
     )
-    expect(baseline.size).toBeGreaterThan(0)
-    let total = 0
-    for (const [file, count] of baseline) {
-      expect(file).toMatch(new RegExp(`^(${MOD_DIR}/|src/)`))
-      expect(count).toBeGreaterThan(0)
-      total += count
-    }
-    // Why a cap: 31 at the split (ORCA-1083); a raise means someone re-baselined a new error.
-    expect(total).toBeLessThanOrEqual(31)
+    expect(baseline).toEqual(new Map())
   })
 })

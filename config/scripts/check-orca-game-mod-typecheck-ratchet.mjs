@@ -13,7 +13,7 @@ import {
 
 // Ratchet gate for the orca-game mod's typecheck (ORCA-1083), per file and shrink-only like the
 // tests/ ratchet it reuses. Two projects: the mod's own config, and the specs that import app
-// sources, checked with the app's settings, since under the mod's (no DOM, no Node, `h` JSX)
+// sources or Node, checked with the app's settings, since under the mod's (no DOM, no Node, `h` JSX)
 // those app files reported 786 errors their own projects do not.
 
 const MOD_DIR = 'resources/claude-plugins/orca-game'
@@ -115,7 +115,7 @@ function main() {
       ),
       `New orca-game mod type errors: ${total} now, baseline allows ${totalOf(baseline)}.`,
       `Reproduce: npx tsc --noEmit -p ${MOD_PROJECT} && npx tsc --noEmit -p ${APP_SPECS_PROJECT}`,
-      `A src/ file in this list means a mod spec now imports app code: exclude that spec in ${MOD_PROJECT}`,
+      `A src/ file here means a mod spec now imports app code or Node: exclude that spec in ${MOD_PROJECT}`,
       `and include it in ${APP_SPECS_PROJECT}. Otherwise fix the error; never raise the baseline.`
     ])
   }

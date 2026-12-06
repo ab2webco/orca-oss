@@ -94,10 +94,10 @@ export function stewardUsageWith(
     baselineUsd: stepUsdOf(step.baseline, tokens)
   }
   const at = rows.findIndex((one) => one.phase === step.phase && one.model === step.model)
-  if (at === -1) {
+  const kept = rows[at]
+  if (kept === undefined) {
     return [...rows, added].slice(-ROWS_MAX)
   }
-  const kept = rows[at]
   const merged: StewardUsageRow = {
     ...kept,
     input: kept.input + added.input,

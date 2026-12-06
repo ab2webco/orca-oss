@@ -84,15 +84,24 @@ describe("the lead's character", () => {
   })
 
   it('is the name its Team card shows, short of its ticket', () => {
-    const state = { agents: [lead('Castillo · ORCA-1092 Audit')], lead: { label: 'Boss' } }
+    const state = {
+      agents: [lead('Castillo · ORCA-1092 Audit')],
+      worktree: null,
+      lead: { autostart: false, cap: 2, label: 'Boss' }
+    }
     expect(leadCharacterOf(state, 'Lead')).toBe('Castillo')
   })
 
   it("falls back to the lead worktree's name, then the label, then the title", () => {
     const worktree = { id: 'w', path: '/w', branch: 'main', displayName: 'Castillo' }
     expect(leadCharacterOf({ agents: [lead('claude')], worktree }, 'Lead')).toBe('Castillo')
-    expect(leadCharacterOf({ agents: [lead('p1')], lead: { label: 'Boss' } }, 'Lead')).toBe('Boss')
-    expect(leadCharacterOf({ agents: [] }, 'Lead')).toBe('Lead')
+    expect(
+      leadCharacterOf(
+        { agents: [lead('p1')], worktree: null, lead: { autostart: false, cap: 2, label: 'Boss' } },
+        'Lead'
+      )
+    ).toBe('Boss')
+    expect(leadCharacterOf({ agents: [], worktree: null }, 'Lead')).toBe('Lead')
   })
 })
 

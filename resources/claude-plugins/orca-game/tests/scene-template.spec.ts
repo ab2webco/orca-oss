@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
+import type { SceneAdvisor } from '../types'
+
 import { QUEST_HUD } from '../hooks/fleet-hud'
 import { QUEST_SCENE } from '../hooks/scenes/quest'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
 import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../../../src/shared/orchestrator-game-scene-authoring'
 import { parseOrchestratorGameScene } from '../../../../src/shared/orchestrator-game-scene'
+
+const NO_ADVISOR: SceneAdvisor = { frames: [], colors: {} }
 
 // Why: Orca's CLI ships a copy of Quest it cannot import from here; this fails when they drift.
 describe('the scene template `orca game scene new` writes', () => {
@@ -29,8 +33,8 @@ describe('the scene template `orca game scene new` writes', () => {
     } = questOwn
     expect(roster).toEqual(questRoster?.slice(0, 10))
     expect(characters).toEqual(questCharacters?.slice(0, 9))
-    const { gestures, ...advisor } = cast?.advisor ?? { frames: [], colors: {} }
-    const { gestures: questGestures, ...questAdvisor } = questCast?.advisor ?? advisor
+    const { gestures, ...advisor }: SceneAdvisor = cast?.advisor ?? NO_ADVISOR
+    const { gestures: questGestures, ...questAdvisor }: SceneAdvisor = questCast?.advisor ?? advisor
     expect(advisor).toEqual(questAdvisor)
     expect(gestures).toEqual({ stopped: questGestures?.stopped })
     expect(quest).toEqual({ ...questScene, hud: QUEST_HUD })

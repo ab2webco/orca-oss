@@ -13,7 +13,8 @@ export async function hashOrcaHookScript(content: string): Promise<string> {
   // leaves it undefined off a secure context.
   const subtle = (globalThis.crypto as Crypto | undefined)?.subtle as SubtleCrypto | undefined
   if (subtle) {
-    const digest = await subtle.digest('SHA-256', bytes)
+    // Cast: with Node's types loaded too, TextEncoder returns Uint8Array<ArrayBufferLike>.
+    const digest = await subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>)
     return bytesToHex(new Uint8Array(digest))
   }
   return bytesToHex(sha256(bytes))
