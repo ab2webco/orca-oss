@@ -21,6 +21,11 @@ import {
   type GameInherited
 } from './orchestrator-game-inherited'
 import { leadCompactionsLineOf } from '../../shared/orchestrator-game-lead-compactions'
+import {
+  gameLeadPlaceText,
+  readGameLeadPlace,
+  type GameLeadPlace
+} from './orchestrator-game-lead-place'
 
 type GameLeadRegistration = {
   registered?: boolean
@@ -40,6 +45,8 @@ type GameLeadResult = {
   /** Why this lead's pane has no game mod, when it never can. */
   noGameMod?: Exclude<GameLeadPaneGap, 'missing'>
   handle?: string
+  /** The lead pane's tab and worktree, so the person can find it (ORCA-717). */
+  place?: GameLeadPlace
   resumeError?: string
   fresh?: boolean
   /** The outgoing lead's Run a fresh lead took over, so its members report here (ORCA-1338). */
@@ -55,16 +62,17 @@ function leadOutcomeText(result: GameLeadResult, project: string): string | null
   if (result.outcome === 'plain') {
     return `${NOT_LEAD} ${GAME_LEAD_PLAIN_PANE_TEXT}`
   }
+  const where = gameLeadPlaceText(result.place, result.handle ?? '')
   if (result.outcome === 'live') {
     const rotate = result.fresh
       ? ' To rotate, close that lead, then run `orca game lead --fresh` again here.'
       : ''
-    return `${NOT_LEAD} ${project}'s lead is live in another pane (${result.handle}), and Orca focused it. Keep working here as a plain session.${rotate}`
+    return `${NOT_LEAD} ${project}'s lead is live in another pane (${where}), and Orca focused it. Keep working here as a plain session.${rotate}`
   }
   if (result.outcome === 'resumed') {
     // Why: a host that never answers `resumed` to a fresh claim is one that dropped the flag.
     const old = result.fresh ? ' (this Orca host does not support --fresh)' : ''
-    return `${NOT_LEAD} Orca reopened ${project}'s lead conversation in a new tab (${result.handle}), with its context${old}. Use that tab; this one is a plain session.`
+    return `${NOT_LEAD} Orca reopened ${project}'s lead conversation in a new tab (${where}), with its context${old}. Use that tab; this one is a plain session.`
   }
   return null
 }
@@ -200,6 +208,7 @@ export const ORCHESTRATOR_GAME_HANDLERS: Record<string, CommandHandler> = {
           .catch(() => undefined)) ?? {}
     }
     const elsewhere = registration.live ?? registration.resumed
+    const place = elsewhere ? await readGameLeadPlace(client, elsewhere.handle) : null
     const brief =
       role === 'member' || elsewhere || gap === 'missing'
         ? null
@@ -221,6 +230,7 @@ export const ORCHESTRATOR_GAME_HANDLERS: Record<string, CommandHandler> = {
       ...(elsewhere
         ? { outcome: registration.live ? 'live' : 'resumed', handle: elsewhere.handle }
         : {}),
+      ...(place ? { place } : {}),
       ...(gap !== null && gap !== 'missing' && !elsewhere ? { noGameMod: gap } : {}),
       ...(registration.resumeError ? { resumeError: registration.resumeError } : {}),
       ...(fresh ? { fresh: true } : {}),
