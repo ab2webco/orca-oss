@@ -1,6 +1,9 @@
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Socket } from 'node:net'
+import { createConnection, type Socket } from 'node:net'
 import { UnixSocketTransport } from './unix-socket-transport'
 
 class FakeSocket extends EventEmitter {
@@ -8,12 +11,23 @@ class FakeSocket extends EventEmitter {
   writable = true
   readonly writes: string[] = []
   ended = false
-  idle: (() => void) | null = null
+  idleMs = 0
+  private onIdle: (() => void) | null = null
 
   setEncoding(): void {}
   setNoDelay(): void {}
-  setTimeout(_ms: number, onIdle: () => void): void {
-    this.idle = onIdle
+  // Like net.Socket: 0 suspends the idle timer, and a call without a callback keeps the old one.
+  setTimeout(ms: number, onIdle?: () => void): void {
+    this.idleMs = ms
+    if (onIdle) {
+      this.onIdle = onIdle
+    }
+  }
+
+  goIdle(): void {
+    if (this.idleMs > 0) {
+      this.onIdle?.()
+    }
   }
 
   end(): this {
@@ -84,34 +98,33 @@ describe('UnixSocketTransport', () => {
     expect(socket.writes).toHaveLength(1)
   })
 
-  it('answers a request the idle timer cuts instead of closing it silently (ORCA-1580)', () => {
+  it('keeps a slow request without keepalives past the idle window and answers it (ORCA-1016)', () => {
     const transport = new UnixSocketTransport({
       endpoint: '/tmp/orca-runtime-rpc-test.sock',
       kind: 'unix'
     })
     const socket = new FakeSocket()
     let aborted = false
-    transport.onMessage((_msg, _reply, context) => {
+    let replyLater: ((response: string) => void) | null = null
+    transport.onMessage((_msg, reply, context) => {
       context?.signal?.addEventListener('abort', () => {
         aborted = true
       })
+      replyLater = reply
     })
     ;(transport as unknown as UnixSocketTransportInternals).handleConnection(
       socket as unknown as Socket
     )
-    socket.emit('data', '{"id":"req-rotate","method":"game.rotateLead"}\n')
+    socket.emit('data', '{"id":"req-list","method":"plane.listWorkItems"}\n')
 
-    socket.idle?.()
+    socket.goIdle()
 
-    expect(socket.writes).toHaveLength(1)
-    expect(JSON.parse(socket.writes[0])).toMatchObject({
-      id: 'req-rotate',
-      ok: false,
-      error: { code: 'runtime_request_cut', data: { method: 'game.rotateLead' } }
-    })
-    expect(socket.ended).toBe(true)
     expect(socket.destroyed).toBe(false)
-    expect(aborted).toBe(true)
+    expect(aborted).toBe(false)
+    replyLater!('{"id":"req-list","ok":true}')
+    expect(socket.writes).toEqual(['{"id":"req-list","ok":true}\n'])
+    socket.goIdle()
+    expect(socket.destroyed).toBe(true)
   })
 
   it('still closes an idle connection with nothing in flight', () => {
@@ -126,9 +139,63 @@ describe('UnixSocketTransport', () => {
     )
     socket.emit('data', '{"id":"done","method":"status.get"}\n')
 
-    socket.idle?.()
+    socket.goIdle()
 
     expect(socket.writes).toEqual(['{"id":"done","ok":true}\n'])
     expect(socket.destroyed).toBe(true)
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('UnixSocketTransport on a real socket', () => {
+  let dir = ''
+  let transport: UnixSocketTransport | null = null
+
+  afterEach(async () => {
+    await transport?.stop()
+    transport = null
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  async function listen(onMessage: (msg: string, reply: (response: string) => void) => void) {
+    dir = mkdtempSync(join(tmpdir(), 'orca-rpc-idle-'))
+    const endpoint = join(dir, 'runtime.sock')
+    transport = new UnixSocketTransport({ endpoint, kind: 'unix', idleTimeoutMs: 100 })
+    transport.onMessage(onMessage)
+    await transport.start()
+    return endpoint
+  }
+
+  it('answers a request that runs past the idle window (ORCA-1016)', async () => {
+    const endpoint = await listen((msg, reply) => {
+      const { id } = JSON.parse(msg) as { id: string }
+      setTimeout(() => reply(JSON.stringify({ id, ok: true, result: { items: 3 } })), 400)
+    })
+    const client = createConnection(endpoint)
+    client.setEncoding('utf8')
+    client.write('{"id":"req-list","method":"plane.listWorkItems"}\n')
+    const firstLine = await new Promise<string>((resolve) => {
+      let buffer = ''
+      client.on('data', (chunk: string) => {
+        buffer += chunk
+        if (buffer.includes('\n')) {
+          resolve(buffer.slice(0, buffer.indexOf('\n')))
+        }
+      })
+      client.once('close', () => resolve(buffer))
+    })
+    client.destroy()
+
+    expect(JSON.parse(firstLine)).toEqual({ id: 'req-list', ok: true, result: { items: 3 } })
+  })
+
+  it('still closes a connection that sends no request', async () => {
+    const endpoint = await listen(() => {})
+    const client = createConnection(endpoint)
+    const closedAfterMs = await new Promise<number>((resolve) => {
+      const startedAt = Date.now()
+      client.once('close', () => resolve(Date.now() - startedAt))
+    })
+    expect(closedAfterMs).toBeGreaterThanOrEqual(80)
+    expect(closedAfterMs).toBeLessThan(2_000)
   })
 })

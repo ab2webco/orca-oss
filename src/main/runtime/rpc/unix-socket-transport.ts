@@ -1,6 +1,7 @@
 // Why: this is the original Unix socket / named pipe transport extracted from
 // runtime-rpc.ts. It preserves the exact same behavior: newline-delimited JSON,
-// 30s idle timeout, 1MB max message, 64 max connections, chmod 0o600 on Unix.
+// 30s idle timeout (suspended while a dispatch is in flight), 1MB max message,
+// 64 max connections, chmod 0o600 on Unix.
 // It also owns the keepalive timer and per-connection abort signal so the
 // server-side handler can cancel long-poll dispatches when the client goes
 // away. See design doc §3.1.
@@ -15,31 +16,6 @@ const RUNTIME_RPC_SOCKET_IDLE_TIMEOUT_MS = 30_000
 const MAX_RUNTIME_RPC_CONNECTIONS = 64
 const DEFAULT_KEEPALIVE_INTERVAL_MS = 10_000
 const MAX_LOCAL_STREAM_BACKLOG_BYTES = 1024 * 1024
-export const RUNTIME_REQUEST_CUT_CODE = 'runtime_request_cut'
-
-function requestOf(rawMessage: string): { id: string; method: string } | null {
-  try {
-    const parsed = JSON.parse(rawMessage) as { id?: unknown; method?: unknown }
-    return typeof parsed.id === 'string'
-      ? { id: parsed.id, method: typeof parsed.method === 'string' ? parsed.method : 'request' }
-      : null
-  } catch {
-    return null
-  }
-}
-
-/** The answer to a request the idle timer cuts, so the client never reads the cut as a busy runtime (ORCA-1580). */
-function requestCutResponseOf(request: { id: string; method: string }, idleMs: number): string {
-  return JSON.stringify({
-    id: request.id,
-    ok: false,
-    error: {
-      code: RUNTIME_REQUEST_CUT_CODE,
-      message: `The Orca Lab runtime took ${request.method} but sent nothing for ${idleMs / 1000} s, so it closed the connection. The runtime is not busy; the request may still finish on the host.`,
-      data: { method: request.method, idleMs }
-    }
-  })
-}
 
 export type UnixSocketTransportDiagnostics = {
   activeConnections: number
@@ -55,6 +31,8 @@ export type UnixSocketTransportOptions = {
   // the client honours them, the client-side idle timer. Tests override this
   // to avoid waiting 10 s for a frame.
   keepaliveIntervalMs?: number
+  /** Tests shorten the 30 s idle reap to exercise it on a real socket. */
+  idleTimeoutMs?: number
 }
 
 type MessageHandler = (
@@ -67,16 +45,18 @@ export class UnixSocketTransport implements RpcTransport {
   private readonly endpoint: string
   private readonly kind: 'unix' | 'named-pipe'
   private readonly keepaliveIntervalMs: number
+  private readonly idleTimeoutMs: number
   private server: Server | null = null
   private messageHandler: MessageHandler | null = null
   private readonly activeSockets = new Set<Socket>()
   private droppedConnections = 0
   private lastServerError: string | null = null
 
-  constructor({ endpoint, kind, keepaliveIntervalMs }: UnixSocketTransportOptions) {
+  constructor({ endpoint, kind, keepaliveIntervalMs, idleTimeoutMs }: UnixSocketTransportOptions) {
     this.endpoint = endpoint
     this.kind = kind
     this.keepaliveIntervalMs = keepaliveIntervalMs ?? DEFAULT_KEEPALIVE_INTERVAL_MS
+    this.idleTimeoutMs = idleTimeoutMs ?? RUNTIME_RPC_SOCKET_IDLE_TIMEOUT_MS
   }
 
   onMessage(handler: MessageHandler): void {
@@ -187,20 +167,20 @@ export class UnixSocketTransport implements RpcTransport {
     // on the same socket — future-proofing for a persistent CLI socket that
     // multiplexes sequential requests.
     const inflight = new Set<() => void>()
-    const cuts = new Set<() => void>()
+    // Why: Node's idle timer counts byte silence, so it cut a slow RPC that sends no keepalive
+    // (a plane list paging a large board) while the handler kept running (ORCA-1016). Suspend the
+    // reap while a dispatch is in flight; the client's own timeout bounds the wait. Ported from
+    // upstream #29262.
+    const rearmIdleTimer = (): void => {
+      if (!socket.destroyed) {
+        socket.setTimeout(inflight.size > 0 ? 0 : this.idleTimeoutMs)
+      }
+    }
 
     socket.setEncoding('utf8')
     socket.setNoDelay(true)
-    socket.setTimeout(RUNTIME_RPC_SOCKET_IDLE_TIMEOUT_MS, () => {
-      if (cuts.size === 0) {
-        socket.destroy()
-        return
-      }
-      for (const cut of cuts) {
-        cut()
-      }
-      // Why end over destroy: destroy can drop the cut answers still in the write buffer.
-      socket.end()
+    socket.setTimeout(this.idleTimeoutMs, () => {
+      socket.destroy()
     })
     socket.on('error', () => {
       socket.destroy()
@@ -233,7 +213,7 @@ export class UnixSocketTransport implements RpcTransport {
         const rawMessage = buffer.slice(0, newlineIndex).trim()
         buffer = buffer.slice(newlineIndex + 1)
         if (rawMessage) {
-          this.dispatchMessage(socket, rawMessage, inflight, cuts)
+          this.dispatchMessage(socket, rawMessage, inflight, rearmIdleTimer)
         }
         newlineIndex = buffer.indexOf('\n')
       }
@@ -247,7 +227,7 @@ export class UnixSocketTransport implements RpcTransport {
     socket: Socket,
     rawMessage: string,
     inflight: Set<() => void>,
-    cuts: Set<() => void>
+    rearmIdleTimer: () => void
   ): void {
     let replied = false
     let keepaliveTimer: NodeJS.Timeout | null = null
@@ -269,23 +249,11 @@ export class UnixSocketTransport implements RpcTransport {
         abortController.abort()
       }
       inflight.delete(abortDispatch)
-      cuts.delete(cutDispatch)
+      rearmIdleTimer()
     }
     const abortDispatch = (): void => cleanupDispatch(true)
     inflight.add(abortDispatch)
-    const request = requestOf(rawMessage)
-    const cutDispatch = (): void => {
-      if (replied || !request) {
-        return
-      }
-      replied = true
-      cleanupDispatch(true)
-      if (!socket.destroyed && socket.writable) {
-        socket.write(`${requestCutResponseOf(request, RUNTIME_RPC_SOCKET_IDLE_TIMEOUT_MS)}\n`)
-      }
-    }
-    cuts.add(cutDispatch)
-
+    rearmIdleTimer()
     const reply = (response: string): void => {
       if (replied) {
         return

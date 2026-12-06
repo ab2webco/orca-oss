@@ -41,6 +41,7 @@ vi.mock('../runtime-client', () => {
 })
 
 import { main } from '../index'
+import { RuntimeClientError as RealRuntimeClientError } from '../runtime/types'
 import { okFixture, queueFixtures } from '../test-fixtures'
 
 const WRITE_OPTS = { timeoutMs: 75_000 }
@@ -536,6 +537,35 @@ describe('orca plane CLI handlers', () => {
       { projectId: 'p1', title: 'New task', workspaceId: undefined },
       WRITE_OPTS
     )
+  })
+
+  it('says a create that got no answer may already exist, never to just retry (ORCA-1016)', async () => {
+    callMock.mockRejectedValueOnce(
+      new RealRuntimeClientError('runtime_busy', 'The Orca Lab process is alive, but busy.', {
+        nextSteps: ["Retry in a few seconds; 'orca status --json' shows whether it answers."]
+      })
+    )
+    await main(['plane', 'create', '--project', 'p1', '--title', 'New task'], '/tmp/repo')
+
+    const printed = vi.mocked(console.error).mock.calls.flat().join('\n')
+    expect(printed).toContain('may already exist in Plane')
+    expect(printed).toContain('orca plane list --filter everything --project <id>')
+    expect(printed).not.toContain('Retry in a few seconds')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('keeps the error of a create that never left the CLI', async () => {
+    callMock.mockRejectedValueOnce(
+      new RealRuntimeClientError('runtime_unavailable', 'Could not connect.', {
+        requestSent: false,
+        nextSteps: ["Check whether Orca Lab is already running with 'orca status --json'."]
+      })
+    )
+    await main(['plane', 'create', '--project', 'p1', '--title', 'New task'], '/tmp/repo')
+
+    const printed = vi.mocked(console.error).mock.calls.flat().join('\n')
+    expect(printed).toContain('Could not connect.')
+    expect(printed).not.toContain('may already exist')
   })
 
   it('resolves state, assignee, priority, and labels before create', async () => {
