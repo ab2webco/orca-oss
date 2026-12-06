@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -15,7 +16,6 @@ import { BASE, REPO_URL } from '../site.config.mjs'
 import {
   headingSlugs,
   LOCALES,
-  sourceHash,
   stampTranslation,
   translationPath,
   translationStatus
@@ -103,26 +103,43 @@ describe('translationStatus', () => {
     stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir)
     assert.match(
       readFileSync(path.join(dir, 'docs/user/es/install.md'), 'utf8'),
-      /^---\nsourceHash: [0-9a-f]{16}\n---\n# Instalación/
+      /^# Instalación\n<!-- sourceHash: [0-9a-f]{16} -->\n\n## Primer arranque\n<!-- sourceHash: [0-9a-f]{16} -->\n/
     )
     assert.equal(translationStatus('docs/user/install.md', 'es', dir).state, 'current')
 
     write('docs/user/install.md', `${source}\nOne more line.\n`)
-    assert.equal(translationStatus('docs/user/install.md', 'es', dir).state, 'stale')
+    assert.deepEqual(translationStatus('docs/user/install.md', 'es', dir), {
+      repoPath: 'docs/user/install.md',
+      target: 'docs/user/es/install.md',
+      state: 'stale',
+      reason: 'section "First run" changed'
+    })
+  })
+
+  it('restamps only the section whose English changed', () => {
+    write('docs/user/install.md', source)
+    stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir)
+    const before = readFileSync(path.join(dir, 'docs/user/es/install.md'), 'utf8').split('\n')
+    write('docs/user/install.md', source.replace('# Install', '# Install Orca'))
+    const { changed } = stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir)
+    const after = readFileSync(path.join(dir, 'docs/user/es/install.md'), 'utf8').split('\n')
+    assert.equal(changed, 1)
+    assert.deepEqual(
+      after.flatMap((line, i) => (line === before[i] ? [] : [i])),
+      [1]
+    )
   })
 
   it('reports a translation that dropped a heading or changed a command as misshapen', () => {
     write('docs/user/install.md', source)
-    const hash = sourceHash(source)
-    write(
-      'docs/user/es/install.md',
-      `---\nsourceHash: ${hash}\n---\n# Instalación\n\n\`\`\`sh\norca open\n\`\`\`\n`
-    )
+    write('docs/user/es/install.md', '# Instalación\n\n```sh\norca open\n```\n')
     assert.equal(translationStatus('docs/user/install.md', 'es', dir).state, 'misshapen')
+    assert.throws(() => stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir))
     write(
       'docs/user/es/install.md',
-      `---\nsourceHash: ${hash}\n---\n# Instalación\n\n## Primer arranque\n\n\`\`\`sh\norca abrir\n\`\`\`\n`
+      '# Instalación\n\n## Primer arranque\n\n```sh\norca abrir\n```\n'
     )
+    stampTranslation(path.join(dir, 'docs/user/es/install.md'), dir)
     assert.equal(translationStatus('docs/user/install.md', 'es', dir).state, 'misshapen')
   })
 
@@ -147,6 +164,68 @@ describe('translationStatus', () => {
       ),
       ['qué-lee-el-juego-orca-game-state---json', 'configuración', 'configuración-1']
     )
+  })
+})
+
+// The conflict ORCA-1057 fixes: PRs that edit different parts of one English doc and restamp.
+describe('translation stamps under parallel edits', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'site-translations-git-'))
+  after(() => rmSync(dir, { recursive: true, force: true }))
+  const git = (...args) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
+      { cwd: dir, stdio: 'pipe' }
+    ).toString()
+  const en = path.join(dir, 'docs/user/install.md')
+  const es = path.join(dir, 'docs/user/es/install.md')
+  const edit = (file, from, to) => writeFileSync(file, readFileSync(file, 'utf8').replace(from, to))
+  const status = () => translationStatus('docs/user/install.md', 'es', dir).state
+  const checkout = (branch) => {
+    git('reset', '-q', '--hard')
+    git('checkout', '-q', '--detach', branch)
+  }
+
+  mkdirSync(path.dirname(es), { recursive: true })
+  writeFileSync(en, '# Install\n\nGet it.\n\n## First run\n\nOpen it.\n\n## Update\n\nUpdate it.\n')
+  writeFileSync(
+    es,
+    '# Instalar\n\nConsíguelo.\n\n## Primer uso\n\nÁbrelo.\n\n## Actualizar\n\nActualízalo.\n'
+  )
+  stampTranslation(es, dir)
+  git('init', '-q')
+  git('add', '.')
+  git('commit', '-qm', 'base')
+  const base = git('rev-parse', 'HEAD').trim()
+  git('checkout', '-qb', 'intro')
+  edit(en, 'Get it.', 'Download it.')
+  edit(es, 'Consíguelo.', 'Descárgalo.')
+  stampTranslation(es, dir)
+  git('commit', '-qam', 'intro')
+  git('checkout', '-qb', 'update', base)
+  edit(en, 'Update it.', 'Update it from Settings.')
+  edit(es, 'Actualízalo.', 'Actualízalo desde Ajustes.')
+  stampTranslation(es, dir)
+  git('commit', '-qam', 'update')
+  git('checkout', '-qb', 'untranslated', base)
+  edit(en, 'Update it.', 'Update it from Settings.')
+  git('commit', '-qam', 'untranslated')
+
+  for (const [first, second] of [
+    ['intro', 'update'],
+    ['update', 'intro']
+  ]) {
+    it(`merges ${first} then ${second} with no conflict and a current translation`, () => {
+      checkout(first)
+      git('merge', '-q', '--no-edit', second)
+      assert.equal(status(), 'current')
+    })
+  }
+
+  it('still reports the translation stale when one branch skipped it', () => {
+    checkout('intro')
+    git('merge', '-q', '--no-edit', 'untranslated')
+    assert.equal(status(), 'stale')
   })
 })
 

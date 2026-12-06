@@ -1,5 +1,5 @@
 // pnpm translations check            list missing, stale or misshapen translations
-// pnpm translations stamp <es file>  record the hash of the English text it now matches
+// pnpm translations stamp <es file>  record, per section, the hash of the English text it matches
 import { LOCALES, stampTranslation, translationStatus } from './docs-translations.mjs'
 import { buildRoutes } from './sync-docs.mjs'
 
@@ -7,8 +7,8 @@ const [command, ...args] = process.argv.slice(2)
 
 if (command === 'stamp' && args.length > 0) {
   for (const target of args) {
-    const { target: rel, hash } = stampTranslation(target)
-    process.stdout.write(`stamped ${rel} ${hash}\n`)
+    const { target: rel, changed, sections } = stampTranslation(target)
+    process.stdout.write(`stamped ${rel}: ${changed} of ${sections} sections changed\n`)
   }
 } else if (command === 'check') {
   const problems = [...buildRoutes().keys()]
