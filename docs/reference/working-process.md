@@ -29,13 +29,62 @@ porqué de cada guarda: todas nacieron de una falla real, no de una buena intenc
    `main` exige `verify`: lead y workers comparten la identidad de `gh`, así que la garantía está en
    el servidor, no en quién corre el comando. Si Claude Code deja de invocar `PreToolUse`, la guarda
    local falla abierta, pero los checks requeridos siguen en pie.
-8. **Mover el estado en Plane** al terminar: `orca plane status set`. Un board que describe un
-   estado viejo es peor que no tener board.
+8. **Mover el estado en Plane** con `orca plane status set` en cada paso que no sea el merge: `In
+Progress` al empezar y `Cancelled` lo que se abandona. El paso a `Done` lo da el barrido del lead
+   cuando el PR mergea (ver [Ciclo de vida de un ticket](#ciclo-de-vida-de-un-ticket)). Un board que
+   describe un estado viejo es peor que no tener board.
 9. **Cerrar lo mergeado.** Tras el merge se cierran solas la worktree, la rama local y la remota
    (ver [Cierre de worktrees mergeadas](#cierre-de-worktrees-mergeadas)).
 10. **Release** sólo con la página de [`release-check.md`](./release-check.md) publicada para el
     dueño, el checklist de `lab-release-smoke-check.md` pasado y sin worktrees mergeadas
     abiertas (ver [Release: desktop y mobile](#release-desktop-y-mobile)).
+
+## Ciclo de vida de un ticket
+
+Cada estado del proyecto **Orca Lab** en Plane, y quién lo mueve:
+
+| Estado             | Qué significa                                                                     | Quién lo pone                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `Backlog`          | Registrado, sin decidir cuándo                                                    | Quien crea el ticket                                                                                           |
+| `Todo`             | Decidido, sin empezar; el `SessionStart` lo muestra por prioridad                 | El dueño o el lead al priorizar                                                                                |
+| `In Progress`      | Alguien lo trabaja; `board-state-guard` lo exige para abrir el PR                 | El member o el lead al empezar, con `orca plane status set`                                                    |
+| `Done`             | Su PR mergeó a `main`                                                             | El barrido del lead, solo; a mano sólo lo que se entregó sin PR o lo que el barrido retuvo y ya se resolvió    |
+| `Cancelled`        | Abandonado, duplicado o cubierto por otro ticket, con un comentario que dice cuál | El lead o el dueño                                                                                             |
+| `Awaiting Release` | Entregado fuera de un merge a orca-oss y esperando una publicación (tienda, APK)  | A mano, quien entrega ese trabajo; lo pasa a `Done` cuando la publicación sale. Un merge de orca-oss no lo usa |
+
+Lo que espera una release de escritorio no se lleva en Plane: `release-check.mjs` lo saca del rango
+de commits desde la última final ([`release-check.md`](./release-check.md)).
+
+### El barrido mueve a `Done` lo que mergeó
+
+`gh pr merge <n> --auto --squash` sólo encola el PR, así que ningún hook ve el merge aterrizar. Por
+eso el paso a `Done` vive en `coordinator-sweep.sh`, que corre en la sesión del lead al abrirla y
+cada 30 minutos: lee los últimos 60 PRs mergeados y los tickets `In Progress`, y
+`config/scripts/merged-ticket-close.mjs` mueve a `Done` cada ticket que el cuerpo de un PR mergeado
+nombra en una línea que empieza con `Fixes ORCA-<n>`. Después comenta el PR, el sha del merge y la
+línea `Fixes` que leyó, para que un cierre equivocado se rastree y se revierta. Un ticket que el
+barrido no cierra queda en `board-drift:` con el motivo:
+
+| Motivo               | Cuándo                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `no-fixes-line`      | El PR mergeado lo nombra, pero no con `Fixes`: `Part of` y `Refs` nunca cierran                         |
+| `open-pr#<n>`        | Otro PR abierto lo nombra en el título o en su `Fixes`                                                  |
+| `live-member`        | Una terminal en una worktree o rama con su id imprimió en los últimos 10 minutos                        |
+| `keep-open`          | Su comentario más nuevo que empieza con `Keep open:` o `Close:` es un `Keep open:`                      |
+| `plan-<partes>-left` | Su plan de división tiene partes sin mergear ni pasadas a otro ticket, leído como en `release-check.md` |
+| `plane-unread`       | Plane no respondió; el siguiente barrido lo reintenta                                                   |
+| `move-failed`        | `orca plane status set` falló; no se comenta nada                                                       |
+
+Por qué sólo `Fixes`: PRs parciales cerraron antes de tiempo ORCA-792, ORCA-686 y ORCA-775. Un PR que
+entrega una parte dice `Part of ORCA-<n>`; el último dice `Fixes ORCA-<n>`.
+
+Para retener un ticket después de su merge (capturas, una verificación en vivo, un seguimiento), el
+lead comenta con una primera línea `Keep open: <por qué>`. Se suelta con un comentario que empieza
+con `Close: <por qué>` o moviéndolo a mano. Un cierre equivocado se revierte igual: devolver el
+ticket a `In Progress` y comentar `Keep open:`.
+
+El barrido sólo ve las terminales de la máquina del lead, así que un member en otro host cuenta
+como vivo sólo si tiene un PR abierto o un plan con partes pendientes.
 
 ## Las guardas, y la falla que las originó
 
@@ -48,12 +97,13 @@ porqué de cada guarda: todas nacieron de una falla real, no de una buena intenc
 | `status-line.py`                 | Muestra proyecto · rama · sin-commitear                                                                                                                                                                                                                                                                                                                | La status line por defecto no dice ni el directorio ni la rama, así que no había forma de saber dónde se estaba trabajando                                                                                                                                                                                                             |
 | `pre-commit-branch-guard.py`     | Antes de commit/push dice rama, upstream y cuánto falta subir                                                                                                                                                                                                                                                                                          | Se hicieron 5 commits creyendo que iban a `main` cuando iban a una rama de feature, y se reportó "mergeado a main" siendo falso                                                                                                                                                                                                        |
 | `main-merge-guard.py`            | Rechaza desde la Bash tool cualquier push o merge que aterrice en `main`, salvo el auto-merge que espera al check requerido                                                                                                                                                                                                                            | Un worker mergeó el PR #73 a `main` por su cuenta, minutos después de que el mensaje que lo dirigía dijera que el merge lo hacía el coordinador. La única barrera era prosa en un brief                                                                                                                                                |
-| `no-verify-guard.py`             | Niega un `git commit` con `--no-verify` o `-n`, un `git push --no-verify` y un `HUSKY=0` o `core.hooksPath` cambiado en el mismo comando, también dentro de `&&`, `bash -c`, `cmd /c` o `pwsh -Command`. Nombra el hook que se saltaría y pide arreglar lo que reporta; `git push -n` es un dry run y pasa | Nada impedía saltarse `.husky/pre-commit` (lint-staged): ni una guarda ni una regla de settings miraba `--no-verify`, y la única mención era un test que pedía que otra guarda no lo sugiriera (ORCA-1512) |
+| `no-verify-guard.py`             | Niega un `git commit` con `--no-verify` o `-n`, un `git push --no-verify` y un `HUSKY=0` o `core.hooksPath` cambiado en el mismo comando, también dentro de `&&`, `bash -c`, `cmd /c` o `pwsh -Command`. Nombra el hook que se saltaría y pide arreglar lo que reporta; `git push -n` es un dry run y pasa                                             | Nada impedía saltarse `.husky/pre-commit` (lint-staged): ni una guarda ni una regla de settings miraba `--no-verify`, y la única mención era un test que pedía que otra guarda no lo sugiriera (ORCA-1512)                                                                                                                             |
 | `oversized-pr-review-guard.py`   | Niega un `gh pr merge` de más de 400 líneas propias (sin tests, datos ni lockfiles) salvo que nombre un receipt `reviewed-4r:`. El comando de cola del lead (`gh pr merge <n> --auto --squash`, con `--match-head-commit` opcional) pasa con una nota del tamaño medido; sin PR o repo resueltos, o sin diff legible, sigue negando                    | En ORCA-340 un PR de 1663 líneas pasó por cuatro rondas de review sin converger. Desde el 2026-11-03 (ORCA-981) la cola sólo avisa: el dueño quiere que se mergee lo que está en verde, y el merge queue ya exige `verify`                                                                                                             |
-| `board-state-guard.py`           | Rechaza `gh pr create` si el ticket del PR no está en `In Progress`, y al mergear nombra el movimiento a `Done` que falta                                                                                                                                                                                                                              | El board se quedó atrás mientras se trabajaba: PRs abiertos y mergeados con su ticket en `Backlog`, seis tickets creados que nadie movió, y uno cerrado por un merge que siguió abierto. Nada de eso se ve desde la terminal, así que recordarlo no alcanzó — `orca plane` no falla cuando el estado está mal, simplemente no se llama |
+| `board-state-guard.py`           | Rechaza `gh pr create` si el ticket del PR no está en `In Progress`, y al mergear recuerda que el barrido lo moverá a `Done` si el cuerpo dice `Fixes`                                                                                                                                                                                                 | El board se quedó atrás mientras se trabajaba: PRs abiertos y mergeados con su ticket en `Backlog`, seis tickets creados que nadie movió, y uno cerrado por un merge que siguió abierto. Nada de eso se ve desde la terminal, así que recordarlo no alcanzó — `orca plane` no falla cuando el estado está mal, simplemente no se llama |
 | `pr-attribution-guard.mjs`       | Niega `gh pr create\|edit` si el título, el `--body` o el archivo de `--body-file` acredita a una IA, con las reglas de `check-ai-attribution.mjs`                                                                                                                                                                                                     | El #912 llevó la firma de Claude Code: el member la escribió con la tool Write en un archivo y lo pasó con `--body-file`, y la guarda global del host miraba el texto del comando y ni existía en m1. El lead limpió a mano 11 cuerpos de PR (ORCA-1032)                                                                               |
 | `test-result-guard.py`           | Lee el resumen de vitest y bloquea si hay rojos, ignorando el exit code                                                                                                                                                                                                                                                                                | **Medido**: `npm test` salió con exit code 0 reportando `Tests 6 failed \| 40082 passed`. Un gate que mire `$?` deja pasar un build roto                                                                                                                                                                                               |
 | `merged-worktree-close-hook.mjs` | En la sesión del lead, al abrirla (`startup`) y tras un `gh pr merge` en posición de comando cierra worktree y ramas de PRs mergeados; antes de un comando cuyo texto parece un release (ver [Release: desktop y mobile](#release-desktop-y-mobile)) sólo lee, y lo rechaza si queda una worktree mergeada que no se cerraría o si no pudo verificarlo | El 2026-10-04 había 4 worktrees fuera de `main` y una (#432, ORCA-554) seguía abierta aunque se mergeó antes de `lab.91.rc`. Nada del harness borraba worktrees ni ramas, y el repo tiene `delete_branch_on_merge` en `false`                                                                                                          |
+| `coordinator-sweep.sh`           | En la sesión del lead, al abrirla y cada 30 minutos con el Monitor, lista PRs listos, rojos y retenidos y worktrees sobrantes, y mueve a `Done` cada ticket `In Progress` que un PR mergeado arregla (ver [Ciclo de vida de un ticket](#ciclo-de-vida-de-un-ticket))                                                                                   | `gh pr merge --auto` sólo encola, así que el hook que cerraba el ticket tras el merge nunca vio uno: los tickets mergeados quedaban `In Progress` hasta que el lead los movía a mano (ORCA-1020)                                                                                                                                       |
 
 ### Por qué el guard del board rechaza cuando no puede leer el board
 
@@ -86,7 +136,8 @@ y `gh pr create` sin ticket sigue rechazado. Se corrigió el alcance del anális
 El `python3` de macOS (`/usr/bin/python3`) es 3.9, y una sesión cuyo PATH lo encuentra primero
 corre las guardas con él. Una guarda que revienta sale con 1, y Claude Code trata ese exit como
 un error no bloqueante: el comando pasa sin revisar. Así estuvieron apagadas
-`board-state-guard`, `main-merge-guard`, `post-merge-board-close` y
+`board-state-guard`, `main-merge-guard`, el hook que cerraba el ticket tras el merge (ya
+retirado, ver [Ciclo de vida de un ticket](#ciclo-de-vida-de-un-ticket)) y
 `oversized-pr-review-guard` en esas sesiones, por un `str | None` en una firma (ORCA-884,
 ORCA-803). Las que anotan `X | Y` abren con `from __future__ import annotations`, y el job
 `Claude hooks on Python 3.9` de la merge queue corre sobre 3.9 cada hook registrado en

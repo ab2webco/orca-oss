@@ -161,11 +161,12 @@ describe('board-state-guard', () => {
     expect(output.hookSpecificOutput.permissionDecisionReason).toContain('board inaccesible')
   })
 
-  it('lets a merge through but names the move it still needs', () => {
+  it('lets a merge through and says the sweep moves the ticket on a Fixes line', () => {
     const cwd = makeRepo('fabolivark/orca-155-mobile-plane')
     const output = runHook({ command: 'gh pr merge 247 --squash', cwd })
     expect(decision(output)).toBeUndefined()
     expect(output.systemMessage).toContain('Done')
+    expect(output.systemMessage).toContain('Fixes ORCA-155')
   })
 
   // The defect that made the guard deny every merge it was meant to allow: the

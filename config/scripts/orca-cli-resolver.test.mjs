@@ -175,21 +175,6 @@ describe.runIf(!['darwin', 'win32'].includes(process.platform))(
       expect(result.stdout).toContain('No se pudo leer el estado de ORCA-1018')
     })
 
-    it('post-merge-board-close, which says it could not move the ticket', () => {
-      const { bin, started } = fakeReader()
-      stub(bin, 'gh', `echo '{"state":"MERGED","title":"fix: x (ORCA-99)"}'`)
-      const result = spawnSync(python, [join(hooksDir, 'post-merge-board-close.py')], {
-        encoding: 'utf8',
-        input: JSON.stringify({ tool_input: { command: 'gh pr merge 12 --squash' } }),
-        env: hookEnv(bin),
-        timeout: 20_000
-      })
-      expect(result.error).toBeUndefined()
-      expect(result.status, result.stderr).toBe(0)
-      expect(started()).toBe('')
-      expect(result.stdout).toContain('no pude mover')
-    })
-
     it('coordinator-sweep', () => {
       const { bin, started } = fakeReader()
       stub(bin, 'gh', `echo '[]'`)
