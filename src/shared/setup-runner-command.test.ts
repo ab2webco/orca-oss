@@ -59,7 +59,19 @@ describe('buildSetupRunnerCommand', () => {
 
   it('infers generated POSIX runner shell semantics from extension when metadata is absent', () => {
     expect(buildSetupRunnerCommand('C:\\repo\\.git\\orca\\setup-runner.sh', 'windows')).toBe(
-      guardedBashLaunch('/c/repo/.git/orca/setup-runner.sh')
+      'bash /c/repo/.git/orca/setup-runner.sh'
+    )
+  })
+
+  it.each([
+    ['no tab shell', undefined],
+    ['a cmd tab', { family: 'cmd' as const }],
+    ['a PowerShell tab', { family: 'cmd' as const, executable: 'powershell.exe' }]
+  ])('keeps the unguarded bash launch for a .sh runner typed into %s', (_label, shell) => {
+    // Why: cmd parses the guard's `||` and `>&2` itself, and PowerShell 5.1 strips its inner
+    // double quotes on the way to bash, so the guard would break every such Setup.
+    expect(buildSetupRunnerCommand('C:\\repo\\.git\\orca\\setup-runner.sh', 'windows', shell)).toBe(
+      'bash /c/repo/.git/orca/setup-runner.sh'
     )
   })
 

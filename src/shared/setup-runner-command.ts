@@ -76,7 +76,13 @@ export function resolveSetupRunnerCommand(
       // Why: queued setup launches can outlive the process that generated them, so convert native paths before handing off to POSIX shells.
       const posixPath = nativeWindowsPathToPosixShellPath(runnerScriptPath)
       return {
-        command: buildGuardedBashRunnerCommand(posixPath),
+        // Why: without a POSIX tab shell the line may be typed into cmd, which parses `||` and
+        // `>&2` itself, or PowerShell 5.1, which drops the guard's inner double quotes when it
+        // hands the argument to bash; both break the guard, so they keep the plain launch.
+        command:
+          shell?.family === 'posix'
+            ? buildGuardedBashRunnerCommand(posixPath)
+            : `bash ${quotePosixArg(posixPath)}`,
         runnerScriptPathForShell: posixPath,
         shell: 'posix'
       }
