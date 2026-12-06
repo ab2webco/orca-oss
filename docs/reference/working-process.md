@@ -68,6 +68,7 @@ barrido no cierra queda en `board-drift:` con el motivo:
 | Motivo                | Cuándo                                                                                                                                           |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `no-fixes-line`       | El PR mergeado lo nombra, pero no con `Fixes`: `Part of` y `Refs` nunca cierran                                                                  |
+| `partial-fixes`       | Su línea `Fixes` dice `(part N of M)` o `do not close`: es una parte, no el cierre                                                               |
 | `merged-before-sweep` | El PR mergeó antes del 2026-12-06, cuando el barrido empezó a cerrar: esos tickets se retuvieron en prosa y quedan para una persona              |
 | `open-pr#<n>`         | Otro PR abierto lo nombra en el título o en su `Fixes`                                                                                           |
 | `live-member`         | Una terminal en una worktree o rama con su id imprimió en los últimos 10 minutos                                                                 |

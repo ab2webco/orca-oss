@@ -137,6 +137,17 @@ describe('what keeps a merged ticket open', () => {
     expect(line).toBe('board-closed:none | board-drift:ORCA-99(no-fixes-line)')
   })
 
+  it.each([
+    ['Fixes ORCA-99 (part B of 2). Do not close the ticket on merge.'],
+    ['Fixes ORCA-99 (part 1 of 3)'],
+    ["Fixes ORCA-99; don't close it until the owner checks"]
+  ])('a Fixes line that says it is partial: %s', async (body) => {
+    const { line, calls } = await sweep({ merged: [mergedPr({ body })] })
+
+    expect(calls).toEqual([])
+    expect(line).toBe('board-closed:none | board-drift:ORCA-99(partial-fixes)')
+  })
+
   it('another open PR for the ticket', async () => {
     const { line, calls } = await sweep({
       open: [{ number: 13, title: 'fix: part two (ORCA-99)', body: 'Fixes ORCA-99' }]

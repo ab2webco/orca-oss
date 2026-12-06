@@ -10,6 +10,8 @@ export const PROJECT_ID = 'e665c0d5-22e7-495e-9ecf-3effee3ae370'
 const TICKET = /\bORCA-\d+\b/gi
 // Why only `Fixes` at a line start: a `Part of` or `Refs` PR once closed ORCA-792, 686 and 775 early.
 const FIXES_LINE = /^[\s>*-]*Fixes:?\s+(ORCA-\d+(?:\s*(?:,|&|\band\b)\s*ORCA-\d+)*)/i
+// Why: #1688 said `Fixes ORCA-1182 (part B of 2). Do not close the ticket on merge.`
+const PARTIAL_FIXES = /\bpart\s+\w+\s+of\s+\w+\b|\bdo\s+not\s+close\b|\bdon['’]t\s+close\b/i
 // The newest comment that opens with one of these decides; `Keep open:` holds the ticket.
 const HOLD_LINE = /^\s*(keep open|close)\s*:/i
 // Same window as the merged-worktree closer: a pane that printed in the last 10 minutes is working.
@@ -86,13 +88,15 @@ export function candidates({ inProgress, merged, open, terminals, now }) {
     )
     const skip = !fixer
       ? 'no-fixes-line'
-      : !(Date.parse(fixer.mergedAt) >= Date.parse(CLOSES_MERGES_FROM))
-        ? 'merged-before-sweep'
-        : openPr
-          ? `open-pr#${openPr.number}`
-          : liveMember(id, terminals, now)
-            ? 'live-member'
-            : null
+      : PARTIAL_FIXES.test(fixesLines(fixer.body).find((fix) => fix.id === id).line)
+        ? 'partial-fixes'
+        : !(Date.parse(fixer.mergedAt) >= Date.parse(CLOSES_MERGES_FROM))
+          ? 'merged-before-sweep'
+          : openPr
+            ? `open-pr#${openPr.number}`
+            : liveMember(id, terminals, now)
+              ? 'live-member'
+              : null
     result.push({
       id,
       skip,
