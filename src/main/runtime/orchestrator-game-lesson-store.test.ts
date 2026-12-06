@@ -1,3 +1,5 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,7 +9,12 @@ import {
   GameLessons,
   type GameLessonMirror
 } from './orchestrator-game-lesson-store'
-import { EngramLessonMirror, type EngramRequest } from './orchestrator-game-lesson-engram'
+import {
+  EngramHttpError,
+  EngramLessonMirror,
+  engramRequestOf,
+  type EngramRequest
+} from './orchestrator-game-lesson-engram'
 import { gameLessonOf, type GameLessonSignal } from '../../shared/orchestrator-game-lessons'
 
 const dirs: string[] = []
@@ -41,8 +48,10 @@ const PROJECT = { key: 'repo:a', name: 'cineco', directory: '/work/cineco' }
 /** Engram's HTTP API as the lessons use it: sessions, topic-key upserts and search. */
 function fakeEngram(): { request: EngramRequest; rows: Map<string, Record<string, unknown>> } {
   const rows = new Map<string, Record<string, unknown>>()
+  const sessionProjects = new Set<string>()
   const request: EngramRequest = async (path, body) => {
     if (path === '/sessions') {
+      sessionProjects.add(String((body as Record<string, unknown>).project))
       return { status: 'created' }
     }
     if (path === '/observations' && body && typeof body === 'object') {
@@ -56,6 +65,13 @@ function fakeEngram(): { request: EngramRequest; rows: Map<string, Record<string
     const url = new URL(path, 'http://engram')
     if (url.pathname === '/search') {
       const project = url.searchParams.get('project')
+      // Why: Engram 3.6.2 answers 404, not [], for a project with no session and no rows.
+      if (
+        !sessionProjects.has(String(project)) &&
+        ![...rows.values()].some((row) => row.project === project)
+      ) {
+        throw new EngramHttpError(404)
+      }
       const query = url.searchParams.get('q') ?? ''
       return [...rows.values()].filter(
         (row) => row.project === project && String(row.content).includes(query)
@@ -177,6 +193,36 @@ describe('EngramLessonMirror', () => {
     await expect(mirror.list(PROJECT)).rejects.toThrow('Engram unavailable')
     expect(calls).toBe(1)
   })
+
+  it('backs off on a 5xx but not on a 4xx, which is Engram answering', async () => {
+    let status = 400
+    let calls = 0
+    const mirror = new EngramLessonMirror(async () => {
+      calls += 1
+      throw new EngramHttpError(status)
+    })
+    await expect(mirror.save(PROJECT, gameLessonOf(signal()))).rejects.toThrow(
+      'Engram answered 400'
+    )
+    status = 503
+    await expect(mirror.list(PROJECT)).rejects.toThrow('Engram answered 503')
+    await expect(mirror.list(PROJECT)).rejects.toThrow('Engram unavailable')
+    expect(calls).toBe(2)
+  })
+
+  it('reports the status Engram answered over HTTP', async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found')
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const { port } = server.address() as AddressInfo
+      const request = engramRequestOf(`http://127.0.0.1:${port}`)
+      await expect(request('/search?q=x&project=new')).rejects.toMatchObject({ status: 404 })
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+    }
+  })
 })
 
 describe('GameLessons', () => {
@@ -191,6 +237,18 @@ describe('GameLessons', () => {
     const [row] = [...engram.rows.values()]
     expect(String(row?.content)).toContain('"count":2')
     expect(await lessons.list(PROJECT)).toMatchObject([{ count: 2, ticket: 'CIN-9' }])
+  })
+
+  it("writes a new project's first lesson to Engram after its search answered 404", async () => {
+    const engram = fakeEngram()
+    const lessons = new GameLessons({
+      store: storeIn(tempDir()),
+      mirror: new EngramLessonMirror(engram.request)
+    })
+    // Why read first: the brief at game launch reads lessons before game stop writes one.
+    expect(await lessons.list(PROJECT)).toEqual([])
+    await lessons.record(PROJECT, signal())
+    expect([...engram.rows.values()]).toMatchObject([{ project: 'cineco', type: 'learning' }])
   })
 
   it('reads lessons from both stores through one schema', async () => {
