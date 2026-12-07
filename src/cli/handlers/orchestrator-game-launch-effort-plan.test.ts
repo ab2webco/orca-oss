@@ -84,4 +84,34 @@ describe("game launch seeds the ticket's effort plan (ORCA-1242)", () => {
     await launch(local.client, 'cin-12', [['kind', 'review']])
     expect(local.workerStart()).not.toHaveProperty('gameEffortPlan')
   })
+
+  // ORCA-1603: the lead can give its own plan at launch; it replaces the kind default.
+  it("saves the lead's --phase plan instead of the kind default, and refuses it for codex", async () => {
+    const { client, firstRecord } = capableClient()
+    await launch(client, 'cin-12', [
+      ['kind', 'review'],
+      ['phase', 'map:sonnet-5-5:medium:read the page']
+    ])
+    expect(firstRecord()).toEqual(
+      expect.objectContaining({
+        effortPlan: {
+          source: 'lead',
+          kind: null,
+          phases: [
+            { phase: 'map', model: 'claude-sonnet-5-5', effort: 'medium', why: 'read the page' }
+          ]
+        }
+      })
+    )
+    const codex = capableClient()
+    await expect(
+      launch(codex.client, 'cin-12', [
+        ['agent', 'codex'],
+        ['phase', 'map:sonnet-5-5:medium:read']
+      ])
+    ).rejects.toThrow(/a codex member takes no plan/)
+    await expect(
+      launch(capableClient().client, 'cin-12', [['phase', 'nap:x:y:z']])
+    ).rejects.toThrow(/Unknown phase "nap"/)
+  })
 })

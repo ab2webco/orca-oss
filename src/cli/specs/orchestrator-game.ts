@@ -54,7 +54,7 @@ export const ORCHESTRATOR_GAME_COMMAND_SPECS: CommandSpec[] = [
     path: ['game', 'launch'],
     summary: "Start one member for a ticket in its own worktree, as this project's lead",
     usage:
-      'orca game launch <ticket> [--repo <selector>] [--on <host>] [--prompt <task>] [--agent <id>] [--account <email|id>] [--model <id>] [--effort <level>] [--kind <audit|implement|review|captures|bug-fix|feature|live-check>] [--skip-mcp-check] [--past-pr-cap <why>] [--past-busy <why>] [--json]',
+      'orca game launch <ticket> [--repo <selector>] [--on <host>] [--prompt <task>] [--agent <id>] [--account <email|id>] [--model <id>] [--effort <level>] [--kind <audit|implement|review|captures|bug-fix|feature|live-check>] [--phase <name:model:effort:why> ...] [--skip-mcp-check] [--past-pr-cap <why>] [--past-busy <why>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'ticket',
@@ -63,11 +63,13 @@ export const ORCHESTRATOR_GAME_COMMAND_SPECS: CommandSpec[] = [
       'prompt',
       'past-pr-cap',
       'past-busy',
+      'phase',
       ...GAME_LAUNCH_OVERRIDE_FLAGS
     ],
     positionalArgs: ['ticket'],
     notes: [
       'Run it from the lead terminal: the member reports to it through Orca orchestration.',
+      "--phase name:model:effort:why (repeatable, as in `game plan`) gives a Claude member the lead's own effort plan at launch instead of its kind's default; on a paired host it travels with the start.",
       'The agent, model, cap and prompt come from orchestratorGame.orchestrator in orca.yaml or the project Settings.',
       'Refused when the project cap of running members is reached.',
       'Refused when the open PRs reach the cap, unless the ticket\'s own PR is one of them; --past-pr-cap "<why>" launches anyway and prints why.',
