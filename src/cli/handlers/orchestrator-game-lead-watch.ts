@@ -96,6 +96,29 @@ export function freshLeadAlertsOf(
   return fresh
 }
 
+/**
+ * Forgets each key the last read held quiet whose alert is loud now, so it prints: a stopped
+ * member's leftover once a new member holds its ticket (ORCA-1620). `quiet` becomes this read's.
+ */
+export function forgetUnquietedAlerts(
+  alerts: readonly GameLeadAlert[],
+  printed: Set<string>,
+  quiet: Set<string>
+): void {
+  const loud = new Set(alerts.flatMap((one) => (one.quiet ? [] : [one.key])))
+  for (const key of quiet) {
+    if (loud.has(key)) {
+      printed.delete(key)
+    }
+  }
+  quiet.clear()
+  for (const one of alerts) {
+    if (one.quiet && !loud.has(one.key)) {
+      quiet.add(one.key)
+    }
+  }
+}
+
 /** One alert per member `game sweep` would free, so the lead closes them without being asked. */
 export function sweepAlertsOf(
   state: GameFleetInput,

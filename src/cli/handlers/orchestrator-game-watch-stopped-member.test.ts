@@ -125,6 +125,20 @@ describe('orca game watch --lead: a member the lead stopped (ORCA-1620)', () => 
     ])
   })
 
+  it('alerts a leftover it held quiet once a new member of the lead holds its ticket', async () => {
+    const relaunched = { ...launched, paneKey: 'remote:ctx_1600b' }
+    const alerts = await alertsOver([
+      { agents: [launched] },
+      { agents: [foundOf('ORCA-1600')] },
+      { agents: [relaunched, foundOf('ORCA-1600')] }
+    ])
+
+    expect(alerts).toEqual([
+      expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),
+      expect.stringMatching(/^alert ORCA-1600 leftover on imac: no lead runs it/)
+    ])
+  })
+
   it('still alerts a leftover whose ticket no member of this lead held', async () => {
     const alerts = await alertsOver([{ agents: [launched] }, { agents: [foundOf('ORCA-1601')] }])
 

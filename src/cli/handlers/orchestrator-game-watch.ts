@@ -13,6 +13,7 @@ import { gameAutoReviewTick } from './orchestrator-game-auto-review'
 import { startGameReview } from './orchestrator-game-review'
 import { gameCodexReviewDepsOf, startGameCodexReview } from './orchestrator-game-codex-review'
 import {
+  forgetUnquietedAlerts,
   freshLeadAlertsOf,
   LEAD_WATCH_SETTLE_MS,
   readLeadWatchCursor,
@@ -94,6 +95,7 @@ function leadTick(
   deps: LeadWatchDeps
 ): FleetTick {
   const memory = emptyGameLeadAlertMemory()
+  const quietKeys = new Set<string>()
   // Why in memory: a restarted watch loses it, and its first line already told the lead to rotate on a yes.
   let freshLeadQuestion: string | null = null
   let readAt = Number.NEGATIVE_INFINITY
@@ -120,6 +122,7 @@ function leadTick(
       ...sweepAlertsOf(state.result, memory.members.stopped),
       ...compactionLimitAlertsOf(state.result, cursor.printed)
     ]
+    forgetUnquietedAlerts(alerts, cursor.printed, quietKeys)
     for (const alert of freshLeadAlertsOf(alerts, cursor.printed, now < settleUntil)) {
       if (!isCompactionLimitAlert(alert)) {
         deps.print(`alert ${alert.line}`)
