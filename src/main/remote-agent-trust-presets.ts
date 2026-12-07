@@ -97,7 +97,7 @@ function remoteStatIdentity(stat: FileStat): string | null {
   return `${stat.size}:${mtimeMs}`
 }
 
-async function resolveRemoteHome(connectionId: string): Promise<string | null> {
+export async function resolveRemoteHome(connectionId: string): Promise<string | null> {
   const mux = getActiveMultiplexer(connectionId)
   if (!mux || mux.isDisposed?.()) {
     return null
@@ -131,7 +131,7 @@ async function canonicalizeRemoteWorkspacePath(
   }
 }
 
-async function readRemoteTextFile(
+export async function readRemoteTextFile(
   fsProvider: IFilesystemProvider,
   filePath: string
 ): Promise<string> {

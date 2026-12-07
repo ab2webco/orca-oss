@@ -8,6 +8,7 @@ import {
 } from '../agent-hooks/installer-utils'
 import { writeManagedScriptRemote } from '../agent-hooks/installer-utils-remote'
 import { refreshManagedScriptIfPresent } from '../agent-hooks/managed-hook-script-refresh'
+import { createManagedCommandMatcher } from '../agent-hooks/managed-hook-command-recognition'
 import {
   applyManagedHooks,
   getManagedLifecycleHook,
@@ -73,6 +74,16 @@ export async function applyRemotePreCompactGate(
  */
 export function applyGuestPreCompactGate(config: HooksConfig): HooksConfig {
   return applyManagedHooks(config, posixGateHook(), POSIX_GATE_FILE_NAME, [PRECOMPACT_GATE_EVENT])
+}
+
+/** True when Orca's gate is among the config's PreCompact entries. */
+export function hasPreCompactGate(config: HooksConfig): boolean {
+  const isGate = createManagedCommandMatcher(POSIX_GATE_FILE_NAME)
+  const definitions = config.hooks?.[PRECOMPACT_GATE_EVENT.eventName]
+  return (
+    Array.isArray(definitions) &&
+    definitions.some((definition) => definition?.hooks?.some((hook) => isGate(hook?.command)))
+  )
 }
 
 function posixGateHook(): HookCommandConfig {

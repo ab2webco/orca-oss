@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ markRemoteClaudeFolderTrusted: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  markRemoteClaudeFolderTrusted: vi.fn(),
+  ensureRemoteConfigDirPreCompactGate: vi.fn()
+}))
 
 vi.mock('../remote-agent-trust-presets', () => ({
   markRemoteClaudeFolderTrusted: mocks.markRemoteClaudeFolderTrusted
+}))
+
+vi.mock('../remote-claude-config-dir-gate', () => ({
+  ensureRemoteConfigDirPreCompactGate: mocks.ensureRemoteConfigDirPreCompactGate
 }))
 
 const { ensureClaudeFolderTrustForSpawn } = await import('./pty-claude-folder-trust')
@@ -11,6 +18,8 @@ const { ensureClaudeFolderTrustForSpawn } = await import('./pty-claude-folder-tr
 describe('ensureClaudeFolderTrustForSpawn over SSH (ORCA-792)', () => {
   beforeEach(() => {
     mocks.markRemoteClaudeFolderTrusted.mockReset()
+    mocks.ensureRemoteConfigDirPreCompactGate.mockReset()
+    mocks.ensureRemoteConfigDirPreCompactGate.mockResolvedValue(false)
   })
 
   function spawn(requireTrust: boolean): Promise<void> {
@@ -47,5 +56,23 @@ describe('ensureClaudeFolderTrustForSpawn over SSH (ORCA-792)', () => {
     mocks.markRemoteClaudeFolderTrusted.mockResolvedValue(false)
 
     await expect(spawn(false)).resolves.toBeUndefined()
+  })
+
+  it('gives the config dir the remote pane is pointed at the PreCompact gate (ORCA-1595)', async () => {
+    mocks.markRemoteClaudeFolderTrusted.mockResolvedValue(true)
+
+    await spawn(false)
+
+    expect(mocks.ensureRemoteConfigDirPreCompactGate).toHaveBeenCalledWith({
+      connectionId: 'ssh-1',
+      configDir: '/home/u/vault'
+    })
+  })
+
+  it('still launches when the gate write fails', async () => {
+    mocks.markRemoteClaudeFolderTrusted.mockResolvedValue(true)
+    mocks.ensureRemoteConfigDirPreCompactGate.mockRejectedValue(new Error('relay down'))
+
+    await expect(spawn(true)).resolves.toBeUndefined()
   })
 })
