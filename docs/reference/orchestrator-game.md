@@ -441,8 +441,9 @@ the member's whole conversation at the new model's write price; an effort change
 on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or with
 `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` set). So:
 
-- A launch by kind seeds one model for the whole member session (the kind's: Opus 5.5 for implement
-  and review, Sonnet 5.5 for audit and captures) and varies effort by phase: map and captures
+- Every Claude member's launch seeds its kind's plan: one model for the whole member session (the
+  kind's: Opus 5.5 for implement and review, Sonnet 5.5 for audit and captures; a `--model` or
+  orca.yaml pin's own model, which the steward keeps) and effort by phase: map and captures
   `medium`, design, implement and test-fix `high`, pr-ci `low`. With no plan the steward keeps the
   session's model and moves effort the same way, and Haiku 5.5 names the phase once the member has
   used three tools, from those tools and the ticket's title and description (the tracker's, else the
@@ -1948,7 +1949,11 @@ or the app restarts. `game inbox` reads it by party instead of by terminal handl
   The lead's Orca also sends the scene file the lead draws, as written, to a host advertising
   `orchestration.federation-game-scene.v1`. The host keeps it on the member's attach record and
   draws it only when the member's worktree has no readable scene file of its own (`.orca/` is often
-  git-excluded, so a new host worktree lacks it). An older host draws its own scene, or Quest. A plain
+  git-excluded, so a new host worktree lacks it). An older host draws its own scene, or Quest. It
+  sends the ticket's effort plan too, to a host advertising
+  `orchestration.federation-game-effort-plan.v1`: the host keeps it on the attach record, and
+  `orca game plan <ticket>` in that member's worktree answers it, since the host has no lead store
+  of its own (ORCA-1603). An older host's member reads no plan, as before. A plain
   `worker-start --on` gives the member neither a name nor the game. There is no host repo map
   yet, so `--repo` names the host's own repo.
 - The lead's watch is the report wait inside `game watch --lead` (before ORCA-1338, a separate
