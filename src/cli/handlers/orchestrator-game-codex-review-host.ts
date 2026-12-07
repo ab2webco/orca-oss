@@ -59,10 +59,7 @@ async function codexAccountOn(
   }
   const author = authorCodexEmail(args.author)
   const entries = accountListEntriesOf(snapshot).filter(
-    (entry) =>
-      entry.provider === 'codex' &&
-      isAutoPickableAccount(entry) &&
-      entry.email.toLowerCase() !== author
+    (entry) => entry.provider === 'codex' && isAutoPickableAccount(entry) && entry.email !== author
   )
   const named = args.account?.toLowerCase()
   const usages = gameAccountUsagesOf({ entries, provider: 'codex', agents: args.state.agents })
