@@ -97,7 +97,7 @@ export function gameReviewAuthorOf(
   return authors[0]!
 }
 
-function refuseBusyReviewer(state: OrchestratorGameState, key: string): void {
+export function refuseBusyReviewer(state: OrchestratorGameState, key: string): void {
   refuseWhileStopped(state, key)
   const live = state.agents.find((agent) => ticketOfMember(agent) === key)
   if (live) {
@@ -270,7 +270,9 @@ export async function launchGameReviewer(args: {
           url,
           headSha,
           dispatchId,
-          ...(args.second?.provider === 'Codex' ? { reviewer: 'codex' } : {})
+          ...(args.second
+            ? { reviewer: args.second.single ? ('single' as const) : ('codex' as const) }
+            : {})
         })
         .then(Boolean, () => false)
     : false

@@ -919,9 +919,12 @@ credentials, orchestration and the lead, SSH, the remote wire, or release and CI
 ([`orchestrator-game-risk-areas.ts`](../../src/shared/orchestrator-game-risk-areas.ts)); `--any-pr`
 skips that check. Its brief names the risky areas the PR touches and asks for findings numbered F1,
 F2, … so each can be triaged by its number, and its verdict lands on the same head-bound gate as any
-reviewer's, so a later push leaves it at another head. With no such host it fails open: it starts
-nothing, does not hold the PR, and posts the reason with the head sha on the ticket (Plane only;
-another tracker prints the reason to record by hand).
+reviewer's, so a later push leaves it at another head. With no such host it falls back to a
+single-provider review: it starts `<TICKET>-REVIEW` on the provider at hand, from the pushed branch
+with no author context, on an account that is not the author's, with the same risky areas, F1, F2,
+… findings and `game triage`, and notes on the ticket that it ran single-provider and why (Plane
+only; another tracker prints it to record by hand). It refuses while `<TICKET>-REVIEW` is already
+live. Neither review is mandatory: with Codex available nothing changes.
 
 `orca game red-check <ticket|PR number|PR url>` shows which of a PR's added or changed vitest tests
 fail on the merge base and pass on its head

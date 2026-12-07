@@ -885,7 +885,8 @@ import {
 } from './orchestrator-game-lead-watch-cursor'
 import {
   withGameReviewGates,
-  type GameReviewRecord
+  type GameReviewRecord,
+  type GameTriagedReviewer
 } from '../../shared/orchestrator-game-review-gate'
 import type { GameTriageFinding } from '../../shared/orchestrator-game-review-triage'
 import {
@@ -33915,7 +33916,7 @@ export class OrcaRuntimeService {
     url: string
     headSha: string
     dispatchId: string
-    reviewer?: 'codex'
+    reviewer?: GameTriagedReviewer
   }) {
     const records = await this.gameReviewRecords.start(review)
     // Why after the record: a lost claim mark only lets autoReview try a head whose gate already reads running.

@@ -3,6 +3,10 @@ import { gameMergeReadyOf } from './orchestrator-game-merge-ready'
 import type { GameReview, OrchestratorGameState } from './orchestrator-game-state'
 import { gameTriageSettles, type GameReviewTriage } from './orchestrator-game-review-triage'
 
+/** Reviewers whose findings the lead triages: Codex, or a same-provider blind one when no Codex host can (ORCA-1600). */
+export const GAME_TRIAGED_REVIEWERS = ['codex', 'single'] as const
+export type GameTriagedReviewer = (typeof GAME_TRIAGED_REVIEWERS)[number]
+
 /** Where a member's PR stands with its independent reviewer, at the PR's current head (ORCA-1515). */
 export type GameReviewGate = 'none' | 'running' | 'findings' | 'clean'
 
@@ -39,8 +43,8 @@ export type GameReviewRecord = {
   verdict?: GameReviewReport['verdict']
   counts?: GameReviewCounts
   reportedAt?: string
-  /** Set for the second-provider Codex reviewer, whose findings the lead triages (ORCA-1600). */
-  reviewer?: 'codex'
+  /** Set for a reviewer whose findings the lead triages: Codex, or the single-provider fallback (ORCA-1600). */
+  reviewer?: GameTriagedReviewer
   /** The lead's decision on each finding at this head; one that settles them all opens the gate. */
   triage?: GameReviewTriage
 }

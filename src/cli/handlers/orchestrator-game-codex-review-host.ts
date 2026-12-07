@@ -89,7 +89,7 @@ async function codexAccountOn(
 
 /**
  * The Codex reviewer runs only on a paired host with room, the verdict capability and a Codex
- * account with quota, never on this Orca; with none it fails open and says why (ORCA-1600).
+ * account with quota, never on this Orca; with none it says why, for the single-provider fallback (ORCA-1600).
  */
 export async function gameCodexReviewerPlacementOf(
   args: Args

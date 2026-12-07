@@ -3,6 +3,7 @@ import { WorkerReviewSchema } from '../../orchestration/worker-done-envelope'
 import { defineMethod, type RpcMethod } from '../core'
 import { requiredString } from '../schemas'
 import { GAME_TRIAGE_DECISIONS } from '../../../../shared/orchestrator-game-review-triage'
+import { GAME_TRIAGED_REVIEWERS } from '../../../../shared/orchestrator-game-review-gate'
 
 // Why the envelope's own url and sha rules: the start and the verdict must key the same record.
 const GameReviewStartParams = z.object({
@@ -10,7 +11,7 @@ const GameReviewStartParams = z.object({
   headSha: WorkerReviewSchema.shape.headSha,
   dispatchId: requiredString('Missing dispatchId'),
   // Why optional: an older CLI starts its reviewer without it, as the default kind.
-  reviewer: z.enum(['codex']).optional()
+  reviewer: z.enum(GAME_TRIAGED_REVIEWERS).optional()
 })
 
 const GameAutoReviewClaimParams = GameReviewStartParams.pick({ url: true, headSha: true })
