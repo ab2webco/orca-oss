@@ -10,6 +10,7 @@ import { parseMemberRoster, type GameMemberName } from './orchestrator-game-memb
 import { memberRepoKeyOf } from './orchestrator-game-member-repo-scope'
 import { parseGameMergePolicy, type GameMergePolicy } from './orchestrator-game-merge-policy'
 import { parsePlaybooksDir } from './orchestrator-game-playbook'
+import { oneLineQuotedText } from './quoted-text-rule'
 
 /** How the project's lead orchestrates: what it launches, how many at once, and its own rules. */
 export type OrchestratorGameLead = {
@@ -291,7 +292,10 @@ export function renderGameLaunchPrompt(
   if (template === undefined) {
     return renderGameWorkPrompt(undefined, item)
   }
-  const values: Record<string, string | undefined> = { ...item }
+  const values: Record<string, string | undefined> = {
+    ...item,
+    title: oneLineQuotedText(item.title)
+  }
   return template
     .replace(/\{([^{}]*)\}/g, (_, name: string) => values[name] ?? '')
     .split('\n')

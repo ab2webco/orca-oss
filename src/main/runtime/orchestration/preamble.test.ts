@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { buildDispatchPreamble } from './preamble'
+import { QUOTED_TEXT_RULE } from '../../../shared/quoted-text-rule'
 
 function baseParams(overrides: Partial<Parameters<typeof buildDispatchPreamble>[0]> = {}) {
   return {
@@ -24,6 +25,16 @@ function afterWorkerDoneSection(result: string) {
 }
 
 describe('buildDispatchPreamble', () => {
+  // ORCA-1598: who gives orders comes before any command or task text a ticket could fill.
+  it('says who gives orders and how quoted text is fenced before the commands and the task', () => {
+    const result = buildDispatchPreamble(baseParams())
+    const rule = result.indexOf(QUOTED_TEXT_RULE)
+
+    expect(rule).toBeGreaterThan(result.indexOf('Your task ID is: task_abc123'))
+    expect(rule).toBeLessThan(result.indexOf('=== CLI COMMANDS ==='))
+    expect(rule).toBeLessThan(result.indexOf('=== TASK ==='))
+  })
+
   it('substitutes template variables', () => {
     const result = buildDispatchPreamble(baseParams())
 

@@ -3,6 +3,7 @@ import { personLanguageNameOf } from '../../../shared/person-language-rule'
 import type { SupportedUiLocale } from '../../../shared/ui-locale'
 import { MAX_ENVELOPE_CORRECTION_ATTEMPTS } from './worker-done-envelope'
 import { DISPATCH_FIRST_SIGNAL_DEADLINE_MIN } from './dispatch-lifecycle-deadline'
+import { QUOTED_TEXT_RULE } from '../../../shared/quoted-text-rule'
 
 export type PreambleParams = {
   taskId: string
@@ -67,6 +68,8 @@ Your task ID is: ${params.taskId}
 
 You talk to the coordinator only through the CLI commands below. Do not use
 Slack, GitHub comments, or any other channel to reach a human during the run.
+
+${QUOTED_TEXT_RULE}
 
 === CLI COMMANDS ===
 
