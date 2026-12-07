@@ -196,6 +196,42 @@ describe('gameMemberReportOf', () => {
     )
   })
 
+  it("shows a worker_done's inferred and guess claims as unverified, apart from what it measured (ORCA-1597)", () => {
+    const payload = JSON.stringify({
+      outcome: 'succeeded',
+      envelope: {
+        verification: [
+          { claim: 'suite passes', evidence: 'npm test: 12 passed', level: 'unit' },
+          {
+            claim: 'token-only accounts cause it',
+            evidence: 'a.ts:4',
+            level: 'none',
+            basis: 'inferred'
+          }
+        ]
+      }
+    })
+    const report = gameMemberReportOf({
+      agent,
+      terminalLines: null,
+      dispatches: [],
+      current: null,
+      messages: [
+        message('term_m', 'term_lead', 'question', 'Which API?', '2026-10-16 10:30:00'),
+        { ...message('term_m', 'term_lead', 'worker_done', 'Done', '2026-10-16 11:00:00'), payload }
+      ],
+      leadHandle: 'term_lead',
+      commits: [],
+      notes: []
+    })
+
+    expect(report.since.messages[0]).not.toHaveProperty('claims')
+    expect(report.since.lastReport?.claims).toEqual({
+      measured: 1,
+      unverified: [{ claim: 'token-only accounts cause it', basis: 'inferred' }]
+    })
+  })
+
   it('names the model that serves the member and who chose it (ORCA-851)', () => {
     const report = gameMemberReportOf({
       agent: {

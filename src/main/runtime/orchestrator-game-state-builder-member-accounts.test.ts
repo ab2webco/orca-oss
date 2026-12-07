@@ -208,4 +208,30 @@ describe('buildOrchestratorGameState member accounts', () => {
       ['tab-5:typed', undefined]
     ])
   })
+
+  it("carries each member's settled report claims, so unproven ones read apart (ORCA-1597)", async () => {
+    const claims = {
+      outcome: 'succeeded' as const,
+      measured: 1,
+      unverified: [{ claim: 'cause is the cache', basis: 'inferred' as const }]
+    }
+    const state = await buildOrchestratorGameState({
+      settings: undefined,
+      worktree: null,
+      agents: [
+        { ...row, paneKey: 'tab-1:lead' },
+        { ...row, paneKey: 'tab-4:here', parentPaneKey: 'tab-1:lead' }
+      ],
+      leaderPaneKey: 'tab-1:lead',
+      reportClaimsOf: () => claims,
+      readReview: none,
+      readPlane: none,
+      readLinear: none
+    })
+
+    expect(state.agents.map((agent) => [agent.paneKey, agent.reportClaims])).toEqual([
+      ['tab-1:lead', undefined],
+      ['tab-4:here', claims]
+    ])
+  })
 })

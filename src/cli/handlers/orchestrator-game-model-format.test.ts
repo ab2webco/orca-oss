@@ -47,3 +47,41 @@ describe('the served model in game fleet and game member', () => {
     expect(text.split('\n')[1]).toBe('model: Sonnet 5.5 → Opus 5.5 · high (code floor (Jev: code))')
   })
 })
+
+// ORCA-1597: the lead's report line keeps unproven claims apart from what the member measured.
+describe("a worker_done's claims in game member", () => {
+  it('prints the measured count and each unverified claim with its label under the report', () => {
+    const text = formatGameMember(
+      gameMemberReportOf({
+        agent: routed,
+        terminalLines: [],
+        dispatches: [],
+        current: null,
+        messages: [
+          {
+            from_handle: 'term_1',
+            to_handle: 'term_lead',
+            type: 'worker_done',
+            subject: 'Done',
+            body: 'Shipped the seats fix.',
+            created_at: '2026-10-16 11:00:00',
+            payload: JSON.stringify({
+              outcome: 'succeeded',
+              envelope: {
+                verification: [
+                  { claim: 'suite passes', evidence: 'npm test', level: 'unit' },
+                  { claim: 'no other caller', evidence: '', level: 'none', basis: 'guess' }
+                ]
+              }
+            })
+          }
+        ],
+        leadHandle: 'term_lead',
+        commits: [],
+        notes: []
+      })
+    ).split('\n')
+    const at = text.findIndex((line) => line.includes('worker_done: Shipped the seats fix.'))
+    expect(text[at + 1]).toBe('    claims: 1 measured · unverified: no other caller (guess)')
+  })
+})

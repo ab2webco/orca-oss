@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import type { WorkerReportOutcome } from './types'
+import {
+  claimBasisOf,
+  hasConcreteEvidence,
+  WORKER_CLAIM_BASES
+} from '../../../shared/worker-report-claims'
 
 export const WORKER_ENVELOPE_STATUSES = ['success', 'blocked', 'failed'] as const
 export const WORKER_ENVELOPE_ARTIFACT_KINDS = ['pr', 'commit', 'file', 'report'] as const
@@ -34,7 +39,9 @@ const VerificationSchema = z
     evidence: z.string({ error: 'evidence must be a string' }).trim(),
     level: z.enum(WORKER_ENVELOPE_VERIFICATION_LEVELS, {
       error: expected('level', WORKER_ENVELOPE_VERIFICATION_LEVELS)
-    })
+    }),
+    // Why optional: level already says live or unit is measured; basis labels a none claim (ORCA-1597).
+    basis: z.enum(WORKER_CLAIM_BASES, { error: expected('basis', WORKER_CLAIM_BASES) }).optional()
   })
   .superRefine((entry, ctx) => {
     if (entry.level !== 'none' && entry.evidence.length === 0) {
@@ -42,6 +49,16 @@ const VerificationSchema = z
         code: 'custom',
         path: ['evidence'],
         message: `level "${entry.level}" requires evidence; use level "none" when the claim was not verified`
+      })
+    }
+    if (entry.basis !== undefined && (entry.basis === 'measured') !== (entry.level !== 'none')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['basis'],
+        message:
+          entry.level === 'none'
+            ? 'basis "measured" needs level live or unit; a claim you did not verify is inferred or guess'
+            : `level "${entry.level}" is measured; drop basis or set it to "measured"`
       })
     }
   })
@@ -126,18 +143,26 @@ export const WorkerDoneEnvelopeSchema = z
       })
       return
     }
-    // Why: the whole point of `level` — a success that carries an unverified
-    // claim is the prose summary this ticket exists to kill.
+    // Why: an unlabeled none claim in a success reads as proven; labeled inferred or guess, it does not (ORCA-1597).
     envelope.verification.forEach((entry, index) => {
-      if (entry.level === 'none') {
+      if (entry.level === 'none' && entry.basis === undefined) {
         ctx.addIssue({
           code: 'custom',
           path: ['verification', index, 'level'],
           message:
-            'status "success" cannot carry a claim with level "none"; give live or unit evidence, drop the claim, or report status "blocked"'
+            'status "success" cannot carry an unlabeled claim with level "none"; give live or unit evidence, label it basis "inferred" or "guess", drop the claim, or report status "blocked"'
         })
       }
     })
+    const measured = envelope.verification.filter((entry) => claimBasisOf(entry) === 'measured')
+    if (!measured.some((entry) => hasConcreteEvidence(entry.evidence))) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['verification'],
+        message:
+          'status "success" requires a measured claim (level live or unit) whose evidence names a command, a path or a number; an inferred or guess claim never counts'
+      })
+    }
   })
 
 export type WorkerDoneEnvelope = z.infer<typeof WorkerDoneEnvelopeSchema>

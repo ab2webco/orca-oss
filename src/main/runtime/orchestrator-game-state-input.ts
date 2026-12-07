@@ -39,6 +39,7 @@ import type { GameMemberLaunch } from '../../shared/orchestrator-game-member-lau
 import type { WorkspaceLinkedItem } from '../../shared/worktree/types'
 import type { PairedGameHostEntry } from './orchestrator-game-paired-hosts'
 import type { TrackerItem } from './orchestrator-game-lead-work-item'
+import type { WorkerReportClaims } from '../../shared/worker-report-claims'
 
 export type OrchestratorGameStateInput = {
   settings:
@@ -109,6 +110,8 @@ export type OrchestratorGameStateInput = {
   advisorOf?: (paneKey: string) => GameMemberAdvisor | null
   stewardOf?: (paneKey: string) => GameMemberSteward | null
   launchOf?: (paneKey: string) => GameMemberLaunch | null
+  /** A member's settled worker_done claims (ORCA-1597). */
+  reportClaimsOf?: (paneKey: string) => WorkerReportClaims | null
   /** A pane's live subagents (ORCA-1012). */
   subagentsOf?: (paneKey: string) => GameAgentSubagent[] | null
   asleepHandleOf?: (member: { paneKey: string; worktreeId: string | null }) => string | null

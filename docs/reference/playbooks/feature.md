@@ -34,4 +34,5 @@ Copy each line into your todo list. Keep it, or mark it `skip: <reason>` ([how](
 - [ ] **Run the touched suites, typecheck and lint.** _Enforced_: `test-result-guard.py`, and the
       `tests`, `typecheck` and `static analysis` jobs.
 - [ ] **Verify each acceptance criterion**, with its level (`live`, `unit`, `none`) in the
-      envelope. _Enforced_: the runtime refuses `success` with a `none` claim.
+      envelope. _Enforced_: the runtime refuses `success` with an unlabeled `none` claim or with
+      no measured one.

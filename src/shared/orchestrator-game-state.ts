@@ -31,6 +31,7 @@ import type { SupportedUiLocale } from './ui-locale'
 import type { GameMemberLaunch } from './orchestrator-game-member-launch'
 import { gameToolInputOf } from './orchestrator-game-tool-input'
 import type { GameSavedMembersState } from './orchestrator-game-saved-members-state'
+import type { WorkerReportClaims } from './worker-report-claims'
 
 export type GameStatusGroup =
   | 'backlog'
@@ -85,6 +86,8 @@ export type GameAgent = {
   subagents?: GameAgentSubagent[]
   /** The model and effort Orca dispatched the member on; absent when it chose neither or from an older host. */
   launch?: GameMemberLaunch
+  /** Its settled worker_done's measured count and unproven claims (ORCA-1597); absent before one or from an older host. */
+  reportClaims?: WorkerReportClaims
   /** When the host last saw the member's terminal work (ORCA-746); absent when unknown or from an older host. */
   lastActivityAt?: string
   /** When the member's current agent state began, on its host's clock (ms); absent from an older host. */

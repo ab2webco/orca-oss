@@ -20,6 +20,7 @@ import {
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import type { GitHistoryResult } from '../../shared/git-history-types'
 import type { RuntimeTerminalRead } from '../../shared/runtime-types'
+import { formatWorkerReportClaims } from '../../shared/worker-report-claims'
 
 type Client = Parameters<CommandHandler>[0]['client']
 
@@ -208,9 +209,10 @@ export function formatGameMember(report: GameMemberReport): string {
     ...now.terminal.map((line) => `  | ${line}`),
     `PR ${since.review ?? '-'} · CI ${since.ci ?? '-'} · ticket ${since.ticketStatus ?? '-'}`,
     `dispatches: ${since.dispatches.map((one) => `${one.id} ${one.state}${one.stage ? ` (${one.stage})` : ''}`).join(', ') || '-'}`,
-    ...since.messages.map(
-      (one) => `  ${one.at} ${one.from} ${one.type}: ${one.body || one.subject}`
-    ),
+    ...since.messages.flatMap((one) => [
+      `  ${one.at} ${one.from} ${one.type}: ${one.body || one.subject}`,
+      ...(one.claims ? [`    claims: ${formatWorkerReportClaims(one.claims)}`] : [])
+    ]),
     ...since.commits.map((one) => `  ${one.id} ${one.subject}`),
     ...report.notes.map((note) => `(not read: ${note})`)
   ]

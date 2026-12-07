@@ -33,7 +33,12 @@ failure, turn it into a check and add it to the guard table in
   blocks you and costs the lead a turn.
 - **Every verification claim carries its level.** `live` means you saw it, `unit` means tests only,
   `none` means not verified. _Enforced_: the runtime refuses a `worker_done` envelope with status
-  `success` that carries a `none` claim.
+  `success` that carries an unlabeled `none` claim.
+- **Every claim is measured, inferred or guess** (ORCA-1597). `live` and `unit` are measured, and
+  their evidence names a command, a path or a number. A `none` claim takes `basis: "inferred"` (read
+  from code or docs) or `"guess"`. A `merge_ready` or escalation body labels each claim `measured.`,
+  `inferred.` or `guess.`. _Enforced_: a `success` needs one measured claim with concrete evidence,
+  and `game member` and `game state` (`reportClaims`) list the rest as unverified.
 - **Read [`agent-verification-traps.md`](../agent-verification-traps.md) before you claim green.**
   Ask what the check would show if the thing were broken.
 
