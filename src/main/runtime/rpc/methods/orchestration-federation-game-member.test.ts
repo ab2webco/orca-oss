@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { liveInjectedClaudePtyAccounts } from '../../../claude-accounts/live-pty-account-state'
 import type { RuntimeRpcResponse } from '../../../../shared/runtime-rpc-envelope'
 import {
+  ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_MEMBER_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_SCENE_RUNTIME_CAPABILITY
 } from '../../../../shared/protocol-version'
+import { gameKindEffortPlanOf } from '../../../../shared/orchestrator-game-effort-plan'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { OrchestrationDb } from '../../orchestration/db'
 import { WorkerSetupAdmission } from '../../orchestration/worker-setup-admission'
@@ -19,6 +21,7 @@ import { configureWorkerRuntime } from './orchestration-federation-worker-runtim
 
 const GAME_MEMBER_FIELDS = ['game', 'setupAdmission'] as const
 const SCENE = { id: 'file:mario-bros', text: '{"name":"Mario Bros"}' }
+const PLAN = { ticket: 'ORCA-12', plan: gameKindEffortPlanOf('review') }
 
 // Why: an older remote's attach schema strips unknown fields, so a game member sent
 // there without a capability check becomes a silent plain worker (ORCA-792).
@@ -99,6 +102,13 @@ describe('federated game members across versions', () => {
             !workerCapabilities.includes(ORCHESTRATION_FEDERATION_GAME_SCENE_RUNTIME_CAPABILITY)
           ) {
             delete sent.gameScene
+          }
+          if (
+            !workerCapabilities.includes(
+              ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY
+            )
+          ) {
+            delete sent.gameEffortPlan
           }
         }
         return (await workerDispatcher.dispatch({
@@ -183,6 +193,43 @@ describe('federated game members across versions', () => {
     expect(readLeadScene).not.toHaveBeenCalled()
     expect(attachParams[0]).not.toHaveProperty('gameScene')
     expect(workerDb.getGameSceneForWorktree('repo::windows-worktree')).toBeNull()
+  })
+
+  // ORCA-1603: the member's steward reads its plan on its own host, which has no lead store.
+  it("keeps the ticket's effort plan on a host that carries plans, for that ticket only", async () => {
+    expect(workerRuntime.getStatus().capabilities).toContain(
+      ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY
+    )
+    const task = createHomeTask()
+
+    const response = await homeDispatcher.dispatch(
+      startRequest(task.id, { game: true, gameEffortPlan: PLAN })
+    )
+
+    expect(response).toMatchObject({ ok: true, result: { state: 'ready' } })
+    expect(attachParams[0]).toMatchObject({ game: true, gameEffortPlan: PLAN })
+    expect(workerDb.getGameEffortPlanForWorktree('repo::windows-worktree', 'ORCA-12')).toEqual(
+      PLAN.plan
+    )
+    expect(workerDb.getGameEffortPlanForWorktree('repo::windows-worktree', 'ORCA-13')).toBeNull()
+  })
+
+  it('starts the game member without its plan on a host older than plans', async () => {
+    workerCapabilities = workerCapabilities.filter(
+      (capability) => capability !== ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY
+    )
+    const response = await homeDispatcher.dispatch(
+      startRequest(createHomeTask().id, { game: true, gameEffortPlan: PLAN })
+    )
+    expect(response).toMatchObject({ ok: true, result: { state: 'ready' } })
+    expect(attachParams[0]).toMatchObject({ game: true, gameScene: SCENE })
+    expect(attachParams[0]).not.toHaveProperty('gameEffortPlan')
+    expect(workerDb.getGameEffortPlanForWorktree('repo::windows-worktree', 'ORCA-12')).toBeNull()
+  })
+
+  it('sends no plan for a plain worker', async () => {
+    await homeDispatcher.dispatch(startRequest(createHomeTask().id, { gameEffortPlan: PLAN }))
+    expect(attachParams[0]).not.toHaveProperty('gameEffortPlan')
   })
 
   it('refuses a game member for an older remote by name and starts nothing', async () => {

@@ -160,16 +160,16 @@ export function sameGameEffortPlan(
   return JSON.stringify(one ?? null) === JSON.stringify(other ?? null)
 }
 
-/** The plan Orca seeds at launch from the ticket kind until the lead writes its own. */
-export function gameKindEffortPlanOf(kind: GameTicketKind): GameEffortPlan {
+/**
+ * The plan Orca seeds at launch from the ticket kind until the lead writes its own, on the model
+ * the member starts on when that is a Claude id (ORCA-1603), else the kind's.
+ */
+export function gameKindEffortPlanOf(kind: GameTicketKind, startModel?: string): GameEffortPlan {
+  const model = (startModel && claudeModelOf(startModel)) || GAME_KIND_LAUNCH[kind].model
   return {
     source: 'kind',
     kind,
-    phases: KIND_PHASES[kind].map((phase) => ({
-      phase,
-      model: GAME_KIND_LAUNCH[kind].model,
-      ...PHASE_DEFAULTS[phase]
-    }))
+    phases: KIND_PHASES[kind].map((phase) => ({ phase, model, ...PHASE_DEFAULTS[phase] }))
   }
 }
 

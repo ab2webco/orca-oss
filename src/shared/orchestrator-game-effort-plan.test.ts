@@ -84,6 +84,19 @@ describe('gameKindEffortPlanOf', () => {
     expect(modelsOf('captures')).toEqual(['claude-sonnet-5-5'])
   })
 
+  // ORCA-1603: a pinned member's plan names the model it really runs, so the steward never moves it.
+  it('puts every phase on the start model when it is a Claude id, else on the kind model', () => {
+    const modelsOf = (start: string) => [
+      ...new Set(gameKindEffortPlanOf('review', start).phases.map(({ model }) => model))
+    ]
+    expect(modelsOf('haiku-5-5')).toEqual(['claude-haiku-5-5'])
+    expect(modelsOf('claude-sonnet-5-5')).toEqual(['claude-sonnet-5-5'])
+    expect(modelsOf('gpt-5')).toEqual(['claude-opus-5-5'])
+    expect(
+      gameKindEffortPlanOf('review', 'claude-haiku-5-5').phases.map((one) => one.effort)
+    ).toEqual(['medium', 'high'])
+  })
+
   it('seeds the narrower kinds with only the phases they run', () => {
     expect(gameKindEffortPlanOf('audit').phases.map(({ phase }) => phase)).toEqual(['map'])
     expect(gameKindEffortPlanOf('review').phases.map(({ phase }) => phase)).toEqual([

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ORCHESTRATOR_GAME_SCENE_MAX_BYTES } from '../../../../shared/orchestrator-game-scene'
 import { OptionalFiniteNumber, OptionalString, requiredString } from '../schemas'
 import {
+  OptionalCarriedGameEffortPlan,
   OptionalWorkerLaunchPreference,
   OptionalWorkerModelChosenBy
 } from './orchestration-worker-start-schema'
@@ -55,6 +56,8 @@ export const FederationAttachStartParams = z.object({
       text: z.string().max(ORCHESTRATOR_GAME_SCENE_MAX_BYTES)
     })
     .optional(),
+  // Why optional: the home sends it only to a host advertising the game-effort-plan capability.
+  gameEffortPlan: OptionalCarriedGameEffortPlan,
   // Why optional: the home sends it only to a host advertising the member-account capability.
   account: z.string().min(1).max(320).optional(),
   // Why optional: sent with `auto` only to a host advertising the member-account-allowed capability.

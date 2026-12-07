@@ -2,6 +2,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { chmodSync, existsSync } from 'node:fs'
 import Database from '../../sqlite/sync-database'
+import type { GameEffortPlan } from '../../../shared/orchestrator-game-effort-plan'
 import type {
   MessageType,
   MessagePriority,
@@ -1202,6 +1203,9 @@ export class OrchestrationDb {
       }
       if (current < 40 && !this.hasColumn('messages', 'reply_to')) {
         this.db.exec('ALTER TABLE messages ADD COLUMN reply_to TEXT')
+      }
+      if (current < 41 && !this.hasColumn('remote_dispatch_attachments', 'game_effort_plan')) {
+        this.db.exec('ALTER TABLE remote_dispatch_attachments ADD COLUMN game_effort_plan TEXT')
       }
       this.db.pragma(`user_version = ${SCHEMA_VERSION}`)
       this.db.exec('COMMIT')
@@ -5350,6 +5354,8 @@ export class OrchestrationDb {
     runtimeEpoch: string
     /** The lead's scene, kept so the member's band draws it after a restart too. */
     gameScene?: { id: string; text: string }
+    /** The ticket's effort plan, which the member's steward reads here (ORCA-1603). */
+    gameEffortPlan?: { ticket: string; plan: GameEffortPlan }
     mutationReceipt: {
       callerFingerprint: string
       requestId: string
@@ -5396,8 +5402,8 @@ export class OrchestrationDb {
         .prepare(
           `INSERT INTO remote_dispatch_attachments (
              dispatch_id, task_id, home_peer_fingerprint, protocol_version, runtime_epoch,
-             game_scene
-           ) VALUES (?, ?, ?, ?, ?, ?)`
+             game_scene, game_effort_plan
+           ) VALUES (?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           params.dispatchId,
@@ -5405,7 +5411,8 @@ export class OrchestrationDb {
           params.homePeerFingerprint,
           params.protocolVersion,
           params.runtimeEpoch,
-          params.gameScene ? JSON.stringify(params.gameScene) : null
+          params.gameScene ? JSON.stringify(params.gameScene) : null,
+          params.gameEffortPlan ? JSON.stringify(params.gameEffortPlan) : null
         )
       this.db.exec('COMMIT')
       return this.getRemoteDispatchAttachment(params.dispatchId) as RemoteDispatchAttachmentRow
@@ -5455,6 +5462,24 @@ export class OrchestrationDb {
       )
       .get(worktreeId) as { game_scene: string } | undefined
     return row ? (JSON.parse(row.game_scene) as { id: string; text: string }) : null
+  }
+
+  /** The effort plan the newest remote member for `ticket` in this worktree brought, unread. */
+  getGameEffortPlanForWorktree(worktreeId: string, ticket: string): unknown {
+    const rows = this.db
+      .prepare(
+        `SELECT game_effort_plan FROM remote_dispatch_attachments
+         WHERE worktree_id = ? AND game_effort_plan IS NOT NULL
+         ORDER BY created_at DESC, rowid DESC`
+      )
+      .all(worktreeId) as { game_effort_plan: string }[]
+    for (const row of rows) {
+      const carried = JSON.parse(row.game_effort_plan) as { ticket?: unknown; plan?: unknown }
+      if (typeof carried.ticket === 'string' && carried.ticket.toUpperCase() === ticket) {
+        return carried.plan
+      }
+    }
+    return null
   }
 
   recordRemoteAttachmentStage(params: {

@@ -130,6 +130,12 @@ async function startGameMember(
     item?.title ?? '',
     capabilities
   )
+  const seed = gameKindEffortPlanSeedOf(
+    choice.agent,
+    model,
+    args.overrides ?? {},
+    item?.title ?? ''
+  )
   const project = state.worktree?.displayName ?? 'this project'
   const runId = await boundRunId(
     client,
@@ -170,7 +176,7 @@ async function startGameMember(
     accountId: memberAccount.account?.id,
     account: memberAccount.account?.email,
     lastState: 'launching',
-    ...gameKindEffortPlanSeedOf(model)
+    ...seed
   })
   const createsWorktree = where.worktree === 'new-child' || where.worktree === 'new-top-level'
   const workerParams = {
@@ -190,6 +196,10 @@ async function startGameMember(
           capabilities,
           review?.authorAccount ? [review.authorAccount.email] : []
         )
+      : {}),
+    // Why only remote: a paired host's member reads its plan there, not from this lead's store (ORCA-1603).
+    ...(args.remote && seed.effortPlan
+      ? { gameEffortPlan: { ticket, plan: seed.effortPlan } }
       : {}),
     run: runId,
     from,

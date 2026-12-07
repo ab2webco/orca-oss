@@ -21,6 +21,7 @@ vi.mock('../worktree-orca-yaml', () => ({
 }))
 
 import { OrcaRuntimeService } from './orca-runtime'
+import { OrchestrationDb } from './orchestration/db'
 
 userData.dir = mkdtempSync(join(tmpdir(), 'orca-effort-plan-runtime-'))
 afterAll(() => rmSync(userData.dir, { recursive: true, force: true }))
@@ -93,5 +94,45 @@ describe("the steward's high-risk paths on the plan read (ORCA-1242 PR 3c)", () 
     await expect(runtime.gameEffortPlan({ ticket: 'ORCA-8' })).resolves.not.toHaveProperty(
       'highRiskPaths'
     )
+  })
+})
+
+describe("a paired host's member reads the plan its start carried (ORCA-1603)", () => {
+  it('answers the carried plan for its worktree and ticket when no lead here saved the member', async () => {
+    const runtime = new OrcaRuntimeService(null)
+    const db = new OrchestrationDb(':memory:')
+    runtime.setOrchestrationDb(db)
+    vi.spyOn(runtime as unknown as Internals, 'gameBoardProjectOf').mockResolvedValue({
+      key: 'repo:plan-3',
+      isMember: false
+    })
+    vi.spyOn(runtime as unknown as Internals, 'gameHistoryProjectOf').mockResolvedValue({
+      key: 'repo:plan-3',
+      worktree: null
+    })
+    const plan = gameKindEffortPlanOf('review')
+    db.createRemoteDispatchAttachment({
+      dispatchId: 'ctx_remote',
+      taskId: 'task_remote',
+      homePeerFingerprint: 'home',
+      protocolVersion: 6,
+      runtimeEpoch: 'epoch',
+      gameEffortPlan: { ticket: 'ORCA-9', plan },
+      mutationReceipt: {
+        callerFingerprint: 'home',
+        requestId: 'request_remote',
+        method: 'orchestration.federationAttachStart',
+        payloadHash: 'hash'
+      }
+    })
+    db.recordRemoteAttachmentStage({ dispatchId: 'ctx_remote', stage: 'ready', worktreeId: 'wt-9' })
+
+    await expect(runtime.gameEffortPlan({ worktreeId: 'wt-9', ticket: 'orca-9' })).resolves.toEqual(
+      { ticket: 'ORCA-9', known: true, plan }
+    )
+    await expect(
+      runtime.gameEffortPlan({ worktreeId: 'wt-9', ticket: 'ORCA-10' })
+    ).resolves.toEqual({ ticket: 'ORCA-10', known: false, plan: null })
+    db.close()
   })
 })
