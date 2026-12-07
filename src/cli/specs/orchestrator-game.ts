@@ -220,7 +220,8 @@ export const ORCHESTRATOR_GAME_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'dry-run'],
     notes: [
       "The prompt is orchestratorGame.orchestrator.pushPrompt in orca.yaml, or Orca's default.",
-      'A member waiting on a question or dialog is reported, never sent anything; working ones are left.'
+      'A member waiting on a question or dialog is reported, never sent anything; working ones are left.',
+      'One at its prompt with only a background shell or cron running is left too, named with how long it has waited.'
     ],
     examples: ['orca game push --dry-run', 'orca game push --json']
   },

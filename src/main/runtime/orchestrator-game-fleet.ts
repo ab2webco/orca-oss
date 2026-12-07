@@ -33,7 +33,12 @@ export type GameAgentRow = Pick<
   | 'lastActivityAt'
   | 'orphaned'
 > &
-  Partial<Pick<RuntimeWorktreeAgentRow, 'toolInput' | 'restoredUnconfirmed' | 'updatedAt'>> & {
+  Partial<
+    Pick<
+      RuntimeWorktreeAgentRow,
+      'toolInput' | 'restoredUnconfirmed' | 'updatedAt' | 'backgroundOnly'
+    >
+  > & {
     parentPaneKey?: string | null
     stateStartedAt?: number
   }
@@ -234,6 +239,9 @@ export async function gameFleetOf(args: {
         ...(isMember && row.orphaned ? { orphaned: true as const } : {}),
         ...(isMember && row.updatedAt !== undefined ? { hookAt: row.updatedAt } : {}),
         ...(isMember && row.restoredUnconfirmed ? { restored: true as const } : {}),
+        ...(isMember && row.backgroundOnly && agent.state === 'working'
+          ? { backgroundWait: true as const }
+          : {}),
         ...(asleepHandle ? { asleepHandle } : {})
       }
     })

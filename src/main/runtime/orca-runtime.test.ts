@@ -40150,6 +40150,44 @@ describe('OrcaRuntimeService', () => {
     expect(summary?.agents).toEqual([expect.objectContaining({ prompt: 'hook-fresh agent' })])
   })
 
+  // ORCA-1618: game state reads local members from these rows, so the hook's background-wait flag must reach them.
+  it('carries a hook row background-wait flag onto its agent row only while working', async () => {
+    const paneKey = 'bg-tab:eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    const hookRow = (state: 'working' | 'done') => ({
+      paneKey,
+      worktreeId: TEST_WORKTREE_ID,
+      tabId: 'bg-tab',
+      state,
+      prompt: 'wait for CI',
+      agentType: 'claude',
+      connectionId: null,
+      receivedAt: Date.now(),
+      stateStartedAt: Date.now() - 100,
+      backgroundOnly: true
+    })
+    const rowOf = async (state: 'working' | 'done') => {
+      const { runtimeStore } = makeRuntimeStoreWithWorkspaceSession({
+        ...getDefaultWorkspaceSession(),
+        tabsByWorktree: {}
+      })
+      const runtime = new OrcaRuntimeService(runtimeStore as never, undefined, {
+        getAgentStatusSnapshot: () => [hookRow(state)]
+      })
+      runtime['recordPtyWorktree']('bg-pty', TEST_WORKTREE_ID, {
+        connected: true,
+        tabId: 'bg-tab',
+        paneKey
+      })
+      const { worktrees } = await runtime.getWorktreePs()
+      return worktrees.find((worktree) => worktree.worktreeId === TEST_WORKTREE_ID)?.agents[0]
+    }
+
+    expect(await rowOf('working')).toMatchObject({ state: 'working', backgroundOnly: true })
+    const done = await rowOf('done')
+    expect(done).toMatchObject({ state: 'done' })
+    expect(done).not.toHaveProperty('backgroundOnly')
+  })
+
   it('keeps a retained OSC row from an SSH pane after its PTY disconnects', async () => {
     // Why: OSC snapshots must carry the pane transport; hardcoding local would
     // strip the SSH exemption off rows whose freshest update arrived via OSC.

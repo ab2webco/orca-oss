@@ -278,6 +278,7 @@ export async function remoteGameMembersOf(
         isLeader: false,
         isMember: true,
         ...(agent ? { hookAt: agent.updatedAt } : {}),
+        ...(agent?.backgroundOnly && state === 'working' ? { backgroundWait: true as const } : {}),
         remote: {
           host: source.hostName,
           environmentId: source.environmentId,

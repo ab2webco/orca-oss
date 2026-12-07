@@ -21186,6 +21186,7 @@ export class OrcaRuntimeService {
         stateStartedAt: number
         updatedAt: number
         restoredUnconfirmed?: boolean
+        backgroundOnly?: true
       }
     >()
     for (const snapshot of this.latestAgentStatusByPaneKey.values()) {
@@ -21231,7 +21232,8 @@ export class OrcaRuntimeService {
         interrupted: entry.interrupted ?? false,
         stateStartedAt: entry.stateStartedAt,
         updatedAt: entry.receivedAt,
-        ...(entry.restoredUnconfirmed ? { restoredUnconfirmed: true } : {})
+        ...(entry.restoredUnconfirmed ? { restoredUnconfirmed: true } : {}),
+        ...(entry.backgroundOnly && entry.state === 'working' ? { backgroundOnly: true } : {})
       })
     }
     if (rowSources.size === 0) {
@@ -21301,6 +21303,7 @@ export class OrcaRuntimeService {
         stateStartedAt: src.stateStartedAt,
         updatedAt: src.updatedAt,
         ...(src.restoredUnconfirmed ? { restoredUnconfirmed: true } : {}),
+        ...(src.backgroundOnly ? { backgroundOnly: true as const } : {}),
         ...(orchestration?.lastActivityAt ? { lastActivityAt: orchestration.lastActivityAt } : {}),
         ...(orchestration?.orphaned ? { orphaned: true } : {}),
         ...(orchestration ? { dispatched: true as const } : {}),

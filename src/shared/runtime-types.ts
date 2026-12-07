@@ -877,6 +877,8 @@ export type RuntimeWorktreeAgentRow = {
   homeDispatchId?: string
   /** Its own pane has no live terminal in this read, whatever else runs in the worktree; absent from an older host (ORCA-1538). */
   noLiveTerminal?: true
+  /** See AgentStatusPayload.backgroundOnly; absent from an older host (ORCA-1618). */
+  backgroundOnly?: true
 }
 
 export type RuntimeWorktreePsSummary = {

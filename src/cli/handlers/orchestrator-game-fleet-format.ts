@@ -176,6 +176,9 @@ function sinceOf(at: string | null, now: number): string {
 
 // Why the evidence: `unknown` alone does not say whether the hook went quiet or Orca restarted (ORCA-1395).
 function phaseCellOf(row: GameFleetRow, now: number): string {
+  if (row.phase === 'working' && row.backgroundWaitSince) {
+    return `working (background task ${ageOf(row.backgroundWaitSince, now)})`
+  }
   if (row.phase !== 'unknown') {
     return row.phase
   }

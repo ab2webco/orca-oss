@@ -1190,7 +1190,9 @@ The lead's verbs, run from the lead's terminal
   ssh. The host may already have removed a merged tree itself, which reads `No worktree on <host>
 matches …` (ORCA-866).
 - `orca game push [--dry-run]` — sends `pushPrompt` to idle members; one waiting on a question or
-  dialog is reported for the person or the lead, and working ones are left alone.
+  dialog is reported for the person or the lead, and working ones are left alone. One at its prompt
+  with only a background shell or cron running (a CI wait loop) is left too, but named with how long
+  it has waited, so the lead can read its terminal and nudge it (ORCA-1618).
 - `orca game member <ticket|handle|character>` — one member in one read, bounded to fit a lead's turn
   ([`orchestrator-game-member-report.ts`](../../src/shared/orchestrator-game-member-report.ts)).
   **Now**: state, phase, last tool, linked activity, a usage limit, and its last 20 terminal lines

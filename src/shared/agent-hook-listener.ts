@@ -3188,8 +3188,24 @@ function buildClaudeStatusPayload(
     lastAssistantMessage: snapshot.lastAssistantMessage,
     interrupted: options.interrupted,
     sessionBoundary: options.sessionBoundary,
-    subagents: claudeRosterToSnapshots(state.claudeSubagentRosterByPaneKey.get(paneKey))
+    subagents: claudeRosterToSnapshots(state.claudeSubagentRosterByPaneKey.get(paneKey)),
+    backgroundOnly:
+      options.stateName === 'working' && isClaudeLeadDoneOnBackgroundWork(state, paneKey)
+        ? true
+        : undefined
   })
+}
+
+// Why: the lead turn ended and no child works, so only a background shell or cron holds `working` (ORCA-1618).
+function isClaudeLeadDoneOnBackgroundWork(state: HookListenerState, paneKey: string): boolean {
+  const lead = state.claudeLeadStateByPaneKey.get(paneKey)
+  return (
+    lead?.state === 'done' &&
+    !lead.interrupted &&
+    !claudeRosterHasWorkingSubagent(state.claudeSubagentRosterByPaneKey.get(paneKey)) &&
+    (state.claudeRunningNonAgentTaskPaneKeys.has(paneKey) ||
+      state.claudeActiveSessionCronPaneKeys.has(paneKey))
+  )
 }
 
 // Why: Devin uses Claude-compatible payloads but its own lifecycle event set; normalize those event names while keeping Devin attribution.

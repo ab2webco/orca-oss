@@ -96,6 +96,8 @@ export type GameAgent = {
   hookAt?: number
   /** Its hook row came back from disk and no hook confirmed it since, so `state` reads idle unproven (ORCA-1395). */
   restored?: true
+  /** Its turn ended and only a background shell or cron keeps it `working`, so it sits at its prompt since `hookAt` (ORCA-1618); absent from an older host. */
+  backgroundWait?: true
   /** The handle `orca terminal wake` takes while a restart left this local member's pane asleep (ORCA-1395). */
   asleepHandle?: string
   /** Failed for silence yet still working, not reopened because something replaced it (ORCA-658). */

@@ -177,6 +177,9 @@ export type AgentStatusPayload = {
   sessionBoundary?: boolean
   /** Live in-process children of the reporting session. See AgentStatusEntry. */
   subagents?: AgentSubagentSnapshot[]
+  /** Claude's turn ended and only a background shell or session cron keeps this pane `working`,
+   *  so the agent sits at its prompt (ORCA-1618). Only meaningful on `working`; older hosts omit it. */
+  backgroundOnly?: boolean
 }
 
 /**
@@ -209,7 +212,8 @@ export function pickParsedAgentStatusPayload(
       : {}),
     ...(row.interrupted !== undefined ? { interrupted: row.interrupted } : {}),
     ...(row.sessionBoundary !== undefined ? { sessionBoundary: row.sessionBoundary } : {}),
-    ...(row.subagents !== undefined ? { subagents: row.subagents } : {})
+    ...(row.subagents !== undefined ? { subagents: row.subagents } : {}),
+    ...(row.backgroundOnly !== undefined ? { backgroundOnly: row.backgroundOnly } : {})
   }
 }
 
@@ -410,7 +414,8 @@ function normalizeAgentStatusObject(parsed: unknown): ParsedAgentStatusPayload |
     // Why: only meaningful on `done`; coerce to undefined elsewhere so it can't leak stale truth across transitions.
     interrupted: obj.interrupted === true && state === 'done' ? true : undefined,
     sessionBoundary: obj.sessionBoundary === true && state === 'done' ? true : undefined,
-    subagents: normalizeSubagentsField(obj.subagents)
+    subagents: normalizeSubagentsField(obj.subagents),
+    backgroundOnly: obj.backgroundOnly === true && state === 'working' ? true : undefined
   }
 }
 
