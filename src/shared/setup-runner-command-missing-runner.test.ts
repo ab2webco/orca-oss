@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -44,7 +44,8 @@ describe.skipIf(process.platform === 'win32')('setup runner launch with a missin
     })
 
     expect(result.status).toBe(3)
-    expect(result.stdout).toBe(`runner ran in ${dir}\n`)
+    // Why: macOS tmpdir is under the /var -> /private/var symlink and the shell reports the real cwd.
+    expect(result.stdout).toBe(`runner ran in ${realpathSync(dir)}\n`)
     expect(result.stderr).toBe('')
   })
 
