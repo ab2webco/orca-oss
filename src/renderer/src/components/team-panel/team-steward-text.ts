@@ -38,6 +38,14 @@ export function teamStewardMomentText(moment: string): string {
       return translate('teamPanel.steward.moment.cold', 'the cache went cold')
     case 'compacted':
       return translate('teamPanel.steward.moment.compacted', 'a compaction rewrote the history')
+    case 'lead-watch':
+      return translate('teamPanel.steward.moment.leadWatch', 'waiting on the members')
+    case 'lead-review':
+      return translate('teamPanel.steward.moment.leadReview', "reading a member's report or diff")
+    case 'lead-decide':
+      return translate('teamPanel.steward.moment.leadDecide', 'launching, merging or answering')
+    case 'person':
+      return translate('teamPanel.steward.moment.person', 'you asked the lead')
     default:
       return moment
   }

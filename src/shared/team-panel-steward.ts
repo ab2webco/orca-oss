@@ -168,7 +168,11 @@ const ENGLISH_MOMENTS: Readonly<Record<string, string>> = {
   plan: "the lead's plan",
   judged: 'judged by Haiku',
   cold: 'the cache went cold',
-  compacted: 'a compaction rewrote the history'
+  compacted: 'a compaction rewrote the history',
+  'lead-watch': 'waiting on the members',
+  'lead-review': "reading a member's report or diff",
+  'lead-decide': 'launching, merging or answering',
+  person: 'you asked the lead'
 }
 
 /** The steward's credit in English, as the CLI prints it; the renderer words its own. */

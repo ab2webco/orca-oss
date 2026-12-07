@@ -11,6 +11,7 @@ import { TeamStatusMark } from './TeamStatusMark'
 import { TeamCardFace } from './TeamCardFace'
 import { MetaLine } from './TeamMemberCardRow'
 import { BranchText, TeamFactsGrid, type TeamFact } from './TeamMemberCardDetail'
+import { TeamStewardSteps } from './TeamStewardSteps'
 import { TeamSubagentRows } from './TeamSubagentRows'
 import { TeamOpenTerminalButton } from './TeamOpenTerminalButton'
 import { TeamLeadRetireAction } from './TeamLeadRetireAction'
@@ -89,6 +90,14 @@ function leadFactsOf(lead: TeamLeadCard): TeamFact[] {
           key: 'branch',
           label: translate('teamPanel.card.detail.branch', 'Branch'),
           value: <BranchText branch={lead.branch} />
+        }
+      : null,
+    lead.steward
+      ? {
+          key: 'steward',
+          label: translate('teamPanel.card.detail.steward', 'Steward'),
+          value: <TeamStewardSteps row={lead.steward} />,
+          wraps: true as const
         }
       : null
   ]

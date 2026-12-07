@@ -272,7 +272,7 @@ mod anterior lee `flat` como desconocido y sigue dibujando, como antes. Un host 
 hoy; `band` es una clave opcional nueva, que ese host informa como desconocida e ignora.
 
 ### Vistas
-<!-- sourceHash: 1a5071e74ee8ce7f -->
+<!-- sourceHash: 46c1672d56580fd3 -->
 
 El selector de vistas nombra una única lista de vistas
 ([`orchestrator-game-view.ts`](../../../src/shared/orchestrator-game-view.ts), reflejada en el
@@ -333,7 +333,7 @@ orchestratorGame:
     quality: high # high | low: the 3D scenes illustrated (and the Office in 3D), or flat and the Office in 2D
     pace: normal # normal | fast | direct: how the lead gets about in the diorama and the 3D Office
     diorama: true # false keeps Figures in 2D
-  steward: # the Orca steward in each member pane
+  steward: # the Orca steward in each member pane and the lead's
     highRiskPaths: [src/main/runtime/] # adds to its built-in list (below)
 ```
 
@@ -409,7 +409,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: ea75dd83fc4bbe97 -->
+<!-- sourceHash: 002c14ea998fbbf4 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -515,6 +515,18 @@ Por eso:
   `ORCA_GAME_ROLE=member`, no se dirige, no guarda registro del steward ni manda reporte de Jev para
   la tarjeta del miembro (ORCA-1351). Un `/clear` mueve la marca al nuevo id de sesión, y cada pane
   que Orca lanza empieza con ella vacía.
+- También dirige la sesión del lead, desde el turno siguiente a que corrió las reglas del lead
+  (autostart, el skill del lead u `orca game lead`), y lo revisa al empezar cada turno, así que un
+  pane cuyo liderazgo tomó otro lead deja de dirigirse (ORCA-1606). El lead tiene tres fases, que
+  solo mueven el esfuerzo, así su conversación larga conserva la caché: vigilar `low` (una línea del
+  watch, un aviso de tarea, Monitor, `game state|fleet|watch`, `orchestration check`,
+  `gh pr checks`, `gh run`), revisar `high` (un Read, `gh pr diff|view|review`,
+  `git diff|show|log`, `game triage|codex-review|steward-log`) y decidir `high` (el prompt propio de
+  la persona en la terminal o desde el teléfono, AskUserQuestion,
+  `game launch|wave|plan|merge|stop|drop|handoff`, `gh pr merge`, `orchestration reply|send`).
+  Revisar y decidir nunca corren por debajo de Opus 5.5. Se hace a un lado por el router de Jev,
+  opusplan y un `/model` igual que en un miembro, guarda su registro sin ticket, y el detalle
+  abierto de la tarjeta del lead muestra sus últimos movimientos.
 - Cada decisión registra la caché: caliente o fría, TTL, tokens de contexto, por qué el modelo se
   quedó o cambió (`compacted`, no `cold`, para un cambio que entra con una compactación), el costo
   extra del cambio, N* y su ahorro esperado en los pedidos que le quedan a la fase (una pérdida

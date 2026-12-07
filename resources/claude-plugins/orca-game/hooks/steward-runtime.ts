@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { AdvisorPins } from './advisor-report'
+import { isLeadStarted } from './lead-started'
 import { isPaneSession } from './pane-session'
 import type { CacheEnv, CacheGate, CacheState } from './steward-cache'
 import { CACHE_TRACK_START, STEWARD_PHASE_TURNS, type CacheTrack } from './steward-cache-track'
@@ -24,10 +25,11 @@ import {
 } from './steward-rules'
 import type { StewardUsageRow } from './steward-usage'
 
-// The steward's state for one member session (ORCA-1242) and the log it keeps of its decisions.
+// The steward's state for one member or lead session (ORCA-1242, ORCA-1606) and its decisions' log.
 
 export type Runtime = {
-  role: 'member' | 'other' | null
+  /** `lead` once this session ran the lead rules, read again at each turn's start. */
+  role: 'member' | 'lead' | 'other' | null
   base: StewardPick | null
   pins: AdvisorPins
   pick: StewardPick | null
@@ -66,6 +68,8 @@ export type Runtime = {
   phaseRun: { phase: StewardPhase | null; from: number }
   /** The member's usage since the last decision, which carries it to Orca (ORCA-1387). */
   usage: StewardUsageRow[]
+  /** The origin of the prompt that starts the next turn, which the lead's first step reads. */
+  promptOrigin: string | null
 }
 
 export type StandDownWhy = 'router' | 'opusplan' | 'fallback' | 'override'
@@ -101,7 +105,8 @@ export const runtime: Runtime = {
   isOpusplanFlag: false,
   sessionModel: '',
   phaseRun: { phase: null, from: 0 },
-  usage: []
+  usage: [],
+  promptOrigin: null
 }
 
 export async function isMember($: EngineInterface): Promise<boolean> {
@@ -112,6 +117,28 @@ export async function isMember($: EngineInterface): Promise<boolean> {
   // Why each step: after a /clear the pane's session claims its mark again here.
   return runtime.role === 'member' && (await isPaneSession($))
 }
+
+/** Whom the steward steers here: the member Orca launched, or the lead once it ran the lead rules. */
+export async function steeredRoleOf(
+  $: EngineInterface,
+  isTurnStart: boolean
+): Promise<'member' | 'lead' | null> {
+  if (await isMember($)) {
+    return 'member'
+  }
+  if (runtime.role === 'member' || !(await isPaneSession($))) {
+    return null
+  }
+  // Why each turn: another pane may take the lead, and `game lead` marks this one mid-turn.
+  if (isTurnStart) {
+    runtime.role = (await isLeadStarted($).catch(() => false)) ? 'lead' : 'other'
+  }
+  return runtime.role === 'lead' ? 'lead' : null
+}
+
+/** The steward has a base pick and steers this session's main loop. */
+export const isSteering = (): boolean =>
+  runtime.base !== null && (runtime.role === 'member' || runtime.role === 'lead')
 
 const recordOf = (): StewardRecord => ({
   version: 1,

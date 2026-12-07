@@ -17907,7 +17907,11 @@
         "highRisk": "editing a high-risk path",
         "announce": "the plan is approved, implementing next",
         "cold": "the cache went cold",
-        "compacted": "a compaction rewrote the history"
+        "compacted": "a compaction rewrote the history",
+        "leadWatch": "waiting on the members",
+        "leadReview": "reading a member's report or diff",
+        "leadDecide": "launching, merging or answering",
+        "person": "you asked the lead"
       },
       "keptOverride": "kept the model you chose ({{steward}})",
       "keptPinned": "kept the model pinned at launch ({{steward}})",

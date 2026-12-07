@@ -205,7 +205,8 @@ export async function gameFleetOf(args: {
       const subagents = teamPane ? (args.subagentsOf?.(row.paneKey) ?? null) : null
       const launch = isMember ? (args.launchOf?.(row.paneKey) ?? null) : null
       const reportClaims = isMember ? (args.reportClaimsOf?.(row.paneKey) ?? null) : null
-      const steward = isMember ? (args.stewardOf?.(row.paneKey) ?? null) : null
+      // Why the lead too: its steward moves effort between watching, reviewing and deciding (ORCA-1606).
+      const steward = teamPane ? (args.stewardOf?.(row.paneKey) ?? null) : null
       const asleepHandle = isMember ? (args.asleepHandleOf?.(seat) ?? null) : null
       return {
         ...agent,

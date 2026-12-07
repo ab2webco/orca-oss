@@ -136,6 +136,17 @@ describe('teamStewardCacheText', () => {
     expect(teamStewardMomentText('cold')).toBe('the cache went cold')
     expect(teamStewardMomentText('compacted')).toBe('a compaction rewrote the history')
   })
+
+  it("names the lead pane's moments (ORCA-1606)", () => {
+    expect(
+      ['lead-watch', 'lead-review', 'lead-decide', 'person'].map(teamStewardMomentText)
+    ).toEqual([
+      'waiting on the members',
+      "reading a member's report or diff",
+      'launching, merging or answering',
+      'you asked the lead'
+    ])
+  })
 })
 
 // ORCA-1355: the card's steward rows date a note that is not from today, in each language.

@@ -12,13 +12,14 @@ import {
 import { STEWARD_MOMENT_WHY } from './steward-record'
 import { routerRouteOf } from './steward-router'
 import { isSamePick, stewardEffortOf } from './steward-rules'
-import { refreshPlan } from './steward'
+import { noteLeadTurnStart, refreshPlan } from './steward'
 import {
   cacheNoteOf,
-  isMember,
+  isSteering,
   note,
   remainingTurnsOf,
   runtime,
+  steeredRoleOf,
   type StandDownWhy
 } from './steward-runtime'
 import { stewardUsageWith } from './steward-usage'
@@ -88,12 +89,7 @@ export const registerStewardCompact = (on: On): void => {
     const result = await next(e)
     // Why not precompute: that summary is made ahead of time and has not replaced the history yet.
     const isApplied = result.skip === undefined && e.trigger !== 'precompute'
-    if (
-      isApplied &&
-      e.agentId === undefined &&
-      runtime.base !== null &&
-      runtime.role === 'member'
-    ) {
+    if (isApplied && e.agentId === undefined && isSteering()) {
       runtime.cache = { ...runtime.cache, isCompacted: true }
     }
     return result
@@ -142,9 +138,10 @@ async function landHeld($: EngineInterface, now: number): Promise<void> {
   })
 }
 
-/** The step as the steward sends it: the member's sticky pick, unless it stands down. */
+/** The step as the steward sends it: the member's or the lead's sticky pick, unless it stands down. */
 export async function stewardStepOf($: EngineInterface, e: TurnStepInput): Promise<TurnStepInput> {
-  if (e.agentId !== undefined || !(await isMember($))) {
+  const role = e.agentId === undefined ? await steeredRoleOf($, e.index === 0) : null
+  if (role === null) {
     return e
   }
   runtime.stepsSeen += 1
@@ -153,10 +150,16 @@ export async function stewardStepOf($: EngineInterface, e: TurnStepInput): Promi
     runtime.pins = await advisorPinsOf($)
     runtime.env = await envOf($)
     runtime.isOpusplanFlag = await isOpusplanFlag($)
-    void refreshPlan($).catch(() => undefined)
+    if (role === 'member') {
+      void refreshPlan($).catch(() => undefined)
+    }
   }
   if (e.index === 0 || runtime.stepsSeen === 1) {
     await readTurnModel($)
+  }
+  if (role === 'lead' && e.index === 0) {
+    // Why awaited: the person's ask lands its effort on this turn's first step.
+    await noteLeadTurnStart($).catch(() => undefined)
   }
   const now = await $.clock.now()
   await landHeld($, now)
@@ -205,7 +208,7 @@ export async function stewardStepOf($: EngineInterface, e: TurnStepInput): Promi
 /** A main step's answer: how warm the cache is, which model really served, and what it used. */
 export function noteStewardStepResult(agentId: string | undefined, result: object): void {
   const base = runtime.base
-  if (agentId !== undefined || base === null || runtime.role !== 'member') {
+  if (agentId !== undefined || base === null || !isSteering()) {
     return
   }
   const [asked, usage] = [runtime.cache.asked, Reflect.get(result, 'usage')]

@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import { withCache } from './steward-cache'
 import { STEWARD_RETURNING_PHASES, cacheNowOf, outputPerTurnOf } from './steward-cache-track'
 import { askStewardJudge, STEWARD_JUDGE_AFTER_TOOLS, stewardJudgeAllowed } from './steward-judge'
+import { isLeadPhase, stewardLeadMomentOf, stewardLeadPromptMomentOf } from './steward-lead-rules'
 import { readStewardPlan, readStewardTicket } from './steward-plan-read'
 import { STEWARD_MOMENT_WHY, type StewardDecision } from './steward-record'
 import {
@@ -18,6 +19,7 @@ import {
 import {
   cacheNoteOf,
   isMember,
+  isSteering,
   note,
   remainingTurnsOf,
   runtime,
@@ -28,6 +30,7 @@ import { readStewardTrackerTicket, stewardBriefTicketOf } from './steward-ticket
 // The Orca steward (ORCA-1242): in a member pane, at key moments, it picks the main loop's model
 // and effort from the lead's plan and the floors, and re-applies that pick on every main step,
 // since a step's rewrite lasts one step. It stands down when Jev routed or the step was overridden.
+// In the lead pane it moves effort between watching, reviewing and deciding (ORCA-1606).
 
 const PLAN_EVERY_MS = 120_000
 const TOOL_LINES = 10
@@ -202,7 +205,34 @@ export async function refreshPlan($: EngineInterface): Promise<void> {
   }
 }
 
+const leadPhaseNow = () => (isLeadPhase(runtime.track.phase) ? runtime.track.phase : null)
+
+/** The lead's first step of a turn: the person's prompt asks for a decision, a watch line watches. */
+export async function noteLeadTurnStart($: EngineInterface): Promise<void> {
+  const origin = runtime.promptOrigin
+  runtime.promptOrigin = null
+  const moment = origin === null ? null : stewardLeadPromptMomentOf(leadPhaseNow(), origin)
+  if (moment !== null) {
+    await decide($, moment.phase, moment.reason)
+  }
+}
+
+function onLeadToolCall($: EngineInterface, tool: string, e: object): void {
+  const command: unknown = Reflect.get(e, 'command')
+  const moment = stewardLeadMomentOf(leadPhaseNow(), {
+    tool,
+    ...(typeof command === 'string' ? { command } : {})
+  })
+  if (moment !== null) {
+    void decide($, moment.phase, moment.reason).catch(() => undefined)
+  }
+}
+
 function onToolCall($: EngineInterface, tool: string, e: object, isError: boolean): void {
+  if (runtime.role === 'lead') {
+    onLeadToolCall($, tool, e)
+    return
+  }
   const command: unknown = Reflect.get(e, 'command')
   const path: unknown = Reflect.get(e, 'file_path')
   const call = {
@@ -237,12 +267,19 @@ async function onTurnComplete($: EngineInterface): Promise<void> {
   if (crossed && runtime.track.phase !== null) {
     await decide($, runtime.track.phase, 'quota')
   }
-  await refreshPlan($)
+  if (runtime.role === 'member') {
+    await refreshPlan($)
+  }
   await saveRecord($)
 }
 
 /** The member's first prompt is its lead's brief, which names the ticket on every host. */
-export async function noteStewardPrompt($: EngineInterface, text: string): Promise<void> {
+export async function noteStewardPrompt(
+  $: EngineInterface,
+  text: string,
+  originKind: string
+): Promise<void> {
+  runtime.promptOrigin = originKind
   if (runtime.brief === null && (await isMember($))) {
     runtime.brief = stewardBriefTicketOf(text)
   }
@@ -254,13 +291,13 @@ export function noteStewardToolCall(
   e: { tool: unknown; agentId?: string },
   answered: { isError?: true }
 ): void {
-  if (e.agentId === undefined && runtime.base !== null && runtime.role === 'member') {
+  if (e.agentId === undefined && isSteering()) {
     onToolCall($, String(e.tool), e, answered.isError === true)
   }
 }
 
 export function noteStewardTurnComplete($: EngineInterface, agentId: string | undefined): void {
-  if (agentId === undefined && runtime.base !== null && runtime.role === 'member') {
+  if (agentId === undefined && isSteering()) {
     void onTurnComplete($).catch(() => undefined)
   }
 }

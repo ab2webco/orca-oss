@@ -280,6 +280,7 @@ export function teamCardsOf(
     model: teamAgentModelOf(leader, state.lead),
     account: accountOf(leader, state),
     ...gameAdvisorDecisionsOf(leader.advisor),
+    ...teamStewardOf(leader.steward),
     ...(leader.subagents ? { subagents: leader.subagents } : {}),
     characterKey: null,
     isNameDefault: !state.lead?.label,
