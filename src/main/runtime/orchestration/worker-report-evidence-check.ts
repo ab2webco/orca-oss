@@ -7,6 +7,7 @@ import {
 } from '../../../shared/worker-report-evidence'
 import type { OrchestrationDb } from './db'
 import type { WorkerDoneEnvelope } from './worker-done-envelope'
+import { pngCaptureProblem } from './png-capture-check'
 
 /** Checks a worker_done's artifacts where its member works, local or on a paired host (ORCA-1601). */
 
@@ -111,6 +112,7 @@ async function checkFile(ref: string, root: string, source: EvidenceSource): Pro
   if (!relative) {
     return bad('outside the member worktree')
   }
+  const capture = /\.png$/i.test(relative)
   let preview: RuntimeFilePreviewResult
   try {
     preview = (await source.call('files.readPreview', {
@@ -120,9 +122,18 @@ async function checkFile(ref: string, root: string, source: EvidenceSource): Pro
   } catch (error) {
     const message = messageOf(error)
     if (message.includes('file_too_large')) {
-      return { ok: true, detail: 'exists' }
+      // Why: only a file with content is too large, but a capture that big is not read pixel by pixel.
+      return capture
+        ? bad(unread('too large to check as a capture'))
+        : { ok: true, detail: 'exists' }
     }
     return bad(/ENOENT|not.?found|no such file/i.test(message) ? 'missing' : unread(message))
+  }
+  if (capture) {
+    const problem = preview.isImage
+      ? pngCaptureProblem(Buffer.from(preview.content, 'base64'))
+      : 'not a PNG'
+    return problem ? bad(problem) : { ok: true, detail: 'a non-blank PNG' }
   }
   return preview.isBinary || preview.content.trim().length > 0
     ? { ok: true, detail: 'exists' }

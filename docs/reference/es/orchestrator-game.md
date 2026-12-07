@@ -850,7 +850,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: b687e66c2b96f43e -->
+<!-- sourceHash: 815346afe81becfe -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1211,8 +1211,8 @@ matches …` (ORCA-866).
   miembro en un host emparejado sale del envelope que su host reenvió a casa, y un host viejo no envía
   nada. Luego Orca revisa cada artefacto donde trabaja el miembro e imprime
   `artifacts: 1/2 verified · unverified: <kind> <ref> (<why>)`, guardado también en
-  `reportClaims.evidence`; una revisión que no pudo correr dice `unknown: …`, nunca verificada
-  (ORCA-1601).
+  `reportClaims.evidence`; un `.png` debe decodificar con más de un color, y una revisión que no
+  pudo correr dice `unknown: …`, nunca verificada (ORCA-1601).
   Una parte que Orca no puede leer esta vez se lista en `notes` y el resto se imprime igual.
   Las reglas del líder le piden leer esto antes de decirle cualquier cosa a la persona sobre un
   miembro. Un nombre de personaje lee ese personaje: su miembro, si hay uno corriendo, más lo que el
