@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TODO_ITEM, fakeClient, stateWith } from './orchestrator-game-launch-test-fixtures'
-import { gameReviewWithCodexHandlers } from './orchestrator-game-codex-review'
+import {
+  gameCodexReviewDepsOf,
+  gameReviewWithCodexHandlers,
+  startGameCodexReview
+} from './orchestrator-game-codex-review'
 import type { HostCapabilitiesReader } from './orchestrator-game-review-host'
 import type { HostAccountsReader } from './orchestrator-game-codex-review-host'
 import type { GamePrFilesReader } from './orchestrator-game-pr-files'
@@ -310,6 +314,19 @@ describe('orca game review --codex (ORCA-1600)', () => {
     await codexReview(client, [['any-pr', true]], { files })
     expect(files).not.toHaveBeenCalled()
     expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({ on: 'contabo' })
+  })
+
+  it("secondReview's automatic start skips a PR outside the risky areas and starts nothing (ORCA-1615)", async () => {
+    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+    const deps = gameCodexReviewDepsOf(capsOf, {
+      prFilesOf: async () => ['src/renderer/src/components/sidebar/row.tsx']
+    })
+    const flags = new Map<string, string | boolean>([['target', 'CIN-12']])
+
+    expect(await startGameCodexReview({ flags, client, cwd: '/repo' }, deps, true)).toEqual({
+      kind: 'unrisky'
+    })
+    expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
   })
 
   it('refuses when the files cannot be read, and refuses --agent or --on', async () => {

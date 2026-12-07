@@ -71,6 +71,11 @@ orchestratorGame:
       - [FE] tickets go to the frontend repo (--repo name:frontend).
     actions: true # false hides Orca's lead buttons (Wave, Status, Push, Sweep, Stop)
     accounts: auto # auto (also when unset): each member on its agent's freest managed account | default: Orca's own selection
+    mergePolicy: # optional: who approves a member's PR after an independent review
+      approver: lead # lead | owner (the person approves every PR)
+      ownerWaits: none # with lead: none | user-visible | over-lines (then overLines: 400)
+      autoReview: true # optional: Orca starts the reviewer on a green PR with no review
+      secondReview: true # optional, opt-in: a risky PR also gets Codex, or a blind same-model judge with one provider
 ```
 
 - The built-in scenes' rosters, which members take in order without `memberNames`:

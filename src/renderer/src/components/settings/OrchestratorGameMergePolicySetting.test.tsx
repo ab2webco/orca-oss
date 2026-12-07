@@ -164,6 +164,25 @@ describe('Settings merge policy, written to orca.yaml', () => {
     expect(container.querySelector('[role="switch"]')).toBeNull()
   })
 
+  it('turns Second-provider review on and off in orca.yaml beside Auto review, off by default (ORCA-1615)', async () => {
+    files['/repo/orca.yaml'] = OVER_LINES
+    const container = await render()
+    const toggle = (label: string): HTMLElement =>
+      container.querySelector<HTMLElement>(`[role="switch"][aria-label="${label}"]`)!
+    expect(toggle('Second-provider review').getAttribute('aria-checked')).toBe('false')
+    act(() => toggle('Auto review').click())
+    await flush()
+    act(() => toggle('Second-provider review').click())
+    await flush()
+    expect(files['/repo/orca.yaml']).toBe(
+      `${OVER_LINES}      autoReview: true\n      secondReview: true\n`
+    )
+    expect(toggle('Second-provider review').getAttribute('aria-checked')).toBe('true')
+    act(() => toggle('Second-provider review').click())
+    await flush()
+    expect(files['/repo/orca.yaml']).toBe(`${OVER_LINES}      autoReview: true\n`)
+  })
+
   it('refuses a line limit out of range and a file that changed since it was shown', async () => {
     files['/repo/orca.yaml'] = OVER_LINES
     const container = await render()

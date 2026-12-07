@@ -40,6 +40,19 @@ describe('orchestratorGame.orchestrator.mergePolicy in orca.yaml (ORCA-1337)', (
     )
   })
 
+  it('reads secondReview as on only when true, off by default, beside autoReview (ORCA-1615)', () => {
+    expect(
+      parseGameMergePolicy({ approver: 'lead', autoReview: true, secondReview: true })
+    ).toEqual({ approver: 'lead', ownerWaits: 'none', autoReview: true, secondReview: true })
+    expect(parseGameMergePolicy({ approver: 'lead', secondReview: false })).toEqual({
+      approver: 'lead',
+      ownerWaits: 'none'
+    })
+    expect(parseGameMergePolicy({ approver: 'lead', secondReview: 'codex' })).toBe(
+      `${KEY}.secondReview must be true or false`
+    )
+  })
+
   it('drops the whole key with a warning rather than read half a policy', () => {
     expect(parseGameMergePolicy('lead')).toBe(
       `${KEY} must be a mapping with approver and ownerWaits`
@@ -103,6 +116,16 @@ describe("the lead brief's merge rules (ORCA-1337)", () => {
 
     expect(text).toContain('autoReview is on: Orca starts that reviewer itself')
     expect(text).toContain('`orca game watch --lead` alerts when it did or could not')
+  })
+
+  it('tells the lead about the second reviewer only with secondReview on, started by autoReview or by hand (ORCA-1615)', () => {
+    expect(brief({ approver: 'lead', autoReview: true })).not.toContain('secondReview')
+    const auto = brief({ approver: 'lead', autoReview: true, secondReview: true })
+    expect(auto).toContain('autoReview first starts `orca game review <ticket> --codex`')
+    expect(auto).toContain('a blind same-provider reviewer when none has a Codex account')
+    const byHand = brief({ approver: 'lead', secondReview: true })
+    expect(byHand).toContain('run `orca game review <ticket> --codex` first')
+    expect(byHand).not.toContain('autoReview first starts')
   })
 
   it('names the PRs that wait for the person: user-visible by the lead, or over N lines', () => {

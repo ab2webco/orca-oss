@@ -205,3 +205,82 @@ describe('mergePolicy.autoReview in game watch --lead (ORCA-1520)', () => {
     expect(started).toEqual([])
   })
 })
+
+describe('mergePolicy.secondReview in game watch --lead (ORCA-1615)', () => {
+  const withSecond = (secondReview: boolean): OrchestratorGameState => {
+    const state = leadState([author()])
+    const policy = { ...state.lead!.mergePolicy!, ...(secondReview && { secondReview }) }
+    return { ...state, lead: { ...state.lead!, mergePolicy: policy } } as OrchestratorGameState
+  }
+  const recorder = (second: { where: string; single: boolean } | null | Error) => {
+    const calls: string[] = []
+    return {
+      calls,
+      start: async (ticket: string) => {
+        calls.push(`review ${ticket}`)
+        return { where: 'on m2' }
+      },
+      startSecond: async (ticket: string) => {
+        calls.push(`second ${ticket}`)
+        if (second instanceof Error) {
+          throw second
+        }
+        return second
+      }
+    }
+  }
+
+  it('starts no second reviewer with the switch off', async () => {
+    const run = recorder({ where: 'on m3', single: false })
+    const tick = gameAutoReviewTick(leadOrca({ now: Date.now() }), run.start, run.startSecond)
+
+    expect(await tick(withSecond(false))).toEqual([
+      'CIN-1 PR #12 is green with no review: autoReview started its reviewer on m2.'
+    ])
+    expect(run.calls).toEqual(['review CIN-1'])
+  })
+
+  it('starts the Codex reviewer and then the plain one on a risky PR', async () => {
+    const run = recorder({ where: 'on m3', single: false })
+    const tick = gameAutoReviewTick(leadOrca({ now: Date.now() }), run.start, run.startSecond)
+
+    expect(await tick(withSecond(true))).toEqual([
+      'CIN-1 PR #12 touches a risky area: autoReview started its Codex reviewer on m3.',
+      'CIN-1 PR #12 is green with no review: autoReview started its reviewer on m2.'
+    ])
+    expect(run.calls).toEqual(['second CIN-1', 'review CIN-1'])
+  })
+
+  it('lets the blind same-provider reviewer be the review when no host has Codex', async () => {
+    const run = recorder({ where: 'here', single: true })
+    const tick = gameAutoReviewTick(leadOrca({ now: Date.now() }), run.start, run.startSecond)
+
+    expect(await tick(withSecond(true))).toEqual([
+      'CIN-1 PR #12 touches a risky area and no paired host has a Codex account: autoReview started a blind same-provider reviewer here as its review.'
+    ])
+    expect(run.calls).toEqual(['second CIN-1'])
+  })
+
+  it('starts only the plain reviewer on a PR outside the risky areas, and still starts it when the second one fails', async () => {
+    const unrisky = recorder(null)
+    const tick = gameAutoReviewTick(
+      leadOrca({ now: Date.now() }),
+      unrisky.start,
+      unrisky.startSecond
+    )
+    expect(await tick(withSecond(true))).toEqual([
+      'CIN-1 PR #12 is green with no review: autoReview started its reviewer on m2.'
+    ])
+
+    const failing = recorder(new Error('Orca could not read the files of PR #12 here'))
+    const again = gameAutoReviewTick(
+      leadOrca({ now: Date.now() }),
+      failing.start,
+      failing.startSecond
+    )
+    expect(await again(withSecond(true))).toEqual([
+      'CIN-1 PR #12 autoReview could not start its second reviewer: Orca could not read the files of PR #12 here. game review 12 --codex starts it.',
+      'CIN-1 PR #12 is green with no review: autoReview started its reviewer on m2.'
+    ])
+  })
+})

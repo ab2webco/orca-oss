@@ -264,6 +264,20 @@ export function ProjectOrchestratorGameMergePolicySetting({
           }
         />
       ) : null}
+      {policy ? (
+        <SettingsSwitchRow
+          label={translate('settings.mergePolicy.secondReview', 'Second-provider review')}
+          description={translate(
+            'settings.mergePolicy.secondReviewHelp',
+            'With Auto review on, a green PR touching a risky area also gets a Codex reviewer, or a blind same-model judge when no paired host has a Codex account.'
+          )}
+          checked={policy.secondReview === true}
+          disabled={disabled}
+          onChange={() =>
+            void save({ ...policy, secondReview: policy.secondReview ? undefined : true })
+          }
+        />
+      ) : null}
     </div>
   )
 }

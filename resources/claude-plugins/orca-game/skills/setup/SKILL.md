@@ -2,8 +2,8 @@
 name: setup
 description: |
   Set up this project's Agent Teams game and lead in its orca.yaml by asking the person what they
-  want to integrate (tracker To Do, buttons, MCP activity links, the lead and its rules, scene),
-  reading the repo for what it already uses, and writing only what they confirm. Fire when the
+  want to integrate (tracker To Do, buttons, MCP activity links, the lead and its rules, reviews,
+  scene), reading the repo for what it already uses, and writing only what they confirm. Fire when the
   person runs /orca-game:setup, or says "configura el juego", "configura orca.yaml", "integra Jira
   / Tambora / Plane en el juego", "set up the game", "add a button to the game".
 user_invocable: true
@@ -60,7 +60,18 @@ Offer only what applies, in this order, and skip what they decline:
 6. **The lead** (`orchestrator`): autostart, members at once (`cap`), agent and model, what a
    member is told (`launchPrompt`), and the project rules from step 1 the lead must follow
    (`rules`). The lead never does ticket work itself.
-7. **Look**: scene, HUD, rewards, `render` (`classic` 5-row pixel art, `hd` 9 to 14-row scene or `hd-compact` 7-row hd scene)
+7. **Reviews** (`orchestrator.mergePolicy`): who approves a member's PR once an independent
+   reviewer finds nothing open (`approver: lead` or `owner`), and whether Orca starts that reviewer
+   itself on a green PR (`autoReview`). Then ask whether risky PRs (accounts and credentials,
+   orchestration, SSH, the remote wire, release and CI) also get a second review (`secondReview`).
+   It is opt-in: write it only on a yes, and leave the key out otherwise. Before asking, read which
+   providers have managed accounts: `CLI account list --json` here, and the paired hosts in
+   `CLI game fleet --json` (`hosts`); the Codex reviewer runs only on a paired host with a Codex
+   account. With Codex there, say Codex reviews them. With only one provider (Claude accounts and
+   no paired Codex), say the review will be an independent same-model judge that sees the diff and
+   ticket but nothing the author or lead concluded. It starts on its own only with `autoReview`;
+   without it the lead runs `game review <ticket> --codex` by hand.
+8. **Look**: scene, HUD, rewards, `render` (`classic` 5-row pixel art, `hd` 9 to 14-row scene or `hd-compact` 7-row hd scene)
    and, for hd's day and night, `timezone` (`local` or the team's IANA zone, e.g. `America/Bogota`).
 
 ## 3. Write and check

@@ -72,6 +72,26 @@ describe('withOrcaYamlGameMergePolicy', () => {
     expect(withOrcaYamlGameMergePolicy(onText, policy)).toEqual({ ok: true, text: FILE })
   })
 
+  it('round-trips secondReview through orca.yaml, and drops it when turned off (ORCA-1615)', () => {
+    const policy = { approver: 'lead', ownerWaits: 'over-lines', overLines: 400 } as const
+    const on = withOrcaYamlGameMergePolicy(FILE, {
+      ...policy,
+      autoReview: true,
+      secondReview: true
+    })
+    const onText = `${FILE}      autoReview: true\n      secondReview: true\n`
+    expect(on).toEqual({ ok: true, text: onText })
+    expect(parseOrcaYaml(onText)?.orchestratorGame?.orchestrator?.mergePolicy).toEqual({
+      ...policy,
+      autoReview: true,
+      secondReview: true
+    })
+    expect(withOrcaYamlGameMergePolicy(onText, { ...policy, autoReview: true })).toEqual({
+      ok: true,
+      text: `${FILE}      autoReview: true\n`
+    })
+  })
+
   it('removes the policy with null, and the sections it leaves empty', () => {
     const kept = withOrcaYamlGameMergePolicy(FILE, null)
     expect(kept.ok && kept.text).toBe(

@@ -162,6 +162,8 @@
       "approver": "Aprueba",
       "autoReview": "Revisión automática",
       "autoReviewHelp": "Orca inicia el revisor por su cuenta cuando el PR de un miembro está en verde y sin revisión en su head.",
+      "secondReview": "Revisión con otro proveedor",
+      "secondReviewHelp": "Con la revisión automática activa, un PR en verde que toca un área de riesgo también recibe un revisor Codex, o un juez ciego del mismo modelo cuando ningún host emparejado tiene una cuenta de Codex.",
       "description": "Quién aprueba el PR de un miembro cuando una revisión independiente no deja nada abierto, y qué PRs siguen esperándote. Se guarda en orca.yaml para todo el proyecto.",
       "lead": "Líder",
       "overLines": "Límite de líneas",
