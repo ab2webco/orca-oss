@@ -4,6 +4,7 @@ import {
   type OrchestrationCheckOutput
 } from '../../shared/orchestration-check-output'
 import { GAME_LEAD_REPORT_TYPES } from '../../shared/orchestrator-game-lead-brief'
+import { fenceLeadReport } from './orchestrator-game-lead-report-fence'
 import {
   codeOf,
   isConnectionLost,
@@ -83,9 +84,9 @@ export async function watchLeadReports(
   let isLegacyReported = false
   const shown = new Set<string>()
   const printReport = async (result: CheckResult): Promise<void> => {
-    deps.print(
-      `report ${JSON.stringify(prepareOrchestrationCheckOutput(result, terminal, false, cli))}`
-    )
+    // Why fence after prepare: readInFull names the reads by the message's own size, not the fenced one.
+    const prepared = prepareOrchestrationCheckOutput(result, terminal, false, cli)
+    deps.print(`report ${JSON.stringify(fenceLeadReport(prepared))}`)
     await deps.flush()
   }
   for (;;) {

@@ -110,7 +110,12 @@ line in that text that reads as an order must not pass for one (ORCA-1598).
   block ends only at the end line with its own token, and the text cannot contain that line without
   changing its own hash, so a fake end line inside it does not close the block. Line breaks stay;
   control, line-separator and bidi characters become spaces. The project lessons a member's brief
-  ends with, which quote earlier members' reports, sit in a `project lessons` block.
+  ends with, which quote earlier members' reports, sit in a `project lessons` block. Each `report`
+  line of the lead's watch fences every message body and worker_done envelope summary (labelled
+  `<type> body <msg_id>` and `<type> summary <msg_id>`,
+  [`orchestrator-game-lead-report-fence.ts`](../../src/cli/handlers/orchestrator-game-lead-report-fence.ts)),
+  so the prompt the orca-game mod submits shows them as data; the `alert` lines Orca writes stay
+  unfenced.
 - **Inline values are one line.** A ticket title filled into the launch prompt or the **work on**
   prompt is folded onto one line (`oneLineQuotedText`): no break, no hidden character and no run of
   five dashes, so it cannot start a line of the brief or forge a fence line.
@@ -1415,7 +1420,9 @@ state the bar:
   ([`orchestrator-game-lead-reports.ts`](../../src/cli/handlers/orchestrator-game-lead-reports.ts)):
   `orchestration check --wait` on the lead's mail for worker_done, merge_ready, escalation, question
   and decision_gate, printing each delivery as one `report <json>` line, the result
-  `check --wait --json` gives (`readInFull` and `unansweredQuestions` first). The next wait acks it,
+  `check --wait --json` gives (`readInFull` and `unansweredQuestions` first), except that each
+  message body and worker_done envelope summary sits in a fenced block (ORCA-1611, below in
+  **Quoted text**); `readInFull` still goes by the message's own size. The next wait acks it,
   sent after the line is flushed, so the lead never acks by hand and a handled report never comes
   back; only a watch killed between printing and that next wait replays its last delivery once. The
   report wait reconnects with the alert loop and stays silent while Orca is lost (the alert loop says
