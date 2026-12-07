@@ -36,24 +36,37 @@ type VaultSettings = {
   modelSettings?: Record<string, { autoCompactWindow?: number | string; effort?: string }>
 }
 
-async function launchPinnedVault(vaultSettings: Record<string, unknown>): Promise<VaultSettings> {
+type VaultSettingsWithLine = VaultSettings & { statusLine?: unknown }
+
+async function launchPinnedVault(
+  vaultSettings: Record<string, unknown>,
+  runtime: 'host' | 'wsl' = 'host'
+): Promise<VaultSettingsWithLine> {
   const authPath = createManagedClaudeAuth(
     testState.userDataDir,
-    'pinned-host-account',
+    'pinned-account',
     createClaudeCredentialsJson('pinned@example.com', 'pinned-token')
   )
   writeFileSync(join(authPath, 'settings.json'), `${JSON.stringify(vaultSettings)}\n`, 'utf-8')
+  const wsl = {
+    managedAuthRuntime: 'wsl' as const,
+    wslDistro: 'Ubuntu',
+    wslLinuxAuthPath: '/home/alice/.local/share/orca/claude-accounts/pinned-account/auth'
+  }
   const store = createStore(
     createSettings({
-      claudeManagedAccounts: [createClaudeAccount('pinned-host-account', authPath)]
+      claudeManagedAccounts: [
+        createClaudeAccount('pinned-account', authPath, runtime === 'wsl' ? wsl : {})
+      ]
     })
   )
   const { ClaudeRuntimeAuthService } = await import('./runtime-auth-service')
   await new ClaudeRuntimeAuthService(store as never).prepareForClaudeLaunch({
-    runtime: 'host',
-    overrideAccountId: 'pinned-host-account'
+    runtime,
+    ...(runtime === 'wsl' ? { wslDistro: 'Ubuntu' } : {}),
+    overrideAccountId: 'pinned-account'
   })
-  return JSON.parse(readFileSync(join(authPath, 'settings.json'), 'utf-8')) as VaultSettings
+  return JSON.parse(readFileSync(join(authPath, 'settings.json'), 'utf-8')) as VaultSettingsWithLine
 }
 
 describe('ClaudeRuntimeAuthService autocompact window seed (ORCA-1030)', () => {
@@ -116,5 +129,42 @@ describe('ClaudeRuntimeAuthService autocompact window seed (ORCA-1030)', () => {
     })
 
     expect(vault.modelSettings).toEqual(['not', 'an', 'object'])
+  })
+})
+
+describe('ClaudeRuntimeAuthService managed compaction for a WSL vault (ORCA-1595)', () => {
+  beforeEach(() => {
+    resetRuntimeAuthTestState()
+  })
+
+  afterEach(() => {
+    cleanupRuntimeAuthTestState()
+  })
+
+  it('gives a pinned WSL vault the 400k window and the guest-side PreCompact gate', async () => {
+    const vault = await launchPinnedVault({ theme: 'dark' }, 'wsl')
+
+    expect(vault.theme).toBe('dark')
+    expect(vault.modelSettings?.['claude-opus-5-5']).toEqual({ autoCompactWindow: 400000 })
+    const gate = vault.hooks?.PreCompact?.[0]
+    expect(gate?.matcher).toBe('auto')
+    const hook = gate?.hooks[0]
+    // Why: Claude runs in the guest, so the entry must resolve the guest $HOME's POSIX script.
+    expect(hook?.command).toContain('"$HOME/.orca/agent-hooks/claude-precompact-gate.sh"')
+    expect(hook?.args).toBeUndefined()
+  })
+
+  it('adds no host-side hooks or statusLine the guest could not run', async () => {
+    const vault = await launchPinnedVault({}, 'wsl')
+
+    expect(Object.keys(vault.hooks ?? {})).toEqual(['PreCompact'])
+    expect(vault.statusLine).toBeUndefined()
+  })
+
+  it('keeps a WSL vault window the person set', async () => {
+    const vault = await launchPinnedVault({ autoCompactWindow: 'auto' }, 'wsl')
+
+    expect(vault.autoCompactWindow).toBe('auto')
+    expect(vault.modelSettings).toBeUndefined()
   })
 })

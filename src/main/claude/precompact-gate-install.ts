@@ -3,6 +3,7 @@ import {
   buildManagedCommandHook,
   getSharedManagedScriptPath,
   writeManagedScript,
+  type HookCommandConfig,
   type HooksConfig
 } from '../agent-hooks/installer-utils'
 import { writeManagedScriptRemote } from '../agent-hooks/installer-utils-remote'
@@ -62,8 +63,23 @@ export async function applyRemotePreCompactGate(
   }
   const scriptPath = `${remoteHome.replace(/\/$/, '')}/.orca/agent-hooks/${POSIX_GATE_FILE_NAME}`
   await writeManagedScriptRemote(sftp, scriptPath, getPreCompactGateScript('posix'))
-  const hook = buildManagedCommandHook(getRemoteManagedCommand(scriptPath), GATE_TIMEOUT_SECONDS)
-  return applyManagedHooks(config, hook, POSIX_GATE_FILE_NAME, events)
+  return applyManagedHooks(config, posixGateHook(), POSIX_GATE_FILE_NAME, events)
+}
+
+/**
+ * The gate entry for a vault whose Claude runs in a WSL guest (ORCA-1595). The entry resolves
+ * `$HOME` in the guest, where the relay's install writes the script; while it is missing the
+ * entry drains stdin and allows. Ungated, like the local vault's own entries.
+ */
+export function applyGuestPreCompactGate(config: HooksConfig): HooksConfig {
+  return applyManagedHooks(config, posixGateHook(), POSIX_GATE_FILE_NAME, [PRECOMPACT_GATE_EVENT])
+}
+
+function posixGateHook(): HookCommandConfig {
+  return buildManagedCommandHook(
+    getRemoteManagedCommand(POSIX_GATE_FILE_NAME),
+    GATE_TIMEOUT_SECONDS
+  )
 }
 
 export function removePreCompactGate(config: HooksConfig): {

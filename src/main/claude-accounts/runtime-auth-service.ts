@@ -10,6 +10,7 @@ import type { Store } from '../persistence'
 import { writeFileAtomically } from '../codex-accounts/fs-utils'
 import type { ClaudeEnvPatch } from './environment'
 import { claudeHookService } from '../claude/hook-service'
+import { ensureWslVaultCompaction } from '../claude/wsl-vault-compaction'
 import { seedVaultOnboardingCompletion } from './vault-onboarding-seed'
 import {
   readClaudeManagedAuthFile,
@@ -1330,9 +1331,10 @@ export class ClaudeRuntimeAuthService {
   // learns the session id (account switch / failover / fail-back all break) and usage never
   // posts (Usage panel stalls). Merge the same managed instrumentation into the vault's
   // settings.json, preserving every existing key (theme, skipDangerousModePermissionPrompt,
-  // and a custom-endpoint vault's env token). Host-only: WSL vaults use the hook relay.
+  // and a custom-endpoint vault's env token). A WSL vault takes only managed compaction.
   private ensureInjectedHostInstrumentation(account: ClaudeManagedAccount): void {
     if (account.managedAuthRuntime === 'wsl') {
+      this.ensureWslVaultCompaction(account)
       return
     }
     // Why: `/resume` and `claude -c` read only the launching account's projects/,
@@ -1365,6 +1367,19 @@ export class ClaudeRuntimeAuthService {
         '[claude-runtime-auth] Failed to ensure injected vault hook instrumentation:',
         error
       )
+    }
+  }
+
+  private ensureWslVaultCompaction(account: ClaudeManagedAccount): void {
+    try {
+      const nextSettingsJson = ensureWslVaultCompaction(
+        readClaudeManagedAuthFile(account.managedAuthPath, 'settings.json')
+      )
+      if (nextSettingsJson !== null) {
+        writeClaudeManagedAuthFile(account.managedAuthPath, 'settings.json', nextSettingsJson)
+      }
+    } catch (error) {
+      console.warn('[claude-runtime-auth] Failed to add managed compaction to a WSL vault:', error)
     }
   }
 
