@@ -1121,9 +1121,9 @@ The lead's verbs, run from the lead's terminal
   come from each host's `diagnostics.memory`, so an older host needs no update, and are reused for
   15 s ([`orchestrator-game-host-capacity.ts`](../../src/shared/orchestrator-game-host-capacity.ts)).
 - **Jev per host (ORCA-1606).** Jev's switches are per host, so each host's line also says whether
-  Jev is there and its model router's switch: `no jev`, `jev router off`, `jev router measuring` or
-  `jev router on` (`jev` in `hostCapacity`; "Jev not installed", "Jev installed, router off" and so
-  on, on the Machines tab). Each host reads its own: installed is Jev's mod copy in
+  Jev is there and its model router's switch: `no advisor`, `advisor router off`, `advisor router measuring` or
+  `advisor router on` (`advisor` in `hostCapacity`; "Advisor not installed", "Advisor installed,
+  router off" and so on, on the Machines tab, as the Panel names Jev). Each host reads its own: installed is Jev's mod copy in
   `~/.claude/skills/orca-jev-mod-skills`, and the switch is `model-router` in orca-supervisor's
   `feature-modules.json` (`~/.config/orca-supervisor`, `$XDG_CONFIG_HOME` on Linux, `%APPDATA%` on
   Windows), `on` when the file is missing, as Jev reads it. `on` is the host's switch only: the

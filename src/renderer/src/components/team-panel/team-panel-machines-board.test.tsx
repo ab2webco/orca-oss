@@ -177,29 +177,30 @@ describe('Machines board rows (ORCA-1252)', () => {
   })
 })
 
-describe("each host's Jev (ORCA-1606)", () => {
-  it('says on each row whether Jev is installed and its router on, off or measuring', () => {
+describe("each host's Advisor (ORCA-1606)", () => {
+  it('says on each row whether Advisor is installed and its router on, off or measuring', () => {
     const view = mount([
-      machine('studio', { reading: reading({ jev: { installed: false } }) }),
-      machine('imac', { reading: reading({ jev: { installed: true, router: 'active' } }) }),
-      machine('m1', { reading: reading({ jev: { installed: true, router: 'off' } }) }),
-      machine('mini', { reading: reading({ jev: { installed: true, router: 'shadow' } }) }),
+      machine('studio', { reading: reading({ advisor: { installed: false } }) }),
+      machine('imac', { reading: reading({ advisor: { installed: true, router: 'active' } }) }),
+      machine('m1', { reading: reading({ advisor: { installed: true, router: 'off' } }) }),
+      machine('mini', { reading: reading({ advisor: { installed: true, router: 'shadow' } }) }),
       machine('older')
     ])
-    const jevOf = (name: string) => rowOf(view, name).querySelector('[data-team-machine-jev]')
+    const advisorOf = (name: string) =>
+      rowOf(view, name).querySelector('[data-team-machine-advisor]')
 
     expect(
       ['studio', 'imac', 'm1', 'mini'].map((name) => [
-        jevOf(name)?.getAttribute('data-team-machine-jev'),
-        jevOf(name)?.textContent
+        advisorOf(name)?.getAttribute('data-team-machine-advisor'),
+        advisorOf(name)?.textContent
       ])
     ).toEqual([
-      ['none', 'Jev not installed'],
-      ['active', 'Jev router on'],
-      ['off', 'Jev installed, router off'],
-      ['shadow', 'Jev installed, router measuring']
+      ['none', 'Advisor not installed'],
+      ['active', 'Advisor router on'],
+      ['off', 'Advisor installed, router off'],
+      ['shadow', 'Advisor installed, router measuring']
     ])
-    expect(jevOf('older')).toBeNull()
+    expect(advisorOf('older')).toBeNull()
   })
 })
 

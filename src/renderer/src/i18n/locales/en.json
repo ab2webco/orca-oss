@@ -17500,11 +17500,11 @@
       "offlineCount": "{{count}} offline",
       "agents": "Agents",
       "busyOrLow": "Busy / low",
-      "jev": {
-        "none": "Jev not installed",
-        "off": "Jev installed, router off",
-        "shadow": "Jev installed, router measuring",
-        "active": "Jev router on"
+      "advisor": {
+        "none": "Advisor not installed",
+        "off": "Advisor installed, router off",
+        "shadow": "Advisor installed, router measuring",
+        "active": "Advisor router on"
       }
     },
     "activityBar": {

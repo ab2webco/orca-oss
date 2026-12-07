@@ -75,14 +75,14 @@ export type HostMemory = {
   workspaceDiskTotal?: number
   workspaceDiskFree?: number
   /** Jev on this host (ORCA-1606); absent from older hosts. */
-  jev?: HostJev
+  advisor?: HostAdvisor
 }
 
 /** A Jev feature module's switch: off, measuring only, or on. */
-export type HostJevModule = 'off' | 'shadow' | 'active'
+export type HostAdvisorModule = 'off' | 'shadow' | 'active'
 
 /** Whether Jev's mod is installed here and its model router's switch, read from its own file. */
-export type HostJev = { installed: false } | { installed: true; router: HostJevModule }
+export type HostAdvisor = { installed: false } | { installed: true; router: HostAdvisorModule }
 
 export type MemorySnapshot = {
   app: AppMemory

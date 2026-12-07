@@ -862,7 +862,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 87552e045bf8c426 -->
+<!-- sourceHash: 69791b55f3dc4fed -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1193,9 +1193,10 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   `hostCapacity`. Las cifras vienen del `diagnostics.memory` de cada host, así que un host más antiguo
   no necesita actualizarse, y se reutilizan durante 15 s ([`orchestrator-game-host-capacity.ts`](../../../src/shared/orchestrator-game-host-capacity.ts)).
 - **Jev por host (ORCA-1606).** Los interruptores de Jev son por host, así que la línea de cada host
-  también dice si Jev está y el interruptor de su router de modelos: `no jev`, `jev router off`,
-  `jev router measuring` o `jev router on` (`jev` en `hostCapacity`; "Jev no está instalado", "Jev
-  instalado, router apagado" y demás, en la pestaña Machines). Cada host lee el suyo: instalado es
+  también dice si Jev está y el interruptor de su router de modelos: `no advisor`, `advisor router off`,
+  `advisor router measuring` o `advisor router on` (`advisor` en `hostCapacity`; "Advisor no está
+  instalado", "Advisor instalado, router apagado" y demás, en la pestaña Machines, como el Panel
+  llama a Jev). Cada host lee el suyo: instalado es
   la copia del mod de Jev en `~/.claude/skills/orca-jev-mod-skills`, y el interruptor es
   `model-router` en el `feature-modules.json` de orca-supervisor (`~/.config/orca-supervisor`,
   `$XDG_CONFIG_HOME` en Linux, `%APPDATA%` en Windows), `on` cuando falta el archivo, como lo lee

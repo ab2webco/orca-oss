@@ -31,8 +31,8 @@ const COPY = {
     unknown: 'Unknown',
     lastSignal: /^Last signal \d+ min ago$/,
     reconnect: 'Reconnect',
-    jevOn: 'Jev router on',
-    jevOff: 'Jev installed, router off'
+    advisorOn: 'Advisor router on',
+    advisorOff: 'Advisor installed, router off'
   },
   es: {
     tab: 'Máquinas',
@@ -41,8 +41,8 @@ const COPY = {
     unknown: 'Desconocida',
     lastSignal: /^Última señal hace \d+ min$/,
     reconnect: 'Reconectar',
-    jevOn: 'Router de Jev encendido',
-    jevOff: 'Jev instalado, router apagado'
+    advisorOn: 'Router del Advisor encendido',
+    advisorOff: 'Advisor instalado, router apagado'
   }
 } as const
 
@@ -74,7 +74,7 @@ const HOSTS = [
     cap: 4,
     ...reading(12, 32, 18, 3.1, 38, [512, 210]),
     // ORCA-1606: Jev's switches are per host; this one was turned off while studio still routes.
-    jev: { installed: true, router: 'off' }
+    advisor: { installed: true, router: 'off' }
   },
   {
     host: 'studio',
@@ -82,7 +82,7 @@ const HOSTS = [
     cap: 4,
     ...READY,
     ...reading(10, 64, 51, 1.2, 12, [1000, 640]),
-    jev: { installed: true, router: 'active' }
+    advisor: { installed: true, router: 'active' }
   },
   {
     host: 'buildbox',
@@ -90,7 +90,7 @@ const HOSTS = [
     cap: 3,
     ...READY,
     ...reading(8, 16, 1.2, 9.4, 96, [460, 140]),
-    jev: { installed: false }
+    advisor: { installed: false }
   },
   {
     host: 'atelier',
@@ -248,12 +248,14 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
         words.reconnect
       )
       // Each host its own Jev; an older host says nothing rather than "not installed".
-      await expect(row('local').locator('[data-team-machine-jev="off"]')).toHaveText(words.jevOff)
-      await expect(row('studio').locator('[data-team-machine-jev="active"]')).toHaveText(
-        words.jevOn
+      await expect(row('local').locator('[data-team-machine-advisor="off"]')).toHaveText(
+        words.advisorOff
       )
-      await expect(row('buildbox').locator('[data-team-machine-jev="none"]')).toBeVisible()
-      await expect(row('veteran').locator('[data-team-machine-jev]')).toHaveCount(0)
+      await expect(row('studio').locator('[data-team-machine-advisor="active"]')).toHaveText(
+        words.advisorOn
+      )
+      await expect(row('buildbox').locator('[data-team-machine-advisor="none"]')).toBeVisible()
+      await expect(row('veteran').locator('[data-team-machine-advisor]')).toHaveCount(0)
 
       // The strip: 3 of 6 ready (atelier unregistered, veteran unknown, nas-02 offline), 5 of 17 agents.
       const figure = (name: string) =>

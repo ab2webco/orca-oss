@@ -16607,11 +16607,11 @@
       "offlineCount": "{{count}} sin conexión",
       "agents": "Agentes",
       "busyOrLow": "Ocupadas / bajas",
-      "jev": {
-        "none": "Jev no está instalado",
-        "off": "Jev instalado, router apagado",
-        "shadow": "Jev instalado, router midiendo",
-        "active": "Router de Jev encendido"
+      "advisor": {
+        "none": "Advisor no está instalado",
+        "off": "Advisor instalado, router apagado",
+        "shadow": "Advisor instalado, router midiendo",
+        "active": "Router del Advisor encendido"
       }
     },
     "activityBar": {

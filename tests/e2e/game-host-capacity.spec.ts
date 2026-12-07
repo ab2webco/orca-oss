@@ -53,9 +53,9 @@ test('a lead lists each paired host with its cap, cores, memory and load, and na
       workspaceDiskTotal: expect.any(Number),
       workspaceDiskFree: expect.any(Number),
       // ORCA-1606: each host reads Jev from its own home, so the lead shows one per host.
-      jev: expect.objectContaining({ installed: expect.any(Boolean) })
+      advisor: expect.objectContaining({ installed: expect.any(Boolean) })
     }
-    expect(own.jev?.installed).toEqual(expect.any(Boolean))
+    expect(own.advisor?.installed).toEqual(expect.any(Boolean))
     expect(state.role).toBe('lead')
     // Why refused: this lead has no project repo, so `game launch --on` refuses every host (ORCA-1207).
     expect(state.hostCapacity).toEqual([
@@ -91,7 +91,7 @@ test('a lead lists each paired host with its cap, cores, memory and load, and na
     )
     expect(text).toContain('m1     0 running · not answering · repos not answering')
     expect(text).toMatch(
-      /^ {2}imac .* · (no jev|jev router (on|off|measuring)) · refused by repo scope$/m
+      /^ {2}imac .* · (no advisor|advisor router (on|off|measuring)) · refused by repo scope$/m
     )
   } finally {
     for (const host of hosts.toReversed()) {

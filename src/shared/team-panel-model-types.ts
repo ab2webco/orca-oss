@@ -11,7 +11,7 @@ import type { TeamAction } from './team-panel-actions'
 import type { TeamDroppedAgent } from './team-panel-dropped-agents'
 import type { TeamSteward, TeamStewardCredit } from './team-panel-steward'
 import type { TeamXp } from './team-xp-model'
-import type { HostJev } from './process-stats-types'
+import type { HostAdvisor } from './process-stats-types'
 
 // Why: one view model for the desktop Team panel and the mobile sheet (ORCA-1048). It holds ids
 // and facts only; each client translates words and maps a status to its own tokens.
@@ -266,7 +266,7 @@ export type TeamMachine = {
         workspaceDiskTotal?: number
         workspaceDiskFree?: number
         /** Jev's install and router switch there (ORCA-1606); absent from an older host. */
-        jev?: HostJev
+        advisor?: HostAdvisor
       }
     | { kind: 'unreachable'; lastSeenAt: number | null }
     /** No figures to show: an SSH target has no Orca to ask, and a saved host may not have answered yet. */

@@ -274,7 +274,7 @@ function machineOf(one: GameHostCapacity, members: readonly TeamMemberCard[]): T
       availableMemory: one.availableMemory,
       loadAverage1m: one.loadAverage1m,
       ...gameHostCpuAndDiskOf(one),
-      ...(one.jev ? { jev: one.jev } : {})
+      ...(one.advisor ? { advisor: one.advisor } : {})
     }
   }
 }

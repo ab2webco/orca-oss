@@ -15,6 +15,7 @@ jev resources/claude-plugins/orca-game/hooks/member-advisor.ts -- labels a membe
 jev resources/claude-plugins/orca-game/hooks/steward-router.ts -- reads Jev's router state, which catches to null; without it the steward acts
 jev resources/claude-plugins/orca-game/hooks/text-layer.tsx -- reads Jev's alerts, which are empty without a report
 jev src/cli/bundled-skill-guides.ts -- generated skill guide text that mentions Jev
+jev src/main/memory/host-advisor.ts -- reads Jev's mod folder and switch file on this host; absent reads as not installed
 jev src/renderer/src/components/settings/use-advisor-plugin-presence.ts -- asks whether Jev's plugin is installed; missing is an answer
 jev src/renderer/src/components/team-panel/TeamTabContent.tsx -- the Advisor row's source label, drawn only with a Jev report
 jev src/shared/team-model-advisor-words.ts -- names the advisor in a model credit, which is built only from a Jev report
