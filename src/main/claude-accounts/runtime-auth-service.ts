@@ -73,7 +73,8 @@ import {
   normalizeClaudeAccountSelectionTarget,
   normalizeClaudeRuntimeSelection,
   setSelectedClaudeAccountIdForTarget,
-  type ClaudeAccountSelectionTarget
+  type ClaudeAccountSelectionTarget,
+  type NormalizedClaudeAccountSelectionTarget
 } from './runtime-selection'
 import {
   claudeAccountRuntimeMismatchOf,
@@ -279,7 +280,11 @@ export class ClaudeRuntimeAuthService {
       return {
         ...this.getPreparation(effectiveTarget),
         sharedAccountReservationId: sharedReservationId,
-        sharedAccountId: getSelectedClaudeAccountIdForTarget(settings, effectiveTarget)
+        // Why fresh settings: the sync above can drop an unusable selection (ORCA-1039 N2).
+        sharedAccountId: getSelectedClaudeAccountIdForTarget(
+          this.store.getSettings(),
+          effectiveTarget
+        )
       }
     } catch (error) {
       releaseSharedClaudeAccountLaunch(sharedReservationId)
@@ -360,6 +365,23 @@ export class ClaudeRuntimeAuthService {
         return
       }
       await this.doSyncForCurrentSelection()
+    })
+  }
+
+  // Why both fields: the per-runtime selection wins over the legacy id, so clearing only
+  // the legacy one kept naming an account whose launch fell back to the system login.
+  private deselectUnusableAccount(
+    settings: ReturnType<Store['getSettings']>,
+    target: NormalizedClaudeAccountSelectionTarget
+  ): void {
+    this.store.updateSettings({
+      activeClaudeManagedAccountId:
+        target.runtime === 'host' ? null : settings.activeClaudeManagedAccountId,
+      activeClaudeManagedAccountIdsByRuntime: setSelectedClaudeAccountIdForTarget(
+        normalizeClaudeRuntimeSelection(settings),
+        null,
+        target
+      )
     })
   }
 
@@ -626,7 +648,7 @@ export class ClaudeRuntimeAuthService {
           await this.restoreSystemDefaultSnapshot(this.lastWrittenCredentialsJson, undefined)
         }
       }
-      this.store.updateSettings({ activeClaudeManagedAccountId: null })
+      this.deselectUnusableAccount(settings, normalizedTarget)
       this.lastSyncedAccountId = null
       return
     }
@@ -656,7 +678,7 @@ export class ClaudeRuntimeAuthService {
           await this.restoreSystemDefaultSnapshot(this.lastWrittenCredentialsJson, undefined)
         }
       }
-      this.store.updateSettings({ activeClaudeManagedAccountId: null })
+      this.deselectUnusableAccount(settings, normalizedTarget)
       this.lastSyncedAccountId = null
       return
     }
