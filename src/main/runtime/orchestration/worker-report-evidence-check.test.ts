@@ -1,3 +1,5 @@
+import { deflateSync } from 'node:zlib'
+import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationDb } from './db'
 import { reconcileLifecycleMessage } from './lifecycle-reconciliation'
@@ -14,10 +16,41 @@ const HEAD = 'abcdef1234567890abcdef1234567890abcdef12'
 const OLD_HEAD = '1111111234567890abcdef1234567890abcdef12'
 const COMMIT = '9876543210fedcba9876543210fedcba98765432'
 
+function capture(colours: number): string {
+  const png = new PNG({ width: 4, height: 4 })
+  for (let at = 0; at < 16; at += 1) {
+    png.data.set(at % colours === 0 ? [10, 20, 30, 255] : [200, 0, 0, 255], at * 4)
+  }
+  return PNG.sync.write(png).toString('base64')
+}
+
+/** A few hundred bytes whose header declares a 1.6 GB RGBA image. */
+function bombCapture(): string {
+  const chunk = (type: string, body: Buffer): Buffer => {
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(body.length)
+    return Buffer.concat([length, Buffer.from(type, 'ascii'), body, Buffer.alloc(4)])
+  }
+  const ihdr = Buffer.from([0, 0, 0x4e, 0x20, 0, 0, 0x4e, 0x20, 8, 6, 0, 0, 0])
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(Buffer.alloc(1 << 20))),
+    chunk('IEND', Buffer.alloc(0))
+  ]).toString('base64')
+}
+
 /** The member's worktree as the host's files.readPreview answers it; absent paths throw like a missing file. */
 const FILES: Record<string, { content: string; isBinary: boolean; isImage?: boolean }> = {
   'docs/report.md': { content: '# Report\nAll green.', isBinary: false },
-  'test-results/shot.png': { content: 'iVBORw0KGgo=', isBinary: true, isImage: true },
+  'test-results/shot.png': { content: capture(2), isBinary: true, isImage: true },
+  'test-results/blank.png': { content: capture(1), isBinary: true, isImage: true },
+  'test-results/renamed.png': {
+    content: Buffer.from('not an image').toString('base64'),
+    isBinary: true,
+    isImage: true
+  },
+  'test-results/bomb.png': { content: bombCapture(), isBinary: true, isImage: true },
   'notes/empty.txt': { content: '  \n', isBinary: false }
 }
 
@@ -58,7 +91,7 @@ function source(options: { prHead?: string; worktree?: string } = {}): EvidenceS
 }
 
 describe('checkWorkerReportArtifacts', () => {
-  it('verifies a clean report: PR at the branch head, commit on the branch, report and capture', async () => {
+  it('verifies a clean report: PR at the branch head, commit on the branch, report and real capture', async () => {
     const checks = await checkWorkerReportArtifacts(
       [
         { kind: 'pr', ref: 'https://github.com/o/r/pull/42' },
@@ -72,15 +105,16 @@ describe('checkWorkerReportArtifacts', () => {
       [true, 'PR #42 at branch head abcdef1'],
       [true, 'on orca-1601'],
       [true, 'exists'],
-      [true, 'exists']
+      [true, 'a non-blank PNG']
     ])
   })
 
-  it('flags a missing file and a PR whose head moved, each on its own', async () => {
+  it('flags a missing file, a PR whose head moved and a blank capture, each on its own', async () => {
     const checks = await checkWorkerReportArtifacts(
       [
         { kind: 'pr', ref: '#42' },
         { kind: 'file', ref: `${ROOT}/docs/missing.md` },
+        { kind: 'file', ref: 'test-results/blank.png' },
         { kind: 'file', ref: 'test-results/shot.png' }
       ],
       source({ prHead: OLD_HEAD })
@@ -88,13 +122,25 @@ describe('checkWorkerReportArtifacts', () => {
     expect(checks.map((one) => [one.verified, one.detail])).toEqual([
       [false, 'PR #42 head 1111111 is not the branch head abcdef1'],
       [false, 'missing'],
-      [true, 'exists']
+      [false, 'blank (every pixel is one colour)'],
+      [true, 'a non-blank PNG']
     ])
   })
 
-  it('flags an empty file, a path outside the worktree, a foreign PR and an unknown commit', async () => {
+  it('reads a capture too large to decode as unknown, not as failed or passed', async () => {
+    const checks = await checkWorkerReportArtifacts(
+      [{ kind: 'file', ref: 'test-results/bomb.png' }],
+      source()
+    )
+    expect(checks.map((one) => [one.verified, one.detail])).toEqual([
+      [false, 'unknown: not a PNG (too large to check)']
+    ])
+  })
+
+  it('flags a renamed text capture, an empty file, a path outside the worktree, a foreign PR and an unknown commit', async () => {
     const checks = await checkWorkerReportArtifacts(
       [
+        { kind: 'file', ref: 'test-results/renamed.png' },
         { kind: 'file', ref: 'notes/empty.txt' },
         { kind: 'report', ref: '/private/tmp/scratchpad/report.md' },
         { kind: 'pr', ref: 'https://github.com/o/r/pull/7' },
@@ -104,6 +150,7 @@ describe('checkWorkerReportArtifacts', () => {
       source()
     )
     expect(checks.map((one) => [one.verified, one.detail])).toEqual([
+      [false, 'not a PNG (no PNG header)'],
       [false, 'empty'],
       [false, 'outside the member worktree'],
       [false, 'branch orca-1601 has PR #42, not #7'],
