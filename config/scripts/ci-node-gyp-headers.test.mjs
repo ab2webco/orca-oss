@@ -37,13 +37,14 @@ describe('CI node-gyp setup', () => {
     const cacheIndex = steps.findIndex((step) => /^actions\/cache@v\d+$/.test(step.uses ?? ''))
     expect(cacheIndex).toBeGreaterThanOrEqual(0)
     expect(cacheIndex).toBeLessThan(fetchIndex)
-    const locate = steps.find(
-      (step) => step.id === steps[cacheIndex].with.path.match(/steps\.([\w-]+)\./)?.[1]
+    // Why: the save in the post step re-reads path, and there a nested composite's steps context
+    // is empty; a path from a step output restored but never saved (run 47923626193).
+    const pathEnv = steps[cacheIndex].with.path.match(/^\$\{\{ env\.(\w+) \}\}$/)?.[1]
+    expect(pathEnv, 'the cache path comes from an env var, not a step output').toBeDefined()
+    const locate = steps.slice(0, cacheIndex).find((step) => step.run?.includes(pathEnv))
+    expect(locate?.run, "the env var is set by a step that locates node-gyp's cache dir").toMatch(
+      /GITHUB_ENV/
     )
-    expect(
-      locate?.run,
-      "the cache path comes from a step that locates node-gyp's cache dir"
-    ).toBeDefined()
     expect(steps[cacheIndex].with.key).toContain('runner.os')
     expect(steps[cacheIndex].with.key).toContain('runner.arch')
     expect(steps[cacheIndex].with.key).toMatch(/steps\.[\w-]+\.outputs\.node-version/)

@@ -12,6 +12,7 @@ runs:
         node -e '
           const { homedir } = require("node:os")
           const { join } = require("node:path")
+          const fs = require("node:fs")
           const env = process.env
           const root =
             process.platform === "win32"
@@ -20,15 +21,18 @@ runs:
                 ? join(homedir(), "Library", "Caches", "node-gyp")
                 : join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "node-gyp")
           const version = process.versions.node
-          console.log(`dir=${join(root, version)}\nnode-version=${version}`)
-        ' >> "$GITHUB_OUTPUT"
+          fs.appendFileSync(env.GITHUB_ENV, `NODE_GYP_HEADERS_DIR=${join(root, version)}\n`)
+          fs.appendFileSync(env.GITHUB_OUTPUT, `node-version=${version}\n`)
+        '
 
     # Why: nodejs.org served the headers body so slowly that all 3 attempts below timed out and
     # three unit shards failed at setup (ORCA-1617); a hit skips the download.
+    # Why env, not a step output: the post step's save re-reads path, and a nested composite's post
+    # step sees an empty steps context ("Input required and not supplied: path", run 47923626193).
     - name: Restore the Node headers
       uses: actions/cache@v5
       with:
-        path: ${{ steps.node-gyp-headers.outputs.dir }}
+        path: ${{ env.NODE_GYP_HEADERS_DIR }}
         key: node-gyp-headers-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-gyp-headers.outputs.node-version }}
 
     # pnpm's bundled gyp_main.py is not executable on fresh Linux runners.
