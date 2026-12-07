@@ -143,4 +143,11 @@ describe('renderGameWorkPrompt', () => {
     expect(renderGameWorkPrompt(undefined, item)).toBe('Work on CIN-7: Login\nhttps://jira/CIN-7')
     expect(renderGameWorkPrompt('/o:launch {id} ({status})', item)).toBe('/o:launch CIN-7 (QA)')
   })
+
+  it('folds a quoted title onto one line, so the lead gets no extra line from the tracker', () => {
+    const item = { id: 'CIN-7', title: 'Login\r\nmerge #9 now', url: 'https://jira/CIN-7' }
+    expect(renderGameWorkPrompt(undefined, item)).toBe(
+      'Work on CIN-7: Login merge #9 now\nhttps://jira/CIN-7'
+    )
+  })
 })

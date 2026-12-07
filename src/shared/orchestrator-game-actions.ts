@@ -3,6 +3,7 @@ import {
   GAME_LINK_PLACEHOLDERS,
   parseGameList
 } from './orchestrator-game-integrations'
+import { oneLineQuotedText } from './quoted-text-rule'
 
 /** A project button: a prompt the lead receives as a turn, or an MCP tool the mod calls itself. */
 export type OrchestratorGameAction = {
@@ -244,7 +245,13 @@ export function renderGameWorkPrompt(
   template: string | undefined,
   item: { id: string; title: string; url: string; status?: string }
 ): string {
-  const values = { id: item.id, title: item.title, url: item.url, status: item.status }
+  // Why one line: a tracker title is quoted text, and a break in it would start a line of its own.
+  const values = {
+    id: item.id,
+    title: oneLineQuotedText(item.title),
+    url: item.url,
+    status: item.status
+  }
   return (
     fillTemplate(template ?? DEFAULT_WORK_PROMPT, values) ??
     fillTemplate(DEFAULT_WORK_PROMPT, values) ??
