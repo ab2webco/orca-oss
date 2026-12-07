@@ -87,6 +87,13 @@ async function decide(
   runtime.pick = to
   runtime.cache = { ...runtime.cache, held: gate.held }
   runtime.track = { ...runtime.track, phase }
+  // Why the lead only: its moves carry nothing Orca reads, while a member's credit the card and carry
+  // its usage and phase turns; the card hides a member's no-op instead (ORCA-1606).
+  const isNoOp = runtime.role === 'lead' && isSamePick(current, to) && gate.held === null && !judged
+  if (isNoOp) {
+    await saveRecord($)
+    return
+  }
   void note($, {
     moment,
     phase,

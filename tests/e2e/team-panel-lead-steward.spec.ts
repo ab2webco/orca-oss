@@ -7,7 +7,13 @@ import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { OrchestratorGameState } from '../../src/shared/orchestrator-game-state'
 
-const WIDTHS = [1440, 390]
+// Why the panel's own widths: it is a desktop sidebar, so the window stays a normal one (ORCA-1606).
+// Why 2000 for max: the panel clamps it to the widest this window allows.
+const PANEL_WIDTHS = [
+  ['min', 220],
+  ['default', 350],
+  ['max', 2000]
+] as const
 const opus = (effort: string) => ({ model: 'claude-opus-5-5', effort })
 
 const decision = (at: number, moment: string, phase: string, from: object, to: object) => ({
@@ -82,7 +88,7 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   await card.locator('button[aria-expanded]').first().click()
   await expect(card.locator('[data-team-detail="host"]')).toBeVisible()
   await expect(card.locator('[data-team-detail="steward"]')).toHaveCount(0)
-  await orcaPage.setViewportSize({ width: 1440, height: 720 })
+  await orcaPage.setViewportSize({ width: 1440, height: 900 })
   await panel.screenshot({ animations: 'disabled', path: testInfo.outputPath('before.png') })
 
   const t0 = Date.now() - 120_000
@@ -100,7 +106,10 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
     decisions: [
       decision(t0, 'lead-watch', 'watching', opus('medium'), opus('low')),
       decision(t0 + 30_000, 'lead-review', 'reviewing', opus('low'), opus('high')),
-      decision(t0 + 60_000, 'person', 'deciding', opus('high'), opus('high'))
+      // An older mod's no-op: the card never shows a move that changed nothing.
+      decision(t0 + 45_000, 'lead-decide', 'deciding', opus('high'), opus('high')),
+      decision(t0 + 60_000, 'lead-watch', 'watching', opus('high'), opus('low')),
+      decision(t0 + 90_000, 'person', 'deciding', opus('low'), opus('high'))
     ]
   }
   const report = () =>
@@ -115,7 +124,8 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
     .toBe('deciding')
 
   const detail = card.locator('[data-team-detail="steward"] dd')
-  await expect(detail.locator('[data-team-steward-step]')).toHaveCount(3, { timeout: 30_000 })
+  await expect(detail.locator('[data-team-steward-step]')).toHaveCount(4, { timeout: 30_000 })
+  await expect(detail.locator('[data-team-steward-step="lead-decide"]')).toHaveCount(0)
   await expect(detail.locator('[data-team-steward-plan]')).toHaveCount(0)
   await expect(detail.locator('[data-team-steward-step]').first()).toContainText(
     'waiting on the members · Opus 5.5 · medium → Opus 5.5 · low'
@@ -126,19 +136,24 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   await expect(detail.locator('[data-team-steward-step]').last()).toContainText(
     'you asked the lead'
   )
-  for (const width of WIDTHS) {
-    await orcaPage.setViewportSize({ width, height: 720 })
+  await orcaPage.mouse.move(0, 0)
+  for (const [name, width] of PANEL_WIDTHS) {
+    await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(orcaPage, theme)
       await report()
+      await detail.scrollIntoViewIfNeeded()
       const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
-      expect(overflow, `panel overflows at ${width}px ${theme}`).toBeLessThanOrEqual(0)
+      expect(overflow, `panel overflows at ${name} ${theme}`).toBeLessThanOrEqual(0)
+      await expect(detail.locator('[data-team-steward-step]').last()).toBeInViewport()
+      const panelWidth = Math.round((await panel.boundingBox())!.width)
       await panel.screenshot({
         animations: 'disabled',
-        path: testInfo.outputPath(`after-${width}-${theme}.png`)
+        path: testInfo.outputPath(`after-panel-${name}-${panelWidth}px-${theme}.png`)
       })
     }
   }
+  await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(350))
 
   await writeSettings(orcaPage, { uiLanguage: 'es' })
   await expect(detail.locator('[data-team-steward-step]').last()).toContainText(

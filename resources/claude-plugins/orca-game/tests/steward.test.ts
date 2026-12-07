@@ -623,4 +623,22 @@ describe('the steward in the lead pane (ORCA-1606)', () => {
       expect(seen.at(-1)).toEqual(OPUS)
     }
   )
+
+  test('a move that keeps model and effort is not recorded: reviewing after deciding stays high', async ($, on) => {
+    const world = leadWorld()
+    const clock = await start($, on, world, [])
+    await $.prompt.submit({ text: 'look at #12', wait: false, origin: { kind: 'composer' } })
+    await step($, 0, OPUS)
+    await $.tool.call({ tool: 'Bash', command: 'gh pr diff 12' } as never)
+    await clock.settle()
+    await step($, 1, OPUS)
+    const record = Reflect.get(world.stores?.findLast(Boolean) as object, 's1') as {
+      phase: string
+      decisions: { moment: string; from: { effort: string }; to: { effort: string } }[]
+    }
+    expect(record.phase).toBe('reviewing')
+    expect(
+      record.decisions.map((one) => `${one.moment}:${one.from.effort}>${one.to.effort}`)
+    ).toEqual(['person:medium>high'])
+  })
 })

@@ -205,7 +205,9 @@ describe('teamStewardOf', () => {
     expect(liftOf({ ...opus, effort: 'xhigh' }, { model: 'claude-haiku-5-5', effort: 'max' })).toBe(
       'lower'
     )
-    expect(liftOf(opus, opus)).toBe('same')
+    // Why another Opus: an unchanged pick is no step at all (ORCA-1606); one family reads the same.
+    expect(liftOf(opus, { ...opus, model: 'claude-opus-4-7' })).toBe('same')
+    expect(liftOf(opus, opus)).toBeUndefined()
   })
 })
 
@@ -232,5 +234,13 @@ describe("the lead card's Orca steward (ORCA-1606)", () => {
       plan: 'none',
       steps: [{ moment: 'lead-watch', to: 'Opus 5.5 · low' }]
     })
+  })
+})
+
+describe('no-op steward moves (ORCA-1606)', () => {
+  it('shows no step whose model and effort stayed the same, as an older mod may still send', () => {
+    const same = decision({ at: 2, moment: 'person', phase: 'deciding', from: opus, to: opus })
+    const row = teamStewardOf(steward({ decisions: [decision(), same] })).steward
+    expect(row?.steps.map((one) => one.moment)).toEqual(['edit'])
   })
 })

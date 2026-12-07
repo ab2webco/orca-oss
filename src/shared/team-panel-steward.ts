@@ -117,7 +117,8 @@ export function teamStewardOf(steward: GameMemberSteward | undefined): { steward
     return {}
   }
   const steps = steward.decisions
-    .filter((one) => one.moment !== 'stand-down')
+    // Why: a decision that kept model and effort as they were is no move to show (ORCA-1606).
+    .filter((one) => one.moment !== 'stand-down' && !isSamePick(one.from, one.to))
     .slice(-TEAM_STEWARD_STEPS_MAX)
     .map((one) => ({
       at: one.at,
