@@ -7,6 +7,11 @@ import {
   type GameMemberSteward,
   type GameStewardDecision
 } from '../../shared/orchestrator-game-member-steward'
+import {
+  isSameGameStewardOutcome,
+  parseGameStewardOutcome,
+  type GameStewardOutcome
+} from '../../shared/orchestrator-game-steward-outcome'
 import type { GameStoreNaming } from './orchestrator-game-store-names'
 
 /** One line of a ticket's durable steward log: a decision and the session that made it. */
@@ -22,6 +27,18 @@ function entriesOf(text: string): GameStewardLogEntry[] {
       const decision = parseGameStewardDecision(raw)
       const session = typeof raw.session === 'string' ? raw.session : null
       return decision ? [{ ...decision, session }] : []
+    } catch {
+      return []
+    }
+  })
+}
+
+// Why under its own key: an older build reads the line as a decision missing `at`, and skips it.
+function outcomesOf(text: string): GameStewardOutcome[] {
+  return text.split('\n').flatMap((line) => {
+    try {
+      const outcome = parseGameStewardOutcome((JSON.parse(line) as { outcome?: unknown }).outcome)
+      return outcome ? [outcome] : []
     } catch {
       return []
     }
@@ -60,6 +77,35 @@ export class GameStewardLog {
       }
       return fresh.length
     })
+  }
+
+  /** Appends the member PR's outcome when it differs from the last one kept for that PR (ORCA-1605). */
+  async appendOutcome(
+    projectKey: string,
+    {
+      ticket,
+      session,
+      outcome
+    }: { ticket: string; session: string | null; outcome: GameStewardOutcome }
+  ): Promise<number> {
+    if (!GAME_STEWARD_TICKET.test(ticket)) {
+      return 0
+    }
+    const file = this.fileOf(projectKey, ticket)
+    return this.queued(file, async () => {
+      const last = outcomesOf(await readText(file)).findLast((one) => one.url === outcome.url)
+      if (last && isSameGameStewardOutcome(last, outcome)) {
+        return 0
+      }
+      await mkdir(this.dirOf(), { recursive: true })
+      await appendFile(file, `${JSON.stringify({ session, outcome })}\n`, 'utf8')
+      return 1
+    })
+  }
+
+  outcomes(projectKey: string, ticket: string): Promise<GameStewardOutcome[]> {
+    const file = this.fileOf(projectKey, ticket)
+    return this.queued(file, async () => outcomesOf(await readText(file)))
   }
 
   read(projectKey: string, ticket: string): Promise<GameStewardLogEntry[]> {
