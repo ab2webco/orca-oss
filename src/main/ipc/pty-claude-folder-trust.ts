@@ -6,6 +6,7 @@ import {
   markClaudeFolderTrusted
 } from '../claude-accounts/claude-folder-trust'
 import { markRemoteClaudeFolderTrusted } from '../remote-agent-trust-presets'
+import { ensureRemoteConfigDirPreCompactGate } from '../remote-claude-config-dir-gate'
 
 /**
  * Trusts the Orca workspace root for the Claude config this launch reads, then,
@@ -21,13 +22,20 @@ export async function ensureClaudeFolderTrustForSpawn(args: {
 }): Promise<void> {
   if (args.connectionId) {
     // Why: the remote host's Claude reads its own home; the pane env is the only hint of a different config dir.
-    const trusted = args.workspaceRoot
-      ? await markRemoteClaudeFolderTrusted({
-          connectionId: args.connectionId,
-          workspacePath: args.workspaceRoot,
-          configDir: args.env?.CLAUDE_CONFIG_DIR
-        }).catch(() => false)
-      : false
+    const configDir = args.env?.CLAUDE_CONFIG_DIR
+    const [trusted] = await Promise.all([
+      args.workspaceRoot
+        ? markRemoteClaudeFolderTrusted({
+            connectionId: args.connectionId,
+            workspacePath: args.workspaceRoot,
+            configDir
+          }).catch(() => false)
+        : false,
+      // Why here: the same config dir the trust targets is the one whose settings.json lacks the gate.
+      ensureRemoteConfigDirPreCompactGate({ connectionId: args.connectionId, configDir }).catch(
+        () => false
+      )
+    ])
     if (args.requireTrust && !trusted) {
       const folder = args.cwd ?? args.workspaceRoot ?? 'this workspace'
       throw new Error(claudeFolderTrustRequiredMessage(folder, 'the remote Claude config'))
