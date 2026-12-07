@@ -181,6 +181,18 @@ export const gamePlanArgvOf = (
     : [path, 'game', 'plan', ticket, '--json']
 }
 
+/** `orca plane issue <ticket> --json` or Linear's, which the steward reads a ticket's text from. */
+export const ticketIssueArgvOf = (
+  cli: string | null | undefined,
+  tracker: 'plane' | 'linear',
+  ticket: string
+): readonly string[] | undefined => {
+  const path = cliOf(cli)
+  return path === undefined || !TICKET_ID.test(ticket)
+    ? undefined
+    : [path, tracker, 'issue', ticket, '--json']
+}
+
 /** Asks Orca to open a link in the desktop's system browser, where the person is signed in. */
 export const openLinkArgvOf = (
   cli: string | null | undefined,

@@ -44,6 +44,12 @@ type World = {
   sets?: { name: string; value?: string }[]
   /** The session id; a /clear moves it. */
   session?: string
+  /** The state poll's answer, when not STATE. */
+  state?: unknown
+  /** What `orca plane issue` answers; absent, every tracker read fails. */
+  tracker?: { title: string; description: string }
+  /** Set to record each prompt the steward sends Haiku. */
+  asked?: string[]
 }
 type Seen = { model: string; effort: unknown; agentId?: string }
 
@@ -130,6 +136,7 @@ const start = async ($: Engine, on: On, world: World, seen: Seen[]) => {
   on('ui.status', () => ({ value: undefined }))
   on('ui.render', () => ({ type: 'Text', props: {}, children: [] }) as never)
   on('turn.complete', () => ({ text: 'ok' }))
+  on('prompt.submit', (_$, e) => ({ text: e.text }))
   on(
     'session.usage',
     () =>
@@ -146,13 +153,19 @@ const start = async ($: Engine, on: On, world: World, seen: Seen[]) => {
       ? ({ isError: true, result: 'Exit code 1', text: 'Exit code 1' } as never)
       : ({ result: {}, text: '' } as never)
   )
-  on(
-    'model.complete',
-    () => ({ value: world.haiku ?? { isAnswered: false, reason: 'aborted', usage: {} } }) as never
-  )
+  on('model.complete', (_$, e) => {
+    world.asked?.push(e.prompt)
+    return { value: world.haiku ?? { isAnswered: false, reason: 'aborted', usage: {} } } as never
+  })
   on('process.run', (_$, e) => {
     if (e.argv.includes('state')) {
       world.polls?.push(e.init?.env)
+    }
+    if (e.argv.includes('issue')) {
+      const item = e.argv.includes('plane') ? world.tracker : undefined
+      return item
+        ? answer({ id: 'i', ok: true, result: { workItem: item } })
+        : { value: { ...answer({}).value, exitCode: 1 } }
     }
     return e.argv.includes('plan')
       ? answer({
@@ -165,7 +178,7 @@ const start = async ($: Engine, on: On, world: World, seen: Seen[]) => {
             ...(world.highRiskPaths ? { highRiskPaths: world.highRiskPaths } : {})
           }
         })
-      : answer(STATE)
+      : answer(world.state ?? STATE)
   })
   on('turn.step', async function* (_$, e) {
     yield* []
@@ -292,27 +305,60 @@ describe('the Orca steward', () => {
     expect(seen.at(-1)).toEqual(LAUNCHED)
   })
 
-  test('without a plan Haiku judges, and a sure answer moves the member on its effort', async ($, on) => {
+  test("without a plan Haiku judges after the member's first tools, from the tracker's ticket", async ($, on) => {
     const seen: Seen[] = []
+    const asked: string[] = []
     const haiku = {
       isAnswered: true,
       text: '{"kind":"read","confidence":0.9,"why":"audit only"}',
       usage: { input_tokens: 900, output_tokens: 20 }
     }
-    const clock = await start($, on, { plan: null, haiku }, seen)
-    await step($, 0, { model: 'claude-opus-5-5', effort: 'high' })
+    const tracker = { title: 'Fix the sidebar restore', description: 'It forgets its width.' }
+    const clock = await start($, on, { plan: null, haiku, tracker, asked }, seen)
+    const opus = { model: 'claude-opus-5-5', effort: 'high' }
+    await step($, 0, opus)
     await clock.settle()
-    await step($, 1, { model: 'claude-opus-5-5', effort: 'high' })
+    // Why (ORCA-1602): at session start Haiku had only the ticket id and never passed 0.7.
+    expect(asked).toEqual([])
+    for (const file of ['a', 'b', 'c']) {
+      await $.tool.call({ tool: 'Read', file_path: `/w/src/${file}.ts` } as never)
+    }
+    await clock.settle()
+    await step($, 1, opus)
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toContain(
+      'Ticket: ORCA-7\nTitle: Fix the sidebar restore\nDescription:\nIt forgets its width.'
+    )
+    expect(asked[0]).toContain('Last tools:\nRead /w/src/a.ts\nRead /w/src/b.ts\nRead /w/src/c.ts')
     // Why Opus stays (ORCA-1350): an unread cache counts as warm, so only the effort moves.
     expect(seen.at(-1)).toEqual({ model: 'claude-opus-5-5', effort: 'medium' })
   })
 
+  test("a poll that reads only the worktree's name is judged on the brief's ticket and title", async ($, on) => {
+    const asked: string[] = []
+    const state = { ...STATE, worktree: { ...STATE.worktree, displayName: 'orca-9' } }
+    const brief = '=== TASK ===\nWork on ORCA-9: Brief title wins\nhttps://t/ORCA-9'
+    const clock = await start($, on, { plan: null, state, asked }, [])
+    await $.prompt.submit({ text: brief, wait: false, origin: { kind: 'composer' } })
+    await step($, 0)
+    for (const file of ['a', 'b', 'c']) {
+      await $.tool.call({ tool: 'Read', file_path: `/w/${file}.ts` } as never)
+    }
+    await clock.settle()
+    expect(asked[0]).toContain('Ticket: ORCA-9\nTitle: Brief title wins\n</ticket>')
+  })
+
   test('Haiku slow or failing keeps the current model, silently', async ($, on) => {
     const seen: Seen[] = []
-    const clock = await start($, on, { plan: null }, seen)
+    const asked: string[] = []
+    const clock = await start($, on, { plan: null, asked }, seen)
     await step($, 0)
+    for (const file of ['a', 'b', 'c']) {
+      await $.tool.call({ tool: 'Read', file_path: `/w/${file}.ts` } as never)
+    }
     await clock.settle()
     await step($, 1)
+    expect(asked).toHaveLength(1)
     expect(seen.at(-1)).toEqual(LAUNCHED)
   })
 

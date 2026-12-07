@@ -11,7 +11,7 @@ import { registerPaneSession } from './pane-session'
 import { markLeadStarted, startOrRearmLead, unmarkLeadStarted } from './lead-autostart'
 import { registerLeadBrief } from './lead-brief'
 import { registerStateCommand } from './state-command'
-import { noteStewardToolCall, noteStewardTurnComplete } from './steward'
+import { noteStewardPrompt, noteStewardToolCall, noteStewardTurnComplete } from './steward'
 import { registerTextLayer } from './text-layer'
 import { registerLayoutCommand } from './layout-command'
 import { registerLeadName, syncLeadName } from './lead-name'
@@ -126,7 +126,8 @@ export const register: Register = (on) => {
     return verdict
   })
 
-  on('prompt.submit', ($, e, next) => {
+  on('prompt.submit', async ($, e, next) => {
+    await noteStewardPrompt($, e.text).catch(() => undefined)
     if (isHumanOrigin(e.origin.kind)) {
       questLeadActive()
     }
