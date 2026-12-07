@@ -28,6 +28,12 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
         .ORCHESTRATOR_GAME_RED_CHECK_HANDLERS
   },
   {
+    name: 'orchestrator-game-triage',
+    keys: ['game triage'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-triage.js')).ORCHESTRATOR_GAME_TRIAGE_HANDLERS
+  },
+  {
     name: 'orchestrator-game-fleet',
     keys: ['game fleet', 'game wave', 'game sweep', 'game push', 'game stop'],
     load: async () =>

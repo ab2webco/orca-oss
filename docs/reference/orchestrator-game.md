@@ -869,6 +869,14 @@ computes its own proof. The result is kept for that head as the PR's `review.red
 A PR with no new or changed test red on the base is `flagged`, and a ready PR's `ready.why` ends with
 `red check: no new test fails on the base`; only a fix PR's CI fails on it.
 
+`orca game triage <ticket> --file <triage.json>` records the lead's decision on each Codex finding
+([`orchestrator-game-triage.ts`](../../src/cli/handlers/orchestrator-game-triage.ts)): accept, reject
+or defer, each with a reason, for every finding the Codex verdict counted
+([`orchestrator-game-review-triage.ts`](../../src/shared/orchestrator-game-review-triage.ts)). It binds
+to the head that verdict read and refuses another, so a later push needs a new `--codex` review. With
+no finding accepted, the Codex findings stop holding the PR at that head; an accepted one keeps it held
+until the author fixes it and pushes. It posts the decisions on the ticket, one finding per line.
+
 With `mergePolicy.autoReview: true` (the **Auto review** switch in Settings; off by default),
 `game watch --lead` starts that reviewer itself, through the same path, when the readiness rule holds a
 launched member's open PR only for its review (`review.ready.blockedBy: unreviewed`: CI green, merge

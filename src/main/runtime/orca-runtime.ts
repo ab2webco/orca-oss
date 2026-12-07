@@ -871,7 +871,11 @@ import {
   GameLeadWatchCursors,
   type GameLeadWatchCursor
 } from './orchestrator-game-lead-watch-cursor'
-import { withGameReviewGates } from '../../shared/orchestrator-game-review-gate'
+import {
+  withGameReviewGates,
+  type GameReviewRecord
+} from '../../shared/orchestrator-game-review-gate'
+import type { GameTriageFinding } from '../../shared/orchestrator-game-review-triage'
 import {
   splitDroppedGameAgents,
   type GameDropTarget
@@ -33752,12 +33756,26 @@ export class OrcaRuntimeService {
   }
 
   /** A reviewer `orca game review` started on a PR head; its gate reads running until the verdict (ORCA-1516). */
-  async recordGameReviewStart(review: { url: string; headSha: string; dispatchId: string }) {
+  async recordGameReviewStart(review: {
+    url: string
+    headSha: string
+    dispatchId: string
+    reviewer?: 'codex'
+  }) {
     const records = await this.gameReviewRecords.start(review)
     // Why after the record: a lost claim mark only lets autoReview try a head whose gate already reads running.
     const { url, headSha } = review
     await this.gameAutoReviewClaims.started({ url, headSha }).catch(() => undefined)
     return records
+  }
+
+  /** The lead's triage of a Codex verdict at one PR head, which opens its gate once it settles (ORCA-1600). */
+  recordGameReviewTriage(args: {
+    url: string
+    headSha: string
+    findings: GameTriageFinding[]
+  }): Promise<GameReviewRecord> {
+    return this.gameReviewRecords.triage(args)
   }
 
   /** True for the one `game watch --lead` that may start autoReview's reviewer on this PR head (ORCA-1520). */

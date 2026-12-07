@@ -50,5 +50,18 @@ export const ORCHESTRATOR_GAME_REVIEW_COMMAND_SPECS: CommandSpec[] = [
       'orca game red-check ORCA-1596',
       'orca game red-check https://github.com/o/r/pull/1713'
     ]
+  },
+  {
+    path: ['game', 'triage'],
+    summary: "Record the lead's accept, reject or defer on each finding of a PR's Codex review",
+    usage: 'orca game triage <ticket|PR number|PR url> --file <triage.json> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'target', 'file'],
+    positionalArgs: ['target'],
+    notes: [
+      'The file holds {"headSha": "<sha>", "findings": [{"id": "F1", "decision": "accept|reject|defer", "reason": "…"}]}: one entry for every finding the Codex verdict counted, each with a reason. headSha is optional; when given it must be the PR\'s current head.',
+      'The triage binds to the head the Codex verdict read: a later push needs a new game review --codex. With no finding accepted the Codex findings stop holding the PR at that head; an accepted one keeps it held until the author fixes it and pushes.',
+      'It posts the decisions on the ticket, one finding per line (Plane; another tracker prints them to record by hand).'
+    ],
+    examples: ['orca game triage ORCA-1600 --file triage.json']
   }
 ]

@@ -266,7 +266,12 @@ export async function launchGameReviewer(args: {
   // Why no failure: the verdict still records on its own; only the early running gate is lost.
   const started = dispatchId
     ? await client
-        .call('game.reviewStarted', { url, headSha, dispatchId })
+        .call('game.reviewStarted', {
+          url,
+          headSha,
+          dispatchId,
+          ...(args.second?.provider === 'Codex' ? { reviewer: 'codex' } : {})
+        })
         .then(Boolean, () => false)
     : false
   const reviewed = {

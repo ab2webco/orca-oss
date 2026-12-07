@@ -35,6 +35,33 @@ describe('gameReviewGateOf', () => {
     expect(gameReviewGateOf(clean, { url: URL, headSha: NEXT })).toBe('none')
   })
 
+  it('opens a Codex findings verdict once a triage rejects or defers every finding at that head (ORCA-1600)', () => {
+    const at = { url: URL, headSha: HEAD }
+    const findings = record({ reviewer: 'codex', verdict: 'findings', counts: COUNTS })
+    const triage = (decisions: ('accept' | 'reject' | 'defer')[]) => ({
+      at: '2026-12-01T11:00:00.000Z',
+      findings: decisions.map((decision, index) => ({
+        id: `F${index + 1}`,
+        decision,
+        reason: 'why'
+      }))
+    })
+    expect(
+      gameReviewGateOf([{ ...findings, triage: triage(['reject', 'defer', 'reject']) }], at)
+    ).toBe('clean')
+    expect(
+      gameReviewGateOf([{ ...findings, triage: triage(['reject', 'accept', 'reject']) }], at)
+    ).toBe('findings')
+    expect(gameReviewGateOf([{ ...findings, triage: triage(['reject']) }], at)).toBe('findings')
+    // Why: the triage binds to its head, so a push leaves the PR unreviewed.
+    expect(
+      gameReviewGateOf([{ ...findings, triage: triage(['reject', 'defer', 'reject']) }], {
+        url: URL,
+        headSha: NEXT
+      })
+    ).toBe('none')
+  })
+
   it('reads none when the current head is unknown', () => {
     expect(gameReviewGateOf([record({ verdict: 'clean' })], { url: URL })).toBe('none')
   })
