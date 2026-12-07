@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parseGameMemberSteward } from '../../shared/orchestrator-game-member-steward'
 import type { GameStewardOutcome } from '../../shared/orchestrator-game-steward-outcome'
 import { GameStewardLog } from './orchestrator-game-steward-log'
+import { GameStoreNames } from './orchestrator-game-store-names'
 
 const decision = (at: number, moment = 'edit') => ({
   at,
@@ -160,5 +161,17 @@ describe('GameStewardLog', () => {
       expect(await log.appendOutcome('repo:a', one)).toBe(0)
       expect(readdirSync(dir)).toEqual([])
     })
+  })
+
+  // Why both names: a project's older files keep the repo id's name until a read copies them.
+  it("lists one project's tickets under its file name and the repo id's older one", async () => {
+    const names = new GameStoreNames((repoId) => ({ connectionId: null, path: `/r/${repoId}` }))
+    const log = new GameStewardLog(() => dir, names)
+    await log.append('repo:a', entry('ORCA-12', 's1', [decision(1)]))
+    await new GameStewardLog(() => dir).append('repo:a', entry('ORCA-7', 's1', [decision(1)]))
+    await log.append('repo:b', entry('ORCA-99', 's1', [decision(1)]))
+    expect(await log.tickets('repo:a')).toEqual(['ORCA-12', 'ORCA-7'])
+    expect(await log.read('repo:a', 'ORCA-7')).toHaveLength(1)
+    expect(await new GameStewardLog(() => join(dir, 'missing')).tickets('repo:a')).toEqual([])
   })
 })

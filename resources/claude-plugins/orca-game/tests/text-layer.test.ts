@@ -11,6 +11,7 @@ const ABOVE_PROMPT = {
   viewport: { columns: 124, rows: 40, isFullscreen: true },
   props: {
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 8,
     bodyColumns: 120,
