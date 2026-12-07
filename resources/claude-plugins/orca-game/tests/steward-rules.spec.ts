@@ -110,13 +110,122 @@ describe('stewardChoiceOf (ORCA-1242)', () => {
 })
 
 describe('after the first edit', () => {
-  it('a later phase lowers only the effort, never the model below Opus 5.5', () => {
+  it('a later phase that may edit lowers only the effort, never the model below Opus 5.5', () => {
     const opus = { model: 'claude-opus-5-5', effort: 'xhigh' } as const
-    const choice = stewardChoiceOf({ phase: 'pr-ci', plan: PLAN, current: opus, hasEdited: true })
-    expect(choice.pick).toEqual({ model: 'claude-opus-5-5', effort: 'low' })
+    const choice = stewardChoiceOf({
+      phase: 'map',
+      plan: PLAN,
+      current: opus,
+      hasEdited: true
+    })
+    expect(choice.pick).toEqual({ model: 'claude-opus-5-5', effort: 'medium' })
     expect(choice.isFloored).toBe(true)
-    const before = stewardChoiceOf({ phase: 'pr-ci', plan: PLAN, current: opus, hasEdited: false })
-    expect(before.pick.model).toBe('claude-haiku-5-5')
+    const before = stewardChoiceOf({
+      phase: 'map',
+      plan: PLAN,
+      current: opus,
+      hasEdited: false
+    })
+    expect(before.pick.model).toBe('claude-sonnet-5-5')
+  })
+
+  // Why (ORCA-1604): an edit moves the member back to implement, whose floor raises it again.
+  it("watching the PR and CI keeps the plan's cheaper model after an edit", () => {
+    const opus = { model: 'claude-opus-5-5', effort: 'xhigh' } as const
+    const choice = stewardChoiceOf({
+      phase: 'pr-ci',
+      plan: PLAN,
+      current: opus,
+      hasEdited: true
+    })
+    expect(choice.pick).toEqual({ model: 'claude-haiku-5-5', effort: 'low' })
+    expect(choice.isFloored).toBe(false)
+  })
+})
+
+describe('a cheaper model for watching the PR and CI (ORCA-1604)', () => {
+  const OPUS_XHIGH = { model: 'claude-opus-5-5', effort: 'xhigh' } as const
+  const opusPlan = (model: string): StewardPlanPhase[] => [
+    { phase: 'implement', model, effort: 'high', why: 'editing product code' },
+    { phase: 'pr-ci', model, effort: 'low', why: 'watching the PR and CI' }
+  ]
+
+  it("lowers the kind default's model to Sonnet, as the steward's own cost choice", () => {
+    const choice = stewardChoiceOf({
+      phase: 'pr-ci',
+      plan: opusPlan('claude-opus-5-5'),
+      planSource: 'kind',
+      current: OPUS_XHIGH,
+      hasEdited: true
+    })
+    expect(choice).toEqual({
+      pick: { model: 'claude-sonnet-5-5', effort: 'low' },
+      source: 'cost',
+      isFloored: false
+    })
+  })
+
+  it('lowers the session model when no plan names the phase', () => {
+    const choice = stewardChoiceOf({
+      phase: 'pr-ci',
+      plan: null,
+      current: OPUS_XHIGH
+    })
+    expect(choice).toMatchObject({
+      pick: { model: 'claude-sonnet-5-5' },
+      source: 'cost'
+    })
+  })
+
+  it("keeps the model a lead's plan, or a plan of unknown source, names", () => {
+    for (const planSource of ['lead', null] as const) {
+      const choice = stewardChoiceOf({
+        phase: 'pr-ci',
+        plan: opusPlan('claude-opus-5-5'),
+        planSource,
+        current: OPUS_XHIGH
+      })
+      expect(choice).toMatchObject({
+        pick: { model: 'claude-opus-5-5' },
+        source: 'plan'
+      })
+    }
+  })
+
+  it('never raises a model already below Sonnet, and leaves phases that edit on Opus', () => {
+    const haiku = stewardChoiceOf({
+      phase: 'pr-ci',
+      plan: opusPlan('claude-haiku-5-5'),
+      planSource: 'kind',
+      current: OPUS_XHIGH
+    })
+    expect(haiku).toMatchObject({
+      pick: { model: 'claude-haiku-5-5' },
+      source: 'plan'
+    })
+    const implement = stewardChoiceOf({
+      phase: 'implement',
+      plan: opusPlan('claude-opus-5-5'),
+      planSource: 'kind',
+      current: OPUS_XHIGH
+    })
+    expect(implement).toMatchObject({
+      pick: { model: 'claude-opus-5-5' },
+      source: 'plan'
+    })
+  })
+
+  it('a low-confidence judgment keeps the bigger model it runs on', () => {
+    const choice = stewardChoiceOf({
+      phase: 'pr-ci',
+      plan: null,
+      current: OPUS_XHIGH,
+      confidence: 0.5
+    })
+    expect(choice).toMatchObject({
+      pick: { model: 'claude-opus-5-5' },
+      source: 'default'
+    })
   })
 })
 

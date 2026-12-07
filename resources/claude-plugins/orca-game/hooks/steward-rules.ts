@@ -35,6 +35,14 @@ const PHASE_EFFORTS: Readonly<Record<StewardPhase, StewardEffort>> = {
 // Why (owner): editing code and review/design never run below Opus 5.5.
 const FLOOR_MODEL = 'claude-opus-5-5'
 const FLOORED: ReadonlySet<StewardPhase> = new Set(['implement', 'test-fix', 'design'])
+/**
+ * The cheaper model a phase that writes no code may run on when no lead's plan names one (ORCA-1604);
+ * the cache gate still decides when it lands. Why no edit floor here: an edit moves the member back
+ * to implement, whose floor raises the model again on the next step.
+ */
+export const STEWARD_CHEAPER_MODEL: Readonly<Partial<Record<StewardPhase, string>>> = {
+  'pr-ci': 'claude-sonnet-5-5'
+}
 const SURE = 0.7
 const RISK_EFFORT: StewardEffort = 'xhigh'
 /** Built-in high-risk path parts; orca.yaml `orchestratorGame.steward.highRiskPaths` adds to them. */
@@ -71,7 +79,12 @@ const higherOf = (a: StewardPick, b: StewardPick): StewardPick => ({
   effort: effortRankOf(b.effort) > effortRankOf(a.effort) ? b.effort : a.effort
 })
 
-export type StewardChoice = { pick: StewardPick; source: 'plan' | 'default'; isFloored: boolean }
+export type StewardChoice = {
+  pick: StewardPick
+  /** `cost`: the steward lowered the model of a phase that writes no code (ORCA-1604). */
+  source: 'plan' | 'default' | 'cost'
+  isFloored: boolean
+}
 
 /**
  * The phase's planned pick, else the session's model at the phase's effort; a judgment under 0.7 only raises; floors last.
@@ -85,15 +98,27 @@ export function stewardChoiceOf(input: {
   hasEdited?: boolean
   /** A high-risk path was edited: implementing runs at xhigh or above. */
   isHighRisk?: boolean
+  /** Whose plan: a kind default's model may go cheaper; a lead's, or one of unknown source, stays. */
+  planSource?: 'lead' | 'kind' | null
 }): StewardChoice {
   const planned = input.plan?.find((one) => one.phase === input.phase)
   let pick: StewardPick = planned
     ? { model: planned.model, effort: planned.effort }
     : { model: input.current.model, effort: PHASE_EFFORTS[input.phase] }
+  const cheaper = STEWARD_CHEAPER_MODEL[input.phase]
+  const isCheaper =
+    cheaper !== undefined &&
+    (!planned || input.planSource === 'kind') &&
+    modelRankOf(cheaper) < modelRankOf(pick.model)
+  if (isCheaper) {
+    pick = { ...pick, model: cheaper }
+  }
   if (input.confidence !== undefined && input.confidence < SURE) {
     pick = higherOf(input.current, pick)
   }
-  const isFloorPhase = FLOORED.has(input.phase) || input.hasEdited === true
+  const isFloorPhase =
+    FLOORED.has(input.phase) ||
+    (input.hasEdited === true && STEWARD_CHEAPER_MODEL[input.phase] === undefined)
   const isModelFloored = isFloorPhase && modelRankOf(pick.model) < modelRankOf(FLOOR_MODEL)
   const isRiskRaise =
     input.isHighRisk === true &&
@@ -105,7 +130,7 @@ export function stewardChoiceOf(input: {
       model: isModelFloored ? FLOOR_MODEL : pick.model,
       effort: isRiskRaise ? RISK_EFFORT : pick.effort
     },
-    source: planned ? 'plan' : 'default',
+    source: isCheaper && pick.model === cheaper ? 'cost' : planned ? 'plan' : 'default',
     isFloored
   }
 }

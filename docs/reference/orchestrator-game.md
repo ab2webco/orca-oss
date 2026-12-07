@@ -456,6 +456,11 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   phase's remaining requests repay the switch (N*, from the pricing page, the context size and the
   TTL). The held switch lands once the cache goes cold or a compaction rewrites the history. A raise
   for risk or a floor always goes through.
+- Watching the PR and CI writes no code, so on the kind's plan or with no plan the steward picks
+  Sonnet 5.5 for pr-ci in place of the session's Opus or Fable, after edits too; the gate above
+  decides when it lands, from the context tokens the last request really used. A lead's plan keeps
+  the model it names. An edit sends the member back to implement, whose Opus floor raises the model
+  on the next step, so the edit that starts a CI fix is still written on Sonnet (ORCA-1604).
 - It stands down while Claude Code switches models itself: under `opusplan` (the `model` setting, or
   `--model opusplan` or `opusplan[1m]` on the command line, read once per session from the member's
   own process with `ps`, so not on Windows), for one step when an Opus step runs in a Sonnet session
@@ -470,8 +475,8 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   member's card (ORCA-1351). A `/clear` moves the mark to the new session id, and every pane Orca
   launches starts with it empty.
 - Each decision logs the cache: warm or cold, TTL, context tokens, why the model stayed or moved
-  (`compacted`, not `cold`, for a switch that lands with a compaction), the switch's extra cost and
-  N*. The member card's steward rows show the latest, with its time, and its date when it is not
+  (`compacted`, not `cold`, for a switch that lands with a compaction), the switch's extra cost, N*
+  and its expected saving over the phase's remaining requests (a loss when held). The member card's steward rows show the latest, with its time, and its date when it is not
   from today, as "09:20 PM the cache was warm · 1 h · 120k tokens: kept the model, moved only
   effort", and hide it while the steward stands down. `orca game steward-log` prints it per
   decision, with the turns each phase it left really took.

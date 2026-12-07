@@ -25,6 +25,8 @@ const SUMMARY = { role: 'user', text: 'summary', toolUses: [] }
 type Usage = Record<string, number | string>
 type World = {
   plan?: unknown[]
+  /** Whose plan the CLI answers; the lead's unless a test says the kind default. */
+  planSource?: 'lead' | 'kind'
   quota?: number
   sessionModel?: string
   /** The `model` setting as `settings.read` resolves it. */
@@ -111,7 +113,7 @@ const start = async ($: Engine, on: On, world: World, seen: Seen[]) => {
             result: {
               ticket: 'ORCA-7',
               known: true,
-              plan: { source: 'lead', kind: null, phases: world.plan ?? PLAN }
+              plan: { source: world.planSource ?? 'lead', kind: null, phases: world.plan ?? PLAN }
             }
           })
         : answer(STATE)
@@ -545,5 +547,179 @@ describe('the steward and the prompt cache (ORCA-1350)', () => {
     await clock.settle()
     await step($, 1, sonnet)
     expect(picks(seen).at(-1)).toBe('claude-sonnet-5-5/medium')
+  })
+})
+
+// ORCA-1604: the kind default names one model; the steward may lower it for watching the PR and CI.
+const KIND_PLAN = [
+  {
+    phase: 'implement',
+    model: 'claude-opus-5-5',
+    effort: 'high',
+    why: 'editing product code'
+  },
+  {
+    phase: 'pr-ci',
+    model: 'claude-opus-5-5',
+    effort: 'low',
+    why: 'watching the PR and CI'
+  }
+]
+const kindWorld = (usage: World['usage']): World => ({
+  memory: {},
+  usage,
+  plan: KIND_PLAN,
+  planSource: 'kind'
+})
+const edit = ($: Engine) =>
+  $.tool.call({
+    tool: 'Edit',
+    file_path: '/w/src/a.ts',
+    old_string: 'a',
+    new_string: 'b'
+  } as never)
+
+describe("the steward changes the model at a phase boundary, on the kind default's plan (ORCA-1604)", () => {
+  test('warm cache: refuses the switch to Sonnet and logs the loss it would cost', async ($, on) => {
+    const seen: Seen[] = []
+    const world = kindWorld(usageOf(120_000))
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    await edit($)
+    await clock.settle()
+    await step($, 1)
+    await push($)
+    await clock.settle()
+    await step($, 2)
+    expect(picks(seen).at(-1)).toBe('claude-opus-5-5/low')
+    const held = decisionsOf(world).at(-1)
+    expect(held).toMatchObject({
+      moment: 'pr-ci',
+      source: 'cost',
+      to: { model: 'claude-opus-5-5', effort: 'low' },
+      cache: {
+        warm: true,
+        known: true,
+        contextTokens: 120_000,
+        why: 'warm-hold',
+        breakEven: 83
+      }
+    })
+    // 20 turns left at $0.017 each, against a $1.40 rewrite there and back.
+    expect(Math.round(Number(held?.cache?.savingUsd) * 1000)).toBe(-1064)
+  })
+
+  test('cold cache: switches to Sonnet at the boundary and logs its saving', async ($, on) => {
+    const seen: Seen[] = []
+    const world = kindWorld(usageOf(120_000, undefined, '5m'))
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    await edit($)
+    await clock.settle()
+    await step($, 1)
+    for (let minute = 0; minute < 6; minute += 1) {
+      await clock.advance(MIN)
+    }
+    await push($)
+    await clock.settle()
+    await step($, 2)
+    expect(picks(seen).at(-1)).toBe('claude-sonnet-5-5/low')
+    const switched = decisionsOf(world).at(-1)
+    expect(switched).toMatchObject({
+      moment: 'pr-ci',
+      applied: true,
+      source: 'cost',
+      cache: { warm: false, contextTokens: 120_000, why: 'cold' }
+    })
+    expect(Number(switched?.cache?.savingUsd)).toBeGreaterThan(0)
+  })
+
+  test('a small measured context pays back on a warm cache', async ($, on) => {
+    const seen: Seen[] = []
+    const world = kindWorld(usageOf(5_000))
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    await edit($)
+    await clock.settle()
+    await step($, 1)
+    await push($)
+    await clock.settle()
+    await step($, 2)
+    expect(picks(seen).at(-1)).toBe('claude-sonnet-5-5/low')
+    expect(decisionsOf(world).at(-1)).toMatchObject({
+      cache: {
+        warm: true,
+        contextTokens: 5_000,
+        why: 'pays-back',
+        breakEven: 11
+      }
+    })
+  })
+
+  test('a held switch lands with a compaction and logs its saving then', async ($, on) => {
+    const seen: Seen[] = []
+    const world = kindWorld(usageOf(120_000))
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    await push($)
+    await clock.settle()
+    await step($, 1)
+    await $.session.compact({
+      trigger: 'manual',
+      messages: [SUMMARY, SUMMARY]
+    } as never)
+    await step($, 2, { messageCount: 3 })
+    expect(picks(seen).at(-1)).toBe('claude-sonnet-5-5/low')
+    const landed = decisionsOf(world).at(-1)
+    expect(landed).toMatchObject({
+      moment: 'compacted',
+      cache: { why: 'compacted' }
+    })
+    expect(typeof landed?.cache?.savingUsd).toBe('number')
+  })
+
+  test('an edit while watching CI on Sonnet goes back up to Opus', async ($, on) => {
+    const seen: Seen[] = []
+    const world = kindWorld(usageOf(5_000))
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    await push($)
+    await clock.settle()
+    await step($, 1)
+    expect(picks(seen).at(-1)).toBe('claude-sonnet-5-5/low')
+    await $.tool.call({
+      tool: 'Edit',
+      file_path: '/w/auth/login.ts',
+      old_string: 'a',
+      new_string: 'b'
+    } as never)
+    await clock.settle()
+    await step($, 2)
+    expect(picks(seen).at(-1)).toBe('claude-opus-5-5/xhigh')
+    expect(decisionsOf(world).at(-1)).toMatchObject({
+      moment: 'high-risk',
+      cache: { why: 'upward' }
+    })
+  })
+
+  test("the lead's own plan keeps its model while watching CI, even when cold", async ($, on) => {
+    const seen: Seen[] = []
+    const world: World = {
+      ...kindWorld(usageOf(120_000, undefined, '5m')),
+      planSource: 'lead'
+    }
+    const clock = await start($, on, world, seen)
+    await step($, 0)
+    for (let minute = 0; minute < 6; minute += 1) {
+      await clock.advance(MIN)
+    }
+    await push($)
+    await clock.settle()
+    await step($, 1)
+    expect(picks(seen).at(-1)).toBe('claude-opus-5-5/low')
+    expect(decisionsOf(world).at(-1)).toMatchObject({
+      moment: 'pr-ci',
+      source: 'plan'
+    })
   })
 })

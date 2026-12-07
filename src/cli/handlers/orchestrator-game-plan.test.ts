@@ -208,6 +208,26 @@ describe('formatGameStewardLog', () => {
     expect(formatGameStewardLog({ ticket: 'ORCA-7', entries: [entry] })).not.toContain('cache')
   })
 
+  it("logs a switch's expected saving, or the loss it would cost (ORCA-1604)", () => {
+    const cache = {
+      warm: true,
+      known: true,
+      ttl: '1h' as const,
+      contextTokens: 120_000,
+      why: 'warm-hold',
+      extraUsd: 1.404,
+      breakEven: 83
+    }
+    const log = (savingUsd: number | null) =>
+      formatGameStewardLog({
+        ticket: 'ORCA-7',
+        entries: [{ ...entry, cache: { ...cache, savingUsd } }]
+      })
+    expect(log(-1.064)).toMatch(/: warm-hold, switch \$1\.40, N\* 83, loses \$1\.06$/)
+    expect(log(0.052)).toMatch(/, N\* 83, saves \$0\.05$/)
+    expect(log(null)).toMatch(/, N\* 83$/)
+  })
+
   it('says how many turns the phase it left took', () => {
     const left = { ...entry, phaseTurns: { phase: 'implement' as const, turns: 37 } }
     expect(formatGameStewardLog({ ticket: 'ORCA-7', entries: [left] })).toMatch(

@@ -1,12 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import { withCache } from './steward-cache'
-import {
-  STEWARD_PHASE_TURNS,
-  STEWARD_RETURNING_PHASES,
-  cacheNowOf,
-  outputPerTurnOf
-} from './steward-cache-track'
+import { STEWARD_RETURNING_PHASES, cacheNowOf, outputPerTurnOf } from './steward-cache-track'
 import { askStewardJudge, STEWARD_JUDGE_AFTER_TOOLS, stewardJudgeAllowed } from './steward-judge'
 import { readStewardPlan, readStewardTicket } from './steward-plan-read'
 import { STEWARD_MOMENT_WHY, type StewardDecision } from './steward-record'
@@ -20,7 +15,14 @@ import {
   withQuota,
   type StewardPhase
 } from './steward-rules'
-import { cacheNoteOf, isMember, note, runtime, saveRecord } from './steward-runtime'
+import {
+  cacheNoteOf,
+  isMember,
+  note,
+  remainingTurnsOf,
+  runtime,
+  saveRecord
+} from './steward-runtime'
 import { readStewardTrackerTicket, stewardBriefTicketOf } from './steward-ticket'
 
 // The Orca steward (ORCA-1242): in a member pane, at key moments, it picks the main loop's model
@@ -61,18 +63,18 @@ async function decide(
     current,
     hasEdited: runtime.track.hasEdited,
     isHighRisk: runtime.track.hasRiskyEdit === true,
+    planSource: runtime.planSource,
     ...(judged ? { confidence: judged.confidence } : {})
   })
   const next = withPins(withQuota(choice.pick, runtime.quota), base, runtime.pins)
   const state = cacheNowOf(runtime.cache, await $.clock.now(), runtime.env)
   const phaseTurns = phaseTurnsOf(phase)
-  const spent = runtime.stepsSeen - runtime.phaseRun.from
   const gate = withCache({
     current,
     next,
     cache: state,
     quota: runtime.quota,
-    remainingTurns: Math.max(0, STEWARD_PHASE_TURNS[phase] - spent),
+    remainingTurns: remainingTurnsOf(phase),
     outputTokensPerTurn: outputPerTurnOf(runtime.cache),
     login: runtime.env.login,
     returns: STEWARD_RETURNING_PHASES.has(phase),

@@ -127,6 +127,8 @@ export type SwitchCost = {
   extraUsd: number | null
   /** Turns after which the switch pays back; null when it never does (upward) or is unpriced. */
   breakEven: number | null
+  /** USD saved over the phase's expected turns left, net of `extraUsd`; negative is a loss (ORCA-1604). */
+  savingUsd: number | null
 }
 
 const writeOf = (price: ModelPrice, ttl: CacheTtl): number =>
@@ -145,11 +147,13 @@ export function switchCostOf(input: {
   outputTokensPerTurn: number
   /** The phase hands back to `from`, which then rewrites the history once more. */
   returns?: boolean
+  /** The phase's expected main-loop requests left, which the saving is counted over. */
+  remainingTurns: number
 }): SwitchCost {
   const from = modelPriceOf(input.from, input.contextTokens)
   const to = modelPriceOf(input.to, input.contextTokens)
   if (from === null || to === null) {
-    return { extraUsd: null, breakEven: null }
+    return { extraUsd: null, breakEven: null, savingUsd: null }
   }
   const context = input.contextTokens / 1_000_000
   const output = input.outputTokensPerTurn / 1_000_000
@@ -157,11 +161,13 @@ export function switchCostOf(input: {
   const back = input.returns === true ? context * (writeOf(from, input.ttl) - to.read) : 0
   const extraUsd = context * (writeOf(to, input.ttl) - stay) + back
   const saving = context * (from.read - to.read) + output * (from.output - to.output)
+  const savingUsd = input.remainingTurns * saving - extraUsd
   if (extraUsd <= 0) {
-    return { extraUsd, breakEven: saving > 0 ? 0 : null }
+    return { extraUsd, breakEven: saving > 0 ? 0 : null, savingUsd }
   }
   // Why the epsilon: 0.38 / 0.01 lands a hair over 38 in floating point.
-  return { extraUsd, breakEven: saving > 0 ? Math.ceil(extraUsd / saving - 1e-9) : null }
+  const breakEven = saving > 0 ? Math.ceil(extraUsd / saving - 1e-9) : null
+  return { extraUsd, breakEven, savingUsd }
 }
 
 export type CacheGateWhy = 'effort-only' | 'warm-hold' | 'cold' | 'quota' | 'pays-back' | 'upward'
@@ -202,9 +208,10 @@ export function withCache(input: {
           ttl: cache.ttl,
           warm: cache.warm,
           outputTokensPerTurn: input.outputTokensPerTurn,
-          returns: input.returns
+          returns: input.returns,
+          remainingTurns: input.remainingTurns
         })
-      : { extraUsd: null, breakEven: null }
+      : { extraUsd: null, breakEven: null, savingUsd: null }
   const hold = (cost: SwitchCost | null): CacheGate => ({
     pick: {
       model: current.model,

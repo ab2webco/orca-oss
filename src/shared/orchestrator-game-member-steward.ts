@@ -42,6 +42,8 @@ export type GameStewardCache = {
   why: string
   extraUsd: number | null
   breakEven: number | null
+  /** The switch's expected saving over the phase's turns left; absent from an older mod (ORCA-1604). */
+  savingUsd?: number | null
 }
 
 export type GameMemberSteward = {
@@ -112,7 +114,17 @@ function cacheOf(value: unknown): GameStewardCache | null {
   ) {
     return null
   }
-  return { warm: raw.warm, known: raw.known, ttl, contextTokens, why, extraUsd, breakEven }
+  const savingUsd = costOf(raw.savingUsd)
+  return {
+    warm: raw.warm,
+    known: raw.known,
+    ttl,
+    contextTokens,
+    why,
+    extraUsd,
+    breakEven,
+    ...(savingUsd === undefined ? {} : { savingUsd })
+  }
 }
 
 function phaseTurnsOf(value: unknown): GameStewardDecision['phaseTurns'] | null {
@@ -213,11 +225,15 @@ export function isGameStewardSkipped(
   )
 }
 
-/** Its latest pick when that left the member's plan: a floor, the kind table or Haiku chose it. */
+/**
+ * Its latest pick when that left the member's plan: a floor, the kind table or Haiku chose it. Why
+ * `cost` stays on plan: it only lowers the model of a phase that writes no code on a kind default.
+ */
 export function gameStewardOffPlanOf(steward: GameMemberSteward): GameStewardDecision | null {
   if (steward.plan !== 'plan') {
     return null
   }
   const latest = steward.decisions.findLast((one) => one.moment !== 'stand-down')
-  return latest && (latest.source !== 'plan' || latest.isFloored === true) ? latest : null
+  const isOnPlan = latest?.source === 'plan' || latest?.source === 'cost'
+  return latest && (!isOnPlan || latest.isFloored === true) ? latest : null
 }

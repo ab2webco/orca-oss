@@ -32,6 +32,8 @@ export type StewardCacheNote = {
   why: CacheGateWhy | 'compacted'
   extraUsd: number | null
   breakEven: number | null
+  /** The switch's expected saving over the phase's turns left; null when unpriced (ORCA-1604). */
+  savingUsd: number | null
 }
 
 export type StewardDecision = {
@@ -52,6 +54,7 @@ export type StewardDecision = {
   source:
     | 'plan'
     | 'default'
+    | 'cost'
     | 'haiku'
     | 'router'
     | 'override'
