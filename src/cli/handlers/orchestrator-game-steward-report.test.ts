@@ -120,7 +120,7 @@ describe('orca game steward-report (ORCA-1387)', () => {
   it('says so when no decision carried usage, and prints the totals as JSON', async () => {
     const { client } = fakeClient({ ticket: 'ORCA-7', entries: [{ ...paid[0], usage: undefined }] })
     await report(client, [['ticket', 'ORCA-7']])
-    expect(printed[0]).toBe(
+    expect(printed[0].split('\n')[0]).toBe(
       "No steward decision for ORCA-7 in this project carried the member's usage yet."
     )
     const json = fakeClient({ ticket: 'ORCA-7', entries: paid })
@@ -135,13 +135,107 @@ describe('orca game steward-report (ORCA-1387)', () => {
     ])
   })
 
-  it('refuses no ticket, and names an older Orca that keeps no steward log', async () => {
-    await expect(report(fakeClient({}).client, [])).rejects.toThrow(
-      'orca game steward-report <ticket>'
+  it('refuses a ticket that is not one, and names an older Orca that keeps no steward log', async () => {
+    await expect(report(fakeClient({}).client, [['ticket', '../x']])).rejects.toThrow(
+      'orca game steward-report [<ticket>]'
     )
     const old = fakeClient(new RuntimeClientError('method_not_found', 'x'))
     await expect(report(old.client, [['ticket', 'ORCA-7']])).rejects.toThrow(
       'does not keep game steward logs yet'
     )
+    await expect(report(old.client, [])).rejects.toThrow(
+      'does not keep game steward outcome summaries yet'
+    )
+  })
+})
+
+const RED = 'aaaaaaa1bbbb'
+const decision = (at: number, phase: string, model: string, effort: string) => ({
+  ...entry(at, 'api-key', [row({ phase: 'implement', usd: 1, baselineUsd: 1 })]),
+  moment: 'edit',
+  phase,
+  from: { model: OPUS, effort: 'xhigh' },
+  to: { model, effort },
+  usage: undefined
+})
+const outcome = (at: number, state: string, redHeads: string[]) => ({
+  at,
+  url: 'https://github.com/o/r/pull/7',
+  state,
+  redHeads,
+  headSha: null,
+  changesRequested: false,
+  comments: 0,
+  reopens: 0
+})
+
+describe('orca game steward-report phase runs and project summary (ORCA-1605)', () => {
+  it("lists a ticket's phase runs, what each lowered, and the rework that followed", async () => {
+    const entries = [
+      decision(Date.UTC(2026, 11, 7, 9, 0), 'implement', OPUS, 'high'),
+      decision(Date.UTC(2026, 11, 7, 9, 30), 'pr-ci', SONNET, 'low'),
+      decision(Date.UTC(2026, 11, 7, 10, 30), 'test-fix', OPUS, 'xhigh')
+    ]
+    const outcomes = [
+      outcome(Date.UTC(2026, 11, 7, 10, 0), 'open', [RED]),
+      outcome(Date.UTC(2026, 11, 7, 11, 0), 'merged', [RED])
+    ]
+    const { client } = fakeClient({ ticket: 'ORCA-7', entries, outcomes })
+    await report(client, [['ticket', 'ORCA-7']])
+    const lines = printed[0].split('\n')
+    const at = lines.indexOf(
+      "ORCA-7 · phase runs (UTC) and the rework that followed, against each session's launch pick"
+    )
+    expect(lines.slice(at + 1)).toEqual([
+      '  12-07 09:00  implement  Opus 5.5 · high (lowered: effort) · then CI red at aaaaaaa1bb',
+      '  12-07 09:30  pr-ci      Sonnet 5.5 · low (lowered: model, effort) · then CI red at aaaaaaa1bb',
+      '  12-07 10:30  test-fix   Opus 5.5 · xhigh · no rework'
+    ])
+  })
+
+  it("says when an Orca kept no PR outcome, and the run's work is not settled", async () => {
+    const entries = [decision(Date.UTC(2026, 11, 7, 9, 0), 'implement', OPUS, 'xhigh')]
+    const { client } = fakeClient({ ticket: 'ORCA-7', entries })
+    await report(client, [['ticket', 'ORCA-7']])
+    expect(printed[0]).toContain('ORCA-7 · phase runs (UTC) · no PR outcome recorded yet')
+    expect(printed[0]).toContain('  12-07 09:00  implement  Opus 5.5 · xhigh · no rework yet')
+  })
+
+  it("prints the project's rework rate per phase, lowered and kept, and its saving", async () => {
+    const summary = {
+      tickets: 3,
+      settled: 2,
+      from: Date.UTC(2026, 11, 1),
+      to: Date.UTC(2026, 11, 7),
+      isPaid: true,
+      total: { ...row({ usd: 3, baselineUsd: 4 }) },
+      phases: [
+        {
+          phase: 'implement',
+          lowered: { runs: 0, reworked: 0 },
+          kept: { runs: 2, reworked: 1 },
+          cost: { ...row({ usd: 2, baselineUsd: 2 }) }
+        },
+        {
+          phase: 'pr-ci',
+          lowered: { runs: 4, reworked: 1 },
+          kept: { runs: 0, reworked: 0 },
+          cost: null
+        }
+      ]
+    }
+    const { client, calls } = fakeClient(summary)
+    await report(client, [])
+    expect(calls.map(([method]) => method)).toEqual(['game.stewardSummary'])
+    const lines = printed[0].split('\n')
+    expect(lines.slice(0, 4)).toEqual([
+      'Steward outcome summary · 3 tickets, 2 with a merged or closed PR · 2026-12-01 to 2026-12-07',
+      '  implement  lowered - · kept 1/2 reworked (50 %) · $2.00 against $2.00: saved $0.00 (0 %)',
+      '  pr-ci      lowered 1/4 reworked (25 %) · kept - · no usage carried',
+      '  total      $3.00 against $4.00: saved $1.00 (25 %)'
+    ])
+    const empty = fakeClient({ ...summary, tickets: 0, phases: [] })
+    await report(empty.client, [])
+    expect(printed[1]).toBe('No steward log in this project yet.')
   })
 })
