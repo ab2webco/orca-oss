@@ -85,3 +85,60 @@ describe("a worker_done's claims in game member", () => {
     expect(text[at + 1]).toBe('    claims: 1 measured · unverified: no other caller (guess)')
   })
 })
+
+// ORCA-1601: the lead's report line says how many of a worker_done's artifacts Orca verified.
+describe("a worker_done's checked artifacts in game member", () => {
+  const evidence = {
+    messageId: 'msg_done',
+    checkedAt: '2026-12-07T00:00:00.000Z',
+    verified: 1,
+    artifacts: [
+      { kind: 'pr' as const, ref: '#42', verified: true, detail: 'PR #42 at branch head abcdef1' },
+      {
+        kind: 'file' as const,
+        ref: 'shot.png',
+        verified: false,
+        detail: 'blank (every pixel is one colour)'
+      }
+    ]
+  }
+  const reportWith = (id: string) =>
+    formatGameMember(
+      gameMemberReportOf({
+        agent: {
+          ...routed,
+          reportClaims: { outcome: 'succeeded', measured: 1, unverified: [], evidence }
+        },
+        terminalLines: [],
+        dispatches: [],
+        current: null,
+        messages: [
+          {
+            id,
+            from_handle: 'term_1',
+            to_handle: 'term_lead',
+            type: 'worker_done',
+            subject: 'Done',
+            body: 'Shipped the seats fix.',
+            created_at: '2026-10-16 11:00:00',
+            payload: JSON.stringify({ outcome: 'succeeded', envelope: { verification: [] } })
+          }
+        ],
+        leadHandle: 'term_lead',
+        commits: [],
+        notes: []
+      })
+    ).split('\n')
+
+  it('prints the verified count and each unverified artifact under the report it checked', () => {
+    const text = reportWith('msg_done')
+    const at = text.findIndex((line) => line.includes('worker_done: Shipped the seats fix.'))
+    expect(text[at + 2]).toBe(
+      '    artifacts: 1/2 verified · unverified: file shot.png (blank (every pixel is one colour))'
+    )
+  })
+
+  it('prints nothing under an earlier report the check was not for', () => {
+    expect(reportWith('msg_earlier').some((line) => line.includes('artifacts:'))).toBe(false)
+  })
+})

@@ -8,6 +8,7 @@ import { gameMemberModelTextOf } from './team-panel-agent-model'
 import { stripTerminalControl } from './terminal-control-stripping'
 import { markClaudeUnsentInput } from './claude-unsent-input'
 import { workerReportClaimsOf, type WorkerReportClaims } from './worker-report-claims'
+import type { WorkerReportEvidence } from './worker-report-evidence'
 
 /** One member in one call, bounded so it fits in a lead's turn: `orca game member`. */
 
@@ -26,6 +27,8 @@ export type GameMemberMessage = {
   body: string
   /** A worker_done's measured count and its unproven claims, labeled (ORCA-1597); absent on other mail. */
   claims?: Omit<WorkerReportClaims, 'outcome'>
+  /** Orca's check of that worker_done's artifacts (ORCA-1601); absent until it ran. */
+  evidence?: WorkerReportEvidence
 }
 
 export type GameMemberReport = {
@@ -91,6 +94,7 @@ export type GameMemberReportInput = {
     body: string
     created_at: string
     payload?: string | null
+    id?: string
   }[]
   leadHandle: string | null
   commits: readonly { id: string; subject: string; timestamp?: number }[]
@@ -113,13 +117,15 @@ function messagesOf(input: GameMemberReportInput): GameMemberMessage[] {
     )
     .map((one) => {
       const claims = one.type === 'worker_done' ? workerReportClaimsOf(one.payload ?? null) : null
+      const evidence = input.agent.reportClaims?.evidence
       return {
         at: one.created_at,
         from: one.from_handle === own ? ('member' as const) : ('lead' as const),
         type: one.type,
         subject: cut(one.subject, LINE_MAX),
         body: cut(one.body, GAME_MEMBER_BODY_MAX),
-        ...(claims ? { claims: { measured: claims.measured, unverified: claims.unverified } } : {})
+        ...(claims ? { claims: { measured: claims.measured, unverified: claims.unverified } } : {}),
+        ...(evidence && one.id !== undefined && evidence.messageId === one.id ? { evidence } : {})
       }
     })
     .sort((a, b) => a.at.localeCompare(b.at))

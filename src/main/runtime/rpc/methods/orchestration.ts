@@ -829,6 +829,9 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
             return { message: rejection, lifecycle: reconciled }
           }
           runtime.notifyMessageArrived(to, msg.type)
+          if (reconciled.action === 'completed' || reconciled.action === 'failed') {
+            runtime.checkWorkerReportEvidence(reconciled.dispatchId, msg.id)
+          }
           return msg.type === 'worker_done'
             ? { message: msg, lifecycle: reconciled }
             : { message: msg }

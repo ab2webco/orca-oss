@@ -372,10 +372,18 @@ describe('federation relay acknowledgments', () => {
       })
 
     const share = vi.spyOn(runtime, 'shareGameOwnerAnswersWithRemoteMember')
+    const checkEvidence = vi
+      .spyOn(runtime, 'checkWorkerReportEvidence')
+      .mockImplementation(() => {})
 
     const result = await syncFederatedDispatch(runtime, 'dispatch_remote')
 
     expect(result).toEqual({ imported: 51, acknowledgedThrough: 51 })
+    // Why: a paired-host member's report is checked at home once it settles there (ORCA-1601).
+    expect(checkEvidence.mock.calls).toEqual([
+      ['dispatch_remote', 'message_50'],
+      ['dispatch_remote', 'message_51']
+    ])
     expect(pending).toHaveLength(0)
     // ORCA-1281: the member's host has the owner answers before the mail that relays one.
     const importAt = remoteCall.mock.calls.findIndex(

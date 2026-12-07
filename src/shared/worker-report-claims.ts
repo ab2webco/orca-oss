@@ -1,5 +1,7 @@
 /** Each worker_done claim's evidence class, so a reader tells what was measured from what was not (ORCA-1597). */
 
+import { workerReportEvidenceOf, type WorkerReportEvidence } from './worker-report-evidence'
+
 export const WORKER_CLAIM_BASES = ['measured', 'inferred', 'guess'] as const
 export type WorkerClaimBasis = (typeof WORKER_CLAIM_BASES)[number]
 
@@ -10,6 +12,8 @@ export type WorkerReportClaims = {
   outcome: 'succeeded' | 'failed'
   measured: number
   unverified: WorkerReportClaim[]
+  /** Orca's own check of the report's artifacts (ORCA-1601); absent until it ran or when none were named. */
+  evidence?: WorkerReportEvidence
 }
 
 const UNVERIFIED_MAX = 5
@@ -43,6 +47,7 @@ export function workerReportClaimsOf(result: string | null): WorkerReportClaims 
     const parsed = JSON.parse(result ?? 'null') as {
       outcome?: unknown
       envelope?: { verification?: unknown } | null
+      evidence?: unknown
     } | null
     const verification = parsed?.envelope?.verification
     if (!Array.isArray(verification) || parsed?.outcome === undefined) {
@@ -56,10 +61,12 @@ export function workerReportClaimsOf(result: string | null): WorkerReportClaims 
       const basis = claimBasisOf(one)
       return basis === 'measured' ? [] : [{ claim: cut(one.claim), basis }]
     })
+    const evidence = workerReportEvidenceOf(parsed.evidence)
     return {
       outcome: parsed.outcome === 'succeeded' ? 'succeeded' : 'failed',
       measured: entries.length - unverified.length,
-      unverified: unverified.slice(0, UNVERIFIED_MAX)
+      unverified: unverified.slice(0, UNVERIFIED_MAX),
+      ...(evidence ? { evidence } : {})
     }
   } catch {
     return null

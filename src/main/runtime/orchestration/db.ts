@@ -5079,6 +5079,18 @@ export class OrchestrationDb {
     return row && (row.status === 'completed' || row.status === 'failed') ? row.result : null
   }
 
+  /** Keeps Orca's artifact check beside the worker_done it checked; false once another report replaced it (ORCA-1601). */
+  recordWorkerReportEvidence(taskId: string, messageId: string, evidence: string): boolean {
+    return (
+      this.db
+        .prepare(
+          `UPDATE tasks SET result = json_set(result, '$.evidence', json(?))
+           WHERE id = ? AND json_valid(result) AND json_extract(result, '$.messageId') = ?`
+        )
+        .run(evidence, taskId, messageId).changes === 1
+    )
+  }
+
   /** The member's last Jev report (JSON), kept on the terminal's newest dispatch; null clears it. */
   noteWorkerAdvisorForTerminal(terminalHandle: string, report: string | null): void {
     this.db

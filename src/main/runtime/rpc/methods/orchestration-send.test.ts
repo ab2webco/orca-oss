@@ -219,6 +219,9 @@ describe('orchestration RPC methods', () => {
       vi.spyOn(runtime, 'getTerminalPaneKey').mockReturnValue('tab_worker:leaf_worker')
       vi.spyOn(runtime, 'deliverPendingMessagesForHandle').mockImplementation(() => {})
       vi.spyOn(runtime, 'notifyMessageArrived').mockImplementation(() => {})
+      const checkEvidence = vi
+        .spyOn(runtime, 'checkWorkerReportEvidence')
+        .mockImplementation(() => {})
 
       const result = (await call('orchestration.send', {
         from: 'term_worker',
@@ -247,6 +250,8 @@ describe('orchestration RPC methods', () => {
         expect.objectContaining({ id: result.message.id, type: 'worker_done' })
       ])
       expect(runtime.notifyMessageArrived).toHaveBeenCalledWith(`run:${activeRunId}`, 'worker_done')
+      // Why: Orca checks the report's artifacts once it settles, never before (ORCA-1601).
+      expect(checkEvidence).toHaveBeenCalledExactlyOnceWith(dispatch.id, result.message.id)
     })
 
     it('requires the minted capability, exact pane, and process incarnation', async () => {
@@ -267,6 +272,9 @@ describe('orchestration RPC methods', () => {
         outcome: 'succeeded',
         envelope: SUCCESS_ENVELOPE
       })
+      const checkEvidence = vi
+        .spyOn(runtime, 'checkWorkerReportEvidence')
+        .mockImplementation(() => {})
 
       const rejected = (await call('orchestration.send', {
         from: 'term_worker',
@@ -288,6 +296,7 @@ describe('orchestration RPC methods', () => {
         payload
       })) as { lifecycle: { code: string } }
       expect(wrongToken.lifecycle.code).toBe('dispatch_capability_invalid')
+      expect(checkEvidence).not.toHaveBeenCalled()
 
       ctx = { runtime, orchestrationCapability: capability }
       vi.mocked(runtime.getTerminalPaneKey).mockImplementation((handle) =>
