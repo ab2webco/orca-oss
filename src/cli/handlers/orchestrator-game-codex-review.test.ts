@@ -119,6 +119,25 @@ const HOST_ACCOUNTS: Record<string, RuntimeAccountsSnapshot> = {
   contabo: snapshot([{ id: 'cx_1', email: 'cx@example.com', used: 20 }])
 }
 
+// Why the author's account has the most quota: the fallback must still pick the other one.
+const CLAUDE_HERE = {
+  ...snapshot([]),
+  claude: {
+    accounts: [
+      { id: 'acct_ana', email: 'ana@example.com' },
+      { id: 'acct_cy', email: 'cy@example.com' }
+    ],
+    activeAccountId: null
+  },
+  rateLimits: {
+    ...snapshot([]).rateLimits,
+    inactiveClaudeAccounts: [
+      { accountId: 'acct_ana', rateLimits: { ...codexReading(5), provider: 'claude' } },
+      { accountId: 'acct_cy', rateLimits: { ...codexReading(40), provider: 'claude' } }
+    ].map((one) => ({ ...one, updatedAt: Date.now(), isFetching: false }))
+  }
+}
+
 const HOME_CAPS = [
   ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY,
   ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY,
@@ -128,7 +147,8 @@ const STARTS = {
   'game.reviewStarted': { records: 1 },
   'status.get': { capabilities: HOME_CAPS },
   'plane.getWorkItem': { id: 'wi_12', project: { id: 'proj_1', identifier: 'CIN' } },
-  'plane.addWorkItemComment': { ok: true }
+  'plane.addWorkItemComment': { ok: true },
+  'accounts.snapshot': CLAUDE_HERE
 }
 
 const capsOf: HostCapabilitiesReader = async () => [TAKES_REVIEW, EXCLUDES]
@@ -212,34 +232,44 @@ describe('orca game review --codex (ORCA-1600)', () => {
     })
   })
 
-  it('never starts on this Orca: with no paired host it fails open and records why on the ticket', async () => {
-    const lonely = leadState(undefined, 'plane', false)
+  it('with no paired host, falls back to a blind same-provider reviewer under the same triage, noted on the ticket', async () => {
+    const lonely = leadState([author()], 'plane', false)
     const { client, calls } = fakeClient(lonely, { id: 'run_1' }, STARTS)
 
     await codexReview(client)
 
-    expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
-    expect(paramsOf(calls, 'game.reviewStarted')).toBeUndefined()
-    expect(paramsOf(calls, 'plane.addWorkItemComment')).toMatchObject({
-      workItemId: 'wi_12',
-      projectId: 'proj_1'
+    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({
+      name: 'cin-12-review',
+      baseBranch: 'origin/ana/cin-12',
+      claudeAccountId: 'acct_cy'
     })
+    expect(paramsOf(calls, 'orchestration.workerStart')?.agent).not.toBe('codex')
+    expect(paramsOf(calls, 'game.memberRecord')).toMatchObject({
+      member: { ticket: 'CIN-12-REVIEW' }
+    })
+    expect(paramsOf(calls, 'game.reviewStarted')).toEqual({
+      url: PR_URL,
+      headSha: HEAD,
+      dispatchId: 'dispatch_1',
+      reviewer: 'single'
+    })
+    const spec = paramsOf(calls, 'orchestration.taskCreate')?.spec as string
+    expect(spec).toContain('as a blind judge: work from the diff alone')
+    expect(spec).not.toContain('You are its second reviewer')
+    expect(spec).toContain('It touches SSH: look hardest there.')
+    expect(spec).toContain('Number each finding F1, F2')
     const body = paramsOf(calls, 'plane.addWorkItemComment')?.body as string
-    expect(body).toContain('Codex review of PR #41 at a1b2c3d4e5 skipped, failing open')
+    expect(body).toContain('Codex review of PR #41 at a1b2c3d4e5 ran single-provider')
     expect(body).toContain('no paired host with this project has room')
-    expect(JSON.parse(output.join('\n')).result).toEqual({
-      skipped: {
-        url: PR_URL,
-        number: 41,
-        headSha: HEAD,
-        reason: 'no paired host with this project has room'
-      },
-      recorded: true
+    expect(JSON.parse(output.join('\n')).result.review).toMatchObject({
+      headSha: HEAD,
+      areas: ['SSH'],
+      single: 'no paired host with this project has room'
     })
   })
 
-  it('fails open when every paired Codex account is out of quota, naming each host', async () => {
-    const { client, calls } = fakeClient(leadState(), { id: 'run_1' }, STARTS)
+  it('falls back when every paired Codex account is out of quota, naming each host', async () => {
+    const { client, calls } = fakeClient(leadState([author()]), { id: 'run_1' }, STARTS)
     const spent = {
       ...HOST_ACCOUNTS,
       contabo: snapshot([{ id: 'cx_1', email: 'cx@example.com', used: 100 }])
@@ -247,20 +277,23 @@ describe('orca game review --codex (ORCA-1600)', () => {
 
     await codexReview(client, [], { accounts: spent })
 
-    expect(paramsOf(calls, 'orchestration.workerStart')).toBeUndefined()
-    expect(JSON.parse(output.join('\n')).result.skipped.reason).toBe(
+    expect(paramsOf(calls, 'orchestration.workerStart')?.name).toBe('cin-12-review')
+    expect(paramsOf(calls, 'game.reviewStarted')?.reviewer).toBe('single')
+    expect(JSON.parse(output.join('\n')).result.review.single).toBe(
       'm2 has no Codex account; contabo has no Codex account with quota left'
     )
   })
 
-  it('says it did not record the skip when the tracker is not Plane', async () => {
-    const lonely = leadState(undefined, 'jira', false)
-    const { client, calls } = fakeClient(lonely, { id: 'run_1' }, STARTS)
+  it('refuses the fallback while the default reviewer is live, and says when the note was not recorded', async () => {
+    const busy = leadState(undefined, 'plane', false)
+    const first = fakeClient(busy, { id: 'run_1' }, STARTS)
+    await expect(codexReview(first.client)).rejects.toThrow(/CIN-12-REVIEW/)
+    expect(paramsOf(first.calls, 'orchestration.workerStart')).toBeUndefined()
 
-    await codexReview(client)
-
-    expect(paramsOf(calls, 'plane.addWorkItemComment')).toBeUndefined()
-    expect(JSON.parse(output.join('\n')).result.recorded).toBe(false)
+    const jira = fakeClient(leadState([author()], 'jira', false), { id: 'run_1' }, STARTS)
+    await codexReview(jira.client)
+    expect(paramsOf(jira.calls, 'plane.addWorkItemComment')).toBeUndefined()
+    expect(paramsOf(jira.calls, 'game.reviewStarted')?.reviewer).toBe('single')
   })
 
   it('refuses a PR outside the risky areas, and --any-pr reviews it without reading its files', async () => {

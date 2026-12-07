@@ -40,6 +40,15 @@ describe('game.reviewStarted RPC (ORCA-1516)', () => {
     expect(started).toEqual([START])
   })
 
+  it('records the reviewer kind whose findings the lead triages, and refuses an unknown one (ORCA-1600)', async () => {
+    const started: unknown[] = []
+    const send = dispatcherWith(started)
+
+    await expect(send({ ...START, reviewer: 'single' })).resolves.toMatchObject({ ok: true })
+    await expect(send({ ...START, reviewer: 'gemini' })).resolves.toMatchObject({ ok: false })
+    expect(started).toEqual([{ ...START, reviewer: 'single' }])
+  })
+
   it('refuses what the verdict could never match: no dispatch, a non-http url or a non-sha head', async () => {
     const started: unknown[] = []
     const send = dispatcherWith(started)

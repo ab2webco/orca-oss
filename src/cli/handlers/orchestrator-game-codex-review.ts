@@ -7,8 +7,11 @@ import { openHostRuntimeClient } from './orchestrator-game-host-client'
 import { gameFleetReportOf } from '../../shared/orchestrator-game-fleet-verbs'
 import { gameReviewHeadRefOf } from '../../shared/orchestrator-game-review-brief'
 import { GAME_RISK_AREAS, gameRiskAreasOf } from '../../shared/orchestrator-game-risk-areas'
+import { gameReviewerKeyOf } from '../../shared/orchestrator-game-reviewer-key'
+import type { GameLaunchFlags } from './orchestrator-game-launch-options'
 import type { RuntimeAccountsSnapshot } from '../../shared/managed-account-list-entries'
 import type { HostCapabilitiesReader } from './orchestrator-game-review-host'
+import { gameReviewerPlacementOf } from './orchestrator-game-review-host'
 import {
   gameCodexReviewerPlacementOf,
   type HostAccountsReader
@@ -21,6 +24,7 @@ import {
   hostCapabilities,
   launchGameReviewer,
   readGameReviewSubject,
+  refuseBusyReviewer,
   type GameReviewArgs,
   type GameReviewSubject
 } from './orchestrator-game-review'
@@ -65,7 +69,48 @@ async function riskAreasOf(
   return areas
 }
 
-/** Starts a Codex reviewer on a paired host, or fails open with the reason recorded on the ticket. */
+/**
+ * With no Codex host, a same-provider reviewer judges the PR blind under the same F-numbered
+ * triage, so a team with one provider still gets an independent review (ORCA-1600).
+ */
+async function startSingleProviderReview(
+  ctx: GameReviewArgs,
+  codexSubject: GameReviewSubject,
+  typed: GameLaunchFlags,
+  areas: readonly string[],
+  why: string,
+  deps: GameCodexReviewDeps
+) {
+  const { state, author, review, ticket } = codexSubject
+  const subject = { ...codexSubject, key: gameReviewerKeyOf(ticket) }
+  refuseBusyReviewer(state, subject.key)
+  const placement = await gameReviewerPlacementOf({
+    state,
+    hosts: gameFleetReportOf(state).hosts ?? [],
+    author,
+    key: subject.key,
+    on: undefined,
+    repo: null,
+    account: undefined,
+    capabilitiesOf: deps.capabilitiesOf
+  })
+  const { agent: _codex, ...rest } = typed
+  const started = await launchGameReviewer({
+    ctx,
+    subject,
+    placement,
+    // Why auto: Orca's own selection could land on the author's account.
+    overrides: { ...rest, account: 'auto' },
+    label: 'Single-provider review',
+    second: { provider: 'the same provider', areas, single: true },
+    ...(author.account ? { authorAccount: author.account } : {})
+  })
+  const text = `Codex review of PR #${review.number} at ${review.headSha.slice(0, 10)} ran single-provider: ${why}. A same-provider reviewer (${subject.key}) judges it blind instead, with the same F-numbered findings and triage; the PR is held only by what it reports.`
+  const note = await postGameTicketNote(ctx, state, ticket, text)
+  return { kind: 'single' as const, areas, note, why, ...started }
+}
+
+/** Starts a Codex reviewer on a paired host, or a single-provider blind one when none can with the reason recorded on the ticket. */
 export async function startGameCodexReview(ctx: GameReviewArgs, deps: GameCodexReviewDeps) {
   const typed = parseGameLaunchFlags(ctx.flags)
   if ((typed.agent ?? 'codex') !== 'codex' || ctx.flags.has('on')) {
@@ -75,7 +120,7 @@ export async function startGameCodexReview(ctx: GameReviewArgs, deps: GameCodexR
     )
   }
   const subject = await readGameReviewSubject(ctx, 'codex')
-  const { state, author, review, ticket } = subject
+  const { state, author } = subject
   const areas = await riskAreasOf(ctx, subject, deps)
   const placement = await gameCodexReviewerPlacementOf({
     state,
@@ -88,15 +133,7 @@ export async function startGameCodexReview(ctx: GameReviewArgs, deps: GameCodexR
     now: deps.now()
   })
   if (placement.kind === 'none') {
-    const { url, number, headSha } = review
-    const text = `Codex review of PR #${number} at ${headSha.slice(0, 10)} skipped, failing open: ${placement.why}. The PR is not held for it; run orca game review ${ticket} --codex again once a paired host has a Codex account with quota.`
-    const note = await postGameTicketNote(ctx, state, ticket, text)
-    return {
-      kind: 'skipped' as const,
-      subject,
-      skipped: { url, number, headSha, reason: placement.why },
-      note
-    }
+    return startSingleProviderReview(ctx, subject, typed, areas, placement.why, deps)
   }
   const started = await launchGameReviewer({
     ctx,
@@ -115,16 +152,16 @@ async function runGameCodexReview(
   deps: GameCodexReviewDeps
 ): Promise<void> {
   const out = await startGameCodexReview({ flags, client, cwd }, deps)
-  if (out.kind === 'skipped') {
-    const { skipped, note, subject } = out
+  if (out.kind === 'single') {
+    const { response, launched, reviewed, ticket, account, areas, note, why } = out
     const recorded = note.posted
-      ? `Recorded on ${subject.ticket}.`
-      : `Not recorded on ${subject.ticket} (${note.reason}); record it there yourself.`
+      ? `Noted on ${ticket}.`
+      : `Not noted on ${ticket} (${note.reason}); note it there yourself.`
     printResult(
-      { ...subject.response, result: { skipped, recorded: note.posted } },
+      { ...response, result: { ...launched, review: { ...reviewed, areas, single: why } } },
       json,
-      () =>
-        `Codex review of PR #${skipped.number} at ${skipped.headSha} for ${subject.ticket} skipped, failing open: ${skipped.reason}. ${recorded}`
+      (result) =>
+        `${formatGameLaunch(result)}\nNo Codex review (${why}): a same-provider reviewer is judging PR #${reviewed.number} at ${reviewed.headSha} for ${ticket} blind ${reviewed.where}${account}; gate ${reviewed.gate}. ${recorded}`
     )
     return
   }

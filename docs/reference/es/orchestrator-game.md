@@ -887,7 +887,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 9b5ede280c9e9b57 -->
+<!-- sourceHash: b87a8cffc53ea44e -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -975,9 +975,13 @@ cuentas y credenciales, orquestación y el lead, SSH, el wire remoto, o release 
 ([`orchestrator-game-risk-areas.ts`](../../../src/shared/orchestrator-game-risk-areas.ts)); `--any-pr`
 omite esa comprobación. Su brief nombra las áreas riesgosas que toca el PR y pide hallazgos numerados F1,
 F2, … para que cada uno se clasifique por su número, y su veredicto cae en la misma compuerta ligada al
-head que la de cualquier revisor, así que un push posterior lo deja en otro head. Sin ese host falla
-abierto: no inicia nada, no retiene el PR y publica el motivo con el sha del head en el ticket (solo
-Plane; con otro tracker imprime el motivo para registrarlo a mano).
+head que la de cualquier revisor, así que un push posterior lo deja en otro head. Sin ese host pasa a
+una revisión de un solo proveedor: inicia `<TICKET>-REVIEW` con el proveedor disponible, desde la rama
+publicada y sin contexto del autor, en una cuenta que no es la del autor, con las mismas áreas
+riesgosas, hallazgos F1, F2, … y `game triage`, y anota en el ticket que corrió con un solo proveedor y
+por qué (solo Plane; con otro tracker lo imprime para registrarlo a mano). Se niega mientras
+`<TICKET>-REVIEW` ya está vivo. Ninguna de las dos revisiones es obligatoria: con Codex disponible nada
+cambia.
 
 `orca game red-check <ticket|número de PR|url del PR>` muestra cuáles de los tests de vitest que un PR
 agrega o cambia fallan en la base del merge y pasan en su head

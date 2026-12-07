@@ -8,7 +8,7 @@ export type GameReviewBriefInput = {
   /** The author's branch, which the reviewer's worktree starts from; absent when Orca cannot tell. */
   branch?: string
   /** A second reviewer from another provider (ORCA-1600): the risky areas the PR touches, none with --any-pr. */
-  second?: { provider: string; areas: readonly string[] }
+  second?: { provider: string; areas: readonly string[]; single?: true }
 }
 
 function secondLinesOf(second: GameReviewBriefInput['second']): string[] {
@@ -18,7 +18,9 @@ function secondLinesOf(second: GameReviewBriefInput['second']): string[] {
   const areas =
     second.areas.length > 0 ? ` It touches ${second.areas.join(', ')}: look hardest there.` : ''
   return [
-    `- You are its second reviewer, on ${second.provider}, so you catch what one model checking twice would miss.${areas}`,
+    second.single
+      ? `- No second provider had a usable account, so you review on the author's own provider as a blind judge: work from the diff alone, never from the author's reasoning, so you catch what its own checks missed.${areas}`
+      : `- You are its second reviewer, on ${second.provider}, so you catch what one model checking twice would miss.${areas}`,
     '- Number each finding F1, F2, … in your report, most severe first: the lead accepts, rejects or defers each by its number on the ticket.'
   ]
 }

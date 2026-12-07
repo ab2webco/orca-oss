@@ -141,7 +141,7 @@ describe('GameReviewRecords', () => {
     ).rejects.toThrow('Triage every finding: F2, F3 has no decision')
     await expect(
       records.triage({ url: URL, headSha: 'ffff0000', findings: [reject('F1')] })
-    ).rejects.toThrow(`No Codex verdict on ${URL} at ffff0000 to triage yet`)
+    ).rejects.toThrow(`No Codex or single-provider verdict on ${URL} at ffff0000 to triage yet`)
 
     const triaged = await records.triage({
       url: `${URL}/`,
@@ -156,6 +156,25 @@ describe('GameReviewRecords', () => {
     })
     const reopened = await new GameReviewRecords(() => dir).read()
     expect(gameReviewGateOf(reopened, { url: URL, headSha: HEAD })).toBe('clean')
+  })
+
+  it('triages the single-provider fallback verdict like a Codex one (ORCA-1600)', async () => {
+    const { records } = recordsIn()
+    await records.start({ url: URL, headSha: HEAD, dispatchId: 'ctx_one', reviewer: 'single' })
+    await records.reportTasks(
+      [{ id: 'task_one', result: resultWith({ ...SUCCESS_ENVELOPE, review: REVIEW }) }],
+      () => 'ctx_one'
+    )
+    const defer = (id: string) => ({ id, decision: 'defer' as const, reason: 'ORCA-1701' })
+
+    const triaged = await records.triage({
+      url: URL,
+      headSha: HEAD,
+      findings: [defer('F1'), defer('F2'), defer('F3')]
+    })
+
+    expect(triaged).toMatchObject({ dispatchId: 'ctx_one', reviewer: 'single' })
+    expect(gameReviewGateOf(await records.read(), { url: URL, headSha: HEAD })).toBe('clean')
   })
 
   it('reads an empty list when the file is missing or not a list', async () => {

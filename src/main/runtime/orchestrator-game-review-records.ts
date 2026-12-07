@@ -6,7 +6,8 @@ import {
   sameGameReviewHead,
   withGameReviewRecord,
   type GameReviewRecord,
-  type GameReviewReport
+  type GameReviewReport,
+  type GameTriagedReviewer
 } from '../../shared/orchestrator-game-review-gate'
 import {
   gameTriageMissingOf,
@@ -70,7 +71,7 @@ export class GameReviewRecords {
     url: string
     headSha: string
     dispatchId: string
-    reviewer?: 'codex'
+    reviewer?: GameTriagedReviewer
   }): Promise<GameReviewRecord[]> {
     return this.change((records) =>
       withGameReviewRecord(records, { ...review, startedAt: this.now() })
@@ -107,7 +108,7 @@ export class GameReviewRecords {
   }
 
   /**
-   * The lead's triage of the newest Codex verdict at this PR head (ORCA-1600); refuses a head with
+   * The lead's triage of the newest triaged verdict at this PR head (ORCA-1600); refuses a head with
    * no such verdict and a triage that leaves a numbered finding out.
    */
   async triage(args: {
@@ -120,13 +121,15 @@ export class GameReviewRecords {
       const key = gameReviewUrlKeyOf(args.url)
       const verdict = records.findLast(
         (one) =>
-          one.reviewer === 'codex' &&
+          one.reviewer !== undefined &&
           one.verdict !== undefined &&
           gameReviewUrlKeyOf(one.url) === key &&
           sameGameReviewHead(one.headSha, args.headSha)
       )
       if (!verdict) {
-        throw new Error(`No Codex verdict on ${args.url} at ${args.headSha} to triage yet`)
+        throw new Error(
+          `No Codex or single-provider verdict on ${args.url} at ${args.headSha} to triage yet`
+        )
       }
       const missing = gameTriageMissingOf(args.findings, verdict.counts)
       if (missing.length > 0) {

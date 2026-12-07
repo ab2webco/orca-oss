@@ -27,7 +27,7 @@ export const ORCHESTRATOR_GAME_REVIEW_COMMAND_SPECS: CommandSpec[] = [
       "It prefers a paired host with room that is not the author's and takes a reviewer's verdict (--on <host> names one), else this Orca, under game launch's member cap and load checks (--past-busy \"<why>\" passes the load check); the output says where and why. It runs on --account or the freest account that is not the author's.",
       "Its built-in brief gives the PR head and the ticket's acceptance, none of the lead's conclusions, and asks for ranked findings and a verdict on worker_done's review field; the PR's gate reads running until it comes.",
       '--codex starts a second reviewer from another provider, <TICKET>-CODEX, beside the first: codex on a managed Codex account with quota, only on a paired host it picks, never this Orca (it refuses --on and --agent). It reviews a PR that touches accounts and credentials, orchestration and the lead, SSH, the remote wire, or release and CI (Orca reads its files with git against the merge base; --any-pr skips that check). Its brief names those areas and asks for findings numbered F1, F2, …; its verdict lands on the same head-bound gate.',
-      '--codex fails open: when no paired host with room has a Codex account with quota, it starts nothing, does not hold the PR, and records why on the ticket (Plane), bound to the head sha.'
+      'With no paired host with room and a Codex account with quota, --codex falls back to a blind same-provider <TICKET>-REVIEW with the same F-numbered findings and game triage, and notes on the ticket (Plane) that it ran single-provider; it refuses while <TICKET>-REVIEW is live.'
     ],
     examples: [
       'orca game review ORCA-1516',
