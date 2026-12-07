@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseOrcaYaml } from './orca-yaml'
-import { withOrcaYamlGameMergePolicy } from './orca-yaml-game-merge-policy-edit'
+import {
+  withOrcaYamlGameMergePolicy,
+  withOrcaYamlGameSecondReview
+} from './orca-yaml-game-merge-policy-edit'
 
 const lines = (...rows: string[]): string => [...rows, ''].join('\n')
 
@@ -70,6 +73,25 @@ describe('withOrcaYamlGameMergePolicy', () => {
       withOrcaYamlGameMergePolicy(onText, { ...policy, overLines: 250, autoReview: true })
     ).toEqual({ ok: true, text: onText.replace('overLines: 400', 'overLines: 250') })
     expect(withOrcaYamlGameMergePolicy(onText, policy)).toEqual({ ok: true, text: FILE })
+  })
+
+  it('round-trips orchestratorGame.secondReview at the top level, beside an untouched mergePolicy (ORCA-1615)', () => {
+    const text = `${FILE}  secondReview: true\n`
+    expect(withOrcaYamlGameSecondReview(FILE, true)).toEqual({ ok: true, text })
+    const parsed = parseOrcaYaml(text)?.orchestratorGame
+    expect(parsed?.secondReview).toBe(true)
+    expect(parsed?.orchestrator?.mergePolicy).toEqual({
+      approver: 'lead',
+      ownerWaits: 'over-lines',
+      overLines: 400
+    })
+    expect(withOrcaYamlGameSecondReview(text, false)).toEqual({ ok: true, text: FILE })
+    expect(
+      withOrcaYamlGameSecondReview(lines('orchestratorGame:', '  secondReview: true'), false)
+    ).toEqual({
+      ok: true,
+      text: '{}\n'
+    })
   })
 
   it('removes the policy with null, and the sections it leaves empty', () => {

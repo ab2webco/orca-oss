@@ -9,6 +9,14 @@ export type GameAutoReviewTarget = { ticket: string; url: string; number: number
 /** Starts `game review <ticket>` and says where; throws the refusal `game review` would print. */
 export type GameAutoReviewStart = (ticket: string) => Promise<{ where: string }>
 
+/**
+ * Starts secondReview's reviewer on a risky PR (ORCA-1615): Codex, or a blind same-provider one
+ * that takes the reviewer's own slot (`single`: why no Codex); null for a PR outside the risky areas.
+ */
+export type GameAutoSecondReviewStart = (
+  ticket: string
+) => Promise<{ where: string; single: string | null } | null>
+
 const REASON_MAX = 200
 
 /**
@@ -57,7 +65,8 @@ const reasonOf = (error: unknown): string => {
  */
 export function gameAutoReviewTick(
   client: RuntimeClient,
-  start: GameAutoReviewStart
+  start: GameAutoReviewStart,
+  startSecond?: GameAutoSecondReviewStart
 ): (state: OrchestratorGameState) => Promise<string[]> {
   // Why only for wording: a refusal repeats every retry, and the lead needs it once per reason.
   const told = new Map<string, string>()
@@ -87,6 +96,13 @@ export function gameAutoReviewTick(
       if (!claim.claimed) {
         continue
       }
+      const second = state.lead?.secondReview ? await secondReviewOf(one, startSecond) : null
+      if (second?.line) {
+        lines.push(second.line)
+      }
+      if (second?.single) {
+        continue
+      }
       try {
         const { where } = await start(one.ticket)
         lines.push(
@@ -94,12 +110,43 @@ export function gameAutoReviewTick(
         )
       } catch (error) {
         const reason = reasonOf(error)
-        tell(
-          reason,
-          `autoReview could not start its reviewer: ${reason}. It tries again in 15 min; game review ${one.number} starts it now.`
-        )
+        // Why no retry once the second one started: its record marks the head as reviewed.
+        const next = second?.started
+          ? `game review ${one.number} starts it`
+          : `It tries again in 15 min; game review ${one.number} starts it now`
+        tell(reason, `autoReview could not start its reviewer: ${reason}. ${next}.`)
       }
     }
     return lines
+  }
+}
+
+type SecondReview = { line: string | null; started: boolean; single: boolean }
+
+/** secondReview's reviewer, started before the plain one so a blind fallback can take its slot. */
+async function secondReviewOf(
+  one: GameAutoReviewTarget,
+  startSecond: GameAutoSecondReviewStart | undefined
+): Promise<SecondReview> {
+  const pr = `${one.ticket} PR #${one.number}`
+  if (!startSecond) {
+    return { line: null, started: false, single: false }
+  }
+  try {
+    const started = await startSecond(one.ticket)
+    if (started === null) {
+      return { line: null, started: false, single: false }
+    }
+    const line =
+      started.single !== null
+        ? `${pr} touches a risky area and no paired host can run Codex (${started.single}): autoReview started a blind same-provider reviewer ${started.where} as its review.`
+        : `${pr} touches a risky area: autoReview started its Codex reviewer ${started.where}.`
+    return { line, started: true, single: started.single !== null }
+  } catch (error) {
+    return {
+      line: `${pr} autoReview could not start its second reviewer: ${reasonOf(error)}. game review ${one.number} --codex starts it.`,
+      started: false,
+      single: false
+    }
   }
 }

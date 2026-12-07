@@ -17,6 +17,7 @@ orchestratorGame:
   tracker: true # follow the worktree's linked work item
   render: hd # classic (5-row pixel art, the default) | hd (9 to 14-row 2D-HD scene) | hd-compact (the hd scene in 7 rows)
   timezone: America/Bogota # hd's day and night: local (the machine's clock, the default) | an IANA zone
+  secondReview: true # optional, opt-in, needs mergePolicy.autoReview: a risky PR also gets Codex, or a blind same-model judge with one provider
 
   todo: # or: off
     provider: jira # plane | jira | linear | github | gitlab
@@ -71,6 +72,10 @@ orchestratorGame:
       - [FE] tickets go to the frontend repo (--repo name:frontend).
     actions: true # false hides Orca's lead buttons (Wave, Status, Push, Sweep, Stop)
     accounts: auto # auto (also when unset): each member on its agent's freest managed account | default: Orca's own selection
+    mergePolicy: # optional: who approves a member's PR after an independent review
+      approver: lead # lead | owner (the person approves every PR)
+      ownerWaits: none # with lead: none | user-visible | over-lines (then overLines: 400)
+      autoReview: true # optional: Orca starts the reviewer on a green PR with no review
 ```
 
 - The built-in scenes' rosters, which members take in order without `memberNames`:

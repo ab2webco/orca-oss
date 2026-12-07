@@ -59,6 +59,9 @@ export type OrchestratorGameLead = {
   freshLeadAtLimit?: GameFreshLeadAtLimit
 }
 
+/** The lead as Orca publishes it, with `orchestratorGame.secondReview` for the brief and autoReview (ORCA-1615). */
+export type OrchestratorGameLeadState = OrchestratorGameLead & { secondReview?: true }
+
 export type GameFreshLeadAtLimit = 'offer' | 'auto'
 export const DEFAULT_GAME_COMPACTION_LIMIT = 3
 const GAME_COMPACTION_LIMIT_MAX = 50

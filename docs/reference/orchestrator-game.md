@@ -838,7 +838,7 @@ A lead is a session that coordinates and never works a ticket: each ticket goes 
 own worktree and tab, which reports back through Orca orchestration. The keys resolve one by one
 through the same layers ([`orchestrator-game-lead.ts`](../../src/shared/orchestrator-game-lead.ts));
 project Settings edits all but the two prompts, `rules`, `mcpServers` and `playbooks`, which live in `orca.yaml`
-(**Lead buttons** is `actions`); its **Merge policy** block writes `mergePolicy`, `autoReview` included, into `orca.yaml` itself, comments kept
+(**Lead buttons** is `actions`); its **Merge policy** block writes `mergePolicy`, `autoReview` included, and the top-level `secondReview` into `orca.yaml` itself, comments kept
 ([`OrchestratorGameMergePolicySetting.tsx`](../../src/renderer/src/components/settings/OrchestratorGameMergePolicySetting.tsx)).
 
 With no lead running, the native Team panel opens as **Your work** and heads it with **Start a team**:
@@ -956,6 +956,19 @@ is refused (cap, busy host, no other account) prints `alert … could not start 
 and is tried again 15 minutes after its claim; `alert … autoReview started its reviewer on <host>`
 says where one started and why; on this Orca, that names each paired host it could not use. An Orca that cannot take the claim
 prints `alert … could not claim its head on this Orca: <reason>` once and starts nothing.
+
+With `orchestratorGame.secondReview: true` as well (the **Independent review of risky PRs** switch
+beside Auto review, off by default; `/orca-game:setup` offers it and writes it only on a yes, ORCA-1615),
+the watch starts
+`game review <ticket> --codex` first under the same claim, for a PR touching a risky area; a PR outside
+them, or with the switch off, gets only the plain reviewer. With a Codex host it prints
+`alert … autoReview started its Codex reviewer on <host>` and then starts the plain reviewer too. With
+none, the blind same-provider reviewer takes `<TICKET>-REVIEW` and is that PR's review
+(`… started a blind same-provider reviewer … as its review`), noted on the ticket as by hand. A second
+reviewer that cannot start prints `alert … could not start its second reviewer: <reason>` and the plain
+one still starts. With `autoReview` off it does nothing. It sits at the top level of `orchestratorGame`,
+not in `mergePolicy`: an Orca from before it warns about an unknown top-level key and keeps the rest,
+while an unknown `mergePolicy` key drops the whole policy.
 
 One readiness rule decides when a member's open PR may merge
 ([`orchestrator-game-merge-ready.ts`](../../src/shared/orchestrator-game-merge-ready.ts), ORCA-1517),

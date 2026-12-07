@@ -1,7 +1,7 @@
 /**
  * Invariant: project Settings' Merge policy block shows orca.yaml's mergePolicy with its source,
- * fits from the narrowest width to the widest, and a pick or the Auto review switch rewrites only
- * that key on disk.
+ * fits from the narrowest width to the widest, and a pick or the Auto review and Independent review
+ * of risky PRs switches rewrite only their key on disk.
  * Needs E2E: orca.yaml is read from and written to disk, and wrapping only exists with real layout.
  */
 
@@ -138,14 +138,25 @@ test('Settings > Merge policy fits every width and writes orca.yaml', async ({
     .poll(() => readFileSync(orcaYaml, 'utf8'))
     .toBe(`${ORCA_YAML.replace('overLines: 400', 'overLines: 250')}      autoReview: true\n`)
   await expect(autoReview).toHaveAttribute('aria-checked', 'true')
+
+  // Why (ORCA-1615): opt-in, off until clicked, and saved at the top level, where an older Orca only warns.
+  const secondReview = block.getByRole('switch', { name: 'Independent review of risky PRs' })
+  await expect(secondReview).toHaveAttribute('aria-checked', 'false')
+  await secondReview.click()
+  await expect
+    .poll(() => readFileSync(orcaYaml, 'utf8'))
+    .toBe(
+      `${ORCA_YAML.replace('overLines: 400', 'overLines: 250')}      autoReview: true\n  secondReview: true\n`
+    )
+  await expect(secondReview).toHaveAttribute('aria-checked', 'true')
   if (CAPTURE_EVIDENCE) {
     // Why: the thumb slides after aria-checked flips; a capture before it rests shows the switch off.
-    await autoReview.evaluate((node) =>
+    await secondReview.evaluate((node) =>
       Promise.all(node.getAnimations({ subtree: true }).map((one) => one.finished))
     )
     const clip = (await block.boundingBox())!
     await orcaPage.screenshot({
-      path: testInfo.outputPath('merge-policy-en-1200-dark-auto-review-on.png'),
+      path: testInfo.outputPath('merge-policy-en-1200-dark-reviews-on.png'),
       clip: { ...clip, x: Math.max(0, clip.x - 8), width: clip.width + 16 }
     })
   }

@@ -11,6 +11,7 @@ import type { OrchestratorGameState } from '../../shared/orchestrator-game-state
 import { readCallerGameState } from './orchestrator-game-board-call'
 import { gameAutoReviewTick } from './orchestrator-game-auto-review'
 import { startGameReview } from './orchestrator-game-review'
+import { gameCodexReviewDepsOf, startGameCodexReview } from './orchestrator-game-codex-review'
 import {
   freshLeadAlertsOf,
   LEAD_WATCH_SETTLE_MS,
@@ -155,6 +156,16 @@ const startReviewOf =
     return reviewed
   }
 
+const startSecondReviewOf =
+  (client: RuntimeClient, cwd: string) =>
+  async (ticket: string): Promise<{ where: string; single: string | null } | null> => {
+    const flags = new Map([['target', ticket]])
+    const out = await startGameCodexReview({ client, cwd, flags }, gameCodexReviewDepsOf(), true)
+    return out.kind === 'unrisky'
+      ? null
+      : { where: out.reviewed.where, single: out.kind === 'single' ? out.why : null }
+  }
+
 /** The lead's watch: through a lost runtime, and never repeating an alert the lead was told (ORCA-1338). */
 export async function watchAsLead(
   client: RuntimeClient,
@@ -173,7 +184,10 @@ export const ORCHESTRATOR_GAME_WATCH_HANDLERS: Record<string, CommandHandler> = 
     }
     // Why one race: either loop ending ends the watch, so the lead's Monitor ends and the lead re-arms it.
     const watch = Promise.race([
-      watchAsLead(client, gameAutoReviewTick(client, startReviewOf(client, cwd))),
+      watchAsLead(
+        client,
+        gameAutoReviewTick(client, startReviewOf(client, cwd), startSecondReviewOf(client, cwd))
+      ),
       watchLeadReports(
         client,
         {

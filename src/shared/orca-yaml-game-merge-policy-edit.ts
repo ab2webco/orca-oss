@@ -36,3 +36,18 @@ export function withOrcaYamlGameMergePolicy(
     }
   })
 }
+
+/** orca.yaml's text with `orchestratorGame.secondReview: true`, or without the key when off (ORCA-1615). */
+export function withOrcaYamlGameSecondReview(text: string, on: boolean): OrcaYamlEdit {
+  return editOrcaYaml(text, ['orchestratorGame'], (document) => {
+    if (on) {
+      document.setIn(['orchestratorGame', 'secondReview'], true)
+      return
+    }
+    document.deleteIn(['orchestratorGame', 'secondReview'])
+    const node = document.getIn(['orchestratorGame'])
+    if (isMap(node) && node.items.length === 0) {
+      document.deleteIn(['orchestratorGame'])
+    }
+  })
+}

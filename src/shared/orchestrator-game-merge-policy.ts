@@ -18,6 +18,7 @@ export type GameMergePolicy = {
 
 export const GAME_MERGE_POLICY_OVER_LINES_MAX = 100_000
 const KEY = 'orchestratorGame.orchestrator.mergePolicy'
+// Why secondReview is not here: an older Orca drops the whole policy for a key it does not know (ORCA-1615).
 const KNOWN_KEYS = new Set(['approver', 'ownerWaits', 'overLines', 'autoReview'])
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -61,10 +62,26 @@ export function parseGameMergePolicy(value: unknown): GameMergePolicy | string {
     : `${KEY}.overLines must be a whole number of lines from 1 to ${GAME_MERGE_POLICY_OVER_LINES_MAX}`
 }
 
+/** orchestratorGame.secondReview's brief lines; it acts only through autoReview (ORCA-1615). */
+function secondReviewLines(
+  policy: GameMergePolicy,
+  secondReview: boolean,
+  run: (command: string) => string
+): string[] {
+  return secondReview && policy.autoReview
+    ? [
+        `  secondReview is on: on a PR touching a risky area, autoReview first starts ${run('game review <ticket> --codex')}`,
+        '  (Codex on a paired host, or a blind same-provider reviewer when none has a Codex account);',
+        `  triage its F-numbered findings with ${run('game triage')}.`
+      ]
+    : []
+}
+
 /** The lead brief's merge rules; `run` spells an Orca command the way the brief does. */
 export function gameMergePolicyBriefLines(
   policy: GameMergePolicy,
-  run: (command: string) => string
+  run: (command: string) => string,
+  secondReview = false
 ): string[] {
   const review = [
     `  Before a member's PR can merge, launch a reviewer that is not its author: ${run('game review <ticket>')}`,
@@ -74,7 +91,8 @@ export function gameMergePolicyBriefLines(
           '  autoReview is on: Orca starts that reviewer itself once the PR is green with no review, and',
           `  ${run('game watch --lead')} alerts when it did or could not; run it yourself only after a could-not alert.`
         ]
-      : [])
+      : []),
+    ...secondReviewLines(policy, secondReview, run)
   ]
   if (policy.approver === 'owner') {
     return [

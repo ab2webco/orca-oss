@@ -40,6 +40,12 @@ describe('orchestratorGame.orchestrator.mergePolicy in orca.yaml (ORCA-1337)', (
     )
   })
 
+  it('keeps secondReview out of mergePolicy, where an older Orca would drop the whole policy (ORCA-1615)', () => {
+    expect(parseGameMergePolicy({ approver: 'lead', secondReview: true })).toBe(
+      `${KEY}.secondReview is not a known setting`
+    )
+  })
+
   it('drops the whole key with a warning rather than read half a policy', () => {
     expect(parseGameMergePolicy('lead')).toBe(
       `${KEY} must be a mapping with approver and ownerWaits`
@@ -75,11 +81,12 @@ describe('orchestratorGame.orchestrator.mergePolicy in orca.yaml (ORCA-1337)', (
 })
 
 describe("the lead brief's merge rules (ORCA-1337)", () => {
-  const brief = (mergePolicy?: Parameters<typeof parseGameMergePolicy>[0]) =>
+  const brief = (mergePolicy?: Parameters<typeof parseGameMergePolicy>[0], secondReview = false) =>
     gameLeadBriefOf(
       {
         ...DEFAULT_GAME_LEAD,
-        ...(mergePolicy ? { mergePolicy: parseGameMergePolicy(mergePolicy) as never } : {})
+        ...(mergePolicy ? { mergePolicy: parseGameMergePolicy(mergePolicy) as never } : {}),
+        ...(secondReview && { secondReview: true as const })
       },
       'orca-oss'
     )
@@ -103,6 +110,14 @@ describe("the lead brief's merge rules (ORCA-1337)", () => {
 
     expect(text).toContain('autoReview is on: Orca starts that reviewer itself')
     expect(text).toContain('`orca game watch --lead` alerts when it did or could not')
+  })
+
+  it('tells the lead about the second reviewer only with secondReview and autoReview both on (ORCA-1615)', () => {
+    expect(brief({ approver: 'lead', autoReview: true })).not.toContain('secondReview')
+    expect(brief({ approver: 'lead' }, true)).not.toContain('secondReview')
+    const auto = brief({ approver: 'lead', autoReview: true }, true)
+    expect(auto).toContain('autoReview first starts `orca game review <ticket> --codex`')
+    expect(auto).toContain('a blind same-provider reviewer when none has a Codex account')
   })
 
   it('names the PRs that wait for the person: user-visible by the lead, or over N lines', () => {

@@ -40,11 +40,12 @@ export type GameCodexReviewDeps = {
 const reasonOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
 
-/** The risky areas the PR touches; refuses one outside them unless --any-pr, which reads nothing. */
+/** The risky areas the PR touches; refuses one outside them unless --any-pr, which reads nothing, or `auto`, which returns none. */
 async function riskAreasOf(
   ctx: GameReviewArgs,
   subject: GameReviewSubject,
-  deps: GameCodexReviewDeps
+  deps: GameCodexReviewDeps,
+  auto: boolean
 ) {
   if (ctx.flags.get('any-pr') === true) {
     return []
@@ -60,7 +61,7 @@ async function riskAreasOf(
       )
     })
   const areas = gameRiskAreasOf(files)
-  if (areas.length === 0) {
+  if (areas.length === 0 && !auto) {
     throw new RuntimeClientError(
       'invalid_argument',
       `PR #${review.number} touches none of the risky areas a Codex review is for (${GAME_RISK_AREAS.join(', ')}); pass --any-pr to review it anyway.`
@@ -110,8 +111,15 @@ async function startSingleProviderReview(
   return { kind: 'single' as const, areas, note, why, ...started }
 }
 
-/** Starts a Codex reviewer on a paired host, or a single-provider blind one when none can with the reason recorded on the ticket. */
-export async function startGameCodexReview(ctx: GameReviewArgs, deps: GameCodexReviewDeps) {
+/**
+ * Starts a Codex reviewer on a paired host, or a single-provider blind one when none can with the
+ * reason recorded on the ticket; with `auto` (secondReview, ORCA-1615) a PR outside the risky areas starts nothing.
+ */
+export async function startGameCodexReview(
+  ctx: GameReviewArgs,
+  deps: GameCodexReviewDeps,
+  auto = false
+) {
   const typed = parseGameLaunchFlags(ctx.flags)
   if ((typed.agent ?? 'codex') !== 'codex' || ctx.flags.has('on')) {
     throw new RuntimeClientError(
@@ -121,7 +129,10 @@ export async function startGameCodexReview(ctx: GameReviewArgs, deps: GameCodexR
   }
   const subject = await readGameReviewSubject(ctx, 'codex')
   const { state, author } = subject
-  const areas = await riskAreasOf(ctx, subject, deps)
+  const areas = await riskAreasOf(ctx, subject, deps, auto)
+  if (areas.length === 0 && auto) {
+    return { kind: 'unrisky' as const }
+  }
   const placement = await gameCodexReviewerPlacementOf({
     state,
     hosts: gameFleetReportOf(state).hosts ?? [],
@@ -152,6 +163,9 @@ async function runGameCodexReview(
   deps: GameCodexReviewDeps
 ): Promise<void> {
   const out = await startGameCodexReview({ flags, client, cwd }, deps)
+  if (out.kind === 'unrisky') {
+    return
+  }
   if (out.kind === 'single') {
     const { response, launched, reviewed, ticket, account, areas, note, why } = out
     const recorded = note.posted
@@ -178,17 +192,23 @@ const hostAccounts: HostAccountsReader = async (host) =>
   (await (await openHostRuntimeClient(host)).call<RuntimeAccountsSnapshot>('accounts.snapshot'))
     .result
 
+/** What `game review --codex` and secondReview read in a real run. */
+export const gameCodexReviewDepsOf = (
+  capabilitiesOf: HostCapabilitiesReader = hostCapabilities,
+  codex: Partial<Omit<GameCodexReviewDeps, 'capabilitiesOf'>> = {}
+): GameCodexReviewDeps => ({
+  capabilitiesOf,
+  accountsOf: codex.accountsOf ?? hostAccounts,
+  prFilesOf: codex.prFilesOf ?? readGamePrFiles,
+  now: codex.now ?? Date.now
+})
+
 /** `game review`, which hands --codex to the second-provider reviewer; tests stand in for what it reads. */
 export function gameReviewWithCodexHandlers(
   capabilitiesOf: HostCapabilitiesReader = hostCapabilities,
   codex: Partial<Omit<GameCodexReviewDeps, 'capabilitiesOf'>> = {}
 ): Record<string, CommandHandler> {
-  const deps: GameCodexReviewDeps = {
-    capabilitiesOf,
-    accountsOf: codex.accountsOf ?? hostAccounts,
-    prFilesOf: codex.prFilesOf ?? readGamePrFiles,
-    now: codex.now ?? Date.now
-  }
+  const deps = gameCodexReviewDepsOf(capabilitiesOf, codex)
   const review = gameReviewHandlers(capabilitiesOf)['game review']!
   return {
     'game review': (ctx) =>

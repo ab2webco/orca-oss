@@ -102,6 +102,19 @@ describe('gameLeadOverPairedHostsOf', () => {
     expect(placed).toEqual({ lead: expect.objectContaining({ cap: 5 }) })
   })
 
+  it("carries orchestratorGame.secondReview onto the lead's state, with paired hosts or none (ORCA-1615)", async () => {
+    const layers = { project: { secondReview: true, orchestrator: { cap: 10 } } }
+    const placed = await gameLeadOverPairedHostsOf(layers, { host: local, readPairedHosts: paired })
+    expect(placed.lead).toMatchObject({ cap: 10, secondReview: true })
+    const alone = await gameLeadOverPairedHostsOf(layers, { host: local })
+    expect(alone.lead.secondReview).toBe(true)
+    const off = await gameLeadOverPairedHostsOf(
+      { ...layers, local: { secondReview: false } },
+      { host: local }
+    )
+    expect(off.lead).not.toHaveProperty('secondReview')
+  })
+
   it('with no paired host, or none readable, the cap is the one the layers resolve', async () => {
     const layers = { project: { orchestrator: { cap: 8 } } }
     for (const readPairedHosts of [

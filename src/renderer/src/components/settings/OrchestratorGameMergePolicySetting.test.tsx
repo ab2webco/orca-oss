@@ -164,6 +164,31 @@ describe('Settings merge policy, written to orca.yaml', () => {
     expect(container.querySelector('[role="switch"]')).toBeNull()
   })
 
+  it('writes Independent review of risky PRs as orchestratorGame.secondReview, outside mergePolicy, off by default (ORCA-1615)', async () => {
+    files['/repo/orca.yaml'] = OVER_LINES
+    const container = await render()
+    const toggle = (label: string): HTMLElement =>
+      container.querySelector<HTMLElement>(`[role="switch"][aria-label="${label}"]`)!
+    const second = 'Independent review of risky PRs'
+    expect(toggle(second).getAttribute('aria-checked')).toBe('false')
+    act(() => toggle('Auto review').click())
+    await flush()
+    act(() => toggle(second).click())
+    await flush()
+    const on = `${OVER_LINES}      autoReview: true\n  secondReview: true\n`
+    expect(files['/repo/orca.yaml']).toBe(on)
+    expect(toggle(second).getAttribute('aria-checked')).toBe('true')
+    await pick(container, 'Waits for you', 'None')
+    expect(files['/repo/orca.yaml']).toContain(
+      'ownerWaits: none\n      autoReview: true\n  secondReview: true\n'
+    )
+    expect(toggle(second).getAttribute('aria-checked')).toBe('true')
+    act(() => toggle(second).click())
+    await flush()
+    expect(files['/repo/orca.yaml']).not.toContain('secondReview')
+    expect(toggle(second).getAttribute('aria-checked')).toBe('false')
+  })
+
   it('refuses a line limit out of range and a file that changed since it was shown', async () => {
     files['/repo/orca.yaml'] = OVER_LINES
     const container = await render()
