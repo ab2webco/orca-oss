@@ -20,6 +20,12 @@ import {
   hasPrNamingTicket,
   noPrEvidenceOf
 } from './orchestrator-game-member-pr-alerts'
+import {
+  emptyGameStoppedMembers,
+  isStoppedLeftover,
+  rememberStoppedMembers,
+  type GameStoppedMembers
+} from './orchestrator-game-stopped-members'
 
 /** What `orca game watch --lead` prints: one line per condition the lead must act on (ORCA-1214). */
 
@@ -50,6 +56,8 @@ export type GameLeadAlertMemory = {
   departures: Map<string, GameQueueDeparture>
   /** Members' PRs this watch saw in the queue, at the head they were queued at (ORCA-1616). */
   queuedHeads: Set<string>
+  /** Members of this lead's fleet seen leaving it, whose found leftovers stay quiet (ORCA-1620). */
+  members: GameStoppedMembers
 }
 
 export const emptyGameLeadAlertMemory = (): GameLeadAlertMemory => ({
@@ -57,7 +65,8 @@ export const emptyGameLeadAlertMemory = (): GameLeadAlertMemory => ({
   checksSince: new Map(),
   queuedSince: new Map(),
   departures: new Map(),
-  queuedHeads: new Set()
+  queuedHeads: new Set(),
+  members: emptyGameStoppedMembers()
 })
 
 const minutesOf = (ms: number): number => Math.floor(ms / 60_000)
@@ -70,6 +79,7 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     alerts.push({ key: `${kind}:${who}`, line: `${who} ${line}` })
   }
   for (const row of fleet.rows) {
+    const from = alerts.length
     const who = row.ticket ?? row.name
     const review = row.review ?? 'no PR'
     if (row.next.startsWith('failed to start on ')) {
@@ -99,6 +109,11 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     const ciRed = ciRedLineOf(row, queued)
     if (ciRed) {
       add(who, `ci-red:${review}`, ciRed)
+    }
+    if (isStoppedLeftover(row, memory.members.stopped)) {
+      for (const one of alerts.slice(from)) {
+        one.quiet = true
+      }
     }
   }
   for (const one of fleet.paused) {
@@ -266,6 +281,7 @@ export function gameLeadAlertsOf(
   now: number
 ): GameLeadAlert[] {
   rememberQueuedHeads(state, memory.queuedHeads)
+  rememberStoppedMembers(state, memory.members)
   return [
     ...duplicateLeadAlertsOf(state),
     ...startFailedAlertsOf(state),

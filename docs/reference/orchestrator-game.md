@@ -1471,7 +1471,9 @@ state the bar:
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
   except a ready-to-merge line for a PR the watch saw queued at that head (ORCA-1616): its keys stay
   held, quiet, in the cursor, so a read that misses the queue does not make it news again; a push
-  does. It reads `game.state`, the cached state the
+  does. A found session whose ticket a member of the lead held until the watch saw it leave the fleet
+  (a `game stop` whose pane its host still lists) stays quiet the same way (ORCA-1620), until a new
+  member holds that ticket. It reads `game.state`, the cached state the
   band reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
   the queue clocks it cannot read from GitHub (a run's checks, a queued launch) start when the watch
   first sees them. After a compaction the lead's context says to re-arm it.

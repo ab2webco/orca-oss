@@ -113,9 +113,11 @@ function leadTick(
       return
     }
     await readQueueDepartures(client, state.result, memory)
+    // Why first: it updates the members the sweep alerts read.
+    const leadAlerts = gameLeadAlertsOf(state.result, memory, now)
     const alerts = [
-      ...gameLeadAlertsOf(state.result, memory, now),
-      ...sweepAlertsOf(state.result),
+      ...leadAlerts,
+      ...sweepAlertsOf(state.result, memory.members.stopped),
       ...compactionLimitAlertsOf(state.result, cursor.printed)
     ]
     for (const alert of freshLeadAlertsOf(alerts, cursor.printed, now < settleUntil)) {

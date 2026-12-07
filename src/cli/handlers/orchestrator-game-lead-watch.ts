@@ -1,6 +1,7 @@
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { newGameLeadAlertsOf, type GameLeadAlert } from '../../shared/orchestrator-game-lead-alerts'
 import { gameSweepOf } from '../../shared/orchestrator-game-sweep'
+import { isStoppedLeftover } from '../../shared/orchestrator-game-stopped-members'
 import type { GameFleetInput } from '../../shared/orchestrator-game-fleet-verbs'
 
 /** `orca game watch --lead` as a stream that outlives a lost runtime, and repeats nothing after one (ORCA-1338). */
@@ -96,10 +97,14 @@ export function freshLeadAlertsOf(
 }
 
 /** One alert per member `game sweep` would free, so the lead closes them without being asked. */
-export function sweepAlertsOf(state: GameFleetInput): GameLeadAlert[] {
+export function sweepAlertsOf(
+  state: GameFleetInput,
+  stopped: ReadonlySet<string> = new Set()
+): GameLeadAlert[] {
   return gameSweepOf(state).map((entry) => ({
     key: `sweep:${entry.row.ticket ?? entry.row.name}`,
-    line: `${entry.row.ticket ?? entry.row.name} ${entry.reason}: free it with orca game sweep --close.`
+    line: `${entry.row.ticket ?? entry.row.name} ${entry.reason}: free it with orca game sweep --close.`,
+    ...(isStoppedLeftover(entry.row, stopped) ? { quiet: true as const } : {})
   }))
 }
 
