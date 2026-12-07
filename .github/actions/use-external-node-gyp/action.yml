@@ -4,11 +4,43 @@ description: Installs a pinned node-gyp for pnpm's native builds and fetches the
 runs:
   using: composite
   steps:
+    # Why: the same dir env-paths gives node-gyp, so the native builds find the restored headers.
+    - name: Locate the Node headers cache
+      id: node-gyp-headers
+      shell: bash
+      run: |
+        node -e '
+          const { homedir } = require("node:os")
+          const { join } = require("node:path")
+          const fs = require("node:fs")
+          const env = process.env
+          const root =
+            process.platform === "win32"
+              ? join(env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "node-gyp", "Cache")
+              : process.platform === "darwin"
+                ? join(homedir(), "Library", "Caches", "node-gyp")
+                : join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "node-gyp")
+          const version = process.versions.node
+          fs.appendFileSync(env.GITHUB_ENV, `NODE_GYP_HEADERS_DIR=${join(root, version)}\n`)
+          fs.appendFileSync(env.GITHUB_OUTPUT, `node-version=${version}\n`)
+        '
+
+    # Why: nodejs.org served the headers body so slowly that all 3 attempts below timed out and
+    # three unit shards failed at setup (ORCA-1617); a hit skips the download.
+    # Why env, not a step output: the post step's save re-reads path, and a nested composite's post
+    # step sees an empty steps context ("Input required and not supplied: path", run 47923626193).
+    - name: Restore the Node headers
+      uses: actions/cache@v5
+      with:
+        path: ${{ env.NODE_GYP_HEADERS_DIR }}
+        key: node-gyp-headers-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-gyp-headers.outputs.node-version }}
+
     # pnpm's bundled gyp_main.py is not executable on fresh Linux runners.
     # Why the header fetch: pnpm builds node-pty and cpu-features in parallel, and both downloaded
     # the headers into one cache dir; a half-written common.gypi failed gyp with "SyntaxError".
     # Why the retry: a healthy run takes under 10 s, but npm sat 5 and 8 minutes on one stalled
     # registry connection before failing two e2e shards (ORCA-1558).
+    # Why --ensure: without it node-gyp downloads again even when the restored headers are there.
     - name: Install node-gyp and fetch Node headers (timeout and retry)
       uses: nick-fields/retry@v4
       with:
@@ -16,7 +48,7 @@ runs:
         max_attempts: 3
         retry_wait_seconds: 10
         shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
-        command: npm install -g node-gyp@11.5.0 && node "$(npm root -g)/node-gyp/bin/node-gyp.js" install
+        command: npm install -g node-gyp@11.5.0 && node "$(npm root -g)/node-gyp/bin/node-gyp.js" install --ensure
 
     - name: Point pnpm at the installed node-gyp
       shell: bash
