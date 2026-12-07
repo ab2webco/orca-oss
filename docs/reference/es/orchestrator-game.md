@@ -404,7 +404,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 905be55425821e9d -->
+<!-- sourceHash: 45471bf811740bda -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -477,7 +477,9 @@ Por eso:
 - Un launch por tipo siembra un solo modelo para toda la sesión del miembro (el del tipo: Opus 5.5
   para implement y review, Sonnet 5.5 para audit y captures) y varía el esfuerzo por fase: map y
   captures `medium`, design, implement y test-fix `high`, pr-ci `low`. Sin plan, el steward conserva
-  el modelo de la sesión y mueve el esfuerzo igual. `orca game plan` avisa cuando un plan mezcla
+  el modelo de la sesión y mueve el esfuerzo igual, y Haiku 5.5 nombra la fase cuando el miembro ya
+  usó tres herramientas, a partir de ellas y del título y la descripción del ticket (los del tracker,
+  si no el título del brief) (ORCA-1602). `orca game plan` avisa cuando un plan mezcla
   modelos (`mixedModelNote` con `--json`); escribe otro modelo solo para una fase lo bastante larga
   como para pagar la reescritura.
 - Mientras la caché está caliente (el último pedido está dentro de su TTL: 1 h con suscripción,

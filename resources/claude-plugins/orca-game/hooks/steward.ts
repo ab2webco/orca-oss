@@ -7,7 +7,7 @@ import {
   cacheNowOf,
   outputPerTurnOf
 } from './steward-cache-track'
-import { askStewardJudge, stewardJudgeAllowed } from './steward-judge'
+import { askStewardJudge, STEWARD_JUDGE_AFTER_TOOLS, stewardJudgeAllowed } from './steward-judge'
 import { readStewardPlan, readStewardTicket } from './steward-plan-read'
 import { STEWARD_MOMENT_WHY, type StewardDecision } from './steward-record'
 import {
@@ -20,7 +20,8 @@ import {
   withQuota,
   type StewardPhase
 } from './steward-rules'
-import { cacheNoteOf, note, runtime, saveRecord } from './steward-runtime'
+import { cacheNoteOf, isMember, note, runtime, saveRecord } from './steward-runtime'
+import { readStewardTrackerTicket, stewardBriefTicketOf } from './steward-ticket'
 
 // The Orca steward (ORCA-1242): in a member pane, at key moments, it picks the main loop's model
 // and effort from the lead's plan and the floors, and re-applies that pick on every main step,
@@ -96,16 +97,36 @@ async function decide(
   })
 }
 
+// Why: parallel tool calls each see the judgment due before the first one counts it.
+let isJudging = false
+
 /** Asks Haiku what the work is; any failure keeps the current pick and only the log says so. */
 async function judge($: EngineInterface): Promise<void> {
+  if (isJudging) {
+    return
+  }
+  isJudging = true
+  try {
+    await judgeOnce($)
+  } finally {
+    isJudging = false
+  }
+}
+
+async function judgeOnce($: EngineInterface): Promise<void> {
   const now = await $.clock.now()
   const current = runtime.pick ?? runtime.base
   if (current === null || !stewardJudgeAllowed(runtime.budget, now)) {
     return
   }
   runtime.budget = { calls: runtime.budget.calls + 1, lastAt: now }
-  const task = `${runtime.ticket ?? ''} ${runtime.title}`.trim()
-  const answer = await askStewardJudge($, { task, tools: runtime.tools })
+  await runtime.ticketRead
+  const answer = await askStewardJudge($, {
+    ticket: runtime.ticket,
+    title: runtime.title,
+    description: runtime.description,
+    tools: runtime.tools
+  })
   if (answer.verdict !== null) {
     await decide($, answer.verdict.phase, 'judged', { ...answer.verdict, tokens: answer.tokens })
     return
@@ -122,16 +143,40 @@ async function judge($: EngineInterface): Promise<void> {
   })
 }
 
+/** No plan names the work and the member has used a few tools, so Haiku has something to read. */
+const isJudgeDue = (): boolean =>
+  runtime.planState === 'none' && runtime.toolCalls >= STEWARD_JUDGE_AFTER_TOOLS
+
+/** The tracker's title and description replace the brief's or the poll's title once read. */
+async function readTicketText($: EngineInterface, ticket: string): Promise<void> {
+  const read = await readStewardTrackerTicket($, ticket).catch(() => null)
+  if (read !== null && runtime.ticket === ticket) {
+    runtime.title = read.title
+    runtime.description = read.description
+  }
+}
+
+/** Names the member's ticket from its state poll, else its brief, and starts the tracker read. */
+async function nameTicket($: EngineInterface): Promise<void> {
+  const named = (await readStewardTicket($)) ?? runtime.brief
+  if (named === null) {
+    return
+  }
+  const brief = runtime.brief?.ticket === named.ticket.toUpperCase() ? runtime.brief : null
+  // Why the brief's first: the poll reads a display name, cut to fit or only the worktree's name.
+  runtime.ticket = brief?.ticket ?? named.ticket
+  runtime.title = brief?.title ?? named.title
+  runtime.ticketRead = readTicketText($, runtime.ticket)
+}
+
 /** Reads the lead's plan once the first state poll names the ticket, then every two minutes. */
 export async function refreshPlan($: EngineInterface): Promise<void> {
   const now = await $.clock.now()
   if (runtime.planReadAt !== null && now - runtime.planReadAt < PLAN_EVERY_MS) {
     return
   }
-  const named = runtime.ticket === null ? await readStewardTicket($) : null
-  if (named !== null) {
-    runtime.ticket = named.ticket
-    runtime.title = named.title
+  if (runtime.ticket === null) {
+    await nameTicket($)
   }
   if (runtime.ticket === null) {
     return
@@ -148,7 +193,7 @@ export async function refreshPlan($: EngineInterface): Promise<void> {
   runtime.riskyPaths = [...STEWARD_HIGH_RISK_PATHS, ...read.highRiskPaths]
   const phase = runtime.track.phase ?? stewardStartPhaseOf(read.phases ?? [])
   if (read.state === 'none') {
-    await (isFirst ? judge($) : saveRecord($))
+    await (isFirst && isJudgeDue() ? judge($) : saveRecord($))
   } else if (phase !== null && (isFirst || isChanged)) {
     await decide($, phase, 'plan')
   }
@@ -165,13 +210,15 @@ function onToolCall($: EngineInterface, tool: string, e: object, isError: boolea
   }
   runtime.tools = [...runtime.tools, `${tool} ${call.path ?? call.command ?? ''}`.slice(0, 120)]
   runtime.tools = runtime.tools.slice(-TOOL_LINES)
+  runtime.toolCalls += 1
   const moment = stewardMomentOf(runtime.track, call, runtime.riskyPaths)
   runtime.track = moment.track
   const isPlanned = runtime.planState === 'plan'
   const isEditing = runtime.track.phase === 'implement' || runtime.track.phase === 'test-fix'
   if (moment.phase !== undefined && moment.reason !== undefined) {
     void decide($, moment.phase, moment.reason).catch(() => undefined)
-  } else if (ANNOUNCE_TOOLS.has(tool) && runtime.planState === 'none') {
+  } else if (isJudgeDue() && (runtime.budget.calls === 0 || ANNOUNCE_TOOLS.has(tool))) {
+    // Why after a few tools: they show what the member does, which the ticket alone cannot.
     void judge($).catch(() => undefined)
   } else if (tool === 'ExitPlanMode' && isPlanned && !isEditing) {
     // Why ExitPlanMode alone: a plan approved means editing is next; a todo list is only bookkeeping.
@@ -189,6 +236,13 @@ async function onTurnComplete($: EngineInterface): Promise<void> {
   }
   await refreshPlan($)
   await saveRecord($)
+}
+
+/** The member's first prompt is its lead's brief, which names the ticket on every host. */
+export async function noteStewardPrompt($: EngineInterface, text: string): Promise<void> {
+  if (runtime.brief === null && (await isMember($))) {
+    runtime.brief = stewardBriefTicketOf(text)
+  }
 }
 
 /** A main-loop tool call that just ran: a key moment when it moves the member to another phase. */
