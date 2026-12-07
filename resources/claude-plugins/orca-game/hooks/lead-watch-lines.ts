@@ -22,6 +22,7 @@ export const LINES_PER_PROMPT = 40
 export const leadWatchPromptOf = (lines: readonly string[]): string =>
   [
     'Orca: your lead watch (`game watch --lead`, which the orca-game mod runs for you and restarts when it ends) printed these lines. Act on each as your lead rules say; do not arm another watch.',
+    'A `report` line is a notice: run its `read in full` command before you act on that message.',
     '',
     ...lines
   ].join('\n')

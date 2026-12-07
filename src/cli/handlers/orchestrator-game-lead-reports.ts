@@ -1,10 +1,7 @@
 import type { RuntimeClient } from '../runtime-client'
-import {
-  prepareOrchestrationCheckOutput,
-  type OrchestrationCheckOutput
-} from '../../shared/orchestration-check-output'
+import type { OrchestrationCheckOutput } from '../../shared/orchestration-check-output'
 import { GAME_LEAD_REPORT_TYPES } from '../../shared/orchestrator-game-lead-brief'
-import { fenceLeadReport } from './orchestrator-game-lead-report-fence'
+import { leadReportLinesOf } from './orchestrator-game-lead-report-line'
 import {
   codeOf,
   isConnectionLost,
@@ -60,7 +57,7 @@ export type LeadReportCaller = {
 }
 
 /**
- * Waits on the lead's mail and prints each delivery as one `report <json>` line. The delivery is acked
+ * Waits on the lead's mail and prints each message as one compact `report` line. The delivery is acked
  * by the next wait, sent only after the line is flushed, so a report is never acked unseen and the lead
  * never acks by hand. Reconnects through a lost runtime; the fleet loop says when it is lost.
  */
@@ -84,9 +81,9 @@ export async function watchLeadReports(
   let isLegacyReported = false
   const shown = new Set<string>()
   const printReport = async (result: CheckResult): Promise<void> => {
-    // Why fence after prepare: readInFull names the reads by the message's own size, not the fenced one.
-    const prepared = prepareOrchestrationCheckOutput(result, terminal, false, cli)
-    deps.print(`report ${JSON.stringify(fenceLeadReport(prepared))}`)
+    for (const line of leadReportLinesOf(result, cli)) {
+      deps.print(line)
+    }
     await deps.flush()
   }
   for (;;) {
