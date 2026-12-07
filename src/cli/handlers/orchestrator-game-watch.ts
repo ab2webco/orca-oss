@@ -158,12 +158,12 @@ const startReviewOf =
 
 const startSecondReviewOf =
   (client: RuntimeClient, cwd: string) =>
-  async (ticket: string): Promise<{ where: string; single: boolean } | null> => {
+  async (ticket: string): Promise<{ where: string; single: string | null } | null> => {
     const flags = new Map([['target', ticket]])
     const out = await startGameCodexReview({ client, cwd, flags }, gameCodexReviewDepsOf(), true)
     return out.kind === 'unrisky'
       ? null
-      : { where: out.reviewed.where, single: out.kind === 'single' }
+      : { where: out.reviewed.where, single: out.kind === 'single' ? out.why : null }
   }
 
 /** The lead's watch: through a lost runtime, and never repeating an alert the lead was told (ORCA-1338). */

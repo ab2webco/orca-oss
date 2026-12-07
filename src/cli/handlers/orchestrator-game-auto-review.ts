@@ -11,11 +11,11 @@ export type GameAutoReviewStart = (ticket: string) => Promise<{ where: string }>
 
 /**
  * Starts secondReview's reviewer on a risky PR (ORCA-1615): Codex, or a blind same-provider one
- * that takes the reviewer's own slot (`single`); null for a PR outside the risky areas.
+ * that takes the reviewer's own slot (`single`: why no Codex); null for a PR outside the risky areas.
  */
 export type GameAutoSecondReviewStart = (
   ticket: string
-) => Promise<{ where: string; single: boolean } | null>
+) => Promise<{ where: string; single: string | null } | null>
 
 const REASON_MAX = 200
 
@@ -139,10 +139,11 @@ async function secondReviewOf(
     if (started === null) {
       return { line: null, started: false, single: false }
     }
-    const line = started.single
-      ? `${pr} touches a risky area and no paired host has a Codex account: autoReview started a blind same-provider reviewer ${started.where} as its review.`
-      : `${pr} touches a risky area: autoReview started its Codex reviewer ${started.where}.`
-    return { line, started: true, single: started.single }
+    const line =
+      started.single !== null
+        ? `${pr} touches a risky area and no paired host can run Codex (${started.single}): autoReview started a blind same-provider reviewer ${started.where} as its review.`
+        : `${pr} touches a risky area: autoReview started its Codex reviewer ${started.where}.`
+    return { line, started: true, single: started.single !== null }
   } catch (error) {
     return {
       line: `${pr} autoReview could not start its second reviewer: ${reasonOf(error)}. game review ${one.number} --codex starts it.`,

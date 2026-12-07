@@ -212,7 +212,7 @@ describe('mergePolicy.secondReview in game watch --lead (ORCA-1615)', () => {
     const policy = { ...state.lead!.mergePolicy!, ...(secondReview && { secondReview }) }
     return { ...state, lead: { ...state.lead!, mergePolicy: policy } } as OrchestratorGameState
   }
-  const recorder = (second: { where: string; single: boolean } | null | Error) => {
+  const recorder = (second: { where: string; single: string | null } | null | Error) => {
     const calls: string[] = []
     return {
       calls,
@@ -231,7 +231,7 @@ describe('mergePolicy.secondReview in game watch --lead (ORCA-1615)', () => {
   }
 
   it('starts no second reviewer with the switch off', async () => {
-    const run = recorder({ where: 'on m3', single: false })
+    const run = recorder({ where: 'on m3', single: null })
     const tick = gameAutoReviewTick(leadOrca({ now: Date.now() }), run.start, run.startSecond)
 
     expect(await tick(withSecond(false))).toEqual([
@@ -241,7 +241,7 @@ describe('mergePolicy.secondReview in game watch --lead (ORCA-1615)', () => {
   })
 
   it('starts the Codex reviewer and then the plain one on a risky PR', async () => {
-    const run = recorder({ where: 'on m3', single: false })
+    const run = recorder({ where: 'on m3', single: null })
     const tick = gameAutoReviewTick(leadOrca({ now: Date.now() }), run.start, run.startSecond)
 
     expect(await tick(withSecond(true))).toEqual([
@@ -252,11 +252,11 @@ describe('mergePolicy.secondReview in game watch --lead (ORCA-1615)', () => {
   })
 
   it('lets the blind same-provider reviewer be the review when no host has Codex', async () => {
-    const run = recorder({ where: 'here', single: true })
+    const run = recorder({ where: 'here', single: 'no paired host with this project has room' })
     const tick = gameAutoReviewTick(leadOrca({ now: Date.now() }), run.start, run.startSecond)
 
     expect(await tick(withSecond(true))).toEqual([
-      'CIN-1 PR #12 touches a risky area and no paired host has a Codex account: autoReview started a blind same-provider reviewer here as its review.'
+      'CIN-1 PR #12 touches a risky area and no paired host can run Codex (no paired host with this project has room): autoReview started a blind same-provider reviewer here as its review.'
     ])
     expect(run.calls).toEqual(['second CIN-1'])
   })
