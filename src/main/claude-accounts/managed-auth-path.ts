@@ -9,6 +9,15 @@ export function getClaudeManagedAccountsRoot(): string {
   return join(app.getPath('userData'), 'claude-accounts')
 }
 
+/** The same root, or null where Electron has no userData path to give (a host probe never throws). */
+export function claudeManagedAccountsRootOrNull(): string | null {
+  try {
+    return getClaudeManagedAccountsRoot()
+  } catch {
+    return null
+  }
+}
+
 export function getOrcaProfilePaths(): { profilesRoot: string; currentProfilePath: string } {
   const currentProfilePath = app.getPath('userData')
   return { profilesRoot: dirname(currentProfilePath), currentProfilePath }

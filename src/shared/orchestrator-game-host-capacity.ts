@@ -1,8 +1,10 @@
 import { gameFleetReportOf } from './orchestrator-game-fleet-verbs'
+import { gameHostAdvisorOf, gameHostAdvisorText } from './orchestrator-game-host-advisor'
 import { gameHostSplitOf, LOCAL_GAME_HOST, type GameHostLoad } from './orchestrator-game-host-load'
 import { DEFAULT_GAME_LEAD } from './orchestrator-game-lead'
 import type { GameHostLaunch } from './orchestrator-game-member-repo-scope'
 import type { OrchestratorGameState } from './orchestrator-game-state'
+import type { HostAdvisor } from './process-stats-types'
 
 /** The host fields of a `diagnostics.memory` snapshot, which every paired host answers. */
 export type GameHostMachine = {
@@ -15,6 +17,8 @@ export type GameHostMachine = {
   cpuUsagePercent?: number
   workspaceDiskTotal?: number
   workspaceDiskFree?: number
+  /** Jev's install and router switch on the host (ORCA-1606); absent from an older host. */
+  advisor?: HostAdvisor
 }
 
 /** `lastSeenAt`: when the host last answered, absent when Orca never saw it answer. */
@@ -63,13 +67,15 @@ export function gameHostMachineOf(raw: unknown): GameHostMachine | null {
   if (!isPositive(cpuCoreCount) || !isPositive(totalMemory)) {
     return null
   }
+  const advisor = gameHostAdvisorOf(fields.advisor)
   return {
     cpuCoreCount,
     totalMemory,
     availableMemory: isPositive(availableMemory) ? Math.min(availableMemory, totalMemory) : 0,
     // Why a zero is none: Windows' os.loadavg() is always zero, and a live Orca host never idles at 0.00.
     loadAverage1m: isPositive(loadAverage1m) ? loadAverage1m : null,
-    ...gameHostCpuAndDiskOf(fields)
+    ...gameHostCpuAndDiskOf(fields),
+    ...(advisor ? { advisor } : {})
   }
 }
 
@@ -205,7 +211,8 @@ export function formatGameHostCapacity(hosts: readonly GameHostCapacity[]): stri
               `${gbOf(one.availableMemory)} of ${gbOf(one.totalMemory)} GB free`,
               ...(one.loadAverage1m === null ? [] : [`load ${one.loadAverage1m.toFixed(1)}`]),
               ...(one.cpuUsagePercent === undefined ? [] : [`cpu ${one.cpuUsagePercent}%`]),
-              ...flagsOf(one)
+              ...flagsOf(one),
+              ...(one.advisor ? [gameHostAdvisorText(one.advisor)] : [])
             ]
           : ['not answering']
       const running = `${one.cap === undefined ? one.running : `${one.running}/${one.cap}`} running${gameHostSplitOf(one)}`

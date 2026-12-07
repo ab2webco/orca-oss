@@ -887,7 +887,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 815346afe81becfe -->
+<!-- sourceHash: 9b5ede280c9e9b57 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1217,6 +1217,26 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   no envía la CPU); `--json` los lleva en
   `hostCapacity`. Las cifras vienen del `diagnostics.memory` de cada host, así que un host más antiguo
   no necesita actualizarse, y se reutilizan durante 15 s ([`orchestrator-game-host-capacity.ts`](../../../src/shared/orchestrator-game-host-capacity.ts)).
+- **Jev por host (ORCA-1606).** Los interruptores y los hooks de Jev son por host, así que la
+  línea de cada host también dice si Jev enruta ahí y por qué: `no advisor`, o `advisor routing
+  (router off, hooks accounts)` y similares (`advisor` en `hostCapacity`, como
+  `{ installed, router, hooks }`; "El Advisor enruta: router apagado, hooks de Agent en la
+  configuración de las cuentas" en la pestaña Machines, como el Panel llama a Jev). Cada host lee lo
+  suyo:
+  - `installed`: la copia del mod de Jev está en `~/.claude/skills/orca-jev-mod-skills`.
+  - `router`: `model-router` en el `feature-modules.json` de orca-supervisor
+    (`~/.config/orca-supervisor`, `$XDG_CONFIG_HOME` en Linux, `%APPDATA%` en Windows), `active`
+    cuando falta el archivo, como lo lee Jev.
+  - `hooks`: dónde están los hooks de Agent de Jev (las entradas PreToolUse, PostToolUse y
+    PostToolUseFailure que corren su `adapters/claude/agent-model.ts`): `~/.claude/settings.json`
+    (`global`), el `<userData>/claude-accounts/*/auth/settings.json` de una cuenta gestionada
+    (`accounts`), `both` o `none`. Enrutan los subagentes por su cuenta y siguieron ahí después de
+    apagar los módulos.
+
+  Enruta cuando su mod está instalado con el router encendido, o cuando esos hooks están. El
+  interruptor del router es solo del host: el modo de router de la cuenta sigue decidiendo el bucle
+  principal, y las filas del steward en la tarjeta de un miembro dicen cuándo el router de Jev de
+  verdad reescribió un paso. Un host más antiguo no muestra nada.
 - `orca game wave [<ticket>,...] [--repo] [--dry-run]` — lanza los tickets nombrados, o los items del
   To Do que siguen en To Do en el orden de la lista, hasta llenar los huecos libres. Salta los
   tickets que tiene un miembro y los tickets nombrados que ya están en revisión, hechos o cancelados;

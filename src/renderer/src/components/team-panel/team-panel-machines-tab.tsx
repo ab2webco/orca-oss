@@ -14,6 +14,7 @@ import type { TeamMachine, TeamPanelModel } from '../../../../shared/team-panel-
 import { teamStatusTone } from './team-card-text'
 import { TeamHostName } from './TeamHostName'
 import { Gauge, gbText, Readout, slotsFreeText } from './team-panel-machine-gauges'
+import { TeamMachineAdvisor } from './team-panel-machine-advisor'
 import { TeamMachineOffline } from './team-panel-machine-offline'
 import { TeamMachinesSummary } from './team-panel-machines-summary'
 import type { TeamPanelTabBodyProps } from './team-panel-tab-definition'
@@ -242,6 +243,7 @@ function MachineRow({
         </small>
       ) : null}
       <TeamMachineOffline machine={machine} pairedOnly={model.kind === 'solo'} />
+      <TeamMachineAdvisor machine={machine} />
       {gauges && !open ? (
         <div className="grid grid-cols-1 gap-2 @[300px]:grid-cols-3 @[300px]:gap-3">
           <Gauge

@@ -1143,6 +1143,24 @@ The lead's verbs, run from the lead's terminal
   or 10% free) or `busy` (90% CPU, or load at its cores on a host that sends no CPU reading); `--json` carries them in `hostCapacity`. The figures
   come from each host's `diagnostics.memory`, so an older host needs no update, and are reused for
   15 s ([`orchestrator-game-host-capacity.ts`](../../src/shared/orchestrator-game-host-capacity.ts)).
+- **Jev per host (ORCA-1606).** Jev's switches and hooks are per host, so each host's line also
+  says whether Jev routes there and why: `no advisor`, or `advisor routing (router off, hooks
+  accounts)` and the like (`advisor` in `hostCapacity`, as `{ installed, router, hooks }`; "Advisor
+  routing: router off, Agent hooks in account settings" on the Machines tab, as the Panel names Jev).
+  Each host reads its own:
+  - `installed`: Jev's mod copy is in `~/.claude/skills/orca-jev-mod-skills`.
+  - `router`: `model-router` in orca-supervisor's `feature-modules.json` (`~/.config/orca-supervisor`,
+    `$XDG_CONFIG_HOME` on Linux, `%APPDATA%` on Windows), `active` when the file is missing, as Jev
+    reads it.
+  - `hooks`: where Jev's Agent hooks (the PreToolUse, PostToolUse and PostToolUseFailure entries
+    that run its `adapters/claude/agent-model.ts`) sit: `~/.claude/settings.json` (`global`), a
+    managed account's `<userData>/claude-accounts/*/auth/settings.json` (`accounts`), `both` or
+    `none`. They route subagents on their own and stayed after the modules were turned off.
+
+  It routes when its mod is installed with the router on, or when those hooks are present. The
+  router switch is the host's only: the account's own router mode still decides the main loop, and
+  a member card's steward rows say when Jev's router really rewrote a step. A host older than this
+  shows nothing.
 - `orca game wave [<ticket>,...] [--repo] [--dry-run]` — launches the named tickets, or the To
   Do's items still in To Do in list order, up to the free slots. It skips tickets a member holds
   and named tickets already in review, done or cancelled; one already In Progress is launched,

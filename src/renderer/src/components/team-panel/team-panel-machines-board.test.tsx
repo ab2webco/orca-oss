@@ -177,6 +177,34 @@ describe('Machines board rows (ORCA-1252)', () => {
   })
 })
 
+describe("each host's advisor (ORCA-1606)", () => {
+  it('says on each row whether the advisor routes there, and why', () => {
+    const at = (advisor: object) => reading({ advisor } as Partial<Reading>)
+    const view = mount([
+      machine('studio', { reading: at({ installed: false, router: 'off', hooks: 'none' }) }),
+      machine('imac', { reading: at({ installed: true, router: 'active', hooks: 'none' }) }),
+      machine('m1', { reading: at({ installed: false, router: 'off', hooks: 'both' }) }),
+      machine('mini', { reading: at({ installed: true, router: 'shadow', hooks: 'none' }) }),
+      machine('older')
+    ])
+    const advisorOf = (name: string) =>
+      rowOf(view, name).querySelector('[data-team-machine-advisor]')
+
+    expect(
+      ['studio', 'imac', 'm1', 'mini'].map((name) => [
+        advisorOf(name)?.getAttribute('data-team-machine-advisor'),
+        advisorOf(name)?.textContent
+      ])
+    ).toEqual([
+      ['none', 'Advisor not installed'],
+      ['routing', 'Advisor routing: router on, no Agent hooks'],
+      ['routing', 'Advisor routing: no mod, Agent hooks in home and account settings'],
+      ['idle', 'Advisor not routing: router measuring, no Agent hooks']
+    ])
+    expect(advisorOf('older')).toBeNull()
+  })
+})
+
 describe('Machines summary strip (ORCA-1252)', () => {
   const strip = (view: HTMLElement) => view.querySelector('[data-team-machines-summary]')!
   const figure = (view: HTMLElement, name: string): string | null | undefined =>

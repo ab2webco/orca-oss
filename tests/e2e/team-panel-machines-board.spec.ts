@@ -30,7 +30,9 @@ const COPY = {
     busy: 'Busy',
     unknown: 'Unknown',
     lastSignal: /^Last signal \d+ min ago$/,
-    reconnect: 'Reconnect'
+    reconnect: 'Reconnect',
+    advisorRouting: 'Advisor routing: router off, Agent hooks in account settings',
+    advisorIdle: 'Advisor not routing: router off, no Agent hooks'
   },
   es: {
     tab: 'Máquinas',
@@ -38,7 +40,10 @@ const COPY = {
     busy: 'Ocupada',
     unknown: 'Desconocida',
     lastSignal: /^Última señal hace \d+ min$/,
-    reconnect: 'Reconectar'
+    reconnect: 'Reconectar',
+    advisorRouting:
+      'El Advisor enruta: router apagado, hooks de Agent en la configuración de las cuentas',
+    advisorIdle: 'El Advisor no enruta: router apagado, sin hooks de Agent'
   }
 } as const
 
@@ -68,21 +73,26 @@ const HOSTS = [
     host: 'local',
     running: 2,
     cap: 4,
-    ...reading(12, 32, 18, 3.1, 38, [512, 210])
+    ...reading(12, 32, 18, 3.1, 38, [512, 210]),
+    // ORCA-1606: Jev's switches are per host; this one was turned off while studio still routes.
+    advisor: { installed: true, router: 'off', hooks: 'none' }
   },
   {
     host: 'studio',
     running: 1,
     cap: 4,
     ...READY,
-    ...reading(10, 64, 51, 1.2, 12, [1000, 640])
+    ...reading(10, 64, 51, 1.2, 12, [1000, 640]),
+    // Its router was turned off too, but the Agent hooks stayed in its accounts' settings.
+    advisor: { installed: true, router: 'off', hooks: 'accounts' }
   },
   {
     host: 'buildbox',
     running: 2,
     cap: 3,
     ...READY,
-    ...reading(8, 16, 1.2, 9.4, 96, [460, 140])
+    ...reading(8, 16, 1.2, 9.4, 96, [460, 140]),
+    advisor: { installed: false, router: 'active', hooks: 'none' }
   },
   {
     host: 'atelier',
@@ -239,6 +249,15 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       await expect(row('nas-02').locator('[data-team-machine-reconnect]')).toHaveText(
         words.reconnect
       )
+      // Each host its own Jev; an older host says nothing rather than "not installed".
+      await expect(row('local').locator('[data-team-machine-advisor="idle"]')).toHaveText(
+        words.advisorIdle
+      )
+      await expect(row('studio').locator('[data-team-machine-advisor="routing"]')).toHaveText(
+        words.advisorRouting
+      )
+      await expect(row('buildbox').locator('[data-team-machine-advisor="none"]')).toBeVisible()
+      await expect(row('veteran').locator('[data-team-machine-advisor]')).toHaveCount(0)
 
       // The strip: 3 of 6 ready (atelier unregistered, veteran unknown, nas-02 offline), 5 of 17 agents.
       const figure = (name: string) =>

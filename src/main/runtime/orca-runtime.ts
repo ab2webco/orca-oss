@@ -342,7 +342,10 @@ import {
 import { resolveClaudeTerminalAccountReport } from '../claude-accounts/claude-pty-account-ownership'
 import { resolveClaudeTranscriptUniverse } from '../../shared/claude-transcript-universe'
 import { describeVaultSettingsInheritance } from '../claude-accounts/vault-settings-inheritance'
-import { readClaudeManagedAuthFile } from '../claude-accounts/managed-auth-path'
+import {
+  claudeManagedAccountsRootOrNull,
+  readClaudeManagedAuthFile
+} from '../claude-accounts/managed-auth-path'
 import { assertClaudeAccountPinMatchesRepoRuntime } from '../claude-accounts/worktree-account-pin'
 import { readClaudeTerminalSwitchReadiness } from './claude-terminal-account-switch-service'
 import { getCodexPtyAccountOwner } from '../codex/codex-pane-account-registry'
@@ -4123,7 +4126,11 @@ export class OrcaRuntimeService {
   private readonly remoteGamePrCaps = new RemoteGamePrCaps()
   private readonly gameHostCapacity = new GameHostCapacityReader({
     list: () => this.orchestrationEnvironmentTransport?.list?.() ?? [],
-    readLocal: () => collectHostMemory({ workspaceDir: this.store?.getSettings().workspaceDir }),
+    readLocal: () =>
+      collectHostMemory({
+        workspaceDir: this.store?.getSettings().workspaceDir,
+        accountsRoot: claudeManagedAccountsRootOrNull()
+      }),
     // Why diagnostics.memory: every paired host already answers it, so no wire change (ORCA-841).
     readRemote: (environmentId) =>
       this.gameHostAnswers.call(

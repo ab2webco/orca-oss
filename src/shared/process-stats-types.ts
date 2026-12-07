@@ -74,7 +74,22 @@ export type HostMemory = {
   /** Bytes on the disk holding the workspaces folder; absent from older hosts and where unreadable. */
   workspaceDiskTotal?: number
   workspaceDiskFree?: number
+  /** Jev on this host (ORCA-1606); absent from older hosts. */
+  advisor?: HostAdvisor
 }
+
+/** A Jev feature module's switch: off, measuring only, or on. */
+export type HostAdvisorModule = 'off' | 'shadow' | 'active'
+
+/** Whether Jev's mod is installed here and its model router's switch, read from its own file. */
+/** Where the advisor's Agent hooks sit in Claude's settings: home, managed accounts, both or none. */
+export type HostAdvisorHooks = 'none' | 'global' | 'accounts' | 'both'
+
+/**
+ * The advisor on a host (ORCA-1606): its mod copy installed, its model-router switch, and its Agent
+ * hooks, which route subagents on their own and can outlive the switch.
+ */
+export type HostAdvisor = { installed: boolean; router: HostAdvisorModule; hooks: HostAdvisorHooks }
 
 export type MemorySnapshot = {
   app: AppMemory

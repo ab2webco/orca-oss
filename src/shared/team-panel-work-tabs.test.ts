@@ -414,6 +414,19 @@ describe('teamMachinesSectionOf', () => {
 
     expect(rows[0].reading).not.toHaveProperty('cpuUsagePercent')
     expect(rows[0].reading).not.toHaveProperty('workspaceDiskFree')
+    expect(rows[0].reading).not.toHaveProperty('advisor')
+  })
+
+  it('carries each host its own Advisor, so a host still routing shows apart (ORCA-1606)', () => {
+    const rows = machines([
+      ok({ advisor: { installed: true, router: 'off', hooks: 'none' } }),
+      ok({ host: 'imac', advisor: { installed: false, router: 'off', hooks: 'global' } })
+    ])
+
+    expect(rows.map((row) => row.reading.kind === 'ok' && row.reading.advisor)).toEqual([
+      { installed: true, router: 'off', hooks: 'none' },
+      { installed: false, router: 'off', hooks: 'global' }
+    ])
   })
 
   it('reads an unreachable host as red, with no figures', () => {
