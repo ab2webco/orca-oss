@@ -33,14 +33,25 @@ describe('stewardPlanOf (ORCA-1242)', () => {
       stewardPlanOf(
         envelope({ ticket: 'ORCA-7', known: true, plan: { source: 'lead', kind: null, phases } })
       )
-    ).toEqual({ state: 'plan', phases, highRiskPaths: [] })
+    ).toEqual({ state: 'plan', phases, highRiskPaths: [], source: 'lead' })
+  })
+
+  // ORCA-1603: the card says whose plan the member follows.
+  it("reads whose plan it is, the lead's or the kind default, and null from an older Orca", () => {
+    const phases = [{ phase: 'map', model: 'claude-sonnet-5-5', effort: 'medium', why: 'read' }]
+    const sourceOf = (plan: Record<string, unknown>) =>
+      stewardPlanOf(envelope({ known: true, plan: { kind: 'audit', phases, ...plan } }))?.source
+    expect(sourceOf({ source: 'kind' })).toBe('kind')
+    expect(sourceOf({ source: 'lead' })).toBe('lead')
+    expect(sourceOf({})).toBeNull()
   })
 
   it('a ticket with no plan reads as none, and output it cannot read as unknown', () => {
     expect(stewardPlanOf(envelope({ ticket: 'ORCA-7', known: true, plan: null }))).toEqual({
       state: 'none',
       phases: null,
-      highRiskPaths: []
+      highRiskPaths: [],
+      source: null
     })
     expect(stewardPlanOf(envelope({ ticket: 'ORCA-7', known: false, plan: null }))?.state).toBe(
       'none'
@@ -165,6 +176,14 @@ describe('stewardReportOf (ORCA-1242)', () => {
     expect(sent.decisions.map((d) => d.at)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   })
 
+  it('sends whose plan it follows, and null from a record an older mod stored', () => {
+    const sentOf = (held: Record<string, unknown>) =>
+      (JSON.parse(stewardReportOf({ s1: held }, 's1') ?? 'null') as { planSource: unknown })
+        .planSource
+    expect(sentOf({ ...record, planSource: 'kind' })).toBe('kind')
+    expect(sentOf(record)).toBeNull()
+  })
+
   it('sends nothing for another session or a record it cannot read', () => {
     expect(stewardReportOf({ s2: record }, 's1')).toBeNull()
     expect(stewardReportOf({ s1: { ...record, version: 2 } }, 's1')).toBeNull()
@@ -179,6 +198,6 @@ describe("the plan answer's high-risk paths (ORCA-1242 PR 3c)", () => {
     expect(answer({ highRiskPaths: ['src/main/runtime/', 4] })?.highRiskPaths).toEqual([
       'src/main/runtime/'
     ])
-    expect(answer({})).toEqual({ state: 'none', phases: null, highRiskPaths: [] })
+    expect(answer({})).toEqual({ state: 'none', phases: null, highRiskPaths: [], source: null })
   })
 })

@@ -11,6 +11,7 @@ import {
   stewardSessionsWith,
   type StewardCacheNote,
   type StewardDecision,
+  type StewardPlanSource,
   type StewardPlanState,
   type StewardRecord
 } from './steward-record'
@@ -42,6 +43,7 @@ export type Runtime = {
   plan: StewardPlanPhase[] | null
   riskyPaths: readonly string[]
   planState: StewardPlanState
+  planSource: StewardPlanSource
   planReadAt: number | null
   budget: StewardJudgeBudget
   quota: number
@@ -83,6 +85,7 @@ export const runtime: Runtime = {
   plan: null,
   riskyPaths: STEWARD_HIGH_RISK_PATHS,
   planState: 'none-yet',
+  planSource: null,
   planReadAt: null,
   budget: { calls: 0, lastAt: null },
   quota: 0,
@@ -115,6 +118,7 @@ const recordOf = (): StewardRecord => ({
   phase: runtime.track.phase,
   pick: runtime.pick,
   planState: runtime.planState,
+  planSource: runtime.planSource,
   standDown: runtime.standDown,
   stepsSeen: runtime.stepsSeen,
   decisions: runtime.decisions,

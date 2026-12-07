@@ -110,6 +110,16 @@ describe('teamStewardOf', () => {
     expect(teamStewardOf(undefined)).toEqual({})
   })
 
+  // ORCA-1603: the card names the lead's plan or the kind default; nothing without a plan.
+  it('says whose plan it follows, and nothing for an older mod or no plan', () => {
+    const sourceOf = (extra: Partial<GameMemberSteward>) =>
+      teamStewardOf(steward(extra)).steward?.planSource
+    expect(sourceOf({ planSource: 'lead' })).toBe('lead')
+    expect(sourceOf({ planSource: 'kind' })).toBe('default')
+    expect(sourceOf({})).toBeUndefined()
+    expect(sourceOf({ planSource: 'kind', plan: 'none' })).toBeUndefined()
+  })
+
   // Why (ORCA-1350): the card says whether the member's cache was warm and why the model stayed.
   it('carries the cache note of its latest decision that has one', () => {
     const cache = {

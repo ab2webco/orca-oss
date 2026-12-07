@@ -52,6 +52,8 @@ export type GameMemberSteward = {
   effort: string | null
   phase: string | null
   plan: 'plan' | 'none' | 'none-yet'
+  /** Whose plan: the lead's or the kind default; null from an older mod or without a plan (ORCA-1603). */
+  planSource?: 'lead' | 'kind' | null
   standDown: 'router' | 'override' | null
   pinned: { model: boolean; effort: boolean }
   stepsSeen: number
@@ -173,6 +175,7 @@ export function parseGameMemberSteward(value: unknown): GameMemberSteward | null
     effort: pickOf(raw)?.effort ?? null,
     phase: wordsOf(raw.phase),
     plan: oneOf(['plan', 'none', 'none-yet'], raw.plan) ?? 'none-yet',
+    planSource: oneOf(['lead', 'kind'] as const, raw.planSource),
     standDown: oneOf(['router', 'override'], raw.standDown),
     pinned: { model: pinned.model === true, effort: pinned.effort === true },
     stepsSeen: countOf(raw.stepsSeen) ?? 0,

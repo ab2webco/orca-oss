@@ -50,6 +50,8 @@ export type TeamStewardCache = Pick<
 export type TeamSteward = {
   phase: string | null
   plan: 'following' | 'deviated' | 'none'
+  /** Whose plan it follows; absent when an older mod did not say (ORCA-1603). */
+  planSource?: 'lead' | 'default'
   steps: TeamStewardStep[]
   cache?: TeamStewardCache
 }
@@ -143,7 +145,16 @@ export function teamStewardOf(steward: GameMemberSteward | undefined): { steward
           why: cacheWhyOf(noted, note.why)
         }
       : undefined
-  return { steward: { phase: steward.phase, plan, steps, ...(cache ? { cache } : {}) } }
+  const planSource = steward.planSource === 'kind' ? 'default' : steward.planSource
+  return {
+    steward: {
+      phase: steward.phase,
+      plan,
+      ...(plan !== 'none' && planSource ? { planSource } : {}),
+      steps,
+      ...(cache ? { cache } : {})
+    }
+  }
 }
 
 const ENGLISH_MOMENTS: Readonly<Record<string, string>> = {
