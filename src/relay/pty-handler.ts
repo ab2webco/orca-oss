@@ -50,6 +50,7 @@ import { forceKillPosixPtyProcessGroups } from '../main/pty/posix-pty-process-gr
 import { sweepEndedSessionOrphans } from '../main/pty/ended-session-orphan-sweep'
 import { stripInheritedBuildModeEnv } from '../main/pty/build-mode-env'
 import { stripInheritedClaudeSessionEnv } from '../main/pty/claude-session-env'
+import { stripInheritedPaneIdentityEnv } from '../main/pty/pane-identity-env'
 import {
   PTY_STARTUP_INGRESS_VERSION,
   PtyStartupIngress,
@@ -605,7 +606,9 @@ export class PtyHandler {
   ): Record<string, string> {
     const baseEnv = mergeGitConfigEnvProtocol(
       {
-        ...stripInheritedClaudeSessionEnv(stripInheritedBuildModeEnv(process.env)),
+        ...stripInheritedPaneIdentityEnv(
+          stripInheritedClaudeSessionEnv(stripInheritedBuildModeEnv(process.env))
+        ),
         TERM: 'xterm-256color',
         COLORTERM: 'truecolor',
         TERM_PROGRAM: 'Orca',
