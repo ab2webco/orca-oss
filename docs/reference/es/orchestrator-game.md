@@ -409,7 +409,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: ea75dd83fc4bbe97 -->
+<!-- sourceHash: 57cbb9ad317afbb5 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -472,6 +472,19 @@ editar no cambia. Se lee solo de `orca.yaml` y llega al miembro con el plan que 
 (entrada, salida, lectura y escritura de caché, por fase y modelo servido) y lo compara con el modelo
 con que arrancó la sesión, con precios de la única tabla del steward (ORCA-1387). Toda cifra es una
 estimación; un login por suscripción muestra la parte del uso del plan que ahorró, no dólares.
+
+**Resultado de cada fase (ORCA-1605).** En cada lectura del estado del lead, Orca escribe en el mismo
+log del ticket el resultado del PR de cada miembro (heads con CI en rojo, cambios pedidos, hilos de
+revisión, reaperturas) cuando el PR cambió. Un miembro en un host emparejado registra sus decisiones
+en ese host, así que el Orca del lead también guarda las que ese host le reenvía: el log del lead
+tiene a todos los miembros, sin importar en qué host corrieron. `orca game steward-report <ticket>`
+lista entonces las tandas de fase del miembro: el modelo y effort de cada una, si se bajó (por
+debajo del modelo con que arrancó la sesión, o de su effort), su costo estimado y el retrabajo que
+vino después. Un retrabajo va a las tandas que empezaron desde el retrabajo anterior.
+`orca game steward-report` sin ticket suma el proyecto por fase: el ahorro frente al modelo de
+arranque y la parte de tandas bajadas y no bajadas seguidas de retrabajo, contando solo tickets cuyo
+PR se mergeó o se cerró. Las tablas por defecto se ajustan con este resumen cuando haya una semana de
+resultados registrados (ORCA-1613).
 
 **La caché de prompts (ORCA-1350).** Cada modelo tiene su propia caché de prompts, así que cambiar de
 modelo reenvía toda la conversación del miembro al precio de escritura del modelo nuevo; cambiar el

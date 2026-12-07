@@ -832,6 +832,11 @@ import {
 } from '../../shared/orchestrator-game-member-steward'
 import { GameStewardLog, type GameStewardLogEntry } from './orchestrator-game-steward-log'
 import { recordGameStewardOutcomes } from './orchestrator-game-steward-outcomes'
+import type { GameStewardOutcome } from '../../shared/orchestrator-game-steward-outcome'
+import {
+  gameStewardProjectSummaryOf,
+  type GameStewardProjectSummary
+} from '../../shared/orchestrator-game-steward-summary'
 import { gameMemberAccountOf, isGameMemberOnGlobalLogin } from './orchestrator-game-member-account'
 import {
   ClaudePaneLiveSessions,
@@ -33401,10 +33406,31 @@ export class OrcaRuntimeService {
     worktreeId?: string
     terminalHandle?: string
     ticket: string
-  }): Promise<{ ticket: string; entries: GameStewardLogEntry[] }> {
+  }): Promise<{ ticket: string; entries: GameStewardLogEntry[]; outcomes: GameStewardOutcome[] }> {
     const project = await this.gameBoardProjectOf(args)
     const ticket = args.ticket.toUpperCase()
-    return { ticket, entries: await this.gameStewardLog.read(project.key, ticket) }
+    const [entries, outcomes] = await Promise.all([
+      this.gameStewardLog.read(project.key, ticket),
+      this.gameStewardLog.outcomes(project.key, ticket)
+    ])
+    return { ticket, entries, outcomes }
+  }
+
+  /** Every ticket's steward runs and outcomes in this project, summed per phase (ORCA-1605). */
+  async gameStewardSummaryOf(args: {
+    worktreeId?: string
+    terminalHandle?: string
+  }): Promise<GameStewardProjectSummary> {
+    const project = await this.gameBoardProjectOf(args)
+    const tickets = await this.gameStewardLog.tickets(project.key)
+    const logs = await Promise.all(
+      tickets.map(async (ticket) => ({
+        ticket,
+        entries: await this.gameStewardLog.read(project.key, ticket),
+        outcomes: await this.gameStewardLog.outcomes(project.key, ticket)
+      }))
+    )
+    return gameStewardProjectSummaryOf(logs)
   }
 
   /** A waiting pane's state as its terminal shows it: Claude fires no hook when a prompt ends unanswered. */

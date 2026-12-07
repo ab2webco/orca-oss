@@ -441,6 +441,18 @@ output, cache read and cache write, by phase and served model) and compares it w
 session started on, priced from the steward's one price table (ORCA-1387). Every figure is an
 estimate; a subscription login shows the share of plan usage saved, not dollars.
 
+**Outcome feedback (ORCA-1605).** On each lead state read, Orca writes each member's PR outcome
+(red CI heads, changes requested, review threads, reopens) to the same ticket log when the PR
+changed. A member on a paired host logs its decisions on that host, so the lead's Orca also keeps
+the decisions that host relays: the lead's log holds every member, whichever host it ran on.
+`orca game steward-report <ticket>` then lists the member's phase runs: the pick each ran on,
+whether it was lowered (below the session's launch model, or below its effort), its estimated cost
+and the rework seen after it. A rework goes to the runs that started since the rework before it.
+`orca game steward-report` with no ticket sums the project per phase: the saving against the
+launch model and the share of lowered and kept runs followed by rework, counted only on tickets
+whose PR merged or closed. The default tables are tuned from this summary once a week of outcomes
+is recorded (ORCA-1613).
+
 **The prompt cache (ORCA-1350).** Each model has its own prompt cache, so a model switch re-sends
 the member's whole conversation at the new model's write price; an effort change keeps the cache
 on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or with
