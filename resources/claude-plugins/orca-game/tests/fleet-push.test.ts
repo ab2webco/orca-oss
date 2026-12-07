@@ -25,6 +25,23 @@ const leadState = (agents: object[]) => ({
   role: 'lead'
 })
 
+// A const, not an inline literal: isCollapsed is required from Claude Code 2.1.325 and unknown before it.
+const ABOVE_PROMPT = {
+  plugin: 'orca-game',
+  surface: 'terminal',
+  component: 'AbovePrompt',
+  viewport: { columns: 124, rows: 40, isFullscreen: true },
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 8,
+    bodyColumns: 120,
+    scroll: { offset: 0, bodyRows: 7 },
+    view: {}
+  }
+} as const
+
 type Drawn = { children?: unknown }
 const shownOf = (one: unknown): string => {
   if (typeof one === 'string') {
@@ -78,20 +95,7 @@ const mountBand = async ($: Engine, on: On, reply: () => object | undefined) => 
   })
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
   await clock.settle()
-  const ui = await $.ui.mount({
-    plugin: 'orca-game',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    viewport: { columns: 124, rows: 40, isFullscreen: true },
-    props: {
-      hasSurvey: false,
-      isWorking: false,
-      maxRows: 8,
-      scroll: { offset: 0, bodyRows: 7 },
-      view: {},
-      bodyColumns: 120
-    }
-  })
+  const ui = await $.ui.mount(ABOVE_PROMPT)
   const push = async (line: string) => {
     lines.push(line)
     wake?.()
