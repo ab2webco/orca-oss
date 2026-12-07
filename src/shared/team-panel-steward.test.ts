@@ -110,6 +110,14 @@ describe('teamStewardOf', () => {
     expect(teamStewardOf(undefined)).toEqual({})
   })
 
+  // Why (ORCA-1604): lowering a watching phase's model is the steward's cost call within the plan.
+  it('a cheaper model for watching CI stays on the plan, unless a floor moved it', () => {
+    const off = (one: Partial<GameStewardDecision>) =>
+      teamStewardOf(steward({ decisions: [decision(one)] })).steward?.plan
+    expect(off({ source: 'cost' })).toBe('following')
+    expect(off({ source: 'cost', isFloored: true })).toBe('deviated')
+  })
+
   // ORCA-1603: the card names the lead's plan or the kind default; nothing without a plan.
   it('says whose plan it follows, and nothing for an older mod or no plan', () => {
     const sourceOf = (extra: Partial<GameMemberSteward>) =>

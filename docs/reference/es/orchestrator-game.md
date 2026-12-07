@@ -404,7 +404,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 1c611a2ca8ef4d99 -->
+<!-- sourceHash: ea75dd83fc4bbe97 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -490,6 +490,12 @@ Por eso:
   partir de la página de precios, el tamaño del contexto y el TTL). El cambio retenido entra cuando
   la caché se enfría o una compactación reescribe el historial. Una subida por riesgo o por un piso
   siempre pasa.
+- Vigilar el PR y el CI no escribe código, así que con el plan del tipo o sin plan el steward elige
+  Sonnet 5.5 para pr-ci en lugar del Opus o Fable de la sesión, también después de editar; la
+  compuerta de arriba decide cuándo entra, con los tokens de contexto que de verdad usó el último
+  pedido. Un plan del lead conserva el modelo que nombra. Una edición devuelve al miembro a
+  implement, cuyo piso de Opus sube el modelo en el paso siguiente, así que la edición que empieza
+  un arreglo de CI todavía la escribe Sonnet (ORCA-1604).
 - Se hace a un lado mientras Claude Code cambia de modelo por su cuenta: bajo `opusplan` (el setting
   `model`, o `--model opusplan` u `opusplan[1m]` en la línea de comandos, leído una vez por sesión
   del propio proceso del miembro con `ps`, así que no en Windows), durante un paso cuando un paso de
@@ -506,7 +512,8 @@ Por eso:
   que Orca lanza empieza con ella vacía.
 - Cada decisión registra la caché: caliente o fría, TTL, tokens de contexto, por qué el modelo se
   quedó o cambió (`compacted`, no `cold`, para un cambio que entra con una compactación), el costo
-  extra del cambio y N*. Las filas del steward en la tarjeta del miembro muestran la última, con su
+  extra del cambio, N* y su ahorro esperado en los pedidos que le quedan a la fase (una pérdida
+  cuando se retiene). Las filas del steward en la tarjeta del miembro muestran la última, con su
   hora, y su fecha cuando no es de hoy, como "21:20 la caché estaba caliente · 1 h · 120k tokens:
   mantuvo el modelo y solo movió el esfuerzo", y la ocultan mientras el steward se hace a un lado.
   `orca game steward-log` la imprime por decisión, con los turnos que de verdad tomó cada fase que

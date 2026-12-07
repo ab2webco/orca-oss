@@ -60,7 +60,11 @@ const cacheText = (cache: GameStewardCache | undefined): string => {
   const state = cache.known ? (cache.warm ? 'warm' : 'cold') : 'unread'
   const cost = cache.extraUsd === null ? '' : `, switch $${cache.extraUsd.toFixed(2)}`
   const breakEven = cache.breakEven === null ? '' : `, N* ${cache.breakEven}`
-  return ` · cache ${state} ${cache.ttl} ${Math.round(cache.contextTokens / 1000)}k: ${cache.why}${cost}${breakEven}`
+  const saving =
+    cache.savingUsd === undefined || cache.savingUsd === null
+      ? ''
+      : `, ${cache.savingUsd < 0 ? 'loses' : 'saves'} $${Math.abs(cache.savingUsd).toFixed(2)}`
+  return ` · cache ${state} ${cache.ttl} ${Math.round(cache.contextTokens / 1000)}k: ${cache.why}${cost}${breakEven}${saving}`
 }
 
 const turnsText = (left: GameStewardDecision['phaseTurns']): string =>

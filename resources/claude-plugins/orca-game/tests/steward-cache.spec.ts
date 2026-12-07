@@ -118,6 +118,7 @@ describe('switchCostOf (ORCA-1350)', () => {
       contextTokens: 100_000,
       ttl: '5m',
       warm: true,
+      remainingTurns: 0,
       outputTokensPerTurn: 0
     })
     expect(cost.extraUsd).toBeCloseTo(0.23, 5)
@@ -132,6 +133,7 @@ describe('switchCostOf (ORCA-1350)', () => {
         contextTokens: 100_000,
         ttl: '5m',
         warm: true,
+        remainingTurns: 0,
         outputTokensPerTurn: 2_000
       }).breakEven
     ).toBe(8)
@@ -142,6 +144,7 @@ describe('switchCostOf (ORCA-1350)', () => {
         contextTokens: 100_000,
         ttl: '1h',
         warm: true,
+        remainingTurns: 0,
         outputTokensPerTurn: 0
       }).breakEven
     ).toBe(38)
@@ -154,6 +157,7 @@ describe('switchCostOf (ORCA-1350)', () => {
       contextTokens: 100_000,
       ttl: '5m',
       warm: false,
+      remainingTurns: 0,
       outputTokensPerTurn: 0
     })
     expect(cost.extraUsd).toBeCloseTo(-0.25, 5)
@@ -167,6 +171,7 @@ describe('switchCostOf (ORCA-1350)', () => {
       contextTokens: 300_000,
       ttl: '5m',
       warm: true,
+      remainingTurns: 0,
       outputTokensPerTurn: 0
     })
     expect(cost.extraUsd).toBeCloseTo(0.1275, 5)
@@ -180,6 +185,7 @@ describe('switchCostOf (ORCA-1350)', () => {
       contextTokens: 100_000,
       ttl: '5m',
       warm: true,
+      remainingTurns: 0,
       outputTokensPerTurn: 2_000
     })
     expect(cost.extraUsd).toBeCloseTo(0.49, 5)
@@ -194,9 +200,40 @@ describe('switchCostOf (ORCA-1350)', () => {
         contextTokens: 1_000,
         ttl: '5m',
         warm: true,
+        remainingTurns: 0,
         outputTokensPerTurn: 0
       })
-    ).toEqual({ extraUsd: null, breakEven: null })
+    ).toEqual({ extraUsd: null, breakEven: null, savingUsd: null })
+  })
+
+  // Why (ORCA-1604): each switch is logged with what it is expected to save over the phase.
+  it('the saving counts the phase turns left, net of the rewrite; short of N* it is a loss', () => {
+    const of = (remainingTurns: number) =>
+      switchCostOf({
+        from: OPUS,
+        to: SONNET,
+        contextTokens: 100_000,
+        ttl: '5m',
+        warm: true,
+        outputTokensPerTurn: 0,
+        remainingTurns
+      }).savingUsd
+    expect(of(23)).toBeCloseTo(0, 5)
+    expect(of(10)).toBeCloseTo(-0.13, 5)
+    expect(of(40)).toBeCloseTo(0.17, 5)
+  })
+
+  it('a cold switch saves its cheaper write and every turn after it', () => {
+    const cost = switchCostOf({
+      from: OPUS,
+      to: SONNET,
+      contextTokens: 100_000,
+      ttl: '5m',
+      warm: false,
+      outputTokensPerTurn: 2_000,
+      remainingTurns: 10
+    })
+    expect(cost.savingUsd).toBeCloseTo(0.25 + 10 * (0.01 + 0.02), 5)
   })
 })
 
@@ -223,7 +260,11 @@ describe('withCache (ORCA-1350)', () => {
       pick: { model: OPUS, effort: 'medium' },
       held: SONNET_MEDIUM,
       why: 'warm-hold',
-      cost: { extraUsd: expect.closeTo(0.23, 5), breakEven: 23 }
+      cost: {
+        extraUsd: expect.closeTo(0.23, 5),
+        breakEven: 23,
+        savingUsd: expect.closeTo(-0.08, 5)
+      }
     })
   })
 
@@ -256,7 +297,11 @@ describe('withCache (ORCA-1350)', () => {
       pick: OPUS_HIGH,
       held: null,
       why: 'upward',
-      cost: { extraUsd: expect.closeTo(0.49, 5), breakEven: null }
+      cost: {
+        extraUsd: expect.closeTo(0.49, 5),
+        breakEven: null,
+        savingUsd: expect.closeTo(-0.64, 5)
+      }
     })
   })
 
@@ -303,7 +348,7 @@ describe('withCache (ORCA-1350)', () => {
     const unknown: CacheState = { warm: true, known: false, ttl: '1h', contextTokens: 0 }
     expect(gate({ cache: unknown, current: SONNET_MEDIUM, next: OPUS_HIGH })).toMatchObject({
       why: 'upward',
-      cost: { extraUsd: null, breakEven: null }
+      cost: { extraUsd: null, breakEven: null, savingUsd: null }
     })
   })
 
@@ -329,7 +374,11 @@ describe('withCache (ORCA-1350)', () => {
       pick: xhigh,
       held: null,
       why: 'upward',
-      cost: { extraUsd: expect.closeTo(0.48, 5), breakEven: null }
+      cost: {
+        extraUsd: expect.closeTo(0.48, 5),
+        breakEven: null,
+        savingUsd: expect.closeTo(-0.48, 5)
+      }
     })
   })
 
@@ -340,7 +389,7 @@ describe('withCache (ORCA-1350)', () => {
       pick: raised,
       held: null,
       why: 'upward',
-      cost: { extraUsd: null, breakEven: null }
+      cost: { extraUsd: null, breakEven: null, savingUsd: null }
     })
   })
 

@@ -113,6 +113,31 @@ describe('parseGameMemberSteward', () => {
     expect(odd?.decisions).toHaveLength(1)
   })
 
+  // Why (ORCA-1604): each switch carries its expected saving; an older mod sends none.
+  it("keeps a cache note's expected saving, and reads a note without one as before", () => {
+    const cache = {
+      warm: false,
+      known: true,
+      ttl: '5m',
+      contextTokens: 120_000,
+      why: 'cold',
+      extraUsd: 0.29,
+      breakEven: 17
+    }
+    for (const savingUsd of [0.05, -1.06, null]) {
+      const read = parseGameMemberSteward(
+        report({ decisions: [decision(1, { cache: { ...cache, savingUsd } })] })
+      )
+      expect(read?.decisions[0]?.cache).toEqual({ ...cache, savingUsd })
+    }
+    const older = parseGameMemberSteward(report({ decisions: [decision(1, { cache })] }))
+    expect(older?.decisions[0]?.cache).not.toHaveProperty('savingUsd')
+    const odd = parseGameMemberSteward(
+      report({ decisions: [decision(1, { cache: { ...cache, savingUsd: 'a lot' } })] })
+    )
+    expect(odd?.decisions[0]?.cache).not.toHaveProperty('savingUsd')
+  })
+
   // Why (ORCA-1350): the lead tunes the steward's per-phase turn table from these counts.
   it('keeps the turns the phase it left really took, and drops an unknown phase or count', () => {
     const read = (phaseTurns: unknown) =>

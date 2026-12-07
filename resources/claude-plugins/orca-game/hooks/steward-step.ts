@@ -1,13 +1,26 @@
 import type { EngineInterface, On, TurnStepInput } from 'claude-code'
 
 import { advisorPinsOf } from './advisor-report'
-import { cacheEnvOf, type CacheEnv, type CacheGate } from './steward-cache'
-import { cacheNowOf, trackStepResult, trackStepStart } from './steward-cache-track'
+import { cacheEnvOf, switchCostOf, type CacheEnv, type CacheGate } from './steward-cache'
+import {
+  STEWARD_RETURNING_PHASES,
+  cacheNowOf,
+  outputPerTurnOf,
+  trackStepResult,
+  trackStepStart
+} from './steward-cache-track'
 import { STEWARD_MOMENT_WHY } from './steward-record'
 import { routerRouteOf } from './steward-router'
 import { isSamePick, stewardEffortOf } from './steward-rules'
 import { refreshPlan } from './steward'
-import { cacheNoteOf, isMember, note, runtime, type StandDownWhy } from './steward-runtime'
+import {
+  cacheNoteOf,
+  isMember,
+  note,
+  remainingTurnsOf,
+  runtime,
+  type StandDownWhy
+} from './steward-runtime'
 import { stewardUsageWith } from './steward-usage'
 
 // Each main step the steward sends (ORCA-1242): its sticky pick, a held switch once the cache is
@@ -99,12 +112,27 @@ async function landHeld($: EngineInterface, now: number): Promise<void> {
     return
   }
   const moment = isCompacted ? 'compacted' : 'cold'
+  const phase = runtime.track.phase
+  // Why priced here too: the switch is what saves, and it lands now, not when it was held.
+  const cost =
+    state.known && phase !== null
+      ? switchCostOf({
+          from: current.model,
+          to: held.model,
+          contextTokens: state.contextTokens,
+          ttl: state.ttl,
+          warm: false,
+          outputTokensPerTurn: outputPerTurnOf(runtime.cache),
+          returns: STEWARD_RETURNING_PHASES.has(phase),
+          remainingTurns: remainingTurnsOf(phase)
+        })
+      : null
   runtime.pick = held
   runtime.cache = { ...runtime.cache, held: null }
-  const gate: CacheGate = { pick: held, held: null, why: 'cold', cost: null }
+  const gate: CacheGate = { pick: held, held: null, why: 'cold', cost }
   await note($, {
     moment,
-    phase: runtime.track.phase,
+    phase,
     from: current,
     to: held,
     applied: true,

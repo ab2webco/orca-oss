@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import type { AdvisorPins } from './advisor-report'
 import { isPaneSession } from './pane-session'
 import type { CacheEnv, CacheGate, CacheState } from './steward-cache'
-import { CACHE_TRACK_START, type CacheTrack } from './steward-cache-track'
+import { CACHE_TRACK_START, STEWARD_PHASE_TURNS, type CacheTrack } from './steward-cache-track'
 import type { StewardJudgeBudget } from './steward-judge'
 import {
   STEWARD_STORE_KEY,
@@ -156,5 +156,10 @@ export const cacheNoteOf = (state: CacheState, gate: CacheGate): StewardCacheNot
   contextTokens: state.contextTokens,
   why: gate.why === 'cold' && runtime.cache.isCompacted ? 'compacted' : gate.why,
   extraUsd: gate.cost?.extraUsd ?? null,
-  breakEven: gate.cost?.breakEven ?? null
+  breakEven: gate.cost?.breakEven ?? null,
+  savingUsd: gate.cost?.savingUsd ?? null
 })
+
+/** The main-loop requests `phase` is still expected to take, from its typical length. */
+export const remainingTurnsOf = (phase: StewardPhase): number =>
+  Math.max(0, STEWARD_PHASE_TURNS[phase] - (runtime.stepsSeen - runtime.phaseRun.from))
