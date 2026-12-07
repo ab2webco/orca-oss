@@ -85,6 +85,14 @@ async function expectActiveTabReadable(page: Page): Promise<void> {
 }
 
 async function openMenu(page: Page): Promise<ReturnType<Page['getByRole']>> {
+  // Why blur a focused terminal: Escape there reaches its shell, whose line editor holds it as a
+  // prefix that eats the next key typed into the pane (ORCA-1259). A menu closes on Escape anywhere.
+  await page.evaluate(() => {
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused.closest('.xterm')) {
+      focused.blur()
+    }
+  })
   await page.keyboard.press('Escape')
   // Why: Escape only starts the open menu's exit; a check before it leaves reads the closing menu.
   await expect(page.getByRole('menu')).toHaveCount(0)
@@ -285,24 +293,17 @@ test("the + menu offers the project's lead instead of a second team", async ({
   const where = `lead ${lead} (pane ${pane.paneKey}): handle ptyId ${resolved.ptyId}, pane data-pty-id ${panePtyId}`
   // ORCA-1259: a send to a handle bound to another PTY is accepted and lands where the pane never shows.
   expect(resolved.ptyId, where).toBe(panePtyId)
-  type Sent = { send: { accepted: boolean; bytesWritten: number } }
-  // Why Ctrl-C first: openMenu's Escape reaches the focused shell, and zsh's ESC prefix ate the next keys.
-  const interrupt = await client.call<Sent>('terminal.send', { terminal: lead, interrupt: true })
+  // Why no Ctrl-C before it: bash takes SIGINT late, so a command right behind one loses its first keys.
   // Why a foreground process: a lead pane back at its shell is not a live lead.
-  const command = await client.call<Sent>('terminal.send', {
-    terminal: lead,
-    text: 'node -e "setInterval(() => {}, 1e9)"',
-    enter: true
-  })
-  const sends = `sends ${JSON.stringify([interrupt.result.send, command.result.send])}`
-  expect(interrupt.result.send, `${where}; ${sends}`).toMatchObject({
-    accepted: true,
-    bytesWritten: 1
-  })
-  expect(command.result.send, `${where}; ${sends}`).toMatchObject({
-    accepted: true,
-    bytesWritten: 37
-  })
+  const command = (
+    await client.call<{ send: { accepted: boolean; bytesWritten: number } }>('terminal.send', {
+      terminal: lead,
+      text: 'node -e "setInterval(() => {}, 1e9)"',
+      enter: true
+    })
+  ).result.send
+  const sent = `send ${JSON.stringify(command)}`
+  expect(command, `${where}; ${sent}`).toMatchObject({ accepted: true, bytesWritten: 37 })
   // Why before leadRegister: game.leads lists a lead only while its pane runs a non-shell process.
   await expect
     .poll(
@@ -313,9 +314,16 @@ test("the + menu offers the project's lead instead of a second team", async ({
             { terminal: lead }
           )
         ).result.process.foregroundProcess
-        return name === null ? 'unreadable' : isShellProcess(name) ? `shell ${name}` : 'running'
+        if (name !== null && !isShellProcess(name)) {
+          return 'running'
+        }
+        // Why the screen: it shows what the shell made of the keys, which the pane may not draw.
+        const screen = (
+          await client.call<{ terminal: { tail: string[] } }>('terminal.read', { terminal: lead })
+        ).result.terminal.tail.slice(-3)
+        return `${name === null ? 'unreadable' : `shell ${name}`}, screen ${JSON.stringify(screen)}`
       },
-      { message: `the lead pane never left its shell: ${where}; ${sends}`, timeout: 15_000 }
+      { message: `the lead pane never left its shell: ${where}; ${sent}`, timeout: 15_000 }
     )
     .toBe('running')
   await expect
