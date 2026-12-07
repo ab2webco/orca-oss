@@ -1,0 +1,52 @@
+name: CodeQL Swift retry
+
+# Why: on 2026-12-07 the weekly Swift scan (run 47909033738) failed only because no macOS arm64
+# runner took its job in 15 min (ORCA-1622); rerun such a run, never a real failure.
+on:
+  workflow_run:
+    workflows:
+      - CodeQL Swift
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  rerun-capacity-miss:
+    name: Rerun a run no macOS runner took
+    # PRs stay out: a rerun there would join the PR's concurrency group and cancel a newer push.
+    if: >-
+      (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled') &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Rerun when every failed job was never acquired by a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
+          if [ -z "$failed" ]; then
+            echo "Run $RUN_ID attempt $ATTEMPT has no failed job; nothing to rerun."
+            exit 0
+          fi
+          for job in $failed; do
+            missed=$(gh api "repos/$REPO/check-runs/$job/annotations" \
+              --jq 'any(.[]; .message | contains("was not acquired by Runner"))')
+            if [ "$missed" != "true" ]; then
+              echo "Job $job failed for another reason; leaving run $RUN_ID red."
+              exit 0
+            fi
+          done
+          echo "Run $RUN_ID attempt $ATTEMPT got no macOS runner; rerunning its failed jobs."
+          gh run rerun "$RUN_ID" --failed --repo "$REPO"
