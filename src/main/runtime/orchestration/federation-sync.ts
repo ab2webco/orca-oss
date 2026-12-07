@@ -131,6 +131,9 @@ async function syncFederatedDispatchPages(
       })
     }
     cursor = item.sequence
+    if (stored.lifecycle?.action === 'settled' && !stored.duplicate) {
+      runtime.checkWorkerReportEvidence(dispatchId, item.message_id)
+    }
     if (stored.message.read === 0) {
       runtime.notifyMessageArrived(stored.message.to_handle, stored.message.type)
     }

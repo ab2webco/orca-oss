@@ -210,6 +210,9 @@ import { GameHostAnswerGate } from './orchestrator-game-host-answer-gate'
 
 // Why short: a silent host must not hold the lead's game state; its member shows as unknown.
 const REMOTE_GAME_MEMBER_SHOW_TIMEOUT_MS = 3_000
+// Why roomy: the check runs once per report in the background, and a capture read crosses the wire.
+const WORKER_EVIDENCE_READ_TIMEOUT_MS = 15_000
+const WORKER_EVIDENCE_RECHECK_MS = 60_000
 // Why longer: the host answers after a full `ps` sweep, and only a first read waits for it.
 const GAME_HOST_CAPACITY_TIMEOUT_MS = 6_000
 // Why 1 s over the call's timeout: the gate's clock also runs while the call waits in the host's queue.
@@ -945,7 +948,11 @@ import {
   type OwnerAnswerShareMark,
   type RemoteMemberOwnerAnswers
 } from './orchestrator-game-member-owner-answer-check'
-import { leadWorktreeIdOfStartOptions } from './orchestrator-game-dispatch-start-repo'
+import { leadWorktreeIdOfStartOptions, repoOf } from './orchestrator-game-dispatch-start-repo'
+import {
+  recordWorkerReportEvidence,
+  type EvidenceSource
+} from './orchestration/worker-report-evidence-check'
 import { GameBranchReviews, gameBranchReviewKeyOf } from './orchestrator-game-branch-reviews'
 import { GameSlowSources } from './orchestrator-game-slow-sources'
 import { withProjectLead } from './orchestrator-game-project-lead'
@@ -33092,6 +33099,73 @@ export class OrcaRuntimeService {
         : shown
     } catch {
       return null
+    }
+  }
+
+  /** Checks a settled worker_done's artifacts in the background; a failed check never touches the report (ORCA-1601). */
+  checkWorkerReportEvidence(dispatchId: string, messageId: string, recheck = true): void {
+    const deps = {
+      db: this.getOrchestrationDb(),
+      sourceOf: (id: string) => this.workerReportEvidenceSourceOf(id)
+    }
+    void recordWorkerReportEvidence(deps, dispatchId, messageId)
+      .then((evidence) => {
+        if (evidence) {
+          this.noteGameFleetChanged()
+        }
+        // Why once more: GitHub can answer a PR's old head, or no PR, for a moment after the last push.
+        if (recheck && evidence?.artifacts.some((one) => one.kind === 'pr' && !one.verified)) {
+          const again = () => this.checkWorkerReportEvidence(dispatchId, messageId, false)
+          setTimeout(again, WORKER_EVIDENCE_RECHECK_MS).unref?.()
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn('[orchestration] worker report evidence check failed', { dispatchId, error })
+      })
+  }
+
+  private async workerReportEvidenceSourceOf(dispatchId: string): Promise<EvidenceSource | null> {
+    const db = this.getOrchestrationDb()
+    const worker = db.getWorkerDispatch(dispatchId)
+    const federated = db.getFederatedDispatch(dispatchId)
+    const assignee = db.getDispatchContextById(dispatchId)?.assignee_handle
+    const worktreeId = federated
+      ? federated.remote_worktree_id
+      : (worker?.worktree_id ??
+        (assignee ? (await this.showTerminal(assignee).catch(() => null))?.worktreeId : null))
+    if (!worktreeId) {
+      return null
+    }
+    // Why the member's --repo, else the lead's for a remote member: where its game review reads the PR (ORCA-1170).
+    const repoWorktree = federated
+      ? leadWorktreeIdOfStartOptions(worker?.start_options)
+      : worktreeId
+    const repoId = (await this.getResolvedWorktreeMap()).get(repoWorktree ?? '')?.repoId
+    const repoSelector = repoOf(worker?.start_options ?? null) ?? (repoId ? `id:${repoId}` : null)
+    // Why the host's reads for a remote member: its worktree lives there, never in the home's checkout.
+    const call: EvidenceSource['call'] = federated
+      ? (method, params) =>
+          this.callOrchestrationWorkerServer(
+            federated.environment_id,
+            method,
+            params,
+            WORKER_EVIDENCE_READ_TIMEOUT_MS
+          )
+      : async (method, params) => {
+          const selector = String(params.worktree)
+          return method === 'worktree.show'
+            ? { worktree: await this.showManagedWorktree(selector) }
+            : method === 'git.history'
+              ? await this.getRuntimeGitHistory(selector, { limit: Number(params.limit) })
+              : await this.readFileExplorerPreview(selector, String(params.relativePath))
+        }
+    return {
+      worktree: `id:${worktreeId}`,
+      call,
+      reviewOf: async (branch, head) =>
+        repoSelector
+          ? await this.getGameReviewForBranch({ repoSelector, branch, currentHeadOid: head })
+          : null
     }
   }
 
