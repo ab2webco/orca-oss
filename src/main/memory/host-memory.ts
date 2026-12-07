@@ -15,15 +15,16 @@ let darwinAvailabilitySupported = true
 let linuxAvailabilitySupported = true
 
 export async function collectHostMemory({
-  workspaceDir
-}: { workspaceDir?: string } = {}): Promise<HostMemory> {
+  workspaceDir,
+  accountsRoot = null
+}: { workspaceDir?: string; accountsRoot?: string | null } = {}): Promise<HostMemory> {
   const total = nonNegativeNumber(os.totalmem())
   const free = Math.min(total, nonNegativeNumber(os.freemem()))
   const [preferred, cpuUsagePercent, disk, advisor] = await Promise.all([
     readAvailableMemory(os.platform(), total),
     readHostCpuUsage(),
     workspaceDir ? readWorkspaceDisk(workspaceDir) : null,
-    readHostAdvisor().catch(() => null)
+    readHostAdvisor({ accountsRoot }).catch(() => null)
   ])
   const available = Math.min(total, Math.max(free, preferred?.bytes ?? free))
   const used = Math.max(0, total - available)

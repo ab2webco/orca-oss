@@ -27,6 +27,7 @@ import {
   iterateProcessOutputLines
 } from '../../shared/process-output-field-scanner'
 import { app } from 'electron'
+import { claudeManagedAccountsRootOrNull } from '../claude-accounts/managed-auth-path'
 import type {
   AppMemory,
   MemorySnapshot,
@@ -348,7 +349,10 @@ function makeEmptyBucket(
 async function runSnapshot(store: MemorySnapshotStore): Promise<MemorySnapshot> {
   const [processIndex, host, footprintByPid] = await Promise.all([
     enumerateProcesses(),
-    collectHostMemory({ workspaceDir: store.getSettings?.().workspaceDir }),
+    collectHostMemory({
+      workspaceDir: store.getSettings?.().workspaceDir,
+      accountsRoot: claudeManagedAccountsRootOrNull()
+    }),
     // Why swept alongside and not instead: `memory` keeps meaning RSS, and every
     // number already recorded against it stays comparable (ORCA-325).
     // Why os.platform() and not the module default: the rest of this sweep reads

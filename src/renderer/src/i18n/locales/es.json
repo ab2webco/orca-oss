@@ -16609,9 +16609,16 @@
       "busyOrLow": "Ocupadas / bajas",
       "advisor": {
         "none": "Advisor no está instalado",
-        "off": "Advisor instalado, router apagado",
-        "shadow": "Advisor instalado, router midiendo",
-        "active": "Router del Advisor encendido"
+        "routing": "El Advisor enruta: {{detail}}",
+        "notRouting": "El Advisor no enruta: {{detail}}",
+        "noMod": "sin mod",
+        "routerOff": "router apagado",
+        "routerShadow": "router midiendo",
+        "routerOn": "router encendido",
+        "hooksNone": "sin hooks de Agent",
+        "hooksGlobal": "hooks de Agent en la configuración de inicio",
+        "hooksAccounts": "hooks de Agent en la configuración de las cuentas",
+        "hooksBoth": "hooks de Agent en la configuración de inicio y de las cuentas"
       }
     },
     "activityBar": {

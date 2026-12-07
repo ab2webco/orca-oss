@@ -17502,9 +17502,16 @@
       "busyOrLow": "Busy / low",
       "advisor": {
         "none": "Advisor not installed",
-        "off": "Advisor installed, router off",
-        "shadow": "Advisor installed, router measuring",
-        "active": "Advisor router on"
+        "routing": "Advisor routing: {{detail}}",
+        "notRouting": "Advisor not routing: {{detail}}",
+        "noMod": "no mod",
+        "routerOff": "router off",
+        "routerShadow": "router measuring",
+        "routerOn": "router on",
+        "hooksNone": "no Agent hooks",
+        "hooksGlobal": "Agent hooks in home settings",
+        "hooksAccounts": "Agent hooks in account settings",
+        "hooksBoth": "Agent hooks in home and account settings"
       }
     },
     "activityBar": {

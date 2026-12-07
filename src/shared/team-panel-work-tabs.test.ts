@@ -419,13 +419,13 @@ describe('teamMachinesSectionOf', () => {
 
   it('carries each host its own Advisor, so a host still routing shows apart (ORCA-1606)', () => {
     const rows = machines([
-      ok({ advisor: { installed: true, router: 'off' } }),
-      ok({ host: 'imac', advisor: { installed: true, router: 'active' } })
+      ok({ advisor: { installed: true, router: 'off', hooks: 'none' } }),
+      ok({ host: 'imac', advisor: { installed: false, router: 'off', hooks: 'global' } })
     ])
 
     expect(rows.map((row) => row.reading.kind === 'ok' && row.reading.advisor)).toEqual([
-      { installed: true, router: 'off' },
-      { installed: true, router: 'active' }
+      { installed: true, router: 'off', hooks: 'none' },
+      { installed: false, router: 'off', hooks: 'global' }
     ])
   })
 

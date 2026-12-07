@@ -31,8 +31,8 @@ const COPY = {
     unknown: 'Unknown',
     lastSignal: /^Last signal \d+ min ago$/,
     reconnect: 'Reconnect',
-    advisorOn: 'Advisor router on',
-    advisorOff: 'Advisor installed, router off'
+    advisorRouting: 'Advisor routing: router off, Agent hooks in account settings',
+    advisorIdle: 'Advisor not routing: router off, no Agent hooks'
   },
   es: {
     tab: 'Máquinas',
@@ -41,8 +41,9 @@ const COPY = {
     unknown: 'Desconocida',
     lastSignal: /^Última señal hace \d+ min$/,
     reconnect: 'Reconectar',
-    advisorOn: 'Router del Advisor encendido',
-    advisorOff: 'Advisor instalado, router apagado'
+    advisorRouting:
+      'El Advisor enruta: router apagado, hooks de Agent en la configuración de las cuentas',
+    advisorIdle: 'El Advisor no enruta: router apagado, sin hooks de Agent'
   }
 } as const
 
@@ -74,7 +75,7 @@ const HOSTS = [
     cap: 4,
     ...reading(12, 32, 18, 3.1, 38, [512, 210]),
     // ORCA-1606: Jev's switches are per host; this one was turned off while studio still routes.
-    advisor: { installed: true, router: 'off' }
+    advisor: { installed: true, router: 'off', hooks: 'none' }
   },
   {
     host: 'studio',
@@ -82,7 +83,8 @@ const HOSTS = [
     cap: 4,
     ...READY,
     ...reading(10, 64, 51, 1.2, 12, [1000, 640]),
-    advisor: { installed: true, router: 'active' }
+    // Its router was turned off too, but the Agent hooks stayed in its accounts' settings.
+    advisor: { installed: true, router: 'off', hooks: 'accounts' }
   },
   {
     host: 'buildbox',
@@ -90,7 +92,7 @@ const HOSTS = [
     cap: 3,
     ...READY,
     ...reading(8, 16, 1.2, 9.4, 96, [460, 140]),
-    advisor: { installed: false }
+    advisor: { installed: false, router: 'active', hooks: 'none' }
   },
   {
     host: 'atelier',
@@ -248,11 +250,11 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
         words.reconnect
       )
       // Each host its own Jev; an older host says nothing rather than "not installed".
-      await expect(row('local').locator('[data-team-machine-advisor="off"]')).toHaveText(
-        words.advisorOff
+      await expect(row('local').locator('[data-team-machine-advisor="idle"]')).toHaveText(
+        words.advisorIdle
       )
-      await expect(row('studio').locator('[data-team-machine-advisor="active"]')).toHaveText(
-        words.advisorOn
+      await expect(row('studio').locator('[data-team-machine-advisor="routing"]')).toHaveText(
+        words.advisorRouting
       )
       await expect(row('buildbox').locator('[data-team-machine-advisor="none"]')).toBeVisible()
       await expect(row('veteran').locator('[data-team-machine-advisor]')).toHaveCount(0)

@@ -82,7 +82,14 @@ export type HostMemory = {
 export type HostAdvisorModule = 'off' | 'shadow' | 'active'
 
 /** Whether Jev's mod is installed here and its model router's switch, read from its own file. */
-export type HostAdvisor = { installed: false } | { installed: true; router: HostAdvisorModule }
+/** Where the advisor's Agent hooks sit in Claude's settings: home, managed accounts, both or none. */
+export type HostAdvisorHooks = 'none' | 'global' | 'accounts' | 'both'
+
+/**
+ * The advisor on a host (ORCA-1606): its mod copy installed, its model-router switch, and its Agent
+ * hooks, which route subagents on their own and can outlive the switch.
+ */
+export type HostAdvisor = { installed: boolean; router: HostAdvisorModule; hooks: HostAdvisorHooks }
 
 export type MemorySnapshot = {
   app: AppMemory

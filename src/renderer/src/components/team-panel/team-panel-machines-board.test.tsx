@@ -177,13 +177,14 @@ describe('Machines board rows (ORCA-1252)', () => {
   })
 })
 
-describe("each host's Advisor (ORCA-1606)", () => {
-  it('says on each row whether Advisor is installed and its router on, off or measuring', () => {
+describe("each host's advisor (ORCA-1606)", () => {
+  it('says on each row whether the advisor routes there, and why', () => {
+    const at = (advisor: object) => reading({ advisor } as Partial<Reading>)
     const view = mount([
-      machine('studio', { reading: reading({ advisor: { installed: false } }) }),
-      machine('imac', { reading: reading({ advisor: { installed: true, router: 'active' } }) }),
-      machine('m1', { reading: reading({ advisor: { installed: true, router: 'off' } }) }),
-      machine('mini', { reading: reading({ advisor: { installed: true, router: 'shadow' } }) }),
+      machine('studio', { reading: at({ installed: false, router: 'off', hooks: 'none' }) }),
+      machine('imac', { reading: at({ installed: true, router: 'active', hooks: 'none' }) }),
+      machine('m1', { reading: at({ installed: false, router: 'off', hooks: 'both' }) }),
+      machine('mini', { reading: at({ installed: true, router: 'shadow', hooks: 'none' }) }),
       machine('older')
     ])
     const advisorOf = (name: string) =>
@@ -196,9 +197,9 @@ describe("each host's Advisor (ORCA-1606)", () => {
       ])
     ).toEqual([
       ['none', 'Advisor not installed'],
-      ['active', 'Advisor router on'],
-      ['off', 'Advisor installed, router off'],
-      ['shadow', 'Advisor installed, router measuring']
+      ['routing', 'Advisor routing: router on, no Agent hooks'],
+      ['routing', 'Advisor routing: no mod, Agent hooks in home and account settings'],
+      ['idle', 'Advisor not routing: router measuring, no Agent hooks']
     ])
     expect(advisorOf('older')).toBeNull()
   })

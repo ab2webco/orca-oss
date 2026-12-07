@@ -53,7 +53,11 @@ test('a lead lists each paired host with its cap, cores, memory and load, and na
       workspaceDiskTotal: expect.any(Number),
       workspaceDiskFree: expect.any(Number),
       // ORCA-1606: each host reads Jev from its own home, so the lead shows one per host.
-      advisor: expect.objectContaining({ installed: expect.any(Boolean) })
+      advisor: {
+        installed: expect.any(Boolean),
+        router: expect.stringMatching(/^(off|shadow|active)$/),
+        hooks: expect.stringMatching(/^(none|global|accounts|both)$/)
+      }
     }
     expect(own.advisor?.installed).toEqual(expect.any(Boolean))
     expect(state.role).toBe('lead')
@@ -91,7 +95,7 @@ test('a lead lists each paired host with its cap, cores, memory and load, and na
     )
     expect(text).toContain('m1     0 running · not answering · repos not answering')
     expect(text).toMatch(
-      /^ {2}imac .* · (no advisor|advisor router (on|off|measuring)) · refused by repo scope$/m
+      /^ {2}imac .* · (no advisor|advisor (not )?routing \([^)]*\)) · refused by repo scope$/m
     )
   } finally {
     for (const host of hosts.toReversed()) {

@@ -2,6 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { HostAdvisor, HostAdvisorModule } from '../../shared/process-stats-types'
+import { readAdvisorHooks } from './host-advisor-hooks'
 
 // Whether Jev (orca-supervisor) is installed on this host and its model router switched on
 // (ORCA-1606). Its switches are per host, so each host reads its own and the lead shows them all.
@@ -46,16 +47,26 @@ const isDirectory = (at: string): Promise<boolean> =>
     () => false
   )
 
-/** Installed means Jev's mod copy is where Claude Code loads it; uninstall removes it. */
-export async function readHostAdvisor(
+/**
+ * Installed means Jev's mod copy is where Claude Code loads it; uninstall removes it. Its Agent hooks
+ * are read apart, since they stay in settings.json when its modules are turned off.
+ */
+export async function readHostAdvisor({
+  accountsRoot,
   home = os.homedir(),
-  platform: NodeJS.Platform = process.platform,
-  env: AdvisorEnv = process.env
-): Promise<HostAdvisor> {
-  if (!(await isDirectory(path.join(home, MOD_COPY)))) {
-    return { installed: false }
-  }
+  platform = process.platform,
+  env = process.env
+}: {
+  accountsRoot: string | null
+  home?: string
+  platform?: NodeJS.Platform
+  env?: AdvisorEnv
+}): Promise<HostAdvisor> {
   const file = path.join(advisorConfigDirOf(home, platform, env), MODULES_FILE)
-  const modules = await readFile(file, 'utf8').catch(() => null)
-  return { installed: true, router: advisorRouterOf(modules) }
+  const [installed, modules, hooks] = await Promise.all([
+    isDirectory(path.join(home, MOD_COPY)),
+    readFile(file, 'utf8').catch(() => null),
+    readAdvisorHooks(home, accountsRoot)
+  ])
+  return { installed, router: advisorRouterOf(modules), hooks }
 }

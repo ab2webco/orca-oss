@@ -39,6 +39,19 @@ describe('advisorRouterOf', () => {
   })
 })
 
+const AGENT_HOOKS = JSON.stringify({
+  hooks: {
+    PreToolUse: [
+      {
+        matcher: 'Agent',
+        hooks: [
+          { type: 'command', command: 'node', args: ['/opt/jev/adapters/claude/agent-model.ts'] }
+        ]
+      }
+    ]
+  }
+})
+
 describe('readHostAdvisor', () => {
   let home: string
   beforeEach(async () => {
@@ -49,25 +62,43 @@ describe('readHostAdvisor', () => {
   })
   const install = () =>
     mkdir(path.join(home, '.claude', 'skills', 'orca-jev-mod-skills'), { recursive: true })
-  const modules = async (body: string) => {
-    const dir = path.join(home, 'cfg')
-    await mkdir(dir, { recursive: true })
-    await writeFile(path.join(dir, 'feature-modules.json'), body)
+  const write = async (file: string, body: string) => {
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, body)
   }
-  const env = () => ({ ORCA_SUPERVISOR_CONFIG_DIR: path.join(home, 'cfg') })
+  const modules = (body: string) => write(path.join(home, 'cfg', 'feature-modules.json'), body)
+  const accountsRoot = () => path.join(home, 'userData', 'claude-accounts')
+  const read = () =>
+    readHostAdvisor({
+      home,
+      platform: 'darwin',
+      env: { ORCA_SUPERVISOR_CONFIG_DIR: path.join(home, 'cfg') },
+      accountsRoot: accountsRoot()
+    })
 
-  it("is not installed without Advisor's mod copy, even with its config left behind", async () => {
-    await modules('{"modules":{"model-router":"active"}}')
-    expect(await readHostAdvisor(home, 'darwin', env())).toEqual({ installed: false })
+  it('is nothing without its mod copy or hooks, even with its config left behind', async () => {
+    await modules('{"modules":{"model-router":"off"}}')
+    expect(await read()).toEqual({ installed: false, router: 'off', hooks: 'none' })
   })
 
-  it("reads the host's own router switch once Advisor's mod is installed", async () => {
+  it("reads the host's own router switch with the mod and no hooks", async () => {
     await install()
-    expect(await readHostAdvisor(home, 'darwin', env())).toEqual({
-      installed: true,
-      router: 'active'
-    })
+    expect(await read()).toEqual({ installed: true, router: 'active', hooks: 'none' })
     await modules('{"modules":{"model-router":"off"}}')
-    expect(await readHostAdvisor(home, 'darwin', env())).toEqual({ installed: true, router: 'off' })
+    expect(await read()).toEqual({ installed: true, router: 'off', hooks: 'none' })
+  })
+
+  it('finds Agent hooks left in home settings with no mod copy', async () => {
+    await modules('{"modules":{"model-router":"off"}}')
+    await write(path.join(home, '.claude', 'settings.json'), AGENT_HOOKS)
+    expect(await read()).toEqual({ installed: false, router: 'off', hooks: 'global' })
+  })
+
+  it("finds them in a managed account's settings too, and in both", async () => {
+    await write(path.join(accountsRoot(), 'acct-1', 'auth', 'settings.json'), '{}')
+    await write(path.join(accountsRoot(), 'acct-2', 'auth', 'settings.json'), AGENT_HOOKS)
+    expect((await read()).hooks).toBe('accounts')
+    await write(path.join(home, '.claude', 'settings.json'), AGENT_HOOKS)
+    expect((await read()).hooks).toBe('both')
   })
 })
