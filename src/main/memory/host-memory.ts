@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { HostAvailableMemorySource, HostMemory } from '../../shared/process-stats-types'
 import { readHostCpuUsage } from './host-cpu-usage'
+import { readHostJev } from './host-jev'
 import { readWorkspaceDisk } from './host-workspace-disk'
 
 const MEMORY_PRESSURE_TIMEOUT_MS = 1_000
@@ -18,10 +19,11 @@ export async function collectHostMemory({
 }: { workspaceDir?: string } = {}): Promise<HostMemory> {
   const total = nonNegativeNumber(os.totalmem())
   const free = Math.min(total, nonNegativeNumber(os.freemem()))
-  const [preferred, cpuUsagePercent, disk] = await Promise.all([
+  const [preferred, cpuUsagePercent, disk, jev] = await Promise.all([
     readAvailableMemory(os.platform(), total),
     readHostCpuUsage(),
-    workspaceDir ? readWorkspaceDisk(workspaceDir) : null
+    workspaceDir ? readWorkspaceDisk(workspaceDir) : null,
+    readHostJev().catch(() => null)
   ])
   const available = Math.min(total, Math.max(free, preferred?.bytes ?? free))
   const used = Math.max(0, total - available)
@@ -36,7 +38,8 @@ export async function collectHostMemory({
     cpuCoreCount: Math.max(1, os.cpus().length),
     loadAverage1m: nonNegativeNumber(os.loadavg()[0]),
     ...(cpuUsagePercent === undefined ? {} : { cpuUsagePercent }),
-    ...(disk ? { workspaceDiskTotal: disk.total, workspaceDiskFree: disk.free } : {})
+    ...(disk ? { workspaceDiskTotal: disk.total, workspaceDiskFree: disk.free } : {}),
+    ...(jev ? { jev } : {})
   }
 }
 

@@ -177,6 +177,32 @@ describe('Machines board rows (ORCA-1252)', () => {
   })
 })
 
+describe("each host's Jev (ORCA-1606)", () => {
+  it('says on each row whether Jev is installed and its router on, off or measuring', () => {
+    const view = mount([
+      machine('studio', { reading: reading({ jev: { installed: false } }) }),
+      machine('imac', { reading: reading({ jev: { installed: true, router: 'active' } }) }),
+      machine('m1', { reading: reading({ jev: { installed: true, router: 'off' } }) }),
+      machine('mini', { reading: reading({ jev: { installed: true, router: 'shadow' } }) }),
+      machine('older')
+    ])
+    const jevOf = (name: string) => rowOf(view, name).querySelector('[data-team-machine-jev]')
+
+    expect(
+      ['studio', 'imac', 'm1', 'mini'].map((name) => [
+        jevOf(name)?.getAttribute('data-team-machine-jev'),
+        jevOf(name)?.textContent
+      ])
+    ).toEqual([
+      ['none', 'Jev not installed'],
+      ['active', 'Jev router on'],
+      ['off', 'Jev installed, router off'],
+      ['shadow', 'Jev installed, router measuring']
+    ])
+    expect(jevOf('older')).toBeNull()
+  })
+})
+
 describe('Machines summary strip (ORCA-1252)', () => {
   const strip = (view: HTMLElement) => view.querySelector('[data-team-machines-summary]')!
   const figure = (view: HTMLElement, name: string): string | null | undefined =>

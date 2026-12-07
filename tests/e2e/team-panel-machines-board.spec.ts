@@ -30,7 +30,9 @@ const COPY = {
     busy: 'Busy',
     unknown: 'Unknown',
     lastSignal: /^Last signal \d+ min ago$/,
-    reconnect: 'Reconnect'
+    reconnect: 'Reconnect',
+    jevOn: 'Jev router on',
+    jevOff: 'Jev installed, router off'
   },
   es: {
     tab: 'Máquinas',
@@ -38,7 +40,9 @@ const COPY = {
     busy: 'Ocupada',
     unknown: 'Desconocida',
     lastSignal: /^Última señal hace \d+ min$/,
-    reconnect: 'Reconectar'
+    reconnect: 'Reconectar',
+    jevOn: 'Router de Jev encendido',
+    jevOff: 'Jev instalado, router apagado'
   }
 } as const
 
@@ -68,21 +72,25 @@ const HOSTS = [
     host: 'local',
     running: 2,
     cap: 4,
-    ...reading(12, 32, 18, 3.1, 38, [512, 210])
+    ...reading(12, 32, 18, 3.1, 38, [512, 210]),
+    // ORCA-1606: Jev's switches are per host; this one was turned off while studio still routes.
+    jev: { installed: true, router: 'off' }
   },
   {
     host: 'studio',
     running: 1,
     cap: 4,
     ...READY,
-    ...reading(10, 64, 51, 1.2, 12, [1000, 640])
+    ...reading(10, 64, 51, 1.2, 12, [1000, 640]),
+    jev: { installed: true, router: 'active' }
   },
   {
     host: 'buildbox',
     running: 2,
     cap: 3,
     ...READY,
-    ...reading(8, 16, 1.2, 9.4, 96, [460, 140])
+    ...reading(8, 16, 1.2, 9.4, 96, [460, 140]),
+    jev: { installed: false }
   },
   {
     host: 'atelier',
@@ -239,6 +247,13 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       await expect(row('nas-02').locator('[data-team-machine-reconnect]')).toHaveText(
         words.reconnect
       )
+      // Each host its own Jev; an older host says nothing rather than "not installed".
+      await expect(row('local').locator('[data-team-machine-jev="off"]')).toHaveText(words.jevOff)
+      await expect(row('studio').locator('[data-team-machine-jev="active"]')).toHaveText(
+        words.jevOn
+      )
+      await expect(row('buildbox').locator('[data-team-machine-jev="none"]')).toBeVisible()
+      await expect(row('veteran').locator('[data-team-machine-jev]')).toHaveCount(0)
 
       // The strip: 3 of 6 ready (atelier unregistered, veteran unknown, nas-02 offline), 5 of 17 agents.
       const figure = (name: string) =>

@@ -1120,6 +1120,15 @@ The lead's verbs, run from the lead's terminal
   or 10% free) or `busy` (90% CPU, or load at its cores on a host that sends no CPU reading); `--json` carries them in `hostCapacity`. The figures
   come from each host's `diagnostics.memory`, so an older host needs no update, and are reused for
   15 s ([`orchestrator-game-host-capacity.ts`](../../src/shared/orchestrator-game-host-capacity.ts)).
+- **Jev per host (ORCA-1606).** Jev's switches are per host, so each host's line also says whether
+  Jev is there and its model router's switch: `no jev`, `jev router off`, `jev router measuring` or
+  `jev router on` (`jev` in `hostCapacity`; "Jev not installed", "Jev installed, router off" and so
+  on, on the Machines tab). Each host reads its own: installed is Jev's mod copy in
+  `~/.claude/skills/orca-jev-mod-skills`, and the switch is `model-router` in orca-supervisor's
+  `feature-modules.json` (`~/.config/orca-supervisor`, `$XDG_CONFIG_HOME` on Linux, `%APPDATA%` on
+  Windows), `on` when the file is missing, as Jev reads it. `on` is the host's switch only: the
+  account's own router mode still decides, and a member card's steward rows say when Jev's router
+  really rewrote a step. A host older than this shows nothing.
 - `orca game wave [<ticket>,...] [--repo] [--dry-run]` — launches the named tickets, or the To
   Do's items still in To Do in list order, up to the free slots. It skips tickets a member holds
   and named tickets already in review, done or cancelled; one already In Progress is launched,

@@ -17499,7 +17499,13 @@
       "blocked": "{{count}} can't launch",
       "offlineCount": "{{count}} offline",
       "agents": "Agents",
-      "busyOrLow": "Busy / low"
+      "busyOrLow": "Busy / low",
+      "jev": {
+        "none": "Jev not installed",
+        "off": "Jev installed, router off",
+        "shadow": "Jev installed, router measuring",
+        "active": "Jev router on"
+      }
     },
     "activityBar": {
       "teamTitle": "Team",
