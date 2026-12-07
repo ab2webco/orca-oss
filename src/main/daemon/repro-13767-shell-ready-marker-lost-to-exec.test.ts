@@ -11,6 +11,8 @@ const hasZsh = process.platform !== 'win32' && spawnSync('/bin/zsh', ['--version
 const hasBash = process.platform !== 'win32' && spawnSync('/bin/bash', ['--version']).status === 0
 const COMMAND_OUTPUT = 'ORCA_STARTUP_COMMAND_RAN'
 const READ_STARTED_FILE = '.orca-read-started'
+// SQLite 3.54 (macOS) prints `SQLite-3.54 in-memory-> ` by default, so the prompt is pinned.
+const SQLITE_PROMPT_ARGS = `-cmd ".prompt 'sqlite> '"`
 
 type ShellFixture = {
   name: string
@@ -357,7 +359,7 @@ zle -N zle-line-init
   sqliteTest(
     'does not treat an exec-replaced readline program as the shell prompt',
     async () => {
-      const running = startFixture(zshFixture, 'exec /usr/bin/sqlite3\n')
+      const running = startFixture(zshFixture, `exec /usr/bin/sqlite3 ${SQLITE_PROMPT_ARGS}\n`)
       try {
         await waitForOutput(running.subscribe, () => running.output().includes('sqlite> '))
         await new Promise((resolve) => setTimeout(resolve, 300))
@@ -375,7 +377,7 @@ zle -N zle-line-init
     async () => {
       const running = startFixture(
         zshFixture,
-        'ln -s /usr/bin/sqlite3 "$HOME/zsh" && exec "$HOME/zsh"\n'
+        `ln -s /usr/bin/sqlite3 "$HOME/zsh" && exec "$HOME/zsh" ${SQLITE_PROMPT_ARGS}\n`
       )
       try {
         await waitForOutput(running.subscribe, () => running.output().includes('sqlite> '))
