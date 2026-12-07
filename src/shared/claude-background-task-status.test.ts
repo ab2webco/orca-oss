@@ -304,6 +304,63 @@ describe('Claude background task status', () => {
     ).toBe('done')
   })
 
+  // Why: hook order recorded from Claude Code 2.1.325, whose StopFailure carries no background_tasks (ORCA-1108).
+  it('ends a woken turn that fails on an API error after its background shell finished', () => {
+    const state = createHookListenerState()
+    claudeEvent(state, SOURCE_PANE, { hook_event_name: 'UserPromptSubmit', prompt: 'wait for CI' })
+    expect(
+      claudeEvent(state, SOURCE_PANE, {
+        hook_event_name: 'Stop',
+        background_tasks: [RUNNING_SHELL]
+      })?.state
+    ).toBe('working')
+    claudeEvent(state, SOURCE_PANE, {
+      hook_event_name: 'UserPromptSubmit',
+      prompt: `<task-notification>\n<task-id>${RUNNING_SHELL.id}</task-id>\n<status>completed</status>\n</task-notification>`
+    })
+
+    expect(
+      claudeEvent(state, SOURCE_PANE, {
+        hook_event_name: 'StopFailure',
+        error: 'server_error',
+        last_assistant_message: 'API Error: Connection lost'
+      })?.state
+    ).toBe('done')
+  })
+
+  it('keeps a failed turn working while a shell the notification did not name still runs', () => {
+    const state = createHookListenerState()
+    const otherShell = { ...RUNNING_SHELL, id: 'other-shell' }
+    claudeEvent(state, SOURCE_PANE, {
+      hook_event_name: 'Stop',
+      background_tasks: [RUNNING_SHELL, otherShell]
+    })
+    claudeEvent(state, SOURCE_PANE, {
+      hook_event_name: 'UserPromptSubmit',
+      prompt: `<task-notification>\n<task-id>${RUNNING_SHELL.id}</task-id>\n<status>completed</status>\n</task-notification>`
+    })
+
+    expect(claudeEvent(state, SOURCE_PANE, { hook_event_name: 'StopFailure' })?.state).toBe(
+      'working'
+    )
+  })
+
+  it('keeps a failed turn working when the inventory could not name its running work', () => {
+    const state = createHookListenerState()
+    claudeEvent(state, SOURCE_PANE, {
+      hook_event_name: 'Stop',
+      background_tasks: [{ type: 'shell', status: 'running' }]
+    })
+    claudeEvent(state, SOURCE_PANE, {
+      hook_event_name: 'UserPromptSubmit',
+      prompt: `<task-notification>\n<task-id>${RUNNING_SHELL.id}</task-id>\n<status>completed</status>\n</task-notification>`
+    })
+
+    expect(claudeEvent(state, SOURCE_PANE, { hook_event_name: 'StopFailure' })?.state).toBe(
+      'working'
+    )
+  })
+
   it('drops interrupted state on a mid-turn lead event with no prompt submit', () => {
     const state = createHookListenerState()
     claudeEvent(state, SOURCE_PANE, { hook_event_name: 'Stop', is_interrupt: true })

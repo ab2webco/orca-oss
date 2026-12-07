@@ -67,4 +67,58 @@ describe('RelayAgentHookServer Claude turn that ends without a closing Stop (ORC
       server.stop()
     }
   })
+
+  it('forwards done when a turn woken by a finished background shell fails on an API error', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'relay-hook-claude-stop-failure-'))
+    dirs.push(dir)
+    const forward = vi.fn<(envelope: AgentHookRelayEnvelope) => void>()
+    const server = new RelayAgentHookServer({ endpointDir: dir, forward })
+    await server.start()
+    try {
+      const { port, token } = server.getCoordinates()
+      const post = async (payload: Record<string, unknown>): Promise<void> => {
+        const response = await fetch(`http://127.0.0.1:${port}/hook/claude`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Orca-Agent-Hook-Token': token },
+          body: JSON.stringify({
+            paneKey: PANE_KEY,
+            tabId: 'tab-1',
+            worktreeId: 'wt-1',
+            payload: { session_id: 'member', ...payload }
+          })
+        })
+        expect(response.status).toBe(204)
+      }
+
+      await post({ hook_event_name: 'UserPromptSubmit', prompt: 'wait for CI' })
+      await post({
+        hook_event_name: 'Stop',
+        background_tasks: [
+          {
+            id: 'bg-shell',
+            type: 'shell',
+            status: 'running',
+            command: 'until ci; do sleep 30; done'
+          }
+        ]
+      })
+      expect(forward.mock.calls.at(-1)?.[0]).toMatchObject({
+        payload: { state: 'working' },
+        claudeRunningNonAgentTask: true
+      })
+      await post({
+        hook_event_name: 'UserPromptSubmit',
+        prompt: `<task-notification>\n<task-id>bg-shell</task-id>\n<status>completed</status>\n</task-notification>`
+      })
+      await post({ hook_event_name: 'StopFailure', error: 'server_error' })
+
+      expect(forward.mock.calls.at(-1)?.[0]).toMatchObject({
+        hookEventName: 'StopFailure',
+        payload: { state: 'done' },
+        claudeRunningNonAgentTask: false
+      })
+    } finally {
+      server.stop()
+    }
+  })
 })

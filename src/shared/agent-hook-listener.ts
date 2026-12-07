@@ -39,7 +39,10 @@ import {
   upsertWorkingClaudeSubagent,
   type ClaudeSubagentRoster
 } from './claude-subagent-roster'
-import { readClaudeBackgroundAgentTasks } from './claude-background-task-inventory'
+import {
+  claudeFinishedTaskIdsOfPrompt,
+  readClaudeBackgroundAgentTasks
+} from './claude-background-task-inventory'
 import { trackClaudeMonitorTaskIds } from './claude-monitor-task-ids'
 import {
   claudeSessionModelOfHook,
@@ -146,6 +149,8 @@ export type HookListenerState = {
   claudeUnconfirmedRestoredStatusPaneKeys: Set<string>
   /** Panes whose latest authoritative Claude task inventory still has running non-agent work. */
   claudeRunningNonAgentTaskPaneKeys: Set<string>
+  /** Ids of that running work when the inventory named all of it, so a task-notification can retire it. */
+  claudeRunningNonAgentTaskIdsByPaneKey: Map<string, Set<string>>
   /** Panes whose latest authoritative Claude cron inventory still has a scheduled job. */
   claudeActiveSessionCronPaneKeys: Set<string>
   /** Background task ids of each pane's armed Monitor tools; these wait for events, not work. */
@@ -191,6 +196,7 @@ export function createHookListenerState(): HookListenerState {
     claudeLeadStateByPaneKey: new Map(),
     claudeUnconfirmedRestoredStatusPaneKeys: new Set(),
     claudeRunningNonAgentTaskPaneKeys: new Set(),
+    claudeRunningNonAgentTaskIdsByPaneKey: new Map(),
     claudeActiveSessionCronPaneKeys: new Set(),
     claudeMonitorTaskIdsByPaneKey: new Map(),
     claudePostStopContinuationPaneKeys: new Set(),
@@ -211,6 +217,7 @@ export function clearPaneCacheState(state: HookListenerState, paneKey: string): 
   state.claudeLeadStateByPaneKey.delete(paneKey)
   state.claudeUnconfirmedRestoredStatusPaneKeys.delete(paneKey)
   state.claudeRunningNonAgentTaskPaneKeys.delete(paneKey)
+  state.claudeRunningNonAgentTaskIdsByPaneKey.delete(paneKey)
   state.claudeActiveSessionCronPaneKeys.delete(paneKey)
   state.claudeMonitorTaskIdsByPaneKey.delete(paneKey)
   state.claudePostStopContinuationPaneKeys.delete(paneKey)
@@ -261,6 +268,7 @@ export function movePaneCacheState(
   movePaneScopedMapEntries(state.claudeLeadStateByPaneKey, fromPaneKey, toPaneKey)
   movePaneScopedSetEntries(state.claudeUnconfirmedRestoredStatusPaneKeys, fromPaneKey, toPaneKey)
   movePaneScopedSetEntries(state.claudeRunningNonAgentTaskPaneKeys, fromPaneKey, toPaneKey)
+  movePaneScopedMapEntries(state.claudeRunningNonAgentTaskIdsByPaneKey, fromPaneKey, toPaneKey)
   movePaneScopedSetEntries(state.claudeActiveSessionCronPaneKeys, fromPaneKey, toPaneKey)
   movePaneScopedMapEntries(state.claudeMonitorTaskIdsByPaneKey, fromPaneKey, toPaneKey)
   movePaneScopedSetEntries(state.claudePostStopContinuationPaneKeys, fromPaneKey, toPaneKey)
@@ -309,6 +317,7 @@ export function clearAllListenerCaches(state: HookListenerState): void {
   state.claudeLeadStateByPaneKey.clear()
   state.claudeUnconfirmedRestoredStatusPaneKeys.clear()
   state.claudeRunningNonAgentTaskPaneKeys.clear()
+  state.claudeRunningNonAgentTaskIdsByPaneKey.clear()
   state.claudeActiveSessionCronPaneKeys.clear()
   state.claudeMonitorTaskIdsByPaneKey.clear()
   state.claudePostStopContinuationPaneKeys.clear()
@@ -2595,12 +2604,39 @@ function getOrCreateClaudeSubagentRoster(
 function updateClaudeRunningNonAgentTask(
   state: HookListenerState,
   paneKey: string,
-  hasRunningNonAgentTask: boolean,
+  inventory: { hasRunningNonAgentTask: boolean; runningNonAgentTaskIds: string[] | null },
   interrupted: boolean
 ): void {
-  if (hasRunningNonAgentTask && !interrupted) {
-    state.claudeRunningNonAgentTaskPaneKeys.add(paneKey)
-  } else {
+  state.claudeRunningNonAgentTaskIdsByPaneKey.delete(paneKey)
+  if (!inventory.hasRunningNonAgentTask || interrupted) {
+    state.claudeRunningNonAgentTaskPaneKeys.delete(paneKey)
+    return
+  }
+  state.claudeRunningNonAgentTaskPaneKeys.add(paneKey)
+  if (inventory.runningNonAgentTaskIds) {
+    state.claudeRunningNonAgentTaskIdsByPaneKey.set(
+      paneKey,
+      new Set(inventory.runningNonAgentTaskIds)
+    )
+  }
+}
+
+// Why: Claude's StopFailure carries no background_tasks, so a turn woken by a finished shell that then fails
+// on an API error would keep the earlier inventory's shell running forever; its task-notification retires it (ORCA-1108).
+function retireClaudeFinishedTasks(
+  state: HookListenerState,
+  paneKey: string,
+  promptText: string
+): void {
+  const running = state.claudeRunningNonAgentTaskIdsByPaneKey.get(paneKey)
+  if (!running || !state.claudeRunningNonAgentTaskPaneKeys.has(paneKey)) {
+    return
+  }
+  for (const taskId of claudeFinishedTaskIdsOfPrompt(promptText)) {
+    running.delete(taskId)
+  }
+  if (running.size === 0) {
+    state.claudeRunningNonAgentTaskIdsByPaneKey.delete(paneKey)
     state.claudeRunningNonAgentTaskPaneKeys.delete(paneKey)
   }
 }
@@ -2928,12 +2964,9 @@ function normalizeClaudeEvent(
     return null
   }
   if (backgroundTasks.present && eventAgentId === undefined) {
-    updateClaudeRunningNonAgentTask(
-      state,
-      paneKey,
-      backgroundTasks.hasRunningNonAgentTask,
-      interrupted === true
-    )
+    updateClaudeRunningNonAgentTask(state, paneKey, backgroundTasks, interrupted === true)
+  } else if (eventName === 'UserPromptSubmit' && eventAgentId === undefined) {
+    retireClaudeFinishedTasks(state, paneKey, promptText)
   }
   if (sessionCronInventoryPresent && eventAgentId === undefined) {
     if (hasActiveSessionCron && interrupted !== true) {

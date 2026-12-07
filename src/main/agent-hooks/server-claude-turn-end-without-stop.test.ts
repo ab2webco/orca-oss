@@ -102,6 +102,26 @@ describe('Claude turn that ends without a closing Stop (ORCA-1108)', () => {
     expect(stateOfPane()).toBe('working')
   })
 
+  // Why: Claude 2.1.325's StopFailure carries no background_tasks; recorded order of a member whose woken turn hit 'API Error: Connection lost'.
+  it('goes idle when a turn woken by a finished background shell fails on an API error', async () => {
+    await post({ hook_event_name: 'UserPromptSubmit', prompt: 'wait for CI' })
+    await post({
+      hook_event_name: 'Stop',
+      background_tasks: [
+        { id: 'bg-shell', type: 'shell', status: 'running', command: 'until ci; do sleep 30; done' }
+      ]
+    })
+    expect(stateOfPane()).toBe('working')
+    await post({
+      hook_event_name: 'UserPromptSubmit',
+      prompt: `<task-notification>\n<task-id>bg-shell</task-id>\n<status>completed</status>\n</task-notification>`
+    })
+    expect(stateOfPane()).toBe('working')
+
+    await post({ hook_event_name: 'StopFailure', error: 'server_error' })
+    expect(stateOfPane()).toBe('done')
+  })
+
   it('a new turn after the Stop goes back to working and is never reset', async () => {
     await post({ hook_event_name: 'UserPromptSubmit', prompt: 'do the task' })
     await post({ hook_event_name: 'Stop' })
