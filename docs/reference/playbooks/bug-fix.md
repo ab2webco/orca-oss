@@ -30,7 +30,7 @@ Copy each line into your todo list. Keep it, or mark it `skip: <reason>` ([how](
       _Enforced_: `test-result-guard.py` locally, the `tests` and `verify` jobs on the PR.
 - [ ] **Typecheck and lint.** _Enforced_: the `typecheck` and `static analysis` jobs.
 - [ ] **Confirm the fix on the surface from step 2**, as `live`, or report it as `unit` with the
-      reason. _Enforced_: the `worker_done` envelope refuses `success` with a `none` claim.
+      reason. _Enforced_: the `worker_done` envelope refuses `success` with an unlabeled `none` claim.
 - [ ] **On red CI, name the failure class before you name a spec**, and never call it flaky
       ([trap 9](../agent-verification-traps.md#9-flaky-is-a-hypothesis-not-a-verdict)). _Enforced in
       part_: the `ci failure class` job classifies each job; what you conclude is unenforced.

@@ -1008,6 +1008,7 @@ import {
   gameMemberLaunchOf,
   type GameMemberLaunch
 } from '../../shared/orchestrator-game-member-launch'
+import { workerReportClaimsOf, type WorkerReportClaims } from '../../shared/worker-report-claims'
 import { gameMemberAgentEnvOf } from '../../shared/game-member-agent-env'
 import {
   accountLimitsOf,
@@ -33094,6 +33095,17 @@ export class OrcaRuntimeService {
     }
   }
 
+  private gameMemberReportClaimsFor(paneKey: string): WorkerReportClaims | null {
+    const handle = this.getTerminalHandleForPaneKey(paneKey)
+    try {
+      return handle
+        ? workerReportClaimsOf(this.getOrchestrationDb().settledTaskResultForTerminal(handle))
+        : null
+    } catch {
+      return null
+    }
+  }
+
   // Why from hooks: the member pane runs no plugin, and a launch without --model records none.
   private gameMemberSeenModelFor(
     paneKey: string,
@@ -33548,6 +33560,7 @@ export class OrcaRuntimeService {
       advisorOf: (paneKey) => this.gameMemberAdvisors.of(paneKey, Date.now()),
       stewardOf: (paneKey) => this.gameMemberStewardFor(paneKey),
       launchOf: (paneKey) => this.gameMemberLaunchFor(paneKey),
+      reportClaimsOf: (paneKey) => this.gameMemberReportClaimsFor(paneKey),
       subagentsOf: (paneKey) => gameSubagentsOf(this.getAgentStatusSnapshotFn?.() ?? [], paneKey),
       // Why no terminal too: a running pane keeps a 'live' record; the host's remote check is the same (ORCA-915).
       asleepHandleOf: (member) =>

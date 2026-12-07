@@ -3,6 +3,7 @@ import type Database from '../../sqlite/sync-database'
 import { OrchestrationDb } from './db'
 import { reconcileLifecycleMessage } from './lifecycle-reconciliation'
 import { MAX_ENVELOPE_CORRECTION_ATTEMPTS } from './worker-done-envelope'
+import { workerReportClaimsOf } from '../../../shared/worker-report-claims'
 
 function sqliteFor(db: OrchestrationDb): Database.Database {
   return (db as unknown as { db: Database.Database }).db
@@ -15,7 +16,7 @@ const VALID_ENVELOPE = {
   verification: [
     {
       claim: 'runtime rejects a bad envelope',
-      evidence: 'live send: invalid_envelope',
+      evidence: 'orca orchestration send: invalid_envelope',
       level: 'live'
     }
   ],
@@ -88,6 +89,55 @@ describe('worker_done envelope boundary', () => {
       reason: expect.stringContaining('level "none"')
     })
     expect(db.getTask(taskId)?.status).toBe('dispatched')
+  })
+
+  // Why (ORCA-1597): an inferred cause is never proof the ticket is done.
+  it('rejects a success whose claims are all inferred or guess', () => {
+    const { taskId, dispatchId } = dispatched()
+    const message = sendWorkerDone(taskId, dispatchId, {
+      envelope: {
+        ...VALID_ENVELOPE,
+        verification: [
+          { claim: 'the fix works', evidence: 'src/a.ts:12', level: 'none', basis: 'inferred' },
+          { claim: 'nothing else broke', evidence: '', level: 'none', basis: 'guess' }
+        ]
+      }
+    })
+
+    expect(reconcileLifecycleMessage(db, message)).toMatchObject({
+      action: 'rejected',
+      code: 'invalid_envelope',
+      reason: expect.stringContaining('requires a measured claim')
+    })
+    expect(db.getTask(taskId)?.status).toBe('dispatched')
+  })
+
+  it('settles a measured claim beside an inferred cause, and reads the cause as unverified', () => {
+    const { taskId, dispatchId } = dispatched()
+    const inferred = {
+      claim: 'System default comes from token-only accounts',
+      evidence: 'src/main/accounts.ts:40',
+      level: 'none',
+      basis: 'inferred'
+    }
+    const message = sendWorkerDone(taskId, dispatchId, {
+      envelope: {
+        ...VALID_ENVELOPE,
+        verification: [...VALID_ENVELOPE.verification, inferred]
+      }
+    })
+
+    expect(reconcileLifecycleMessage(db, message).action).toBe('completed')
+    expect(workerReportClaimsOf(db.settledTaskResultForTerminal('term_worker'))).toEqual({
+      outcome: 'succeeded',
+      measured: 1,
+      unverified: [{ claim: inferred.claim, basis: 'inferred' }]
+    })
+  })
+
+  it('reads no settled result while the terminal’s newest dispatch still runs', () => {
+    dispatched()
+    expect(db.settledTaskResultForTerminal('term_worker')).toBeNull()
   })
 
   it('rejects an envelope status that contradicts the reported outcome', () => {

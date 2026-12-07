@@ -1129,8 +1129,13 @@ matches …` (ORCA-866).
   **Now**: state, phase, last tool, linked activity, a usage limit, and its last 20 terminal lines
   without escape codes. **Since launch**: every dispatch of its task (retries included), the last 10
   messages between it and the lead (questions, answers, `worker_done` bodies, 600 characters each),
-  its last 10 commits since the base, PR, CI and ticket status. A part Orca cannot read this time is
-  listed under `notes` and the rest still prints. The lead's rules have it read this before telling
+  its last 10 commits since the base, PR, CI and ticket status. Each `worker_done` carries `claims`:
+  how many of its envelope's claims were measured (`live` or `unit`), and each `inferred` or `guess`
+  claim, printed under the report as `claims: 1 measured · unverified: <claim> (inferred)` and never
+  as proof (ORCA-1597). A lead's `game state` puts the same on each member as `reportClaims`
+  (`{ outcome, measured, unverified }`) once its newest dispatch settled; a paired-host member's
+  comes from the envelope its host relayed home, and an older host sends none. A part Orca cannot read this time is listed under `notes` and the rest
+  still prints. The lead's rules have it read this before telling
   the person anything about a member. A character name reads that character: its member, if one runs,
   plus what the project kept for it (account, host, tickets, PRs, outcomes, recent tasks), which
   survives restarts and a new lead. With no member running it prints only what was kept.

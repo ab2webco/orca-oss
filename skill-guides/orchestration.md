@@ -264,14 +264,15 @@ The envelope is validated at the runtime boundary and is how a coordinator learn
   "summary": "what you did, what you found, what's left",
   "artifacts": [{ "kind": "pr | commit | file | report", "ref": "<url, sha, or path>" }],
   "verification": [
-    { "claim": "what you assert works", "evidence": "command output, PR check, file path", "level": "live | unit | none" }
+    { "claim": "what you assert works", "evidence": "command output, PR check, file path", "level": "live | unit | none", "basis": "inferred | guess (only with level none)" }
   ],
   "outOfScopeWrites": ["<paths written outside the brief>"],
   "notesForNextAgent": "what the next agent needs and must not redo"
 }
 ```
 
-- `level` is per claim: `live` means the real thing was run and observed, `unit` means tests only, `none` means unverified. A `success` envelope cannot carry a `none` claim — report `blocked` instead.
+- `level` is per claim: `live` means the real thing was run and observed, `unit` means tests only, `none` means unverified. A `success` envelope cannot carry an unlabeled `none` claim — report `blocked` instead.
+- Every claim is measured, inferred or guess. `live` and `unit` are measured; a `none` claim read from code or docs takes `"basis": "inferred"`, one never checked `"basis": "guess"`. A `success` needs a measured claim whose evidence names a command, a path or a number, and an inferred or guess claim never counts. The lead's `game member` and `game state` (`reportClaims`) show the inferred and guess ones as unverified.
 - A malformed or incomplete envelope is rejected with the exact field errors and does **not** settle the task. The worker may correct and resend twice in the same session; after that the rejection is terminal and the coordinator restarts the work in a fresh session with the failure appended to the brief.
 
 A worker question defaults to its owning Run. Timeout leaves it pending:

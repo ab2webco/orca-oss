@@ -5063,6 +5063,18 @@ export class OrchestrationDb {
     return null
   }
 
+  /** The task result of this terminal's newest dispatch once it settled; null while it runs (ORCA-1597). */
+  settledTaskResultForTerminal(terminalHandle: string): string | null {
+    const row = this.db
+      .prepare(
+        `SELECT d.status AS status, t.result AS result FROM dispatch_contexts d
+         JOIN tasks t ON t.id = d.task_id
+         WHERE d.assignee_handle = ? ORDER BY d.rowid DESC LIMIT 1`
+      )
+      .get(terminalHandle) as { status: string; result: string | null } | undefined
+    return row && (row.status === 'completed' || row.status === 'failed') ? row.result : null
+  }
+
   /** The member's last Jev report (JSON), kept on the terminal's newest dispatch; null clears it. */
   noteWorkerAdvisorForTerminal(terminalHandle: string, report: string | null): void {
     this.db

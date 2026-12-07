@@ -97,8 +97,16 @@ ${QUOTED_TEXT_RULE}
   #
   # RULE: every verification claim carries its own level. "live" means you ran
   # the real thing and observed it; "unit" means tests only; "none" means you
-  # did not verify it. status "success" cannot carry a "none" claim — say
-  # status "blocked" instead of claiming green you did not see.
+  # did not verify it. status "success" cannot carry an unlabeled "none" claim —
+  # say status "blocked" instead of claiming green you did not see.
+  #
+  # RULE: every claim is measured, inferred or guess. live and unit claims are
+  # measured: their evidence names the command, the path or the number you saw.
+  # A claim you read from code or docs is level "none" with basis "inferred";
+  # one you did not check at all is basis "guess". A success needs a measured
+  # claim that the work is done, and inferred or guess never counts toward it.
+  # Label the same way in a merge_ready or escalation body: "measured.",
+  # "inferred." or "guess." before each claim.
   #
   # Envelope file contents (status is one of success|blocked|failed; artifact
   # kind is one of pr|commit|file|report):
@@ -107,7 +115,8 @@ ${QUOTED_TEXT_RULE}
   #   "summary": "<what you did, what you found, what's left>",
   #   "artifacts": [{ "kind": "pr", "ref": "<pr url, sha, or path>" }],
   #   "verification": [
-  #     { "claim": "<what you assert works>", "evidence": "<command output, PR check, file path>", "level": "live" }
+  #     { "claim": "<what you assert works>", "evidence": "<command output, PR check, file path>", "level": "live" },
+  #     { "claim": "<a cause you read from code, not ran>", "evidence": "<file:line>", "level": "none", "basis": "inferred" }
   #   ],
   #   "outOfScopeWrites": ["<paths you wrote outside your brief, if any>"],
   #   "notesForNextAgent": "<what the next agent needs and must not redo>"

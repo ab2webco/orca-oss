@@ -7,6 +7,7 @@ import type { GameAgent } from './orchestrator-game-state'
 import { gameMemberModelTextOf } from './team-panel-agent-model'
 import { stripTerminalControl } from './terminal-control-stripping'
 import { markClaudeUnsentInput } from './claude-unsent-input'
+import { workerReportClaimsOf, type WorkerReportClaims } from './worker-report-claims'
 
 /** One member in one call, bounded so it fits in a lead's turn: `orca game member`. */
 
@@ -23,6 +24,8 @@ export type GameMemberMessage = {
   type: string
   subject: string
   body: string
+  /** A worker_done's measured count and its unproven claims, labeled (ORCA-1597); absent on other mail. */
+  claims?: Omit<WorkerReportClaims, 'outcome'>
 }
 
 export type GameMemberReport = {
@@ -87,6 +90,7 @@ export type GameMemberReportInput = {
     subject: string
     body: string
     created_at: string
+    payload?: string | null
   }[]
   leadHandle: string | null
   commits: readonly { id: string; subject: string; timestamp?: number }[]
@@ -107,13 +111,17 @@ function messagesOf(input: GameMemberReportInput): GameMemberMessage[] {
         ((one.from_handle === own && (lead === null || one.to_handle === lead)) ||
           (one.to_handle === own && (lead === null || one.from_handle === lead)))
     )
-    .map((one) => ({
-      at: one.created_at,
-      from: one.from_handle === own ? ('member' as const) : ('lead' as const),
-      type: one.type,
-      subject: cut(one.subject, LINE_MAX),
-      body: cut(one.body, GAME_MEMBER_BODY_MAX)
-    }))
+    .map((one) => {
+      const claims = one.type === 'worker_done' ? workerReportClaimsOf(one.payload ?? null) : null
+      return {
+        at: one.created_at,
+        from: one.from_handle === own ? ('member' as const) : ('lead' as const),
+        type: one.type,
+        subject: cut(one.subject, LINE_MAX),
+        body: cut(one.body, GAME_MEMBER_BODY_MAX),
+        ...(claims ? { claims: { measured: claims.measured, unverified: claims.unverified } } : {})
+      }
+    })
     .sort((a, b) => a.at.localeCompare(b.at))
     .slice(-MESSAGES_MAX)
 }

@@ -19,6 +19,7 @@ import type { GameMemberLaunch } from '../../shared/orchestrator-game-member-lau
 import type { GameAgentSubagent } from '../../shared/orchestrator-game-subagents'
 import type { RuntimeWorktreeAgentRow } from '../../shared/runtime-types'
 import type { WorkspaceLinkedItem } from '../../shared/worktree/types'
+import type { WorkerReportClaims } from '../../shared/worker-report-claims'
 import { screenCheckedAgentOf, type GameScreenStateOf } from './orchestrator-game-screen-state'
 
 export type GameAgentRow = Pick<
@@ -127,6 +128,7 @@ export async function gameFleetOf(args: {
   stewardOf?: (paneKey: string) => GameMemberSteward | null
   /** The model and effort Orca dispatched a member on; read only for members. */
   launchOf?: (paneKey: string) => GameMemberLaunch | null
+  reportClaimsOf?: (paneKey: string) => WorkerReportClaims | null
   /** A pane's live subagents (ORCA-1012); read only for the lead and members. */
   subagentsOf?: (paneKey: string) => GameAgentSubagent[] | null
   /** The lead's worktree, where a member without one of its own runs. */
@@ -202,6 +204,7 @@ export async function gameFleetOf(args: {
       const advisor = teamPane ? (args.advisorOf?.(row.paneKey) ?? null) : null
       const subagents = teamPane ? (args.subagentsOf?.(row.paneKey) ?? null) : null
       const launch = isMember ? (args.launchOf?.(row.paneKey) ?? null) : null
+      const reportClaims = isMember ? (args.reportClaimsOf?.(row.paneKey) ?? null) : null
       const steward = isMember ? (args.stewardOf?.(row.paneKey) ?? null) : null
       const asleepHandle = isMember ? (args.asleepHandleOf?.(seat) ?? null) : null
       return {
@@ -222,6 +225,7 @@ export async function gameFleetOf(args: {
         ...(steward ? { steward } : {}),
         ...(subagents ? { subagents } : {}),
         ...(launch ? { launch } : {}),
+        ...(reportClaims ? { reportClaims } : {}),
         ...(isMember && row.lastActivityAt ? { lastActivityAt: row.lastActivityAt } : {}),
         ...(isMember && row.stateStartedAt && !row.restoredUnconfirmed
           ? { stateSince: row.stateStartedAt }

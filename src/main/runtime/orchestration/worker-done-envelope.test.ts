@@ -8,7 +8,7 @@ const VALID = {
   verification: [
     {
       claim: 'runtime rejects a bad envelope',
-      evidence: 'live send returned invalid_envelope',
+      evidence: 'orca orchestration send returned invalid_envelope',
       level: 'live'
     }
   ],
@@ -61,14 +61,66 @@ describe('worker_done envelope schema', () => {
 
   // Why: the ticket's core rule — a green report with an unverified claim is
   // exactly the failure this envelope exists to catch.
-  it('rejects success carrying a level "none" claim', () => {
+  it('rejects success carrying an unlabeled level "none" claim', () => {
     const parsed = parseWorkerDoneEnvelope({
       ...VALID,
-      verification: [{ claim: 'rollback works', evidence: '', level: 'none' }]
+      verification: [
+        ...VALID.verification,
+        { claim: 'rollback works', evidence: '', level: 'none' }
+      ]
     })
     expect(parsed.ok === false && parsed.errors.join(' ')).toContain(
-      'status "success" cannot carry a claim with level "none"'
+      'status "success" cannot carry an unlabeled claim with level "none"'
     )
+  })
+
+  it.each(['inferred', 'guess'])(
+    'accepts a success beside a level "none" claim labeled %s',
+    (basis) => {
+      expect(
+        parseWorkerDoneEnvelope({
+          ...VALID,
+          verification: [
+            ...VALID.verification,
+            { claim: 'the cause is a token-only account', evidence: '', level: 'none', basis }
+          ]
+        }).ok
+      ).toBe(true)
+    }
+  )
+
+  // Why (ORCA-1597): a report without a measured line is flagged before it settles.
+  it.each([
+    ['looks right to me', false],
+    ['the PR check is green', false],
+    ['npm test', true],
+    ['run `pnpm check` clean', true],
+    ['src/shared/a.ts', true],
+    ['12 passed', true]
+  ])('measured evidence %j names a command, a path or a number: %s', (evidence, ok) => {
+    const parsed = parseWorkerDoneEnvelope({
+      ...VALID,
+      verification: [{ claim: 'it works', evidence, level: 'unit' }]
+    })
+    expect(parsed.ok).toBe(ok)
+    if (!ok) {
+      expect(parsed.ok === false && parsed.errors.join(' ')).toContain(
+        'requires a measured claim (level live or unit) whose evidence names a command, a path or a number'
+      )
+    }
+  })
+
+  it.each([
+    [{ level: 'none', basis: 'measured' }, 'basis "measured" needs level live or unit'],
+    [{ level: 'unit', basis: 'inferred' }, 'level "unit" is measured'],
+    [{ level: 'none', basis: 'hunch' }, 'basis must be one of measured|inferred|guess']
+  ])('rejects a claim whose basis contradicts its level: %j', (fields, message) => {
+    const parsed = parseWorkerDoneEnvelope({
+      ...VALID,
+      status: 'blocked',
+      verification: [{ claim: 'it works', evidence: 'npm test', ...fields }]
+    })
+    expect(parsed.ok === false && parsed.errors.join(' ')).toContain(message)
   })
 
   it('accepts a level "none" claim when the status is not success', () => {

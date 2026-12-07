@@ -21,5 +21,5 @@ Copy each line into your todo list. Keep it, or mark it `skip: <reason>` ([how](
 - [ ] **A defect you find goes to its own ticket with the evidence**, and is not fixed inside the
       check. _Unenforced._
 - [ ] **Report `live` only for what you saw.** What you could not reach is `unit` or `none`, and a
-      `none` claim makes the status `blocked`. _Enforced_: the runtime refuses `success` with a
-      `none` claim.
+      `none` claim makes the status `blocked`. _Enforced_: the runtime refuses `success` with an
+      unlabeled `none` claim.
