@@ -9,6 +9,8 @@ import type {
   PlaneWorkItemRelation,
   PlaneWorkItemFilter
 } from '../shared/plane-types'
+import { fenceQuotedText } from '../shared/quoted-text-fence'
+import { oneLineQuotedText } from '../shared/quoted-text-rule'
 import type { PlaneCreatedWorkItem } from './plane-request-builders'
 
 // Combined view for `plane issue`: the work item plus optionally its comments,
@@ -53,6 +55,10 @@ export function formatPlaneWorkItem(view: PlaneIssueView): string {
     lines.push(`Estimate: ${item.estimatePoint}`)
   }
   lines.push(`Updated: ${item.updatedAt}`)
+  // Why fenced: members read this output first, so ticket text must not pose as orders (ORCA-1610).
+  if (item.description?.trim()) {
+    lines.push('Description:', fenceQuotedText(`${item.identifier} description`, item.description))
+  }
   if (view.children) {
     lines.push(`Children: ${view.children.length}`)
     for (const child of view.children) {
@@ -62,16 +68,16 @@ export function formatPlaneWorkItem(view: PlaneIssueView): string {
   if (view.comments) {
     lines.push(`Comments: ${view.comments.length}`)
     for (const comment of view.comments) {
-      lines.push(formatPlaneCommentRow(comment))
+      lines.push(formatPlaneCommentBlock(item.identifier, comment))
     }
   }
   return lines.join('\n')
 }
 
-function formatPlaneCommentRow(comment: PlaneComment): string {
-  const author = comment.user?.displayName ?? 'unknown'
-  const firstLine = comment.body.split('\n', 1)[0] ?? ''
-  return `  - ${author} (${comment.createdAt}): ${firstLine}`
+function formatPlaneCommentBlock(identifier: string | null, comment: PlaneComment): string {
+  const author = oneLineQuotedText(comment.user?.displayName ?? '') || 'unknown'
+  const label = `${identifier ? `${identifier} ` : ''}comment by ${author}`
+  return [`- ${author} (${comment.createdAt}):`, fenceQuotedText(label, comment.body)].join('\n')
 }
 
 function formatWorkItemRow(item: PlaneWorkItem): string {
@@ -192,7 +198,9 @@ export function formatPlaneComments(comments: PlaneComment[]): string {
   if (comments.length === 0) {
     return 'No comments.'
   }
-  return comments.map((comment) => `${comment.id}\n${formatPlaneCommentRow(comment)}`).join('\n')
+  return comments
+    .map((comment) => `${comment.id}\n${formatPlaneCommentBlock(null, comment)}`)
+    .join('\n')
 }
 
 export function formatPlaneRelations(relations: PlaneWorkItemRelation[]): string {
