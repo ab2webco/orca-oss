@@ -50,18 +50,28 @@ export function readClaudeBackgroundAgentTasks(
   tasks: ClaudeBackgroundAgentTask[]
   truncated: boolean
   hasRunningNonAgentTask: boolean
+  /** Ids of the running non-agent work; null when some of it has no id to retire it by. */
+  runningNonAgentTaskIds: string[] | null
 } {
   const raw = hookPayload['background_tasks']
   if (!Array.isArray(raw)) {
-    return { present: false, tasks: [], truncated: false, hasRunningNonAgentTask: false }
+    return {
+      present: false,
+      tasks: [],
+      truncated: false,
+      hasRunningNonAgentTask: false,
+      runningNonAgentTaskIds: null
+    }
   }
   const tasks: ClaudeBackgroundAgentTask[] = []
   let truncated = false
   let hasRunningNonAgentTask = false
+  let runningNonAgentTaskIds: string[] | null = []
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) {
       truncated = true
       hasRunningNonAgentTask = true
+      runningNonAgentTaskIds = null
       continue
     }
     const obj = item as Record<string, unknown>
@@ -70,7 +80,10 @@ export function readClaudeBackgroundAgentTasks(
     const isTerminal = isClaudeTerminalBackgroundTaskStatus(taskStatus)
     if (taskType.length === 0) {
       truncated = true
-      hasRunningNonAgentTask ||= !isTerminal
+      if (!isTerminal) {
+        hasRunningNonAgentTask = true
+        runningNonAgentTaskIds = null
+      }
       continue
     }
     const isAgentTask = taskType === 'subagent' || taskType === 'teammate'
@@ -79,6 +92,9 @@ export function readClaudeBackgroundAgentTasks(
     const isWatcher = typeof obj.id === 'string' && watcherTaskIds?.has(obj.id.trim()) === true
     if (!isAgentTask && !isTerminal && !isWatcher) {
       hasRunningNonAgentTask = true
+      const taskId = typeof obj.id === 'string' ? obj.id.trim() : ''
+      runningNonAgentTaskIds =
+        taskId && runningNonAgentTaskIds ? [...runningNonAgentTaskIds, taskId] : null
     }
     if (!isAgentTask) {
       continue
@@ -101,5 +117,22 @@ export function readClaudeBackgroundAgentTasks(
       teammate: taskType === 'teammate'
     })
   }
-  return { present: true, tasks, truncated, hasRunningNonAgentTask }
+  return { present: true, tasks, truncated, hasRunningNonAgentTask, runningNonAgentTaskIds }
+}
+
+const TASK_NOTIFICATION_PATTERN = /<task-notification>([\s\S]*?)<\/task-notification>/g
+const TASK_NOTIFICATION_ID_PATTERN = /<task-id>\s*([^<\s]+)\s*<\/task-id>/
+const TASK_NOTIFICATION_STATUS_PATTERN = /<status>\s*([^<]*?)\s*<\/status>/
+
+/** Ids of the background tasks a `<task-notification>` prompt reports finished; one prompt may carry several. */
+export function claudeFinishedTaskIdsOfPrompt(prompt: string): string[] {
+  const finished: string[] = []
+  for (const [, block] of prompt.matchAll(TASK_NOTIFICATION_PATTERN)) {
+    const taskId = TASK_NOTIFICATION_ID_PATTERN.exec(block)?.[1]
+    const status = TASK_NOTIFICATION_STATUS_PATTERN.exec(block)?.[1]?.toLowerCase() ?? ''
+    if (taskId && isClaudeTerminalBackgroundTaskStatus(status)) {
+      finished.push(taskId)
+    }
+  }
+  return finished
 }
