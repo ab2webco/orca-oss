@@ -38,7 +38,8 @@ const ORCHESTRATION_MUTATION_METHODS = new Set([
   'orchestration.federationImport',
   'orchestration.federationStop',
   'orchestration.federationDetach',
-  'orchestration.federationRelease'
+  'orchestration.federationRelease',
+  'orchestration.federationEffortPlan'
 ])
 
 const RETIRED_ORCHESTRATION_METHODS = new Set(['orchestration.run', 'orchestration.runStop'])

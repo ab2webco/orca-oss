@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { liveInjectedClaudePtyAccounts } from '../../../claude-accounts/live-pty-account-state'
 import type { RuntimeRpcResponse } from '../../../../shared/runtime-rpc-envelope'
 import {
+  ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_PUSH_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_MEMBER_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_SCENE_RUNTIME_CAPABILITY
 } from '../../../../shared/protocol-version'
 import { gameKindEffortPlanOf } from '../../../../shared/orchestrator-game-effort-plan'
+import { pushFederatedGameEffortPlan } from './orchestration-federation-effort-plan'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { OrchestrationDb } from '../../orchestration/db'
 import { WorkerSetupAdmission } from '../../orchestration/worker-setup-admission'
@@ -212,6 +214,44 @@ describe('federated game members across versions', () => {
       PLAN.plan
     )
     expect(workerDb.getGameEffortPlanForWorktree('repo::windows-worktree', 'ORCA-13')).toBeNull()
+  })
+
+  // ORCA-1603 PR B: a plan the lead writes later reaches the member on its host.
+  it("replaces a running remote member's plan on a host that takes pushes, and says so", async () => {
+    const response = await homeDispatcher.dispatch(
+      startRequest(createHomeTask().id, { game: true, gameEffortPlan: PLAN })
+    )
+    const { dispatchId } = (response as { result: { dispatchId: string } }).result
+    const lead = {
+      ticket: 'ORCA-12',
+      plan: { source: 'lead' as const, kind: null, phases: PLAN.plan.phases.slice(0, 1) }
+    }
+
+    await expect(
+      pushFederatedGameEffortPlan(homeRuntime, homeDb.getFederatedDispatch(dispatchId), lead)
+    ).resolves.toEqual({ host: 'windows', carried: 'sent' })
+    expect(workerDb.getGameEffortPlanForWorktree('repo::windows-worktree', 'ORCA-12')).toEqual(
+      lead.plan
+    )
+    await expect(pushFederatedGameEffortPlan(homeRuntime, undefined, lead)).resolves.toBeNull()
+  })
+
+  it('leaves the started plan on a host older than pushes, and names it', async () => {
+    workerCapabilities = workerCapabilities.filter(
+      (one) => one !== ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_PUSH_RUNTIME_CAPABILITY
+    )
+    const response = await homeDispatcher.dispatch(
+      startRequest(createHomeTask().id, { game: true, gameEffortPlan: PLAN })
+    )
+    const { dispatchId } = (response as { result: { dispatchId: string } }).result
+    const lead = { ticket: 'ORCA-12', plan: { ...PLAN.plan, source: 'lead' as const, kind: null } }
+
+    await expect(
+      pushFederatedGameEffortPlan(homeRuntime, homeDb.getFederatedDispatch(dispatchId), lead)
+    ).resolves.toEqual({ host: 'windows', carried: 'older-host' })
+    expect(workerDb.getGameEffortPlanForWorktree('repo::windows-worktree', 'ORCA-12')).toEqual(
+      PLAN.plan
+    )
   })
 
   it('starts the game member without its plan on a host older than plans', async () => {

@@ -80,6 +80,9 @@ export const ORCHESTRATION_FEDERATION_GAME_SCENE_RUNTIME_CAPABILITY =
 // Why: an older host's attach schema strips `gameEffortPlan`, so its member's steward reads no plan (ORCA-1603).
 export const ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY =
   'orchestration.federation-game-effort-plan.v1' as const
+// Why: an older host has no federationEffortPlan, so a later plan from the lead never reaches its member (ORCA-1603).
+export const ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_PUSH_RUNTIME_CAPABILITY =
+  'orchestration.federation-game-effort-plan-push.v1' as const
 // Why: an older host has no federationRelease, so the home must keep its member retained (ORCA-790).
 export const ORCHESTRATION_FEDERATION_RELEASE_RUNTIME_CAPABILITY =
   'orchestration.federation-release.v1' as const
@@ -259,6 +262,7 @@ export const RUNTIME_CAPABILITIES = [
   ORCHESTRATION_FEDERATION_GAME_MEMBER_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_SCENE_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY,
+  ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_PUSH_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_RELEASE_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_DETACH_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_STOP_ASLEEP_RUNTIME_CAPABILITY,

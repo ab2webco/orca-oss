@@ -931,6 +931,10 @@ import type {
 } from '../../shared/orchestrator-game-member-sessions'
 import { gameEffortPlanOf, type GameEffortPlan } from '../../shared/orchestrator-game-effort-plan'
 import {
+  pushFederatedGameEffortPlan,
+  type GameEffortPlanHostNote
+} from './rpc/methods/orchestration-federation-effort-plan'
+import {
   GameBoard,
   type GameBoardCaller,
   type GameBoardLead,
@@ -32558,6 +32562,7 @@ export class OrcaRuntimeService {
     known: boolean
     plan: GameEffortPlan | null
     highRiskPaths?: string[]
+    hostNote?: GameEffortPlanHostNote
   }> {
     const project = await this.gameBoardProjectOf(args)
     const ticket = args.ticket.toUpperCase()
@@ -32587,7 +32592,16 @@ export class OrcaRuntimeService {
     }
     const plan = await this.gameMemberSessions.writeEffortPlan(project.key, ticket, args.plan)
     this.gameFleetChange.changed()
-    return { ticket, known: true, plan }
+    const saved = await this.gameMemberSessions.read(project.key)
+    const dispatchId = saved.ok
+      ? saved.members.find((one) => one.ticket === ticket)?.dispatchId
+      : undefined
+    const hostNote = await pushFederatedGameEffortPlan(
+      this,
+      dispatchId ? this._orchestrationDb?.getFederatedDispatch(dispatchId) : undefined,
+      { ticket, plan }
+    )
+    return { ticket, known: true, plan, ...(hostNote ? { hostNote } : {}) }
   }
 
   // Why the whole project: a lead sees only its own members, so another lead's names come from here.
