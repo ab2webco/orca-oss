@@ -33,6 +33,12 @@ export type Runtime = {
   track: StewardTrack
   ticket: string | null
   title: string
+  /** The ticket's description from the tracker; empty until read, or when no tracker answered. */
+  description: string
+  /** The ticket and title the lead's brief named, read from the member's prompt (ORCA-1602). */
+  brief: { ticket: string; title: string } | null
+  /** The tracker read in flight, which the first judgment waits for. */
+  ticketRead: Promise<void> | null
   plan: StewardPlanPhase[] | null
   riskyPaths: readonly string[]
   planState: StewardPlanState
@@ -40,6 +46,8 @@ export type Runtime = {
   budget: StewardJudgeBudget
   quota: number
   tools: string[]
+  /** Main tool calls so far; the first judgment waits for STEWARD_JUDGE_AFTER_TOOLS of them. */
+  toolCalls: number
   standDown: 'router' | 'override' | null
   /** Why it stands down; opusplan and a fallback report as `override` to an older Orca. */
   standDownWhy: StandDownWhy | null
@@ -69,6 +77,9 @@ export const runtime: Runtime = {
   track: { phase: null, failing: null, hasEdited: false },
   ticket: null,
   title: '',
+  description: '',
+  brief: null,
+  ticketRead: null,
   plan: null,
   riskyPaths: STEWARD_HIGH_RISK_PATHS,
   planState: 'none-yet',
@@ -76,6 +87,7 @@ export const runtime: Runtime = {
   budget: { calls: 0, lastAt: null },
   quota: 0,
   tools: [],
+  toolCalls: 0,
   standDown: null,
   standDownWhy: null,
   stepsSeen: 0,

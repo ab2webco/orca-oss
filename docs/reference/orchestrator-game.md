@@ -444,7 +444,9 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
 - A launch by kind seeds one model for the whole member session (the kind's: Opus 5.5 for implement
   and review, Sonnet 5.5 for audit and captures) and varies effort by phase: map and captures
   `medium`, design, implement and test-fix `high`, pr-ci `low`. With no plan the steward keeps the
-  session's model and moves effort the same way. `orca game plan` notes a plan that mixes models
+  session's model and moves effort the same way, and Haiku 5.5 names the phase once the member has
+  used three tools, from those tools and the ticket's title and description (the tracker's, else the
+  brief's title) (ORCA-1602). `orca game plan` notes a plan that mixes models
   (`mixedModelNote` with `--json`); write another model only for a phase long enough to repay the
   rewrite.
 - While the cache is warm (the last request is within its TTL: 1 h on a subscription, 5 min on an
