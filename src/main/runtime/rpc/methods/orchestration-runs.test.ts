@@ -26,7 +26,7 @@ describe('orchestration RPC methods', () => {
 
   it('registers all expected methods', () => {
     const registry = buildRegistry(ORCHESTRATION_METHODS)
-    expect(registry.size).toBe(42)
+    expect(registry.size).toBe(43)
     expect(registry.has('orchestration.workerRelease')).toBe(true)
     expect(registry.has('orchestration.workerRetain')).toBe(true)
     expect(registry.has('orchestration.workerList')).toBe(true)
@@ -62,6 +62,7 @@ describe('orchestration RPC methods', () => {
     expect(registry.has('orchestration.federationStop')).toBe(true)
     expect(registry.has('orchestration.federationDetach')).toBe(true)
     expect(registry.has('orchestration.federationRelease')).toBe(true)
+    expect(registry.has('orchestration.federationEffortPlan')).toBe(true)
     expect(registry.has('orchestration.ask')).toBe(true)
     expect(registry.has('orchestration.run')).toBe(true)
     expect(registry.has('orchestration.runStop')).toBe(true)

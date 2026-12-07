@@ -100,7 +100,11 @@ export type StewardRecord = {
   /** Absent from a record an older mod stored. */
   ticket?: string | null
   pins?: { model: boolean; effort: boolean }
+  /** Whose plan it follows: the lead's, or the kind default Orca seeded (ORCA-1603). */
+  planSource?: StewardPlanSource
 }
+
+export type StewardPlanSource = 'lead' | 'kind' | null
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -121,7 +125,7 @@ const planPhaseOf = (value: unknown): StewardPlanPhase | null => {
 export type StewardPlanRead = (
   | { state: 'plan'; phases: StewardPlanPhase[] }
   | { state: 'none'; phases: null }
-) & { highRiskPaths: string[] }
+) & { highRiskPaths: string[]; source: StewardPlanSource }
 
 /** `orca game plan <ticket> --json`'s answer; null when the CLI did not answer one. */
 export function stewardPlanOf(stdout: string): StewardPlanRead | null {
@@ -141,9 +145,11 @@ export function stewardPlanOf(stdout: string): StewardPlanRead | null {
   // Why optional: an older Orca answers no paths, and the built-in list still applies.
   const paths = Array.isArray(result.highRiskPaths) ? result.highRiskPaths : []
   const highRiskPaths = paths.filter((one): one is string => typeof one === 'string').slice(0, 50)
+  const rawSource = isRecord(result.plan) ? result.plan.source : null
+  const source = rawSource === 'lead' || rawSource === 'kind' ? rawSource : null
   return read.length === 0
-    ? { state: 'none', phases: null, highRiskPaths }
-    : { state: 'plan', phases: read, highRiskPaths }
+    ? { state: 'none', phases: null, highRiskPaths, source: null }
+    : { state: 'plan', phases: read, highRiskPaths, source }
 }
 
 export const stewardLogWith = (
@@ -178,6 +184,7 @@ export function stewardReportOf(held: unknown, session: string): string | null {
     effort: kept.pick?.effort ?? null,
     phase: kept.phase,
     plan: kept.planState,
+    planSource: kept.planSource ?? null,
     standDown: kept.standDown,
     pinned: kept.pins ?? { model: false, effort: false },
     stepsSeen: kept.stepsSeen,

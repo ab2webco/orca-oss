@@ -16,7 +16,11 @@ import {
   requiredTicket,
   taskPromptOf
 } from './orchestrator-game-launch-options'
-import { gameKindEffortPlanSeedOf, gameMemberModelParamsOf } from './orchestrator-game-launch-kind'
+import {
+  gameKindEffortPlanSeedOf,
+  gameLaunchLeadPlanOf,
+  gameMemberModelParamsOf
+} from './orchestrator-game-launch-kind'
 import { gamePlaybookBriefLine } from '../../shared/orchestrator-game-playbook'
 import {
   globalLoginHolderOf,
@@ -134,7 +138,8 @@ async function startGameMember(
     choice.agent,
     model,
     args.overrides ?? {},
-    item?.title ?? ''
+    item?.title ?? '',
+    args.leadPlan
   )
   const project = state.worktree?.displayName ?? 'this project'
   const runId = await boundRunId(
@@ -253,6 +258,7 @@ export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> =
     const ticket = requiredTicket(flags)
     const prompt = taskPromptOf(flags)
     const overrides = parseGameLaunchFlags(flags)
+    const leadPlan = gameLaunchLeadPlanOf(flags)
     const rawRepo = flags.get('repo')
     const repo = typeof rawRepo === 'string' && rawRepo.trim() !== '' ? rawRepo.trim() : null
     const remote = remotePlacementOf(flags, repo)
@@ -290,7 +296,8 @@ export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> =
       cwd,
       prompt,
       overrides,
-      remote
+      remote,
+      ...(leadPlan ? { leadPlan } : {})
     })
     assertLaunchUnderway(launched)
     printResult({ ...response, result: launched }, json, formatGameLaunch)

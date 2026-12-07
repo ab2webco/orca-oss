@@ -60,6 +60,10 @@ describe('gameLeadBriefOf', () => {
     expect(brief).toContain('`orca game plan <ticket>`')
     expect(brief).toContain('--phase name:model:effort:why')
     expect(brief).toContain('when the scope changes')
+    // ORCA-1603: every member starts with one, so the lead reviews or sets it after each launch.
+    expect(brief).toContain('Every member starts with an effort plan')
+    expect(brief).toContain('Right after')
+    expect(brief).toContain('review it with `orca game plan <ticket>`')
   })
 
   // Why (ORCA-1350): a model switch rewrites the member's prompt cache; an effort change keeps it.

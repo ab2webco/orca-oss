@@ -42,11 +42,19 @@ describe('parseGameMemberSteward', () => {
       effort: 'high',
       phase: 'implement',
       plan: 'plan',
+      planSource: null,
       standDown: null,
       pinned: { model: false, effort: false },
       stepsSeen: 7,
       decisions: [decision(1)]
     })
+  })
+
+  // ORCA-1603: whose plan the member follows reaches the card; anything else reads as unknown.
+  it('reads whose plan it follows, and null for a value it does not know', () => {
+    expect(parseGameMemberSteward(report({ planSource: 'lead' }))?.planSource).toBe('lead')
+    expect(parseGameMemberSteward(report({ planSource: 'kind' }))?.planSource).toBe('kind')
+    expect(parseGameMemberSteward(report({ planSource: 'boss' }))?.planSource).toBeNull()
   })
 
   it('null says the steward stopped; another version or shape is ignored', () => {

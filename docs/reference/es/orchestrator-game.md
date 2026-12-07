@@ -1949,7 +1949,7 @@ panel Fleet hasta que su turno se completa o pasa diez minutos sin hacer ninguna
 El registro del líder es por sesión, los 50 más recientes ([`lead-started.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-started.ts)).
 
 ## El tablero compartido: eventos, STOP e inboxes
-<!-- sourceHash: 4d96c4964e3184f3 -->
+<!-- sourceHash: a370a0db54905648 -->
 
 Lo que un miembro hizo o preguntó sobrevive a su pestaña y a su cuenta, así que el líder puede
 responder a partir de ello después de un reinicio. Todo esto vive en el host de Orca que ejecuta al
@@ -2124,7 +2124,13 @@ dispatch, o se reinicia la app. `game inbox` lo lee por participante en lugar de
   de esfuerzo del ticket a un host que anuncia `orchestration.federation-game-effort-plan.v1`: el
   host lo guarda en el registro de attach, y `orca game plan <ticket>` en el worktree de ese miembro
   lo responde, porque el host no tiene un almacén de líder propio (ORCA-1603). El miembro de un host
-  más antiguo no lee plan, como antes. Un `worker-start --on`
+  más antiguo no lee plan, como antes. Un `orca game plan <ticket> --phase …` posterior del líder
+  llega a un host que anuncia `orchestration.federation-game-effort-plan-push.v1`
+  (`orchestration.federationEffortPlan`); la CLI dice si se envió, si el host corre un Orca más
+  antiguo (su miembro conserva el plan con el que empezó) o si el host no respondió.
+  `orca game launch --phase …` da el plan propio del líder al lanzar en vez del plan por defecto
+  del tipo, y la tarjeta del miembro dice de quién es el plan que sigue el steward: del líder o el
+  por defecto. Un `worker-start --on`
   simple no le da al miembro ni nombre ni juego. Todavía no hay un mapa de repos del host, así que
   `--repo` nombra el repo propio del host.
 - El watch del líder es la espera de reportes dentro de `game watch --lead` (antes de ORCA-1338, un

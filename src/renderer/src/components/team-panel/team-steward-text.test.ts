@@ -3,6 +3,7 @@ import { teamStewardOf } from '../../../../shared/team-panel-steward'
 import {
   teamStewardCacheText,
   teamStewardMomentText,
+  teamStewardPlanText,
   teamStewardStampOf,
   teamStewardVisitText
 } from './team-steward-text'
@@ -154,5 +155,20 @@ describe('teamStewardStampOf', () => {
   it('adds the day for a note from another day', () => {
     expect(stamp(yesterday, 'en-US')).toBe('Nov 22, 09:20 PM')
     expect(stamp(yesterday, 'es-ES')).toBe('22 nov, 21:20')
+  })
+})
+
+// ORCA-1603: the plan line says whose plan it is when the mod reports it.
+describe('teamStewardPlanText', () => {
+  const row = (extra: Record<string, unknown>) => ({ phase: 'map', steps: [], ...extra }) as never
+  it("names the lead's plan or the default one, and keeps the old line without a source", () => {
+    expect(teamStewardPlanText(row({ plan: 'following', planSource: 'lead' }))).toBe(
+      "Following the lead's plan · map"
+    )
+    expect(teamStewardPlanText(row({ plan: 'deviated', planSource: 'default' }))).toBe(
+      'Off the default plan · map'
+    )
+    expect(teamStewardPlanText(row({ plan: 'following' }))).toBe('Following the plan · map')
+    expect(teamStewardPlanText(row({ plan: 'none', planSource: 'lead' }))).toBeNull()
   })
 })

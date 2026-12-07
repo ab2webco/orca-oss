@@ -1961,7 +1961,13 @@ or the app restarts. `game inbox` reads it by party instead of by terminal handl
   sends the ticket's effort plan too, to a host advertising
   `orchestration.federation-game-effort-plan.v1`: the host keeps it on the attach record, and
   `orca game plan <ticket>` in that member's worktree answers it, since the host has no lead store
-  of its own (ORCA-1603). An older host's member reads no plan, as before. A plain
+  of its own (ORCA-1603). An older host's member reads no plan, as before. A later
+  `orca game plan <ticket> --phase …` from the lead reaches a host advertising
+  `orchestration.federation-game-effort-plan-push.v1` (`orchestration.federationEffortPlan`); the
+  CLI says whether it was sent, the host runs an older Orca (its member keeps the plan it started
+  with), or the host did not answer. `orca game launch --phase …` gives the lead's own plan at
+  launch instead of the kind default, and the member card says whose plan the steward follows:
+  the lead's or the default. A plain
   `worker-start --on` gives the member neither a name nor the game. There is no host repo map
   yet, so `--repo` names the host's own repo.
 - The lead's watch is the report wait inside `game watch --lead` (before ORCA-1338, a separate

@@ -190,6 +190,7 @@ export async function refreshPlan($: EngineInterface): Promise<void> {
   const isChanged = JSON.stringify(read.phases) !== JSON.stringify(runtime.plan)
   runtime.plan = read.phases
   runtime.planState = read.state
+  runtime.planSource = read.source
   runtime.riskyPaths = [...STEWARD_HIGH_RISK_PATHS, ...read.highRiskPaths]
   const phase = runtime.track.phase ?? stewardStartPhaseOf(read.phases ?? [])
   if (read.state === 'none') {

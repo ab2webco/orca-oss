@@ -1,3 +1,4 @@
+import type { GameEffortPlan } from '../../shared/orchestrator-game-effort-plan'
 import type { CommandHandler } from '../dispatch'
 import type { GameLaunchedOnAccount } from '../../shared/orchestrator-game-account-usage'
 import type { OrchestratorGameState } from '../../shared/orchestrator-game-state'
@@ -35,6 +36,8 @@ export type GameLaunchArgs = {
   prompt?: string | null
   /** --agent, --model, --effort and --account, over the lead config. */
   overrides?: GameLaunchFlags
+  /** The lead's own effort plan from --phase, over the kind default (ORCA-1603). */
+  leadPlan?: GameEffortPlan
   /** Members this same command launched, so `auto` spreads them before game.state shows them. */
   launched?: GameLaunchedOnAccount
   /** Names this same command already gave, for the same reason. */

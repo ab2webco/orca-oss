@@ -5476,6 +5476,16 @@ export class OrchestrationDb {
     return row ? (JSON.parse(row.game_scene) as { id: string; text: string }) : null
   }
 
+  /** A later plan from the member's lead replaces the one its start carried (ORCA-1603). */
+  setRemoteAttachmentGameEffortPlan(
+    dispatchId: string,
+    gameEffortPlan: { ticket: string; plan: GameEffortPlan }
+  ): void {
+    this.db
+      .prepare('UPDATE remote_dispatch_attachments SET game_effort_plan = ? WHERE dispatch_id = ?')
+      .run(JSON.stringify(gameEffortPlan), dispatchId)
+  }
+
   /** The effort plan the newest remote member for `ticket` in this worktree brought, unread. */
   getGameEffortPlanForWorktree(worktreeId: string, ticket: string): unknown {
     const rows = this.db

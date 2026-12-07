@@ -86,9 +86,29 @@ export function teamStewardVisitText({ lift, to, moment }: TeamSceneStewardMove)
     : translate('teamPanel.steward.lowered', 'Down to {{to}}: {{reason}}', { to, reason })
 }
 
+function sourcedPlanText(row: TeamSteward, phase: string): string {
+  const isLead = row.planSource === 'lead'
+  if (row.plan === 'following') {
+    return isLead
+      ? translate('teamPanel.steward.followingLead', "Following the lead's plan · {{phase}}", {
+          phase
+        })
+      : translate('teamPanel.steward.followingDefault', 'Following the default plan · {{phase}}', {
+          phase
+        })
+  }
+  return isLead
+    ? translate('teamPanel.steward.deviatedLead', "Off the lead's plan · {{phase}}", { phase })
+    : translate('teamPanel.steward.deviatedDefault', 'Off the default plan · {{phase}}', { phase })
+}
+
 /** How its latest pick stands against the lead's plan; null without a plan. */
 export function teamStewardPlanText(row: TeamSteward): string | null {
   const phase = row.phase ?? '-'
+  // Why: the card says whose plan it follows, the lead's or the kind default (ORCA-1603).
+  if (row.plan !== 'none' && row.planSource) {
+    return sourcedPlanText(row, phase)
+  }
   switch (row.plan) {
     case 'following':
       return translate('teamPanel.steward.following', 'Following the plan · {{phase}}', { phase })

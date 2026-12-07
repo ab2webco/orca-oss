@@ -44,6 +44,26 @@ describe('orca game plan', () => {
     expect(printed.join('')).toContain('map  Sonnet 5.5 · medium')
   })
 
+  // ORCA-1603: the lead learns whether a plan for a member on a paired host reached it.
+  it('says where a plan for a paired host member landed', async () => {
+    const plan = gameKindEffortPlanOf('audit')
+    for (const [carried, words] of [
+      ['sent', 'sent to its member on imac'],
+      ['older-host', 'imac runs an older Orca: its member keeps the plan it started with'],
+      ['unreachable', 'imac did not answer']
+    ] as const) {
+      printed = []
+      const { client } = fakeClient({
+        ticket: 'ORCA-7',
+        known: true,
+        plan,
+        hostNote: { host: 'imac', carried }
+      })
+      await run(client, [['ticket', 'ORCA-7']])
+      expect(printed.join('')).toContain(words)
+    }
+  })
+
   it('sends every --phase in order as the lead plan', async () => {
     const { client, calls } = fakeClient({ ticket: 'ORCA-7', known: true, plan: null })
     const phases = ['map:sonnet-5-5:medium:read', 'implement:opus-5-5:high:risky path'].join(

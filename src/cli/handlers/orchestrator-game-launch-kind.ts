@@ -1,6 +1,8 @@
 import { RuntimeClientError } from '../runtime-client'
+import { getRepeatedStringFlag } from '../flags'
 import {
   gameKindEffortPlanOf,
+  parseGameEffortPlan,
   type GameEffortPlan
 } from '../../shared/orchestrator-game-effort-plan'
 import {
@@ -46,10 +48,20 @@ export function gameKindEffortPlanSeedOf(
   agent: string,
   model: { model?: string; modelChosenBy?: GameLaunchChosenBy },
   typed: { kind?: GameTicketKind },
-  title: string
+  title: string,
+  leadPlan?: GameEffortPlan
 ): { effortPlan?: GameEffortPlan } {
   if (agent !== 'claude') {
+    if (leadPlan) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        `--phase plans a Claude member's model and effort; a ${agent} member takes no plan.`
+      )
+    }
     return {}
+  }
+  if (leadPlan) {
+    return { effortPlan: leadPlan }
   }
   const kind = model.modelChosenBy?.kind ?? gameLaunchChosenByOf(typed.kind ?? null, title).kind
   return { effortPlan: gameKindEffortPlanOf(kind, model.modelChosenBy ? undefined : model.model) }
@@ -72,4 +84,19 @@ export function gameMemberModelParamsOf(
     )
   }
   return { model: choice.model, effort: choice.effort }
+}
+
+/** The lead's own plan from `game launch --phase name:model:effort:why`, in order (ORCA-1603). */
+export function gameLaunchLeadPlanOf(
+  flags: Map<string, string | boolean>
+): GameEffortPlan | undefined {
+  const values = getRepeatedStringFlag(flags, 'phase')
+  if (values.length === 0) {
+    return undefined
+  }
+  const parsed = parseGameEffortPlan(values)
+  if (!parsed.ok) {
+    throw new RuntimeClientError('invalid_argument', parsed.error)
+  }
+  return parsed.plan
 }

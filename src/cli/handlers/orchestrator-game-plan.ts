@@ -20,6 +20,14 @@ export type GameEffortPlanResult = {
   plan: GameEffortPlan | null
   /** Set by the CLI, so an older Orca's answer carries it too (ORCA-1355). */
   mixedModelNote?: string | null
+  /** Where a plan written for a member on a paired host landed (ORCA-1603). */
+  hostNote?: { host: string; carried: 'sent' | 'older-host' | 'unreachable' }
+}
+
+const HOST_NOTE: Record<NonNullable<GameEffortPlanResult['hostNote']>['carried'], string> = {
+  sent: 'sent to its member on {host}',
+  'older-host': '{host} runs an older Orca: its member keeps the plan it started with',
+  unreachable: '{host} did not answer: its member keeps the plan it had; write it again later'
 }
 
 const TICKET = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/
@@ -31,7 +39,10 @@ export function formatGameEffortPlan(result: GameEffortPlanResult): string {
   if (!result.plan) {
     return `${result.ticket} has no effort plan: it was launched before plans, or it is not a Claude member.`
   }
-  return `${result.ticket} · ${gameEffortPlanText(result.plan)}`
+  const note = result.hostNote
+    ? `\n  ${HOST_NOTE[result.hostNote.carried].replace('{host}', result.hostNote.host)}`
+    : ''
+  return `${result.ticket} · ${gameEffortPlanText(result.plan)}${note}`
 }
 
 export type GameStewardLogResult = {

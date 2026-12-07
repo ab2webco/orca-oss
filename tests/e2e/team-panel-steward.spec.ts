@@ -34,6 +34,7 @@ const stewardReport = (ticket: string, over: Record<string, unknown>) => ({
   ...opus,
   phase: 'implement',
   plan: 'plan',
+  planSource: 'lead',
   standDown: null,
   pinned: { model: false, effort: false },
   stepsSeen: 4,
@@ -323,7 +324,7 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
       'editing code (Orca steward)'
     )
     await expect(detail.locator('[data-team-steward-plan]')).toHaveText(
-      'Following the plan · implement'
+      "Following the lead's plan · implement"
     )
     await expect(detail.locator('[data-team-steward-step]')).toHaveCount(2)
     await expect(detail.locator('[data-team-steward-step]').last()).toContainText(
@@ -342,7 +343,9 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     await expect(raisedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'editando código (Orca steward)'
     )
-    await expect(detail.locator('[data-team-steward-plan]')).toHaveText('Sigue el plan · implement')
+    await expect(detail.locator('[data-team-steward-plan]')).toHaveText(
+      'Sigue el plan del lead · implement'
+    )
     await expect(detail.locator('[data-team-steward-cache]')).toHaveText(
       /^\S.* la caché estaba caliente · 1 h · 120k tokens: el trabajo pedía un modelo mayor$/
     )
