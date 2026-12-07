@@ -38,11 +38,21 @@ export function gameKindLaunchParamsOf(
   return { model, effort, modelChosenBy: chosenBy }
 }
 
-/** The ticket's seeded effort plan when its kind picked the model (ORCA-1242); a pin plans nothing. */
-export function gameKindEffortPlanSeedOf(model: { modelChosenBy?: GameLaunchChosenBy }): {
-  effortPlan?: GameEffortPlan
-} {
-  return model.modelChosenBy ? { effortPlan: gameKindEffortPlanOf(model.modelChosenBy.kind) } : {}
+/**
+ * The kind's default effort plan every Claude member starts with (ORCA-1242), a pinned one too on
+ * its pinned model, which the steward's pin rule keeps (ORCA-1603). Other agents take no plan.
+ */
+export function gameKindEffortPlanSeedOf(
+  agent: string,
+  model: { model?: string; modelChosenBy?: GameLaunchChosenBy },
+  typed: { kind?: GameTicketKind },
+  title: string
+): { effortPlan?: GameEffortPlan } {
+  if (agent !== 'claude') {
+    return {}
+  }
+  const kind = model.modelChosenBy?.kind ?? gameLaunchChosenByOf(typed.kind ?? null, title).kind
+  return { effortPlan: gameKindEffortPlanOf(kind, model.modelChosenBy ? undefined : model.model) }
 }
 
 /** A member's worker-start model: the flag or orca.yaml choice, else its ticket kind's default. */

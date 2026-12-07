@@ -12,7 +12,7 @@ export const ORCHESTRATOR_GAME_PLAN_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       'Without --phase it prints the plan. With one or more --phase it replaces the whole plan, in the order given; only the lead writes it.',
       'Phases: map, design, implement, test-fix, captures, pr-ci. Models are Claude ids, with or without `claude-` (opus-5-5). Efforts: low, medium, high, xhigh, max. The why may hold colons.',
-      '`orca game launch --kind` seeds the kind default when Orca picks a Claude member model; a relaunch never replaces a plan the lead wrote.',
+      "`orca game launch` seeds every Claude member with its kind's default (`--kind`, else read from the title), on a pinned model too; a relaunch never replaces a plan the lead wrote.",
       'A member reads its own plan with the same command.'
     ],
     examples: [
