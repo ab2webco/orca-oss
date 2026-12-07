@@ -28,4 +28,26 @@ describe('CI node-gyp setup', () => {
     expect(script).toContain('npm_config_node_gyp=')
     expect(script).toMatch(/&& node "\$\(npm root -g\)\/node-gyp\/bin\/node-gyp\.js" install/)
   })
+
+  // Why: nodejs.org served the headers body so slowly that all 3 attempts timed out and three
+  // unit shards failed at setup (ORCA-1617); a cached copy skips the download.
+  it('restores the Node headers from the cache before the fetch, which reuses them', () => {
+    const steps = parse(readFileSync(join(githubDir, sharedAction), 'utf8')).runs.steps
+    const fetchIndex = steps.findIndex((step) => /node-gyp\.js" install/.test(step.with?.command))
+    const cacheIndex = steps.findIndex((step) => /^actions\/cache@v\d+$/.test(step.uses ?? ''))
+    expect(cacheIndex).toBeGreaterThanOrEqual(0)
+    expect(cacheIndex).toBeLessThan(fetchIndex)
+    const locate = steps.find(
+      (step) => step.id === steps[cacheIndex].with.path.match(/steps\.([\w-]+)\./)?.[1]
+    )
+    expect(
+      locate?.run,
+      "the cache path comes from a step that locates node-gyp's cache dir"
+    ).toBeDefined()
+    expect(steps[cacheIndex].with.key).toContain('runner.os')
+    expect(steps[cacheIndex].with.key).toContain('runner.arch')
+    expect(steps[cacheIndex].with.key).toMatch(/steps\.[\w-]+\.outputs\.node-version/)
+    // Why: without --ensure, node-gyp install downloads again even when the headers are there.
+    expect(steps[fetchIndex].with.command).toMatch(/node-gyp\.js" install --ensure$/)
+  })
 })
