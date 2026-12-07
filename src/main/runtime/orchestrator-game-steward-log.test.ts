@@ -141,6 +141,19 @@ describe('GameStewardLog', () => {
       expect(await log.outcomes('repo:a', 'ORCA-12')).toHaveLength(1)
     })
 
+    // Why: the lead's state read sends every member on each read, every few seconds.
+    it('reads a file once, so a poll that brings nothing new reads nothing', async () => {
+      const log = new GameStewardLog(() => dir)
+      await log.append('repo:a', entry('ORCA-12', 's1', [decision(1)]))
+      await write(log, outcome(2, 0))
+      const [file] = readdirSync(dir)
+      writeFileSync(join(dir, file!), '')
+      expect(await write(log, outcome(3, 0))).toBe(0)
+      expect(await log.append('repo:a', entry('ORCA-12', 's1', [decision(1)]))).toBe(0)
+      expect(await write(log, outcome(4, 1))).toBe(1)
+      expect(await log.outcomes('repo:a', 'ORCA-12')).toHaveLength(1)
+    })
+
     it('writes nothing for a ticket that could leave the log folder', async () => {
       const log = new GameStewardLog(() => dir)
       const one = { ticket: '../x', session: null, outcome: outcome(1, 0) }

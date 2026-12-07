@@ -45,6 +45,14 @@ function outcomesOf(text: string): GameStewardOutcome[] {
   })
 }
 
+type KnownLines = { keys: Set<string>; outcomes: Map<string, GameStewardOutcome> }
+const KNOWN_FILES_MAX = 100
+
+const knownLinesOf = (text: string): KnownLines => ({
+  keys: new Set(entriesOf(text).map(keyOf)),
+  outcomes: new Map(outcomesOf(text).map((one) => [one.url, one]))
+})
+
 /**
  * Each ticket's steward decisions, one JSONL file per project and ticket (ORCA-1242). Appended,
  * never rewritten: a pane re-sends its latest decisions on every poll, so lines already kept are skipped.
@@ -52,6 +60,8 @@ function outcomesOf(text: string): GameStewardOutcome[] {
 export class GameStewardLog {
   // Why per file: two polls must not both read the old file and append the same line.
   private readonly queues = new Map<string, Promise<unknown>>()
+  // Why: the lead's state read sends every member each time; only this Orca writes these files.
+  private readonly known = new Map<string, KnownLines>()
 
   constructor(
     private readonly dirOf: () => string,
@@ -68,12 +78,13 @@ export class GameStewardLog {
     }
     const file = this.fileOf(projectKey, ticket)
     return this.queued(file, async () => {
-      const kept = new Set(entriesOf(await readText(file)).map(keyOf))
-      const fresh = decisions.filter((one) => !kept.has(keyOf({ ...one, session })))
+      const kept = await this.knownOf(file)
+      const fresh = decisions.filter((one) => !kept.keys.has(keyOf({ ...one, session })))
       if (fresh.length > 0) {
         await mkdir(this.dirOf(), { recursive: true })
         const lines = fresh.map((one) => `${JSON.stringify({ session, ...one })}\n`)
         await appendFile(file, lines.join(''), 'utf8')
+        fresh.forEach((one) => kept.keys.add(keyOf({ ...one, session })))
       }
       return fresh.length
     })
@@ -93,12 +104,14 @@ export class GameStewardLog {
     }
     const file = this.fileOf(projectKey, ticket)
     return this.queued(file, async () => {
-      const last = outcomesOf(await readText(file)).findLast((one) => one.url === outcome.url)
+      const kept = await this.knownOf(file)
+      const last = kept.outcomes.get(outcome.url)
       if (last && isSameGameStewardOutcome(last, outcome)) {
         return 0
       }
       await mkdir(this.dirOf(), { recursive: true })
       await appendFile(file, `${JSON.stringify({ session, outcome })}\n`, 'utf8')
+      kept.outcomes.set(outcome.url, outcome)
       return 1
     })
   }
@@ -111,6 +124,18 @@ export class GameStewardLog {
   read(projectKey: string, ticket: string): Promise<GameStewardLogEntry[]> {
     const file = this.fileOf(projectKey, ticket)
     return this.queued(file, async () => entriesOf(await readText(file)))
+  }
+
+  /** What the file holds, read once per file; callers hold its queue. */
+  private async knownOf(file: string): Promise<KnownLines> {
+    const held = this.known.get(file)
+    this.known.delete(file)
+    const kept: KnownLines = held ?? knownLinesOf(await readText(file))
+    this.known.set(file, kept)
+    if (this.known.size > KNOWN_FILES_MAX) {
+      this.known.delete(this.known.keys().next().value ?? file)
+    }
+    return kept
   }
 
   private queued<T>(file: string, run: () => Promise<T>): Promise<T> {
