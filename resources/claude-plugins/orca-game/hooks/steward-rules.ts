@@ -1,7 +1,10 @@
 // The Orca steward's rules (ORCA-1242): which model and effort a member's main loop runs on, from
 // the lead's effort plan, the kind table and the floors that always win. Pure, so specs pin them.
 
-export type StewardPhase = 'map' | 'design' | 'implement' | 'test-fix' | 'captures' | 'pr-ci'
+export type StewardMemberPhase = 'map' | 'design' | 'implement' | 'test-fix' | 'captures' | 'pr-ci'
+/** The lead pane's phases (ORCA-1606); no plan names them, so they move effort only. */
+export type StewardLeadPhase = 'watching' | 'reviewing' | 'deciding'
+export type StewardPhase = StewardMemberPhase | StewardLeadPhase
 export type StewardEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export type StewardPick = { model: string; effort: StewardEffort | null }
 export type StewardPlanPhase = {
@@ -11,7 +14,8 @@ export type StewardPlanPhase = {
   why: string
 }
 
-export const STEWARD_PHASES: readonly StewardPhase[] = [
+/** The phases a lead's plan may name for a member. */
+export const STEWARD_PHASES: readonly StewardMemberPhase[] = [
   'map',
   'design',
   'implement',
@@ -29,12 +33,21 @@ const PHASE_EFFORTS: Readonly<Record<StewardPhase, StewardEffort>> = {
   implement: 'high',
   'test-fix': 'high',
   captures: 'medium',
-  'pr-ci': 'low'
+  'pr-ci': 'low',
+  watching: 'low',
+  reviewing: 'high',
+  deciding: 'high'
 }
 
-// Why (owner): editing code and review/design never run below Opus 5.5.
+// Why (owner): editing code and review/design never run below Opus 5.5; a lead's call is design.
 const FLOOR_MODEL = 'claude-opus-5-5'
-const FLOORED: ReadonlySet<StewardPhase> = new Set(['implement', 'test-fix', 'design'])
+const FLOORED: ReadonlySet<StewardPhase> = new Set([
+  'implement',
+  'test-fix',
+  'design',
+  'reviewing',
+  'deciding'
+])
 /**
  * The cheaper model a phase that writes no code may run on when no lead's plan names one (ORCA-1604);
  * the cache gate still decides when it lands. Why no edit floor here: an edit moves the member back

@@ -30,7 +30,10 @@ describe('STEWARD_PHASE_TURNS (ORCA-1350)', () => {
       implement: 40,
       'test-fix': 20,
       captures: 10,
-      'pr-ci': 20
+      'pr-ci': 20,
+      watching: 30,
+      reviewing: 10,
+      deciding: 10
     })
     expect([...STEWARD_RETURNING_PHASES].sort()).toEqual(['captures', 'map', 'pr-ci'])
   })

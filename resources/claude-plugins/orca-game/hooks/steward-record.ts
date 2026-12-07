@@ -1,8 +1,10 @@
 import type { CacheGateWhy, CacheTtl } from './steward-cache'
+import type { StewardLeadMomentReason } from './steward-lead-rules'
 import {
   STEWARD_EFFORTS,
   STEWARD_PHASES,
   type StewardEffort,
+  type StewardMemberPhase,
   type StewardPhase,
   type StewardPick,
   type StewardMomentReason,
@@ -40,6 +42,7 @@ export type StewardDecision = {
   at: number
   moment:
     | StewardMomentReason
+    | StewardLeadMomentReason
     | 'plan'
     | 'announce'
     | 'judged'
@@ -88,7 +91,11 @@ export const STEWARD_MOMENT_WHY: Readonly<Record<StewardDecision['moment'], stri
   quota: 'a usage window is past 85 %',
   'stand-down': 'another choice is in force',
   cold: 'the cache went cold: the held switch costs nothing more now',
-  compacted: 'a compaction rewrote the history: the held switch lands with it'
+  compacted: 'a compaction rewrote the history: the held switch lands with it',
+  'lead-watch': 'the lead waits on its members',
+  'lead-review': "the lead reads a member's report or diff",
+  'lead-decide': 'the lead launches, merges, plans or answers',
+  person: 'the person asked the lead'
 }
 
 /** What the steward keeps in the plugin store, for the card in PR 3. */
@@ -117,7 +124,7 @@ const planPhaseOf = (value: unknown): StewardPlanPhase | null => {
     return null
   }
   const { phase, model, effort, why } = value
-  return STEWARD_PHASES.includes(phase as StewardPhase) &&
+  return STEWARD_PHASES.includes(phase as StewardMemberPhase) &&
     typeof model === 'string' &&
     STEWARD_EFFORTS.includes(effort as StewardEffort) &&
     typeof why === 'string'

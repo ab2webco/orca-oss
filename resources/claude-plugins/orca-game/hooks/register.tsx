@@ -127,7 +127,7 @@ export const register: Register = (on) => {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    await noteStewardPrompt($, e.text).catch(() => undefined)
+    await noteStewardPrompt($, e.text, e.origin.kind).catch(() => undefined)
     if (isHumanOrigin(e.origin.kind)) {
       questLeadActive()
     }

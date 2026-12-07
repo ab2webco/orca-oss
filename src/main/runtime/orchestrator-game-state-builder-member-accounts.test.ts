@@ -234,4 +234,45 @@ describe('buildOrchestratorGameState member accounts', () => {
       ['tab-4:here', claims]
     ])
   })
+
+  it("carries the lead's and each member's steward report, asking for no other pane (ORCA-1606)", async () => {
+    const asked: string[] = []
+    const report = (session: string, phase: string) => ({
+      session,
+      ticket: null,
+      model: 'claude-opus-5-5',
+      effort: 'high',
+      phase,
+      plan: 'none-yet' as const,
+      planSource: null,
+      standDown: null,
+      pinned: { model: false, effort: false },
+      stepsSeen: 2,
+      decisions: []
+    })
+    const state = await buildOrchestratorGameState({
+      settings: undefined,
+      worktree: null,
+      agents: [
+        { ...row, paneKey: 'tab-1:lead' },
+        { ...row, paneKey: 'tab-4:here', parentPaneKey: 'tab-1:lead' },
+        { ...row, paneKey: 'tab-6:apart' }
+      ],
+      leaderPaneKey: 'tab-1:lead',
+      stewardOf: (paneKey) => {
+        asked.push(paneKey)
+        return report(paneKey, paneKey === 'tab-1:lead' ? 'deciding' : 'implement')
+      },
+      readReview: none,
+      readPlane: none,
+      readLinear: none
+    })
+
+    expect(asked).toEqual(['tab-1:lead', 'tab-4:here'])
+    expect(state.agents.map((agent) => [agent.paneKey, agent.steward?.phase])).toEqual([
+      ['tab-1:lead', 'deciding'],
+      ['tab-4:here', 'implement'],
+      ['tab-6:apart', undefined]
+    ])
+  })
 })

@@ -16,7 +16,10 @@ export const STEWARD_PHASE_TURNS: Readonly<Record<StewardPhase, number>> = {
   implement: 40,
   'test-fix': 20,
   captures: 10,
-  'pr-ci': 20
+  'pr-ci': 20,
+  watching: 30,
+  reviewing: 10,
+  deciding: 10
 }
 /** Phases that usually hand back to the bigger model, so a switch into them pays the way back too. */
 export const STEWARD_RETURNING_PHASES: ReadonlySet<StewardPhase> = new Set([

@@ -295,14 +295,16 @@ describe('the Orca steward', () => {
     expect(seen.at(-1)).toEqual({ ...LAUNCHED, agentId: 'sub-1' })
   })
 
-  test('a lead pane is never steered', async ($, on) => {
+  test('a pane that never ran the lead rules is never steered', async ($, on) => {
     const seen: Seen[] = []
-    const clock = await start($, on, { plan: PLAN, env: { ORCA_GAME_ROLE: 'lead' } }, seen)
+    const world = { plan: PLAN, env: { ORCA_GAME_ROLE: '' }, memory: {} }
+    const clock = await start($, on, world, seen)
+    await $.prompt.submit({ text: 'hi', wait: false, origin: { kind: 'composer' } })
     await step($, 0)
     await edit($)
     await clock.settle()
     await step($, 1)
-    expect(seen.at(-1)).toEqual(LAUNCHED)
+    expect(seen.map((one) => one.effort)).toEqual(['medium', 'medium'])
   })
 
   test("without a plan Haiku judges after the member's first tools, from the tracker's ticket", async ($, on) => {
@@ -557,5 +559,86 @@ describe('the key moments PR 3c adds (ORCA-1242)', () => {
     await clock.settle()
     await step($, 2)
     expect(picks(seen).slice(1)).toEqual(['claude-opus-5-5/high', 'claude-opus-5-5/xhigh'])
+  })
+})
+
+describe('the steward in the lead pane (ORCA-1606)', () => {
+  const OPUS = { model: 'claude-opus-5-5', effort: 'medium' }
+  const leadWorld = (): World => ({
+    env: { ORCA_GAME_ROLE: '' },
+    memory: { 'lead-started-sessions': ['s1'] },
+    stores: []
+  })
+  const picks = (seen: Seen[]) => seen.map((one) => `${one.model}/${String(one.effort)}`)
+
+  test('the person asks: the same turn decides at high; a Monitor watches at low', async ($, on) => {
+    const seen: Seen[] = []
+    const clock = await start($, on, leadWorld(), seen)
+    await $.prompt.submit({ text: 'merge it', wait: false, origin: { kind: 'composer' } })
+    await step($, 0, OPUS)
+    await $.tool.call({ tool: 'Monitor', command: 'orca game watch --lead' } as never)
+    await clock.settle()
+    await step($, 1, OPUS)
+    await $.tool.call({ tool: 'Bash', command: 'gh pr diff 1740' } as never)
+    await clock.settle()
+    await step($, 2, OPUS)
+    expect(picks(seen)).toEqual([
+      'claude-opus-5-5/high',
+      'claude-opus-5-5/low',
+      'claude-opus-5-5/high'
+    ])
+  })
+
+  test('a watch line watches, and a lead on Sonnet reviews on the Opus floor', async ($, on) => {
+    const seen: Seen[] = []
+    const world = leadWorld()
+    const clock = await start($, on, world, seen)
+    await $.prompt.submit({ text: 'report', wait: false, origin: { kind: 'plugin' } as never })
+    await step($, 0)
+    await $.tool.call({ tool: 'Read', file_path: '/w/.orca/reports/a.md' } as never)
+    await clock.settle()
+    await step($, 1)
+    expect(picks(seen)).toEqual(['claude-sonnet-5-5/low', 'claude-opus-5-5/high'])
+    const record = Reflect.get(world.stores?.findLast(Boolean) as object, 's1') as {
+      ticket: unknown
+      decisions: { moment: string; phase: string }[]
+    }
+    expect(record.ticket).toBeNull()
+    expect(record.decisions.map((one) => `${one.moment}:${one.phase}`)).toEqual([
+      'lead-watch:watching',
+      'lead-review:reviewing'
+    ])
+  })
+
+  test(
+    "stands down in the lead too while Jev's router rewrites its steps",
+    WITH_JEV,
+    async ($, on) => {
+      const seen: Seen[] = []
+      const world = { ...leadWorld(), env: { ORCA_GAME_ROLE: '', TEST_ROUTER: jevRouter(true) } }
+      const clock = await start($, on, world, seen)
+      await $.prompt.submit({ text: 'go', wait: false, origin: { kind: 'composer' } })
+      await step($, 0, OPUS)
+      await clock.settle()
+      expect(seen.at(-1)).toEqual(OPUS)
+    }
+  )
+
+  test('a move that keeps model and effort is not recorded: reviewing after deciding stays high', async ($, on) => {
+    const world = leadWorld()
+    const clock = await start($, on, world, [])
+    await $.prompt.submit({ text: 'look at #12', wait: false, origin: { kind: 'composer' } })
+    await step($, 0, OPUS)
+    await $.tool.call({ tool: 'Bash', command: 'gh pr diff 12' } as never)
+    await clock.settle()
+    await step($, 1, OPUS)
+    const record = Reflect.get(world.stores?.findLast(Boolean) as object, 's1') as {
+      phase: string
+      decisions: { moment: string; from: { effort: string }; to: { effort: string } }[]
+    }
+    expect(record.phase).toBe('reviewing')
+    expect(
+      record.decisions.map((one) => `${one.moment}:${one.from.effort}>${one.to.effort}`)
+    ).toEqual(['person:medium>high'])
   })
 })

@@ -310,7 +310,7 @@ orchestratorGame:
     quality: high # high | low: the 3D scenes illustrated (and the Office in 3D), or flat and the Office in 2D
     pace: normal # normal | fast | direct: how the lead gets about in the diorama and the 3D Office
     diorama: true # false keeps Figures in 2D
-  steward: # the Orca steward in each member pane
+  steward: # the Orca steward in each member pane and the lead's
     highRiskPaths: [src/main/runtime/] # adds to its built-in list (below)
 ```
 
@@ -491,6 +491,17 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   `ORCA_GAME_ROLE=member`, is not steered, keeps no steward record and sends no Jev report for the
   member's card (ORCA-1351). A `/clear` moves the mark to the new session id, and every pane Orca
   launches starts with it empty.
+- It steers the lead's session too, from the turn after it ran the lead rules (autostart, the lead
+  skill or `orca game lead`), checked again at each turn's start, so a pane another lead took over
+  stops being steered (ORCA-1606). The lead has three phases, which move only effort, so its long
+  conversation keeps its cache: watching `low` (a watch line, a task notice, Monitor, `game
+  state|fleet|watch`, `orchestration check`, `gh pr checks`, `gh run`), reviewing `high` (a Read,
+  `gh pr diff|view|review`, `git diff|show|log`, `game triage|codex-review|steward-log`) and
+  deciding `high` (the person's own prompt at the terminal or from the phone, AskUserQuestion,
+  `game launch|wave|plan|merge|stop|drop|handoff`, `gh pr merge`, `orchestration reply|send`).
+  Reviewing and deciding never run below Opus 5.5. It stands down for Jev's router, opusplan and a
+  `/model` exactly as in a member, keeps its record with no ticket, and the lead card's open detail
+  shows its latest moves.
 - Each decision logs the cache: warm or cold, TTL, context tokens, why the model stayed or moved
   (`compacted`, not `cold`, for a switch that lands with a compaction), the switch's extra cost, N*
   and its expected saving over the phase's remaining requests (a loss when held). The member card's steward rows show the latest, with its time, and its date when it is not
