@@ -14,6 +14,7 @@ const report = (id: string, deliveryId: string) => ({
   count: 1,
   timedOut: false
 })
+const idOf = (line: string): string | undefined => /--id (\S+)$/.exec(line)?.[1]
 const quiet = { deliveryId: null, messages: [], count: 0, timedOut: true }
 
 type Step = { result: unknown } | { error: unknown }
@@ -59,7 +60,7 @@ function fakeDeps(events: string[]) {
 const lead = { terminal: 'term_lead', paneKey: 'tab:leaf', cli: 'orca' }
 
 describe('game watch --lead carries the report wait (ORCA-1338)', () => {
-  it('prints each delivery as one report line and acks it with the next wait, only after flushing it', async () => {
+  it('prints each delivered message as one report line and acks it with the next wait, only after flushing it', async () => {
     const host = fakeHost([
       { result: report('msg_1', 'dlv_1') },
       { result: quiet },
@@ -70,10 +71,7 @@ describe('game watch --lead carries the report wait (ORCA-1338)', () => {
     await expect(watchLeadReports(host.client, lead, deps)).rejects.toBe(END)
 
     const reports = lines.filter((line) => line.startsWith('report '))
-    expect(reports.map((line) => JSON.parse(line.slice('report '.length)).deliveryId)).toEqual([
-      'dlv_1',
-      'dlv_2'
-    ])
+    expect(reports.map(idOf)).toEqual(['msg_1', 'msg_2'])
     expect(host.events).toEqual([
       'check ack=undefined',
       'print',
@@ -167,9 +165,10 @@ describe('game watch --lead carries the report wait (ORCA-1338)', () => {
     await expect(watchLeadReports(host.client, { ...lead, cli }, deps)).rejects.toBe(END)
 
     expect(host.checks[0].compatibilityCliCommand).toBeUndefined()
-    const printed = JSON.parse(lines[0].slice('report '.length)) as { readInFull: string[] }
-    expect(printed.readInFull[0]).toContain("'/Applications/Orca Lab.app/orca'")
-    expect(Object.keys(printed)[0]).toBe('readInFull')
+    expect(lines[0]).toMatch(
+      /read in full: '\/Applications\/Orca Lab\.app\/orca' orchestration inbox --id msg_1$/
+    )
+    expect(lines[0]).not.toContain('x'.repeat(200))
   })
 
   it('without an Orca terminal says once that reports are not in the watch, and never ends it', async () => {
@@ -230,14 +229,8 @@ describe('game watch --lead: legacy mail to a lead with no Run (ORCA-1554)', () 
 
     await expect(watchLeadReports(host.client, lead, deps)).rejects.toBe(END)
 
-    const reports = lines
-      .filter((line) => line.startsWith('report '))
-      .map((line) => JSON.parse(line.slice('report '.length)) as { messages: { id: string }[] })
-    expect(reports.map((report) => report.messages.map((row) => row.id))).toEqual([
-      ['msg_legacy_1'],
-      ['msg_legacy_2'],
-      ['msg_later']
-    ])
+    const reports = lines.filter((line) => line.startsWith('report ')).map(idOf)
+    expect(reports).toEqual(['msg_legacy_1', 'msg_legacy_2', 'msg_later'])
     const alerts = lines.filter((line) => line.startsWith('alert'))
     expect(alerts).toHaveLength(2)
     expect(alerts[0]).toMatch(/^alert legacy mail reached the lead before a Run bound this pane/)

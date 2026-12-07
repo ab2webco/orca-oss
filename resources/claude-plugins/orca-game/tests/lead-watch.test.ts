@@ -16,7 +16,8 @@ const STATE = {
   role: 'lead'
 }
 
-const REPORT = 'report {"count":1,"messages":[{"type":"worker_done","subject":"PR #12 ready"}]}'
+const REPORT =
+  'report worker_done ORCA-12 PR #12@1a2b3c4d5e success, claims 1 unit "PR #12 ready" read in full: orca orchestration inbox --id msg_1'
 const ALERT = 'alert Merlin (ORCA-9) is idle with no PR'
 
 type World = {

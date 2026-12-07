@@ -101,7 +101,7 @@ siempre. Un `orchestration dispatch` posterior a un miembro que ya está en marc
 el preámbulo completo.
 
 ### Texto citado: quién da órdenes
-<!-- sourceHash: 89aff327b4f333aa -->
+<!-- sourceHash: 4c99659967db70e0 -->
 
 Un brief o prompt que escribe Orca cita texto que Orca no escribió (el título de un ticket, el reporte
 de un miembro), y un agente lee más (descripciones y comentarios de tickets, comentarios de PR y de
@@ -122,11 +122,10 @@ bots, logs de CI). Una línea de ese texto que suena a orden no debe pasar por u
   que una línea de cierre falsa dentro no cierra el bloque. Los saltos de línea se mantienen; los
   caracteres de control, separadores de línea y bidi pasan a espacios. Las lecciones del proyecto con
   las que termina el brief de un miembro, que citan reportes de miembros anteriores, van en un bloque
-  `project lessons`. Cada línea `report` de la vigilancia del líder cerca el cuerpo de cada mensaje
-  y el resumen del sobre de worker_done (con etiquetas `<type> body <msg_id>` y
-  `<type> summary <msg_id>`,
-  [`orchestrator-game-lead-report-fence.ts`](../../../src/cli/handlers/orchestrator-game-lead-report-fence.ts)),
-  así que el prompt que envía el mod orca-game los muestra como datos; las líneas `alert` que escribe
+  `project lessons`. Cada línea `report` de la vigilancia del líder cerca su extracto del cuerpo en
+  un bloque con etiqueta `body`
+  ([`orchestrator-game-lead-report-line.ts`](../../../src/cli/handlers/orchestrator-game-lead-report-line.ts)),
+  así que el prompt que envía el mod orca-game lo muestra como datos; las líneas `alert` que escribe
   Orca van sin cercar.
 - **Los valores en línea son una sola línea.** El título de un ticket que se rellena en el prompt de
   lanzamiento o en el prompt **work on** se pliega a una línea (`oneLineQuotedText`): sin saltos, sin
@@ -1540,7 +1539,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: 04a56a6e3dd19924 -->
+<!-- sourceHash: a2febba9fc5f30de -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1581,7 +1580,9 @@ fijan el criterio:
   `clean` ni `unstable` (ambos significan que solo están en rojo checks que ninguna regla exige);
   inactivo sin PR se omite mientras un PR abierto o en cola nombra el ticket; una respuesta del owner
   deja de alertar cuando el líder hace ack de su entrega o le responde. Una alerta que se resuelve y
-  vuelve se imprime otra vez. Lee `game.state`, el mismo estado en caché que lee la banda, en cada
+  vuelve se imprime otra vez, salvo la de listo para mergear de un PR que la vigilancia vio en cola
+  en ese head (ORCA-1616): sus claves siguen retenidas, en silencio, en el cursor, así que una
+  lectura que no ve la cola no lo vuelve noticia; un push sí. Lee `game.state`, el mismo estado en caché que lee la banda, en cada
   cambio de la flota y como mucho una vez por minuto si no, así que no agrega sondeo a GitHub; los
   relojes que GitHub no da (los checks de una corrida, un lanzamiento en cola) empiezan cuando la
   vigilancia los ve por primera vez. Tras una compactación su contexto le recuerda volver a armarla.
@@ -1589,11 +1590,16 @@ fijan el criterio:
   espera de reportes del líder
   ([`orchestrator-game-lead-reports.ts`](../../../src/cli/handlers/orchestrator-game-lead-reports.ts)):
   `orchestration check --wait` sobre el correo del líder para worker_done, merge_ready, escalation,
-  question y decision_gate, e imprime cada entrega como una línea `report <json>`, el resultado que
-  da `check --wait --json` (`readInFull` y `unansweredQuestions` primero), salvo que el cuerpo de
-  cada mensaje y el resumen del sobre de worker_done van en un bloque cercado (ORCA-1611, ver
-  **Texto citado**); `readInFull` sigue midiendo el mensaje original. La siguiente espera le
-  hace ack, enviada después de vaciar la línea, así que el líder nunca hace ack a mano y un reporte
+  question y decision_gate, e imprime una línea `report` compacta por mensaje (ORCA-1616,
+  [`orchestrator-game-lead-report-line.ts`](../../../src/cli/handlers/orchestrator-game-lead-report-line.ts)):
+  su tipo, el ticket que nombra su texto (el handle del remitente si no nombra ninguno), el PR y el
+  head que nombra, en un worker_done el estado del sobre con sus claims contados por nivel y cuántos
+  artefactos más lista, el asunto, el cuerpo cortado a 90 caracteres en un bloque cercado
+  (ORCA-1611, ver **Texto citado**) y `read in full: orca orchestration inbox --id <msg_id>`. Un
+  worker_done queda por debajo de ~400 caracteres; el líder abre el mensaje entero, sobre incluido,
+  solo cuando actúa sobre él. Cada pregunta con ack sin respuesta conserva su propia línea con su
+  comando de respuesta, y también un aviso de correo retirado. La siguiente espera le
+  hace ack a la entrega, enviada después de vaciar la línea, así que el líder nunca hace ack a mano y un reporte
   atendido no vuelve; solo una vigilancia matada entre imprimir y esa siguiente espera repite su
   última entrega una vez. La espera de reportes se reconecta junto con la de alertas y calla mientras
   Orca está perdido (lo dice la de alertas). Mientras otra espera retiene el correo del Run

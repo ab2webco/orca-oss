@@ -66,7 +66,7 @@ export type RetiredRunMailNotice = {
   unverified: { ticket: string; pr: string | null }[]
 }
 
-function formatRetiredNotice(retired: RetiredRunMailNotice | undefined): string {
+export function formatRetiredNotice(retired: RetiredRunMailNotice | undefined): string {
   if (!retired || retired.count === 0) {
     return ''
   }
@@ -215,6 +215,10 @@ function formatCheckBody(
   return `${legacyHeader}${output}${deliveryNotice}`
 }
 
+/** The reply that releases a member blocked in `ask` on this question. */
+export const replyCommandOf = (questionId: string, cli: string): string =>
+  `${bashWordOfCli(cli)} orchestration reply --id ${bashWord(questionId)} --body <answer>`
+
 export function prepareOrchestrationCheckOutput<T extends OrchestrationCheckOutput>(
   result: T,
   checkedTerminal: string,
@@ -228,7 +232,7 @@ export function prepareOrchestrationCheckOutput<T extends OrchestrationCheckOutp
   const readInFull = readInFullCommands(result.messages, checkedTerminal, cli)
   const unansweredQuestions = result.unansweredQuestions?.map((question) => ({
     ...question,
-    replyWith: `${bashWordOfCli(cli)} orchestration reply --id ${bashWord(question.id)} --body <answer>`
+    replyWith: replyCommandOf(question.id, cli)
   }))
   const front = {
     ...(unansweredQuestions ? { unansweredQuestions } : {}),

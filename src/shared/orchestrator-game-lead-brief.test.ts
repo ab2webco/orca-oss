@@ -256,7 +256,11 @@ describe('gameLeadBriefOf', () => {
 
   it("names the lead with the project's label and appends the project's rules", () => {
     const brief = gameLeadBriefOf(
-      { ...DEFAULT_GAME_LEAD, label: 'orquestador', rules: 'Members report TERMINADO CIN-NNN.' },
+      {
+        ...DEFAULT_GAME_LEAD,
+        label: 'orquestador',
+        rules: 'Members report TERMINADO CIN-NNN.'
+      },
       'cineco'
     )
 
@@ -393,7 +397,8 @@ describe('gameLeadBriefOf', () => {
         'On every start, resume or compaction, without being asked, arm one background watch'
       )
       expect(brief).toContain('Re-arm it when it ends.')
-      expect(brief).toContain('one `report <json>` line per delivery')
+      expect(brief).toContain('one short `report` line per message of your members')
+      expect(brief).toContain('run its `read in full` command for the whole body and envelope')
       expect(brief).toContain('and one `alert` line per member gone from its host')
       expect(brief).toContain('or is past its budget. Act on each line')
     })

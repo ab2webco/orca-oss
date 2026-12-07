@@ -4,10 +4,10 @@ import { deliveryTextOf, isLeadWatchCommand, watchLinesOf } from '../hooks/lead-
 
 describe('watchLinesOf', () => {
   it('keeps a line cut across two pieces whole, and only alert and report lines', () => {
-    const first = watchLinesOf('', 'alert Merlin is idle\nreport {"count"')
+    const first = watchLinesOf('', 'alert Merlin is idle\nreport worker_done ORCA-1')
     expect(first.lines).toEqual(['alert Merlin is idle'])
-    const second = watchLinesOf(first.rest, ':1}\nUsage: orca game watch\n')
-    expect(second.lines).toEqual(['report {"count":1}'])
+    const second = watchLinesOf(first.rest, '2 PR #12\nUsage: orca game watch\n')
+    expect(second.lines).toEqual(['report worker_done ORCA-12 PR #12'])
     expect(second.rest).toBe('')
   })
 })

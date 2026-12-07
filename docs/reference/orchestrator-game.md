@@ -111,10 +111,9 @@ line in that text that reads as an order must not pass for one (ORCA-1598).
   changing its own hash, so a fake end line inside it does not close the block. Line breaks stay;
   control, line-separator and bidi characters become spaces. The project lessons a member's brief
   ends with, which quote earlier members' reports, sit in a `project lessons` block. Each `report`
-  line of the lead's watch fences every message body and worker_done envelope summary (labelled
-  `<type> body <msg_id>` and `<type> summary <msg_id>`,
-  [`orchestrator-game-lead-report-fence.ts`](../../src/cli/handlers/orchestrator-game-lead-report-fence.ts)),
-  so the prompt the orca-game mod submits shows them as data; the `alert` lines Orca writes stay
+  line of the lead's watch fences its body excerpt in a block labelled `body`
+  ([`orchestrator-game-lead-report-line.ts`](../../src/cli/handlers/orchestrator-game-lead-report-line.ts)),
+  so the prompt the orca-game mod submits shows it as data; the `alert` lines Orca writes stay
   unfenced.
 - **Inline values are one line.** A ticket title filled into the launch prompt or the **work on**
   prompt is folded onto one line (`oneLineQuotedText`): no break, no hidden character and no run of
@@ -1469,17 +1468,25 @@ state the bar:
   merged, waited 3 h or ran its checks 1 h. Each line names its evidence. Red CI alerts only while the PR is out of the merge queue and
   GitHub's merge state is not `clean` or `unstable` (both mean only checks no rule requires are red);
   idle with no PR is skipped while an open or queued PR names the ticket; an owner answer stops once
-  the lead acks its delivery or replies to it. An alert that clears and comes back prints again. It reads `game.state`, the cached state the
+  the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
+  except a ready-to-merge line for a PR the watch saw queued at that head (ORCA-1616): its keys stay
+  held, quiet, in the cursor, so a read that misses the queue does not make it news again; a push
+  does. It reads `game.state`, the cached state the
   band reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
   the queue clocks it cannot read from GitHub (a run's checks, a queued launch) start when the watch
   first sees them. After a compaction the lead's context says to re-arm it.
 - **Reports ride the same watch** (ORCA-1338). `game watch --lead` also runs the lead's report wait
   ([`orchestrator-game-lead-reports.ts`](../../src/cli/handlers/orchestrator-game-lead-reports.ts)):
   `orchestration check --wait` on the lead's mail for worker_done, merge_ready, escalation, question
-  and decision_gate, printing each delivery as one `report <json>` line, the result
-  `check --wait --json` gives (`readInFull` and `unansweredQuestions` first), except that each
-  message body and worker_done envelope summary sits in a fenced block (ORCA-1611, below in
-  **Quoted text**); `readInFull` still goes by the message's own size. The next wait acks it,
+  and decision_gate, printing one compact `report` line per message (ORCA-1616,
+  [`orchestrator-game-lead-report-line.ts`](../../src/cli/handlers/orchestrator-game-lead-report-line.ts)):
+  its type, the ticket its text names (the sender's handle when it names none), the PR and head it
+  names, for a worker_done the envelope status with its claims counted by level and how many other
+  artifacts it lists, the subject, the body cut to 90 characters in a fenced block (ORCA-1611,
+  below in **Quoted text**), and `read in full: orca orchestration inbox --id <msg_id>`. A
+  worker_done stays under ~400 characters; the lead opens the whole message, envelope included,
+  only when it acts on it. Each question acked without a reply keeps a line of its own with its
+  reply command, and so does a retired-mail notice. The next wait acks the delivery,
   sent after the line is flushed, so the lead never acks by hand and a handled report never comes
   back; only a watch killed between printing and that next wait replays its last delivery once. The
   report wait reconnects with the alert loop and stays silent while Orca is lost (the alert loop says

@@ -65,7 +65,9 @@ const stateOf = (
 })
 
 const linesOf = (state: GameLeadAlertInput, memory = emptyGameLeadAlertMemory(), now = NOW) =>
-  gameLeadAlertsOf(state, memory, now).map((one) => one.line)
+  gameLeadAlertsOf(state, memory, now)
+    .filter((one) => !one.quiet)
+    .map((one) => one.line)
 
 describe('gameLeadAlertsOf: members (ORCA-1214)', () => {
   it('names each member the lead must act on, and nothing for a member at work', () => {
