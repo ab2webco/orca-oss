@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseOrcaYaml } from './orca-yaml'
-import { withOrcaYamlGameMergePolicy } from './orca-yaml-game-merge-policy-edit'
+import {
+  withOrcaYamlGameMergePolicy,
+  withOrcaYamlGameSecondReview
+} from './orca-yaml-game-merge-policy-edit'
 
 const lines = (...rows: string[]): string => [...rows, ''].join('\n')
 
@@ -72,23 +75,22 @@ describe('withOrcaYamlGameMergePolicy', () => {
     expect(withOrcaYamlGameMergePolicy(onText, policy)).toEqual({ ok: true, text: FILE })
   })
 
-  it('round-trips secondReview through orca.yaml, and drops it when turned off (ORCA-1615)', () => {
-    const policy = { approver: 'lead', ownerWaits: 'over-lines', overLines: 400 } as const
-    const on = withOrcaYamlGameMergePolicy(FILE, {
-      ...policy,
-      autoReview: true,
-      secondReview: true
+  it('round-trips orchestratorGame.secondReview at the top level, beside an untouched mergePolicy (ORCA-1615)', () => {
+    const text = `${FILE}  secondReview: true\n`
+    expect(withOrcaYamlGameSecondReview(FILE, true)).toEqual({ ok: true, text })
+    const parsed = parseOrcaYaml(text)?.orchestratorGame
+    expect(parsed?.secondReview).toBe(true)
+    expect(parsed?.orchestrator?.mergePolicy).toEqual({
+      approver: 'lead',
+      ownerWaits: 'over-lines',
+      overLines: 400
     })
-    const onText = `${FILE}      autoReview: true\n      secondReview: true\n`
-    expect(on).toEqual({ ok: true, text: onText })
-    expect(parseOrcaYaml(onText)?.orchestratorGame?.orchestrator?.mergePolicy).toEqual({
-      ...policy,
-      autoReview: true,
-      secondReview: true
-    })
-    expect(withOrcaYamlGameMergePolicy(onText, { ...policy, autoReview: true })).toEqual({
+    expect(withOrcaYamlGameSecondReview(text, false)).toEqual({ ok: true, text: FILE })
+    expect(
+      withOrcaYamlGameSecondReview(lines('orchestratorGame:', '  secondReview: true'), false)
+    ).toEqual({
       ok: true,
-      text: `${FILE}      autoReview: true\n`
+      text: '{}\n'
     })
   })
 

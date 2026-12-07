@@ -7,7 +7,7 @@ import { gameReviewCiOf } from './orchestrator-game-review-ci'
 import type { OrchestratorGameConfig, OrchestratorGameSource } from './orchestrator-game-config'
 import type { OrchestratorGameViewId, OrchestratorGameViewScope } from './orchestrator-game-view'
 import type { GameAction } from './orchestrator-game-actions'
-import type { GameLeadPeersState, OrchestratorGameLead } from './orchestrator-game-lead'
+import type { GameLeadPeersState, OrchestratorGameLeadState } from './orchestrator-game-lead'
 import type { GameLeadCompactions } from './orchestrator-game-lead-compactions'
 import type { GameHostCapacity } from './orchestrator-game-host-capacity'
 import type { GameHostCap } from './orchestrator-game-host-load'
@@ -240,7 +240,7 @@ export type OrchestratorGameState = GameStateBase & {
   /** The project's buttons, filled for this worktree; absent when it declares none. */
   actions?: GameAction[]
   /** How this project's lead orchestrates; absent from an older host. */
-  lead?: OrchestratorGameLead
+  lead?: OrchestratorGameLeadState
   /** Each host's member cap, local first, which `lead.cap` sums; only for a lead, absent from an older host (ORCA-888). */
   hosts?: GameHostCap[]
   /** XP per reward after every layer; absent from an older host, whose mod uses the baseline. */

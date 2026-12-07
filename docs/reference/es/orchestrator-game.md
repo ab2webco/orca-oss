@@ -887,13 +887,13 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: caa0b244646332ab -->
+<!-- sourceHash: e6208256dc91cb90 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
 resuelven una por una a través de las mismas capas ([`orchestrator-game-lead.ts`](../../../src/shared/orchestrator-game-lead.ts));
 los Settings del proyecto editan todas salvo los dos prompts, `rules`, `mcpServers` y `playbooks`, que viven en
-`orca.yaml` (**Lead buttons** es `actions`); su bloque **Merge policy** escribe `mergePolicy`, `autoReview` y `secondReview` incluidos, en el propio `orca.yaml`, con sus comentarios
+`orca.yaml` (**Lead buttons** es `actions`); su bloque **Merge policy** escribe `mergePolicy`, `autoReview` incluido, y el `secondReview` de primer nivel en el propio `orca.yaml`, con sus comentarios
 ([`OrchestratorGameMergePolicySetting.tsx`](../../../src/renderer/src/components/settings/OrchestratorGameMergePolicySetting.tsx)).
 
 Sin un líder en marcha, el panel Team nativo se abre como **Your work** y lo encabeza **Start a team**:
@@ -932,7 +932,6 @@ orchestratorGame:
       ownerWaits: over-lines # with approver lead, PRs that still wait for the person: none, user-visible (the lead judges) or over-lines
       overLines: 400 # only with over-lines: changed lines outside tests past which a PR waits
       autoReview: true # optional: Orca starts the reviewer once a member's PR is green with no review (off by default)
-      secondReview: true # optional: a risky PR also gets the --codex reviewer, or the blind same-provider one (off by default)
 ```
 
 Un placeholder sin valor queda vacío; uno desconocido descarta la clave con una advertencia.
@@ -1017,16 +1016,17 @@ lanzamiento rechazado (tope, host ocupado, ninguna otra cuenta) imprime
 nombra cada host emparejado que no pudo usar. Un Orca que no puede tomar el reclamo imprime
 `alert … could not claim its head on this Orca: <motivo>` una vez y no inicia nada.
 
-Con `mergePolicy.secondReview: true` además (el interruptor **Second-provider review** junto a Auto
-review, apagado por defecto; `/orca-game:setup` lo ofrece y lo escribe sólo con un sí, ORCA-1615), el
+Con `orchestratorGame.secondReview: true` además (el interruptor **Independent review of risky PRs**
+junto a Auto review, apagado por defecto; `/orca-game:setup` lo ofrece y lo escribe sólo con un sí, ORCA-1615), el
 watch inicia primero `game review <ticket> --codex` bajo el mismo reclamo, para un PR que toca un área
 riesgosa; un PR fuera de ellas, o con el interruptor apagado, recibe sólo el revisor normal. Con un host
 con Codex imprime `alert … autoReview started its Codex reviewer on <host>` y luego inicia también el
 revisor normal. Sin ninguno, el revisor ciego del mismo proveedor toma `<TICKET>-REVIEW` y es la revisión
 de ese PR (`… started a blind same-provider reviewer … as its review`), anotado en el ticket como a mano.
 Un segundo revisor que no puede arrancar imprime `alert … could not start its second reviewer: <motivo>`
-y el normal arranca igual. Con `autoReview` apagado, el interruptor sólo le dice al líder en su brief
-que corra `--codex` él mismo en un PR riesgoso.
+y el normal arranca igual. Con `autoReview` apagado no hace nada. Va en el primer nivel de
+`orchestratorGame`, no en `mergePolicy`: un Orca anterior avisa de una clave desconocida de primer nivel
+y conserva el resto, mientras que una clave desconocida en `mergePolicy` descarta toda la política.
 
 Una sola regla decide cuándo puede integrarse el PR abierto de un miembro
 ([`orchestrator-game-merge-ready.ts`](../../../src/shared/orchestrator-game-merge-ready.ts), ORCA-1517),

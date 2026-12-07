@@ -14,13 +14,12 @@ export type GameMergePolicy = {
   overLines?: number
   /** Orca starts the reviewer itself once a member's PR is green with no review (ORCA-1520); absent is off. */
   autoReview?: true
-  /** A risky PR also gets a second-provider reviewer, or a blind same-provider one (ORCA-1615); absent is off. */
-  secondReview?: true
 }
 
 export const GAME_MERGE_POLICY_OVER_LINES_MAX = 100_000
 const KEY = 'orchestratorGame.orchestrator.mergePolicy'
-const KNOWN_KEYS = new Set(['approver', 'ownerWaits', 'overLines', 'autoReview', 'secondReview'])
+// Why secondReview is not here: an older Orca drops the whole policy for a key it does not know (ORCA-1615).
+const KNOWN_KEYS = new Set(['approver', 'ownerWaits', 'overLines', 'autoReview'])
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -45,15 +44,10 @@ export function parseGameMergePolicy(value: unknown): GameMergePolicy | string {
   if (ownerWaits === null) {
     return `${KEY}.ownerWaits must be none, user-visible or over-lines`
   }
-  for (const flag of ['autoReview', 'secondReview'] as const) {
-    if (value[flag] !== undefined && typeof value[flag] !== 'boolean') {
-      return `${KEY}.${flag} must be true or false`
-    }
+  if (value.autoReview !== undefined && typeof value.autoReview !== 'boolean') {
+    return `${KEY}.autoReview must be true or false`
   }
-  const auto = {
-    ...(value.autoReview === true && { autoReview: true as const }),
-    ...(value.secondReview === true && { secondReview: true as const })
-  }
+  const auto = value.autoReview === true ? { autoReview: true as const } : {}
   if (ownerWaits !== 'over-lines') {
     return value.overLines === undefined
       ? { approver, ownerWaits, ...auto }
@@ -68,27 +62,26 @@ export function parseGameMergePolicy(value: unknown): GameMergePolicy | string {
     : `${KEY}.overLines must be a whole number of lines from 1 to ${GAME_MERGE_POLICY_OVER_LINES_MAX}`
 }
 
-function secondReviewLines(policy: GameMergePolicy, run: (command: string) => string): string[] {
-  if (!policy.secondReview) {
-    return []
-  }
-  const fallback =
-    'Codex on a paired host, or a blind same-provider reviewer when none has a Codex account'
-  return policy.autoReview
+/** orchestratorGame.secondReview's brief lines; it acts only through autoReview (ORCA-1615). */
+function secondReviewLines(
+  policy: GameMergePolicy,
+  secondReview: boolean,
+  run: (command: string) => string
+): string[] {
+  return secondReview && policy.autoReview
     ? [
         `  secondReview is on: on a PR touching a risky area, autoReview first starts ${run('game review <ticket> --codex')}`,
-        `  (${fallback}); triage its F-numbered findings with ${run('game triage')}.`
+        '  (Codex on a paired host, or a blind same-provider reviewer when none has a Codex account);',
+        `  triage its F-numbered findings with ${run('game triage')}.`
       ]
-    : [
-        `  secondReview is on: on a PR touching a risky area, run ${run('game review <ticket> --codex')} first`,
-        `  (${fallback}; that blind one is then the review) and triage its findings with ${run('game triage')}.`
-      ]
+    : []
 }
 
 /** The lead brief's merge rules; `run` spells an Orca command the way the brief does. */
 export function gameMergePolicyBriefLines(
   policy: GameMergePolicy,
-  run: (command: string) => string
+  run: (command: string) => string,
+  secondReview = false
 ): string[] {
   const review = [
     `  Before a member's PR can merge, launch a reviewer that is not its author: ${run('game review <ticket>')}`,
@@ -99,7 +92,7 @@ export function gameMergePolicyBriefLines(
           `  ${run('game watch --lead')} alerts when it did or could not; run it yourself only after a could-not alert.`
         ]
       : []),
-    ...secondReviewLines(policy, run)
+    ...secondReviewLines(policy, secondReview, run)
   ]
   if (policy.approver === 'owner') {
     return [

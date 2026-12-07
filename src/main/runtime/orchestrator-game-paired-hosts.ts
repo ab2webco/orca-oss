@@ -5,9 +5,16 @@ import {
   type GameHostCap,
   type PairedGameHostReading
 } from '../../shared/orchestrator-game-host-load'
-import { resolveOrchestratorGameLead } from '../../shared/orchestrator-game-config'
+import {
+  ORCHESTRATOR_GAME_LAYER_ORDER,
+  resolveOrchestratorGameLead
+} from '../../shared/orchestrator-game-config'
+import { withGameSecondReview } from '../../shared/orchestrator-game-second-review'
 import { gameLeadSourceOf } from '../../shared/orchestrator-game-lead-source'
-import type { GameHostProfile, OrchestratorGameLead } from '../../shared/orchestrator-game-lead'
+import type {
+  GameHostProfile,
+  OrchestratorGameLeadState
+} from '../../shared/orchestrator-game-lead'
 
 export type PairedGameHostEntry = { name: string; id: string; reading: PairedGameHostReading }
 
@@ -74,9 +81,12 @@ export async function gameLeadOverPairedHostsOf(
   layers: Parameters<typeof resolveOrchestratorGameLead>[0],
   input: { host?: GameHostProfile; readPairedHosts?: () => Promise<PairedGameHostEntry[]> },
   role: 'lead' | 'member' = 'lead'
-): Promise<{ lead: OrchestratorGameLead; hosts?: GameHostCap[] }> {
+): Promise<{ lead: OrchestratorGameLeadState; hosts?: GameHostCap[] }> {
   const local = input.host ?? null
-  const lead = resolveOrchestratorGameLead(layers, local)
+  const lead = withGameSecondReview(
+    resolveOrchestratorGameLead(layers, local),
+    ORCHESTRATOR_GAME_LAYER_ORDER.map((source) => layers[source])
+  )
   // Why a member skips it: only the lead launches, and a member's state must not wait on hosts.
   const paired =
     role === 'lead' && input.readPairedHosts

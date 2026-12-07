@@ -96,9 +96,7 @@ export function gameAutoReviewTick(
       if (!claim.claimed) {
         continue
       }
-      const second = state.lead?.mergePolicy?.secondReview
-        ? await secondReviewOf(one, startSecond)
-        : null
+      const second = state.lead?.secondReview ? await secondReviewOf(one, startSecond) : null
       if (second?.line) {
         lines.push(second.line)
       }

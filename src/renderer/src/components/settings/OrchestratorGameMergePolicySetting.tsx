@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { parseOrcaYaml } from '../../../../shared/orca-yaml'
-import { withOrcaYamlGameMergePolicy } from '../../../../shared/orca-yaml-game-merge-policy-edit'
+import {
+  withOrcaYamlGameMergePolicy,
+  withOrcaYamlGameSecondReview
+} from '../../../../shared/orca-yaml-game-merge-policy-edit'
 import { resolveOrchestratorGameLead } from '../../../../shared/orchestrator-game-config'
 import { gameLeadSourceOf } from '../../../../shared/orchestrator-game-lead-source'
 import {
@@ -30,8 +33,13 @@ import {
 import { translate } from '@/i18n/i18n'
 
 type GameLayers = Parameters<typeof resolveOrchestratorGameLead>[0]
-/** The file as shown, its policy, and the warning that dropped a policy Orca could not read. */
-type MergePolicyFile = { text: string; policy?: GameMergePolicy; warning?: string }
+/** The file as shown, its policy, the warning that dropped a policy Orca could not read, and secondReview. */
+type MergePolicyFile = {
+  text: string
+  policy?: GameMergePolicy
+  warning?: string
+  secondReview?: boolean
+}
 // Why 400: the size past which this repo's own PRs are split, a sane first line limit.
 const FIRST_OVER_LINES = 400
 
@@ -41,7 +49,8 @@ async function readMergePolicyFile(args: YamlFileArgs): Promise<MergePolicyFile>
   return {
     text,
     policy: parsed?.orchestratorGame?.orchestrator?.mergePolicy,
-    warning: parsed?.orchestratorGameWarnings?.find((one) => one.includes('.mergePolicy'))
+    warning: parsed?.orchestratorGameWarnings?.find((one) => one.includes('.mergePolicy')),
+    secondReview: parsed?.orchestratorGame?.secondReview === true
   }
 }
 
@@ -144,7 +153,10 @@ export function ProjectOrchestratorGameMergePolicySetting({
   const source = orchestratorGameSourceLabel(gameLeadSourceOf(layers, 'mergePolicy'))
   const disabled = yaml.file === null || isSaving
 
-  const save = async (next: GameMergePolicy | null): Promise<void> => {
+  const write = async (
+    edit: (text: string) => ReturnType<typeof withOrcaYamlGameMergePolicy>,
+    shownAfter: (text: string) => MergePolicyFile
+  ): Promise<void> => {
     const shown = yaml.file
     if (!shown || isSaving) {
       return
@@ -159,15 +171,25 @@ export function ProjectOrchestratorGameMergePolicySetting({
           ? captureDirectSshMutationExpectation(useAppStore.getState(), connectionId)
           : undefined,
         shown: shown.text,
-        edit: (now) => withOrcaYamlGameMergePolicy(now, next)
+        edit
       })
-      yaml.setFile({ text, ...(next && { policy: next }) })
+      yaml.setFile(shownAfter(text))
     } catch (error) {
       toast.error(orcaYamlWriteErrorText(error))
     } finally {
       setIsSaving(false)
     }
   }
+  const save = (next: GameMergePolicy | null): Promise<void> =>
+    write(
+      (now) => withOrcaYamlGameMergePolicy(now, next),
+      (text) => ({ text, ...(next && { policy: next }), secondReview: yaml.file?.secondReview })
+    )
+  const saveSecondReview = (on: boolean): Promise<void> =>
+    write(
+      (now) => withOrcaYamlGameSecondReview(now, on),
+      (text) => ({ ...yaml.file, text, secondReview: on })
+    )
   const options = <T extends string>(rows: [T, string][]) =>
     rows.map(([value, label]) => ({ value, label, disabled }))
   const approverLabel = translate('settings.mergePolicy.approver', 'Approves')
@@ -266,16 +288,14 @@ export function ProjectOrchestratorGameMergePolicySetting({
       ) : null}
       {policy ? (
         <SettingsSwitchRow
-          label={translate('settings.mergePolicy.secondReview', 'Second-provider review')}
+          label={translate('settings.mergePolicy.secondReview', 'Independent review of risky PRs')}
           description={translate(
             'settings.mergePolicy.secondReviewHelp',
-            'With Auto review on, a green PR touching a risky area also gets a Codex reviewer, or a blind same-model judge when no paired host has a Codex account.'
+            'With Auto review on, a green PR touching a risky area also gets a second reviewer: another provider when a paired host has one, or a blind same-model judge otherwise.'
           )}
-          checked={policy.secondReview === true}
+          checked={yaml.file?.secondReview === true}
           disabled={disabled}
-          onChange={() =>
-            void save({ ...policy, secondReview: policy.secondReview ? undefined : true })
-          }
+          onChange={() => void saveSecondReview(yaml.file?.secondReview !== true)}
         />
       ) : null}
     </div>

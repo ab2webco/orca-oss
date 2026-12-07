@@ -206,11 +206,11 @@ describe('mergePolicy.autoReview in game watch --lead (ORCA-1520)', () => {
   })
 })
 
-describe('mergePolicy.secondReview in game watch --lead (ORCA-1615)', () => {
+describe('orchestratorGame.secondReview in game watch --lead (ORCA-1615)', () => {
   const withSecond = (secondReview: boolean): OrchestratorGameState => {
     const state = leadState([author()])
-    const policy = { ...state.lead!.mergePolicy!, ...(secondReview && { secondReview }) }
-    return { ...state, lead: { ...state.lead!, mergePolicy: policy } } as OrchestratorGameState
+    const lead = { ...state.lead!, ...(secondReview && { secondReview: true as const }) }
+    return { ...state, lead } as OrchestratorGameState
   }
   const recorder = (second: { where: string; single: string | null } | null | Error) => {
     const calls: string[] = []

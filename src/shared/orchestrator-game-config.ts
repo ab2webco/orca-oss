@@ -14,7 +14,6 @@ import {
 import {
   resolveGameLead,
   type GameHostProfile,
-  type OrchestratorGameLead,
   type OrchestratorGameLeadLayer
 } from './orchestrator-game-lead'
 import {
@@ -104,6 +103,7 @@ export type OrchestratorGameLayer = Partial<OrchestratorGameConfig> &
     machineActions?: GameMachineAction[]
     /** The Orca steward's high-risk paths (ORCA-1242); read only from orca.yaml. */
     steward?: GameStewardConfig
+    secondReview?: boolean
   }
 
 export type OrchestratorGameSource = 'default' | 'global' | 'project' | 'local'
@@ -251,7 +251,7 @@ export function resolveOrchestratorGameIntegrations(
 export function resolveOrchestratorGameLead(
   layers: Partial<Record<Exclude<OrchestratorGameSource, 'default'>, OrchestratorGameLayer>>,
   host: GameHostProfile | null = null
-): OrchestratorGameLead {
+) {
   return resolveGameLead(
     ORCHESTRATOR_GAME_LAYER_ORDER.map((source) => layers[source]?.orchestrator),
     host
