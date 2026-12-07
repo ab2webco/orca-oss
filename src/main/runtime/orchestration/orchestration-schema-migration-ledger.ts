@@ -35,7 +35,7 @@ export type OrchestrationMigrationStep = {
   readonly effects: readonly string[]
 }
 
-export const ORCHESTRATION_SCHEMA_VERSION = 40
+export const ORCHESTRATION_SCHEMA_VERSION = 41
 
 /**
  * Below this the two lineages agree step for step, and neither adds anything
@@ -168,5 +168,11 @@ export const ORCHESTRATION_SCHEMA_MIGRATION_LEDGER: readonly OrchestrationMigrat
     lineage: 'lab',
     summary: 'the message a reply answers, so it settles that row (ORCA-1481)',
     effects: ['column:messages.reply_to']
+  },
+  {
+    version: 41,
+    lineage: 'lab',
+    summary: "a remote game member's effort plan from its lead (ORCA-1603)",
+    effects: ['column:remote_dispatch_attachments.game_effort_plan']
   }
 ]

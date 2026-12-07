@@ -3,6 +3,7 @@ import {
   GAME_LAUNCH_KIND_SOURCES,
   GAME_TICKET_KINDS
 } from '../../../../shared/orchestrator-game-ticket-kind'
+import { gameEffortPlanOf } from '../../../../shared/orchestrator-game-effort-plan'
 import { OptionalFiniteNumber, OptionalString, requiredString } from '../schemas'
 
 export const OptionalWorkerLaunchPreference = z
@@ -18,6 +19,21 @@ export const OptionalWorkerModelChosenBy = z
     by: z.literal('lead'),
     kind: z.enum(GAME_TICKET_KINDS),
     source: z.enum(GAME_LAUNCH_KIND_SOURCES)
+  })
+  .optional()
+
+// Why optional: only `game launch` sends it, for a member on a paired host (ORCA-1603).
+export const OptionalCarriedGameEffortPlan = z
+  .object({
+    ticket: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/),
+    plan: z.unknown().transform((raw, ctx) => {
+      const plan = gameEffortPlanOf(raw)
+      if (!plan) {
+        ctx.addIssue({ code: 'custom', message: 'The effort plan cannot be read.' })
+        return z.NEVER
+      }
+      return plan
+    })
   })
   .optional()
 
@@ -53,6 +69,7 @@ export const WorkerStartParams = z.object({
   devMode: z.boolean().optional(),
   // Why optional: only `orca game launch` sends it; an older runtime ignores it and starts plain.
   game: z.boolean().optional(),
+  gameEffortPlan: OptionalCarriedGameEffortPlan,
   // Why optional: an older CLI omits it and starts at once, as before (ORCA-746).
   setupAdmission: z.enum(['queue']).optional()
 })

@@ -71,6 +71,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
         protocolVersion: params.protocolVersion,
         runtimeEpoch: runtime.getRuntimeId(),
         ...(params.game && params.gameScene ? { gameScene: params.gameScene } : {}),
+        ...(params.game && params.gameEffortPlan ? { gameEffortPlan: params.gameEffortPlan } : {}),
         mutationReceipt: orchestrationMutation
       })
       const effects: FederationEffect[] = []

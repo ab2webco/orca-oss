@@ -197,6 +197,10 @@ async function startGameMember(
           review?.authorAccount ? [review.authorAccount.email] : []
         )
       : {}),
+    // Why only remote: a paired host's member reads its plan there, not from this lead's store (ORCA-1603).
+    ...(args.remote && seed.effortPlan
+      ? { gameEffortPlan: { ticket, plan: seed.effortPlan } }
+      : {}),
     run: runId,
     from,
     devMode: isDevCliInvocation(),

@@ -69,4 +69,19 @@ describe("game launch seeds the ticket's effort plan (ORCA-1242)", () => {
       expect.objectContaining({ effortPlan: gameKindEffortPlanOf('audit', 'claude-haiku-5-5') })
     )
   })
+
+  it("hands a paired host the member's plan with its ticket, and a local start none", async () => {
+    const remote = capableClient()
+    await launch(remote.client, 'cin-12', [
+      ['kind', 'review'],
+      ['on', 'm1'],
+      ['repo', 'name:cineco']
+    ])
+    expect(remote.workerStart()).toMatchObject({
+      gameEffortPlan: { ticket: 'CIN-12', plan: gameKindEffortPlanOf('review') }
+    })
+    const local = capableClient()
+    await launch(local.client, 'cin-12', [['kind', 'review']])
+    expect(local.workerStart()).not.toHaveProperty('gameEffortPlan')
+  })
 })
