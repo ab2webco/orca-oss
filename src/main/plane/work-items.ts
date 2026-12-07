@@ -56,6 +56,10 @@ type PlaneListStop = {
   count: number
 }
 
+// A test that needs no resolved reference (assignee or creator id), so items
+// that fail it are dropped before their project's references are read.
+type PlaneListCandidate = (item: PlaneWorkItem) => boolean
+
 async function buildProjectsById(
   client: PlaneClientForWorkspace
 ): Promise<Map<string, PlaneProject>> {
@@ -90,25 +94,31 @@ async function fetchProjectWorkItems(
   projectId: string,
   pql: string | undefined,
   projectsById: Map<string, PlaneProject>,
-  stop: PlaneListStop | undefined
+  stop: PlaneListStop | undefined,
+  candidate: PlaneListCandidate | undefined
 ): Promise<PlaneWorkItem[]> {
   const toItems = (raws: readonly PlaneRecord[], references: PlaneWorkItemReferenceMaps) =>
     raws.map((raw) => toWorkItem(raw, client, projectsById, references))
+  // Why: references cost Plane requests from a 60-a-minute budget, so a project
+  // with none of the viewer's items reads only its pages (ORCA-1619).
+  const keep = (raws: readonly PlaneRecord[]): readonly PlaneRecord[] =>
+    candidate ? raws.filter((raw) => candidate(toWorkItem(raw, client, projectsById))) : raws
   const isEnough =
     stop &&
     (async (raws: readonly PlaneRecord[]) => {
       // Why states only: they are all a list filter reads (assignee and creator ids
       // stay raw), and resolving members from a partial walk would cache a map
       // that misses the ids of later pages.
+      const kept = keep(raws)
       const states = await resolveWorkItemReferences(
         client,
         projectId,
-        raws.map((raw) => ({ state: raw.state }))
+        kept.map((raw) => ({ state: raw.state }))
       )
-      return toItems(raws, states).filter(stop.matches).length >= stop.count
+      return toItems(kept, states).filter(stop.matches).length >= stop.count
     })
-  const raws = await fetchProjectWorkItemRaws(client, projectId, pql, isEnough)
-  return toItems(raws, await resolveWorkItemReferences(client, projectId, raws))
+  const kept = keep(await fetchProjectWorkItemRaws(client, projectId, pql, isEnough))
+  return toItems(kept, await resolveWorkItemReferences(client, projectId, kept))
 }
 
 // Fetches work items for one connected Plane workspace. Plane's public REST API
@@ -119,7 +129,8 @@ async function fetchWorkItemsForClient(
   client: PlaneClientForWorkspace,
   projectId: string | undefined,
   pql: string | undefined,
-  stop?: PlaneListStop
+  stop?: PlaneListStop,
+  candidate?: PlaneListCandidate
 ): Promise<PlaneWorkItem[]> {
   const projectsById = await buildProjectsById(client)
   const projectIds = projectId ? [projectId] : [...projectsById.keys()]
@@ -128,7 +139,7 @@ async function fetchWorkItemsForClient(
   }
   const fanout = await runBoundedIntegrationFanout(
     projectIds,
-    (pid) => fetchProjectWorkItems(client, pid, pql, projectsById, stop),
+    (pid) => fetchProjectWorkItems(client, pid, pql, projectsById, stop, candidate),
     (items) => items
   )
   return fanout.results.flat()
@@ -211,7 +222,10 @@ export async function listWorkItems(args: {
         planeWorkItemMatchesFilter(item, args.filter, viewerId) &&
         planeWorkItemMatchesListFlags(item, args)
       const stop = args.limit === undefined ? undefined : { matches, count: args.limit }
-      const fetched = await fetchWorkItemsForClient(client, args.projectId, pql, stop)
+      const candidate = viewerId
+        ? (item: PlaneWorkItem) => planeWorkItemMatchesFilter(item, args.filter, viewerId)
+        : undefined
+      const fetched = await fetchWorkItemsForClient(client, args.projectId, pql, stop, candidate)
       return fetched.filter(matches)
     },
     true

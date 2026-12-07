@@ -596,6 +596,19 @@ describe('orca plane CLI handlers', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it('says a list that timed out may be a wide Plane read and how to narrow it (ORCA-1619)', async () => {
+    const timeout = 'Timed out waiting for the Orca Lab runtime to respond. Hang record: /tmp/h.'
+    callMock.mockRejectedValueOnce(new RealRuntimeClientError('runtime_timeout', timeout))
+    await main(['plane', 'list', '--filter', 'assigned', '--limit', '5'], '/tmp/repo')
+
+    const printed = vi.mocked(console.error).mock.calls.flat().join('\n')
+    expect(printed).toContain(`plane list: ${timeout}`)
+    expect(printed).toContain("Plane's per-workspace rate limit")
+    expect(printed).toContain('--project <id> and --workspace <id>')
+    expect(printed).not.toMatch(/restart/i)
+    expect(process.exitCode).toBe(1)
+  })
+
   it('keeps the error of a create that never left the CLI', async () => {
     callMock.mockRejectedValueOnce(
       new RealRuntimeClientError('runtime_unavailable', 'Could not connect.', {
