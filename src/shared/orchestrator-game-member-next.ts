@@ -9,8 +9,13 @@ import {
   runDoneWaitOf,
   type MemberFinishedFacts
 } from './orchestrator-game-member-finished'
+import type { GameWaitingMessage } from './orchestrator-game-inbox'
+import { waitingOnYouNextOf } from './orchestrator-game-lead-wait'
+import { backgroundWaitNextOf } from './orchestrator-game-background-wait'
 
 const NONE_QUEUED: ReadonlySet<string> = new Set()
+
+const ORPHANED_NEXT = 'orphaned, still working: adopt its work or stop it'
 
 export function idleNextOf(review: GameAgent['review'], queued = NONE_QUEUED): string {
   if (!review) {
@@ -187,3 +192,23 @@ const loggedOutNextOf = (agent: GameAgent): string =>
 
 const limitedNextOf = (agent: GameAgent): string =>
   `game move ${ticketOfMember(agent) ?? agent.displayName ?? agent.paneKey}, or wait for the reset`
+
+// Why (ORCA-746 T6): an unanswered question outlives its acked mail, so the fleet keeps asking for the reply.
+export function nextWithQuestionOf(
+  agent: GameAgent,
+  phase: GameMemberPhase,
+  question: GameWaitingMessage | undefined,
+  queued: ReadonlySet<string> | undefined,
+  now: number
+): string {
+  if (question && phase !== 'finished') {
+    return waitingOnYouNextOf(question)
+  }
+  if (agent.orphaned && phase !== 'finished') {
+    return ORPHANED_NEXT
+  }
+  const key = ticketOfMember(agent) ?? agent.displayName ?? agent.paneKey
+  const background =
+    phase === 'working' || phase === 'unknown' ? backgroundWaitNextOf(agent, key, now) : null
+  return background ?? phaseNextOf(agent, phase, queued)
+}

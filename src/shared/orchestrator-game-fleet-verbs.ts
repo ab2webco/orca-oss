@@ -1,7 +1,6 @@
-import { waitingOnYouNextOf } from './orchestrator-game-lead-wait'
 import {
   memberTicketStatusOf,
-  phaseNextOf,
+  nextWithQuestionOf,
   remoteNextOf,
   ticketOfMember
 } from './orchestrator-game-member-next'
@@ -34,6 +33,7 @@ import {
 } from './orchestrator-game-host-load'
 
 import { byPhase, memberPhaseOf, type GameMemberPhase } from './orchestrator-game-member-phase'
+import { backgroundWaitSinceOf } from './orchestrator-game-background-wait'
 
 export { ticketInText, ticketOfMember, isFinishedMember, localGameFreeOf, memberPhaseOf }
 export type { GameMemberPhase }
@@ -74,6 +74,8 @@ export type GameFleetRow = {
   hookAt: string | null
   /** Its hook row was restored from disk and no hook confirmed it since. */
   restored: boolean
+  /** When its turn ended with only a background task holding it `working` (ISO); null otherwise (ORCA-1618). */
+  backgroundWaitSince: string | null
   /** Failed for silence yet still working; its ticket has another live attempt (ORCA-658). */
   orphaned: boolean
   /** The paired host a remote member runs on; null when local (ORCA-824). */
@@ -87,8 +89,6 @@ export type GameFleetRow = {
   /** Found, its agent neither working nor waiting: it loads no host; adopt or close it (ORCA-1424). */
   leftover: boolean
 }
-
-const ORPHANED_NEXT = 'orphaned, still working: adopt its work or stop it'
 
 export type GameFleet = {
   rows: GameFleetRow[]
@@ -145,7 +145,7 @@ export function gameFleetRowOf(
     next: leftover
       ? leftoverNextOf(agent, ticketOfMember(agent) ?? name)
       : (remoteNextOf(agent, ticketOfMember(agent)) ??
-        nextWithQuestionOf(agent, phase, question, queued)),
+        nextWithQuestionOf(agent, phase, question, queued, now)),
     terminalHandle: agent.terminalHandle ?? null,
     agent: agent.agentType,
     account: agent.account?.email ?? null,
@@ -158,6 +158,7 @@ export function gameFleetRowOf(
     lastActivityAt: agent.lastActivityAt ?? null,
     hookAt: agent.hookAt === undefined ? null : new Date(agent.hookAt).toISOString(),
     restored: agent.restored === true,
+    backgroundWaitSince: backgroundWaitSinceOf(agent),
     orphaned: agent.orphaned === true,
     host: agent.remote?.host ?? null,
     stateKnown: agent.remote?.stateKnown !== false,
@@ -165,19 +166,6 @@ export function gameFleetRowOf(
     found: agent.found === true,
     leftover
   }
-}
-
-// Why (ORCA-746 T6): an unanswered question outlives its acked mail, so the fleet keeps asking for the reply.
-function nextWithQuestionOf(
-  agent: GameAgent,
-  phase: GameMemberPhase,
-  question: GameWaitingMessage | undefined,
-  queued: ReadonlySet<string> | undefined
-): string {
-  if (question && phase !== 'finished') {
-    return waitingOnYouNextOf(question)
-  }
-  return agent.orphaned && phase !== 'finished' ? ORPHANED_NEXT : phaseNextOf(agent, phase, queued)
 }
 
 export const gameFleetMembersOf = (state: GameFleetInput): GameAgent[] =>
@@ -330,7 +318,7 @@ export function gamePushPlanOf(state: GameFleetInput): GamePushEntry[] {
         return { ...base, action: 'leave', reason: 'found: not launched by this lead' }
       }
       if (row.phase === 'working') {
-        return { ...base, action: 'leave', reason: 'working' }
+        return { ...base, action: 'leave', reason: row.backgroundWaitSince ? row.next : 'working' }
       }
       if (row.phase === 'limited') {
         return { ...base, action: 'leave', reason: `limited by its account: ${row.next}` }

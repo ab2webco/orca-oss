@@ -46,6 +46,8 @@ export type RemoteMemberAgent = {
   launch?: GameMemberLaunch
   /** The pane's live subagents (ORCA-1012); absent with none or from an older host. */
   subagents?: GameAgentSubagent[]
+  /** Its turn ended and only background work keeps it `working` (ORCA-1618); absent from an older host. */
+  backgroundOnly?: true
 }
 
 const TOOL_NAME_MAX = 64
@@ -67,7 +69,8 @@ export function remoteMemberAgentOf(
     ...(Number.isFinite(entry.stateStartedAt) ? { stateStartedAt: entry.stateStartedAt } : {}),
     ...(entry.toolName ? { toolName: entry.toolName } : {}),
     ...toolInputField(entry.toolInput),
-    ...(subagents ? { subagents } : {})
+    ...(subagents ? { subagents } : {}),
+    ...(entry.backgroundOnly && entry.state === 'working' ? { backgroundOnly: true as const } : {})
   }
 }
 
@@ -83,10 +86,8 @@ export function parseRemoteMemberAgent(value: unknown): RemoteMemberAgent | null
   }
   const { state, agentType, updatedAt, stateStartedAt, limit, account, globalLogin } =
     value as Record<string, unknown>
-  const { toolName, toolInput, advisor, steward, launch, subagents } = value as Record<
-    string,
-    unknown
-  >
+  const { toolName, toolInput, advisor, steward, launch, subagents, backgroundOnly } =
+    value as Record<string, unknown>
   if (
     !AGENT_STATUS_STATES.includes(state as AgentStatusState) ||
     typeof updatedAt !== 'number' ||
@@ -130,7 +131,8 @@ export function parseRemoteMemberAgent(value: unknown): RemoteMemberAgent | null
     ...(relayedAdvisor ? { advisor: relayedAdvisor } : {}),
     ...(relayedSteward ? { steward: relayedSteward } : {}),
     ...(relayedLaunch ? { launch: relayedLaunch } : {}),
-    ...(relayedSubagents ? { subagents: relayedSubagents } : {})
+    ...(relayedSubagents ? { subagents: relayedSubagents } : {}),
+    ...(backgroundOnly === true && state === 'working' ? { backgroundOnly: true as const } : {})
   }
 }
 

@@ -1269,6 +1269,8 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
 matches …` (ORCA-866).
 - `orca game push [--dry-run]` — envía `pushPrompt` a los miembros inactivos; uno que espera una
   pregunta o un diálogo se reporta para la persona o el líder, y los que trabajan se dejan en paz.
+  Uno en su prompt con solo un shell o cron de fondo en marcha (un bucle que espera CI) también se
+  deja, pero nombrado con cuánto lleva esperando, para que el líder lea su terminal y lo empuje (ORCA-1618).
 - `orca game member <ticket|handle|character>` — un miembro en una sola lectura, acotada para caber en un turno
   del líder ([`orchestrator-game-member-report.ts`](../../../src/shared/orchestrator-game-member-report.ts)).
   **Now**: estado, fase, última herramienta, actividad vinculada, un límite de uso y sus últimas 20
