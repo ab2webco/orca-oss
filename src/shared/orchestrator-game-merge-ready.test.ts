@@ -139,6 +139,7 @@ describe("the lead's readiness consumers (ORCA-1517)", () => {
   it('alerts the lead once a PR is ready to merge, and not while it is in the queue', () => {
     const lines = (state: OrchestratorGameState) =>
       gameLeadAlertsOf(state, emptyGameLeadAlertMemory(), Date.now())
+        .filter((one) => !one.quiet)
         .map((one) => one.line)
         .filter((line) => line.includes('ready to merge'))
     expect(lines(gated())).toEqual([

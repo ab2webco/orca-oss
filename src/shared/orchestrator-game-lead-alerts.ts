@@ -14,7 +14,7 @@ import {
 import { GAME_LEAD_REPLY_ALERT_MINUTES, leadWaitAlertsOf } from './orchestrator-game-lead-wait'
 import type { OrchestratorGameState } from './orchestrator-game-state'
 import { stewardOffPlanAlertsOf } from './orchestrator-game-steward-alerts'
-import { readyToMergeAlertsOf } from './orchestrator-game-ready-alerts'
+import { readyToMergeAlertsOf, rememberQueuedHeads } from './orchestrator-game-ready-alerts'
 import { startFailedAlertsOf } from './orchestrator-game-start-failed-alerts'
 
 /** What `orca game watch --lead` prints: one line per condition the lead must act on (ORCA-1214). */
@@ -28,7 +28,8 @@ export const GAME_LEAD_ALERT_BUDGETS_MS = {
   undeliveredMail: 10 * 60_000
 } as const
 
-export type GameLeadAlert = { key: string; line: string }
+/** `quiet`: a condition the lead already acted on; its key stays held so it is not news again. */
+export type GameLeadAlert = { key: string; line: string; quiet?: true }
 
 export type GameLeadAlertInput = GameFleetInput &
   Pick<OrchestratorGameState, 'project' | 'duplicateLead'>
@@ -43,13 +44,16 @@ export type GameLeadAlertMemory = {
   queuedSince: Map<string, number>
   /** GitHub's own word on each entry that just left, read by the watch before wording it (ORCA-1273). */
   departures: Map<string, GameQueueDeparture>
+  /** Members' PRs this watch saw in the queue, at the head they were queued at (ORCA-1616). */
+  queuedHeads: Set<string>
 }
 
 export const emptyGameLeadAlertMemory = (): GameLeadAlertMemory => ({
   queue: null,
   checksSince: new Map(),
   queuedSince: new Map(),
-  departures: new Map()
+  departures: new Map(),
+  queuedHeads: new Set()
 })
 
 const minutesOf = (ms: number): number => Math.floor(ms / 60_000)
@@ -298,11 +302,12 @@ export function gameLeadAlertsOf(
   memory: GameLeadAlertMemory,
   now: number
 ): GameLeadAlert[] {
+  rememberQueuedHeads(state, memory.queuedHeads)
   return [
     ...duplicateLeadAlertsOf(state),
     ...startFailedAlertsOf(state),
     ...memberAlertsOf(state, memory, now),
-    ...readyToMergeAlertsOf(state),
+    ...readyToMergeAlertsOf(state, memory.queuedHeads),
     ...stewardOffPlanAlertsOf(state),
     ...undeliveredMailAlertsOf(state, now),
     ...prCapAlertsOf(state),
@@ -330,5 +335,6 @@ export function newGameLeadAlertsOf(
   for (const one of fresh) {
     printed.add(one.key)
   }
-  return fresh
+  // Why held, not printed: a quiet key in the cursor keeps the same alert from returning after a restart.
+  return fresh.filter((one) => !one.quiet)
 }
