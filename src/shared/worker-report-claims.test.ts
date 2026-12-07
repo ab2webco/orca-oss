@@ -27,7 +27,8 @@ describe('worker report claims (ORCA-1597)', () => {
     ['report.md', true],
     ['vitest', true],
     ['it works', false],
-    ['the check is green', false][('make sure it is ready to go', false)]
+    ['the check is green', false],
+    ['make sure it is ready to go', false]
   ])('evidence %j is concrete: %s', (evidence, concrete) => {
     expect(hasConcreteEvidence(evidence)).toBe(concrete)
   })
