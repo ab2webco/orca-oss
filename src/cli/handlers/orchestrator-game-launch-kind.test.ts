@@ -68,13 +68,22 @@ describe('gameKindLaunchParamsOf', () => {
     })
   })
 
-  // ORCA-1242: the kind that picked the launch model also seeds the ticket's effort plan.
-  it("seeds the kind's effort plan only when the kind picked the model", () => {
+  // ORCA-1603: every Claude member starts with its kind's plan, a pinned one on its pinned model.
+  it("seeds the kind's effort plan for every Claude member, on the model it starts on", () => {
     const picked = gameMemberModelParamsOf(claude, { kind: 'review' }, 'x', CAPABLE)
-    expect(gameKindEffortPlanSeedOf(picked)).toEqual({ effortPlan: gameKindEffortPlanOf('review') })
+    expect(gameKindEffortPlanSeedOf('claude', picked, { kind: 'review' }, 'x')).toEqual({
+      effortPlan: gameKindEffortPlanOf('review')
+    })
     const typed = { agent: 'claude', model: 'claude-haiku-5-5', effort: 'low' }
-    expect(gameKindEffortPlanSeedOf(gameMemberModelParamsOf(typed, {}, 'x', CAPABLE))).toEqual({})
-    expect(gameKindEffortPlanSeedOf(gameKindLaunchParamsOf(claude, {}, 'x', []))).toEqual({})
+    const pinned = gameMemberModelParamsOf(typed, {}, 'Audit the relay', CAPABLE)
+    const seeded = gameKindEffortPlanSeedOf('claude', pinned, {}, 'Audit the relay').effortPlan
+    expect(seeded).toEqual(gameKindEffortPlanOf('audit', 'claude-haiku-5-5'))
+    expect(seeded?.phases.map(({ model }) => model)).toEqual(['claude-haiku-5-5'])
+    const older = gameKindLaunchParamsOf(claude, {}, 'x', [])
+    expect(gameKindEffortPlanSeedOf('claude', older, {}, 'x')).toEqual({
+      effortPlan: gameKindEffortPlanOf('implement')
+    })
+    expect(gameKindEffortPlanSeedOf('codex', {}, { kind: 'review' }, 'x')).toEqual({})
   })
 
   // Why: an older runtime would pin the default, locking a router (Jev) out of the member.

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TODO_ITEM, fakeClient, launch, stateWith } from './orchestrator-game-launch-test-fixtures'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
+import { gameKindEffortPlanOf } from '../../shared/orchestrator-game-effort-plan'
 import {
   GAME_MEMBER_CI_NOTE,
   GAME_MEMBER_REPORT_RULES,
@@ -281,7 +282,9 @@ describe('orca game launch', () => {
           agent: 'claude',
           accountId: 'acct_ana',
           account: 'ana@example.com',
-          lastState: 'launching'
+          lastState: 'launching',
+          // ORCA-1603: on a runtime that cannot pick its model too, the member starts with a plan.
+          effortPlan: gameKindEffortPlanOf('implement')
         }
       },
       {

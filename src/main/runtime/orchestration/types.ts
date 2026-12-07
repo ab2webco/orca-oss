@@ -216,6 +216,8 @@ export type RemoteDispatchAttachmentRow = {
   last_error: string | null
   /** JSON of the lead's scene `{ id, text }`; null for a plain worker or an older home. */
   game_scene: string | null
+  /** JSON `{ ticket, plan }`: the ticket's effort plan from its lead; null for an older home (ORCA-1603). */
+  game_effort_plan: string | null
   /** The capability hash at a successful settlement; lets its member reopen it with `ask` (ORCA-856). */
   settled_capability_hash: string | null
   created_at: string

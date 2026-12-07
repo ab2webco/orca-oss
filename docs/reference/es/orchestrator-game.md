@@ -404,7 +404,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 45471bf811740bda -->
+<!-- sourceHash: 1c611a2ca8ef4d99 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -474,8 +474,9 @@ esfuerzo conserva la caché en Opus 5.5, Sonnet 5.5, Haiku 5.5 y Fable 5.1+ (no 
 ni con `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`).
 Por eso:
 
-- Un launch por tipo siembra un solo modelo para toda la sesión del miembro (el del tipo: Opus 5.5
-  para implement y review, Sonnet 5.5 para audit y captures) y varía el esfuerzo por fase: map y
+- El launch de todo miembro Claude siembra el plan de su tipo: un solo modelo para toda la sesión
+  del miembro (el del tipo: Opus 5.5 para implement y review, Sonnet 5.5 para audit y captures; el
+  propio de un pin de `--model` u orca.yaml, que el steward conserva) y el esfuerzo por fase: map y
   captures `medium`, design, implement y test-fix `high`, pr-ci `low`. Sin plan, el steward conserva
   el modelo de la sesión y mueve el esfuerzo igual, y Haiku 5.5 nombra la fase cuando el miembro ya
   usó tres herramientas, a partir de ellas y del título y la descripción del ticket (los del tracker,
@@ -1948,7 +1949,7 @@ panel Fleet hasta que su turno se completa o pasa diez minutos sin hacer ninguna
 El registro del líder es por sesión, los 50 más recientes ([`lead-started.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-started.ts)).
 
 ## El tablero compartido: eventos, STOP e inboxes
-<!-- sourceHash: e54a6354eae31e5d -->
+<!-- sourceHash: 4d96c4964e3184f3 -->
 
 Lo que un miembro hizo o preguntó sobrevive a su pestaña y a su cuenta, así que el líder puede
 responder a partir de ello después de un reinicio. Todo esto vive en el host de Orca que ejecuta al
@@ -2119,7 +2120,11 @@ dispatch, o se reinicia la app. `game inbox` lo lee por participante en lugar de
   como está escrito, a un host que anuncia `orchestration.federation-game-scene.v1`. El host lo guarda
   en el registro de attach del miembro y lo dibuja solo cuando el worktree del miembro no tiene un
   archivo de escena legible propio (`.orca/` suele estar excluido de git, así que a un worktree nuevo
-  en el host le falta). Un host más antiguo dibuja su propia escena, o Quest. Un `worker-start --on`
+  en el host le falta). Un host más antiguo dibuja su propia escena, o Quest. También envía el plan
+  de esfuerzo del ticket a un host que anuncia `orchestration.federation-game-effort-plan.v1`: el
+  host lo guarda en el registro de attach, y `orca game plan <ticket>` en el worktree de ese miembro
+  lo responde, porque el host no tiene un almacén de líder propio (ORCA-1603). El miembro de un host
+  más antiguo no lee plan, como antes. Un `worker-start --on`
   simple no le da al miembro ni nombre ni juego. Todavía no hay un mapa de repos del host, así que
   `--repo` nombra el repo propio del host.
 - El watch del líder es la espera de reportes dentro de `game watch --lead` (antes de ORCA-1338, un

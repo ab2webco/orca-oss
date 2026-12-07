@@ -29,7 +29,7 @@ export function formatGameEffortPlan(result: GameEffortPlanResult): string {
     return `No member is saved for ${result.ticket} in this project.`
   }
   if (!result.plan) {
-    return `${result.ticket} has no effort plan: it was launched before plans, or not by kind.`
+    return `${result.ticket} has no effort plan: it was launched before plans, or it is not a Claude member.`
   }
   return `${result.ticket} · ${gameEffortPlanText(result.plan)}`
 }

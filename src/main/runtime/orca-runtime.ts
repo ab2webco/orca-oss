@@ -932,7 +932,7 @@ import type {
   GameMemberSession,
   GameMemberSessionPatch
 } from '../../shared/orchestrator-game-member-sessions'
-import type { GameEffortPlan } from '../../shared/orchestrator-game-effort-plan'
+import { gameEffortPlanOf, type GameEffortPlan } from '../../shared/orchestrator-game-effort-plan'
 import {
   GameBoard,
   type GameBoardCaller,
@@ -32573,7 +32573,21 @@ export class OrcaRuntimeService {
         this.gameMemberSessions.effortPlanOf(project.key, ticket),
         this.gameStewardHighRiskPathsOf(args)
       ])
-      return { ticket, ...read, ...(highRiskPaths.length > 0 ? { highRiskPaths } : {}) }
+      // Why: a paired host keeps no member store; its member's plan came with its start (ORCA-1603).
+      const worktreeId =
+        args.worktreeId ??
+        (args.terminalHandle ? this.getWorktreeIdForTerminalHandle(args.terminalHandle) : null)
+      const carried =
+        read.known || !worktreeId
+          ? null
+          : gameEffortPlanOf(
+              this._orchestrationDb?.getGameEffortPlanForWorktree(worktreeId, ticket)
+            )
+      return {
+        ticket,
+        ...(carried ? { known: true, plan: carried } : read),
+        ...(highRiskPaths.length > 0 ? { highRiskPaths } : {})
+      }
     }
     if (project.isMember) {
       throw new Error('Only the lead writes a ticket plan.')

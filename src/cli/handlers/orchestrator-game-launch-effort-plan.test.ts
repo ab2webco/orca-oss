@@ -8,7 +8,11 @@ import {
 } from '../../shared/protocol-version'
 
 // Why its own client: the shared fake advertises no capability, so no launch there picks a model.
-function capableClient(): { client: RuntimeClient; firstRecord: () => unknown } {
+function capableClient(): {
+  client: RuntimeClient
+  firstRecord: () => unknown
+  workerStart: () => unknown
+} {
   const fake = fakeClient(stateWith())
   const call = fake.client.call.bind(fake.client)
   fake.client.call = (async (method: string, params: unknown) =>
@@ -27,7 +31,8 @@ function capableClient(): { client: RuntimeClient; firstRecord: () => unknown } 
     client: fake.client,
     firstRecord: () =>
       (fake.calls.find(([method]) => method === 'game.memberRecord')?.[1] as { member: unknown })
-        ?.member
+        ?.member,
+    workerStart: () => fake.calls.find(([method]) => method === 'orchestration.workerStart')?.[1]
   }
 }
 
@@ -53,9 +58,30 @@ describe("game launch seeds the ticket's effort plan (ORCA-1242)", () => {
     )
   })
 
-  it('saves no plan when --model pinned the member', async () => {
+  // ORCA-1603: a pin no longer leaves the member planless; the plan names the pinned model.
+  it('saves the kind plan on the pinned model when --model pinned the member', async () => {
     const { client, firstRecord } = capableClient()
-    await launch(client, 'cin-12', [['model', 'claude-haiku-5-5']])
-    expect(firstRecord()).not.toHaveProperty('effortPlan')
+    await launch(client, 'cin-12', [
+      ['model', 'claude-haiku-5-5'],
+      ['kind', 'audit']
+    ])
+    expect(firstRecord()).toEqual(
+      expect.objectContaining({ effortPlan: gameKindEffortPlanOf('audit', 'claude-haiku-5-5') })
+    )
+  })
+
+  it("hands a paired host the member's plan with its ticket, and a local start none", async () => {
+    const remote = capableClient()
+    await launch(remote.client, 'cin-12', [
+      ['kind', 'review'],
+      ['on', 'm1'],
+      ['repo', 'name:cineco']
+    ])
+    expect(remote.workerStart()).toMatchObject({
+      gameEffortPlan: { ticket: 'CIN-12', plan: gameKindEffortPlanOf('review') }
+    })
+    const local = capableClient()
+    await launch(local.client, 'cin-12', [['kind', 'review']])
+    expect(local.workerStart()).not.toHaveProperty('gameEffortPlan')
   })
 })
