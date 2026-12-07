@@ -1827,8 +1827,8 @@ export function AccountsPane({
                       <button
                         type="button"
                         onClick={() => {
-                          // Why: custom-endpoint and token-only accounts are per-worktree only; global selection would fail in main.
-                          if (isCustomEndpoint || isTokenOnly) {
+                          // Why: custom-endpoint accounts are per-worktree only; global selection would fail in main.
+                          if (isCustomEndpoint) {
                             return
                           }
                           const accountRuntimeView = getProviderAccountRuntime(account)
@@ -1843,7 +1843,7 @@ export function AccountsPane({
                             account.id
                           )
                         }}
-                        disabled={isBusy || isCustomEndpoint || isTokenOnly}
+                        disabled={isBusy || isCustomEndpoint}
                         className="flex min-w-40 flex-1 flex-col gap-0.5 text-left disabled:cursor-default max-md:w-full max-md:min-w-0"
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -1886,7 +1886,7 @@ export function AccountsPane({
                                 isTokenOnly
                                   ? translate(
                                       'auto.components.settings.AccountsPane.tokenOnlyBadgeHint',
-                                      'Added from a long-lived token, with no stored login. It runs agents and members assigned to it, never the shared login.'
+                                      'Added from a long-lived token, with no stored login. Orca terminals on it, as the default too, run on its token and never touch the shared login.'
                                     )
                                   : translate(
                                       'auto.components.settings.AccountsPane.longLivedTokenBadgeHint',

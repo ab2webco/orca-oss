@@ -1369,12 +1369,6 @@ export class ClaudeAccountService {
       if (account.authMethod === 'custom-endpoint') {
         throw new Error('Custom endpoint accounts can only be assigned per worktree.')
       }
-      // Why: the shared login is materialized from a stored login, which a token-only vault lacks.
-      if (account.tokenOnly) {
-        throw new Error(
-          'An account added from a token can only be assigned per worktree or to members.'
-        )
-      }
       const accountTarget = getClaudeSelectionTargetForAccount(account)
       const requestedTarget = normalizeClaudeAccountSelectionTarget(target ?? accountTarget)
       const normalizedAccountTarget = normalizeClaudeAccountSelectionTarget(accountTarget)

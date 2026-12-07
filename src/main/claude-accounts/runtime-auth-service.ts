@@ -40,6 +40,7 @@ import {
   reserveSharedClaudeAccountLaunch
 } from './live-pty-gate'
 import { launchesOnLongLivedToken } from './claude-long-lived-token'
+import { isTokenOnlyVaultDefault, withVaultDefaultClaudeAccount } from './claude-vault-default'
 import { createGlobalTerminalLaunchBlockError } from './live-pty-blocker-description'
 import { readLiveProcessEnvironmentValue } from './live-process-environment'
 import type { SharedClaudePtyOwnerProbe } from './shared-claude-pty-owner'
@@ -184,10 +185,16 @@ export class ClaudeRuntimeAuthService {
     target?: ClaudeAccountSelectionTarget,
     options?: { reservePtyAccount?: boolean; reattachLiveInjectedPtyId?: string }
   ): Promise<ClaudeRuntimeAuthPreparation> {
-    const effectiveTarget = await this.resolveWslDefaultTargetForLaunch(
+    const resolvedTarget = await this.resolveWslDefaultTargetForLaunch(
       target ?? this.getDefaultAccountSelectionTarget()
     )
     const settings = this.store.getSettings()
+    const vaultTarget = withVaultDefaultClaudeAccount(settings, resolvedTarget)
+    // Why no await otherwise: a pinned or shared launch keeps its existing timing.
+    const effectiveTarget =
+      vaultTarget && vaultTarget !== resolvedTarget
+        ? await this.resolveVaultDefaultLaunchTarget(resolvedTarget, vaultTarget, settings)
+        : resolvedTarget
     const injectedCandidate = this.resolveInjectedAccountCandidate(effectiveTarget, settings)
     // Why: reattaching to a PTY whose live CLI already runs this exact injected
     // account cannot fork its refresh chain — that process has owned it all along.
@@ -279,6 +286,24 @@ export class ClaudeRuntimeAuthService {
     }
   }
 
+  // Why: a long-lived-token default launches on its vault like a pinned account (ORCA-1599).
+  // A token-only one has no shared login to fall back to, so an unowned vault fails closed.
+  private async resolveVaultDefaultLaunchTarget(
+    target: ClaudeAccountSelectionTarget,
+    vaultTarget: ClaudeAccountSelectionTarget,
+    settings: ReturnType<Store['getSettings']>
+  ): Promise<ClaudeAccountSelectionTarget> {
+    if (await this.resolveInjectedAccount(vaultTarget, settings)) {
+      return vaultTarget
+    }
+    if (isTokenOnlyVaultDefault(settings, target)) {
+      throw new Error(
+        "The default Claude account's vault is unavailable on this host. Choose another default account."
+      )
+    }
+    return target
+  }
+
   async prepareForRateLimitFetch(
     target?: ClaudeAccountSelectionTarget
   ): Promise<ClaudeRuntimeAuthPreparation> {
@@ -294,6 +319,19 @@ export class ClaudeRuntimeAuthService {
     )
     if (activeAccount && hasLiveInjectedClaudePtysForAccount(activeAccount.id)) {
       return this.getLivePinnedReadPreparation(activeAccount)
+    }
+    // Why: a token-only default is never copied into the shared ~/.claude, so its usage lives in its vault.
+    if (activeAccount && isTokenOnlyVaultDefault(settings, effectiveTarget)) {
+      return {
+        configDir: activeAccount.managedAuthPath,
+        runtime: 'host',
+        wslDistro: null,
+        wslLinuxConfigDir: null,
+        envPatch: { CLAUDE_CONFIG_DIR: activeAccount.managedAuthPath },
+        stripAuthEnv: true,
+        accountScopedConfigDir: true,
+        provenance: `managed:${activeAccount.id}:vault-default`
+      }
     }
     await this.syncForCurrentSelection(effectiveTarget)
     return this.getPreparation(effectiveTarget)
@@ -382,9 +420,13 @@ export class ClaudeRuntimeAuthService {
   // asynchronously by prepareForClaudeLaunch; a failed candidate then rejects
   // closed before any shared auth is read or written.
   hasInjectedAccountOverride(target?: ClaudeAccountSelectionTarget): boolean {
-    const effectiveTarget = target ?? this.getDefaultAccountSelectionTarget()
+    const settings = this.store.getSettings()
+    const effectiveTarget = withVaultDefaultClaudeAccount(
+      settings,
+      target ?? this.getDefaultAccountSelectionTarget()
+    )
     return (
-      this.resolveInjectedAccountCandidate(effectiveTarget, this.store.getSettings(), {
+      this.resolveInjectedAccountCandidate(effectiveTarget, settings, {
         allowUnresolvedDefault: true
       }) !== null
     )
@@ -494,8 +536,10 @@ export class ClaudeRuntimeAuthService {
         }
       }
     }
-    if (!activeAccount) {
-      if (activeAccountId) {
+    // Why: a token-only default launches on its vault and has no stored login to copy, so the
+    // shared ~/.claude keeps the system login, as it does with no default (ORCA-1599).
+    if (!activeAccount || isTokenOnlyVaultDefault(settings, normalizedTarget)) {
+      if (activeAccountId && !activeAccount) {
         const nextSelection = setSelectedClaudeAccountIdForTarget(
           normalizeClaudeRuntimeSelection(settings),
           null,
@@ -510,15 +554,16 @@ export class ClaudeRuntimeAuthService {
       if (normalizedTarget.runtime === 'wsl') {
         return
       }
-      if (this.lastSyncedAccountId !== null) {
+      // Why the id check: at startup lastSyncedAccountId is the token-only default itself, which never wrote ~/.claude.
+      if (this.lastSyncedAccountId !== null && this.lastSyncedAccountId !== activeAccount?.id) {
         await (previousAccount
           ? this.restoreSystemDefaultSnapshot(
               previousManagedCredentialsJson,
               previousManagedOauthAccount
             )
           : this.restoreSystemDefaultSnapshot(this.lastWrittenCredentialsJson, undefined))
-        this.lastSyncedAccountId = null
       }
+      this.lastSyncedAccountId = null
       return
     }
 

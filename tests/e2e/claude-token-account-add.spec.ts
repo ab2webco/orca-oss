@@ -210,8 +210,8 @@ test.describe('Add a Claude account from a long-lived token', () => {
 
     const row = accountRow(orcaPage, NEW_NAME)
     await expect(row.locator('[data-slot="badge"]', { hasText: /^Token only$/ })).toBeVisible()
-    // Never the shared login: the row's select button stays off.
-    await expect(row.getByRole('button').filter({ hasText: NEW_NAME }).first()).toBeDisabled()
+    // It can be the default (ORCA-1599); claude-token-account-default.spec.ts covers that launch.
+    await expect(row.getByRole('button').filter({ hasText: NEW_NAME }).first()).toBeEnabled()
     expect(vaultTokens(accountsRoot)).toEqual([FAKE_TOKEN])
     expect(await orcaPage.content()).not.toContain(FAKE_TOKEN)
     await capture(orcaPage, testInfo, 'add-token-row', row)
