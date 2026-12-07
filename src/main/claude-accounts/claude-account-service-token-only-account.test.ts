@@ -228,13 +228,16 @@ describe('ClaudeAccountService token-only accounts (ORCA-1215)', () => {
     expect(settingsJson.env.CLAUDE_CODE_OAUTH_TOKEN).toBe(`${FAKE_TOKEN}-next`)
   })
 
-  it('never makes a token-only account the shared login', async () => {
+  // ORCA-1599: its plain launches run on its vault; the runtime-auth tests cover the launch.
+  it('accepts a token-only account as the host default', async () => {
     const { service, getSettings } = await createService([])
     await service.addLongLivedTokenAccount('Team Max', FAKE_TOKEN)
     const added = getSettings().claudeManagedAccounts[0]
 
-    await expect(service.selectAccount(added.id)).rejects.toThrow(/per worktree/)
-    expect(getSettings().activeClaudeManagedAccountId).toBeNull()
+    const snapshot = await service.selectAccount(added.id)
+
+    expect(snapshot.activeAccountId).toBe(added.id)
+    expect(getSettings().activeClaudeManagedAccountIdsByRuntime.host).toBe(added.id)
   })
 
   it('lets Sign in again adopt the signed-in identity of a token-only account', async () => {

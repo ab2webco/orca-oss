@@ -5927,7 +5927,7 @@
           "longLivedTokenRestart": "Reinicia los terminales de Claude abiertos en esta cuenta para que lo usen.",
           "tokenAccountRemoteHint": "Actualiza {{value0}} para agregar ahí una cuenta desde un token.",
           "addWithToken": "Agregar con token",
-          "tokenOnlyBadgeHint": "Agregada desde un token de larga duración, sin inicio de sesión guardado. Ejecuta los agentes y miembros asignados a ella, nunca el inicio de sesión compartido.",
+          "tokenOnlyBadgeHint": "Agregada desde un token de larga duración, sin inicio de sesión guardado. Las terminales de Orca en ella, también como predeterminada, usan su token y nunca tocan el inicio de sesión compartido.",
           "tokenOnlyBadge": "Solo token"
         },
         "AdvancedPane": {

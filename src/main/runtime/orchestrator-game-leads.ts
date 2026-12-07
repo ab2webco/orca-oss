@@ -228,6 +228,12 @@ export class GameLeads {
     if (!this.isCaller(live, project.lead.handle, project.lead.paneKey)) {
       return null
     }
+    // Why a refusal, not a queue: each rotation opens a tab, and a retry while one runs left extra idle tabs (ORCA-1607).
+    if (this.rotations.has(project.key)) {
+      throw new Error(
+        "A rotation of this project's lead is already running: wait for its answer before asking again."
+      )
+    }
     this.rotations.set(project.key, live)
     try {
       return await rotate({ projectKey: project.key, outgoing: live })

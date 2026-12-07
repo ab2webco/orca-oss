@@ -32304,6 +32304,11 @@ export class OrcaRuntimeService {
         afterAnswer: (close) => {
           setTimeout(() => void close().catch(() => {}), OUTGOING_LEAD_CLOSE_DELAY_MS)
         },
+        tellOwner: (question) =>
+          this.getGameBoard()
+            .askOwner({ ...caller, question, options: ['OK'] })
+            .then(() => true),
+        now: () => Date.now(),
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         signal
       })

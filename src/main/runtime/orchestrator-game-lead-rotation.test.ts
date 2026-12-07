@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { rotateGameLead, type GameLeadRotationDeps } from './orchestrator-game-lead-rotation'
+import {
+  ROTATION_BUDGET_MS,
+  rotateGameLead,
+  type GameLeadRotationDeps
+} from './orchestrator-game-lead-rotation'
 
 const RULE = '─'.repeat(40)
 const claudeScreen = (typed: string) => [
@@ -16,8 +20,11 @@ function host(opts: {
   screens: (string[] | Error)[]
   registersAfter?: number
   submitFails?: boolean
+  /** How long the new tab takes to take its prompt. */
+  submitMs?: number
 }) {
   const events: string[] = []
+  const clock = { now: 0 }
   const screens = [...opts.screens]
   let reads = 0
   const deps: GameLeadRotationDeps = {
@@ -33,6 +40,7 @@ function host(opts: {
       return 'term_new'
     },
     submit: async (handle) => {
+      clock.now += opts.submitMs ?? 0
       if (opts.submitFails) {
         throw new Error('the new lead tab never reached an idle Claude')
       }
@@ -54,10 +62,17 @@ function host(opts: {
       events.push('answer')
       answered.push(close)
     },
-    sleep: async () => {}
+    tellOwner: async (line) => {
+      events.push(`owner: ${line}`)
+      return true
+    },
+    now: () => clock.now,
+    sleep: async (ms) => {
+      clock.now += ms
+    }
   }
   const answered: (() => Promise<void>)[] = []
-  return { deps, events, answered }
+  return { deps, events, answered, clock }
 }
 
 describe('orca game rotate-lead on the host (ORCA-1338)', () => {
@@ -121,9 +136,32 @@ describe('orca game rotate-lead on the host (ORCA-1338)', () => {
     await expect(rotateGameLead('term_old', deps)).resolves.toEqual({
       rotated: false,
       reason: 'not-registered',
-      lead: 'term_new'
+      lead: 'term_new',
+      cause: 'not-registered',
+      detail: 'did not become the lead within 150 s',
+      ownerTold: true
     })
-    expect(events).toEqual(['launch', 'submit term_new', 'close term_new'])
+    expect(events).toEqual([
+      'launch',
+      'submit term_new',
+      'close term_new',
+      'owner: Orca could not start a fresh lead: the new tab term_new did not become the lead within 150 s. Orca closed that tab, and term_old keeps leading.'
+    ])
+  })
+
+  it("answers inside the asking CLI's wait even when the new tab took long to take its prompt (ORCA-1607)", async () => {
+    const { deps, clock } = host({
+      screens: [claudeScreen('')],
+      registersAfter: 1_000,
+      submitMs: 110_000
+    })
+
+    await expect(rotateGameLead('term_old', deps)).resolves.toMatchObject({
+      cause: 'not-registered'
+    })
+    // Why 180 s: the CLI's request timeout; an answer after it never reaches the lead.
+    expect(clock.now).toBeLessThanOrEqual(ROTATION_BUDGET_MS)
+    expect(ROTATION_BUDGET_MS).toBeLessThan(180_000)
   })
 
   it('closes the new tab at once when its prompt could not be submitted (ORCA-1580)', async () => {
@@ -132,9 +170,23 @@ describe('orca game rotate-lead on the host (ORCA-1338)', () => {
     await expect(rotateGameLead('term_old', deps)).resolves.toEqual({
       rotated: false,
       reason: 'not-registered',
-      lead: 'term_new'
+      lead: 'term_new',
+      cause: 'not-ready',
+      detail: 'never took its prompt (the new lead tab never reached an idle Claude)',
+      ownerTold: true
     })
-    expect(events).toEqual(['launch', 'close term_new'])
+    expect(events).toEqual([
+      'launch',
+      'close term_new',
+      'owner: Orca could not start a fresh lead: the new tab term_new never took its prompt (the new lead tab never reached an idle Claude). Orca closed that tab, and term_old keeps leading.'
+    ])
+  })
+
+  it('says the person was not told when the Inbox refused the notice (ORCA-1607)', async () => {
+    const { deps } = host({ screens: [claudeScreen('')], submitFails: true })
+    deps.tellOwner = async () => false
+
+    await expect(rotateGameLead('term_old', deps)).resolves.toMatchObject({ ownerTold: false })
   })
 
   it('stops waiting and closes the new tab once the asking CLI disconnects (ORCA-1580)', async () => {
@@ -149,8 +201,13 @@ describe('orca game rotate-lead on the host (ORCA-1338)', () => {
 
     await expect(
       rotateGameLead('term_old', { ...deps, signal: disconnect.signal })
-    ).resolves.toEqual({ rotated: false, reason: 'not-registered', lead: 'term_new' })
+    ).resolves.toMatchObject({
+      rotated: false,
+      reason: 'not-registered',
+      lead: 'term_new',
+      detail: 'stopped waiting when the asking CLI disconnected'
+    })
     expect(sleeps).toBe(3)
-    expect(events).toEqual(['launch', 'submit term_new', 'close term_new'])
+    expect(events.slice(0, 3)).toEqual(['launch', 'submit term_new', 'close term_new'])
   })
 })

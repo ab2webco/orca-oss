@@ -183,7 +183,8 @@ describe('switching the default Claude account while its terminals are live', ()
     }
   })
 
-  it('launches a shared-login terminal on the new default while its vault terminals run', async () => {
+  // ORCA-1599: a plain launch on a long-lived-token default runs on its vault, beside the others.
+  it('launches a plain terminal on the new default while its vault terminals run', async () => {
     const fixture = createFixture({ longLivedTokenSetAt: 10 })
     const { service, runtimeAuth, gate } = await createServices(fixture)
 
@@ -193,9 +194,9 @@ describe('switching the default Claude account while its terminals are live', ()
       const preparation = await runtimeAuth.prepareForClaudeLaunch(undefined, {
         reservePtyAccount: true
       })
-      expect(preparation.sharedAccountId).toBe('account-2')
-      expect(preparation.sharedAccountReservationId).toEqual(expect.any(String))
-      gate.releaseSharedClaudeAccountLaunch(preparation.sharedAccountReservationId)
+      expect(preparation.injectedAccountId).toBe('account-2')
+      expect(preparation.configDir).toBe(fixture.incomingAuthPath)
+      gate.releaseInjectedClaudeAccountLaunch(preparation.injectedAccountReservationId)
     } finally {
       gate.markClaudePtyExited(VAULT_PTY)
     }

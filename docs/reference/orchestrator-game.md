@@ -1321,9 +1321,11 @@ matches …` (ORCA-866).
   opens a Claude Agent Teams tab in the lead's worktree that runs `/orca-game:lead fresh`, so the
   new lead takes over the Run as with `game lead --fresh`, and closes the old pane only after the new
   lead registered. It never closes a pane with text typed in its input box, and refuses before it
-  opens anything when the box is not empty or Orca cannot read the pane. When the new tab does not
-  become the lead within 2 minutes, the old lead keeps leading. An older host answers that it cannot,
-  and names the steps by hand
+  opens anything when the box is not empty or Orca cannot read the pane. When the new tab never takes
+  its prompt or does not become the lead within 150 s of opening, Orca closes it, the old lead keeps
+  leading, and both the lead's line and an OK notice in the person's Inbox say why. A second
+  rotation of the same project while one runs is refused before it opens a tab. An older host
+  answers that it cannot, and names the steps by hand
   ([`orchestrator-game-lead-rotation.ts`](../../src/main/runtime/orchestrator-game-lead-rotation.ts)).
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — brings back the members a
   restart left paused, below.
