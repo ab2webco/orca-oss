@@ -113,4 +113,32 @@ describe('ClaudeRuntimeAuthService launch on an unusable selected account', () =
     expect(preparation.sharedAccountId).toBeNull()
     expect(getSelectedClaudeAccountIdForTarget(store.getSettings())).toBeNull()
   })
+
+  it('spawns the launched pane against the reservation it returns when the sync drops the account', async () => {
+    writeSystemLogin()
+    const managedAuthPath = createManagedClaudeAuth(testState.userDataDir, 'account-1', '{not-json')
+    const store = createStore(
+      createSettings({
+        claudeManagedAccounts: [createClaudeAccount('account-1', managedAuthPath)],
+        ...selectHostAccount('account-1')
+      })
+    )
+
+    const { ClaudeRuntimeAuthService } = await import('./runtime-auth-service')
+    const { markClaudePtySpawned, markClaudePtyExited } = await import('./live-pty-gate')
+    const service = new ClaudeRuntimeAuthService(store as never)
+    const preparation = await service.prepareForClaudeLaunch(undefined, {
+      reservePtyAccount: true
+    })
+
+    expect(preparation.sharedAccountId).toBeNull()
+    expect(() =>
+      markClaudePtySpawned(
+        'pty-unusable-1',
+        preparation.sharedAccountId ?? null,
+        preparation.sharedAccountReservationId
+      )
+    ).not.toThrow()
+    markClaudePtyExited('pty-unusable-1')
+  })
 })

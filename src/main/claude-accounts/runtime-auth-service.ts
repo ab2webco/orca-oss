@@ -40,6 +40,7 @@ import {
   reserveInjectedClaudeAccountLaunch,
   reserveSharedClaudeAccountLaunch
 } from './live-pty-gate'
+import { retargetSharedClaudeAccountLaunch } from './shared-claude-launch-retarget'
 import { launchesOnLongLivedToken } from './claude-long-lived-token'
 import { isTokenOnlyVaultDefault, withVaultDefaultClaudeAccount } from './claude-vault-default'
 import { createGlobalTerminalLaunchBlockError } from './live-pty-blocker-description'
@@ -277,14 +278,16 @@ export class ClaudeRuntimeAuthService {
         this.linkTranscriptsWhenUniverseQuiet(this.getRuntimeConfigDir())
       }
       await this.syncForCurrentSelection(effectiveTarget)
+      // Why fresh settings: the sync above can drop an unusable selection (ORCA-1039 N2).
+      const syncedAccountId = getSelectedClaudeAccountIdForTarget(
+        this.store.getSettings(),
+        effectiveTarget
+      )
+      retargetSharedClaudeAccountLaunch(sharedReservationId, syncedAccountId)
       return {
         ...this.getPreparation(effectiveTarget),
         sharedAccountReservationId: sharedReservationId,
-        // Why fresh settings: the sync above can drop an unusable selection (ORCA-1039 N2).
-        sharedAccountId: getSelectedClaudeAccountIdForTarget(
-          this.store.getSettings(),
-          effectiveTarget
-        )
+        sharedAccountId: syncedAccountId
       }
     } catch (error) {
       releaseSharedClaudeAccountLaunch(sharedReservationId)
