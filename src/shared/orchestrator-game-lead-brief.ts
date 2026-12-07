@@ -147,6 +147,7 @@ export function gameLeadBriefOf(
     '- A report is a claim. Check its PR, CI and ticket before saying it is done, then free its tab with',
     `  ${run('orchestration worker-release --dispatch <dispatch_id> --json')}.`,
     `  ${run('game member <ticket>')} lists a worker_done's inferred and guess claims as unverified: never relay one as fact.`,
+    '  Its `artifacts:` line names each PR, commit, file or capture Orca could not find: settle those before queueing.',
     '- In your status to the person and in each decision you record, state what you measured (a command, a count,',
     '  a path) as fact, and mark the rest "inferred." (read from code or docs) or "guess.".',
     '- A `merge_ready` is one finished PR of a ticket that has more: check and drive that PR to merge like a',
