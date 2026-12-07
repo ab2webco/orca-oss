@@ -44,6 +44,7 @@ import { removeInheritedNoColor } from '../pty/terminal-color-env'
 import { removeAppImageRuntimeEnv } from '../pty/appimage-terminal-env'
 import { stripInheritedBuildModeEnv } from '../pty/build-mode-env'
 import { stripInheritedClaudeSessionEnv } from '../pty/claude-session-env'
+import { PANE_IDENTITY_ENV_KEYS } from '../pty/pane-identity-env'
 import { stripInheritedPackageManagerEnv } from '../pty/package-manager-launcher-env'
 import { SessionNotFoundError } from '../daemon/daemon-errors'
 import { resolvePathEnvKey } from '../pty/windows-environment-path'
@@ -90,14 +91,6 @@ import {
   expandWindowsEnvironmentVariables,
   expandWindowsPathEnvironmentVariables
 } from '../../shared/windows-environment-expansion'
-
-const PANE_IDENTITY_ENV_KEYS = [
-  'ORCA_PANE_KEY',
-  'ORCA_TAB_ID',
-  'ORCA_WORKTREE_ID',
-  'ORCA_WORKTREE_SLUG',
-  'ORCA_AGENT_LAUNCH_TOKEN'
-] as const
 
 let ptyCounter = 0
 const ptyProcesses = new Map<string, pty.IPty>()

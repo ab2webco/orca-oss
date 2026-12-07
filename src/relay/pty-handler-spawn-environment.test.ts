@@ -484,4 +484,43 @@ describe('PtyHandler', () => {
     const spawnOptions = mockPtySpawn.mock.calls[0][2] as { env: Record<string, string> }
     expect(spawnOptions.env.CLAUDE_CODE_CHILD_SESSION).toBe('explicit')
   })
+
+  it("does not forward the relay host's own pane identity into the spawned shell", async () => {
+    // Why: a relay started from inside an Orca terminal inherits that pane's identity.
+    vi.stubEnv('ORCA_PANE_KEY', 'runner-pane')
+    vi.stubEnv('ORCA_TAB_ID', 'runner-tab')
+    vi.stubEnv('ORCA_WORKTREE_ID', 'runner-worktree')
+    vi.stubEnv('ORCA_WORKTREE_SLUG', 'runner_slug_0a1b2c3d')
+    vi.stubEnv('ORCA_AGENT_LAUNCH_TOKEN', 'runner-token')
+    try {
+      await dispatcher.callRequest('pty.spawn', { cols: 80, rows: 24 })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+
+    const spawnOptions = mockPtySpawn.mock.calls[0][2] as { env: Record<string, string> }
+    expect(spawnOptions.env.ORCA_PANE_KEY).toBeUndefined()
+    expect(spawnOptions.env.ORCA_TAB_ID).toBeUndefined()
+    expect(spawnOptions.env.ORCA_WORKTREE_ID).toBeUndefined()
+    expect(spawnOptions.env.ORCA_WORKTREE_SLUG).toBeUndefined()
+    expect(spawnOptions.env.ORCA_AGENT_LAUNCH_TOKEN).toBeUndefined()
+  })
+
+  it('keeps renderer-supplied pane identity over the relay host values', async () => {
+    vi.stubEnv('ORCA_PANE_KEY', 'runner-pane')
+    vi.stubEnv('ORCA_WORKTREE_SLUG', 'runner_slug_0a1b2c3d')
+    try {
+      await dispatcher.callRequest('pty.spawn', {
+        cols: 80,
+        rows: 24,
+        env: { ORCA_PANE_KEY: 'tab-1:pane-1', ORCA_WORKTREE_SLUG: 'feature_0a1b2c3d' }
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+
+    const spawnOptions = mockPtySpawn.mock.calls[0][2] as { env: Record<string, string> }
+    expect(spawnOptions.env.ORCA_PANE_KEY).toBe('tab-1:pane-1')
+    expect(spawnOptions.env.ORCA_WORKTREE_SLUG).toBe('feature_0a1b2c3d')
+  })
 })
