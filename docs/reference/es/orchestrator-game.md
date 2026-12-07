@@ -886,7 +886,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 54c9d4c808392f1f -->
+<!-- sourceHash: 00ccf6cd2e0eca82 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1232,6 +1232,12 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   no envía la CPU); `--json` los lleva en
   `hostCapacity`. Las cifras vienen del `diagnostics.memory` de cada host, así que un host más antiguo
   no necesita actualizarse, y se reutilizan durante 15 s ([`orchestrator-game-host-capacity.ts`](../../../src/shared/orchestrator-game-host-capacity.ts)).
+- **Disco libre por host (ORCA-910).** La línea de cada host también imprime el disco libre del
+  volumen que guarda sus workspaces (`120 of 460 GB disk free`), marcado `low disk` con menos de
+  10 GB o 10 % libre, como lo hace la pestaña Machines. Un host anterior a ORCA-1252 no envía la
+  cifra de disco, así que su línea no muestra ninguna. `game launch` (y `--on <host>`) imprime un
+  aviso cuando el host de destino tiene poco disco e inicia el miembro de todos modos; la memoria
+  baja sigue negándose, como `busy`, salvo con `--past-busy "<why>"`.
 - **Jev por host (ORCA-1606).** Los interruptores y los hooks de Jev son por host, así que la
   línea de cada host también dice si Jev enruta ahí y por qué: `no advisor`, o `advisor routing
   (router off, hooks accounts)` y similares (`advisor` en `hostCapacity`, como

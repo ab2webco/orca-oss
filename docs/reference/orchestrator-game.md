@@ -1158,6 +1158,11 @@ The lead's verbs, run from the lead's terminal
   or 10% free) or `busy` (90% CPU, or load at its cores on a host that sends no CPU reading); `--json` carries them in `hostCapacity`. The figures
   come from each host's `diagnostics.memory`, so an older host needs no update, and are reused for
   15 s ([`orchestrator-game-host-capacity.ts`](../../src/shared/orchestrator-game-host-capacity.ts)).
+- **Free disk per host (ORCA-910).** Each host line also prints the free disk on the volume that
+  holds its workspaces (`120 of 460 GB disk free`), flagged `low disk` under 10 GB or 10% free, as
+  the Machines tab does. A host older than ORCA-1252 sends no disk figure, so its line shows none.
+  `game launch` (and `--on <host>`) prints a warning when the target host is low on disk and starts
+  the member anyway; low memory still refuses, as busy does, unless `--past-busy "<why>"`.
 - **Jev per host (ORCA-1606).** Jev's switches and hooks are per host, so each host's line also
   says whether Jev routes there and why: `no advisor`, or `advisor routing (router off, hooks
   accounts)` and the like (`advisor` in `hostCapacity`, as `{ installed, router, hooks }`; "Advisor
