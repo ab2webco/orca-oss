@@ -7,8 +7,8 @@ export const FRESH_LEAD_PROMPT = '/orca-game:lead fresh'
 const REGISTER_POLL_MS = 1_000
 // Why three seconds: the CLI in the outgoing pane reads the answer and prints it within milliseconds.
 export const OUTGOING_LEAD_CLOSE_DELAY_MS = 3_000
-// Why two minutes: a new Claude tab loads its plugins and runs the lead skill before it registers.
-const REGISTER_POLLS = 120
+// Why 150 s from the launch: the asking CLI gives up at 180 s, and an answer after that never reaches the lead (ORCA-1607).
+export const ROTATION_BUDGET_MS = 150_000
 
 export type GameLeadRotationDeps = {
   /** The outgoing pane's screen tail; a failed read throws, which refuses the rotation. */
@@ -21,14 +21,29 @@ export type GameLeadRotationDeps = {
   close: (handle: string) => Promise<void>
   /** Runs `close` once the answer has left; the asking CLI runs in the outgoing pane. */
   afterAnswer: (close: () => Promise<void>) => void
+  /** Puts a notice in the person's Inbox; false when it could not. */
+  tellOwner: (line: string) => Promise<boolean>
+  now: () => number
   sleep: (ms: number) => Promise<void>
   /** Aborted when the asking CLI disconnects: the wait ends as if the new lead never registered. */
   signal?: AbortSignal
 }
 
+/** Why a new tab did not take over; `detail` reads after "the new tab <handle>". */
+type GameLeadTakeoverFailure = { cause: 'not-ready' | 'not-registered'; detail: string }
+
+// Why `reason` stays not-registered for both causes: a CLI older than ORCA-1607 prints a line for that one.
 export type GameLeadRotation =
   | { rotated: true; lead: string; closed: string }
-  | { rotated: false; reason: 'unsent' | 'unreadable' | 'not-registered'; lead: string | null }
+  | {
+      rotated: false
+      reason: 'unsent' | 'unreadable' | 'not-registered'
+      lead: string | null
+      cause?: GameLeadTakeoverFailure['cause']
+      detail?: string
+      /** Set once a tab was opened and closed again: whether the person's Inbox has the notice. */
+      ownerTold?: boolean
+    }
 
 /** Text typed (or a suggestion) in Claude's input box; null when the box is empty. */
 async function unsentIn(
@@ -43,20 +58,30 @@ async function unsentIn(
   return markClaudeUnsentInput(lines).unsent === null ? null : 'unsent'
 }
 
-async function registered(next: string, deps: GameLeadRotationDeps): Promise<boolean> {
+const messageOf = (error: unknown): string =>
+  (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
+
+async function takeoverFailureOf(
+  next: string,
+  deps: GameLeadRotationDeps,
+  deadline: number
+): Promise<GameLeadTakeoverFailure | null> {
   try {
     await deps.submit(next)
-  } catch {
-    return false
+  } catch (error) {
+    return { cause: 'not-ready', detail: `never took its prompt (${messageOf(error)})` }
   }
-  let polls = 0
   while ((await deps.liveLead()) !== next) {
-    if (++polls >= REGISTER_POLLS || deps.signal?.aborted) {
-      return false
+    if (deps.signal?.aborted) {
+      return { cause: 'not-registered', detail: 'stopped waiting when the asking CLI disconnected' }
+    }
+    if (deps.now() >= deadline) {
+      const seconds = Math.round(ROTATION_BUDGET_MS / 1_000)
+      return { cause: 'not-registered', detail: `did not become the lead within ${seconds} s` }
     }
     await deps.sleep(REGISTER_POLL_MS)
   }
-  return true
+  return null
 }
 
 /**
@@ -72,11 +97,19 @@ export async function rotateGameLead(
   if (before) {
     return { rotated: false, reason: before, lead: null }
   }
+  const deadline = deps.now() + ROTATION_BUDGET_MS
   const next = await deps.launch()
-  if (!(await registered(next, deps))) {
+  const failure = await takeoverFailureOf(next, deps, deadline)
+  if (failure) {
     // Why: a tab that never became the lead would otherwise stay open, empty, after every try.
     await deps.close(next).catch(() => {})
-    return { rotated: false, reason: 'not-registered', lead: next }
+    // Why the person too: the asking CLI may be gone, and the person asked for the fresh lead (ORCA-1607).
+    const ownerTold = await deps
+      .tellOwner(
+        `Orca could not start a fresh lead: the new tab ${next} ${failure.detail}. Orca closed that tab, and ${outgoing} keeps leading.`
+      )
+      .catch(() => false)
+    return { rotated: false, reason: 'not-registered', lead: next, ...failure, ownerTold }
   }
   const after = await unsentIn(outgoing, deps)
   if (after) {

@@ -816,7 +816,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: a357f9a2c551f1f8 -->
+<!-- sourceHash: 51561a7105e82f6e -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1405,9 +1405,11 @@ matches …` (ORCA-866).
   pestaña de Claude Agent Teams en el worktree del líder que corre `/orca-game:lead fresh`, así el
   líder nuevo toma el Run como con `game lead --fresh`, y cierra el pane viejo solo después de que el
   nuevo se registró. Nunca cierra un pane con texto escrito en su caja de entrada, y se niega antes
-  de abrir nada cuando la caja no está vacía o Orca no puede leer el pane. Si la pestaña nueva no se
-  vuelve el líder en 2 minutos, el líder viejo sigue liderando. Un host más viejo responde que no
-  puede, y nombra los pasos a mano
+  de abrir nada cuando la caja no está vacía o Orca no puede leer el pane. Si la pestaña nueva nunca
+  toma su prompt o no se vuelve el líder en 150 s desde que abrió, Orca la cierra, el líder viejo
+  sigue liderando, y tanto la línea del líder como un aviso OK en el Inbox de la persona dicen por
+  qué. Una segunda rotación del mismo proyecto mientras corre una se rechaza antes de abrir una
+  pestaña. Un host más viejo responde que no puede, y nombra los pasos a mano
   ([`orchestrator-game-lead-rotation.ts`](../../../src/main/runtime/orchestrator-game-lead-rotation.ts)).
 - `orca game resume-members [<ticket>,...] [--discard] [--dry-run]` — trae de vuelta a los miembros
   que un reinicio dejó en pausa, más abajo.
