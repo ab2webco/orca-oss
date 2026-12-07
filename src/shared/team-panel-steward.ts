@@ -63,11 +63,11 @@ export const teamStewardPickText = (pick: GameStewardPick): string =>
   [teamStewardLabelOf(pick.model), pick.effort].filter(Boolean).join(' · ')
 
 // Why unknown ranks as Opus: as the plugin ranks it, so a model this build lacks never reads lowered.
-const modelRankOf = (model: string): number =>
+export const modelRankOf = (model: string): number =>
   ['haiku', 'sonnet', 'opus', 'fable'].indexOf(
     /(haiku|sonnet|opus|fable)/i.exec(model)?.[1]?.toLowerCase() ?? 'opus'
   )
-const effortRankOf = (effort: string | null): number =>
+export const effortRankOf = (effort: string | null): number =>
   GAME_PLAN_EFFORTS.indexOf(effort as (typeof GAME_PLAN_EFFORTS)[number])
 
 const liftOf = (from: GameStewardPick, to: GameStewardPick): TeamStewardStep['lift'] => {

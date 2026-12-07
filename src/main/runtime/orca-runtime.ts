@@ -831,6 +831,7 @@ import {
   type GameMemberSteward
 } from '../../shared/orchestrator-game-member-steward'
 import { GameStewardLog, type GameStewardLogEntry } from './orchestrator-game-steward-log'
+import { recordGameStewardOutcomes } from './orchestrator-game-steward-outcomes'
 import { gameMemberAccountOf, isGameMemberOnGlobalLogin } from './orchestrator-game-member-account'
 import {
   ClaudePaneLiveSessions,
@@ -33851,6 +33852,12 @@ export class OrcaRuntimeService {
     if (placed.role !== 'lead') {
       return placed
     }
+    // Why not awaited: a slow disk must never hold the lead's state read.
+    void this.gameBoardProjectOf({ worktreeId, terminalHandle: callerHandle ?? undefined })
+      .then((project) =>
+        recordGameStewardOutcomes(this.gameStewardLog, project.key, placed.agents, Date.now())
+      )
+      .catch(() => undefined)
     const gated = withGameReviewGates(placed, await this.readGameReviewRecords(args.paneKey))
     // Why a failed read is no check: the state must still draw when the file is unreadable.
     return withGameRedChecks(gated, await this.gameRedCheckRecords.read().catch(() => []))

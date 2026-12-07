@@ -7,6 +7,11 @@ import {
   type GameMemberSteward,
   type GameStewardDecision
 } from '../../shared/orchestrator-game-member-steward'
+import {
+  isSameGameStewardOutcome,
+  parseGameStewardOutcome,
+  type GameStewardOutcome
+} from '../../shared/orchestrator-game-steward-outcome'
 import type { GameStoreNaming } from './orchestrator-game-store-names'
 
 /** One line of a ticket's durable steward log: a decision and the session that made it. */
@@ -28,6 +33,26 @@ function entriesOf(text: string): GameStewardLogEntry[] {
   })
 }
 
+// Why under its own key: an older build reads the line as a decision missing `at`, and skips it.
+function outcomesOf(text: string): GameStewardOutcome[] {
+  return text.split('\n').flatMap((line) => {
+    try {
+      const outcome = parseGameStewardOutcome((JSON.parse(line) as { outcome?: unknown }).outcome)
+      return outcome ? [outcome] : []
+    } catch {
+      return []
+    }
+  })
+}
+
+type KnownLines = { keys: Set<string>; outcomes: Map<string, GameStewardOutcome> }
+const KNOWN_FILES_MAX = 100
+
+const knownLinesOf = (text: string): KnownLines => ({
+  keys: new Set(entriesOf(text).map(keyOf)),
+  outcomes: new Map(outcomesOf(text).map((one) => [one.url, one]))
+})
+
 /**
  * Each ticket's steward decisions, one JSONL file per project and ticket (ORCA-1242). Appended,
  * never rewritten: a pane re-sends its latest decisions on every poll, so lines already kept are skipped.
@@ -35,6 +60,8 @@ function entriesOf(text: string): GameStewardLogEntry[] {
 export class GameStewardLog {
   // Why per file: two polls must not both read the old file and append the same line.
   private readonly queues = new Map<string, Promise<unknown>>()
+  // Why: the lead's state read sends every member each time; only this Orca writes these files.
+  private readonly known = new Map<string, KnownLines>()
 
   constructor(
     private readonly dirOf: () => string,
@@ -51,20 +78,64 @@ export class GameStewardLog {
     }
     const file = this.fileOf(projectKey, ticket)
     return this.queued(file, async () => {
-      const kept = new Set(entriesOf(await readText(file)).map(keyOf))
-      const fresh = decisions.filter((one) => !kept.has(keyOf({ ...one, session })))
+      const kept = await this.knownOf(file)
+      const fresh = decisions.filter((one) => !kept.keys.has(keyOf({ ...one, session })))
       if (fresh.length > 0) {
         await mkdir(this.dirOf(), { recursive: true })
         const lines = fresh.map((one) => `${JSON.stringify({ session, ...one })}\n`)
         await appendFile(file, lines.join(''), 'utf8')
+        fresh.forEach((one) => kept.keys.add(keyOf({ ...one, session })))
       }
       return fresh.length
     })
   }
 
+  /** Appends the member PR's outcome when it differs from the last one kept for that PR (ORCA-1605). */
+  async appendOutcome(
+    projectKey: string,
+    {
+      ticket,
+      session,
+      outcome
+    }: { ticket: string; session: string | null; outcome: GameStewardOutcome }
+  ): Promise<number> {
+    if (!GAME_STEWARD_TICKET.test(ticket)) {
+      return 0
+    }
+    const file = this.fileOf(projectKey, ticket)
+    return this.queued(file, async () => {
+      const kept = await this.knownOf(file)
+      const last = kept.outcomes.get(outcome.url)
+      if (last && isSameGameStewardOutcome(last, outcome)) {
+        return 0
+      }
+      await mkdir(this.dirOf(), { recursive: true })
+      await appendFile(file, `${JSON.stringify({ session, outcome })}\n`, 'utf8')
+      kept.outcomes.set(outcome.url, outcome)
+      return 1
+    })
+  }
+
+  outcomes(projectKey: string, ticket: string): Promise<GameStewardOutcome[]> {
+    const file = this.fileOf(projectKey, ticket)
+    return this.queued(file, async () => outcomesOf(await readText(file)))
+  }
+
   read(projectKey: string, ticket: string): Promise<GameStewardLogEntry[]> {
     const file = this.fileOf(projectKey, ticket)
     return this.queued(file, async () => entriesOf(await readText(file)))
+  }
+
+  /** What the file holds, read once per file; callers hold its queue. */
+  private async knownOf(file: string): Promise<KnownLines> {
+    const held = this.known.get(file)
+    this.known.delete(file)
+    const kept: KnownLines = held ?? knownLinesOf(await readText(file))
+    this.known.set(file, kept)
+    if (this.known.size > KNOWN_FILES_MAX) {
+      this.known.delete(this.known.keys().next().value ?? file)
+    }
+    return kept
   }
 
   private queued<T>(file: string, run: () => Promise<T>): Promise<T> {
