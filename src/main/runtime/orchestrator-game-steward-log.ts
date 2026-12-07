@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { appendFile, mkdir, readFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   GAME_STEWARD_TICKET,
@@ -13,6 +13,8 @@ import {
   type GameStewardOutcome
 } from '../../shared/orchestrator-game-steward-outcome'
 import type { GameStoreNaming } from './orchestrator-game-store-names'
+
+const LOG_SUFFIX = '.steward.jsonl'
 
 /** One line of a ticket's durable steward log: a decision and the session that made it. */
 export type GameStewardLogEntry = GameStewardDecision & { session: string | null }
@@ -121,6 +123,20 @@ export class GameStewardLog {
     return this.queued(file, async () => outcomesOf(await readText(file)))
   }
 
+  /** The tickets this project's log names, under its stable file name or the repo id's older one (ORCA-1605). */
+  async tickets(projectKey: string): Promise<string[]> {
+    const legacy = createHash('sha256').update(projectKey).digest('hex').slice(0, 32)
+    const prefixes = [this.names?.nameIn(this.dirOf(), LOG_SUFFIX, projectKey), legacy]
+    const files = await readdir(this.dirOf()).catch(() => [] as string[])
+    const tickets = files.flatMap((file) => {
+      const prefix = prefixes.find((one) => one && file.startsWith(`${one}.`))
+      const ticket =
+        prefix && file.endsWith(LOG_SUFFIX) ? file.slice(prefix.length + 1, -LOG_SUFFIX.length) : ''
+      return GAME_STEWARD_TICKET.test(ticket) ? [ticket] : []
+    })
+    return [...new Set(tickets)].sort()
+  }
+
   read(projectKey: string, ticket: string): Promise<GameStewardLogEntry[]> {
     const file = this.fileOf(projectKey, ticket)
     return this.queued(file, async () => entriesOf(await readText(file)))
@@ -146,7 +162,7 @@ export class GameStewardLog {
 
   // Why the ticket in the name is safe: append holds it to [A-Za-z0-9_-].
   private fileOf(projectKey: string, ticket: string): string {
-    const suffix = `.${ticket.toUpperCase()}.steward.jsonl`
+    const suffix = `.${ticket.toUpperCase()}${LOG_SUFFIX}`
     const name =
       this.names?.nameIn(this.dirOf(), suffix, projectKey) ??
       createHash('sha256').update(projectKey).digest('hex').slice(0, 32)
