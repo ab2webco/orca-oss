@@ -6,7 +6,7 @@
 // AgentHookServer.ingestRemote. This is the chain the Windows-rig GUI run
 // exercises minus the wsl.exe byte transport (validated separately on-rig).
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from 'node:net'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -59,6 +59,12 @@ describe.skipIf(process.platform === 'win32')(
 
     it('delivers a Claude hook POST from the live relay into ingestRemote and installs guest hooks', async () => {
       fakeHome = mkdtempSync(join('/tmp', 'wsl-live-home-'))
+      // Why: a guest claude whose version the relay's probe reads, so the install adds the gate.
+      const fakeBin = join(fakeHome, 'bin')
+      mkdirSync(fakeBin)
+      writeFileSync(join(fakeBin, 'claude'), "#!/bin/sh\necho '2.1.325 (Claude Code)'\n", {
+        mode: 0o755
+      })
       const preferredPort = await pickFreePort()
       const version = readFileSync(join(BUNDLE_DIR, '.version'), 'utf8').trim()
 
@@ -88,7 +94,12 @@ describe.skipIf(process.platform === 'win32')(
         listDistros: async () => ['LiveDistro'],
         spawnRelay: (_distro, env) => {
           child = spawn(process.execPath, [BUNDLE_JS], {
-            env: { ...env, HOME: fakeHome },
+            env: {
+              ...env,
+              HOME: fakeHome,
+              SHELL: '/bin/sh',
+              PATH: `${fakeBin}:${process.env.PATH ?? ''}`
+            },
             stdio: ['pipe', 'pipe', 'pipe']
           }) as ChildProcessWithoutNullStreams
           return child
@@ -133,6 +144,14 @@ describe.skipIf(process.platform === 'win32')(
         'utf8'
       )
       expect(claudeScript).toContain('/hook/claude')
+      // The guest's probed version lets its ~/.claude take the PreCompact gate (ORCA-1595).
+      const claudeSettings = JSON.parse(
+        readFileSync(join(fakeHome, '.claude', 'settings.json'), 'utf8')
+      ) as { hooks?: Record<string, { matcher?: string }[]> }
+      expect(claudeSettings.hooks?.PreCompact?.[0]?.matcher).toBe('auto')
+      expect(existsSync(join(fakeHome, '.orca', 'agent-hooks', 'claude-precompact-gate.sh'))).toBe(
+        true
+      )
 
       // Trust TOML is deferred so the launch-path seed is never pre-empted.
       expect(existsSync(join(codexRuntimeHome, 'config.toml'))).toBe(false)

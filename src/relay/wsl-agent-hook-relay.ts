@@ -26,9 +26,12 @@ import {
 import { publishAgentHookEnvelope } from './agent-hook-envelope-publication'
 import {
   sanitizeWslHookInstanceKey,
+  WSL_HOOK_CLAUDE_VERSION_METHOD,
   WSL_HOOK_RELAY_INSTANCE_ENV,
   wslHookRelayEndpointDir
 } from '../shared/wsl-hook-relay-contract'
+import { probeRelayClaudeVersion } from '../main/agent-hooks/relay-claude-version-probe'
+import { resolveRelayLoginShell } from '../main/agent-hooks/relay-login-shell'
 
 async function main(): Promise<void> {
   const windowsPort = Number(process.env.ORCA_AGENT_HOOK_PORT ?? '')
@@ -83,6 +86,10 @@ async function main(): Promise<void> {
   // repeat installs don't rebuild it under running agents.
   const installPlugins = createInstallPluginsHandler(new PluginOverlayManager(), process.env)
   dispatcher.onRequest(AGENT_HOOK_INSTALL_PLUGINS_METHOD, async (params) => installPlugins(params))
+
+  dispatcher.onRequest(WSL_HOOK_CLAUDE_VERSION_METHOD, async (_params, context) => ({
+    version: await probeRelayClaudeVersion(resolveRelayLoginShell(), context.signal)
+  }))
 
   registerWslHookFsHandlers(dispatcher, homedir(), () => ({
     portFallback: hookServer.usedPortFallback,

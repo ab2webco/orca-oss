@@ -44,6 +44,10 @@ export const WSL_HOOK_FS_METHODS = {
   mkdir: 'wslfs.mkdir'
 } as const
 
+/** The guest's `claude --version` through its login shell, so the install gates Claude's newer
+ *  events, the PreCompact gate among them, on the client that reads them (ORCA-1595). */
+export const WSL_HOOK_CLAUDE_VERSION_METHOD = 'wslhook.claudeVersion'
+
 /** Result envelope for every fs-bridge method. Errors travel as data (not
  *  JSON-RPC faults) so the host adapter can map POSIX errno onto the ssh2
  *  status codes the shared installer error-classifiers already understand. */

@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process'
 import { basename } from 'node:path'
-import { homedir, userInfo } from 'node:os'
+import { homedir } from 'node:os'
 import { promisify } from 'node:util'
 import { installRemoteManagedAgentHooks } from './remote-managed-hook-installers'
 import type { AgentHookTarget } from '../../shared/agent-hook-types'
 import { probeRelayClaudeVersion } from './relay-claude-version-probe'
+import { hasControlCharacter, resolveRelayLoginShell } from './relay-login-shell'
 import { createManagedHookLocalFilesystem } from './managed-hook-local-filesystem'
 import { withManagedHookInstallLock } from './managed-hook-install-lock'
 import {
@@ -25,13 +26,6 @@ function defaultGrokHome(home: string): string {
   return `${home.replace(/\/+$/, '') || home}/.grok`
 }
 
-function hasControlCharacter(value: string): boolean {
-  return Array.from(value).some((character) => {
-    const code = character.charCodeAt(0)
-    return code <= 0x1f || code === 0x7f
-  })
-}
-
 function normalizeGrokHome(candidate: string): string | null {
   if (
     candidate.length === 0 ||
@@ -46,18 +40,10 @@ function normalizeGrokHome(candidate: string): string | null {
   return candidate.replace(/\/+$/, '') || '/'
 }
 
-function resolveLoginShell(): string {
-  const candidate = process.env.SHELL || userInfo().shell || '/bin/sh'
-  if (!candidate.startsWith('/') || candidate.includes('\\') || hasControlCharacter(candidate)) {
-    return '/bin/sh'
-  }
-  return candidate
-}
-
 export async function resolveRelayGrokHome(home: string, signal?: AbortSignal): Promise<string> {
   const fallback = defaultGrokHome(home)
   try {
-    const shell = resolveLoginShell()
+    const shell = resolveRelayLoginShell()
     const shellName = basename(shell)
     const mode = shellName === 'sh' || shellName === 'dash' ? '-c' : '-lc'
     // Why: agent PTYs start login shells, so read the same profile-derived
@@ -89,7 +75,7 @@ export async function installManagedHooks(options?: {
   const grokHomeDir = await resolveRelayGrokHome(home, options?.signal)
   // Why: lets the install add Claude's version-gated events, PostCompact among them (ORCA-1338).
   const claudeVersion = agents.includes('claude')
-    ? await probeRelayClaudeVersion(resolveLoginShell(), options?.signal)
+    ? await probeRelayClaudeVersion(resolveRelayLoginShell(), options?.signal)
     : null
   options?.signal?.throwIfAborted()
   const hostIdentity = scopeManagedHookHostIdentity(
