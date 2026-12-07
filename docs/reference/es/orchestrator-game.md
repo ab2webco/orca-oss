@@ -847,7 +847,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: bd5d81b0e32c82f3 -->
+<!-- sourceHash: bec77c1d38f97566 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1203,9 +1203,10 @@ matches …` (ORCA-866).
   ticket. Cada `worker_done` lleva `claims`: cuántas afirmaciones de su envelope fueron medidas
   (`live` o `unit`), y cada afirmación `inferred` o `guess`, impresa bajo el reporte como
   `claims: 1 measured · unverified: <claim> (inferred)` y nunca como prueba (ORCA-1597). El
-  `game state` de un líder pone lo mismo en cada miembro local como `reportClaims`
-  (`{ outcome, measured, unverified }`) una vez que su dispatch más reciente se asentó; un miembro en
-  un host emparejado y un host viejo no envían nada. Una parte que Orca no puede leer esta vez se lista en `notes` y el resto se imprime igual.
+  `game state` de un líder pone lo mismo en cada miembro como `reportClaims`
+  (`{ outcome, measured, unverified }`) una vez que su dispatch más reciente se asentó; el de un
+  miembro en un host emparejado sale del envelope que su host reenvió a casa, y un host viejo no envía
+  nada. Una parte que Orca no puede leer esta vez se lista en `notes` y el resto se imprime igual.
   Las reglas del líder le piden leer esto antes de decirle cualquier cosa a la persona sobre un
   miembro. Un nombre de personaje lee ese personaje: su miembro, si hay uno corriendo, más lo que el
   proyecto guardó de él (cuenta, host, tickets, PRs, resultados, tareas recientes), que sobrevive a los

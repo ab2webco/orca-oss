@@ -10,6 +10,7 @@ import type { RuntimeTerminalLiveness } from '../../shared/runtime-types'
 import { chosenLaunchSelectionOf, type OrchestrationDb } from './orchestration/db'
 import { repoOf } from './orchestrator-game-dispatch-start-repo'
 import { remoteMemberReadingOf } from './orchestrator-game-remote-member-state'
+import { workerReportClaimsOf } from '../../shared/worker-report-claims'
 
 /** A member the lead's Run placed on a paired host with `worker-start --on`, as the home database records it. */
 export type RemoteGameMemberSource = {
@@ -37,6 +38,8 @@ export type RemoteGameMemberSource = {
   launch: GameMemberLaunch | null
   /** The `--repo` selector it was started in; null in the lead's own repo (ORCA-1170). */
   repo?: string | null
+  /** Its task's result once the dispatch settled, which carries the relayed worker_done envelope (ORCA-1597). */
+  taskResult?: string | null
 }
 
 /** What the host's own federationShow reports about the member's terminal. */
@@ -74,6 +77,7 @@ const SOURCE_COLUMNS = `f.dispatch_id AS dispatchId, t.task_title AS taskTitle,
                 WHERE i.dispatch_id = f.dispatch_id AND i.direction = 'to_worker'
                   AND i.acked_at IS NULL) AS undeliveredSince,
               COALESCE(t.status, '') = 'completed' AS ticketDone,
+              CASE WHEN d.status IN ('completed', 'failed') THEN t.result END AS taskResult,
               w.start_options AS startOptions`
 
 const SOURCE_JOINS = `FROM federated_dispatches f
@@ -263,6 +267,7 @@ export async function remoteGameMembersOf(
       const lastActivityAt = latestActivityOf(source.lastActivityAt, agent?.updatedAt)
       // Why the home's launch last: the host's hooks may have seen the member move off it.
       const launch = agent?.launch ?? source.launch
+      const reportClaims = workerReportClaimsOf(source.taskResult ?? null)
       return {
         paneKey: `remote:${source.dispatchId}`,
         displayName: source.taskTitle ?? source.dispatchId,
@@ -320,6 +325,7 @@ export async function remoteGameMembersOf(
         ...(agent?.steward ? { steward: agent.steward } : {}),
         ...(agent?.subagents ? { subagents: agent.subagents } : {}),
         ...(launch ? { launch } : {}),
+        ...(reportClaims ? { reportClaims } : {}),
         ...(lastActivityAt ? { lastActivityAt } : {}),
         ...(agent?.stateStartedAt ? { stateSince: agent.stateStartedAt } : {})
       }

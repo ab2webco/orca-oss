@@ -48,6 +48,50 @@ describe('remote members of a lead (ORCA-824)', () => {
     db = undefined
   })
 
+  // Why (ORCA-1597): a paired-host member's unproven claims must read apart, as a local one's do.
+  it("carries a settled paired-host member's report claims from the relayed worker_done", async () => {
+    db = new OrchestrationDb(':memory:')
+    const run = db.createRun({
+      objective: 'lead',
+      coordinatorHandle: 'term_lead',
+      coordinatorPaneKey: LEAD_PANE
+    })
+    const dispatchId = startRemote(db, run.id, 'ORCA-805')
+    const taskId = db.getDispatchContextById(dispatchId)!.task_id
+    const raw = (db as unknown as { db: { prepare: (sql: string) => { run: () => void } } }).db
+    raw
+      .prepare(`UPDATE dispatch_contexts SET status = 'dispatched' WHERE id = '${dispatchId}'`)
+      .run()
+    raw.prepare(`UPDATE tasks SET status = 'dispatched' WHERE id = '${taskId}'`).run()
+    const settled = db.settleWorkerReport({
+      taskId,
+      dispatchId,
+      outcome: 'succeeded',
+      result: JSON.stringify({
+        provenance: 'worker_report',
+        outcome: 'succeeded',
+        envelope: {
+          verification: [
+            { claim: 'suite passes', evidence: 'npm test: 9 passed', level: 'unit' },
+            { claim: 'cause is the cache', evidence: '', level: 'none', basis: 'inferred' }
+          ]
+        }
+      })
+    })
+    expect(settled.action).not.toBe('rejected')
+
+    const [member] = await remoteGameMembersOf(listRemoteGameMemberSources(db, run.id), {
+      showOf: async () => ({ branch: 'orca-805', title: null, liveness: 'running' }),
+      reviewOf: async () => null
+    })
+
+    expect(member?.reportClaims).toEqual({
+      outcome: 'succeeded',
+      measured: 1,
+      unverified: [{ claim: 'cause is the cache', basis: 'inferred' }]
+    })
+  })
+
   it("lists the live members the lead's Run placed on a remote host", () => {
     db = new OrchestrationDb(':memory:')
     const run = db.createRun({
