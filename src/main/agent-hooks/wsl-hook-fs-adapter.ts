@@ -13,7 +13,11 @@ import {
 } from './managed-hook-detection-commands'
 import type { SshChannelMultiplexer } from '../ssh/ssh-channel-multiplexer'
 import { wslCodexRuntimeHomeForGuestHome } from '../pty/codex-home-wsl-env'
-import { WSL_HOOK_FS_METHODS, type WslFsResult } from '../../shared/wsl-hook-relay-contract'
+import {
+  WSL_HOOK_CLAUDE_VERSION_METHOD,
+  WSL_HOOK_FS_METHODS,
+  type WslFsResult
+} from '../../shared/wsl-hook-relay-contract'
 
 /** Run the shared remote hook installers against a WSL guest over the relay's
  *  fs bridge. Codex is the one agent whose home Orca redirects for WSL
@@ -46,6 +50,7 @@ export async function installWslGuestHooks(options: {
   }
   const results = await installHooks(createWslHookSftpAdapter(mux), guestHome, {
     codexHomeDir: wslCodexRuntimeHomeForGuestHome(guestHome),
+    ...(agents.includes('claude') ? { claudeVersion: await requestGuestClaudeVersion(mux) } : {}),
     agents
   })
   const failed = results.filter((r) => r.state === 'error').length
@@ -53,6 +58,16 @@ export async function installWslGuestHooks(options: {
     warn(
       `[agent-hooks] WSL hook install for '${distro}': ${failed}/${results.length} agents failed`
     )
+  }
+}
+
+// Why null on any failure: the install then keeps Claude on the base events every client accepts.
+async function requestGuestClaudeVersion(mux: SshChannelMultiplexer): Promise<string | null> {
+  try {
+    const result = (await mux.request(WSL_HOOK_CLAUDE_VERSION_METHOD, {})) as { version?: unknown }
+    return typeof result?.version === 'string' ? result.version : null
+  } catch {
+    return null
   }
 }
 

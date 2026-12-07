@@ -17,6 +17,7 @@ import {
 } from './remote-managed-hook-installers'
 import { WslHookRelayManager } from './wsl-hook-relay-manager'
 import { FAILURE_COOLDOWN_BASE_MS, type WslHookRelayManagerDeps } from './wsl-hook-relay-deps'
+import { WSL_HOOK_CLAUDE_VERSION_METHOD } from '../../shared/wsl-hook-relay-contract'
 import {
   AGENT_HOOK_INSTALL_PLUGINS_METHOD,
   AGENT_HOOK_NOTIFICATION_METHOD,
@@ -178,9 +179,13 @@ describe('WslHookRelayManager', () => {
   }
 
   function guestTransport(
-    options: { registerInstallPlugins?: boolean; detectedAgents?: string[] } = {}
+    options: {
+      registerInstallPlugins?: boolean
+      detectedAgents?: string[]
+      claudeVersion?: string
+    } = {}
   ): MultiplexerTransport {
-    const { registerInstallPlugins = true, detectedAgents = ['codex'] } = options
+    const { registerInstallPlugins = true, detectedAgents = ['codex'], claudeVersion } = options
     const harness = createGuestHarness()
     harnesses.push(harness)
     registerWslHookFsHandlers(harness.guestDispatcher, home)
@@ -190,6 +195,11 @@ describe('WslHookRelayManager', () => {
     harness.guestDispatcher.onRequest('preflight.detectAgents', async () => ({
       agents: detectedAgents
     }))
+    if (claudeVersion) {
+      harness.guestDispatcher.onRequest(WSL_HOOK_CLAUDE_VERSION_METHOD, async () => ({
+        version: claudeVersion
+      }))
+    }
     // A guest bundle predating the plugin overlay omits this handler (-32601).
     if (registerInstallPlugins) {
       harness.guestDispatcher.onRequest(AGENT_HOOK_INSTALL_PLUGINS_METHOD, async () => ({
@@ -269,6 +279,34 @@ describe('WslHookRelayManager', () => {
     guest.notify(AGENT_HOOK_NOTIFICATION_METHOD, { payload: { state: 'working' } })
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(deps.ingest).toHaveBeenCalledTimes(1)
+    manager.disposeAll()
+  })
+
+  it("passes the guest's claude --version to the install, so it can add the PreCompact gate (ORCA-1595)", async () => {
+    const waitForSentinel = vi.fn(async () =>
+      guestTransport({ detectedAgents: ['claude'], claudeVersion: '2.1.325' })
+    )
+    const { manager, deps } = createManager({ waitForSentinel })
+    manager.ensureForDistro('Ubuntu')
+    await vi.waitFor(() => expect(deps.installHooks).toHaveBeenCalledTimes(1))
+    expect(deps.installHooks).toHaveBeenCalledWith(
+      expect.anything(),
+      home,
+      expect.objectContaining({ claudeVersion: '2.1.325', agents: ['claude'] })
+    )
+    manager.disposeAll()
+  })
+
+  it('installs Claude on the base events when the guest bundle cannot report its version', async () => {
+    const waitForSentinel = vi.fn(async () => guestTransport({ detectedAgents: ['claude'] }))
+    const { manager, deps } = createManager({ waitForSentinel })
+    manager.ensureForDistro('Ubuntu')
+    await vi.waitFor(() => expect(deps.installHooks).toHaveBeenCalledTimes(1))
+    expect(deps.installHooks).toHaveBeenCalledWith(
+      expect.anything(),
+      home,
+      expect.objectContaining({ claudeVersion: null })
+    )
     manager.disposeAll()
   })
 
