@@ -7,7 +7,7 @@ import {
 } from '../../../shared/worker-report-evidence'
 import type { OrchestrationDb } from './db'
 import type { WorkerDoneEnvelope } from './worker-done-envelope'
-import { pngCaptureProblem } from './png-capture-check'
+import { PNG_TOO_LARGE, pngCaptureProblem } from './png-capture-check'
 
 /** Checks a worker_done's artifacts where its member works, local or on a paired host (ORCA-1601). */
 
@@ -133,6 +133,9 @@ async function checkFile(ref: string, root: string, source: EvidenceSource): Pro
     const problem = preview.isImage
       ? pngCaptureProblem(Buffer.from(preview.content, 'base64'))
       : 'not a PNG'
+    if (problem === PNG_TOO_LARGE) {
+      return bad(unread(problem))
+    }
     return problem ? bad(problem) : { ok: true, detail: 'a non-blank PNG' }
   }
   return preview.isBinary || preview.content.trim().length > 0

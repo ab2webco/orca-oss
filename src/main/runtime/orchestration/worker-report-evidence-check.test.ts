@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib'
 import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationDb } from './db'
@@ -23,6 +24,22 @@ function capture(colours: number): string {
   return PNG.sync.write(png).toString('base64')
 }
 
+/** A few hundred bytes whose header declares a 1.6 GB RGBA image. */
+function bombCapture(): string {
+  const chunk = (type: string, body: Buffer): Buffer => {
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(body.length)
+    return Buffer.concat([length, Buffer.from(type, 'ascii'), body, Buffer.alloc(4)])
+  }
+  const ihdr = Buffer.from([0, 0, 0x4e, 0x20, 0, 0, 0x4e, 0x20, 8, 6, 0, 0, 0])
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(Buffer.alloc(1 << 20))),
+    chunk('IEND', Buffer.alloc(0))
+  ]).toString('base64')
+}
+
 /** The member's worktree as the host's files.readPreview answers it; absent paths throw like a missing file. */
 const FILES: Record<string, { content: string; isBinary: boolean; isImage?: boolean }> = {
   'docs/report.md': { content: '# Report\nAll green.', isBinary: false },
@@ -33,6 +50,7 @@ const FILES: Record<string, { content: string; isBinary: boolean; isImage?: bool
     isBinary: true,
     isImage: true
   },
+  'test-results/bomb.png': { content: bombCapture(), isBinary: true, isImage: true },
   'notes/empty.txt': { content: '  \n', isBinary: false }
 }
 
@@ -106,6 +124,16 @@ describe('checkWorkerReportArtifacts', () => {
       [false, 'missing'],
       [false, 'blank (every pixel is one colour)'],
       [true, 'a non-blank PNG']
+    ])
+  })
+
+  it('reads a capture too large to decode as unknown, not as failed or passed', async () => {
+    const checks = await checkWorkerReportArtifacts(
+      [{ kind: 'file', ref: 'test-results/bomb.png' }],
+      source()
+    )
+    expect(checks.map((one) => [one.verified, one.detail])).toEqual([
+      [false, 'unknown: not a PNG (too large to check)']
     ])
   })
 

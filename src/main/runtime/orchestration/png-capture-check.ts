@@ -17,6 +17,28 @@ const ADAM7 = [
 
 type Header = { width: number; height: number; bits: number; interlaced: boolean }
 
+// Why: IDAT comes from a member's file; uncapped, a few KB can inflate to gigabytes in the main process.
+const DECODED_MAX_BYTES = 64 * 1024 * 1024
+export const PNG_TOO_LARGE = 'not a PNG (too large to check)'
+
+function passesOf(header: Header): [number, number][] {
+  return header.interlaced
+    ? ADAM7.map(([x0, y0, dx, dy]): [number, number] => [
+        Math.ceil((header.width - x0) / dx),
+        Math.ceil((header.height - y0) / dy)
+      ])
+    : [[header.width, header.height]]
+}
+
+/** Bytes the scanlines inflate to: per pass, a filter byte plus the packed row, for each row. */
+function decodedSize(header: Header): number {
+  return passesOf(header).reduce(
+    (sum, [width, height]) =>
+      width > 0 && height > 0 ? sum + height * (1 + Math.ceil((width * header.bits) / 8)) : sum,
+    0
+  )
+}
+
 function headerAndData(bytes: Buffer): { header: Header; data: Buffer } | string {
   if (bytes.length < 33 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) {
     return 'not a PNG (no PNG header)'
@@ -51,8 +73,12 @@ function headerAndData(bytes: Buffer): { header: Header; data: Buffer } | string
   if (!header || header.width === 0 || header.height === 0 || idat.length === 0) {
     return 'not a PNG (no image data)'
   }
+  const size = decodedSize(header)
+  if (size > DECODED_MAX_BYTES) {
+    return PNG_TOO_LARGE
+  }
   try {
-    return { header, data: inflateSync(Buffer.concat(idat)) }
+    return { header, data: inflateSync(Buffer.concat(idat), { maxOutputLength: size }) }
   } catch {
     return 'not a PNG (image data does not decode)'
   }
@@ -113,19 +139,14 @@ export function pngCaptureProblem(bytes: Buffer): string | null {
     return read
   }
   const { header, data } = read
-  const passes = header.interlaced
-    ? ADAM7.map(([x0, y0, dx, dy]) => [
-        Math.ceil((header.width - x0) / dx),
-        Math.ceil((header.height - y0) / dy)
-      ])
-    : [[header.width, header.height]]
+  const passes = passesOf(header)
   const state = { first: null as string | null }
   let offset = 0
   for (const [width, height] of passes) {
-    if (width! <= 0 || height! <= 0) {
+    if (width <= 0 || height <= 0) {
       continue
     }
-    const scanned = scanImage(data, offset, width!, height!, header.bits, state)
+    const scanned = scanImage(data, offset, width, height, header.bits, state)
     if (!scanned) {
       return 'not a PNG (image data is cut short)'
     }

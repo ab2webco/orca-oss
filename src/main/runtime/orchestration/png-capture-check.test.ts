@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { pngCaptureProblem } from './png-capture-check'
+import { PNG_TOO_LARGE, pngCaptureProblem } from './png-capture-check'
 
 function chunk(type: string, body: Buffer): Buffer {
   const length = Buffer.alloc(4)
@@ -77,5 +77,18 @@ describe('pngCaptureProblem', () => {
     const allSame = Buffer.from([0, 9, 0, 9, 0, 9, 9])
     expect(pngCaptureProblem(rawPng(header, lastPixelDiffers))).toBeNull()
     expect(pngCaptureProblem(rawPng(header, allSame))).toBe('blank (every pixel is one colour)')
+  })
+
+  it('refuses a tiny PNG whose header declares more than 64 MB of pixels, before inflating it', () => {
+    // 20000 x 20000 RGBA declares 1.6 GB; the IDAT is a few hundred bytes of compressed zeros.
+    const bomb = rawPng({ width: 20000, height: 20000, depth: 8, colour: 6 }, Buffer.alloc(1 << 20))
+    expect(bomb.length).toBeLessThan(4096)
+    expect(pngCaptureProblem(bomb)).toBe(PNG_TOO_LARGE)
+  })
+
+  it('stops inflating at the size the header declares when the data holds far more', () => {
+    const bomb = rawPng({ width: 2, height: 2, depth: 8, colour: 0 }, Buffer.alloc(32 << 20))
+    expect(bomb.length).toBeLessThan(65_536)
+    expect(pngCaptureProblem(bomb)).toBe('not a PNG (image data does not decode)')
   })
 })
