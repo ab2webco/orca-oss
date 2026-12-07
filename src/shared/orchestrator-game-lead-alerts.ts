@@ -2,8 +2,7 @@ import {
   gameFleetReportOf,
   mergeQueuedOf,
   ticketOfMember,
-  type GameFleetInput,
-  type GameFleetRow
+  type GameFleetInput
 } from './orchestrator-game-fleet-verbs'
 import type { GameQueueEntry } from './orchestrator-game-project-work'
 import {
@@ -16,6 +15,17 @@ import type { OrchestratorGameState } from './orchestrator-game-state'
 import { stewardOffPlanAlertsOf } from './orchestrator-game-steward-alerts'
 import { readyToMergeAlertsOf, rememberQueuedHeads } from './orchestrator-game-ready-alerts'
 import { startFailedAlertsOf } from './orchestrator-game-start-failed-alerts'
+import {
+  ciRedLineOf,
+  hasPrNamingTicket,
+  noPrEvidenceOf
+} from './orchestrator-game-member-pr-alerts'
+import {
+  emptyGameStoppedMembers,
+  isStoppedLeftover,
+  rememberStoppedMembers,
+  type GameStoppedMembers
+} from './orchestrator-game-stopped-members'
 
 /** What `orca game watch --lead` prints: one line per condition the lead must act on (ORCA-1214). */
 
@@ -46,6 +56,8 @@ export type GameLeadAlertMemory = {
   departures: Map<string, GameQueueDeparture>
   /** Members' PRs this watch saw in the queue, at the head they were queued at (ORCA-1616). */
   queuedHeads: Set<string>
+  /** Members of this lead's fleet seen leaving it, whose found leftovers stay quiet (ORCA-1620). */
+  members: GameStoppedMembers
 }
 
 export const emptyGameLeadAlertMemory = (): GameLeadAlertMemory => ({
@@ -53,51 +65,11 @@ export const emptyGameLeadAlertMemory = (): GameLeadAlertMemory => ({
   checksSince: new Map(),
   queuedSince: new Map(),
   departures: new Map(),
-  queuedHeads: new Set()
+  queuedHeads: new Set(),
+  members: emptyGameStoppedMembers()
 })
 
 const minutesOf = (ms: number): number => Math.floor(ms / 60_000)
-
-// Why (ORCA-1431): GitHub reads these only once every required check passed; the rollup also counts optional ones.
-const REQUIRED_CHECKS_PASSED: ReadonlySet<string> = new Set(['clean', 'unstable'])
-
-/** The red-CI line, naming GitHub's merge state; null when a required check cannot be what is red. */
-function ciRedLineOf(row: GameFleetRow, queued: ReadonlySet<string>): string | null {
-  if (row.ci !== 'failure' || row.phase === 'finished') {
-    return null
-  }
-  // Why: the queue admits a PR only with its required checks green, and its own alerts cover the run.
-  if (
-    (row.reviewUrl && queued.has(row.reviewUrl)) ||
-    REQUIRED_CHECKS_PASSED.has(row.mergeState ?? '')
-  ) {
-    return null
-  }
-  return `CI red on ${row.review ?? 'no PR'}, merge state ${row.mergeState ?? 'unread'}: give it its next step now.`
-}
-
-// Why (ORCA-1431): a member's own review read misses a PR its branch does not head, or fails and reads as none.
-function hasPrNamingTicket(state: GameLeadAlertInput, ticket: string | null): boolean {
-  if (!ticket) {
-    return false
-  }
-  const named = new RegExp(`(?:^|[^A-Z0-9])${ticket.replace(/[^A-Z0-9_-]/gi, '')}(?![A-Z0-9])`, 'i')
-  const queued = state.project?.queue?.entries ?? []
-  const open = state.project?.reviews?.items ?? []
-  return [...queued, ...open].some((one) => named.test(one.title))
-}
-
-/** What the idle-with-no-PR line read, so the lead can tell a missing PR from a missed one. */
-function noPrEvidenceOf(state: GameLeadAlertInput, row: GameFleetRow): string {
-  const branch = row.branch ? `none for ${row.branch}` : 'no branch read'
-  const lists = [
-    state.project?.reviews ? 'open PRs' : null,
-    state.project?.queue?.entries ? 'merge queue' : null
-  ].filter((one) => one !== null)
-  const named =
-    row.ticket && lists.length > 0 ? `, none naming ${row.ticket} in ${lists.join(' or ')}` : ''
-  return `${branch}${named}`
-}
 
 function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, now: number) {
   const fleet = gameFleetReportOf(state, now)
@@ -107,6 +79,7 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     alerts.push({ key: `${kind}:${who}`, line: `${who} ${line}` })
   }
   for (const row of fleet.rows) {
+    const from = alerts.length
     const who = row.ticket ?? row.name
     const review = row.review ?? 'no PR'
     if (row.next.startsWith('failed to start on ')) {
@@ -136,6 +109,11 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     const ciRed = ciRedLineOf(row, queued)
     if (ciRed) {
       add(who, `ci-red:${review}`, ciRed)
+    }
+    if (isStoppedLeftover(row, memory.members.stopped)) {
+      for (const one of alerts.slice(from)) {
+        one.quiet = true
+      }
     }
   }
   for (const one of fleet.paused) {
@@ -303,6 +281,7 @@ export function gameLeadAlertsOf(
   now: number
 ): GameLeadAlert[] {
   rememberQueuedHeads(state, memory.queuedHeads)
+  rememberStoppedMembers(state, memory.members)
   return [
     ...duplicateLeadAlertsOf(state),
     ...startFailedAlertsOf(state),
