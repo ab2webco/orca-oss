@@ -1,3 +1,4 @@
+import { TEAM_SCENE_WALK_PX_PER_S } from '../../../../shared/team-scene/team-scene-motion'
 import {
   layoutTeamSceneBubbles,
   type TeamSceneBubbleBox,
@@ -10,11 +11,14 @@ export const TEAM_SCENE_BUBBLE_HOLD_MS = 400
 
 // Why under a bubble's width: no spot a walking speaker passes falls between two steps.
 const PATH_STEP_PX = 8
+// Why the hold's own walk, not the whole: a lead walking back and forth through its spot kept the
+// bubble off as long as it walked; one that comes back still keeps its room for a hold's length.
+const AHEAD_PX = (TEAM_SCENE_WALK_PX_PER_S * TEAM_SCENE_BUBBLE_HOLD_MS) / 1000
 
 /** Yielding bubbles kept off the stage, each with when its room came back (null while it has none). */
 export type TeamSceneBubbleHeld = ReadonlyMap<string, number | null>
 
-/** Whether `r` keeps its spot all the way while each speaker that does not yield walks to its heading. */
+/** Whether `r` keeps its spot over the next {@link AHEAD_PX} of each non-yielding speaker's walk to its heading. */
 function roomLastsTheWalks(
   r: TeamSceneBubbleRequest,
   requests: readonly TeamSceneBubbleRequest[],
@@ -22,7 +26,8 @@ function roomLastsTheWalks(
   opts: { beside?: boolean; obstacles?: readonly TeamSceneRect[] }
 ): boolean {
   return requests.every((walker) => {
-    const span = walker.yields ? 0 : (walker.anchor.heading ?? walker.anchor.x) - walker.anchor.x
+    const to = walker.yields ? 0 : (walker.anchor.heading ?? walker.anchor.x) - walker.anchor.x
+    const span = Math.max(-AHEAD_PX, Math.min(AHEAD_PX, to))
     const steps = Math.floor(Math.abs(span) / PATH_STEP_PX)
     for (let i = 1; i <= steps; i++) {
       const x = walker.anchor.x + (span * i) / steps
@@ -39,8 +44,8 @@ function roomLastsTheWalks(
  * Lays the bubbles out, keeping a yielding one that gave its spot to another bubble off the stage
  * until its room has lasted {@link TEAM_SCENE_BUBBLE_HOLD_MS}: a lead walking past by steps
  * otherwise flashed it back for a few frames between two drops (ORCA-1173). Its room counts only
- * while a walking speaker would leave it on the way to its heading: a lead that turned back took a
- * room that had just outlasted the hold, and the bubble flashed for 66 ms (ORCA-1628).
+ * while a walking speaker would leave it for the next stretch of its way to its heading: a lead that
+ * turned back took a room that had just outlasted the hold, and the bubble flashed for 66 ms (ORCA-1628).
  */
 export function layoutHeldTeamSceneBubbles(
   requests: readonly TeamSceneBubbleRequest[],
