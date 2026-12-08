@@ -1,7 +1,7 @@
 import type { Advisor, AdvisorAgent } from './allies'
 import type { AdvisorGesture } from './scenes/index'
 
-// Which of Jev's subagent and main-model changes are new decisions for the Panel, never a redraw.
+// Which of Jev's subagent and main-model changes are new decisions for the Team panel, never a redraw.
 
 /** One decision for the Panel: a subagent's, or the main conversation's when `id` is null. */
 export type AdvisorDecision = {
