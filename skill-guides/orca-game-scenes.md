@@ -69,14 +69,15 @@ Run every step; skipping validation is the usual way scenes ship broken.
    Settings win over `orca.yaml`, so if `orca.yaml` seems ignored, set the project's Scene in
    Settings back to **Inherit**. `sceneFile` wins over `scene` in the same place.
 
-5. **Check it live.** In a Claude Agent Teams pane, `/quest demo` plays a scripted party
-   through every phase with the scene (nothing is read or written); `/quest on` returns to
-   real data. Look at: the characters in each phase, the cards' names and colors, the chips
-   under the band, the team band's frame and sky, the foe, and the cast's pet (press Pet).
-   Then `/quest render hd` and look again: hd draws the same file as a 9 to 10-row scene, with
-   every character outlined in ink taken from the darkest color of its own `colors` and shaded
-   from them, so a costume whose colors are all pale gets a pale outline. `/quest render classic`
-   returns (or set `orchestratorGame.render` for the project).
+5. **Check it live.** A Claude Agent Teams pane no longer draws the scene; the Team panel and
+   Settings do. In a pane, `/quest demo` plays a scripted party through every phase in the Team
+   panel (nothing is read or written); `/quest on` returns to real data. Under Settings' scene
+   picker, a preview paints the scene with the mod's own drawing code through every phase. Look
+   at: the characters in each phase, the cards' names and colors, the foe, and the cast's pet.
+   Then set `orchestratorGame.render: hd` and look at the preview again: hd draws the same file
+   as a 9-row scene (7 rows with `hd-compact`), with every character outlined in ink taken from
+   the darkest color of its own `colors` and shaded from them, so a costume whose colors are all
+   pale gets a pale outline. `render: classic` returns.
 
 6. **Decide whether to commit it.** A scene in `.orca/scenes/` is shared when committed. For a
    private scene (licensed characters, personal jokes) see [Private scenes](#private-scenes).
