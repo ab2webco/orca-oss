@@ -1799,7 +1799,7 @@ export class PtyHandler {
       this.lastInputAtByPty.set(id, performance.now())
       this.interactiveOutputCharsByPty.set(id, 0)
       // Relay PTYs need the local provider's cooked-echo containment (#13137).
-      // DA1/CPR stay immediate unless an echo-risk reply is already held (#13892, #15559).
+      // DA1/CPR come back false and are written below, their echo armed (ORCA-537).
       if (managed.startupIngress?.answerLiveQueryReply(data)) {
         return
       }

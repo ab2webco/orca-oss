@@ -59,19 +59,11 @@ const Q = {
   winChars: { bytes: `${ESC}[18t`, reply: null }
 } satisfies Record<string, Query>
 
+// cooked: the probe queries ~20 ms before its raw switch, so a reply can land while the tty
+// still echoes. Whether it lands before or after the switch depends on the reply's round
+// trip, so both outcomes must pass: Orca contains the echo of every reply kind (ORCA-537).
 type Mode = 'raw' | 'cooked'
 
-// Reply kinds Orca holds back while the tty still echoes (ORCA-537 scope).
-const CONTAINED_WHILE_ECHO = new Set(['osc10', 'osc11', 'osc12', 'osc4;0', 'colorscheme'])
-
-function cookedFailureReason(queries: Query[]): string | null {
-  if (process.platform === 'darwin') {
-    return 'ORCA-537: on macOS a cooked probe reads no reply at all, colour included'
-  }
-  return queries.some((query) => query.reply !== null && !CONTAINED_WHILE_ECHO.has(query.reply))
-    ? 'ORCA-537: replies other than OSC colour are not contained while ECHO is on'
-    : null
-}
 type Scenario = {
   name: string
   queries: Query[]
@@ -274,9 +266,6 @@ for (const scenario of [...SINGLES, ...BURSTS, ...LIFECYCLE]) {
     test(`terminal replies to ${scenario.name} (${mode}) arrive once, in order, with nothing after`, async ({
       orcaPage
     }, testInfo) => {
-      // Why: known ORCA-537 gaps; test.fail flips red once containment covers them.
-      const knownFailure = mode === 'cooked' ? cookedFailureReason(scenario.queries) : null
-      test.fail(knownFailure !== null, knownFailure ?? '')
       if (scenario.delayBeforeMs) {
         test.slow()
       }
