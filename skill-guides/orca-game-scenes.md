@@ -70,10 +70,10 @@ Run every step; skipping validation is the usual way scenes ship broken.
    Settings back to **Inherit**. `sceneFile` wins over `scene` in the same place.
 
 5. **Check it live.** A Claude Agent Teams pane no longer draws the scene; the Team panel and
-   Settings do. In a pane, `/quest demo` plays a scripted party through every phase in the Team
-   panel (nothing is read or written); `/quest on` returns to real data. Under Settings' scene
-   picker, a preview paints the scene with the mod's own drawing code through every phase. Look
-   at: the characters in each phase, the cards' names and colors, the foe, and the cast's pet.
+   Settings do. `/quest demo` in a pane plays nothing: it only answers with a note. Under
+   Settings' scene picker, a preview paints the scene with the mod's own drawing code through
+   every phase. Look at: the characters in each phase, the cards' names and colors, the foe, and
+   the cast's pet.
    Then set `orchestratorGame.render: hd` and look at the preview again: hd draws the same file
    as a 9-row scene (7 rows with `hd-compact`), with every character outlined in ink taken from
    the darkest color of its own `colors` and shaded from them, so a costume whose colors are all
@@ -137,14 +137,13 @@ too, and change only its `roster`: every other key stays as it is.
    `accessoryColor` is lighter than `#666666`, or it vanishes into the dark Panel tile.
 5. Validate until clean; roster problems read `roster.N…`.
 6. Look at them: the [captures](#looking-at-it-without-a-pane) draw every roster name as its
-   Panel tile in `sheet-roster-scene-file-<phase>.png`. `/quest demo` does not: its party is not
-   named from the roster.
+   Panel tile in `sheet-roster-scene-file-<phase>.png`.
 
 ## Looking at it without a pane
 
-`/quest demo` in a Claude Agent Teams pane is the real check. Without a pane, an Orca **source
-checkout** (with its dependencies and Playwright's Chromium installed) renders a scene file to
-PNGs:
+The Team panel and Settings' scene preview are the real check. Without Orca running, an Orca
+**source checkout** (with its dependencies and Playwright's Chromium installed) renders a scene
+file to PNGs:
 
 ```text
 pnpm run capture:orca-game-scenes -- --scene-file /abs/path/<name>.json --out /tmp/<name>-captures
@@ -565,6 +564,6 @@ overriding `orca.yaml`, and read the band's note or `orca game state --json` `wa
 - In hd a narrow pane closes the party up behind the hero, and only the teammates that fit whole
   are drawn: at 60 columns with an advisor, usually two walking (with a pet) and one sitting by
   the fire. That is the layout, not your scene.
-- Before reporting, validate, then look at it with `/quest demo` in a pane, in classic and in
-  `/quest render hd` (or, without a pane, at the [captures](#looking-at-it-without-a-pane)),
+- Before reporting, validate, then look at it in Settings' scene preview, in classic and with
+  `render: hd` (or, without Orca running, at the [captures](#looking-at-it-without-a-pane)),
   and describe what you saw. A file that validates can still be ugly; the check is looking at it.

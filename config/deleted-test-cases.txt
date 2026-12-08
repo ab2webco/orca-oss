@@ -96,7 +96,7 @@ resources/claude-plugins/orca-game/tests/band-links.spec.ts # band-chips.ts link
 resources/claude-plugins/orca-game/tests/card-layout.spec.ts # member-card-rows.ts card head
 resources/claude-plugins/orca-game/tests/character-look.spec.ts # flat-view.ts member lines
 resources/claude-plugins/orca-game/tests/flat-mode.spec.ts # band-chips.ts text toggle chip
-resources/claude-plugins/orca-game/tests/game-actions.spec.ts # band-chips.ts QA chip
+resources/claude-plugins/orca-game/tests/game-actions.spec.ts # band-chips.ts QA chip; ORCA-758 Panel action keys
 resources/claude-plugins/orca-game/tests/github-budget.spec.ts # band-chips.ts low-budget chip
 resources/claude-plugins/orca-game/tests/project-work.spec.ts # band-chips.ts and pane-links.ts list chips
 resources/claude-plugins/orca-game/tests/scene-pet.spec.ts # band-chips.ts Pet chip label
