@@ -836,7 +836,7 @@ orchestratorGame:
 A lead is a session that coordinates and never works a ticket: each ticket goes to one member in its
 own worktree and tab, which reports back through Orca orchestration. The keys resolve one by one
 through the same layers ([`orchestrator-game-lead.ts`](../../src/shared/orchestrator-game-lead.ts));
-project Settings edits all but the two prompts, `rules`, `mcpServers` and `playbooks`, which live in `orca.yaml`
+project Settings edits all but the two prompts, `rules`, `memberRules`, `mcpServers` and `playbooks`, which live in `orca.yaml`
 (**Lead buttons** is `actions`); its **Merge policy** block writes `mergePolicy`, `autoReview` included, and the top-level `secondReview` into `orca.yaml` itself, comments kept
 ([`OrchestratorGameMergePolicySetting.tsx`](../../src/renderer/src/components/settings/OrchestratorGameMergePolicySetting.tsx)).
 
@@ -859,6 +859,7 @@ orchestratorGame:
     pushPrompt: | # optional: what `game push` sends a stopped member; same placeholders
       Continue {id} to the end on your own. Report to your lead when it is done or when only the person can decide.
     rules: Members report TERMINADO CIN-NNN. # optional: appended to Orca's own rules
+    memberRules: Run the linter before you push. # optional: appended to every member's brief under Project rules (ORCA-1625)
     actions: false # optional: hide Orca's lead buttons and their slash commands (on by default)
     accounts: default # optional: auto (unset: the freest managed account, see below), default (Orca's own selection), or a list of allowed account emails or ids
     askBeforeResume: true # optional: ask the person before resuming paused members (resumes at once by default)

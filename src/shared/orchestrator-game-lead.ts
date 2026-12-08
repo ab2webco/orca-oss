@@ -37,6 +37,8 @@ export type OrchestratorGameLead = {
   pushPrompt?: string
   /** The project's own standing rules, appended to Orca's. */
   rules?: string
+  /** The project's own lines for every member's brief, after Orca's (ORCA-1625). */
+  memberRules?: string
   /** Orca's built-in lead buttons and slash commands (wave, status, push, sweep, stop); on unless false. */
   actions?: boolean
   /** A launched Claude member loads the game in its member render; on unless false. */
@@ -139,7 +141,7 @@ const idKey =
   }
 
 const textKey =
-  (key: 'label' | 'rules', max: number): KeyParser =>
+  (key: 'label' | 'rules' | 'memberRules', max: number): KeyParser =>
   (value) => {
     const text = textOf(value, max)
     return text === null ? `${at(key)} must be 1 to ${max} characters` : { [key]: text }
@@ -207,6 +209,7 @@ const KEY_PARSERS: Record<keyof OrchestratorGameLead, KeyParser> = {
   effort: idKey('effort', EFFORT, 'must be an effort level like high'),
   label: textKey('label', GAME_LEAD_LABEL_MAX),
   rules: textKey('rules', GAME_LEAD_RULES_MAX),
+  memberRules: textKey('memberRules', GAME_LEAD_RULES_MAX),
   launchPrompt: promptKey('launchPrompt'),
   pushPrompt: promptKey('pushPrompt'),
   mcpServers: (value) => {

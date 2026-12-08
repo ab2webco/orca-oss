@@ -197,6 +197,30 @@ describe('orca game launch', () => {
     expect(GAME_MEMBER_CI_NOTE).toContain('gh pr checks')
   })
 
+  // Why: three PRs went red on Site check on 2026-12-07 for an English doc with no es pair stamped (ORCA-1625).
+  it("ends the member's brief with the project's memberRules after Orca's notes", async () => {
+    const { client, calls } = fakeClient(
+      stateWith({
+        lead: {
+          autostart: false,
+          cap: 2,
+          agent: 'claude',
+          launchPrompt: 'Implement {id}: {title}',
+          memberRules: '- Stamp the es pair before you push.'
+        }
+      })
+    )
+
+    await launch(client)
+
+    const create = calls.find(([method]) => method === 'orchestration.taskCreate')?.[1] as
+      | { spec: string }
+      | undefined
+    expect(create?.spec).toBe(
+      `Implement CIN-12: Cartelera page\n\n${GAME_MEMBER_CI_NOTE}\n\n${GAME_MEMBER_REPORT_RULES}\n\nProject rules:\n- Stamp the es pair before you push.`
+    )
+  })
+
   // Why: the 2026-11-14 lead audits (ORCA-1214): late splits, resent worker_done, idle on a red PR.
   it('tells the member to plan a split, report once and never go idle on red CI', () => {
     expect(GAME_MEMBER_REPORT_RULES).toContain(
