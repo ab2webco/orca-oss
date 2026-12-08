@@ -6,6 +6,15 @@ type LegacyWorkerRendererRecoveryOptions = {
   onDeferredRecoveryError: (error: unknown) => void
 }
 
+// Why: overlapping passes supersede each other's controller inventory, so the older one throws terminal_liveness_unavailable (ORCA-740).
+let recoveryPassQueue: Promise<unknown> = Promise.resolve()
+
+function runRecoveryPass(reconcile: () => Promise<unknown> | undefined): Promise<unknown> {
+  const pass = recoveryPassQueue.then(() => reconcile())
+  recoveryPassQueue = pass.catch(() => undefined)
+  return pass
+}
+
 export async function recoverLegacyWorkerTerminalsForRendererStartup(
   options: LegacyWorkerRendererRecoveryOptions
 ): Promise<void> {
@@ -22,11 +31,11 @@ export async function recoverLegacyWorkerTerminalsForRendererStartup(
       if (!result.ok) {
         throw result.error
       }
-      await options.reconcile()
+      await runRecoveryPass(options.reconcile)
     })
     .catch(options.onDeferredRecoveryError)
   try {
-    await options.reconcile()
+    await runRecoveryPass(options.reconcile)
   } catch (error) {
     options.onDeferredRecoveryError(error)
   }
