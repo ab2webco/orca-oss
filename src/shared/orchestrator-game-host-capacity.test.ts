@@ -3,6 +3,7 @@ import {
   formatGameHostCapacity,
   gameHostBusyRefusalOf,
   gameHostCapacitiesOf,
+  gameHostLowDiskWarningOf,
   gameHostMachineOf,
   withGameHostCapacity,
   type GameHostMachine
@@ -319,6 +320,58 @@ describe('formatGameHostCapacity', () => {
       '  win   1 running · 10 cores · 9.0 of 16 GB free',
       '  mini  4 running · 4 cores · 20 of 52 GB free · load 6.0 · busy'
     ])
+  })
+})
+
+describe('free disk per host (ORCA-910)', () => {
+  const disk = (free: number, total = 460) => ({
+    workspaceDiskFree: free * GB,
+    workspaceDiskTotal: total * GB
+  })
+
+  it('prints each host’s workspaces disk after its memory, flagged under 10 GB or a tenth', () => {
+    expect(
+      formatGameHostCapacity([
+        { host: 'local', running: 1, status: 'ok', ...local, ...disk(120) },
+        { host: 'imac', running: 2, status: 'ok', ...local, ...disk(4.9) },
+        { host: 'big', running: 0, status: 'ok', ...local, ...disk(150, 2000) },
+        { host: 'edge', running: 0, status: 'ok', ...local, ...disk(10, 90) }
+      ]).slice(1)
+    ).toEqual([
+      '  local  1 running · 10 cores · 9.0 of 16 GB free · 120 of 460 GB disk free · load 2.1',
+      '  imac   2 running · 10 cores · 9.0 of 16 GB free · 4.9 of 460 GB disk free · load 2.1 · low disk',
+      '  big    0 running · 10 cores · 9.0 of 16 GB free · 150 of 2000 GB disk free · load 2.1 · low disk',
+      '  edge   0 running · 10 cores · 9.0 of 16 GB free · 10 of 90 GB disk free · load 2.1'
+    ])
+  })
+
+  it('shows no disk figure or flag for an older host that does not publish one', () => {
+    expect(
+      formatGameHostCapacity([{ host: 'old', running: 0, status: 'ok', ...local }]).slice(1)
+    ).toEqual(['  old  0 running · 10 cores · 9.0 of 16 GB free · load 2.1'])
+  })
+
+  it('warns at launch on a host short of disk, and says nothing for one with room, no figure or no answer', () => {
+    const row = (host: string, free?: number) =>
+      ({
+        host,
+        running: 0,
+        status: 'ok',
+        ...local,
+        ...(free === undefined ? {} : disk(free))
+      }) as const
+    const capacity = [
+      row('imac', 4.9),
+      row('m1', 200),
+      row('old'),
+      { host: 'gone', running: 0, status: 'unreachable' } as const
+    ]
+    expect(gameHostLowDiskWarningOf(capacity, 'imac', 'ORCA-1')).toBe(
+      'imac is low on disk (4.9 of 460 GB disk free on its workspaces volume): ORCA-1 starts anyway, but its worktree and installs may fill it.'
+    )
+    for (const host of ['m1', 'old', 'gone', 'missing']) {
+      expect(gameHostLowDiskWarningOf(capacity, host, 'ORCA-1')).toBeNull()
+    }
   })
 })
 

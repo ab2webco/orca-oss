@@ -1,5 +1,8 @@
 import { RuntimeClientError } from '../runtime-client'
-import { gameHostBusyRefusalOf } from '../../shared/orchestrator-game-host-capacity'
+import {
+  gameHostBusyRefusalOf,
+  gameHostLowDiskWarningOf
+} from '../../shared/orchestrator-game-host-capacity'
 import {
   gameHostLoadFor,
   LOCAL_GAME_HOST,
@@ -23,14 +26,36 @@ export function refuseUnlessPast(
   console.error(`${past.label}: ${why.trim()}`)
 }
 
+type LaunchHostState = Pick<OrchestratorGameState, 'hostCapacity' | 'localHost'>
+
+function launchHostOf(
+  state: LaunchHostState,
+  hosts: readonly GameHostLoad[] | undefined,
+  on: string | null
+) {
+  const host = gameHostLoadFor(hosts ?? [], on)?.host ?? on ?? LOCAL_GAME_HOST
+  const capacity = state.hostCapacity ?? (state.localHost ? [state.localHost] : [])
+  return { host, capacity }
+}
+
 /** The busy refusal for the machine a launch lands on: `--on`'s, by name or id, else this one. */
 export function launchBusyRefusalOf(
-  state: Pick<OrchestratorGameState, 'hostCapacity' | 'localHost'>,
+  state: LaunchHostState,
   hosts: readonly GameHostLoad[] | undefined,
   on: string | null,
   ticket: string
 ): string | null {
-  const host = gameHostLoadFor(hosts ?? [], on)?.host ?? on ?? LOCAL_GAME_HOST
-  const capacity = state.hostCapacity ?? (state.localHost ? [state.localHost] : [])
+  const { host, capacity } = launchHostOf(state, hosts, on)
   return gameHostBusyRefusalOf(capacity, host, ticket)
+}
+
+/** The low-disk warning for the machine a launch lands on, which the launch prints and goes past. */
+export function launchLowDiskWarningOf(
+  state: LaunchHostState,
+  hosts: readonly GameHostLoad[] | undefined,
+  on: string | null,
+  ticket: string
+): string | null {
+  const { host, capacity } = launchHostOf(state, hosts, on)
+  return gameHostLowDiskWarningOf(capacity, host, ticket)
 }

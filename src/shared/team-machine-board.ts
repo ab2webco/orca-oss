@@ -1,9 +1,9 @@
-import { gameHostIsBusy, gameHostMemoryIsLow } from './orchestrator-game-host-capacity'
+import {
+  gameHostDiskIsLow,
+  gameHostIsBusy,
+  gameHostMemoryIsLow
+} from './orchestrator-game-host-capacity'
 import type { TeamHost, TeamMachine, TeamMemberCard } from './team-panel-model-types'
-
-const GB = 1024 ** 3
-// Why 10 GB: a fresh worktree with its dependencies can take several.
-const LOW_DISK_BYTES = 10 * GB
 
 export type TeamMachineWarning = 'busy' | 'lowMemory' | 'lowDisk'
 
@@ -32,7 +32,6 @@ export function teamMachineWarningsOf(machine: TeamMachine): TeamMachineWarning[
   if (reading.kind !== 'ok') {
     return []
   }
-  const { workspaceDiskTotal: total, workspaceDiskFree: free } = reading
   const warnings: TeamMachineWarning[] = []
   if (gameHostIsBusy(reading)) {
     warnings.push('busy')
@@ -40,7 +39,7 @@ export function teamMachineWarningsOf(machine: TeamMachine): TeamMachineWarning[
   if (gameHostMemoryIsLow(reading)) {
     warnings.push('lowMemory')
   }
-  if (total !== undefined && free !== undefined && (free < LOW_DISK_BYTES || free < total * 0.1)) {
+  if (gameHostDiskIsLow(reading)) {
     warnings.push('lowDisk')
   }
   return warnings

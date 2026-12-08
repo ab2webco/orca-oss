@@ -93,6 +93,34 @@ describe('orca game launch', () => {
     warn.mockRestore()
   })
 
+  // Why: ORCA-910: the iMac ran installs with 4.9 GB free disk and nothing in Orca said so.
+  it('warns that the machine is low on disk and still starts the member (ORCA-910)', async () => {
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { client, calls } = fakeClient(
+      stateWith({
+        localHost: {
+          host: 'local',
+          running: 0,
+          status: 'ok',
+          cpuCoreCount: 8,
+          totalMemory: 32 * 1024 ** 3,
+          availableMemory: 20 * 1024 ** 3,
+          loadAverage1m: 1.2,
+          workspaceDiskTotal: 460 * 1024 ** 3,
+          workspaceDiskFree: 4.9 * 1024 ** 3
+        }
+      })
+    )
+
+    await launch(client)
+
+    expect(warn).toHaveBeenCalledWith(
+      'local is low on disk (4.9 of 460 GB disk free on its workspaces volume): CIN-12 starts anyway, but its worktree and installs may fill it.'
+    )
+    expect(calls.map(([method]) => method)).toContain('orchestration.workerStart')
+    warn.mockRestore()
+  })
+
   it('relaunches a ticket whose own PR is one of the open ones, since that adds no PR', async () => {
     const { client, calls } = fakeClient(
       atPrCap([{ id: '7', title: 'feat: Cartelera page (CIN-12)', url: 'https://x/pull/7' }])
