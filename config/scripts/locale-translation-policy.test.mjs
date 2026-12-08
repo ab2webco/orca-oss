@@ -90,4 +90,41 @@ describe('locale-translation-policy', () => {
     expect(repairCatalog({}, localeCatalog, 'es')).toBe(1)
     expect(localeCatalog.settings.appearance.language.spanish).toBe('Español')
   })
+
+  // ORCA-290: a sentence naming two dotted identifiers read as a CSS selector and was pinned.
+  it('translates a sentence that ends in a dotted identifier', () => {
+    const key = 'auto.components.settings.OrchestratorGameLeadSetting.yamlOnly'
+    const enValue =
+      "The launch prompt and the project's rules live in orca.yaml under orchestratorGame.orchestrator."
+    const esValue =
+      'El prompt de lanzamiento y las reglas del proyecto se definen en orca.yaml, en orchestratorGame.orchestrator.'
+    expect(shouldPreserveEnglishValue(enValue, key)).toBe(false)
+    expect(repairEs(key, enValue, esValue)).toBe(esValue)
+  })
+
+  it('still pins selectors and dotted code tokens', () => {
+    for (const enValue of [
+      'div.pricing-grid > div.card.starter:nth-of-type(1) > a.cta',
+      '.pp-card[data-card="starter"] .pp-cta',
+      'wsl.exe',
+      'z.ai'
+    ]) {
+      expect(shouldPreserveEnglishValue(enValue)).toBe(true)
+    }
+  })
+
+  // ORCA-290: AI, UI and idle are ordinary words in Spanish, pinned upstream for a ja fix.
+  it('keeps the Spanish rendering of AI, UI and idle', () => {
+    expect(repairEs('auto.components.repo.repo.icon.b1b8d99fc4', 'AI', 'IA')).toBe('IA')
+    expect(
+      repairEs('auto.components.settings.appearance.search.2f12e1aa3a', 'ui', 'interfaz de usuario')
+    ).toBe('interfaz de usuario')
+    expect(
+      repairEs(
+        'auto.components.settings.appearance.search.sidebarActivityWindow.idle',
+        'idle',
+        'en reposo'
+      )
+    ).toBe('en reposo')
+  })
 })
