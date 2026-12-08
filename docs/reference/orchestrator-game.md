@@ -1,8 +1,7 @@
 # Agent Teams orchestrator game
 
 Claude Agent Teams panes (`orca claude-teams`) load a Claude Code plugin that turns the session
-into a small game: a pixel-art scene on the spinner, replies headed by phase, a teammate HUD above
-the prompt, and rewards when reviews merge, CI turns green or tickets move on (a project lead's
+into a small game: replies headed by phase, a live line above the prompt, and rewards when reviews merge, CI turns green or tickets move on (a project lead's
 own and its members'). It started as the quest mode of the
 `o` plugin in koombea/cineco-orchestrator (Jucer Orozco) and lives in
 [`resources/claude-plugins/orca-game`](../../resources/claude-plugins/orca-game).
@@ -205,8 +204,8 @@ shows rows above the pressed control keeps that control in place
   and render while the band is on. Under the scene picker a preview paints the effective scene with the mod's own drawing code
 ([`OrchestratorGameScenePreview.tsx`](../../src/renderer/src/components/settings/OrchestratorGameScenePreview.tsx)
 imports `hooks/scene.ts`, `scenery.ts`, `scenes/` and, for `render: hd`, `scene-hd.ts`), so it
-cannot drift from what a pane draws in the effective render:
-the spinner scene walking through the six phases with the phase's character under it, or one still
+cannot drift from the mod's drawing in the effective render:
+the scene walking through the six phases with the phase's character under it, or one still
 frame when the system asks for reduced motion. `zen` notes what it hides, `off` says the pane starts
 as plain Claude, an uninstalled id shows `quest` (what the mod falls back to), and a plugin scene
 shows a note instead, because its definition only reaches the mod through `game.state`, never the
@@ -214,11 +213,9 @@ renderer. The renderer build strips the mod's TypeScript with its own plugin
 ([`orca-game-mod-transform.ts`](../../config/build-plugins/orca-game-mod-transform.ts)): the mod's
 `tsconfig.json` sets an `h` JSX factory that React's automatic runtime refuses.
 
-`flat` draws no `Raster` and blits nothing (its gates are `isSceneMode` in
-`hooks/quest-policy.ts`); the HUD and the Panel's cards become the text lines of
-`hooks/flat-view.ts`, from the same `orca game state` poll. A pane switches to it with the band's
-`≡ Text` / `▦ Scene` chip, the Panel's `0` key or `/orca-game:mode flat`, and since ORCA-689
-`orca.yaml` and Settings can store it too. A mod older than flat reads a stored `flat` (or an
+Since the native Team panel (ORCA-1048) no mode draws a scene in the pane, so `flat` shows what
+`on` shows there: the headed replies, the live line and the tool lines. A pane switches to it with
+`/orca-game:mode flat`, and since ORCA-689 `orca.yaml` and Settings can store it too. A mod older than flat reads a stored `flat` (or an
 `ORCA_GAME_MODE` of `flat`) as unknown through `isQuestMode` and keeps drawing the scene.
 
 `show: false` (**Show the game**) hides the game and keeps `mode` as the view it comes back to:
@@ -227,8 +224,9 @@ that set `show`.
 
 ### The terminal band
 
-`band` (**Show the band**, default `false`) is the pixel art inside an Agent Teams pane: the spinner
-scene and the HUD above the prompt. The Team panel is where the game is drawn, so the band is off
+`band` (**Show the band**, default `false`) was the pixel art inside an Agent Teams pane: the spinner
+scene and the HUD above the prompt. The mod has drawn neither since the native Team panel
+(ORCA-1048), so the band paints nothing in either state. The Team panel is where the game is drawn, so the band is off
 unless a layer turns it on. While it is off the pane draws no pixels and keeps the game itself
 (phase headers, rewards, commands, the lead and member flow): the launcher passes
 `ORCA_GAME_MODE=flat` (`off` stays `off`) and `ORCA_GAME_HUD=0`, and `orca game state` reports the
@@ -277,12 +275,6 @@ suggested one (`★`); `/orca-game:view <view> [pane|project|global]` switches i
 later change from Settings. When the state carries no `viewScopes` (an older Orca) or the CLI
 refuses the command (an older `orca` on an SSH host), the view applies to this pane only and the
 reply says so.
-
-The Panel's menu has the same selector (`hooks/view-picker.tsx`): `◐ View: <current>` opens a row
-of scope chips (this pane, and the scopes Orca can store) and a row of view chips with their cost,
-`●` on the current view and `★` on the suggested one. A pick goes through the same `switchView` as
-the command, closes the selector and names the result in a toast. On a phone both rows are tap
-chips, and the menu takes two rows of chips at about 40 columns.
 
 ```yaml
 # orca.yaml
@@ -778,7 +770,7 @@ orchestratorGame:
   actions: # at most 6; this machine's machineActions merge over them by command
     - label: Test runs # at most 24 characters
       command: test-runs # optional: /test-runs; lowercase, digits and -, up to 24 characters
-      key: x # optional: its Panel hotkey, one letter or digit
+      key: x # optional: one letter or digit; no surface binds it since ORCA-1048 (ORCA-1626)
       prompt: Have members run the Tambora test runs of my QA tickets and report pass/fail.
     - label: Runs
       mcp: { server: tambora, tool: list_test_runs, args: { project: CIN } }
@@ -792,10 +784,10 @@ orchestratorGame:
   A member gets none. `orchestratorGame.orchestrator.actions: false` turns them off; a project
   action whose command a lead button already uses keeps its button without the command.
 - **Where they show.** The band draws one chip row (`▸ Ola`, `▸ Estado`… in the session language;
-  the rest behind `+N`), the Panel an Actions row where each button is `key: label`. An action's
-  `key` is its own; the Panel's keys (`r p q`, `g t i o c w a`, `1`–`9`) and a key another action
-  took are dropped with a warning, and the button keeps working. An action with no key takes the
-  next free letter of `e f h j k l m n s u v x y z b d`. Typing to the lead keeps working as before.
+  the rest behind `+N`). Orca still checks an action's `key`: a key the old Panel owned (`r p q`,
+  `g t i o c w a`, `1`–`9`) or one another action took is dropped with a warning, and the button
+  keeps working. Nothing binds a key since the mod's Panel was removed (ORCA-1048); ORCA-1626
+  decides whether `key` gets a live meaning or is retired. Typing to the lead keeps working as before.
 - **Slash commands.** The mod registers each command after a refresh and again when the list
   changes. A name Claude Code refuses (its own `/status`, say) is skipped and noted once; the
   button still works. Text after the command is appended to the prompt: `/wave CIN-1,CIN-2`. An
@@ -2142,7 +2134,8 @@ mod test pins the two equal) and dresses every name after the first as a
 
 ## Render: classic, hd or hd-compact
 
-`render` picks how the spinner scene is drawn
+`render` picks how the mod's drawing code paints a scene. Since the native Team panel (ORCA-1048) no
+pane draws a scene in its terminal, so what `render` changes on screen is the Settings scene preview
 ([`orchestrator-game-render.ts`](../../src/shared/orchestrator-game-render.ts) validates it and
 `timezone`; the mod mirrors both in
 [`game-render.ts`](../../resources/claude-plugins/orca-game/hooks/game-render.ts)). It resolves per
@@ -2156,8 +2149,8 @@ say which is which: `Render: hd (this session; the project's setting is classic,
 the runtime does not know is dropped with a warning (Settings refuses such a zone on entry).
 
 - **classic** (default): the 5-row pixel art above.
-- **hd** ([`scene-hd.ts`](../../resources/claude-plugins/orca-game/hooks/scene-hd.ts)): 9 rows, 10
-  once the terminal is 48 rows tall, at native resolution. A sky gradient with the sun or moon and
+- **hd** ([`scene-hd.ts`](../../resources/claude-plugins/orca-game/hooks/scene-hd.ts)): 9 rows
+  (`HD_ROWS`) at native resolution. A sky gradient with the sun or moon and
   its glow, two drifting cloud layers, far scenery fogged toward the sky, a mid layer of hills, near
   trees, cactus, crystals, antennas or flowers scaled to the characters, a pond that mirrors the sky,
   and a textured ground line. Every character (the hero, the party, the pet and Jev's advisor) gets
@@ -2219,21 +2212,17 @@ a Raster draws becomes `?`, so an emoji in a caption can never make the terminal
 The art uses only the upper half block and text glyphs that SF Mono, Menlo, Consolas and DejaVu Sans
 Mono carry.
 
-- **hd-compact**: the hd scene, figures and effects in a fixed 7-row band (`HD_COMPACT_ROWS`) that
-  does not grow with the pane, for people who want hd without its height. Below 8 rows there is no
+- **hd-compact**: the hd scene, figures and effects in 7 rows (`HD_COMPACT_ROWS`) instead of 9,
+  for people who want hd without its height. Below 8 rows there is no
   room above the hero's head, so its thought cloud floats beside it (`heroCloudLeftOf` in
   [`hd-words.ts`](../../resources/claude-plugins/orca-game/hooks/hd-words.ts)). An older Orca or mod
   that does not know the value drops it with the usual warning and draws classic.
-
-The band above the prompt holds 8 rows at most, so its pet scene (the advisor acting while the lead
-is idle, Pet without a spinner) stays classic in either render.
 
 **Cost.** At 120 columns, median of 9 rounds of 800 frames with the cells packed: classic 0.126 ms
 walking and 0.103 ms at rest (0.136 and 0.114 before hd landed), hd 0.570 and 0.585 ms. The sky
 (gradient, sun or moon, glow) is cached by size, look and quantized daylight; the far and mid
 silhouettes by size and scroll step; outlined sprites by costume and frame. The pixel and cell
-buffers are reused per size, and a tick that draws the frame a Raster already shows sends nothing
-([`frame-gate.ts`](../../resources/claude-plugins/orca-game/hooks/frame-gate.ts)).
+buffers are reused per size.
 
 `pnpm run capture:orca-game-scenes -- [--out <dir>] [--scene-file <json>] [--phases <all|a,b>]`
 ([`orca-game-scene-captures.mjs`](../../config/scripts/orca-game-scene-captures.mjs)) renders every
@@ -2379,8 +2368,7 @@ same block in a project's scene file, a plugin's scene and a built-in one.
   pane and the game draws other plugins' lines (`absorbing`: mode not `off`, HUD on), or while one
   of Claude's advisor calls plays (below); otherwise there is no advisor and no gap. It acts out
   what changed, never every frame: a new decision, CI state or block notice plays its gesture and
-  bubble for about five seconds (a red card about eight), then it goes idle. While the lead is idle and no spinner draws the scene, a gesture brings
-  the scene up above the band for as long as it plays (in zen, not for a routine one), as Pet does.
+  bubble for about five seconds (a red card about eight), then it goes idle.
   The first value it sees is where things stand and plays nothing, and a value already acted out
   never plays again, even if a later read brings it back. When
   several changes arrive at once the most important plays: escalation, a stop or CI failure, CI

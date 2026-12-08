@@ -1,4 +1,4 @@
-import type { EngineInterface, On, RenderElement, RenderInput } from 'claude-code'
+import type { EngineInterface, On, RenderInput } from 'claude-code'
 
 import type { ScenePhase } from '../types'
 
@@ -28,14 +28,9 @@ import {
   quest,
   ready,
   resetQuest,
-  shownPhase,
-  type Animated
+  shownPhase
 } from './quest-runtime'
 import { gameStrings, localizedNameOf } from './game-strings'
-import { sceneColumnsOf } from './scene'
-import { forgetFrames, rememberFrame } from './frame-gate'
-import { isSceneMode } from './quest-policy'
-import { dropScenes } from './flat-toggle'
 import { shownSpeaker } from './quest-state'
 import { storeHead, storedHeadOf, type MessageHead } from './message-heads'
 import { terminalPalette } from './terminal-palette'
@@ -44,7 +39,6 @@ import { currentView, switchView, viewChoicesOf } from './view-switch'
 import { noteStewardStepResult, stewardStepOf } from './steward-step'
 
 const isOff = (): boolean => gameConfig().mode === 'off'
-const isSceneDrawn = (): boolean => isSceneMode(gameConfig().mode)
 
 // Why: `game state` knows only Orca's layers, so a /quest value it does not report says it is this pane's.
 const shownSetting = (key: 'mode' | 'render'): string => {
@@ -59,33 +53,6 @@ function hidden($: EngineInterface, e: RenderInput) {
   const { Box } = $.ui.resolve(e)
   return <Box display="none" />
 }
-
-export async function animate(
-  $: EngineInterface,
-  e: RenderInput,
-  items: readonly Animated[]
-): Promise<Map<string, RenderElement>> {
-  await ready($)
-  if (!isSceneDrawn() || e.surface !== 'terminal' || items.length === 0) {
-    quest.animations.delete(e.requestId)
-    forgetFrames(e.requestId)
-    return new Map()
-  }
-  quest.animations.set(e.requestId, items)
-  const { Raster } = $.ui.resolve(e)
-  return new Map(
-    items.map((item) => {
-      const cells = item.draw(quest.tick)
-      rememberFrame(e.requestId, item.key, cells)
-      return [
-        item.key,
-        <Raster key={item.key} columns={item.columns} rows={item.rows} cells={cells} />
-      ]
-    })
-  )
-}
-
-export const fleetColumnsOf = (e: RenderInput): number => sceneColumnsOf(e.viewport?.columns)
 
 export async function questSessionStart($: EngineInterface): Promise<void> {
   resetQuest()
@@ -124,9 +91,6 @@ const registerCommand = (on: On, command: GameCommand) => {
     }
     quest.isDemo = false
     quest.modeOverride = asked.mode
-    if (!isSceneMode(asked.mode)) {
-      dropScenes()
-    }
     $.ui.invalidate('ui.render')
     await publishAbsorbing($)
     return { text: text.questShown(shownSetting('mode')) }

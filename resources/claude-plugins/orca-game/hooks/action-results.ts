@@ -1,26 +1,6 @@
 import type { McpToolResult } from 'claude-code'
 
-import type { ActionRun, GameAction } from '../types'
-
-// Mirrors GAME_PANEL_RESERVED_KEYS in src/shared/orchestrator-game-actions.ts.
-export const PANEL_RESERVED_KEYS: ReadonlySet<string> = new Set([...'rpqgtiocwa', ...'123456789'])
-
-/** Pane letters no menu, link or tile button takes, in the order actions without a key get them. */
-export const ACTION_HOTKEYS: readonly string[] = [...'efhjklmnsuvxyzbd']
-
-/** Each action's Panel key: its own when Orca sent one, else the next free letter of the pool. */
-export const actionHotkeysOf = (actions: readonly GameAction[]): Map<string, string> => {
-  const taken = new Set(actions.flatMap((one) => (one.key === undefined ? [] : [one.key])))
-  const free = ACTION_HOTKEYS.filter((one) => !taken.has(one))
-  const keys = new Map<string, string>()
-  for (const action of actions) {
-    const key = action.key ?? free.shift()
-    if (key !== undefined) {
-      keys.set(action.id, key)
-    }
-  }
-  return keys
-}
+import type { ActionRun } from '../types'
 
 const MAX_LINES = 12
 const MAX_LINE = 200

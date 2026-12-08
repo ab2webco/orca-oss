@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { runnerOf, runnerStartOf, runnerStepOf } from '../hooks/arcade-runner'
 import { ARCADE_FPS_MAX, ARCADE_RUNNER } from '../hooks/arcade-runner-data'
 import { ARCADE_ROWS, arcadeGridOf, arcadeShapesOf } from '../hooks/arcade-runner-frame'
-import { forgetFrames, isNewFrame, rememberFrame } from '../hooks/frame-gate'
 import { base64Of, cellsOf, UPPER_HALF } from '../hooks/pixel-canvas'
 import { sceneGridOf } from '../hooks/scene'
 import { hdSceneGridOf } from '../hooks/scene-hd'
@@ -33,25 +32,6 @@ describe('packing cells', () => {
     for (const grid of grids) {
       expect(cellsOf(grid)).toBe(plainCellsOf(grid))
     }
-  })
-})
-
-describe('the frame gate', () => {
-  it('lets a frame through once and holds the same frame back until it changes', () => {
-    forgetFrames()
-    expect(isNewFrame('r1', 'scene', 'AAAA')).toBe(true)
-    expect(isNewFrame('r1', 'scene', 'AAAA')).toBe(false)
-    expect(isNewFrame('r2', 'scene', 'AAAA')).toBe(true)
-    expect(isNewFrame('r1', 'scene', 'BBBB')).toBe(true)
-    expect(isNewFrame('r1', 'scene', 'AAAA')).toBe(true)
-  })
-
-  it('counts what a render drew as already sent, and forgets a request that is gone', () => {
-    forgetFrames()
-    rememberFrame('r1', 'scene', 'CCCC')
-    expect(isNewFrame('r1', 'scene', 'CCCC')).toBe(false)
-    forgetFrames('r1')
-    expect(isNewFrame('r1', 'scene', 'CCCC')).toBe(true)
   })
 })
 
