@@ -1,5 +1,5 @@
-import type { CSSProperties, RefObject } from 'react'
-import { useMemo } from 'react'
+import type { CSSProperties, KeyboardEvent, RefObject } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Search, Server } from 'lucide-react'
 import type { RepoIcon } from '../../../../shared/repo-icon'
 import type { SettingsNavIcon, SettingsNavInstallStatus } from '@/lib/settings-navigation-types'
@@ -18,6 +18,7 @@ import type { SettingsSetupGuideProgress } from './settings-setup-guide-progress
 import { translate } from '@/i18n/i18n'
 import { resolveLeftSidebarStyleVariables } from '@/lib/left-sidebar-appearance'
 import { useSystemPrefersDark } from '../terminal-pane/use-system-prefers-dark'
+import { SettingsSidebarSectionToggle } from './SettingsSidebarSectionToggle'
 
 type NavSection = {
   id: string
@@ -138,9 +139,45 @@ export function SettingsSidebar({
   searchInputRef,
   searchAutoFocus = false,
   onBack,
-  onSearchChange,
-  onSelectSection
+  onSearchChange: changeSearch,
+  onSelectSection: selectSection
 }: SettingsSidebarProps): React.JSX.Element {
+  const [narrowNavOpen, setNarrowNavOpen] = useState(false)
+  const narrowNavId = useId()
+  const narrowToggleRef = useRef<HTMLButtonElement>(null)
+  // Why: the open state outlives a resize past sm, where the toggle is display:none and must own nothing.
+  const narrowNavUnfolded = (): boolean =>
+    narrowNavOpen && (narrowToggleRef.current?.getClientRects().length ?? 0) > 0
+  const onSelectSection: SettingsSidebarProps['onSelectSection'] = (sectionId, modifiers) => {
+    if (narrowNavUnfolded()) {
+      // Why: the picked row hides with the list, which would drop keyboard focus to the body.
+      narrowToggleRef.current?.focus()
+    }
+    setNarrowNavOpen(false)
+    selectSection(sectionId, modifiers)
+  }
+  const onSearchChange = (query: string): void => {
+    // Why: below sm the other matches live only in the folded list, so a new search unfolds it.
+    if (searchQuery.trim() === '' && query.trim() !== '') {
+      setNarrowNavOpen(true)
+    }
+    changeSearch(query)
+  }
+  const foldNarrowNavOnEscape = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !narrowNavUnfolded()) {
+      return
+    }
+    // Why: preventDefault keeps Settings' page-level Escape from closing Settings behind the list.
+    event.preventDefault()
+    setNarrowNavOpen(false)
+    if (event.target !== searchInputRef?.current) {
+      narrowToggleRef.current?.focus()
+    }
+  }
+  const activeSection = [...generalGroups.flatMap((group) => group.sections), ...repoSections].find(
+    (section) => section.id === activeSectionId
+  )
+  const narrowNavHiddenClassName = narrowNavOpen ? undefined : 'max-sm:hidden'
   const setupGuideProgress = useSettingsSetupGuideProgress(true)
   const systemPrefersDark = useSystemPrefersDark()
   const leftSidebarStyle = useMemo(
@@ -179,53 +216,73 @@ export function SettingsSidebar({
 
   return (
     <aside
-      className="flex w-[280px] shrink-0 flex-col border-r border-worktree-sidebar-border bg-worktree-sidebar max-sm:max-h-[40%] max-sm:w-full max-sm:border-r-0 max-sm:border-b"
+      className="flex w-[280px] shrink-0 flex-col border-r border-worktree-sidebar-border bg-worktree-sidebar max-sm:max-h-[70%] max-sm:w-full max-sm:border-r-0 max-sm:border-b"
       style={leftSidebarStyle}
+      onKeyDown={foldNarrowNavOnEscape}
     >
-      <div className="border-b border-worktree-sidebar-border px-3 py-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="w-full justify-start gap-2 text-[13px] text-muted-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          {translate('auto.components.settings.SettingsSidebar.60f8a673a7', 'Back to app')}
-        </Button>
-      </div>
-
-      <div className="border-b border-worktree-sidebar-border px-3 py-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={searchInputRef}
-            autoFocus={searchAutoFocus}
-            value={searchQuery}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder={translate(
-              'auto.components.settings.SettingsSidebar.dbceaa8840',
-              'Search settings'
-            )}
-            className="bg-background/60 pl-9 pr-14 text-[13px]"
-          />
-          {searchQuery === '' ? (
-            <span className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center">
-              {searchShortcutCombos.map((combo) => (
-                <ShortcutKeyCombo
-                  key={combo.keys.join('-')}
-                  keys={combo.keys}
-                  doubleTap={combo.doubleTap}
-                  className="inline-flex gap-0.5"
-                  separatorClassName="text-[10px] text-muted-foreground"
-                />
-              ))}
+      {/* Why one row below sm: two stacked header rows alone took a fifth of a phone-height window. */}
+      <div className="max-sm:flex max-sm:items-center max-sm:border-b max-sm:border-worktree-sidebar-border">
+        <div className="border-b border-worktree-sidebar-border px-3 py-3 max-sm:border-b-0 max-sm:py-2 max-sm:pr-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="w-full justify-start gap-2 text-[13px] text-muted-foreground max-sm:w-auto"
+          >
+            <ArrowLeft className="size-4" />
+            <span className="max-sm:sr-only">
+              {translate('auto.components.settings.SettingsSidebar.60f8a673a7', 'Back to app')}
             </span>
-          ) : null}
+          </Button>
+        </div>
+
+        <div className="border-b border-worktree-sidebar-border px-3 py-3 max-sm:min-w-0 max-sm:flex-1 max-sm:border-b-0 max-sm:py-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={searchInputRef}
+              autoFocus={searchAutoFocus}
+              value={searchQuery}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder={translate(
+                'auto.components.settings.SettingsSidebar.dbceaa8840',
+                'Search settings'
+              )}
+              className="bg-background/60 pl-9 pr-14 text-[13px]"
+            />
+            {searchQuery === '' ? (
+              <span className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center">
+                {searchShortcutCombos.map((combo) => (
+                  <ShortcutKeyCombo
+                    key={combo.keys.join('-')}
+                    keys={combo.keys}
+                    doubleTap={combo.doubleTap}
+                    className="inline-flex gap-0.5"
+                    separatorClassName="text-[10px] text-muted-foreground"
+                  />
+                ))}
+              </span>
+            ) : null}
+          </div>
         </div>
       </div>
 
+      <SettingsSidebarSectionToggle
+        buttonRef={narrowToggleRef}
+        open={narrowNavOpen}
+        controlsId={narrowNavId}
+        icon={activeSection?.icon}
+        title={activeSection?.title ?? null}
+        onToggle={() => setNarrowNavOpen((open) => !open)}
+      />
+
       {showSetupGuideTopRow ? (
-        <div className="border-b border-worktree-sidebar-border px-3 py-3">
+        <div
+          className={cn(
+            'border-b border-worktree-sidebar-border px-3 py-3',
+            narrowNavHiddenClassName
+          )}
+        >
           <SettingsSetupGuideNavRow
             progress={setupGuideProgress}
             setupActive={setupActive}
@@ -234,7 +291,13 @@ export function SettingsSidebar({
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-sleek px-3 py-4">
+      <div
+        id={narrowNavId}
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto scrollbar-sleek px-3 py-4',
+          narrowNavHiddenClassName
+        )}
+      >
         <div className="space-y-5">
           {generalGroups.map((group) => (
             <div key={group.id} className="space-y-2">
