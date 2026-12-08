@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+
 export type NodePtyDiagnostic = {
   step: string
   errno: number
@@ -6,6 +8,7 @@ export type NodePtyDiagnostic = {
 const NODE_PTY_DIAGNOSTIC_RE = /^node-pty: ([A-Za-z0-9_]+) failed: .*?\(errno (\d+)(?:, [^)]*)?\)/
 const NODE_PTY_DIAGNOSTIC_ANYWHERE_RE =
   /node-pty: ([A-Za-z0-9_]+) failed: .*?\(errno (\d+)(?:, [^)]*)?\)/
+const SPAWN_HELPER_PATH_RE = /helper='([^']+)'/
 const GENERIC_PTY_ALLOCATION_RE = /\b(?:openpty|forkpty)\(3\) failed\b/i
 
 const PTY_ALLOCATION_STEPS = new Set([
@@ -84,4 +87,28 @@ export function addNodePtyRecoveryHint(message: string): string {
     return message
   }
   return hint ? `${hint} ${message}` : message
+}
+
+/**
+ * Names the cause when node-pty's posix_spawn ENOENT is its own spawn-helper gone missing.
+ *
+ * Why: a rebuild or reinstall deletes build/Release for seconds, and a bare ENOENT reads as a shell or cwd problem (ORCA-634).
+ */
+export function nameMissingSpawnHelper(
+  error: unknown,
+  pathExists: (path: string) => boolean = existsSync
+): unknown {
+  const message = error instanceof Error ? error.message : String(error)
+  const diagnostic = parseNodePtyDiagnostic(message)
+  const helperPath = SPAWN_HELPER_PATH_RE.exec(message)?.[1]
+  if (diagnostic?.step !== 'posix_spawn' || diagnostic.errno !== 2 || !helperPath) {
+    return error
+  }
+  if (pathExists(helperPath)) {
+    return error
+  }
+  return new Error(
+    `node-pty's spawn-helper is missing at ${helperPath}: its native build was removed or is being rebuilt (pnpm install, pnpm rebuild or a native rebuild of this checkout). ${message}`,
+    { cause: error }
+  )
 }
