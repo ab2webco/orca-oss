@@ -10,7 +10,6 @@ import type { OrcaActionRow } from './orchestrator-game-action-list'
 const DRAFT: ActionDraft = {
   label: 'Board',
   command: 'board',
-  key: '',
   kind: 'mcp',
   prompt: '',
   server: 'plane',

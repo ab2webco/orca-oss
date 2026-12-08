@@ -42,10 +42,9 @@ export function gameActionProblemText(problem: ActionDraftProblem, command: stri
     case 'mcp':
       return translate('settings.gameActions.problem.mcp', 'Name the MCP server and tool.')
     case 'args':
-    case 'key':
       return translate(
         'settings.gameActions.problem.hidden',
-        'Its arguments or key in orca.yaml are not valid; fix them there.'
+        'Its arguments in orca.yaml are not valid; fix them there.'
       )
   }
 }

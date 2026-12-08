@@ -9,7 +9,6 @@ import { GAME_LEAD_ACTIONS } from '../../../../shared/orchestrator-game-lead-act
 export type ActionDraft = {
   label: string
   command: string
-  key: string
   kind: 'prompt' | 'mcp'
   prompt: string
   server: string
@@ -19,19 +18,11 @@ export type ActionDraft = {
   pin: boolean
 }
 
-export type ActionDraftProblem =
-  | 'label'
-  | 'command'
-  | 'commandTaken'
-  | 'key'
-  | 'prompt'
-  | 'mcp'
-  | 'args'
+export type ActionDraftProblem = 'label' | 'command' | 'commandTaken' | 'prompt' | 'mcp' | 'args'
 
 export const EMPTY_ACTION_DRAFT: ActionDraft = {
   label: '',
   command: '',
-  key: '',
   kind: 'prompt',
   prompt: '',
   server: '',
@@ -50,7 +41,6 @@ export function actionDraftOf(action: OrchestratorGameAction): ActionDraft {
     ...EMPTY_ACTION_DRAFT,
     label: action.label,
     command: action.command ?? '',
-    key: action.key ?? '',
     icon: action.icon ?? null,
     pin: action.pin === true
   }
@@ -74,9 +64,6 @@ const problemOfWarning = (warning: string): ActionDraftProblem => {
   if (warning.includes('.command ')) {
     return 'command'
   }
-  if (warning.includes('.key ')) {
-    return 'key'
-  }
   if (warning.includes('.mcp.args ')) {
     return 'args'
   }
@@ -85,11 +72,9 @@ const problemOfWarning = (warning: string): ActionDraftProblem => {
 
 function rawOf(draft: ActionDraft): Record<string, unknown> | 'args' {
   const command = draft.command.trim()
-  const key = draft.key.trim()
   const head = {
     label: draft.label,
     ...(command === '' ? {} : { command }),
-    ...(key === '' ? {} : { key }),
     ...(draft.icon === null ? {} : { icon: draft.icon }),
     ...(draft.pin ? { pin: true } : {})
   }
@@ -118,7 +103,6 @@ export function actionsOfDrafts(drafts: readonly ActionDraft[]): {
 } {
   const actions: OrchestratorGameAction[] = []
   const seen = new Set<string>()
-  const keys = new Set<string>()
   const problems = drafts.map((draft): ActionDraftProblem | null => {
     const raw = rawOf(draft)
     if (raw === 'args') {
@@ -126,15 +110,9 @@ export function actionsOfDrafts(drafts: readonly ActionDraft[]): {
     }
     const parsed = parseGameActions([raw])
     const action = parsed.value?.[0]
-    // Why warnings too: a refused key keeps the action but must not save silently without it.
+    // Why warnings too: a refused icon or pin keeps the action but must not save silently without it.
     if (action === undefined || parsed.warnings.length > 0) {
       return problemOfWarning(parsed.warnings[0] ?? '')
-    }
-    if (action.key !== undefined) {
-      if (keys.has(action.key)) {
-        return 'key'
-      }
-      keys.add(action.key)
     }
     if (action.command !== undefined) {
       if (LEAD_COMMANDS.has(action.command) || seen.has(action.command)) {

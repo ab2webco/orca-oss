@@ -49,11 +49,10 @@ describe('the Settings action list, as V30 edits it', () => {
     expect((withPinToggled(list, 0) as typeof list)[0]?.pin).toBe(false)
   })
 
-  it('keeps the icon, pin, key and MCP arguments it does not show through a save', () => {
+  it('keeps the icon, pin and MCP arguments it does not show through a save', () => {
     const saved = {
       label: 'Board',
       command: 'board',
-      key: 'x',
       icon: 'list' as const,
       pin: true,
       mcp: { server: 'plane', tool: 'list', args: { project: 'ORCA' } }

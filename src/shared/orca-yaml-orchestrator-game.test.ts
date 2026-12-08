@@ -63,6 +63,34 @@ describe('parseOrcaYaml orchestratorGame', () => {
     ])
   })
 
+  it("loads an old file's action key with no warning and drops it, since nothing binds it (ORCA-1626)", () => {
+    const parsed = parseOrcaYaml(`orchestratorGame:
+  actions:
+    - label: Refresh
+      key: r
+      prompt: Refresh the board
+    - label: Runs
+      key: x
+      prompt: List the test runs
+    - label: Again
+      key: x
+      prompt: List them again
+    - label: Word
+      key: xy
+      prompt: Say it
+`)
+
+    expect(parsed?.orchestratorGame).toEqual({
+      actions: [
+        { label: 'Refresh', prompt: 'Refresh the board' },
+        { label: 'Runs', prompt: 'List the test runs' },
+        { label: 'Again', prompt: 'List them again' },
+        { label: 'Word', prompt: 'Say it' }
+      ]
+    })
+    expect(parsed?.orchestratorGameWarnings).toBeUndefined()
+  })
+
   it('leaves the other project defaults untouched', () => {
     const parsed = parseOrcaYaml('scripts:\n  setup: pnpm install\n')
 

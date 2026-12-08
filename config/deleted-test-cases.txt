@@ -250,3 +250,7 @@ resources/claude-plugins/orca-game/tests/character-look.spec.ts # members on the
 resources/claude-plugins/orca-game/tests/party-order.spec.ts # the HUD's +N count
 resources/claude-plugins/orca-game/tests/allies.spec.ts # allyRowsOf, Jev's band strip
 resources/claude-plugins/orca-game/tests/member-advisor.spec.ts # memberAdvisorLinesOf, the Panel member card's Jev rows
+
+# ORCA-1626: an action's key is retired, since no surface binds it since ORCA-1048. Orca reads an
+# old orca.yaml that sets it with no warning, which src/shared/orca-yaml-orchestrator-game.test.ts covers.
+src/renderer/src/components/settings/orchestrator-game-action-drafts.test.ts # the Settings draft's Panel key and its Panel-reserved and duplicate refusals
