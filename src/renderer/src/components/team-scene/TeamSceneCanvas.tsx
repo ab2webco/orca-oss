@@ -29,6 +29,7 @@ import {
 } from './team-scene-hit'
 import { useTeamSceneStatusColors } from './team-scene-status-colors'
 import { useTeamScenePointer } from './use-team-scene-pointer'
+import { teamSceneSpeakerAnchors } from './team-scene-speaker-anchors'
 import type { TeamSceneRect } from './team-scene-bubble-layout'
 import type { TeamScenePainter } from './team-scene-painter'
 
@@ -166,11 +167,7 @@ export function TeamSceneCanvas({
       const advisor = advisorLineShown(world)
       const said = stewardSaysOf(world)
       const steward = said ? teamStewardVisitText(said.move) : null
-      const anchors = new Map(
-        actors
-          .filter((a) => a.role !== 'member')
-          .map((a) => [a.key, { x: a.x * width, top: painter.headTop(a.depth, height) }])
-      )
+      const anchors = teamSceneSpeakerAnchors(world, actors, painter, { width, height })
       const askers = actors
         .filter((a) => a.role === 'member' && a.emote === 'alert')
         .map((a) => {
@@ -197,7 +194,10 @@ export function TeamSceneCanvas({
       // Why keyed, and by a few px: the overlay re-renders only when a line, size or speaker moves,
       // so a walking lead's bubble follows it without a render every frame.
       const key = `${width}|${advisor}|${steward}|${leadAttends}|${[...anchors]
-        .map(([k, a]) => `${k}:${Math.round(a.x / ANCHOR_STEP_PX)}`)
+        .map(
+          ([k, a]) =>
+            `${k}:${Math.round(a.x / ANCHOR_STEP_PX)}:${Math.round((a.heading ?? 0) / ANCHOR_STEP_PX)}`
+        )
         .join()}|${askers.map((a) => `${a.key}:${a.name}:${a.x}:${a.top}`).join()}|${lit ? `${lit.key}:${Math.round(lit.x / ANCHOR_STEP_PX)}:${lit.top}` : ''}`
       if (key !== speakersKeyRef.current) {
         speakersKeyRef.current = key

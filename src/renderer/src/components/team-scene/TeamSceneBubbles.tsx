@@ -12,7 +12,8 @@ import { pixelCloudOf } from './team-scene-pixel-cloud'
 export type TeamSceneSpeech = {
   key: string
   text: string
-  anchor: { x: number; top: number }
+  /** `heading`: the x the speaker walks to, so a held bubble stays off while it would cross it. */
+  anchor: { x: number; top: number; heading?: number }
   align?: 'center' | 'end'
   /** Gives its spot up when only one bubble fits, as the advisor's does (its line stays in its card). */
   yields?: boolean
@@ -101,7 +102,8 @@ export function TeamSceneBubbles({
   const layoutKey = [
     // Why attending too: it changes where a lead's bubble may go, with no other change to see.
     ...speeches.map(
-      (s) => `${s.key}:${s.text}:${s.anchor.x}:${s.anchor.top}:${s.attending === true}`
+      (s) =>
+        `${s.key}:${s.text}:${s.anchor.x}:${s.anchor.top}:${s.anchor.heading}:${s.attending === true}`
     ),
     ...obstacles.map((o) => `${o.left},${o.top},${o.width},${o.height}`)
   ].join('|')

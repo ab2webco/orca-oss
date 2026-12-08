@@ -1,7 +1,7 @@
 export type TeamSceneBubbleRequest = {
   key: string
-  /** The speaker's head: centre x and top y, in scene px. */
-  anchor: { x: number; top: number }
+  /** The speaker's head: centre x and top y, in scene px; `heading`, the x it walks to, if it walks. */
+  anchor: { x: number; top: number; heading?: number }
   width: number
   height: number
   /** `end` hangs the bubble to the speaker's left, as the advisor's does, leaving room above the lead. */

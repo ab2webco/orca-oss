@@ -8,13 +8,39 @@ import {
 /** How long a yielding bubble's room must last before it comes back after giving its spot up. */
 export const TEAM_SCENE_BUBBLE_HOLD_MS = 400
 
+// Why under a bubble's width: no spot a walking speaker passes falls between two steps.
+const PATH_STEP_PX = 8
+
 /** Yielding bubbles kept off the stage, each with when its room came back (null while it has none). */
 export type TeamSceneBubbleHeld = ReadonlyMap<string, number | null>
+
+/** Whether `r` keeps its spot all the way while each speaker that does not yield walks to its heading. */
+function roomLastsTheWalks(
+  r: TeamSceneBubbleRequest,
+  requests: readonly TeamSceneBubbleRequest[],
+  scene: { width: number; height: number; top?: number },
+  opts: { beside?: boolean; obstacles?: readonly TeamSceneRect[] }
+): boolean {
+  return requests.every((walker) => {
+    const span = walker.yields ? 0 : (walker.anchor.heading ?? walker.anchor.x) - walker.anchor.x
+    const steps = Math.floor(Math.abs(span) / PATH_STEP_PX)
+    for (let i = 1; i <= steps; i++) {
+      const x = walker.anchor.x + (span * i) / steps
+      const moved = requests.map((o) => (o === walker ? { ...o, anchor: { ...o.anchor, x } } : o))
+      if (!layoutTeamSceneBubbles(moved, scene, opts).some((box) => box.key === r.key)) {
+        return false
+      }
+    }
+    return true
+  })
+}
 
 /**
  * Lays the bubbles out, keeping a yielding one that gave its spot to another bubble off the stage
  * until its room has lasted {@link TEAM_SCENE_BUBBLE_HOLD_MS}: a lead walking past by steps
- * otherwise flashed it back for a few frames between two drops (ORCA-1173).
+ * otherwise flashed it back for a few frames between two drops (ORCA-1173). Its room counts only
+ * while a walking speaker would leave it on the way to its heading: a lead that turned back took a
+ * room that had just outlasted the hold, and the bubble flashed for 66 ms (ORCA-1628).
  */
 export function layoutHeldTeamSceneBubbles(
   requests: readonly TeamSceneBubbleRequest[],
@@ -38,6 +64,10 @@ export function layoutHeldTeamSceneBubbles(
       continue
     }
     if (!held.has(r.key)) {
+      continue
+    }
+    if (!roomLastsTheWalks(r, requests, scene, opts)) {
+      next.set(r.key, null)
       continue
     }
     const since = held.get(r.key) ?? now
