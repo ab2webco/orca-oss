@@ -1,17 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { GAME_LOCALES, isRasterText, localizedNameOf } from '../hooks/game-strings'
-import { ACTIONS } from '../hooks/quest-policy'
+import type { Action } from '../hooks/quest-policy'
 import { actionPixel, PROP_WIDTH } from '../hooks/action-props'
 import { DEFAULT_SCENE_ID, SCENES, sceneOf, setContributedScenes } from '../hooks/scenes/index'
-import {
-  bubbleTextOf,
-  restColumnOf,
-  SCENE_ROWS,
-  sceneColumnsOf,
-  sceneGridOf,
-  snoreOf
-} from '../hooks/scene'
+import { bubbleTextOf, restColumnOf, SCENE_ROWS, sceneGridOf, snoreOf } from '../hooks/scene'
 import { digest, glyphs } from './grid-digest'
 import { PLAIN_QUEST } from './plain-quest-scene'
 
@@ -83,19 +76,20 @@ describe('scene registry', () => {
   })
 })
 
+const ACTIONS: readonly Action[] = ['read', 'edit', 'test', 'commit', 'push', 'merge', 'track']
+
 describe('scene', () => {
   // Why: an agent can edit a file named in any script; one wide glyph makes the Raster refuse the frame.
   it('a bubble over a CJK file name stays drawable', () => {
-    const columns = sceneColumnsOf(82)
+    const columns = 80
     const shown = rowText(sceneGridOf(QUEST, 'build', columns, 5, 'Editing ゲーム.tsx'), columns, 0)
     expect(isRasterText(shown)).toBe(true)
     expect(shown).toContain(' Editing ???.tsx ')
   })
 
   it('a bubble over Claude says what it does, and nothing else covers the landscape', () => {
-    const columns = sceneColumnsOf(82)
+    const columns = 80
     const grid = sceneGridOf(QUEST, 'build', columns, 5, 'Editing view.tsx')
-    expect(columns).toBe(80)
     expect(grid).toHaveLength(columns * SCENE_ROWS)
     expect(rowText(grid, columns, SCENE_ROWS - 1)).toBe('▀'.repeat(columns))
     expect(rowText(grid, columns, 0)).toContain(' Editing view.tsx ')
@@ -120,8 +114,7 @@ describe('scene', () => {
   })
 
   it('a finished character sits still with a snore instead of walking', () => {
-    const at = (tick: number) =>
-      sceneGridOf(QUEST, 'handoff', 60, tick, 'Moving to QA', 0, undefined, true)
+    const at = (tick: number) => sceneGridOf(QUEST, 'handoff', 60, tick, 'Moving to QA', 0, true)
     expect(at(3)).toEqual(at(3))
     const walking = (tick: number) => sceneGridOf(QUEST, 'handoff', 60, tick, 'Moving to QA', 0)
     expect(walking(0)).not.toEqual(walking(8))
@@ -130,8 +123,6 @@ describe('scene', () => {
     expect(glyphs(at(10))).toContain('zzz')
     expect(snoreOf(0)).toBe('z  ')
     expect(restColumnOf(60)).toBe(16)
-    const petted = sceneGridOf(QUEST, 'handoff', 60, 0, '', 0, { kind: 'pet', age: 1 }, true)
-    expect(glyphs(petted)).not.toContain('z')
   })
 
   it('every action draws its own prop in front of the walking costume', () => {
@@ -149,11 +140,11 @@ describe('scene', () => {
       true
     )
     expect(actionPixel('read', PROP_WIDTH, 7, 0)).toBeUndefined()
-    expect(sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, undefined, false, 'edit')).not.toEqual(
+    expect(sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, false, 'edit')).not.toEqual(
       sceneGridOf(QUEST, 'build', 60, 4, 'x', 0)
     )
-    expect(sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, undefined, true, 'edit')).toEqual(
-      sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, undefined, true)
+    expect(sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, true, 'edit')).toEqual(
+      sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, true)
     )
   })
 })

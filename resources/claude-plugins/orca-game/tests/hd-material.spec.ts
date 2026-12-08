@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { lightnessOf } from '../hooks/hd-lightness'
-import { facingOf, materialPixel, toneRampOf, textureOf } from '../hooks/hd-material'
+import { facingOf, toneRampOf, textureOf } from '../hooks/hd-material'
 
 describe('hd materials', () => {
   it('ramps a base color into four tones from shadow to highlight', () => {
@@ -12,12 +12,6 @@ describe('hd materials', () => {
       const lightness = ramp.map(lightnessOf)
       expect([...lightness].sort((a, b) => a - b)).toEqual(lightness)
     }
-  })
-
-  it('gives a layer texture: a row of one material shows several tones, the same ones every frame', () => {
-    const row = Array.from({ length: 120 }, (_, x) => materialPixel(0x4f8a55, x, 30, 7))
-    expect(new Set(row).size).toBeGreaterThanOrEqual(3)
-    expect(Array.from({ length: 120 }, (_, x) => materialPixel(0x4f8a55, x, 30, 7))).toEqual(row)
   })
 
   it('keeps texture noise in range and smooth between neighbours', () => {

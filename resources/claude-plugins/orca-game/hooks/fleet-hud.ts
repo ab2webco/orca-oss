@@ -1,6 +1,5 @@
 import { actionPixel } from './action-props'
 import { characterCostumeOf } from './character-look'
-import { cellWidthOf, fitCells } from './cell-width'
 import { gameStrings } from './game-strings'
 import { crownAtOf, crownPixel } from './hd-party'
 import { shortMemberNameOf } from './member-character'
@@ -16,14 +15,12 @@ import {
   type MemberState,
   type Mood
 } from './party-sprites'
-import { cellsOf, glyphCell, hash, mix, UPPER_HALF } from './pixel-canvas'
+import { glyphCell, hash, mix, UPPER_HALF } from './pixel-canvas'
 import type { Action } from './quest-policy'
 import { SPRITE_WIDTH } from './scene'
 import type { HudPalette, SceneDefinition, ScenePhase } from './scenes/index'
 
 export const HUD_ROWS = 5
-export const HUD_KEY = 'orca-game-hud'
-
 const HUD_PIXELS = HUD_ROWS * 2
 // Quest's night sky, for every scene that brings no hud palette of its own.
 export const QUEST_HUD: HudPalette = {
@@ -37,10 +34,6 @@ export const QUEST_HUD: HudPalette = {
 const PARTY_AT = 14
 const SLOT = 22
 const XP_CELLS = 5
-
-/** Below this the frame has no room for one teammate, so the band draws `hudLineOf` instead. */
-export const HUD_MIN_COLUMNS = PARTY_AT + SLOT + 1
-
 export type HudMember = {
   name: string
   phase: ScenePhase
@@ -244,43 +237,3 @@ export const hudGridOf = (
   }
   return grid
 }
-
-const markOf = (one: HudMember): string => {
-  if (one.state === 'waiting') {
-    return '!'
-  }
-  if (one.mood === 'hurt') {
-    return '×'
-  }
-  return one.state === 'working' ? '•' : 'z'
-}
-
-/** The HUD as one line of text, for a band too narrow for its frame. */
-export const hudLineOf = (
-  members: readonly HudMember[],
-  columns: number,
-  extras: HudExtras = {}
-): string => {
-  const art = gameStrings().art
-  const unseen = extras.unseen ?? 0
-  const head = [
-    ...(extras.isDemo === true ? ['DEMO'] : []),
-    ...(extras.level === undefined ? [] : [`${art.level} ${extras.level.level}`])
-  ]
-  const names = members.map((one) => `${markOf(one)} ${shortMemberNameOf(one.name)}`)
-  const lineOf = (shown: number): string => {
-    const hidden = members.length - shown + unseen
-    const party = members.length === 0 ? art.noParty : names.slice(0, shown).join('  ')
-    return [...head, [party, hidden > 0 ? `+${hidden}` : ''].filter(Boolean).join('  ')].join(' · ')
-  }
-  // Why drop names from the end: the `+N` must stay readable, and the first names are the busiest.
-  for (let shown = members.length; shown > 0; shown -= 1) {
-    if (cellWidthOf(lineOf(shown)) <= columns) {
-      return lineOf(shown)
-    }
-  }
-  return fitCells(lineOf(Math.min(1, members.length)), columns)
-}
-
-export const hudCellsOf = (...args: Parameters<typeof hudGridOf>): string =>
-  cellsOf(hudGridOf(...args))

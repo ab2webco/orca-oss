@@ -18,7 +18,7 @@ async function stateText($: EngineInterface): Promise<string> {
     return words.failed(out.reason)
   }
   const session: SessionOverrides = {
-    mode: quest.isDemo ? 'demo' : quest.modeOverride,
+    mode: quest.modeOverride,
     render: quest.renderOverride
   }
   return stateReportOf(out.stdout, session, words) ?? words.failed(words.notState)

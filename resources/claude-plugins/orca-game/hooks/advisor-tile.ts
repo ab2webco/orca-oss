@@ -1,12 +1,9 @@
 import { TILE_COLUMNS, TILE_ROWS, tileBackdropOf } from './fleet-tiles'
-import { cellsOf, UPPER_HALF } from './pixel-canvas'
+import { UPPER_HALF } from './pixel-canvas'
 import { advisorFrameOf } from './scene-cast'
 import type { AdvisorGesture, SceneAdvisor } from './scenes/index'
 
 // The Panel card's tile for Jev's advisor: its scene pose on a member tile's wall and floor.
-
-export const ADVISOR_TILE_KEY = 'advisor-tile'
-
 const TILE_FLOOR = TILE_ROWS * 2 - 1
 // Why column 1: it lines up with the Clawd on the member tiles above.
 const LEFT = 1
@@ -34,6 +31,3 @@ export const advisorTileGridOf = (
   }
   return grid
 }
-
-export const advisorTileCellsOf = (...args: Parameters<typeof advisorTileGridOf>): string =>
-  cellsOf(advisorTileGridOf(...args))

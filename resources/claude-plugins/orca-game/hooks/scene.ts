@@ -1,14 +1,13 @@
 import { actionPixel } from './action-props'
 import { characterCostumeOf } from './character-look'
 import { gameStrings, localizedNameOf } from './game-strings'
-import { cellsOf, glyphCell, hash, mix, mod, UPPER_HALF } from './pixel-canvas'
+import { glyphCell, hash, mix, mod, UPPER_HALF } from './pixel-canvas'
 import type { Action, FlowPhase } from './quest-policy'
 import { farPixel, GROUND, nearTopOf, plantPixel, sunPixel } from './scenery'
 import {
   advisorPixel,
   advisorStageOf,
   castPixel,
-  castWidthOf,
   petColumnOf,
   petFrameOf,
   type AdvisorPose
@@ -19,19 +18,12 @@ import { CLAWD_TOP, restColumnOf, SPRITE_WIDTH, walkColumn } from './walk-path'
 export const SCENE_ROWS = 5
 export const SCENE_TICK_MS = 120
 export { CLAWD_TOP, restColumnOf, SPRITE_WIDTH, walkColumn }
-const MAX_COLUMNS = 512
-const MARGIN = 2
 const STAR = 0xf5f3c8
 const BUBBLE = 0xf4f4f0
 const BUBBLE_TEXT = 0x23232b
-const HEART = 0xff5a8a
 const FINALE_TEXT = 0xffffff
 const FINALE_PANEL = 0x1a1a24
 const ADVISOR_BUBBLE_MAX = 28
-
-export const sceneColumnsOf = (viewport: number | undefined): number =>
-  Math.max(1, Math.min(MAX_COLUMNS, (viewport ?? 80) - MARGIN))
-
 const clawdPixel = (
   costume: Costume,
   x: number,
@@ -102,21 +94,9 @@ export const paintBubble = (grid: number[][], left: number, text: string): void 
 
 const DOTS = ['.  ', '.. ', '...'] as const
 
-export const REACTION_TICKS = 24
-
-export type Reaction = { kind: 'pet' | 'hello' | 'level'; age: number }
-
-export const reactionSaysOf = (kind: Reaction['kind']): string => {
-  const art = gameStrings().art
-  return kind === 'pet' ? art.thanks : kind === 'hello' ? art.onIt : art.levelUp
-}
-
 const SNORES = ['z  ', 'zz ', 'zzz'] as const
 
 export const snoreOf = (tick: number): string => SNORES[Math.floor(tick / 5) % SNORES.length] ?? ''
-
-export const isReacting = (reaction: Reaction | undefined): reaction is Reaction =>
-  reaction !== undefined && reaction.age >= 0 && reaction.age < REACTION_TICKS
 
 export const bubbleTextOf = (
   caption: string,
@@ -132,23 +112,6 @@ export const bubbleTextOf = (
   return fitted.slice(0, shown).padEnd(fitted.length, ' ')
 }
 
-const sprinkle = (
-  grid: number[][],
-  offsets: readonly number[],
-  from: number,
-  span: number,
-  glyph: number,
-  color: number,
-  isFree: (x: number) => boolean
-) => {
-  for (const offset of offsets) {
-    const x = from + (offset % span)
-    if (isFree(x)) {
-      grid[x] = [glyph, color, grid[x]?.[1] ?? 0]
-    }
-  }
-}
-
 export const sceneGridOf = (
   scene: SceneDefinition,
   phase: FlowPhase | undefined,
@@ -156,18 +119,13 @@ export const sceneGridOf = (
   tick: number,
   caption = '',
   since = -Infinity,
-  reaction?: Reaction,
   isResting = false,
   action?: Action,
   advisor?: AdvisorPose,
   hero?: string
 ): number[][] => {
-  const reacting = isReacting(reaction)
-  const resting = isResting && !reacting
-  const hop = reacting && reaction.age % 6 < 3 ? 1 : 0
+  const resting = isResting
   const pet = scene.cast?.pet
-  // A scene with a pet hearts the pet; without one, its hero is Clawd and gets petted.
-  const isPetted = reacting && reaction.kind === 'pet' && pet !== undefined
   const look = scene.looks[phase ?? 'working']
   const costume = characterCostumeOf(scene, hero, phase ?? 'working')
   const grid: number[][] = []
@@ -176,13 +134,13 @@ export const sceneGridOf = (
   const walk = resting ? restColumnOf(stage) : walkColumn(stage, tick)
   const shown = resting ? undefined : action
   const petAt = pet === undefined ? 0 : petColumnOf(pet, stage, tick, resting)
-  const petFrame = pet === undefined ? undefined : petFrameOf(pet, tick, resting, isPetted)
+  const petFrame = pet === undefined ? undefined : petFrameOf(pet, tick, resting, false)
   const at = (x: number, y: number) =>
     actionPixel(shown, x - walk - SPRITE_WIDTH, y, tick) ??
-    clawdPixel(costume, x, y + (isPetted ? 0 : hop), tick, walk, resting) ??
+    clawdPixel(costume, x, y, tick, walk, resting) ??
     (pet === undefined || petFrame === undefined
       ? undefined
-      : castPixel(petFrame, pet.colors, x, y, petAt, isPetted ? hop : 0)) ??
+      : castPixel(petFrame, pet.colors, x, y, petAt)) ??
     (advisor === undefined ? undefined : advisorPixel(advisor, columns, x, y, tick)) ??
     landscapePixel(look, columns, x, y, tick, resting)
   for (let row = 0; row < SCENE_ROWS; row += 1) {
@@ -190,12 +148,9 @@ export const sceneGridOf = (
       grid.push([UPPER_HALF, at(x, row * 2), at(x, row * 2 + 1)])
     }
   }
-  // Who speaks: the pet while it is petted, else the hero.
-  const speaker = isPetted
-    ? { at: petAt, width: castWidthOf(petFrame) }
-    : { at: walk, width: SPRITE_WIDTH }
-  const said = reacting ? reactionSaysOf(reaction.kind) : resting ? snoreOf(tick) : caption
-  const typedSince = reacting ? tick - reaction.age : resting ? -Infinity : since
+  const speaker = { at: walk, width: SPRITE_WIDTH }
+  const said = resting ? snoreOf(tick) : caption
+  const typedSince = resting ? -Infinity : since
   const advisorText = advisorSaysOf(advisor, tick, columns)
   // The hero's bubble ends where the advisor's begins.
   const limit = advisorText === '' ? columns : columns - advisorText.length - 2
@@ -209,30 +164,6 @@ export const sceneGridOf = (
   const puff = speaker.at + speaker.width
   if (puff < columns && puff < left + 1 && Math.floor(tick / 6) % 2 === 0) {
     grid[columns + puff] = [UPPER_HALF, BUBBLE, grid[columns + puff]?.[2] ?? 0]
-  }
-  // Hearts and stars land on neither bubble, nor past the scene's edge.
-  const isFree = (x: number) => (x < left || x >= left + width) && x < limit
-  if (reacting && reaction.kind === 'level') {
-    sprinkle(
-      grid,
-      [0, 3, 6].map((o) => o + reaction.age),
-      walk,
-      10,
-      0x2605,
-      0xffd84a,
-      isFree
-    )
-  }
-  if (reacting && reaction.kind === 'pet') {
-    sprinkle(
-      grid,
-      [1, 5].map((o) => o + reaction.age),
-      speaker.at,
-      Math.max(1, speaker.width - 1),
-      0x2665,
-      HEART,
-      isFree
-    )
   }
   if (shown === 'merge' && scene.finale !== undefined) {
     paintFinale(grid, columns, localizedNameOf(scene.finale))
@@ -269,7 +200,3 @@ export const paintFinale = (
     grid[from + index] = glyphCell(glyph, FINALE_TEXT, FINALE_PANEL)
   })
 }
-
-export const sceneCellsOf = (
-  ...args: Parameters<typeof sceneGridOf>
-): { rows: number; cells: string } => ({ rows: SCENE_ROWS, cells: cellsOf(sceneGridOf(...args)) })

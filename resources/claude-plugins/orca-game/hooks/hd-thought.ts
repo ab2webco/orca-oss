@@ -53,19 +53,11 @@ export type ThoughtBox = { left: number; right: number; row: number; lines: numb
 export const thoughtMoodOf = (args: {
   caption: string
   isResting: boolean
-  isReacting: boolean
   isWaiting: boolean
-  isRed: boolean
   isMerging: boolean
 }): ThoughtMood => {
-  if (args.isReacting) {
-    return 'reacting'
-  }
   if (args.isResting) {
     return 'idle'
-  }
-  if (args.isRed) {
-    return 'red'
   }
   if (args.isMerging) {
     return 'merged'

@@ -76,7 +76,7 @@ const registerCommand = (on: On, command: GameCommand) => {
       return { text: asked.error }
     }
     if ('show' in asked) {
-      const mode = quest.isDemo ? 'demo' : shownSetting('mode')
+      const mode = shownSetting('mode')
       const render = text.questRenderShown(shownSetting('render'))
       return { text: `${text.questShown(mode)} ${render} ${text.questModesHelp}` }
     }
@@ -89,7 +89,6 @@ const registerCommand = (on: On, command: GameCommand) => {
     if ('arcade' in asked || 'demo' in asked) {
       return { text: text.questInPanel }
     }
-    quest.isDemo = false
     quest.modeOverride = asked.mode
     $.ui.invalidate('ui.render')
     await publishAbsorbing($)

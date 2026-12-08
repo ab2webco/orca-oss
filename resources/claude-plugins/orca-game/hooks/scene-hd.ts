@@ -3,8 +3,7 @@ import { characterCostumeOf } from './character-look'
 import { hdBandRoomOf, hdRestColumnOf } from './hd-band-room'
 import { hdAdvisorOf, hdAdvisorPropPixel, hdPetOf } from './hd-cast'
 import { landInLight, MIDNIGHT, NOON, type Daylight } from './hd-daylight'
-import { FLASH_COLOR, flashInto, flashOf, particleKindOf, particlesInto } from './hd-fx'
-import { isTeamEventShown, quakeOf, shakeGrid, type TeamEvent } from './hd-overlay'
+import { particleKindOf, particlesInto } from './hd-fx'
 import {
   crownAtOf,
   crownPixel,
@@ -30,7 +29,6 @@ import {
 import { hdWordsInto } from './hd-words'
 import { mix, UPPER_HALF } from './pixel-canvas'
 import type { Action, FlowPhase } from './quest-policy'
-import { isReacting, type Reaction } from './scene'
 import type { AdvisorPose } from './scene-cast'
 import { hdFrameOf } from './scene-hd-land'
 import type { SceneDefinition } from './scenes/index'
@@ -50,7 +48,6 @@ export type HdSceneInput = {
   tick: number
   caption: string
   since: number
-  reaction?: Reaction
   isResting?: boolean
   /** The caption is a teammate waiting on the person. */
   isWaiting?: boolean
@@ -58,12 +55,10 @@ export type HdSceneInput = {
   advisor?: AdvisorPose
   light?: Daylight
   party?: readonly HdMember[]
-  leavers?: readonly HdMember[]
   /** The lead's label; the hero wears the crown only when it is set. */
   lead?: string
   /** Whose figure the hero is; without one it wears the phase costume. */
   hero?: string
-  event?: TeamEvent
 }
 
 /** hd-compact's band: the hero, its cloud beside it and a strip of sky, whatever the pane's height. */
@@ -94,9 +89,7 @@ let figures = new Uint8Array(0)
 
 export const hdSceneGridOf = (input: HdSceneInput): number[][] => {
   const { scene, columns, rows, tick } = input
-  const reaction = isReacting(input.reaction) ? input.reaction : undefined
-  const event = isTeamEventShown(input.event) ? input.event : undefined
-  const resting = input.isResting === true && reaction === undefined
+  const resting = input.isResting === true
   const look = scene.looks[input.phase ?? 'working']
   const light = input.light ?? (look.isNight ? MIDNIGHT : NOON)
   const frame = hdFrameOf({ look, width: columns, rows, tick, scroll: resting ? 0 : tick, light })
@@ -140,10 +133,7 @@ export const hdSceneGridOf = (input: HdSceneInput): number[][] => {
   const walk = resting
     ? hdRestColumnOf(stage, HD_SPRITE_WIDTH, petRoom)
     : trail + hdWalkColumn(stage - trail, tick)
-  const isPetted = reaction?.kind === 'pet' && room.isPetShown
-  const hop = reaction !== undefined && reaction.age % 6 < 3 ? 2 : 0
-  const lift = isPetted ? 0 : hop
-  const top = ground - sprite.rows.length + 1 - lift - pose.bob
+  const top = ground - sprite.rows.length + 1 - pose.bob
   const pet =
     petDef === undefined || !room.isPetShown
       ? undefined
@@ -151,11 +141,9 @@ export const hdSceneGridOf = (input: HdSceneInput): number[][] => {
           pet: petDef,
           tick,
           isResting: resting,
-          isPetted,
           heroLeft: walk,
           heroWidth: HD_SPRITE_WIDTH,
-          ground,
-          lift: isPetted ? hop : 0
+          ground
         })
   const shown =
     resting || walk + HD_SPRITE_WIDTH - 1 + PROP_WIDTH > stage ? undefined : input.action
@@ -163,7 +151,6 @@ export const hdSceneGridOf = (input: HdSceneInput): number[][] => {
   const members = placedPartyOf({
     scene,
     party,
-    leavers: input.leavers ?? [],
     columns: stage,
     ground,
     tick,
@@ -221,7 +208,7 @@ export const hdSceneGridOf = (input: HdSceneInput): number[][] => {
       return 0
     }
     const isUnder = (left: number, wide: number) => x > left && x < left + wide - 1
-    if (lift === 0 && isUnder(walk, HD_SPRITE_WIDTH)) {
+    if (isUnder(walk, HD_SPRITE_WIDTH)) {
       return SHADOW
     }
     const isUnderOther =
@@ -264,11 +251,6 @@ export const hdSceneGridOf = (input: HdSceneInput): number[][] => {
   }
   const particles = particleKindOf(scene.id, frame.light.night, resting)
   particlesInto(buffer, columns, pixels, ground, tick, particles, fireLeft)
-  const flashKind = event?.kind ?? (reaction?.kind === 'level' ? 'level' : undefined)
-  if (flashKind !== undefined) {
-    const age = event?.age ?? reaction?.age ?? 0
-    flashInto(buffer, FLASH_COLOR[flashKind] ?? 0xffffff, flashOf(flashKind, age))
-  }
   const grid: number[][] = []
   for (let row = 0; row < rows; row += 1) {
     for (let x = 0; x < columns; x += 1) {
@@ -287,18 +269,13 @@ export const hdSceneGridOf = (input: HdSceneInput): number[][] => {
     since: input.since,
     isResting: resting,
     isWaiting: input.isWaiting === true,
-    reaction,
-    event,
     action: shown,
     lead: input.lead,
     hero,
-    speaker:
-      isPetted && pet !== undefined
-        ? { left: pet.left, top: pet.top, width: pet.sprite.width }
-        : hero,
+    speaker: hero,
     members,
     memberWidth: HD_SPRITE_WIDTH,
     advisor: advisor === undefined ? undefined : input.advisor
   })
-  return shakeGrid(grid, columns, quakeOf(event))
+  return grid
 }

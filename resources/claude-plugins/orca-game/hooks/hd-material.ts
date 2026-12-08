@@ -51,11 +51,6 @@ export const textureOf = (x: number, y: number, seed: number): number =>
 
 const stepOf = (n: number): number =>
   Math.floor(Math.max(0, Math.min(0.999, 0.5 + (n - 0.5) * 3)) * 4)
-
-/** The ramp tone at a pixel: wide, soft patches across x, finer grain down y. */
-export const materialPixel = (color: number, x: number, y: number, seed: number): number =>
-  toneOf(color, stepOf(textureOf(x * 0.45, y * 0.7, seed)))
-
 /**
  * The backdrop's calmer material: patches a few pixels tall and no deepest step, so nothing
  * behind the figures reads as a speck.

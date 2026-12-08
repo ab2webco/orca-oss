@@ -8,9 +8,6 @@ export const ES: GameCatalog = {
     panel: 'Panel',
     refresh: 'Actualizar',
     pet: 'Mimar',
-    flatView: 'Texto',
-    sceneView: 'Escena',
-    petNamed: (name) => `Mimar a ${name}`,
     advisor: 'Consejero',
     advisorMain: 'conversación principal',
     advisorEmpty: 'Sin decisiones todavía',
@@ -22,13 +19,8 @@ export const ES: GameCatalog = {
     refreshing: '(actualizando)',
     unavailable: 'orca game state no disponible',
     lead: 'líder',
-    reviewHeading: 'Revisión',
-    workItemHeading: 'Tarea',
     needsYou: 'Te necesitan:',
-    waitingNeed: 'te espera',
-    asksLead: (lead) => `? Pregunta a ${lead}:`,
     briefReceived: 'Instrucciones recibidas',
-    ciFailingNeed: 'CI fallando',
     teammates: (count) => `Equipo: ${plural(count, 'compañero', 'compañeros')}`,
     working: (count) => `${count} trabajando`,
     idle: (count) => plural(count, 'inactivo', 'inactivos'),
@@ -49,9 +41,6 @@ export const ES: GameCatalog = {
       neutral: 'neutral',
       none: 'sin resultado'
     },
-    couldNotOpen: (name) => `No se pudo abrir el panel de ${name}`,
-    openHeading: 'Abrir',
-    couldNotOpenLink: (label) => `No se pudo abrir ${label}`,
     merged: (review) => `${review} mergeado`,
     ciGreen: (review) => `${review}: CI en verde`,
     perfectMerge: (review) => `${review}: merge perfecto`,
@@ -71,23 +60,10 @@ export const ES: GameCatalog = {
     unknownRender: (asked) =>
       `Render desconocido "${asked}". Usa /orca-game:render classic, hd o hd-compact.`,
     moreAllies: (count) => `+${count} más`,
-    myReviews: (kind, count) => `Mis ${kind}s ${count}`,
     todo: (count) => `Por hacer ${count}`,
-    actionsHeading: 'Acciones',
-    catalogMenu: 'Widgets',
     sentToLead: (label) => `Enviado al líder: ${label}`,
     couldNotSend: (label) => `No se pudo enviar ${label}`,
-    actionRunning: 'ejecutando…',
-    demoAction: (label) => `Demo: ${label} no se ejecuta`,
-    todoHeadings: {
-      in_progress: 'En curso',
-      review: 'QA / revisión',
-      todo: 'Por hacer',
-      backlog: 'Backlog',
-      other: 'Otros'
-    },
     qa: (count) => `QA ${count}`,
-    workOn: (id) => `Trabajar en ${id}`,
     leadActions: {
       wave: 'Ola',
       status: 'Estado',
@@ -108,8 +84,7 @@ export const ES: GameCatalog = {
           ? 'modelo fijado'
           : effort
             ? 'esfuerzo fijado'
-            : '',
-    membersOn: (count, model) => `${count} con ${model}`
+            : ''
   },
   art: {
     needsYou: '¡te necesita!',
@@ -120,11 +95,6 @@ export const ES: GameCatalog = {
     level: 'Nv',
     xp: 'XP',
     thinking: 'pensando',
-    advisorConsulting: 'déjame pensar...',
-    advisorAdvised: 'este es mi consejo',
-    thanks: '♥ ¡gracias!',
-    onIt: '¡voy!',
-    levelUp: '★ ¡subes de nivel!',
     reading: 'Leyendo',
     editing: 'Editando',
     writing: 'Escribiendo',
@@ -136,7 +106,6 @@ export const ES: GameCatalog = {
     running: (what) => `Ejecutando ${what}`,
     aSkill: 'una skill',
     using: (what) => `Usando ${what}`,
-    says: { working: 'trabajando', idle: 'inactivo', done: 'terminado', waiting: 'esperando' },
-    movingTo: (item, status) => `Moviendo ${item} a ${status}`
+    says: { working: 'trabajando', idle: 'inactivo', done: 'terminado', waiting: 'esperando' }
   }
 }

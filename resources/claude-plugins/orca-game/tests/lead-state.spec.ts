@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { GameAgent, GameState } from '../types'
 import { gameStrings, setGameLocale } from '../hooks/game-strings'
-import { cardStateOf, leadStateOf } from '../hooks/lead-state'
+import { leadStateOf } from '../hooks/lead-state'
 import { memberOf } from '../hooks/party'
 import { moodMarkOf } from '../hooks/party-sprites'
 
@@ -94,18 +94,15 @@ describe('the lead card while its members work', () => {
 
 describe('a lead idle at its prompt with only a Monitor armed (ORCA-719)', () => {
   it('reads asleep, not working', () => {
-    setGameLocale('es')
     const lead = agent({ ...LEAD_DONE, toolName: 'Monitor' })
     const fleet = state([lead])
 
     expect(leadStateOf(fleet)).toBe('sleeping')
-    expect(gameStrings().text.agentStates[cardStateOf(lead, fleet)]).not.toBe('trabajando')
   })
 
   it('control: the same lead mid-turn reads working', () => {
-    setGameLocale('es')
     const lead = agent({ ...LEAD_WORKING, toolName: 'Monitor' })
 
-    expect(gameStrings().text.agentStates[cardStateOf(lead, state([lead]))]).toBe('trabajando')
+    expect(leadStateOf(state([lead]))).toBe('working')
   })
 })

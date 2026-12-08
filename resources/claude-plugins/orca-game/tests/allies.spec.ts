@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { advisorOf, allyRowsOf, restyledTextOf, withStatus } from '../hooks/allies'
-import { QUEST_SCENE } from '../hooks/scenes/quest'
+import { advisorOf, allyRowsOf } from '../hooks/allies'
 
 const ADVISOR = {
   version: 1,
@@ -78,23 +77,6 @@ describe('advisorOf', () => {
   })
 })
 
-describe('withStatus', () => {
-  it('keeps one line per plugin, the latest last, and drops a cleared one', () => {
-    const one = withStatus([], 'scout', '3 out')
-    const two = withStatus(one, 'herald', 'here')
-    expect(withStatus(two, 'scout', '4 out')).toEqual([
-      { plugin: 'herald', text: 'here' },
-      { plugin: 'scout', text: '4 out' }
-    ])
-    expect(withStatus(two, 'scout', undefined)).toEqual([{ plugin: 'herald', text: 'here' }])
-  })
-
-  it('keeps the first line of a multi-line status and drops a blank one', () => {
-    expect(withStatus([], 'scout', '  first\nsecond')).toEqual([{ plugin: 'scout', text: 'first' }])
-    expect(withStatus([{ plugin: 'scout', text: 'x' }], 'scout', '   ')).toEqual([])
-  })
-})
-
 describe('allyRowsOf', () => {
   const advisor = advisorOf(ADVISOR)
   const statuses = [
@@ -135,30 +117,5 @@ describe('allyRowsOf', () => {
     expect(allyRowsOf(advisor, statuses, zen).map((row) => row.text)).toEqual(['jev · 1 agent'])
     expect(allyRowsOf(null, statuses, zen).map((row) => row.text)).toEqual(['here'])
     expect(allyRowsOf(null, [], zen)).toEqual([])
-  })
-})
-
-describe('restyledTextOf', () => {
-  const palette = QUEST_SCENE.band
-
-  it('puts plain words on the scene panel', () => {
-    expect(restyledTextOf({ bold: true }, palette)).toEqual({
-      bold: true,
-      color: palette.parchment,
-      backgroundColor: palette.panel
-    })
-  })
-
-  it('turns a highlighted run into the scene’s gold pill', () => {
-    expect(restyledTextOf({ color: 'white', backgroundColor: 'blue' }, palette)).toEqual({
-      color: palette.ink,
-      backgroundColor: palette.gold
-    })
-  })
-
-  it('keeps a color that names a state', () => {
-    expect(restyledTextOf({ color: 'error' }, palette).color).toBe('error')
-    expect(restyledTextOf({ color: 'red' }, palette).color).toBe('red')
-    expect(restyledTextOf({ color: 'blue' }, palette).color).toBe(palette.parchment)
   })
 })

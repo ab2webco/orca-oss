@@ -7,6 +7,7 @@ import { release } from 'node:os'
 import { basename, resolve } from 'node:path'
 
 import { NATIVE_REBUILD_ATTEMPTS, runWithRetries } from './native-rebuild-retry.mjs'
+import { rebuildNodePtyStaged } from './node-pty-staged-rebuild.mjs'
 
 const require = createRequire(import.meta.url)
 const scriptPath = import.meta.filename
@@ -32,7 +33,7 @@ if (process.argv.includes(CHILD_CHECK_FLAG)) {
 }
 
 if (runtime === 'node') {
-  ensureNodeRuntime()
+  await ensureNodeRuntime()
 } else if (runtime === 'electron') {
   ensureElectronRuntime()
 } else {
@@ -54,7 +55,7 @@ function readRuntimeArg() {
   return null
 }
 
-function ensureNodeRuntime() {
+async function ensureNodeRuntime() {
   const initial = runNodeCheck()
   const patchedNodePtyRebuildReason = getPatchedNodePtyRebuildReason()
   if (initial.ok && !patchedNodePtyRebuildReason) {
@@ -66,7 +67,7 @@ function ensureNodeRuntime() {
     if (!initial.ok) {
       printCheckError(initial)
     }
-    runPnpm(['rebuild', 'node-pty'], { attempts: NATIVE_REBUILD_ATTEMPTS })
+    await rebuildNodeModules(['node-pty'])
     verifyNodeRuntimeAfterRebuild()
     return
   }
@@ -76,8 +77,31 @@ function ensureNodeRuntime() {
     `[native-runtime] ${formatRuntimeLabel('node')} cannot load native modules; rebuilding ${failedModules.join(', ')} for Node.`
   )
   printCheckError(initial)
-  runPnpm(['rebuild', ...failedModules], { attempts: NATIVE_REBUILD_ATTEMPTS })
+  await rebuildNodeModules(failedModules)
   verifyNodeRuntimeAfterRebuild()
+}
+
+async function rebuildNodeModules(moduleNames) {
+  if (process.platform === 'win32') {
+    runPnpm(['rebuild', ...moduleNames], { attempts: NATIVE_REBUILD_ATTEMPTS })
+    return
+  }
+  // Why: outside Windows only node-pty is native, and `pnpm rebuild` would delete its live build/ while a suite spawns PTYs.
+  const nodeGypPath = createRequire(resolve(projectDir, 'package.json')).resolve(
+    'node-gyp/bin/node-gyp.js'
+  )
+  const describe = 'node-gyp rebuild (node-pty, staged)'
+  let outcome
+  await rebuildNodePtyStaged(resolve(projectDir, 'node_modules', 'node-pty'), ({ stagedDir }) => {
+    outcome = runWithRetries({
+      describe,
+      attempts: NATIVE_REBUILD_ATTEMPTS,
+      spawn: () =>
+        spawnSync(process.execPath, [nodeGypPath, 'rebuild'], { cwd: stagedDir, stdio: 'inherit' })
+    })
+    return outcome.ok
+  })
+  exitOnFailedRun(outcome, describe)
 }
 
 function verifyNodeRuntimeAfterRebuild() {
