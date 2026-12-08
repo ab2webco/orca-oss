@@ -241,17 +241,21 @@ describe('GameBoard owner questions', () => {
     ).resolves.toMatchObject({ delivered: false })
     expect(pending).toHaveLength(1)
 
+    // Why await the delivery, not poll: the change signal follows a durable write that a loaded runner can hold past waitFor's 1 s (ORCA-1646).
+    const deliveries = vi.spyOn(game.heldAnswers, 'deliver')
     const tick = async (): Promise<void> => {
       pending.shift()?.()
-      await vi.waitFor(() => expect(pending.length > 0 || told.length > 0).toBe(true))
+      await deliveries.mock.results.at(-1)?.value
+      await new Promise<void>((resolve) => setImmediate(resolve))
     }
     await tick()
     expect(told).toEqual([])
+    expect(pending).toHaveLength(1)
 
     lead = { handle: 'term_fresh_lead', paneKey: 'tab:fresh' }
     changed.length = 0
     await tick()
-    await vi.waitFor(() => expect(changed).toEqual(['repo:r1']))
+    expect(changed).toEqual(['repo:r1'])
 
     expect(told).toMatchObject([{ lead, note: { payload: { ownerQuestionId: question.id } } }])
     expect(pending).toEqual([])
