@@ -162,6 +162,17 @@ describe('sceneDefinitionOf', () => {
     )
   })
 
+  it('takes a finale in Japanese, Korean or Chinese like Orca does', () => {
+    const text = JSON.stringify(sceneFile({ finale: { en: '勝利', es: '승리' } }))
+    const orca = parseOrchestratorGameScene(text, 'acme.space/orbit')
+    const scene = sceneDefinitionOf(JSON.parse(text), 'acme.space/orbit')
+    expect(scene?.finale).toEqual({ en: '勝利', es: '승리' })
+    expect(scene).toEqual(orca.ok ? orca.definition : undefined)
+    expect(
+      sceneDefinitionOf(JSON.parse(JSON.stringify(sceneFile({ finale: '胜利' }))), 'x')
+    ).toBeDefined()
+  })
+
   it('takes #rrggbb colors like Orca does, as the integers the renderer draws', () => {
     const text = JSON.stringify(
       sceneFile({
@@ -231,7 +242,6 @@ describe('sceneDefinitionOf', () => {
     ['a signal that is not a boolean', { looks: byScenePhase({ ...sceneLook, isSignal: 'yes' }) }],
     ['an unknown plant', { looks: byScenePhase({ ...sceneLook, plantKind: 'fern' }) }],
     ['a foe glyph with no color', { foe: { ...sceneCostume, legs: ['.Q.O.O.O..', 'O.O.O.O.O.'] } }],
-    ['a finale a Raster cannot draw', { finale: { en: 'WIN', es: '勝利' } }],
     ['a finale too long for the scene', { finale: 'x'.repeat(25) }],
     ['a hud missing its frame', { hud: { skyTop: 1, skyBottom: 2, text: 3, dim: 4, star: 5 } }]
   ])('drops a scene with %s, as Orca does', (_label, patch) => {

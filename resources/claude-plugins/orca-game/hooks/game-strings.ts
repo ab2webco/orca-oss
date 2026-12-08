@@ -65,7 +65,7 @@ export type TextStrings = {
 
 export type LeadActionKey = 'wave' | 'status' | 'push' | 'sweep' | 'stop'
 
-/** Words painted into a Raster, which only takes width-1 characters. */
+/** Words the mod draws in its scene: titles, levels and what each member is doing. */
 export type ArtStrings = {
   needsYou: string
   /** The lead's title when the project names none. */
@@ -188,18 +188,6 @@ export const stringsOf = (locale: GameLocale): GameStrings => {
   const catalog = CATALOGS[locale]
   return { text: { ...EN.text, ...catalog.text }, art: { ...EN.art, ...catalog.art } }
 }
-
-// Why these ranges: Latin with accents, punctuation, box drawing and blocks, ★ and card suits.
-const isRasterCode = (code: number): boolean =>
-  (code >= 0x20 && code < 0x7f) ||
-  (code >= 0xa0 && code < 0x300) ||
-  (code >= 0x2010 && code <= 0x2027) ||
-  (code >= 0x2500 && code <= 0x25ff) ||
-  code === 0x2605 ||
-  (code >= 0x2660 && code <= 0x2667)
-
-export const isRasterText = (text: string): boolean =>
-  [...text].every((one) => isRasterCode(one.codePointAt(0) ?? 0))
 
 let activeLocale: GameLocale = 'en'
 let active: GameStrings = EN

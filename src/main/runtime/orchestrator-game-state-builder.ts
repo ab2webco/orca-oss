@@ -33,7 +33,10 @@ import {
   projectGameLinksOf
 } from '../../shared/orchestrator-game-links'
 import { GAME_LEAD_DEFAULT_NAME } from '../../shared/orchestrator-game-lead'
-import { orchestratorGameScenesOf } from '../../shared/orchestrator-game-scene'
+import {
+  orchestratorGameScenePublishedOf,
+  orchestratorGameScenesOf
+} from '../../shared/orchestrator-game-scene'
 import { desktopGameTimezoneOf } from '../../shared/orchestrator-game-render'
 import { shownOrchestratorGameTerminalOf } from '../../shared/orchestrator-game-view'
 import { orchestratorGameLocaleOf } from '../claude/orchestrator-game-launch'
@@ -227,7 +230,9 @@ export async function buildOrchestratorGameState(
     !isMember && !leadElsewhere && input.leaderPaneKey && input.leadCompactionsOf
       ? { leadCompactions: input.leadCompactionsOf(input.leaderPaneKey) }
       : {}
-  const sceneList = sceneFile?.scene ? [sceneFile.scene, ...scenes.scenes] : scenes.scenes
+  const sceneList = (sceneFile?.scene ? [sceneFile.scene, ...scenes.scenes] : scenes.scenes).map(
+    orchestratorGameScenePublishedOf
+  )
   const locale = orchestratorGameLocaleOf(input.settings?.uiLanguage, input.systemLocale ?? '')
   // Why: a heading names the lead as its Team card does (ORCA-1140), and neither takes a roster name (ORCA-1304).
   const leadName = placed.lead.label ?? GAME_LEAD_DEFAULT_NAME

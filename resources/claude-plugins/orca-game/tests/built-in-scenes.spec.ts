@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { GAME_LOCALES, isRasterText, localizedNameOf, setGameLocale } from '../hooks/game-strings'
+import { GAME_LOCALES, localizedNameOf, setGameLocale } from '../hooks/game-strings'
 import { SCENES, sceneOf, type SceneDefinition, type ScenePhase } from '../hooks/scenes/index'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
 import { castOf } from '../hooks/scenes/cast-shape'
@@ -91,13 +91,6 @@ describe('built-in scenes', () => {
     expect(orca.ok ? orca.definition : undefined).toEqual(scene(id))
     expect(scene(id).foe).toBeDefined()
     expect(scene(id).finale).toBeDefined()
-  })
-
-  it.each(ALL)('%s keeps its finale to width-1 characters in every language', (id) => {
-    const finale = scene(id).finale
-    for (const locale of GAME_LOCALES) {
-      expect(finale !== undefined && isRasterText(localizedNameOf(finale, locale))).toBe(true)
-    }
   })
 })
 

@@ -254,6 +254,23 @@ describe('parseGameState', () => {
     ).toEqual([['file:.orca/scenes/my scene.json', 'file', 'file:.orca/scenes/my scene.json']])
   })
 
+  // Why: an Orca before ORCA-1642 still publishes the finale; a CJK one must not cost the scene.
+  it('keeps a scene whose finale is in Japanese, Korean or Chinese', () => {
+    const definition = {
+      ...(JSON.parse(JSON.stringify(QUEST_SCENE)) as Record<string, unknown>),
+      finale: { en: '勝利', es: '승리' }
+    }
+    const parsed = parseGameState(
+      JSON.stringify({
+        ...STATE,
+        extensions: { scenes: [{ id: 'acme.space/orbit', pluginId: 'acme.space', definition }] }
+      })
+    )
+    expect(parsed?.extensions.scenes.map((one) => one.definition.finale)).toEqual([
+      { en: '勝利', es: '승리' }
+    ])
+  })
+
   it('reads no scenes from a host that sends no extensions or a broken list', () => {
     expect(parseGameState(JSON.stringify(STATE))?.extensions).toEqual({ scenes: [] })
     expect(

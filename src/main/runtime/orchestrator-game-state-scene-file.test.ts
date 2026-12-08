@@ -93,6 +93,20 @@ describe('buildOrchestratorGameState scene file', () => {
     expect(state.extensions?.scenes[0]?.definition.looks.pr.skyTop).toBe(0x102030)
   })
 
+  // Why no finale: nothing draws it, and a mod before ORCA-1642 drops the whole scene over a CJK one.
+  it('serves a scene file whose finale is in Japanese, Korean or Chinese, without its finale', async () => {
+    const state = await build(
+      checkout({
+        'orca.yaml': 'orchestratorGame:\n  sceneFile: .orca/scenes/space.json\n',
+        '.orca/scenes/space.json': JSON.stringify(sceneFile({ finale: { en: '勝利', es: '승리' } }))
+      })
+    )
+
+    expect(state.warnings).toEqual([])
+    expect(state.extensions?.scenes.map((one) => one.id)).toEqual([ID])
+    expect(state.extensions?.scenes[0]?.definition).not.toHaveProperty('finale')
+  })
+
   describe('native art', () => {
     const role = {
       sheets: ['art/hero.png'],
