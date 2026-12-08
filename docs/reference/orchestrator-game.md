@@ -647,7 +647,7 @@ keeps only whole entries with an `http(s)` URL (at most 32 links).
 
 Since the native Team panel (ORCA-1048) the mod draws no link chips, Fleet pane cards or hotkeys.
 `/orca-game:state` lists the state's `links` with their URLs, a member's Team panel card shows its
-PR with its CI, and the Display look's pages show the `metrics` (merged PRs per day and the account
+PR with its CI, the Team panel's **PRs** tab lists my open PRs (below), and the Display look's pages show the `metrics` (merged PRs per day and the account
 windows; `orca game metrics` prints the same). `links` and `activity` stay in `game state` for those
 readers and for an older mod on a paired host.
 
@@ -664,9 +664,11 @@ seconds per repo and source, so polling never multiplies GitHub or tracker calls
 - **My PRs** (`project.reviews`): my open PRs on GitHub (`author:@me is:pr is:open`). A fork is
   searched with its `upstream` remote, since own work lives on the fork and contributions upstream.
   The first 5 get their CI (one checks call each, cached 60 seconds by `gh`). On GitLab it is the
-  project's open merge requests. `game handoff` and the lead's open-PR alerts read it.
+  project's open merge requests. The Team panel's **PRs** tab lists them, each with what it waits
+  for ([`team-panel-prs-tab.tsx`](../../src/renderer/src/components/team-panel/team-panel-prs-tab.tsx)),
+  and `game handoff` and the lead's open-PR alerts read it too.
 - **To Do** (`project.todo`): my open tickets, done and cancelled left out. It fills the ticket list
-  of the Team panel's **+ > Add member…** and the tickets `game wave` launches.
+  of **+ > Add member…** in the tab bar's **Team** group and the tickets `game wave` launches.
 
 Where the To Do comes from, first match wins:
 
@@ -679,12 +681,16 @@ Where the To Do comes from, first match wins:
        provider: plane # plane | jira | linear | github | gitlab
        project: e665c0d5-22e7-495e-9ecf-3effee3ae370 # optional: Plane project id, Jira key, Linear team key
        workspace: ab2web # optional: Plane workspace slug, Jira site id or Linear workspace id
-       action: jira # optional: still validated, but nothing runs it since ORCA-1048
+       action: jira # optional: still validated, but nothing runs a To Do action since ORCA-1048
    ```
 
-   `action` (and `orchestratorGame.reviews.action` for the PR list) named an action the old Panel's
-   To Do and My PRs links ran instead of opening the list. Orca still checks it and reports one that
-   does not exist in `orca game state`, but no surface runs it since ORCA-1048.
+   `action` named an action the old Panel's To Do link ran instead of opening the tracker's list.
+   Orca still checks it and reports one that does not exist in `orca game state`, but no surface
+   runs it since ORCA-1048. The PR list's `orchestratorGame.reviews.action` (for example
+   `reviews: { action: prs }`) still runs: when the PRs tab has more PRs than it shows, its
+   **View all N** sends that action's prompt to the lead instead of opening GitHub's or GitLab's
+   list. An MCP action has no native runner yet, so the link stays
+   ([`team-panel-list-action.ts`](../../src/shared/team-panel-list-action.ts)).
    Without `workspace` Orca uses the workspace or site selected on its Tasks page. `todo: off`
    hides the To Do and keeps the PRs. A Jira `project` must be a project key (`CIN`),
    since it goes into the JQL.
@@ -1719,7 +1725,7 @@ the member's worktree, so the same member returning in a new pane is not a secon
 review and ticket awards use the ids the member's own pane gives the same change, so when the lead
 and the member share an account (the mod's store is one file per Claude config folder) the ledger
 counts it once. A member pane (`role: member`) earns only its own work. Toasts name the member
-(`+100 XP · ORCA-12 · #41 merged`), a merge floats `#41 merged!`, and `rewards: false` turns all
+(`+100 XP · ORCA-12 · #41 merged`), and `rewards: false` turns all
 of it off. The board's `claimed` event is not in `game state`, so a launch is read from the member
 appearing there instead.
 

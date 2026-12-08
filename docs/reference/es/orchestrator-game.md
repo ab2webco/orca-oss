@@ -690,11 +690,12 @@ campos opcionales nuevos: un mod compilado antes de ellos lee el estado exactame
 este mod conserva solo las entradas completas con una URL `http(s)` (como mucho 32 enlaces).
 
 ## Dónde aparecen los enlaces
-<!-- sourceHash: 551fcd05a7004951 -->
+<!-- sourceHash: b895abf86cb35c54 -->
 
 Desde el panel nativo de Equipo (ORCA-1048) el mod no dibuja chips de enlaces, tarjetas del panel
 Fleet ni teclas. `/orca-game:state` lista los `links` del estado con sus URLs, la tarjeta de un
-miembro en el panel de Equipo muestra su PR con su CI, y las páginas del aspecto Display muestran las
+miembro en el panel de Equipo muestra su PR con su CI, la pestaña **PRs** del panel de Equipo lista
+mis PRs abiertos (abajo), y las páginas del aspecto Display muestran las
 `metrics` (PRs con merge por día y las ventanas de las cuentas; `orca game metrics` imprime lo mismo).
 `links` y `activity` siguen en `game state` para esos lectores y para un mod más antiguo en un host
 emparejado.
@@ -703,7 +704,7 @@ emparejado.
 guardadas en el `$.store` del mod bajo `panel-layout`, que ya nada dibuja.
 
 ## My PRs y To Do
-<!-- sourceHash: 16be422ab783b3c7 -->
+<!-- sourceHash: 90cbdca9124137c4 -->
 
 Dos listas de todo el proyecto van en `game state` como `project` (el estado de un miembro no tiene
 ninguna), para que un líder en `main` sin PR propio siga sabiendo el trabajo abierto del equipo.
@@ -714,10 +715,13 @@ así que el sondeo nunca multiplica las llamadas a GitHub o al tracker
 - **My PRs** (`project.reviews`): mis PRs abiertos en GitHub (`author:@me is:pr is:open`). Un fork se
   busca con su remoto `upstream`, ya que el trabajo propio vive en el fork y las contribuciones en
   upstream. Los 5 primeros reciben su CI (una llamada de checks cada uno, en caché 60 segundos por
-  `gh`). En GitLab son los merge requests abiertos del proyecto. La leen `game handoff` y las alertas
-  de PRs abiertos del líder.
+  `gh`). En GitLab son los merge requests abiertos del proyecto. La pestaña **PRs** del panel de
+  Equipo los lista, cada uno con lo que espera
+  ([`team-panel-prs-tab.tsx`](../../../src/renderer/src/components/team-panel/team-panel-prs-tab.tsx)),
+  y también la leen `game handoff` y las alertas de PRs abiertos del líder.
 - **To Do** (`project.todo`): mis tickets abiertos, sin los hechos ni los cancelados. Llena la lista
-  de tickets de **+ > Add member…** del panel de Equipo y los tickets que lanza `game wave`.
+  de tickets de **+ > Add member…** en el grupo **Team** de la barra de pestañas y los tickets que
+  lanza `game wave`.
 
 De dónde sale el To Do, gana la primera coincidencia:
 
@@ -730,13 +734,17 @@ De dónde sale el To Do, gana la primera coincidencia:
        provider: plane # plane | jira | linear | github | gitlab
        project: e665c0d5-22e7-495e-9ecf-3effee3ae370 # optional: Plane project id, Jira key, Linear team key
        workspace: ab2web # optional: Plane workspace slug, Jira site id or Linear workspace id
-       action: jira # optional: still validated, but nothing runs it since ORCA-1048
+       action: jira # optional: still validated, but nothing runs a To Do action since ORCA-1048
    ```
 
-   `action` (y `orchestratorGame.reviews.action` para la lista de PRs) nombraba una acción que los
-   enlaces To Do y My PRs del Panel anterior ejecutaban en lugar de abrir la lista. Orca todavía la
-   revisa e informa en `orca game state` una que no existe, pero ninguna superficie la ejecuta desde
-   ORCA-1048.
+   `action` nombraba una acción que el enlace To Do del Panel anterior ejecutaba en lugar de abrir la
+   lista del tracker. Orca todavía la revisa e informa en `orca game state` una que no existe, pero
+   ninguna superficie la ejecuta desde ORCA-1048. La de la lista de PRs,
+   `orchestratorGame.reviews.action` (por ejemplo `reviews: { action: prs }`), sí se ejecuta: cuando
+   la pestaña PRs tiene más PRs de los que muestra, su **View all N** envía el prompt de esa acción al
+   líder en lugar de abrir la lista de GitHub o GitLab. Una acción MCP todavía no tiene ejecución
+   nativa, así que el enlace se queda
+   ([`team-panel-list-action.ts`](../../../src/shared/team-panel-list-action.ts)).
    Sin `workspace`, Orca usa el workspace o sitio seleccionado en su página Tasks. `todo: off`
    oculta el To Do y mantiene los PRs. Un `project` de Jira debe ser una clave de proyecto (`CIN`),
    ya que va dentro del JQL.
@@ -1847,7 +1855,7 @@ retransmite ese estado en `agent`, que una casa más antigua ya lee como needs-y
 antiguo sigue retransmitiendo `working`.
 
 ### La XP del líder
-<!-- sourceHash: 68f5f0e55028ee90 -->
+<!-- sourceHash: fb491cc419d27577 -->
 
 Un líder en la rama base no tiene PR ni ticket propios, así que su XP viene de sus miembros
 ([`fleet-rewards.ts`](../../../resources/claude-plugins/orca-game/hooks/fleet-rewards.ts)). Cada
@@ -1872,7 +1880,7 @@ nuevo no es un segundo lanzamiento. Las recompensas de revisión y de ticket usa
 pane del miembro le da al mismo cambio, así que cuando el líder y el miembro comparten una cuenta (el
 almacén del mod es un archivo por carpeta de configuración de Claude) el registro lo cuenta una vez.
 Un pane de miembro (`role: member`) solo gana por su propio trabajo. Los toasts nombran al miembro
-(`+100 XP · ORCA-12 · #41 merged`), un merge hace flotar `#41 merged!`, y `rewards: false` lo apaga
+(`+100 XP · ORCA-12 · #41 merged`), y `rewards: false` lo apaga
 todo. El evento `claimed` del tablero no está en `game state`, así que un lanzamiento se detecta por
 la aparición del miembro ahí.
 
