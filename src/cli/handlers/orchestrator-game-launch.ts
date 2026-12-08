@@ -118,14 +118,12 @@ async function startGameMember(
     client,
     state,
     ticket,
-    agent: choice.agent,
+    choice,
     required: lead.mcpServers,
     skip: args.flags.get('skip-mcp-check') === true,
     repo,
     remote: args.remote ?? null,
-    account: memberAccount.account,
-    remoteAccount: choice.remoteAccount,
-    allowedAccounts: choice.allowedAccounts
+    account: memberAccount.account
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)
   const capabilities = await runtimeCapabilitiesOf(client)

@@ -3,7 +3,10 @@ import { ORCHESTRATOR_GAME_LAUNCH_HANDLERS } from './orchestrator-game-launch'
 import { GAME_MCP_SERVERS_MISSING } from './orchestrator-game-launch-mcp'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { IN_PROJECT_REPO_SCOPE } from './orchestrator-game-launch-test-fixtures'
-import { ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY } from '../../shared/protocol-version'
+import {
+  GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY,
+  ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY
+} from '../../shared/protocol-version'
 
 const TODO_ITEM = { id: 'CIN-12', title: 'Cartelera page', url: '', status: 'To Do' }
 
@@ -149,7 +152,10 @@ describe('orca game launch: the MCP servers the project needs', () => {
     const { client, calls } = fakeClient(
       stateWith({ mcpServers: ['tambora'], accounts: allowed }),
       { checked: true, servers: ['tambora'], connectors: [], account: 'bo@m1.example' },
-      [ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY]
+      [
+        ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY,
+        GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY
+      ]
     )
 
     await launch(client, [
@@ -170,6 +176,25 @@ describe('orca game launch: the MCP servers the project needs', () => {
       remoteAccount: 'auto',
       remoteAllowedAccounts: allowed
     })
+  })
+
+  it('warns by name, without asking, when this Orca would drop the list before the paired host', async () => {
+    const { client, calls } = fakeClient(
+      stateWith({ mcpServers: ['tambora'], accounts: ['bo@m1.example'] }),
+      { checked: true, servers: [], connectors: [], account: 'ops@m1.example' },
+      [ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY]
+    )
+
+    await launch(client, [
+      ['on', 'm1'],
+      ['repo', 'name:cineco']
+    ])
+
+    expect(warnings).toEqual([
+      "Warning: CIN-12: could not check MCP servers tambora (this Orca cannot limit a paired host's account pick to this project's list; update or restart Orca); launching anyway."
+    ])
+    expect(methodsOf(calls)).not.toContain('game.memberMcpServers')
+    expect(methodsOf(calls)).toContain('orchestration.workerStart')
   })
 
   it('launches when a claude.ai connector covers the name', async () => {
