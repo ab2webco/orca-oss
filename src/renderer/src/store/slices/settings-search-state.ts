@@ -6,6 +6,13 @@ export type SettingsSearchState = {
   setSettingsSearchQuery: (q: string) => void
 }
 
+// Why: the typed query leads the debounced one, so a section pick must also cancel a query still pending.
+export function shouldClearSettingsSearchOnSectionPick(
+  state: Pick<SettingsSearchState, 'settingsSearchInputQuery' | 'settingsSearchQuery'>
+): boolean {
+  return state.settingsSearchInputQuery.trim() !== '' || state.settingsSearchQuery.trim() !== ''
+}
+
 export function createSettingsSearchState(
   set: (state: Partial<SettingsSearchState>) => void
 ): SettingsSearchState {

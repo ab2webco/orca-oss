@@ -130,6 +130,7 @@ import { deriveNeededSectionIds, getInitialMountedSectionIds } from './settings-
 import { translate } from '@/i18n/i18n'
 import { getProjectHostSetupProjectionFromState } from '../../store/selectors'
 import { getRepoHostIdentity } from '../../store/slices/repo-host-identity'
+import { shouldClearSettingsSearchOnSectionPick } from '../../store/slices/settings-search-state'
 import {
   buildRepoIdToHostSelection,
   buildRepoIdToRepresentative,
@@ -1134,8 +1135,10 @@ function Settings(): React.JSX.Element {
       if (container) {
         container.scrollTo({ top: 0 })
       }
-      if (settingsSearchQuery.trim() !== '') {
-        // Why: clear the search filter so selecting a result shows that pane, not the stale query's.
+      // Why: clear the search filter so selecting a result shows that pane, not the stale query's.
+      if (
+        shouldClearSettingsSearchOnSectionPick({ settingsSearchInputQuery, settingsSearchQuery })
+      ) {
         setSettingsSearchQuery('')
       }
       setActiveSectionId(sectionId)
@@ -1144,6 +1147,7 @@ function Settings(): React.JSX.Element {
       activeSectionId,
       confirmDiscardSourceControlAiPromptChanges,
       setSettingsSearchQuery,
+      settingsSearchInputQuery,
       settingsSearchQuery
     ]
   )
