@@ -119,7 +119,7 @@ function leadTick(
     const leadAlerts = gameLeadAlertsOf(state.result, memory, now)
     const alerts = [
       ...leadAlerts,
-      ...sweepAlertsOf(state.result, memory.members.stopped),
+      ...sweepAlertsOf(state.result, memory.members.stopped, now),
       ...compactionLimitAlertsOf(state.result, cursor.printed)
     ]
     forgetUnquietedAlerts(alerts, cursor.printed, quietKeys)

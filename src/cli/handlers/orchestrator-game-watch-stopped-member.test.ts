@@ -42,9 +42,18 @@ const foundOf = (ticket: string) => ({
   }
 })
 
-/** Runs `orca game watch --lead` over one `game.state` per fleet change, and returns its alert lines. */
-async function alertsOver(states: { agents: unknown[] }[]): Promise<string[]> {
+/**
+ * Runs `orca game watch --lead` over one `game.state` per fleet change, and returns its alert lines.
+ * `secondsAt` is when each read happens, from the first; reads are a second apart without it.
+ */
+async function alertsOver(
+  states: { agents: unknown[] }[],
+  secondsAt: number[] = states.map((_, index) => index)
+): Promise<string[]> {
   const output: string[] = []
+  const start = Date.now()
+  let reads = 0
+  vi.spyOn(Date, 'now').mockImplementation(() => start + (secondsAt[reads] ?? reads) * 1000)
   vi.spyOn(console, 'log').mockImplementation((line: string) => {
     output.push(line)
   })
@@ -64,6 +73,7 @@ async function alertsOver(states: { agents: unknown[] }[]): Promise<string[]> {
         return { ok: true, result: { acked: true } }
       }
       if (method === 'game.state') {
+        reads += 1
         return { ok: true, result: { ...states.shift(), lead: { cap: 4 } } }
       }
       const reply = waits.shift()
@@ -132,6 +142,45 @@ describe('orca game watch --lead: a member the lead stopped (ORCA-1620)', () => 
       { agents: [foundOf('ORCA-1600')] },
       { agents: [relaunched, foundOf('ORCA-1600')] }
     ])
+
+    expect(alerts).toEqual([
+      expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),
+      expect.stringMatching(/^alert ORCA-1600 leftover on imac: no lead runs it/)
+    ])
+  })
+
+  // Why: a pane still listed past the release grace outlived its release, so the lead must hear of it (ORCA-1623).
+  it('holds the leftover quiet a minute after the stop, and alerts it once past two minutes', async () => {
+    const found = foundOf('ORCA-1600')
+    const quietAtOneMinute = await alertsOver(
+      [{ agents: [launched] }, { agents: [] }, { agents: [found] }],
+      [0, 1, 61]
+    )
+    vi.restoreAllMocks()
+    vi.spyOn(process, 'exit').mockImplementation((() => {}) as never)
+    const pastTwoMinutes = await alertsOver(
+      [
+        { agents: [launched] },
+        { agents: [] },
+        { agents: [found] },
+        { agents: [found] },
+        { agents: [found] }
+      ],
+      [0, 1, 61, 125, 190]
+    )
+
+    expect(quietAtOneMinute).toEqual([])
+    expect(pastTwoMinutes).toEqual([
+      expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),
+      expect.stringMatching(/^alert ORCA-1600 leftover on imac: no lead runs it/)
+    ])
+  })
+
+  it('alerts once a leftover the host first lists past two minutes after the stop', async () => {
+    const alerts = await alertsOver(
+      [{ agents: [launched] }, { agents: [] }, { agents: [foundOf('ORCA-1600')] }],
+      [0, 1, 125]
+    )
 
     expect(alerts).toEqual([
       expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),

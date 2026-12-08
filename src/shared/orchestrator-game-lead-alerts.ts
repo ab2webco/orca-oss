@@ -110,7 +110,7 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     if (ciRed) {
       add(who, `ci-red:${review}`, ciRed)
     }
-    if (isStoppedLeftover(row, memory.members.stopped)) {
+    if (isStoppedLeftover(row, memory.members.stopped, now)) {
       for (const one of alerts.slice(from)) {
         one.quiet = true
       }
@@ -281,7 +281,7 @@ export function gameLeadAlertsOf(
   now: number
 ): GameLeadAlert[] {
   rememberQueuedHeads(state, memory.queuedHeads)
-  rememberStoppedMembers(state, memory.members)
+  rememberStoppedMembers(state, memory.members, now)
   return [
     ...duplicateLeadAlertsOf(state),
     ...startFailedAlertsOf(state),

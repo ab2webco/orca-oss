@@ -98,7 +98,8 @@ export function freshLeadAlertsOf(
 
 /**
  * Forgets each key the last read held quiet whose alert is loud now, so it prints: a stopped
- * member's leftover once a new member holds its ticket (ORCA-1620). `quiet` becomes this read's.
+ * member's leftover once a new member holds its ticket (ORCA-1620) or its release grace ends
+ * (ORCA-1623). `quiet` becomes this read's.
  */
 export function forgetUnquietedAlerts(
   alerts: readonly GameLeadAlert[],
@@ -122,12 +123,13 @@ export function forgetUnquietedAlerts(
 /** One alert per member `game sweep` would free, so the lead closes them without being asked. */
 export function sweepAlertsOf(
   state: GameFleetInput,
-  stopped: ReadonlySet<string> = new Set()
+  stopped: ReadonlyMap<string, number> = new Map(),
+  now: number = Date.now()
 ): GameLeadAlert[] {
   return gameSweepOf(state).map((entry) => ({
     key: `sweep:${entry.row.ticket ?? entry.row.name}`,
     line: `${entry.row.ticket ?? entry.row.name} ${entry.reason}: free it with orca game sweep --close.`,
-    ...(isStoppedLeftover(entry.row, stopped) ? { quiet: true as const } : {})
+    ...(isStoppedLeftover(entry.row, stopped, now) ? { quiet: true as const } : {})
   }))
 }
 

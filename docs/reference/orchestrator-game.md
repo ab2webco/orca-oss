@@ -1480,7 +1480,8 @@ state the bar:
   held, quiet, in the cursor, so a read that misses the queue does not make it news again; a push
   does. A found session whose ticket a member of the lead held until the watch saw it leave the fleet
   (a `game stop` whose pane its host still lists) stays quiet the same way (ORCA-1620), until a new
-  member holds that ticket. It reads `game.state`, the cached state the
+  member holds that ticket or two minutes pass: a pane still listed then outlived its release, so it
+  alerts once (ORCA-1623). It reads `game.state`, the cached state the
   band reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
   the queue clocks it cannot read from GitHub (a run's checks, a queued launch) start when the watch
   first sees them. After a compaction the lead's context says to re-arm it.

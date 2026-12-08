@@ -1,8 +1,8 @@
 import { gameAgentOf, type GameAgent } from '../../shared/orchestrator-game-state'
 import type { RuntimeWorktreePsSummary } from '../../shared/runtime-types'
+import { STOPPED_MEMBER_RELEASE_GRACE_MS } from '../../shared/orchestrator-game-stopped-members'
 import {
   releaseCutoffSecondOf,
-  SETTLED_RELEASE_GRACE_MS,
   type RemoteMemberWorktree
 } from './orchestrator-game-remote-member-worktrees'
 
@@ -44,7 +44,7 @@ export function listedRemoteWorktreesOf(
   }
   const releaseDue = (one: RemoteMemberWorktree): boolean =>
     one.settledAt !== null &&
-    one.settledAt / 1000 >= releaseCutoffSecondOf(now - SETTLED_RELEASE_GRACE_MS)
+    one.settledAt / 1000 >= releaseCutoffSecondOf(now - STOPPED_MEMBER_RELEASE_GRACE_MS)
   return new Set([
     ...agents.flatMap((agent) =>
       agent.remote?.environmentId && agent.worktree

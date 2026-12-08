@@ -17,13 +17,6 @@ export type RemoteMemberWorktree = {
 // Windows sqlite's trails by up to a timer tick, so a release just after a read can land a second early.
 const RELEASE_CLOCK_MARGIN_MS = 1_000
 
-/**
- * How long a settled member's host worktree stays claimed before its release lands (ORCA-1623): a
- * stop leaves the fleet at once, and the release that closes its pane there can take its 30 s host
- * call and a 15 s status read after it. Past it, the pane shows as a leftover.
- */
-export const SETTLED_RELEASE_GRACE_MS = 120_000
-
 /** The first whole second whose releases a host read started at `readAt` (ms) may still list. */
 export const releaseCutoffSecondOf = (readAt: number): number =>
   Math.floor((readAt - RELEASE_CLOCK_MARGIN_MS) / 1000)
