@@ -6702,7 +6702,7 @@
           "statusCheckManually": "Check manually",
           "actionRequestAccess": "Request Access",
           "localNetworkPromptCheck": "Check for a macOS prompt",
-          "localNetworkPromptGuidance": "If prompted, choose Allow. If no prompt appears, open System Settings and enable Orca under Privacy & Security → Local Network.",
+          "localNetworkPromptGuidance": "If prompted, choose Allow. If no prompt appears, open System Settings and enable Orca Lab under Privacy & Security → Local Network.",
           "localNetworkOpenSettings": "Open System Settings",
           "openSettingsFailed": "Could not open System Settings",
           "localNetworkOpenSystemSettings": "Open System Settings",
