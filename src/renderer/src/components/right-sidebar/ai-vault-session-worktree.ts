@@ -185,17 +185,26 @@ export function useAiVaultSessionWorktreeMap({
   repos?: readonly Pick<Repo, 'id' | 'connectionId' | 'executionHostId'>[]
   worktrees: readonly Worktree[]
 }): ReadonlyMap<string, AiVaultSessionWorktreeInfo> {
-  return useMemo(() => {
-    // Hoisted out of the per-session loop: candidates and their normalized
-    // roots are session-independent.
-    const candidates = buildWorktreeCandidates(worktrees, repos)
-    return new Map(
-      sessions.flatMap((session) => {
-        const worktreeInfo = resolveWorktreeDisplayFromCandidates(session, candidates)
-        return worktreeInfo ? [[session.id, worktreeInfo] as const] : []
-      })
-    )
-  }, [repos, sessions, worktrees])
+  return useMemo(
+    () => buildAiVaultSessionWorktreeMap(sessions, repos, worktrees),
+    [repos, sessions, worktrees]
+  )
+}
+
+export function buildAiVaultSessionWorktreeMap(
+  sessions: readonly AiVaultSession[],
+  repos: readonly Pick<Repo, 'id' | 'connectionId' | 'executionHostId'>[],
+  worktrees: readonly Worktree[]
+): ReadonlyMap<string, AiVaultSessionWorktreeInfo> {
+  // Hoisted out of the per-session loop: candidates and their normalized
+  // roots are session-independent.
+  const candidates = buildWorktreeCandidates(worktrees, repos)
+  return new Map(
+    sessions.flatMap((session) => {
+      const worktreeInfo = resolveWorktreeDisplayFromCandidates(session, candidates)
+      return worktreeInfo ? [[session.id, worktreeInfo] as const] : []
+    })
+  )
 }
 
 function buildWorktreeCandidates(
