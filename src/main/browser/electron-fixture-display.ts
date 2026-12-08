@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess, type SpawnSyncReturns } from 'node:child_process'
+import { readFixtureResult } from './electron-fixture-steps'
 
 const DISPLAY_READY_TIMEOUT_MS = 15_000
 const FIXTURE_TIMEOUT_MS = 60_000
@@ -45,26 +46,42 @@ export function startFixtureDisplay(): Promise<FixtureDisplay> {
   })
 }
 
-/** Runs an Electron fixture; on Linux it gets an X server of its own for its whole life. */
-export async function runElectronFixture(
+function spawnFixture(
   electronBinary: string,
   electronArgs: string[],
-  env: NodeJS.ProcessEnv
-): Promise<SpawnSyncReturns<string>> {
+  env: NodeJS.ProcessEnv,
+  timeoutMs: number
+): SpawnSyncReturns<string> {
+  return spawnSync(electronBinary, electronArgs, { encoding: 'utf8', env, timeout: timeoutMs })
+}
+
+/**
+ * Runs an Electron fixture and returns the result its script wrote to `resultPath`; on Linux it
+ * gets an X server of its own for its whole life. A fixture that fails or outlives the timeout
+ * throws with the last step its `mark()` recorded.
+ */
+export async function runElectronFixture<T>(
+  electronBinary: string,
+  electronArgs: string[],
+  env: NodeJS.ProcessEnv,
+  resultPath: string,
+  { timeoutMs = FIXTURE_TIMEOUT_MS }: { timeoutMs?: number } = {}
+): Promise<T> {
   if (process.platform !== 'linux') {
-    return spawnSync(electronBinary, electronArgs, {
-      encoding: 'utf8',
-      env,
-      timeout: FIXTURE_TIMEOUT_MS
-    })
+    const startedAt = Date.now()
+    const run = spawnFixture(electronBinary, electronArgs, env, timeoutMs)
+    return readFixtureResult<T>(run, resultPath, Date.now() - startedAt)
   }
   const display = await startFixtureDisplay()
   try {
-    return spawnSync(electronBinary, [...electronArgs, '--no-sandbox'], {
-      encoding: 'utf8',
-      env: { ...env, DISPLAY: display.display },
-      timeout: FIXTURE_TIMEOUT_MS
-    })
+    const startedAt = Date.now()
+    const run = spawnFixture(
+      electronBinary,
+      [...electronArgs, '--no-sandbox'],
+      { ...env, DISPLAY: display.display },
+      timeoutMs
+    )
+    return readFixtureResult<T>(run, resultPath, Date.now() - startedAt)
   } finally {
     display.stop()
   }

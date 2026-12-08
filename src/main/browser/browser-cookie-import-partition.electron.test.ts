@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { build as buildVite } from 'vite'
 import { runElectronFixture } from './electron-fixture-display'
+import { fixtureStepMarkerSource } from './electron-fixture-steps'
 import { createChromiumCookieTestDatabase } from './browser-cookie-import-test-database'
 
 const electronBinary = createRequire(import.meta.url)('electron') as string
@@ -34,18 +35,14 @@ const { app, BrowserWindow, session } = require('electron')
 const { writeFileSync } = require('node:fs')
 const { importCookiesFromBrowser } = require(${JSON.stringify(importPath)})
 const resultPath = ${JSON.stringify(resultPath)}
-let currentStep = 'starting'
-const mark = (step) => {
-  currentStep = step
-  writeFileSync(resultPath, JSON.stringify({ step }))
-}
+${fixtureStepMarkerSource(resultPath)}
 
 async function run() {
   await app.whenReady()
   mark('ready')
   // Why after ready: a loaded runner can spend the whole budget booting Electron; the spawn's timeout bounds that.
   const timeout = setTimeout(() => {
-    writeFileSync(resultPath, JSON.stringify({ step: 'timed out after ' + currentStep }))
+    writeFixtureStep({ step: 'timed out after ' + currentStep })
     app.exit(1)
   }, 15000)
   const partition = 'persist:partition-cookie-test'
@@ -126,7 +123,7 @@ async function run() {
 }
 
 run().catch((error) => {
-  writeFileSync(resultPath, JSON.stringify({ step: currentStep, error: String(error?.stack || error) }))
+  writeFixtureStep({ error: String(error?.stack || error) })
   app.exit(1)
 })
 `
@@ -176,11 +173,7 @@ async function runFixture(): Promise<FixtureResult> {
   writeFileSync(fixturePath, buildFixtureMain(importPath, resultPath, sourceCookiesPath))
   const { ELECTRON_RUN_AS_NODE: _electronRunAsNode, ...env } = process.env
   const electronArgs = [fixturePath, `--user-data-dir=${join(root, 'profile')}`]
-  const run = await runElectronFixture(electronBinary, electronArgs, env)
-  const fixtureResult = existsSync(resultPath) ? readFileSync(resultPath, 'utf8') : 'no result'
-  expect(run.error).toBeUndefined()
-  expect(run.status, `${fixtureResult}\n${run.stdout}\n${run.stderr}`).toBe(0)
-  return JSON.parse(fixtureResult) as FixtureResult
+  return runElectronFixture<FixtureResult>(electronBinary, electronArgs, env, resultPath)
 }
 
 describe('native Chromium excluded partition cookie under Electron', () => {
