@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { resumeMembersArgvOf } from '../hooks/game-config'
 import { setGameLocale } from '../hooks/game-strings'
-import { agentTagOf, memberRemoteOf } from '../hooks/member-tags'
+import { memberRemoteOf } from '../hooks/member-tags'
 import { remoteRecoveryOf, resumeToastOf } from '../hooks/remote-member-view'
 
 afterEach(() => setGameLocale('en'))
@@ -22,14 +22,6 @@ describe('a remote member a restart or a dropped link left behind', () => {
       stateKnown: true,
       asleep: true
     })
-  })
-
-  it('tags an asleep member as asleep on its host, shorter on a narrow card', () => {
-    const asleep = { host: 'imac', stateKnown: true, asleep: true as const }
-    expect(agentTagOf({ agentType: '', remote: asleep }, 40)).toBe('asleep on imac')
-    expect(agentTagOf({ agentType: '', remote: asleep }, 10)).toBe('imac asleep')
-    setGameLocale('es')
-    expect(agentTagOf({ agentType: '', remote: asleep }, 40)).toBe('dormido en imac')
   })
 
   it('offers Resume for an asleep member and Reconnect for a silent host', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { GameAgent, GameState } from '../types'
 import { setGameLocale } from '../hooks/game-strings'
-import { countsOf, fleetPhaseOf, needsOf, partyOf, worktreePhaseOf } from '../hooks/party'
+import { fleetPhaseOf, partyOf, worktreePhaseOf } from '../hooks/party'
 
 const agent = (patch: Partial<GameAgent>): GameAgent => ({
   paneKey: 'p',
@@ -95,33 +95,7 @@ describe('worktreePhaseOf', () => {
   })
 })
 
-describe('counts and needs', () => {
-  it('counts teammates by state and lists who needs the person', () => {
-    const agents = [
-      agent({ displayName: 'lead', isLeader: true, state: 'waiting' }),
-      agent({ displayName: 'x', state: 'waiting' }),
-      agent({ displayName: 'y', state: 'done' }),
-      agent({ displayName: 'z' })
-    ]
-    expect(countsOf(agents)).toEqual({ working: 1, idle: 0, waiting: 1, done: 1 })
-    expect(needsOf(state({ agents, review: REVIEW }))).toEqual([
-      { name: 'x', text: 'waiting on you', url: null },
-      { name: '!3', text: 'CI failing', url: REVIEW.url }
-    ])
-  })
-
-  // Why (ORCA-907): its hooks say idle, but only a person can log its account in again.
-  it('counts a member whose account logged out as waiting on the person, and says why', () => {
-    const agents = [
-      agent({ displayName: 'out', state: 'idle', limit: { resetsAt: null, loggedOut: true } }),
-      agent({ displayName: 'capped', state: 'idle', limit: { resetsAt: null } })
-    ]
-    expect(countsOf(agents)).toEqual({ working: 0, idle: 1, waiting: 1, done: 0 })
-    expect(needsOf(state({ agents }))).toEqual([
-      { name: 'out', text: 'logged out · /login in its pane', url: null }
-    ])
-  })
-
+describe('partyOf in member worktrees', () => {
   it("reads a member in its own worktree by that worktree's PR and ticket, not the lead's", () => {
     const worktree = { id: 'wt-8', branch: 'feat/cin-8', displayName: 'cin-8' }
     const merged = { ...REVIEW, number: 8, state: 'merged', ci: 'success' } as const
@@ -143,19 +117,12 @@ describe('counts and needs', () => {
       ['CIN-9', 'pr', 'hurt'],
       ['CIN-8', 'handoff', 'cheer']
     ])
-    expect(needsOf(state({ agents, review: null }))).toEqual([
-      { name: 'CIN-9', text: 'CI failing', url: red.url }
-    ])
   })
 
-  it('says what is needed, and what a teammate does, in the launch language', () => {
+  it('says what a teammate does in the launch language', () => {
     setGameLocale('es')
     try {
       const agents = [agent({ displayName: 'x', state: 'waiting' }), agent({ state: 'idle' })]
-      expect(needsOf(state({ agents, review: REVIEW })).map((need) => need.text)).toEqual([
-        'te espera',
-        'CI fallando'
-      ])
       expect(partyOf(state({ agents }), true).map((member) => member.says)).toEqual([
         'esperando',
         'inactivo'

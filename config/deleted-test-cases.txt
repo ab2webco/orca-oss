@@ -197,3 +197,12 @@ resources/claude-plugins/orca-game/tests/hd-effects.spec.ts # marchesOf and marc
 resources/claude-plugins/orca-game/tests/hd-scene-effects.spec.ts # the hd scene's march input, which no scene fed
 resources/claude-plugins/orca-game/tests/rewards.spec.ts # levelOf, whose last caller was the level-up cheer
 resources/claude-plugins/orca-game/tests/team-events.spec.ts # teamEventsOf, which nothing called
+
+# ORCA-1632: exports of the orca-game mod that only tests called, or nothing did.
+resources/claude-plugins/orca-game/tests/band-layout.spec.ts # chipRowsOf and hudLineOf, which no band drew
+resources/claude-plugins/orca-game/tests/band-links.spec.ts # needsOf and needPartsOf, the needs line no band drew
+resources/claude-plugins/orca-game/tests/card-layout.spec.ts # cardLayoutOf, which no card read
+resources/claude-plugins/orca-game/tests/fleet-labels.spec.ts # fleet-labels.ts, whose every export had no caller
+resources/claude-plugins/orca-game/tests/member-tags.spec.ts # agentTagOf and limitTagOf, whose callers were removed
+resources/claude-plugins/orca-game/tests/party.spec.ts # countsOf and needsOf, which nothing read
+resources/claude-plugins/orca-game/tests/remote-member-recovery.spec.ts # agentTagOf's asleep tag

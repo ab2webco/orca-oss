@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { GameAgent, GameState } from '../types'
-import { countsOf, partyOf } from '../hooks/party'
+import { partyOf } from '../hooks/party'
 import {
   STALE_MS,
   leadSubagentsOf,
@@ -43,7 +43,6 @@ describe('withLeadSubagents', () => {
 
     const state = withLeadSubagents({ ...STATE, agents: leadOnly() }, running, NOW, true)
 
-    expect(countsOf(state.agents).working).toBe(1)
     expect(partyOf(state, false)).toHaveLength(1)
   })
 
@@ -54,7 +53,7 @@ describe('withLeadSubagents', () => {
 
     const state = withLeadSubagents({ ...STATE, agents: leadOnly() }, running, NOW, true)
 
-    expect(countsOf(state.agents).working).toBe(0)
+    expect(partyOf(state, false)).toHaveLength(0)
   })
 
   it('drops a subagent with no call for STALE_MS, so a lost completion cannot stick', () => {
@@ -63,7 +62,7 @@ describe('withLeadSubagents', () => {
 
     const state = withLeadSubagents({ ...STATE, agents: leadOnly() }, running, NOW + STALE_MS, true)
 
-    expect(countsOf(state.agents).working).toBe(0)
+    expect(partyOf(state, false)).toHaveLength(0)
   })
 
   it('leaves a plain Agent Teams lead untouched, since its subagents are not refused there', () => {
