@@ -64,13 +64,12 @@ describe('the catalog', () => {
   })
 
   it('speaks Spanish with tú and counts with the right plural', () => {
-    const { text, art } = stringsOf('es')
+    const { text } = stringsOf('es')
     expect(text.teammates(1)).toBe('Equipo: 1 compañero')
     expect(text.teammates(3)).toBe('Equipo: 3 compañeros')
     expect(text.waiting(2)).toBe('2 te esperan')
     expect(text.waiting(1)).toBe('1 te espera')
     expect(text.couldNotOpen('builder')).toBe('No se pudo abrir el panel de builder')
-    expect(art.alert('tester')).toBe('¡tester te necesita!')
   })
 
   // Why: a Raster takes only width-1 characters and refuses the whole frame otherwise.

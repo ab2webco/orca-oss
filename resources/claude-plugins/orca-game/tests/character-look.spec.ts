@@ -159,7 +159,6 @@ describe('members drawn as their characters', () => {
       scene: SCENE,
       party: NAMES.map((name, i) => ({ key: `k${i}`, name, phase: 'build', state: 'working' })),
       leavers: [],
-      marches: new Map(),
       columns: 200,
       ground: 20,
       tick: 0,

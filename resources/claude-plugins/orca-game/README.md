@@ -76,7 +76,7 @@ overrides the mode for the session:
 | `ORCA_GAME_MODE`     | `on`, `zen`, `flat`, `off` | `on`      | Quest mode                                             |
 | `ORCA_GAME_SCENE`    | a scene id                 | `quest`   | Art set; an unknown id falls back to `quest`           |
 | `ORCA_GAME_HUD`      | `1`/`0`, `true`/`false`    | `1`       | `0` hides the band                                     |
-| `ORCA_GAME_REWARDS`  | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP, level-ups and the cheer confetti     |
+| `ORCA_GAME_REWARDS`  | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP and level-ups                         |
 | `ORCA_GAME_RENDER`   | `classic`, `hd`            | `classic` | The 5-row pixel art, or the 9-row 2D-HD scene          |
 | `ORCA_GAME_TIMEZONE` | `local` or an IANA zone    | `local`   | The clock hd's day and night follow                    |
 | `ORCA_GAME_LOCALE`   | `en`, `es`                 | `en`      | Language of the game's words; anything else is English |
@@ -107,7 +107,7 @@ Typing `/orca-game:` lists every game command. Each is a plugin skill the mod an
 | `/orca-game:layout [verb]`            | The Panel's sections with their state; `reset`, `show <section>`, `hide <section>`, `move <section> up\|down`                                                                          |
 | `/orca-game:mode on\|zen\|flat\|off`  | The mode for this session; alone, prints the mode and render                                                                                                                           |
 | `/orca-game:render classic\|hd`       | The render for this session; alone, prints the mode and render                                                                                                                         |
-| `/orca-game:demo`                     | A scripted fake party (every phase, action and reaction, one level-up) that runs no command and writes no XP; `/orca-game:mode on` returns to real data                                |
+| `/orca-game:demo`                     | A scripted fake party (every phase and action) that runs no command and writes no XP; `/orca-game:mode on` returns to real data                                                        |
 | `/orca-game:quest [args]`             | The long form taking all of the above (`render hd`, `zen`, `demo`)                                                                                                                     |
 | `/orca-game:setup`, `/orca-game:lead` | Write the project's `orca.yaml` with you; make the session the project's lead                                                                                                          |
 
