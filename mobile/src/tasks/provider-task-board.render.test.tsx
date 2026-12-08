@@ -92,6 +92,22 @@ describe('ProviderTaskBoard', () => {
     expect(document.body.querySelector('[data-testid="write-error-slot"]')).not.toBeNull()
   })
 
+  it("paints each column's dot with that section's own color", () => {
+    mount()
+
+    for (const section of SECTIONS) {
+      const title = [...byTestId(`column-${section.key}`)!.querySelectorAll('div')].find(
+        (one) => one.childElementCount === 0 && one.textContent === section.label
+      )
+      const dot = title!.previousElementSibling
+      expect(dot).not.toBeNull()
+      const n = Number.parseInt(section.color.slice(1), 16)
+      expect(getComputedStyle(dot!).backgroundColor).toBe(
+        `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, 1.00)`
+      )
+    }
+  })
+
   it('opens the provider action from a card press', () => {
     const onPressCard = vi.fn()
     mount(onPressCard)
