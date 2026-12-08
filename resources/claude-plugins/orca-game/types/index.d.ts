@@ -18,7 +18,7 @@ export type GameSource = 'default' | 'global' | 'project' | 'local'
 /** Each config key's layer; `tracker` is Orca's own key the mod does not draw. */
 export type GameSources = Partial<Record<keyof GameConfig | 'tracker', GameSource>>
 
-/** The 5-row pixel art, the 9-row 2D-HD scene, or its 7-row hd-compact. */
+/** The stored render setting; no surface draws a scene from it since ORCA-1637. */
 export type GameRender = 'classic' | 'hd' | 'hd-compact'
 
 export type GameAgentState = 'working' | 'waiting' | 'idle' | 'done'

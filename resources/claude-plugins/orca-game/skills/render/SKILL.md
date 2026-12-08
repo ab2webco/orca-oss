@@ -1,8 +1,8 @@
 ---
 name: render
 description: |
-  Set this pane's game look for this session: classic, the 5-row pixel art, hd, the 9 to
-  14-row scene, or hd-compact, the same scene in 7 rows. Alone it prints the mode and render. The game mod answers it, with no model turn;
+  Set this pane's game render for this session: classic, hd or hd-compact. Since ORCA-1637 no
+  surface draws a scene from it; it is only stored and reported. Alone it prints the mode and render. The game mod answers it, with no model turn;
   Orca's configured render is unchanged. Run it as /orca-game:render.
 argument-hint: '[classic|hd|hd-compact]'
 user_invocable: true

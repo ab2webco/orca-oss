@@ -1,4 +1,4 @@
-/** How the game draws its scene: the 5-row pixel art, the 9 to 14-row 2D-HD one, or HD in a 7-row band. */
+/** The stored render setting: classic, hd or hd-compact. No surface draws a scene from it since ORCA-1637. */
 export type OrchestratorGameRender = 'classic' | 'hd' | 'hd-compact'
 
 export const ORCHESTRATOR_GAME_RENDERS: readonly OrchestratorGameRender[] = [

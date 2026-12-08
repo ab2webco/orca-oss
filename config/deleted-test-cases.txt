@@ -253,15 +253,15 @@ resources/claude-plugins/orca-game/tests/member-advisor.spec.ts # memberAdvisorL
 
 # ORCA-1637: the classic and hd scene renderers (sceneGridOf, hdSceneGridOf and the hd band files)
 # had no caller left after ORCA-1633; these cases drew through them or tested exports only they used.
-resources/claude-plugins/orca-game/tests/scene-hd.spec.ts # hdSceneGridOf, the hd band
+resources/claude-plugins/orca-game/tests/scene-hd.spec.ts # hdSceneGridOf, the hd band; its sky, sun, cloud, far, plant and ground cases moved to hd-layers.spec.ts
 resources/claude-plugins/orca-game/tests/hd-band-room.spec.ts # hd-band-room.ts, the hd band's room for the hero
 resources/claude-plugins/orca-game/tests/hd-compact-band.spec.ts # HD_COMPACT_ROWS and hd-words.ts, the hd-compact band
 resources/claude-plugins/orca-game/tests/hd-party-frame.spec.ts # the hd band's party in frame
 resources/claude-plugins/orca-game/tests/hd-cast.spec.ts # the pet and advisor in the hd band
-resources/claude-plugins/orca-game/tests/hd-scene-effects.spec.ts # hd-thought.ts, the hd party, crown label and campfire; its dawn and dusk case moved to hd-legibility.spec.ts
+resources/claude-plugins/orca-game/tests/hd-scene-effects.spec.ts # hd-thought.ts, the hd party, crown label and campfire; its dawn and dusk case moved to hd-legibility.spec.ts and the crown's colours to hd-crown.spec.ts
 resources/claude-plugins/orca-game/tests/scene.spec.ts # sceneGridOf, the classic band, and action-props.ts
 resources/claude-plugins/orca-game/tests/scene-pet.spec.ts # the pet in the classic band (petColumnOf)
-resources/claude-plugins/orca-game/tests/scene-advisor.spec.ts # the advisor in the classic band and its gesture props (advisorPropPixel)
+resources/claude-plugins/orca-game/tests/scene-advisor.spec.ts # the advisor in the classic band and its gesture props (advisorPropPixel); its gesture body case moved to scene-cast.spec.ts
 resources/claude-plugins/orca-game/tests/built-in-scenes.spec.ts # each built-in scene drawn by sceneGridOf, and its finale
 resources/claude-plugins/orca-game/tests/character-one-figure.spec.ts # the hero drawn by sceneGridOf and hdSceneGridOf
 resources/claude-plugins/orca-game/tests/character-look.spec.ts # placedPartyOf; the case now checks the sprite the Pixel scene draws
