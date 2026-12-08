@@ -6,6 +6,7 @@ import type { Repo } from '../../../../shared/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import {
   resolveAiVaultSessionWorktreeDisplay,
+  buildAiVaultSessionWorktreeMap,
   useAiVaultSessionWorktreeMap,
   withAiVaultCurrentWorktreeStatus
 } from './ai-vault-session-worktree'
@@ -219,7 +220,6 @@ describe('useAiVaultSessionWorktreeMap', () => {
       makeSession({ id: `codex:s${i}`, cwd: `/repo/w${i % manyWorktrees.length}/src` })
     )
 
-    const startedAt = performance.now()
     const { result } = renderHook(() =>
       useAiVaultSessionWorktreeMap({
         sessions: manySessions,
@@ -227,11 +227,21 @@ describe('useAiVaultSessionWorktreeMap', () => {
         worktrees: manyWorktrees
       })
     )
-    const elapsedMs = performance.now() - startedAt
-
     expect(result.current.size).toBe(manySessions.length)
-    // Was ~350ms+ before the hoist and ~15ms after; the bound is loose enough
-    // to stay quiet on a slow CI box while still catching the quadratic shape.
-    expect(elapsedMs).toBeLessThan(150)
+
+    // Times the pure build in this thread's CPU time: no renderHook mount, no time spent
+    // descheduled by a busy host. The hook's run above is the JIT warm-up.
+    const samplesMs = Array.from({ length: 7 }, () => {
+      const startedAt = process.threadCpuUsage()
+      buildAiVaultSessionWorktreeMap(manySessions, repos, manyWorktrees)
+      const used = process.threadCpuUsage(startedAt)
+      return (used.user + used.system) / 1000
+    })
+    const sortedMs = [...samplesMs].sort((a, b) => a - b)
+    const samplesLabel = `CPU ms per build: ${samplesMs.map((ms) => ms.toFixed(1)).join(', ')}`
+    // ~37ms median now, ~600ms with candidates rebuilt per session (4-core Linux, ORCA-641).
+    expect(sortedMs[3], samplesLabel).toBeLessThan(150)
+    // Catastrophic-regression detector only, deliberately loose; the median is the guard.
+    expect(sortedMs[6], samplesLabel).toBeLessThan(1500)
   })
 })
