@@ -133,7 +133,7 @@ const start = async ($: Engine, on: On, script: Script) => {
   return clock
 }
 
-type Element = { type?: string; children?: unknown }
+type Element = { type?: string; children?: unknown; part?: { plugin?: string } }
 
 const elementsOf = (one: unknown): Element[] => {
   if (typeof one !== 'object' || one === null) {
@@ -156,6 +156,9 @@ const textsOf = (tree: RenderElement): string[] =>
 const typesOf = (tree: RenderElement): string[] =>
   elementsOf(tree).flatMap((element) => (element.type === undefined ? [] : [element.type]))
 
+// Why a CJK home: Orca's dispatch line names the brief by path, and the mod draws that path itself.
+const briefPathOf = (script: Script) => `/Users/${script.name}/w/.orca/briefs/ctx_1.md`
+
 const bashCall = (description: string) => ({
   tool: 'Bash',
   input: { command: 'pnpm test', description },
@@ -164,27 +167,52 @@ const bashCall = (description: string) => ({
   isInterrupted: false
 })
 
+const MOD = 'orca-game'
+// The mod leaves a plain prompt to Claude Code's own row.
+const NATIVE = 'native'
+
+type Drawn = { component: string; drawer: string; tree: RenderElement }
+
 // Each surface the mod draws on, with the CJK it carries; any element but Box and Text could be a Raster.
 const drawnSurfaces = async ($: Engine, script: Script, isWorking: boolean) => {
   const mounts = [
-    ['AbovePrompt', { ...ABOVE_PROMPT_PROPS, isWorking }],
-    ['ToolUse', { tool_use_id: 't1', ...bashCall(script.step) }],
-    ['ToolResult', { tool_use_id: 't1', isErrored: false, isExpanded: false }],
+    ['AbovePrompt', { ...ABOVE_PROMPT_PROPS, isWorking }, MOD],
+    ['ToolUse', { tool_use_id: 't1', ...bashCall(script.step) }, MOD],
+    ['ToolResult', { tool_use_id: 't1', isErrored: false, isExpanded: false }, MOD],
     [
       'ToolGroup',
       {
         calls: [bashCall(script.step), bashCall(script.ask)],
         isActive: false,
         isExpanded: false
-      }
+      },
+      MOD
     ],
-    ['TurnDuration', {}],
-    ['Spinner', { word: script.ask, message: null, suffix: '…', mode: 'responding' }],
-    ['AssistantMessage', { text: `${script.reply}\n\n${script.question}`, isFirstOfReply: true }],
-    ['UserMessage', { text: script.ask, origin: { kind: 'human' }, isExpanded: false }]
+    ['TurnDuration', {}, MOD],
+    ['Spinner', { word: script.ask, message: null, suffix: '…', mode: 'responding' }, MOD],
+    [
+      'AssistantMessage',
+      { text: `${script.reply}\n\n${script.question}`, isFirstOfReply: true },
+      MOD
+    ],
+    ['UserMessage', { text: script.ask, origin: { kind: 'human' }, isExpanded: false }, NATIVE],
+    [
+      'UserMessage',
+      {
+        text: `Read your Orca Lab brief at ${briefPathOf(script)} (task task_1) and follow it.`,
+        origin: { kind: 'human' },
+        isExpanded: false
+      },
+      MOD
+    ],
+    [
+      'UserMessage',
+      { text: script.ask, origin: { kind: 'task-notification' }, isExpanded: false },
+      MOD
+    ]
   ] as const
-  const drawn: { component: string; tree: RenderElement }[] = []
-  for (const [component, props] of mounts) {
+  const drawn: Drawn[] = []
+  for (const [component, props, drawer] of mounts) {
     const ui = await $.ui.mount({
       plugin: 'orca-game',
       surface: 'terminal',
@@ -192,21 +220,31 @@ const drawnSurfaces = async ($: Engine, script: Script, isWorking: boolean) => {
       viewport: VIEWPORT,
       props
     } as never)
-    drawn.push({ component, tree: await ui.drawn() })
+    drawn.push({ component, drawer, tree: await ui.drawn() })
     await ui.unmount()
   }
   return drawn
 }
 
-const nonTextOf = (drawn: { component: string; tree: RenderElement }[]): string[] =>
+const nonTextOf = (drawn: Drawn[]): string[] =>
   drawn.flatMap(({ component, tree }) =>
     typesOf(tree)
       .filter((type) => type !== 'Box' && type !== 'Text')
       .map((type) => `${component}: ${type}`)
   )
 
-const textOfSurface = (drawn: { component: string; tree: RenderElement }[], component: string) =>
-  textsOf(drawn.find((one) => one.component === component)?.tree ?? ({ type: 'Box' } as never))
+// Why the stamp: the engine refuses a tree whose Raster holds a wide character and draws the next tier
+// in its place, so a Raster carrying CJK leaves no Raster to find, only a surface the mod no longer drew.
+const notByModOf = (drawn: Drawn[]): string[] =>
+  drawn
+    .filter(
+      ({ drawer, tree }) =>
+        drawer === MOD && !elementsOf(tree).some((element) => element.part?.plugin === MOD)
+    )
+    .map(({ component }) => component)
+
+const textOfSurface = (drawn: Drawn[], component: string) =>
+  drawn.filter((one) => one.component === component).flatMap((one) => textsOf(one.tree))
 
 describe('Japanese, Korean and Chinese text', () => {
   for (const script of SCRIPTS) {
@@ -223,6 +261,7 @@ describe('Japanese, Korean and Chinese text', () => {
         await clock.advance(1_000)
         const waiting = await drawnSurfaces($, script, false)
 
+        expect(notByModOf([...working, ...waiting])).toEqual([])
         expect(nonTextOf([...working, ...waiting])).toEqual([])
         // Why each CJK string is found: a surface that drew none of it would pass the check above vacuously.
         const live = textOfSurface(working, 'AbovePrompt')
@@ -235,6 +274,7 @@ describe('Japanese, Korean and Chinese text', () => {
           textOfSurface(waiting, 'AssistantMessage').some((one) => one.includes(script.name))
         ).toBe(true)
         expect(textOfSurface(waiting, 'AssistantMessage')).toContain('native AssistantMessage')
+        expect(textOfSurface(waiting, 'UserMessage')).toContain(briefPathOf(script))
       }
     )
   }
