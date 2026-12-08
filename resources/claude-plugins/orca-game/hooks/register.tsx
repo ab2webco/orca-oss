@@ -13,7 +13,6 @@ import { registerLeadBrief } from './lead-brief'
 import { registerStateCommand } from './state-command'
 import { noteStewardPrompt, noteStewardToolCall, noteStewardTurnComplete } from './steward'
 import { registerTextLayer } from './text-layer'
-import { registerLayoutCommand } from './layout-command'
 import { registerLeadName, syncLeadName } from './lead-name'
 import { isHumanOrigin } from './quest-policy'
 import { isGameLeadCommand, isMadeLeadOutput } from './lead-started'
@@ -33,7 +32,6 @@ export const register: Register = (on) => {
   registerLeadBrief(on)
   registerActionCommands(on)
   registerStateCommand(on)
-  registerLayoutCommand(on)
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)

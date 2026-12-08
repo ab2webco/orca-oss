@@ -503,7 +503,7 @@ describe('the terminal band group', () => {
       expect(band?.querySelector('h3')?.textContent).toBe('Terminal band')
       // ORCA-1203: the band's preview is not the Team panel, which follows Panel look.
       expect(band?.textContent).toContain(
-        'Drawn at the top of each Agent Teams terminal pane. The Team panel uses Panel look.'
+        'How Agent Teams terminal panes start; they draw no scene since the Team panel, which uses Panel look.'
       )
       expect(hasSceneSelect(band)).toBe(false)
       expect(drawnRows(band).every(Boolean)).toBe(true)
@@ -527,6 +527,15 @@ describe('the terminal band group', () => {
       expect(drawnRows(band).some(Boolean)).toBe(false)
       view.unmount()
     }
+  })
+
+  it('describes what the band switch still changes, not the pixel scene it no longer draws', () => {
+    const view = render(pages(undefined)[0])
+    const text = bandOf(view.container)?.textContent ?? ''
+
+    expect(text).toContain('Off, Agent Teams panes run flat with the HUD off.')
+    expect(text).not.toContain('pixel scene')
+    expect(text).not.toContain('Drawn at the top')
   })
 
   it('writes the band switch globally and per project', () => {

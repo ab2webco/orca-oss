@@ -137,3 +137,12 @@ describe('/orca-game:state', () => {
     )
   })
 })
+
+describe('/orca-game:layout', () => {
+  test('gets no answer from the mod, since the native Team panel replaced the Panel it edited', async ($, on) => {
+    on('command.run', () => ({ text: 'left to the engine' }))
+    await start($, on, { ORCA_GAME_CLI: ORCA_CLI })
+    const answer = await $.command.run({ command: 'orca-game:layout', args: '' } as never)
+    expect(answer.text).toBe('left to the engine')
+  })
+})

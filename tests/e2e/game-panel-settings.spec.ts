@@ -583,7 +583,7 @@ test("with Display, the project's band preview reads as the terminal's, apart fr
   await setWindowWidth(electronApp, orcaPage, 1440)
   await expect(section).toContainText('Team panel: Display · this machine')
   await expect(band).toContainText(
-    'Drawn at the top of each Agent Teams terminal pane. The Team panel uses Panel look.'
+    'How Agent Teams terminal panes start; they draw no scene since the Team panel, which uses Panel look.'
   )
   await expect(band.getByRole('radiogroup', { name: 'Show the band' })).toBeVisible()
   await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())

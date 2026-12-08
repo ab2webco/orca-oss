@@ -1,7 +1,6 @@
 import type { GameAgentState, GameCi, GameLocale, GameReview, LocalizedName } from '../types'
 import type { TodoHeading } from './todo-sections'
 import type { CardState } from './lead-state'
-import type { PanelSection } from './panel-layout'
 import { ES } from './locales/es'
 
 // Orca hands the session its UI language as ORCA_GAME_LOCALE; the mod ships the same two.
@@ -70,18 +69,8 @@ export type TextStrings = {
   myReviews: (kind: string, count: number) => string
   todo: (count: number) => string
   actionsHeading: string
-  /** Toast when a newer Orca Lab stored the Panel layout, which this one leaves as it is. */
-  layoutNewer: string
-  /** A Panel section's name in its phone chip and in /orca-game:layout. */
-  layoutSections: Readonly<Record<PanelSection, string>>
-  /** Toast the first time a person opens the Panel. */
-  layoutHint: string
-  layoutHeading: string
-  layoutStates: Readonly<Record<'shown' | 'collapsed' | 'hidden', string>>
-  layoutUsage: string
   /** The Panel menu's chip that opens the widget catalog. */
   catalogMenu: string
-  layoutUnknownSection: (asked: string, sections: string) => string
   /** Toast once a prompt is queued for the lead's next turn. */
   sentToLead: (label: string) => string
   couldNotSend: (label: string) => string
@@ -219,23 +208,7 @@ const EN: GameStrings = {
     myReviews: (kind, count) => `My ${kind}s ${count}`,
     todo: (count) => `To Do ${count}`,
     actionsHeading: 'Actions',
-    layoutNewer: 'A newer Orca Lab saved this Panel layout; update Orca Lab to change it.',
-    layoutSections: {
-      team: 'Team',
-      review: 'Review',
-      reviews: 'My PRs',
-      todo: 'To Do',
-      actions: 'Actions',
-      metrics: 'Metrics'
-    },
-    layoutHint:
-      'Tip: press ▾ beside a Panel section to collapse it; /orca-game:layout hides, moves or resets them.',
-    layoutHeading: 'Panel layout for this project:',
-    layoutStates: { shown: 'shown', collapsed: 'collapsed', hidden: 'hidden' },
-    layoutUsage:
-      'Change it with /orca-game:layout reset, add <section>, remove <section> or move <section> up|down. Press ▾ or ▸ in the Panel to collapse a section.',
     catalogMenu: 'Widgets',
-    layoutUnknownSection: (asked, sections) => `Unknown section "${asked}". Sections: ${sections}.`,
     sentToLead: (label) => `Sent to the lead: ${label}`,
     couldNotSend: (label) => `Could not send ${label}`,
     actionRunning: 'running…',

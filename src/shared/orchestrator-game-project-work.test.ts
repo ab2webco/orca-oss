@@ -46,19 +46,13 @@ describe('parseGameTodoSource', () => {
     ).toEqual({ value: { provider: 'jira', project: 'CIN', workspace: 'koombea' }, warnings: [] })
   })
 
-  it('takes the action the To Do runs instead of opening its list, by command or id', () => {
-    expect(parseGameTodoSource({ provider: 'jira', action: ' jira ' })).toEqual({
-      value: { provider: 'jira', action: 'jira' },
-      warnings: []
-    })
-    expect(parseGameTodoSource({ provider: 'jira', action: 'lead:status' }).value).toEqual({
-      provider: 'jira',
-      action: 'lead:status'
-    })
-    expect(parseGameTodoSource({ provider: 'jira', action: 'Show my To Do' })).toEqual({
-      value: { provider: 'jira' },
-      warnings: ['orchestratorGame.todo.action must name an action by its command or id, like jira']
-    })
+  it('reads past the action an older file still names for the To Do, with no warning', () => {
+    for (const action of [' jira ', 'lead:status', 'Show my To Do']) {
+      expect(parseGameTodoSource({ provider: 'jira', action })).toEqual({
+        value: { provider: 'jira' },
+        warnings: []
+      })
+    }
   })
 
   it('refuses an unknown provider or an oversized project with a warning naming the key', () => {

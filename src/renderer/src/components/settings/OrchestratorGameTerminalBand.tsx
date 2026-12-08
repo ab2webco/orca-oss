@@ -11,7 +11,7 @@ export function TerminalBandHeading(): React.JSX.Element {
       title={terminalBandTitle()}
       description={translate(
         'auto.components.settings.OrchestratorGameSetting.terminalBandDescription',
-        'Drawn at the top of each Agent Teams terminal pane. The Team panel uses Panel look.'
+        'How Agent Teams terminal panes start; they draw no scene since the Team panel, which uses Panel look.'
       )}
     />
   )

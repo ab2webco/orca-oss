@@ -1,4 +1,4 @@
-/** The Panel's sections, in the order drawn before layouts. Each one is a widget a person can add or remove. */
+/** The old Panel's sections in its order; its stored layout now feeds only the PRs tab migration. */
 export const PANEL_SECTIONS = ['team', 'review', 'reviews', 'todo', 'actions', 'metrics'] as const
 export type PanelSection = (typeof PANEL_SECTIONS)[number]
 
@@ -9,7 +9,6 @@ const DEFAULT_SHOWN: readonly PanelSection[] = ['team', 'reviews']
 export const PANEL_LAYOUT_KEY = 'panel-layout'
 // Why 2: `shown` replaces `hidden`, so a section a later build adds starts in the catalog.
 export const PANEL_LAYOUT_VERSION = 2
-const PROJECTS_MAX = 50
 
 export type FleetLayout = {
   order: readonly PanelSection[]
@@ -23,21 +22,6 @@ export const DEFAULT_FLEET_LAYOUT: FleetLayout = {
   shown: DEFAULT_SHOWN
 }
 
-export type MoveDirection = 'up' | 'down'
-
-const ALIASES: Readonly<Record<string, PanelSection>> = {
-  equipo: 'team',
-  revision: 'review',
-  revisión: 'review',
-  prs: 'reviews',
-  revisiones: 'reviews',
-  'por-hacer': 'todo',
-  tareas: 'todo',
-  acciones: 'actions',
-  metricas: 'metrics',
-  métricas: 'metrics'
-}
-
 type StoredObject = Record<string, unknown>
 
 const isRecord = (value: unknown): value is StoredObject =>
@@ -45,12 +29,6 @@ const isRecord = (value: unknown): value is StoredObject =>
 
 const isSection = (value: unknown): value is PanelSection =>
   typeof value === 'string' && (PANEL_SECTIONS as readonly string[]).includes(value)
-
-/** A section from a word a person typed: its id or its Spanish name. */
-export const panelSectionOf = (word: string): PanelSection | null => {
-  const asked = word.trim().toLowerCase()
-  return isSection(asked) ? asked : (ALIASES[asked] ?? null)
-}
 
 /** Every worktree of one repo shares the layout: Orca's worktree ids read `<repoId>::<path>`. */
 export const projectKeyOf = (worktreeId: string | undefined): string =>
@@ -130,72 +108,6 @@ export const fleetLayoutOf = (stored: unknown, project: string): FleetLayout => 
     collapsed: sectionsOf(fleet.collapsed),
     shown: inOrder(order, Array.isArray(fleet.shown) ? sectionsOf(fleet.shown) : DEFAULT_SHOWN)
   }
-}
-
-/**
- * The store value with the project's layout set, keeping every other key; null when a newer build
- * wrote it, so this one never overwrites what it cannot read.
- */
-export const withFleetLayout = (
-  stored: unknown,
-  project: string,
-  fleet: FleetLayout
-): StoredObject | null => {
-  const isNewer = isRecord(stored) && isRecord(stored.projects) && storeOf(stored) === null
-  if (isNewer) {
-    return null
-  }
-  const store = storeOf(stored) ?? { projects: {} }
-  const projects = store.projects as StoredObject
-  const { [project]: before, ...others } = projects
-  const kept = Object.entries(others).slice(1 - PROJECTS_MAX)
-  const entry = { ...(isRecord(before) ? before : {}), fleet }
-  return {
-    ...store,
-    version: PANEL_LAYOUT_VERSION,
-    projects: Object.fromEntries([...kept, [project, entry]])
-  }
-}
-
-/** The sections a person can add: every section the Panel knows and does not show, in Panel order. */
-export const catalogOf = (layout: FleetLayout): readonly PanelSection[] =>
-  layout.order.filter((one) => !layout.shown.includes(one))
-
-const without = (list: readonly PanelSection[], section: PanelSection) =>
-  list.filter((one) => one !== section)
-
-export const toggleSection = (layout: FleetLayout, section: PanelSection): FleetLayout => ({
-  ...layout,
-  collapsed: layout.collapsed.includes(section)
-    ? without(layout.collapsed, section)
-    : [...layout.collapsed, section]
-})
-
-export const hideSection = (layout: FleetLayout, section: PanelSection): FleetLayout => ({
-  ...layout,
-  shown: inOrder(layout.order, without(layout.shown, section))
-})
-
-/** Shown and expanded: a person who asks to see a section wants its rows. */
-export const showSection = (layout: FleetLayout, section: PanelSection): FleetLayout => ({
-  ...layout,
-  shown: inOrder(layout.order, [...layout.shown, section]),
-  collapsed: without(layout.collapsed, section)
-})
-
-export const moveSection = (
-  layout: FleetLayout,
-  section: PanelSection,
-  direction: MoveDirection
-): FleetLayout => {
-  const at = layout.order.indexOf(section)
-  const to = direction === 'up' ? at - 1 : at + 1
-  if (at === -1 || to < 0 || to >= layout.order.length) {
-    return layout
-  }
-  const order = [...layout.order]
-  ;[order[at], order[to]] = [order[to] as PanelSection, section]
-  return { ...layout, order }
 }
 
 const projectEntryOf = (stored: unknown, project: string): StoredObject | null => {

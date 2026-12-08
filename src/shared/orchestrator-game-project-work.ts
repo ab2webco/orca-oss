@@ -26,8 +26,6 @@ export type OrchestratorGameTodoSource =
       workspace?: string
       /** What "work on" sends the lead: `{id}`, `{title}`, `{url}`, `{status}`. */
       workPrompt?: string
-      /** An action's command or id the To Do link runs instead of opening the list. */
-      action?: string
     }
 
 export type GameProjectItem = {
@@ -52,7 +50,7 @@ export type GameProjectList = {
   items: GameProjectItem[]
   /** Open tickets per status group, all of them and not only the items kept. */
   groups?: Partial<Record<GameStatusGroup, number>>
-  /** The `game.state` action the To Do link runs instead of opening `url`. */
+  /** The `game.state` action the PRs tab's View all runs instead of opening `url`; PRs only. */
   actionId?: string
 }
 
@@ -80,7 +78,7 @@ export type GameProjectWork = {
 }
 
 const JIRA_PROJECT_KEY = /^[A-Z][A-Z0-9_]{0,31}$/
-const TODO_ACTION = /^[a-z][a-z0-9:-]{0,63}$/
+const LIST_ACTION = /^[a-z][a-z0-9:-]{0,63}$/
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -104,7 +102,7 @@ export function parseGameReviewsSource(raw: unknown): {
     const action = typeof entry === 'string' ? entry.trim() : ''
     if (key !== 'action') {
       warnings.push(`orchestratorGame.reviews.${key} is not a known setting`)
-    } else if (TODO_ACTION.test(action)) {
+    } else if (LIST_ACTION.test(action)) {
       value.action = action
     } else {
       warnings.push(
@@ -180,18 +178,8 @@ export function parseGameTodoSource(raw: unknown): {
     }
     source.workPrompt = workPrompt
   }
-  if (raw.action === undefined) {
-    return { value: source, warnings: [] }
-  }
-  // Why keep the rest: a mistyped action should cost the shortcut, never the To Do itself.
-  const action = typeof raw.action === 'string' ? raw.action.trim() : ''
-  if (!TODO_ACTION.test(action)) {
-    return {
-      value: source,
-      warnings: ['orchestratorGame.todo.action must name an action by its command or id, like jira']
-    }
-  }
-  return { value: { ...source, action }, warnings: [] }
+  // Why no warning for `action`: nothing has run a To Do action since ORCA-1048, yet files still set it.
+  return { value: source, warnings: [] }
 }
 
 // Why this order: what is being worked on first, then what waits on QA, then what is next.

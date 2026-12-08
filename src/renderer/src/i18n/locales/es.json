@@ -11105,7 +11105,7 @@
           "flat": "Plano",
           "off": "Desactivado",
           "hud": "HUD del equipo",
-          "hudDescription": "Muestra la banda de la flota sobre el prompt de Claude.",
+          "hudDescription": "Las alertas del asesor sobre el prompt de Claude, en lugar de la banda propia de Claude Code.",
           "rewards": "Recompensas",
           "rewardsDescription": "XP, subidas de nivel y celebraciones cuando se integra una revisión o la CI pasa a verde.",
           "tracker": "Seguimiento de tareas",
@@ -11149,8 +11149,8 @@
           "sceneFileNotText": "no es un archivo de texto",
           "terminalBand": "Banda del terminal",
           "band": "Mostrar la banda",
-          "bandDescription": "La escena pixel y el HUD en los paneles de Agent Teams.",
-          "terminalBandDescription": "Se dibuja arriba de cada panel de terminal de Agent Teams. El panel Team usa la Apariencia del panel."
+          "bandDescription": "Apagada, los paneles de Agent Teams van en modo flat y sin HUD. Encendida, toman el modo y el HUD de aquí.",
+          "terminalBandDescription": "Cómo arrancan los paneles de terminal de Agent Teams; no dibujan escena desde el panel Team, que usa la Apariencia del panel."
         },
         "OrchestratorGameMemberNamesRow": {
           "label": "Nombres de los miembros",
