@@ -11,7 +11,7 @@ import { hdGroundPixel, hdPlantPixel, hdPondPixel, hdSkyPixel, type HdFrame } fr
 const SEAM_EVERY = 7
 
 /** The walking strip at column x: the frame's floor tone, moved apart from the land right behind it. */
-export const hdFloorPixel = (frame: HdFrame, land: HdLandBake, x: number): number => {
+const hdFloorPixel = (frame: HdFrame, land: HdLandBake, x: number): number => {
   const gx = x + frame.scroll
   const base = mod(gx, SEAM_EVERY) === 0 ? mix(frame.floor, 0x000000, 0.08) : frame.floor
   const behind =

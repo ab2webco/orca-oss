@@ -32,7 +32,7 @@
     "../resources/claude-plugins/orca-game/hooks/hd-sprite.ts",
     "../resources/claude-plugins/orca-game/hooks/hd-thought.ts",
     "../resources/claude-plugins/orca-game/hooks/hd-words.ts",
-    "../resources/claude-plugins/orca-game/hooks/party-sprites.ts",
+    "../resources/claude-plugins/orca-game/hooks/member-state.ts",
     "../resources/claude-plugins/orca-game/hooks/scene-hd.ts",
     "../resources/claude-plugins/orca-game/hooks/scene-hd-depth.ts",
     "../resources/claude-plugins/orca-game/hooks/scene-hd-land.ts",

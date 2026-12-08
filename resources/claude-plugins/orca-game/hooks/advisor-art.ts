@@ -1,4 +1,4 @@
-import type { AdvisorGesture, SceneAdvisor, SceneDefinition } from './scenes/index'
+import type { AdvisorGesture, SceneAdvisor } from './scenes/index'
 
 // Jev's advisor: the referee a scene gets when it brings none, and the props every advisor holds.
 
@@ -180,7 +180,3 @@ export const advisorPropPixel = (
     }
   }
 }
-
-/** Who stands for Jev in a scene: its own advisor, else the referee. */
-export const advisorSpriteOf = (scene: SceneDefinition): SceneAdvisor =>
-  scene.cast?.advisor ?? REFEREE

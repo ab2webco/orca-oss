@@ -1,14 +1,22 @@
 import type { GameAgent, GameState } from '../types'
-import type { HudMember } from './fleet-hud'
 import { leadTitleOf } from './game-lead'
 import { gameStrings } from './game-strings'
 import { leadStateOf } from './lead-state'
-import type { MemberState, Mood } from './party-sprites'
-import { actionOf, activityOf, phaseOf, type FlowPhase } from './quest-policy'
+import type { MemberState, Mood } from './member-state'
+import { actionOf, activityOf, phaseOf, type Action, type FlowPhase } from './quest-policy'
 import { isCiRed } from './rewards'
 import type { ScenePhase } from './scenes/index'
 
-export type PartyMember = HudMember & { key: string; isDone: boolean }
+export type PartyMember = {
+  key: string
+  name: string
+  phase: ScenePhase
+  state: MemberState
+  mood?: Mood
+  action?: Action
+  says: string
+  isDone: boolean
+}
 const FLOW_ORDER: readonly ScenePhase[] = ['working', 'docs', 'build', 'verify', 'pr', 'handoff']
 
 type Work = Pick<GameState, 'review' | 'workItem'>

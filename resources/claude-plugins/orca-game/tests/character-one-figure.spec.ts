@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import type { FlowPhase, GameAgent, GameState } from '../types'
 import { ACCESSORIES, characterCostumeOf } from '../hooks/character-look'
-import { hudGridOf } from '../hooks/fleet-hud'
 import { heroNameOf, NAMED_TICKET, shortMemberNameOf } from '../hooks/member-character'
 import { memberOf } from '../hooks/party'
 import { sceneGridOf } from '../hooks/scene'
@@ -109,10 +108,6 @@ describe('one member, one figure', () => {
         })
       )
     expect(hd('Ada · ORCA-1')).not.toBe(hd())
-    const hud = (phase: ScenePhase) =>
-      JSON.stringify(hudGridOf(PLAIN, [], 60, 0, { hero: `Ada · ORCA-1 ${phase}` }))
-    expect(hud('build')).toBe(hud('pr'))
-    expect(hud('build')).not.toBe(JSON.stringify(hudGridOf(PLAIN, [], 60, 0)))
   })
 })
 

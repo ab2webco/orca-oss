@@ -31,12 +31,6 @@ const WHY_GESTURES: Readonly<Record<string, AdvisorGesture>> = {
   measuring: 'unsure'
 }
 
-export const CI_GESTURES = {
-  watching: 'ciRunning',
-  success: 'ciPassed',
-  failure: 'ciFailed'
-} as const satisfies Readonly<Record<Advisor['ci'][number]['status'], AdvisorGesture>>
-
 const effortText = (effort: string | number | null): string =>
   effort === null ? '' : String(effort)
 
@@ -46,7 +40,7 @@ const modelEffortOf = (model: string | null, effort: string | number | null): st
 const agentKeyOf = (agent: AdvisorAgent): string =>
   [agent.id, agent.why, agent.model, agent.effort].map(String).join('|')
 
-export const decisionOf = (agent: AdvisorAgent): AdvisorDecision => ({
+const decisionOf = (agent: AdvisorAgent): AdvisorDecision => ({
   key: agentKeyOf(agent),
   id: agent.id,
   title: agent.title,

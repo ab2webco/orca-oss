@@ -307,9 +307,7 @@ describe('stewardMomentOf', () => {
     const working: StewardTrack = { phase: 'implement', failing: null, hasEdited: true }
     const bash = (command: string) => ({ tool: 'Bash', command, isError: false })
     const shot = { tool: 'Read', path: '/w/tmp/shot-390.png', isError: false }
-    expect(stewardMomentOf(reading, bash('pnpm run capture:orca-game-scenes')).phase).toBe(
-      'captures'
-    )
+    expect(stewardMomentOf(reading, bash('pnpm run capture:screens')).phase).toBe('captures')
     expect(stewardMomentOf(reading, shot).phase).toBe('captures')
     expect(stewardMomentOf(working, shot).phase).toBeUndefined()
     for (const command of [

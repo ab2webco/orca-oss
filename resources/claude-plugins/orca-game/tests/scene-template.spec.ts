@@ -2,13 +2,22 @@ import { describe, expect, it } from 'vitest'
 
 import type { SceneAdvisor } from '../types'
 
-import { QUEST_HUD } from '../hooks/fleet-hud'
+import type { HudPalette } from '../hooks/scenes/index'
 import { QUEST_SCENE } from '../hooks/scenes/quest'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
 import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../../../src/shared/orchestrator-game-scene-authoring'
 import { parseOrchestratorGameScene } from '../../../../src/shared/orchestrator-game-scene'
 
 const NO_ADVISOR: SceneAdvisor = { frames: [], colors: {} }
+// Quest's night sky, the hud palette the template writes.
+const QUEST_HUD: HudPalette = {
+  skyTop: 0x1a1f33,
+  skyBottom: 0x2b3150,
+  frame: 0xc9a24a,
+  text: 0xf1e2b8,
+  dim: 0x8a90a8,
+  star: 0xf5f3c8
+}
 
 // Why: Orca's CLI ships a copy of Quest it cannot import from here; this fails when they drift.
 describe('the scene template `orca game scene new` writes', () => {

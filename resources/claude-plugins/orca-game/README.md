@@ -23,7 +23,7 @@ mod (a hooks module drawn inside Claude Code's terminal UI), not an Orca panel p
   Pixel scene draws them; the mod works out Jev's gestures in each pane and reports its latest
   decisions on its poll. See `docs/reference/orchestrator-game.md` (The cast).
 - **hd.** `render: hd` paints a scene as a 9-row 2D-HD scene (7 rows with `hd-compact`), which
-  only `pnpm run capture:orca-game-scenes` draws since Settings dropped its scene preview
+  no Orca surface draws since Settings dropped its scene preview
   (ORCA-1633); the Team panel's Pixel style reuses its sky, land, daylight and outlined sprites
   (`hooks/scene-hd.ts` and the `hooks/hd-*.ts` files). See `docs/reference/orchestrator-game.md`
   (Render: classic, hd or hd-compact).
@@ -157,7 +157,8 @@ XP away can lower the total but never the level below 1.
 1. Add `hooks/scenes/<id>.ts` exporting a `SceneDefinition` (`hooks/scenes/scene-definition.ts`):
    a `Look` (sky, far layer, plants), a ten-column `Costume` and a message `Card` for each phase,
    the Storyteller card and the `band` palette (still required, though nothing draws it since
-   ORCA-1048); optionally a `foe` for red CI and a merge `finale`.
+   ORCA-1048); optionally a `foe` for red CI (validated, drawn nowhere since ORCA-1635) and a
+   merge `finale`.
 2. Add it to `SCENES` in `hooks/scenes/index.ts`, and its id to Orca's
    `ORCHESTRATOR_GAME_BUILT_IN_SCENES` (with a Settings label) so the picker offers it.
 3. Select it with `ORCA_GAME_SCENE=<id>` or the `scene` setting.

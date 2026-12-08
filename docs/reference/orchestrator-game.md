@@ -2136,13 +2136,6 @@ walking and 0.103 ms at rest (0.136 and 0.114 before hd landed), hd 0.570 and 0.
 silhouettes by size and scroll step; outlined sprites by costume and frame. The pixel and cell
 buffers are reused per size.
 
-`pnpm run capture:orca-game-scenes -- [--out <dir>] [--scene-file <json>] [--phases <all|a,b>]`
-([`orca-game-scene-captures.mjs`](../../config/scripts/orca-game-scene-captures.mjs)) renders every
-built-in scene, and a scene file, in classic and hd at 06:00, 12:00, 18:00 and 23:00, at 130 and 60 columns to PNGs
-through Playwright, with one labelled sheet per scene and phase. A scene file is drawn in every
-phase and the built-ins in `build`, unless `--phases` names others. They draw the cells the mod hands its Raster in a browser: not terminal
-screenshots, since a terminal's font and gamma differ.
-
 ## A project's own scene file
 
 A project can draw its own scene without writing a plugin: `orchestratorGame.sceneFile` is a scene
@@ -2455,13 +2448,14 @@ the start of a run, as for `bricks`.
 
 The Team panel's arcade (below) plays the runner from
 [`orchestrator-game-arcade-runner-rules.ts`](../../src/shared/orchestrator-game-arcade-runner-rules.ts),
-a port of the mod's copy that a spec holds equal to the JSON Orca validates. The mod no longer plays
+ported from the mod's copy, which ORCA-1635 removed. The mod no longer plays
 a run in a pane, and `/orca-game:demo arcade` only says where the arcade is.
 
 - The jump stretches with the speed: `jump.ms` is its time in the air at `speed.start`, and a faster
   run stays up for less time but covers more columns, so every obstacle leaves at least 150 ms to time
-  the press from the start speed to the max (`tests/arcade-runner-fair.spec.ts` sweeps every press
-  moment). A second press in the air jumps once more, up to a quarter of the peak higher; a press in the last
+  the press from the start speed to the max
+  ([`orchestrator-game-arcade-runner-rules.test.ts`](../../src/shared/orchestrator-game-arcade-runner-rules.test.ts)
+  sweeps every press moment). A second press in the air jumps once more, up to a quarter of the peak higher; a press in the last
   120 ms before touchdown takes off again on landing instead.
 - Every 20 s is a level: the speed steps up by `rampPerMinute` for that time until `speed.max`, the
   name of the level shows for a moment, the gaps close in and obstacles start coming in pairs and

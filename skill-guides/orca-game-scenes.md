@@ -71,13 +71,11 @@ Run every step; skipping validation is the usual way scenes ship broken.
 
 5. **Check it live.** A Claude Agent Teams pane no longer draws the scene; the Team panel and
    Settings do. `/quest demo` in a pane plays nothing: it only answers with a note. Above
-   Settings' scene picker, the panel preview draws the scene in the chosen style. Look at: the
-   characters in each phase, the cards' names and colors, the foe, and the cast's pet.
-   No Orca surface draws `render: hd` any more (Settings dropped its scene preview, ORCA-1633),
-   so look at hd in the [captures](#looking-at-it-without-a-pane): hd draws the same file as a
-   9-row scene (7 rows with `hd-compact`), with every character outlined in ink taken from the
-   darkest color of its own `colors` and shaded from them, so a costume whose colors are all pale
-   gets a pale outline.
+   Settings' scene picker, the panel preview draws the scene in the chosen style, with the lead
+   alone. Look at: the characters in each phase, the cards' names and colors, and the cast's pet.
+   The `foe` validates but nothing draws it any more (ORCA-1635).
+   No Orca surface draws `render: hd` any more (Settings dropped its scene preview, ORCA-1633).
+   The phone's Team drawer draws the same Pixel scene.
 
 6. **Decide whether to commit it.** A scene in `.orca/scenes/` is shared when committed. For a
    private scene (licensed characters, personal jokes) see [Private scenes](#private-scenes).
@@ -134,36 +132,10 @@ too, and change only its `roster`: every other key stays as it is.
    `{ "name": …, "variant": { "colors": {…}, "accessory": …, "accessoryColor": … } }` with 1 to 3
    of those glyphs in colors of its own. To regenerate, replace the `variant`s and keep the names.
 4. Make each one unmistakable: no two characters share a palette and an accessory, and every
-   `accessoryColor` is lighter than `#666666`, or it vanishes into the dark Panel tile.
+   `accessoryColor` stands apart from the scene's sky and land, or it vanishes into them.
 5. Validate until clean; roster problems read `roster.N…`.
-6. Look at them: the [captures](#looking-at-it-without-a-pane) draw every roster name as its
-   Panel tile in `sheet-roster-scene-file-<phase>.png`.
-
-## Looking at it without a pane
-
-The Team panel and Settings' panel preview are the real check. Without Orca running, an Orca
-**source checkout** (with its dependencies and Playwright's Chromium installed) renders a scene
-file to PNGs:
-
-```text
-pnpm run capture:orca-game-scenes -- --scene-file /abs/path/<name>.json --out /tmp/<name>-captures
-```
-
-- Every phase of the file is drawn, in classic and in hd by day and by night, at 130 and 60
-  columns, with the advisor, the hero at a fixed step and, in hd, a two-member party:
-  `scene-file-<phase>-classic-130.png`, `scene-file-<phase>-hd-day-60.png`… and one sheet per
-  phase, `sheet-scene-file-<phase>.png`, with its six captures labelled. Look at the sheets.
-- Every `roster` name is drawn as its Panel tile, one sheet per phase:
-  `sheet-roster-scene-file-<phase>.png`.
-- `--phases build,pr` (or `all`) limits or widens the phases; the built-in scenes, drawn too for
-  comparison, default to `build`. The Panel's advisor and member cards land in `sheet-cards.png`
-  and `sheet-members.png`; `index.txt` lists every file.
-- They are the cells the game hands the terminal, painted in a browser: a terminal's font and
-  gamma differ, so confirm in a pane before you report.
-- A file with a [`native` block](#native-optional) also gets `native-<style>.png`, one per style:
-  its stage at 320, 390 and 768 px, the station prop and every animation of every role and sheet
-  as a strip of frames. They show the files as authored, not the panel's live scene. Check that
-  frames line up, that feet sit on the same line, and that the stage holds at 320.
+6. Look at them in the Team panel's Pixel scene or the phone's Team drawer, where each member
+   is drawn as the character its name gives it. Settings' panel preview draws only the lead.
 
 ## Format
 
@@ -268,10 +240,9 @@ The file must be at most 64 KB; `native` art lives in image files next to it, ou
 - **Facing.** Nothing is mirrored when a figure walks back: every costume is drawn exactly as
   written, everywhere. The hero faces **right** (its [`prop`](#prop-optional) is drawn on its right, the pet
   and the party walk on its left), so draw every costume facing right.
-- `foe` uses the same shape and also faces right as written. It shows on a teammate whose CI is
-  red: on the band it replaces that teammate's costume in turns, **as written**; on the
-  teammate's Panel tile it stands at the right, **mirrored** (it faces left, toward the
-  teammate). Draw it once, facing right; the tile flips it.
+- `foe` uses the same shape and also faces right as written. It is still validated, but nothing
+  draws it since ORCA-1635 removed the band and Panel tile that showed it on a teammate whose CI
+  was red.
 
 ### `cards.<phase>` and `teller`
 
@@ -561,6 +532,5 @@ overriding `orca.yaml`, and read the `warnings` of `/orca-game:state` or `orca g
 - In hd a narrow pane closes the party up behind the hero, and only the teammates that fit whole
   are drawn: at 60 columns with an advisor, usually two walking (with a pet) and one sitting by
   the fire. That is the layout, not your scene.
-- Before reporting, validate, then look at it in the Team panel or Settings' panel preview, and
-  at hd in the [captures](#looking-at-it-without-a-pane),
+- Before reporting, validate, then look at it in the Team panel or Settings' panel preview,
   and describe what you saw. A file that validates can still be ugly; the check is looking at it.

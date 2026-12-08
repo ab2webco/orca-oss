@@ -22,7 +22,7 @@ export type {
 } from './orchestrator-game-arcade-runner-flight'
 
 // The runner's rules, apart from its drawing: time-based, seeded, and the same on every surface.
-// Ported from the mod's arcade-runner.ts; a parity spec holds the two together until ORCA-1055.
+// Ported from the mod's runner, whose copy ORCA-1635 removed.
 
 /** An obstacle's height in pixels above the ground, one per column; `weight` is how often it comes. */
 export type RunnerShape = { heights: readonly number[]; weight: number }

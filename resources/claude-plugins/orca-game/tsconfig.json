@@ -15,12 +15,9 @@
   },
   "include": [".claude-plugin/types", "hooks", "types", "tests"],
   "exclude": [
-    "tests/arcade-runner-data.spec.ts",
-    "tests/arcade-runner-parity.spec.ts",
     "tests/built-in-characters.spec.ts",
     "tests/built-in-scenes.spec.ts",
     "tests/character-look.spec.ts",
-    "tests/fleet-hud-lead.spec.ts",
     "tests/game-view.spec.ts",
     "tests/hd-land-material.spec.ts",
     "tests/hd-legibility.spec.ts",

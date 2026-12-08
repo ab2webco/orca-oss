@@ -13,9 +13,6 @@ export type TextStrings = {
   pet: string
   /** The Panel card's name for an advisor a scene left unnamed. */
   advisor: string
-  /** The main conversation's model change, in the advisor card. */
-  advisorMain: string
-  advisorEmpty: string
   close: string
   view: string
   fleet: string
@@ -49,7 +46,6 @@ export type TextStrings = {
   /** A mode or render this session set that differs from the config, with the configured one and its layer when known. */
   sessionOverride: (value: string, configured: string, source?: string) => string
   unknownRender: (asked: string) => string
-  moreAllies: (count: number) => string
   todo: (count: number) => string
   /** Toast once a prompt is queued for the lead's next turn. */
   sentToLead: (label: string) => string
@@ -65,8 +61,6 @@ export type TextStrings = {
   limited: (backIn: string | null) => string
   /** The paired host a remote member runs on, or that it does not answer (ORCA-824). */
   remoteHost: (host: string, answering: boolean) => string
-  /** Which of a member's model and effort Orca pinned at launch; empty for neither. */
-  advisorPinned: (pinned: { model: boolean; effort: boolean }) => string
 }
 
 export type LeadActionKey = 'wave' | 'status' | 'push' | 'sweep' | 'stop'
@@ -74,11 +68,8 @@ export type LeadActionKey = 'wave' | 'status' | 'push' | 'sweep' | 'stop'
 /** Words painted into a Raster, which only takes width-1 characters. */
 export type ArtStrings = {
   needsYou: string
-  ciIsRed: string
   /** The crowned hero's label in hd when the project names no lead. */
   lead: string
-  noParty: string
-  teammatesJoin: string
   level: string
   xp: string
   thinking: string
@@ -107,8 +98,6 @@ const EN: GameStrings = {
     refresh: 'Refresh',
     pet: 'Pet',
     advisor: 'Advisor',
-    advisorMain: 'main conversation',
-    advisorEmpty: 'No decisions yet',
     close: 'Close',
     view: 'View',
     fleet: 'Fleet',
@@ -157,7 +146,6 @@ const EN: GameStrings = {
       `${value} (this session; the project's setting is ${configured}${source ? `, from ${source}` : ''})`,
     unknownRender: (asked) =>
       `Unknown render "${asked}". Use /orca-game:render classic, hd or hd-compact.`,
-    moreAllies: (count) => `+${count} more`,
     todo: (count) => `To Do ${count}`,
     sentToLead: (label) => `Sent to the lead: ${label}`,
     couldNotSend: (label) => `Could not send ${label}`,
@@ -168,22 +156,11 @@ const EN: GameStrings = {
       `/${command} is taken by another command; use its button in the band or the Panel`,
     actionCommandGone: (command) => `/${command} is no longer one of this project's actions`,
     limited: (backIn) => (backIn === null ? 'limited' : `limited · back in ${backIn}`),
-    remoteHost: (host, answering) => (answering ? `on ${host}` : `${host} not answering`),
-    advisorPinned: ({ model, effort }) =>
-      model && effort
-        ? 'model and effort pinned'
-        : model
-          ? 'model pinned'
-          : effort
-            ? 'effort pinned'
-            : ''
+    remoteHost: (host, answering) => (answering ? `on ${host}` : `${host} not answering`)
   },
   art: {
     needsYou: 'needs you!',
-    ciIsRed: 'CI is red',
     lead: 'Lead',
-    noParty: 'No party yet.',
-    teammatesJoin: 'Teammates join when the lead spawns them.',
     level: 'Lv',
     xp: 'XP',
     thinking: 'thinking',

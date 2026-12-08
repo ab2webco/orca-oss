@@ -2253,7 +2253,7 @@ nombres; una prueba del mod fija que ambos sean iguales) y viste cada nombre des
 un [personaje](#personajes-un-look-por-nombre-del-roster) propio.
 
 ## Render: classic, hd o hd-compact
-<!-- sourceHash: f886d40e5d655d58 -->
+<!-- sourceHash: 1d490a2d7407084e -->
 
 `render` elige cómo pinta una escena el código de dibujo del mod. Desde el panel nativo del equipo
 (ORCA-1048) ningún pane dibuja una escena en su terminal, y Settings quitó su vista previa de escena
@@ -2327,14 +2327,6 @@ y glifos de texto que traen SF Mono, Menlo, Consolas y DejaVu Sans Mono.
 El cielo (degradado, sol o luna, resplandor) se guarda en caché por tamaño, look y luz diurna cuantizada; las
 siluetas lejana e intermedia por tamaño y paso de desplazamiento; los sprites con contorno por vestuario
 y fotograma. Los búferes de píxeles y de celdas se reutilizan por tamaño.
-
-`pnpm run capture:orca-game-scenes -- [--out <dir>] [--scene-file <json>] [--phases <all|a,b>]`
-([`orca-game-scene-captures.mjs`](../../../config/scripts/orca-game-scene-captures.mjs)) renderiza cada
-escena integrada, y un archivo de escena, en classic y hd a las 06:00, 12:00, 18:00 y 23:00, a 130 y 60
-columnas, a PNG a través de Playwright, con una hoja etiquetada por escena y fase. Un archivo de escena se
-dibuja en cada fase y las integradas en `build`, salvo que `--phases` nombre otras. Dibujan las celdas que
-el mod le pasa a su Raster en un navegador: no son capturas de pantalla de una terminal, ya que la fuente
-y la gamma de una terminal difieren.
 
 ## El archivo de escena propio de un proyecto
 <!-- sourceHash: 9ebc5ee26a8aa141 -->
@@ -2670,17 +2662,18 @@ Un bloque `portrait` opcional, `{ field }`, se juega en su lugar cuando la pesta
 ancha al empezar la partida, como en `bricks`.
 
 ### El runner
-<!-- sourceHash: 654b20e15126104f -->
+<!-- sourceHash: 75ee274dabeaef00 -->
 
 El arcade del panel de Equipo (abajo) juega el runner desde
 [`orchestrator-game-arcade-runner-rules.ts`](../../../src/shared/orchestrator-game-arcade-runner-rules.ts),
-un port de la copia del mod que una spec mantiene igual al JSON que valida Orca. El mod ya no juega
+un port de la copia del mod, que ORCA-1635 quitó. El mod ya no juega
 partidas en un pane, y `/orca-game:demo arcade` solo dice dónde está el arcade.
 
 - El salto se ajusta a la velocidad: `jump.ms` es su tiempo en el aire a `speed.start`, y una partida
   más rápida pasa menos tiempo en el aire pero cubre más columnas, así que cada obstáculo deja al menos
   150 ms para acertar la pulsación desde la velocidad inicial hasta la máxima
-  (`tests/arcade-runner-fair.spec.ts` recorre cada momento de pulsación). Una segunda pulsación en el
+  ([`orchestrator-game-arcade-runner-rules.test.ts`](../../../src/shared/orchestrator-game-arcade-runner-rules.test.ts)
+  recorre cada momento de pulsación). Una segunda pulsación en el
   aire salta una vez más, hasta un cuarto más alto que el pico; una pulsación en los últimos 120 ms antes
   de aterrizar despega de nuevo al tocar el suelo.
 - Cada 20 s es un nivel: la velocidad sube `rampPerMinute` durante ese tiempo hasta `speed.max`, el

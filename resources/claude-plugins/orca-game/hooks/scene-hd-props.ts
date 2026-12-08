@@ -5,7 +5,7 @@ import { hdSkyPixel } from './scene-hd-sky'
 
 // hd's props on the ground line: a plant every few columns and a pond mirroring the sky.
 
-export const PLANT_EVERY = 19
+const PLANT_EVERY = 19
 const TRUNK = 0x3e2c1f
 const BEACON = 0xff4a4a
 const BEACON_OFF = 0x5a1a1a
@@ -21,7 +21,7 @@ export const hdPlantPixel = (frame: HdFrame, x: number, y: number): number | und
 }
 
 /** One plant's colour at `slot` of its PLANT_EVERY columns, `h` pixels above the ground line. */
-export const hdPlantShapePixel = (
+const hdPlantShapePixel = (
   look: Look,
   slot: number,
   h: number,

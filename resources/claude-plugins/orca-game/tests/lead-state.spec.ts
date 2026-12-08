@@ -4,7 +4,6 @@ import type { GameAgent, GameState } from '../types'
 import { gameStrings, setGameLocale } from '../hooks/game-strings'
 import { leadStateOf } from '../hooks/lead-state'
 import { memberOf } from '../hooks/party'
-import { moodMarkOf } from '../hooks/party-sprites'
 
 const agent = (patch: Partial<GameAgent>): GameAgent => ({
   paneKey: 'p',
@@ -54,7 +53,6 @@ describe('the lead card while its members work', () => {
     const lead = memberOf(LEAD_DONE, fleet, true)
     expect(lead).toMatchObject({ state: 'working', isDone: false, mood: 'none' })
     expect(lead.phase).not.toBe('handoff')
-    expect(moodMarkOf(lead.state, lead.mood, 0)).toBeUndefined()
   })
 
   it('a member waiting on the person keeps the lead awake too', () => {
@@ -62,10 +60,9 @@ describe('the lead card while its members work', () => {
     expect(memberOf(LEAD_DONE, fleet, true)).toMatchObject({ isDone: false, mood: 'none' })
   })
 
-  it('a working lead never snores, even once its own review merged', () => {
+  it('a working lead stays working, even once its own review merged', () => {
     const lead = memberOf(LEAD_WORKING, state([LEAD_WORKING]), true)
     expect(lead.state).toBe('working')
-    expect(moodMarkOf(lead.state, lead.mood, 0)).toBeUndefined()
   })
 
   it('a red CI still hurts the orchestrating lead', () => {
