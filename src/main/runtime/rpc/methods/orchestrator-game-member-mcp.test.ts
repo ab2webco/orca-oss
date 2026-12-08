@@ -2,7 +2,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY } from '../../../../shared/protocol-version'
+import {
+  GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY,
+  GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY
+} from '../../../../shared/protocol-version'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { RpcDispatcher } from '../dispatcher'
 import { ORCHESTRATOR_GAME_MEMBER_MCP_METHODS } from './orchestrator-game-member-mcp'
@@ -34,6 +37,35 @@ function pairedHost(capabilities: string[], answer: unknown = null) {
         return method === 'status.get' ? { capabilities } : answer
       }
     }
+  }
+}
+
+const NOW = Date.now()
+
+const limits = (usedPercent: number) => ({
+  status: 'ok',
+  session: { usedPercent, windowMinutes: 300, resetsAt: NOW + 3_600_000, resetDescription: null },
+  weekly: null,
+  updatedAt: NOW,
+  error: null,
+  source: 'api'
+})
+
+// Why ops is the freer one: auto alone picks it, so only the list can make it pick ana.
+const HOST_ACCOUNTS = {
+  claude: {
+    accounts: [
+      { id: 'm1-ana', email: 'ana@koombea.com', authMethod: 'subscription-oauth' },
+      { id: 'm1-ops', email: 'ops@netsat.co', authMethod: 'subscription-oauth' }
+    ],
+    activeAccountId: 'm1-ops'
+  },
+  codex: { accounts: [], activeAccountId: null },
+  rateLimits: {
+    claude: limits(5),
+    codex: null,
+    inactiveClaudeAccounts: [{ accountId: 'm1-ana', rateLimits: limits(40) }],
+    inactiveCodexAccounts: []
   }
 }
 
@@ -93,6 +125,62 @@ describe('game.memberMcpServers', () => {
       ['env_m1', 'status.get', undefined],
       ['env_m1', 'game.memberMcpServers', { agent: 'claude', account: 'auto', repo: 'name:cineco' }]
     ])
+  })
+
+  it('resolves auto from orchestrator.accounts, naming the account the start would pick', async () => {
+    await writeFile(
+      join(vault, '.claude.json'),
+      JSON.stringify({ mcpServers: { tambora: { command: 'uvx' } } })
+    )
+    const send = dispatcherWith({
+      getAccountsSnapshot: () => HOST_ACCOUNTS,
+      refreshAccountsForMobile: async () => {},
+      gameAgentsOnAccounts: async () => [],
+      getClaudeManagedAuthPath: () => vault
+    })
+
+    await expect(send({ agent: 'claude', account: 'auto' })).resolves.toMatchObject({
+      result: { checked: true, account: 'ops@netsat.co' }
+    })
+    await expect(
+      send({ agent: 'claude', account: 'auto', allowedAccounts: ['ANA@koombea.com'] })
+    ).resolves.toMatchObject({
+      result: { checked: true, servers: ['tambora'], account: 'ana@koombea.com' }
+    })
+  })
+
+  it('forwards the list to a paired host that limits its pick, and names one that cannot', async () => {
+    const answer = { checked: true, servers: [], connectors: [], account: 'ana@koombea.com' }
+    const listed = {
+      on: 'm1',
+      agent: 'claude',
+      account: 'auto',
+      allowedAccounts: ['ana@koombea.com']
+    }
+    const host = pairedHost(
+      [
+        GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY,
+        GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY
+      ],
+      answer
+    )
+
+    await expect(dispatcherWith(host.runtime)(listed)).resolves.toMatchObject({ result: answer })
+    expect(host.calls[1]).toEqual([
+      'env_m1',
+      'game.memberMcpServers',
+      { agent: 'claude', account: 'auto', allowedAccounts: ['ana@koombea.com'] }
+    ])
+
+    const older = pairedHost([GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY], answer)
+    await expect(dispatcherWith(older.runtime)(listed)).resolves.toMatchObject({
+      result: {
+        checked: false,
+        reason:
+          "m1 runs an Orca that cannot limit its account pick to this project's list; update Orca there"
+      }
+    })
+    expect(older.calls.map(([, method]) => method)).toEqual(['status.get'])
   })
 
   it('names an older paired host instead of asking it', async () => {

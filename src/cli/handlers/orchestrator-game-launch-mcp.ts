@@ -33,6 +33,8 @@ export async function checkGameMemberMcpServers(args: {
   account?: { id: string; email: string } | null
   /** The selector a paired host resolves (`auto` or an email). */
   remoteAccount?: string | null
+  /** orchestrator.accounts as a list, which a paired host's `auto` picks from as the start's does. */
+  allowedAccounts?: readonly string[]
 }): Promise<void> {
   const required = args.required ?? []
   if (args.skip || required.length === 0) {
@@ -45,7 +47,13 @@ export async function checkGameMemberMcpServers(args: {
     agent: args.agent,
     ...(repo ? { repo } : {}),
     ...(args.remote
-      ? { on: args.remote.on, ...(args.remoteAccount ? { account: args.remoteAccount } : {}) }
+      ? {
+          on: args.remote.on,
+          ...(args.remoteAccount ? { account: args.remoteAccount } : {}),
+          ...(args.remoteAccount === 'auto' && args.allowedAccounts
+            ? { allowedAccounts: [...args.allowedAccounts] }
+            : {})
+        }
       : args.account
         ? { claudeAccountId: args.account.id }
         : {})

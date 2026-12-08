@@ -124,7 +124,8 @@ async function startGameMember(
     repo,
     remote: args.remote ?? null,
     account: memberAccount.account,
-    remoteAccount: choice.remoteAccount
+    remoteAccount: choice.remoteAccount,
+    allowedAccounts: choice.allowedAccounts
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)
   const capabilities = await runtimeCapabilitiesOf(client)

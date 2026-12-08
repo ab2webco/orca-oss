@@ -3,6 +3,7 @@ import { ORCHESTRATOR_GAME_LAUNCH_HANDLERS } from './orchestrator-game-launch'
 import { GAME_MCP_SERVERS_MISSING } from './orchestrator-game-launch-mcp'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { IN_PROJECT_REPO_SCOPE } from './orchestrator-game-launch-test-fixtures'
+import { ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY } from '../../shared/protocol-version'
 
 const TODO_ITEM = { id: 'CIN-12', title: 'Cartelera page', url: '', status: 'To Do' }
 
@@ -32,14 +33,14 @@ const ACCOUNTS = {
   }
 }
 
-function fakeClient(state: unknown, mcp: unknown) {
+function fakeClient(state: unknown, mcp: unknown, capabilities: string[] = []) {
   const calls: [string, unknown][] = []
   const results: Record<string, unknown> = {
     'game.state': state,
     'game.memberRepoScope': IN_PROJECT_REPO_SCOPE,
     'worktree.list': { worktrees: [] },
     'terminal.show': { terminal: { handle: 'h1' } },
-    'status.get': { capabilities: [] },
+    'status.get': { capabilities },
     'orchestration.runCurrent': { run: { id: 'run_1' } },
     'accounts.snapshot': ACCOUNTS,
     'orchestration.taskCreate': { task: { id: 'task_1', status: 'ready' } },
@@ -141,6 +142,34 @@ describe('orca game launch: the MCP servers the project needs', () => {
       'CIN-12: m1 · bo@m1.example has no MCP server tambora'
     )
     expect(methodsOf(calls)).not.toContain('orchestration.taskCreate')
+  })
+
+  it("sends a paired host's auto the same orchestrator.accounts list the start sends", async () => {
+    const allowed = ['bo@m1.example', 'cy@m1.example']
+    const { client, calls } = fakeClient(
+      stateWith({ mcpServers: ['tambora'], accounts: allowed }),
+      { checked: true, servers: ['tambora'], connectors: [], account: 'bo@m1.example' },
+      [ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_ALLOWED_RUNTIME_CAPABILITY]
+    )
+
+    await launch(client, [
+      ['on', 'm1'],
+      ['repo', 'name:cineco']
+    ])
+
+    const paramsOf = (name: string) =>
+      calls.find(([method]) => method === name)?.[1] as Record<string, unknown>
+    expect(paramsOf('game.memberMcpServers')).toEqual({
+      agent: 'claude',
+      repo: 'name:cineco',
+      on: 'm1',
+      account: 'auto',
+      allowedAccounts: allowed
+    })
+    expect(paramsOf('orchestration.workerStart')).toMatchObject({
+      remoteAccount: 'auto',
+      remoteAllowedAccounts: allowed
+    })
   })
 
   it('launches when a claude.ai connector covers the name', async () => {
