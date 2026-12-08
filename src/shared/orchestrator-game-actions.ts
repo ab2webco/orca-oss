@@ -43,7 +43,7 @@ const GAME_MCP_ARGS_MAX = 4096
 const MCP_SERVER = /^[A-Za-z0-9 _.-]{1,64}$/
 const MCP_TOOL = /^[A-Za-z0-9_.-]{1,64}$/
 const PLACEHOLDER = /\{([^{}]*)\}/g
-/** Panel keys the menu (r p q), links (g t i o c w a) and tiles (1-9) own; mirrored in the mod. */
+/** Keys the mod's removed Panel menu (r p q), links (g t i o c w a) and tiles (1-9) owned. */
 export const GAME_PANEL_RESERVED_KEYS: ReadonlySet<string> = new Set([
   ...'rpqgtiocwa',
   ...'123456789'

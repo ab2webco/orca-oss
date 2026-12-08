@@ -18,7 +18,7 @@ export type GameSource = 'default' | 'global' | 'project' | 'local'
 /** Each config key's layer; `tracker` is Orca's own key the mod does not draw. */
 export type GameSources = Partial<Record<keyof GameConfig | 'tracker', GameSource>>
 
-/** The 5-row pixel art, or the 9 to 10-row 2D-HD scene. */
+/** The 5-row pixel art, the 9-row 2D-HD scene, or its 7-row hd-compact. */
 export type GameRender = 'classic' | 'hd' | 'hd-compact'
 
 export type GameAgentState = 'working' | 'waiting' | 'idle' | 'done'
@@ -172,8 +172,8 @@ export type GameProjectWork = { reviews: GameProjectList | null; todo: GameProje
 export type GameMcpCall = { server: string; tool: string; args?: Record<string, unknown> }
 
 /** A project button: a prompt the lead receives as a turn, or an MCP tool the mod calls itself. */
-/** `command` names the slash command that runs it, as `/<command>`; `key` its Panel hotkey. */
-export type GameAction = { id: string; label: string; command?: string; key?: string } & (
+/** `command` names the slash command that runs it, as `/<command>`. */
+export type GameAction = { id: string; label: string; command?: string } & (
   | { prompt: string }
   | { mcp: GameMcpCall }
 )

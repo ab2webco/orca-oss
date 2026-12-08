@@ -247,6 +247,36 @@ describe('a remote member is one fleet row, before and after its release (ORCA-1
     expect(hostReads()).toBe(1)
   })
 
+  // Why: on 2026-12-07 the host closed ORCA-1600's pane at its stop and removed its worktree at the
+  // release a second later; a lead read in between showed it as a leftover on imac (ORCA-1623).
+  it('leaves no found ghost between a stop and its release, while the host read from before the stop is served', async () => {
+    const { runtime, db, dispatchId, hostReads } = leadWithDetachedMember()
+    await membersOf(runtime)
+    db.beginWorkerStop(dispatchId)
+    db.reconcileFederatedWorkerStop(dispatchId)
+
+    expect(await membersOf(runtime)).toEqual([])
+    expect(hostReads()).toBe(1)
+  })
+
+  it('shows the pane as a found leftover once its release is still not done two minutes after the stop', async () => {
+    const { runtime, db, dispatchId } = leadWithDetachedMember()
+    await membersOf(runtime)
+    db.beginWorkerStop(dispatchId)
+    db.reconcileFederatedWorkerStop(dispatchId)
+    const sqlite = (db as unknown as { db: { prepare: (sql: string) => { run: () => void } } }).db
+    sqlite
+      .prepare(
+        `UPDATE worker_dispatches SET updated_at = datetime('now', '-125 seconds')
+         WHERE dispatch_id = '${dispatchId}'`
+      )
+      .run()
+
+    expect(await membersOf(runtime)).toEqual([
+      ['remote-found:env_kb:tab_orca-1374:22222222-2222-4222-8222-222222222222', true]
+    ])
+  })
+
   // Why: on Windows sqlite's datetime('now') trails Date.now() by up to a timer tick, so a release
   // a few ms after a read that just crossed a second is stamped in the second before it (ORCA-1497).
   it('leaves no found ghost when sqlite stamps the release in the second before the host read', async () => {

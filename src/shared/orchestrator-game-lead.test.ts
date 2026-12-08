@@ -46,7 +46,8 @@ describe('parseGameLead', () => {
         label: ' Orquestador ',
         launchPrompt: 'Implement {id}: {title}\n{url}',
         pushPrompt: ' Keep going on {id} ',
-        rules: '  Report TERMINADO {id}.  '
+        rules: '  Report TERMINADO {id}.  ',
+        memberRules: '  Stamp the es pair.  '
       })
     ).toEqual({
       value: {
@@ -60,7 +61,8 @@ describe('parseGameLead', () => {
         label: 'Orquestador',
         launchPrompt: 'Implement {id}: {title}\n{url}',
         pushPrompt: 'Keep going on {id}',
-        rules: 'Report TERMINADO {id}.'
+        rules: 'Report TERMINADO {id}.',
+        memberRules: 'Stamp the es pair.'
       },
       warnings: []
     })
@@ -123,6 +125,7 @@ describe('parseGameLead', () => {
       launchPrompt: 'Do {ticket}',
       pushPrompt: 'Resume {branch}',
       rules: '',
+      memberRules: '   ',
       label: 'Lead',
       color: 'red'
     })
@@ -136,6 +139,7 @@ describe('parseGameLead', () => {
       'orchestratorGame.orchestrator.launchPrompt uses an unknown placeholder {ticket}',
       'orchestratorGame.orchestrator.pushPrompt uses an unknown placeholder {branch}',
       'orchestratorGame.orchestrator.rules must be 1 to 4000 characters',
+      'orchestratorGame.orchestrator.memberRules must be 1 to 4000 characters',
       'orchestratorGame.orchestrator.color is not a known setting'
     ])
   })

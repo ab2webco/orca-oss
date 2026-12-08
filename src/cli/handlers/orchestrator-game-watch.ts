@@ -95,7 +95,8 @@ function leadTick(
   deps: LeadWatchDeps
 ): FleetTick {
   const memory = emptyGameLeadAlertMemory()
-  const quietKeys = new Set<string>()
+  memory.members.stopped = cursor.stopped
+  const quietKeys = cursor.quiet
   // Why in memory: a restarted watch loses it, and its first line already told the lead to rotate on a yes.
   let freshLeadQuestion: string | null = null
   let readAt = Number.NEGATIVE_INFINITY
@@ -119,7 +120,7 @@ function leadTick(
     const leadAlerts = gameLeadAlertsOf(state.result, memory, now)
     const alerts = [
       ...leadAlerts,
-      ...sweepAlertsOf(state.result, memory.members.stopped),
+      ...sweepAlertsOf(state.result, memory.members.stopped, now),
       ...compactionLimitAlertsOf(state.result, cursor.printed)
     ]
     forgetUnquietedAlerts(alerts, cursor.printed, quietKeys)

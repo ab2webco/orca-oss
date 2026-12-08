@@ -204,6 +204,7 @@ import {
   type RemoteGameMemberShow
 } from './orchestrator-game-remote-members'
 import { remoteMemberWorktreesOf } from './orchestrator-game-remote-member-worktrees'
+import { STOPPED_MEMBER_RELEASE_GRACE_MS } from '../../shared/orchestrator-game-stopped-members'
 import { remoteAsleepShowOf } from './orchestrator-game-remote-asleep-show'
 import { wakeRemoteMemberOnHost } from './orchestrator-game-remote-member-wake'
 import { GameHostAnswerGate } from './orchestrator-game-host-answer-gate'
@@ -34210,16 +34211,18 @@ export class OrcaRuntimeService {
       return state
     }
     const hosts = await this.gameRemoteSessions.read().catch(() => [])
+    const now = Date.now()
     const dispatches = remoteMemberDispatchIdsOf(state.agents)
     const placed =
       hosts.length > 0 && this._orchestrationDb
         ? remoteMemberWorktreesOf(
             this._orchestrationDb,
             [...dispatches],
-            Math.min(...hosts.map((one) => one.readAt))
+            Math.min(...hosts.map((one) => one.readAt)),
+            now - STOPPED_MEMBER_RELEASE_GRACE_MS
           )
         : []
-    const listed = listedRemoteWorktreesOf(state.agents, placed, hosts)
+    const listed = listedRemoteWorktreesOf(state.agents, placed, hosts, now)
     const found = remoteFoundSessionsOf(hosts, { repoName, listed, dispatches })
     return found.length === 0 ? state : { ...state, agents: [...state.agents, ...found] }
   }

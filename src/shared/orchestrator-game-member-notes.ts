@@ -10,5 +10,9 @@ export const GAME_MEMBER_REPORT_RULES = [
   "When your lead relays the person's answer, check its `oq_` id with `orca game owner-question <id>` before a hard-to-undo step (merge, deploy, release). Ask the person again only when that record is missing, not answered, or does not cover the step."
 ].join('\n')
 
-export const withGameMemberNotes = (spec: string, playbookLine: string | null = null): string =>
-  `${spec}\n\n${playbookLine ? `${playbookLine}\n\n` : ''}${GAME_MEMBER_CI_NOTE}\n\n${GAME_MEMBER_REPORT_RULES}`
+export const withGameMemberNotes = (
+  spec: string,
+  playbookLine: string | null = null,
+  projectRules?: string
+): string =>
+  `${spec}\n\n${playbookLine ? `${playbookLine}\n\n` : ''}${GAME_MEMBER_CI_NOTE}\n\n${GAME_MEMBER_REPORT_RULES}${projectRules ? `\n\nProject rules:\n${projectRules}` : ''}`

@@ -3,11 +3,9 @@
 A game layer for Claude Code sessions that Orca runs as **Claude Agent Teams**. It is a Claude Code
 mod (a hooks module drawn inside Claude Code's terminal UI), not an Orca panel plugin.
 
-- **Quest mode.** The spinner becomes a pixel-art scene: Clawd walks a parallax landscape dressed as
-  the character of the current flow phase, with a thought bubble saying what it is doing. Each reply
-  opens with one plain heading row, the pane's character (a member's, or the lead's as its Team card
-  names it) then its phase, a rule and the time into the turn (`Castillo · reviewing ——— 0:06`, or
-  `asks you` in red for a question to you). The rule is struck spaces and nothing frames the reply,
+- **Quest mode.** Each reply opens with one plain heading row, the pane's character (a member's,
+  or the lead's as its Team card names it) then its phase, a rule and the time into the turn
+  (`Castillo · reviewing ——— 0:06`, or `asks you` in red for a question to you). The rule is struck spaces and nothing frames the reply,
   so a copied reply is plain text. Under the conversation a live line stands in for the spinner:
   glyph, name, phase, timer and current step (`✶ Castillo Reviewing 0:04 · gh pr view 923`), then
   `◆ … Waiting on you` with the question, or `✓ … Done` with the turn's length. The colours are
@@ -15,10 +13,8 @@ mod (a hooks module drawn inside Claude Code's terminal UI), not an Orca panel p
   state reports; a narrow pane drops the rule, then the time, before a heading would wrap. Your
   own messages draw as Claude Code draws them, and tool steps fold to one muted `▸` line, errors left
   as they are. `on` (default), `zen` (also hides short working notes and tool lines) or `off`.
-- **Flat mode.** `flat` draws the same game as text in the scene's colors, with no scene or
-  characters: one line per teammate (name, ticket, phase, PR, CI), a score line (level, XP, latest
-  rewards) and the phase's card above the spinner. The band's `≡ Text` / `▦ Scene` chip and the
-  Panel's `0` key flip it for the session, back to the mode shown before.
+- **Flat mode.** Since the native Team panel (ORCA-1048) no mode draws a scene in the pane, so
+  `flat` shows what `on` shows there. `/orca-game:mode flat` sets it for the session.
 - **The band** above the prompt: a HUD with the lead as the hero and every teammate in the party
   (walking while it works, hopping with `needs you!` while it waits, hurt while CI is red), counts,
   the review, its CI, the work item, agent activity and project links as clickable chips, a
@@ -39,7 +35,8 @@ mod (a hooks module drawn inside Claude Code's terminal UI), not an Orca panel p
   while Jev publishes, it acts out each new decision and CI state at the scene's edge (a referee
   unless the scene dresses it), and the Panel lists its latest decisions. See
   `docs/reference/orchestrator-game.md` (The cast).
-- **hd.** `render: hd` draws the spinner scene as a 9 to 10-row 2D-HD scene: a lit sky with clouds,
+- **hd.** `render: hd` draws a scene as a 9-row 2D-HD scene (7 rows with `hd-compact`), which
+  Settings' scene preview shows since no pane draws one: a lit sky with clouds,
   fogged layers, outlined and shaded characters, day and night on the project's `timezone`,
   particles, the party following the hero, the crowned lead, floating team reactions and a thought
   cloud (`hooks/scene-hd.ts` and the `hooks/hd-*.ts` files). See
@@ -80,7 +77,7 @@ overrides the mode for the session:
 | `ORCA_GAME_SCENE`    | a scene id                 | `quest`   | Art set; an unknown id falls back to `quest`           |
 | `ORCA_GAME_HUD`      | `1`/`0`, `true`/`false`    | `1`       | `0` hides the band                                     |
 | `ORCA_GAME_REWARDS`  | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP, level-ups and the cheer confetti     |
-| `ORCA_GAME_RENDER`   | `classic`, `hd`            | `classic` | The 5-row pixel art, or the 9 to 10-row 2D-HD scene    |
+| `ORCA_GAME_RENDER`   | `classic`, `hd`            | `classic` | The 5-row pixel art, or the 9-row 2D-HD scene          |
 | `ORCA_GAME_TIMEZONE` | `local` or an IANA zone    | `local`   | The clock hd's day and night follow                    |
 | `ORCA_GAME_LOCALE`   | `en`, `es`                 | `en`      | Language of the game's words; anything else is English |
 
