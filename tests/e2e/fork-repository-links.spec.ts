@@ -12,7 +12,7 @@ import { waitForSessionReady } from './helpers/store'
 import { ORCA_REPOSITORY_URL } from '../../src/shared/orca-repository-url'
 import { writeSettings } from './helpers/settings-write'
 
-const WIDTHS = [1440, 768, 390, 320] as const
+const WIDTHS = [1440, 768, 600, 390, 320] as const
 const THEMES = ['light', 'dark'] as const
 
 /** Forces the web fallback, so both screens show the button that opens the repository. */
@@ -63,14 +63,16 @@ async function clickOpensRepository(app: ElectronApplication, button: Locator): 
 
 type LandingLayout = { starTakesClick: boolean; clipped: string[] }
 
-/** Whether a click at the star button's center reaches it, and which Landing text is cut off. */
+/**
+ * Whether a click at the star button's center reaches it, and which Landing text is cut off: each
+ * text run is measured against the viewport and every ancestor that clips overflow, not only Landing.
+ */
 async function readLandingLayout(page: Page): Promise<LandingLayout> {
   return page.evaluate(() => {
     const landing = document.querySelector<HTMLElement>('[data-landing]')
     if (!landing) {
       return { starTakesClick: false, clipped: ['no [data-landing] root'] }
     }
-    const bounds = landing.getBoundingClientRect()
     const star = [...landing.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Open GitHub')
     )
@@ -81,30 +83,80 @@ async function readLandingLayout(page: Page): Promise<LandingLayout> {
       starTakesClick = Boolean(hit && star.contains(hit))
     }
     const clipped: string[] = []
-    for (const element of landing.querySelectorAll<HTMLElement>('*')) {
-      const ownText = [...element.childNodes]
-        .filter((node) => node.nodeType === Node.TEXT_NODE)
-        .map((node) => node.textContent?.trim() ?? '')
-        .join('')
-      if (!ownText && element.tagName !== 'BUTTON') {
+    if (landing.scrollWidth > landing.clientWidth + 1) {
+      clipped.push(`Landing scrolls sideways (${landing.scrollWidth} in ${landing.clientWidth})`)
+    }
+    const walker = document.createTreeWalker(landing, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent?.trim() ?? ''
+      const owner = node.parentElement
+      if (!text || !owner || owner.getClientRects().length === 0) {
         continue
       }
-      const box = element.getBoundingClientRect()
-      const label = `${element.tagName.toLowerCase()} "${(element.textContent ?? '').trim()}"`
-      // Why horizontal only: Landing may scroll vertically, but nothing scrolls it sideways.
-      if (box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5) {
-        clipped.push(
-          `${label} sticks out of Landing (${Math.round(box.left)}-${Math.round(box.right)} in ${Math.round(bounds.left)}-${Math.round(bounds.right)})`
-        )
-      } else if (
-        element.scrollWidth > element.clientWidth + 1 &&
-        getComputedStyle(element).overflowX !== 'visible'
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const box = range.getBoundingClientRect()
+      let clip = {
+        left: 0,
+        right: window.innerWidth,
+        top: -Infinity,
+        bottom: Infinity
+      }
+      let clipper = 'the window'
+      for (let element: HTMLElement | null = owner; element; element = element.parentElement) {
+        const style = getComputedStyle(element)
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') {
+          continue
+        }
+        const rect = element.getBoundingClientRect()
+        const left = rect.left + element.clientLeft
+        const top = rect.top + element.clientTop
+        // Why Landing's own height is skipped: it scrolls vertically, so text below the fold is reachable.
+        const clipsVertically = element !== landing && landing.contains(element)
+        const next = {
+          left: Math.max(clip.left, left),
+          right: Math.min(clip.right, left + element.clientWidth),
+          top: clipsVertically ? Math.max(clip.top, top) : clip.top,
+          bottom: clipsVertically ? Math.min(clip.bottom, top + element.clientHeight) : clip.bottom
+        }
+        if (next.left !== clip.left || next.right !== clip.right) {
+          clipper = element === landing ? 'Landing' : `<${element.tagName.toLowerCase()}>`
+        }
+        clip = next
+      }
+      if (
+        box.left < clip.left - 0.5 ||
+        box.right > clip.right + 0.5 ||
+        box.top < clip.top - 0.5 ||
+        box.bottom > clip.bottom + 0.5
       ) {
-        clipped.push(`${label} is cut off inside its own box`)
+        clipped.push(
+          `"${text}" is cut off by ${clipper} (${Math.round(box.left)}-${Math.round(box.right)} in ${Math.round(clip.left)}-${Math.round(clip.right)})`
+        )
       }
     }
     return { starTakesClick, clipped }
   })
+}
+
+type LandingPanels = 'none' | 'left' | 'both'
+
+/**
+ * The window's default width (the display's work area) with no panels, 1440 and 768 beside both
+ * panels (768 is the narrowest column, about 140px), and 600, the main window's minimum width,
+ * beside the worktree sidebar: both panels there make the right one overlay Landing by design
+ * (ORCA-1256). 390 and 320 only reach Landing in Orca Web on a phone browser, where the sidebar
+ * must be closed: docked, it leaves Landing 40-110px.
+ */
+function landingCases(defaultWidth: number): { width: number; panels: LandingPanels }[] {
+  return [
+    { width: defaultWidth, panels: 'none' },
+    { width: 1440, panels: 'both' },
+    { width: 768, panels: 'both' },
+    { width: 600, panels: 'left' },
+    { width: 390, panels: 'none' },
+    { width: 320, panels: 'none' }
+  ]
 }
 
 test('Landing star button opens the fork repository at every width and theme', async ({
@@ -116,24 +168,32 @@ test('Landing star button opens the fork repository at every width and theme', a
   await waitForSessionReady(orcaPage)
   // Why: Landing shows the star footer only with no repos or a GitHub-backed one; the seeded repo has neither.
   await orcaPage.evaluate(() =>
-    window.__store!.setState({ repos: [], activeRepoId: null, activeWorktreeId: null })
+    window.__store!.setState({
+      repos: [],
+      activeRepoId: null,
+      activeWorktreeId: null
+    })
   )
+
+  const defaultWidth = await orcaPage.evaluate(() => window.innerWidth)
+  const cases = landingCases(defaultWidth)
 
   for (const theme of THEMES) {
     await setTheme(orcaPage, theme)
-    for (const width of WIDTHS) {
+    for (const { width, panels } of cases) {
       await setWindowWidth(electronApp, orcaPage, width)
-      // Why: both panels open is Landing's narrowest column at 768 (about 140px); at phone widths
-      // a docked worktree sidebar leaves 40-110px and the right panel overlays, so they are closed there.
-      const panelsOpen = width >= 768
       await orcaPage.evaluate((open) => {
         const state = window.__store!.getState()
-        state.setSidebarOpen(open)
-        state.setRightSidebarOpen(open)
-      }, panelsOpen)
-      const openGitHub = orcaPage.getByRole('button', { name: 'Open GitHub', exact: true })
+        state.setSidebarOpen(open !== 'none')
+        state.setRightSidebarOpen(open === 'both')
+      }, panels)
+      const name = `${width}-${panels === 'none' ? 'no-panels' : panels === 'left' ? 'sidebar' : 'both-panels'}`
+      const openGitHub = orcaPage.getByRole('button', {
+        name: 'Open GitHub',
+        exact: true
+      })
       await expect(openGitHub).toBeVisible({ timeout: 15_000 })
-      if (panelsOpen) {
+      if (panels === 'both') {
         const landingWidth = await orcaPage
           .locator('[data-landing]')
           .evaluate((node) => node.getBoundingClientRect().width)
@@ -141,10 +201,12 @@ test('Landing star button opens the fork repository at every width and theme', a
           width - 400
         )
       }
-      await orcaPage.screenshot({ path: testInfo.outputPath(`landing-${theme}-${width}.png`) })
+      await orcaPage.screenshot({
+        path: testInfo.outputPath(`landing-${theme}-${name}.png`)
+      })
       const layout = await readLandingLayout(orcaPage)
-      expect.soft(layout.starTakesClick, `the star button takes a click at ${width}`).toBe(true)
-      expect.soft(layout.clipped, `nothing on Landing is clipped at ${width}`).toEqual([])
+      expect.soft(layout.starTakesClick, `the star button takes a click at ${name}`).toBe(true)
+      expect.soft(layout.clipped, `nothing on Landing is clipped at ${name}`).toEqual([])
       await clickOpensRepository(electronApp, openGitHub)
     }
   }
@@ -168,10 +230,15 @@ test('Settings > Support opens the fork repository at every width and theme', as
         state.openSettingsTarget({ pane: 'general', repoId: null })
         state.openSettingsPage()
       })
-      const openGitHub = orcaPage.getByRole('button', { name: 'Open GitHub', exact: true })
+      const openGitHub = orcaPage.getByRole('button', {
+        name: 'Open GitHub',
+        exact: true
+      })
       await expect(openGitHub).toBeVisible({ timeout: 15_000 })
       await openGitHub.scrollIntoViewIfNeeded()
-      await orcaPage.screenshot({ path: testInfo.outputPath(`support-${theme}-${width}.png`) })
+      await orcaPage.screenshot({
+        path: testInfo.outputPath(`support-${theme}-${width}.png`)
+      })
       await clickOpensRepository(electronApp, openGitHub)
     }
   }
