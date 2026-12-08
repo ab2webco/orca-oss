@@ -104,7 +104,7 @@
       "problem": {
         "command": "El comando va en minúsculas, sin espacios, y empieza con una letra.",
         "commandTaken": "/{{command}} ya existe.",
-        "hidden": "Sus argumentos o su tecla en orca.yaml no son válidos; corrígelos allí.",
+        "hidden": "Sus argumentos en orca.yaml no son válidos; corrígelos allí.",
         "label": "Ponle un nombre al botón.",
         "mcp": "Indica el servidor y la herramienta MCP.",
         "prompt": "Escribe qué le pide al líder."

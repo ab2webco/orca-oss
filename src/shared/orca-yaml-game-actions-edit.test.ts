@@ -65,6 +65,32 @@ describe('withOrcaYamlGameActions', () => {
     )
   })
 
+  it('keeps an untouched entry that still sets a retired key exactly as written (ORCA-1626)', () => {
+    const file = [
+      'orchestratorGame:',
+      '  actions:',
+      '    - label: Runs # from the tracker',
+      '      key: x',
+      '      prompt: List the test runs',
+      ''
+    ].join('\n')
+    const runs = parseOrcaYaml(file)?.orchestratorGame?.actions?.[0]
+    expect(runs).toEqual({ label: 'Runs', prompt: 'List the test runs' })
+    const edited = withOrcaYamlGameActions(file, [runs!, { label: 'A', prompt: 'B' }])
+    expect(edited.ok && edited.text).toBe(
+      [
+        'orchestratorGame:',
+        '  actions:',
+        '    - label: Runs # from the tracker',
+        '      key: x',
+        '      prompt: List the test runs',
+        '    - label: A',
+        '      prompt: B',
+        ''
+      ].join('\n')
+    )
+  })
+
   it('creates the keys in a missing file and drops an emptied list', () => {
     expect(withOrcaYamlGameActions('', [{ label: 'A', prompt: 'B' }])).toEqual({
       ok: true,

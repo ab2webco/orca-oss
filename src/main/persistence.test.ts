@@ -106,6 +106,11 @@ const { trackMock, getCohortAtEmitMock } = vi.hoisted(() => ({
   getCohortAtEmitMock: vi.fn()
 }))
 
+// Why: no test here asserts durability, and 205 real fsyncs in one test outran 30 s on a loaded HDD (ORCA-1634).
+vi.mock('node:fs', async (importOriginal) =>
+  (await import('./persistence-test-fs-without-fsync')).fsWithoutFsync(await importOriginal())
+)
+
 vi.mock('electron', () => ({
   app: {
     getPath: () => testState.dir

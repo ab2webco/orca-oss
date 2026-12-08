@@ -270,3 +270,7 @@ resources/claude-plugins/orca-game/tests/hd-effects.spec.ts # hd-fx.ts particles
 resources/claude-plugins/orca-game/tests/hd-legibility.spec.ts # state rings (ringOf) on the hd party
 resources/claude-plugins/orca-game/tests/hd-readability.spec.ts # figureEdgeOf, the hd hero outline at night and hd-fx.ts particles
 resources/claude-plugins/orca-game/tests/hd-sprite.spec.ts # isHdHaloAt and ringOf, which only the hd party used
+
+# ORCA-1626: an action's key is retired, since no surface binds it since ORCA-1048. Orca reads an
+# old orca.yaml that sets it with no warning, which src/shared/orca-yaml-orchestrator-game.test.ts covers.
+src/renderer/src/components/settings/orchestrator-game-action-drafts.test.ts # the Settings draft's Panel key and its Panel-reserved and duplicate refusals

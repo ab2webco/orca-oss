@@ -26,6 +26,7 @@ const ORCA_YAML = [
   '      prompt: Prepare the release and tell me what is missing.',
   '    - label: Board',
   '      command: board',
+  '      key: r # an old Panel hotkey, retired by ORCA-1626',
   '      mcp: { server: plane, tool: list_work_items }',
   '  orcaActions:',
   '    sweep: { prompt: Close only with CI green. }',
@@ -122,6 +123,8 @@ test('Settings > Actions edits the project actions and Orca ones, as V30', async
   const written = readFileSync(orcaYaml, 'utf8')
   expect(written.startsWith('# Team buttons; Settings keeps this line\n')).toBe(true)
   expect(written).toContain('mcp: { server: plane, tool: list_work_items }')
+  // Why: a retired key is ignored, so saving another action leaves that entry as written (ORCA-1626).
+  expect(written).toContain('      key: r # an old Panel hotkey, retired by ORCA-1626\n')
   const machineActions = () =>
     orcaPage.evaluate(
       (id) => window.__store!.getState().settings?.orchestratorGameProjects?.[id]?.machineActions,

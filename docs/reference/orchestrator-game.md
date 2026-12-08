@@ -709,7 +709,6 @@ orchestratorGame:
   actions: # at most 6; this machine's machineActions merge over them by command
     - label: Test runs # at most 24 characters
       command: test-runs # optional: /test-runs; lowercase, digits and -, up to 24 characters
-      key: x # optional: one letter or digit; nothing binds it since ORCA-1048 (ORCA-1626)
       prompt: Have members run the Tambora test runs of my QA tickets and report pass/fail.
     - label: Runs
       mcp: { server: tambora, tool: list_test_runs, args: { project: CIN } }
@@ -723,10 +722,9 @@ orchestratorGame:
   A member gets none. `orchestratorGame.orchestrator.actions: false` turns them off; a project
   action whose command a lead button already uses keeps its button without the command.
 - **Where they show.** In the native Team panel's dock and its ⋯ menu (below), and as slash
-  commands in the lead's pane. Orca still checks an action's `key`: a key the old Panel owned
-  (`r p q`, `g t i o c w a`, `1`–`9`) or one another action took is dropped with a warning, and the
-  button keeps working. Nothing binds a key since the mod's Panel was removed (ORCA-1048); ORCA-1626
-  decides whether `key` gets a live meaning or is retired. Typing to the lead keeps working as before.
+  commands in the lead's pane. An action has no hotkey: the `key` the mod's removed Panel bound
+  (ORCA-1048) is retired, so Orca ignores it in an older orca.yaml with no warning, and Settings
+  neither shows nor saves it (ORCA-1626). Typing to the lead keeps working as before.
 - **Slash commands.** The mod registers each command after a refresh and again when the list
   changes. A name Claude Code refuses (its own `/status`, say) is skipped and noted once; the
   button still works. Text after the command is appended to the prompt: `/wave CIN-1,CIN-2`. An
