@@ -11,7 +11,7 @@ const actionRuns = atom({ plugin: 'orca-game', key: 'actions' } as const, {} as 
 export const mcpCallTextOf = (mcp: GameMcpCall): string => `${mcp.server}·${mcp.tool}`
 
 const RESEND_AFTER_MS = 3000
-// Why per key: a double press, a hotkey repeat or a retyped command must not queue the same turn twice.
+// Why per key: a double press or a retyped command must not queue the same turn twice.
 const sending = new Map<string, number>()
 
 // Why toast before the result: submit resolves only once the lead's turn starts.

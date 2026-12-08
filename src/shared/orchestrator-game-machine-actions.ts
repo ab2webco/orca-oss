@@ -75,7 +75,8 @@ export function withGameMachineActions(
 }
 
 // Why sorted keys: orca.yaml and Settings write the same action with its keys in different orders.
-const canonical = (action: Record<string, unknown>): string =>
+// Why no `key`: Orca no longer reads it, so an old entry that sets it is still the same action.
+const canonical = ({ key: _retired, ...action }: Record<string, unknown>): string =>
   JSON.stringify({ ...action, pin: action.pin === true }, (_key, value: unknown) =>
     isRecord(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))

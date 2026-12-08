@@ -131,7 +131,7 @@
       "problem": {
         "command": "The command is lowercase, with no spaces, and starts with a letter.",
         "commandTaken": "/{{command}} already exists.",
-        "hidden": "Its arguments or key in orca.yaml are not valid; fix them there.",
+        "hidden": "Its arguments in orca.yaml are not valid; fix them there.",
         "label": "Give the button a name.",
         "mcp": "Name the MCP server and tool.",
         "prompt": "Write what it asks the lead."

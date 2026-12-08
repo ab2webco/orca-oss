@@ -9,7 +9,6 @@ import type { ActionDraft, ActionDraftProblem } from './orchestrator-game-action
 const DRAFT: ActionDraft = {
   label: '',
   command: '',
-  key: '',
   kind: 'prompt',
   prompt: '',
   server: '',
@@ -130,6 +129,8 @@ describe('GameActionForm', () => {
 
   it('names each problem, with the taken command in its text', () => {
     expect(gameActionProblemText('commandTaken', 'deploy')).toBe('/deploy already exists.')
-    expect(gameActionProblemText('args', '')).toBe(gameActionProblemText('key', ''))
+    expect(gameActionProblemText('args', '')).toBe(
+      'Its arguments in orca.yaml are not valid; fix them there.'
+    )
   })
 })

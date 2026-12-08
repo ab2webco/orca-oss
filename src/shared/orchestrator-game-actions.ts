@@ -9,7 +9,6 @@ import { oneLineQuotedText } from './quoted-text-rule'
 export type OrchestratorGameAction = {
   label: string
   command?: string
-  key?: string
   icon?: GameActionIcon
   /** Shown in the panel's action row; unpinned ones live in its menu. */
   pin?: boolean
@@ -43,12 +42,6 @@ const GAME_MCP_ARGS_MAX = 4096
 const MCP_SERVER = /^[A-Za-z0-9 _.-]{1,64}$/
 const MCP_TOOL = /^[A-Za-z0-9_.-]{1,64}$/
 const PLACEHOLDER = /\{([^{}]*)\}/g
-/** Keys the mod's removed Panel menu (r p q), links (g t i o c w a) and tiles (1-9) owned. */
-export const GAME_PANEL_RESERVED_KEYS: ReadonlySet<string> = new Set([
-  ...'rpqgtiocwa',
-  ...'123456789'
-])
-const ACTION_KEY = /^[a-z0-9]$/
 /** A slash command the mod registers for the action, as `/<command>`. */
 export const GAME_ACTION_COMMAND = /^[a-z][a-z0-9-]{0,23}$/
 
@@ -147,37 +140,6 @@ function parseAction(entry: unknown, at: string): OrchestratorGameAction | strin
     : `${at}.prompt uses an unknown placeholder {${unknown}}`
 }
 
-// Why up front: a duplicate is only seen across the list, and a bad key costs the key, not the button.
-function actionKeysOf(raw: unknown): { keys: (string | undefined)[]; warnings: string[] } {
-  const keys: (string | undefined)[] = []
-  const warnings: string[] = []
-  const taken = new Set<string>()
-  const list = Array.isArray(raw) ? raw.slice(0, GAME_ACTIONS_MAX) : []
-  list.forEach((entry: unknown, index) => {
-    const said = isRecord(entry) ? entry.key : undefined
-    if (said === undefined) {
-      keys.push(undefined)
-      return
-    }
-    const at = `orchestratorGame.actions[${index}].key`
-    const key = typeof said === 'string' ? said.trim() : ''
-    const refusal = !ACTION_KEY.test(key)
-      ? `${at} must be one lowercase letter or digit`
-      : GAME_PANEL_RESERVED_KEYS.has(key)
-        ? `${at} ${key} is taken by the Panel`
-        : taken.has(key)
-          ? `${at} ${key} is already another action's`
-          : null
-    if (refusal !== null) {
-      warnings.push(refusal)
-    } else {
-      taken.add(key)
-    }
-    keys.push(refusal === null ? key : undefined)
-  })
-  return { keys, warnings }
-}
-
 // Why apart: a bad icon or pin costs the action that field, never its button.
 function withLook(
   action: OrchestratorGameAction,
@@ -210,19 +172,16 @@ export function parseGameActions(raw: unknown): {
   value: OrchestratorGameAction[] | undefined
   warnings: string[]
 } {
-  const { keys, warnings } = actionKeysOf(raw)
   const looks: string[] = []
   const pinned = { count: 0 }
-  const parsed = parseGameList(raw, 'actions', GAME_ACTIONS_MAX, (entry, at, index) => {
+  // Why `key` is not read: the Panel that bound it is gone, and old orca.yaml files still set it.
+  const parsed = parseGameList(raw, 'actions', GAME_ACTIONS_MAX, (entry, at) => {
     const action = parseAction(entry, at)
-    if (typeof action === 'string' || !isRecord(entry)) {
-      return action
-    }
-    const key = keys[index]
-    const looked = withLook(action, entry, at, pinned, looks)
-    return key === undefined ? looked : { ...looked, key }
+    return typeof action === 'string' || !isRecord(entry)
+      ? action
+      : withLook(action, entry, at, pinned, looks)
   })
-  return { value: parsed.value, warnings: [...parsed.warnings, ...looks, ...warnings] }
+  return { value: parsed.value, warnings: [...parsed.warnings, ...looks] }
 }
 
 /** The project's actions for this worktree; a prompt whose placeholder has no value is left out. */

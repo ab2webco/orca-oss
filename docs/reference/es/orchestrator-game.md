@@ -751,7 +751,7 @@ De dónde sale el To Do, gana la primera coincidencia:
 Un proveedor que falla solo cuesta su propia lista.
 
 ## Acciones: botones y comandos slash
-<!-- sourceHash: 674f628885f0c469 -->
+<!-- sourceHash: 3cb473a3e54a6b09 -->
 
 Un proyecto da a su líder hasta 6 botones ([`orchestrator-game-actions.ts`](../../../src/shared/orchestrator-game-actions.ts)).
 Cada uno envía al líder un prompt como un turno o ejecuta una herramienta MCP desde el propio mod, y
@@ -763,7 +763,6 @@ orchestratorGame:
   actions: # at most 6; this machine's machineActions merge over them by command
     - label: Test runs # at most 24 characters
       command: test-runs # optional: /test-runs; lowercase, digits and -, up to 24 characters
-      key: x # optional: one letter or digit; nothing binds it since ORCA-1048 (ORCA-1626)
       prompt: Have members run the Tambora test runs of my QA tickets and report pass/fail.
     - label: Runs
       mcp: { server: tambora, tool: list_test_runs, args: { project: CIN } }
@@ -777,11 +776,10 @@ orchestratorGame:
   Un miembro no recibe ninguno. `orchestratorGame.orchestrator.actions: false` los desactiva; una acción
   del proyecto cuyo comando ya usa un botón del líder conserva su botón sin el comando.
 - **Dónde aparecen.** En el dock del panel nativo de Equipo y su menú ⋯ (abajo), y como comandos
-  slash en el pane del líder. Orca todavía revisa la `key` de una acción: una tecla que era del
-  Panel anterior (`r p q`, `g t i o c w a`, `1`–`9`) o una que ya tomó otra acción se descarta con una
-  advertencia, y el botón sigue funcionando. Nada vincula una tecla desde que se quitó el Panel del mod
-  (ORCA-1048); ORCA-1626 decide si `key` recibe un significado activo o se retira. Escribirle al líder
-  sigue funcionando como antes.
+  slash en el pane del líder. Una acción no tiene atajo de teclado: la `key` que vinculaba el Panel
+  que se quitó del mod (ORCA-1048) está retirada, así que Orca la ignora sin advertencia en un orca.yaml
+  anterior, y Ajustes ni la muestra ni la guarda (ORCA-1626). Escribirle al líder sigue funcionando
+  como antes.
 - **Comandos slash.** El mod registra cada comando después de un refresco y otra vez cuando cambia la
   lista. Un nombre que Claude Code rechaza (su propio `/status`, por ejemplo) se omite y se anota una
   vez; el botón sigue funcionando. El texto después del comando se añade al prompt: `/wave CIN-1,CIN-2`.
