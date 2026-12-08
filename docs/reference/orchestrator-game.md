@@ -2136,13 +2136,6 @@ walking and 0.103 ms at rest (0.136 and 0.114 before hd landed), hd 0.570 and 0.
 silhouettes by size and scroll step; outlined sprites by costume and frame. The pixel and cell
 buffers are reused per size.
 
-`pnpm run capture:orca-game-scenes -- [--out <dir>] [--scene-file <json>] [--phases <all|a,b>]`
-([`orca-game-scene-captures.mjs`](../../config/scripts/orca-game-scene-captures.mjs)) renders every
-built-in scene, and a scene file, in classic and hd at 06:00, 12:00, 18:00 and 23:00, at 130 and 60 columns to PNGs
-through Playwright, with one labelled sheet per scene and phase. A scene file is drawn in every
-phase and the built-ins in `build`, unless `--phases` names others. They draw the cells the mod hands its Raster in a browser: not terminal
-screenshots, since a terminal's font and gamma differ.
-
 ## A project's own scene file
 
 A project can draw its own scene without writing a plugin: `orchestratorGame.sceneFile` is a scene

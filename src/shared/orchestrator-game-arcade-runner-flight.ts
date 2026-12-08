@@ -1,7 +1,6 @@
 import type { OrchestratorGameArcadeRunner } from './orchestrator-game-arcade-file'
 
-// The runner's flight and course, ported from the mod's arcade-runner-jump.ts and
-// arcade-runner-course.ts so Orca's panel plays the same game; the mod's copy goes with ORCA-1055.
+// The runner's flight and course, ported from the mod's runner, whose copy ORCA-1635 removed.
 
 /** What the rules read of a game file. */
 export type RunnerGame = Pick<OrchestratorGameArcadeRunner, 'speed' | 'difficulty' | 'jump'>
