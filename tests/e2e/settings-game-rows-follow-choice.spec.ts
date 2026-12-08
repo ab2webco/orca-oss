@@ -117,7 +117,7 @@ test('the global game rows follow the choices, search and the pressed control', 
 
   await expect
     .poll(() => shownRows(orcaPage))
-    .toEqual(expect.arrayContaining(['style', 'diorama', 'scene', 'timezone', 'band', 'render']))
+    .toEqual(expect.arrayContaining(['style', 'diorama', 'scene', 'timezone', 'band']))
   await capture(electronApp, orcaPage, section, 'global-everything', testInfo)
 
   await section.getByRole('radiogroup', { name: 'Panel look' }).getByText('Plain').click()
@@ -247,7 +247,7 @@ const PANEL_ROWS = [
   'statusColors'
 ]
 const RUNNING_ROWS = ['show', 'view', 'hud', 'rewards', 'openLinks', 'tracker']
-const BAND_ROWS = ['band', 'bandPreview', 'render']
+const BAND_ROWS = ['band']
 const DIORAMA_ROWS = [
   ...PANEL_ROWS.slice(0, 3),
   'diorama',

@@ -155,22 +155,24 @@ describe('the game rows follow one table (ORCA-1112)', () => {
 
       expect(groupIds(view.container)).not.toContain('band')
       expect(view.container.textContent).not.toContain('Terminal band')
-      expect(view.container.querySelector('[aria-label="Render"]')).toBeNull()
+      expect(view.container.querySelector('[aria-label="Show the band"]')).toBeNull()
       view.unmount()
     }
   })
 
-  it('shows the band group for each pixel view, and what it draws only with the band on', () => {
+  // ORCA-1633: no pane draws a scene since ORCA-1048, so the band group holds only its switch.
+  it('shows the band group for each pixel view with only its switch, band on or off', () => {
     for (const mode of ['zen', 'on'] as const) {
-      const off = render(projectPage({ mode, band: false }))
-      expect(rowIds(off.container)).toContain('band')
-      expect(rowIds(off.container)).not.toContain('render')
-      off.unmount()
-      const on = render(projectPage({ mode, band: true }))
-      expect(rowIds(on.container)).toEqual(
-        expect.arrayContaining(['band', 'bandPreview', 'render'])
-      )
-      on.unmount()
+      for (const band of [false, true]) {
+        const view = render(projectPage({ mode, band }))
+        const group = view.container.querySelector('[data-game-group="band"]')
+        expect(
+          Array.from(group?.querySelectorAll<HTMLElement>('[data-game-row]') ?? []).map(
+            (row) => row.dataset.gameRow
+          )
+        ).toEqual(['band'])
+        view.unmount()
+      }
     }
   })
 
@@ -208,12 +210,13 @@ describe('Settings search follows the shown rows (ORCA-1112)', () => {
     layers: { global: { mode: 'on', band: true } }
   })
 
-  it('offers a band term only while the band group shows', () => {
-    expect(getAgentTeamsGameSearchEntry(flat).keywords).not.toContain('Render')
+  it('offers a band term only while the band group shows, and no Render term', () => {
+    expect(getAgentTeamsGameSearchEntry(flat).keywords).not.toContain('Terminal band')
     expect(getAgentTeamsGameSearchEntry(flat).keywords).not.toContain('Show the band')
     expect(getAgentTeamsGameSearchEntry(drawing).keywords).toEqual(
-      expect.arrayContaining(['Render', 'Show the band'])
+      expect.arrayContaining(['Terminal band', 'Show the band'])
     )
+    expect(getAgentTeamsGameSearchEntry(drawing).keywords).not.toContain('Render')
   })
 
   it('offers quest only while the Scene row shows, and Advisor only with its plugin', () => {
@@ -238,23 +241,23 @@ describe('Settings search follows the shown rows (ORCA-1112)', () => {
   it('leaves the Agents pane out of a band search while the view is Flat', () => {
     const terms = (facts: typeof flat) =>
       getAgentsPaneSearchEntries({ gameFacts: facts }).flatMap((entry) => entry.keywords ?? [])
-    expect(terms(flat)).not.toContain('Render')
-    expect(terms(drawing)).toContain('Render')
+    expect(terms(flat)).not.toContain('Terminal band')
+    expect(terms(drawing)).toContain('Terminal band')
     // Why the real matcher: the sidebar lists a pane by score, so no other Agents entry may match.
     const matches = (facts: typeof flat) =>
-      matchesSettingsSearch('render', getAgentsPaneSearchEntries({ gameFacts: facts }))
+      matchesSettingsSearch('terminal band', getAgentsPaneSearchEntries({ gameFacts: facts }))
     expect(matches(flat)).toBe(false)
     expect(matches(drawing)).toBe(true)
   })
 
   it('draws nothing for a band term searched while the view is Flat', () => {
-    useAppStore.setState({ settingsSearchQuery: 'render' })
+    useAppStore.setState({ settingsSearchQuery: 'terminal band' })
     const view = render(globalPage({ mode: 'flat' }))
     expect(view.container.textContent).toBe('')
     view.unmount()
 
     const shown = render(globalPage({ mode: 'on', band: true }))
-    expect(shown.container.querySelector('[aria-label="Render"]')).toBeTruthy()
+    expect(shown.container.querySelector('[aria-label="Show the band"]')).toBeTruthy()
     shown.unmount()
   })
 })

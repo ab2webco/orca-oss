@@ -313,7 +313,6 @@ export function ProjectOrchestratorGameSetting({
           settings={settings}
           projectLayer={projectLayer}
           shown={shown}
-          fileScene={file.state}
           terminalHeading={<TerminalPanesHeading />}
           updateSettings={updateSettings}
         />

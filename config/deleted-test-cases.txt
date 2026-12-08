@@ -197,3 +197,10 @@ resources/claude-plugins/orca-game/tests/hd-effects.spec.ts # marchesOf and marc
 resources/claude-plugins/orca-game/tests/hd-scene-effects.spec.ts # the hd scene's march input, which no scene fed
 resources/claude-plugins/orca-game/tests/rewards.spec.ts # levelOf, whose last caller was the level-up cheer
 resources/claude-plugins/orca-game/tests/team-events.spec.ts # teamEventsOf, which nothing called
+
+# ORCA-1633: no pane draws a scene since ORCA-1048, so Settings drops the band's scene preview and
+# Render row. The panel preview's scene cases in game-panel-settings.spec.ts stay.
+src/renderer/src/components/settings/OrchestratorGameScenePreview.test.tsx # band scene preview removed
+src/renderer/src/components/settings/orchestrator-game-scene-preview-frame.test.ts # its frame builder removed
+src/renderer/src/components/settings/OrchestratorGameSetting.test.tsx # preview and Render row cases
+tests/e2e/settings-orchestrator-game.spec.ts # the hd band preview lit by the hour

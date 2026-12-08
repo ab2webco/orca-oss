@@ -96,9 +96,9 @@ function project(
   return (
     <ProjectOrchestratorGameSetting
       repo={REPO}
-      // Why the band on: the scene preview shows only while the band draws.
+      // Why the Game look: the panel preview, which draws the scene, shows only in it.
       settings={{
-        orchestratorGame: { band: true },
+        orchestratorGame: { panel: { look: 'game' } },
         orchestratorGameProjects: local ? { repo1: local } : {}
       }}
       projectLayer={projectLayer}
@@ -142,7 +142,7 @@ function type(input: HTMLInputElement, value: string): void {
 }
 
 const preview = (container: HTMLElement): HTMLElement | null =>
-  container.querySelector<HTMLElement>('[data-slot="game-scene-preview"]')
+  container.querySelector<HTMLElement>('[data-slot="game-panel-style-preview"]')
 
 beforeEach(() => {
   files = {}
@@ -207,7 +207,6 @@ describe('project scene file', () => {
     expect(broken.container.querySelector('[role="alert"]')?.textContent).toContain(
       "This file can't be drawn, so the game draws Quest: band: "
     )
-    expect(preview(broken.container)?.dataset.scene).toBe('quest')
     broken.unmount()
   })
 

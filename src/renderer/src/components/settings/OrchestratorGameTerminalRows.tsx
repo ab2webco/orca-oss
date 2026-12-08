@@ -8,7 +8,6 @@ import {
   withOrchestratorGameField,
   withOrchestratorGameProjectField
 } from '../../../../shared/orchestrator-game-settings-updates'
-import type { SceneFileState } from './use-orchestrator-game-scene-file'
 import { SettingsSwitchRow } from './SettingsFormControls'
 import {
   orchestratorGameModeLabels,
@@ -20,12 +19,6 @@ import {
   openLinksLabel,
   orchestratorGameOpenLinksLabels
 } from './OrchestratorGameOpenLinksSetting'
-import {
-  OrchestratorGameRenderRow,
-  orchestratorGameRenderLabels,
-  renderLabel
-} from './OrchestratorGameRenderSetting'
-import { OrchestratorGameScenePreview, scenePreviewModeOf } from './OrchestratorGameScenePreview'
 import {
   OrchestratorGameDefaultViewRow,
   OrchestratorGameShowRow,
@@ -124,16 +117,7 @@ export function GlobalTerminalGroups({
       />
     ),
     tracker: toggle('tracker'),
-    band: toggle('band'),
-    bandPreview: () => (
-      <OrchestratorGameScenePreview config={{ ...config, mode: scenePreviewModeOf(config.mode) }} />
-    ),
-    render: () => (
-      <OrchestratorGameRenderRow
-        value={layer?.render ?? 'classic'}
-        onChange={(next) => set('render', next)}
-      />
-    )
+    band: toggle('band')
   }
   return <Groups shown={shown} draw={draw} />
 }
@@ -144,7 +128,6 @@ export function ProjectTerminalGroups({
   settings,
   projectLayer,
   shown,
-  fileScene,
   terminalHeading,
   updateSettings
 }: {
@@ -152,7 +135,6 @@ export function ProjectTerminalGroups({
   settings: GameSettings
   projectLayer: OrchestratorGameLayer | undefined
   shown: ReadonlySet<GameRowId>
-  fileScene: SceneFileState | null
   terminalHeading: React.ReactNode
   updateSettings: Update
 }): React.JSX.Element {
@@ -233,7 +215,6 @@ export function ProjectTerminalGroups({
     })
   }
   const linkLabels = orchestratorGameOpenLinksLabels()
-  const renderLabels = orchestratorGameRenderLabels()
   const viewRow = (only: 'show' | 'view') => () => (
     <ProjectOrchestratorGameViewRows
       repoId={repoId}
@@ -269,23 +250,7 @@ export function ProjectTerminalGroups({
         onPick: (next) => set('openLinks', next as OrchestratorGameConfig['openLinks'] | undefined)
       }),
     tracker: toggle('tracker'),
-    band: toggle('band'),
-    bandPreview: () => (
-      <OrchestratorGameScenePreview
-        config={{ ...config, mode: scenePreviewModeOf(config.mode) }}
-        fileScene={fileScene}
-      />
-    ),
-    render: () =>
-      choice({
-        key: 'render',
-        label: renderLabel(),
-        options: (['classic', 'hd', 'hd-compact'] as const).map((value) => ({
-          value,
-          label: renderLabels[value]
-        })),
-        onPick: (next) => set('render', next as OrchestratorGameConfig['render'] | undefined)
-      })
+    band: toggle('band')
   }
   return <Groups shown={shown} draw={draw} terminalHeading={terminalHeading} />
 }

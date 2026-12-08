@@ -2,7 +2,7 @@
 name: orca-game-scenes
 description: >-
   Create, edit, validate and activate a custom scene for Orca Lab's Agent Teams game
-  (the Team panel's Pixel scene and Settings' scene preview) without errors:
+  (the Team panel's Pixel scene and Settings' panel preview) without errors:
   start from `orca game scene new`, edit the JSON, loop on `orca game scene validate`
   until it is clean, select it with `orchestratorGame.sceneFile` in project Settings
   or orca.yaml, and check it in the Team panel or that preview. Use when someone asks for a new
@@ -70,14 +70,14 @@ Run every step; skipping validation is the usual way scenes ship broken.
    Settings back to **Inherit**. `sceneFile` wins over `scene` in the same place.
 
 5. **Check it live.** A Claude Agent Teams pane no longer draws the scene; the Team panel and
-   Settings do. `/quest demo` in a pane plays nothing: it only answers with a note. Under
-   Settings' scene picker, a preview paints the scene with the mod's own drawing code through
-   every phase. Look at: the characters in each phase, the cards' names and colors, the foe, and
-   the cast's pet.
-   Then set `orchestratorGame.render: hd` and look at the preview again: hd draws the same file
-   as a 9-row scene (7 rows with `hd-compact`), with every character outlined in ink taken from
-   the darkest color of its own `colors` and shaded from them, so a costume whose colors are all
-   pale gets a pale outline. `render: classic` returns.
+   Settings do. `/quest demo` in a pane plays nothing: it only answers with a note. Above
+   Settings' scene picker, the panel preview draws the scene in the chosen style. Look at: the
+   characters in each phase, the cards' names and colors, the foe, and the cast's pet.
+   No Orca surface draws `render: hd` any more (Settings dropped its scene preview, ORCA-1633),
+   so look at hd in the [captures](#looking-at-it-without-a-pane): hd draws the same file as a
+   9-row scene (7 rows with `hd-compact`), with every character outlined in ink taken from the
+   darkest color of its own `colors` and shaded from them, so a costume whose colors are all pale
+   gets a pale outline.
 
 6. **Decide whether to commit it.** A scene in `.orca/scenes/` is shared when committed. For a
    private scene (licensed characters, personal jokes) see [Private scenes](#private-scenes).
@@ -141,7 +141,7 @@ too, and change only its `roster`: every other key stays as it is.
 
 ## Looking at it without a pane
 
-The Team panel and Settings' scene preview are the real check. Without Orca running, an Orca
+The Team panel and Settings' panel preview are the real check. Without Orca running, an Orca
 **source checkout** (with its dependencies and Playwright's Chromium installed) renders a scene
 file to PNGs:
 
@@ -561,6 +561,6 @@ overriding `orca.yaml`, and read the `warnings` of `/orca-game:state` or `orca g
 - In hd a narrow pane closes the party up behind the hero, and only the teammates that fit whole
   are drawn: at 60 columns with an advisor, usually two walking (with a pet) and one sitting by
   the fire. That is the layout, not your scene.
-- Before reporting, validate, then look at it in Settings' scene preview, in classic and with
-  `render: hd` (or, without Orca running, at the [captures](#looking-at-it-without-a-pane)),
+- Before reporting, validate, then look at it in the Team panel or Settings' panel preview, and
+  at hd in the [captures](#looking-at-it-without-a-pane),
   and describe what you saw. A file that validates can still be ugly; the check is looking at it.

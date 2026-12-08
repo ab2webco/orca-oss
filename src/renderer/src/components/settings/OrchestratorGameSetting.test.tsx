@@ -155,20 +155,7 @@ describe('game settings section', () => {
     view.unmount()
   })
 
-  it('previews the effective scene and mode', () => {
-    const view = render(
-      <OrchestratorGameSetting
-        settings={{ orchestratorGame: { scene: 'tamer', mode: 'zen', band: true } }}
-        updateSettings={() => undefined}
-      />
-    )
-    const preview = view.container.querySelector<HTMLElement>('[data-slot="game-scene-preview"]')
-    expect(preview?.dataset.scene).toBe('tamer')
-    expect(preview?.dataset.mode).toBe('zen')
-    view.unmount()
-  })
-
-  it('previews the project scene this machine resolves', () => {
+  it('titles the project section the same way', () => {
     const view = render(
       <ProjectOrchestratorGameSetting
         repo={{ id: 'repo1', path: '/repo', connectionId: null }}
@@ -179,9 +166,6 @@ describe('game settings section', () => {
     )
     expect(view.container.querySelector('h3')?.textContent).toBe('Agent Teams game')
     expect(view.container.textContent).toContain('Applies only to Claude Agent Teams panes')
-    const preview = view.container.querySelector<HTMLElement>('[data-slot="game-scene-preview"]')
-    expect(preview?.dataset.scene).toBe('jrpg')
-    expect(preview?.dataset.mode).toBe('zen')
     view.unmount()
   })
 })
@@ -366,8 +350,8 @@ const timezoneField = (container: HTMLElement): HTMLInputElement => {
   return input as HTMLInputElement
 }
 
-describe('render and time zone', () => {
-  it('writes the render and a valid time zone globally, refusing a zone that does not exist', () => {
+describe('time zone', () => {
+  it('writes a valid time zone globally, refusing a zone that does not exist', () => {
     const updates: Partial<GlobalSettings>[] = []
     // Why both sections: the zone moved to the Panel group, which reads it too (ORCA-1112).
     const view = render(
@@ -382,29 +366,12 @@ describe('render and time zone', () => {
         />
       </>
     )
-    click(view.container, '[aria-label="Render"] button', 'HD')
     typeAndLeave(timezoneField(view.container), 'Mars/Olympus')
     expect(view.container.querySelector('[role="alert"]')?.textContent).toBe(
       'Use local or an IANA time zone such as America/Bogota.'
     )
     typeAndLeave(timezoneField(view.container), ' America/Bogota ')
-    expect(updates).toEqual([
-      { orchestratorGame: { band: true, render: 'hd' } },
-      { orchestratorGame: { band: true, timezone: 'America/Bogota' } }
-    ])
-    view.unmount()
-  })
-
-  it('offers hd-compact next to classic and hd', () => {
-    const updates: Partial<GlobalSettings>[] = []
-    const view = render(
-      <OrchestratorGameSetting
-        settings={{ orchestratorGame: { band: true } }}
-        updateSettings={(update) => updates.push(update)}
-      />
-    )
-    click(view.container, '[aria-label="Render"] button', 'HD compact')
-    expect(updates).toEqual([{ orchestratorGame: { band: true, render: 'hd-compact' } }])
+    expect(updates).toEqual([{ orchestratorGame: { band: true, timezone: 'America/Bogota' } }])
     view.unmount()
   })
 
@@ -422,7 +389,7 @@ describe('render and time zone', () => {
     view.unmount()
   })
 
-  it('shows the project its effective render and zone with their source and overrides or inherits them', () => {
+  it('shows the project its effective zone with its source and overrides it', () => {
     const updates: Partial<GlobalSettings>[] = []
     const view = render(
       <ProjectOrchestratorGameSetting
@@ -432,40 +399,12 @@ describe('render and time zone', () => {
         updateSettings={(update) => updates.push(update)}
       />
     )
-    expect(view.container.textContent).toContain('HD · from orca.yaml')
     expect(view.container.textContent).toContain('America/Bogota · global setting')
-    click(view.container, '[aria-label="Render"] button', 'Classic')
     typeAndLeave(timezoneField(view.container), 'Europe/Madrid')
     expect(updates).toEqual([
-      { orchestratorGameProjects: { repo1: { render: 'classic' } } },
       { orchestratorGameProjects: { repo1: { timezone: 'Europe/Madrid' } } }
     ])
     view.unmount()
-  })
-})
-
-describe('the preview follows the render', () => {
-  it('previews hd globally and per project when the render resolves to hd', () => {
-    const global = render(
-      <OrchestratorGameSetting
-        settings={{ orchestratorGame: { render: 'hd', band: true } }}
-        updateSettings={() => undefined}
-      />
-    )
-    const preview = (container: HTMLElement) =>
-      container.querySelector<HTMLElement>('[data-slot="game-scene-preview"]')
-    expect(preview(global.container)?.dataset.render).toBe('hd')
-    global.unmount()
-    const project = render(
-      <ProjectOrchestratorGameSetting
-        repo={{ id: 'repo1', path: '/repo', connectionId: null }}
-        settings={{ orchestratorGame: { render: 'hd', band: true } }}
-        projectLayer={{ render: 'classic' }}
-        updateSettings={() => undefined}
-      />
-    )
-    expect(preview(project.container)?.dataset.render).toBe('classic')
-    project.unmount()
   })
 })
 
@@ -495,7 +434,8 @@ describe('the terminal band group', () => {
     ...['Render'].map((label) => band?.querySelector(`[aria-label="${label}"]`) ?? null)
   ]
 
-  it('holds what Agent Teams panes draw under its own heading, apart from the panel, globally and per project', () => {
+  // ORCA-1633: no pane draws a scene since ORCA-1048, so a preview or Render would change nothing.
+  it('holds only its switch under its own heading, apart from the panel, globally and per project', () => {
     for (const page of pages(true)) {
       const view = render(page)
       const band = bandOf(view.container)
@@ -506,7 +446,8 @@ describe('the terminal band group', () => {
         'How Agent Teams terminal panes start; they draw no scene since the Team panel, which uses Panel look.'
       )
       expect(hasSceneSelect(band)).toBe(false)
-      expect(drawnRows(band).every(Boolean)).toBe(true)
+      expect(drawnRows(band).some(Boolean)).toBe(false)
+      expect(band?.querySelectorAll('[data-game-row]').length).toBe(1)
       // ORCA-1112: the panel and the terminal panes read these too, so they sit outside the band.
       expect(band?.querySelector('[aria-label="Time zone"]')).toBeNull()
       expect(band?.querySelector('[aria-label="Teammate HUD"]')).toBeNull()
@@ -517,7 +458,7 @@ describe('the terminal band group', () => {
     }
   })
 
-  it('is off by default: only its switch shows, what the band draws hides', () => {
+  it('is off by default, with only its switch', () => {
     for (const page of pages(undefined)) {
       const view = render(page)
       const band = bandOf(view.container)

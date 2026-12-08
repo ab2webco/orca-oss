@@ -36,9 +36,7 @@ const ROW_KEYWORDS: Record<GameRowId, (string | SearchKeywordSpec)[]> = {
   band: [
     spec('OrchestratorGameSetting.band', 'Show the band'),
     spec('OrchestratorGameSetting.terminalBand', 'Terminal band')
-  ],
-  bandPreview: [],
-  render: [spec('OrchestratorGameRenderSetting.label', 'Render')]
+  ]
 }
 
 /** The keywords of the shown rows in these groups; every row when `shown` is omitted. */
