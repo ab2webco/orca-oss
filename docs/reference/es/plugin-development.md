@@ -809,7 +809,7 @@ hash de contenido; consulta más arriba. El diálogo de consentimiento muestra e
 y el comando literalmente ([`plugin-automation-contribution.ts:110-131`](../../../src/shared/plugins/plugin-automation-contribution.ts)).
 
 ## Escenas del juego
-<!-- sourceHash: efc719cf37cde1bc -->
+<!-- sourceHash: e825f711c8c2234b -->
 
 Un plugin puede agregar conjuntos de arte al juego de Agent Teams
 ([`orchestrator-game.md`](./orchestrator-game.md)) como JSON plano. No se necesita
@@ -922,9 +922,9 @@ Cada fase (`working`, `docs`, `build`, `verify`, `pr`, `handoff`) debe estar pre
   `scenery`, opcional, es la capa lejana: `peaks` (por defecto), `skyline` (edificios con ventanas
   encendidas, sobre azoteas en lugar de colinas), `crystals` o `meadow`. `isSignal: true`, opcional, dibuja un
   cartel con reflector y su haz en lugar del sol.
-- `foe`, opcional, es un costume, con las mismas reglas de arriba, que se enfrenta a un compañero cuyo CI está en rojo: en su
-  tile del Fleet en lugar del objeto de la fase, reflejado para que mire al compañero, y por turnos con él
-  en el HUD tal como está escrito.
+- `foe`, opcional, es un costume, con las mismas reglas de arriba, para un compañero cuyo CI está en
+  rojo. Se sigue validando, pero nada lo dibuja desde que ORCA-1635 quitó el tile del Fleet y el HUD que
+  lo mostraban.
 - `finale`, opcional, es un rótulo pintado abajo a la derecha mientras corre un merge: un string o uno por
   idioma, como máximo 24 caracteres. Se dibuja dentro del pixel art, así que solo admite caracteres de ancho 1
   (latinos con tildes, puntuación, dibujo de cajas y bloques, `★`, palos de cartas).

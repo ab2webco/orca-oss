@@ -898,9 +898,8 @@ Every phase — `working`, `docs`, `build`, `verify`, `pr`, `handoff` — must b
   Optional `scenery` is the far layer: `peaks` (the default), `skyline` (buildings with lit
   windows, on rooftops instead of hills), `crystals` or `meadow`. Optional `isSignal: true` draws a
   searchlight sign with its beam in place of the sun.
-- Optional `foe` is a costume, same rules as above, that faces a teammate whose CI is red: on its
-  Fleet tile in place of the phase prop, mirrored so it faces the teammate, and in turns with it
-  on the HUD as written.
+- Optional `foe` is a costume, same rules as above, for a teammate whose CI is red. It is still
+  validated, but nothing draws it since ORCA-1635 removed the Fleet tile and HUD that showed it.
 - Optional `finale` is a caption painted bottom-right while a merge runs: a string or one per
   language, at most 24 characters. It is drawn inside the pixel art, so it takes only width-1
   characters (Latin with accents, punctuation, box drawing and blocks, `★`, card suits).

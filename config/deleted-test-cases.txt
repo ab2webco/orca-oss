@@ -237,10 +237,10 @@ resources/claude-plugins/orca-game/tests/advisor-card.spec.ts # advisorCardOf, t
 resources/claude-plugins/orca-game/tests/advisor-tile.spec.ts # advisorTileGridOf, the advisor's Panel tile
 resources/claude-plugins/orca-game/tests/arcade-practice.spec.ts # arcadeCaptionOf, the band arcade's captions; the demo arcade parse moved to quest-policy.spec.ts
 resources/claude-plugins/orca-game/tests/arcade-runner-data.spec.ts # the mod's copy of the runner data; Orca's src/shared runner is the only one
-resources/claude-plugins/orca-game/tests/arcade-runner-fair.spec.ts # the mod's runner course fairness
+resources/claude-plugins/orca-game/tests/arcade-runner-fair.spec.ts # the mod's runner course fairness; ported onto Orca's runner in src/shared/orchestrator-game-arcade-runner-rules.test.ts
 resources/claude-plugins/orca-game/tests/arcade-runner-frame.spec.ts # the mod's runner frame on the band
 resources/claude-plugins/orca-game/tests/arcade-runner-parity.spec.ts # parity of the mod's runner with Orca's
-resources/claude-plugins/orca-game/tests/arcade-runner.spec.ts # the mod's runner steps, jumps and frame cost
+resources/claude-plugins/orca-game/tests/arcade-runner.spec.ts # the mod's runner steps and jumps; ported onto Orca's runner in src/shared/orchestrator-game-arcade-runner-rules.test.ts
 resources/claude-plugins/orca-game/tests/fleet-art.spec.ts # hudGridOf and tileGridOf, the Fleet HUD and Panel tiles
 resources/claude-plugins/orca-game/tests/fleet-hud-lead.spec.ts # the Panel hero's crown on the Fleet HUD
 resources/claude-plugins/orca-game/tests/built-in-characters.spec.ts # accessories against the Panel tile's dark wall

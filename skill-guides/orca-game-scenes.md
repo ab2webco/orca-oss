@@ -71,8 +71,9 @@ Run every step; skipping validation is the usual way scenes ship broken.
 
 5. **Check it live.** A Claude Agent Teams pane no longer draws the scene; the Team panel and
    Settings do. `/quest demo` in a pane plays nothing: it only answers with a note. Above
-   Settings' scene picker, the panel preview draws the scene in the chosen style. Look at: the
-   characters in each phase, the cards' names and colors, the foe, and the cast's pet.
+   Settings' scene picker, the panel preview draws the scene in the chosen style, with the lead
+   alone. Look at: the characters in each phase, the cards' names and colors, and the cast's pet.
+   The `foe` validates but nothing draws it any more (ORCA-1635).
    No Orca surface draws `render: hd` any more (Settings dropped its scene preview, ORCA-1633).
    The phone's Team drawer draws the same Pixel scene.
 
@@ -131,10 +132,10 @@ too, and change only its `roster`: every other key stays as it is.
    `{ "name": …, "variant": { "colors": {…}, "accessory": …, "accessoryColor": … } }` with 1 to 3
    of those glyphs in colors of its own. To regenerate, replace the `variant`s and keep the names.
 4. Make each one unmistakable: no two characters share a palette and an accessory, and every
-   `accessoryColor` is lighter than `#666666`, or it vanishes into the dark Panel tile.
+   `accessoryColor` stands apart from the scene's sky and land, or it vanishes into them.
 5. Validate until clean; roster problems read `roster.N…`.
-6. Look at them in the Team panel's Pixel scene or Settings' panel preview, where each member
-   is drawn as its character.
+6. Look at them in the Team panel's Pixel scene or the phone's Team drawer, where each member
+   is drawn as the character its name gives it. Settings' panel preview draws only the lead.
 
 ## Format
 
@@ -239,10 +240,9 @@ The file must be at most 64 KB; `native` art lives in image files next to it, ou
 - **Facing.** Nothing is mirrored when a figure walks back: every costume is drawn exactly as
   written, everywhere. The hero faces **right** (its [`prop`](#prop-optional) is drawn on its right, the pet
   and the party walk on its left), so draw every costume facing right.
-- `foe` uses the same shape and also faces right as written. It shows on a teammate whose CI is
-  red: on the band it replaces that teammate's costume in turns, **as written**; on the
-  teammate's Panel tile it stands at the right, **mirrored** (it faces left, toward the
-  teammate). Draw it once, facing right; the tile flips it.
+- `foe` uses the same shape and also faces right as written. It is still validated, but nothing
+  draws it since ORCA-1635 removed the band and Panel tile that showed it on a teammate whose CI
+  was red.
 
 ### `cards.<phase>` and `teller`
 

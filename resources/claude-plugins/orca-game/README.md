@@ -157,7 +157,8 @@ XP away can lower the total but never the level below 1.
 1. Add `hooks/scenes/<id>.ts` exporting a `SceneDefinition` (`hooks/scenes/scene-definition.ts`):
    a `Look` (sky, far layer, plants), a ten-column `Costume` and a message `Card` for each phase,
    the Storyteller card and the `band` palette (still required, though nothing draws it since
-   ORCA-1048); optionally a `foe` for red CI and a merge `finale`.
+   ORCA-1048); optionally a `foe` for red CI (validated, drawn nowhere since ORCA-1635) and a
+   merge `finale`.
 2. Add it to `SCENES` in `hooks/scenes/index.ts`, and its id to Orca's
    `ORCHESTRATOR_GAME_BUILT_IN_SCENES` (with a Settings label) so the picker offers it.
 3. Select it with `ORCA_GAME_SCENE=<id>` or the `scene` setting.

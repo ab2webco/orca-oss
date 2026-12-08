@@ -2662,17 +2662,18 @@ Un bloque `portrait` opcional, `{ field }`, se juega en su lugar cuando la pesta
 ancha al empezar la partida, como en `bricks`.
 
 ### El runner
-<!-- sourceHash: 654b20e15126104f -->
+<!-- sourceHash: 75ee274dabeaef00 -->
 
 El arcade del panel de Equipo (abajo) juega el runner desde
 [`orchestrator-game-arcade-runner-rules.ts`](../../../src/shared/orchestrator-game-arcade-runner-rules.ts),
-un port de la copia del mod que una spec mantiene igual al JSON que valida Orca. El mod ya no juega
+un port de la copia del mod, que ORCA-1635 quitó. El mod ya no juega
 partidas en un pane, y `/orca-game:demo arcade` solo dice dónde está el arcade.
 
 - El salto se ajusta a la velocidad: `jump.ms` es su tiempo en el aire a `speed.start`, y una partida
   más rápida pasa menos tiempo en el aire pero cubre más columnas, así que cada obstáculo deja al menos
   150 ms para acertar la pulsación desde la velocidad inicial hasta la máxima
-  (`tests/arcade-runner-fair.spec.ts` recorre cada momento de pulsación). Una segunda pulsación en el
+  ([`orchestrator-game-arcade-runner-rules.test.ts`](../../../src/shared/orchestrator-game-arcade-runner-rules.test.ts)
+  recorre cada momento de pulsación). Una segunda pulsación en el
   aire salta una vez más, hasta un cuarto más alto que el pico; una pulsación en los últimos 120 ms antes
   de aterrizar despega de nuevo al tocar el suelo.
 - Cada 20 s es un nivel: la velocidad sube `rampPerMinute` durante ese tiempo hasta `speed.max`, el
