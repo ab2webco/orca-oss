@@ -224,6 +224,28 @@ describe('game watch --lead keeps what it told the lead on its host (ORCA-1338)'
 
     expect(lines.filter((line) => line === idleAlert('CIN-1'))).toHaveLength(2)
   })
+
+  // Why: the stop times ride in the cursor so a restart keeps the grace; past it they must leave (ORCA-1623).
+  it("keeps a stopped member's time in the cursor only for its release grace", async () => {
+    const cursors = new Map<string, string[]>()
+    const { clock, deps } = fakeDeps()
+    const start = clock.now
+    const { client, calls } = fakeHost({
+      steps: [fleet(1), fleet(2, true), fleet(3, true, 2 * 60_000)],
+      states: [stateOf('CIN-1'), stateOf(), stateOf()],
+      cursors,
+      clock
+    })
+
+    await expect(watchAsLead(client, noAutoReview, deps)).rejects.toBe(END)
+
+    const stopsOf = (alerts: readonly string[]) => alerts.filter((one) => one.includes('stopped'))
+    const acked = calls.flatMap(([method, params]) =>
+      method === 'game.leadWatchAck' ? [stopsOf((params as { alerts: string[] }).alerts)] : []
+    )
+    expect(acked).toContainEqual([`\0stopped\0CIN-1\0${start}`])
+    expect(stopsOf(cursors.get('pane-lead') ?? [])).toEqual([])
+  })
 })
 
 describe('game watch --lead sweeps (ORCA-1338)', () => {

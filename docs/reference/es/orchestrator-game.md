@@ -1550,7 +1550,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: 8d84154e848ff221 -->
+<!-- sourceHash: 9087d0ddc8744d06 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1595,7 +1595,9 @@ fijan el criterio:
   en ese head (ORCA-1616): sus claves siguen retenidas, en silencio, en el cursor, así que una
   lectura que no ve la cola no lo vuelve noticia; un push sí. Una sesión encontrada cuyo ticket tuvo
   un miembro del líder hasta que la vigilancia lo vio salir de la flota (un `game stop` cuyo panel su
-  host todavía lista) queda en silencio igual (ORCA-1620), hasta que un miembro nuevo tome ese ticket.
+  host todavía lista) queda en silencio igual (ORCA-1620), hasta que un miembro nuevo tome ese ticket
+  o pasen dos minutos: un panel que sigue listado entonces sobrevivió a su liberación, así que avisa
+  una vez (ORCA-1623).
   Lee `game.state`, el mismo estado en caché que lee la banda, en cada
   cambio de la flota y como mucho una vez por minuto si no, así que no agrega sondeo a GitHub; los
   relojes que GitHub no da (los checks de una corrida, un lanzamiento en cola) empiezan cuando la

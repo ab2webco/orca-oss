@@ -239,11 +239,17 @@ describe('host worktrees a found row may not claim (ORCA-1377)', () => {
         ...remote
       }
     }) as GameAgent
-  const placed = (dispatchId: string, worktreeId: string, releasedAt: number | null = null) => ({
+  const placed = (
+    dispatchId: string,
+    worktreeId: string,
+    releasedAt: number | null = null,
+    settledAt: number | null = null
+  ) => ({
     dispatchId,
     environmentId: 'env_m1',
     worktreeId,
-    releasedAt
+    releasedAt,
+    settledAt
   })
 
   it("holds a live member's worktree with no branch, but not a gone one's, which may run on there", () => {
@@ -268,6 +274,16 @@ describe('host worktrees a found row may not claim (ORCA-1377)', () => {
       'env_m1\0orca-1351',
       'env_m1\0orca-1300'
     ])
+  })
+
+  // Why: a stop drops the member from the fleet a second or more before its release closes the pane (ORCA-1623).
+  it('holds a settled worktree whose release is due for two minutes after it settled, then frees it', () => {
+    const settled = [placed('d_a', 'orca-1600', null, 60_000)]
+
+    expect([...listedRemoteWorktreesOf([], settled, [m1([], 50_000)], 179_000)]).toEqual([
+      'env_m1\0orca-1600'
+    ])
+    expect([...listedRemoteWorktreesOf([], settled, [m1([], 50_000)], 182_000)]).toEqual([])
   })
 
   it('stamps a host read with when it was asked, and keeps that stamp while it serves stale', async () => {
