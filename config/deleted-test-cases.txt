@@ -175,3 +175,7 @@ config/scripts/windows-signing-workflow-contract.test.mjs # release-cut's SignPa
 # ORCA-1023: oversized-pr-review-guard became a size note. Its deny cases and the reviewed-4r
 # receipt are gone with that behaviour; the measuring cases moved into it.each tables.
 config/scripts/oversized-pr-review-guard.test.mjs # deny paths and the reviewed-4r receipt
+
+# ORCA-758: the mod's frame gate and hd row growth fed only the Spinner scene ORCA-1048 deleted.
+resources/claude-plugins/orca-game/tests/frame-cost.spec.ts # frame-gate.ts dedupe, removed with the blit loop
+resources/claude-plugins/orca-game/tests/scene-hd.spec.ts # hdRowsOf 9-to-14 growth, removed with stageOf
