@@ -9,7 +9,10 @@ import {
   ORCHESTRATOR_GAME_SCENE_TEMPLATE,
   orchestratorGameSceneIssues
 } from '../../shared/orchestrator-game-scene-authoring'
-import { ORCHESTRATOR_GAME_SCENE_MAX_BYTES } from '../../shared/orchestrator-game-scene'
+import {
+  ORCHESTRATOR_GAME_SCENE_MAX_BYTES,
+  parseOrchestratorGameScene
+} from '../../shared/orchestrator-game-scene'
 import { ORCHESTRATOR_GAME_SCENE_FILE_DIR } from '../../shared/orchestrator-game-scene-file'
 import {
   ORCHESTRATOR_GAME_SCENE_ART_MAX_BYTES,
@@ -18,6 +21,7 @@ import {
   orchestratorGameSceneNativeOf,
   type OrchestratorGameSceneArtRead
 } from '../../shared/orchestrator-game-scene-native'
+import { sceneThemeNoteOf } from './orchestrator-game-scene-theme'
 
 function writeStdout(value: string): void {
   process.stdout.write(value.endsWith('\n') ? value : `${value}\n`)
@@ -108,17 +112,30 @@ export const ORCHESTRATOR_GAME_SCENE_HANDLERS: Record<string, CommandHandler> = 
     )
   },
 
-  'game scene validate': async ({ flags, cwd, json }) => {
+  'game scene validate': async ({ flags, cwd, json, client }) => {
     const path = getRequiredStringFlag(flags, 'file')
     const issues = await issuesOfFile(resolve(cwd, path))
     if (issues.length > 0) {
       process.exitCode = 1
     }
+    const parsed =
+      issues.length === 0
+        ? parseOrchestratorGameScene(await readFile(resolve(cwd, path), 'utf8'), 'file:validate')
+        : null
+    const note = parsed?.ok ? await sceneThemeNoteOf(client, parsed.definition.themes) : null
+    const notes = note === null ? [] : [note]
     writeStdout(
       json
-        ? JSON.stringify({ file: path, valid: issues.length === 0, issues }, null, 2)
+        ? JSON.stringify(
+            { file: path, valid: issues.length === 0, issues, ...(note ? { notes } : {}) },
+            null,
+            2
+          )
         : issues.length === 0
-          ? `${path}: valid — Orca and the game will draw it`
+          ? [
+              `${path}: valid — Orca and the game will draw it`,
+              ...notes.map((one) => `  note: ${one}`)
+            ].join('\n')
           : [`${path}: ${issues.length} problem(s)`, ...issues.map((one) => `  ${one}`)].join('\n')
     )
   },

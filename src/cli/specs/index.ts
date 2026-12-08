@@ -25,6 +25,7 @@ import { DASHBOARD_POPOUT_COMMAND_SPECS } from './dashboard-popout'
 import { ORCHESTRATOR_GAME_COMMAND_SPECS } from './orchestrator-game'
 import { ORCHESTRATOR_GAME_BOARD_COMMAND_SPECS } from './orchestrator-game-board'
 import { ORCHESTRATOR_GAME_VIEW_COMMAND_SPECS } from './orchestrator-game-view'
+import { ORCHESTRATOR_GAME_SCENE_THEME_COMMAND_SPECS } from './orchestrator-game-scene-theme'
 import { ORCHESTRATOR_GAME_WATCH_COMMAND_SPECS } from './orchestrator-game-watch'
 import { ORCHESTRATOR_GAME_REBIND_COMMAND_SPECS } from './orchestrator-game-rebind'
 import { ORCHESTRATOR_GAME_REVIEW_COMMAND_SPECS } from './orchestrator-game-review'
@@ -43,6 +44,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...MOBILE_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_VIEW_COMMAND_SPECS,
+  ...ORCHESTRATOR_GAME_SCENE_THEME_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_BOARD_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_WATCH_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_REBIND_COMMAND_SPECS,

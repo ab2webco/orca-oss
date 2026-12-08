@@ -781,6 +781,11 @@ import {
   orchestratorGameViewSettingsOf,
   type OrchestratorGameViewWrite
 } from '../../shared/orchestrator-game-view-settings'
+import { resolveOrchestratorGameConfig } from '../../shared/orchestrator-game-config'
+import {
+  withOrchestratorGameProjectSceneTheme,
+  type OrchestratorGameSceneThemeWrite
+} from '../../shared/orchestrator-game-scene-theme-settings'
 import type {
   OrchestratorGameViewId,
   OrchestratorGameViewScope
@@ -32057,6 +32062,36 @@ export class OrcaRuntimeService {
       scope: args.scope,
       layer: args.scope === 'global' ? 'global' : 'local'
     }
+  }
+
+  /** The caller's repo scene theme on this machine, stored or cleared (null) first when `theme` is given. */
+  async orchestratorGameSceneTheme(args: {
+    theme?: string | null
+    worktreeId?: string
+    terminalHandle?: string
+  }): Promise<OrchestratorGameSceneThemeWrite> {
+    if (!this.store?.getSettings || !this.store.updateSettings) {
+      throw new Error('runtime_unavailable')
+    }
+    const { key, worktree } = await this.gameHistoryProjectOf(args)
+    if (!key.startsWith('repo:')) {
+      throw new Error('no_game_project')
+    }
+    const repoId = key.slice('repo:'.length)
+    let projects = this.store.getSettings().orchestratorGameProjects
+    if (args.theme !== undefined) {
+      projects = withOrchestratorGameProjectSceneTheme(projects, repoId, args.theme)
+      this.store.updateSettings({ orchestratorGameProjects: projects }, { notifyListeners: true })
+    }
+    const yaml = worktree
+      ? await readWorktreeOrcaYaml(
+          worktree.path,
+          this.store.getRepo?.(worktree.repoId)?.connectionId ?? null
+        )
+      : null
+    const local = projects?.[repoId]
+    const { sceneTheme } = resolveOrchestratorGameConfig({ project: yaml?.orchestratorGame, local })
+    return { stored: local?.sceneTheme ?? null, applied: sceneTheme }
   }
 
   /** Hides a panel tab for the caller's repo on this machine, for the mod's layout migration. */

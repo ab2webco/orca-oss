@@ -14,7 +14,7 @@ import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../shared/orchestrator-game
 import type { RuntimeClient } from '../runtime-client'
 import { ORCHESTRATOR_GAME_SCENE_HANDLERS } from './orchestrator-game-scenes'
 
-// Why: these commands never reach the runtime, so any call is a bug.
+// Why a failing client: only validate asks the runtime, for its theme note, and must survive this.
 const offline = {
   call: async () => {
     throw new Error('no runtime call expected')

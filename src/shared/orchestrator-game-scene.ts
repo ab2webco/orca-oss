@@ -108,6 +108,25 @@ const namesOfTheme = (name: z.infer<typeof localizedSceneName>): string[] =>
     (one): one is string => one !== undefined
   )
 
+/** Whether `choice` pins a look of a scene with `themes`: `plain`, or a theme's name in any language. */
+export function isOrchestratorGameSceneThemeKnown(
+  themes: readonly { name: z.infer<typeof localizedSceneName> }[] | undefined,
+  choice: string
+): boolean {
+  const said = choice.trim().toLowerCase()
+  return (
+    said === ORCHESTRATOR_GAME_PLAIN_SCENE_THEME ||
+    (themes ?? []).some((theme) =>
+      namesOfTheme(theme.name).some((one) => one.trim().toLowerCase() === said)
+    )
+  )
+}
+
+/** A theme's name in English, as lists of a scene's themes show it. */
+export const orchestratorGameSceneThemeLabel = (theme: {
+  name: z.infer<typeof localizedSceneName>
+}): string => (typeof theme.name === 'string' ? theme.name : theme.name.en)
+
 const themeName = localizedSceneName.refine(
   (name) => !namesOfTheme(name).some(isPlainName),
   PLAIN_THEME_NAME_ERROR

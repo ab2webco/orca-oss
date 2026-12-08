@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { OrcaRuntimeService } from './orca-runtime'
+import { readWorktreeOrcaYaml } from '../worktree-orca-yaml'
+import type { GlobalSettings } from '../../shared/types'
+
+vi.mock('../worktree-orca-yaml', () => ({ readWorktreeOrcaYaml: vi.fn() }))
+
+beforeEach(() => {
+  vi.mocked(readWorktreeOrcaYaml).mockReset().mockResolvedValue(null)
+})
+
+type GameSettings = Partial<Pick<GlobalSettings, 'orchestratorGame' | 'orchestratorGameProjects'>>
+
+function runtimeWith(settings: GameSettings) {
+  const writes: [GameSettings, unknown][] = []
+  const runtime = new OrcaRuntimeService({
+    getSettings: () => settings,
+    updateSettings: (updates: GameSettings, options: unknown) => {
+      writes.push([updates, options])
+    }
+  } as never)
+  // Why the cast: the worktree map is private, and a real one needs repos on disk.
+  const internals = runtime as unknown as { getResolvedWorktreeMap: () => Promise<unknown> }
+  vi.spyOn(internals, 'getResolvedWorktreeMap').mockResolvedValue(
+    new Map([['w1', { id: 'w1', repoId: 'r1', path: '/repo/w1' }]])
+  )
+  return { runtime, writes }
+}
+
+describe('the scene theme through the runtime', () => {
+  it("stores the caller repo's own choice and tells every Settings window", async () => {
+    const { runtime, writes } = runtimeWith({ orchestratorGameProjects: { r1: { mode: 'zen' } } })
+
+    await expect(
+      runtime.orchestratorGameSceneTheme({ theme: 'Autumn', worktreeId: 'w1' })
+    ).resolves.toEqual({ stored: 'Autumn', applied: 'Autumn' })
+    expect(writes).toEqual([
+      [
+        { orchestratorGameProjects: { r1: { mode: 'zen', sceneTheme: 'Autumn' } } },
+        { notifyListeners: true }
+      ]
+    ])
+  })
+
+  it("clears this machine's choice and says orca.yaml's still applies", async () => {
+    vi.mocked(readWorktreeOrcaYaml).mockResolvedValue({
+      scripts: {},
+      orchestratorGame: { sceneTheme: 'Frost' }
+    })
+    const { runtime, writes } = runtimeWith({
+      orchestratorGameProjects: { r1: { sceneTheme: 'Autumn' } }
+    })
+
+    await expect(
+      runtime.orchestratorGameSceneTheme({ theme: null, worktreeId: 'w1' })
+    ).resolves.toEqual({ stored: null, applied: 'Frost' })
+    expect(readWorktreeOrcaYaml).toHaveBeenCalledWith('/repo/w1', null)
+    expect(writes).toEqual([[{ orchestratorGameProjects: {} }, { notifyListeners: true }]])
+  })
+
+  it('only reads when no theme is given', async () => {
+    const { runtime, writes } = runtimeWith({
+      orchestratorGameProjects: { r1: { sceneTheme: 'plain' } }
+    })
+
+    await expect(runtime.orchestratorGameSceneTheme({ worktreeId: 'w1' })).resolves.toEqual({
+      stored: 'plain',
+      applied: 'plain'
+    })
+    expect(writes).toEqual([])
+  })
+
+  it('refuses a caller with no repo and writes nothing', async () => {
+    const { runtime, writes } = runtimeWith({})
+
+    await expect(runtime.orchestratorGameSceneTheme({ theme: 'Autumn' })).rejects.toThrow(
+      'no_game_project'
+    )
+    expect(writes).toEqual([])
+  })
+})

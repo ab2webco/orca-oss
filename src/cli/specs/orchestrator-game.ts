@@ -264,8 +264,9 @@ export const ORCHESTRATOR_GAME_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'file'],
     positionalArgs: ['file'],
     notes: [
-      'Runs locally without contacting the Orca Lab runtime.',
-      'Lists every problem as `path: message`; exits 1 when there is any.'
+      "Runs locally; from an Orca Lab pane it also asks Orca for the project's orchestratorGame.sceneTheme.",
+      'Lists every problem as `path: message`; exits 1 when there is any.',
+      'A theme choice the file does not have prints as a note, not a problem: the day rotation picks one.'
     ],
     examples: ['orca game scene validate .orca/scenes/space.json --json']
   },
