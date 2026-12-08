@@ -1,5 +1,5 @@
 # El juego orquestador de Agent Teams
-<!-- sourceHash: dbe9235f5d830772 -->
+<!-- sourceHash: fe18838be75a73d7 -->
 
 Los panes de Claude Agent Teams (`orca claude-teams`) cargan un plugin de Claude Code que convierte
 la sesión en un pequeño juego: respuestas encabezadas por su fase, una línea en vivo sobre el prompt y
@@ -11,14 +11,14 @@ modo quest del plugin `o` en koombea/cineco-orchestrator (Jucer Orozco) y vive e
 Claude a secas, Codex y cualquier otro agente no se tocan.
 
 La vista principal de un equipo es ahora el panel nativo **Team** de la barra lateral derecha, con sus
-tres apariencias (Game, Display, Plain) y sus estilos de escena (Pixel, Figures, Office). La banda
-pixel dentro del pane está apagada por defecto (`band: false`, consulta
-[Capas de configuración](#capas-de-configuración)). La guía de usuario
+tres apariencias (Game, Display, Plain) y sus estilos de escena (Pixel, Figures, Office). En el pane
+el mod solo dibuja las respuestas encabezadas, la línea en vivo sobre el prompt y las líneas de
+herramientas plegadas. La guía de usuario
 [Agent Teams](../../user/es/agents/agent-teams.md) cubre el panel; esta referencia cubre el plugin,
 la CLI y la configuración.
 
 ## Cuándo se carga
-<!-- sourceHash: 4b0703d598bae55d -->
+<!-- sourceHash: 5011b1666c41fbe6 -->
 
 Las dos formas de entrar a un equipo lo cargan con `--plugin-dir <bundled plugin>` y el entorno `ORCA_GAME_*`
 ([`orchestrator-game-launch.ts`](../../../src/main/claude/orchestrator-game-launch.ts)):
@@ -32,14 +32,13 @@ Las dos formas de entrar a un equipo lo cargan con `--plugin-dir <bundled plugin
   entrecomillan para el shell del pane (ver [En Windows](#en-windows)); un pane de WSL no recibe juego.
 
 Un miembro de Claude que `orca game launch` inicia, o que `game resume-members` reinicia o reanuda,
-recibe los mismos args y el mismo entorno más `ORCA_GAME_ROLE=member`, así que dibuja su banda de
-miembro (ver [El pane de un miembro](#el-pane-de-un-miembro)). Van en el propio comando de arranque del miembro,
+recibe los mismos args y el mismo entorno más `ORCA_GAME_ROLE=member`, así que sus respuestas van
+encabezadas con su propio nombre (ver [El pane de un miembro](#el-pane-de-un-miembro)). Van en el propio comando de arranque del miembro,
 antes de que la secuenciación del setup lo envuelva, y bajo Agent Teams el lanzamiento del equipo ya
 no añade encima el juego del líder. Un miembro codex, un `orchestration worker-start` sin el juego,
 un miembro por SSH o WSL y un proyecto con `orchestratorGame.orchestrator.memberGame: false`
 (Settings: **Game in member panes**) se quedan sin juego. `game.state` no lee My PRs, To Do ni el
-ticket del tracker cuando quien llama es un miembro: su banda no muestra ninguno de ellos y toma el
-ticket de su propio nombre.
+ticket del tracker cuando quien llama es un miembro, que toma su ticket de su propio nombre.
 
 Solo se carga cuando se cumplen todas estas condiciones; si no, Claude arranca exactamente igual que antes:
 
@@ -50,7 +49,8 @@ Solo se carga cuando se cumplen todas estas condiciones; si no, Claude arranca e
 
 `ORCA_GAME_CLI` lleva la ruta absoluta de la CLI de Orca que ya ejecuta el shim de tmux de Agent Teams.
 El mod consulta solo esa ruta y nunca un `orca` a secas, que en Linux es el lector de pantalla de
-GNOME. Sin él la escena se sigue dibujando y la banda dice que el estado no está disponible.
+GNOME. Sin él las respuestas siguen encabezadas y `/orca-game:state` dice que el estado no está
+disponible.
 Una build de desarrollo entrega solo su propio lanzador (`<userData>/cli/bin/orca-dev`), nunca un
 `orca` u `orca-dev` encontrado en el PATH, que puede ser la app instalada o un enlace a un worktree
 borrado; sin ese lanzador el panel no recibe CLI y el log principal lo dice. Orca descarta al
@@ -59,22 +59,20 @@ desde el panel de otro Orca nunca entrega la CLI de ese Orca.
 
 `ORCA_GAME_LOCALE` es el idioma de la interfaz de Orca resuelto igual que lo hace el renderer
 (`system` lee el locale del sistema operativo; un paquete de idioma de plugin se asigna por su tag),
-uno de `en`, `es`, y si no `en`. El mod traduce sus textos a partir de él. Un Raster solo admite
-caracteres de ancho 1, así que un carácter ancho dentro del pixel art (un compañero o un nombre de
-archivo en CJK que informe un agente) se dibuja como `?`.
+uno de `en`, `es`, y si no `en`. El mod traduce sus textos a partir de él.
 
 ### El pane de un miembro
-<!-- sourceHash: 2159fa2419e73b9d -->
+<!-- sourceHash: f2d20980616e9294 -->
 
 Un pane iniciado con `ORCA_GAME_ROLE=member`, o uno al que `game state` llama miembro, dibuja la
-misma capa de texto que el pane del líder, sin banda
+misma capa de texto que el pane del líder
 ([`text-layer.tsx`](../../../resources/claude-plugins/orca-game/hooks/text-layer.tsx)). Su ticket, host,
 modelo, PR y si te espera aparecen en la cabecera nativa sobre su terminal mientras el panel de Equipo
 está abierto (ORCA-1055).
 
-Un miembro local dibuja el archivo de escena de su líder cuando su propio worktree no puede leerlo:
-`.orca/` suele estar excluido de git, así que a un worktree de miembro recién creado le falta el
-archivo que dibuja el líder, y `game state` lee la copia del líder a través del pane padre del
+Un miembro local usa el archivo de escena de su líder (sus nombres y palabras de fase) cuando su
+propio worktree no puede leerlo: `.orca/` suele estar excluido de git, así que a un worktree de
+miembro recién creado le falta el archivo del líder, y `game state` lee la copia del líder a través del pane padre del
 miembro antes de volver a Quest (ORCA-870).
 
 ### El brief de una línea de un miembro
@@ -136,7 +134,7 @@ El miembro lee la descripción y los comentarios del ticket por su cuenta
 (`orca plane issue <id> --comments`); el brief cita solo su título.
 
 ### En Windows
-<!-- sourceHash: dcd8866f6c9971ce -->
+<!-- sourceHash: b807360654d72020 -->
 
 El shell del pane interpreta la línea de lanzamiento, así que `--plugin-dir` se entrecomilla para él
 ([`orchestrator-game-pane-shell.ts`](../../../src/main/claude/orchestrator-game-pane-shell.ts) elige
@@ -171,11 +169,11 @@ Qué se verifica y dónde:
 - El job de CI de Windows (`Windows platform tests`) ejecuta las suites del juego y
   `claude plugin validate` / `claude plugin test` del mod en un host Windows.
 - No lo verifica ningún chequeo automatizado, solo un escritorio Windows: un pane real de cmd,
-  PowerShell y Git Bash cargando el mod, la banda consultando `orca.exe` y el `orca-dev.cmd` de una
+  PowerShell y Git Bash cargando el mod, el mod consultando `orca.exe` y el `orca-dev.cmd` de una
   build de desarrollo ejecutado a través de cmd.exe por el motor de Claude Code.
 
 ## Capas de configuración
-<!-- sourceHash: c22ab702a8207880 -->
+<!-- sourceHash: bec9bd163e66e0be -->
 
 Para empezar desde cero el `orca.yaml` de un proyecto, ejecuta `/orca-game:setup` en un pane de
 Claude del repo: lee lo que usa el proyecto (claves del tracker, servidores MCP, reglas de `CLAUDE.md`,
@@ -221,8 +219,8 @@ oculta o muestra filas por encima del control pulsado deja ese control en su sit
   **Default view** con el costo de cada vista, HUD de compañeros, recompensas, dónde se abren los
   enlaces, seguimiento del work item. Solo se aplican a los panes de Claude Agent Teams.
 - **Terminal band**, solo con una vista de píxeles (Zen, 2D classic, 2D hd): el interruptor de la
-  banda y, con la banda encendida, su vista previa y el render. Bajo el selector de escena, una vista previa pinta la escena efectiva con el propio
-código de dibujo del mod
+  banda y, con la banda encendida, la vista previa de la escena y el render. La vista previa pinta la
+  escena efectiva con el propio código de dibujo del mod
 ([`OrchestratorGameScenePreview.tsx`](../../../src/renderer/src/components/settings/OrchestratorGameScenePreview.tsx)
 importa `hooks/scene.ts`, `scenery.ts`, `scenes/` y, para `render: hd`, `scene-hd.ts`), así que no
 puede desviarse del dibujo del mod en el render efectivo:
@@ -245,41 +243,44 @@ el pane se lanza como Claude a secas y `orca game state` informa `mode: off`, co
 `show` como origen.
 
 ### La banda del terminal
-<!-- sourceHash: dbc400a25e670d7c -->
+<!-- sourceHash: 8644890df8644168 -->
 
 `band` (**Show the band**, `false` por defecto) era el pixel art dentro de un pane de Agent Teams: la
 escena del spinner y el HUD sobre el prompt. El mod no dibuja ninguno de los dos desde el panel nativo
-del equipo (ORCA-1048), así que la banda no pinta nada en ningún estado. El juego se dibuja en el panel del equipo, así que la
-banda está apagada salvo que una capa la encienda. Apagada, el pane no dibuja píxeles y conserva el
-juego en sí (encabezados de fase, recompensas, comandos, el flujo del lead y los miembros): el
-lanzador pasa `ORCA_GAME_MODE=flat` (`off` sigue en `off`) y `ORCA_GAME_HUD=0`, y `orca game state`
-informa el mismo `mode` y `hud`, mediante `shownOrchestratorGameTerminalOf`
-([`orchestrator-game-view.ts`](../../../src/shared/orchestrator-game-view.ts)). Con `band: true` el
-pane recibe `mode` y `hud` tal como están. Guardar una vista que dibuja (`zen`, `2d-classic`,
-`2d-hd`) desde Settings, `orca game view` o `/orca-game:view` también fija `band: true` en esa capa;
-si no, la elección no cambiaría nada en pantalla. `mode` nunca se reescribe, así que el aspecto del
-Panel, que lo sigue, no cambia.
+del equipo (ORCA-1048), así que `band: true` no pinta nada. Lo que el interruptor sigue cambiando es
+lo que el lanzador entrega al pane. Apagado, el lanzador pasa `ORCA_GAME_MODE=flat` (`off` sigue en
+`off`) y `ORCA_GAME_HUD=0`, y `orca game state` informa el mismo `mode` y `hud`, mediante
+`shownOrchestratorGameTerminalOf`
+([`orchestrator-game-view.ts`](../../../src/shared/orchestrator-game-view.ts)): un `zen` guardado no
+oculta entonces las notas de trabajo ni las líneas de herramientas del pane, y con el HUD apagado la
+banda propia de Claude Code se queda sobre el prompt y las líneas de alerta de Jev no aparecen. Con
+`band: true` el pane recibe `mode` y `hud` tal como están. Guardar `zen`, `2d-classic` o `2d-hd`
+desde Settings, `orca game view` o `/orca-game:view` también fija `band: true` en esa capa, para que
+el modo guardado llegue al pane. `mode` nunca se reescribe, así que el aspecto del panel de Equipo,
+que lo sigue, no cambia.
 
 En Settings, la escena (integrada o un archivo del proyecto) va en el grupo **Panel** bajo el aspecto
-y el estilo, visible con el aspecto Game o una banda que dibuja, y la vista previa del panel la dibuja
+y el estilo, visible con el aspecto Game o una banda encendida, y la vista previa del panel la dibuja
 en el estilo elegido. La zona horaria también va ahí: la leen el día y la noche de la escena del
-panel, las métricas del día de Display y una banda HD.
+panel, las métricas del día de Display y la vista previa de la escena hd.
 
 Versiones mezcladas: todo mod desde flat (ORCA-689) lee `ORCA_GAME_MODE=flat` y `ORCA_GAME_HUD`; un
 mod anterior lee `flat` como desconocido y sigue dibujando, como antes. Un host emparejado anterior a
-`band` resuelve su propia configuración sin ella, así que los miembros que lanza conservan la banda de
-hoy; `band` es una clave opcional nueva, que ese host informa como desconocida e ignora.
+`band` resuelve su propia configuración sin ella, así que los miembros que lanza reciben `mode` y
+`hud` tal como están; `band` es una clave opcional nueva, que ese host informa como desconocida e ignora.
 
 ### Vistas
-<!-- sourceHash: c4cee837920d047c -->
+<!-- sourceHash: 9ca79a3e073dd162 -->
 
 El selector de vistas nombra una única lista de vistas
 ([`orchestrator-game-view.ts`](../../../src/shared/orchestrator-game-view.ts), reflejada en el
 `hooks/game-view.ts` del mod): `off` y `flat` (ligeras), `zen` y `2d-classic` (medias), `2d-hd` (pesada);
-las vistas 3D se suman con ORCA-683. Una vista se guarda como las claves `mode` y `render`, así que los
+las vistas 3D se suman con ORCA-683. Desde ORCA-1048 ninguna vista dibuja en el pane, así que los
+costos, que Settings y `/orca-game:view` siguen mostrando, ya no miden nada; una vista solo fija el
+modo y el render que leen el pane y el aspecto del panel de Equipo. Una vista se guarda como las claves `mode` y `render`, así que los
 archivos y mods más antiguos siguen funcionando: `2d-classic` es `mode: on` + `render: classic`, `2d-hd`
 es `mode: on` + `render: hd` (se conserva un look `hd-compact`), y las demás fijan solo `mode`. La
-vista sugerida es una regla sobre la memoria del host en `suggestedOrchestratorGameView`: `flat` con
+vista sugerida, que sigue esos costos, es una regla sobre la memoria del host en `suggestedOrchestratorGameView`: `flat` con
 8 GiB o menos, o con menos de 2 GiB libres; `2d-classic` hasta 16 GiB; `2d-hd` por encima. `orca game state`
 la lleva como `suggestedView` (leída como mucho una vez por minuto) junto a `viewScopes`, los ámbitos
 en los que el host puede guardar una vista para este pane: `project` solo cuando el worktree del pane
@@ -308,7 +309,7 @@ orchestratorGame:
   show: true # false hides the game and keeps mode for when it is shown again
   scene: quest # quest, vigilante, jrpg, tamer, or a plugin scene: <publisher>.<id>/<scene id>
   sceneFile: .orca/scenes/mario.json # optional: the project's own scene; wins over scene (below)
-  hud: true # teammate band above the prompt
+  hud: true # false keeps Claude Code's own band above the prompt and hides Jev's alert lines
   rewards: false # XP, level-ups, celebrations
   rewardWeights: # XP per reward, 0 to 1000; 0 turns one off (see "The scoring table" below)
     ci-green: 10
@@ -608,7 +609,7 @@ Nada específico de un proyecto vive en Orca: el ejemplo de cineco de Koombea (s
 claves) está en el propio `orca.yaml` de ese proyecto.
 
 ## Lo que lee el juego: `orca game state --json`
-<!-- sourceHash: 1b0e1c298cc44ab7 -->
+<!-- sourceHash: 7322d89d8777ed64 -->
 
 El plugin lee esto cuando Orca empuja un cambio en la flota, cada 30 segundos y después de cada turno.
 El aviso es `orca game watch`, que el mod mantiene en streaming durante la sesión: hace long-polling
@@ -618,8 +619,8 @@ descarta un miembro, se mueve el interruptor STOP o llega correo de orquestació
 lanzamiento crea un worktree, una terminal y un registro) es una sola versión, y el mod lee una vez
 por ráfaga de 300 ms; un cambio que llega mientras corre una lectura recibe una lectura después. El
 sondeo de 30 segundos se mantiene porque los cambios de PR y CI, los miembros en hosts emparejados y
-un Orca sin `game.fleetWait` no avisan de nada. Una lectura que falla conserva la flota que tenía, la
-banda dice `updated <age> ago · retrying` y el mod vuelve a leer al cabo de 10 segundos. Una lectura
+un Orca sin `game.fleetWait` no avisan de nada. Una lectura que falla conserva la flota que tenía y
+el mod vuelve a leer al cabo de 10 segundos. Una lectura
 tiene 45 segundos antes de contar como fallida. Resuelve el pane que llama a partir de
 `ORCA_WORKTREE_ID`, `ORCA_TERMINAL_HANDLE` y `ORCA_PANE_KEY`
 ([constructor](../../../src/main/runtime/orchestrator-game-state-builder.ts)). Los miembros también reciben
@@ -629,8 +630,7 @@ tiene 45 segundos antes de contar como fallida. Resuelve el pane que llama a par
 - `config`, `sources`, `warnings`: las capas resueltas de arriba;
 - `agents`: las filas de agentes del worktree (`working`, `waiting`, `idle`, `done`, la herramienta
   actual, la marca de líder y un `terminalHandle` opcional cuando el pane corresponde a una terminal de
-  Orca). El botón **View** del panel Fleet (teclas `1`–`9` por orden de casilla) ejecuta `terminal focus`
-  sobre ese handle; una fila sin él no recibe botón. Un líder también recibe cualquier otra sesión
+  Orca; un clic en la tarjeta del miembro en el panel de Equipo abre esa terminal). Un líder también recibe cualquier otra sesión
   activa en esta máquina, sea cual sea su agente (Claude, Codex, OpenCode…) y en cualquier worktree o
   workspace de carpeta, como un miembro marcado `found: true` y con el nombre de su worktree
   ([selector](../../../src/main/runtime/orchestrator-game-found-sessions.ts)). Los demás líderes y sus
@@ -662,7 +662,7 @@ tiene 45 segundos antes de contar como fallida. Resuelve el pane que llama a par
 - `workItem`: el elemento vinculado con un estado en vivo para Plane, Linear, Jira, GitHub y GitLab, y
   un `statusGroup` (`backlog`, `todo`, `in_progress`, `review`, `done`, `cancelled`, `unknown`) para
   que el juego nunca necesite conocer el tracker. `tracker: false` lo deja fuera;
-- `links` (opcional): lo que la escena puede hacer clicable, cada uno
+- `links` (opcional): los enlaces de la revisión, el CI, el work item, el proyecto y la actividad, cada uno
   `{ id, kind, provider, label, url, status?, tone? }`: `review`, `ci` (la página de checks de GitHub o
   de pipelines de GitLab de la revisión, cuando tiene checks), `workItem`, los enlaces `project` del
   proyecto y un enlace `activity` por cada URL distinta a la que apunta la actividad de los agentes.
@@ -689,94 +689,39 @@ Un proveedor desconectado o sin autenticar solo deja fuera su propio campo. `lin
 campos opcionales nuevos: un mod compilado antes de ellos lee el estado exactamente igual que antes, y
 este mod conserva solo las entradas completas con una URL `http(s)` (como mucho 32 enlaces).
 
-## Enlaces en la banda y en el panel Fleet
-<!-- sourceHash: 5b3993d5c55bc3e8 -->
+## Dónde aparecen los enlaces
+<!-- sourceHash: b895abf86cb35c54 -->
 
-Cada enlace es un hipervínculo de terminal (OSC 8); Orca lo abre con Cmd/Ctrl-clic o desde su
-popover de enlaces.
+Desde el panel nativo de Equipo (ORCA-1048) el mod no dibuja chips de enlaces, tarjetas del panel
+Fleet ni teclas. `/orca-game:state` lista los `links` del estado con sus URLs, la tarjeta de un
+miembro en el panel de Equipo muestra su PR con su CI, la pestaña **PRs** del panel de Equipo lista
+mis PRs abiertos (abajo), y las páginas del aspecto Display muestran las
+`metrics` (PRs con merge por día y las ventanas de las cuentas; `orca game metrics` imprime lo mismo).
+`links` y `activity` siguen en `game state` para esos lectores y para un mod más antiguo en un host
+emparejado.
 
-- **Chips de la banda**, después de los recuentos del equipo: la revisión (`#901 open`), su CI como
-  chip propio (`CI failing`, en rojo, amarillo o verde), el work item (`CIN-123 In Progress`), cada
-  actividad distinta de los agentes (`▶ Tambora TR-CIN-12` mientras corre su llamada, `Tambora TR-CIN-12`
-  después) y los enlaces del proyecto (`↗ Test plan`). Cuando la banda es estrecha, los enlaces del
-  proyecto se acortan y desaparecen primero, luego la actividad y luego el CI; la revisión y el work
-  item se mantienen hasta el final. Un host que no envía enlaces dibuja la revisión con las palabras de
-  su CI (`#901 open · CI failing`) como antes.
-- **Needs you.** Una necesidad por CI fallido enlaza a la página de checks (a la revisión cuando no
-  hay enlace de CI); la línea se recorta al ancho de la banda.
-- **Panel Fleet.** Cada tarjeta de compañero muestra su actividad como un enlace bajo su estado,
-  recortado a la tarjeta. Una fila **Open** admite teclas: `i` el work item, `o` la revisión, `c` el CI,
-  `w` el primer enlace del proyecto, `a` la actividad del pane que llama (si no, la primera enlazada),
-  `g` mis PRs y `t` mi To Do. Cada una ejecuta
-  `orca tab create --url <url> --worktree id:<worktree> --json`, así que se abre en una pestaña del
-  navegador de Orca del worktree en todas las plataformas, y un toast avisa cuando Orca no pudo. El
-  menú mantiene `r` (Refresh) y `q` (Close); Pet es `p`.
-
-## Disposición del Panel
-<!-- sourceHash: 035ca1cf29fd4293 -->
-
-Esta sección es el pane Fleet de la terminal, no el panel nativo Team. Las secciones del panel Fleet son Team (las tarjetas y la tarjeta del advisor), Review (las filas de la
-revisión y del work item), My PRs, To Do, Actions y Metrics, en ese orden. Un Panel nuevo muestra solo
-Team y My PRs; las otras cuatro son widgets del catálogo que una persona añade desde el chip de menú
-**Widgets** o con `/orca-game:layout add <section>`, y quita de la misma forma. En el catálogo, `●`
-marca un widget visible y `○` uno en espera; un widget visible también recibe los chips `↑` y `↓` que
-lo mueven. Cada encabezado empieza con una marca: `▾` mientras está expandido, `▸` una vez plegado a
-su línea de encabezado (`▸ To Do 12`). Un clic, un toque o Tab y Enter sobre la marca lo alterna; cada
-letra ya es una tecla del Panel, así que las secciones no reciben ninguna. Los encabezados conservan
-su propio enlace o acción, y un Team plegado se pone rojo mientras un compañero espera; un Review
-plegado conserva el color de su CI. Las líneas `Needs you` sobre las secciones nunca se ocultan.
-En un pane del ancho de un teléfono, cada sección recibe además un chip de tamaño táctil bajo el
-menú, y el catálogo es una fila de esos chips. El chip Widgets no tiene tecla: todas las letras y
-dígitos ya están ocupados.
-
-Un widget que no se muestra no se dibuja: sus filas, botones, teclas y las casillas animadas de Team
-desaparecen hasta que se añade, y un widget Actions cerrado no lee ningún registro de ejecuciones. Sus
-datos siguen llegando con `game state`.
-
-El widget Metrics dibuja las `metrics` del estado (ver `orca game metrics` abajo) sin trabajo propio
-por fotograma: un sparkline de PRs con merge por día con el total de la ventana y su primer y último
-día, el lead time mediano, una línea tenue que nombra su origen y cuándo se leyó
-(`GitHub ab2webco/orca-oss · updated 09:05`, sin el repo cuando no cabe; `Orca Game
-events` cuando no se pudo leer el proveedor de revisión), y luego cada cuenta de Claude con `●` en la activa y dos medidores,
-`5h` y `7d`, rellenados por octavos de celda, en amarillo desde el 75% y en rojo desde el 90%. En
-ancho, una cuenta ocupa una fila; en un teléfono son dos, y los medidores se estrechan a dos celdas
-para que ninguna fila se parta
-([`metrics-widget.ts`](../../../resources/claude-plugins/orca-game/hooks/metrics-widget.ts)). El Panel de
-un miembro, o uno en un host más antiguo, no recibe `metrics` y dice que los números están en el Panel
-del líder. Una disposición de versión 1 se actualiza con Metrics en el catálogo, sin mostrarse.
-
-`/orca-game:layout` lista las secciones con su estado y admite `reset`, `add <section>`,
-`remove <section>` y `move <section> up|down` (también funcionan palabras en español: `añadir tareas`,
-`quitar equipo`; los antiguos `show` y `hide` siguen funcionando). La primera vez que una persona abre
-el Panel, un toast explica cómo plegar secciones.
-
-La disposición se guarda en el `$.store` del mod bajo `panel-layout`: `{ version: 2, projects: {
-<repoId>: { fleet: { order, collapsed, shown } } } }`, así que todos los worktrees de un mismo repo la
-comparten y las demás personas conservan la suya. `shown` lista lo que dibuja el Panel; una sección que
-añade una build posterior empieza en el catálogo. No se escribe nada hasta que la persona cambia la
-disposición. Un valor de versión 1 se actualiza en la siguiente escritura, conservando todas las
-secciones que dibujaba. Un valor dañado dibuja la disposición predeterminada; uno escrito por una build
-más nueva se dibuja como la predeterminada y nunca se sobrescribe (ver
-[Migraciones de datos del juego](../game-data-migrations.md)). Los ajustes de vista posteriores van en la misma
-clave, junto a `fleet`.
+`/orca-game:layout` todavía responde en un pane: lista y edita las secciones del Panel anterior,
+guardadas en el `$.store` del mod bajo `panel-layout`, que ya nada dibuja.
 
 ## My PRs y To Do
-<!-- sourceHash: 3fe591101df8cf5b -->
+<!-- sourceHash: 90cbdca9124137c4 -->
 
-La banda también muestra dos chips de todo el proyecto, para que un líder en `main` sin PR propio siga
-viendo el trabajo abierto del equipo. Ambos se leen en el proceso principal y se guardan en caché
-durante 90 segundos por repo y origen, así que el sondeo nunca multiplica las llamadas a GitHub o al
-tracker ([lector](../../../src/main/runtime/orchestrator-game-project-work.ts)).
+Dos listas de todo el proyecto van en `game state` como `project` (el estado de un miembro no tiene
+ninguna), para que un líder en `main` sin PR propio siga sabiendo el trabajo abierto del equipo.
+Ambas se leen en el proceso principal y se guardan en caché durante 90 segundos por repo y origen,
+así que el sondeo nunca multiplica las llamadas a GitHub o al tracker
+([lector](../../../src/main/runtime/orchestrator-game-project-work.ts)).
 
-- **`⇄ #471`**: cada uno de mis PRs abiertos en GitHub (`author:@me is:pr is:open`), hasta 3, como un
-  chip propio que abre ese PR. Un fork se busca con su remoto `upstream`, ya que el trabajo propio vive
-  en el fork y las contribuciones en upstream; la lista abre entonces una búsqueda sobre ambos. Cada
-  chip se colorea según su CI (rojo si falla, amarillo si está en curso, verde si pasa). Los 5 primeros reciben su CI (una llamada de checks cada uno, en caché 60 segundos por `gh`). El PR propio del
-  worktree se omite, ya que su chip de revisión ya lo muestra. Cuando hay más abiertos de los que
-  dibuja la banda, o ninguno, **`⇄ My PRs N`** abre la lista del host con el peor color. En GitLab es
-  **My MRs**, los merge requests abiertos del proyecto.
-- **`☐ To Do N`**: mis tickets abiertos. Los elementos hechos y cancelados se omiten. Abre la vista
-  "asignados a mí" del tracker.
+- **My PRs** (`project.reviews`): mis PRs abiertos en GitHub (`author:@me is:pr is:open`). Un fork se
+  busca con su remoto `upstream`, ya que el trabajo propio vive en el fork y las contribuciones en
+  upstream. Los 5 primeros reciben su CI (una llamada de checks cada uno, en caché 60 segundos por
+  `gh`). En GitLab son los merge requests abiertos del proyecto. La pestaña **PRs** del panel de
+  Equipo los lista, cada uno con lo que espera
+  ([`team-panel-prs-tab.tsx`](../../../src/renderer/src/components/team-panel/team-panel-prs-tab.tsx)),
+  y también la leen `game handoff` y las alertas de PRs abiertos del líder.
+- **To Do** (`project.todo`): mis tickets abiertos, sin los hechos ni los cancelados. Llena la lista
+  de tickets de **+ > Add member…** en el grupo **Team** de la barra de pestañas y los tickets que
+  lanza `game wave`.
 
 De dónde sale el To Do, gana la primera coincidencia:
 
@@ -789,17 +734,17 @@ De dónde sale el To Do, gana la primera coincidencia:
        provider: plane # plane | jira | linear | github | gitlab
        project: e665c0d5-22e7-495e-9ecf-3effee3ae370 # optional: Plane project id, Jira key, Linear team key
        workspace: ab2web # optional: Plane workspace slug, Jira site id or Linear workspace id
-       action: jira # optional: the command or id of an action the To Do link runs instead
+       action: jira # optional: still validated, but nothing runs a To Do action since ORCA-1048
    ```
 
-   Con `action`, el chip To Do, el encabezado To Do del Panel y su enlace `t` ejecutan esa acción
-   (una de las `actions` del proyecto por su `command` o id, o un botón del líder como `lead:status`)
-   en lugar de abrir la lista del tracker, así que el líder muestra el To Do con lo que use el proyecto
-   (una CLI, un servidor MCP). Una acción que no existe se informa en `orca game state`
-   y el enlace abre la lista como antes.
-   La lista de PRs admite la misma clave, `orchestratorGame.reviews.action` (por ejemplo
-   `reviews: { action: prs }`): el chip **My PRs**, el encabezado My PRs del Panel y su enlace `g`
-   ejecutan entonces esa acción en lugar de abrir la lista de GitHub o GitLab.
+   `action` nombraba una acción que el enlace To Do del Panel anterior ejecutaba en lugar de abrir la
+   lista del tracker. Orca todavía la revisa e informa en `orca game state` una que no existe, pero
+   ninguna superficie la ejecuta desde ORCA-1048. La de la lista de PRs,
+   `orchestratorGame.reviews.action` (por ejemplo `reviews: { action: prs }`), sí se ejecuta: cuando
+   la pestaña PRs tiene más PRs de los que muestra, su **View all N** envía el prompt de esa acción al
+   líder en lugar de abrir la lista de GitHub o GitLab. Una acción MCP todavía no tiene ejecución
+   nativa, así que el enlace se queda
+   ([`team-panel-list-action.ts`](../../../src/shared/team-panel-list-action.ts)).
    Sin `workspace`, Orca usa el workspace o sitio seleccionado en su página Tasks. `todo: off`
    oculta el To Do y mantiene los PRs. Un `project` de Jira debe ser una clave de proyecto (`CIN`),
    ya que va dentro del JQL.
@@ -808,12 +753,10 @@ De dónde sale el To Do, gana la primera coincidencia:
 3. El tracker del elemento vinculado al worktree (un elemento de Jira o Linear se limita al prefijo de su clave).
 4. Los issues asignados a mí en el GitHub o GitLab del repo.
 
-El panel Fleet lista ambos, cada elemento un enlace coloreado según su CI o su estado, con las teclas
-`g` (lista de mis PRs) y `t` (lista To Do). `/orca-game:demo` los muestra con datos falsos. Un proveedor
-que falla solo cuesta su propio chip.
+Un proveedor que falla solo cuesta su propia lista.
 
 ## Acciones: botones y comandos slash
-<!-- sourceHash: bf911d7b2c9ddee5 -->
+<!-- sourceHash: 674f628885f0c469 -->
 
 Un proyecto da a su líder hasta 6 botones ([`orchestrator-game-actions.ts`](../../../src/shared/orchestrator-game-actions.ts)).
 Cada uno envía al líder un prompt como un turno o ejecuta una herramienta MCP desde el propio mod, y
@@ -825,7 +768,7 @@ orchestratorGame:
   actions: # at most 6; this machine's machineActions merge over them by command
     - label: Test runs # at most 24 characters
       command: test-runs # optional: /test-runs; lowercase, digits and -, up to 24 characters
-      key: x # optional: one letter or digit; no surface binds it since ORCA-1048 (ORCA-1626)
+      key: x # optional: one letter or digit; nothing binds it since ORCA-1048 (ORCA-1626)
       prompt: Have members run the Tambora test runs of my QA tickets and report pass/fail.
     - label: Runs
       mcp: { server: tambora, tool: list_test_runs, args: { project: CIN } }
@@ -838,8 +781,8 @@ orchestratorGame:
   Stop ejecuta `game stop --all --hold`, así que además mantiene el STOP del proyecto.
   Un miembro no recibe ninguno. `orchestratorGame.orchestrator.actions: false` los desactiva; una acción
   del proyecto cuyo comando ya usa un botón del líder conserva su botón sin el comando.
-- **Dónde aparecen.** La banda dibuja una fila de chips (`▸ Ola`, `▸ Estado`… en el idioma de la
-  sesión; el resto detrás de `+N`). Orca todavía revisa la `key` de una acción: una tecla que era del
+- **Dónde aparecen.** En el dock del panel nativo de Equipo y su menú ⋯ (abajo), y como comandos
+  slash en el pane del líder. Orca todavía revisa la `key` de una acción: una tecla que era del
   Panel anterior (`r p q`, `g t i o c w a`, `1`–`9`) o una que ya tomó otra acción se descarta con una
   advertencia, y el botón sigue funcionando. Nada vincula una tecla desde que se quitó el Panel del mod
   (ORCA-1048); ORCA-1626 decide si `key` recibe un significado activo o se retira. Escribirle al líder
@@ -871,7 +814,8 @@ orchestratorGame:
   terminados; ola, reactivar y barrer se apartan durante un STOP, como `game push` se niega entonces),
   luego hasta 3 acciones fijadas del proyecto, Detener con confirmación en línea (sigue activo bajo un
   STOP mientras algún miembro trabaja o espera; el panel dice entonces "Lanzamientos y pushes en
-  pausa" en vez de "Detenido") y ⋯ con todas agrupadas en Ahora, De este proyecto y De Orca. Una
+  pausa" en vez de "Detenido") y ⋯ con todas agrupadas en Ahora, De este proyecto y De Orca
+  ([`TeamActionMenu.tsx`](../../../src/renderer/src/components/team-panel/TeamActionMenu.tsx)). Una
   ejecución muestra la respuesta del líder desde el `lastAssistantMessage` de su panel. Una acción MCP
   corre desde el dock como su `/command`; una sin comando solo corre desde la terminal.
 - **Cambiar las de Orca** (`orcaActions`): `wave`, `status`, `push`, `sweep` y `stop` aceptan
@@ -880,7 +824,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 06530bf2e421fc8d -->
+<!-- sourceHash: 6893b02d8ead5323 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -916,7 +860,7 @@ orchestratorGame:
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
     compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default)
     freshLeadAtLimit: offer # optional: offer (default) asks the person and rotates on a yes; auto runs orca game rotate-lead at once and tells the person
-    memberGame: false # optional: launch members as plain Claude, without their member band (on by default)
+    memberGame: false # optional: launch members as plain Claude, without the game (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
     memberRepos: [github.com/koombea/cineco-frontend] # optional: other repos members may work in
@@ -1075,7 +1019,7 @@ en `memberRepos`.
 Cada miembro que inicia `game launch`/`game wave` recibe el primer nombre del roster que no tenga
 ningún miembro vivo: `memberNames`, o si no el `roster` de la escena activa (cada escena incluida trae
 uno), en el `ORCA_GAME_LOCALE` del pane del líder. El nombre va antes del ticket
-(`Merlin · CIN-12 Cartelera`), así que llega al título de la pestaña, a `game fleet`, al HUD y a la
+(`Merlin · CIN-12 Cartelera`), así que llega al título de la pestaña, a `game fleet`, a los encabezados de las respuestas y a la
 tarjeta del miembro. Se libera cuando el miembro se libera, y un lanzamiento que falla lo devuelve de
 inmediato: un inicio rechazado, un host que informa que el inicio falló, o un registro guardado o remoto
 que quedó en `failed` no retiene ningún nombre. Un nombre numerado (`Merlin 2`) aparece solo cuando todo
@@ -1227,7 +1171,7 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   imprime `Hosts: local 3/5 · imac 4/8`, `game state --json` lleva `hosts`, `game launch` se niega
   por host y nombra uno con espacio, y `game wave` y `game resume-members` inician miembros solo en
   este Orca. Un tope explícito por host todavía no tiene forma de fijarse.
-- **Capacidad del host (ORCA-841).** `game fleet`, `game state` y el Panel dan entonces a cada host
+- **Capacidad del host (ORCA-841).** `game fleet`, `game state` y la pestaña Machines del panel de Equipo dan entonces a cada host
   su propia línea: miembros frente a su tope, núcleos, memoria libre, carga y CPU, marcado `low memory`
   (menos de 4 GB o 10 % libre) o `busy` (90 % de CPU, o una carga igual a sus núcleos en un host que
   no envía la CPU); `--json` los lleva en
@@ -1243,7 +1187,7 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   línea de cada host también dice si Jev enruta ahí y por qué: `no advisor`, o `advisor routing
   (router off, hooks accounts)` y similares (`advisor` en `hostCapacity`, como
   `{ installed, router, hooks }`; "El Advisor enruta: router apagado, hooks de Agent en la
-  configuración de las cuentas" en la pestaña Machines, como el Panel llama a Jev). Cada host lee lo
+  configuración de las cuentas" en la pestaña Machines, como el panel de Equipo llama a Jev). Cada host lee lo
   suyo:
   - `installed`: la copia del mod de Jev está en `~/.claude/skills/orca-jev-mod-skills`.
   - `router`: `model-router` en el `feature-modules.json` de orca-supervisor
@@ -1264,8 +1208,7 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   tickets que tiene un miembro y los tickets nombrados que ya están en revisión, hechos o cancelados;
   uno que ya está In Progress se lanza, ya que un proyecto puede moverlo ahí primero. `game state`
   lleva hasta 30 items del To Do, ordenados en progreso, QA, por hacer, así que conoce el To Do más
-  allá de los que están en progreso; el Panel dibuja 3 por encabezado de estado y cuenta el resto en
-  "+N more".
+  allá de los que están en progreso.
 - `orca game sweep [--close]` — lista los miembros terminados y lo que deja cada uno (su worktree, un
   ticket aún no hecho). `--close` registra cada uno en `game history` y luego libera el dispatch de cada uno, o cierra su terminal cuando ningún
   dispatch es su dueño; una liberación no comprobada se reporta, y nunca le sigue un cierre. Deja los worktrees; las
@@ -1350,8 +1293,8 @@ matches …` (ORCA-866).
   en `--timezone <zone>` (por defecto, la zona de esta máquina), y su `Source`. Los días vienen del
   proveedor de revisión mediante `game.delivery` (ORCA-950): los PR del repo con merge por día
   calendario y su tiempo mediano desde que se abre el PR hasta el merge, tal como los reportan la
-  búsqueda de GitHub (`is:pr is:merged merged:>=…` sobre el repo `origin` que enlaza My PRs del
-  Panel, nunca el upstream de un fork) o las MR con merge de GitLab. Cuentan los merges por la merge
+  búsqueda de GitHub (`is:pr is:merged merged:>=…` sobre el repo `origin`, nunca el upstream de
+  un fork) o las MR con merge de GitLab. Cuentan los merges por la merge
   queue o por `gh`, varios PR por ticket y los PR que no abrió ningún miembro, que los almacenes
   propios del juego no veían. Un host más antiguo que esto, un workspace de carpeta, un repo que no
   está en ninguno de los dos proveedores o una lectura fallida recurre a los almacenes del juego: cada
@@ -1400,7 +1343,7 @@ matches …` (ORCA-866).
   (`--on`). Una shell simple ahí no es candidata. El dispatch anterior se detiene, o se abandona
   cuando no se puede comprobar ninguna detención porque su terminal ya no existe; abandonar no cierra
   nada. Se puede volver a vincular cualquier agente. El nuevo dispatch le da a esa terminal su propia
-  capacidad, así que el correo y el Panel la siguen y la fila anterior desaparece. Nada cambia
+  capacidad, así que el correo y el panel de Equipo la siguen y la fila anterior desaparece. Nada cambia
   mientras la terminal propia del miembro siga corriendo, mientras el agente ahí esté a mitad de turno
   (vincúlalo de nuevo en su prompt), o cuando su worktree no tiene ninguna terminal de agente viva o
   tiene varias; el resultado las lista. Un miembro que ya no está en su host apunta a ello en
@@ -1427,7 +1370,7 @@ matches …` (ORCA-866).
   worktree. Un miembro en el worktree o la carpeta del propio líder, que no tiene worktree propio, se
   descarta igual. La entrada de un Orca más viejo, guardada por worktree, sigue ocultando ese
   worktree hasta que un descarte nuevo allí la reemplaza. El agente queda fuera de la tabla de la
-  flota y del Panel entre refrescos y reinicios, y su entrada de miembro guardada se elimina para que
+  flota y del panel de Equipo entre refrescos y reinicios, y su entrada de miembro guardada se elimina para que
   un reinicio no lo reanude, hasta que `game adopt` lo traiga de vuelta; `game fleet` lista cada
   sesión descartada que sigue corriendo bajo `Dropped:`, con su host y su rama, y su JSON las lleva
   como `dropped`. El panel Team nativo las lista igual bajo **Descartados · N**, debajo de los
@@ -1548,7 +1491,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: 9087d0ddc8744d06 -->
+<!-- sourceHash: d56e48699d54384b -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1596,7 +1539,7 @@ fijan el criterio:
   host todavía lista) queda en silencio igual (ORCA-1620), hasta que un miembro nuevo tome ese ticket
   o pasen dos minutos: un panel que sigue listado entonces sobrevivió a su liberación, así que avisa
   una vez (ORCA-1623).
-  Lee `game.state`, el mismo estado en caché que lee la banda, en cada
+  Lee `game.state`, el mismo estado en caché que lee el mod, en cada
   cambio de la flota y como mucho una vez por minuto si no, así que no agrega sondeo a GitHub; los
   relojes que GitHub no da (los checks de una corrida, un lanzamiento en cola) empiezan cuando la
   vigilancia los ve por primera vez. Tras una compactación su contexto le recuerda volver a armarla.
@@ -1833,7 +1776,7 @@ resumed`, así que nunca se reabren dos agentes en un mismo worktree. Cada host 
   `game resume-members` ahí dice que actualices Orca.
 
 ### Cuentas y miembros limitados
-<!-- sourceHash: a89785bfb5e022d8 -->
+<!-- sourceHash: ba609e00783df2d8 -->
 
 `accounts: auto`, también cuando no está fijado (orca.yaml o **Member accounts** en los Settings del
 proyecto), pone cada miembro nuevo que `game launch` o `game wave` inicia sin `--account` en la cuenta
@@ -1887,16 +1830,14 @@ mantiene limitado incluso entonces, ya que ninguna lectura cuenta el gasto
 ([`orchestrator-game-member-limit.ts`](../../../src/shared/orchestrator-game-member-limit.ts)).
 `game state` lo lleva como el `limit: { resetsAt }` del miembro, y la cuenta de cada miembro como
 `account: { provider, id, email }`. `game fleet` muestra la fase `limited` con `game move` como
-siguiente paso, `game push` lo deja en paz, y la tarjeta del Panel se pone roja con
-`limited · back in 1h 30m` (en español `limitado · vuelve en 1h 30m`, y en los demás idiomas del
-mod). Cada tarjeta lleva una etiqueta tenue `codex · ana@…`: el dominio del email nunca se muestra, y
-el nombre se acorta, y luego desaparece, a medida que la tarjeta se estrecha. Si **Auto-switch** está
+siguiente paso, `game push` lo deja en paz, y la tarjeta del miembro en el panel de Equipo dice
+**Usage limit reached**; abierta, muestra el uso de **5 h** y **Week** de la cuenta. Si **Auto-switch** está
 activado en Settings, puede que Orca ya haya movido por su cuenta un pane de Claude o Codex; si no,
 las reglas del líder lo envían a `game move`, o a esperar el reinicio.
 
 La cuenta de un miembro es la que reporta su Claude en ejecución, no solo la que Orca registró al
 crearlo (ORCA-907). Cada envío de la línea de estado lleva el `CLAUDE_CONFIG_DIR` del pane; un vault
-gestionado ahí nombra la cuenta que muestran `game fleet`, `game move`, el Panel y el relay de un host
+gestionado ahí nombra la cuenta que muestran `game fleet`, `game move`, el panel de Equipo y el relay de un host
 emparejado, por delante del registro de creación del pane y del pin del worktree. Un envío de antes
 de un cambio de cuenta ya no cuenta. Las ventanas de 5h y 7d de ese mismo envío deciden si ese
 miembro está limitado cuando son más recientes que la lectura en caché de Orca, así que la tarjeta
@@ -1914,7 +1855,7 @@ retransmite ese estado en `agent`, que una casa más antigua ya lee como needs-y
 antiguo sigue retransmitiendo `working`.
 
 ### La XP del líder
-<!-- sourceHash: 68f5f0e55028ee90 -->
+<!-- sourceHash: fb491cc419d27577 -->
 
 Un líder en la rama base no tiene PR ni ticket propios, así que su XP viene de sus miembros
 ([`fleet-rewards.ts`](../../../resources/claude-plugins/orca-game/hooks/fleet-rewards.ts)). Cada
@@ -1939,7 +1880,7 @@ nuevo no es un segundo lanzamiento. Las recompensas de revisión y de ticket usa
 pane del miembro le da al mismo cambio, así que cuando el líder y el miembro comparten una cuenta (el
 almacén del mod es un archivo por carpeta de configuración de Claude) el registro lo cuenta una vez.
 Un pane de miembro (`role: member`) solo gana por su propio trabajo. Los toasts nombran al miembro
-(`+100 XP · ORCA-12 · #41 merged`), un merge hace flotar `#41 merged!`, y `rewards: false` lo apaga
+(`+100 XP · ORCA-12 · #41 merged`), y `rewards: false` lo apaga
 todo. El evento `claimed` del tablero no está en `game state`, así que un lanzamiento se detecta por
 la aparición del miembro ahí.
 
@@ -1956,7 +1897,7 @@ sola vez. Un host más antiguo no envía `merges`, y la primera lista que lee un
 merge registrado mientras no se podían leer los hechos de su revisión cuenta como no perfecto.
 
 ### La tabla de puntuación: `orchestratorGame.rewardWeights`
-<!-- sourceHash: 6fb204ccf109b86e -->
+<!-- sourceHash: e75e2ec9cbab8f69 -->
 
 Cada recompensa viene de un hecho que Orca observa en dos sondeos de `game state`, nunca de lo que
 reporta un agente (el cuerpo o el sobre de un `worker_done`, texto del chat), así que una afirmación
@@ -1984,23 +1925,23 @@ worktree sin revisión ni tracker nunca ve esos hechos, así que sus recompensas
 se quita nada.
 
 El registro también acepta filas que restan XP, para las señales de calidad que costarán puntos
-(ORCA-686): el total puede bajar de 0 mientras el nivel se queda en 1, y el toast y la línea de
-puntuación muestran el signo menos (`-30 XP`, en rojo en la línea de puntuación plana).
+(ORCA-686): el total puede bajar de 0 mientras el nivel se queda en 1, y el toast muestra el signo
+menos (`-30 XP`).
 
 #### Un solo total del equipo (ORCA-1264)
-<!-- sourceHash: 1c1cda6a13558b2f -->
+<!-- sourceHash: 199dd8d995e655e2 -->
 
 El registro del mod vive en su propio store, pero cada recompensa que muestra en un toast también se
 reporta al host de Orca que corre el líder con `orca game xp --rewards <json>` (RPC `game.xp`). El
 host guarda esas filas en el archivo de historial del proyecto bajo `teamXp` y las suma a la XP de
-los personajes: esa suma es el `teamXp.total` del líder en `game state`, que muestran la barra de
-nivel del panel y la línea de puntuación del mod, así que cada toast `+N XP` mueve la barra N en un
+los personajes: esa suma es el `teamXp.total` del líder en `game state`, que muestra la barra de
+nivel del panel, así que cada toast `+N XP` mueve la barra N en un
 sondeo ([`orchestrator-game-team-xp.ts`](../../../src/shared/orchestrator-game-team-xp.ts)). Las
 filas de una revisión se guardan sin el worktree (`ci-green:#41`), así que un líder y su miembro que
 ven el mismo PR lo cobran una vez, y un merge que el host ya pagó a un personaje cuenta con la XP del
 toast en vez de 100. El primer total es la XP de los personajes que la barra ya mostraba, así que el
 nivel nunca baja. Un host más antiguo no manda `teamXp` y rechaza `game.xp`: el panel suma entonces
-los personajes y el mod muestra su propio registro, como antes.
+los personajes.
 
 La fila dice cuánto falta (`300 XP para Nv 18`; con menos de 17rem de panel sólo `300 XP`), y su
 tooltip lista cuánto da cada recompensa. Cuando un sondeo trae un total mayor, la ganancia se llena
@@ -2011,7 +1952,7 @@ sobrante del total
 Con movimiento reducido la fila cambia de una vez y la razón queda como una línea debajo durante 4 s.
 
 ### El merge perfecto
-<!-- sourceHash: 8ec913820acc294f -->
+<!-- sourceHash: e9eccea4c3041f64 -->
 
 `review.perfectMerge` es la compuerta de calidad del dueño (ORCA-686), y el arcade (ORCA-775) lo lee
 para desbloquear una partida ([`orchestrator-game-state.ts`](../../../src/shared/orchestrator-game-state.ts)).
@@ -2039,12 +1980,11 @@ un refresco después del merge, ya que los hechos se leen cuando el PR cambia.
 y el rechazo nombra `orca game launch`. Los compañeros de Agent Teams nunca se rechazan: una llamada
 que nombra un `team_name` o un `name` es uno. No se rechazan un pane simple de Agent Teams que nunca
 ejecutó las reglas del líder, un miembro, ni una sesión antes de ejecutar las reglas del líder. Un
-subagente que corre en el líder orquestador cuenta como un compañero trabajando en la banda y en el
-panel Fleet hasta que su turno se completa o pasa diez minutos sin hacer ninguna llamada ([`lead-subagents.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-subagents.ts)).
+subagente que corre en el líder orquestador cuenta como un compañero trabajando en la flota que lee el mod hasta que su turno se completa o pasa diez minutos sin hacer ninguna llamada ([`lead-subagents.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-subagents.ts)).
 El registro del líder es por sesión, los 50 más recientes ([`lead-started.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-started.ts)).
 
 ## El tablero compartido: eventos, STOP e inboxes
-<!-- sourceHash: a370a0db54905648 -->
+<!-- sourceHash: 014106d4943de5e5 -->
 
 Lo que un miembro hizo o preguntó sobrevive a su pestaña y a su cuenta, así que el líder puede
 responder a partir de ello después de un reinicio. Todo esto vive en el host de Orca que ejecuta al
@@ -2200,8 +2140,9 @@ dispatch, o se reinicia la app. `game inbox` lo lee por participante en lugar de
   listan con su host (`HOST`, `remote.host`), y el estado, la rama y el PR que informa el
   `federationShow` del host, con la herramienta que ejecuta el miembro (`toolName`), su informe de Jev
   (`advisor`) y el modelo que nombraron sus propios hooks, o si no, aquel con el que el líder lo lanzó
-  (`launch.source` `session` o `launch`; ORCA-933). La tarjeta del Panel imprime ese origen
-  (`◇ session …`, `◇ launch …`) cuando no hay informe de Jev, y un host más antiguo no retransmite
+  (`launch.source` `session` o `launch`; ORCA-933). La tarjeta del panel de Equipo muestra ese
+  modelo cuando no hay informe de Jev
+  ([`team-panel-agent-model.ts`](../../../src/shared/team-panel-agent-model.ts)), y un host más antiguo no retransmite
   ninguno de los tres, así que el equipo local recurre a su propio registro de lanzamiento. Un host
   que no responde en 3 s mantiene a su miembro listado con estado `unknown` y NEXT
   `worker-show --dispatch <id>`. La flota contiene los dispatches remotos vivos del Run del líder y
@@ -2210,8 +2151,8 @@ dispatch, o se reinicia la app. `game inbox` lo lee por participante en lugar de
   listar; `orca game launch <ticket> --on <host> --repo <selector of the repo on that host>` es el
   lanzamiento remoto del juego: el mismo nombre de roster, título de tarea, registro de miembro y
   `game: true` que un lanzamiento local, enviado como `worker-start --on <host>` con un worktree
-  `new-top-level`. El host inicia el pane como miembro del juego (banda y personaje) cuando tiene la
-  capacidad game-member. El Orca del líder también envía el archivo de escena que dibuja el líder, tal
+  `new-top-level`. El host inicia el pane como miembro del juego (respuestas encabezadas y personaje) cuando tiene la
+  capacidad game-member. El Orca del líder también envía el archivo de escena del líder, tal
   como está escrito, a un host que anuncia `orchestration.federation-game-scene.v1`. El host lo guarda
   en el registro de attach del miembro y lo dibuja solo cuando el worktree del miembro no tiene un
   archivo de escena legible propio (`.orca/` suele estar excluido de git, así que a un worktree nuevo
@@ -2287,7 +2228,7 @@ de `game.state`. Una CLI contra un host más antiguo pide actualizar Orca para `
 guardar uno.
 
 ## Escenas integradas
-<!-- sourceHash: 9866f9b158a98b2c -->
+<!-- sourceHash: 0063a22fdff76c64 -->
 
 El mod incluye cuatro conjuntos de arte ([`hooks/scenes/`](../../../resources/claude-plugins/orca-game/hooks/scenes)),
 listados para Settings en `ORCHESTRATOR_GAME_BUILT_IN_SCENES`
@@ -2310,14 +2251,14 @@ pueden describir los datos de una escena.
 
 Cada uno también viste al advisor de Jev ([El elenco](#el-elenco-una-mascota-y-el-advisor-de-jev)): Quest con un
 mago, Night Watch con el comisionado, Crystal Saga con un oráculo y Beast Tamer con el profesor. Ninguno
-tiene mascota, así que Pet le da corazones a Clawd, el héroe, como antes.
+tiene mascota.
 
 Cada uno incluye el roster integrado de Orca para la escena (`ORCHESTRATOR_GAME_BUILT_IN_ROSTERS`, 12
 nombres; una prueba del mod fija que ambos sean iguales) y viste cada nombre después del primero como
 un [personaje](#personajes-un-look-por-nombre-del-roster) propio.
 
 ## Render: classic, hd o hd-compact
-<!-- sourceHash: 59c3038a00cebeda -->
+<!-- sourceHash: a3f293d3f154ff18 -->
 
 `render` elige cómo pinta una escena el código de dibujo del mod. Desde el panel nativo del equipo
 (ORCA-1048) ningún pane dibuja una escena en su terminal, así que lo que `render` cambia en pantalla es
@@ -2352,62 +2293,37 @@ que el runtime no conoce se descarta con un aviso (Settings rechaza esa zona al 
   toda la capa: más oscuras que un cielo brillante, más claras que un cielo nocturno demasiado oscuro
   para quedar por debajo ([`hd-layer-contrast.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-layer-contrast.ts)).
 
-Sobre eso, hd agrega:
+Dónde se ve: la vista previa de Settings dibuja al héroe recorriendo las seis fases en el render
+elegido, y el estilo Pixel del panel de Equipo reutiliza el cielo, el terreno, la luz del día, los
+sprites con contorno y la corona del líder de hd
+([`team-scene-pixel-painter.ts`](../../../src/renderer/src/components/team-scene/team-scene-pixel-painter.ts)).
+El grupo, las reacciones flotantes del equipo y las nubes de pensamiento eran solo del pane y no
+aparecen en ningún sitio desde ORCA-1048. Sobre la escena, hd agrega:
 
-- **Día y noche** según el reloj en `timezone`, muestreado al inicio, en
-  cada refresco y aproximadamente cada 30 segundos: oscuro de 19:00 a 05:00, claro de 07:00 a 17:00, un
-  tinte naranja alrededor de las 06:00 y las 18:00, estrellas y la luna de noche, nubes atenuadas con el
-  cielo. El sol cruza la mitad derecha del cielo, saliendo a media banda al amanecer y poniéndose en el
-  borde derecho al atardecer, en lo más alto al mediodía (la mitad izquierda es donde están las nubes de
-  pensamiento del héroe y del grupo), y la luna hace lo mismo de 18:00 a 06:00, así que el amanecer y el
-  atardecer se distinguen por dónde está el disco. Un look creado como nocturno (todas las fases de
-  Night Watch salvo el handoff) es su propia medianoche; de día se aclara hacia un cielo nublado con un
-  sol y un paisaje más claro, y un look diurno oscuro (una alerta roja, un atardecer) se aclara lo justo
-  para que el mediodía siga leyéndose como día. Los colores del vestuario nunca cambian con la hora en
-  un look nocturno ([`hd-daylight.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-daylight.ts)).
-  `local` significa la zona del escritorio: Orca le pasa al pane su propia zona IANA al lanzarse y
-  en `game state` (`sources` sigue diciendo de dónde vino `local`), así que un pane en un host SSH, cuyo
-  reloj suele estar en UTC, pasa a noche cuando anochece para la persona.
+- **Día y noche** según el reloj en `timezone`: oscuro de 19:00 a 05:00, claro de 07:00 a 17:00, un
+  tinte naranja alrededor de las 06:00 y las 18:00, estrellas y la luna de noche, nubes atenuadas con
+  el cielo. El sol cruza la mitad derecha del cielo, en lo más alto al mediodía, y la luna hace lo
+  mismo de 18:00 a 06:00. Un look creado como nocturno (todas las fases de Night Watch salvo el
+  handoff) es su propia medianoche; de día se aclara hacia un cielo nublado, y un look diurno oscuro
+  (una alerta roja, un atardecer) lo justo para que el mediodía siga leyéndose como día. Los colores
+  del vestuario nunca cambian con la hora
+  ([`hd-daylight.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-daylight.ts)). `local`
+  significa la zona del escritorio.
 - **Partículas**: polvo de día, luciérnagas de noche, nieve en Night Watch, destellos en Crystal Saga y
   brasas sobre la fogata junto a la que descansa el héroe. Nada mezcla un píxel con sus vecinos (sin
   bloom, viñeta, resplandor del sol, rayos de luz ni neblina en el paisaje lejano), así que cada borde
-  queda tan nítido como en koombea-quest: ambos dibujan medios bloques `▀` en truecolor, y esas pasadas
-  eran la diferencia.
-- **Movimiento**: una caminata de cuatro fotogramas con balanceo del cuerpo, respiración en reposo, y el
-  grupo siguiendo al héroe (o sentado junto al fuego). Al caminar, la mascota va justo detrás del héroe y
-  el grupo detrás de la mascota, siempre a la izquierda del héroe ya que ninguna figura se refleja, y el
-  camino del héroe empieza donde caben todos; un escenario estrecho junta al grupo (hasta 8 columnas de
-  separación, luego sin el accesorio del héroe) y dibuja solo a los compañeros que caben enteros
-  ([`hd-party.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-party.ts)). El contorno de cada miembro se tiñe con el color de su estado (oscurecido hasta la misma
-  tinta, para que nunca resplandezca) con un `!` pulsante sobre el que
-  te está esperando. Un miembro que se une entra caminando desde el borde derecho; uno que se va sale
-  caminando; el primer refresco no hace marchar a nadie.
-- **El líder**: cuando este pane es el líder del proyecto (`role: lead` en `game state`) el héroe lleva
-  una corona y su etiqueta (`orchestrator.label`, o si no `Lead`) bajo los pies.
-- **Reacciones del equipo**, a partir de lo que cada refresco ya lee: una recompensa hace flotar
-  `+N XP` con un destello dorado, un compañero que empieza a esperar hace flotar `<name> needs you!` en
-  rojo, una revisión con merge hace flotar `#N merged!` con un destello blanco, y el CI que pasa a rojo
-  destella en rojo, sacude la escena una columna durante unos ticks y hace llover desde una nube gris. El
-  primer refresco de una sesión no reproduce nada (un CI en rojo desde hace horas no es noticia),
-  `/orca-game:demo` dibuja su grupo pero sin textos flotantes ni marchas, y un texto flotante más ancho
-  que la escena se omite, mientras que uno que taparía una nube sube a su lado
-  ([`team-events.ts`](../../../resources/claude-plugins/orca-game/hooks/team-events.ts)).
-- **La nube de pensamiento** lleva lo que dice el héroe: bultos a lo largo de su parte superior, un
-  brillo y una sombra, un contorno de 1 px y una estela de dos burbujas que se mece hacia la cabeza del
-  héroe. La mascota mimada habla desde ella, y el advisor de Jev dice sus palabras en una nube propia en
-  el borde derecho, que la nube del héroe, los corazones y los textos flotantes nunca tapan.
+  queda nítido.
+- **Movimiento**: una caminata de cuatro fotogramas con balanceo del cuerpo y respiración en reposo.
 
 Cada texto dibujado pasa por un único filtro de glifos
 ([`rasterGlyphsOf`](../../../resources/claude-plugins/orca-game/hooks/game-strings.ts)): las marcas
 invisibles se descartan, y cualquier cosa más ancha que una celda o fuera de los rangos latino, de
 puntuación, de cajas y de bloques que dibuja un Raster se convierte en `?`, así que un emoji en un
-texto nunca puede hacer que la terminal rechace el fotograma. El arte usa solo el medio bloque superior
+texto nunca puede romper un fotograma. El arte usa solo el medio bloque superior
 y glifos de texto que traen SF Mono, Menlo, Consolas y DejaVu Sans Mono.
 
 - **hd-compact**: la escena hd, las figuras y los efectos en 7 filas (`HD_COMPACT_ROWS`) en lugar de 9,
-  para quien quiere hd sin su altura. Por debajo de 8 filas no hay espacio
-  sobre la cabeza del héroe, así que su nube de pensamiento flota a su lado (`heroCloudLeftOf` en
-  [`hd-words.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-words.ts)). Un Orca o mod más
+  para quien quiere hd sin su altura. Un Orca o mod más
   antiguo que no conoce el valor lo descarta con el aviso habitual y dibuja classic.
 
 **Costo.** A 120 columnas, mediana de 9 rondas de 800 fotogramas con las celdas empaquetadas: classic
@@ -2425,7 +2341,7 @@ el mod le pasa a su Raster en un navegador: no son capturas de pantalla de una t
 y la gamma de una terminal difieren.
 
 ## El archivo de escena propio de un proyecto
-<!-- sourceHash: aa9c573705aa0e4d -->
+<!-- sourceHash: 9ebc5ee26a8aa141 -->
 
 Un proyecto puede dibujar su propia escena sin escribir un plugin: `orchestratorGame.sceneFile` es una
 ruta a un JSON de escena **relativa a la raíz del worktree**
@@ -2457,7 +2373,7 @@ orchestratorGame:
   se envía en `extensions.scenes` como `{ id: "file:<path>", pluginId: "file", definition }`, y
   `config.scene` es ese id `file:<path>`, así que el mod lo dibuja como una escena aportada. Un archivo
   ausente o inválido pone `config.scene` en `quest` y coloca `Scene file <path>: <reason>; drawing Quest`
-  primero en `warnings`, que el mod muestra como su nota. Un mod anterior a esto descarta la escena
+  primero en `warnings`, que `/orca-game:state` imprime. Un mod anterior a esto descarta la escena
   `file:` y dibuja `quest`.
 - **Formato.** El mismo JSON que una escena de plugin ([Escenas del juego](./plugin-development.md#escenas-del-juego)):
   cada fase en `looks`, `costumes` y `cards`, más `teller` y `band`, y opcionalmente un
@@ -2465,11 +2381,10 @@ orchestratorGame:
   `#rrggbb` o enteros; el validador propio del mod
   ([`scene-shape.ts`](../../../resources/claude-plugins/orca-game/hooks/scenes/scene-shape.ts)) acepta
   ambos, igual que el de Orca.
-- **Colores de la banda del equipo.** El objeto opcional `hud` pinta el marco de pixel art y el cielo de
-  la banda del equipo: `skyTop`, `skyBottom`, `frame`, `text`, `dim` (la segunda línea de cada
-  compañero) y `star`, los seis obligatorios cuando `hud` está presente. Sin él la banda conserva el
-  cielo nocturno de Quest, así que solo los personajes y los chips (`band`) toman los colores de la
-  escena.
+- **Colores de la banda del equipo.** El objeto opcional `hud` (`skyTop`, `skyBottom`, `frame`,
+  `text`, `dim` y `star`, los seis obligatorios cuando está presente) y la paleta `band` coloreaban la
+  banda del pane. Ambos se siguen validando, así que los archivos antiguos siguen cargando, pero nada
+  los dibuja desde ORCA-1048.
 - **Bloque 3D.** El objeto opcional `scene3d` es lo que dibuja el panel WebGL de Orca (ORCA-683),
   parseado aparte en [`orchestrator-game-scene-3d.ts`](../../../src/shared/orchestrator-game-scene-3d.ts):
   `figure` (`sphere`, `torus`, `helix`, `wave` o `clusters`) y `nodes` (de 50 a 1600, el tope que
@@ -2518,7 +2433,7 @@ vista previa dibuja Quest, como lo haría el pane. Un `sceneFile` heredado de `o
 motivo bajo la fila.
 
 ## El elenco: una mascota y el advisor de Jev
-<!-- sourceHash: 8e82533e250a8a70 -->
+<!-- sourceHash: 9df7935bfb04f6b5 -->
 
 El `cast` opcional de una escena agrega dos personajes junto a su héroe
 ([`cast-shape.ts`](../../../resources/claude-plugins/orca-game/hooks/scenes/cast-shape.ts),
@@ -2527,13 +2442,13 @@ mismo bloque en el archivo de escena de un proyecto, en la escena de un plugin y
 
 ```jsonc
 "cast": {
-  "pet": {                                   // optional: what Pet hearts
-    "name": { "en": "Wolf", "es": "Lobo" },  // optional; names the button
+  "pet": {                                   // optional: walks at the lead's heels
+    "name": { "en": "Wolf", "es": "Lobo" },  // optional
     "frames": [                              // 1 to 4 walking frames
       ["W...W", "WWWWW", "WEWEW", ".WWW.", ".W.W."],
       ["W...W", "WWWWW", "WEWEW", ".WWW.", "W...W"]
     ],
-    "happy": ["W...W", "WWWWW", "WHWHW", ".WWW.", ".W.W."],  // while it is petted
+    "happy": ["W...W", "WWWWW", "WHWHW", ".WWW.", ".W.W."],  // validated; drawn by no surface now
     "colors": { "W": "#d8d8d8", "E": "#1a1a1a", "H": "#ff5a8a" }
   },
   "advisor": {                               // optional: who stands for Jev; the referee otherwise
@@ -2560,17 +2475,14 @@ mismo bloque en el archivo de escena de un proyecto, en la escena de un plugin y
   la escena y su héroe. `orca game scene validate` lista esos problemas como cualquier otro. Una clave
   de gesto que el juego no conoce se ignora, así que una escena escrita para un juego más nuevo sigue
   cargando.
-- **La mascota** camina detrás del héroe (classic: por su camino unos pasos atrás; hd: justo detrás de
-  él, delante del grupo) y se sienta a su lado cuando el héroe descansa. El
-  botón dice `♥ Pet <name>` (en español `♥ Mimar a <name>`), o `♥ Pet` (`♥ Mimar`) cuando la mascota o
-  la escena no tienen nombre, en la banda y en el Panel (`p`). Pet muestra su fotograma `happy`, la
-  hace saltar y le espolvorea los corazones; el héroe se queda en el suelo. Una escena sin mascota le
-  da los corazones al héroe, Clawd, como antes.
-- **El advisor** está en el borde derecho de la escena, y el héroe y su mascota solo recorren el
-  escenario a su izquierda. Solo está ahí mientras el `AdvisorState` de Jev (`version: 1`) se puede leer
-  en ese pane y el juego dibuja las líneas de otros plugins (`absorbing`: modo distinto de `off`, HUD
-  activado), o mientras se reproduce una de las llamadas al advisor de Claude (abajo); si no, no hay
-  advisor ni hueco. Representa lo que cambió, nunca cada fotograma: una nueva decisión, un estado de CI
+- **La mascota** camina a los talones del líder en la escena Pixel del panel de Equipo y se detiene
+  cuando el líder se detiene
+  ([`team-scene-pixel-cast.ts`](../../../src/renderer/src/components/team-scene/team-scene-pixel-cast.ts)); el botón **Pet** de la banda ya no existe.
+- **El advisor** se dibuja en la escena del panel de Equipo, el estilo Pixel con la figura propia de la
+  escena y los fotogramas de su gesto. El mod sigue calculando sus gestos en cada pane, a partir del
+  `AdvisorState` de Jev (`version: 1`) y de las llamadas al advisor de Claude, mientras el juego está
+  activo con el HUD (`absorbing`), e informa de las últimas decisiones de Jev con su gesto en su sondeo
+  (abajo). Representa lo que cambió, nunca cada fotograma: una nueva decisión, un estado de CI
   o un aviso de bloqueo reproduce su gesto y su burbuja durante unos cinco segundos (una tarjeta roja,
   unos ocho), y luego queda en reposo.
   El primer valor que ve es el punto de partida y no reproduce nada, y un valor ya representado nunca
@@ -2596,10 +2508,8 @@ mismo bloque en el archivo de escena de un proyecto, en la escena de un plugin y
   primera fila hasta la segunda, y luego `advised`; un turno que termina con la llamada todavía abierta
   (abortada, fallida) la descarta sin reacción. Otra herramienta de servidor, la llamada de un subagente
   y una sesión que nunca llama al advisor no reproducen nada, y no se repite nada del transcript al
-  cargar. Es el mismo hueco de advisor que el de Jev, así que los dos nunca están lado a lado: con Jev
-  dibujado, la llamada se reproduce en el advisor de Jev y las señales más fuertes de Jev siguen
-  cortándola; sin Jev, o mientras el HUD está apagado y Jev dibuja su propia banda, el advisor entra para
-  la llamada y se va después de su reacción.
+  cargar. Es el mismo hueco de advisor que el de Jev: la llamada se reproduce en el advisor de Jev y las
+  señales más fuertes de Jev siguen cortándola.
 
 | Jev                                                         | Gesto                   | El advisor sostiene                          | Burbuja                      |
 | ----------------------------------------------------------- | ----------------------- | -------------------------------------------- | ---------------------------- |
@@ -2616,25 +2526,13 @@ mismo bloque en el archivo de escena de un proyecto, en la escena de un plugin y
 | la compuerta deniega un comando Bash                        | `stopped`               | una señal de stop, empujando                 | `jev ·` / `clef ·` comando   |
 | la compuerta permite un comando Bash que juzgó              | `approved`              | un pulgar arriba                             | el comando                   |
 
-Otros valores de `why` (`kept-pointer`, `teammate`, `no-jev`…) no reproducen nada pero igual llegan al
-Panel. La burbuja conserva solo caracteres de ancho 1, así que una flecha o un texto CJK en las palabras
-de Jev se omite. En `/orca-game:mode zen` las decisiones rutinarias `chosen` y `same` y los allows de la
-compuerta reproducen su gesto sin burbuja. Una denegación `REFUSED` no nombra a ningún juez, así que su
-burbuja es solo el comando.
+Otros valores de `why` (`kept-pointer`, `teammate`, `no-jev`…) no reproducen nada. La columna Burbuja
+se dibujaba en el pane; en el panel de Equipo la burbuja del advisor dice la `line` de Jev.
 
-- **La tarjeta del Panel** nombra al advisor y la línea de Jev, repartidas en tantas filas como
-  necesiten, luego una fila `★` para la conversación principal de este pane con el modelo con que corre
-  ahora (`★ lead · Opus
-5.5·high` en el pane del líder, `★ main conversation · …` en los demás), y luego las últimas
-  decisiones de subagentes de Jev con su veredicto, coloreadas según el gesto; antes de la primera,
-  lista los agentes que están corriendo ahora. Un cambio del modelo principal es la misma conversación,
-  así que nunca agrega una segunda fila `★`: cuando el router de Jev baja un turno a Haiku y vuelve, la
-  fila simplemente sigue el valor.
-  Las decisiones viven en el `$.state` propio del juego `{ plugin: 'orca-game', key: 'advisor' }`
-  (`{ decisions: [...] }`), escrito cuando Jev escribe su valor. La tarjeta propia del líder dibuja el
-  Jev de este pane del mismo modo que la tarjeta de un miembro dibuja el de un miembro
-  (`◆ Jev Opus 5.5·high · model pinned`).
-- **El Jev de cada pane, en el Panel del líder.** El estado de un pane no cruza a otros panes, así que
+- **Las decisiones de Jev** viven en el `$.state` propio del juego
+  `{ plugin: 'orca-game', key: 'advisor' }` (`{ decisions: [...] }`), escrito cuando Jev escribe su
+  valor.
+- **El Jev de cada pane, en el panel de Equipo del líder.** El estado de un pane no cruza a otros panes, así que
   el mod del pane del líder o de un miembro informa de su propio Jev en el sondeo de `orca game state` que ya ejecuta
   cada 30 s (y de inmediato cuando Jev cambia el modelo o el esfuerzo principal): `ORCA_GAME_ADVISOR` en
   el entorno de la CLI, JSON `{ version: 1, model, effort, line, pinned: { model, effort }, decisions? }`, con `pinned`
@@ -2652,10 +2550,9 @@ burbuja es solo el comando.
   Team lo lleva en la tarjeta del líder y de cada miembro para la escena. El informe del propio líder llena
   la fila Advisor del panel Team nativo y el asesor de su escena, cuya burbuja dice `line`; esa fila sigue
   sin listar llamadas.
-  La tarjeta del miembro dibuja `◆ Jev Sonnet 5.5·high · model pinned` (el nombre de Jev, luego el pin,
-  que se omite en una tarjeta estrecha; lo que aun así no cabe pasa a la línea siguiente, así que el
-  modelo nunca se corta) y, después de un cambio, `↳ Opus 5.5 → Sonnet 5.5`, nombrando solo lo que
-  cambió; el encabezado de Fleet lo resume (`◆ 2 on Sonnet 5.5, 1 on Opus 5.5`). Una variable de entorno,
+  La tarjeta del miembro muestra el modelo y el esfuerzo de Jev y, después de un cambio, el modelo del
+  que venía (`Opus 5.5 → Sonnet 5.5`)
+  ([`team-panel-agent-model.ts`](../../../src/shared/team-panel-agent-model.ts)). Una variable de entorno,
   no un flag, porque una CLI más antigua la ignora donde un flag desconocido podría hacer fallar el
   sondeo y una CLI `.cmd` de Windows rechaza `"` en sus argumentos; un host más antiguo elimina el
   parámetro y un mod más antiguo ignora el campo, así que cualquier mezcla de versiones simplemente no
@@ -2665,17 +2562,13 @@ burbuja es solo el comando.
   mod del juego, así que nunca informa de un Jev. Su fila lleva entonces un `launch` opcional
   (`{ model, effort }`), leído del recibo de lanzamiento `effective` del dispatch más nuevo que eligió un
   modelo o un esfuerzo para su terminal (`worker_dispatches.start_options`), con el id de la CLI leído
-  como lo leería una persona (`claude-opus-5-5` → `Opus 5.5`). La tarjeta del miembro lo dibuja como
-  `◇ Opus 5.5·high`, hueco porque lo eligió Orca, no Jev; un informe de Jev gana sobre él. La tarjeta de
-  advisor del líder lista a cada miembro bajo su fila `★ lead` (`◇ ORCA-609 · Opus 5.5·high`, o `◆` para
-  un informe de Jev), y el encabezado de Fleet cuenta cualquiera de los dos. Las filas de la tarjeta sin
-  gesto usan el color de primer plano propio de la terminal, no el pergamino de la escena, que el panel
-  casi blanco de un tema claro ocultaría.
+  como lo leería una persona (`claude-opus-5-5` → `Opus 5.5`). La tarjeta del miembro lo muestra
+  mientras ningún informe de Jev gane sobre él.
 
 ## Personajes: un look por nombre del roster
-<!-- sourceHash: d65159153d4dbc8b -->
+<!-- sourceHash: 530f30718118be52 -->
 
-Un miembro es una sola figura: el mismo sprite en la banda, en el Panel y en el final, en cada fase, así
+Un miembro es una sola figura: el mismo sprite en la escena Pixel del panel de Equipo en cada fase, así
 que la fase se ve por su etiqueta, su objeto y el fondo y no por un cambio de vestuario. Una entrada del
 `roster` de una escena es un nombre simple, cuyo look se deriva del nombre, o un objeto que define el look
 de ese nombre
@@ -2708,8 +2601,8 @@ de ese nombre
   lista cada problema.
 - **Quién es quién.** El mod encuentra el personaje de un miembro por el nombre que hay antes del `·` de
   su nombre visible, en cualquier idioma, sin distinguir mayúsculas y sin un sufijo ` 2`. El héroe se dibuja
-  igual: el pane de un miembro por el nombre de su worktree, el de un líder por su título. La banda, las
-  casillas del Panel y el grupo hd dibujan la figura; la vista plana pone un `■` en su color antes del nombre.
+  igual: el pane de un miembro por el nombre de su worktree, el de un líder por su título. La escena Pixel
+  del panel de Equipo dibuja la figura.
 - **En el wire.** `roster` sigue siendo solo nombres, así que `game.memberName.reserve` y un mod más
   antiguo ven lo mismo de siempre. Los looks viajan en el campo opcional `characters` de la definición
   (`[{ name, variant?, costumes? }]`), que un mod más antiguo ignora. Un Orca anterior a esto descarta con
@@ -2718,7 +2611,7 @@ de ese nombre
   escribe los personajes de una escena de vuelta como entradas del roster. La
   [skill de escenas](../../../skill-guides/orca-game-scenes.md#characters-for-an-existing-scene) los agrega
   o los regenera en un archivo existente en su lugar, y las capturas de escenas dibujan cada nombre del
-  roster como su casilla del Panel (`sheet-roster-scene-file-<phase>.png`).
+  roster como una casilla (`sheet-roster-scene-file-<phase>.png`).
 
 ## Escenas de plugins
 <!-- sourceHash: 60d21d0fa9f1e6bd -->
@@ -2812,19 +2705,13 @@ Un bloque `portrait` opcional, `{ field }`, se juega en su lugar cuando la pesta
 ancha al empezar la partida, como en `bricks`.
 
 ### El runner
-<!-- sourceHash: bf6898c1773a5d38 -->
+<!-- sourceHash: bc2fdd095a80d89e -->
 
-El mod juega su propia copia del runner integrado
-([`arcade-runner-data.ts`](../../../resources/claude-plugins/orca-game/hooks/arcade-runner-data.ts)); una
-spec la mantiene igual al JSON que valida Orca. Una partida se dibuja como una banda hd de la escena
-activa, de 12 filas de alto: su cielo, nubes, cordillera lejana, colinas y suelo detrás, el vestuario
-working de la escena como héroe y su propia decoración (`plantKind`) como obstáculos, recortados a como
-máximo 4 píxeles por 5 columnas y con contorno como un personaje. Las plantas dispersas y el estanque
-de la escena quedan fuera del fondo, ya que cualquier cosa sobre la línea del suelo se lee como algo que
-saltar.
+El arcade del panel de Equipo (abajo) juega el runner desde
+[`orchestrator-game-arcade-runner-rules.ts`](../../../src/shared/orchestrator-game-arcade-runner-rules.ts),
+un port de la copia del mod que una spec mantiene igual al JSON que valida Orca. El mod ya no juega
+partidas en un pane, y `/orca-game:demo arcade` solo dice dónde está el arcade.
 
-- Una tecla, `j`: inicia una partida, salta, reanuda una partida en pausa y vuelve a empezar después de
-  un choque. `q` (o Esc) cierra el pane. Una pulsación despega en el acto, no en el siguiente fotograma.
 - El salto se ajusta a la velocidad: `jump.ms` es su tiempo en el aire a `speed.start`, y una partida
   más rápida pasa menos tiempo en el aire pero cubre más columnas, así que cada obstáculo deja al menos
   150 ms para acertar la pulsación desde la velocidad inicial hasta la máxima
@@ -2835,17 +2722,7 @@ saltar.
   nombre del nivel aparece un momento, los huecos se cierran y los obstáculos empiezan a llegar en
   parejas y tríos a un rebote de distancia. Hay monedas a lo largo de algunos saltos y, desde el nivel 2,
   en lo alto de un hueco donde solo llega el salto en el aire; las monedas seguidas forman un combo que
-  vale más cada vez. La línea superior muestra el mejor puntaje de la sesión y el nivel a la izquierda, y
-  el combo y el puntaje a la derecha. Nada se guarda más allá de la sesión.
-- La partida avanza con su propio temporizador a `fps`, nunca por encima de 15, y solo mientras se
-  mueve: ninguno antes de la primera pulsación, ninguno una vez que el pane se oculta o pierde el teclado
-  (se pausa), ninguno después de un choque.
-- A 160 columnas un fotograma cuesta alrededor de 1 ms, así que una partida en juego usa menos del 2% de
-  un núcleo.
-
-`/orca-game:demo arcade` (o `/quest demo arcade`) abre una partida de práctica en un pane propio: no
-gana puntos ni XP, no escribe nada en Orca ni en el store, no agrega ningún ajuste, y cerrar el pane
-descarta la partida.
+  vale más cada vez.
 
 El merge perfecto de un miembro guarda una partida de arcade para el proyecto en el host de Orca
 ([`orchestrator-game-arcade-credits.ts`](../../../src/shared/orchestrator-game-arcade-credits.ts)).
@@ -2880,12 +2757,12 @@ respuesta del host las marca como enviadas (`arcade-offers-migrated`); un Orca a
 `game arcade` rechaza el comando, y el pane lo intenta de nuevo en una sesión posterior.
 
 La terminal ya no ofrece partidas. Un pane de líder (`role` distinto de `member`, recompensas
-activadas) solo celebra el merge en su escena y dice que la partida quedó guardada en el panel de
-Equipo ([`arcade-unlock.ts`](../../../resources/claude-plugins/orca-game/hooks/arcade-unlock.ts)).
-La celebración se identifica por el id de la recompensa del merge perfecto y se guarda bajo
-`arcade-cheers` en `$.store`, así que un merge visto de nuevo después de una repetición o una
-recarga, o uno que la antigua cuenta atrás ya ofreció, nunca se celebra dos veces.
-`/orca-game:demo offer` (o `/quest demo offer`) reproduce la misma celebración y no guarda nada.
+activadas) todavía lanza una celebración por una partida guardada
+([`arcade-unlock.ts`](../../../resources/claude-plugins/orca-game/hooks/arcade-unlock.ts)), pero se
+dibujaba en la escena del pane y no aparece en ningún sitio desde ORCA-1048. La celebración se
+identifica por el id de la recompensa del merge perfecto y se guarda bajo `arcade-cheers` en
+`$.store`, así que un merge visto de nuevo nunca se celebra dos veces. `/orca-game:demo offer` (o
+`/quest demo offer`) solo dice dónde está el arcade.
 
 ## Otros plugins en un pane del juego
 <!-- sourceHash: 69fb4044fb4ab966 -->
@@ -2907,14 +2784,9 @@ el mod conserva una sola cosa sobre el prompt
   líneas del juego.
 
 ## Panes estrechos
-<!-- sourceHash: 47a79a6bfd916a32 -->
+<!-- sourceHash: 1df86d06e4277dfe -->
 
-La banda se distribuye según el ancho del pane
-([`chip-rows.ts`](../../../resources/claude-plugins/orca-game/hooks/chip-rows.ts)): los chips de estado
-ocupan como máximo dos filas y el menú una, solo con chips enteros. Cuando no caben, las etiquetas menos
-importantes se acortan primero (`2 working` a `• 2`, la revisión a `#42 ✗`, Refresh y Pet a su
-icono), luego se quitan chips y un `+N` los cuenta. Por debajo de 37 columnas el marco del HUD no tiene
-espacio para un compañero, así que se convierte en una línea de texto (`Lv 2 · • builder  ! scribe`); por
-encima de eso, los compañeros que el marco no puede acomodar se cuentan como `+N` en su borde superior.
-Los anchos se miden en celdas de terminal, así que un texto CJK en una etiqueta (el nombre de un
-compañero, una rama o un ticket) cuenta dos por carácter.
+Un pane estrecho quita la regla del encabezado de una respuesta y luego su tiempo antes de que el
+encabezado se parta, y la línea en vivo sobre el prompt quita primero su paso actual. Los anchos se
+miden en celdas de terminal, así que un texto CJK (el nombre de un compañero, una rama o un ticket)
+cuenta dos por carácter.
