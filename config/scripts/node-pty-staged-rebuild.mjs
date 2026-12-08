@@ -31,6 +31,7 @@ export async function rebuildNodePtyStaged(nodePtyDir, build) {
   const liveDir = realpathSync(nodePtyDir)
   const stagingRoot = join(dirname(liveDir), `${STAGING_PREFIX}${process.pid}`)
   const stagedDir = join(stagingRoot, 'node_modules', basename(liveDir))
+  removeAbandonedStagingRoots(dirname(liveDir))
   rmSync(stagingRoot, { recursive: true, force: true })
   try {
     cpSync(liveDir, stagedDir, {
@@ -52,6 +53,26 @@ export async function rebuildNodePtyStaged(nodePtyDir, build) {
     return true
   } finally {
     rmSync(stagingRoot, { recursive: true, force: true })
+  }
+}
+
+// Why: a run killed by Ctrl-C or SIGTERM skips its finally, so its copy stays until a later run sees its pid is gone.
+function removeAbandonedStagingRoots(parentDir) {
+  for (const name of readdirSync(parentDir)) {
+    const pid = name.startsWith(STAGING_PREFIX) ? name.slice(STAGING_PREFIX.length) : ''
+    if (/^[1-9]\d*$/.test(pid) && !isProcessAlive(Number(pid))) {
+      rmSync(join(parentDir, name), { recursive: true, force: true })
+    }
+  }
+}
+
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    // Why: EPERM means the pid exists but belongs to another user.
+    return error.code === 'EPERM'
   }
 }
 

@@ -178,6 +178,46 @@ describe('ensure-native-runtime', () => {
   )
 
   it.skipIf(process.platform === 'win32')(
+    "removes a killed run's staged node-pty copy and keeps a running one's",
+    () => {
+      const projectDir = mkTempProject()
+
+      try {
+        const scriptPath = join(projectDir, 'config', 'scripts', 'ensure-native-runtime.mjs')
+        const binDir = join(projectDir, 'bin')
+        const nodeModulesDir = join(projectDir, 'node_modules')
+        stageRuntimeScripts(projectDir)
+        writeLoadableNativeModules(projectDir)
+        writeNodePtyPatchFile(projectDir)
+        writeFakeRebuilders(projectDir, binDir)
+        const exitedPid = spawnSync(process.execPath, ['-e', '']).pid
+        const killedRunCopy = `.orca-node-pty-rebuild-${exitedPid}`
+        const runningCopy = `.orca-node-pty-rebuild-${process.pid}`
+        for (const name of [killedRunCopy, runningCopy]) {
+          mkdirSync(join(nodeModulesDir, name, 'node_modules', 'node-pty'), { recursive: true })
+        }
+
+        const result = spawnSync(process.execPath, [scriptPath, '--runtime=node'], {
+          cwd: projectDir,
+          encoding: 'utf8',
+          env: envWithPrependedPath(binDir, {
+            ORCA_NATIVE_TEST_LOG: join(projectDir, 'native-runtime.log'),
+            ORCA_NATIVE_TEST_MARKER: join(projectDir, 'rebuilt.marker')
+          })
+        })
+
+        expect(result.status, result.stderr).toBe(0)
+        expect(readFileSync(join(projectDir, 'native-runtime.log'), 'utf8')).toContain(
+          NODE_PTY_REBUILD_LOG
+        )
+        expect(readdirSync(nodeModulesDir).sort()).toEqual([runningCopy, 'node-gyp', 'node-pty'])
+      } finally {
+        rmSync(projectDir, { recursive: true, force: true })
+      }
+    }
+  )
+
+  it.skipIf(process.platform === 'win32')(
     'keeps the fast path when the platform-specific patched artifacts exist',
     () => {
       const projectDir = mkTempProject()
