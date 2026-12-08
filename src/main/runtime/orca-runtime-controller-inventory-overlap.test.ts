@@ -106,6 +106,40 @@ describe('overlapping controller inventories', () => {
     )
   })
 
+  it('narrows a newer aggregate list to the one SSH connection an older list asked for', async () => {
+    const { probe, calls } = runtimeWithDeferredInventory()
+    const ownRemotePty = toAppSshPtyId('ssh-1', 'pty-1')
+    const otherRemotePty = toAppSshPtyId('ssh-2', 'pty-1')
+
+    const ssh = probe.refreshPtyWorktreeRecordsWithControllerInventory([], null, undefined, 'ssh-1')
+    const aggregate = probe.refreshPtyWorktreeRecordsWithControllerInventory([], null)
+    await waitForCalls(calls, 2)
+    calls[0].resolve([session(toAppSshPtyId('ssh-1', 'pty-exited'))])
+    calls[1].resolve([session('local-pty'), session(ownRemotePty), session(otherRemotePty)])
+
+    expect([...((await ssh)?.allLivePtyIds ?? [])]).toEqual([ownRemotePty])
+    await aggregate
+  })
+
+  it('returns null by its own deadline when the newer list it would reuse never settles', async () => {
+    const { probe, calls } = runtimeWithDeferredInventory()
+
+    const local = probe.refreshPtyWorktreeRecordsWithControllerInventory(
+      [],
+      null,
+      Date.now() + 50,
+      null
+    )
+    const aggregate = probe.refreshPtyWorktreeRecordsWithControllerInventory([], null)
+    await waitForCalls(calls, 2)
+    calls[0].resolve([session('local-pty')])
+
+    const hung = new Promise((resolve) => setTimeout(() => resolve('still waiting'), 1_000))
+    await expect(Promise.race([local, hung])).resolves.toBeNull()
+    calls[1].resolve([])
+    await aggregate
+  })
+
   it('keeps an older aggregate list for every provider a newer SSH list did not cover', async () => {
     const { probe, calls } = runtimeWithDeferredInventory()
     const staleRemotePty = toAppSshPtyId('ssh-1', 'pty-old')
