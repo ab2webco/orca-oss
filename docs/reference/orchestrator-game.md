@@ -9,8 +9,8 @@ own and its members'). It started as the quest mode of the
 Plain Claude, Codex and every other agent are untouched.
 
 A team's main view is now the native **Team** panel in the right sidebar, with its three looks
-(Game, Display, Plain) and scene styles (Pixel, Figures, Office). The pixel band inside the pane is
-off by default (`band: false`, see [Configuration layers](#configuration-layers)). The user guide
+(Game, Display, Plain) and scene styles (Pixel, Figures, Office). In the pane the mod draws only the
+headed replies, the live line above the prompt and the folded tool lines. The user guide
 [Agent Teams](../user/agents/agent-teams.md) covers the panel; this reference covers the plugin,
 the CLI and the configuration.
 
@@ -28,13 +28,13 @@ Both ways into a team load it with `--plugin-dir <bundled plugin>` and the `ORCA
   for the pane's shell (see [On Windows](#on-windows)); a WSL pane gets no game.
 
 A Claude member that `orca game launch` starts, or `game resume-members` restarts or resumes, gets
-the same args and env plus `ORCA_GAME_ROLE=member`, so it draws its member band (see
+the same args and env plus `ORCA_GAME_ROLE=member`, so its replies are headed by its own name (see
 [A member's pane](#a-members-pane)). They go on the member's own startup command, before setup
 sequencing wraps it, and under Agent Teams the team launch then adds no lead game on top. A codex
 member, an `orchestration worker-start` without the game, an SSH or WSL member and a project with
 `orchestratorGame.orchestrator.memberGame: false` (Settings: **Game in member panes**) stay plain.
-`game.state` reads no My PRs, To Do or tracker ticket for a member caller: its band shows none of
-them and takes the ticket from its own name.
+`game.state` reads no My PRs, To Do or tracker ticket for a member caller, which takes its ticket
+from its own name.
 
 It loads only when all of these hold, and otherwise Claude starts exactly as before:
 
@@ -45,7 +45,7 @@ It loads only when all of these hold, and otherwise Claude starts exactly as bef
 
 `ORCA_GAME_CLI` carries the absolute Orca CLI the Agent Teams tmux shim already runs. The mod polls
 only that path and never a bare `orca`, which on Linux is the GNOME screen reader. Without it the
-scene still draws and the band says the state is unavailable.
+replies are still headed and `/orca-game:state` says the state is unavailable.
 A dev build hands only its own launcher (`<userData>/cli/bin/orca-dev`), never an `orca` or
 `orca-dev` found on PATH, which can be the installed app or a link into a deleted worktree; without
 that launcher the pane gets no CLI and the main log says so. Orca drops an inherited `ORCA_GAME_CLI`
@@ -54,19 +54,18 @@ out that Orca's CLI.
 
 `ORCA_GAME_LOCALE` is Orca's UI language resolved like the renderer does (`system` reads the OS
 locale; a plugin language pack maps by its tag), one of `en`, `es`, else `en`. The mod translates
-its words from it. A Raster only takes width-1 characters, so a wide character inside the pixel art
-(a CJK teammate or file name an agent reports) is drawn as `?`.
+its words from it.
 
 ### A member's pane
 
 A pane started with `ORCA_GAME_ROLE=member`, or one `game state` calls a member, draws the same
-text layer as the lead's pane, with no band
+text layer as the lead's pane
 ([`text-layer.tsx`](../../resources/claude-plugins/orca-game/hooks/text-layer.tsx)). Its ticket, host,
 model, PR and whether it waits for you show in the native header over its terminal while the Team
 panel is open (ORCA-1055).
 
-A local member draws its lead's scene file when its own worktree cannot read it: `.orca/` is often
-git-excluded, so a fresh member worktree lacks the file the lead draws, and `game state` reads the
+A local member uses its lead's scene file (its names and phase words) when its own worktree cannot
+read it: `.orca/` is often git-excluded, so a fresh member worktree lacks the lead's file, and `game state` reads the
 lead's copy through the member's parent pane before falling back to Quest (ORCA-870).
 
 ### A member's one-line brief
@@ -155,7 +154,7 @@ What is verified where:
 - The Windows CI job (`Windows platform tests`) runs the game suites and `claude plugin validate` /
   `claude plugin test` of the mod on a Windows host.
 - Not verified by any automated check, only on a Windows desktop: a real cmd, PowerShell and Git
-  Bash pane loading the mod, the band polling `orca.exe`, and a dev build's `orca-dev.cmd` run
+  Bash pane loading the mod, the mod polling `orca.exe`, and a dev build's `orca-dev.cmd` run
   through cmd.exe by Claude Code's engine.
 
 ## Configuration layers
@@ -200,8 +199,8 @@ shows rows above the pressed control keeps that control in place
 - **Terminal panes**, under the **Agent Teams game** heading on the global page: **Show the game**,
   **Default view** with each view's cost, teammate HUD, rewards, where links open, work item
   tracking. These apply only to Claude Agent Teams panes.
-- **Terminal band**, only for a pixel view (Zen, 2D classic, 2D hd): the band switch, then its preview
-  and render while the band is on. Under the scene picker a preview paints the effective scene with the mod's own drawing code
+- **Terminal band**, only for a pixel view (Zen, 2D classic, 2D hd): the band switch, then the scene
+  preview and render while the band is on. The preview paints the effective scene with the mod's own drawing code
 ([`OrchestratorGameScenePreview.tsx`](../../src/renderer/src/components/settings/OrchestratorGameScenePreview.tsx)
 imports `hooks/scene.ts`, `scenery.ts`, `scenes/` and, for `render: hd`, `scene-hd.ts`), so it
 cannot drift from the mod's drawing in the effective render:
@@ -226,25 +225,25 @@ that set `show`.
 
 `band` (**Show the band**, default `false`) was the pixel art inside an Agent Teams pane: the spinner
 scene and the HUD above the prompt. The mod has drawn neither since the native Team panel
-(ORCA-1048), so the band paints nothing in either state. The Team panel is where the game is drawn, so the band is off
-unless a layer turns it on. While it is off the pane draws no pixels and keeps the game itself
-(phase headers, rewards, commands, the lead and member flow): the launcher passes
-`ORCA_GAME_MODE=flat` (`off` stays `off`) and `ORCA_GAME_HUD=0`, and `orca game state` reports the
-same `mode` and `hud`, through `shownOrchestratorGameTerminalOf`
-([`orchestrator-game-view.ts`](../../src/shared/orchestrator-game-view.ts)). With `band: true` the
-pane gets `mode` and `hud` as set. Storing a view that draws (`zen`, `2d-classic`, `2d-hd`) from
-Settings, `orca game view` or `/orca-game:view` also sets `band: true` in that layer, or the pick
-would change nothing on screen. `mode` itself is never rewritten, so the Panel's look, which follows
-it, stays put.
+(ORCA-1048), so `band: true` paints nothing. What the switch still changes is what the launcher
+hands the pane. While it is off the launcher passes `ORCA_GAME_MODE=flat` (`off` stays `off`) and
+`ORCA_GAME_HUD=0`, and `orca game state` reports the same `mode` and `hud`, through
+`shownOrchestratorGameTerminalOf`
+([`orchestrator-game-view.ts`](../../src/shared/orchestrator-game-view.ts)): a stored `zen` then
+does not hide the pane's working notes and tool lines, and with the HUD off Claude Code's own band
+stays above the prompt and Jev's alert lines do not show. With `band: true` the pane gets `mode`
+and `hud` as set. Storing `zen`, `2d-classic` or `2d-hd` from Settings, `orca game view` or
+`/orca-game:view` also sets `band: true` in that layer, so the stored mode reaches the pane. `mode`
+itself is never rewritten, so the Team panel's look, which follows it, stays put.
 
 In Settings the scene (built-in or a project's file) sits in the **Panel** group under the look and
-style, shown for the Game look or a drawing band, and the panel preview draws it in the chosen style.
-The time zone sits there too: the panel scene's day and night, Display's day metrics and an HD band
-all read it.
+style, shown for the Game look or a band that is on, and the panel preview draws it in the chosen
+style. The time zone sits there too: the panel scene's day and night, Display's day metrics and the
+hd scene preview all read it.
 
 Mixed versions: every mod since flat (ORCA-689) reads `ORCA_GAME_MODE=flat` and `ORCA_GAME_HUD`; an
 older mod reads `flat` as unknown and keeps drawing, as before. A paired host older than `band`
-resolves its own config without it, so the members it launches keep today's band; `band` is a new
+resolves its own config without it, so the members it launches get `mode` and `hud` as set; `band` is a new
 optional key, which such a host reports as unknown and ignores.
 
 ### Views
@@ -252,10 +251,12 @@ optional key, which such a host reports as unknown and ignores.
 The view switcher names one list of views
 ([`orchestrator-game-view.ts`](../../src/shared/orchestrator-game-view.ts), mirrored by the mod's
 `hooks/game-view.ts`): `off` and `flat` (light), `zen` and `2d-classic` (medium), `2d-hd` (heavy);
-the 3D views join with ORCA-683. A view is stored as the `mode` and `render` keys, so older files
+the 3D views join with ORCA-683. Since ORCA-1048 no view draws in the pane, so the costs, which
+Settings and `/orca-game:view` still print, measure nothing now; a view only sets the mode and render
+the pane and the Team panel's look read. A view is stored as the `mode` and `render` keys, so older files
 and mods keep working: `2d-classic` is `mode: on` + `render: classic`, `2d-hd` is `mode: on` +
-`render: hd` (an `hd-compact` look is kept), and the others set `mode` alone. The suggested view is
-one rule on the host's memory in `suggestedOrchestratorGameView`: `flat` at 8 GiB or less, or
+`render: hd` (an `hd-compact` look is kept), and the others set `mode` alone. The suggested view,
+which still follows those costs, is one rule on the host's memory in `suggestedOrchestratorGameView`: `flat` at 8 GiB or less, or
 under 2 GiB free; `2d-classic` up to 16 GiB; `2d-hd` above. `orca game state` carries it as
 `suggestedView` (read at most once a minute) next to `viewScopes`, the scopes the host can store a
 view in for this pane: `project` only when the pane's worktree has a repo, and `global`.
@@ -283,7 +284,7 @@ orchestratorGame:
   show: true # false hides the game and keeps mode for when it is shown again
   scene: quest # quest, vigilante, jrpg, tamer, or a plugin scene: <publisher>.<id>/<scene id>
   sceneFile: .orca/scenes/mario.json # optional: the project's own scene; wins over scene (below)
-  hud: true # teammate band above the prompt
+  hud: true # false keeps Claude Code's own band above the prompt and hides Jev's alert lines
   rewards: false # XP, level-ups, celebrations
   rewardWeights: # XP per reward, 0 to 1000; 0 turns one off (see "The scoring table" below)
     ci-green: 10
@@ -574,7 +575,7 @@ switch moves, or orchestration mail arrives. A burst (a launch makes a worktree,
 record) is one version, and the mod reads once per 300 ms burst; a change that lands while a read
 runs gets a read after it. The 30-second poll stays because PR and CI changes, members on paired
 hosts and an Orca without `game.fleetWait` push nothing. A read that fails keeps the fleet it had,
-the band says `updated <age> ago · retrying`, and the mod reads again after 10 seconds. A read has
+and the mod reads again after 10 seconds. A read has
 45 seconds before it counts as failed. It resolves the calling pane from
 `ORCA_WORKTREE_ID`, `ORCA_TERMINAL_HANDLE` and `ORCA_PANE_KEY`
 ([builder](../../src/main/runtime/orchestrator-game-state-builder.ts)). Members also get
@@ -583,9 +584,8 @@ the band says `updated <age> ago · retrying`, and the mod reads again after 10 
 
 - `config`, `sources`, `warnings` — the resolved layers above;
 - `agents` — the worktree's agent rows (`working`, `waiting`, `idle`, `done`, current tool,
-  leader flag, and an optional `terminalHandle` when the pane maps to an Orca terminal). The Fleet
-  pane's **View** button (hotkeys `1`–`9` by tile order) runs `terminal focus` on that handle;
-  a row without one gets no button. A lead also gets every other live session on this machine,
+  leader flag, and an optional `terminalHandle` when the pane maps to an Orca terminal; a click on
+  the member's Team panel card opens that terminal). A lead also gets every other live session on this machine,
   whatever its agent (Claude, Codex, OpenCode…) and in any worktree or folder workspace, as a
   member marked `found: true` and named after its worktree
   ([selector](../../src/main/runtime/orchestrator-game-found-sessions.ts)). Other leads and
@@ -615,7 +615,7 @@ the band says `updated <age> ago · retrying`, and the mod reads again after 10 
 - `workItem` — the linked item with a live status for Plane, Linear, Jira, GitHub and GitLab, and
   a `statusGroup` (`backlog`, `todo`, `in_progress`, `review`, `done`, `cancelled`, `unknown`)
   so the game never needs to know the tracker. `tracker: false` leaves it out;
-- `links` (optional) — what the scene can make clickable, each
+- `links` (optional) — the review, CI, work item, project and activity links, each
   `{ id, kind, provider, label, url, status?, tone? }`: `review`, `ci` (the GitHub checks or GitLab
   pipelines page of the review, when it has checks), `workItem`, the project's `project` links and
   one `activity` link per distinct URL the agents' activity points at. `tone` is `neutral`,
@@ -643,86 +643,30 @@ A provider that is offline or unauthenticated only drops its own field. `links` 
 are new optional fields: a mod built before them reads the state exactly as before, and this mod
 keeps only whole entries with an `http(s)` URL (at most 32 links).
 
-## Links in the band and the Fleet pane
+## Where the links show
 
-Every link is a terminal hyperlink (OSC 8); Orca opens it on Cmd/Ctrl-click or from its link
-popover.
+Since the native Team panel (ORCA-1048) the mod draws no link chips, Fleet pane cards or hotkeys.
+`/orca-game:state` lists the state's `links` with their URLs, a member's Team panel card shows its
+PR with its CI, and the Display look's pages show the `metrics` (merged PRs per day and the account
+windows; `orca game metrics` prints the same). `links` and `activity` stay in `game state` for those
+readers and for an older mod on a paired host.
 
-- **Band chips**, after the team counts: the review (`#901 open`), its CI as a chip of its own
-  (`CI failing`, red, yellow or green), the work item (`CIN-123 In Progress`), each distinct
-  agent activity (`▶ Tambora TR-CIN-12` while its call runs, `Tambora TR-CIN-12` after) and the
-  project's links (`↗ Test plan`). When the band is narrow the project links shorten and drop
-  first, then activity, then CI; the review and work item are kept longest. A host that sends no
-  links draws the review with its CI words (`#901 open · CI failing`) as before.
-- **Needs you.** A failing CI need links to the checks page (the review when there is no CI
-  link); the line is cut to the band's width.
-- **Fleet pane.** Each teammate card shows its activity as a link under its status, cut to the
-  card. An **Open** row takes hotkeys: `i` the work item, `o` the review, `c` CI, `w` the first
-  project link, `a` the calling pane's activity (else the first one linked), `g` my PRs and `t`
-  my To Do. Each runs
-  `orca tab create --url <url> --worktree id:<worktree> --json`, so it opens in an Orca browser
-  tab of the worktree on every platform, and a toast says when Orca could not. The menu keeps `r`
-  (Refresh) and `q` (Close); Pet is `p`.
-
-## Panel layout
-
-This section is the terminal Fleet pane, not the native Team panel. The Fleet pane's sections are Team (the cards and the advisor card), Review (the review and work
-item rows), My PRs, To Do, Actions and Metrics, in that order. A new Panel shows only Team and My
-PRs; the other four are widgets in the catalog that a person adds from the **Widgets** menu chip or with
-`/orca-game:layout add <section>`, and removes the same way. In the catalog `●` marks a shown
-widget and `○` one that waits; a shown widget also gets `↑` and `↓` chips that move it. Each
-heading starts with a mark: `▾` while it is expanded, `▸` once collapsed to its heading line
-(`▸ To Do 12`). A click, a tap or Tab and Enter on the mark toggles it; every letter is already a
-Panel hotkey, so sections take none. The headings keep their own link or action, and a collapsed
-Team turns red while a teammate waits; a collapsed Review keeps its CI color. The `Needs you` lines above the sections are never hidden.
-On a phone-width pane each section also gets a touch-sized chip under the menu, and the catalog is
-a row of such chips. The Widgets chip has no hotkey: every letter and digit is already taken.
-
-A widget that is not shown is not drawn: its rows, buttons, hotkeys and Team's animated tiles are
-gone until it is added, and a closed Actions widget reads no run log. Its data still arrives with
-`game state`.
-
-The Metrics widget draws the state's `metrics` (see `orca game metrics` below) with no work of its
-own per frame: a sparkline of PRs merged per day with the window's total and its first and last
-day, the median lead time, a dim line naming its source and when it was read
-(`GitHub ab2webco/orca-oss · updated 09:05`, the repo dropped when it does not fit; `Orca Game
-events` when the review provider could not be read), then each Claude account with `●` on the active one and two meters,
-`5h` and `7d`, filled by eighths of a cell, yellow from 75% and red from 90%. Wide, an account
-is one row; on a phone it is two, and the meters narrow to two cells so neither row wraps
-([`metrics-widget.ts`](../../resources/claude-plugins/orca-game/hooks/metrics-widget.ts)). A
-member's Panel, or one on an older host, gets no `metrics` and says the numbers are in the
-lead's Panel. A version 1 layout upgrades with Metrics in the catalog, not shown.
-
-`/orca-game:layout` lists the sections with their state and takes `reset`, `add <section>`,
-`remove <section>` and `move <section> up|down` (Spanish words work too: `añadir tareas`,
-`quitar equipo`; the older `show` and `hide` still work). The first time a person opens the Panel
-a toast says how to collapse sections.
-
-The layout is kept in the mod's `$.store` under `panel-layout`: `{ version: 2, projects: {
-<repoId>: { fleet: { order, collapsed, shown } } } }`, so every worktree of one repo shares it
-and other people keep their own. `shown` lists what the Panel draws; a section a later build adds
-starts in the catalog. Nothing is written until the person changes the layout. A version 1 value
-is upgraded on the next write, keeping every section it drew. A damaged value draws the default;
-one a newer build wrote is drawn as the default and never overwritten (see
-[Game data migrations](./game-data-migrations.md)). Later view settings belong in the same key,
-next to `fleet`.
+`/orca-game:layout` still answers in a pane: it lists and edits the old Panel's sections, kept in
+the mod's `$.store` under `panel-layout`, which nothing draws any more.
 
 ## My PRs and To Do
 
-The band also shows two project-wide chips, so a lead on `main` with no PR of its own still sees
-the team's open work. Both are read in the main process and cached for 90 seconds per repo and
-source, so polling never multiplies GitHub or tracker calls
+Two project-wide lists go into `game state` as `project` (a member's state has none), so a lead on `main` with no PR
+of its own still knows the team's open work. Both are read in the main process and cached for 90
+seconds per repo and source, so polling never multiplies GitHub or tracker calls
 ([reader](../../src/main/runtime/orchestrator-game-project-work.ts)).
 
-- **`⇄ #471`** — each of my open PRs on GitHub (`author:@me is:pr is:open`), up to 3, as its own
-  chip that opens that PR. A fork is searched with its `upstream` remote, since own work lives on
-  the fork and contributions upstream; the list then opens one search over both. Each chip is
-  colored by its CI (red failing, yellow running, green passing). The first 5 get their CI (one checks call each, cached 60 seconds by `gh`). The worktree's own PR
-  is left out, since its review chip already shows it. When more are open than the band draws,
-  or none are, **`⇄ My PRs N`** opens the host's list in the worst color. On GitLab it is
-  **My MRs**, the project's open merge requests.
-- **`☐ To Do N`** — my open tickets. Done and cancelled items are left out. Opens the tracker's
-  "assigned to me" view.
+- **My PRs** (`project.reviews`): my open PRs on GitHub (`author:@me is:pr is:open`). A fork is
+  searched with its `upstream` remote, since own work lives on the fork and contributions upstream.
+  The first 5 get their CI (one checks call each, cached 60 seconds by `gh`). On GitLab it is the
+  project's open merge requests. `game handoff` and the lead's open-PR alerts read it.
+- **To Do** (`project.todo`): my open tickets, done and cancelled left out. It fills the ticket list
+  of the Team panel's **+ > Add member…** and the tickets `game wave` launches.
 
 Where the To Do comes from, first match wins:
 
@@ -735,17 +679,12 @@ Where the To Do comes from, first match wins:
        provider: plane # plane | jira | linear | github | gitlab
        project: e665c0d5-22e7-495e-9ecf-3effee3ae370 # optional: Plane project id, Jira key, Linear team key
        workspace: ab2web # optional: Plane workspace slug, Jira site id or Linear workspace id
-       action: jira # optional: the command or id of an action the To Do link runs instead
+       action: jira # optional: still validated, but nothing runs it since ORCA-1048
    ```
 
-   With `action`, the To Do chip, the Panel's To Do heading and its `t` link run that action
-   (one of the project's `actions` by its `command` or id, or a lead button like `lead:status`)
-   instead of opening the tracker's list, so the lead shows the To Do with whatever the project
-   uses (a CLI, an MCP server). An action that does not exist is reported in `orca game state`
-   and the link opens the list as before.
-   The PR list takes the same key, `orchestratorGame.reviews.action` (for example
-   `reviews: { action: prs }`): the **My PRs** chip, the Panel's My PRs heading and its `g` link
-   then run that action instead of opening GitHub's or GitLab's list.
+   `action` (and `orchestratorGame.reviews.action` for the PR list) named an action the old Panel's
+   To Do and My PRs links ran instead of opening the list. Orca still checks it and reports one that
+   does not exist in `orca game state`, but no surface runs it since ORCA-1048.
    Without `workspace` Orca uses the workspace or site selected on its Tasks page. `todo: off`
    hides the To Do and keeps the PRs. A Jira `project` must be a project key (`CIN`),
    since it goes into the JQL.
@@ -754,9 +693,7 @@ Where the To Do comes from, first match wins:
 3. The tracker of the worktree's linked item (a Jira or Linear item scopes to its key's prefix).
 4. Issues assigned to me on the repo's GitHub or GitLab.
 
-The Fleet pane lists both, each item a link colored by its CI or status, with hotkeys `g` (my PRs
-list) and `t` (To Do list). `/orca-game:demo` shows them with fake data. A provider that fails costs
-only its own chip.
+A provider that fails costs only its own list.
 
 ## Actions: buttons and slash commands
 
@@ -770,7 +707,7 @@ orchestratorGame:
   actions: # at most 6; this machine's machineActions merge over them by command
     - label: Test runs # at most 24 characters
       command: test-runs # optional: /test-runs; lowercase, digits and -, up to 24 characters
-      key: x # optional: one letter or digit; no surface binds it since ORCA-1048 (ORCA-1626)
+      key: x # optional: one letter or digit; nothing binds it since ORCA-1048 (ORCA-1626)
       prompt: Have members run the Tambora test runs of my QA tickets and report pass/fail.
     - label: Runs
       mcp: { server: tambora, tool: list_test_runs, args: { project: CIN } }
@@ -783,10 +720,10 @@ orchestratorGame:
   Stop runs `game stop --all --hold`, so it also holds the project's STOP.
   A member gets none. `orchestratorGame.orchestrator.actions: false` turns them off; a project
   action whose command a lead button already uses keeps its button without the command.
-- **Where they show.** The band draws one chip row (`▸ Ola`, `▸ Estado`… in the session language;
-  the rest behind `+N`). Orca still checks an action's `key`: a key the old Panel owned (`r p q`,
-  `g t i o c w a`, `1`–`9`) or one another action took is dropped with a warning, and the button
-  keeps working. Nothing binds a key since the mod's Panel was removed (ORCA-1048); ORCA-1626
+- **Where they show.** In the native Team panel's dock and its ⋯ menu (below), and as slash
+  commands in the lead's pane. Orca still checks an action's `key`: a key the old Panel owned
+  (`r p q`, `g t i o c w a`, `1`–`9`) or one another action took is dropped with a warning, and the
+  button keeps working. Nothing binds a key since the mod's Panel was removed (ORCA-1048); ORCA-1626
   decides whether `key` gets a live meaning or is retired. Typing to the lead keeps working as before.
 - **Slash commands.** The mod registers each command after a refresh and again when the list
   changes. A name Claude Code refuses (its own `/status`, say) is skipped and noted once; the
@@ -816,7 +753,8 @@ orchestratorGame:
   during a STOP, as `game push` refuses then), then up to 3 pinned project actions, Stop with an
   inline confirmation (still enabled under a STOP while any member works or waits; the panel then
   reads "Launches and pushes paused" instead of "Stopped"), and ⋯ with every
-  action grouped Now, This project and From Orca. A run shows the lead's reply from its pane's
+  action grouped Now, This project and From Orca
+  ([`TeamActionMenu.tsx`](../../src/renderer/src/components/team-panel/TeamActionMenu.tsx)). A run shows the lead's reply from its pane's
   `lastAssistantMessage`. An MCP action runs from the dock as its `/command`; one without a command
   runs only from the terminal.
 - **Changing Orca's own** (`orcaActions`): `wave`, `status`, `push`, `sweep` and `stop` each take
@@ -859,7 +797,7 @@ orchestratorGame:
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
     compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default)
     freshLeadAtLimit: offer # optional: offer (default) asks the person and rotates on a yes; auto runs orca game rotate-lead at once and tells the person
-    memberGame: false # optional: launch members as plain Claude, without their member band (on by default)
+    memberGame: false # optional: launch members as plain Claude, without the game (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
     memberRepos: [github.com/koombea/cineco-frontend] # optional: other repos members may work in
@@ -1010,7 +948,7 @@ names that repo and the upstream. List that upstream in `memberRepos` to accept 
 Each member `game launch`/`game wave` starts is named after the first roster name no live member
 holds: `memberNames`, else the active scene's `roster` (every built-in scene ships one), in the lead
 pane's `ORCA_GAME_LOCALE`. The name goes before the ticket (`Merlin · CIN-12 Cartelera`), so it
-reaches the tab title, `game fleet`, the HUD and the member card. It is freed when the member is
+reaches the tab title, `game fleet`, the reply headings and the member card. It is freed when the member is
 released, and a launch that fails gives it back at once: a refused start, a host that reports the
 start failed, or a saved or remote record left `failed` holds no name. A numbered name (`Merlin 2`)
 appears only once the whole roster is busy; a member gets its ticket alone when the scene has no
@@ -1151,7 +1089,7 @@ The lead's verbs, run from the lead's terminal
   take this Orca's slots. `game fleet` prints `Hosts: local 3/5 · imac 4/8`, `game state --json`
   carries `hosts`, `game launch` refuses per host and names one with room, and `game wave` and
   `game resume-members` start members on this Orca only. An explicit per-host cap has no setter yet.
-- **Host capacity (ORCA-841).** `game fleet`, `game state` and the Panel then give each host its
+- **Host capacity (ORCA-841).** `game fleet`, `game state` and the Team panel's Machines tab then give each host its
   own line: members against its cap, cores, free memory, load and CPU, flagged `low memory` (under 4 GB
   or 10% free) or `busy` (90% CPU, or load at its cores on a host that sends no CPU reading); `--json` carries them in `hostCapacity`. The figures
   come from each host's `diagnostics.memory`, so an older host needs no update, and are reused for
@@ -1164,7 +1102,7 @@ The lead's verbs, run from the lead's terminal
 - **Jev per host (ORCA-1606).** Jev's switches and hooks are per host, so each host's line also
   says whether Jev routes there and why: `no advisor`, or `advisor routing (router off, hooks
   accounts)` and the like (`advisor` in `hostCapacity`, as `{ installed, router, hooks }`; "Advisor
-  routing: router off, Agent hooks in account settings" on the Machines tab, as the Panel names Jev).
+  routing: router off, Agent hooks in account settings" on the Machines tab, as the Team panel names Jev).
   Each host reads its own:
   - `installed`: Jev's mod copy is in `~/.claude/skills/orca-jev-mod-skills`.
   - `router`: `model-router` in orca-supervisor's `feature-modules.json` (`~/.config/orca-supervisor`,
@@ -1183,8 +1121,7 @@ The lead's verbs, run from the lead's terminal
   Do's items still in To Do in list order, up to the free slots. It skips tickets a member holds
   and named tickets already in review, done or cancelled; one already In Progress is launched,
   since a project may move it there first. `game state` carries up to 30 To Do items, sorted
-  in progress, QA, to do, so the To Do past the in-progress ones is known to it; the Panel draws 3
-  per status heading and counts the rest in "+N more".
+  in progress, QA, to do, so the To Do past the in-progress ones is known to it.
 - `orca game sweep [--close]` — lists finished members and what each leaves (its worktree, a
   ticket not yet done). `--close` records each in `game history`, then releases each one's dispatch, or closes its terminal when no
   dispatch owns it; an unproven release is reported, never followed by a close. It leaves the worktrees; the lead's
@@ -1260,7 +1197,7 @@ matches …` (ORCA-866).
   `--timezone <zone>` (default this machine's zone), and its `Source`. The days come from the
   review provider through `game.delivery` (ORCA-950): the repo's PRs merged per calendar day and
   their median time from PR open to merge, as GitHub search (`is:pr is:merged merged:>=…` on the
-  `origin` repo the Panel's My PRs links, never a fork's upstream) or GitLab's merged MRs report
+  `origin` repo, never a fork's upstream) or GitLab's merged MRs report
   them. Merges through the merge queue or `gh`, several PRs per ticket and PRs no member opened all
   count, which the game's own stores missed. A host older than this, a folder workspace, a repo on
   neither provider, or a failed read falls back to the game's stores: each done ticket counts
@@ -1305,7 +1242,7 @@ matches …` (ORCA-866).
   dispatch holds, locally or on its paired host (`--on`). A plain shell there is not a candidate.
   The old dispatch is stopped, or abandoned when no stop can be proven because its terminal is
   gone; abandoning closes nothing. Any agent can be rebound. The new dispatch gives that terminal
-  its own capability, so mail and the Panel follow it and the old row leaves. Nothing changes while
+  its own capability, so mail and the Team panel follow it and the old row leaves. Nothing changes while
   the member's own terminal still runs, while the agent there is mid-turn (rebind it at its
   prompt), or when its worktree has no live agent terminal or several; the result lists them. A
   member gone from its host points to it in `game fleet` and in View.
@@ -1328,7 +1265,7 @@ matches …` (ORCA-866).
   host's terminal; when the host does not say, the drop falls back to its worktree. A member in the
   lead's own worktree or folder, which has no worktree of its own, is dropped the same way. An
   older Orca's entry, kept by worktree, still hides that worktree until a new drop there replaces
-  it. The agent stays out of the fleet table and the Panel across refreshes and restarts, and its
+  it. The agent stays out of the fleet table and the Team panel across refreshes and restarts, and its
   saved member entry is removed so a restart does not resume it, until `game adopt` brings it back;
   `game fleet` lists each dropped session that still runs under `Dropped:`, with its host and
   branch, and its JSON carries them as `dropped`. The native Team panel lists them the same way
@@ -1480,7 +1417,7 @@ state the bar:
   (a `game stop` whose pane its host still lists) stays quiet the same way (ORCA-1620), until a new
   member holds that ticket or two minutes pass: a pane still listed then outlived its release, so it
   alerts once (ORCA-1623). It reads `game.state`, the cached state the
-  band reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
+  mod reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
   the queue clocks it cannot read from GitHub (a run's checks, a queued launch) start when the watch
   first sees them. After a compaction the lead's context says to re-arm it.
 - **Reports ride the same watch** (ORCA-1338). `game watch --lead` also runs the lead's report wait
@@ -1738,15 +1675,13 @@ verifiably back under its limit (the same guard Orca's auto-switch uses). A spen
 ([`orchestrator-game-member-limit.ts`](../../src/shared/orchestrator-game-member-limit.ts)).
 `game state` carries it as the member's `limit: { resetsAt }`, and each member's account as
 `account: { provider, id, email }`. `game fleet` shows the phase `limited` with `game move` as the
-next step, `game push` leaves it alone, and the Panel card turns red with `limited · back in 1h 30m`
-(Spanish `limitado · vuelve en 1h 30m`, and the mod's other languages). Every card carries a dim
-`codex · ana@…` tag: the email's domain never shows, and the name shortens, then drops, as the card
-narrows. If **Auto-switch** is on in Settings, Orca may already have moved a Claude or Codex pane on
+next step, `game push` leaves it alone, and the member's Team panel card reads **Usage limit
+reached**; opened, it shows the account's **5 h** and **Week** use. If **Auto-switch** is on in Settings, Orca may already have moved a Claude or Codex pane on
 its own; the lead's rules send it to `game move` otherwise, or to wait for the reset.
 
 A member's account is the one its running Claude reports, not only what Orca recorded at spawn
 (ORCA-907). Each status-line post carries the pane's `CLAUDE_CONFIG_DIR`; a managed vault there
-names the account `game fleet`, `game move`, the Panel and a paired host's relay show, ahead of the
+names the account `game fleet`, `game move`, the Team panel and a paired host's relay show, ahead of the
 pane's spawn record and the worktree pin. A post from before an account switch no longer counts.
 The same post's 5h and 7d windows decide whether that member is limited when they are newer than
 Orca's cached reading, so the card matches the pane's own status line. A stopped member whose last
@@ -1826,22 +1761,20 @@ A row keeps the XP it was written with, so a weight changed later only applies t
 or tracker never sees those facts, so their rewards never fire and nothing is taken away.
 
 The ledger also takes rows that subtract XP, for the quality signals that will cost points
-(ORCA-686): the total can go below 0 while the level stays at 1, and the toast and the score line
-show the minus sign (`-30 XP`, in red on the flat score line).
+(ORCA-686): the total can go below 0 while the level stays at 1, and the toast shows the minus
+sign (`-30 XP`).
 
 #### One team total (ORCA-1264)
 
 The mod's ledger lives in its own store, but every reward it toasts is also reported to the Orca
 host that runs the lead with `orca game xp --rewards <json>` (RPC `game.xp`). The host keeps those
 rows in the project's history file under `teamXp` and adds them to the characters' XP: that sum is
-the lead's `teamXp.total` in `game state`, which both the panel's level bar and the mod's score line
-show, so every `+N XP` toast moves the bar by N within one poll
+the lead's `teamXp.total` in `game state`, which the panel's level bar shows, so every `+N XP` toast moves the bar by N within one poll
 ([`orchestrator-game-team-xp.ts`](../../src/shared/orchestrator-game-team-xp.ts)). A review's
 rows are keyed without the worktree (`ci-green:#41`), so a lead and its member seeing one PR pay it
 once, and a merge the host already paid to a character counts at the toast's XP instead of 100.
 The first total is the characters' XP the bar already showed, so the level never drops. An older
-host sends no `teamXp` and refuses `game.xp`: the panel then sums the characters, and the mod
-shows its own ledger, as before.
+host sends no `teamXp` and refuses `game.xp`: the panel then sums the characters.
 
 The row says what is left (`300 XP to Lv 18`; under 17rem of panel only `300 XP`), and its
 tooltip lists what each reward earns. When a poll brings a higher total, the gain fills in green
@@ -1878,7 +1811,7 @@ refuses Claude Code's `Agent` and `Task` subagents (`tool.call`, since the organ
 and the refusal names `orca game launch`. Agent Teams teammates are never refused: a call that
 names a `team_name` or a `name` is one. A plain Agent Teams pane that never ran the lead rules, a
 member, and a session before it runs the lead rules are not refused. A subagent that runs in the orchestrator
-lead counts as a working teammate in the band and the Fleet pane until its turn completes or it makes
+lead counts as a working teammate in the fleet the mod reads until its turn completes or it makes
 no call for ten minutes ([`lead-subagents.ts`](../../resources/claude-plugins/orca-game/hooks/lead-subagents.ts)).
 The lead record is per session, newest 50 ([`lead-started.ts`](../../resources/claude-plugins/orca-game/hooks/lead-started.ts)).
 
@@ -2028,8 +1961,8 @@ or the app restarts. `game inbox` reads it by party instead of by terminal handl
   their host (`HOST`, `remote.host`), and the state, branch and PR the host's `federationShow`
   reports, with the tool the member runs (`toolName`), its Jev report (`advisor`) and the model its
   own hooks named, else the one the lead launched it on (`launch.source` `session` or `launch`;
-  ORCA-933). The Panel card prints that source (`◇ session …`, `◇ launch …`) when there is no Jev
-  report, and an older host relays none of the three, so the home falls back to its own launch
+  ORCA-933). The Team panel card shows that model when there is no Jev report
+  ([`team-panel-agent-model.ts`](../../src/shared/team-panel-agent-model.ts)), and an older host relays none of the three, so the home falls back to its own launch
   record. A host that does not answer within 3 s keeps its member listed with state `unknown`
   and NEXT `worker-show --dispatch <id>`. The fleet holds the lead Run's live remote dispatches and
   those that finished since the current lead claimed the Run. A remote agent started any other way
@@ -2037,8 +1970,8 @@ or the app restarts. `game inbox` reads it by party instead of by terminal handl
   `orca game launch <ticket> --on <host> --repo <selector of the repo on that host>` is the
   game's remote launch: the same roster name, task title, member record and `game: true` as a
   local launch, sent as `worker-start --on <host>` with a `new-top-level` worktree. The host
-  starts the pane as a game member (band and character) when it has the game-member capability.
-  The lead's Orca also sends the scene file the lead draws, as written, to a host advertising
+  starts the pane as a game member (headed replies and character) when it has the game-member capability.
+  The lead's Orca also sends the lead's scene file, as written, to a host advertising
   `orchestration.federation-game-scene.v1`. The host keeps it on the member's attach record and
   draws it only when the member's worktree has no readable scene file of its own (`.orca/` is often
   git-excluded, so a new host worktree lacks it). An older host draws its own scene, or Quest. It
@@ -2127,8 +2060,7 @@ Crystal Saga ATB bar, Beast Tamer evolution, the wild encounter while waiting, a
 handed-off tile animation are not ported: they need logic beyond what a scene's data can describe.
 
 Each also dresses Jev's advisor ([The cast](#the-cast-a-pet-and-jevs-advisor)): Quest a wizard,
-Night Watch the commissioner, Crystal Saga an oracle and Beast Tamer the professor. None has a pet,
-so Pet hearts Clawd, the hero, as before.
+Night Watch the commissioner, Crystal Saga an oracle and Beast Tamer the professor. None has a pet.
 
 Each ships Orca's built-in roster for the scene (`ORCHESTRATOR_GAME_BUILT_IN_ROSTERS`, 12 names; a
 mod test pins the two equal) and dresses every name after the first as a
@@ -2165,59 +2097,34 @@ the runtime does not know is dropped with a warning (Settings refuses such a zon
   side for the whole layer: darker than a bright sky, lighter than a night sky too dark to sink
   below ([`hd-layer-contrast.ts`](../../resources/claude-plugins/orca-game/hooks/hd-layer-contrast.ts)).
 
-On top of that hd adds:
+Where it shows: the Settings preview draws the hero through the six phases in the chosen render,
+and the Team panel's Pixel style reuses hd's sky, land, daylight, outlined sprites and the lead's
+crown ([`team-scene-pixel-painter.ts`](../../src/renderer/src/components/team-scene/team-scene-pixel-painter.ts)).
+The party, the floating team reactions and the thought clouds were pane-only and show nowhere since
+ORCA-1048. On top of the scene hd adds:
 
-- **Day and night** from the clock in `timezone`, sampled at start, on
-  every refresh and about every 30 seconds: dark from 19:00 to 05:00, light from 07:00 to 17:00, an
-  orange tint around 06:00 and 18:00, stars and the moon at night, clouds dimmed with the sky. The
-  sun crosses the right half of the sky, rising mid-band at dawn and setting at the right edge at
-  dusk, highest at noon (the left half is where the hero's and party's thought clouds sit), and the
-  moon does the same from 18:00 to 06:00, so dawn and dusk differ by where the disc stands. A
-  look authored as night (every Night Watch phase but the handoff) is its own midnight; by day it is
-  lifted toward an overcast sky with a sun and lighter scenery, and a dark day look (a red alert, a
-  dusk) is lifted just enough that noon still reads as day. Costume colours never change with the
-  hour in a night look ([`hd-daylight.ts`](../../resources/claude-plugins/orca-game/hooks/hd-daylight.ts)).
-  `local` means the desktop's zone: Orca hands the pane its own IANA zone at launch and
-  in `game state` (`sources` still says where `local` came from), so a pane on an SSH host, whose
-  clock is usually UTC, turns to night when the person's evening does.
+- **Day and night** from the clock in `timezone`: dark from 19:00 to 05:00, light from 07:00 to
+  17:00, an orange tint around 06:00 and 18:00, stars and the moon at night, clouds dimmed with the
+  sky. The sun crosses the right half of the sky, highest at noon, and the moon does the same from
+  18:00 to 06:00. A look authored as night (every Night Watch phase but the handoff) is its own
+  midnight; by day it is lifted toward an overcast sky, and a dark day look (a red alert, a dusk)
+  just enough that noon still reads as day. Costume colours never change with the hour
+  ([`hd-daylight.ts`](../../resources/claude-plugins/orca-game/hooks/hd-daylight.ts)). `local`
+  means the desktop's zone.
 - **Particles**: dust by day, fireflies at night, snow in Night Watch, glitter in Crystal Saga and
   embers over the campfire the hero rests by. Nothing blends a pixel into its neighbours (no bloom,
-  vignette, sun glow, light shafts or haze on the far scenery), so every edge stays as hard as
-  koombea-quest's: both draw `▀` half blocks in truecolor, and those passes were the difference.
-- **Motion**: a four-frame walk with a body bob, breathing at rest, and the party following the hero
-  (or sitting by the fire). Walking, the pet goes right behind the hero and the party behind the
-  pet, always on the hero's left since no figure is mirrored, and the hero's path starts where all
-  of them fit; a narrow stage closes the party up (down to 8 columns apart, then without the
-  hero's prop) and draws only the teammates that fit whole
-  ([`hd-party.ts`](../../resources/claude-plugins/orca-game/hooks/hd-party.ts)). Each member's outline tinted with its state colour (darkened to the same
-  ink, so it never glows) with a pulsing `!` over the one
-  waiting on you. A member that joins walks in from the right edge; one that leaves walks off; the
-  first refresh marches nobody.
-- **The lead**: when this pane is the project's lead (`role: lead` in `game state`) the hero wears a
-  crown and its label (`orchestrator.label`, else `Lead`) under its feet.
-- **Team reactions**, from what each refresh already reads: a reward floats `+N XP` with a gold
-  flash, a teammate starting to wait floats `<name> needs you!` in red, a merged review floats
-  `#N merged!` with a white flash, and CI turning red flashes red, shakes the scene a column for a
-  few ticks and rains from a grey cloud. The first refresh of a session plays nothing (a CI red for
-  hours is not news), `/orca-game:demo` draws its party but no floats or marches, and a floating text
-  wider than the scene is skipped while one that would cover a cloud rises beside it
-  ([`team-events.ts`](../../resources/claude-plugins/orca-game/hooks/team-events.ts)).
-- **The thought cloud** carries what the hero says: puffs along its top, a highlight and a shadow, a
-  1-px outline and a trail of two bubbles that bobs toward the hero's head. The petted pet speaks
-  from it, and Jev's advisor says its words in a cloud of its own at the right edge, which the
-  hero's cloud, hearts and floating texts never cover.
+  vignette, sun glow, light shafts or haze on the far scenery), so every edge stays hard.
+- **Motion**: a four-frame walk with a body bob and breathing at rest.
 
 Every drawn text goes through one glyph filter
 ([`rasterGlyphsOf`](../../resources/claude-plugins/orca-game/hooks/game-strings.ts)): invisible marks
 are dropped, and anything wider than a cell or outside the Latin, punctuation, box and block ranges
-a Raster draws becomes `?`, so an emoji in a caption can never make the terminal refuse the frame.
+a Raster draws becomes `?`, so an emoji in a caption can never break a frame.
 The art uses only the upper half block and text glyphs that SF Mono, Menlo, Consolas and DejaVu Sans
 Mono carry.
 
 - **hd-compact**: the hd scene, figures and effects in 7 rows (`HD_COMPACT_ROWS`) instead of 9,
-  for people who want hd without its height. Below 8 rows there is no
-  room above the hero's head, so its thought cloud floats beside it (`heroCloudLeftOf` in
-  [`hd-words.ts`](../../resources/claude-plugins/orca-game/hooks/hd-words.ts)). An older Orca or mod
+  for people who want hd without its height. An older Orca or mod
   that does not know the value drops it with the usual warning and draws classic.
 
 **Cost.** At 120 columns, median of 9 rounds of 800 frames with the cells packed: classic 0.126 ms
@@ -2264,7 +2171,7 @@ orchestratorGame:
   `extensions.scenes` as `{ id: "file:<path>", pluginId: "file", definition }`, and `config.scene`
   is that `file:<path>` id, so the mod draws it like a contributed scene. A missing or invalid file
   sets `config.scene` to `quest` and puts `Scene file <path>: <reason>; drawing Quest` first in
-  `warnings`, which the mod shows as its note. A mod older than this drops the `file:` scene and
+  `warnings`, which `/orca-game:state` prints. A mod older than this drops the `file:` scene and
   draws `quest`.
 - **Format.** The same JSON as a plugin scene ([Game scenes](./plugin-development.md#game-scenes)):
   every phase in `looks`, `costumes` and `cards`, plus `teller` and `band`, and optionally a
@@ -2272,10 +2179,9 @@ orchestratorGame:
   strings or integers; the mod's own validator
   ([`scene-shape.ts`](../../resources/claude-plugins/orca-game/hooks/scenes/scene-shape.ts)) takes
   both, as Orca's does.
-- **Team band colors.** The optional `hud` object paints the team band's pixel-art frame and sky:
-  `skyTop`, `skyBottom`, `frame`, `text`, `dim` (the second line of each teammate) and `star`, all
-  six required when `hud` is present. Without it the band keeps Quest's night sky, so only the
-  characters and the chips (`band`) take the scene's colors.
+- **Team band colors.** The optional `hud` object (`skyTop`, `skyBottom`, `frame`, `text`, `dim`
+  and `star`, all six required when present) and the `band` palette colored the in-pane band. Both
+  are still validated, so older files keep loading, but nothing draws them since ORCA-1048.
 - **3D block.** The optional `scene3d` object is what Orca's WebGL panel draws (ORCA-683), parsed
   apart in [`orchestrator-game-scene-3d.ts`](../../src/shared/orchestrator-game-scene-3d.ts):
   `figure` (`sphere`, `torus`, `helix`, `wave` or `clusters`) and `nodes` (50 to 1600, the cap that
@@ -2328,13 +2234,13 @@ same block in a project's scene file, a plugin's scene and a built-in one.
 
 ```jsonc
 "cast": {
-  "pet": {                                   // optional: what Pet hearts
-    "name": { "en": "Wolf", "es": "Lobo" },  // optional; names the button
+  "pet": {                                   // optional: walks at the lead's heels
+    "name": { "en": "Wolf", "es": "Lobo" },  // optional
     "frames": [                              // 1 to 4 walking frames
       ["W...W", "WWWWW", "WEWEW", ".WWW.", ".W.W."],
       ["W...W", "WWWWW", "WEWEW", ".WWW.", "W...W"]
     ],
-    "happy": ["W...W", "WWWWW", "WHWHW", ".WWW.", ".W.W."],  // while it is petted
+    "happy": ["W...W", "WWWWW", "WHWHW", ".WWW.", ".W.W."],  // validated; drawn by no surface now
     "colors": { "W": "#d8d8d8", "E": "#1a1a1a", "H": "#ff5a8a" }
   },
   "advisor": {                               // optional: who stands for Jev; the referee otherwise
@@ -2359,16 +2265,12 @@ same block in a project's scene file, a plugin's scene and a built-in one.
   `game scene <id>: …; drawn without it` for a plugin scene), so a typo never takes the scene and
   its hero away. `orca game scene validate` lists those problems like any other. A gesture key the
   game does not know is ignored, so a scene written for a newer game still loads.
-- **The pet** walks behind the hero (classic: along its path a few steps back; hd: right behind it,
-  ahead of the party) and sits beside it when the hero rests. The
-  button reads `♥ Pet <name>` (Spanish `♥ Mimar a <name>`), or `♥ Pet` (`♥ Mimar`) when the pet or
-  the scene has no name, in the band and the Panel (`p`). Pet shows its `happy` frame, makes it hop
-  and sprinkles the hearts on it; the hero stays on the ground. A scene with no pet hearts the hero,
-  Clawd, as before.
-- **The advisor** stands at the right edge of the scene, and the hero and its pet walk only the
-  stage left of it. It is there only while Jev's `AdvisorState` (`version: 1`) is readable in that
-  pane and the game draws other plugins' lines (`absorbing`: mode not `off`, HUD on), or while one
-  of Claude's advisor calls plays (below); otherwise there is no advisor and no gap. It acts out
+- **The pet** walks at the lead's heels in the Team panel's Pixel scene and stops when the lead
+  stops ([`team-scene-pixel-cast.ts`](../../src/renderer/src/components/team-scene/team-scene-pixel-cast.ts)); the band's **Pet** button is gone.
+- **The advisor** is drawn in the Team panel's scene, the Pixel style in the scene's own figure and
+  gesture frames. The mod still works out its gestures in each pane, from Jev's `AdvisorState`
+  (`version: 1`) and Claude's advisor calls, while the game is on with the HUD (`absorbing`), and
+  reports Jev's latest decisions with their gesture on its poll (below). It acts out
   what changed, never every frame: a new decision, CI state or block notice plays its gesture and
   bubble for about five seconds (a red card about eight), then it goes idle.
   The first value it sees is where things stand and plays nothing, and a value already acted out
@@ -2393,9 +2295,7 @@ same block in a project's scene file, a plugin's scene and a built-in one.
   second, then `advised`; a turn that ends with the call still open (aborted, failed) drops it
   without a reaction. Another server tool, a subagent's call and a session that never calls the
   advisor play nothing, and nothing is replayed from the transcript on load. It is the same
-  advisor slot as Jev's, so the two never stand side by side: with Jev drawn, the call plays on
-  Jev's advisor and Jev's stronger cues still cut it; without Jev, or while the HUD is off and
-  Jev draws its own band, the advisor comes in for the call and leaves after its reaction.
+  advisor slot as Jev's: the call plays on Jev's advisor and Jev's stronger cues still cut it.
 
 | Jev                                             | Gesture                 | The advisor holds                | Bubble                     |
 | ----------------------------------------------- | ----------------------- | -------------------------------- | -------------------------- |
@@ -2412,21 +2312,12 @@ same block in a project's scene file, a plugin's scene and a built-in one.
 | the gate denies a Bash command                  | `stopped`               | a stop sign, pushing             | `jev ·` / `clef ·` command |
 | the gate allows a Bash command it judged        | `approved`              | a thumbs-up                      | the command                |
 
-Other `why` values (`kept-pointer`, `teammate`, `no-jev`…) play nothing but still reach the Panel.
-The bubble keeps only width-1 characters, so an arrow or CJK text in Jev's words is left out. In
-`/orca-game:mode zen` the routine `chosen` and `same` decisions and the gate's allows play their
-gesture without a bubble. A `REFUSED` deny names no judge, so its bubble is the command alone.
+Other `why` values (`kept-pointer`, `teammate`, `no-jev`…) play nothing. The Bubble column was
+drawn in the pane; in the Team panel the advisor's bubble says Jev's `line`.
 
-- **The Panel card** names the advisor and Jev's line, wrapped over as many rows as they need,
-  then one `★` row for this pane's main conversation on the model it runs now (`★ lead · Opus
-5.5·high` in the lead's pane, `★ main conversation · …` elsewhere), then Jev's latest subagent
-  decisions with their verdict, colored by gesture; before the first one it lists the agents
-  running now. A switch of the main model is the same conversation, so it never adds a second `★`
-  row: when Jev's router lowers one turn to Haiku and goes back, the row just follows the value.
-  The decisions live in the game's own `$.state` `{ plugin: 'orca-game', key: 'advisor' }`
-  (`{ decisions: [...] }`), written when Jev writes its value. The lead's own card draws this
-  pane's Jev as a member card draws a member's (`◆ Jev Opus 5.5·high · model pinned`).
-- **Each pane's Jev, on the lead's Panel.** Pane state does not cross panes, so a lead or member
+- **Jev's decisions** live in the game's own `$.state` `{ plugin: 'orca-game', key: 'advisor' }`
+  (`{ decisions: [...] }`), written when Jev writes its value.
+- **Each pane's Jev, on the lead's Team panel.** Pane state does not cross panes, so a lead or member
   pane's mod reports its own Jev on the `orca game state` poll it already runs every 30 s (and at once when
   Jev switches the main model or effort): `ORCA_GAME_ADVISOR` in the CLI's env, JSON
   `{ version: 1, model, effort, line, pinned: { model, effort }, decisions? }`, with `pinned` read from
@@ -2442,9 +2333,9 @@ gesture without a bubble. A `REFUSED` deny names no judge, so its bubble is the 
   Orca drops it, reading the rest as before. The Team model carries it on the lead's and each
   member's card for the scene. The lead's own report fills the Advisor row of the native Team panel and
   its scene's advisor, whose bubble says `line`; that row still lists no calls.
-  The member card draws `◆ Jev Sonnet 5.5·high · model pinned` (Jev's name, then the pin, dropped
-  on a narrow card; what still does not fit wraps, so the model is never cut) and, after a switch,
-  `↳ Opus 5.5 → Sonnet 5.5`, naming only what changed; the Fleet heading sums it up (`◆ 2 on Sonnet 5.5, 1 on Opus 5.5`). An env var, not
+  The member card shows Jev's model and effort and, after a switch, the model it came from
+  (`Opus 5.5 → Sonnet 5.5`)
+  ([`team-panel-agent-model.ts`](../../src/shared/team-panel-agent-model.ts)). An env var, not
   a flag, because an older CLI ignores it where an unknown flag could fail the poll and a Windows `.cmd` CLI refuses `"` in its arguments; an
   older host strips the param and an older mod ignores the field, so any mix of versions just shows
   no Jev row. A member gets the mod only where it runs in Agent Teams (today local), so an SSH member
@@ -2453,15 +2344,11 @@ gesture without a bubble. A `REFUSED` deny names no judge, so its bubble is the 
   never reports a Jev. Its row then carries an optional `launch` (`{ model, effort }`), read from
   the `effective` launch receipt of the newest dispatch that chose a model or effort for its
   terminal (`worker_dispatches.start_options`), with the CLI id read as a person reads it
-  (`claude-opus-5-5` → `Opus 5.5`). The member card draws it as `◇ Opus 5.5·high`, hollow because
-  Orca chose it, not Jev; a Jev report wins over it. The lead's advisor card lists every member
-  under its `★ lead` row (`◇ ORCA-609 · Opus 5.5·high`, or `◆` for a Jev report), and the Fleet
-  heading counts either. The card's rows without a gesture take the terminal's own foreground, not
-  the scene's parchment, which a light theme's near-white panel would hide.
+  (`claude-opus-5-5` → `Opus 5.5`). The member card shows it until a Jev report replaces it.
 
 ## Characters: a look per roster name
 
-A member is one figure: the same sprite on the band, in the Panel and at the finale, in every phase,
+A member is one figure: the same sprite in the Team panel's Pixel scene in every phase,
 so a phase shows through its label, prop and background instead of a change of costume. A scene's
 `roster` entry is a plain name, whose look is derived from the name, or an object that authors that
 name's look
@@ -2493,8 +2380,8 @@ name's look
   lists every issue.
 - **Who is whom.** The mod finds a member's character by the name before the `·` of its display name,
   in any language, case-insensitively and without a ` 2` suffix. The hero is drawn the same way: a
-  member's pane by the name on its worktree, a lead's by its title. The band, the Panel tiles and the
-  hd party draw the figure; the flat view puts a `■` in its color before the name.
+  member's pane by the name on its worktree, a lead's by its title. The Team panel's Pixel scene
+  draws the figure.
 - **On the wire.** `roster` stays names only, so `game.memberName.reserve` and an older mod see what
   they always did. The looks travel in the definition's optional `characters` field
   (`[{ name, variant?, costumes? }]`), which an older mod ignores. An Orca older than this drops a
@@ -2502,8 +2389,8 @@ name's look
 - **Making them.** `orca game scene new` starts with ten characters. Settings' **Create from**
   writes a scene's characters back as roster entries. The
   [scenes skill](../../skill-guides/orca-game-scenes.md#characters-for-an-existing-scene) adds or
-  regenerates them in an existing file in place, and the scene captures draw every roster name as its
-  Panel tile (`sheet-roster-scene-file-<phase>.png`).
+  regenerates them in an existing file in place, and the scene captures draw every roster name as a
+  tile (`sheet-roster-scene-file-<phase>.png`).
 
 ## Scenes from plugins
 
@@ -2592,16 +2479,11 @@ the start of a run, as for `bricks`.
 
 ### The runner
 
-The mod plays its own copy of the built-in runner
-([`arcade-runner-data.ts`](../../resources/claude-plugins/orca-game/hooks/arcade-runner-data.ts)); a spec
-holds it equal to the JSON Orca validates. A run is drawn as an hd band of the active scene, 12 rows
-tall: its sky, clouds, far range, hills and ground behind, the scene's working costume as the hero and
-its own decoration (`plantKind`) as obstacles, cut to at most 4 pixels by 5 columns and outlined like a
-character. The scene's scattered plants and pond are left out of the backdrop, since anything on the
-ground line reads as something to jump.
+The Team panel's arcade (below) plays the runner from
+[`orchestrator-game-arcade-runner-rules.ts`](../../src/shared/orchestrator-game-arcade-runner-rules.ts),
+a port of the mod's copy that a spec holds equal to the JSON Orca validates. The mod no longer plays
+a run in a pane, and `/orca-game:demo arcade` only says where the arcade is.
 
-- One key, `j`: it starts a run, jumps, resumes a paused run and starts again after a crash. `q` (or
-  Esc) closes the pane. A press takes off at once, not on the next frame.
 - The jump stretches with the speed: `jump.ms` is its time in the air at `speed.start`, and a faster
   run stays up for less time but covers more columns, so every obstacle leaves at least 150 ms to time
   the press from the start speed to the max (`tests/arcade-runner-fair.spec.ts` sweeps every press
@@ -2610,15 +2492,7 @@ ground line reads as something to jump.
 - Every 20 s is a level: the speed steps up by `rampPerMinute` for that time until `speed.max`, the
   name of the level shows for a moment, the gaps close in and obstacles start coming in pairs and
   threes a bounce apart. Coins lie along some jumps and, from level 2, high in a gap where only the air
-  jump reaches; coins taken in a row make a combo worth more each. The top line shows the session's
-  best and the level on the left, the combo and score on the right. Nothing is kept past the session.
-- The run ticks on its own timer at `fps`, never above 15, and only while it moves: none before the
-  first press, none once the pane is hidden or loses the keyboard (it pauses), none after a crash.
-- At 160 columns a frame costs about 1 ms, so a run in play takes under 2% of a core.
-
-`/orca-game:demo arcade` (or `/quest demo arcade`) opens a practice run in a pane of its own: it
-earns no points or XP, writes nothing to Orca or the store, adds no setting, and closing the pane
-drops the run.
+  jump reaches; coins taken in a row make a combo worth more each.
 
 A member's perfect merge saves one arcade play for the project on the Orca host
 ([`orchestrator-game-arcade-credits.ts`](../../src/shared/orchestrator-game-arcade-credits.ts)).
@@ -2651,12 +2525,12 @@ the cap, and records them all in the project's file, so a second migration pays 
 restart or a repo adoption too. Only the host's answer marks them sent (`arcade-offers-migrated`);
 an Orca older than `game arcade` refuses the command, and the pane tries again in a later session.
 
-The terminal no longer offers a run. A lead pane (`role` not `member`, rewards on) only celebrates
-the merge in its scene and says the play is saved in the Team panel
-([`arcade-unlock.ts`](../../resources/claude-plugins/orca-game/hooks/arcade-unlock.ts)). The cheer
-is keyed by the perfect-merge reward's id and kept under `arcade-cheers` in `$.store`, so a merge
-seen again after a replay or a reload, or one the old countdown already offered, never cheers
-twice. `/orca-game:demo offer` (or `/quest demo offer`) plays the same cheer and saves nothing.
+The terminal no longer offers a run. A lead pane (`role` not `member`, rewards on) still raises a
+cheer for a saved play
+([`arcade-unlock.ts`](../../resources/claude-plugins/orca-game/hooks/arcade-unlock.ts)), but it
+was drawn in the pane's scene and shows nowhere since ORCA-1048. The cheer is keyed by the
+perfect-merge reward's id and kept under `arcade-cheers` in `$.store`, so a merge seen again never
+cheers twice. `/orca-game:demo offer` (or `/quest demo offer`) only says where the arcade is.
 
 ## Other plugins in a game pane
 
@@ -2678,11 +2552,6 @@ thing above the prompt
 
 ## Narrow panes
 
-The band lays itself out for the pane's width
-([`chip-rows.ts`](../../resources/claude-plugins/orca-game/hooks/chip-rows.ts)): the status chips
-fill at most two rows and the menu one, whole chips only. When they do not fit, the least important
-labels shorten first (`2 working` to `• 2`, the review to `#42 ✗`, Refresh and Pet to their
-icon), then chips drop and a `+N` counts them. Below 37 columns the HUD frame has no room for a
-teammate, so it becomes one line of text (`Lv 2 · • builder  ! scribe`); above that, teammates the
-frame cannot seat are counted as `+N` on its top edge. Widths are measured in terminal cells, so
-CJK text in a label (a teammate, branch or ticket name) counts two per character.
+A narrow pane drops a reply heading's rule, then its time, before the heading would wrap, and the
+live line above the prompt drops its current step first. Widths are measured in terminal cells, so
+CJK text (a teammate, branch or ticket name) counts two per character.

@@ -1,9 +1,9 @@
 ---
 name: layout
 description: |
-  List and change the game Panel's widgets for this project: reset, add <section>, remove <section>
-  or move <section> up|down (team, review, reviews, todo, actions). Alone it lists each section
-  with its state. The game mod answers it, with no model turn. Run it as /orca-game:layout.
+  List and change the old game Panel's stored sections for this project (reset, add, remove, move).
+  Nothing draws that Panel since Orca's native Team panel replaced it. The game mod answers it,
+  with no model turn. Run it as /orca-game:layout.
 argument-hint: '[reset|add <section>|remove <section>|move <section> up|down]'
 user_invocable: true
 disable-model-invocation: true

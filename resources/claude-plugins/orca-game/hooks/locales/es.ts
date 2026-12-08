@@ -62,7 +62,7 @@ export const ES: GameCatalog = {
       '/orca-game:mode on|zen|off: off lo muestra todo, on encabeza las respuestas y junta las filas de herramientas en una línea, zen también oculta las notas de trabajo; flat se lee como on. /orca-game:render y /orca-game:view siguen leyendo y guardando sus ajustes. /orca-game:state muestra todo el estado del juego. /quest es la forma corta, que también funciona a mitad de un turno. El equipo, su escena y el arcade están en el panel de Equipo.',
     questShown: (mode) => `Quest: ${mode}.`,
     questInPanel:
-      'La demo y el arcade se juegan en el panel de Equipo; este panel conserva el texto.',
+      'Ya no hay demo; el arcade se juega en el panel de Equipo cuando un merge perfecto guarda una partida.',
     unknownMode: (asked) =>
       `Modo desconocido "${asked}". Usa /orca-game:mode on, /orca-game:mode zen, /orca-game:mode flat, /orca-game:mode off o /orca-game:demo.`,
     questRenderShown: (render) => `Render: ${render}.`,
