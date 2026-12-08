@@ -48,8 +48,47 @@ export const messageOf = (error: unknown): string =>
 
 export const START_AGAIN = 'Start it again: orca game watch --lead'
 
-/** The alerts this lead was already told; on its host so a restarted watch repeats none. */
-export type LeadWatchCursor = { printed: Set<string>; save: () => Promise<void> }
+/**
+ * The alerts this lead was already told; on its host so a restarted watch repeats none. `quiet` and
+ * `stopped` ride along so a restart inside a stopped member's grace neither cuts nor swallows it (ORCA-1623).
+ */
+export type LeadWatchCursor = {
+  printed: Set<string>
+  quiet: Set<string>
+  stopped: Map<string, number>
+  save: () => Promise<void>
+}
+
+// Why NUL-led entries in the alert list: an older host stores them as is, and an older watch drops them.
+const QUIET_ENTRY = '\0quiet\0'
+const STOPPED_ENTRY = '\0stopped\0'
+
+function cursorOf(alerts: readonly string[]): Omit<LeadWatchCursor, 'save'> {
+  const cursor = {
+    printed: new Set<string>(),
+    quiet: new Set<string>(),
+    stopped: new Map<string, number>()
+  }
+  for (const entry of alerts) {
+    if (entry.startsWith(QUIET_ENTRY)) {
+      cursor.quiet.add(entry.slice(QUIET_ENTRY.length))
+    } else if (entry.startsWith(STOPPED_ENTRY)) {
+      const [ticket, since] = entry.slice(STOPPED_ENTRY.length).split('\0')
+      if (ticket && Number.isFinite(Number(since))) {
+        cursor.stopped.set(ticket, Number(since))
+      }
+    } else {
+      cursor.printed.add(entry)
+    }
+  }
+  return cursor
+}
+
+const entriesOf = (cursor: Omit<LeadWatchCursor, 'save'>): string[] => [
+  ...cursor.printed,
+  ...[...cursor.quiet].map((key) => `${QUIET_ENTRY}${key}`),
+  ...[...cursor.stopped].map(([ticket, since]) => `${STOPPED_ENTRY}${ticket}\0${since}`)
+]
 
 export async function readLeadWatchCursor(
   client: RuntimeClient,
@@ -63,14 +102,15 @@ export async function readLeadWatchCursor(
         .then(({ result }) => result.cursor)
         .catch(() => null)
     : null
-  const cursor: LeadWatchCursor = { printed: new Set(stored?.alerts ?? []), save: async () => {} }
-  let saved = JSON.stringify([...cursor.printed])
+  const cursor: LeadWatchCursor = { ...cursorOf(stored?.alerts ?? []), save: async () => {} }
+  let saved = JSON.stringify(entriesOf(cursor))
   cursor.save = async () => {
-    const now = JSON.stringify([...cursor.printed])
+    const alerts = entriesOf(cursor)
+    const now = JSON.stringify(alerts)
     if (!key || now === saved) {
       return
     }
-    const ack = { key, alerts: [...cursor.printed] }
+    const ack = { key, alerts }
     // Why settle: a lost save only repeats a line after the next restart.
     await client.call('game.leadWatchAck', ack).then(
       () => {

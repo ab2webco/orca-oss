@@ -41,8 +41,11 @@ export function rememberStoppedMembers(
       memory.stopped.set(ticket, now)
     }
   }
-  for (const ticket of held) {
-    memory.stopped.delete(ticket)
+  for (const [ticket, since] of memory.stopped) {
+    // Why: past its grace a ticket quiets nothing, and the watch's cursor keeps only what still counts.
+    if (held.has(ticket) || now - since >= STOPPED_MEMBER_RELEASE_GRACE_MS) {
+      memory.stopped.delete(ticket)
+    }
   }
   memory.held = held
 }
