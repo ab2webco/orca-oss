@@ -179,3 +179,6 @@ config/scripts/oversized-pr-review-guard.test.mjs # deny paths and the reviewed-
 # ORCA-758: the mod's frame gate and hd row growth fed only the Spinner scene ORCA-1048 deleted.
 resources/claude-plugins/orca-game/tests/frame-cost.spec.ts # frame-gate.ts dedupe, removed with the blit loop
 resources/claude-plugins/orca-game/tests/scene-hd.spec.ts # hdRowsOf 9-to-14 growth, removed with stageOf
+
+# ORCA-1629: the mod no longer keeps a party; party-order.spec.ts asserts the same ORCA-886 order on partyOf.
+resources/claude-plugins/orca-game/tests/lead-band.test.ts # turn banner trail read quest.hdParty, removed

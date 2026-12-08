@@ -16,11 +16,7 @@ export {
   currentScene,
   demoNow,
   gameConfig,
-  isAdvisorActing,
-  isClawdReacting,
   quest,
-  shownHero,
-  shownLead,
   shownPhase
 } from './quest-state'
 
@@ -169,15 +165,8 @@ export function resetQuest(): void {
     isTabsMigrationAsked: false,
     isDemo: false,
     caption: '',
-    hdParty: [],
-    isHdPartySeen: false,
-    leavers: [],
-    marches: new Map(),
-    lead: undefined,
-    hero: undefined,
     speaker: undefined,
     turn: undefined,
-    leadState: undefined,
-    event: undefined
+    leadState: undefined
   })
 }

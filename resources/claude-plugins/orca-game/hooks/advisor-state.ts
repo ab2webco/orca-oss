@@ -5,11 +5,8 @@ import type { AdvisorLog, AdvisorLogEntry } from '../types'
 import {
   advisorCallAfter,
   advisorCallRowOf,
-  advisorPoseOf,
-  isAdvisorActingOf,
   isAdvisorCallCue,
   type AdvisorCall,
-  type AdvisorScene,
   type StoredRow
 } from './advisor-calls'
 import {
@@ -23,8 +20,6 @@ import {
   type PlayingCue
 } from './advisor-cues'
 import { advisorOf, type Advisor } from './allies'
-import type { AdvisorPose } from './scene-cast'
-import type { SceneAdvisor } from './scenes/index'
 
 // Jev's advisor in this pane: what it last published, the gesture playing, its decisions, and Claude's open advisor call.
 
@@ -104,24 +99,6 @@ export function dropAdvisorCall(): boolean {
   runtime.call = undefined
   return wasOpen
 }
-
-const sceneOf = (isAbsorbing: boolean): AdvisorScene => ({
-  isJevShown: isAbsorbing && runtime.advisor !== null,
-  call: runtime.call,
-  playing: runtime.cue
-})
-
-/** The advisor as the scene draws it at `tick`: Jev's while the game draws its lines, and Claude's calls. */
-export const advisorPoseAt = (
-  tick: number,
-  sprite: SceneAdvisor,
-  isZen: boolean,
-  isAbsorbing: boolean
-): AdvisorPose | undefined => advisorPoseOf(sceneOf(isAbsorbing), tick, sprite, isZen)
-
-/** A gesture plays at `tick` worth showing the scene for; zen keeps the routine ones quiet. */
-export const isAdvisorActingAt = (tick: number, isZen: boolean, isAbsorbing: boolean): boolean =>
-  isAdvisorActingOf(sceneOf(isAbsorbing), tick, isZen)
 
 export const isAdvisorCueEndingAt = (tick: number): boolean =>
   runtime.cue !== undefined && tick - runtime.cue.at === cueTicksOf(runtime.cue.cue.gesture)
