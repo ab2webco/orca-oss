@@ -112,4 +112,19 @@ describe('locale-translation-policy', () => {
       expect(shouldPreserveEnglishValue(enValue)).toBe(true)
     }
   })
+
+  // ORCA-290: AI, UI and idle are ordinary words in Spanish, pinned upstream for a ja fix.
+  it('keeps the Spanish rendering of AI, UI and idle', () => {
+    expect(repairEs('auto.components.repo.repo.icon.b1b8d99fc4', 'AI', 'IA')).toBe('IA')
+    expect(
+      repairEs('auto.components.settings.appearance.search.2f12e1aa3a', 'ui', 'interfaz de usuario')
+    ).toBe('interfaz de usuario')
+    expect(
+      repairEs(
+        'auto.components.settings.appearance.search.sidebarActivityWindow.idle',
+        'idle',
+        'en reposo'
+      )
+    ).toBe('en reposo')
+  })
 })
