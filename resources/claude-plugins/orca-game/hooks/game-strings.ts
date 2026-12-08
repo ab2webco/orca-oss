@@ -115,7 +115,6 @@ export type ArtStrings = {
   alert: (name: string) => string
   ciIsRed: string
   /** hd's floating text when a review merges; `review` is like `#42`. */
-  mergedFloat: (review: string) => string
   /** The crowned hero's label in hd when the project names no lead. */
   lead: string
   noParty: string
@@ -271,7 +270,6 @@ const EN: GameStrings = {
     needsYou: 'needs you!',
     alert: (name) => `${name} needs you!`,
     ciIsRed: 'CI is red',
-    mergedFloat: (review) => `${review} merged!`,
     lead: 'Lead',
     noParty: 'No party yet.',
     teammatesJoin: 'Teammates join when the lead spawns them.',

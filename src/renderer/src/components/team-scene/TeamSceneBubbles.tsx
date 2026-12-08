@@ -1,6 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { layoutHeldTeamSceneBubbles, type TeamSceneBubbleHeld } from './team-scene-bubble-hold'
+import {
+  layoutHeldTeamSceneBubbles,
+  TEAM_SCENE_BUBBLE_NONE_HELD,
+  type TeamSceneBubbleHeld
+} from './team-scene-bubble-hold'
 import {
   teamSceneCellUnder,
   teamSceneTailRunsOf,
@@ -94,8 +98,8 @@ export function TeamSceneBubbles({
 }: Props): React.JSX.Element {
   const refs = useRef(new Map<string, HTMLSpanElement>())
   const [boxes, setBoxes] = useState<TeamSceneBubbleBox[]>([])
-  const heldRef = useRef<TeamSceneBubbleHeld>(new Map())
-  // Why a tick: a held bubble's room can outlast its hold with nothing else changing to lay it out.
+  const heldRef = useRef<TeamSceneBubbleHeld>(TEAM_SCENE_BUBBLE_NONE_HELD)
+  // Why a tick: a held bubble's room can outlast its hold, or a returned one's stay end, with no other change.
   const [recheck, setRecheck] = useState<{ in: number | null; tick: number }>({ in: null, tick: 0 })
   // Why a content key: callers rebuild the array each render, and layout sets state.
   const layoutKey = [

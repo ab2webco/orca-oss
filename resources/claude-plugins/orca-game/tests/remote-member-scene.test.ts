@@ -1,9 +1,9 @@
-// Runs under `claude plugin test`: a member whose lead is on another host draws only itself (ORCA-1044).
+// Runs under `claude plugin test`: a member whose lead is on another host is not a lead (ORCA-1044).
 import { describe, expect } from 'claude-code/testing'
 import { test } from './test-budget'
 
 import type { GameAgent, GameState } from '../types'
-import { syncHdTeam } from '../hooks/hd-team'
+import { syncPaneLead } from '../hooks/pane-lead-sync'
 import { setLaunchRole } from '../hooks/member-pane'
 import { resetQuest } from '../hooks/quest-runtime'
 import { quest } from '../hooks/quest-state'
@@ -37,22 +37,20 @@ const olderHostState: GameState = {
 }
 
 describe('a member whose lead is on another host', () => {
-  test('draws no crown and none of the sessions its host found', () => {
+  test('is not the lead, though its host answers it as one', () => {
     resetQuest()
     setLaunchRole('member')
     try {
-      syncHdTeam(olderHostState, true)
-      expect(quest.lead).toBe(undefined)
-      expect(quest.hdParty.map((one) => one.key)).toEqual([])
+      syncPaneLead(olderHostState)
+      expect(quest.leadState).toBe(undefined)
     } finally {
       setLaunchRole(null)
     }
   })
 
-  test('control: a lead keeps its crown and the sessions it found', () => {
+  test('control: a lead pane keeps its lead state', () => {
     resetQuest()
-    syncHdTeam(olderHostState, true)
-    expect(quest.lead === undefined).toBe(false)
-    expect(quest.hdParty.map((one) => one.key)).toEqual(['f1', 'f2'])
+    syncPaneLead(olderHostState)
+    expect(quest.leadState === undefined).toBe(false)
   })
 })
