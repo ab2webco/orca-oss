@@ -4,7 +4,6 @@ import {
   actionOf,
   activityOf,
   cardKeyOf,
-  isFinishingCall,
   isWorkingNote,
   noteKey,
   phaseOf,
@@ -110,13 +109,6 @@ describe('flow phase', () => {
     expect(phaseOf('Read', { file_path: '/w/a.ts' })).toBeUndefined()
     expect(phaseOf('Bash', { command: 'git status' })).toBeUndefined()
     expect(phaseOf('Bash', {})).toBeUndefined()
-  })
-
-  it('a merge or a tracker status change finishes the session', () => {
-    expect(isFinishingCall('Bash', { command: 'gh pr merge 946 --squash' })).toBe(true)
-    expect(isFinishingCall('Bash', { command: 'glab mr merge 12' })).toBe(true)
-    expect(isFinishingCall('Bash', { command: 'orca plane status set ORCA-1 Done' })).toBe(true)
-    expect(isFinishingCall('Bash', { command: 'gh pr view 946' })).toBe(false)
   })
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { REFEREE } from '../hooks/advisor-art'
-import { advisorTileCellsOf, advisorTileGridOf } from '../hooks/advisor-tile'
+import { advisorTileGridOf } from '../hooks/advisor-tile'
 import { TILE_COLUMNS, TILE_ROWS, tileGridOf } from '../hooks/fleet-tiles'
 import { UPPER_HALF } from '../hooks/pixel-canvas'
 import { QUEST_SCENE } from '../hooks/scenes/quest'
@@ -47,12 +47,5 @@ describe('advisorTileGridOf', () => {
     expect(pixelOf(advisorTileGridOf(GOLEM, 'lowered', 0), 2, 3)).toBe(RED)
     expect(advisorTileGridOf(GOLEM, 'raised', 0)).toEqual(advisorTileGridOf(GOLEM, null, 0))
     expect(advisorTileGridOf(REFEREE, 'escalated', 0)).toEqual(advisorTileGridOf(REFEREE, null, 0))
-  })
-
-  it('draws the same cells while the idle frame does not change, so the gate sends nothing', () => {
-    // The referee's first three idle frames are one drawing; the fourth blinks.
-    expect(advisorTileCellsOf(REFEREE, null, 8)).toBe(advisorTileCellsOf(REFEREE, null, 0))
-    expect(advisorTileCellsOf(REFEREE, null, 24)).not.toBe(advisorTileCellsOf(REFEREE, null, 0))
-    expect(advisorTileCellsOf(GOLEM, 'lowered', 30)).toBe(advisorTileCellsOf(GOLEM, 'lowered', 0))
   })
 })

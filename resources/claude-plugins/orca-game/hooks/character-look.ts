@@ -208,27 +208,3 @@ export const stewardCostumeOf = (scene: SceneDefinition): Costume => {
     }
   }
 }
-
-const mostDrawnColorOf = (costume: Costume): number | undefined => {
-  const counts = new Map<string, number>()
-  for (const glyph of costume.rows.join('').replaceAll('.', '')) {
-    counts.set(glyph, (counts.get(glyph) ?? 0) + 1)
-  }
-  const [glyph] = [...counts].reduce((best, one) => (one[1] > best[1] ? one : best), ['.', 0])
-  return costume.colors[glyph]
-}
-
-/** The color that tells a character apart where no sprite is drawn. */
-export const characterColorOf = (
-  scene: SceneDefinition,
-  memberName: string
-): number | undefined => {
-  const character = characterOf(scene, memberName)
-  if (character?.costumes !== undefined) {
-    return mostDrawnColorOf(character.costumes.working)
-  }
-  // Why not the most drawn: a body's largest color may be a white the palette leaves alone.
-  const variant = character?.variant ?? plainVariantOf(scene, lookKeyOf(memberName))
-  const accessory = variant.accessory === undefined ? undefined : ACCESSORY_ART[variant.accessory]
-  return Object.values(variant.colors ?? {})[0] ?? variant.accessoryColor ?? accessory?.color
-}

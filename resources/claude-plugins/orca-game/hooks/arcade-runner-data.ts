@@ -1,7 +1,6 @@
 // The mod's copy of Orca's built-in runner (src/shared/orchestrator-game-arcade-runner.json);
 // the mod cannot import src/shared, so tests/arcade-runner-data.spec.ts holds the two together.
 
-export const ARCADE_FPS_MIN = 5
 export const ARCADE_FPS_MAX = 15
 
 export type ArcadeSpriteObstacle = {

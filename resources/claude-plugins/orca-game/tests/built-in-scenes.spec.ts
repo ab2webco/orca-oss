@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { TILE_COLUMNS, TILE_ROWS, tileGridOf } from '../hooks/fleet-tiles'
 import { hudGridOf, QUEST_HUD } from '../hooks/fleet-hud'
 import { GAME_LOCALES, isRasterText, localizedNameOf, setGameLocale } from '../hooks/game-strings'
-import { ACTIONS } from '../hooks/quest-policy'
+import type { Action } from '../hooks/quest-policy'
 import { SCENE_ROWS, sceneGridOf } from '../hooks/scene'
 import { SCENES, sceneOf, type SceneDefinition, type ScenePhase } from '../hooks/scenes/index'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
@@ -113,8 +113,10 @@ function sceneFileOf({ characters, ...rest }: SceneDefinition): Record<string, u
   return JSON.parse(JSON.stringify({ ...rest, roster: rest.roster?.map(lookOf) }))
 }
 
+const ACTIONS: readonly Action[] = ['read', 'edit', 'test', 'commit', 'push', 'merge', 'track']
+
 describe('built-in scenes draw', () => {
-  it('every phase, action, reaction and rest, at fixed ticks', () => {
+  it('every phase, action and rest, at fixed ticks', () => {
     for (const id of PORTED) {
       for (const slot of PHASES) {
         const phase = slot === 'working' ? undefined : slot
@@ -122,12 +124,10 @@ describe('built-in scenes draw', () => {
           const size = 60 * SCENE_ROWS
           expect(sceneGridOf(scene(id), phase, 60, tick, 'Editing scene.ts', 0)).toHaveLength(size)
           for (const action of ACTIONS) {
-            const grid = sceneGridOf(scene(id), phase, 60, tick, 'x', 0, undefined, false, action)
+            const grid = sceneGridOf(scene(id), phase, 60, tick, 'x', 0, false, action)
             expect(grid).toHaveLength(size)
           }
-          const reaction = { kind: 'level', age: 3 } as const
-          expect(sceneGridOf(scene(id), phase, 60, tick, '', 0, reaction)).toHaveLength(size)
-          expect(sceneGridOf(scene(id), phase, 60, tick, '', 0, undefined, true)).toHaveLength(size)
+          expect(sceneGridOf(scene(id), phase, 60, tick, '', 0, true)).toHaveLength(size)
         }
       }
     }
@@ -148,7 +148,7 @@ describe('built-in scenes draw', () => {
 
   it('a merge plays the finale in the launch language; nothing else does', () => {
     const merge = (id: string, action?: (typeof ACTIONS)[number]) =>
-      glyphs(sceneGridOf(scene(id), 'pr', 80, 3, 'gh pr merge', 0, undefined, false, action))
+      glyphs(sceneGridOf(scene(id), 'pr', 80, 3, 'gh pr merge', 0, false, action))
     expect(merge('vigilante', 'merge')).toContain('CASE CLOSED')
     expect(merge('jrpg', 'merge')).toContain('VICTORY')
     expect(merge('tamer', 'merge')).toContain('CAUGHT!')
@@ -156,9 +156,7 @@ describe('built-in scenes draw', () => {
     expect(merge('vigilante')).not.toContain('CASE CLOSED')
     expect(merge('quest', 'merge')).toContain('QUEST COMPLETE')
     expect(merge('quest', 'merge')).not.toMatch(/CLOSED|VICTORY|CAUGHT/)
-    const resting = glyphs(
-      sceneGridOf(scene('vigilante'), 'pr', 80, 3, '', 0, undefined, true, 'merge')
-    )
+    const resting = glyphs(sceneGridOf(scene('vigilante'), 'pr', 80, 3, '', 0, true, 'merge'))
     expect(resting).not.toContain('CASE CLOSED')
     setGameLocale('es')
     expect(merge('vigilante', 'merge')).toContain('CASO CERRADO')

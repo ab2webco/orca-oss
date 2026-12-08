@@ -1,7 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { GameConfig, GameSources } from '../types'
-import { DEMO_STEP_TICKS } from './demo'
 import { gameConfigOfEnv, isAbsorbingConfig } from './game-config'
 import { gameLocaleOf, setGameLocale } from './game-strings'
 import { restoredNotesOf, type FlowPhase, type StoredRow } from './quest-policy'
@@ -10,14 +9,7 @@ import { setLaunchRole } from './member-pane'
 import { gameConfig, quest } from './quest-state'
 import { SCENE_TICK_MS } from './scene'
 
-export {
-  configuredConfig,
-  currentScene,
-  demoNow,
-  gameConfig,
-  quest,
-  shownPhase
-} from './quest-state'
+export { configuredConfig, currentScene, gameConfig, quest, shownPhase } from './quest-state'
 
 // Why: hd's day and night move by minutes, so the clock is read about every 30 seconds, not every tick.
 const CLOCK_EVERY_TICKS = 250
@@ -70,11 +62,6 @@ async function repaint($: EngineInterface): Promise<void> {
   if (quest.tick % CLOCK_EVERY_TICKS === 0) {
     quest.clockMs = await $.clock.now().catch(() => quest.clockMs)
   }
-  if (quest.isDemo && quest.tick - quest.demoAt >= DEMO_STEP_TICKS) {
-    quest.demoAt = quest.tick
-    quest.demoStep += 1
-    $.ui.invalidate('ui.render')
-  }
 }
 
 async function load($: EngineInterface): Promise<void> {
@@ -118,15 +105,6 @@ export function ready($: EngineInterface): Promise<void> {
   return loading
 }
 
-export function startDemo(): void {
-  quest.isDemo = true
-  quest.demoStep = 0
-  quest.demoAt = quest.tick
-  if (gameConfig().mode === 'off') {
-    quest.modeOverride = 'on'
-  }
-}
-
 export function resetQuest(): void {
   loading = undefined
   publishedAbsorbing = undefined
@@ -137,12 +115,9 @@ export function resetQuest(): void {
   Object.assign(quest, {
     phase: undefined,
     fleetPhase: undefined,
-    isDone: false,
     isTabsMigrationAsked: false,
-    isDemo: false,
     caption: '',
     speaker: undefined,
-    turn: undefined,
-    leadState: undefined
+    turn: undefined
   })
 }

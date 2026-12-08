@@ -15,15 +15,11 @@ export type QuestCommand =
   | { error: string }
   | { show: true }
   | { demo: true }
-  | { arcade: true; isOffer?: true }
+  | { arcade: true }
 
 /** The demo's arcade words: a practice run, or a verified merge's saved play. */
 export const arcadeCommandOf = (word: string | undefined): QuestCommand | undefined =>
-  word === 'arcade'
-    ? { arcade: true }
-    : word === 'offer'
-      ? { arcade: true, isOffer: true }
-      : undefined
+  word === 'arcade' || word === 'offer' ? { arcade: true } : undefined
 
 export const questCommandOf = (args: string): QuestCommand => {
   const words = args.trim().toLowerCase().split(/\s+/)
@@ -189,17 +185,6 @@ export const phaseOf = (tool: string, input: unknown): FlowPhase | undefined => 
 }
 
 export type Action = 'read' | 'edit' | 'test' | 'commit' | 'push' | 'merge' | 'track'
-
-export const ACTIONS: readonly Action[] = [
-  'read',
-  'edit',
-  'test',
-  'commit',
-  'push',
-  'merge',
-  'track'
-]
-
 const COMMIT_COMMAND = /\bgit commit\b/
 const PUSH_COMMAND = /\bgit push\b|\bgh pr (create|ready|edit)\b|\bglab mr (create|update)\b/
 const READ_COMMAND = /^\s*(cat|head|tail|sed -n|grep|rg|find|ls)\b/
@@ -236,14 +221,5 @@ export const actionOf = (tool: string, input: unknown): Action | undefined => {
   }
   return tool === 'Bash' ? bashActionOf(field(input, 'command') ?? '') : undefined
 }
-
-export const isFinishingCall = (tool: string, input: unknown): boolean => {
-  if (TRACKER_TOOL.test(tool)) {
-    return true
-  }
-  const command = tool === 'Bash' ? (field(input, 'command') ?? '') : ''
-  return MERGE_COMMAND.test(command) || TRACKER_COMMAND.test(command)
-}
-
 export const isHumanOrigin = (kind: string): boolean =>
   kind !== 'task-notification' && kind !== 'scheduled-trigger'

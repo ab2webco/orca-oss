@@ -63,7 +63,6 @@ export const ES: GameCatalog = {
     todo: (count) => `Por hacer ${count}`,
     sentToLead: (label) => `Enviado al líder: ${label}`,
     couldNotSend: (label) => `No se pudo enviar ${label}`,
-    demoAction: (label) => `Demo: ${label} no se ejecuta`,
     qa: (count) => `QA ${count}`,
     leadActions: {
       wave: 'Ola',
@@ -96,9 +95,6 @@ export const ES: GameCatalog = {
     level: 'Nv',
     xp: 'XP',
     thinking: 'pensando',
-    thanks: '♥ ¡gracias!',
-    onIt: '¡voy!',
-    levelUp: '★ ¡subes de nivel!',
     reading: 'Leyendo',
     editing: 'Editando',
     writing: 'Escribiendo',
@@ -110,7 +106,6 @@ export const ES: GameCatalog = {
     running: (what) => `Ejecutando ${what}`,
     aSkill: 'una skill',
     using: (what) => `Usando ${what}`,
-    says: { working: 'trabajando', idle: 'inactivo', done: 'terminado', waiting: 'esperando' },
-    movingTo: (item, status) => `Moviendo ${item} a ${status}`
+    says: { working: 'trabajando', idle: 'inactivo', done: 'terminado', waiting: 'esperando' }
   }
 }

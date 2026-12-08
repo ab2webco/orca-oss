@@ -1,8 +1,5 @@
-import type { TextProps } from 'claude-code'
-
 import type { AllyStatus } from '../types'
 import { cellWidthOf, fitCells } from './cell-width'
-import type { BandPalette } from './scenes/scene-definition'
 
 // Jev's `advisor` value (orca-jev-mod-skills, AdvisorState version 1), only the fields the strip draws.
 export type AdvisorAgent = {
@@ -107,18 +104,6 @@ export const advisorOf = (value: unknown): Advisor | null => {
 }
 
 const oneLine = (text: string): string => (text.trim().split('\n')[0] ?? '').trim()
-
-/** One line per plugin, the latest last; `undefined` or a blank line takes the plugin's away. */
-export const withStatus = (
-  statuses: readonly AllyStatus[],
-  plugin: string,
-  text: string | undefined
-): AllyStatus[] => {
-  const others = statuses.filter((one) => one.plugin !== plugin)
-  const line = text === undefined ? '' : oneLine(text)
-  return line === '' ? others : [...others, { plugin, text: line }]
-}
-
 export type AllyTone =
   | 'line'
   | 'agent'
@@ -256,24 +241,4 @@ export const allyPartsOf = (row: AllyRow, columns: number): AllyParts => {
     text: fitCells(row.text, room),
     ...(badge === undefined ? {} : { badge })
   }
-}
-
-// Colors that carry a state stay, so another plugin's error still reads as one.
-const STATE_COLORS: ReadonlySet<string> = new Set([
-  'red',
-  'green',
-  'yellow',
-  'error',
-  'warning',
-  'success'
-])
-
-/** Another plugin's words, in the scene palette: a highlighted run as the gold pill, the rest on the panel. */
-export const restyledTextOf = <P extends TextProps>(props: P, palette: BandPalette): P => {
-  if (props.backgroundColor !== undefined) {
-    return { ...props, color: palette.ink, backgroundColor: palette.gold }
-  }
-  const color =
-    props.color !== undefined && STATE_COLORS.has(props.color) ? props.color : palette.parchment
-  return { ...props, color, backgroundColor: palette.panel }
 }

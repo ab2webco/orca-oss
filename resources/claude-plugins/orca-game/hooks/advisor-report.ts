@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { AdvisorLogEntry, GameMemberAdvisor } from '../types'
+import type { AdvisorLogEntry } from '../types'
 import type { Advisor } from './allies'
 import { STEWARD_REPORT_ENV, STEWARD_STORE_KEY, stewardReportOf } from './steward-record'
 
@@ -21,13 +21,6 @@ export async function advisorPinsOf($: EngineInterface): Promise<AdvisorPins> {
   ])
   return { model: isPinnedValue(model), effort: isPinnedValue(effort) }
 }
-
-/** This pane's Jev as a member card draws it, for the lead's own card when an older host sends none. */
-export const ownAdvisorOf = (advisor: Advisor, pins: AdvisorPins): GameMemberAdvisor => ({
-  model: advisor.model,
-  effort: advisor.effort === null ? null : String(advisor.effort),
-  pinned: pins
-})
 
 /**
  * The report's JSON; `null` once Jev stops, so Orca forgets what it last said. Jev's latest

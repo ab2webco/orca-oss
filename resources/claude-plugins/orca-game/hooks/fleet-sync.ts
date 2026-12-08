@@ -26,7 +26,7 @@ import { syncPaneLead } from './pane-lead-sync'
 import { isPaneSession } from './pane-session'
 import { projectKeyOf } from './panel-layout'
 import { migrateHiddenReviews } from './panel-layout-store'
-import { demoNow, gameConfig, quest, questFleet, questLiveConfig } from './quest-runtime'
+import { gameConfig, quest, questFleet, questLiveConfig } from './quest-runtime'
 import { fleetNoteOf } from './fleet-age'
 import { earnedRewardsOf } from './fleet-rewards'
 import { RECENT_KEY, recentRewardsOf, withRecent } from './recent-rewards'
@@ -240,9 +240,6 @@ export async function refresh($: EngineInterface): Promise<void> {
 let isRefreshOwed = false
 
 export async function refreshSoon($: EngineInterface): Promise<void> {
-  if (quest.isDemo) {
-    return
-  }
   const state = await read($, fleet)
   if (state.isLoading && (await $.clock.now()) - state.refreshedAt < STUCK_MS) {
     isRefreshOwed = true
@@ -255,16 +252,10 @@ export async function refreshSoon($: EngineInterface): Promise<void> {
     .catch(() => undefined)
 }
 
-export type FleetView = FleetState & { isDemo: boolean }
-
-export async function viewOf($: EngineInterface): Promise<FleetView> {
+export async function viewOf($: EngineInterface): Promise<FleetState> {
   const v = await readFleet($)
-  if (!quest.isDemo) {
-    const now = await $.clock.now()
-    const state =
-      v.state && withLeadSubagents(v.state, runningLeadSubagents, now, await isLeadStarted($))
-    return { ...v, state, note: fleetNoteOf(v, now), isDemo: false }
-  }
-  const frame = demoNow()
-  return { ...v, state: frame.state, xp: frame.xp, note: '', isLoading: false, isDemo: true }
+  const now = await $.clock.now()
+  const state =
+    v.state && withLeadSubagents(v.state, runningLeadSubagents, now, await isLeadStarted($))
+  return { ...v, state, note: fleetNoteOf(v, now) }
 }

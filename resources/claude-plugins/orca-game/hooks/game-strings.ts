@@ -54,8 +54,6 @@ export type TextStrings = {
   /** Toast once a prompt is queued for the lead's next turn. */
   sentToLead: (label: string) => string
   couldNotSend: (label: string) => string
-  /** Toast for an action pressed during /orca-game:demo, which runs nothing. */
-  demoAction: (label: string) => string
   qa: (count: number) => string
   /** Orca's own lead buttons, by the id after `lead:`. */
   leadActions: Readonly<Record<LeadActionKey, string>>
@@ -84,9 +82,6 @@ export type ArtStrings = {
   level: string
   xp: string
   thinking: string
-  thanks: string
-  onIt: string
-  levelUp: string
   reading: string
   editing: string
   writing: string
@@ -99,7 +94,6 @@ export type ArtStrings = {
   aSkill: string
   using: (what: string) => string
   says: Readonly<Record<GameAgentState, string>>
-  movingTo: (item: string, status: string) => string
 }
 
 export type GameStrings = { text: TextStrings; art: ArtStrings }
@@ -167,7 +161,6 @@ const EN: GameStrings = {
     todo: (count) => `To Do ${count}`,
     sentToLead: (label) => `Sent to the lead: ${label}`,
     couldNotSend: (label) => `Could not send ${label}`,
-    demoAction: (label) => `Demo: ${label} is not run`,
     qa: (count) => `QA ${count}`,
     leadActions: { wave: 'Wave', status: 'Status', push: 'Push', sweep: 'Sweep', stop: 'Stop' },
     actionCommandDescription: (label) => `Orca action: ${label}`,
@@ -194,9 +187,6 @@ const EN: GameStrings = {
     level: 'Lv',
     xp: 'XP',
     thinking: 'thinking',
-    thanks: '♥ thanks!',
-    onIt: 'on it!',
-    levelUp: '★ level up!',
     reading: 'Reading',
     editing: 'Editing',
     writing: 'Writing',
@@ -208,8 +198,7 @@ const EN: GameStrings = {
     running: (what) => `Running ${what}`,
     aSkill: 'a skill',
     using: (what) => `Using ${what}`,
-    says: { working: 'working', idle: 'idle', done: 'done', waiting: 'waiting' },
-    movingTo: (item, status) => `Moving ${item} to ${status}`
+    says: { working: 'working', idle: 'idle', done: 'done', waiting: 'waiting' }
   }
 }
 

@@ -57,18 +57,13 @@ async function runMcp($: EngineInterface, id: string, mcp: GameMcpCall): Promise
   return outcome
 }
 
-/** Runs an action, `typed` appended to its prompt; during /quest demo it only says so. */
+/** Runs an action, `typed` appended to its prompt. */
 export async function runAction(
   $: EngineInterface,
   action: GameAction,
-  isDemo: boolean,
   typed = ''
 ): Promise<ActionRun | undefined> {
   const label = actionLabelOf(action)
-  if (isDemo) {
-    $.ui.toast(gameStrings().text.demoAction(label))
-    return undefined
-  }
   if ('prompt' in action) {
     await submitToLead($, action.id, commandPromptOf(action.prompt, typed), label)
     return undefined

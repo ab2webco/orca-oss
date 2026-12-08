@@ -50,7 +50,6 @@ export const hdTrailOf = (args: {
 export const placedPartyOf = (args: {
   scene: SceneDefinition
   party: readonly HdMember[]
-  leavers: readonly HdMember[]
   columns: number
   ground: number
   tick: number
@@ -62,7 +61,8 @@ export const placedPartyOf = (args: {
   spriteWidth: number
 }): PlacedMember[] => {
   const { columns, ground, tick, spriteWidth } = args
-  return [...args.party.slice(0, args.shown), ...args.leavers]
+  return args.party
+    .slice(0, args.shown)
     .slice(0, MAX_SHOWN + 2)
     .map((member, i) => {
       const left = args.isResting

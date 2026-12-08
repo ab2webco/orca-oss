@@ -42,15 +42,15 @@ describe('a member whose lead is on another host', () => {
     setLaunchRole('member')
     try {
       syncPaneLead(olderHostState)
-      expect(quest.leadState).toBe(undefined)
+      expect(quest.speaker).toBe(undefined)
     } finally {
       setLaunchRole(null)
     }
   })
 
-  test('control: a lead pane keeps its lead state', () => {
+  test('control: a lead pane speaks as its lead', () => {
     resetQuest()
     syncPaneLead(olderHostState)
-    expect(quest.leadState === undefined).toBe(false)
+    expect(quest.speaker === undefined).toBe(false)
   })
 })

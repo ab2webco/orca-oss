@@ -205,6 +205,7 @@ resources/claude-plugins/orca-game/tests/card-layout.spec.ts # cardLayoutOf, whi
 resources/claude-plugins/orca-game/tests/fleet-labels.spec.ts # fleet-labels.ts, whose every export had no caller
 resources/claude-plugins/orca-game/tests/member-tags.spec.ts # agentTagOf and limitTagOf, whose callers were removed
 resources/claude-plugins/orca-game/tests/party.spec.ts # countsOf and needsOf, which nothing read
+resources/claude-plugins/orca-game/tests/party-order.spec.ts # hudLineOf's one-line band, which no band drew
 resources/claude-plugins/orca-game/tests/remote-member-recovery.spec.ts # agentTagOf's asleep tag
 resources/claude-plugins/orca-game/tests/game-config.spec.ts # terminal focus, open-link and tab argv, whose callers in fleet-sync went
 resources/claude-plugins/orca-game/tests/host-capacity.spec.ts # hostCapacityLinesOf, which no card drew
@@ -212,3 +213,12 @@ resources/claude-plugins/orca-game/tests/member-advisor.spec.ts # memberModelOf,
 resources/claude-plugins/orca-game/tests/member-pane.spec.ts # askedQuestionOf, which nothing read
 resources/claude-plugins/orca-game/tests/metrics-widget.spec.ts # the Metrics widget's bar, axis, account and source lines, which no Panel drew
 resources/claude-plugins/orca-game/tests/remote-member-view.spec.ts # remote-member-view.ts, whose every export had no caller
+resources/claude-plugins/orca-game/tests/advisor-tile.spec.ts # advisorTileCellsOf, which no Panel drew
+resources/claude-plugins/orca-game/tests/allies.spec.ts # withStatus and restyledTextOf, which nothing called
+resources/claude-plugins/orca-game/tests/arcade-loop.spec.ts # arcadeLoopOf, the band arcade's clock nothing ran
+resources/claude-plugins/orca-game/tests/character-one-figure.spec.ts # characterColorOf, which nothing read
+resources/claude-plugins/orca-game/tests/demo.spec.ts # demo.ts, whose startDemo had no caller
+resources/claude-plugins/orca-game/tests/hd-cast.spec.ts # the Pet reaction, which no scene input carries now
+resources/claude-plugins/orca-game/tests/hd-material.spec.ts # materialPixel, which no layer painted with
+resources/claude-plugins/orca-game/tests/quest-policy.spec.ts # isFinishingCall, whose quest.isDone nothing read
+resources/claude-plugins/orca-game/tests/scene-advisor.spec.ts # the Pet reaction, which no scene input carries now
