@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { daylightAt, duskOf, hourOf, nightnessOf } from '../hooks/hd-daylight'
-import { particleKindOf, particlesInto } from '../hooks/hd-fx'
-import { hdHeroPoseOf } from '../hooks/scene-hd'
 
 const NOON_BOGOTA = Date.UTC(2026, 9, 16, 17, 0)
 
@@ -23,33 +21,5 @@ describe('day and night', () => {
     expect(duskOf(18)).toBe(1)
     expect(duskOf(12)).toBe(0)
     expect(daylightAt(22)).toEqual({ night: 1, dusk: 0, hour: 22 })
-  })
-})
-
-describe('light and particles', () => {
-  it('gives each scene and moment its particles, inside the scene', () => {
-    expect(particleKindOf('vigilante', 0, false)).toBe('snow')
-    expect(particleKindOf('jrpg', 0, false)).toBe('glitter')
-    expect(particleKindOf('quest', 1, false)).toBe('fireflies')
-    expect(particleKindOf('quest', 0, false)).toBe('dust')
-    expect(particleKindOf('tamer', 0, true)).toBe('embers')
-    expect(particleKindOf('tamer', 0, false)).toBe('petals')
-    expect(particleKindOf('tamer', 1, false)).toBe('fireflies')
-    for (const kind of ['dust', 'fireflies', 'snow', 'embers', 'glitter', 'petals'] as const) {
-      const buf = new Uint32Array(60 * 20)
-      particlesInto(buf, 60, 20, 17, 7, kind, 20)
-      expect(buf.length).toBe(1200)
-    }
-    const snow = new Uint32Array(60 * 20)
-    particlesInto(snow, 60, 20, 17, 7, 'snow')
-    expect(snow.some((color) => color === 0xf2f5ff)).toBe(true)
-  })
-})
-
-describe('motion', () => {
-  it('walks in four frames: two leg poses, each up and down', () => {
-    const poses = new Set([0, 2, 4, 6].map((tick) => JSON.stringify(hdHeroPoseOf(tick, false))))
-    expect(poses.size).toBe(4)
-    expect(hdHeroPoseOf(3, true).bob).toBe(0)
   })
 })

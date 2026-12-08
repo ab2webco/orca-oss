@@ -16,7 +16,6 @@
     "../resources/claude-plugins/orca-game/tests/game-view.spec.ts",
     "../resources/claude-plugins/orca-game/tests/hd-land-material.spec.ts",
     "../resources/claude-plugins/orca-game/tests/hd-legibility.spec.ts",
-    "../resources/claude-plugins/orca-game/tests/hd-party-frame.spec.ts",
     "../resources/claude-plugins/orca-game/tests/hd-readability.spec.ts",
     "../resources/claude-plugins/orca-game/tests/lead-watch-report-fence.spec.ts",
     "../resources/claude-plugins/orca-game/tests/member-pr-cap-guard.spec.ts",

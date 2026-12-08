@@ -1,20 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { GAME_LOCALES, isRasterText, localizedNameOf } from '../hooks/game-strings'
-import type { Action } from '../hooks/quest-policy'
-import { actionPixel, PROP_WIDTH } from '../hooks/action-props'
+import { GAME_LOCALES, localizedNameOf } from '../hooks/game-strings'
 import { DEFAULT_SCENE_ID, SCENES, sceneOf, setContributedScenes } from '../hooks/scenes/index'
-import { bubbleTextOf, restColumnOf, SCENE_ROWS, sceneGridOf, snoreOf } from '../hooks/scene'
-import { digest, glyphs } from './grid-digest'
-import { PLAIN_QUEST } from './plain-quest-scene'
 
 const QUEST = sceneOf('quest')
-
-const rowText = (grid: number[][], columns: number, row: number) =>
-  grid
-    .slice(row * columns, (row + 1) * columns)
-    .map((cell) => String.fromCodePoint(cell[0] ?? 0))
-    .join('')
 
 describe('scene registry', () => {
   it('ships quest as the default and falls back to it for an unknown id', () => {
@@ -73,78 +62,5 @@ describe('scene registry', () => {
         expect(costume.colors[glyph]).toBeDefined()
       }
     }
-  })
-})
-
-const ACTIONS: readonly Action[] = ['read', 'edit', 'test', 'commit', 'push', 'merge', 'track']
-
-describe('scene', () => {
-  // Why: an agent can edit a file named in any script; one wide glyph makes the Raster refuse the frame.
-  it('a bubble over a CJK file name stays drawable', () => {
-    const columns = 80
-    const shown = rowText(sceneGridOf(QUEST, 'build', columns, 5, 'Editing ゲーム.tsx'), columns, 0)
-    expect(isRasterText(shown)).toBe(true)
-    expect(shown).toContain(' Editing ???.tsx ')
-  })
-
-  it('a bubble over Claude says what it does, and nothing else covers the landscape', () => {
-    const columns = 80
-    const grid = sceneGridOf(QUEST, 'build', columns, 5, 'Editing view.tsx')
-    expect(grid).toHaveLength(columns * SCENE_ROWS)
-    expect(rowText(grid, columns, SCENE_ROWS - 1)).toBe('▀'.repeat(columns))
-    expect(rowText(grid, columns, 0)).toContain(' Editing view.tsx ')
-    expect(rowText(sceneGridOf(QUEST, 'build', columns, 5), columns, 0)).toMatch(
-      /▐ thinking\.{1,3} * ▌/
-    )
-    expect(
-      rowText(sceneGridOf(QUEST, 'build', columns, 6, 'Editing view.tsx', 5), columns, 0)
-    ).toContain(' Edi ')
-    expect(bubbleTextOf('', 0, 0, 40)).not.toBe(bubbleTextOf('', 4, 0, 40))
-    expect(grid[columns]?.[0]).toBe(0x2580)
-  })
-
-  it('a long caption is cut', () => {
-    expect(rowText(sceneGridOf(QUEST, 'pr', 40, 0, 'x'.repeat(80)), 40, 0)).toContain('… ')
-  })
-
-  it('draws the same frame as the original quest art at a fixed tick', () => {
-    expect(digest(sceneGridOf(PLAIN_QUEST, 'build', 60, 7, 'Editing quest.tsx', 0))).toBe(
-      'f3652aeb'
-    )
-  })
-
-  it('a finished character sits still with a snore instead of walking', () => {
-    const at = (tick: number) => sceneGridOf(QUEST, 'handoff', 60, tick, 'Moving to QA', 0, true)
-    expect(at(3)).toEqual(at(3))
-    const walking = (tick: number) => sceneGridOf(QUEST, 'handoff', 60, tick, 'Moving to QA', 0)
-    expect(walking(0)).not.toEqual(walking(8))
-    expect(glyphs(at(0))).toContain('z')
-    expect(glyphs(at(0))).not.toContain('Moving to QA')
-    expect(glyphs(at(10))).toContain('zzz')
-    expect(snoreOf(0)).toBe('z  ')
-    expect(restColumnOf(60)).toBe(16)
-  })
-
-  it('every action draws its own prop in front of the walking costume', () => {
-    const frames = ACTIONS.map((action) => {
-      const cells: (number | undefined)[] = []
-      for (let y = 0; y < 10; y += 1) {
-        for (let dx = 0; dx < PROP_WIDTH; dx += 1) {
-          cells.push(actionPixel(action, dx, y, 4))
-        }
-      }
-      return JSON.stringify(cells)
-    })
-    expect(new Set(frames).size).toBe(ACTIONS.length)
-    expect(frames.every((one) => one !== JSON.stringify(Array(10 * PROP_WIDTH).fill(null)))).toBe(
-      true
-    )
-    expect(actionPixel('read', PROP_WIDTH, 7, 0)).toBeUndefined()
-    expect(sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, false, 'edit')).not.toEqual(
-      sceneGridOf(QUEST, 'build', 60, 4, 'x', 0)
-    )
-    expect(sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, true, 'edit')).toEqual(
-      sceneGridOf(QUEST, 'build', 60, 4, 'x', 0, true)
-    )
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ACCESSORIES, characterCostumeOf } from '../hooks/character-look'
-import { placedPartyOf } from '../hooks/hd-party'
+import { costumeSpriteOf } from '../hooks/hd-sprite'
 import { QUEST_SCENE } from '../hooks/scenes/quest'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
 import type { SceneDefinition } from '../hooks/scenes/index'
@@ -117,20 +117,11 @@ describe('scene characters on the wire', () => {
 })
 
 describe('members drawn as their characters', () => {
-  it('draws each hd party member in its own character', () => {
-    const party = placedPartyOf({
-      scene: SCENE,
-      party: NAMES.map((name, i) => ({ key: `k${i}`, name, phase: 'build', state: 'working' })),
-      columns: 200,
-      ground: 20,
-      tick: 0,
-      walk: 150,
-      pitch: 11,
-      shown: 4,
-      isResting: false,
-      fireRight: 0,
-      spriteWidth: 12
-    })
-    expect(new Set(party.map((one) => JSON.stringify(one.sprite.rows))).size).toBe(4)
+  // Why the sprite: the Team panel's Pixel scene draws each member from it.
+  it('draws each member in its own character', () => {
+    const sprites = NAMES.map((name) =>
+      costumeSpriteOf(characterCostumeOf(SCENE, name, 'build'), 0, false)
+    )
+    expect(new Set(sprites.map((one) => JSON.stringify(one.rows))).size).toBe(4)
   })
 })

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
 import { QUEST_SCENE } from '../hooks/scenes/quest'
-import { sceneGridOf } from '../hooks/scene'
 import { PLAIN_QUEST } from './plain-quest-scene'
 import { parseOrchestratorGameScene } from '../../../../src/shared/orchestrator-game-scene'
 import {
@@ -46,7 +45,7 @@ describe('sceneDefinitionOf', () => {
     const scene = sceneDefinitionOf(withArt.ok ? withArt.definition : null, 'acme.space/orbit')
     const without = sceneDefinitionOf(plain.ok ? plain.definition : null, 'acme.space/orbit')
     expect(scene).toBeDefined()
-    expect(sceneGridOf(scene!, 'build', 80, 41)).toEqual(sceneGridOf(without!, 'build', 80, 41))
+    expect(scene).toEqual(without)
   })
 
   it('accepts the built-in quest as Orca would serialize it, under the id it is given', () => {

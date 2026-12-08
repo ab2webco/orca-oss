@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { FlowPhase, GameAgent, GameState } from '../types'
+import type { GameAgent, GameState } from '../types'
 import { ACCESSORIES, characterCostumeOf } from '../hooks/character-look'
 import { heroNameOf, NAMED_TICKET, shortMemberNameOf } from '../hooks/member-character'
 import { memberOf } from '../hooks/party'
-import { sceneGridOf } from '../hooks/scene'
-import { hdSceneGridOf } from '../hooks/scene-hd'
 import { QUEST_SCENE } from '../hooks/scenes/quest'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
 import { SCENES, type SceneDefinition, type ScenePhase } from '../hooks/scenes/index'
@@ -86,28 +84,6 @@ describe('one member, one figure', () => {
         expect(glyphs.some((glyph) => drawn.includes(glyph))).toBe(true)
       }
     }
-  })
-
-  it('draws the hero as its owner in the classic and hd scenes, whatever the phase', () => {
-    const classic = (phase: FlowPhase, hero?: string) =>
-      JSON.stringify(
-        sceneGridOf(PLAIN, phase, 60, 0, '', -Infinity, true, undefined, undefined, hero)
-      )
-    expect(classic('build', 'Ada · ORCA-1')).not.toBe(classic('build'))
-    const hd = (hero?: string) =>
-      JSON.stringify(
-        hdSceneGridOf({
-          scene: PLAIN,
-          phase: undefined,
-          columns: 80,
-          rows: 9,
-          tick: 0,
-          caption: '',
-          since: 0,
-          hero
-        })
-      )
-    expect(hd('Ada · ORCA-1')).not.toBe(hd())
   })
 })
 

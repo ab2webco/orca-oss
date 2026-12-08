@@ -250,3 +250,23 @@ resources/claude-plugins/orca-game/tests/character-look.spec.ts # members on the
 resources/claude-plugins/orca-game/tests/party-order.spec.ts # the HUD's +N count
 resources/claude-plugins/orca-game/tests/allies.spec.ts # allyRowsOf, Jev's band strip
 resources/claude-plugins/orca-game/tests/member-advisor.spec.ts # memberAdvisorLinesOf, the Panel member card's Jev rows
+
+# ORCA-1637: the classic and hd scene renderers (sceneGridOf, hdSceneGridOf and the hd band files)
+# had no caller left after ORCA-1633; these cases drew through them or tested exports only they used.
+resources/claude-plugins/orca-game/tests/scene-hd.spec.ts # hdSceneGridOf, the hd band
+resources/claude-plugins/orca-game/tests/hd-band-room.spec.ts # hd-band-room.ts, the hd band's room for the hero
+resources/claude-plugins/orca-game/tests/hd-compact-band.spec.ts # HD_COMPACT_ROWS and hd-words.ts, the hd-compact band
+resources/claude-plugins/orca-game/tests/hd-party-frame.spec.ts # the hd band's party in frame
+resources/claude-plugins/orca-game/tests/hd-cast.spec.ts # the pet and advisor in the hd band
+resources/claude-plugins/orca-game/tests/hd-scene-effects.spec.ts # hd-thought.ts, the hd party, crown label and campfire; its dawn and dusk case moved to hd-legibility.spec.ts
+resources/claude-plugins/orca-game/tests/scene.spec.ts # sceneGridOf, the classic band, and action-props.ts
+resources/claude-plugins/orca-game/tests/scene-pet.spec.ts # the pet in the classic band (petColumnOf)
+resources/claude-plugins/orca-game/tests/scene-advisor.spec.ts # the advisor in the classic band and its gesture props (advisorPropPixel)
+resources/claude-plugins/orca-game/tests/built-in-scenes.spec.ts # each built-in scene drawn by sceneGridOf, and its finale
+resources/claude-plugins/orca-game/tests/character-one-figure.spec.ts # the hero drawn by sceneGridOf and hdSceneGridOf
+resources/claude-plugins/orca-game/tests/character-look.spec.ts # placedPartyOf; the case now checks the sprite the Pixel scene draws
+resources/claude-plugins/orca-game/tests/game-render.spec.ts # HD_COMPACT_ROWS against HD_ROWS
+resources/claude-plugins/orca-game/tests/hd-effects.spec.ts # hd-fx.ts particles and hdHeroPoseOf
+resources/claude-plugins/orca-game/tests/hd-legibility.spec.ts # state rings (ringOf) on the hd party
+resources/claude-plugins/orca-game/tests/hd-readability.spec.ts # figureEdgeOf, the hd hero outline at night and hd-fx.ts particles
+resources/claude-plugins/orca-game/tests/hd-sprite.spec.ts # isHdHaloAt and ringOf, which only the hd party used

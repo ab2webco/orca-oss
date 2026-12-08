@@ -73,8 +73,7 @@ Run every step; skipping validation is the usual way scenes ship broken.
    Settings do. `/quest demo` in a pane plays nothing: it only answers with a note. Above
    Settings' scene picker, the panel preview draws the scene in the chosen style, with the lead
    alone. Look at: the characters in each phase, the cards' names and colors, and the cast's pet.
-   The `foe` validates but nothing draws it any more (ORCA-1635).
-   No Orca surface draws `render: hd` any more (Settings dropped its scene preview, ORCA-1633).
+   The `foe` and `finale` validate but nothing draws them any more (ORCA-1635, ORCA-1637).
    The phone's Team drawer draws the same Pixel scene.
 
 6. **Decide whether to commit it.** A scene in `.orca/scenes/` is shared when committed. For a
@@ -124,8 +123,8 @@ too, and change only its `roster`: every other key stays as it is.
 1. Run `orca game scene validate <file>` first. If it already has issues, report them before
    editing; do not fix other blocks unasked.
 2. List the glyphs its costumes draw (the keys of every `costumes.<phase>.colors`). Recolor the
-   figure's main ones (body, clothes, hair); leave the eyes and the darkest color alone, since hd
-   inks the outline from it.
+   figure's main ones (body, clothes, hair); leave the eyes and the darkest color alone, since the
+   Pixel scene inks the outline from it.
 3. Keep the roster's names and their order, then add names in the scene's voice until there are
    at least 10. A plain name still gets a look derived from it, so this is optional polish. Each
    name you want to author becomes
@@ -149,12 +148,12 @@ Top level, all required unless marked optional:
 | `teller`   | The narrator card that frames replies                              |
 | `band`     | The old band's chip colors: still required, drawn nowhere          |
 | `foe`      | Optional. The costume a teammate with red CI trades turns with     |
-| `finale`   | Optional. Caption painted while a merge runs                       |
+| `finale`   | Optional. The old merge caption: validated, drawn nowhere          |
 | `hud`      | Optional. The old team band's colors: validated, drawn nowhere     |
 | `cast`     | Optional. The scene's pet (what Pet hearts) and who stands for Jev |
 | `prop`     | Optional. What the characters hold in the panel's Pixel style      |
 | `roster`   | Optional. Names a lead's members take, each in a look of its own   |
-| `themes`   | Optional. Palette variants the band shows one a day                |
+| `themes`   | Optional. Palette variants the Pixel scene shows one a day         |
 | `native`   | Optional. Image art for the native panel's Figures and Office      |
 
 Unknown keys are ignored, so a scene written for a newer Orca still loads on an older one.
@@ -235,7 +234,8 @@ The file must be at most 64 KB; `native` art lives in image files next to it, ou
 - `.` is transparent. Every other glyph used in `rows` or `legs` needs an entry in `colors`
   (one ASCII character as key, `.` not allowed as a key).
 - A resting or idle figure sits: the legs row is dropped and the body moves down one row, so
-  the 6 body rows must read on their own. hd draws the same 10×7 with a 1-pixel outline (12×9).
+  the 6 body rows must read on their own. The Pixel scene draws the same 10×7 with a 1-pixel
+  outline (12×9).
 - Draw the head in the top rows; the game adds the walk, the blink and the reactions.
 - **Facing.** Nothing is mirrored when a figure walks back: every costume is drawn exactly as
   written, everywhere. The hero faces **right** (its [`prop`](#prop-optional) is drawn on its right, the pet
@@ -290,9 +290,10 @@ an older file that has it keeps loading; a new scene can leave it out.
 { "en": "★ COURSE CLEAR ★", "es": "★ NIVEL SUPERADO ★" }
 ```
 
-1 to 24 characters, painted into the pixel art, so only width-1 characters: Latin letters
-and accents, digits, punctuation, box drawing and block characters, `★` and card suits.
-CJK characters and emoji are refused. A plain string or per-language object.
+The caption the band painted while a merge ran. Nothing draws it now (ORCA-1637 removed the band's
+renderer). Orca still validates it when present, so an older file that has it keeps loading: 1 to
+24 width-1 characters (Latin letters and accents, digits, punctuation, box drawing and block
+characters, `★` and card suits; no CJK or emoji), as a plain string or per-language object.
 
 ### `cast` (optional)
 
@@ -316,7 +317,7 @@ CJK characters and emoji are refused. A plain string or per-language object.
 }
 ```
 
-- `pet` walks behind the lead (in hd right behind it, the party behind the pet) and is what
+- `pet` walks at the lead's heels in the Pixel scene and is what
   **♥ Pet** hearts; its `name` labels the button
   (`♥ Pet Wolf`). Without a pet, Pet hearts the lead's own character, so a scene whose lead is
   not Clawd (a licensed hero, a mascot) should bring one. `frames` are 1 to 4 walking frames,
@@ -400,8 +401,8 @@ scene still draws; the project's `orchestratorGame.orchestrator.memberNames` rep
 
 1 to 8 palette variants. Each `look` sets any of the look colors (`skyTop`, `skyBottom`, `sun`,
 `far`, `snow`, `near`, `ground`, `plant`, `cloud`), at least one; every phase's own color is
-mixed `weight` (0 to 1) of the way toward it, so 1 replaces it and 0.3 tints it. The band takes
-turns by calendar day, on the project's timezone: one day the plain looks, the next each theme
+mixed `weight` (0 to 1) of the way toward it, so 1 replaces it and 0.3 tints it. The Pixel scene
+takes turns by calendar day, on the project's timezone: one day the plain looks, the next each theme
 in order, then the plain looks again. Keep the layer contrast in mind: a `far` close to the sky
 is pushed apart from it like any other. An invalid `themes` is left out with a warning and the
 scene still draws in its plain looks.
@@ -524,13 +525,9 @@ overriding `orca.yaml`, and read the `warnings` of `/orca-game:state` or `orca g
 - Name cards in the scene's own voice, short enough to read on a narrow pane.
 - Give the roster at least 10 names, each a character of its own, so a team in one phase never
   looks like clones.
-- Include `foe` and `finale`: a scene without them only half changes the game. Add a
-  `cast` pet whenever the lead is not Clawd, or Pet hearts the lead. Give the characters a
+- Add a `cast` pet whenever the lead is not Clawd, or Pet hearts the lead. Give the characters a
   `prop` that belongs to the scene (a hammer, a wand, a ball) or leave it out.
-- Give every costume, pet and advisor one dark color (eyes, hair, boots): hd inks its outline
-  from it, and without one the figure blurs into a light sky.
-- In hd a narrow pane closes the party up behind the hero, and only the teammates that fit whole
-  are drawn: at 60 columns with an advisor, usually two walking (with a pet) and one sitting by
-  the fire. That is the layout, not your scene.
+- Give every costume, pet and advisor one dark color (eyes, hair, boots): the Pixel scene inks
+  its outline from it, and without one the figure blurs into a light sky.
 - Before reporting, validate, then look at it in the Team panel or Settings' panel preview,
   and describe what you saw. A file that validates can still be ugly; the check is looking at it.

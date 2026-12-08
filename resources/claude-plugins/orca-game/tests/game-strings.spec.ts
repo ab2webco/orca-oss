@@ -76,7 +76,7 @@ describe('the catalog', () => {
     for (const locale of GAME_LOCALES) {
       expect(rendered(stringsOf(locale).art).filter((one) => !isRasterText(one))).toEqual([])
     }
-    expect(stringsOf('es').art.thinking).toBe('pensando')
+    expect(stringsOf('es').art.searchingCode).toBe('Buscando en el código')
   })
 
   it('tells width-1 text from text a terminal draws two columns wide', () => {
@@ -99,6 +99,6 @@ describe('the catalog', () => {
     expect(gameStrings().text.close).toBe('Close')
     setGameLocale('es')
     expect(gameStrings().text.close).toBe('Cerrar')
-    expect(gameStrings().art.thinking).toBe('pensando')
+    expect(gameStrings().art.searchingCode).toBe('Buscando en el código')
   })
 })

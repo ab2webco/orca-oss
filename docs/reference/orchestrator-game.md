@@ -288,7 +288,7 @@ orchestratorGame:
   tracker: true # follow the linked work item in the flow
   openLinks: system # orca (default) | system: where the game's links open
   render: hd # classic (default) | hd | hd-compact: see "Render: classic, hd or hd-compact" below
-  timezone: America/Bogota # local (default) | an IANA zone: when hd turns to night
+  timezone: America/Bogota # local (default) | an IANA zone: when the Pixel scene turns to night
   panel: # the native panel; mode and render keep driving the terminal (see below)
     look: game # game | display | plain; unset follows mode
     style: pixel # figures | office | pixel, for the game look
@@ -2056,8 +2056,8 @@ six phases (working · docs · build · verify · PR · handoff) and signs your 
 | `tamer`     | Beast Tamer  | Flower meadows                               | Tamer · Leafling · Emberpup · Voltbit · Aquafin · Starling; Professor               | a wild glitch bug  | `◓ CAUGHT!`     |
 
 Quest is Jucer Orozco's original quest mode; the other three are his games from
-koombea/cineco-orchestrator PR #32. Names are translated to Spanish; the finale is pixel art, in
-English or Spanish. PR #32's per-game HUD words and colors, the
+koombea/cineco-orchestrator PR #32. Names are translated to Spanish; the finale, in English or
+Spanish, is drawn nowhere since ORCA-1637. PR #32's per-game HUD words and colors, the
 Crystal Saga ATB bar, Beast Tamer evolution, the wild encounter while waiting, and each game's
 handed-off tile animation are not ported: they need logic beyond what a scene's data can describe.
 
@@ -2070,7 +2070,7 @@ mod test pins the two equal) and dresses every name after the first as a
 
 ## Render: classic, hd or hd-compact
 
-`render` picks how the mod's drawing code paints a scene. Since the native Team panel (ORCA-1048) no
+`render` picked how the mod's drawing code painted a scene. Since the native Team panel (ORCA-1048) no
 pane draws a scene in its terminal, and Settings dropped its scene preview and Render row
 (ORCA-1633), so `render` changes nothing on screen; **Default view** still stores it
 ([`orchestrator-game-render.ts`](../../src/shared/orchestrator-game-render.ts) validates it and
@@ -2085,27 +2085,22 @@ say which is which: `Render: hd (this session; the project's setting is classic,
 `Render: hd (from project), timezone America/Bogota (from global)`, and an unknown render or a zone
 the runtime does not know is dropped with a warning (Settings refuses such a zone on entry).
 
-- **classic** (default): the 5-row pixel art above.
-- **hd** ([`scene-hd.ts`](../../resources/claude-plugins/orca-game/hooks/scene-hd.ts)): 9 rows
-  (`HD_ROWS`) at native resolution. A sky gradient with the sun or moon and
-  its glow, two drifting cloud layers, far scenery fogged toward the sky, a mid layer of hills, near
-  trees, cactus, crystals, antennas or flowers scaled to the characters, a pond that mirrors the sky,
-  and a textured ground line. Every character (the hero, the party, the pet and Jev's advisor) gets
-  a 1-px outline inked from its own palette's darkest colour, a lit and a shaded side and a ground
-  shadow, so a scene file's figures keep their colours
-  ([`hd-sprite.ts`](../../resources/claude-plugins/orca-game/hooks/hd-sprite.ts)). The outline is
-  always a dark ink line: below half the luminance of the figure's darkest colour and below 0.03
-  relative luminance, so a palette whose darkest colour is bright (a cyan cape) never reads as a
-  glow. The far and mid layers keep at least 8 of CIE lightness from the sky row behind them, on one
-  side for the whole layer: darker than a bright sky, lighter than a night sky too dark to sink
-  below ([`hd-layer-contrast.ts`](../../resources/claude-plugins/orca-game/hooks/hd-layer-contrast.ts)).
+Since ORCA-1637 the mod carries no scene renderer either: the classic and hd drawing code is gone,
+so `render` is stored, validated and reported, and nothing more. Whether to keep it is ORCA-1638.
 
-Where it shows: the Settings preview draws the hero through the six phases in the chosen render,
-and the Team panel's Pixel style reuses hd's sky, land, daylight, outlined sprites and the lead's
-crown ([`team-scene-pixel-painter.ts`](../../src/renderer/src/components/team-scene/team-scene-pixel-painter.ts)).
-The party, the floating team reactions and the thought clouds were pane-only and show nowhere since
-ORCA-1048. On top of the scene hd adds:
+The Team panel's Pixel style reuses the parts of hd that the panel draws: the sky, land and daylight,
+the outlined sprites and the lead's crown
+([`team-scene-pixel-painter.ts`](../../src/renderer/src/components/team-scene/team-scene-pixel-painter.ts)).
 
+- **Sprites.** Every figure (a member, the pet and Jev's advisor) gets a 1-px outline inked from its
+  own palette's darkest colour and a lit and a shaded side, so a scene file's figures keep their
+  colours ([`hd-sprite.ts`](../../resources/claude-plugins/orca-game/hooks/hd-sprite.ts)). The
+  outline is always a dark ink line: below half the luminance of the figure's darkest colour and
+  below 0.03 relative luminance, so a palette whose darkest colour is bright (a cyan cape) never
+  reads as a glow.
+- **Layers.** The far and mid layers keep at least 8 of CIE lightness from the sky row behind them,
+  on one side for the whole layer: darker than a bright sky, lighter than a night sky too dark to
+  sink below ([`hd-layer-contrast.ts`](../../resources/claude-plugins/orca-game/hooks/hd-layer-contrast.ts)).
 - **Day and night** from the clock in `timezone`: dark from 19:00 to 05:00, light from 07:00 to
   17:00, an orange tint around 06:00 and 18:00, stars and the moon at night, clouds dimmed with the
   sky. The sun crosses the right half of the sky, highest at noon, and the moon does the same from
@@ -2114,27 +2109,6 @@ ORCA-1048. On top of the scene hd adds:
   just enough that noon still reads as day. Costume colours never change with the hour
   ([`hd-daylight.ts`](../../resources/claude-plugins/orca-game/hooks/hd-daylight.ts)). `local`
   means the desktop's zone.
-- **Particles**: dust by day, fireflies at night, snow in Night Watch, glitter in Crystal Saga and
-  embers over the campfire the hero rests by. Nothing blends a pixel into its neighbours (no bloom,
-  vignette, sun glow, light shafts or haze on the far scenery), so every edge stays hard.
-- **Motion**: a four-frame walk with a body bob and breathing at rest.
-
-Every drawn text goes through one glyph filter
-([`rasterGlyphsOf`](../../resources/claude-plugins/orca-game/hooks/game-strings.ts)): invisible marks
-are dropped, and anything wider than a cell or outside the Latin, punctuation, box and block ranges
-a Raster draws becomes `?`, so an emoji in a caption can never break a frame.
-The art uses only the upper half block and text glyphs that SF Mono, Menlo, Consolas and DejaVu Sans
-Mono carry.
-
-- **hd-compact**: the hd scene, figures and effects in 7 rows (`HD_COMPACT_ROWS`) instead of 9,
-  for people who want hd without its height. An older Orca or mod
-  that does not know the value drops it with the usual warning and draws classic.
-
-**Cost.** At 120 columns, median of 9 rounds of 800 frames with the cells packed: classic 0.126 ms
-walking and 0.103 ms at rest (0.136 and 0.114 before hd landed), hd 0.570 and 0.585 ms. The sky
-(gradient, sun or moon, glow) is cached by size, look and quantized daylight; the far and mid
-silhouettes by size and scroll step; outlined sprites by costume and frame. The pixel and cell
-buffers are reused per size.
 
 ## A project's own scene file
 

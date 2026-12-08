@@ -1,4 +1,4 @@
-// The game's Pixel thought cloud (hd-thought.ts colours), on the scene's own pixel grid.
+// The game's Pixel thought cloud, on the scene's own pixel grid.
 const LIGHT = '#ffffff'
 const CLOUD = '#f4f4f0'
 const SHADE = '#c9ccd6'

@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { hdBackdropPixel } from '../hooks/hd-backdrop'
-import { daylightAt, landInLight } from '../hooks/hd-daylight'
-import { particleCountOf } from '../hooks/hd-fx'
+import { daylightAt } from '../hooks/hd-daylight'
 import { hdLandBakeOf } from '../hooks/hd-land-bake'
 import { lightnessOf } from '../hooks/hd-lightness'
-import { FIGURE_FLOOR, figureEdgeOf, GROUND_FLOOR } from '../hooks/hd-readability'
-import { costumeSpriteOf, outlineOf } from '../hooks/hd-sprite'
-import { hdHeroPoseOf, hdSceneGridOf } from '../hooks/scene-hd'
+import { GROUND_FLOOR } from '../hooks/hd-readability'
 import { hdBakedLandOf } from '../hooks/hd-land-bake'
 import { hdFarPixel, hdFrameOf, hdMidPixel, hdPondPixel, hdSkyPixel } from '../hooks/scene-hd-land'
 import { SCENES, type SceneDefinition } from '../hooks/scenes/index'
@@ -86,24 +83,6 @@ describe('hd readability on every scene', () => {
         }
       })
 
-      it(`${scene.id} ${label}: every figure's edge keeps the contrast floor against its background`, () => {
-        for (const { phase, look, frame, at } of framesOf(scene, hour)) {
-          const light = look.isNight
-            ? daylightAt(12)
-            : { ...frame.light, night: frame.light.night * 0.5 }
-          const ink = landInLight(outlineOf(scene.costumes[phase].colors), light)
-          for (let y = 0; y <= frame.ground; y += 1) {
-            for (let x = 0; x < WIDTH; x += 1) {
-              const behind = at(x, y)
-              const edge = figureEdgeOf(ink, behind, look)
-              expect(Math.abs(lightnessOf(edge) - lightnessOf(behind))).toBeGreaterThanOrEqual(
-                FIGURE_FLOOR
-              )
-            }
-          }
-        }
-      })
-
       it(`${scene.id} ${label}: the far range and hills sit back, muted next to the figures`, () => {
         let sum = 0
         let count = 0
@@ -122,61 +101,4 @@ describe('hd readability on every scene', () => {
       })
     }
   }
-
-  it('keeps the hero outline whole at night and parts it from the dark with a rim outside', () => {
-    for (const scene of ALL) {
-      const look = scene.looks.working
-      const light = daylightAt(22)
-      const tick = 30
-      const grid = hdSceneGridOf({
-        scene: { ...scene, cast: undefined },
-        phase: undefined,
-        columns: WIDTH,
-        rows: ROWS,
-        tick,
-        caption: '',
-        since: 0,
-        light
-      })
-      const frame = hdFrameOf({ look, width: WIDTH, rows: ROWS, tick, scroll: tick, light })
-      const land = hdLandBakeOf(frame)
-      const ink = landInLight(
-        outlineOf(scene.costumes.working.colors),
-        look.isNight ? daylightAt(12) : { ...frame.light, night: frame.light.night * 0.5 }
-      )
-      const sprite = costumeSpriteOf(scene.costumes.working, hdHeroPoseOf(tick, false).frame, false)
-      const inkedInArt = sprite.rows.join('').replace(/[^#:]/g, '').length
-      const shownAt = (x: number, y: number) =>
-        grid[Math.floor(y / 2) * WIDTH + x]?.[y % 2 === 0 ? 1 : 2]
-      const isSunk = (color: number) =>
-        Math.abs(lightnessOf(ink) - lightnessOf(color)) < FIGURE_FLOOR
-      let inked = 0
-      let bare = 0
-      for (let y = 0; y < frame.ground; y += 1) {
-        for (let x = 0; x < WIDTH; x += 1) {
-          if (shownAt(x, y) !== ink) {
-            continue
-          }
-          inked += 1
-          for (const [nx, ny] of [
-            [x, y - 1],
-            [x, y + 1],
-            [x - 1, y],
-            [x + 1, y]
-          ] as const) {
-            const behind =
-              ny < 0 || nx < 0 || nx >= WIDTH ? undefined : hdBackdropPixel(frame, land, nx, ny)
-            bare += behind !== undefined && shownAt(nx, ny) === behind && isSunk(behind) ? 1 : 0
-          }
-        }
-      }
-      expect(inked, scene.id).toBeGreaterThanOrEqual(inkedInArt)
-      expect(bare, scene.id).toBe(0)
-    }
-  })
-
-  it('keeps the drifting particles sparse', () => {
-    expect(particleCountOf(200)).toBeLessThanOrEqual(10)
-    expect(particleCountOf(80)).toBeLessThanOrEqual(4)
-  })
 })
