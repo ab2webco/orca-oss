@@ -5,6 +5,7 @@ import { repoIsRemote } from '../../../../shared/agent-launch-remote'
 import type { GameMemberMcpInventory } from '../../../../shared/orchestrator-game-member-mcp'
 import { accountProviderOfAgent } from '../../../../shared/orchestrator-game-member-agent'
 import {
+  GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY
 } from '../../../../shared/protocol-version'
@@ -14,7 +15,12 @@ import { readClaudeMemberMcpInventory } from '../../../claude-accounts/member-mc
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, type RpcMethod } from '../core'
 import { OptionalString } from '../schemas'
-import { resolveHostMemberAccount } from './orchestration-federation-member-account'
+import { GameAccountReadingParams } from './orchestration-federation-start-schema'
+import {
+  FEDERATED_AUTO_ACCOUNT,
+  homeAccountReadingsOf,
+  resolveHostMemberAccount
+} from './orchestration-federation-member-account'
 
 const GameMemberMcpServersParams = z.object({
   on: OptionalString,
@@ -24,6 +30,9 @@ const GameMemberMcpServersParams = z.object({
   account: OptionalString,
   // Why: the start's `auto` picks only from orchestrator.accounts, so the read must name the same one (ORCA-924).
   allowedAccounts: z.array(z.string().min(1).max(320)).min(1).max(100).optional(),
+  // Why both: the start keeps a reviewer off its author's account and fills unread accounts from the home's (ORCA-1624).
+  excludedAccounts: z.array(z.string().min(1).max(320)).min(1).max(20).optional(),
+  accountReadings: z.array(GameAccountReadingParams).max(100).optional(),
   repo: OptionalString
 })
 
@@ -57,11 +66,25 @@ async function remoteInventory(
       reason: `${server.name} runs an Orca that cannot limit its account pick to this project's list; update Orca there`
     }
   }
-  const { on: _on, ...forwarded } = params
+  const takesAccountInputs = status.capabilities.includes(
+    GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY
+  )
+  if (params.excludedAccounts && !takesAccountInputs) {
+    return {
+      checked: false,
+      reason: `${server.name} runs an Orca that cannot keep its account pick off ${params.excludedAccounts.join(', ')}; update Orca there`
+    }
+  }
+  // Why the home's own: the start reads them here too, and only for `auto` on a host that keeps them.
+  const { on: _on, accountReadings: _readings, ...forwarded } = params
+  const readings =
+    params.account === FEDERATED_AUTO_ACCOUNT && takesAccountInputs
+      ? homeAccountReadingsOf(runtime, params.agent)
+      : {}
   return (await runtime.callOrchestrationWorkerServer(
     server.environmentId,
     'game.memberMcpServers',
-    forwarded,
+    { ...forwarded, ...readings },
     REMOTE_TIMEOUT_MS
   )) as GameMemberMcpInventory
 }
@@ -87,6 +110,8 @@ async function localInventory(
         agent: params.agent,
         selector: params.account,
         allowed: params.allowedAccounts,
+        excluded: params.excludedAccounts,
+        readings: params.accountReadings,
         reusesTerminal: false
       })
     : null

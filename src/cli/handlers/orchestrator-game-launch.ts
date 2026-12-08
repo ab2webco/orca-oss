@@ -118,6 +118,7 @@ async function startGameMember(
         ...(review?.authorAccount ? { exclude: review.authorAccount.id } : {})
       })
   refuseAuthorAccount(review, memberAccount.account)
+  const excluded = review?.authorAccount ? [review.authorAccount.email] : []
   await checkGameMemberMcpServers({
     client,
     state,
@@ -127,7 +128,8 @@ async function startGameMember(
     skip: args.flags.get('skip-mcp-check') === true,
     repo,
     remote: args.remote ?? null,
-    account: memberAccount.account
+    account: memberAccount.account,
+    excluded
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)
   const capabilities = await runtimeCapabilitiesOf(client)
@@ -190,13 +192,7 @@ async function startGameMember(
     agent: choice.agent,
     ...model,
     ...memberAccount.pin,
-    ...(args.remote
-      ? remoteAccountParamsOf(
-          choice,
-          capabilities,
-          review?.authorAccount ? [review.authorAccount.email] : []
-        )
-      : {}),
+    ...(args.remote ? remoteAccountParamsOf(choice, capabilities, excluded) : {}),
     // Why only remote: a paired host's member reads its plan there, not from this lead's store (ORCA-1603).
     ...(args.remote && seed.effortPlan
       ? { gameEffortPlan: { ticket, plan: seed.effortPlan } }

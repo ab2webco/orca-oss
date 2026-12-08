@@ -11,7 +11,7 @@ const QuotaWindowParams = z
   .object({ usedPercent: z.number().finite(), resetsAt: z.number().finite().nullable() })
   .nullable()
 
-const GameAccountReadingParams = z.object({
+export const GameAccountReadingParams = z.object({
   provider: z.enum(['claude', 'codex']),
   email: z.string().min(1).max(320),
   session: QuotaWindowParams,

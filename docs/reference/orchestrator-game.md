@@ -981,12 +981,14 @@ and account a member would run on load each listed server, and refuse by name wh
 answers for the host, and `--account` or `auto` for that account's vault
 ([`orchestrator-game-member-mcp.ts`](../../src/main/runtime/rpc/methods/orchestrator-game-member-mcp.ts)).
 A paired host's `auto` picks from the `accounts` list as the start's does, so the check names the
-account the member lands on (ORCA-924).
+account the member lands on (ORCA-924). It also skips a reviewer's author account and fills accounts
+the host has no usage reading for from this Orca's, as the start does (ORCA-1624).
 A server counts when it is in that config's user-scope `mcpServers`, in an enabled user plugin, or in
 the repo's `.mcp.json`. A claude.ai connector counts when the account has ever connected it, so
 `Gmail` and `claude.ai Gmail` both match. The match ignores case. Launch prints `Warning:` and goes on
 when the host cannot tell: a Codex member, an SSH repo, a WSL vault, or a paired host whose Orca
-predates `game.member-mcp-servers.v1`, or, with an `accounts` list, `game.member-mcp-servers-allowed.v1`.
+predates `game.member-mcp-servers.v1`, or, with an `accounts` list, `game.member-mcp-servers-allowed.v1`,
+or, for a reviewer, `game.member-mcp-servers-account-inputs.v1`.
 `--skip-mcp-check` launches without reading anything.
 
 A lead launches members only into its own project (ORCA-1156): its own repo, or a repo whose git
