@@ -179,10 +179,10 @@ test('a plain Claude tab in a project with a team offers its lead', async ({
         if (name !== null && !isShellProcess(name)) {
           return 'running'
         }
-        // Why the screen: it shows what the shell made of the keys, which the hidden pane does not draw.
+        // Why the screen: the hidden pane draws nothing; six lines keep the typed command past a command-not-found hint.
         const screen = (
           await client.call<{ terminal: { tail: string[] } }>('terminal.read', { terminal: lead })
-        ).result.terminal.tail.slice(-3)
+        ).result.terminal.tail.slice(-6)
         return `${name === null ? 'unreadable' : `shell ${name}`}, screen ${JSON.stringify(screen)}`
       },
       { message: 'the lead pane never left its shell', timeout: 15_000 }
