@@ -348,5 +348,32 @@ test('the Settings menu folds at the window minimum so the page keeps the window
     await openPane(orcaPage, { pane: 'agents', repoId: null })
   }
 
+  // Why: Settings closes on a page-level Escape, so the open list must take that key first.
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await orcaPage.keyboard.press('Escape')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle).toBeFocused()
+  await expect(orcaPage.locator('.settings-view-shell')).toBeVisible()
+
+  // Why: with a query only the first match shows as a page; the rest are rows in the folded list.
+  await aside.getByPlaceholder('Search settings').fill('font')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  // Why: the filter applies after a 150 ms debounce; a row clicked before it lands is overridden.
+  await expect
+    .poll(() => orcaPage.evaluate(() => window.__store!.getState().settingsSearchQuery))
+    .toBe('font')
+  const listId = await toggle.getAttribute('aria-controls')
+  const matches = aside.locator(`[id="${listId}"] button:not([aria-current])`)
+  await expect
+    .poll(() => matches.count(), { message: 'a second match is listed' })
+    .toBeGreaterThan(0)
+  const otherMatch = matches.first()
+  const otherTitle = (await otherMatch.innerText()).trim()
+  await otherMatch.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle).toHaveAccessibleName(`Settings sections, ${otherTitle}`)
+  await expect(orcaPage.locator('section h2', { hasText: otherTitle })).toBeInViewport()
+
   expect(failures, 'the Settings menu covers the page at the window minimum').toEqual([])
 })
