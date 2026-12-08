@@ -44,6 +44,11 @@ orchestratorGame:
   orchestrator:
     label: Alfred
     playbooks: docs/reference/playbooks
+    memberRules: |
+      - Before you push a change to an English doc under docs/user or docs/reference, run
+        `pnpm translations check` in site/. For each doc it lists, update the `es/` pair in the
+        same PR and stamp it with `pnpm translations stamp <es file>`; the Site check fails
+        without it.
     mergePolicy:
       approver: lead
       ownerWaits: none

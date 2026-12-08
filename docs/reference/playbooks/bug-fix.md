@@ -24,6 +24,9 @@ Copy each line into your todo list. Keep it, or mark it `skip: <reason>` ([how](
 - [ ] **Estimate the diff before the first commit.** When it passes about 400 lines outside tests,
       send your lead a split plan first. _Enforced late_: the `test vs non-test LoC` job counts the
       lines on the PR, and `oversized-pr-review-guard.py` reports the size at merge.
+- [ ] **A changed English doc the site publishes gets its `es` pair and a stamp**: run
+      `pnpm translations check` in `site/` before you push, update each `es/` file it lists and
+      stamp it with `pnpm translations stamp <es file>`. _Enforced_ by the `Site check` workflow.
 - [ ] **Run the touched suites with the repo config** and read the `Tests …` line, never a piped
       exit code ([trap 1](../agent-verification-traps.md#1-run-tests-with-the-repos-vitest-config),
       [trap 8](../agent-verification-traps.md#8-a-pipeline-reports-the-last-commands-exit-status)).

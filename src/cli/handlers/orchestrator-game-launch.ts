@@ -131,19 +131,10 @@ async function startGameMember(
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)
   const capabilities = await runtimeCapabilitiesOf(client)
-  const model = gameMemberModelParamsOf(
-    choice,
-    args.overrides ?? {},
-    item?.title ?? '',
-    capabilities
-  )
-  const seed = gameKindEffortPlanSeedOf(
-    choice.agent,
-    model,
-    args.overrides ?? {},
-    item?.title ?? '',
-    args.leadPlan
-  )
+  const overrides = args.overrides ?? {}
+  const itemTitle = item?.title ?? ''
+  const model = gameMemberModelParamsOf(choice, overrides, itemTitle, capabilities)
+  const seed = gameKindEffortPlanSeedOf(choice.agent, model, overrides, itemTitle, args.leadPlan)
   const project = state.worktree?.displayName ?? 'this project'
   const runId = await boundRunId(
     client,
@@ -157,11 +148,12 @@ async function startGameMember(
         review?.brief ??
           renderGameLaunchPrompt(args.prompt ?? lead.launchPrompt, {
             id: item?.id ?? ticket,
-            title: item?.title ?? '',
+            title: itemTitle,
             url: item?.url ?? '',
             status: item?.status
           }),
-        gamePlaybookBriefLine(lead.playbooks, args.overrides ?? {}, item?.title ?? '')
+        gamePlaybookBriefLine(lead.playbooks, overrides, itemTitle),
+        lead.memberRules
       ),
       await gameLessonBriefFor(client, item?.id ?? itemId)
     ),

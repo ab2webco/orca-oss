@@ -886,12 +886,12 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: bee4d8d09403deaa -->
+<!-- sourceHash: 1fea7c4a1d5db3c0 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
 resuelven una por una a través de las mismas capas ([`orchestrator-game-lead.ts`](../../../src/shared/orchestrator-game-lead.ts));
-los Settings del proyecto editan todas salvo los dos prompts, `rules`, `mcpServers` y `playbooks`, que viven en
+los Settings del proyecto editan todas salvo los dos prompts, `rules`, `memberRules`, `mcpServers` y `playbooks`, que viven en
 `orca.yaml` (**Lead buttons** es `actions`); su bloque **Merge policy** escribe `mergePolicy`, `autoReview` incluido, y el `secondReview` de primer nivel en el propio `orca.yaml`, con sus comentarios
 ([`OrchestratorGameMergePolicySetting.tsx`](../../../src/renderer/src/components/settings/OrchestratorGameMergePolicySetting.tsx)).
 
@@ -914,6 +914,7 @@ orchestratorGame:
     pushPrompt: | # optional: what `game push` sends a stopped member; same placeholders
       Continue {id} to the end on your own. Report to your lead when it is done or when only the person can decide.
     rules: Members report TERMINADO CIN-NNN. # optional: appended to Orca's own rules
+    memberRules: Run the linter before you push. # optional: appended to every member's brief under Project rules (ORCA-1625)
     actions: false # optional: hide Orca's lead buttons and their slash commands (on by default)
     accounts: default # optional: auto (unset: the freest managed account, see below), default (Orca's own selection), or a list of allowed account emails or ids
     askBeforeResume: true # optional: ask the person before resuming paused members (resumes at once by default)
