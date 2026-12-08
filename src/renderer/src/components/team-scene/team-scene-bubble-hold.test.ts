@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { layoutHeldTeamSceneBubbles, TEAM_SCENE_BUBBLE_HOLD_MS } from './team-scene-bubble-hold'
+import {
+  layoutHeldTeamSceneBubbles,
+  TEAM_SCENE_BUBBLE_BACK_MS,
+  TEAM_SCENE_BUBBLE_HOLD_MS,
+  type TeamSceneBubbleHeld
+} from './team-scene-bubble-hold'
 
 const scene = { width: 300, height: 60 }
 const advisor = {
@@ -11,32 +16,30 @@ const advisor = {
   yields: true
 }
 // On this stage the lead's bubble takes the advisor's room from x 110 to 280.
-const leadAt = (x: number) => ({
-  key: 'lead',
-  anchor: { x, top: 50, heading: 280 },
-  width: 90,
-  height: 25
-})
+const leadAt = (x: number) => ({ key: 'lead', anchor: { x, top: 50 }, width: 90, height: 25 })
 
-/** Whether the held advisor's bubble is on the stage once its room has lasted the hold. */
-function shownAfterHold(leadX: number): boolean {
-  const requests = [advisor, leadAt(leadX)]
-  const first = layoutHeldTeamSceneBubbles(requests, scene, {}, new Map([['advisor', null]]), 0)
-  const later = layoutHeldTeamSceneBubbles(
-    requests,
-    scene,
-    {},
-    first.held,
-    TEAM_SCENE_BUBBLE_HOLD_MS + 1
-  )
-  return later.boxes.some((box) => box.key === 'advisor')
+function layout(leadX: number, held: TeamSceneBubbleHeld, now: number) {
+  const out = layoutHeldTeamSceneBubbles([advisor, leadAt(leadX)], scene, {}, held, now)
+  return { ...out, shown: out.boxes.map((box) => box.key) }
 }
 
-it('keeps a held bubble off while a walking lead is about to take its room', () => {
-  expect(shownAfterHold(100)).toBe(false)
+// ORCA-1628: back from its hold, Jev's bubble lost its spot again 66 to 238 ms later and flashed.
+it('keeps a bubble back from its hold on the stage until its stay ends, and the lead gives way', () => {
+  const back = layout(40, { off: new Map([['advisor', 0]]), back: new Map() }, 401)
+  expect(back.shown).toEqual(['advisor', 'lead'])
+  const taken = layout(200, back.held, 401 + 100)
+  expect(taken.shown).toEqual(['advisor'])
+  expect(taken.recheckIn).toBe(TEAM_SCENE_BUBBLE_BACK_MS - 100)
+  const ended = layout(200, taken.held, 401 + TEAM_SCENE_BUBBLE_BACK_MS)
+  expect(ended.shown).toEqual(['lead'])
+  // Off again, it waits out a full hold once its room comes back.
+  const room = layout(40, ended.held, 401 + TEAM_SCENE_BUBBLE_BACK_MS + 1)
+  expect(room.shown).toEqual(['lead'])
+  expect(room.recheckIn).toBe(TEAM_SCENE_BUBBLE_HOLD_MS)
 })
 
-// The lead walking back and forth through Jev's spot kept the bubble off for as long as it walked.
-it('gives a held bubble back while the walking lead is still far from its room', () => {
-  expect(shownAfterHold(40)).toBe(true)
+it('lets a bubble that never yielded give its spot up at once', () => {
+  const shown = layout(40, { off: new Map(), back: new Map() }, 0)
+  expect(shown.shown).toEqual(['advisor', 'lead'])
+  expect(layout(200, shown.held, 1).shown).toEqual(['lead'])
 })

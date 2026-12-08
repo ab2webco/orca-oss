@@ -1,7 +1,6 @@
 import type { TeamSceneSpot } from './team-scene-types'
 
-/** A walker's top speed, in px/s, at every panel width. */
-export const TEAM_SCENE_WALK_PX_PER_S = 32
+const MAX_SPEED_PX = 32
 // Why px: a seat's fraction of the stage left half of Pixel's 36 px figure past a phone's edge.
 const EDGE_PX = 18
 
@@ -31,7 +30,7 @@ const targetXOf = (body: TeamSceneMover, width: number): number => {
 export function moveTeamSceneBody(body: TeamSceneMover, dt: number, width: number): void {
   const to = targetXOf(body, width)
   const dx = (to - body.x) * width
-  const top = body.speed ?? TEAM_SCENE_WALK_PX_PER_S
+  const top = body.speed ?? MAX_SPEED_PX
   const want = Math.max(-top, Math.min(top, dx * 4.5))
   body.v += (want - body.v) * Math.min(1, dt * 9)
   body.x += (body.v * dt) / width

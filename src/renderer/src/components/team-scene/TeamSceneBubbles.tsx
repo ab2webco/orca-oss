@@ -1,6 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { layoutHeldTeamSceneBubbles, type TeamSceneBubbleHeld } from './team-scene-bubble-hold'
+import {
+  layoutHeldTeamSceneBubbles,
+  TEAM_SCENE_BUBBLE_NONE_HELD,
+  type TeamSceneBubbleHeld
+} from './team-scene-bubble-hold'
 import {
   teamSceneCellUnder,
   teamSceneTailRunsOf,
@@ -12,8 +16,7 @@ import { pixelCloudOf } from './team-scene-pixel-cloud'
 export type TeamSceneSpeech = {
   key: string
   text: string
-  /** `heading`: the x the speaker walks to, so a held bubble stays off while it would cross it. */
-  anchor: { x: number; top: number; heading?: number }
+  anchor: { x: number; top: number }
   align?: 'center' | 'end'
   /** Gives its spot up when only one bubble fits, as the advisor's does (its line stays in its card). */
   yields?: boolean
@@ -95,15 +98,14 @@ export function TeamSceneBubbles({
 }: Props): React.JSX.Element {
   const refs = useRef(new Map<string, HTMLSpanElement>())
   const [boxes, setBoxes] = useState<TeamSceneBubbleBox[]>([])
-  const heldRef = useRef<TeamSceneBubbleHeld>(new Map())
-  // Why a tick: a held bubble's room can outlast its hold with nothing else changing to lay it out.
+  const heldRef = useRef<TeamSceneBubbleHeld>(TEAM_SCENE_BUBBLE_NONE_HELD)
+  // Why a tick: a held bubble's room can outlast its hold, or a returned one's stay end, with no other change.
   const [recheck, setRecheck] = useState<{ in: number | null; tick: number }>({ in: null, tick: 0 })
   // Why a content key: callers rebuild the array each render, and layout sets state.
   const layoutKey = [
     // Why attending too: it changes where a lead's bubble may go, with no other change to see.
     ...speeches.map(
-      (s) =>
-        `${s.key}:${s.text}:${s.anchor.x}:${s.anchor.top}:${s.anchor.heading}:${s.attending === true}`
+      (s) => `${s.key}:${s.text}:${s.anchor.x}:${s.anchor.top}:${s.attending === true}`
     ),
     ...obstacles.map((o) => `${o.left},${o.top},${o.width},${o.height}`)
   ].join('|')
