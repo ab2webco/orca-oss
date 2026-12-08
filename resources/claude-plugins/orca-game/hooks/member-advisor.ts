@@ -4,8 +4,6 @@ import type {
   GameMemberAdvisorPick,
   GameMemberLaunch
 } from '../types'
-import { cellWidthOf, fitCells } from './cell-width'
-import { gameStrings } from './game-strings'
 
 // What a member card says about the model and effort Jev has that member on.
 
@@ -64,51 +62,4 @@ export const memberLaunchOf = (value: unknown): GameMemberLaunch | undefined => 
   return isText(value.model) && isText(value.effort) && (launch.model ?? launch.effort) !== null
     ? { ...launch, ...(source ? { source } : {}) }
     : undefined
-}
-
-const pickText = (pick: GameMemberAdvisorPick): string =>
-  [pick.model ?? '', pick.effort ?? ''].filter((one) => one !== '').join('·')
-
-// Why whole when nothing fits: the card wraps it, so the model is never cut.
-const fitted = (tries: readonly string[], room: number): string =>
-  tries.find((one) => cellWidthOf(one) <= room) ?? tries.at(-1) ?? ''
-
-// Why only what changed: "Opus 5.5 → Sonnet 5.5" reads at a glance where the full pair would not fit.
-const switchOf = (before: GameMemberAdvisorPick, now: GameMemberAdvisorPick): string => {
-  const isModelSame = before.model === now.model
-  const isEffortSame = before.effort === now.effort
-  if (isModelSame && isEffortSame) {
-    return ''
-  }
-  const side = (pick: GameMemberAdvisorPick) =>
-    isModelSame ? (pick.effort ?? '') : isEffortSame ? (pick.model ?? '') : pickText(pick)
-  return `↳ ${side(before) || '?'} → ${side(now) || '?'}`
-}
-
-// Why one row each: a detail line is cut to the card, never wrapped into the model row.
-const detailRowsOf = (advisor: GameMemberAdvisor): string[] => {
-  const doing = [advisor.skill, advisor.tool].filter((one) => one)
-  const rows = [
-    advisor.line ? `› ${advisor.line}` : '',
-    doing.length > 0 ? `⚙ ${doing.join(' · ')}` : '',
-    advisor.hold ? `⏸ ${advisor.hold}` : '',
-    advisor.confidence ? `confidence ${advisor.confidence}` : '',
-    advisor.routedModel ? `↝ routed ${advisor.routedModel}` : '',
-    advisor.sessionModel ? `session ${advisor.sessionModel}` : ''
-  ]
-  return rows.filter((row) => row !== '')
-}
-
-/** The card's Jev rows fit to `room` cells: Jev's name goes first, then the pin; the rest wraps. */
-export const memberAdvisorLinesOf = (advisor: GameMemberAdvisor, room: number): string[] => {
-  const now = pickText(advisor)
-  if (now === '') {
-    return []
-  }
-  const pins = gameStrings().text.advisorPinned(advisor.pinned)
-  const pinned = pins === '' ? '' : ` · ${pins}`
-  const head = fitted([`◆ Jev ${now}${pinned}`, `◆ ${now}${pinned}`, `◆ ${now}`], room)
-  const moved = advisor.previous === undefined ? '' : switchOf(advisor.previous, advisor)
-  const rows = moved === '' ? [head] : [head, moved]
-  return [...rows, ...detailRowsOf(advisor).map((row) => fitCells(row, room))]
 }

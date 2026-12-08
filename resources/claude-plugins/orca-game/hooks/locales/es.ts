@@ -9,8 +9,6 @@ export const ES: GameCatalog = {
     refresh: 'Actualizar',
     pet: 'Mimar',
     advisor: 'Consejero',
-    advisorMain: 'conversación principal',
-    advisorEmpty: 'Sin decisiones todavía',
     close: 'Cerrar',
     view: 'Ver',
     fleet: 'Flota',
@@ -59,7 +57,6 @@ export const ES: GameCatalog = {
       `${value} (solo esta sesión; la configuración del proyecto es ${configured}${source ? `, de ${source}` : ''})`,
     unknownRender: (asked) =>
       `Render desconocido "${asked}". Usa /orca-game:render classic, hd o hd-compact.`,
-    moreAllies: (count) => `+${count} más`,
     todo: (count) => `Por hacer ${count}`,
     sentToLead: (label) => `Enviado al líder: ${label}`,
     couldNotSend: (label) => `No se pudo enviar ${label}`,
@@ -76,22 +73,11 @@ export const ES: GameCatalog = {
       `/${command} ya lo usa otro comando; usa su botón en la banda o en el Panel`,
     actionCommandGone: (command) => `/${command} ya no es una acción de este proyecto`,
     limited: (backIn) => (backIn === null ? 'limitado' : `limitado · vuelve en ${backIn}`),
-    remoteHost: (host, answering) => (answering ? `en ${host}` : `${host} no responde`),
-    advisorPinned: ({ model, effort }) =>
-      model && effort
-        ? 'modelo y esfuerzo fijados'
-        : model
-          ? 'modelo fijado'
-          : effort
-            ? 'esfuerzo fijado'
-            : ''
+    remoteHost: (host, answering) => (answering ? `en ${host}` : `${host} no responde`)
   },
   art: {
     needsYou: '¡te necesita!',
-    ciIsRed: 'CI en rojo',
     lead: 'Líder',
-    noParty: 'Aún no hay grupo.',
-    teammatesJoin: 'Los compañeros llegan cuando el líder los crea.',
     level: 'Nv',
     xp: 'XP',
     thinking: 'pensando',

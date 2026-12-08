@@ -1,6 +1,3 @@
-import type { AllyStatus } from '../types'
-import { cellWidthOf, fitCells } from './cell-width'
-
 // Jev's `advisor` value (orca-jev-mod-skills, AdvisorState version 1), only the fields the strip draws.
 export type AdvisorAgent = {
   id: string
@@ -12,12 +9,12 @@ export type AdvisorAgent = {
   why: string | null
   verdict: string
 }
-export type AdvisorCi = {
+type AdvisorCi = {
   id: string
   status: 'watching' | 'success' | 'failure'
   text: string
 }
-export type AdvisorNotice = {
+type AdvisorNotice = {
   id: string
   level: 'info' | 'warn' | 'block'
   text: string
@@ -104,141 +101,15 @@ export const advisorOf = (value: unknown): Advisor | null => {
 }
 
 const oneLine = (text: string): string => (text.trim().split('\n')[0] ?? '').trim()
-export type AllyTone =
-  | 'line'
-  | 'agent'
-  | 'ci-watching'
-  | 'ci-success'
-  | 'ci-failure'
-  | 'info'
-  | 'warn'
-  | 'block'
-  | 'status'
-  | 'more'
-
-export type AllyRow = {
-  key: string
-  tone: AllyTone
-  text: string
-  label?: string
-  badge?: string
-}
-
-export type AllyLayout = {
-  isZen: boolean
-  maxRows: number
-  more: (count: number) => string
-}
-
 const NOTICE_MARK: Readonly<Record<AdvisorNotice['level'], string>> = {
   info: '·',
   warn: '!',
   block: '✖'
 }
 
-/** A CI run's words, as the strip and the Panel's card both draw them. */
+/** A CI run's words on one line. */
 export const ciLineOf = (run: AdvisorCi): string => oneLine(run.text)
 
-/** The latest notice's words behind its mark, as the strip and the Panel's card both draw them. */
+/** A notice's words on one line, behind its level mark. */
 export const noticeLineOf = (notice: AdvisorNotice): string =>
   `${NOTICE_MARK[notice.level]} ${oneLine(notice.text)}`
-
-const jevRowsOf = (advisor: Advisor): AllyRow[] => {
-  const badge = [advisor.model, advisor.effort].filter((one) => one !== null).join('·')
-  const head: AllyRow[] =
-    advisor.line === null && badge === ''
-      ? []
-      : [
-          {
-            key: 'ally-jev',
-            tone: 'line',
-            text: oneLine(advisor.line ?? ''),
-            ...(badge === '' ? {} : { badge })
-          }
-        ]
-  const agents = advisor.subagents.map((agent): AllyRow => {
-    const parts = [agent.title, agent.model, agent.verdict]
-      .map((one) => (one === null ? '' : oneLine(one)))
-      .filter((one) => one !== '')
-    return {
-      key: `ally-jev-agent-${agent.id}`,
-      tone: 'agent',
-      text: `↳ ${parts.join(' · ')}`
-    }
-  })
-  const ci = advisor.ci.map(
-    (run): AllyRow => ({
-      key: `ally-jev-ci-${run.id}`,
-      tone: `ci-${run.status}`,
-      text: ciLineOf(run)
-    })
-  )
-  const notice = advisor.notices.at(-1)
-  const notices: AllyRow[] =
-    notice === undefined
-      ? []
-      : [
-          {
-            key: 'ally-jev-notice',
-            tone: notice.level,
-            text: noticeLineOf(notice)
-          }
-        ]
-  return [...head, ...agents, ...ci, ...notices]
-}
-
-const statusRowOf = (status: AllyStatus): AllyRow => ({
-  key: `ally-status-${status.plugin}`,
-  tone: 'status',
-  label: status.plugin,
-  text: status.text
-})
-
-/** What the strip draws, top to bottom; zen keeps one line, Jev's before the latest status. */
-export const allyRowsOf = (
-  advisor: Advisor | null,
-  statuses: readonly AllyStatus[],
-  layout: AllyLayout
-): AllyRow[] => {
-  if (layout.isZen) {
-    const latest = statuses.at(-1)
-    if (advisor !== null && advisor.line !== null && oneLine(advisor.line) !== '') {
-      return [{ key: 'ally-jev', tone: 'line', text: oneLine(advisor.line) }]
-    }
-    return latest === undefined ? [] : [statusRowOf(latest)]
-  }
-  const rows = [...(advisor === null ? [] : jevRowsOf(advisor)), ...statuses.map(statusRowOf)]
-  if (rows.length <= layout.maxRows) {
-    return rows
-  }
-  const kept = rows.slice(0, Math.max(0, layout.maxRows - 1))
-  const more: AllyRow = {
-    key: 'ally-more',
-    tone: 'more',
-    text: layout.more(rows.length - kept.length)
-  }
-  return [...kept, more]
-}
-
-export type AllyParts = { label?: string; text: string; badge?: string }
-
-// A label takes at most a third of the row; a badge goes before the text is cut below this.
-const MIN_TEXT = 12
-
-/** A row's words cut to `columns` cells, padding included: label, then text, then badge. */
-export const allyPartsOf = (row: AllyRow, columns: number): AllyParts => {
-  const label =
-    row.label === undefined ? undefined : fitCells(row.label, Math.floor(columns / 3) - 2)
-  const labelWidth = label === undefined || label === '' ? 0 : cellWidthOf(label) + 2
-  const badgeWidth = row.badge === undefined ? 0 : cellWidthOf(row.badge) + 2
-  const textWidth = cellWidthOf(row.text) + 1
-  const isTight =
-    labelWidth + textWidth + badgeWidth > columns && columns - labelWidth - badgeWidth < MIN_TEXT
-  const badge = isTight ? undefined : row.badge
-  const room = columns - labelWidth - (badge === undefined ? 0 : badgeWidth) - 1
-  return {
-    ...(label === undefined || label === '' ? {} : { label }),
-    text: fitCells(row.text, room),
-    ...(badge === undefined ? {} : { badge })
-  }
-}

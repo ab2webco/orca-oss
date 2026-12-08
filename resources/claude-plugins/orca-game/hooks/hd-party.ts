@@ -1,7 +1,7 @@
 import { characterCostumeOf } from './character-look'
 import { costumeSpriteOf, type HdSprite } from './hd-sprite'
 import { hash, mix } from './pixel-canvas'
-import type { MemberState } from './party-sprites'
+import type { MemberState } from './member-state'
 import type { SceneDefinition, ScenePhase } from './scenes/index'
 
 // The hd party: teammates following the hero (or sitting by its fire), and the crown.

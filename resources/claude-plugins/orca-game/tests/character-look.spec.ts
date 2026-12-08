@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { ACCESSORIES, characterCostumeOf } from '../hooks/character-look'
-import { hudGridOf, type HudMember } from '../hooks/fleet-hud'
-import { tileGridOf } from '../hooks/fleet-tiles'
 import { placedPartyOf } from '../hooks/hd-party'
 import { QUEST_SCENE } from '../hooks/scenes/quest'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
@@ -118,43 +116,8 @@ describe('scene characters on the wire', () => {
   })
 })
 
-const hudMember = (name: string): HudMember => ({
-  name,
-  phase: 'build',
-  state: 'working',
-  says: ''
-})
-const SLOT = 22
-const PARTY_AT = 14
-
-// Every pixel of each party slot's sprite, so two members drawn alike compare equal.
-const slotsOf = (scene: SceneDefinition): string[] => {
-  const columns = PARTY_AT + SLOT * NAMES.length + 1
-  const grid = hudGridOf(scene, NAMES.map(hudMember), columns, 0)
-  return NAMES.map((_, slot) =>
-    grid
-      .filter((_, at) => {
-        const x = at % columns
-        return x >= PARTY_AT + slot * SLOT && x < PARTY_AT + slot * SLOT + 10
-      })
-      .map((cell) => `${cell[1]}:${cell[2]}`)
-      .join(',')
-  )
-}
-
 describe('members drawn as their characters', () => {
-  it('draws each member in one phase as its character on the band, a plain name too', () => {
-    const drawn = slotsOf(SCENE)
-    const plain = slotsOf(PLAIN)
-    expect(new Set(drawn).size).toBe(NAMES.length)
-    expect(new Set(plain).size).toBe(NAMES.length)
-  })
-
-  it('draws each Panel tile and hd party member in its own character', () => {
-    const tiles = NAMES.map((name) =>
-      JSON.stringify(tileGridOf(SCENE, 'build', 'working', 0, 'none', name))
-    )
-    expect(new Set(tiles).size).toBe(4)
+  it('draws each hd party member in its own character', () => {
     const party = placedPartyOf({
       scene: SCENE,
       party: NAMES.map((name, i) => ({ key: `k${i}`, name, phase: 'build', state: 'working' })),

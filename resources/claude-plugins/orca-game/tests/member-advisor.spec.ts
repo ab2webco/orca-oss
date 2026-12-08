@@ -1,11 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { parseGameState } from '../hooks/game-state'
-import { setGameLocale } from '../hooks/game-strings'
-import { memberAdvisorLinesOf } from '../hooks/member-advisor'
 import type { GameMemberAdvisor } from '../types'
-
-afterEach(() => setGameLocale('en'))
 
 const stateWith = (agent: Record<string, unknown>) =>
   JSON.stringify({
@@ -55,52 +51,6 @@ describe("a member's Jev on its card", () => {
       expect(parseGameState(stateWith({ launch: odd }))?.agents[0]?.launch).toBeUndefined()
     }
   })
-
-  it('names the model, the effort and the pin, then the latest switch on its own line', () => {
-    expect(memberAdvisorLinesOf(SWITCHED, 80)).toEqual([
-      '◆ Jev Sonnet 5.5·high · model pinned',
-      '↳ Opus 5.5 → Sonnet 5.5'
-    ])
-    expect(memberAdvisorLinesOf({ ...SWITCHED, previous: undefined }, 80)).toEqual([
-      '◆ Jev Sonnet 5.5·high · model pinned'
-    ])
-    expect(
-      memberAdvisorLinesOf({ ...SWITCHED, pinned: { model: false, effort: false } }, 80)
-    ).toEqual(['◆ Jev Sonnet 5.5·high', '↳ Opus 5.5 → Sonnet 5.5'])
-  })
-
-  it('a switch names only what changed', () => {
-    const effort = { ...SWITCHED, effort: 'low', previous: { model: 'Sonnet 5.5', effort: 'high' } }
-    expect(memberAdvisorLinesOf(effort, 80)[1]).toBe('↳ high → low')
-    const both = { ...SWITCHED, previous: { model: 'Opus 5.5', effort: 'max' } }
-    expect(memberAdvisorLinesOf(both, 80)[1]).toBe('↳ Opus 5.5·max → Sonnet 5.5·high')
-    const same = { ...SWITCHED, previous: { model: 'Sonnet 5.5', effort: 'high' } }
-    expect(memberAdvisorLinesOf(same, 80)).toHaveLength(1)
-  })
-
-  it('drops Jev’s name, then the pin, and leaves the model whole for the card to wrap', () => {
-    expect(memberAdvisorLinesOf(SWITCHED, 34)[0]).toBe('◆ Sonnet 5.5·high · model pinned')
-    expect(memberAdvisorLinesOf(SWITCHED, 20)).toEqual([
-      '◆ Sonnet 5.5·high',
-      '↳ Opus 5.5 → Sonnet 5.5'
-    ])
-    expect(memberAdvisorLinesOf(SWITCHED, 10)).toEqual([
-      '◆ Sonnet 5.5·high',
-      '↳ Opus 5.5 → Sonnet 5.5'
-    ])
-  })
-
-  it('says nothing for a Jev that names neither a model nor an effort', () => {
-    const quiet = { model: null, effort: null, pinned: { model: true, effort: true } }
-    expect(memberAdvisorLinesOf(quiet, 80)).toEqual([])
-  })
-
-  it('speaks the session language', () => {
-    setGameLocale('es')
-    expect(
-      memberAdvisorLinesOf({ ...SWITCHED, pinned: { model: true, effort: true } }, 80)[0]
-    ).toBe('◆ Jev Sonnet 5.5·high · modelo y esfuerzo fijados')
-  })
 })
 
 describe('member card detail from a newer Jev report', () => {
@@ -119,27 +69,6 @@ describe('member card detail from a newer Jev report', () => {
 
   it('keeps the detail fields through the game state', () => {
     expect(parseGameState(stateWith({ advisor: DETAILED }))?.agents[0]?.advisor).toEqual(DETAILED)
-  })
-
-  it("draws each detail field on the card, after Jev's model row", () => {
-    expect(memberAdvisorLinesOf(DETAILED, 80)).toEqual([
-      '◆ Jev Sonnet 5.5·high',
-      '› Refactoring the parser',
-      '⚙ review · Edit',
-      '⏸ waiting on CI',
-      'confidence 0.82',
-      '↝ routed Haiku 5.5',
-      'session Opus 5.5'
-    ])
-  })
-
-  it('draws no detail row for a version 1 report', () => {
-    const v1: GameMemberAdvisor = {
-      model: 'Sonnet 5.5',
-      effort: 'high',
-      pinned: { model: false, effort: false }
-    }
-    expect(memberAdvisorLinesOf(v1, 80)).toEqual(['◆ Jev Sonnet 5.5·high'])
   })
 })
 

@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { GameAgent, GameState } from '../types'
-import { hudGridOf } from '../hooks/fleet-hud'
 import { gameStateOf } from '../hooks/game-state'
-import { setGameLocale } from '../hooks/game-strings'
 import { isGhostOf, partyOf, teamOrderOf } from '../hooks/party'
-import { sceneOf } from '../hooks/scenes/index'
-import { glyphs } from './grid-digest'
 
 const agent = (patch: Partial<GameAgent>): GameAgent => ({
   paneKey: patch.displayName ?? 'p',
@@ -114,27 +110,6 @@ describe('the band fills its slots by priority (ORCA-886)', () => {
       'ORCA-861a',
       'ORCA-861b'
     ])
-  })
-})
-
-describe('the +N counts every member the band could not draw', () => {
-  const party = partyOf(LIVE_GAME, true)
-
-  it('in the framed band: two slots drawn, three more and five ghosts hidden', () => {
-    setGameLocale('en')
-    const drawn = glyphs(hudGridOf(sceneOf('quest'), party, 60, 0, { unseen: 5 }))
-    expect(drawn).toContain('Zuri')
-    expect(drawn).toContain('Steve')
-    expect(drawn).not.toContain('ORCA-854')
-    expect(drawn).toContain('+8')
-  })
-
-  it('in a narrow frame the +N keeps its place and the XP text gives way', () => {
-    setGameLocale('en')
-    const level = { level: 1, into: 0, need: 100 }
-    const top = glyphs(hudGridOf(sceneOf('quest'), party, 40, 0, { unseen: 5, level })).slice(0, 40)
-    expect(top).toContain('+9')
-    expect(top).toContain('Lv 1')
   })
 })
 

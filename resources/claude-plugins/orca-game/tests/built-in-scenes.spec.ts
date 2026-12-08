@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { TILE_COLUMNS, TILE_ROWS, tileGridOf } from '../hooks/fleet-tiles'
-import { hudGridOf, QUEST_HUD } from '../hooks/fleet-hud'
 import { GAME_LOCALES, isRasterText, localizedNameOf, setGameLocale } from '../hooks/game-strings'
 import type { Action } from '../hooks/quest-policy'
 import { SCENE_ROWS, sceneGridOf } from '../hooks/scene'
@@ -161,23 +159,6 @@ describe('built-in scenes draw', () => {
     setGameLocale('es')
     expect(merge('vigilante', 'merge')).toContain('CASO CERRADO')
   })
-
-  it('a red CI brings the foe into the tile and into the HUD', () => {
-    for (const id of ALL) {
-      const hurt = tileGridOf(scene(id), 'build', 'working', 3, 'hurt')
-      expect(hurt).toHaveLength(TILE_COLUMNS * TILE_ROWS)
-      expect(digest(hurt)).not.toBe(digest(tileGridOf(scene(id), 'build', 'working', 3)))
-    }
-    const foeColor = 0x7a3fb0
-    const shows = (grid: number[][]) =>
-      grid.some((cell) => cell[1] === foeColor || cell[2] === foeColor)
-    expect(shows(tileGridOf(scene('tamer'), 'build', 'working', 3, 'hurt'))).toBe(true)
-    expect(shows(tileGridOf(scene('tamer'), 'build', 'working', 3))).toBe(false)
-    const member = [{ name: 'a', phase: 'pr', state: 'working', mood: 'hurt', says: 'x' }] as const
-    // Tick 9: the foe's turn, between the hurt flashes that recolor the sprite.
-    const frames = [0, 9].map((tick) => shows(hudGridOf(scene('tamer'), member, 60, tick)))
-    expect(frames).toEqual([false, true])
-  })
 })
 
 describe('built-in casts', () => {
@@ -219,9 +200,7 @@ describe('built-in casts', () => {
     }
   })
 
-  it('frame the Panel in each world’s own palette, and theme every world', () => {
-    const huds = Object.values(SCENES).map((one) => JSON.stringify(one.hud ?? QUEST_HUD))
-    expect(new Set(huds).size).toBe(4)
+  it('theme every world', () => {
     for (const one of Object.values(SCENES)) {
       expect(one.themes?.length).toBeGreaterThanOrEqual(2)
       expect(new Set(one.themes?.map((theme) => localizedNameOf(theme.name, 'es'))).size).toBe(

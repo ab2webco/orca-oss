@@ -10,6 +10,7 @@ import {
   questCommandOf,
   restoredNotesOf
 } from '../hooks/quest-policy'
+import { gameCommandOf } from '../hooks/game-commands'
 import { setGameLocale } from '../hooks/game-strings'
 
 describe('quest policy', () => {
@@ -22,6 +23,13 @@ describe('quest policy', () => {
         'Unknown mode "loud". Use /orca-game:mode on, /orca-game:mode zen, /orca-game:mode flat, /orca-game:mode off or /orca-game:demo.'
     })
     expect(questCommandOf('demo')).toEqual({ demo: true })
+  })
+
+  it('reads the demo command with the word arcade as the arcade entry, from both commands', () => {
+    expect(gameCommandOf('orca-game:demo', 'arcade')).toEqual({ arcade: true })
+    expect(gameCommandOf('orca-game:demo', ' Arcade ')).toEqual({ arcade: true })
+    expect(questCommandOf('demo arcade')).toEqual({ arcade: true })
+    expect(gameCommandOf('orca-game:demo', '')).toEqual({ demo: true })
   })
 
   it('the bubble says what the session is doing in a few words', () => {

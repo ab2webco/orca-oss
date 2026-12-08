@@ -3,13 +3,10 @@
 # vendor fails the check, so this list only shrinks. Checked by check:core-vendor-dependencies.
 # Format: <vendor> <path> -- <why it is safe without the vendor>
 
-jev resources/claude-plugins/orca-game/hooks/advisor-card-rows.ts -- marks which rows Jev picked; plain rows otherwise
 jev resources/claude-plugins/orca-game/hooks/advisor-state.ts -- reads Jev's mod state key, which catches to null
 jev resources/claude-plugins/orca-game/hooks/advisor-sync.ts -- listens for Jev's state writes, which never fire without it
-jev resources/claude-plugins/orca-game/hooks/allies.ts -- builds Jev's ally rows from a held report only
 jev resources/claude-plugins/orca-game/hooks/fleet-sync.ts -- sends the Jev report when one reads, null otherwise
 jev resources/claude-plugins/orca-game/hooks/jev-alerts.ts -- alerts from a held Jev report; empty for null
-jev resources/claude-plugins/orca-game/hooks/member-advisor.ts -- labels a member's Jev line, drawn only with a report
 jev resources/claude-plugins/orca-game/hooks/steward-router.ts -- reads Jev's router state, which catches to null; without it the steward acts
 jev resources/claude-plugins/orca-game/hooks/text-layer.tsx -- reads Jev's alerts, which are empty without a report
 jev src/cli/bundled-skill-guides.ts -- generated skill guide text that mentions Jev

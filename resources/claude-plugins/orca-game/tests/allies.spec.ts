@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { advisorOf, allyRowsOf } from '../hooks/allies'
+import { advisorOf } from '../hooks/allies'
 
 const ADVISOR = {
   version: 1,
@@ -74,48 +74,5 @@ describe('advisorOf', () => {
     expect(advisor?.subagents.map((one) => one.id)).toEqual(['a1'])
     expect(advisor?.ci.map((one) => one.id)).toEqual(['c1'])
     expect(advisor?.notices.map((one) => one.id)).toEqual(['n1'])
-  })
-})
-
-describe('allyRowsOf', () => {
-  const advisor = advisorOf(ADVISOR)
-  const statuses = [
-    { plugin: 'scout', text: '3 out' },
-    { plugin: 'herald', text: 'here' }
-  ]
-
-  it('lists Jev, its agents, CI, the latest notice, then each status', () => {
-    const rows = allyRowsOf(advisor, statuses, {
-      isZen: false,
-      maxRows: 10,
-      more: (n) => `+${n}`
-    })
-    expect(rows.map((row) => row.tone)).toEqual([
-      'line',
-      'agent',
-      'ci-failure',
-      'block',
-      'status',
-      'status'
-    ])
-    expect(rows[0]?.badge).toBe('Opus 5.5·high')
-    expect(rows[1]?.text).toBe('↳ Write the strip · same')
-    expect(rows[4]?.label).toBe('scout')
-  })
-
-  it('caps the rows and says how many it left out', () => {
-    const rows = allyRowsOf(advisor, statuses, {
-      isZen: false,
-      maxRows: 3,
-      more: (n) => `+${n}`
-    })
-    expect(rows.map((row) => row.text)).toEqual(['jev · 1 agent', '↳ Write the strip · same', '+4'])
-  })
-
-  it('in zen keeps Jev’s line, or else the latest status', () => {
-    const zen = { isZen: true, maxRows: 10, more: (n: number) => `+${n}` }
-    expect(allyRowsOf(advisor, statuses, zen).map((row) => row.text)).toEqual(['jev · 1 agent'])
-    expect(allyRowsOf(null, statuses, zen).map((row) => row.text)).toEqual(['here'])
-    expect(allyRowsOf(null, [], zen)).toEqual([])
   })
 })

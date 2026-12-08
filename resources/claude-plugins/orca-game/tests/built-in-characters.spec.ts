@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { characterCostumeOf } from '../hooks/character-look'
-import { tileBackdropOf } from '../hooks/fleet-tiles'
-import { lightnessOf } from '../hooks/hd-lightness'
-import { FIGURE_FLOOR } from '../hooks/hd-readability'
 import { localizedNameOf } from '../hooks/game-strings'
 import { SCENES, type ScenePhase } from '../hooks/scenes/index'
 import { ORCHESTRATOR_GAME_BUILT_IN_ROSTERS } from '../../../../src/shared/orchestrator-game-member-names'
@@ -33,16 +30,6 @@ describe.each(Object.values(SCENES))('built-in scene $id', (scene) => {
       JSON.stringify(characterCostumeOf(scene, english(name), phase))
     )
     expect(new Set(looks).size).toBe(roster.length)
-  })
-
-  it('draws every accessory apart from the dark wall it stands on', () => {
-    const wall = lightnessOf(tileBackdropOf(0))
-    const sunk = (scene.characters ?? []).filter(
-      ({ variant }) =>
-        variant?.accessoryColor !== undefined &&
-        Math.abs(lightnessOf(variant.accessoryColor) - wall) < FIGURE_FLOOR
-    )
-    expect(sunk.map((one) => english(one.name))).toEqual([])
   })
 
   it('recolors only glyphs its costumes draw', () => {
