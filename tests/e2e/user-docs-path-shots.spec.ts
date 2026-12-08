@@ -194,7 +194,10 @@ test.describe('Install: accounts', () => {
       state.openSettingsTarget({ pane: 'accounts', repoId: null })
       state.openSettingsPage()
     })
-    await expect(page.getByText('AI Provider Accounts').first()).toBeVisible({ timeout: 15_000 })
+    // Why the heading: the first text match is the sidebar's section toggle, display:none above sm.
+    await expect(
+      page.getByRole('heading', { level: 2, name: /^AI Provider Accounts/ })
+    ).toBeVisible({ timeout: 15_000 })
     // The install page's claim: an existing login needs no setup.
     await expect
       .soft(page.getByText(/Orca Lab works with your existing provider logins/).first())
