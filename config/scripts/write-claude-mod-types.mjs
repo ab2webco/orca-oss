@@ -151,7 +151,9 @@ export async function writeTypes(modDir, version, baseEnv = process.env) {
       rmSync(configDir, { recursive: true, force: true })
     } catch (error) {
       // Why not fail: a leftover temp dir harms nothing, a red typecheck drops a PR from the queue.
-      console.warn(`::warning::could not remove the throwaway Claude config ${configDir}: ${error}`)
+      console.warn(
+        `::warning::could not remove the throwaway Claude config ${configDir}: ${String(error)}`
+      )
     }
   }
 }
