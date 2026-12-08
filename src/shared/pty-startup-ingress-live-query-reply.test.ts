@@ -192,6 +192,19 @@ describe('live query replies', () => {
     conpty.drainAndClose()
   })
 
+  // A raw-mode program that asks for CPR on every prompt never echoes one, so nothing
+  // retires these arms but the cap; without it each read scans every CPR of the session.
+  it('keeps only the newest 64 host-path echoes armed', () => {
+    const { ingress, emissions } = harness()
+    const replies = Array.from({ length: 65 }, (_, index) => `\x1b[${index + 1};1R`)
+    for (const reply of replies) {
+      expect(ingress.answerLiveQueryReply(reply)).toBe(false)
+    }
+    ingress.accept(caretEcho(replies[0]!) + caretEcho(replies[64]!))
+    expect(visible(emissions)).toBe(caretEcho(replies[0]!))
+    ingress.drainAndClose()
+  })
+
   // The private-DSR readline needle is only 7 bytes (`BEL 997;1n`), so it is the shortest
   // span suppression can ever delete. These pin that the exposure is one exact match in an
   // armed window — not a standing filter over ordinary output.
