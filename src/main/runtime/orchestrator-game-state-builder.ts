@@ -23,7 +23,10 @@ import { gameLeadOverPairedHostsOf } from './orchestrator-game-paired-hosts'
 import { builtInGameActivityRules, gameActivityOf } from '../../shared/orchestrator-game-activity'
 import { compileGameActivityRule } from '../../shared/orchestrator-game-integrations'
 import { gameActionsOf, renderGameWorkPrompt } from '../../shared/orchestrator-game-actions'
-import { gameListActionsOf, gameStateActionsOf } from '../../shared/orchestrator-game-lead-actions'
+import {
+  gameReviewsActionOf,
+  gameStateActionsOf
+} from '../../shared/orchestrator-game-lead-actions'
 import {
   activityGameLinksOf,
   gameLinksOf,
@@ -163,16 +166,12 @@ export async function buildOrchestratorGameState(
     orca: integrations.orcaActions
   })
   const workPrompt = integrations.todo === 'off' ? undefined : integrations.todo?.workPrompt
-  const listActions = gameListActionsOf(actions, {
-    todo: integrations.todo === 'off' ? undefined : integrations.todo?.action,
-    reviews: integrations.reviews.action
-  })
+  const listActions = gameReviewsActionOf(actions, integrations.reviews.action)
   const todo = projectWork?.todo ?? null
   const projectState = projectWork && {
     reviews: projectWork.reviews && { ...projectWork.reviews, ...listActions.reviews },
     todo: todo && {
       ...todo,
-      ...listActions.todo,
       items: todo.items.map((one) => ({ ...one, prompt: renderGameWorkPrompt(workPrompt, one) }))
     },
     ...(projectWork.queue ? { queue: projectWork.queue } : {})

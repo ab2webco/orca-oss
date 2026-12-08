@@ -32,7 +32,7 @@ function worktree(path: string) {
 }
 
 describe('the actions the PR and To Do lists run', () => {
-  it('names the action the To Do runs, by command or id, and warns when none has that name', async () => {
+  it('names no To Do action and no warning for the action an older orca.yaml still sets', async () => {
     const stateWith = (action: string) =>
       buildOrchestratorGameState({
         settings: undefined,
@@ -62,11 +62,12 @@ describe('the actions the PR and To Do lists run', () => {
         })
       })
 
-    expect((await stateWith('jira')).project?.todo?.actionId).toBe('action-0')
-    expect((await stateWith('lead:status')).project?.todo?.actionId).toBe('lead:status')
-    const missing = await stateWith('nope')
-    expect(missing.project?.todo?.actionId).toBeUndefined()
-    expect(missing.warnings).toContain('orchestratorGame.todo.action names no action: nope')
+    for (const action of ['jira', 'lead:status', 'nope']) {
+      const state = await stateWith(action)
+      expect(state.project?.todo).toEqual(expect.objectContaining({ provider: 'jira', total: 0 }))
+      expect(state.project?.todo).not.toHaveProperty('actionId')
+      expect(state.warnings.filter((one) => one.includes('todo'))).toEqual([])
+    }
   })
 
   it('names the action the PR list runs, and warns when none has that name', async () => {

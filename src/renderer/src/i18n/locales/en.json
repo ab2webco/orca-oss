@@ -11661,7 +11661,7 @@
           "zen": "Zen",
           "off": "Off",
           "hud": "Teammate HUD",
-          "hudDescription": "Show the fleet band above Claude's prompt.",
+          "hudDescription": "The advisor's alert lines above Claude's prompt, in place of Claude Code's own band.",
           "rewards": "Rewards",
           "rewardsDescription": "XP, level-ups and celebrations when reviews merge or CI turns green.",
           "tracker": "Work item tracking",
@@ -11706,8 +11706,8 @@
           "flat": "Flat",
           "terminalBand": "Terminal band",
           "band": "Show the band",
-          "bandDescription": "The pixel scene and HUD in Agent Teams panes.",
-          "terminalBandDescription": "Drawn at the top of each Agent Teams terminal pane. The Team panel uses Panel look."
+          "bandDescription": "Off, Agent Teams panes run flat with the HUD off. On, they take the mode and HUD set here.",
+          "terminalBandDescription": "How Agent Teams terminal panes start; they draw no scene since the Team panel, which uses Panel look."
         },
         "OrchestratorGameLeadSetting": {
           "cap": "Member cap",

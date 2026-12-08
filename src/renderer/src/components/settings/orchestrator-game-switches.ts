@@ -12,7 +12,7 @@ export const orchestratorGameSwitches = (): {
     label: translate('auto.components.settings.OrchestratorGameSetting.band', 'Show the band'),
     description: translate(
       'auto.components.settings.OrchestratorGameSetting.bandDescription',
-      'The pixel scene and HUD in Agent Teams panes.'
+      'Off, Agent Teams panes run flat with the HUD off. On, they take the mode and HUD set here.'
     )
   },
   {
@@ -20,7 +20,7 @@ export const orchestratorGameSwitches = (): {
     label: translate('auto.components.settings.OrchestratorGameSetting.hud', 'Teammate HUD'),
     description: translate(
       'auto.components.settings.OrchestratorGameSetting.hudDescription',
-      "Show the fleet band above Claude's prompt."
+      "The advisor's alert lines above Claude's prompt, in place of Claude Code's own band."
     )
   },
   {

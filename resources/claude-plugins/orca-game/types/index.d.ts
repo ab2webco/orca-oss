@@ -162,7 +162,7 @@ export type GameProjectList = {
   items: GameProjectItem[]
   /** Open tickets per status group, all of them and not only `items`. */
   groups?: Partial<Record<GameStatusGroup, number>>
-  /** The action (an id in `actions`) the To Do link runs instead of opening `url`. */
+  /** The action (an id in `actions`) the PRs tab's View all runs instead of opening `url`; my PRs only. */
   actionId?: string
 }
 

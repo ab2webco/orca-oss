@@ -74,25 +74,7 @@ export const ES: GameCatalog = {
     myReviews: (kind, count) => `Mis ${kind}s ${count}`,
     todo: (count) => `Por hacer ${count}`,
     actionsHeading: 'Acciones',
-    layoutNewer:
-      'Una versión más nueva de Orca Lab guardó este diseño del Panel; actualiza Orca Lab para cambiarlo.',
-    layoutSections: {
-      team: 'Equipo',
-      review: 'Revisión',
-      reviews: 'Mis PRs',
-      todo: 'Por hacer',
-      actions: 'Acciones',
-      metrics: 'Métricas'
-    },
-    layoutHint:
-      'Consejo: pulsa ▾ junto a una sección del Panel para plegarla; /orca-game:layout las oculta, mueve o restablece.',
-    layoutHeading: 'Diseño del Panel de este proyecto:',
-    layoutStates: { shown: 'visible', collapsed: 'plegada', hidden: 'oculta' },
-    layoutUsage:
-      'Cámbialo con /orca-game:layout restablecer, añadir <sección>, quitar <sección> o mover <sección> arriba|abajo. Pulsa ▾ o ▸ en el Panel para plegar una sección.',
     catalogMenu: 'Widgets',
-    layoutUnknownSection: (asked, sections) =>
-      `Sección desconocida "${asked}". Secciones: ${sections}.`,
     sentToLead: (label) => `Enviado al líder: ${label}`,
     couldNotSend: (label) => `No se pudo enviar ${label}`,
     actionRunning: 'ejecutando…',

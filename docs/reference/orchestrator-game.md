@@ -651,8 +651,9 @@ PR with its CI, the Team panel's **PRs** tab lists my open PRs (below), and the 
 windows; `orca game metrics` prints the same). `links` and `activity` stay in `game state` for those
 readers and for an older mod on a paired host.
 
-`/orca-game:layout` still answers in a pane: it lists and edits the old Panel's sections, kept in
-the mod's `$.store` under `panel-layout`, which nothing draws any more.
+`/orca-game:layout`, which edited the old Panel's sections, is gone (ORCA-1631). The mod still reads
+the sections it kept in `$.store` under `panel-layout` once per project, so a My PRs hidden there
+stays hidden in the Team panel's PRs tab.
 
 ## My PRs and To Do
 
@@ -681,13 +682,12 @@ Where the To Do comes from, first match wins:
        provider: plane # plane | jira | linear | github | gitlab
        project: e665c0d5-22e7-495e-9ecf-3effee3ae370 # optional: Plane project id, Jira key, Linear team key
        workspace: ab2web # optional: Plane workspace slug, Jira site id or Linear workspace id
-       action: jira # optional: still validated, but nothing runs a To Do action since ORCA-1048
    ```
 
-   `action` named an action the old Panel's To Do link ran instead of opening the tracker's list.
-   Orca still checks it and reports one that does not exist in `orca game state`, but no surface
-   runs it since ORCA-1048. The PR list's `orchestratorGame.reviews.action` (for example
-   `reviews: { action: prs }`) still runs: when the PRs tab has more PRs than it shows, its
+   A `todo.action` left from the old Panel is read past with no warning: nothing has run a To Do
+   action since ORCA-1048, so Orca dropped it from `orca game state` (ORCA-1631). The PR list's
+   `orchestratorGame.reviews.action` (for example `reviews: { action: prs }`) runs: when the PRs
+   tab has more PRs than it shows, its
    **View all N** sends that action's prompt to the lead instead of opening GitHub's or GitLab's
    list. An MCP action has no native runner yet, so the link stays
    ([`team-panel-list-action.ts`](../../src/shared/team-panel-list-action.ts)).

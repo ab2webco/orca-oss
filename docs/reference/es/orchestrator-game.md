@@ -690,7 +690,7 @@ campos opcionales nuevos: un mod compilado antes de ellos lee el estado exactame
 este mod conserva solo las entradas completas con una URL `http(s)` (como mucho 32 enlaces).
 
 ## Dónde aparecen los enlaces
-<!-- sourceHash: b895abf86cb35c54 -->
+<!-- sourceHash: 04570e87cd5a1925 -->
 
 Desde el panel nativo de Equipo (ORCA-1048) el mod no dibuja chips de enlaces, tarjetas del panel
 Fleet ni teclas. `/orca-game:state` lista los `links` del estado con sus URLs, la tarjeta de un
@@ -700,11 +700,12 @@ mis PRs abiertos (abajo), y las páginas del aspecto Display muestran las
 `links` y `activity` siguen en `game state` para esos lectores y para un mod más antiguo en un host
 emparejado.
 
-`/orca-game:layout` todavía responde en un pane: lista y edita las secciones del Panel anterior,
-guardadas en el `$.store` del mod bajo `panel-layout`, que ya nada dibuja.
+`/orca-game:layout`, que editaba las secciones del Panel anterior, ya no existe (ORCA-1631). El mod
+todavía lee una vez por proyecto las secciones que guardó en `$.store` bajo `panel-layout`, así un My
+PRs oculto ahí sigue oculto en la pestaña PRs del panel Team.
 
 ## My PRs y To Do
-<!-- sourceHash: 90cbdca9124137c4 -->
+<!-- sourceHash: 3548dbc1272e3d67 -->
 
 Dos listas de todo el proyecto van en `game state` como `project` (el estado de un miembro no tiene
 ninguna), para que un líder en `main` sin PR propio siga sabiendo el trabajo abierto del equipo.
@@ -734,12 +735,10 @@ De dónde sale el To Do, gana la primera coincidencia:
        provider: plane # plane | jira | linear | github | gitlab
        project: e665c0d5-22e7-495e-9ecf-3effee3ae370 # optional: Plane project id, Jira key, Linear team key
        workspace: ab2web # optional: Plane workspace slug, Jira site id or Linear workspace id
-       action: jira # optional: still validated, but nothing runs a To Do action since ORCA-1048
    ```
 
-   `action` nombraba una acción que el enlace To Do del Panel anterior ejecutaba en lugar de abrir la
-   lista del tracker. Orca todavía la revisa e informa en `orca game state` una que no existe, pero
-   ninguna superficie la ejecuta desde ORCA-1048. La de la lista de PRs,
+   Un `todo.action` que quedó del Panel anterior se lee sin aviso: nada ejecuta una acción de To Do
+   desde ORCA-1048, así que Orca la quitó de `orca game state` (ORCA-1631). La de la lista de PRs,
    `orchestratorGame.reviews.action` (por ejemplo `reviews: { action: prs }`), sí se ejecuta: cuando
    la pestaña PRs tiene más PRs de los que muestra, su **View all N** envía el prompt de esa acción al
    líder en lugar de abrir la lista de GitHub o GitLab. Una acción MCP todavía no tiene ejecución

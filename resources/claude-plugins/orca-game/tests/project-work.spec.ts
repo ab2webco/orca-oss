@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { GameProjectWork, GameState } from '../types'
 import { gameStateOf } from '../hooks/game-state'
-import { listActionOf, todoActionOf } from '../hooks/lead-actions'
+import { listActionOf } from '../hooks/lead-actions'
 
 const PROJECT: GameProjectWork = {
   reviews: {
@@ -90,33 +90,6 @@ describe('project work from Orca', () => {
   it('has no project work from a host older than it', () => {
     const { project: _project, ...older } = STATE
     expect(gameStateOf(older)?.project).toBeUndefined()
-  })
-})
-
-describe('a To Do that runs an action', () => {
-  const JIRA = { id: 'action-0', label: 'Jira', command: 'jira', prompt: 'Show my To Do' }
-  const withAction = (actionId?: string): GameState => ({
-    ...STATE,
-    actions: [JIRA],
-    project: {
-      reviews: null,
-      todo: {
-        ...(PROJECT.todo as NonNullable<GameProjectWork['todo']>),
-        ...(actionId === undefined ? {} : { actionId })
-      }
-    }
-  })
-
-  it('keeps the action Orca names for the To Do', () => {
-    const parsed = gameStateOf(withAction('action-0'))
-    expect(parsed?.project?.todo?.actionId).toBe('action-0')
-    expect(todoActionOf(parsed as GameState)).toEqual(JIRA)
-  })
-
-  it('names no action when the one it points at is missing or unset', () => {
-    for (const state of [withAction('action-9'), withAction()]) {
-      expect(todoActionOf(state)).toBeUndefined()
-    }
   })
 })
 

@@ -14,8 +14,8 @@ description: >-
 # Orca Lab game scenes
 
 A scene is one JSON file that restyles the Agent Teams game: the sky and world behind the
-lead, the character drawn for each phase of work, the phase cards, the narrator, the chips
-under the band, the team band itself, the foe shown on red CI and the merge caption. No
+lead, the character drawn for each phase of work, the phase cards, the narrator, the foe
+shown on red CI and the merge caption. No
 plugin and no code: Orca validates the file, sends it to the game, and re-reads it on every
 refresh, so an edit shows within seconds.
 
@@ -28,11 +28,11 @@ Do not hand back a scene until `orca game scene validate` says it is valid.
 Run every step; skipping validation is the usual way scenes ship broken.
 
 1. **Start from the template**, never from a blank file. It is the built-in Quest with every
-   required block filled in, its team-band palette (`hud`) and its advisor (a wizard), plus an
-   example of each optional block in place of Quest's own: a `foe` (a goblin), a `finale`, a
-   `cast.pet` (a fox), a palette theme, and a `roster` of ten of Quest's characters. Replace them
-   all; none of them is meant to stay. It leaves out Quest's sword, so a new scene holds no
-   [`prop`](#prop-optional) until you give it one:
+   required block filled in, its old band colors (`hud`, drawn nowhere now) and its advisor (a
+   wizard), plus an example of each optional block in place of Quest's own: a `foe` (a goblin),
+   a `finale`, a `cast.pet` (a fox), a palette theme, and a `roster` of ten of Quest's
+   characters. Replace them all; none of them is meant to stay. It leaves out Quest's sword, so
+   a new scene holds no [`prop`](#prop-optional) until you give it one:
 
    ```text
    orca game scene new .orca/scenes/<name>.json
@@ -175,10 +175,10 @@ Top level, all required unless marked optional:
 | `costumes` | The character, one per phase                                       |
 | `cards`    | Each phase's card: icon, name, color (Fleet pane, captions)        |
 | `teller`   | The narrator card that frames replies                              |
-| `band`     | Colors of the chips under the band                                 |
+| `band`     | The old band's chip colors: still required, drawn nowhere          |
 | `foe`      | Optional. The costume a teammate with red CI trades turns with     |
 | `finale`   | Optional. Caption painted while a merge runs                       |
-| `hud`      | Optional. The team band's frame, sky and text colors               |
+| `hud`      | Optional. The old team band's colors: validated, drawn nowhere     |
 | `cast`     | Optional. The scene's pet (what Pet hearts) and who stands for Jev |
 | `prop`     | Optional. What the characters hold in the panel's Pixel style      |
 | `roster`   | Optional. Names a lead's members take, each in a look of its own   |
@@ -292,9 +292,9 @@ The file must be at most 64 KB; `native` art lives in image files next to it, ou
 { "gold": "#fcd800", "ink": "#000000", "panel": "#2038ec", "parchment": "#fcfcfc" }
 ```
 
-`gold` is the highlighted chips (Team, Panel) and `ink` the text on them; `panel` is every
-other chip and `parchment` the text on those. Keep `ink` on `gold` and `parchment` on `panel`
-readable: aim for strong contrast (dark on light or light on dark).
+The chip colors of the band an Agent Teams pane drew before the native Team panel (ORCA-1048).
+Nothing draws them now, but every scene still needs the block, so older files keep loading: keep
+the template's four `#rrggbb` colors or pick four of the scene's own.
 
 ### `hud` (optional)
 
@@ -309,12 +309,9 @@ readable: aim for strong contrast (dark on light or light on dark).
 }
 ```
 
-The team band above the prompt (the party strip). All six keys are required when `hud` is
-present. Without it the band keeps Quest's night sky and gold frame, so only the characters
-and chips change: include `hud` whenever the scene should look like itself everywhere.
-`text` is the band's own text (the empty-party message, the hidden-teammates count) and `dim`
-the second line under each teammate. The XP bar is drawn in `frame`, so `frame` must stand out
-against the sky. Teammate names keep the game's state colors (working, idle, waiting).
+The colors of the team band that sat above the prompt before the native Team panel (ORCA-1048).
+Nothing draws it now. Orca still validates `hud` when present (all six keys, each a color), so
+an older file that has it keeps loading; a new scene can leave it out.
 
 ### `finale` (optional)
 
@@ -547,7 +544,7 @@ Never use third-party characters in anything committed or published: see
 
 If the game still draws Quest after `validate` passes: check the path in Settings or
 `orca.yaml` (relative to the project root, exact case), that project Settings is not
-overriding `orca.yaml`, and read the band's note or `orca game state --json` `warnings`.
+overriding `orca.yaml`, and read the `warnings` of `/orca-game:state` or `orca game state --json`.
 
 ## Quality bar
 
@@ -556,7 +553,7 @@ overriding `orca.yaml`, and read the band's note or `orca game state --json` `wa
 - Name cards in the scene's own voice, short enough to read on a narrow pane.
 - Give the roster at least 10 names, each a character of its own, so a team in one phase never
   looks like clones.
-- Include `hud`, `foe` and `finale`: a scene without them only half changes the game. Add a
+- Include `foe` and `finale`: a scene without them only half changes the game. Add a
   `cast` pet whenever the lead is not Clawd, or Pet hearts the lead. Give the characters a
   `prop` that belongs to the scene (a hammer, a wand, a ball) or leave it out.
 - Give every costume, pet and advisor one dark color (eyes, hair, boots): hd inks its outline

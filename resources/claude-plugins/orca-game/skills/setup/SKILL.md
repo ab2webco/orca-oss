@@ -38,8 +38,7 @@ Say in three to six lines what you found, then ask.
 
 Offer only what applies, in this order, and skip what they decline:
 
-1. **To Do** (`todo`): which tracker and project, and whether its link should run an action
-   instead of opening the tracker's page (`todo.action`).
+1. **To Do** (`todo`): which tracker and project.
 2. **Buttons** (`actions`, at most 6): what they repeat by hand. For each, a label, a slash
    command, and either a prompt for the lead or an MCP call. A prompt says what to run and what to
    report; work that is not the lead's goes to members (`game launch <id> --prompt "…"`). Offer an

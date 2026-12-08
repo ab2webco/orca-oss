@@ -7,9 +7,6 @@ import { gameStrings } from './game-strings'
 /** Answered by the mod from a fresh `orca game state`. */
 export const STATE_COMMAND = 'orca-game:state'
 
-/** Lists and changes the Panel's sections; answered by the mod. */
-export const LAYOUT_COMMAND = 'orca-game:layout'
-
 /** Lists the game's views and switches this pane, this project or every project; answered by the mod. */
 export const VIEW_COMMAND = 'orca-game:view'
 
