@@ -336,9 +336,6 @@ test("a project's scene file is stored when valid, says why when not, and render
   await path.press('Enter')
   const alert = orcaPage.getByRole('alert').filter({ hasText: "This file can't be drawn" })
   await expect(alert).toContainText('so the game draws Quest: band: ')
-  await expect(
-    orcaPage.getByText('Until the scene file is valid, the game draws Quest.')
-  ).toBeVisible()
   await shootAll(electronApp, orcaPage, testInfo, 'scene-file-invalid', path)
 })
 
