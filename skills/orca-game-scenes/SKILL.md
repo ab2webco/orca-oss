@@ -2,10 +2,10 @@
 name: orca-game-scenes
 description: >-
   Create, edit, validate and activate a custom scene for Orca Lab's Agent Teams game
-  (the Team panel's Pixel scene and Settings' scene preview) without errors:
+  (the pixel-art band and Fleet pane in a Claude Agent Teams pane) without errors:
   start from `orca game scene new`, edit the JSON, loop on `orca game scene validate`
   until it is clean, select it with `orchestratorGame.sceneFile` in project Settings
-  or orca.yaml, and check it in the Team panel or that preview. Use when someone asks for a new
+  or orca.yaml, and check it live with `/quest demo`. Use when someone asks for a new
   game scene, theme or skin (e.g. "make a Mario scene"), to change a scene's colors,
   characters or names, to add native image art (Figures, Office) over its Pixel form,
   or when a custom scene draws Quest instead of itself.

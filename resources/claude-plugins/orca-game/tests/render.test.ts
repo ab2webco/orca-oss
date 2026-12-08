@@ -171,7 +171,7 @@ describe('the /orca-game: commands', () => {
       'Unknown render "neon". Use /orca-game:render classic, hd or hd-compact.'
     )
     expect(await run($, 'orca-game:demo')).toBe(
-      'There is no demo any more; the arcade plays in the Team panel once a perfect merge saves a play.'
+      'The demo and the arcade play in the Team panel; this pane keeps the text.'
     )
     expect(await run($, 'quest', 'on')).toBe('Quest: on.')
   })

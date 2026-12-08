@@ -85,7 +85,7 @@ const registerCommand = (on: On, command: GameCommand) => {
       $.ui.invalidate('ui.render')
       return { text: text.questRenderShown(shownSetting('render')) }
     }
-    // Why: the demo is gone and the arcade plays in the Team panel; this pane keeps the text.
+    // Why: the demo party and the arcade draw in the Team panel; this pane keeps the text.
     if ('arcade' in asked || 'demo' in asked) {
       return { text: text.questInPanel }
     }
