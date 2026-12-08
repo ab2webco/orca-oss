@@ -4,7 +4,10 @@ import { z } from 'zod'
 import { repoIsRemote } from '../../../../shared/agent-launch-remote'
 import type { GameMemberMcpInventory } from '../../../../shared/orchestrator-game-member-mcp'
 import { accountProviderOfAgent } from '../../../../shared/orchestrator-game-member-agent'
-import { GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY } from '../../../../shared/protocol-version'
+import {
+  GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY,
+  GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY
+} from '../../../../shared/protocol-version'
 import type { RuntimeStatus } from '../../../../shared/runtime-types'
 import { claudeConfigFilePathOf } from '../../../claude-accounts/claude-folder-trust'
 import { readClaudeMemberMcpInventory } from '../../../claude-accounts/member-mcp-inventory'
@@ -19,6 +22,8 @@ const GameMemberMcpServersParams = z.object({
   claudeAccountId: OptionalString,
   // Why a selector: with --on the host resolves `auto` or an email against its own roster.
   account: OptionalString,
+  // Why: the start's `auto` picks only from orchestrator.accounts, so the read must name the same one (ORCA-924).
+  allowedAccounts: z.array(z.string().min(1).max(320)).min(1).max(100).optional(),
   repo: OptionalString
 })
 
@@ -41,6 +46,15 @@ async function remoteInventory(
     return {
       checked: false,
       reason: `${server.name} runs an Orca that cannot list its MCP servers; update Orca there`
+    }
+  }
+  if (
+    params.allowedAccounts &&
+    !status.capabilities.includes(GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY)
+  ) {
+    return {
+      checked: false,
+      reason: `${server.name} runs an Orca that cannot limit its account pick to this project's list; update Orca there`
     }
   }
   const { on: _on, ...forwarded } = params
@@ -72,6 +86,7 @@ async function localInventory(
         runtime,
         agent: params.agent,
         selector: params.account,
+        allowed: params.allowedAccounts,
         reusesTerminal: false
       })
     : null

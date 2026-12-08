@@ -886,7 +886,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 79b7f3bd335a06e9 -->
+<!-- sourceHash: 1fea7c4a1d5db3c0 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1047,12 +1047,15 @@ cuenta en que correría un miembro cargan cada servidor listado, y se niegan nom
 uno (`mcp_servers_missing`). El host lee la configuración que lee el Claude de esa cuenta, así que
 `--on <host>` responde por el host, y `--account` o `auto` por el vault de esa cuenta
 ([`orchestrator-game-member-mcp.ts`](../../../src/main/runtime/rpc/methods/orchestrator-game-member-mcp.ts)).
+El `auto` de un host emparejado elige de la lista `accounts` como lo hace el inicio, así que la
+comprobación nombra la cuenta en que cae el miembro (ORCA-924).
 Un servidor cuenta cuando está en los `mcpServers` de ámbito de usuario de esa configuración, en un
 plugin de usuario habilitado o en el `.mcp.json` del repo. Un conector de claude.ai cuenta cuando la
 cuenta lo conectó alguna vez, así que `Gmail` y `claude.ai Gmail` coinciden ambos. La comparación
 ignora mayúsculas y minúsculas. El lanzamiento imprime `Warning:` y sigue cuando el host no puede
 saberlo: un miembro Codex, un repo por SSH, un vault de WSL o un host emparejado cuyo Orca es anterior
-a `game.member-mcp-servers.v1`. `--skip-mcp-check` lanza sin leer nada.
+a `game.member-mcp-servers.v1` o, con una lista `accounts`, a `game.member-mcp-servers-allowed.v1`.
+`--skip-mcp-check` lanza sin leer nada.
 
 Un líder lanza miembros solo en su propio proyecto (ORCA-1156): su propio repo, o un repo cuyo remoto
 git lista `memberRepos` (una URL o `host/org/repo`). `game launch --repo`, `game wave --repo` y un

@@ -91,6 +91,30 @@ export function readClaudeManagedAuthFile(
   }
 }
 
+export type ClaudeManagedAuthFileProbe =
+  | { state: 'missing' }
+  | { state: 'read'; contents: string }
+  | { state: 'unreadable' }
+
+// Why not readClaudeManagedAuthFile: its null cannot tell a missing file from a
+// read that failed for a moment (EBUSY, EACCES, EIO), and only the first is final.
+export function probeClaudeManagedAuthFile(
+  managedAuthPath: string,
+  filename: ManagedAuthFileName
+): ClaudeManagedAuthFileProbe {
+  const filePath = resolve(managedAuthPath, filename)
+  try {
+    lstatSync(filePath)
+    if (!isOwnedChildFile(managedAuthPath, filePath)) {
+      return { state: 'missing' }
+    }
+    return { state: 'read', contents: readFileSync(filePath, 'utf-8') }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | null)?.code
+    return code === 'ENOENT' || code === 'ENOTDIR' ? { state: 'missing' } : { state: 'unreadable' }
+  }
+}
+
 export function writeClaudeManagedAuthFile(
   managedAuthPath: string,
   filename: ManagedAuthFileName,

@@ -4,6 +4,7 @@
 
 import type { RmOptions } from 'node:fs'
 import { rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { win32 } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -15,6 +16,20 @@ export function toHostRemovalPath(targetPath: string): string {
   // Why: Git for Windows can fail long recursive deletes even after Orca has
   // proven the worktree target; Node's host deletion should use Win32 long paths.
   return process.platform === 'win32' ? win32.toNamespacedPath(targetPath) : targetPath
+}
+
+type HostRm = typeof rm
+let originalFsRm: HostRm | undefined
+
+// Why original-fs (ORCA-741): Electron's fs reads a .asar file as a directory, so a recursive rm
+// never unlinks it and fails its parent with ENOTEMPTY; every node_modules carries one in electron/dist.
+function getHostRm(): HostRm {
+  if (!process.versions.electron) {
+    return rm
+  }
+  originalFsRm ??= (createRequire(__filename)('original-fs') as { promises: { rm: HostRm } })
+    .promises.rm
+  return originalFsRm
 }
 
 function getHostRemovalOptions(): RmOptions {
@@ -48,11 +63,12 @@ export async function removeHostTree(targetPath: string): Promise<void> {
   const removalPath = toHostRemovalPath(targetPath)
   const retryDelays = process.platform === 'win32' ? WINDOWS_REMOVE_RETRY_DELAYS_MS : []
   const rmOptions = getHostRemovalOptions()
+  const hostRm = getHostRm()
   let attempt = 0
 
   while (true) {
     try {
-      await rm(removalPath, rmOptions)
+      await hostRm(removalPath, rmOptions)
       return
     } catch (error) {
       if (attempt >= retryDelays.length || !isTransientWindowsRemovalError(error)) {
