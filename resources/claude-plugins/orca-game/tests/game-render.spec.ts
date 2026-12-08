@@ -4,7 +4,6 @@ import { DEFAULT_GAME_CONFIG, effectiveConfigOf, gameConfigOfEnv } from '../hook
 import { isGameTimezone } from '../hooks/game-render'
 import { parseGameState } from '../hooks/game-state'
 import { questCommandOf } from '../hooks/quest-policy'
-import { HD_COMPACT_ROWS, HD_ROWS } from '../hooks/scene-hd'
 
 const STATE = {
   config: {},
@@ -60,10 +59,6 @@ describe('the render and the clock in the mod', () => {
     expect(
       parseGameState(JSON.stringify({ ...STATE, config: { render: 'hd-compact' } }))?.config
     ).toEqual({ render: 'hd-compact' })
-  })
-
-  it('gives hd-compact a shorter band than hd', () => {
-    expect(HD_COMPACT_ROWS).toBeLessThan(HD_ROWS)
   })
 
   it('validates a timezone the way Orca does', () => {

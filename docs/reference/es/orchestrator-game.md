@@ -266,7 +266,7 @@ mod anterior lee `flat` como desconocido y sigue dibujando, como antes. Un host 
 `hud` tal como están; `band` es una clave opcional nueva, que ese host informa como desconocida e ignora.
 
 ### Vistas
-<!-- sourceHash: 9ca79a3e073dd162 -->
+<!-- sourceHash: 5d501c10719e9a98 -->
 
 El selector de vistas nombra una única lista de vistas
 ([`orchestrator-game-view.ts`](../../../src/shared/orchestrator-game-view.ts), reflejada en el
@@ -313,7 +313,7 @@ orchestratorGame:
   tracker: true # follow the linked work item in the flow
   openLinks: system # orca (default) | system: where the game's links open
   render: hd # classic (default) | hd | hd-compact: see "Render: classic, hd or hd-compact" below
-  timezone: America/Bogota # local (default) | an IANA zone: when hd turns to night
+  timezone: America/Bogota # local (default) | an IANA zone: when the Pixel scene turns to night
   panel: # the native panel; mode and render keep driving the terminal (see below)
     look: game # game | display | plain; unset follows mode
     style: pixel # figures | office | pixel, for the game look
@@ -2221,7 +2221,7 @@ de `game.state`. Una CLI contra un host más antiguo pide actualizar Orca para `
 guardar uno.
 
 ## Escenas integradas
-<!-- sourceHash: 0063a22fdff76c64 -->
+<!-- sourceHash: 8077e2e036206829 -->
 
 El mod incluye cuatro conjuntos de arte ([`hooks/scenes/`](../../../resources/claude-plugins/orca-game/hooks/scenes)),
 listados para Settings en `ORCHESTRATOR_GAME_BUILT_IN_SCENES`
@@ -2236,8 +2236,8 @@ seis fases (working · docs · build · verify · PR · handoff) y firma tus men
 | `tamer`     | Beast Tamer  | Praderas de flores                                           | Tamer · Leafling · Emberpup · Voltbit · Aquafin · Starling; Professor               | un bicho glitch salvaje | `◓ CAUGHT!`     |
 
 Quest es el modo quest original de Jucer Orozco; los otros tres son sus juegos de
-koombea/cineco-orchestrator PR #32. Los nombres están traducidos al español; el final es pixel art, en
-inglés o en español. Las palabras y los colores del HUD por juego del PR #32, la
+koombea/cineco-orchestrator PR #32. Los nombres están traducidos al español; el final, en inglés o en
+español, no se dibuja en ningún sitio desde ORCA-1637. Las palabras y los colores del HUD por juego del PR #32, la
 barra ATB de Crystal Saga, la evolución de Beast Tamer, el encuentro salvaje mientras se espera y la
 animación de la casilla entregada de cada juego no se portaron: necesitan lógica más allá de lo que
 pueden describir los datos de una escena.
@@ -2251,9 +2251,9 @@ nombres; una prueba del mod fija que ambos sean iguales) y viste cada nombre des
 un [personaje](#personajes-un-look-por-nombre-del-roster) propio.
 
 ## Render: classic, hd o hd-compact
-<!-- sourceHash: 1d490a2d7407084e -->
+<!-- sourceHash: 1acd956c9b917c6a -->
 
-`render` elige cómo pinta una escena el código de dibujo del mod. Desde el panel nativo del equipo
+`render` elegía cómo pintaba una escena el código de dibujo del mod. Desde el panel nativo del equipo
 (ORCA-1048) ningún pane dibuja una escena en su terminal, y Settings quitó su vista previa de escena
 y su fila Render (ORCA-1633), así que `render` no cambia nada en pantalla; **Default view** lo sigue
 guardando
@@ -2270,30 +2270,25 @@ sigue informando el valor configurado, y ambos comandos dicen cuál es cuál:
 `Render: hd (from project), timezone America/Bogota (from global)`, y un render desconocido o una zona
 que el runtime no conoce se descarta con un aviso (Settings rechaza esa zona al introducirla).
 
-- **classic** (predeterminado): el pixel art de 5 filas de arriba.
-- **hd** ([`scene-hd.ts`](../../../resources/claude-plugins/orca-game/hooks/scene-hd.ts)): 9 filas
-  (`HD_ROWS`) a resolución nativa. Un degradado de cielo con el sol o la
-  luna y su resplandor, dos capas de nubes que se desplazan, un paisaje lejano difuminado hacia el
-  cielo, una capa intermedia de colinas, árboles cercanos, cactus, cristales, antenas o flores a escala
-  de los personajes, un estanque que refleja el cielo y una línea de suelo con textura. Cada personaje
-  (el héroe, el grupo, la mascota y el advisor de Jev) recibe un contorno de 1 px entintado con el color
-  más oscuro de su propia paleta, un lado iluminado y otro sombreado y una sombra en el suelo, así que
+Desde ORCA-1637 el mod tampoco trae un renderizador de escenas: el código de dibujo classic y hd ya no
+está, así que `render` se guarda, se valida y se informa, y nada más. Si se conserva lo decide
+ORCA-1638.
+
+El estilo Pixel del panel de Equipo reutiliza las partes de hd que dibuja el panel: el cielo, el
+terreno y la luz del día, los sprites con contorno y la corona del líder
+([`team-scene-pixel-painter.ts`](../../../src/renderer/src/components/team-scene/team-scene-pixel-painter.ts)).
+
+- **Sprites.** Cada figura (un miembro, la mascota y el advisor de Jev) recibe un contorno de 1 px
+  entintado con el color más oscuro de su propia paleta y un lado iluminado y otro sombreado, así que
   las figuras de un archivo de escena conservan sus colores
   ([`hd-sprite.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-sprite.ts)). El contorno es
-  siempre una línea de tinta oscura: por debajo de la mitad de la luminancia del color más oscuro de la
-  figura y por debajo de 0.03 de luminancia relativa, así que una paleta cuyo color más oscuro es
-  brillante (una capa cian) nunca se lee como un resplandor. Las capas lejana e intermedia mantienen al
-  menos 8 de luminosidad CIE respecto a la fila de cielo que tienen detrás, hacia un mismo lado para
-  toda la capa: más oscuras que un cielo brillante, más claras que un cielo nocturno demasiado oscuro
-  para quedar por debajo ([`hd-layer-contrast.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-layer-contrast.ts)).
-
-Dónde se ve: la vista previa de Settings dibuja al héroe recorriendo las seis fases en el render
-elegido, y el estilo Pixel del panel de Equipo reutiliza el cielo, el terreno, la luz del día, los
-sprites con contorno y la corona del líder de hd
-([`team-scene-pixel-painter.ts`](../../../src/renderer/src/components/team-scene/team-scene-pixel-painter.ts)).
-El grupo, las reacciones flotantes del equipo y las nubes de pensamiento eran solo del pane y no
-aparecen en ningún sitio desde ORCA-1048. Sobre la escena, hd agrega:
-
+  siempre una línea de tinta oscura: por debajo de la mitad de la luminancia del color más oscuro de
+  la figura y por debajo de 0.03 de luminancia relativa, así que una paleta cuyo color más oscuro es
+  brillante (una capa cian) nunca se lee como un resplandor.
+- **Capas.** Las capas lejana e intermedia mantienen al menos 8 de luminosidad CIE respecto a la fila
+  de cielo que tienen detrás, hacia un mismo lado para toda la capa: más oscuras que un cielo
+  brillante, más claras que un cielo nocturno demasiado oscuro para quedar por debajo
+  ([`hd-layer-contrast.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-layer-contrast.ts)).
 - **Día y noche** según el reloj en `timezone`: oscuro de 19:00 a 05:00, claro de 07:00 a 17:00, un
   tinte naranja alrededor de las 06:00 y las 18:00, estrellas y la luna de noche, nubes atenuadas con
   el cielo. El sol cruza la mitad derecha del cielo, en lo más alto al mediodía, y la luna hace lo
@@ -2303,28 +2298,6 @@ aparecen en ningún sitio desde ORCA-1048. Sobre la escena, hd agrega:
   del vestuario nunca cambian con la hora
   ([`hd-daylight.ts`](../../../resources/claude-plugins/orca-game/hooks/hd-daylight.ts)). `local`
   significa la zona del escritorio.
-- **Partículas**: polvo de día, luciérnagas de noche, nieve en Night Watch, destellos en Crystal Saga y
-  brasas sobre la fogata junto a la que descansa el héroe. Nada mezcla un píxel con sus vecinos (sin
-  bloom, viñeta, resplandor del sol, rayos de luz ni neblina en el paisaje lejano), así que cada borde
-  queda nítido.
-- **Movimiento**: una caminata de cuatro fotogramas con balanceo del cuerpo y respiración en reposo.
-
-Cada texto dibujado pasa por un único filtro de glifos
-([`rasterGlyphsOf`](../../../resources/claude-plugins/orca-game/hooks/game-strings.ts)): las marcas
-invisibles se descartan, y cualquier cosa más ancha que una celda o fuera de los rangos latino, de
-puntuación, de cajas y de bloques que dibuja un Raster se convierte en `?`, así que un emoji en un
-texto nunca puede romper un fotograma. El arte usa solo el medio bloque superior
-y glifos de texto que traen SF Mono, Menlo, Consolas y DejaVu Sans Mono.
-
-- **hd-compact**: la escena hd, las figuras y los efectos en 7 filas (`HD_COMPACT_ROWS`) en lugar de 9,
-  para quien quiere hd sin su altura. Un Orca o mod más
-  antiguo que no conoce el valor lo descarta con el aviso habitual y dibuja classic.
-
-**Costo.** A 120 columnas, mediana de 9 rondas de 800 fotogramas con las celdas empaquetadas: classic
-0.126 ms caminando y 0.103 ms en reposo (0.136 y 0.114 antes de que llegara hd), hd 0.570 y 0.585 ms.
-El cielo (degradado, sol o luna, resplandor) se guarda en caché por tamaño, look y luz diurna cuantizada; las
-siluetas lejana e intermedia por tamaño y paso de desplazamiento; los sprites con contorno por vestuario
-y fotograma. Los búferes de píxeles y de celdas se reutilizan por tamaño.
 
 ## El archivo de escena propio de un proyecto
 <!-- sourceHash: 9ebc5ee26a8aa141 -->

@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { STATE_RING } from '../hooks/hd-party'
 import { daylightAt } from '../hooks/hd-daylight'
 import { lightnessOf, luminanceOf } from '../hooks/hd-lightness'
 import { costumeSpriteOf, frameSpriteOf, hdSpritePixel, type HdSprite } from '../hooks/hd-sprite'
-import { UPPER_HALF } from '../hooks/pixel-canvas'
-import { hdSceneGridOf } from '../hooks/scene-hd'
-import { hdFarPixel, hdFrameOf, hdMidPixel, hdSkyBaseOf } from '../hooks/scene-hd-land'
+import { hdFarPixel, hdFrameOf, hdMidPixel, hdSkyBaseOf, hdSkyPixel } from '../hooks/scene-hd-land'
 import { SCENES, type SceneDefinition, type ScenePhase } from '../hooks/scenes/index'
 import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../../../src/shared/orchestrator-game-scene-authoring'
 import { parseOrchestratorGameScene } from '../../../../src/shared/orchestrator-game-scene'
@@ -56,69 +53,63 @@ const figuresOf = (scene: SceneDefinition): HdSprite[] => [
 ]
 
 describe('hd outlines', () => {
-  it('ink every figure darker than its darkest fill and below a fixed ceiling, state rings too', () => {
+  it('ink every figure darker than its darkest fill and below a fixed ceiling', () => {
     for (const scene of SCENES_UNDER_TEST) {
       for (const sprite of figuresOf(scene)) {
         const limit = Math.min(INK_CEILING, darkestOf(sprite.colors))
         const [x, y] = edgeOf(sprite)
-        const inks = [
-          hdSpritePixel(sprite, x, y, 0, 0) ?? 0xffffff,
-          ...Object.values(STATE_RING).map(
-            (ring) => hdSpritePixel(sprite, x, y, 0, 0, ring) ?? 0xffffff
-          )
-        ]
-        for (const ink of inks) {
-          expect([scene.id, ink.toString(16), luminanceOf(ink) < limit]).toEqual([
-            scene.id,
-            ink.toString(16),
-            true
-          ])
-        }
+        const ink = hdSpritePixel(sprite, x, y, 0, 0) ?? 0xffffff
+        expect([scene.id, ink.toString(16), luminanceOf(ink) < limit]).toEqual([
+          scene.id,
+          ink.toString(16),
+          true
+        ])
       }
     }
-  })
-
-  it('never rings Vigilante’s party in the bright state colour the owner saw as a halo', () => {
-    const grid = hdSceneGridOf({
-      scene: SCENES.vigilante as SceneDefinition,
-      phase: 'build',
-      columns: 120,
-      rows: 9,
-      tick: 41,
-      caption: '',
-      since: 0,
-      party: [
-        { key: 'a', phase: 'verify', state: 'working' },
-        { key: 'b', phase: 'docs', state: 'working' }
-      ]
-    })
-    expect(
-      grid.some((cell) => cell[1] === STATE_RING.working || cell[2] === STATE_RING.working)
-    ).toBe(false)
   })
 })
 
 const STAR = 0xf5f3c8
 const SKY_ROWS = 2
 
-const skyAt = (scene: SceneDefinition, phase: ScenePhase, hour: number): number[] =>
-  hdSceneGridOf({
-    scene,
-    phase: phase === 'working' ? undefined : phase,
-    columns: 120,
+// Why hdSkyPixel: the Team panel's Pixel scene paints its sky from it (team-scene-pixel-painter).
+const skyAt = (scene: SceneDefinition, phase: ScenePhase, hour: number): number[] => {
+  const look = scene.looks[phase]
+  const frame = hdFrameOf({
+    look,
+    width: 120,
     rows: 9,
     tick: 41,
-    caption: '',
-    since: 0,
+    scroll: 41,
     light: daylightAt(hour)
   })
-    .slice(0, SKY_ROWS * 120)
-    .flatMap((cell) => (cell[0] === UPPER_HALF ? [cell[1] ?? 0, cell[2] ?? 0] : []))
+  return Array.from({ length: SKY_ROWS * 2 * 120 }, (_, i) =>
+    hdSkyPixel(frame, i % 120, Math.floor(i / 120))
+  )
+}
 
 const meanLightnessOf = (colors: readonly number[]): number =>
   colors.reduce((sum, color) => sum + lightnessOf(color), 0) / Math.max(1, colors.length)
 
 describe('hd day and night', () => {
+  it('tells dawn from dusk by where the sun stands', () => {
+    const look = (SCENES.quest as SceneDefinition).looks.build
+    const skyOf = (hour: number): number[] => {
+      const frame = hdFrameOf({
+        look,
+        width: 120,
+        rows: 10,
+        tick: 41,
+        scroll: 41,
+        light: daylightAt(hour)
+      })
+      return Array.from({ length: frame.pixels * 120 }, (_, i) =>
+        hdSkyPixel(frame, i % 120, Math.floor(i / 120))
+      )
+    }
+    expect(skyOf(6)).not.toEqual(skyOf(18))
+  })
+
   it('lights every built-in scene’s sky clearly at noon and darkens it with stars at midnight', () => {
     for (const scene of Object.values(SCENES)) {
       for (const phase of Object.keys(scene.looks) as ScenePhase[]) {

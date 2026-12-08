@@ -15,8 +15,8 @@ orchestratorGame:
     ci-green: 10 # review-merged 100, ci-green 20, work-item-review 50, work-item-done 70, member-claimed 10
     member-claimed: 0
   tracker: true # follow the worktree's linked work item
-  render: hd # classic (5-row pixel art, the default) | hd (9 to 14-row 2D-HD scene) | hd-compact (the hd scene in 7 rows)
-  timezone: America/Bogota # hd's day and night: local (the machine's clock, the default) | an IANA zone
+  render: hd # classic (the default) | hd | hd-compact: stored and reported only, it draws nothing since ORCA-1637
+  timezone: America/Bogota # the Pixel scene's day and night: local (the machine's clock, the default) | an IANA zone
   secondReview: true # optional, opt-in, needs mergePolicy.autoReview: a risky PR also gets Codex, or a blind same-model judge with one provider
 
   todo: # or: off

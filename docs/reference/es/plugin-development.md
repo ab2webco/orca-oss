@@ -809,7 +809,7 @@ hash de contenido; consulta más arriba. El diálogo de consentimiento muestra e
 y el comando literalmente ([`plugin-automation-contribution.ts:110-131`](../../../src/shared/plugins/plugin-automation-contribution.ts)).
 
 ## Escenas del juego
-<!-- sourceHash: e825f711c8c2234b -->
+<!-- sourceHash: 4aad143352db27b9 -->
 
 Un plugin puede agregar conjuntos de arte al juego de Agent Teams
 ([`orchestrator-game.md`](./orchestrator-game.md)) como JSON plano. No se necesita
@@ -925,9 +925,10 @@ Cada fase (`working`, `docs`, `build`, `verify`, `pr`, `handoff`) debe estar pre
 - `foe`, opcional, es un costume, con las mismas reglas de arriba, para un compañero cuyo CI está en
   rojo. Se sigue validando, pero nada lo dibuja desde que ORCA-1635 quitó el tile del Fleet y el HUD que
   lo mostraban.
-- `finale`, opcional, es un rótulo pintado abajo a la derecha mientras corre un merge: un string o uno por
-  idioma, como máximo 24 caracteres. Se dibuja dentro del pixel art, así que solo admite caracteres de ancho 1
-  (latinos con tildes, puntuación, dibujo de cajas y bloques, `★`, palos de cartas).
+- `finale`, opcional, es el rótulo que la banda pintaba mientras corría un merge: un string o uno por
+  idioma, como máximo 24 caracteres, solo caracteres de ancho 1 (latinos con tildes, puntuación, dibujo
+  de cajas y bloques, `★`, palos de cartas). Se sigue validando, pero nada lo dibuja desde que
+  ORCA-1637 quitó el renderizador de la banda.
 - Un Orca o mod anterior a estos campos ignora `scenery`, `isSignal`, `foe` y `finale`; uno
   anterior a las plantas `antenna`, `crystal` y `flower` descarta una escena que las use y dibuja
   `quest`.

@@ -71,8 +71,8 @@ Offer only what applies, in this order, and skip what they decline:
    no paired Codex), say the review will be an independent same-model judge that sees the diff and
    ticket but nothing the author or lead concluded. It acts only with `autoReview` on, so offer it
    only then.
-8. **Look**: scene, HUD, rewards, `render` (`classic` 5-row pixel art, `hd` 9 to 14-row scene or `hd-compact` 7-row hd scene)
-   and, for hd's day and night, `timezone` (`local` or the team's IANA zone, e.g. `America/Bogota`).
+8. **Look**: scene, HUD, rewards, `render` (`classic`, `hd` or `hd-compact`: stored and reported only, it draws
+   nothing since ORCA-1637) and, for the Pixel scene's day and night, `timezone` (`local` or the team's IANA zone, e.g. `America/Bogota`).
 
 ## 3. Write and check
 

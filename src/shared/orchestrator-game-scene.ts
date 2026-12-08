@@ -68,7 +68,7 @@ const isPixelArtCode = (code: number): boolean =>
   (code >= 0x2500 && code <= 0x25ff) ||
   code === 0x2605 ||
   (code >= 0x2660 && code <= 0x2667)
-// Why: the finale is painted into the pixel art, which refuses a frame with a wide character.
+// Why: older scene files carry a finale the pixel art once painted; it keeps its narrow-glyph rule so they still load.
 const pixelArtText = z
   .string()
   .min(1)

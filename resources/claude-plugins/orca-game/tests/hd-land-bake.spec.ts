@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { hdBackdropPixel } from '../hooks/hd-backdrop'
 import { daylightAt, landInLight } from '../hooks/hd-daylight'
 import { hdBakedGroundOf, hdBakedLandOf, hdLandBakeOf } from '../hooks/hd-land-bake'
 import * as material from '../hooks/hd-material'
-import { hdSceneGridOf } from '../hooks/scene-hd'
 import { hdFarPixel, hdFrameOf, hdGroundPixel, hdMidPixel } from '../hooks/scene-hd-land'
 import { hdBackPixel } from '../hooks/scene-hd-depth'
 import { SCENES } from '../hooks/scenes/index'
@@ -24,18 +24,24 @@ const NOON = daylightAt(12)
 const frameAt = (scroll: number, look = QUEST.looks.working, light = NOON) =>
   hdFrameOf({ look, width: WIDTH, rows: ROWS, tick: scroll, scroll, light })
 
-const gridAt = (tick: number, isResting: boolean) =>
-  hdSceneGridOf({
-    scene: QUEST,
-    phase: undefined,
-    columns: WIDTH,
+// Why every backdrop pixel: the Team panel's Pixel scene reads its bake that way, and the bake
+// computes material only for the pixels read.
+const bakeAt = (tick: number, isResting: boolean): void => {
+  const frame = hdFrameOf({
+    look: QUEST.looks.working,
+    width: WIDTH,
     rows: ROWS,
     tick,
-    caption: '',
-    since: 0,
-    isResting,
+    scroll: isResting ? 0 : tick,
     light: NOON
   })
+  const land = hdLandBakeOf(frame)
+  for (let y = 0; y < frame.pixels; y += 1) {
+    for (let x = 0; x < WIDTH; x += 1) {
+      hdBackdropPixel(frame, land, x, y)
+    }
+  }
+}
 
 const calls = (): number => vi.mocked(material.backdropMaterialPixel).mock.calls.length
 
@@ -90,17 +96,17 @@ describe('baked hd land', () => {
   )
 
   it('computes no land material on a second frame at rest', () => {
-    gridAt(400, true)
+    bakeAt(400, true)
     const first = calls()
-    gridAt(401, true)
+    bakeAt(401, true)
     expect(first).toBeGreaterThan(0)
     expect(calls() - first).toBe(0)
   })
 
   it('a walking step computes only the columns it brings in', () => {
-    gridAt(600, false)
+    bakeAt(600, false)
     const first = calls()
-    gridAt(601, false)
+    bakeAt(601, false)
     // One new ground column, and at most one new hill and far column, each `pixels` tall.
     expect(calls() - first).toBeLessThanOrEqual(ROWS * 2 * 3)
   })

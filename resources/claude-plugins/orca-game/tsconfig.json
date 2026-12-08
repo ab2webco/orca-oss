@@ -21,7 +21,6 @@
     "tests/game-view.spec.ts",
     "tests/hd-land-material.spec.ts",
     "tests/hd-legibility.spec.ts",
-    "tests/hd-party-frame.spec.ts",
     "tests/hd-readability.spec.ts",
     "tests/lead-watch-report-fence.spec.ts",
     "tests/member-pr-cap-guard.spec.ts",

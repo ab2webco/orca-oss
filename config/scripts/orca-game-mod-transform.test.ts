@@ -7,7 +7,10 @@ import {
   ORCA_GAME_MOD_TS
 } from '../build-plugins/orca-game-mod-transform'
 
-const SCENE = join(import.meta.dirname, '../../resources/claude-plugins/orca-game/hooks/scene.ts')
+const SCENE = join(
+  import.meta.dirname,
+  '../../resources/claude-plugins/orca-game/hooks/scene-cast.ts'
+)
 
 type Transform = (
   code: string,
@@ -33,7 +36,7 @@ describe('orca-game mod transform', () => {
       readFileSync(SCENE, 'utf8'),
       SCENE
     )
-    expect(result?.code).toContain('export const sceneGridOf')
+    expect(result?.code).toContain('export const petFrameOf')
     expect(result?.code).not.toMatch(/import type|: number\b/)
   })
 

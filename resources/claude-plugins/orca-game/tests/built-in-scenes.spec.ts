@@ -1,19 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { GAME_LOCALES, isRasterText, localizedNameOf, setGameLocale } from '../hooks/game-strings'
-import type { Action } from '../hooks/quest-policy'
-import { SCENE_ROWS, sceneGridOf } from '../hooks/scene'
 import { SCENES, sceneOf, type SceneDefinition, type ScenePhase } from '../hooks/scenes/index'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
 import { castOf } from '../hooks/scenes/cast-shape'
 import { REFEREE } from '../hooks/advisor-art'
-import { LEAD_GOLD } from '../hooks/hd-party'
+import { LEAD_GOLD } from '../hooks/hd-crown'
 import { characterCostumeOf } from '../hooks/character-look'
 import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../../../src/shared/orchestrator-game-scene-authoring'
 import { ADVISOR_GESTURES } from '../hooks/scenes/scene-definition'
 import { ORCHESTRATOR_GAME_BUILT_IN_SCENES } from '../../../../src/shared/orchestrator-game-config'
 import { parseOrchestratorGameScene } from '../../../../src/shared/orchestrator-game-scene'
-import { digest, glyphs } from './grid-digest'
 
 afterEach(() => setGameLocale('en'))
 
@@ -111,53 +108,11 @@ function sceneFileOf({ characters, ...rest }: SceneDefinition): Record<string, u
   return JSON.parse(JSON.stringify({ ...rest, roster: rest.roster?.map(lookOf) }))
 }
 
-const ACTIONS: readonly Action[] = ['read', 'edit', 'test', 'commit', 'push', 'merge', 'track']
-
 describe('built-in scenes draw', () => {
-  it('every phase, action and rest, at fixed ticks', () => {
-    for (const id of PORTED) {
-      for (const slot of PHASES) {
-        const phase = slot === 'working' ? undefined : slot
-        for (const tick of [0, 7, 31]) {
-          const size = 60 * SCENE_ROWS
-          expect(sceneGridOf(scene(id), phase, 60, tick, 'Editing scene.ts', 0)).toHaveLength(size)
-          for (const action of ACTIONS) {
-            const grid = sceneGridOf(scene(id), phase, 60, tick, 'x', 0, false, action)
-            expect(grid).toHaveLength(size)
-          }
-          expect(sceneGridOf(scene(id), phase, 60, tick, '', 0, true)).toHaveLength(size)
-        }
-      }
-    }
-  })
-
-  it('paints each world its own way', () => {
-    const frames = ALL.map((id) => digest(sceneGridOf(scene(id), 'build', 60, 7, 'Editing.ts', 0)))
-    expect(new Set(frames).size).toBe(4)
-    const nights = ALL.map((id) => digest(sceneGridOf(scene(id), 'handoff', 60, 7, '', 0)))
-    expect(new Set(nights).size).toBe(4)
-  })
-
   it.each(ALL)('%s changes its far scenery or props between phases', (id) => {
     const looks = PHASES.map((phase) => scene(id).looks[phase])
     const layers = new Set(looks.map((look) => `${look.scenery ?? 'peaks'}/${look.plantKind}`))
     expect(layers.size).toBeGreaterThan(2)
-  })
-
-  it('a merge plays the finale in the launch language; nothing else does', () => {
-    const merge = (id: string, action?: (typeof ACTIONS)[number]) =>
-      glyphs(sceneGridOf(scene(id), 'pr', 80, 3, 'gh pr merge', 0, false, action))
-    expect(merge('vigilante', 'merge')).toContain('CASE CLOSED')
-    expect(merge('jrpg', 'merge')).toContain('VICTORY')
-    expect(merge('tamer', 'merge')).toContain('CAUGHT!')
-    expect(merge('vigilante', 'push')).not.toContain('CASE CLOSED')
-    expect(merge('vigilante')).not.toContain('CASE CLOSED')
-    expect(merge('quest', 'merge')).toContain('QUEST COMPLETE')
-    expect(merge('quest', 'merge')).not.toMatch(/CLOSED|VICTORY|CAUGHT/)
-    const resting = glyphs(sceneGridOf(scene('vigilante'), 'pr', 80, 3, '', 0, true, 'merge'))
-    expect(resting).not.toContain('CASE CLOSED')
-    setGameLocale('es')
-    expect(merge('vigilante', 'merge')).toContain('CASO CERRADO')
   })
 })
 

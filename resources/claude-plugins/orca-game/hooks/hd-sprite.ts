@@ -19,8 +19,6 @@ export type HdSprite = {
   width: number
   colors: Readonly<Record<string, number>>
   outline: number
-  /** The luminance the outline and any state ring stay under. */
-  ink: number
 }
 
 const lumaOf = (color: number): number =>
@@ -48,21 +46,6 @@ export const outlineOf = (colors: Readonly<Record<string, number>>): number => {
   }
   const made = inked(mix(darkestOf(colors), 0x000000, 0.55), inkOf(colors))
   outlines.set(colors, made)
-  return made
-}
-
-const rings = new Map<number, Map<number, number>>()
-
-/** A state colour darkened to the sprite's ink, so a teammate's ring tints its outline without glowing. */
-export const ringOf = (sprite: HdSprite, ring: number): number => {
-  const own = rings.get(sprite.ink) ?? new Map<number, number>()
-  rings.set(sprite.ink, own)
-  const kept = own.get(ring)
-  if (kept !== undefined) {
-    return kept
-  }
-  const made = inked(ring, sprite.ink)
-  own.set(ring, made)
   return made
 }
 
@@ -99,7 +82,7 @@ const spriteOf = (body: readonly string[], colors: Readonly<Record<string, numbe
     )
   )
   const outline = outlineOf(colors)
-  return { rows: backed, shade: Int8Array.from(shade), width, colors, outline, ink: inkOf(colors) }
+  return { rows: backed, shade: Int8Array.from(shade), width, colors, outline }
 }
 
 const frames = new WeakMap<object, Map<string, HdSprite>>()
@@ -131,35 +114,13 @@ export const frameSpriteOf = (
   colors: Readonly<Record<string, number>>
 ): HdSprite => cachedOf(frame, 'f', () => spriteOf(frame, colors))
 
-/** Whether (x, y) lies just outside the sprite's outline, where a rim can part it from the land. */
-export const isHdHaloAt = (
-  sprite: HdSprite,
-  x: number,
-  y: number,
-  left: number,
-  top: number
-): boolean => {
-  const r = y - top
-  const c = x - left
-  if (r < -1 || c < -1 || r > sprite.rows.length || c > sprite.width) {
-    return false
-  }
-  const glyph = sprite.rows[r]?.[c]
-  if (glyph !== undefined && glyph !== '.') {
-    return false
-  }
-  const isEdge = (row: number, column: number) => sprite.rows[row]?.[column] === EDGE
-  return isEdge(r - 1, c) || isEdge(r + 1, c) || isEdge(r, c - 1) || isEdge(r, c + 1)
-}
-
-/** The sprite's colour at (x, y) with its top-left corner at (left, top); `ring` tints the outline. */
+/** The sprite's colour at (x, y) with its top-left corner at (left, top). */
 export const hdSpritePixel = (
   sprite: HdSprite,
   x: number,
   y: number,
   left: number,
-  top: number,
-  ring?: number
+  top: number
 ): number | undefined => {
   const r = y - top
   const c = x - left
@@ -172,7 +133,7 @@ export const hdSpritePixel = (
     return undefined
   }
   if (glyph === EDGE) {
-    return ring === undefined ? sprite.outline : ringOf(sprite, ring)
+    return sprite.outline
   }
   if (glyph === BACKED) {
     return sprite.outline

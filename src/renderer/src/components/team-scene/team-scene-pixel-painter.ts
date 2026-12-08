@@ -9,7 +9,7 @@ import { hdLandBakeOf } from '../../../../../resources/claude-plugins/orca-game/
 import {
   crownAtOf,
   crownPixel
-} from '../../../../../resources/claude-plugins/orca-game/hooks/hd-party'
+} from '../../../../../resources/claude-plugins/orca-game/hooks/hd-crown'
 import {
   costumeSpriteOf,
   hdSpritePixel,

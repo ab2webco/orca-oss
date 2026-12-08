@@ -80,7 +80,6 @@ export const ES: GameCatalog = {
     lead: 'Líder',
     level: 'Nv',
     xp: 'XP',
-    thinking: 'pensando',
     reading: 'Leyendo',
     editing: 'Editando',
     writing: 'Escribiendo',

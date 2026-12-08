@@ -22,11 +22,11 @@ mod (a hooks module drawn inside Claude Code's terminal UI), not an Orca panel p
 - **The cast.** A scene's `cast` adds a pet and the character that stands for Jev. The Team panel's
   Pixel scene draws them; the mod works out Jev's gestures in each pane and reports its latest
   decisions on its poll. See `docs/reference/orchestrator-game.md` (The cast).
-- **hd.** `render: hd` paints a scene as a 9-row 2D-HD scene (7 rows with `hd-compact`), which
-  no Orca surface draws since Settings dropped its scene preview
-  (ORCA-1633); the Team panel's Pixel style reuses its sky, land, daylight and outlined sprites
-  (`hooks/scene-hd.ts` and the `hooks/hd-*.ts` files). See `docs/reference/orchestrator-game.md`
-  (Render: classic, hd or hd-compact).
+- **No scene renderer.** The classic and hd scene renderers are gone (ORCA-1637): `render` is
+  still read and reported but draws nothing, and ORCA-1638 decides whether it stays. The Team
+  panel's Pixel style imports the parts it draws, the sky, land, daylight, outlined sprites and the
+  lead's crown, from `hooks/scene-hd-*.ts` and `hooks/hd-*.ts`. See
+  `docs/reference/orchestrator-game.md` (Render: classic, hd or hd-compact).
 
 ## Origin
 
@@ -37,7 +37,8 @@ Orca's CLI.
 
 The **Night Watch** (`vigilante`), **Crystal Saga** (`jrpg`) and **Beast Tamer** (`tamer`) scenes
 are also his, from PR #32 of that repo: worlds, costumes, foes, cards and finales, with the
-far-layer drawing (skyline, crystal spires, meadow, the signal) in `hooks/scenery.ts`.
+far layers (skyline, crystal spires, meadow, the signal) the Pixel scene draws through
+`hooks/scene-hd-land.ts`.
 
 ## How Orca loads it
 
@@ -63,7 +64,7 @@ overrides the mode for the session:
 | `ORCA_GAME_SCENE`    | a scene id                 | `quest`   | Art set; an unknown id falls back to `quest`           |
 | `ORCA_GAME_HUD`      | `1`/`0`, `true`/`false`    | `1`       | `0` keeps Claude Code's band and hides Jev's alerts    |
 | `ORCA_GAME_REWARDS`  | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP and level-ups                         |
-| `ORCA_GAME_RENDER`   | `classic`, `hd`            | `classic` | The 5-row pixel art, or the 9-row 2D-HD scene          |
+| `ORCA_GAME_RENDER`   | `classic`, `hd`            | `classic` | Reported only; draws nothing since ORCA-1637           |
 | `ORCA_GAME_TIMEZONE` | `local` or an IANA zone    | `local`   | The clock hd's day and night follow                    |
 | `ORCA_GAME_LOCALE`   | `en`, `es`                 | `en`      | Language of the game's words; anything else is English |
 
@@ -158,7 +159,7 @@ XP away can lower the total but never the level below 1.
    a `Look` (sky, far layer, plants), a ten-column `Costume` and a message `Card` for each phase,
    the Storyteller card and the `band` palette (still required, though nothing draws it since
    ORCA-1048); optionally a `foe` for red CI (validated, drawn nowhere since ORCA-1635) and a
-   merge `finale`.
+   merge `finale` (validated, drawn nowhere since ORCA-1637).
 2. Add it to `SCENES` in `hooks/scenes/index.ts`, and its id to Orca's
    `ORCHESTRATOR_GAME_BUILT_IN_SCENES` (with a Settings label) so the picker offers it.
 3. Select it with `ORCA_GAME_SCENE=<id>` or the `scene` setting.

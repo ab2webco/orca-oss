@@ -1,85 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { setGameLocale, stringsOf, GAME_LOCALES } from '../hooks/game-strings'
-import { UPPER_HALF } from '../hooks/pixel-canvas'
-import { restColumnOf, sceneGridOf, walkColumn } from '../hooks/scene'
-import { PET_TRAIL_TICKS, petColumnOf } from '../hooks/scene-cast'
-import { QUEST_SCENE } from '../hooks/scenes/quest'
-import { PLAIN_QUEST } from './plain-quest-scene'
-import type { SceneDefinition, ScenePet } from '../hooks/scenes/index'
 
 afterEach(() => setGameLocale('en'))
-
-const FUR = 0x123456
-const BLUSH = 0xff00ff
-const PET: ScenePet = {
-  name: { en: 'Wolf', es: 'Lobo' },
-  frames: [
-    ['W...W', 'WWWWW', 'WEWEW', '.WWW.', '.W.W.'],
-    ['W...W', 'WWWWW', 'WEWEW', '.WWW.', 'W...W']
-  ],
-  happy: ['W...W', 'WWWWW', 'WHWHW', '.WWW.', '.W.W.'],
-  colors: { W: FUR, E: 0x1a1a1a, H: BLUSH }
-}
-const WITH_PET: SceneDefinition = { ...QUEST_SCENE, id: 'test/pet', cast: { pet: PET } }
-const COLUMNS = 60
-// Hearts sprinkled over the petted one, not the ♥ inside the bubble's text.
-
-// Every pixel of a frame, keyed "x,y", from the half blocks that pack two pixels per cell.
-const pixelsOf = (grid: number[][], columns: number): Map<string, number> => {
-  const pixels = new Map<string, number>()
-  grid.forEach(([glyph, top = 0, bottom = 0], index) => {
-    const x = index % columns
-    const row = Math.floor(index / columns)
-    if (glyph === UPPER_HALF) {
-      pixels.set(`${x},${row * 2}`, top)
-      pixels.set(`${x},${row * 2 + 1}`, bottom)
-    }
-  })
-  return pixels
-}
-
-const columnsWith = (grid: number[][], color: number): number[] =>
-  [
-    ...new Set(
-      [...pixelsOf(grid, COLUMNS)]
-        .filter(([, one]) => one === color)
-        .map(([at]) => Number(at.split(',')[0]))
-    )
-  ].sort((a, b) => a - b)
-
-const rowsWith = (grid: number[][], color: number): number[] =>
-  [
-    ...new Set(
-      [...pixelsOf(grid, COLUMNS)]
-        .filter(([, one]) => one === color)
-        .map(([at]) => Number(at.split(',')[1]))
-    )
-  ].sort((a, b) => a - b)
-
-describe('the scene pet', () => {
-  it('walks on the ground behind the hero, along the hero path', () => {
-    const tick = 60
-    const at = petColumnOf(PET, COLUMNS, tick, false)
-    expect(at).toBe(walkColumn(COLUMNS, tick - PET_TRAIL_TICKS))
-    const grid = sceneGridOf(WITH_PET, undefined, COLUMNS, tick, 'Editing')
-    expect(columnsWith(grid, FUR)).toEqual([at, at + 1, at + 2, at + 3, at + 4])
-    expect(rowsWith(grid, FUR)).toEqual([4, 5, 6, 7, 8])
-  })
-
-  it('sits beside a resting hero', () => {
-    const grid = sceneGridOf(WITH_PET, 'handoff', COLUMNS, 3, '', 0, true)
-    const at = restColumnOf(COLUMNS) - 6
-    expect(petColumnOf(PET, COLUMNS, 3, true)).toBe(at)
-    expect(columnsWith(grid, FUR)[0]).toBe(at)
-  })
-
-  it('leaves a scene without a pet exactly as it was drawn before', () => {
-    const plain = sceneGridOf(PLAIN_QUEST, 'build', COLUMNS, 7, 'Editing quest.tsx', 0)
-    const empty = { ...PLAIN_QUEST, cast: {} }
-    expect(sceneGridOf(empty, 'build', COLUMNS, 7, 'Editing quest.tsx', 0)).toEqual(plain)
-  })
-})
 
 describe('the Pet words', () => {
   it('has its words in every language', () => {

@@ -68,11 +68,10 @@ export type LeadActionKey = 'wave' | 'status' | 'push' | 'sweep' | 'stop'
 /** Words painted into a Raster, which only takes width-1 characters. */
 export type ArtStrings = {
   needsYou: string
-  /** The crowned hero's label in hd when the project names no lead. */
+  /** The lead's title when the project names none. */
   lead: string
   level: string
   xp: string
-  thinking: string
   reading: string
   editing: string
   writing: string
@@ -163,7 +162,6 @@ const EN: GameStrings = {
     lead: 'Lead',
     level: 'Lv',
     xp: 'XP',
-    thinking: 'thinking',
     reading: 'Reading',
     editing: 'Editing',
     writing: 'Writing',
@@ -202,14 +200,6 @@ const isRasterCode = (code: number): boolean =>
 
 export const isRasterText = (text: string): boolean =>
   [...text].every((one) => isRasterCode(one.codePointAt(0) ?? 0))
-
-const INVISIBLE = /[\p{M}\p{Cc}\p{Cf}︀-️]/u
-
-/** Text as a Raster can draw it: invisible marks dropped, anything wider or unknown shown as `?`. */
-export const rasterGlyphsOf = (text: string): string[] =>
-  [...text.normalize('NFC')].flatMap((one) =>
-    INVISIBLE.test(one) ? [] : isRasterCode(one.codePointAt(0) ?? 0) ? [one] : ['?']
-  )
 
 let activeLocale: GameLocale = 'en'
 let active: GameStrings = EN
