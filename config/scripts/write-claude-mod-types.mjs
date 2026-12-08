@@ -31,6 +31,7 @@ export const DECLARATION_FILES = [
 ]
 const TIMEOUT_MS = 60_000
 const POLL_MS = 250
+const STOP_MS = 5_000
 const CREDENTIAL_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN']
 
 /** The declaration files not yet written, or written by another Claude Code than `version`. */
@@ -81,13 +82,44 @@ function sizesOf(typesDir) {
   return DECLARATION_FILES.map((file) => statSync(join(typesDir, file)).size).join(',')
 }
 
-async function writeTypes(modDir, version) {
+function killGroup(pid) {
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    // Already gone.
+  }
+}
+
+/**
+ * Kills claude, then its pty wrapper. `script` starts claude in a session of its own, so the
+ * wrapper's group misses it and claude writes its config dir while it shuts down (ORCA-1647).
+ */
+async function stopPty(child) {
+  const exited = new Promise((done) =>
+    child.exitCode === null && child.signalCode === null ? child.once('exit', done) : done()
+  )
+  const children = spawnSync('pgrep', ['-P', String(child.pid)], { encoding: 'utf8' }).stdout
+  for (const pid of children.split('\n').filter(Boolean)) {
+    killGroup(Number(pid))
+  }
+  // Why wait: `script` exits only after it reaps claude, so its exit proves claude wrote its last.
+  const reaped = await Promise.race([
+    exited.then(() => true),
+    new Promise((done) => setTimeout(done, STOP_MS, false).unref())
+  ])
+  if (!reaped) {
+    killGroup(child.pid)
+    await exited
+  }
+}
+
+export async function writeTypes(modDir, version, baseEnv = process.env) {
   const typesDir = join(modDir, '.claude-plugin', 'types')
   rmSync(typesDir, { recursive: true, force: true })
   const configDir = mkdtempSync(join(tmpdir(), 'orca-mod-types-'))
   writeFileSync(join(configDir, '.claude.json'), JSON.stringify(seededConfig(modDir)))
   const env = {
-    ...process.env,
+    ...baseEnv,
     CLAUDE_CONFIG_DIR: configDir,
     DISABLE_AUTOUPDATER: '1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
@@ -114,12 +146,13 @@ async function writeTypes(modDir, version) {
     }
     return missingDeclarations(typesDir, version)
   } finally {
+    await stopPty(child)
     try {
-      process.kill(-child.pid, 'SIGKILL')
-    } catch {
-      // Already gone.
+      rmSync(configDir, { recursive: true, force: true })
+    } catch (error) {
+      // Why not fail: a leftover temp dir harms nothing, a red typecheck drops a PR from the queue.
+      console.warn(`::warning::could not remove the throwaway Claude config ${configDir}: ${error}`)
     }
-    rmSync(configDir, { recursive: true, force: true })
   }
 }
 
