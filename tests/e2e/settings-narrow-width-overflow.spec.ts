@@ -299,3 +299,54 @@ test('every settings pane in the sidebar fits the window at narrow widths', asyn
   expect(new Set(measured).size, 'each nav item opened its own pane').toBe(count)
   expect(failures, 'settings content overflows horizontally').toEqual([])
 })
+
+test('the Settings menu folds at phone widths so the page keeps the window (ORCA-762)', async ({
+  electronApp,
+  orcaPage
+}, testInfo) => {
+  test.setTimeout(180_000)
+  await waitForSessionReady(orcaPage)
+  await setWindowWidth(electronApp, orcaPage, 1440)
+  await openPane(orcaPage, { pane: 'agents', repoId: null })
+  const aside = orcaPage.locator('.settings-view-shell aside')
+  const toggle = aside.getByRole('button', { name: /^Settings sections, / })
+  const failures: string[] = []
+
+  for (const theme of THEMES) {
+    await setTheme(orcaPage, theme)
+    for (const width of WIDTHS) {
+      await setWindowWidth(electronApp, orcaPage, width)
+      const asideBox = await aside.boundingBox()
+      const windowHeight = await orcaPage.evaluate(() => window.innerHeight)
+      if (!asideBox) {
+        failures.push(`${theme} ${width}: no settings menu`)
+        continue
+      }
+      if (width <= 390) {
+        await expect(toggle).toBeVisible()
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+        // Why 15%: the unfolded menu took ~40% of the window and the page scrolled under it.
+        if (asideBox.height > windowHeight * 0.15) {
+          failures.push(`${theme} ${width}: menu ${Math.round(asideBox.height)}/${windowHeight}`)
+        }
+      } else {
+        await expect(toggle).toBeHidden()
+      }
+      await orcaPage.screenshot({ path: testInfo.outputPath(`menu-${theme}-${width}.png`) })
+    }
+
+    await setWindowWidth(electronApp, orcaPage, 320)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const terminal = aside.locator('button', { hasText: /^Terminal$/ })
+    await expect(terminal).toBeVisible()
+    await orcaPage.screenshot({ path: testInfo.outputPath(`menu-${theme}-320-open.png`) })
+    await terminal.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(toggle).toHaveAccessibleName('Settings sections, Terminal')
+    await expect(orcaPage.locator('[data-settings-section="terminal"]')).toBeInViewport()
+    await openPane(orcaPage, { pane: 'agents', repoId: null })
+  }
+
+  expect(failures, 'the Settings menu covers the page at phone widths').toEqual([])
+})

@@ -7974,7 +7974,9 @@
           "6503182299": "Onboarding checklist",
           "82db1b7de4": "Onboarding checklist, {{value0}} of {{value1}} done. Show setup guide.",
           "df38d612b7": "No projects added yet.",
-          "3e483e256b": "No matching project settings."
+          "3e483e256b": "No matching project settings.",
+          "sectionsFallback": "Sections",
+          "sectionsToggle": "Settings sections, {{value0}}"
         },
         "ShortcutFilterRail": {
           "28b63545bf": "Status",
