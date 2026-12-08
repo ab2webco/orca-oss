@@ -297,8 +297,13 @@ export default function Landing(): React.JSX.Element {
   }, [createTargetLabel, createWorktreeShortcut, nextWorktreeShortcut, previousWorktreeShortcut])
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-background">
-      <div className="w-full max-w-lg px-6">
+    // Why a scrolling column with the footer in flow: beside both side panels at 768 Landing gets
+    // about 140px, where an absolute footer covered the content and the key caps stuck out (ORCA-778).
+    <div
+      data-landing=""
+      className="@container/landing absolute inset-0 flex flex-col items-center overflow-y-auto scrollbar-sleek bg-background"
+    >
+      <div className="my-auto w-full max-w-lg px-6 @max-[20rem]/landing:px-3">
         <div className="flex flex-col items-center gap-4 py-8">
           <div
             className="flex items-center justify-center size-20 rounded-2xl border border-border/80 shadow-lg shadow-black/40"
@@ -352,7 +357,10 @@ export default function Landing(): React.JSX.Element {
 
           <div className="mt-6 w-full max-w-xs space-y-2">
             {shortcuts.map((shortcut) => (
-              <div key={shortcut.id} className="grid grid-cols-[1fr_auto] items-center gap-3">
+              <div
+                key={shortcut.id}
+                className="grid grid-cols-[1fr_auto] items-center gap-3 @max-[20rem]/landing:grid-cols-1 @max-[20rem]/landing:gap-1"
+              >
                 <span className="text-sm text-muted-foreground">{shortcut.action}</span>
                 <ShortcutKeyCombo
                   keys={shortcut.shortcut.keys}
@@ -366,7 +374,7 @@ export default function Landing(): React.JSX.Element {
       </div>
 
       {showGitHubSupportFooter && (
-        <div className="absolute bottom-6 left-0 right-0 flex justify-center">
+        <div className="flex shrink-0 justify-center px-3 pb-6">
           <GitHubStarButton hasRepos={repos.length > 0} />
         </div>
       )}

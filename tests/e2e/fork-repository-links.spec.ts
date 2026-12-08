@@ -1,6 +1,7 @@
 /**
  * Invariant: Landing's star button and Settings > Support open Orca Lab's own GitHub repository,
- * and both screens render at phone widths in light and dark themes.
+ * and both screens render at phone widths in light and dark themes; Landing fits the column beside
+ * both side panels without clipping, its star button takes the click at every width (ORCA-778).
  * Needs E2E: the destination is the URL the renderer hands to main's shell IPC; only a real click
  * reaches that handler, and the screenshots are the rendered evidence the layout needs.
  */
@@ -60,6 +61,52 @@ async function clickOpensRepository(app: ElectronApplication, button: Locator): 
   expect((await openedUrls(app)).at(-1)).toBe(ORCA_REPOSITORY_URL)
 }
 
+type LandingLayout = { starTakesClick: boolean; clipped: string[] }
+
+/** Whether a click at the star button's center reaches it, and which Landing text is cut off. */
+async function readLandingLayout(page: Page): Promise<LandingLayout> {
+  return page.evaluate(() => {
+    const landing = document.querySelector<HTMLElement>('[data-landing]')
+    if (!landing) {
+      return { starTakesClick: false, clipped: ['no [data-landing] root'] }
+    }
+    const bounds = landing.getBoundingClientRect()
+    const star = [...landing.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Open GitHub')
+    )
+    let starTakesClick = false
+    if (star) {
+      const box = star.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      starTakesClick = Boolean(hit && star.contains(hit))
+    }
+    const clipped: string[] = []
+    for (const element of landing.querySelectorAll<HTMLElement>('*')) {
+      const ownText = [...element.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent?.trim() ?? '')
+        .join('')
+      if (!ownText && element.tagName !== 'BUTTON') {
+        continue
+      }
+      const box = element.getBoundingClientRect()
+      const label = `${element.tagName.toLowerCase()} "${(element.textContent ?? '').trim()}"`
+      // Why horizontal only: Landing may scroll vertically, but nothing scrolls it sideways.
+      if (box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5) {
+        clipped.push(
+          `${label} sticks out of Landing (${Math.round(box.left)}-${Math.round(box.right)} in ${Math.round(bounds.left)}-${Math.round(bounds.right)})`
+        )
+      } else if (
+        element.scrollWidth > element.clientWidth + 1 &&
+        getComputedStyle(element).overflowX !== 'visible'
+      ) {
+        clipped.push(`${label} is cut off inside its own box`)
+      }
+    }
+    return { starTakesClick, clipped }
+  })
+}
+
 test('Landing star button opens the fork repository at every width and theme', async ({
   electronApp,
   orcaPage
@@ -76,16 +123,29 @@ test('Landing star button opens the fork repository at every width and theme', a
     await setTheme(orcaPage, theme)
     for (const width of WIDTHS) {
       await setWindowWidth(electronApp, orcaPage, width)
+      // Why: both panels open is Landing's narrowest column at 768 (about 140px); at phone widths
+      // a docked worktree sidebar leaves 40-110px and the right panel overlays, so they are closed there.
+      const panelsOpen = width >= 768
+      await orcaPage.evaluate((open) => {
+        const state = window.__store!.getState()
+        state.setSidebarOpen(open)
+        state.setRightSidebarOpen(open)
+      }, panelsOpen)
       const openGitHub = orcaPage.getByRole('button', { name: 'Open GitHub', exact: true })
-      // Why: below 768px the worktree sidebar covers Landing's footer, so the click is unreachable there.
-      const reachable = width >= 768
-      if (reachable) {
-        await expect(openGitHub).toBeVisible({ timeout: 15_000 })
+      await expect(openGitHub).toBeVisible({ timeout: 15_000 })
+      if (panelsOpen) {
+        const landingWidth = await orcaPage
+          .locator('[data-landing]')
+          .evaluate((node) => node.getBoundingClientRect().width)
+        expect(landingWidth, `Landing sits beside both panels at ${width}`).toBeLessThan(
+          width - 400
+        )
       }
       await orcaPage.screenshot({ path: testInfo.outputPath(`landing-${theme}-${width}.png`) })
-      if (reachable) {
-        await clickOpensRepository(electronApp, openGitHub)
-      }
+      const layout = await readLandingLayout(orcaPage)
+      expect.soft(layout.starTakesClick, `the star button takes a click at ${width}`).toBe(true)
+      expect.soft(layout.clipped, `nothing on Landing is clipped at ${width}`).toEqual([])
+      await clickOpensRepository(electronApp, openGitHub)
     }
   }
 })
