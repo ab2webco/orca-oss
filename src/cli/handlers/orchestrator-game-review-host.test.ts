@@ -5,6 +5,7 @@ import type { HostCapabilitiesReader } from './orchestrator-game-review-host'
 import type { RuntimeClient } from '../runtime-client'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
 import {
+  GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY as MCP_EXCLUDES,
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY as EXCLUDES,
   ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY as TAKES_REVIEW,
   ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY,
@@ -231,6 +232,64 @@ describe('orca game review placement (ORCA-1516)', () => {
       expect(result.review.where).toBe(
         "on m2, a paired host with room that is not the author's and keeps it off the author's account ana@example.com"
       )
+    })
+
+    describe('the MCP pre-check asks about the account the start would pick (ORCA-1624)', () => {
+      const needsTambora = {
+        ...leadState(),
+        lead: { ...leadState().lead, mcpServers: ['tambora'] }
+      }
+      const inventory = {
+        checked: true,
+        servers: ['tambora'],
+        connectors: [],
+        account: 'cy@example.com'
+      }
+      const mcpCheckOf = (calls: [string, unknown][]) =>
+        calls.find(([name]) => name === 'game.memberMcpServers')?.[1]
+
+      it("sends the author's email the start excludes", async () => {
+        const { client, calls } = fakeClient(
+          needsTambora,
+          { id: 'run_1' },
+          {
+            ...STARTS,
+            'status.get': { capabilities: [...HOME_CAPS, MCP_EXCLUDES] },
+            'game.memberMcpServers': inventory
+          }
+        )
+
+        await review(client)
+
+        expect(mcpCheckOf(calls)).toEqual({
+          agent: 'claude',
+          repo: 'id:repo_m2',
+          on: 'm2',
+          account: 'auto',
+          excludedAccounts: ['ana@example.com']
+        })
+        expect(workerStartOf(calls)).toMatchObject({ remoteExcludedAccounts: ['ana@example.com'] })
+      })
+
+      it('warns by name, without asking, when this Orca would drop the exclusion', async () => {
+        const warnings: string[] = []
+        vi.spyOn(console, 'error').mockImplementation((line: string) => {
+          warnings.push(line)
+        })
+        const { client, calls } = fakeClient(
+          needsTambora,
+          { id: 'run_1' },
+          { ...STARTS, 'game.memberMcpServers': inventory }
+        )
+
+        await review(client)
+
+        expect(mcpCheckOf(calls)).toBeUndefined()
+        expect(warnings).toContainEqual(
+          "Warning: CIN-12-REVIEW: could not check MCP servers tambora (this Orca cannot keep a paired host's account pick off ana@example.com; update or restart Orca); launching anyway."
+        )
+        expect(workerStartOf(calls)).toMatchObject({ remoteExcludedAccounts: ['ana@example.com'] })
+      })
     })
 
     it('passes over a host that would drop the exclusion, and says why', async () => {

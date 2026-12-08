@@ -112,6 +112,9 @@ export const GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY = 'game.member-mcp-serve
 // Why: an older host's game.memberMcpServers strips `allowedAccounts`, so its `auto` names an account the start may not pick (ORCA-924).
 export const GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY =
   'game.member-mcp-servers-allowed.v1' as const
+// Why: an older host's game.memberMcpServers strips a reviewer's exclusion and the home's readings, so its `auto` names another account (ORCA-1624).
+export const GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY =
+  'game.member-mcp-servers-account-inputs.v1' as const
 // Why: an older host's strict worker_done envelope refuses a reviewer's `review` field (ORCA-1516).
 export const ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY =
   'orchestration.worker-done-review.v1' as const
@@ -275,6 +278,7 @@ export const RUNTIME_CAPABILITIES = [
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY,
+  GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY,
   ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY,
   ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,
   BROWSER_SCREENCAST_RUNTIME_CAPABILITY,

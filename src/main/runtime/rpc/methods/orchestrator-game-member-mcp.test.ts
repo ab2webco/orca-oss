@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY
 } from '../../../../shared/protocol-version'
@@ -181,6 +182,95 @@ describe('game.memberMcpServers', () => {
       }
     })
     expect(older.calls.map(([, method]) => method)).toEqual(['status.get'])
+  })
+
+  describe("the start's other account inputs: a reviewer's exclusion and the home's readings (ORCA-1624)", () => {
+    const hostWith = (snapshot: unknown) => ({
+      getAccountsSnapshot: () => snapshot,
+      refreshAccountsForMobile: async () => {},
+      gameAgentsOnAccounts: async () => [],
+      getClaudeManagedAuthPath: () => vault
+    })
+    // Why no reading on this host: only the home's can make its auto pick ana.
+    const unread = {
+      ...HOST_ACCOUNTS,
+      rateLimits: { ...HOST_ACCOUNTS.rateLimits, claude: null, inactiveClaudeAccounts: [] }
+    }
+    const anaReading = {
+      provider: 'claude',
+      email: 'ana@koombea.com',
+      session: { usedPercent: 10, resetsAt: null },
+      weekly: null
+    }
+    const BOTH = [
+      GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY,
+      GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY
+    ]
+
+    it("keeps auto off the author's account, as the start does", async () => {
+      const send = dispatcherWith(hostWith(HOST_ACCOUNTS))
+
+      await expect(
+        send({ agent: 'claude', account: 'auto', excludedAccounts: ['OPS@netsat.co'] })
+      ).resolves.toMatchObject({ result: { checked: true, account: 'ana@koombea.com' } })
+    })
+
+    it("fills this host's unread accounts from the home's readings, as the start does", async () => {
+      const send = dispatcherWith(hostWith(unread))
+
+      await expect(send({ agent: 'claude', account: 'auto' })).resolves.toMatchObject({ ok: false })
+      await expect(
+        send({ agent: 'claude', account: 'auto', accountReadings: [anaReading] })
+      ).resolves.toMatchObject({ result: { checked: true, account: 'ana@koombea.com' } })
+    })
+
+    it('forwards both to a paired host that honors them, and names one that would drop the exclusion', async () => {
+      const answer = { checked: true, servers: [], connectors: [], account: 'ana@koombea.com' }
+      const home = { getAccountsSnapshot: () => HOST_ACCOUNTS }
+      const host = pairedHost(BOTH, answer)
+      const excluded = { on: 'm1', agent: 'claude', account: 'auto', excludedAccounts: ['x@y.co'] }
+
+      await expect(dispatcherWith({ ...home, ...host.runtime })(excluded)).resolves.toMatchObject({
+        result: answer
+      })
+      expect(host.calls[1]?.[2]).toEqual({
+        agent: 'claude',
+        account: 'auto',
+        excludedAccounts: ['x@y.co'],
+        accountReadings: [
+          expect.objectContaining({ provider: 'claude', email: 'ana@koombea.com' }),
+          expect.objectContaining({ provider: 'claude', email: 'ops@netsat.co' })
+        ]
+      })
+
+      const older = pairedHost([GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY], answer)
+      await expect(dispatcherWith({ ...home, ...older.runtime })(excluded)).resolves.toMatchObject({
+        result: {
+          checked: false,
+          reason: 'm1 runs an Orca that cannot keep its account pick off x@y.co; update Orca there'
+        }
+      })
+      expect(older.calls.map(([, method]) => method)).toEqual(['status.get'])
+    })
+
+    it('sends no readings for a named account, or to a host that would drop them', async () => {
+      const home = { getAccountsSnapshot: () => HOST_ACCOUNTS }
+      const host = pairedHost(BOTH)
+      await dispatcherWith({ ...home, ...host.runtime })({
+        on: 'm1',
+        agent: 'claude',
+        account: 'ana@koombea.com'
+      })
+      expect(host.calls[1]?.[2]).toEqual({ agent: 'claude', account: 'ana@koombea.com' })
+
+      const older = pairedHost([GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY])
+      await dispatcherWith({ ...home, ...older.runtime })({
+        on: 'm1',
+        agent: 'claude',
+        account: 'auto'
+      })
+      expect(older.calls[1]?.[2]).toEqual({ agent: 'claude', account: 'auto' })
+    })
   })
 
   it('names an older paired host instead of asking it', async () => {

@@ -6,7 +6,10 @@ import {
   type GameMemberMcpInventory
 } from '../../shared/orchestrator-game-member-mcp'
 import type { OrchestratorGameState } from '../../shared/orchestrator-game-state'
-import { GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY } from '../../shared/protocol-version'
+import {
+  GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY,
+  GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY
+} from '../../shared/protocol-version'
 import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
 import type { GameLaunchChoice, GameRemotePlacement } from './orchestrator-game-launch-options'
 import { runtimeCapabilitiesOf } from './orchestrator-game-setup-queue'
@@ -17,6 +20,30 @@ export const GAME_MCP_SERVERS_MISSING = 'mcp_servers_missing'
 
 // Why bounded: a paired host's status read and its account pick can stall behind a dead relay.
 const MCP_CHECK_TIMEOUT_MS = 45_000
+
+/** Why this Orca would strip an account input before the paired host gets it, or null when it keeps them. */
+async function homeAccountInputsGapOf(
+  client: Client,
+  inputs: { allowed: boolean; excluded: readonly string[] | undefined }
+): Promise<string | null> {
+  if (!inputs.allowed && !inputs.excluded) {
+    return null
+  }
+  const capabilities = await runtimeCapabilitiesOf(client)
+  if (
+    inputs.allowed &&
+    !capabilities.includes(GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY)
+  ) {
+    return "this Orca cannot limit a paired host's account pick to this project's list; update or restart Orca"
+  }
+  if (
+    inputs.excluded &&
+    !capabilities.includes(GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY)
+  ) {
+    return `this Orca cannot keep a paired host's account pick off ${inputs.excluded.join(', ')}; update or restart Orca`
+  }
+  return null
+}
 
 /**
  * Refuses, before any effect, a member whose host and account lack an MCP server the project lists
@@ -34,6 +61,8 @@ export async function checkGameMemberMcpServers(args: {
   remote: GameRemotePlacement | null
   /** The local managed account the member is pinned to; absent for Orca's own selection. */
   account?: { id: string; email: string } | null
+  /** Emails a paired host's pick must skip, as the start sends them: a reviewer's author (ORCA-1524). */
+  excluded?: readonly string[]
 }): Promise<void> {
   const { agent, remoteAccount } = args.choice
   const required = args.required ?? []
@@ -45,6 +74,8 @@ export async function checkGameMemberMcpServers(args: {
     args.remote?.repo ?? args.repo ?? (lead ? `id:${getRepoIdFromWorktreeId(lead)}` : null)
   const allowedAccounts =
     args.remote && remoteAccount === 'auto' ? args.choice.allowedAccounts : undefined
+  const excludedAccounts =
+    args.remote && remoteAccount && args.excluded?.length ? args.excluded : undefined
   const params = {
     agent,
     ...(repo ? { repo } : {}),
@@ -52,7 +83,8 @@ export async function checkGameMemberMcpServers(args: {
       ? {
           on: args.remote.on,
           ...(remoteAccount ? { account: remoteAccount } : {}),
-          ...(allowedAccounts ? { allowedAccounts: [...allowedAccounts] } : {})
+          ...(allowedAccounts ? { allowedAccounts: [...allowedAccounts] } : {}),
+          ...(excludedAccounts ? { excludedAccounts: [...excludedAccounts] } : {})
         }
       : args.account
         ? { claudeAccountId: args.account.id }
@@ -64,16 +96,13 @@ export async function checkGameMemberMcpServers(args: {
     )
   let inventory: GameMemberMcpInventory
   try {
-    // Why: an older Orca here strips the list, so the paired host's auto would name another account.
-    if (
-      allowedAccounts &&
-      !(await runtimeCapabilitiesOf(args.client)).includes(
-        GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY
-      )
-    ) {
-      warn(
-        "this Orca cannot limit a paired host's account pick to this project's list; update or restart Orca"
-      )
+    // Why: an older Orca here strips these, so the paired host's auto would name another account.
+    const gap = await homeAccountInputsGapOf(args.client, {
+      allowed: Boolean(allowedAccounts),
+      excluded: excludedAccounts
+    })
+    if (gap !== null) {
+      warn(gap)
       return
     }
     inventory = (
