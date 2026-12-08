@@ -15,32 +15,17 @@ mod (a hooks module drawn inside Claude Code's terminal UI), not an Orca panel p
   as they are. `on` (default), `zen` (also hides short working notes and tool lines) or `off`.
 - **Flat mode.** Since the native Team panel (ORCA-1048) no mode draws a scene in the pane, so
   `flat` shows what `on` shows there. `/orca-game:mode flat` sets it for the session.
-- **The band** above the prompt: a HUD with the lead as the hero and every teammate in the party
-  (walking while it works, hopping with `needs you!` while it waits, hurt while CI is red), counts,
-  the review, its CI, the work item, agent activity and project links as clickable chips, a
-  `Needs you:` line, and **Panel**, **Refresh** and **Pet** (`♥ Pet <name>` when the scene has a
-  pet of its own, which it hearts; Clawd otherwise).
-- **The Fleet pane** (Panel): the HUD at full width and one card per agent with its own animated
-  tile and activity link, then the review and the work item as links. **Open** takes `i` (work
-  item), `o` (review), `c` (CI), `w` (first project link) and `a` (activity) into an Orca browser
-  tab. `r` refreshes, `p` pets, `q` or Esc closes. **View** (`1`–`9` by tile order) focuses
-  that teammate's Orca pane. Each section (Team, Review, My PRs, To Do, Actions, Metrics) collapses from
-  the `▾` before its heading, and `/orca-game:layout` hides, moves or resets them; the layout is
-  kept per project in `$.store`.
+- **Above the prompt** only the live line and Jev's alert lines (a failed CI run, a stop, an
+  escalation). The team, its scene, links and actions are in Orca's native Team panel since ORCA-1048;
+  the band, the Fleet pane (Panel) and the allies strip that drew them in the pane are gone.
 - **Rewards.** XP and level-ups, kept in the mod's `$.store` across sessions.
-- **Allies.** Other plugins keep running: their `$.ui.status` lines, and Jev's advisor state when
-  Jev is installed, become rows of a strip under the band, and their band elements take the scene
-  palette. See `docs/reference/orchestrator-game.md` (Other plugins in a game pane).
-- **The cast.** A scene's `cast` adds a pet beside the hero and the character that stands for Jev:
-  while Jev publishes, it acts out each new decision and CI state at the scene's edge (a referee
-  unless the scene dresses it), and the Panel lists its latest decisions. See
-  `docs/reference/orchestrator-game.md` (The cast).
-- **hd.** `render: hd` draws a scene as a 9-row 2D-HD scene (7 rows with `hd-compact`), which
-  Settings' scene preview shows since no pane draws one: a lit sky with clouds,
-  fogged layers, outlined and shaded characters, day and night on the project's `timezone`,
-  particles, the party following the hero, the crowned lead, floating team reactions and a thought
-  cloud (`hooks/scene-hd.ts` and the `hooks/hd-*.ts` files). See
-  `docs/reference/orchestrator-game.md` (Render: classic or hd).
+- **The cast.** A scene's `cast` adds a pet and the character that stands for Jev. The Team panel's
+  Pixel scene draws them; the mod works out Jev's gestures in each pane and reports its latest
+  decisions on its poll. See `docs/reference/orchestrator-game.md` (The cast).
+- **hd.** `render: hd` paints a scene as a 9-row 2D-HD scene (7 rows with `hd-compact`), which
+  Settings' scene preview shows; the Team panel's Pixel style reuses its sky, land, daylight and
+  outlined sprites (`hooks/scene-hd.ts` and the `hooks/hd-*.ts` files). See
+  `docs/reference/orchestrator-game.md` (Render: classic, hd or hd-compact).
 
 ## Origin
 
@@ -75,7 +60,7 @@ overrides the mode for the session:
 | -------------------- | -------------------------- | --------- | ------------------------------------------------------ |
 | `ORCA_GAME_MODE`     | `on`, `zen`, `flat`, `off` | `on`      | Quest mode                                             |
 | `ORCA_GAME_SCENE`    | a scene id                 | `quest`   | Art set; an unknown id falls back to `quest`           |
-| `ORCA_GAME_HUD`      | `1`/`0`, `true`/`false`    | `1`       | `0` hides the band                                     |
+| `ORCA_GAME_HUD`      | `1`/`0`, `true`/`false`    | `1`       | `0` keeps Claude Code's band and hides Jev's alerts    |
 | `ORCA_GAME_REWARDS`  | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP, level-ups and the cheer confetti     |
 | `ORCA_GAME_RENDER`   | `classic`, `hd`            | `classic` | The 5-row pixel art, or the 9-row 2D-HD scene          |
 | `ORCA_GAME_TIMEZONE` | `local` or an IANA zone    | `local`   | The clock hd's day and night follow                    |
@@ -89,9 +74,7 @@ Other plugins can follow the game through its state `{ plugin: 'orca-game', key:
 on). It is written at load and on every change from the env, Orca's live config or
 `/orca-game:mode`.
 
-The words live in `hooks/game-strings.ts` (English) and `hooks/locales/`. Text drawn inside the
-pixel art (the HUD, the thought bubble) must be width-1 characters, so a wide character there (a
-CJK teammate or file name an agent reports) is drawn as `?`; the text around the art shows it.
+The words live in `hooks/game-strings.ts` (English) and `hooks/locales/`.
 
 The `config` that `orca game state` reports overrides the variables while the session runs.
 
@@ -104,10 +87,10 @@ Typing `/orca-game:` lists every game command. Each is a plugin skill the mod an
 | Command                               | What it does                                                                                                                                                                           |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/orca-game:state`                    | The game state from a fresh `orca game state`: each setting with its layer, this session's mode and render, the lead and its members with their slots, a held STOP, warnings and links |
-| `/orca-game:layout [verb]`            | The Panel's sections with their state; `reset`, `show <section>`, `hide <section>`, `move <section> up\|down`                                                                          |
+| `/orca-game:layout [verb]`            | Lists and edits the old Panel's stored sections, which nothing draws since ORCA-1048                                                                                                   |
 | `/orca-game:mode on\|zen\|flat\|off`  | The mode for this session; alone, prints the mode and render                                                                                                                           |
 | `/orca-game:render classic\|hd`       | The render for this session; alone, prints the mode and render                                                                                                                         |
-| `/orca-game:demo`                     | A scripted fake party (every phase, action and reaction, one level-up) that runs no command and writes no XP; `/orca-game:mode on` returns to real data                                |
+| `/orca-game:demo`                     | Says the demo and the arcade are not in the pane any more; the arcade plays in the Team panel                                                                                          |
 | `/orca-game:quest [args]`             | The long form taking all of the above (`render hd`, `zen`, `demo`)                                                                                                                     |
 | `/orca-game:setup`, `/orca-game:lead` | Write the project's `orca.yaml` with you; make the session the project's lead                                                                                                          |
 
@@ -122,8 +105,8 @@ pane's alone: `orca game state` reports only Orca's layers, so `/orca-game:mode`
 ## Fleet data: `orca game state --json`
 
 Polled every 30 s and after each of the lead's turns. The answer is either the bare object or
-`{ "result": { ... } }`. A missing or failing CLI means no fleet data: the band says so, the
-scene keeps working, and nothing throws. `hooks/game-state.ts` validates the shape and drops bad
+`{ "result": { ... } }`. A missing or failing CLI means no fleet data: `/orca-game:state` says so,
+the replies stay headed, and nothing throws. `hooks/game-state.ts` validates the shape and drops bad
 entries.
 
 ```ts
@@ -167,13 +150,14 @@ twice ([`hooks/fleet-rewards.ts`](hooks/fleet-rewards.ts)). Those are the defaul
 hands over the project's `rewardWeights` (0 turns a reward off and writes no row), and a host
 older than that gets the defaults; the scoring table is in
 `docs/reference/orchestrator-game.md`. A level needs 100 XP times the level, and a row that takes
-XP away can lower the total but never the level below 1. CI red hurts the working party.
+XP away can lower the total but never the level below 1.
 
 ## Adding a scene
 
 1. Add `hooks/scenes/<id>.ts` exporting a `SceneDefinition` (`hooks/scenes/scene-definition.ts`):
    a `Look` (sky, far layer, plants), a ten-column `Costume` and a message `Card` for each phase,
-   the Storyteller card and the band palette; optionally a `foe` for red CI and a merge `finale`.
+   the Storyteller card and the `band` palette (still required, though nothing draws it since
+   ORCA-1048); optionally a `foe` for red CI and a merge `finale`.
 2. Add it to `SCENES` in `hooks/scenes/index.ts`, and its id to Orca's
    `ORCHESTRATOR_GAME_BUILT_IN_SCENES` (with a Settings label) so the picker offers it.
 3. Select it with `ORCA_GAME_SCENE=<id>` or the `scene` setting.

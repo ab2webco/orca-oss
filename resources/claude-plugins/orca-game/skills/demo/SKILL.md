@@ -1,12 +1,9 @@
 ---
 name: demo
 description: |
-  Play a scripted fake party in this pane: every phase, action and reaction and one level-up,
-  without running any command or writing XP. /orca-game:mode on returns to real data. With the word
-  arcade it opens a practice run of the arcade's runner instead, which keeps no points; with the
-  word offer it plays the cheer a perfect merge gets when it saves a play for the Team panel.
-  The game mod answers it, with no model turn. Run it as /orca-game:demo, /orca-game:demo arcade or
-  /orca-game:demo offer.
+  Say where the old pane demo went: there is no demo any more, and the arcade plays in the Team
+  panel once a perfect merge saves a play (also with the word arcade or offer). The game mod
+  answers it, with no model turn. Run it as /orca-game:demo.
 user_invocable: true
 disable-model-invocation: true
 ---
