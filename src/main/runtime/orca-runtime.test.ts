@@ -13620,7 +13620,7 @@ describe('OrcaRuntimeService', () => {
     expect(internals.syntheticTerminalHandles.has(handle)).toBe(false)
   })
 
-  it('drops an out-of-order aggregate inventory after a newer SSH inventory', async () => {
+  it('answers an out-of-order aggregate inventory with the newer SSH inventory', async () => {
     const targetId = 'ssh-1'
     const ptyId = `ssh:${targetId}@@persisted-pty`
     const paneKey = makePaneKey('host-tab', HEADLESS_LEAF_ID)
@@ -13726,7 +13726,7 @@ describe('OrcaRuntimeService', () => {
         wslDistro: null
       }
     ])
-    await expect(staleRefresh).resolves.toBeNull()
+    await expect(staleRefresh).resolves.toMatchObject({ allLivePtyIds: new Set([ptyId]) })
 
     expect(internals.ptysById.get(ptyId)?.incarnationId).toBe(newIncarnation)
     expect(internals.restoredOrchestrationAuthorityByPtyId.has(ptyId)).toBe(false)
