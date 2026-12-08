@@ -1161,6 +1161,11 @@ The lead's verbs, run from the lead's terminal
   or 10% free) or `busy` (90% CPU, or load at its cores on a host that sends no CPU reading); `--json` carries them in `hostCapacity`. The figures
   come from each host's `diagnostics.memory`, so an older host needs no update, and are reused for
   15 s ([`orchestrator-game-host-capacity.ts`](../../src/shared/orchestrator-game-host-capacity.ts)).
+- **Free disk per host (ORCA-910).** Each host line also prints the free disk on the volume that
+  holds its workspaces (`120 of 460 GB disk free`), flagged `low disk` under 10 GB or 10% free, as
+  the Machines tab does. A host older than ORCA-1252 sends no disk figure, so its line shows none.
+  `game launch` (and `--on <host>`) prints a warning when the target host is low on disk and starts
+  the member anyway; low memory still refuses, as busy does, unless `--past-busy "<why>"`.
 - **Jev per host (ORCA-1606).** Jev's switches and hooks are per host, so each host's line also
   says whether Jev routes there and why: `no advisor`, or `advisor routing (router off, hooks
   accounts)` and the like (`advisor` in `hostCapacity`, as `{ installed, router, hooks }`; "Advisor
@@ -1476,7 +1481,9 @@ state the bar:
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
   except a ready-to-merge line for a PR the watch saw queued at that head (ORCA-1616): its keys stay
   held, quiet, in the cursor, so a read that misses the queue does not make it news again; a push
-  does. It reads `game.state`, the cached state the
+  does. A found session whose ticket a member of the lead held until the watch saw it leave the fleet
+  (a `game stop` whose pane its host still lists) stays quiet the same way (ORCA-1620), until a new
+  member holds that ticket. It reads `game.state`, the cached state the
   band reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
   the queue clocks it cannot read from GitHub (a run's checks, a queued launch) start when the watch
   first sees them. After a compaction the lead's context says to re-arm it.

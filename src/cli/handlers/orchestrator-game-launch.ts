@@ -45,7 +45,11 @@ import { memberWorktreeParamsOf } from './orchestrator-game-launch-worktree'
 import { checkGameMemberRepoScope } from './orchestrator-game-launch-repo-scope'
 import { forgetOnRefusal } from './orchestrator-game-launch-refusal'
 import { recordGameStartOutcome } from './orchestrator-game-launch-outcome'
-import { launchBusyRefusalOf, refuseUnlessPast } from './orchestrator-game-launch-gates'
+import {
+  launchBusyRefusalOf,
+  launchLowDiskWarningOf,
+  refuseUnlessPast
+} from './orchestrator-game-launch-gates'
 import { readCallerGameState, recordGameMember } from './orchestrator-game-board-call'
 import { refuseWhileStopped } from './orchestrator-game-hold'
 import { gameLessonBriefFor, withGameLessons } from './orchestrator-game-lessons-call'
@@ -286,6 +290,10 @@ export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> =
       launchBusyRefusalOf(response.result, fleet.hosts, remote?.on ?? null, ticket),
       { flag: 'past-busy', label: 'Launching on a busy host' }
     )
+    const lowDisk = launchLowDiskWarningOf(response.result, fleet.hosts, remote?.on ?? null, ticket)
+    if (lowDisk) {
+      console.error(lowDisk)
+    }
     const launched = await launchGameMember({
       client,
       state: response.result,

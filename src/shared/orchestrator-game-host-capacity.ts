@@ -42,6 +42,8 @@ export type GameHostCapacity = {
 const GB = 1024 ** 3
 // Why: one member's share in the default cap (orchestrator-game-lead.ts); under 10% free macOS compresses.
 const LOW_MEMORY_BYTES = 4 * GB
+// Why 10 GB: a fresh worktree with its dependencies can take several.
+const LOW_DISK_BYTES = 10 * GB
 
 const isPositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -142,6 +144,12 @@ const gbOf = (bytes: number): string =>
 export const gameHostMemoryIsLow = (one: GameHostMachine): boolean =>
   one.availableMemory < LOW_MEMORY_BYTES || one.availableMemory < one.totalMemory * 0.1
 
+/** Low on the volume that holds its workspaces; never for a host that sends no disk (an older Orca). */
+export function gameHostDiskIsLow(one: GameHostMachine): boolean {
+  const { workspaceDiskTotal: total, workspaceDiskFree: free } = one
+  return total !== undefined && free !== undefined && (free < LOW_DISK_BYTES || free < total * 0.1)
+}
+
 // Why CPU first: macOS I/O (Spotlight, mediaanalysisd) lifts load past the cores at 22% CPU (ORCA-1537).
 const BUSY_CPU_PERCENT = 90
 // Why: the lead's own machine keeps a quarter of its cores for its leads, so it refuses sooner (ORCA-1284).
@@ -159,6 +167,7 @@ export function gameHostIsBusy(one: GameHostMachine, leadMachine = false): boole
 
 const flagsOf = (one: GameHostMachine): string[] => [
   ...(gameHostMemoryIsLow(one) ? ['low memory'] : []),
+  ...(gameHostDiskIsLow(one) ? ['low disk'] : []),
   ...(gameHostIsBusy(one) ? ['busy'] : [])
 ]
 
@@ -198,6 +207,25 @@ export function gameHostBusyRefusalOf(
   return `${host} is ${what} (${reading}): launch ${ticket} later, on another host, or with --past-busy "<why>".`
 }
 
+const diskFiguresOf = (one: GameHostMachine): string[] =>
+  one.workspaceDiskFree === undefined || one.workspaceDiskTotal === undefined
+    ? []
+    : [`${gbOf(one.workspaceDiskFree)} of ${gbOf(one.workspaceDiskTotal)} GB disk free`]
+
+/** A warning that `host` is short of disk for `ticket`'s worktree, or null; it never refuses the launch. */
+export function gameHostLowDiskWarningOf(
+  capacity: readonly GameHostCapacity[],
+  host: string,
+  ticket: string
+): string | null {
+  const one = capacity.find((row) => row.host === host)
+  if (one?.status !== 'ok' || !gameHostDiskIsLow(one)) {
+    return null
+  }
+  const [disk] = diskFiguresOf(one)
+  return `${host} is low on disk (${disk} on its workspaces volume): ${ticket} starts anyway, but its worktree and installs may fill it.`
+}
+
 /** `game fleet` and `game state` text: one line per host under `Hosts:`. */
 export function formatGameHostCapacity(hosts: readonly GameHostCapacity[]): string[] {
   const width = Math.max(...hosts.map((one) => one.host.length))
@@ -209,6 +237,7 @@ export function formatGameHostCapacity(hosts: readonly GameHostCapacity[]): stri
           ? [
               `${one.cpuCoreCount} cores`,
               `${gbOf(one.availableMemory)} of ${gbOf(one.totalMemory)} GB free`,
+              ...diskFiguresOf(one),
               ...(one.loadAverage1m === null ? [] : [`load ${one.loadAverage1m.toFixed(1)}`]),
               ...(one.cpuUsagePercent === undefined ? [] : [`cpu ${one.cpuUsagePercent}%`]),
               ...flagsOf(one),

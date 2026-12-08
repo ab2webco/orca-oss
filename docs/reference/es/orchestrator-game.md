@@ -886,7 +886,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: e76698bb7fb12205 -->
+<!-- sourceHash: bee4d8d09403deaa -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1235,6 +1235,12 @@ launch` se niega antes de iniciar nada, salvo que el PR del propio ticket sea un
   no envía la CPU); `--json` los lleva en
   `hostCapacity`. Las cifras vienen del `diagnostics.memory` de cada host, así que un host más antiguo
   no necesita actualizarse, y se reutilizan durante 15 s ([`orchestrator-game-host-capacity.ts`](../../../src/shared/orchestrator-game-host-capacity.ts)).
+- **Disco libre por host (ORCA-910).** La línea de cada host también imprime el disco libre del
+  volumen que guarda sus workspaces (`120 of 460 GB disk free`), marcado `low disk` con menos de
+  10 GB o 10 % libre, como lo hace la pestaña Machines. Un host anterior a ORCA-1252 no envía la
+  cifra de disco, así que su línea no muestra ninguna. `game launch` (y `--on <host>`) imprime un
+  aviso cuando el host de destino tiene poco disco e inicia el miembro de todos modos; la memoria
+  baja sigue negándose, como `busy`, salvo con `--past-busy "<why>"`.
 - **Jev por host (ORCA-1606).** Los interruptores y los hooks de Jev son por host, así que la
   línea de cada host también dice si Jev enruta ahí y por qué: `no advisor`, o `advisor routing
   (router off, hooks accounts)` y similares (`advisor` en `hostCapacity`, como
@@ -1544,7 +1550,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: a2febba9fc5f30de -->
+<!-- sourceHash: 8d84154e848ff221 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1587,7 +1593,10 @@ fijan el criterio:
   deja de alertar cuando el líder hace ack de su entrega o le responde. Una alerta que se resuelve y
   vuelve se imprime otra vez, salvo la de listo para mergear de un PR que la vigilancia vio en cola
   en ese head (ORCA-1616): sus claves siguen retenidas, en silencio, en el cursor, así que una
-  lectura que no ve la cola no lo vuelve noticia; un push sí. Lee `game.state`, el mismo estado en caché que lee la banda, en cada
+  lectura que no ve la cola no lo vuelve noticia; un push sí. Una sesión encontrada cuyo ticket tuvo
+  un miembro del líder hasta que la vigilancia lo vio salir de la flota (un `game stop` cuyo panel su
+  host todavía lista) queda en silencio igual (ORCA-1620), hasta que un miembro nuevo tome ese ticket.
+  Lee `game.state`, el mismo estado en caché que lee la banda, en cada
   cambio de la flota y como mucho una vez por minuto si no, así que no agrega sondeo a GitHub; los
   relojes que GitHub no da (los checks de una corrida, un lanzamiento en cola) empiezan cuando la
   vigilancia los ve por primera vez. Tras una compactación su contexto le recuerda volver a armarla.

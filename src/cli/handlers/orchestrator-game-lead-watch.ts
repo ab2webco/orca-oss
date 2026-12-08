@@ -1,6 +1,7 @@
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { newGameLeadAlertsOf, type GameLeadAlert } from '../../shared/orchestrator-game-lead-alerts'
 import { gameSweepOf } from '../../shared/orchestrator-game-sweep'
+import { isStoppedLeftover } from '../../shared/orchestrator-game-stopped-members'
 import type { GameFleetInput } from '../../shared/orchestrator-game-fleet-verbs'
 
 /** `orca game watch --lead` as a stream that outlives a lost runtime, and repeats nothing after one (ORCA-1338). */
@@ -95,11 +96,38 @@ export function freshLeadAlertsOf(
   return fresh
 }
 
+/**
+ * Forgets each key the last read held quiet whose alert is loud now, so it prints: a stopped
+ * member's leftover once a new member holds its ticket (ORCA-1620). `quiet` becomes this read's.
+ */
+export function forgetUnquietedAlerts(
+  alerts: readonly GameLeadAlert[],
+  printed: Set<string>,
+  quiet: Set<string>
+): void {
+  const loud = new Set(alerts.flatMap((one) => (one.quiet ? [] : [one.key])))
+  for (const key of quiet) {
+    if (loud.has(key)) {
+      printed.delete(key)
+    }
+  }
+  quiet.clear()
+  for (const one of alerts) {
+    if (one.quiet && !loud.has(one.key)) {
+      quiet.add(one.key)
+    }
+  }
+}
+
 /** One alert per member `game sweep` would free, so the lead closes them without being asked. */
-export function sweepAlertsOf(state: GameFleetInput): GameLeadAlert[] {
+export function sweepAlertsOf(
+  state: GameFleetInput,
+  stopped: ReadonlySet<string> = new Set()
+): GameLeadAlert[] {
   return gameSweepOf(state).map((entry) => ({
     key: `sweep:${entry.row.ticket ?? entry.row.name}`,
-    line: `${entry.row.ticket ?? entry.row.name} ${entry.reason}: free it with orca game sweep --close.`
+    line: `${entry.row.ticket ?? entry.row.name} ${entry.reason}: free it with orca game sweep --close.`,
+    ...(isStoppedLeftover(entry.row, stopped) ? { quiet: true as const } : {})
   }))
 }
 
