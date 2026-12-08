@@ -7,6 +7,8 @@ import type { Repo } from '../../src/shared/repo-types'
 const MATCHING_PROJECT_COUNT = 240
 const PICK_QUERY = 'Quick Commands'
 const PICK_ROW = 'Appearance'
+// Why: the narrow-width section toggle also names the current section, and only it carries aria-expanded.
+const SECTION_ROW_SELECTOR = 'aside button:not([aria-expanded])'
 
 function buildProjectPaths(): string[] {
   return Array.from({ length: MATCHING_PROJECT_COUNT }, (_, index) =>
@@ -86,7 +88,7 @@ test.describe('Settings search responsiveness', () => {
     })
 
     const searchInput = orcaPage.getByPlaceholder('Search settings')
-    const pickedRow = orcaPage.locator('aside button', { hasText: PICK_ROW })
+    const pickedRow = orcaPage.locator(SECTION_ROW_SELECTOR, { hasText: PICK_ROW })
     await expect(searchInput).toBeVisible()
     await expect(pickedRow).toBeVisible()
 
@@ -101,7 +103,7 @@ test.describe('Settings search responsiveness', () => {
 
     // Why: type and pick in one page task chain so the click lands inside the 150 ms debounce on any host.
     const pendingAtClick = await orcaPage.evaluate(
-      async ({ query, rowTitle }) => {
+      async ({ query, rowTitle, rowSelector }) => {
         const store = window.__store
         if (!store) {
           throw new Error('window.__store is not available')
@@ -113,7 +115,7 @@ test.describe('Settings search responsiveness', () => {
           channel.port1.onmessage = () => resolve()
           channel.port2.postMessage(null)
         })
-        const row = Array.from(document.querySelectorAll<HTMLButtonElement>('aside button')).find(
+        const row = Array.from(document.querySelectorAll<HTMLButtonElement>(rowSelector)).find(
           (button) => button.textContent?.includes(rowTitle)
         )
         if (!row) {
@@ -123,7 +125,7 @@ test.describe('Settings search responsiveness', () => {
         row.click()
         return pending
       },
-      { query: PICK_QUERY, rowTitle: PICK_ROW }
+      { query: PICK_QUERY, rowTitle: PICK_ROW, rowSelector: SECTION_ROW_SELECTOR }
     )
     expect(pendingAtClick, 'the click must land before the debounced query applies').toBe(true)
 
