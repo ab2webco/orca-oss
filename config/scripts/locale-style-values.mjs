@@ -5,8 +5,9 @@
 const STYLE_BLOCK =
   /@(keyframes|media|supports|font-face)\b|[.#][a-zA-Z][\w-]*[^{}]*\{[^{}]*[a-z-]+\s*:|\[[a-z-]+=["'][^"']*["']\]|\{[^{}]*[a-z-]+\s*:\s*[^{}]*[;}]/
 
-// A selector with no declaration block has no braces for STYLE_BLOCK to key off.
-const SELECTOR_TOKEN = /^(?:[>+~]|[a-zA-Z.#[][\w.#:()[\]"'=^$|*-]*)$/
+// A selector with no declaration block has no braces for STYLE_BLOCK to key off. No selector
+// token ends in a period, so a sentence-final one marks prose that names dotted identifiers.
+const SELECTOR_TOKEN = /^(?:[>+~]|[a-zA-Z.#[][\w.#:()[\]"'=^$|*-]*)(?<!\.)$/
 const LONE_SELECTOR = /^#[a-zA-Z][\w-]*$|^\.[a-zA-Z][\w-]*-[\w-]+$/
 // One dotted, colon or bracketed token — button.primary, a:hover, wsl.exe, localhost:3000. It is
 // code whether it names a selector, a file or a host, and a translation breaks all three.
