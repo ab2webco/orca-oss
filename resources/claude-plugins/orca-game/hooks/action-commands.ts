@@ -4,7 +4,6 @@ import type { GameAction } from '../types'
 import { runAction } from './game-actions'
 import { gameStrings } from './game-strings'
 import { actionLabelOf } from './lead-actions'
-import { quest } from './quest-runtime'
 
 // Why module state: the engine keeps a registered name for the session, with no way to drop it.
 const registered = new Map<string, string>()
@@ -49,10 +48,10 @@ export const registerActionCommands = (on: On): void => {
     }
     // Why on the clock: the engine refuses a prompt submitted from inside a hook the turn waits on.
     if ('prompt' in action) {
-      $.clock.after(0, () => void runAction($, action, quest.isDemo, e.args).catch(() => undefined))
+      $.clock.after(0, () => void runAction($, action, e.args).catch(() => undefined))
       return {}
     }
-    const outcome = await runAction($, action, quest.isDemo).catch(() => undefined)
+    const outcome = await runAction($, action).catch(() => undefined)
     return outcome === undefined ? {} : { text: outcome.lines.join('\n') }
   })
 }

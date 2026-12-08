@@ -1,4 +1,4 @@
-import type { GameAgent, GameAgentState, GameState } from '../types'
+import type { GameAgentState, GameState } from '../types'
 
 /** The lead's own state: orchestrating while its turn ended but a member still works or needs the person. */
 export type LeadState = 'working' | 'waiting' | 'orchestrating' | 'sleeping'
@@ -20,6 +20,3 @@ export const leadStateOf = (state: Pick<GameState, 'agents'>): LeadState | undef
   )
   return isTeamActive ? 'orchestrating' : 'sleeping'
 }
-
-export const cardStateOf = (agent: GameAgent, state: Pick<GameState, 'agents'>): CardState =>
-  agent.isLeader && leadStateOf(state) === 'orchestrating' ? 'orchestrating' : agent.state

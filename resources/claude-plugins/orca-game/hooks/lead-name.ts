@@ -43,8 +43,8 @@ let isRenaming = false
 
 /** Names a started lead session after the project's label, again whenever the label changes. */
 export async function syncLeadName($: EngineInterface): Promise<void> {
-  const { state, isDemo } = await viewOf($)
-  if (isDemo || state === null || isRenaming) {
+  const { state } = await viewOf($)
+  if (state === null || isRenaming) {
     return
   }
   const session = await $.session.id()

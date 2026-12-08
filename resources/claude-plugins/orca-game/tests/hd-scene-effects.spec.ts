@@ -94,87 +94,6 @@ describe('the thought cloud', () => {
   })
 })
 
-describe('team reactions', () => {
-  const textOf = (patch: Partial<HdSceneInput>) => glyphs(hdSceneGridOf(input(patch)))
-
-  it('floats +N XP, a needs-you and a merge up from the hero', () => {
-    expect(textOf({ event: { kind: 'xp', text: '+20 XP', age: 2 } })).toContain('+20 XP')
-    expect(textOf({ event: { kind: 'needs', text: 'ana needs you!', age: 2 } })).toContain(
-      'ana needs you!'
-    )
-    expect(textOf({ event: { kind: 'merged', text: '#42 merged!', age: 2 } })).toContain(
-      '#42 merged!'
-    )
-    const needs = hdSceneGridOf(input({ event: { kind: 'needs', text: 'ana needs you!', age: 2 } }))
-    expect(needs.some((cell) => cell[0] === 'a'.codePointAt(0) && cell[1] === 0xff4a4a)).toBe(true)
-  })
-
-  it('flashes the merge white and shakes a red CI by one column', () => {
-    const still = hdSceneGridOf(input({ tick: 40 }))
-    const merged = hdSceneGridOf(input({ tick: 40, event: { kind: 'merged', text: 'm', age: 0 } }))
-    expect(lumaOf(merged)).toBeGreaterThan(lumaOf(still))
-    const red = hdSceneGridOf(
-      input({ tick: 40, event: { kind: 'fail', text: 'CI is red', age: 0 } })
-    )
-    expect(red.some((cell) => ((cell[1] ?? 0) >> 16) - ((cell[1] ?? 0) & 255) > 120)).toBe(true)
-    const columns = 120
-    const row = 9
-    const shaking = hdSceneGridOf(input({ tick: 40, event: { kind: 'fail', text: 'x', age: 6 } }))
-    const shifted = shaking.slice(row * columns + 1, row * columns + 60)
-    const original = still.slice(row * columns, row * columns + 59)
-    expect(shifted).toEqual(original)
-    const after = hdSceneGridOf(input({ tick: 40, event: { kind: 'fail', text: 'x', age: 12 } }))
-    expect(after.slice(row * columns, (row + 1) * columns)).toEqual(
-      still.slice(row * columns, (row + 1) * columns)
-    )
-  })
-
-  it('skips a floating text wider than the scene', () => {
-    const grid = hdSceneGridOf(
-      input({ columns: 6, event: { kind: 'merged', text: '#4242 merged!', age: 2 } })
-    )
-    expect(grid).toHaveLength(60)
-    expect(glyphs(grid)).not.toContain('merged')
-  })
-
-  it('never floats a text over any row of the thought cloud', () => {
-    for (const columns of [40, 80, 120]) {
-      for (let age = 0; age < 18; age += 1) {
-        const grid = hdSceneGridOf(
-          input({
-            columns,
-            tick: 41 + age,
-            caption: '',
-            event: { kind: 'merged', text: '#42 merged!', age }
-          })
-        )
-        const cloud = grid.flatMap((cell, i) =>
-          cell[0] !== UPPER_HALF && cell[2] === CLOUD ? [i] : []
-        )
-        const rows = cloud.map((i) => Math.floor(i / columns))
-        const xs = cloud.map((i) => i % columns)
-        const box = [
-          Math.min(...rows) - 1,
-          Math.max(...rows) + 1,
-          Math.min(...xs) - 3,
-          Math.max(...xs) + 3
-        ]
-        const floating = grid.flatMap((cell, i) =>
-          cell[0] !== UPPER_HALF && cell[1] === 0xffffff ? [i] : []
-        )
-        const onCloud = floating.filter(
-          (i) =>
-            Math.floor(i / columns) >= (box[0] ?? 0) &&
-            Math.floor(i / columns) <= (box[1] ?? 0) &&
-            i % columns >= (box[2] ?? 0) &&
-            i % columns <= (box[3] ?? 0)
-        )
-        expect([columns, age, onCloud.length]).toEqual([columns, age, 0])
-      }
-    }
-  })
-})
-
 describe('the party and the lead', () => {
   it('follows the hero outlined in its state colour inked dark, with a ! over the one waiting, and classic draws none of it', () => {
     const party = [{ key: 'a', phase: 'build' as const, state: 'waiting' as const }]
@@ -184,7 +103,7 @@ describe('the party and the lead', () => {
     expect(colorsOf(grid).has(STATE_RING.waiting)).toBe(false)
     expect(grid.some((cell) => cell[0] === 0x21 && cell[1] !== 0x23232b)).toBe(true)
     expect(hdSceneGridOf(input({ isResting: true })).some((cell) => cell[0] === 0x21)).toBe(false)
-    const classic = sceneGridOf(QUEST, 'build', 120, 41, 'x', 0, undefined, true)
+    const classic = sceneGridOf(QUEST, 'build', 120, 41, 'x', 0, true)
     expect(classic.flat().includes(STATE_RING.waiting)).toBe(false)
   })
 

@@ -6,7 +6,6 @@ import type {
 } from '../types'
 import { cellWidthOf, fitCells } from './cell-width'
 import { gameStrings } from './game-strings'
-import { modelSourceWordOf } from './member-model-source'
 
 // What a member card says about the model and effort Jev has that member on.
 
@@ -112,45 +111,4 @@ export const memberAdvisorLinesOf = (advisor: GameMemberAdvisor, room: number): 
   const moved = advisor.previous === undefined ? '' : switchOf(advisor.previous, advisor)
   const rows = moved === '' ? [head] : [head, moved]
   return [...rows, ...detailRowsOf(advisor).map((row) => fitCells(row, room))]
-}
-
-type MemberModels = { advisor?: GameMemberAdvisor; launch?: GameMemberLaunch }
-
-// Why Jev first: it may have moved the member off the model Orca launched it on.
-const pickNowOf = (agent: MemberModels): GameMemberAdvisorPick | undefined =>
-  agent.advisor?.model ? agent.advisor : (agent.launch ?? agent.advisor)
-
-/** What the member runs now as `model·effort`; null when neither Jev nor its launch names one. */
-export const memberModelOf = (agent: MemberModels): string | null => {
-  const pick = pickNowOf(agent)
-  const text = pick === undefined ? '' : pickText(pick)
-  return text === '' ? null : text
-}
-
-/** A card's model rows: its Jev's when it reports one, else `◇` and the model Orca launched it on. */
-export const memberModelLinesOf = (agent: MemberModels, room: number): string[] => {
-  if (agent.advisor !== undefined && pickText(agent.advisor) !== '') {
-    return memberAdvisorLinesOf(agent.advisor, room)
-  }
-  const launch = agent.launch === undefined ? '' : pickText(agent.launch)
-  const source = agent.launch?.source
-  const from = source ? `${modelSourceWordOf(source)} ` : ''
-  return launch === '' ? [] : [`◇ ${from}${launch}`]
-}
-
-/** "◆ 2 on Sonnet 5.5, 1 on Opus 5.5" for the members whose Jev or launch names a model; null for none. */
-export const fleetAdvisorSummaryOf = (agents: readonly MemberModels[]): string | null => {
-  const counts = new Map<string, number>()
-  for (const agent of agents) {
-    const model = pickNowOf(agent)?.model
-    if (model !== undefined && model !== null && model !== '') {
-      counts.set(model, (counts.get(model) ?? 0) + 1)
-    }
-  }
-  if (counts.size === 0) {
-    return null
-  }
-  const on = gameStrings().text.membersOn
-  const groups = [...counts].sort((a, b) => b[1] - a[1]).map(([model, count]) => on(count, model))
-  return `◆ ${groups.join(', ')}`
 }

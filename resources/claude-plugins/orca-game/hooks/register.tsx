@@ -13,10 +13,9 @@ import { registerStateCommand } from './state-command'
 import { noteStewardPrompt, noteStewardToolCall, noteStewardTurnComplete } from './steward'
 import { registerTextLayer } from './text-layer'
 import { registerLeadName, syncLeadName } from './lead-name'
-import { isHumanOrigin } from './quest-policy'
 import { isGameLeadCommand, isMadeLeadOutput } from './lead-started'
 import { noteSubagentCall, noteSubagentDone, runningLeadSubagents } from './lead-subagents'
-import { questLeadActive, questToolCall, questTurnComplete } from './quest-turns'
+import { questToolCall, questTurnComplete } from './quest-turns'
 import { bumpLive, liveAsk, liveTurnEnd, liveTurnStart } from './live-turn'
 import { gameToolDenyOf } from './tool-guards'
 import { noteLeadWatchTurnEnd, noteLeadWatchTurnStart, syncLeadWatch } from './lead-watch-delivery'
@@ -116,9 +115,6 @@ export const register: Register = (on) => {
 
   on('prompt.submit', async ($, e, next) => {
     await noteStewardPrompt($, e.text, e.origin.kind).catch(() => undefined)
-    if (isHumanOrigin(e.origin.kind)) {
-      questLeadActive()
-    }
     return next(e)
   })
 }

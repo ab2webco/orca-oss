@@ -58,24 +58,10 @@ describe('the advisor in the scene', () => {
     const stage = advisorStageOf(COLUMNS, pose())
     expect(stage).toBe(COLUMNS - 5 - ADVISOR_PROP_WIDTH - 1)
     expect(
-      columnsWith(
-        sceneGridOf(SCENE, undefined, COLUMNS, 0, 'x', 0, undefined, false, undefined, pose()),
-        GOLD
-      )
+      columnsWith(sceneGridOf(SCENE, undefined, COLUMNS, 0, 'x', 0, false, undefined, pose()), GOLD)
     ).toEqual([54, 55, 56, 57, 58])
     for (let tick = 0; tick < 200; tick += 7) {
-      const grid = sceneGridOf(
-        SCENE,
-        undefined,
-        COLUMNS,
-        tick,
-        'x',
-        0,
-        undefined,
-        false,
-        undefined,
-        pose()
-      )
+      const grid = sceneGridOf(SCENE, undefined, COLUMNS, tick, 'x', 0, false, undefined, pose())
       const hero = columnsWith(grid, HERO)
       expect(hero[0]).toBe(walkColumn(stage, tick))
       expect(Math.max(...hero)).toBeLessThan(stage)
@@ -85,18 +71,7 @@ describe('the advisor in the scene', () => {
   it('takes no room at all without Jev', () => {
     const plain = sceneGridOf(SCENE, 'build', COLUMNS, 7, 'Editing quest.tsx', 0)
     expect(
-      sceneGridOf(
-        SCENE,
-        'build',
-        COLUMNS,
-        7,
-        'Editing quest.tsx',
-        0,
-        undefined,
-        false,
-        undefined,
-        undefined
-      )
+      sceneGridOf(SCENE, 'build', COLUMNS, 7, 'Editing quest.tsx', 0, false, undefined, undefined)
     ).toEqual(plain)
     expect(digest(sceneGridOf(PLAIN_QUEST, 'build', 60, 7, 'Editing quest.tsx', 0))).toBe(
       'f3652aeb'
@@ -112,7 +87,6 @@ describe('the advisor in the scene', () => {
       40,
       'Editing a very long file name that runs on',
       0,
-      undefined,
       false,
       undefined,
       pose({ gesture: 'lowered', age: 20, bubble: 'Sonnet 5 · baja' })
@@ -123,32 +97,6 @@ describe('the advisor in the scene', () => {
     expect(text.indexOf('▌')).toBeLessThan(advisorLeft)
   })
 
-  it('keeps its words whole while the pet’s hearts fly next to them', () => {
-    const pet = {
-      frames: [['WWWWW', 'W.W.W']],
-      happy: ['WWWWW', 'W.W.W'],
-      colors: { W: 0xd8d8d8 }
-    }
-    const withPet = { ...SCENE, cast: { pet } }
-    for (let tick = 0; tick < 120; tick += 3) {
-      for (let age = 0; age < 24; age += 1) {
-        const grid = sceneGridOf(
-          withPet,
-          undefined,
-          COLUMNS,
-          tick,
-          '',
-          0,
-          { kind: 'pet', age },
-          false,
-          undefined,
-          pose({ gesture: 'lowered', age: 30, bubble: 'Sonnet 5 · baja' })
-        )
-        expect(row0(grid)).toContain('▐ Sonnet 5 · baja ▌')
-      }
-    }
-  })
-
   it('draws no bubble of its own when it has nothing to say', () => {
     const grid = sceneGridOf(
       SCENE,
@@ -157,7 +105,6 @@ describe('the advisor in the scene', () => {
       40,
       'hi',
       0,
-      undefined,
       false,
       undefined,
       pose({ gesture: 'approved' })
@@ -166,18 +113,7 @@ describe('the advisor in the scene', () => {
   })
 
   it('wears its gesture body while the gesture plays, and holds the gesture prop', () => {
-    const idle = sceneGridOf(
-      SCENE,
-      undefined,
-      COLUMNS,
-      0,
-      '',
-      0,
-      undefined,
-      false,
-      undefined,
-      pose()
-    )
+    const idle = sceneGridOf(SCENE, undefined, COLUMNS, 0, '', 0, false, undefined, pose())
     const red = sceneGridOf(
       SCENE,
       undefined,
@@ -185,7 +121,6 @@ describe('the advisor in the scene', () => {
       0,
       '',
       0,
-      undefined,
       false,
       undefined,
       pose({ gesture: 'escalated', age: 2 })

@@ -4,7 +4,7 @@ import { isShape, str, type Shape } from './game-state-shapes'
 import type { MemberPhase, StateReportWords } from './state-report-words'
 
 /** This pane's own mode and render, which `orca game state` cannot know. */
-export type SessionOverrides = { mode?: GameMode | 'demo'; render?: GameRender }
+export type SessionOverrides = { mode?: GameMode; render?: GameRender }
 
 // Mirrors Orca's src/shared/orchestrator-game-fleet-verbs.ts, which the mod cannot import.
 const TICKET = /(?:^|[^A-Z0-9])([A-Z][A-Z0-9_]*-\d+)(?![A-Z0-9])/
@@ -128,11 +128,10 @@ export const stateReportOf = (
   const sources = state.sources ?? {}
   const sourced = (value: string, source: GameSource | undefined): string =>
     source === undefined ? value : `${value} ${words.from(source)}`
-  // Why demo apart: /orca-game:demo sets it, not /orca-game:mode.
   const overridden = (value: string, session: string | undefined, key: 'mode' | 'render') =>
     session === undefined || session === value
       ? ''
-      : ` · ${words.thisSession(session, `orca-game:${session === 'demo' ? 'demo' : key}`)}`
+      : ` · ${words.thisSession(session, `orca-game:${key}`)}`
   const settings: [string, string][] = []
   if (config.mode !== undefined) {
     settings.push([

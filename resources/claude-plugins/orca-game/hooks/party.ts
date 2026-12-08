@@ -1,19 +1,14 @@
 import type { GameAgent, GameState } from '../types'
 import type { HudMember } from './fleet-hud'
-import { linkOfKind } from './fleet-labels'
 import { leadTitleOf } from './game-lead'
 import { gameStrings } from './game-strings'
 import { leadStateOf } from './lead-state'
-import { limitTagOf } from './member-tags'
 import type { MemberState, Mood } from './party-sprites'
 import { actionOf, activityOf, phaseOf, type FlowPhase } from './quest-policy'
-import { isCiRed, reviewLabelOf } from './rewards'
+import { isCiRed } from './rewards'
 import type { ScenePhase } from './scenes/index'
 
 export type PartyMember = HudMember & { key: string; isDone: boolean }
-
-export type Need = { name: string; text: string; url: string | null }
-
 const FLOW_ORDER: readonly ScenePhase[] = ['working', 'docs', 'build', 'verify', 'pr', 'handoff']
 
 type Work = Pick<GameState, 'review' | 'workItem'>
@@ -130,70 +125,11 @@ export const teamOrderOf = (state: GameState): GameAgent[] => {
     .sort((a, b) => a.rank - b.rank || (b.agent.activeAt ?? 0) - (a.agent.activeAt ?? 0))
     .map((one) => one.agent)
 }
-
-/** The members the band leaves out because nobody can say what they are doing. */
-export const ghostCountOf = (state: GameState): number =>
-  state.agents.filter((agent) => !agent.isLeader && isGhostOf(agent)).length
-
 // The lead is the HUD's hero, so the party is everyone else that is not a ghost.
 export const partyOf = (state: GameState, hasRewards: boolean): PartyMember[] =>
   teamOrderOf(state)
     .filter((agent) => !agent.isLeader && !isGhostOf(agent))
     .map((agent) => memberOf(agent, state, hasRewards))
-
-/** The party the band draws and how many ghosts its `+N` adds. */
-export const drawnPartyOf = (
-  state: GameState,
-  hasRewards: boolean
-): { party: PartyMember[]; unseen: number } => ({
-  party: partyOf(state, hasRewards),
-  unseen: ghostCountOf(state)
-})
-
-// Why (ORCA-907): a logged-out member's hooks say idle, but it waits on a person to log it in.
-const needStateOf = (agent: GameAgent): GameAgent['state'] =>
-  agent.limit?.loggedOut ? 'waiting' : agent.state
-
-export const countsOf = (agents: readonly GameAgent[]) => {
-  const team = agents.filter((agent) => !agent.isLeader)
-  const count = (state: GameAgent['state']) =>
-    team.filter((agent) => needStateOf(agent) === state).length
-  return {
-    working: count('working'),
-    idle: count('idle'),
-    waiting: count('waiting'),
-    done: count('done')
-  }
-}
-
-export const needsOf = (state: GameState): Need[] => {
-  const { waitingNeed, ciFailingNeed } = gameStrings().text
-  return [
-    ...state.agents
-      .filter((agent) => !agent.isLeader && needStateOf(agent) === 'waiting')
-      .map((agent) => ({
-        name: agent.displayName,
-        text: agent.limit?.loggedOut ? limitTagOf(agent.limit, Date.now()) : waitingNeed,
-        url: null
-      })),
-    ...(state.review !== null && isCiRed(state.review)
-      ? [
-          {
-            name: reviewLabelOf(state.review),
-            text: ciFailingNeed,
-            url: linkOfKind(state.links, 'ci')?.url ?? state.review.url
-          }
-        ]
-      : []),
-    ...state.agents
-      .filter((agent) => agent.worktree !== undefined && agent.review && isCiRed(agent.review))
-      .map((agent) => ({
-        name: agent.displayName,
-        text: ciFailingNeed,
-        url: agent.review?.url ?? null
-      }))
-  ]
-}
 
 // The lead wears the costume most of its party wears, and the Champion once all of it is done.
 export const fleetPhaseOf = (

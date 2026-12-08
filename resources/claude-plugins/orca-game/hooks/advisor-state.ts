@@ -44,8 +44,6 @@ export async function readJevAdvisor($: EngineInterface): Promise<Advisor | null
   return advisor
 }
 
-export const advisorNow = (): Advisor | null => runtime.advisor
-
 const entryOf = (decision: AdvisorDecision, at: number): AdvisorLogEntry => ({ ...decision, at })
 
 export async function logDecisions(

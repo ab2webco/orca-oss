@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { daylightAt, duskOf, hourOf, nightnessOf } from '../hooks/hd-daylight'
-import { flashInto, flashOf, floatingRowOf, particleKindOf, particlesInto } from '../hooks/hd-fx'
+import { particleKindOf, particlesInto } from '../hooks/hd-fx'
 import { hdHeroPoseOf } from '../hooks/scene-hd'
 
 const NOON_BOGOTA = Date.UTC(2026, 9, 16, 17, 0)
@@ -43,15 +43,6 @@ describe('light and particles', () => {
     const snow = new Uint32Array(60 * 20)
     particlesInto(snow, 60, 20, 17, 7, 'snow')
     expect(snow.some((color) => color === 0xf2f5ff)).toBe(true)
-  })
-
-  it('flashes a reaction', () => {
-    const flash = new Uint32Array(4).fill(0x000000)
-    flashInto(flash, 0xffffff, flashOf('merged', 0))
-    expect(flash[0]).not.toBe(0)
-    expect(flashOf('merged', 9)).toBe(0)
-    expect(floatingRowOf(4, 0)).toBe(4)
-    expect(floatingRowOf(4, 9)).toBe(2)
   })
 })
 

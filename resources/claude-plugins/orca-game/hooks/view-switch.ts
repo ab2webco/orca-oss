@@ -23,7 +23,6 @@ async function redraw($: EngineInterface): Promise<void> {
 
 function setPaneView(view: GameViewId): void {
   const patch = gameViewPatchOf(view, gameConfig())
-  quest.isDemo = false
   quest.modeOverride = patch.mode ?? quest.modeOverride
   quest.renderOverride = patch.render ?? quest.renderOverride
 }
@@ -50,7 +49,6 @@ export async function switchView(
     return words.notStored(name, scope)
   }
   // Why drop the override: this pane must follow what it just stored, and later changes from Settings.
-  quest.isDemo = false
   quest.modeOverride = undefined
   quest.renderOverride = undefined
   // Why: every project sits under this project's own layers, so a value they set keeps winning here.

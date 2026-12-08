@@ -1,5 +1,5 @@
 import { ADVISOR_PROP_WIDTH, advisorPropPixel } from './advisor-art'
-import { frameSpriteOf, hdSpritePixel, type HdSprite } from './hd-sprite'
+import { frameSpriteOf, type HdSprite } from './hd-sprite'
 import { advisorFrameOf, petFrameOf, type AdvisorPose } from './scene-cast'
 import type { ScenePet } from './scenes/index'
 import { GROUND } from './scenery'
@@ -14,17 +14,15 @@ export const hdPetOf = (args: {
   pet: ScenePet
   tick: number
   isResting: boolean
-  isPetted: boolean
   heroLeft: number
   heroWidth: number
   ground: number
-  lift: number
 }): PlacedCast => {
-  const frame = petFrameOf(args.pet, args.tick, args.isResting, args.isPetted)
+  const frame = petFrameOf(args.pet, args.tick, args.isResting, false)
   const sprite = frameSpriteOf(frame, args.pet.colors)
   const behind = args.heroLeft - sprite.width
   const left = args.isResting ? (behind >= 0 ? behind : args.heroLeft + args.heroWidth) : behind - 1
-  return { sprite, left, top: args.ground - sprite.rows.length + 1 - args.lift }
+  return { sprite, left, top: args.ground - sprite.rows.length + 1 }
 }
 
 export const hdAdvisorOf = (
@@ -36,14 +34,6 @@ export const hdAdvisorOf = (
   const sprite = frameSpriteOf(advisorFrameOf(pose, tick), pose.sprite.colors)
   return { sprite, left: columns - sprite.width, top: ground - sprite.rows.length + 1 }
 }
-
-export const castPixelOf = (
-  cast: PlacedCast | undefined,
-  x: number,
-  y: number
-): number | undefined =>
-  cast === undefined ? undefined : hdSpritePixel(cast.sprite, x, y, cast.left, cast.top)
-
 /** The advisor's gesture prop in front of it, its classic art lifted onto hd's ground line. */
 export const hdAdvisorPropPixel = (
   pose: AdvisorPose,

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { GameAgent, GameState } from '../types'
-import { hudGridOf, hudLineOf } from '../hooks/fleet-hud'
+import { hudGridOf } from '../hooks/fleet-hud'
 import { gameStateOf } from '../hooks/game-state'
 import { setGameLocale } from '../hooks/game-strings'
-import { ghostCountOf, partyOf, teamOrderOf } from '../hooks/party'
+import { isGhostOf, partyOf, teamOrderOf } from '../hooks/party'
 import { sceneOf } from '../hooks/scenes/index'
 import { glyphs } from './grid-digest'
 
@@ -54,7 +54,7 @@ const namesOf = (members: readonly { name: string }[]) => members.map((one) => o
 describe('the band fills its slots by priority (ORCA-886)', () => {
   it('draws the working members first, most recent first, and never a ghost', () => {
     expect(namesOf(partyOf(LIVE_GAME, true))).toEqual(['Zuri', 'Steve', 'Alex', 'Agnes', 'Notch'])
-    expect(ghostCountOf(LIVE_GAME)).toBe(5)
+    expect(LIVE_GAME.agents.filter(isGhostOf)).toHaveLength(5)
   })
 
   it('needs-you, then working, then idle, then done', () => {
@@ -97,7 +97,7 @@ describe('the band fills its slots by priority (ORCA-886)', () => {
       })
     ])
     expect(namesOf(partyOf(team, true))).toEqual(['finished'])
-    expect(ghostCountOf(team)).toBe(1)
+    expect(team.agents.filter(isGhostOf)).toHaveLength(1)
   })
 
   it('the Panel lists the same order, the lead first and the ghosts last', () => {
@@ -135,17 +135,6 @@ describe('the +N counts every member the band could not draw', () => {
     const top = glyphs(hudGridOf(sceneOf('quest'), party, 40, 0, { unseen: 5, level })).slice(0, 40)
     expect(top).toContain('+9')
     expect(top).toContain('Lv 1')
-  })
-
-  it('in the one-line band', () => {
-    setGameLocale('en')
-    const line = hudLineOf(party, 200, { unseen: 5 })
-    expect(line.indexOf('Zuri')).toBeLessThan(line.indexOf('Agnes'))
-    expect(line).not.toContain('ORCA-854')
-    expect(line).toMatch(/\+5$/)
-    const narrow = hudLineOf(party, 24, { unseen: 5 })
-    expect(narrow).toContain('Zuri')
-    expect(narrow).toMatch(/\+\d+$/)
   })
 })
 

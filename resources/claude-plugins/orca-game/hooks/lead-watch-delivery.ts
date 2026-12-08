@@ -11,7 +11,6 @@ import {
   LINES_PER_PROMPT,
   watchLinesOf
 } from './lead-watch-lines'
-import { quest } from './quest-state'
 
 /**
  * The lead's watch, run by the mod: `game watch --lead` for the session's life, each `alert` and
@@ -182,9 +181,6 @@ function stopLeadWatch(): void {
 
 /** Runs the lead's watch while this session is the project's lead, and stops it once it is not. */
 export async function syncLeadWatch($: EngineInterface): Promise<void> {
-  if (quest.isDemo) {
-    return
-  }
   const isLead = await isLeadStarted($)
   const { state } = await viewOf($)
   if (!isLead || (state !== null && (state.role !== 'lead' || state.leadElsewhere !== undefined))) {

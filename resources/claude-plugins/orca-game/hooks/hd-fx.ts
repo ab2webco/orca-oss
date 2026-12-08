@@ -108,31 +108,3 @@ export const particlesInto = (
     buf[at] = kind === 'dust' ? mix(buf[at] ?? 0, one.color, 0.55) : one.color
   }
 }
-
-export const flashInto = (buf: Uint32Array, color: number, strength: number): void => {
-  if (strength <= 0) {
-    return
-  }
-  for (let i = 0; i < buf.length; i += 1) {
-    buf[i] = mix(buf[i] ?? 0, color, strength)
-  }
-}
-
-export const FLASH_COLOR: Readonly<Record<string, number>> = {
-  merged: 0xffffff,
-  fail: 0xff3a2e,
-  xp: 0xffd84a,
-  level: 0xffd84a,
-  needs: 0xff6a5a
-}
-
-export const flashOf = (kind: string, age: number): number => {
-  if (FLASH_COLOR[kind] === undefined || age < 0 || age > 4) {
-    return 0
-  }
-  return kind === 'merged' && age < 2 ? 0.55 : (1 - age / 5) * 0.45
-}
-
-/** A floating text rises a row every four ticks from where it started. */
-export const floatingRowOf = (startRow: number, age: number): number =>
-  Math.max(0, startRow - Math.floor(age / 4))

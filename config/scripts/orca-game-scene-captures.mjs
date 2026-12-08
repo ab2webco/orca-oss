@@ -63,7 +63,7 @@ export const gridOf = ({ scene, phase, render, columns, tick, hour, caption, ges
   return render === 'hd'
     ? hdSceneGridOf({ scene: definition, phase, columns, rows: 9, tick, caption, since: 0,
         action: 'edit', light: daylightAt(hour), party: PARTY, lead: 'Lead', advisor })
-    : sceneGridOf(definition, phase, columns, tick, caption, 0, undefined, false, 'edit', advisor)
+    : sceneGridOf(definition, phase, columns, tick, caption, 0, false, 'edit', advisor)
 }
 // A runner frame mid-jump, the hero over the scene's own decoration with the next one coming.
 export const arcadeOf = ({ scene, columns, hour, screen }) => {

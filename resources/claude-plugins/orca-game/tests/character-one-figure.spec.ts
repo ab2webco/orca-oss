@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { FlowPhase, GameAgent, GameState } from '../types'
-import { ACCESSORIES, characterColorOf, characterCostumeOf } from '../hooks/character-look'
+import { ACCESSORIES, characterCostumeOf } from '../hooks/character-look'
 import { hudGridOf } from '../hooks/fleet-hud'
 import { heroNameOf, NAMED_TICKET, shortMemberNameOf } from '../hooks/member-character'
 import { memberOf } from '../hooks/party'
@@ -28,9 +28,8 @@ describe('one member, one figure', () => {
     expect(new Set(looks).size).toBe(1)
   })
 
-  it('gives a plain roster a figure and a color per name, with no help from the scene file', () => {
+  it('gives a plain roster a figure per name, with no help from the scene file', () => {
     expect(new Set(NAMES.map((name) => figureOf(PLAIN, name, 'working'))).size).toBe(NAMES.length)
-    expect(new Set(NAMES.map((name) => characterColorOf(PLAIN, name))).size).toBeGreaterThan(7)
   })
 
   it.each(ACCESSORIES)('shows %s on whichever body a name lands on', (accessory) => {
@@ -47,15 +46,6 @@ describe('one member, one figure', () => {
 
   it('reads a member named on a ticket key with an underscore, as the CLI does', () => {
     expect(NAMED_TICKET.exec('Ada · MY_PROJ-12 Title')?.[1]).toBe('Ada')
-  })
-
-  it('colors a white-bodied member by what its palette changed, not by its white', () => {
-    const white = { ...BARE.costumes.working, rows: ['WWRR'], colors: { W: 0xfcfcfc, R: 0xd82800 } }
-    const costumes = Object.fromEntries(PHASES.map((phase) => [phase, white]))
-    const scene = { ...BARE, costumes, roster: NAMES } as unknown as SceneDefinition
-    const colors = NAMES.map((name) => characterColorOf(scene, name))
-    expect(colors).not.toContain(0xfcfcfc)
-    expect(new Set(colors).size).toBe(8)
   })
 
   it('gives a scene as a host receives it the same figures as the lead draws', () => {
@@ -102,7 +92,7 @@ describe('one member, one figure', () => {
   it('draws the hero as its owner in the classic and hd scenes, whatever the phase', () => {
     const classic = (phase: FlowPhase, hero?: string) =>
       JSON.stringify(
-        sceneGridOf(PLAIN, phase, 60, 0, '', -Infinity, undefined, true, undefined, undefined, hero)
+        sceneGridOf(PLAIN, phase, 60, 0, '', -Infinity, true, undefined, undefined, hero)
       )
     expect(classic('build', 'Ada · ORCA-1')).not.toBe(classic('build'))
     const hd = (hero?: string) =>

@@ -77,12 +77,6 @@ describe('the pet in hd', () => {
     expect(colors.has(WOLF_GREY)).toBe(true)
     expect(colors.has(outlineOf(WOLF.colors))).toBe(true)
   })
-
-  it('wears its happy face among hearts when Pet is pressed', () => {
-    const grid = hdSceneGridOf(input({ reaction: { kind: 'pet', age: 2 } }))
-    expect(colorsOf(grid).has(0xff5a8a)).toBe(true)
-    expect(grid.some((cell) => cell[0] === 0x2665)).toBe(true)
-  })
 })
 
 describe('Jev’s advisor in hd', () => {
@@ -111,14 +105,12 @@ describe('Jev’s advisor in hd', () => {
     expect(glyphs(grid)).toContain('Editing scene.ts')
   })
 
-  it('never lets the hero’s cloud, hearts or a floating text cover the advisor’s words', () => {
+  it('never lets the hero’s cloud cover the advisor’s words', () => {
     for (let tick = 0; tick < 200; tick += 9) {
       const grid = hdSceneGridOf(
         input({
           tick,
           caption: 'Reading a rather long file name that wants the whole row.ts',
-          reaction: { kind: 'pet', age: tick % 20 },
-          event: { kind: 'merged', text: '#42 merged!', age: 1 },
           advisor: pose({ bubble: 'kept the model', age: 10 })
         })
       )
