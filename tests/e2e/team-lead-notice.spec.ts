@@ -157,12 +157,15 @@ test('a plain Claude tab in a project with a team offers its lead', async ({
       paneKey: leadPane.paneKey
     })
   ).result.terminal.handle
-  await client.call('terminal.send', { terminal: lead, interrupt: true })
-  await client.call('terminal.send', {
-    terminal: lead,
-    text: 'node -e "setInterval(() => {}, 1e9)"',
-    enter: true
-  })
+  // Why no Ctrl-C before it: bash takes SIGINT late, so a command right behind one loses its first keys.
+  const sent = (
+    await client.call<{ send: { accepted: boolean; bytesWritten: number } }>('terminal.send', {
+      terminal: lead,
+      text: 'node -e "setInterval(() => {}, 1e9)"',
+      enter: true
+    })
+  ).result.send
+  expect(sent).toMatchObject({ accepted: true, bytesWritten: 37 })
   // Why: game.leads lists a lead only while its pane runs a non-shell process.
   await expect
     .poll(
@@ -173,11 +176,18 @@ test('a plain Claude tab in a project with a team offers its lead', async ({
             { terminal: lead }
           )
         ).result.process.foregroundProcess
-        return name !== null && !isShellProcess(name)
+        if (name !== null && !isShellProcess(name)) {
+          return 'running'
+        }
+        // Why the screen: the hidden pane draws nothing; six lines keep the typed command past a command-not-found hint.
+        const screen = (
+          await client.call<{ terminal: { tail: string[] } }>('terminal.read', { terminal: lead })
+        ).result.terminal.tail.slice(-6)
+        return `${name === null ? 'unreadable' : `shell ${name}`}, screen ${JSON.stringify(screen)}`
       },
-      { timeout: 15_000 }
+      { message: 'the lead pane never left its shell', timeout: 15_000 }
     )
-    .toBe(true)
+    .toBe('running')
   await expect
     .poll(
       async () =>
