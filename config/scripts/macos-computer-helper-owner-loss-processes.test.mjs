@@ -118,54 +118,69 @@ describeMacOS('macOS helper owner-loss benchmark process cleanup', () => {
     temporaryDirectories.delete(launcherDir)
   })
 
-  it('kills a timed-out trial group only after validating its environment', async () => {
-    const temporaryDirectory = mkdtempSync(path.join(tmpdir(), 'orca-owner-benchmark-group-test-'))
-    temporaryDirectories.add(temporaryDirectory)
-    const childPidPath = path.join(temporaryDirectory, 'child.pid')
-    const environmentName = `ORCA_OWNER_GROUP_${process.pid}`
-    const environmentValue = `${Date.now()}`
-    const fixture = `
+  // Why the launcher kills itself: a spawnSync timeout raced its startup and killed it before the child spawned.
+  it.each([0, 300])(
+    'kills a hard-killed trial group only after validating its environment (child spawn delayed %i ms)',
+    async (spawnDelayMs) => {
+      const temporaryDirectory = mkdtempSync(
+        path.join(tmpdir(), 'orca-owner-benchmark-group-test-')
+      )
+      temporaryDirectories.add(temporaryDirectory)
+      const childPidPath = path.join(temporaryDirectory, 'child.pid')
+      const environmentName = `ORCA_OWNER_GROUP_${process.pid}`
+      const environmentValue = `${Date.now()}`
+      const fixture = `
       const { spawn } = require('node:child_process')
       const { writeFileSync } = require('node:fs')
-      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      setTimeout(() => {
+        const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+          stdio: 'ignore'
+        })
+        child.once('spawn', () => {
+          writeFileSync(${JSON.stringify(childPidPath)}, String(child.pid))
+          process.kill(process.pid, 'SIGKILL')
+        })
+      }, ${spawnDelayMs})
+    `
+      const result = spawnBenchmarkProcess(process.execPath, ['-e', fixture], {
+        env: { ...process.env, [environmentName]: environmentValue },
         stdio: 'ignore'
       })
-      writeFileSync(${JSON.stringify(childPidPath)}, String(child.pid))
-      setInterval(() => {}, 1000)
-    `
-    const result = spawnBenchmarkProcess(process.execPath, ['-e', fixture], {
-      env: { ...process.env, [environmentName]: environmentValue },
-      stdio: 'ignore',
-      timeout: 100
-    })
-    const childPid = Number(readFileSync(childPidPath, 'utf8'))
-    spawnedPids.add(childPid)
-    const environmentFragment = `${environmentName}=${environmentValue}`
-    const groupState = { stopped: false }
+      expect(result.signal, `launcher exited without SIGKILL: status ${result.status}`).toBe(
+        'SIGKILL'
+      )
+      expect(existsSync(childPidPath), `launcher was killed before writing ${childPidPath}`).toBe(
+        true
+      )
+      const childPid = Number(readFileSync(childPidPath, 'utf8'))
+      spawnedPids.add(childPid)
+      const environmentFragment = `${environmentName}=${environmentValue}`
+      const groupState = { stopped: false }
 
-    expect(() =>
-      signalValidatedProcessGroup(result.pid, `${environmentName}=wrong`, 'SIGSTOP')
-    ).toThrow('Benchmark process group no longer belongs to this trial')
-    expect(() => process.kill(childPid, 0)).not.toThrow()
-    expect(
-      signalValidatedProcessGroup(result.pid, environmentFragment, 'SIGSTOP', groupState)
-    ).toBe(true)
-    expect(
-      signalValidatedProcessGroup(result.pid, environmentFragment, 'SIGKILL', groupState)
-    ).toBe(true)
-    await expect
-      .poll(() => {
-        try {
-          process.kill(childPid, 0)
-          return true
-        } catch {
-          return false
-        }
-      })
-      .toBe(false)
+      expect(() =>
+        signalValidatedProcessGroup(result.pid, `${environmentName}=wrong`, 'SIGSTOP')
+      ).toThrow('Benchmark process group no longer belongs to this trial')
+      expect(() => process.kill(childPid, 0)).not.toThrow()
+      expect(
+        signalValidatedProcessGroup(result.pid, environmentFragment, 'SIGSTOP', groupState)
+      ).toBe(true)
+      expect(
+        signalValidatedProcessGroup(result.pid, environmentFragment, 'SIGKILL', groupState)
+      ).toBe(true)
+      await expect
+        .poll(() => {
+          try {
+            process.kill(childPid, 0)
+            return true
+          } catch {
+            return false
+          }
+        })
+        .toBe(false)
 
-    spawnedPids.delete(childPid)
-  })
+      spawnedPids.delete(childPid)
+    }
+  )
 
   it('resumes the group after post-stop revalidation fails', () => {
     const marker = 'ORCA_OWNER_GROUP=trial'
