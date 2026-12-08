@@ -11124,11 +11124,6 @@
           "sourceProject": "desde orca.yaml",
           "sourceLocal": "este equipo",
           "scope": "Solo se aplica a los paneles de Claude Agent Teams. Claude normal, Codex y los demás agentes nunca lo cargan.",
-          "previewLabel": "Vista previa de la escena",
-          "previewImage": "Vista previa de {{value0}}",
-          "previewZen": "Zen dibuja la misma escena y además oculta las notas breves de trabajo.",
-          "previewPlugin": "El arte de este plugin solo se dibuja dentro de un panel de Agent Teams.",
-          "previewMissing": "No está instalada, así que el juego dibuja Quest.",
           "sceneCustomFile": "Archivo propio…",
           "sceneFile": "Archivo de escena",
           "sceneFileDescription": "Un JSON de escena dentro de este proyecto, relativo a su raíz. Cada worktree lee su propia copia, así que los cambios se ven en la siguiente actualización.",
@@ -11145,7 +11140,6 @@
           "sceneFileOpen": "Abrir en el editor",
           "sceneFileSsh": "Este proyecto está en un host SSH, así que escribe la ruta; el selector de archivos solo explora este equipo.",
           "sceneFileSshOffline": "Conecta este proyecto SSH para leer su archivo de escena.",
-          "previewFileFallback": "Hasta que el archivo de escena sea válido, el juego dibuja Quest.",
           "sceneFileNotText": "no es un archivo de texto",
           "terminalBand": "Banda del terminal",
           "band": "Mostrar la banda",
@@ -11191,11 +11185,6 @@
           "description": "Enlaces de PR, CI, tickets y listas de la banda y el Panel. El navegador del sistema tiene tus sesiones de GitHub y Jira."
         },
         "OrchestratorGameRenderSetting": {
-          "classic": "Clásico",
-          "hd": "HD",
-          "hdCompact": "HD compacto",
-          "label": "Render",
-          "description": "Clásico es el pixel art de 5 filas. HD dibuja una escena de 9 a 14 filas con luz, clima y día y noche; HD compacto la dibuja en 7 filas.",
           "timezone": "Zona horaria",
           "timezoneDescription": "Cuándo anochece en las escenas y empiezan los números del día. Vacía o local sigue el reloj de este equipo.",
           "timezoneInvalid": "Usa local o una zona horaria IANA como America/Bogota."

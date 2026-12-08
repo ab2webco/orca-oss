@@ -114,7 +114,6 @@ describe('inherited project rows show the applied value (ORCA-1112 D3)', () => {
 
     expect(checkedIn(rowOf(view.container, 'band'))).toBe('On')
     expect(checkedIn(rowOf(view.container, 'rewards'))).toBe('Off')
-    expect(checkedIn(rowOf(view.container, 'render'))).toBe('HD')
     expect(checkedIn(rowOf(view.container, 'look'))).toBe('Game')
     view.unmount()
   })
@@ -123,7 +122,7 @@ describe('inherited project rows show the applied value (ORCA-1112 D3)', () => {
     const view = renderProject(EVERYTHING)
     const rows = Array.from(view.container.querySelectorAll<HTMLElement>('[data-game-row]')).filter(
       // Why not Status colors: it links to the one global value, which no project overrides (ORCA-1182).
-      (row) => !['stylePreview', 'bandPreview', 'statusColors'].includes(row.dataset.gameRow ?? '')
+      (row) => !['stylePreview', 'statusColors'].includes(row.dataset.gameRow ?? '')
     )
 
     for (const row of rows) {
@@ -134,10 +133,10 @@ describe('inherited project rows show the applied value (ORCA-1112 D3)', () => {
   })
 
   it('picking the inherited value clears the override instead of storing a copy', () => {
-    const view = renderProject(EVERYTHING, { render: 'classic' })
+    const view = renderProject(EVERYTHING, { rewards: false })
 
-    expect(checkedIn(rowOf(view.container, 'render'))).toBe('Classic')
-    press(radio(rowOf(view.container, 'render'), 'HD'))
+    expect(checkedIn(rowOf(view.container, 'rewards'))).toBe('Off')
+    press(radio(rowOf(view.container, 'rewards'), 'On'))
     expect(view.updates).toEqual([{ orchestratorGameProjects: {} }])
     view.unmount()
   })

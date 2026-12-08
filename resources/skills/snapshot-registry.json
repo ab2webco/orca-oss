@@ -1914,17 +1914,17 @@
     "orca-game-scenes": [
       {
         "releaseRevision": 1,
-        "packageDigest": "42625e669d72a8034146e7c81e35bd4b0c0c81b857715b256324260f588320aa",
-        "gitTreeSha": "6b40068872e0c5a5b587af7926e32193e4421802",
+        "packageDigest": "a82f4b15ab6cfe8bb1ffc125a1db37fdd3075cd1be395e6e9011403555584319",
+        "gitTreeSha": "f6ed569c33f323a231b300c1271300f57d9e69b3",
         "files": [
           {
             "path": "SKILL.md",
             "size": 3776,
             "executable": false,
             "classification": "text",
-            "exactSha256": "06c881c728a185920ac8081078e95b8f016c840ecbeaa3b3398732eeb9fc0209",
-            "textNormalizedSha256": "06c881c728a185920ac8081078e95b8f016c840ecbeaa3b3398732eeb9fc0209",
-            "identitySha256": "06c881c728a185920ac8081078e95b8f016c840ecbeaa3b3398732eeb9fc0209"
+            "exactSha256": "73d7214c99a6cf150f9fde10f0da574418d45dedbbd9d3b44ac8a9b7baa81aca",
+            "textNormalizedSha256": "73d7214c99a6cf150f9fde10f0da574418d45dedbbd9d3b44ac8a9b7baa81aca",
+            "identitySha256": "73d7214c99a6cf150f9fde10f0da574418d45dedbbd9d3b44ac8a9b7baa81aca"
           }
         ]
       }

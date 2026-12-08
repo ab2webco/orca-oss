@@ -173,7 +173,7 @@ Qué se verifica y dónde:
   build de desarrollo ejecutado a través de cmd.exe por el motor de Claude Code.
 
 ## Capas de configuración
-<!-- sourceHash: bec9bd163e66e0be -->
+<!-- sourceHash: ee5a148d50a3c2e9 -->
 
 Para empezar desde cero el `orca.yaml` de un proyecto, ejecuta `/orca-game:setup` en un pane de
 Claude del repo: lee lo que usa el proyecto (claves del tracker, servidores MCP, reglas de `CLAUDE.md`,
@@ -218,17 +218,13 @@ oculta o muestra filas por encima del control pulsado deja ese control en su sit
 - **Terminal panes**, bajo el encabezado **Agent Teams game** en la página global: **Show the game**,
   **Default view** con el costo de cada vista, HUD de compañeros, recompensas, dónde se abren los
   enlaces, seguimiento del work item. Solo se aplican a los panes de Claude Agent Teams.
-- **Terminal band**, solo con una vista de píxeles (Zen, 2D classic, 2D hd): el interruptor de la
-  banda y, con la banda encendida, la vista previa de la escena y el render. La vista previa pinta la
-  escena efectiva con el propio código de dibujo del mod
-([`OrchestratorGameScenePreview.tsx`](../../../src/renderer/src/components/settings/OrchestratorGameScenePreview.tsx)
-importa `hooks/scene.ts`, `scenery.ts`, `scenes/` y, para `render: hd`, `scene-hd.ts`), así que no
-puede desviarse del dibujo del mod en el render efectivo:
-la escena recorriendo las seis fases con el personaje de cada fase debajo, o un único
-fotograma fijo cuando el sistema pide movimiento reducido. `zen` indica lo que oculta, `off` dice que
-el pane arranca como Claude a secas, un id no instalado muestra `quest` (a lo que vuelve el mod) y una
-escena de plugin muestra una nota en su lugar, porque su definición solo llega al mod a través de
-`game.state`, nunca al renderer. La build del renderer elimina el TypeScript del mod con su propio plugin
+- **Terminal band**, solo con una vista de píxeles (Zen, 2D classic, 2D hd): solo el interruptor de
+  la banda. Ningún pane dibuja una escena desde ORCA-1048, así que la vista previa de la escena y la
+  fila Render que tenía ya no están (ORCA-1633); **Default view** sigue guardando `render` como
+  2D classic o 2D hd.
+
+Las escenas del panel del equipo importan el código de dibujo del mod, así que la build del renderer
+elimina el TypeScript del mod con su propio plugin
 ([`orca-game-mod-transform.ts`](../../../config/build-plugins/orca-game-mod-transform.ts)): el
 `tsconfig.json` del mod fija una factory JSX `h` que el runtime automático de React rechaza.
 
@@ -243,7 +239,7 @@ el pane se lanza como Claude a secas y `orca game state` informa `mode: off`, co
 `show` como origen.
 
 ### La banda del terminal
-<!-- sourceHash: 8644890df8644168 -->
+<!-- sourceHash: bae6cc293bdb3ae6 -->
 
 `band` (**Show the band**, `false` por defecto) era el pixel art dentro de un pane de Agent Teams: la
 escena del spinner y el HUD sobre el prompt. El mod no dibuja ninguno de los dos desde el panel nativo
@@ -262,7 +258,7 @@ que lo sigue, no cambia.
 En Settings, la escena (integrada o un archivo del proyecto) va en el grupo **Panel** bajo el aspecto
 y el estilo, visible con el aspecto Game o una banda encendida, y la vista previa del panel la dibuja
 en el estilo elegido. La zona horaria también va ahí: la leen el día y la noche de la escena del
-panel, las métricas del día de Display y la vista previa de la escena hd.
+panel y las métricas del día de Display.
 
 Versiones mezcladas: todo mod desde flat (ORCA-689) lee `ORCA_GAME_MODE=flat` y `ORCA_GAME_HUD`; un
 mod anterior lee `flat` como desconocido y sigue dibujando, como antes. Un host emparejado anterior a
@@ -2257,11 +2253,12 @@ nombres; una prueba del mod fija que ambos sean iguales) y viste cada nombre des
 un [personaje](#personajes-un-look-por-nombre-del-roster) propio.
 
 ## Render: classic, hd o hd-compact
-<!-- sourceHash: a3f293d3f154ff18 -->
+<!-- sourceHash: f886d40e5d655d58 -->
 
 `render` elige cómo pinta una escena el código de dibujo del mod. Desde el panel nativo del equipo
-(ORCA-1048) ningún pane dibuja una escena en su terminal, así que lo que `render` cambia en pantalla es
-la vista previa de escena de Settings
+(ORCA-1048) ningún pane dibuja una escena en su terminal, y Settings quitó su vista previa de escena
+y su fila Render (ORCA-1633), así que `render` no cambia nada en pantalla; **Default view** lo sigue
+guardando
 ([`orchestrator-game-render.ts`](../../../src/shared/orchestrator-game-render.ts) lo valida a él y a
 `timezone`; el mod refleja ambos en
 [`game-render.ts`](../../../resources/claude-plugins/orca-game/hooks/game-render.ts)). Se resuelve por

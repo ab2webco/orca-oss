@@ -12,14 +12,6 @@ import {
 } from '../../src/shared/__fixtures__/orchestrator-game-scene'
 import { writeSettings } from './helpers/settings-write'
 
-// Zones spread across the day, so their hours differ in light whatever time the run starts.
-const HD_HOUR_ZONES = [
-  'Australia/Brisbane',
-  'Pacific/Pitcairn',
-  'America/Noronha',
-  'Europe/Istanbul'
-] as const
-
 async function savedGameSettings(
   page: Page
 ): Promise<Pick<GlobalSettings, 'orchestratorGame' | 'orchestratorGameProjects'>> {
@@ -49,7 +41,7 @@ async function shootAll(
   }
 }
 
-/** Why: the band is off by default (ORCA-1148), and these cases check what it draws. */
+/** Why: the band is off by default (ORCA-1148), and a band that is on keeps the Scene row in any look. */
 async function showBand(page: Page): Promise<void> {
   await writeSettings(page, { orchestratorGame: { band: true } })
 }
@@ -253,22 +245,7 @@ test('the scene picker keeps an uninstalled id and renders it at every width', a
   await shootAll(electronApp, orcaPage, testInfo, 'scene-missing', scene)
 })
 
-/** Distinct colors on the preview canvas; a blank or one-color canvas means nothing was painted. */
-async function previewColors(preview: ReturnType<Page['locator']>): Promise<number> {
-  return preview.evaluate((canvas) => {
-    const context = (canvas as HTMLCanvasElement).getContext('2d')
-    const data = context?.getImageData(0, 0, (canvas as HTMLCanvasElement).width, 40).data
-    const colors = new Set<number>()
-    for (let index = 0; data && index < data.length; index += 4) {
-      colors.add(
-        ((data[index] ?? 0) << 16) | ((data[index + 1] ?? 0) << 8) | (data[index + 2] ?? 0)
-      )
-    }
-    return colors.size
-  })
-}
-
-test('the game section says it is for Claude Agent Teams only and previews the picked scene', async ({
+test('the game section says it is for Claude Agent Teams only, and hiding the game drops the band group', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -285,52 +262,20 @@ test('the game section says it is for Claude Agent Teams only and previews the p
   await expect(
     orcaPage.getByText('Applies only to Claude Agent Teams panes.', { exact: false }).first()
   ).toBeVisible()
-
-  const quest = orcaPage.getByRole('img', { name: 'Preview of Quest (built-in)' })
-  await expect(quest).toBeVisible()
-  await expect.poll(async () => previewColors(quest)).toBeGreaterThan(8)
-
-  const scene = orcaPage.getByRole('combobox', { name: 'Scene' }).first()
-  await scene.click()
-  await orcaPage.getByRole('option', { name: 'Night Watch (built-in)' }).click()
-  const nightWatch = orcaPage.getByRole('img', { name: 'Preview of Night Watch (built-in)' })
-  await expect(nightWatch).toBeVisible()
-  await expect.poll(async () => previewColors(nightWatch)).toBeGreaterThan(8)
-
-  for (const theme of THEMES) {
-    await setTheme(orcaPage, theme)
-    for (const width of WIDTHS) {
-      await setWindowWidth(electronApp, orcaPage, width)
-      await heading.evaluate((element) => element.scrollIntoView({ block: 'start' }))
-      // Why: the canvas has a 512px drawing buffer; it must scale down, not widen its column.
-      const fits = await nightWatch.evaluate((canvas) => {
-        const column = canvas.closest('section')?.getBoundingClientRect().width ?? 0
-        return canvas.getBoundingClientRect().width <= column
-      })
-      expect(fits, `preview wider than its column at ${width}px`).toBe(true)
-      // Why: at phone widths the settings column itself overflows (ORCA-588); the art stays on screen.
-      const box = await nightWatch.evaluate((canvas) => {
-        const rect = canvas.getBoundingClientRect()
-        return { left: rect.left, right: rect.right, viewport: window.innerWidth }
-      })
-      expect(
-        box.right - box.left,
-        `preview wider than the window at ${width}px`
-      ).toBeLessThanOrEqual(box.viewport)
-      await orcaPage.screenshot({ path: testInfo.outputPath(`preview-${theme}-${width}.png`) })
-    }
-  }
+  const bandGroup = orcaPage.locator('[data-game-group="band"]')
+  await expect(bandGroup).toHaveCount(1)
+  // ORCA-1633: no pane draws a scene since ORCA-1048, so the band group draws no preview.
+  await expect(bandGroup.locator('[data-slot="game-scene-preview"]')).toHaveCount(0)
+  await shootAll(electronApp, orcaPage, testInfo, 'section', heading)
 
   await setWindowWidth(electronApp, orcaPage, 1440)
   await orcaPage.getByRole('switch', { name: 'Show the game' }).first().click()
-  await expect(nightWatch).toBeHidden()
-  // Why gone: with the game hidden nothing draws, so the band group and its preview leave the page.
-  await expect(orcaPage.locator('[data-game-group="band"]')).toHaveCount(0)
+  await expect(bandGroup).toHaveCount(0)
   await heading.evaluate((element) => element.scrollIntoView({ block: 'start' }))
-  await orcaPage.screenshot({ path: testInfo.outputPath('preview-off-1440.png') })
+  await orcaPage.screenshot({ path: testInfo.outputPath('section-game-off-1440.png') })
 })
 
-test("a project's scene file previews when valid, says why when not, and renders at every width", async ({
+test("a project's scene file is stored when valid, says why when not, and renders at every width", async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -342,8 +287,6 @@ test("a project's scene file previews when valid, says why when not, and renders
   })
   expect(repo, 'the harness seeds one repo').not.toBeNull()
   const { id: repoId, path: repoPath } = repo as { id: string; path: string }
-  // Why a magenta sky: a preview that paints it can only be drawing the file, never Quest.
-  // Why a spring-green pet: the preview draws the file's cast with the game's own code.
   mkdirSync(join(repoPath, '.orca', 'scenes'), { recursive: true })
   const pet = {
     name: 'Sprout',
@@ -385,22 +328,6 @@ test("a project's scene file previews when valid, says why when not, and renders
     .poll(async () => (await savedGameSettings(orcaPage)).orchestratorGameProjects)
     .toEqual({ [repoId]: { sceneFile: '.orca/scenes/space.json' } })
 
-  const preview = orcaPage.getByRole('img', { name: 'Preview of space (custom)' })
-  await expect(preview).toBeVisible()
-  const pixelsOf = (rgb: readonly [number, number, number]) =>
-    preview.evaluate((canvas, [red, green, blue]) => {
-      const element = canvas as HTMLCanvasElement
-      const data = element.getContext('2d')?.getImageData(0, 0, element.width, element.height).data
-      let count = 0
-      for (let index = 0; data && index < data.length; index += 4) {
-        if (data[index] === red && data[index + 1] === green && data[index + 2] === blue) {
-          count += 1
-        }
-      }
-      return count
-    }, rgb)
-  await expect.poll(async () => pixelsOf([255, 0, 255])).toBeGreaterThan(0)
-  await expect.poll(async () => pixelsOf([0, 255, 127])).toBeGreaterThan(0)
   await expect(orcaPage.getByText('.orca/scenes/space.json · this machine')).toBeVisible()
   await shootAll(electronApp, orcaPage, testInfo, 'scene-file-valid', path)
 
@@ -409,10 +336,6 @@ test("a project's scene file previews when valid, says why when not, and renders
   await path.press('Enter')
   const alert = orcaPage.getByRole('alert').filter({ hasText: "This file can't be drawn" })
   await expect(alert).toContainText('so the game draws Quest: band: ')
-  await expect(
-    orcaPage.getByText('Until the scene file is valid, the game draws Quest.')
-  ).toBeVisible()
-  await expect(orcaPage.getByRole('img', { name: 'Preview of Quest (built-in)' })).toBeVisible()
   await shootAll(electronApp, orcaPage, testInfo, 'scene-file-invalid', path)
 })
 
@@ -454,7 +377,6 @@ test("the project's scene files are listed in the Scene picker and picking one s
     .poll(async () => (await savedGameSettings(orcaPage)).orchestratorGameProjects)
     .toEqual({ [repoId]: { sceneFile: '.orca/scenes/deep-space.json' } })
   await expect(scene).toHaveText('deep-space (custom)')
-  await expect(orcaPage.getByRole('img', { name: 'Preview of deep-space (custom)' })).toBeVisible()
   await shootAll(electronApp, orcaPage, testInfo, 'scene-file-listed', scene)
 })
 
@@ -693,22 +615,21 @@ test("the project's Actions editor saves this machine's list and renders at ever
   }
 })
 
-test('the render and time zone rows persist globally and per project and render at every width', async ({
+test('the time zone row persists globally and per project and renders at every width', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
   await waitForSessionReady(orcaPage)
-  await showBand(orcaPage)
   await orcaPage.evaluate(() => {
     const state = window.__store!.getState()
     state.setSettingsSearchQuery('')
     state.openSettingsTarget({ pane: 'agents', repoId: null })
     state.openSettingsPage()
   })
-  const render = orcaPage.getByRole('radiogroup', { name: 'Render' }).first()
-  await expect(render).toBeVisible({ timeout: 15_000 })
-  await render.getByRole('radio', { name: 'HD', exact: true }).click()
   const zone = orcaPage.getByRole('textbox', { name: 'Time zone' }).first()
+  await expect(zone).toBeVisible({ timeout: 15_000 })
+  // ORCA-1633: Settings has no Render row since no pane draws a scene.
+  await expect(orcaPage.getByRole('radiogroup', { name: 'Render' })).toHaveCount(0)
   await zone.fill('Mars/Olympus')
   await zone.press('Enter')
   await expect(orcaPage.getByRole('alert').filter({ hasText: 'IANA time zone' })).toBeVisible()
@@ -716,8 +637,8 @@ test('the render and time zone rows persist globally and per project and render 
   await zone.press('Enter')
   await expect
     .poll(async () => (await savedGameSettings(orcaPage)).orchestratorGame)
-    .toEqual({ band: true, render: 'hd', timezone: 'America/Bogota' })
-  await shootAll(electronApp, orcaPage, testInfo, 'render-global', zone)
+    .toEqual({ timezone: 'America/Bogota' })
+  await shootAll(electronApp, orcaPage, testInfo, 'timezone-global', zone)
 
   await setWindowWidth(electronApp, orcaPage, 1440)
   const repoId = await orcaPage.evaluate(() => window.__store!.getState().repos[0]?.id ?? null)
@@ -727,95 +648,15 @@ test('the render and time zone rows persist globally and per project and render 
     state.openSettingsTarget({ pane: 'repo', repoId: id })
     state.openSettingsPage()
   }, repoId)
-  const projectRender = orcaPage.getByRole('radiogroup', { name: 'Render' }).first()
-  await expect(projectRender).toBeVisible({ timeout: 15_000 })
-  await expect(orcaPage.getByText('HD · global setting', { exact: true })).toBeVisible()
-  await expect(orcaPage.getByText('America/Bogota · global setting', { exact: true })).toBeVisible()
-  await projectRender.getByRole('radio', { name: 'Classic' }).click()
+  await expect(orcaPage.getByText('America/Bogota · global setting', { exact: true })).toBeVisible({
+    timeout: 15_000
+  })
   const projectZone = orcaPage.getByRole('textbox', { name: 'Time zone' }).first()
   await projectZone.fill('Europe/Madrid')
   await projectZone.press('Enter')
   await expect
     .poll(async () => (await savedGameSettings(orcaPage)).orchestratorGameProjects)
-    .toEqual({ [repoId as string]: { render: 'classic', timezone: 'Europe/Madrid' } })
-  await expect(orcaPage.getByText('Classic · this machine', { exact: true })).toBeVisible()
-  await shootAll(electronApp, orcaPage, testInfo, 'render-project', projectZone)
-
-  // ORCA-731: the short hd band is a third choice on the same row.
-  await projectRender.getByRole('radio', { name: 'HD compact' }).click()
-  await expect
-    .poll(async () => (await savedGameSettings(orcaPage)).orchestratorGameProjects)
-    .toEqual({ [repoId as string]: { render: 'hd-compact', timezone: 'Europe/Madrid' } })
-  await expect(orcaPage.getByText('HD compact · this machine', { exact: true })).toBeVisible()
-  await shootAll(electronApp, orcaPage, testInfo, 'render-project-compact', projectRender)
-})
-
-test('the hd preview is lit by the hour in the chosen time zone and renders at every width', async ({
-  electronApp,
-  orcaPage
-}, testInfo) => {
-  await waitForSessionReady(orcaPage)
-  await showBand(orcaPage)
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setSettingsSearchQuery('')
-    state.openSettingsTarget({ pane: 'agents', repoId: null })
-    state.openSettingsPage()
-  })
-  const render = orcaPage.getByRole('radiogroup', { name: 'Render' }).first()
-  await expect(render).toBeVisible({ timeout: 15_000 })
-  await render.getByRole('radio', { name: 'HD', exact: true }).click()
-  const zone = orcaPage.getByRole('textbox', { name: 'Time zone' }).first()
-  const preview = orcaPage.locator('[data-slot="game-scene-preview"]').first()
-  const brightnessOf = (): Promise<number> =>
-    preview.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
-      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-      let sum = 0
-      for (let i = 0; i < data.length; i += 4) {
-        sum += (data[i]! + data[i + 1]! + data[i + 2]!) / 3
-      }
-      return sum / (data.length / 4)
-    })
-  const hourIn = (timeZone: string): number =>
-    Number(
-      new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(
-        new Date()
-      )
-    )
-
-  const lit: { zone: string; hour: number; brightness: number }[] = []
-  for (const name of HD_HOUR_ZONES) {
-    await zone.fill(name)
-    await zone.press('Enter')
-    await expect
-      .poll(async () => (await savedGameSettings(orcaPage)).orchestratorGame?.timezone)
-      .toBe(name)
-    lit.push({ zone: name, hour: hourIn(name), brightness: await brightnessOf() })
-    for (const theme of THEMES) {
-      await setTheme(orcaPage, theme)
-      await preview.screenshot({
-        path: testInfo.outputPath(`hd-hour-${hourIn(name)}-${theme}-1440.png`)
-      })
-    }
-  }
-
-  const brightest = Math.max(...lit.map((one) => one.brightness))
-  const darkest = Math.min(...lit.map((one) => one.brightness))
-  expect(brightest - darkest, JSON.stringify(lit)).toBeGreaterThan(20)
-
-  await setTheme(orcaPage, 'light')
-  for (const name of [HD_HOUR_ZONES[1], HD_HOUR_ZONES[3]]) {
-    await zone.fill(name)
-    await zone.press('Enter')
-    await expect
-      .poll(async () => (await savedGameSettings(orcaPage)).orchestratorGame?.timezone)
-      .toBe(name)
-    for (const width of [768, 390, 320] as const) {
-      await setWindowWidth(electronApp, orcaPage, width)
-      await preview.screenshot({
-        path: testInfo.outputPath(`hd-hour-${hourIn(name)}-light-${width}.png`)
-      })
-    }
-    await setWindowWidth(electronApp, orcaPage, 1440)
-  }
+    .toEqual({ [repoId as string]: { timezone: 'Europe/Madrid' } })
+  await expect(orcaPage.getByText('Europe/Madrid · this machine', { exact: true })).toBeVisible()
+  await shootAll(electronApp, orcaPage, testInfo, 'timezone-project', projectZone)
 })

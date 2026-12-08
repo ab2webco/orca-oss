@@ -45,14 +45,12 @@ describe('the game row table', () => {
       'rewards',
       'openLinks',
       'tracker',
-      'band',
-      'bandPreview',
-      'render'
+      'band'
     ])
     expect(GAME_ROWS.map((row) => row.group)).toEqual([
       ...Array(11).fill('panel'),
       ...Array(6).fill('terminal'),
-      ...Array(3).fill('band')
+      'band'
     ])
   })
 
@@ -95,16 +93,15 @@ describe('the game row table', () => {
     for (const view of ['off', 'flat'] as const) {
       const rows = shown({ view })
       expect(rows).not.toContain('band')
-      expect(rows).not.toContain('bandPreview')
-      expect(rows).not.toContain('render')
     }
   })
 
-  it('shows what the band draws only while the band is on', () => {
-    const off = shown({ band: false })
-    expect(off).toContain('band')
-    expect(off).not.toContain('bandPreview')
-    expect(off).not.toContain('render')
+  // ORCA-1633: no pane draws a scene since ORCA-1048, so nothing in the band group follows the switch.
+  it('shows only the band switch in its group, band on or off', () => {
+    const bandRows = (rows: readonly string[]) =>
+      rows.filter((id) => GAME_ROWS.find((row) => row.id === id)?.group === 'band')
+    expect(bandRows(shown({ band: false }))).toEqual(['band'])
+    expect(bandRows(shown({ band: true }))).toEqual(['band'])
   })
 
   it("hides the mod's rows when no mod runs, and everything but the gate when the game is hidden", () => {

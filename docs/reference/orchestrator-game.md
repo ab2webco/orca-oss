@@ -199,16 +199,12 @@ shows rows above the pressed control keeps that control in place
 - **Terminal panes**, under the **Agent Teams game** heading on the global page: **Show the game**,
   **Default view** with each view's cost, teammate HUD, rewards, where links open, work item
   tracking. These apply only to Claude Agent Teams panes.
-- **Terminal band**, only for a pixel view (Zen, 2D classic, 2D hd): the band switch, then the scene
-  preview and render while the band is on. The preview paints the effective scene with the mod's own drawing code
-([`OrchestratorGameScenePreview.tsx`](../../src/renderer/src/components/settings/OrchestratorGameScenePreview.tsx)
-imports `hooks/scene.ts`, `scenery.ts`, `scenes/` and, for `render: hd`, `scene-hd.ts`), so it
-cannot drift from the mod's drawing in the effective render:
-the scene walking through the six phases with the phase's character under it, or one still
-frame when the system asks for reduced motion. `zen` notes what it hides, `off` says the pane starts
-as plain Claude, an uninstalled id shows `quest` (what the mod falls back to), and a plugin scene
-shows a note instead, because its definition only reaches the mod through `game.state`, never the
-renderer. The renderer build strips the mod's TypeScript with its own plugin
+- **Terminal band**, only for a pixel view (Zen, 2D classic, 2D hd): the band switch alone. No pane
+  draws a scene since ORCA-1048, so the scene preview and Render row it held are gone (ORCA-1633);
+  **Default view** still stores `render` as 2D classic or 2D hd.
+
+The Team panel's scenes import the mod's drawing code, so the renderer build strips the mod's
+TypeScript with its own plugin
 ([`orca-game-mod-transform.ts`](../../config/build-plugins/orca-game-mod-transform.ts)): the mod's
 `tsconfig.json` sets an `h` JSX factory that React's automatic runtime refuses.
 
@@ -238,8 +234,8 @@ itself is never rewritten, so the Team panel's look, which follows it, stays put
 
 In Settings the scene (built-in or a project's file) sits in the **Panel** group under the look and
 style, shown for the Game look or a band that is on, and the panel preview draws it in the chosen
-style. The time zone sits there too: the panel scene's day and night, Display's day metrics and the
-hd scene preview all read it.
+style. The time zone sits there too: the panel scene's day and night and Display's day metrics read
+it.
 
 Mixed versions: every mod since flat (ORCA-689) reads `ORCA_GAME_MODE=flat` and `ORCA_GAME_HUD`; an
 older mod reads `flat` as unknown and keeps drawing, as before. A paired host older than `band`
@@ -2075,7 +2071,8 @@ mod test pins the two equal) and dresses every name after the first as a
 ## Render: classic, hd or hd-compact
 
 `render` picks how the mod's drawing code paints a scene. Since the native Team panel (ORCA-1048) no
-pane draws a scene in its terminal, so what `render` changes on screen is the Settings scene preview
+pane draws a scene in its terminal, and Settings dropped its scene preview and Render row
+(ORCA-1633), so `render` changes nothing on screen; **Default view** still stores it
 ([`orchestrator-game-render.ts`](../../src/shared/orchestrator-game-render.ts) validates it and
 `timezone`; the mod mirrors both in
 [`game-render.ts`](../../resources/claude-plugins/orca-game/hooks/game-render.ts)). It resolves per

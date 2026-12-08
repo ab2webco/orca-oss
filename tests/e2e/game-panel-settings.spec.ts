@@ -285,21 +285,35 @@ test('the panel preview draws the chosen style, and the terminal band stays its 
   }
 })
 
-test('the terminal band is off by default, and its switch shows what it draws', async ({
+/** Settings is a full page, so its widths are the window's: the 600px floor, launch, and widest. */
+async function settingsWidths(
+  app: ElectronApplication,
+  page: Page
+): Promise<{ name: string; width: number }[]> {
+  const launched = await page.evaluate(() => window.innerWidth)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(4000, 900))
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeGreaterThan(launched)
+  const widest = await page.evaluate(() => window.innerWidth)
+  return [
+    { name: 'min', width: 600 },
+    { name: 'default', width: launched },
+    { name: 'max', width: widest }
+  ]
+}
+
+// ORCA-1633: no pane draws a scene since ORCA-1048, so the group has no preview or Render to show.
+test('the terminal band is off by default and holds only its switch, on or off', async ({
   electronApp,
   orcaPage
 }, testInfo: TestInfo) => {
   test.setTimeout(600_000)
   await waitForSessionReady(orcaPage)
   await applySettings(orcaPage, { uiLanguage: 'en' })
+  const widths = await settingsWidths(electronApp, orcaPage)
   const band = orcaPage.locator('[role="group"][aria-label="Terminal band"]')
-  const drawn = [
-    band.locator('[data-slot="game-scene-preview"]'),
-    band.locator('[aria-label="Render"]'),
-    // Why outside the band group: V30 lists the HUD with the panes, though only a drawn band has one.
-    orcaPage.locator('[data-game-group="terminal"] [aria-label="Teammate HUD"]')
-  ]
-  // Why both states: the Game look's scenes read the time zone whether or not the band draws.
+  // Why outside the band group: V30 lists the HUD with the panes, and it follows the band switch.
+  const hud = orcaPage.locator('[data-game-group="terminal"] [aria-label="Teammate HUD"]')
+  // Why both states: the Game look's scenes read the time zone whether or not the band is on.
   const timezone = orcaPage.locator('[data-game-group="panel"] [aria-label="Time zone"]')
 
   await openTarget(orcaPage, null)
@@ -321,17 +335,18 @@ test('the terminal band is off by default, and its switch shows what it draws', 
       'aria-checked',
       state === 'on' ? 'true' : 'false'
     )
-    for (const row of drawn) {
-      await expect(row).toHaveCount(state === 'on' ? 1 : 0)
-    }
+    await expect(band.locator('[data-game-row]')).toHaveCount(1)
+    await expect(band.locator('[data-slot="game-scene-preview"]')).toHaveCount(0)
+    await expect(band.locator('[aria-label="Render"]')).toHaveCount(0)
+    await expect(hud).toHaveCount(state === 'on' ? 1 : 0)
     await expect(timezone).toHaveCount(1)
     for (const theme of THEMES) {
       await applySettings(orcaPage, { theme })
-      for (const width of WIDTHS) {
+      for (const { name, width } of widths) {
         await setWindowWidth(electronApp, orcaPage, width)
         await band.evaluate((node) => node.scrollIntoView({ block: 'center' }))
         await orcaPage.screenshot({
-          path: testInfo.outputPath(`band-${state}-${theme}-${width}.png`),
+          path: testInfo.outputPath(`band-${state}-${name}-${theme}.png`),
           animations: 'disabled'
         })
       }
@@ -542,7 +557,7 @@ test('each look picked globally draws in the Team panel', async ({
 })
 
 // ORCA-1203: the "pixel banner" the owner saw with Display was the project's terminal band preview.
-test("with Display, the project's band preview reads as the terminal's, apart from the Team panel", async ({
+test("with Display, the project's band group holds only its switch, apart from the Team panel", async ({
   electronApp,
   orcaPage
 }, testInfo: TestInfo) => {
@@ -562,15 +577,17 @@ test("with Display, the project's band preview reads as the terminal's, apart fr
   await expectSectionInView(orcaPage, projectSection)
   const section = orcaPage.locator(`[id="${projectSection}"]`)
   const band = section.locator('[role="group"][aria-label="Terminal band"]')
-  const preview = band.locator('[data-slot="game-scene-preview"]')
-  await expect(preview).toBeVisible({ timeout: 15_000 })
+  await expect(band).toBeVisible({ timeout: 15_000 })
+  // ORCA-1633: no pane draws a scene since ORCA-1048, so there is no preview to tell apart.
+  await expect(band.locator('[data-game-row]')).toHaveCount(1)
+  await expect(band.locator('[data-slot="game-scene-preview"]')).toHaveCount(0)
   for (const theme of THEMES) {
     await applySettings(orcaPage, { theme })
     for (const width of WIDTHS) {
       await setWindowWidth(electronApp, orcaPage, width)
       for (const [name, target] of [
         ['look-row', section.locator('[aria-label="Panel look"]')],
-        ['band', preview]
+        ['band', band]
       ] as const) {
         await target.evaluate((node) => node.scrollIntoView({ block: 'center' }))
         await orcaPage.screenshot({

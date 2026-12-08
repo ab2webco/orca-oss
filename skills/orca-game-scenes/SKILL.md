@@ -2,7 +2,7 @@
 name: orca-game-scenes
 description: >-
   Create, edit, validate and activate a custom scene for Orca Lab's Agent Teams game
-  (the Team panel's Pixel scene and Settings' scene preview) without errors:
+  (the Team panel's Pixel scene and Settings' panel preview) without errors:
   start from `orca game scene new`, edit the JSON, loop on `orca game scene validate`
   until it is clean, select it with `orchestratorGame.sceneFile` in project Settings
   or orca.yaml, and check it in the Team panel or that preview. Use when someone asks for a new

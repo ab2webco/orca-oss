@@ -117,7 +117,7 @@ test('the global game rows follow the choices, search and the pressed control', 
 
   await expect
     .poll(() => shownRows(orcaPage))
-    .toEqual(expect.arrayContaining(['style', 'diorama', 'scene', 'timezone', 'band', 'render']))
+    .toEqual(expect.arrayContaining(['style', 'diorama', 'scene', 'timezone', 'band']))
   await capture(electronApp, orcaPage, section, 'global-everything', testInfo)
 
   await section.getByRole('radiogroup', { name: 'Panel look' }).getByText('Plain').click()
@@ -135,7 +135,6 @@ test('the global game rows follow the choices, search and the pressed control', 
   const offMoved = await movedBy(orcaPage, band)
   await expect.poll(() => shownRows(orcaPage)).not.toContain('scene')
   expect(await shownRows(orcaPage)).not.toContain('timezone')
-  expect(await shownRows(orcaPage)).not.toContain('render')
   expect(Math.abs(offMoved), 'Show the band moved under the pointer').toBeLessThanOrEqual(1)
   const onMoved = await movedBy(orcaPage, band)
   await expect.poll(() => shownRows(orcaPage)).toContain('scene')
@@ -153,19 +152,19 @@ test('the global game rows follow the choices, search and the pressed control', 
   expect(await shownRows(orcaPage)).not.toContain('scene')
   const viewMoved = (await view.boundingBox())!.y - viewBefore
   expect(Math.abs(viewMoved), 'Default view moved under the pick').toBeLessThanOrEqual(1)
-  await expect(orcaPage.locator('[aria-label="Render"]')).toHaveCount(0)
   await capture(electronApp, orcaPage, section, 'global-flat', testInfo)
 
   // Why the sidebar: a search opens the first matching pane, so an empty page alone proves nothing.
+  // Why Time zone: only its row carries the words, and Plain with Flat hides that row.
   const sidebar = orcaPage.getByRole('complementary')
   const agentsEntry = sidebar.getByRole('button', { name: 'Agents', exact: true })
-  await orcaPage.evaluate(() => window.__store!.getState().setSettingsSearchQuery('render'))
-  await expect(sidebar.getByRole('button', { name: 'Appearance', exact: true })).toBeVisible()
+  await expect(agentsEntry).toBeVisible()
+  await orcaPage.evaluate(() => window.__store!.getState().setSettingsSearchQuery('time zone'))
   await expect(agentsEntry).toHaveCount(0)
   await writeSettings(orcaPage, { orchestratorGame: EVERYTHING } as Settings)
   await expect(agentsEntry).toBeVisible()
   await agentsEntry.click()
-  await expect(orcaPage.locator('[aria-label="Render"]').first()).toBeVisible()
+  await expect(orcaPage.getByRole('textbox', { name: 'Time zone' }).first()).toBeVisible()
   await orcaPage.evaluate(() => window.__store!.getState().setSettingsSearchQuery(''))
 })
 
@@ -185,10 +184,10 @@ test('a project row shows the applied value, and Reset by keyboard only while ov
   } as Settings)
   const section = await openTarget(orcaPage, repoId)
 
-  await expect(section.locator('[data-game-row="render"]')).toBeVisible()
+  const bandRow = section.locator('[data-game-row="band"]')
+  await expect(bandRow).toBeVisible()
   await expect(section.getByRole('radio', { name: 'Inherit', exact: true })).toHaveCount(0)
   await expect(section.locator('[data-slot="game-row-source"] button')).toHaveCount(0)
-  const bandRow = section.locator('[data-game-row="band"]')
   await expect(bandRow.getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true')
   await expect(bandRow.locator('[data-slot="game-row-source"]')).toHaveText('On · global setting')
   await capture(electronApp, orcaPage, section, 'project-inherited', testInfo)
@@ -247,7 +246,7 @@ const PANEL_ROWS = [
   'statusColors'
 ]
 const RUNNING_ROWS = ['show', 'view', 'hud', 'rewards', 'openLinks', 'tracker']
-const BAND_ROWS = ['band', 'bandPreview', 'render']
+const BAND_ROWS = ['band']
 const DIORAMA_ROWS = [
   ...PANEL_ROWS.slice(0, 3),
   'diorama',
