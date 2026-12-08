@@ -24,7 +24,6 @@ orchestratorGame:
     project: CIN # Plane project id, Jira project key, Linear team key
     workspace: my-site # optional: Plane workspace slug, Jira site id, Linear workspace id
     workPrompt: 'Work on {id}: {title} {url}' # optional: what "▶ work on" sends the lead
-    action: todo # optional: the command of the action the To Do link runs instead of opening the tracker
 
   links: # at most 6, static
     - label: Test plan # at most 24 characters

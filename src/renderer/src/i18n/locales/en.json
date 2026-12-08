@@ -11680,11 +11680,6 @@
           "sourceProject": "from orca.yaml",
           "sourceLocal": "this machine",
           "scope": "Applies only to Claude Agent Teams panes. Plain Claude, Codex and other agents never load it.",
-          "previewLabel": "Scene preview",
-          "previewImage": "Preview of {{value0}}",
-          "previewZen": "Zen draws the same scene and also hides short working notes.",
-          "previewPlugin": "This plugin's art is only drawn inside an Agent Teams pane.",
-          "previewMissing": "Not installed, so the game draws Quest.",
           "sceneCustomFile": "Custom file…",
           "sceneFile": "Scene file",
           "sceneFileDescription": "A scene JSON in this project, relative to its root. Each worktree reads its own copy, so edits show on the next refresh.",
@@ -11701,7 +11696,6 @@
           "sceneFileOpen": "Open in editor",
           "sceneFileSsh": "This project is on an SSH host, so type the path; the file picker only browses this computer.",
           "sceneFileSshOffline": "Connect this SSH project to read its scene file.",
-          "previewFileFallback": "Until the scene file is valid, the game draws Quest.",
           "sceneFileNotText": "not a text file",
           "flat": "Flat",
           "terminalBand": "Terminal band",
@@ -11743,11 +11737,6 @@
           "description": "PR, CI, ticket and list links from the band and the Panel. The system browser has your GitHub and Jira sign-ins."
         },
         "OrchestratorGameRenderSetting": {
-          "classic": "Classic",
-          "hd": "HD",
-          "hdCompact": "HD compact",
-          "label": "Render",
-          "description": "Classic is the 5-row pixel art. HD draws a 9 to 14-row scene with light, weather and day and night; HD compact draws it in 7 rows.",
           "timezone": "Time zone",
           "timezoneDescription": "When the scenes turn to night and the day's numbers start. Empty or local follows this machine's clock.",
           "timezoneInvalid": "Use local or an IANA time zone such as America/Bogota."

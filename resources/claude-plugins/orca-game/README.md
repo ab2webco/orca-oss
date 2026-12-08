@@ -23,9 +23,10 @@ mod (a hooks module drawn inside Claude Code's terminal UI), not an Orca panel p
   Pixel scene draws them; the mod works out Jev's gestures in each pane and reports its latest
   decisions on its poll. See `docs/reference/orchestrator-game.md` (The cast).
 - **hd.** `render: hd` paints a scene as a 9-row 2D-HD scene (7 rows with `hd-compact`), which
-  Settings' scene preview shows; the Team panel's Pixel style reuses its sky, land, daylight and
-  outlined sprites (`hooks/scene-hd.ts` and the `hooks/hd-*.ts` files). See
-  `docs/reference/orchestrator-game.md` (Render: classic, hd or hd-compact).
+  only `pnpm run capture:orca-game-scenes` draws since Settings dropped its scene preview
+  (ORCA-1633); the Team panel's Pixel style reuses its sky, land, daylight and outlined sprites
+  (`hooks/scene-hd.ts` and the `hooks/hd-*.ts` files). See `docs/reference/orchestrator-game.md`
+  (Render: classic, hd or hd-compact).
 
 ## Origin
 

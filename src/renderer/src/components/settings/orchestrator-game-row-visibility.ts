@@ -80,9 +80,8 @@ export const GAME_ROWS = [
   { id: 'rewards', group: 'terminal', shows: modRuns },
   { id: 'openLinks', group: 'terminal', shows: modRuns },
   { id: 'tracker', group: 'terminal', shows: modRuns },
-  { id: 'band', group: 'band', shows: isPixelView },
-  { id: 'bandPreview', group: 'band', shows: bandDraws },
-  { id: 'render', group: 'band', shows: bandDraws }
+  // Why the switch alone: since ORCA-1048 no pane draws a scene to preview or render (ORCA-1633).
+  { id: 'band', group: 'band', shows: isPixelView }
 ] as const satisfies readonly {
   id: string
   group: GameRowGroup

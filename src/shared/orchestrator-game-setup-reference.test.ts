@@ -26,6 +26,15 @@ describe('the /orca-game:setup key summary', () => {
       rewardWeights: { 'ci-green': 10, 'member-claimed': 0 }
     })
   })
+
+  // ORCA-1633: Orca reads past todo.action since ORCA-1631, so setup must not write one.
+  it('documents no To Do action', () => {
+    const yaml = readFileSync(REFERENCE, 'utf8').split('```yaml')[1]?.split('```')[0] ?? ''
+    const todo = yaml.split('\n  todo:')[1]?.split('\n\n')[0]
+
+    expect(todo).toContain('provider:')
+    expect(todo).not.toMatch(/^\s+action:/m)
+  })
 })
 
 describe('the /orca-game:setup questions', () => {
