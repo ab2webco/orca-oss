@@ -1,6 +1,14 @@
 // Why: the other persistence suites stub fsyncSync for speed (ORCA-1407, ORCA-1634), so this file
 // alone proves Store's synchronous and debounced async flushes reach a durable write.
-import { closeSync, fsyncSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
+import {
+  closeSync,
+  fsyncSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync
+} from 'node:fs'
 import type * as NodeFs from 'node:fs'
 import type * as NodeFsPromises from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -8,7 +16,9 @@ import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createStore, dataFile, testState } from './persistence-test-harness'
 
-type AsyncSyscall = { op: 'sync'; path: string } | { op: 'rename'; from: string; to: string }
+type AsyncSyscall =
+  | { op: 'sync'; path: string; fileBytes: number | null }
+  | { op: 'rename'; from: string; to: string }
 
 const syscalls = vi.hoisted(() => [] as string[])
 const asyncSyscalls = vi.hoisted(() => [] as AsyncSyscall[])
@@ -29,8 +39,8 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...patched, default: patched }
 })
 
-// Why paths, not kinds: only a sync of the very temp file the rename publishes proves the payload
-// reached disk before it got its final name.
+// Why paths and sizes, not kinds: only a sync of the very temp file the rename publishes, taken
+// after the whole payload was written to it, proves the payload reached disk before its final name.
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFsPromises>()
   const patched = {
@@ -39,7 +49,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       const handle = await actual.open(...args)
       const sync = handle.sync.bind(handle)
       handle.sync = async () => {
-        asyncSyscalls.push({ op: 'sync', path: String(args[0]) })
+        const stats = await handle.stat()
+        const fileBytes = stats.isFile() ? stats.size : null
+        asyncSyscalls.push({ op: 'sync', path: String(args[0]), fileBytes })
         return sync()
       }
       return handle
@@ -121,8 +133,8 @@ it('a debounced save syncs its temp file before the rename, and the directory af
   expect(rename).toBeGreaterThan(0)
   const tmpFile = (asyncSyscalls[rename] as { from: string }).from
   expect(asyncSyscalls.slice(rename - 1, rename + (supported ? 2 : 1))).toEqual([
-    { op: 'sync', path: tmpFile },
+    { op: 'sync', path: tmpFile, fileBytes: statSync(dataFile()).size },
     { op: 'rename', from: tmpFile, to: dataFile() },
-    ...(supported ? [{ op: 'sync', path: testState.dir }] : [])
+    ...(supported ? [{ op: 'sync', path: testState.dir, fileBytes: null }] : [])
   ])
 })
