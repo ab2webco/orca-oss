@@ -2,6 +2,7 @@ import { gameAgentOf, type GameAgent } from '../../shared/orchestrator-game-stat
 import type { RuntimeWorktreePsSummary } from '../../shared/runtime-types'
 import {
   releaseCutoffSecondOf,
+  SETTLED_RELEASE_GRACE_MS,
   type RemoteMemberWorktree
 } from './orchestrator-game-remote-member-worktrees'
 
@@ -20,12 +21,14 @@ export const remoteWorktreeKeyOf = (environmentId: string, worktreeId: string): 
 
 /**
  * Host worktrees no found row may claim (ORCA-1377): those the lead lists, its live remote members'
- * even with no branch (a detached HEAD), and those released since the host read that still shows them.
+ * even with no branch (a detached HEAD), those released since the host read that still shows them,
+ * and those of a member that left the fleet at its stop while its release is still due (ORCA-1623).
  */
 export function listedRemoteWorktreesOf(
   agents: readonly GameAgent[],
   placed: readonly RemoteMemberWorktree[],
-  hosts: readonly RemoteHostSessions[]
+  hosts: readonly RemoteHostSessions[],
+  now: number = Date.now()
 ): Set<string> {
   const live = remoteMemberDispatchIdsOf(
     agents.filter((agent) => agent.remote && !agent.remote.gone)
@@ -39,6 +42,9 @@ export function listedRemoteWorktreesOf(
       one.releasedAt / 1000 >= releaseCutoffSecondOf(read)
     )
   }
+  const releaseDue = (one: RemoteMemberWorktree): boolean =>
+    one.settledAt !== null &&
+    one.settledAt / 1000 >= releaseCutoffSecondOf(now - SETTLED_RELEASE_GRACE_MS)
   return new Set([
     ...agents.flatMap((agent) =>
       agent.remote?.environmentId && agent.worktree
@@ -47,7 +53,10 @@ export function listedRemoteWorktreesOf(
     ),
     ...placed
       .filter(
-        (one) => (one.releasedAt === null && live.has(one.dispatchId)) || releasedSinceRead(one)
+        (one) =>
+          (one.releasedAt === null && live.has(one.dispatchId)) ||
+          releasedSinceRead(one) ||
+          releaseDue(one)
       )
       .map((one) => remoteWorktreeKeyOf(one.environmentId, one.worktreeId))
   ])
