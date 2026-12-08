@@ -13,11 +13,7 @@ import {
   gameHideTabArgvOf,
   gameXpArgvOf,
   gameStateArgvOf,
-  gameViewArgvOf,
-  openLinkArgvOf,
-  tabCreateArgvOf,
-  resumeMembersArgvOf,
-  terminalFocusArgvOf
+  gameViewArgvOf
 } from './game-config'
 import { gameStateOf, parseGameState } from './game-state'
 import type { GameViewId } from './game-view'
@@ -120,49 +116,6 @@ export async function readFleetText($: EngineInterface): Promise<string | undefi
   const cli = await $.env.get('ORCA_GAME_CLI').catch(() => undefined)
   const out = await runCli($, gameFleetArgvOf(cli))
   return out?.exitCode === 0 && out.stdout.trim() !== '' ? out.stdout.trim() : undefined
-}
-
-/** Brings a teammate's Orca pane forward, or with `on` a paired host's; false when Orca could not. */
-export async function focusTerminal(
-  $: EngineInterface,
-  handle: string,
-  on?: string
-): Promise<boolean> {
-  const cli = await $.env.get('ORCA_GAME_CLI').catch(() => undefined)
-  const out = await runCli($, terminalFocusArgvOf(cli, handle, on))
-  return out?.exitCode === 0
-}
-
-// Why longer: a member's host waits up to 30 s for its agent to start, past the usual 15 s.
-const RESUME_TIMEOUT_MS = 90_000
-
-/** Runs `game resume-members` for one ticket; undefined when the CLI could not run (ORCA-915). */
-export async function resumeMemberTicket(
-  $: EngineInterface,
-  ticket: string
-): Promise<{ ok: boolean; stdout: string } | undefined> {
-  const cli = await $.env.get('ORCA_GAME_CLI').catch(() => undefined)
-  const out = await runCli($, resumeMembersArgvOf(cli, ticket), {}, RESUME_TIMEOUT_MS)
-  return out && { ok: out.exitCode === 0, stdout: out.stdout }
-}
-
-/** Opens a link where the project asks: the system browser, else (or when that fails) an Orca tab. */
-export async function openGameLink(
-  $: EngineInterface,
-  url: string,
-  worktreeId: string
-): Promise<boolean> {
-  const cli = await $.env.get('ORCA_GAME_CLI').catch(() => undefined)
-  const external = gameConfig().openLinks === 'system' ? openLinkArgvOf(cli, url) : undefined
-  if (external !== undefined) {
-    const out = await runCli($, external)
-    // Why fall back: an older Orca or a host with no desktop has no system browser to offer.
-    if (out?.exitCode === 0) {
-      return true
-    }
-  }
-  const out = await runCli($, tabCreateArgvOf(cli, url, worktreeId))
-  return out?.exitCode === 0
 }
 
 /** Asks Orca to store a view for this project or every project; false when it could not. */

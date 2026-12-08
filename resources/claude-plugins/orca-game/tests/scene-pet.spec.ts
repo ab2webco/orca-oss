@@ -118,8 +118,6 @@ describe('the Pet words', () => {
     for (const locale of GAME_LOCALES) {
       const { text } = stringsOf(locale)
       expect(text.pet.length).toBeGreaterThan(0)
-      expect(text.petNamed('Steve')).toContain('Steve')
-      expect(text.petNamed('Steve')).not.toBe(text.pet)
     }
   })
 })

@@ -1,7 +1,6 @@
 import type { GameConfig, GameMode, GameRender } from '../types'
 import type { GameViewId } from './game-view'
 import { isGameRender, lookConfigOf, LOCAL_TIMEZONE } from './game-render'
-import { httpUrlOf } from './http-url'
 import { isQuestMode } from './quest-policy'
 import { DEFAULT_SCENE_ID } from './scenes/index'
 
@@ -137,39 +136,7 @@ const ENVIRONMENT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
 
 export const isEnvironmentId = (value: unknown): value is string =>
   typeof value === 'string' && ENVIRONMENT_ID.test(value)
-
-/** Focuses a pane; `on` opens a paired host's terminal in this window instead. */
-export const terminalFocusArgvOf = (
-  cli: string | null | undefined,
-  handle: string,
-  on?: string
-): readonly string[] | undefined => {
-  const path = cliOf(cli)
-  if (path === undefined || !isTerminalHandle(handle)) {
-    return undefined
-  }
-  if (on === undefined) {
-    return [path, 'terminal', 'focus', '--terminal', handle, '--json']
-  }
-  return isEnvironmentId(on)
-    ? [path, 'terminal', 'focus', '--terminal', handle, '--on', on, '--json']
-    : undefined
-}
-
-// Why the shape: the ticket is a CLI value, so it must never read as a flag.
 const TICKET_ID = /^[A-Za-z][A-Za-z0-9]*-\d+$/
-
-/** Wakes or reopens one paused member the way `orca game resume-members` does (ORCA-915). */
-export const resumeMembersArgvOf = (
-  cli: string | null | undefined,
-  ticket: string
-): readonly string[] | undefined => {
-  const path = cliOf(cli)
-  return path === undefined || !TICKET_ID.test(ticket)
-    ? undefined
-    : [path, 'game', 'resume-members', '--tickets', ticket, '--json']
-}
-
 /** Reads the lead's effort plan for this member's ticket (ORCA-1242). */
 export const gamePlanArgvOf = (
   cli: string | null | undefined,
@@ -192,32 +159,6 @@ export const ticketIssueArgvOf = (
     ? undefined
     : [path, tracker, 'issue', ticket, '--json']
 }
-
-/** Asks Orca to open a link in the desktop's system browser, where the person is signed in. */
-export const openLinkArgvOf = (
-  cli: string | null | undefined,
-  url: string
-): readonly string[] | undefined => {
-  const path = cliOf(cli)
-  return path === undefined || httpUrlOf(url) === undefined
-    ? undefined
-    : [path, 'game', 'open-link', '--url', url, '--json']
-}
-
-/** Opens a link in a browser tab of the game's worktree, the same on every platform Orca runs on. */
-export const tabCreateArgvOf = (
-  cli: string | null | undefined,
-  url: string,
-  worktreeId: string
-): readonly string[] | undefined => {
-  const path = cliOf(cli)
-  if (path === undefined || httpUrlOf(url) === undefined) {
-    return undefined
-  }
-  const worktree = worktreeId === '' ? [] : ['--worktree', `id:${worktreeId}`]
-  return [path, 'tab', 'create', '--url', url, ...worktree, '--json']
-}
-
 /** Stores a view beyond this pane; Orca writes the project's or the global Settings layer. */
 export const gameViewArgvOf = (
   cli: string | null | undefined,

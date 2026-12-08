@@ -69,7 +69,6 @@ describe('the catalog', () => {
     expect(text.teammates(3)).toBe('Equipo: 3 compañeros')
     expect(text.waiting(2)).toBe('2 te esperan')
     expect(text.waiting(1)).toBe('1 te espera')
-    expect(text.couldNotOpen('builder')).toBe('No se pudo abrir el panel de builder')
   })
 
   // Why: a Raster takes only width-1 characters and refuses the whole frame otherwise.

@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { GameProjectItem, GameProjectList, GameState, GameStatusGroup } from '../types'
+import type { GameState } from '../types'
 import { actionErrorOf, actionResultOf } from '../hooks/action-results'
 import { gameStateOf } from '../hooks/game-state'
-import { todoDrawnCountOf, todoSectionsOf } from '../hooks/todo-sections'
 import { setGameLocale } from '../hooks/game-strings'
-import { actionChipsOf, actionLabelOf, commandPromptOf } from '../hooks/lead-actions'
+import { actionLabelOf, commandPromptOf } from '../hooks/lead-actions'
 
 const STATE: GameState = {
   config: {},
@@ -32,8 +31,6 @@ const itemOf = <G extends string>(id: string, group?: G) => ({
   url: `https://plane.example/${id}`,
   ...(group === undefined ? {} : { group })
 })
-
-const ticketOf = (id: string, group?: GameStatusGroup): GameProjectItem => itemOf(id, group)
 
 describe('project actions from Orca', () => {
   it('keeps a prompt action and an MCP action with its arguments', () => {
@@ -150,63 +147,6 @@ describe('the To Do grouped by status', () => {
     })
     expect(state?.project?.todo).toEqual(todo)
   })
-
-  it('heads tickets per group in the order they arrive, each with its count', () => {
-    const list: GameProjectList = {
-      provider: 'plane',
-      total: 9,
-      url: null,
-      items: [
-        ticketOf('A', 'in_progress'),
-        ticketOf('B', 'review'),
-        ticketOf('C', 'review'),
-        ticketOf('D', 'todo'),
-        ticketOf('E', 'backlog'),
-        ticketOf('F', 'unknown')
-      ],
-      groups: { in_progress: 1, review: 4, todo: 2, unknown: 1, done: 1 }
-    }
-    expect(
-      todoSectionsOf(list).map((one) => [one.heading, one.count, one.items.map((item) => item.id)])
-    ).toEqual([
-      ['in_progress', 1, ['A']],
-      ['review', 4, ['B', 'C']],
-      ['todo', 2, ['D']],
-      ['backlog', undefined, ['E']],
-      ['other', 2, ['F']]
-    ])
-  })
-
-  it('draws at most a few tickets per section, the wire carrying more for the lead', () => {
-    const list: GameProjectList = {
-      provider: 'jira',
-      total: 20,
-      url: null,
-      items: [
-        ...['A', 'B', 'C', 'D', 'E'].map((id) => ticketOf(id, 'in_progress')),
-        ...['F', 'G', 'H', 'I'].map((id) => ticketOf(id, 'todo'))
-      ],
-      groups: { in_progress: 5, todo: 15 }
-    }
-    const sections = todoSectionsOf(list)
-    expect(
-      sections.map((one) => [one.heading, one.count, one.items.map((item) => item.id)])
-    ).toEqual([
-      ['in_progress', 5, ['A', 'B', 'C']],
-      ['todo', 15, ['F', 'G', 'H']]
-    ])
-    expect(todoDrawnCountOf(sections)).toBe(6)
-  })
-
-  it('draws an ungrouped list as one section with no heading', () => {
-    const list: GameProjectList = {
-      provider: 'github',
-      total: 2,
-      url: null,
-      items: [ticketOf('#1'), ticketOf('#2')]
-    }
-    expect(todoSectionsOf(list)).toEqual([{ heading: null, items: list.items }])
-  })
 })
 
 describe('an MCP action result', () => {
@@ -265,20 +205,6 @@ describe("the lead's buttons", () => {
       'Ship it'
     ])
     expect(actionLabelOf({ id: 'lead:dance', label: 'Dance' })).toBe('Dance')
-  })
-
-  it('draws one chip per action, in order, the later ones dropped first', () => {
-    const chips = actionChipsOf([...LEAD, PROMPT_ACTION])
-    expect(chips.map((one) => [one.key, one.labels[0]])).toEqual([
-      ['band-action-lead:wave', '▸ Wave'],
-      ['band-action-lead:status', '▸ Status'],
-      ['band-action-lead:push', '▸ Push'],
-      ['band-action-lead:sweep', '▸ Sweep'],
-      ['band-action-lead:stop', '▸ Stop'],
-      ['band-action-action-0', '▸ Ship it']
-    ])
-    expect(chips.map((one) => one.priority)).toEqual([0, 1, 2, 3, 4, 5])
-    expect(chips[0]?.labels.at(-1)).toBe('Wave')
   })
 
   it('appends what the person typed after the command to the prompt', () => {

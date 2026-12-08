@@ -2,12 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { parseGameState } from '../hooks/game-state'
 import { setGameLocale } from '../hooks/game-strings'
-import {
-  fleetAdvisorSummaryOf,
-  memberAdvisorLinesOf,
-  memberModelLinesOf,
-  memberModelOf
-} from '../hooks/member-advisor'
+import { memberAdvisorLinesOf } from '../hooks/member-advisor'
 import type { GameMemberAdvisor } from '../types'
 
 afterEach(() => setGameLocale('en'))
@@ -61,29 +56,6 @@ describe("a member's Jev on its card", () => {
     }
   })
 
-  it("names the launch model where the member's Jev reports none, and Jev's where it does", () => {
-    const launch = { model: 'Opus 5.5', effort: 'high' }
-    expect(memberModelLinesOf({ launch }, 80)).toEqual(['◇ Opus 5.5·high'])
-    expect(memberModelLinesOf({ launch, advisor: SWITCHED }, 80)).toEqual([
-      '◆ Jev Sonnet 5.5·high · model pinned',
-      '↳ Opus 5.5 → Sonnet 5.5'
-    ])
-    expect(memberModelLinesOf({}, 80)).toEqual([])
-    expect(memberModelOf({ launch })).toBe('Opus 5.5·high')
-    expect(memberModelOf({ launch, advisor: SWITCHED })).toBe('Sonnet 5.5·high')
-    expect(memberModelOf({})).toBeNull()
-  })
-
-  it('sums up the fleet from the launch model where no Jev reports', () => {
-    expect(
-      fleetAdvisorSummaryOf([
-        { launch: { model: 'Opus 5.5', effort: 'high' } },
-        { launch: { model: 'Opus 5.5', effort: 'high' } },
-        { advisor: SWITCHED, launch: { model: 'Opus 5.5', effort: 'high' } }
-      ])
-    ).toBe('◆ 2 on Opus 5.5, 1 on Sonnet 5.5')
-  })
-
   it('names the model, the effort and the pin, then the latest switch on its own line', () => {
     expect(memberAdvisorLinesOf(SWITCHED, 80)).toEqual([
       '◆ Jev Sonnet 5.5·high · model pinned',
@@ -116,9 +88,6 @@ describe("a member's Jev on its card", () => {
       '◆ Sonnet 5.5·high',
       '↳ Opus 5.5 → Sonnet 5.5'
     ])
-    expect(memberModelLinesOf({ launch: { model: 'Opus 5.5', effort: 'high' } }, 10)).toEqual([
-      '◇ Opus 5.5·high'
-    ])
   })
 
   it('says nothing for a Jev that names neither a model nor an effort', () => {
@@ -131,17 +100,6 @@ describe("a member's Jev on its card", () => {
     expect(
       memberAdvisorLinesOf({ ...SWITCHED, pinned: { model: true, effort: true } }, 80)[0]
     ).toBe('◆ Jev Sonnet 5.5·high · modelo y esfuerzo fijados')
-    expect(fleetAdvisorSummaryOf([{ advisor: SWITCHED }])).toBe('◆ 1 con Sonnet 5.5')
-  })
-
-  it("sums up the members' models, the most used first", () => {
-    const on = (model: string | null): { advisor?: GameMemberAdvisor } => ({
-      advisor: { model, effort: 'high', pinned: { model: false, effort: false } }
-    })
-    expect(
-      fleetAdvisorSummaryOf([on('Opus 5.5'), on('Sonnet 5.5'), {}, on('Sonnet 5.5'), on(null)])
-    ).toBe('◆ 2 on Sonnet 5.5, 1 on Opus 5.5')
-    expect(fleetAdvisorSummaryOf([{}, on(null)])).toBeNull()
   })
 })
 
@@ -175,31 +133,18 @@ describe('member card detail from a newer Jev report', () => {
     ])
   })
 
-  it('draws no detail row for a version 1 report, and keeps the launch model without one', () => {
+  it('draws no detail row for a version 1 report', () => {
     const v1: GameMemberAdvisor = {
       model: 'Sonnet 5.5',
       effort: 'high',
       pinned: { model: false, effort: false }
     }
     expect(memberAdvisorLinesOf(v1, 80)).toEqual(['◆ Jev Sonnet 5.5·high'])
-    expect(memberModelLinesOf({ launch: { model: 'Opus 5.5', effort: 'high' } }, 80)).toEqual([
-      '◇ Opus 5.5·high'
-    ])
   })
 })
 
 // Why (ORCA-933): a member without Jev must say whose word its model is, never read as "no model".
-describe("a member card names where a Jev-less member's model came from", () => {
-  it('says session for the model its hooks named and launch for the one Orca chose', () => {
-    const session = { model: 'Sonnet 5.5', effort: 'low', source: 'session' as const }
-    const launch = { model: 'Opus 5.5', effort: 'high', source: 'launch' as const }
-    expect(memberModelLinesOf({ launch: session }, 80)).toEqual(['◇ session Sonnet 5.5·low'])
-    expect(memberModelLinesOf({ launch }, 80)).toEqual(['◇ launch Opus 5.5·high'])
-    setGameLocale('es')
-    expect(memberModelLinesOf({ launch: session }, 80)).toEqual(['◇ sesión Sonnet 5.5·low'])
-    expect(memberModelLinesOf({ launch }, 80)).toEqual(['◇ lanzamiento Opus 5.5·high'])
-  })
-
+describe("a Jev-less member's launch keeps where its model came from", () => {
   it('keeps the source a state carries, and drops one this build cannot read', () => {
     const launchOf = (launch: unknown) => parseGameState(stateWith({ launch }))?.agents[0]?.launch
     expect(launchOf({ model: 'Opus 5.5', effort: null, source: 'session' })).toEqual({

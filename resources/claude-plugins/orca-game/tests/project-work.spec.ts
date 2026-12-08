@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import type { GameProjectWork, GameState } from '../types'
 import { gameStateOf } from '../hooks/game-state'
-import { listActionOf } from '../hooks/lead-actions'
 
 const PROJECT: GameProjectWork = {
   reviews: {
@@ -90,18 +89,5 @@ describe('project work from Orca', () => {
   it('has no project work from a host older than it', () => {
     const { project: _project, ...older } = STATE
     expect(gameStateOf(older)?.project).toBeUndefined()
-  })
-})
-
-describe('a PR list that runs an action', () => {
-  it('keeps the action Orca names for the PR list', () => {
-    const PRS = { id: 'action-0', label: 'PRs', command: 'prs', prompt: 'Show my PRs' }
-    const reviews = { ...(PROJECT.reviews as NonNullable<GameProjectWork['reviews']>), total: 0 }
-    const parsed = gameStateOf({
-      ...STATE,
-      actions: [PRS],
-      project: { reviews: { ...reviews, actionId: 'action-0' }, todo: null }
-    }) as GameState
-    expect(listActionOf(parsed, 'reviews')).toEqual(PRS)
   })
 })

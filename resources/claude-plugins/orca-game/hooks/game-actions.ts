@@ -1,18 +1,12 @@
-import { atom, read, update } from 'claude-code'
+import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { ActionRun, ActionRuns, GameAction, GameMcpCall, GameProjectItem } from '../types'
+import type { ActionRun, ActionRuns, GameAction, GameMcpCall } from '../types'
 import { actionErrorOf, actionResultOf } from './action-results'
 import { gameStrings } from './game-strings'
 import { actionLabelOf, commandPromptOf } from './lead-actions'
 
 const actionRuns = atom({ plugin: 'orca-game', key: 'actions' } as const, {} as ActionRuns)
-
-/** Each MCP action's last run; reading it while the Panel draws redraws it when a call finishes. */
-export async function actionRunsOf($: EngineInterface): Promise<ActionRuns> {
-  return read($, actionRuns).catch((): ActionRuns => ({}))
-}
-
 /** What an MCP action runs, as the Panel shows it beside the label. */
 export const mcpCallTextOf = (mcp: GameMcpCall): string => `${mcp.server}·${mcp.tool}`
 
@@ -80,21 +74,4 @@ export async function runAction(
     return undefined
   }
   return runMcp($, action.id, action.mcp)
-}
-
-/** Sends the lead a To Do ticket's work prompt; during /quest demo it only says so. */
-export async function workOn(
-  $: EngineInterface,
-  item: GameProjectItem,
-  isDemo: boolean
-): Promise<void> {
-  const label = gameStrings().text.workOn(item.id)
-  if (item.prompt === undefined) {
-    return
-  }
-  if (isDemo) {
-    $.ui.toast(gameStrings().text.demoAction(label))
-    return
-  }
-  await submitToLead($, `work-${item.id}`, item.prompt, label)
 }

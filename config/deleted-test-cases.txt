@@ -206,3 +206,9 @@ resources/claude-plugins/orca-game/tests/fleet-labels.spec.ts # fleet-labels.ts,
 resources/claude-plugins/orca-game/tests/member-tags.spec.ts # agentTagOf and limitTagOf, whose callers were removed
 resources/claude-plugins/orca-game/tests/party.spec.ts # countsOf and needsOf, which nothing read
 resources/claude-plugins/orca-game/tests/remote-member-recovery.spec.ts # agentTagOf's asleep tag
+resources/claude-plugins/orca-game/tests/game-config.spec.ts # terminal focus, open-link and tab argv, whose callers in fleet-sync went
+resources/claude-plugins/orca-game/tests/host-capacity.spec.ts # hostCapacityLinesOf, which no card drew
+resources/claude-plugins/orca-game/tests/member-advisor.spec.ts # memberModelOf, memberModelLinesOf and fleetAdvisorSummaryOf, which no card drew
+resources/claude-plugins/orca-game/tests/member-pane.spec.ts # askedQuestionOf, which nothing read
+resources/claude-plugins/orca-game/tests/metrics-widget.spec.ts # the Metrics widget's bar, axis, account and source lines, which no Panel drew
+resources/claude-plugins/orca-game/tests/remote-member-view.spec.ts # remote-member-view.ts, whose every export had no caller
