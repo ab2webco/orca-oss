@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import questTemplate from '../../../../src/shared/orchestrator-game-scene-template.json'
 import { HUD_ROWS, hudGridOf, type HudMember } from '../hooks/fleet-hud'
-import { crownedLeadOf, LEAD_GOLD } from '../hooks/hd-party'
+import { LEAD_GOLD } from '../hooks/hd-party'
 import { costumeSpriteOf } from '../hooks/hd-sprite'
 import { UPPER_HALF } from '../hooks/pixel-canvas'
 import { HD_ROWS, hdSceneGridOf } from '../hooks/scene-hd'
@@ -75,9 +75,7 @@ describe("the Panel's hero wears the band's crown", () => {
 
     it(`${label}: no crown on a member's pane or in the demo, as the band`, () => {
       expect(isCrowned(hudGridOf(scene, party, COLUMNS, 4))).toBe(false)
-      const lead = crownedLeadOf('Lead', true)
-      expect(lead).toBeUndefined()
-      expect(isCrowned(hudGridOf(scene, party, COLUMNS, 4, { isDemo: true, lead }))).toBe(false)
+      expect(isCrowned(hudGridOf(scene, party, COLUMNS, 4, { isDemo: true }))).toBe(false)
     })
 
     it(`${label}: the same costume colours and crown as the band's hd hero`, () => {

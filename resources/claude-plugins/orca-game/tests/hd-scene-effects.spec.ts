@@ -188,17 +188,6 @@ describe('the party and the lead', () => {
     expect(classic.flat().includes(STATE_RING.waiting)).toBe(false)
   })
 
-  it('walks a marching member in from the right edge', () => {
-    const party = [{ key: 'a', phase: 'build' as const, state: 'working' as const }]
-    const marches = new Map([['a', { kind: 'in' as const, at: 41 }]])
-    const arriving = hdSceneGridOf(input({ party, marches, tick: 41 }))
-    const settled = hdSceneGridOf(input({ party, marches, tick: 41 + 30 }))
-    const ring = ringOf(costumeSpriteOf(QUEST.costumes.build, 0, false), STATE_RING.working)
-    const ringColumns = (grid: number[][]) =>
-      grid.flatMap((cell, i) => (cell.includes(ring) ? [i % 120] : []))
-    expect(Math.min(...ringColumns(arriving))).toBeGreaterThan(Math.max(...ringColumns(settled)))
-  })
-
   it('crowns the lead and labels it under its feet', () => {
     const crowned = hdSceneGridOf(input({ lead: 'Lead', rows: HD_ROWS }))
     expect(colorsOf(crowned).has(LEAD_GOLD)).toBe(true)

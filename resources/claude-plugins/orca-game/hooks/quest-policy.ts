@@ -6,9 +6,6 @@ export const QUEST_MODES: readonly GameMode[] = ['off', 'on', 'zen', 'flat']
 
 export const NOTE_MIN_CHARS = 240
 
-/** Modes that draw the scene and its characters; flat draws the same game as text. */
-export const isSceneMode = (mode: GameMode): boolean => mode === 'on' || mode === 'zen'
-
 export const isQuestMode = (value: unknown): value is GameMode =>
   typeof value === 'string' && (QUEST_MODES as readonly string[]).includes(value)
 
@@ -20,7 +17,7 @@ export type QuestCommand =
   | { demo: true }
   | { arcade: true; isOffer?: true }
 
-/** The demo's arcade words: a practice run, or the cheer a verified merge's saved play gets. */
+/** The demo's arcade words: a practice run, or a verified merge's saved play. */
 export const arcadeCommandOf = (word: string | undefined): QuestCommand | undefined =>
   word === 'arcade'
     ? { arcade: true }

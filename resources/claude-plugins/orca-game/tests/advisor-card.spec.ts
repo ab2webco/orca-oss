@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { advisorCardOf } from '../hooks/advisor-card-rows'
-import { advisorCuesOf, type AdvisorSeen } from '../hooks/advisor-cues'
+import { advisorDecisionsOf, type AdvisorSeen } from '../hooks/advisor-decisions'
 import { advisorOf, type Advisor } from '../hooks/allies'
 import { REFEREE } from '../hooks/advisor-art'
 import { setGameLocale } from '../hooks/game-strings'
@@ -111,7 +111,7 @@ describe('advisorCardOf', () => {
       if (advisor === null) {
         throw new Error('not a Jev value')
       }
-      const next = advisorCuesOf(seen, advisor)
+      const next = advisorDecisionsOf(seen, advisor)
       seen = next.seen
       const fresh = next.decisions.map((one) => ({ ...one, at }))
       const keys = new Set(fresh.map((one) => one.key))

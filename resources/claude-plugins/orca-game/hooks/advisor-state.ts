@@ -2,26 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { AdvisorLog, AdvisorLogEntry } from '../types'
-import {
-  advisorCallAfter,
-  advisorCallRowOf,
-  isAdvisorCallCue,
-  type AdvisorCall,
-  type StoredRow
-} from './advisor-calls'
-import {
-  advisorCuesOf,
-  cueTicksOf,
-  playingCueOf,
-  strongestCueOf,
-  type AdvisorCue,
-  type AdvisorDecision,
-  type AdvisorSeen,
-  type PlayingCue
-} from './advisor-cues'
+import { advisorDecisionsOf, type AdvisorDecision, type AdvisorSeen } from './advisor-decisions'
 import { advisorOf, type Advisor } from './allies'
 
-// Jev's advisor in this pane: what it last published, the gesture playing, its decisions, and Claude's open advisor call.
+// Jev's advisor in this pane: what it last published and the decisions it brought.
 
 const JEV_ADVISOR = { plugin: 'orca-jev-mod-skills', key: 'advisor' } as const
 export const ADVISOR_LOG_MAX = 5
@@ -29,79 +13,38 @@ export const ADVISOR_LOG_MAX = 5
 const EMPTY: AdvisorLog = { decisions: [] }
 const advisorLog = atom({ plugin: 'orca-game', key: 'advisor' } as const, EMPTY)
 
-type AdvisorRuntime = {
-  advisor: Advisor | null
-  seen: AdvisorSeen | null
-  cue: PlayingCue | undefined
-  call: AdvisorCall | undefined
-}
+type AdvisorRuntime = { advisor: Advisor | null; seen: AdvisorSeen | null }
 
-// Module state: a hot reload starts it over, which only takes the gesture playing.
-const runtime: AdvisorRuntime = { advisor: null, seen: null, cue: undefined, call: undefined }
+// Module state: a hot reload starts it over, and the next value Jev writes is where things stand.
+const runtime: AdvisorRuntime = { advisor: null, seen: null }
 
 /** Notes Jev's latest value; the decisions it brings, the first value's included, go to the log. */
-export function observeAdvisor(value: unknown, tick: number): AdvisorDecision[] {
+export function observeAdvisor(value: unknown): AdvisorDecision[] {
   const advisor = advisorOf(value)
   runtime.advisor = advisor
   if (advisor === null) {
-    // Why forget: a Jev that comes back starts from where it stands, not with a burst of gestures.
+    // Why forget: a Jev that comes back starts from where it stands, not with a burst of decisions.
     runtime.seen = null
-    // Why keep a call's cue: every render reads Jev, and without Jev a reaction would be wiped as it starts.
-    if (runtime.cue !== undefined && !isAdvisorCallCue(runtime.cue.cue)) {
-      runtime.cue = undefined
-    }
     return []
   }
-  const next = advisorCuesOf(runtime.seen, advisor)
+  const next = advisorDecisionsOf(runtime.seen, advisor)
   runtime.seen = next.seen
-  const cue = strongestCueOf(next.cues)
-  if (cue !== undefined) {
-    playAdvisorCue(cue, tick)
-  }
   return next.decisions
 }
 
-/** Plays `cue` from `tick` unless a stronger gesture is still playing; any source of cues comes here. */
-export const playAdvisorCue = (cue: AdvisorCue, tick: number): void => {
-  runtime.cue = playingCueOf(runtime.cue, cue, tick)
-}
-
 /** Jev's value as this pane reads it; a drawing that calls this redraws on Jev's writes. */
-export async function readJevAdvisor($: EngineInterface, tick: number): Promise<Advisor | null> {
+export async function readJevAdvisor($: EngineInterface): Promise<Advisor | null> {
   const held = await $.state.get(JEV_ADVISOR).catch(() => ({ value: undefined }))
   const advisor = advisorOf(held.value)
-  // Why no gesture here: a drawing may read a value older than the write just acted out.
+  // Why only the first value: a drawing may read a value older than the write already logged.
   if (advisor === null || runtime.seen === null) {
-    observeAdvisor(held.value, tick)
+    observeAdvisor(held.value)
   }
   runtime.advisor = advisor
   return advisor
 }
 
 export const advisorNow = (): Advisor | null => runtime.advisor
-
-/** Notes a row the session keeps; true when it opened or closed Claude's advisor call. */
-export function noteAdvisorRow(row: StoredRow, tick: number): boolean {
-  const next = advisorCallAfter(runtime.call, advisorCallRowOf(row), tick)
-  if (next.call === runtime.call && next.cue === undefined) {
-    return false
-  }
-  runtime.call = next.call
-  if (next.cue !== undefined) {
-    playAdvisorCue(next.cue, tick)
-  }
-  return true
-}
-
-/** Forgets an open call whose result never came: the turn ended, aborted or failed. */
-export function dropAdvisorCall(): boolean {
-  const wasOpen = runtime.call !== undefined
-  runtime.call = undefined
-  return wasOpen
-}
-
-export const isAdvisorCueEndingAt = (tick: number): boolean =>
-  runtime.cue !== undefined && tick - runtime.cue.at === cueTicksOf(runtime.cue.cue.gesture)
 
 const entryOf = (decision: AdvisorDecision, at: number): AdvisorLogEntry => ({ ...decision, at })
 

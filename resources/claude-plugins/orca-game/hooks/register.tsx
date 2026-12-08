@@ -1,8 +1,7 @@
 import type { Register } from 'claude-code'
 
 import { registerActionCommands } from './action-commands'
-import { dropAdvisorCall } from './advisor-state'
-import { actOutGate, registerAdvisor } from './advisor-sync'
+import { registerAdvisor } from './advisor-sync'
 import { POLL_EVERY_MS, refresh, refreshSoon } from './fleet-sync'
 import { watchFleet } from './fleet-watch'
 import { questSessionStart, registerQuest } from './quest'
@@ -69,9 +68,6 @@ export const register: Register = (on) => {
       noteLeadWatchTurnEnd($)
       liveTurnEnd(e, await $.clock.now())
       void bumpLive($)
-      if (dropAdvisorCall()) {
-        $.ui.invalidate('ui.render')
-      }
       void refreshSoon($).catch(() => undefined)
       void syncLeadName($).catch(() => undefined)
     } else {
@@ -118,12 +114,6 @@ export const register: Register = (on) => {
       }
     }
     return run(e)
-  })
-
-  on('classic.PreToolUse', async ($, e, next) => {
-    const verdict = await next(e)
-    actOutGate($, String(e.tool), Reflect.get(e, 'command'), verdict)
-    return verdict
   })
 
   on('prompt.submit', async ($, e, next) => {

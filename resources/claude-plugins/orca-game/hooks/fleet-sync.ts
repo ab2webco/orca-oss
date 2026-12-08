@@ -5,7 +5,7 @@ import type { FleetState, GameState, RecentReward } from '../types'
 import { syncActionCommands } from './action-commands'
 import { ADVISOR_REPORT_ENV, advisorPinsOf, advisorReportOf, withSteward } from './advisor-report'
 import { advisorLogOf, readJevAdvisor } from './advisor-state'
-import { celebrateArcadeOnUnlock, migrateKeptArcadeOffers } from './arcade-unlock'
+import { migrateKeptArcadeOffers } from './arcade-unlock'
 import { runCli } from './orca-cli-run'
 import {
   gameArcadeMigrateArgvOf,
@@ -30,18 +30,11 @@ import { syncPaneLead } from './pane-lead-sync'
 import { isPaneSession } from './pane-session'
 import { projectKeyOf } from './panel-layout'
 import { migrateHiddenReviews } from './panel-layout-store'
-import {
-  clawdReact,
-  demoNow,
-  gameConfig,
-  quest,
-  questFleet,
-  questLiveConfig
-} from './quest-runtime'
+import { demoNow, gameConfig, quest, questFleet, questLiveConfig } from './quest-runtime'
 import { fleetNoteOf } from './fleet-age'
 import { earnedRewardsOf } from './fleet-rewards'
 import { RECENT_KEY, recentRewardsOf, withRecent } from './recent-rewards'
-import { awardXp, hostTeamXpOf, levelOf, signedXpOf, xpLedgerOf, type Reward } from './rewards'
+import { awardXp, hostTeamXpOf, signedXpOf, xpLedgerOf, type Reward } from './rewards'
 import { setContributedScenes } from './scenes/index'
 
 export const POLL_EVERY_MS = 30000
@@ -71,7 +64,7 @@ async function advisorEnvOf($: EngineInterface): Promise<Record<string, string>>
   if (!(await isPaneSession($))) {
     return {}
   }
-  const advisor = await readJevAdvisor($, quest.tick).catch(() => null)
+  const advisor = await readJevAdvisor($).catch(() => null)
   if (advisor === null && !hasReportedAdvisor) {
     return {}
   }
@@ -225,15 +218,11 @@ async function syncXp(
     return { xp: next.teamXp?.total ?? stored.total, recent: kept }
   }
   const xp = (await reportXp($, awarded)) ?? next.teamXp?.total ?? ledger.total
-  const gained = awarded.reduce((total, one) => total + one.xp, 0)
   const recent = withRecent(kept, awarded, now)
   await $.store.set(XP_KEY, ledger).catch(() => undefined)
   await $.store.set(RECENT_KEY, recent).catch(() => undefined)
   for (const one of awarded) {
     $.ui.toast(`${signedXpOf(one.xp)} XP · ${one.label}`)
-  }
-  if (levelOf(xp).level > levelOf(xp - gained).level) {
-    clawdReact($, 'level')
   }
   return { xp, recent }
 }
@@ -287,11 +276,7 @@ export async function refresh($: EngineInterface): Promise<void> {
   if (next !== undefined) {
     syncPaneLead(next)
     await syncActionCommands($, next.actions ?? []).catch(() => undefined)
-    const waiting = next.agents.find((agent) => !agent.isLeader && agent.state === 'waiting')
-    questFleet($, fleetPhaseOf(partyOf(next, config.rewards)), waiting?.displayName ?? '')
-    if (config.rewards) {
-      await celebrateArcadeOnUnlock($, before.state, next).catch(() => undefined)
-    }
+    questFleet($, fleetPhaseOf(partyOf(next, config.rewards)))
     await migrateKeptArcadeOffers($, next, (offers) => sendKeptOffers($, offers)).catch(
       () => undefined
     )

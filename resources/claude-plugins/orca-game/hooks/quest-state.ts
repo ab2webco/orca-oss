@@ -5,8 +5,7 @@ import { localizedNameOf } from './game-strings'
 import { dayOf } from './hd-daylight'
 import type { LeadState } from './lead-state'
 import type { LiveTurn } from './live-line'
-import type { Action, FlowPhase } from './quest-policy'
-import type { Reaction } from './scene'
+import type { FlowPhase } from './quest-policy'
 import { sceneOf, type SceneDefinition, type ScenePhase } from './scenes/index'
 import { themedSceneOf } from './scenes/scene-theme'
 
@@ -19,16 +18,12 @@ type QuestRuntime = {
   tick: number
   phase: FlowPhase | undefined
   fleetPhase: FlowPhase | undefined
-  alert: string
   isDone: boolean
-  action: Action | undefined
   isTabsMigrationAsked: boolean
   isDemo: boolean
   demoStep: number
   demoAt: number
   caption: string
-  captionAt: number
-  reaction: { kind: Reaction['kind']; at: number } | undefined
   notes: Set<string>
   replies: Set<string>
   /** Each heading's phase and time as first drawn, so scrolling back never repaints it. */
@@ -53,16 +48,12 @@ export const quest: QuestRuntime = {
   tick: 0,
   phase: undefined,
   fleetPhase: undefined,
-  alert: '',
   isDone: false,
-  action: undefined,
   isTabsMigrationAsked: false,
   isDemo: false,
   demoStep: 0,
   demoAt: 0,
   caption: '',
-  captionAt: 0,
-  reaction: undefined,
   notes: new Set<string>(),
   replies: new Set<string>(),
   cardHeads: new Map<string, { phase: ScenePhase; time: string }>(),

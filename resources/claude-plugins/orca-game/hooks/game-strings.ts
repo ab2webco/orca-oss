@@ -112,9 +112,7 @@ export type LeadActionKey = 'wave' | 'status' | 'push' | 'sweep' | 'stop'
 /** Words painted into a Raster, which only takes width-1 characters. */
 export type ArtStrings = {
   needsYou: string
-  alert: (name: string) => string
   ciIsRed: string
-  /** hd's floating text when a review merges; `review` is like `#42`. */
   /** The crowned hero's label in hd when the project names no lead. */
   lead: string
   noParty: string
@@ -268,7 +266,6 @@ const EN: GameStrings = {
   },
   art: {
     needsYou: 'needs you!',
-    alert: (name) => `${name} needs you!`,
     ciIsRed: 'CI is red',
     lead: 'Lead',
     noParty: 'No party yet.',

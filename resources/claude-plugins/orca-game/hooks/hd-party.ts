@@ -4,12 +4,9 @@ import { hash, mix } from './pixel-canvas'
 import type { MemberState } from './party-sprites'
 import type { SceneDefinition, ScenePhase } from './scenes/index'
 
-// The hd party: teammates following the hero (or sitting by its fire), marching in and out, and the crown.
+// The hd party: teammates following the hero (or sitting by its fire), and the crown.
 
-export const MARCH_TICKS = 24
 export const MAX_SHOWN = 4
-
-export type March = { kind: 'in' | 'out'; at: number }
 
 /** A teammate as the hd scene draws it. */
 export type HdMember = { key: string; name?: string; phase: ScenePhase; state: MemberState }
@@ -18,41 +15,6 @@ export const STATE_RING: Readonly<Record<MemberState, number>> = {
   working: 0x4fc3f7,
   idle: 0x8a90a8,
   waiting: 0xff4a4a
-}
-
-const isMarching = (march: March | undefined, tick: number): boolean =>
-  march !== undefined && tick - march.at < MARCH_TICKS
-
-/** Who walks in (new keys) and out (gone keys) from this refresh, keeping marches still under way. */
-export const marchesOf = (
-  before: readonly string[],
-  after: readonly string[],
-  marches: ReadonlyMap<string, March>,
-  tick: number
-): Map<string, March> => {
-  const next = new Map([...marches].filter(([, march]) => isMarching(march, tick)))
-  for (const key of after) {
-    if (!before.includes(key)) {
-      next.set(key, { kind: 'in', at: tick })
-    } else if (next.get(key)?.kind === 'out') {
-      next.delete(key)
-    }
-  }
-  for (const key of before) {
-    if (!after.includes(key)) {
-      next.set(key, { kind: 'out', at: tick })
-    }
-  }
-  return next
-}
-
-/** How far right of its slot a marcher is: all the way at the start of a march in, none at its end. */
-export const marchShiftOf = (march: March | undefined, tick: number, distance: number): number => {
-  if (march === undefined || !isMarching(march, tick)) {
-    return march?.kind === 'out' ? distance : 0
-  }
-  const progress = Math.max(0, tick - march.at) / MARCH_TICKS
-  return Math.round((march.kind === 'in' ? 1 - progress : progress) * distance)
 }
 
 export type PlacedMember = {
@@ -89,7 +51,6 @@ export const placedPartyOf = (args: {
   scene: SceneDefinition
   party: readonly HdMember[]
   leavers: readonly HdMember[]
-  marches: ReadonlyMap<string, March>
   columns: number
   ground: number
   tick: number
@@ -104,10 +65,9 @@ export const placedPartyOf = (args: {
   return [...args.party.slice(0, args.shown), ...args.leavers]
     .slice(0, MAX_SHOWN + 2)
     .map((member, i) => {
-      const home = args.isResting
+      const left = args.isResting
         ? args.fireRight + 1 + i * (spriteWidth - 1)
         : args.walk - (i + 1) * args.pitch
-      const left = home + marchShiftOf(args.marches.get(member.key), tick, columns - home)
       const isSitting = args.isResting || member.state === 'idle'
       const sprite = costumeSpriteOf(
         characterCostumeOf(args.scene, member.name, member.phase),
@@ -126,10 +86,6 @@ const GOLD_DARK = 0xc9962a
 const JEWEL = 0xd83a2e
 export const CROWN_WIDTH = CROWN[0].length
 export const LEAD_GOLD = GOLD
-
-/** The lead title the hero's crown follows, in the band and the Panel alike; the demo crowns nobody. */
-export const crownedLeadOf = (lead: string | undefined, isDemo: boolean): string | undefined =>
-  isDemo ? undefined : lead
 
 // Why `:` too: it backs a gap with ink, so it is no art the crown can stand on.
 const spanOf = (row: string): number => row.replace(/[.#:]/g, '').length

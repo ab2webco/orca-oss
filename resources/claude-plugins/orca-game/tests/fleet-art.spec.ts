@@ -4,12 +4,12 @@ import { HUD_ROWS, hudGridOf, xpTextOf } from '../hooks/fleet-hud'
 import { gameLocaleOf, isRasterText, setGameLocale } from '../hooks/game-strings'
 import { isRestingOf } from '../hooks/party-sprites'
 import { TILE_COLUMNS, TILE_ROWS, tileGridOf } from '../hooks/fleet-tiles'
-import { levelOf } from '../hooks/rewards'
 import { sceneOf } from '../hooks/scenes/index'
 import { digest, glyphs } from './grid-digest'
 import { PLAIN_QUEST } from './plain-quest-scene'
 
 const QUEST = sceneOf('quest')
+const LEVEL_2_AT_130 = { level: 2, into: 30, need: 200 }
 
 const party = [
   { name: 'CIN-860', phase: 'build', state: 'waiting', mood: 'none', says: 'implementing' },
@@ -63,11 +63,11 @@ describe('hud', () => {
   })
 
   it('shows the level bar only when rewards give it one', () => {
-    expect(glyphs(hudGridOf(QUEST, party, 90, 4, { level: levelOf(250) }))).toContain(
-      'Lv 2 ■■■□□ 150/200 XP'
-    )
+    expect(
+      glyphs(hudGridOf(QUEST, party, 90, 4, { level: { level: 2, into: 150, need: 200 } }))
+    ).toContain('Lv 2 ■■■□□ 150/200 XP')
     expect(glyphs(hudGridOf(QUEST, party, 90, 4))).not.toContain('XP')
-    expect(xpTextOf(levelOf(130))).toBe('Lv 2 □□□□□ 30/200 XP')
+    expect(xpTextOf(LEVEL_2_AT_130)).toBe('Lv 2 □□□□□ 30/200 XP')
   })
 
   // Why re-pinned for ORCA-1034: a named member wears its own figure, not the phase costume.
@@ -79,7 +79,7 @@ describe('hud', () => {
     ] as const
     expect(digest(hudGridOf(QUEST, acting, 90, 4))).toBe('8560a5ba')
     expect(digest(hudGridOf(QUEST, acting, 90, 0, { isDemo: true }))).toBe('61644963')
-    expect(digest(hudGridOf(QUEST, party, 90, 4, { level: levelOf(130) }))).toBe('b6834321')
+    expect(digest(hudGridOf(QUEST, party, 90, 4, { level: LEVEL_2_AT_130 }))).toBe('b6834321')
   })
 
   // Why: Orca Lab dropped ja/ko/zh (ORCA-596), so an older Orca's ja launch draws English art.
@@ -88,7 +88,7 @@ describe('hud', () => {
       setGameLocale('es')
       expect(glyphs(hudGridOf(QUEST, party, 90, 4))).toContain('CI en rojo')
       expect(glyphs(hudGridOf(QUEST, [], 80, 0))).toContain('Aún no hay grupo.')
-      expect(xpTextOf(levelOf(130))).toBe('Nv 2 □□□□□ 30/200 XP')
+      expect(xpTextOf(LEVEL_2_AT_130)).toBe('Nv 2 □□□□□ 30/200 XP')
       setGameLocale(gameLocaleOf('ja'))
       expect(glyphs(hudGridOf(QUEST, [], 80, 0))).toContain('No party yet.')
     } finally {

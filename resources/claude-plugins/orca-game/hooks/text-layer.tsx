@@ -78,7 +78,7 @@ export const registerTextLayer = (on: On): void => {
     }
     const [beneath, advisor, live] = await Promise.all([
       config.hud ? next(e).then(beneathOf) : next(e).then((drawn) => [drawn]),
-      config.hud ? readJevAdvisor($, quest.tick) : Promise.resolve(null),
+      config.hud ? readJevAdvisor($) : Promise.resolve(null),
       liveRow($, e)
     ])
     const alerts = jevAlertsOf(advisor)
