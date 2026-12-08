@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   cleanupRuntimeAuthTestState,
@@ -12,6 +12,7 @@ import {
   createSettings,
   createStore,
   resetRuntimeAuthTestState,
+  setPlatform,
   testState
 } from './runtime-auth-service-test-harness'
 
@@ -141,4 +142,78 @@ describe('ClaudeRuntimeAuthService launch on an unusable selected account', () =
     ).not.toThrow()
     markClaudePtyExited('pty-unusable-1')
   })
+
+  it('keeps the selection and launches this pane on the system login when the Keychain read fails', async () => {
+    const systemCredentials = writeSystemLogin()
+    const managedAuthPath = createManagedClaudeAuth(
+      testState.userDataDir,
+      'account-1',
+      createClaudeCredentialsJson('user@example.com', 'managed')
+    )
+    const store = createStore(
+      createSettings({
+        claudeManagedAccounts: [createClaudeAccount('account-1', managedAuthPath)],
+        ...selectHostAccount('account-1')
+      })
+    )
+    const keychain = await import('./keychain')
+    vi.mocked(keychain.readManagedClaudeKeychainCredentials).mockRejectedValue(
+      new Error('security: User interaction is not allowed.')
+    )
+
+    const { ClaudeRuntimeAuthService } = await import('./runtime-auth-service')
+    const { getSelectedClaudeAccountIdForTarget } = await import('./runtime-selection')
+    const { markClaudePtySpawned, markClaudePtyExited } = await import('./live-pty-gate')
+    const service = new ClaudeRuntimeAuthService(store as never)
+    const preparation = await service.prepareForClaudeLaunch(undefined, {
+      reservePtyAccount: true
+    })
+
+    expect(readFileSync(join(testState.fakeHomeDir, '.claude', '.credentials.json'), 'utf-8')).toBe(
+      systemCredentials
+    )
+    expect(preparation.provenance).toBe('system')
+    expect(preparation.sharedAccountId).toBeNull()
+    expect(getSelectedClaudeAccountIdForTarget(store.getSettings())).toBe('account-1')
+    expect(() =>
+      markClaudePtySpawned(
+        'pty-transient-1',
+        preparation.sharedAccountId ?? null,
+        preparation.sharedAccountReservationId
+      )
+    ).not.toThrow()
+    markClaudePtyExited('pty-transient-1')
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'keeps the selection when the credentials file cannot be read on Linux',
+    async () => {
+      setPlatform('linux')
+      writeSystemLogin()
+      const managedAuthPath = createManagedClaudeAuth(
+        testState.userDataDir,
+        'account-1',
+        createClaudeCredentialsJson('user@example.com', 'managed')
+      )
+      chmodSync(join(managedAuthPath, '.credentials.json'), 0o000)
+      const store = createStore(
+        createSettings({
+          claudeManagedAccounts: [createClaudeAccount('account-1', managedAuthPath)],
+          ...selectHostAccount('account-1')
+        })
+      )
+
+      const { ClaudeRuntimeAuthService } = await import('./runtime-auth-service')
+      const { getSelectedClaudeAccountIdForTarget } = await import('./runtime-selection')
+      const service = new ClaudeRuntimeAuthService(store as never)
+      try {
+        const preparation = await service.prepareForClaudeLaunch()
+        expect(preparation.provenance).toBe('system')
+        expect(preparation.sharedAccountId).toBeNull()
+        expect(getSelectedClaudeAccountIdForTarget(store.getSettings())).toBe('account-1')
+      } finally {
+        chmodSync(join(managedAuthPath, '.credentials.json'), 0o600)
+      }
+    }
+  )
 })

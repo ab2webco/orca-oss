@@ -14,6 +14,7 @@ import { ensureWslVaultCompaction } from '../claude/wsl-vault-compaction'
 import { seedVaultOnboardingCompletion } from './vault-onboarding-seed'
 import {
   readClaudeManagedAuthFile,
+  probeClaudeManagedAuthFile,
   resolveOwnedClaudeManagedAuthPath,
   writeClaudeManagedAuthFile
 } from './managed-auth-path'
@@ -161,6 +162,8 @@ export class ClaudeRuntimeAuthService {
   private readonly pathResolver = new ClaudeRuntimePathResolver()
   private mutationQueue: Promise<unknown> = Promise.resolve()
   private lastSyncedAccountId: string | null = null
+  // The selected host account whose credentials could not be read this sync; its launch runs on the system login.
+  private systemLoginFallbackAccountId: string | null = null
   // Why: creds Orca last wrote to the shared file; a mismatch on managed→default transition means an external login overwrote it, so adopt it as the new default.
   private lastWrittenCredentialsJson: string | null = null
   private hasMaterializedRuntimeAuth = false
@@ -279,10 +282,7 @@ export class ClaudeRuntimeAuthService {
       }
       await this.syncForCurrentSelection(effectiveTarget)
       // Why fresh settings: the sync above can drop an unusable selection (ORCA-1039 N2).
-      const syncedAccountId = getSelectedClaudeAccountIdForTarget(
-        this.store.getSettings(),
-        effectiveTarget
-      )
+      const syncedAccountId = this.hostAccountIdForLaunch(this.store.getSettings(), effectiveTarget)
       retargetSharedClaudeAccountLaunch(sharedReservationId, syncedAccountId)
       return {
         ...this.getPreparation(effectiveTarget),
@@ -386,6 +386,31 @@ export class ClaudeRuntimeAuthService {
         target
       )
     })
+  }
+
+  private managedCredentialsReadWasTransient(account: ClaudeManagedAccount): boolean {
+    // Why darwin is final here: a Keychain read returns null only when the item is not found.
+    if (process.platform === 'darwin') {
+      return false
+    }
+    const managedAuthPath = this.getOwnedManagedAuthPath(account)
+    if (!managedAuthPath) {
+      return false
+    }
+    const probe = probeClaudeManagedAuthFile(managedAuthPath, '.credentials.json')
+    if (probe.state === 'read') {
+      return this.isValidCredentialsJsonObject(probe.contents)
+    }
+    return probe.state === 'unreadable'
+  }
+
+  private hostAccountIdForLaunch(
+    settings: ReturnType<Store['getSettings']>,
+    target: ClaudeAccountSelectionTarget | undefined
+  ): string | null {
+    const accountId = getSelectedClaudeAccountIdForTarget(settings, target)
+    const isHost = normalizeClaudeAccountSelectionTarget(target).runtime === 'host'
+    return isHost && accountId === this.systemLoginFallbackAccountId ? null : accountId
   }
 
   getRuntimeConfigDir(): string {
@@ -504,6 +529,7 @@ export class ClaudeRuntimeAuthService {
         .map((account) => this.ensureOwnedManagedAuthPath(account))
     )
     this.managedRefreshDeferredByLivePtyAccountId = null
+    this.systemLoginFallbackAccountId = null
     if (
       activeAccount &&
       !launchesOnLongLivedToken(activeAccount) &&
@@ -516,8 +542,9 @@ export class ClaudeRuntimeAuthService {
         'This Claude account is in use by an assigned worktree. Close that Claude terminal before selecting or refreshing the account globally.'
       )
     }
+    // Why catch: a failed read must reach the fallback below, not fail the launch (ORCA-1039).
     const previousManagedCredentialsJson = previousAccount
-      ? await this.readManagedCredentials(previousAccount)
+      ? await this.readManagedCredentials(previousAccount).catch(() => null)
       : null
     const previousManagedOauthAccount = previousAccount
       ? this.readManagedOauthAccount(previousAccount)
@@ -656,7 +683,14 @@ export class ClaudeRuntimeAuthService {
       return
     }
 
-    let credentialsJson = await this.readManagedCredentials(activeAccount)
+    let credentialsReadFailed = false
+    let credentialsJson = await this.readManagedCredentials(activeAccount).catch(
+      (error: unknown) => {
+        console.warn('[claude-runtime-auth] Could not read the active managed credentials', error)
+        credentialsReadFailed = true
+        return null
+      }
+    )
     const scopedReconciliation = await this.adoptFresherInjectedScopedCredentials(
       activeAccount,
       credentialsJson
@@ -681,7 +715,12 @@ export class ClaudeRuntimeAuthService {
           await this.restoreSystemDefaultSnapshot(this.lastWrittenCredentialsJson, undefined)
         }
       }
-      this.deselectUnusableAccount(settings, normalizedTarget)
+      if (credentialsReadFailed || this.managedCredentialsReadWasTransient(activeAccount)) {
+        // Why keep the selection: a read that failed for a moment says nothing about the login.
+        this.systemLoginFallbackAccountId = activeAccount.id
+      } else {
+        this.deselectUnusableAccount(settings, normalizedTarget)
+      }
       this.lastSyncedAccountId = null
       return
     }
@@ -958,7 +997,7 @@ export class ClaudeRuntimeAuthService {
     const normalizedTarget = this.resolveWslDefaultTarget(
       target ?? this.getDefaultAccountSelectionTarget(settings)
     )
-    const activeAccountId = getSelectedClaudeAccountIdForTarget(settings, normalizedTarget)
+    const activeAccountId = this.hostAccountIdForLaunch(settings, normalizedTarget)
     const activeAccount = this.getActiveAccount(settings.claudeManagedAccounts, activeAccountId)
     if (
       normalizeClaudeAccountSelectionTarget(normalizedTarget).runtime === 'wsl' &&
