@@ -20,7 +20,8 @@ export const GAME_ENV_KEYS = [
   'ORCA_GAME_HUD',
   'ORCA_GAME_REWARDS',
   'ORCA_GAME_RENDER',
-  'ORCA_GAME_TIMEZONE'
+  'ORCA_GAME_TIMEZONE',
+  'ORCA_GAME_SCENE_THEME'
 ] as const
 
 export type GameEnv = Partial<Record<(typeof GAME_ENV_KEYS)[number], string | null | undefined>>
@@ -36,6 +37,7 @@ const flagOf = (value: string | null | undefined, fallback: boolean): boolean =>
 export const gameConfigOfEnv = (env: GameEnv): GameConfig => {
   const mode = env.ORCA_GAME_MODE?.trim().toLowerCase()
   const scene = env.ORCA_GAME_SCENE?.trim() ?? ''
+  const sceneTheme = env.ORCA_GAME_SCENE_THEME?.trim() ?? ''
   const look = lookConfigOf({
     render: env.ORCA_GAME_RENDER?.trim().toLowerCase(),
     timezone: env.ORCA_GAME_TIMEZONE?.trim()
@@ -47,8 +49,19 @@ export const gameConfigOfEnv = (env: GameEnv): GameConfig => {
     rewards: flagOf(env.ORCA_GAME_REWARDS, DEFAULT_GAME_CONFIG.rewards),
     openLinks: DEFAULT_GAME_CONFIG.openLinks,
     render: look.render ?? DEFAULT_GAME_CONFIG.render,
-    timezone: look.timezone ?? DEFAULT_GAME_CONFIG.timezone
+    timezone: look.timezone ?? DEFAULT_GAME_CONFIG.timezone,
+    ...(sceneTheme === '' ? {} : { sceneTheme })
   }
+}
+
+// Why by `scene`: Orca's answer always names it and names sceneTheme only while one is set, so an
+// answer without sceneTheme clears the launch's.
+const launchedConfigUnder = (env: GameConfig, live: Partial<GameConfig>): GameConfig => {
+  if (live.scene === undefined) {
+    return env
+  }
+  const { sceneTheme: _cleared, ...rest } = env
+  return rest
 }
 
 // The env is the launch snapshot, Orca's live answer can change since, and /quest wins for the session.
@@ -58,7 +71,7 @@ export const effectiveConfigOf = (
   modeOverride: GameMode | undefined,
   renderOverride?: GameRender
 ): GameConfig => ({
-  ...env,
+  ...launchedConfigUnder(env, live),
   ...live,
   ...(modeOverride === undefined ? {} : { mode: modeOverride }),
   ...(isGameRender(renderOverride) ? { render: renderOverride } : {})

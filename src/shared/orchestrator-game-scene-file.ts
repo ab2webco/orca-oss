@@ -42,6 +42,20 @@ export function orchestratorGameSceneFileErrorText(error: OrchestratorGameSceneF
   }[error]
 }
 
+/** orca.yaml's or Settings' `sceneFile`, as the layer parser reads each key. */
+export function parseGameSceneFile(raw: unknown): {
+  value: string | undefined
+  warnings: string[]
+} {
+  const parsed = parseOrchestratorGameSceneFile(raw)
+  return parsed.ok
+    ? { value: parsed.path, warnings: [] }
+    : {
+        value: undefined,
+        warnings: [`orchestratorGame.sceneFile ${orchestratorGameSceneFileErrorText(parsed.error)}`]
+      }
+}
+
 export const orchestratorGameSceneFileId = (path: string): string => `${ID_PREFIX}${path}`
 
 export const orchestratorGameSceneFileOfId = (id: string): string | null =>

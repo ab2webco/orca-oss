@@ -100,6 +100,9 @@ export function buildOrchestratorGameLaunch(args: {
       ORCA_GAME_REWARDS: config.rewards ? '1' : '0',
       ORCA_GAME_RENDER: config.render,
       ORCA_GAME_TIMEZONE: desktopGameTimezoneOf(config.timezone),
+      ...(args.resolved.sceneTheme === null
+        ? {}
+        : { ORCA_GAME_SCENE_THEME: args.resolved.sceneTheme }),
       ORCA_GAME_LOCALE: args.locale ?? DEFAULT_UI_LOCALE,
       ...(args.role === 'member' ? { ORCA_GAME_ROLE: 'member' } : {}),
       // Why: an Orca started inside a game pane's claude inherits its mark; each pane starts unmarked.

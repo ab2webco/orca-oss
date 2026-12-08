@@ -266,7 +266,7 @@ mod anterior lee `flat` como desconocido y sigue dibujando, como antes. Un host 
 `hud` tal como están; `band` es una clave opcional nueva, que ese host informa como desconocida e ignora.
 
 ### Vistas
-<!-- sourceHash: 5d501c10719e9a98 -->
+<!-- sourceHash: cb1e9ca74c14bf99 -->
 
 El selector de vistas nombra una única lista de vistas
 ([`orchestrator-game-view.ts`](../../../src/shared/orchestrator-game-view.ts), reflejada en el
@@ -305,6 +305,7 @@ orchestratorGame:
   show: true # false hides the game and keeps mode for when it is shown again
   scene: quest # quest, vigilante, jrpg, tamer, or a plugin scene: <publisher>.<id>/<scene id>
   sceneFile: .orca/scenes/mario.json # optional: the project's own scene; wins over scene (below)
+  sceneTheme: Autumn # optional: one of the scene's themes every day, or plain; unset rotates by day
   hud: true # false keeps Claude Code's own band above the prompt and hides Jev's alert lines
   rewards: false # XP, level-ups, celebrations
   rewardWeights: # XP per reward, 0 to 1000; 0 turns one off (see "The scoring table" below)
@@ -2390,6 +2391,39 @@ La vista previa bajo el selector pinta el archivo con el código de dibujo del m
 cuando la ventana recupera el foco; un archivo ilegible o inválido muestra el motivo del parser y la
 vista previa dibuja Quest, como lo haría el pane. Un `sceneFile` heredado de `orca.yaml` muestra el mismo
 motivo bajo la fila.
+
+## Temas de escena
+<!-- sourceHash: 5b880769486c9161 -->
+
+Una escena puede listar hasta ocho `themes`, cada uno con un `name`, un `weight` de 0 a 1 y un
+`look` parcial que se mezcla en cada fase según ese peso
+([`scene-theme.ts`](../../../resources/claude-plugins/orca-game/hooks/scenes/scene-theme.ts)). Si el
+proyecto no elige uno, se turnan con el aspecto simple de la escena, uno por día del calendario en el
+`timezone` del juego, desplazados según el id de la escena para que dos escenas no cambien el mismo
+día.
+
+`orchestratorGame.sceneTheme` elige uno para todos los días
+([`orchestrator-game-scene-theme.ts`](../../../src/shared/orchestrator-game-scene-theme.ts)):
+
+```yaml
+# orca.yaml
+orchestratorGame:
+  sceneTheme: Autumn
+```
+
+- **Coincidencia.** Un nombre coincide con el nombre de un tema en cualquier idioma, sin importar
+  mayúsculas: `Autumn` y `otoño` eligen el Otoño de Quest. `plain` fija el aspecto simple, así que
+  ningún tema puede llevar ese nombre: `orca game scene validate` lo rechaza, y Orca y el juego lo
+  descartan como cualquier tema inválido.
+- **De dónde se lee.** Solo de las capas del proyecto, como `sceneFile`: un nombre de tema pertenece
+  a una escena, así que un valor global se ignora con un aviso. La configuración del proyecto en esta
+  máquina gana sobre `orca.yaml`.
+- **Desconocido o sin valor.** Un nombre que la escena no tiene, o ningún valor, mantiene la rotación
+  diaria.
+- **Qué recibe el juego.** `game.state` publica `config.sceneTheme` solo mientras hay uno, y el env
+  de arranque lo lleva como `ORCA_GAME_SCENE_THEME`; un estado sin él borra el valor del arranque. La
+  banda, el Pixel del panel Team del escritorio y la hoja Team del teléfono lo dibujan igual. Un mod
+  o teléfono más antiguo lo ignora y mantiene la rotación.
 
 ## El elenco: una mascota y el advisor de Jev
 <!-- sourceHash: e508bafc363e21f5 -->

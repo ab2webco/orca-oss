@@ -9,6 +9,7 @@ import { loadTeamSceneArt } from './team-scene-art-load'
 import { createImagePainter } from './team-scene-image-painter'
 import { OFFICE_BACK_SEAT } from './team-scene-office-back'
 import { createPixelPainter } from './team-scene-pixel-painter'
+import { teamScenePixelSceneOf } from './team-scene-pixel-scene'
 import type { TeamScenePainter } from './team-scene-painter'
 import { teamSceneQuestArtOf } from './team-scene-quest-art'
 import {
@@ -123,6 +124,15 @@ describe('useTeamScenePainter', () => {
     expect(backOf()).toEqual(OFFICE_BACK_SEAT)
     await render('figures', QUEST)
     expect(backOf()).toBeNull()
+  })
+
+  it("hands Pixel the project's chosen theme and rebuilds its painter when the theme changes", async () => {
+    const themeAsked = () => vi.mocked(teamScenePixelSceneOf).mock.calls.at(-1)![0].theme
+    await render('pixel', { ...QUEST, theme: 'Frost' })
+    expect(themeAsked()).toBe('Frost')
+    await render('pixel', QUEST)
+    expect(themeAsked()).toBeUndefined()
+    expect(createPixelPainter).toHaveBeenCalledTimes(2)
   })
 
   it('keeps its painter across a poll that repeats the same scene', async () => {

@@ -70,7 +70,8 @@ function painterOf(
       sceneId: art.sceneId,
       extensions: { scenes: stage.scenes },
       nowMs: stage.nowMs,
-      timezone: stage.timezone
+      timezone: stage.timezone,
+      theme: stage.theme
     })
     return createPixelPainter({
       scene,

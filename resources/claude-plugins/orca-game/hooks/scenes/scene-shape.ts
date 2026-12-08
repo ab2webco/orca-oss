@@ -17,6 +17,7 @@ import {
   type SceneTheme
 } from './scene-definition'
 import { colorOf, glyphColorsOf, hexOf, isShape, nameOf, textOf, type Shape } from './scene-values'
+import { isPlainThemeName } from './scene-theme'
 
 // Re-validates a scene Orca served, so bad data drops the scene instead of crashing the mod.
 
@@ -199,7 +200,13 @@ const themeOf = (value: unknown): SceneTheme | undefined => {
     (key) => [key, colorOf(look[key])] as const
   )
   const isWeight = typeof weight === 'number' && weight >= 0 && weight <= 1
-  if (!name || !isWeight || colors.length === 0 || colors.some(([, one]) => one === undefined)) {
+  if (
+    !name ||
+    isPlainThemeName(name) ||
+    !isWeight ||
+    colors.length === 0 ||
+    colors.some(([, one]) => one === undefined)
+  ) {
     return undefined
   }
   return { name, weight, look: Object.fromEntries(colors) }

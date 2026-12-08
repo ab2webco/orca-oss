@@ -10,6 +10,8 @@ export type GameConfig = {
   render: GameRender
   /** An IANA zone hd's day and night follow, or `local` for the machine's clock. */
   timezone: string
+  /** The project's pinned theme name or `plain`; unset, or a name the scene lacks, rotates by day. */
+  sceneTheme?: string
 }
 
 /** The config layer a key's value came from, as `orca game state` names it. */

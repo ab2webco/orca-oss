@@ -50,6 +50,8 @@ export type TeamSceneBand =
       /** The host's scene files, which Pixel draws its themes from. */
       scenes: OrchestratorGameSceneExtension[]
       timezone: string
+      /** The project's chosen theme; absent, Pixel wears the theme of the day. */
+      theme?: string
       /** What the desktop's scene director reads: who is on stage and what each one does. */
       input: TeamSceneInput
       /** Figures as the 3D diorama, as the host's panel draws it; absent draws Figures in 2D. */
@@ -143,6 +145,7 @@ export function teamSceneBandOf(
     ),
     scenes,
     timezone: typeof config.timezone === 'string' ? config.timezone : 'local',
+    ...(typeof config.sceneTheme === 'string' ? { theme: config.sceneTheme } : {}),
     input: teamSceneInputOf({
       lead: cards.lead,
       advisor: cards.advisor,

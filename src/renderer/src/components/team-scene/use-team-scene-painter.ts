@@ -40,6 +40,8 @@ function useQuarterHour(): number {
 type TeamScenePainterScene = {
   id: string | null
   extensions: OrchestratorGameSceneExtension[]
+  /** The project's chosen theme; absent, Pixel wears the theme of the day. */
+  theme?: string
 }
 
 export type TeamScenePainterArgs = {
@@ -116,13 +118,14 @@ export function useTeamScenePainter(args: TeamScenePainterArgs): TeamSceneStage 
     if (artStyle !== null) {
       return null
     }
-    const { id, extensions } = JSON.parse(sceneKey) as TeamScenePainterScene
+    const { id, extensions, theme } = JSON.parse(sceneKey) as TeamScenePainterScene
     return {
       scene: teamScenePixelSceneOf({
         sceneId: id ?? QUEST,
         extensions: { scenes: extensions },
         nowMs,
-        timezone
+        timezone,
+        theme
       }),
       light: daylightAt(hourOf(nowMs, timezone))
     }

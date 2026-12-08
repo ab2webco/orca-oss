@@ -12,9 +12,13 @@ const THEMED: SceneDefinition = {
   themes: [{ name: 'Frost', weight: 1, look: { ground: 0xffffff } }]
 }
 
-const groundsAt = (clocks: readonly number[]): number[] => {
+const groundsAt = (clocks: readonly number[], sceneTheme?: string): number[] => {
   setContributedScenes([THEMED])
-  quest.liveConfig = { scene: 'game/themed', timezone: 'UTC' }
+  quest.liveConfig = {
+    scene: 'game/themed',
+    timezone: 'UTC',
+    ...(sceneTheme === undefined ? {} : { sceneTheme })
+  }
   try {
     return clocks.map((clockMs) => {
       quest.clockMs = clockMs
@@ -31,6 +35,15 @@ describe('the scene the band draws', () => {
   test('is the configured scene in its theme of the day, on the project’s timezone', () => {
     const grounds = groundsAt([Date.UTC(2026, 9, 21, 12), Date.UTC(2026, 9, 22, 12)])
     expect(new Set(grounds)).toEqual(new Set([QUEST_SCENE.looks.working.ground, 0xffffff]))
+  })
+
+  test('wears the project’s chosen theme every day, and plain pins the plain look', () => {
+    const days = [Date.UTC(2026, 9, 21, 12), Date.UTC(2026, 9, 22, 12)]
+    expect(groundsAt(days, 'frost')).toEqual([0xffffff, 0xffffff])
+    expect(groundsAt(days, 'plain')).toEqual([
+      QUEST_SCENE.looks.working.ground,
+      QUEST_SCENE.looks.working.ground
+    ])
   })
 
   test('is the plain scene until the clock is first read', () => {

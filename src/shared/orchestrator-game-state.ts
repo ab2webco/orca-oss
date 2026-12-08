@@ -209,7 +209,8 @@ type GameStateBase = GameLeadPeersState & GameSavedMembersState
 export type GameStaleSource = 'review' | 'workItem' | 'project' | 'members'
 
 export type OrchestratorGameState = GameStateBase & {
-  config: OrchestratorGameConfig
+  /** `sceneTheme` is published only while the project pins one; absent, scenes rotate by day. */
+  config: OrchestratorGameConfig & { sceneTheme?: string }
   sources: Record<keyof OrchestratorGameConfig, OrchestratorGameSource>
   warnings: string[]
   /** The sources shown from their last answer, when any; absent from an older host. */

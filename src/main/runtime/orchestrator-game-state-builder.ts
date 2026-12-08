@@ -136,7 +136,8 @@ export async function buildOrchestratorGameState(
       : sceneFile?.warning === undefined
         ? {}
         : { scene: DEFAULT_ORCHESTRATOR_GAME_CONFIG.scene }),
-    timezone
+    timezone,
+    ...(resolved.sceneTheme === null ? {} : { sceneTheme: resolved.sceneTheme })
   }
   const workItem =
     trackerWorkItemOf(plane, linear) ??
