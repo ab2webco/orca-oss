@@ -1,0 +1,82 @@
+{
+ "min 219px": [
+  {
+   "at": 0,
+   "shown": false
+  },
+  {
+   "at": 84,
+   "shown": true
+  },
+  {
+   "at": 1089,
+   "shown": false
+  },
+  {
+   "at": 3523,
+   "shown": true
+  }
+ ],
+ "default 349px": [
+  {
+   "at": 0,
+   "shown": false
+  },
+  {
+   "at": 3370,
+   "shown": true
+  }
+ ],
+ "max 768px": [
+  {
+   "at": 0,
+   "shown": false
+  },
+  {
+   "at": 2093,
+   "shown": true
+  }
+ ],
+ "bubble + 259 324px": [
+  {
+   "at": 0,
+   "shown": true
+  },
+  {
+   "at": 858,
+   "shown": false
+  },
+  {
+   "at": 3475,
+   "shown": true
+  }
+ ],
+ "bubble + 261 323px": [
+  {
+   "at": 0,
+   "shown": true
+  },
+  {
+   "at": 822,
+   "shown": false
+  },
+  {
+   "at": 3416,
+   "shown": true
+  }
+ ],
+ "bubble + 263 328px": [
+  {
+   "at": 0,
+   "shown": true
+  },
+  {
+   "at": 878,
+   "shown": false
+  },
+  {
+   "at": 3409,
+   "shown": true
+  }
+ ]
+}
