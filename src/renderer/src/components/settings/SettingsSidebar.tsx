@@ -1,5 +1,5 @@
-import type { CSSProperties, RefObject } from 'react'
-import { useId, useMemo, useState } from 'react'
+import type { CSSProperties, KeyboardEvent, RefObject } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Search, Server } from 'lucide-react'
 import type { RepoIcon } from '../../../../shared/repo-icon'
 import type { SettingsNavIcon, SettingsNavInstallStatus } from '@/lib/settings-navigation-types'
@@ -139,14 +139,40 @@ export function SettingsSidebar({
   searchInputRef,
   searchAutoFocus = false,
   onBack,
-  onSearchChange,
+  onSearchChange: changeSearch,
   onSelectSection: selectSection
 }: SettingsSidebarProps): React.JSX.Element {
   const [narrowNavOpen, setNarrowNavOpen] = useState(false)
   const narrowNavId = useId()
+  const narrowToggleRef = useRef<HTMLButtonElement>(null)
+  // Why: the open state outlives a resize past sm, where the toggle is display:none and must own nothing.
+  const narrowNavUnfolded = (): boolean =>
+    narrowNavOpen && (narrowToggleRef.current?.getClientRects().length ?? 0) > 0
   const onSelectSection: SettingsSidebarProps['onSelectSection'] = (sectionId, modifiers) => {
+    if (narrowNavUnfolded()) {
+      // Why: the picked row hides with the list, which would drop keyboard focus to the body.
+      narrowToggleRef.current?.focus()
+    }
     setNarrowNavOpen(false)
     selectSection(sectionId, modifiers)
+  }
+  const onSearchChange = (query: string): void => {
+    // Why: below sm the other matches live only in the folded list, so a new search unfolds it.
+    if (searchQuery.trim() === '' && query.trim() !== '') {
+      setNarrowNavOpen(true)
+    }
+    changeSearch(query)
+  }
+  const foldNarrowNavOnEscape = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !narrowNavUnfolded()) {
+      return
+    }
+    // Why: preventDefault keeps Settings' page-level Escape from closing Settings behind the list.
+    event.preventDefault()
+    setNarrowNavOpen(false)
+    if (event.target !== searchInputRef?.current) {
+      narrowToggleRef.current?.focus()
+    }
   }
   const activeSection = [...generalGroups.flatMap((group) => group.sections), ...repoSections].find(
     (section) => section.id === activeSectionId
@@ -192,6 +218,7 @@ export function SettingsSidebar({
     <aside
       className="flex w-[280px] shrink-0 flex-col border-r border-worktree-sidebar-border bg-worktree-sidebar max-sm:max-h-[70%] max-sm:w-full max-sm:border-r-0 max-sm:border-b"
       style={leftSidebarStyle}
+      onKeyDown={foldNarrowNavOnEscape}
     >
       {/* Why one row below sm: two stacked header rows alone took a fifth of a phone-height window. */}
       <div className="max-sm:flex max-sm:items-center max-sm:border-b max-sm:border-worktree-sidebar-border">
@@ -241,6 +268,7 @@ export function SettingsSidebar({
       </div>
 
       <SettingsSidebarSectionToggle
+        buttonRef={narrowToggleRef}
         open={narrowNavOpen}
         controlsId={narrowNavId}
         icon={activeSection?.icon}

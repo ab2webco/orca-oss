@@ -1,9 +1,11 @@
+import type { RefObject } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { SettingsNavIcon } from '@/lib/settings-navigation-types'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 
 type SettingsSidebarSectionToggleProps = {
+  buttonRef: RefObject<HTMLButtonElement | null>
   open: boolean
   controlsId: string
   icon?: SettingsNavIcon
@@ -13,6 +15,7 @@ type SettingsSidebarSectionToggleProps = {
 
 /** Below the sm breakpoint the section list folds behind this row so the page keeps the window (ORCA-762). */
 export function SettingsSidebarSectionToggle({
+  buttonRef,
   open,
   controlsId,
   icon: Icon,
@@ -24,6 +27,7 @@ export function SettingsSidebarSectionToggle({
   return (
     <div className="hidden border-b border-worktree-sidebar-border px-3 py-2 max-sm:block">
       <button
+        ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-controls={controlsId}
