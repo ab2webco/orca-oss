@@ -18,7 +18,6 @@ import { CLAWD_TOP, restColumnOf, SPRITE_WIDTH, walkColumn } from './walk-path'
 
 export const SCENE_ROWS = 5
 export const SCENE_TICK_MS = 120
-export const SCENE_KEY = 'orca-game-scene'
 export { CLAWD_TOP, restColumnOf, SPRITE_WIDTH, walkColumn }
 const MAX_COLUMNS = 512
 const MARGIN = 2

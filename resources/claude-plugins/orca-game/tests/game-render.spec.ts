@@ -4,7 +4,7 @@ import { DEFAULT_GAME_CONFIG, effectiveConfigOf, gameConfigOfEnv } from '../hook
 import { isGameTimezone } from '../hooks/game-render'
 import { parseGameState } from '../hooks/game-state'
 import { questCommandOf } from '../hooks/quest-policy'
-import { HD_COMPACT_ROWS, HD_ROWS, hdBandRowsOf, hdRowsOf } from '../hooks/scene-hd'
+import { HD_COMPACT_ROWS, HD_ROWS } from '../hooks/scene-hd'
 
 const STATE = {
   config: {},
@@ -62,11 +62,7 @@ describe('the render and the clock in the mod', () => {
     ).toEqual({ render: 'hd-compact' })
   })
 
-  it('gives hd-compact a short band that does not grow with the pane', () => {
-    expect(hdBandRowsOf('hd', 80)).toBe(hdRowsOf(80))
-    for (const viewportRows of [undefined, 24, 60, 120]) {
-      expect(hdBandRowsOf('hd-compact', viewportRows)).toBe(HD_COMPACT_ROWS)
-    }
+  it('gives hd-compact a shorter band than hd', () => {
     expect(HD_COMPACT_ROWS).toBeLessThan(HD_ROWS)
   })
 

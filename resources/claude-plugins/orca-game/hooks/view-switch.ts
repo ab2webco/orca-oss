@@ -1,9 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
-import { dropScenes } from './flat-toggle'
 import { refreshSoon, storeGameView, viewOf } from './fleet-sync'
 import { gameViewOf, gameViewPatchOf, type GameViewId } from './game-view'
-import { isSceneMode } from './quest-policy'
 import { gameConfig, publishAbsorbing, quest, questLiveConfig } from './quest-runtime'
 import { viewWords, type ViewScope } from './view-words'
 
@@ -19,9 +17,6 @@ export async function viewChoicesOf(
 }
 
 async function redraw($: EngineInterface): Promise<void> {
-  if (!isSceneMode(gameConfig().mode)) {
-    dropScenes()
-  }
   $.ui.invalidate('ui.render')
   await publishAbsorbing($)
 }

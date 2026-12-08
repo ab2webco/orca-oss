@@ -14,16 +14,6 @@ import { isReacting, type Reaction } from './scene'
 import { sceneOf, type SceneDefinition, type ScenePhase } from './scenes/index'
 import { themedSceneOf } from './scenes/scene-theme'
 
-export type Animated = {
-  key: string
-  columns: number
-  rows: number
-  draw: (tick: number) => string
-}
-
-/** A spinner scene on screen: the size and render its Raster was drawn with. */
-export type Stage = { columns: number; rows: number; render: GameRender }
-
 type QuestRuntime = {
   envConfig: GameConfig
   liveConfig: Partial<GameConfig>
@@ -45,8 +35,6 @@ type QuestRuntime = {
   reaction: { kind: Reaction['kind']; at: number } | undefined
   notes: Set<string>
   replies: Set<string>
-  stages: Map<string, Stage>
-  animations: Map<string, readonly Animated[]>
   /** Each heading's phase and time as first drawn, so scrolling back never repaints it. */
   cardHeads: Map<string, { phase: ScenePhase; time: string }>
   /** The main loop's latest turn; undefined before one runs here or after an interrupt. */
@@ -89,8 +77,6 @@ export const quest: QuestRuntime = {
   reaction: undefined,
   notes: new Set<string>(),
   replies: new Set<string>(),
-  stages: new Map<string, Stage>(),
-  animations: new Map<string, readonly Animated[]>(),
   cardHeads: new Map<string, { phase: ScenePhase; time: string }>(),
   turn: undefined,
   clockMs: 0,
@@ -158,8 +144,6 @@ export const reactionAt = (tick: number): Reaction | undefined =>
   quest.reaction === undefined
     ? undefined
     : { kind: quest.reaction.kind, age: tick - quest.reaction.at }
-
-export const isSceneShown = (): boolean => quest.stages.size > 0
 
 export const isClawdReacting = (): boolean => isReacting(reactionAt(quest.tick))
 

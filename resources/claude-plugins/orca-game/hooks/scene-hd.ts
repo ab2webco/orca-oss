@@ -37,12 +37,9 @@ import { hdFrameOf } from './scene-hd-land'
 import type { SceneDefinition } from './scenes/index'
 import { CLAWD_TOP } from './walk-path'
 
-// The 2D-HD scene: 9 to 14 rows at native resolution, outlined and shaded characters on a lit landscape.
+// The 2D-HD scene: 9 rows at native resolution, outlined and shaded characters on a lit landscape.
 
 export const HD_ROWS = 9
-export const HD_MAX_ROWS = 14
-/** The band takes one row in this many of the pane's. */
-const PANE_ROWS_PER_BAND_ROW = 4
 /** A costume is 10 columns; its outline adds one on each side. */
 export const HD_SPRITE_WIDTH = 12
 
@@ -73,15 +70,6 @@ export type HdSceneInput = {
 
 /** hd-compact's band: the hero, its cloud beside it and a strip of sky, whatever the pane's height. */
 export const HD_COMPACT_ROWS = 7
-
-/** A quarter of the pane, from 9 rows up to 14. */
-export const hdRowsOf = (viewportRows: number | undefined): number =>
-  Math.max(HD_ROWS, Math.min(HD_MAX_ROWS, Math.round((viewportRows ?? 0) / PANE_ROWS_PER_BAND_ROW)))
-
-export const hdBandRowsOf = (
-  render: 'hd' | 'hd-compact',
-  viewportRows: number | undefined
-): number => (render === 'hd-compact' ? HD_COMPACT_ROWS : hdRowsOf(viewportRows))
 
 // Columns the hero keeps clear ahead of it for its prop.
 const WALK_SLACK = 8

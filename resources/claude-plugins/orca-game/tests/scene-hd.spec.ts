@@ -5,7 +5,7 @@ import { daylightAt } from '../hooks/hd-daylight'
 import { apartFromSky } from '../hooks/hd-layer-contrast'
 import { lightnessOf } from '../hooks/hd-lightness'
 import { mix, UPPER_HALF } from '../hooks/pixel-canvas'
-import { HD_ROWS, hdRowsOf, hdSceneGridOf, type HdSceneInput } from '../hooks/scene-hd'
+import { HD_ROWS, hdSceneGridOf, type HdSceneInput } from '../hooks/scene-hd'
 import {
   hdFarPixel,
   hdFrameOf,
@@ -44,16 +44,6 @@ const pixelOf = (grid: number[][], columns: number, x: number, y: number): numbe
   grid[Math.floor(y / 2) * columns + x]?.[y % 2 === 0 ? 1 : 2] ?? -1
 
 describe('hd geometry', () => {
-  it('grows with the pane, a quarter of its rows, from 9 to 14', () => {
-    expect(hdRowsOf(undefined)).toBe(9)
-    expect(hdRowsOf(30)).toBe(9)
-    expect(hdRowsOf(40)).toBe(10)
-    expect(hdRowsOf(45)).toBe(11)
-    expect(hdRowsOf(50)).toBe(13)
-    expect(hdRowsOf(56)).toBe(14)
-    expect(hdRowsOf(200)).toBe(14)
-  })
-
   it('fills rows × columns for every built-in scene and phase at any width, without throwing', () => {
     for (const scene of Object.values(SCENES)) {
       for (const phase of [undefined, 'docs', 'build', 'verify', 'pr', 'handoff'] as const) {

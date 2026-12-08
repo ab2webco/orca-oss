@@ -4,14 +4,12 @@ import type { GameConfig, GameSources } from '../types'
 import { isAdvisorCueEndingAt } from './advisor-state'
 import { DEMO_STEP_TICKS } from './demo'
 import { gameConfigOfEnv, isAbsorbingConfig } from './game-config'
-import { forgetFrames, isNewFrame } from './frame-gate'
 import { gameLocaleOf, gameStrings, setGameLocale } from './game-strings'
-import { isSceneMode, restoredNotesOf, type FlowPhase, type StoredRow } from './quest-policy'
+import { restoredNotesOf, type FlowPhase, type StoredRow } from './quest-policy'
 import { bumpLive, isLiveTicking, LIVE_EVERY_TICKS } from './live-turn'
 import { setLaunchRole } from './member-pane'
 import { demoNow, gameConfig, quest } from './quest-state'
-import { REACTION_TICKS, SCENE_KEY, SCENE_TICK_MS, type Reaction } from './scene'
-import { stageCellsOf } from './scene-frame'
+import { REACTION_TICKS, SCENE_TICK_MS, type Reaction } from './scene'
 
 export {
   configuredConfig,
@@ -20,15 +18,11 @@ export {
   gameConfig,
   isAdvisorActing,
   isClawdReacting,
-  isSceneShown,
   quest,
   shownHero,
   shownLead,
-  shownPhase,
-  type Animated,
-  type Stage
+  shownPhase
 } from './quest-state'
-export { petScene, stageCellsOf, stageOf } from './scene-frame'
 
 // Why: hd's day and night move by minutes, so the clock is read about every 30 seconds, not every tick.
 const CLOCK_EVERY_TICKS = 250
@@ -86,38 +80,6 @@ export function questLiveConfig(
   void publishAbsorbing($)
 }
 
-async function blitAll($: EngineInterface): Promise<void> {
-  for (const [requestId, stage] of quest.stages) {
-    const cells = stageCellsOf(stage)
-    if (!isNewFrame(requestId, SCENE_KEY, cells)) {
-      continue
-    }
-    const result = await $.ui
-      .blit({ requestId, key: SCENE_KEY, cells, columns: stage.columns, rows: stage.rows })
-      .catch(() => ({ deny: 'failed' }))
-    if (result.deny !== undefined && quest.stages.get(requestId) === stage) {
-      quest.stages.delete(requestId)
-      forgetFrames(requestId)
-    }
-  }
-  for (const [requestId, items] of quest.animations) {
-    for (const item of items) {
-      const cells = item.draw(quest.tick)
-      if (!isNewFrame(requestId, item.key, cells)) {
-        continue
-      }
-      const result = await $.ui
-        .blit({ requestId, key: item.key, cells, columns: item.columns, rows: item.rows })
-        .catch(() => ({ deny: 'failed' }))
-      if (result.deny !== undefined && quest.animations.get(requestId) === items) {
-        quest.animations.delete(requestId)
-        forgetFrames(requestId)
-        break
-      }
-    }
-  }
-}
-
 async function repaint($: EngineInterface): Promise<void> {
   const isReactionOver =
     quest.reaction !== undefined && quest.tick - quest.reaction.at === REACTION_TICKS
@@ -138,9 +100,6 @@ async function repaint($: EngineInterface): Promise<void> {
       quest.reaction = { kind: 'level', at: quest.tick }
     }
     $.ui.invalidate('ui.render')
-  }
-  if (isSceneMode(gameConfig().mode)) {
-    await blitAll($)
   }
 }
 
@@ -200,10 +159,7 @@ export function resetQuest(): void {
   for (const store of [quest.notes, quest.replies]) {
     store.clear()
   }
-  quest.stages.clear()
-  quest.animations.clear()
   quest.cardHeads.clear()
-  forgetFrames()
   Object.assign(quest, {
     phase: undefined,
     fleetPhase: undefined,
