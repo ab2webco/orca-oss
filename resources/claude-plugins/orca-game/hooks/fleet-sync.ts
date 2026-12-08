@@ -23,14 +23,13 @@ import { gameStateOf, parseGameState } from './game-state'
 import type { GameViewId } from './game-view'
 import { gameLocale, gameStrings, setGameLocale } from './game-strings'
 import { setTerminalAppearance, setTerminalStatusColors } from './terminal-palette'
-import { raiseTeamEvent, syncHdTeam } from './hd-team'
 import { fleetPhaseOf, partyOf } from './party'
 import { isLeadStarted } from './lead-started'
 import { runningLeadSubagents, withLeadSubagents } from './lead-subagents'
+import { syncPaneLead } from './pane-lead-sync'
 import { isPaneSession } from './pane-session'
 import { projectKeyOf } from './panel-layout'
 import { migrateHiddenReviews } from './panel-layout-store'
-import { teamEventsOf } from './team-events'
 import {
   clawdReact,
   demoNow,
@@ -233,13 +232,6 @@ async function syncXp(
   for (const one of awarded) {
     $.ui.toast(`${signedXpOf(one.xp)} XP · ${one.label}`)
   }
-  const art = gameStrings().art
-  const merged = awarded.find((one) => one.kind === 'review-merged')?.review
-  if (merged !== undefined) {
-    raiseTeamEvent($, 'merged', art.mergedFloat(merged))
-  } else {
-    raiseTeamEvent($, 'xp', `${signedXpOf(gained)} ${art.xp}`)
-  }
   if (levelOf(xp).level > levelOf(xp - gained).level) {
     clawdReact($, 'level')
   }
@@ -293,10 +285,7 @@ export async function refresh($: EngineInterface): Promise<void> {
     $.clock.after(RETRY_MS, () => void refreshSoon($).catch(() => undefined))
   }
   if (next !== undefined) {
-    syncHdTeam(next, config.rewards)
-    for (const one of teamEventsOf(before.state, next)) {
-      raiseTeamEvent($, one.kind, one.text)
-    }
+    syncPaneLead(next)
     await syncActionCommands($, next.actions ?? []).catch(() => undefined)
     const waiting = next.agents.find((agent) => !agent.isLeader && agent.state === 'waiting')
     questFleet($, fleetPhaseOf(partyOf(next, config.rewards)), waiting?.displayName ?? '')

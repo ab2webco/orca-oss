@@ -56,9 +56,9 @@ export type HudExtras = {
   isHeroWorking?: boolean
   level?: Level
   isDemo?: boolean
-  /** This pane's lead title, as the band's `quest.lead`; the hero wears the crown only when set. */
+  /** This pane's lead title; the hero wears the crown only when set. */
   lead?: string
-  /** Who this pane's hero is, as the band's `quest.hero`. */
+  /** Who this pane's hero is. */
   hero?: string
   /** Members left out of `members` (ghosts), which the `+N` counts too. */
   unseen?: number

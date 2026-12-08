@@ -1,9 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { GameState } from '../types'
-import { arcadeWords } from './arcade-words'
 import { fleetRewardsOf } from './fleet-rewards'
-import { raiseTeamEvent } from './hd-team'
 import { clawdReact } from './quest-runtime'
 
 // A member's perfect merge celebrates once in its lead's scene, kept by the reward's id in $.store so
@@ -32,7 +30,6 @@ export const arcadeUnlocksOf = (
 
 /** The scene's cheer for a saved play; the demo shows it too. */
 export function celebrateArcadeCredit($: EngineInterface): void {
-  raiseTeamEvent($, 'merged', arcadeWords().saved)
   clawdReact($, 'level')
 }
 

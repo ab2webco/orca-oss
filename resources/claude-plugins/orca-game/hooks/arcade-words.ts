@@ -11,7 +11,6 @@ export type ArcadeWords = {
   paused: string
   held: string
   /** The scene's line when a perfect merge saves a play. */
-  saved: string
   over: (score: number) => string
   /** A run that ended above the best before it. */
   best: (score: number) => string
@@ -30,7 +29,6 @@ const EN: ArcadeWords = {
   ready: 'j to run',
   paused: 'Paused · j to go on',
   held: 'On hold · someone needs you',
-  saved: 'Play saved · start it from the Team panel',
   over: (score) => `Game over · ${score} · j to run again`,
   best: (score) => `New best · ${score} · j to run again`,
   level: (level) => `Level ${level} · faster`,
@@ -47,7 +45,6 @@ const ES: ArcadeWords = {
   ready: 'j para correr',
   paused: 'En pausa · j para seguir',
   held: 'En espera · alguien te necesita',
-  saved: 'Partida guardada · iníciala desde el panel de Equipo',
   over: (score) => `Fin · ${score} · j para otra`,
   best: (score) => `Nuevo récord · ${score} · j para otra`,
   level: (level) => `Nivel ${level} · más rápido`,
