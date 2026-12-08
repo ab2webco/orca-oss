@@ -28,6 +28,7 @@ import {
   getAiVaultResumeWorkspacePath,
   resolveAiVaultResumeStartupShell
 } from '@/lib/ai-vault-resume-shell'
+import { findAiVaultCapturedAgentCommand } from '@/lib/ai-vault-captured-agent-command'
 
 type AiVaultResumeCommandSession = Pick<
   AiVaultSession,
@@ -57,7 +58,8 @@ type AiVaultResumeWorktreeArgs = {
     | 'repos'
     | 'settings'
     | 'worktreesByRepo'
-  >
+  > &
+    Partial<Pick<AppState, 'sleepingAgentSessionsByPaneKey'>>
   worktreeId?: string | null
   session: AiVaultResumeCommandSession
   commandOverride?: string | null
@@ -124,13 +126,18 @@ function buildAiVaultResumeForWorktree(
   embedCwd: boolean
 ): AiVaultResumeStartup {
   const providerSession = getAiVaultAgentProviderSession(args.session)
+  // Why the override wins: it is the person's explicit choice, the captured command only a memory.
+  const capturedAgentCommand = args.commandOverride?.trim()
+    ? null
+    : findAiVaultCapturedAgentCommand(args.state, args.session)
   if (
     args.session.executionHostId &&
     args.session.executionHostId !== LOCAL_EXECUTION_HOST_ID &&
     args.session.resumeCommand &&
     args.session.agent !== 'omp' &&
     !(args.session.agent === 'codex' && args.session.codexHome === null) &&
-    !args.commandOverride?.trim()
+    !args.commandOverride?.trim() &&
+    !capturedAgentCommand
   ) {
     return {
       command: args.session.resumeCommand,
@@ -166,6 +173,7 @@ function buildAiVaultResumeForWorktree(
         ...args.state.settings?.agentCmdOverrides,
         ...(args.commandOverride?.trim() ? { [args.session.agent]: args.commandOverride } : {})
       },
+      ...(capturedAgentCommand ? { agentCommand: capturedAgentCommand } : {}),
       platform,
       shell: liveShell,
       agentArgs: resolveTuiAgentLaunchArgs(
