@@ -33,6 +33,8 @@ import {
 import { platform as osPlatform } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { rebuildNodePtyStaged } from './node-pty-staged-rebuild.mjs'
+
 const projectDir = process.cwd()
 let cliOptions
 try {
@@ -131,20 +133,37 @@ if (!ignoreModules.includes('cpu-features')) {
 }
 
 try {
-  await rebuild({
-    buildPath: projectDir,
+  const rebuildOptions = {
     electronVersion,
     platform: rebuildPlatform,
     arch: rebuildArch,
     ignoreModules,
-    onlyModules: modulesToRebuild,
     // Why: without force, @electron/rebuild skips modules it considers
     // "already built" — even when they were compiled for the wrong ABI
     // (e.g., system Node instead of Electron's embedded Node). This is
     // common after pnpm install, which compiles native modules for system
     // Node before postinstall runs this script.
     force: true
-  })
+  }
+  // Why: an in-place rebuild deletes node-pty's live build/ while suites or apps spawn PTYs (ORCA-634).
+  const stageNodePty =
+    rebuildPlatform !== 'win32' && osPlatform() !== 'win32' && modulesToRebuild.includes('node-pty')
+  if (stageNodePty) {
+    await rebuildNodePtyStaged(resolve(projectDir, 'node_modules/node-pty'), ({ stagingRoot }) =>
+      rebuild({
+        ...rebuildOptions,
+        buildPath: stagingRoot,
+        projectRootPath: stagingRoot,
+        onlyModules: ['node-pty']
+      })
+    )
+  }
+  const inPlaceModules = modulesToRebuild.filter(
+    (moduleName) => !stageNodePty || moduleName !== 'node-pty'
+  )
+  if (inPlaceModules.length > 0) {
+    await rebuild({ ...rebuildOptions, buildPath: projectDir, onlyModules: inPlaceModules })
+  }
   restoreNodePtyWindowsConptyRuntime()
 } catch (/** @type {any} */ err) {
   console.error('[rebuild] Native module rebuild failed:', err?.message ?? err)

@@ -4,6 +4,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync
@@ -13,15 +14,22 @@ import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const sourceScriptPath = fileURLToPath(new URL('./ensure-native-runtime.mjs', import.meta.url))
-const sourceRetryPath = fileURLToPath(new URL('./native-rebuild-retry.mjs', import.meta.url))
+import { watchPathPresence } from './path-presence-watch-fixture.mjs'
 
-// Why both: the script imports the retry module as a sibling, so a staged copy
-// missing it fails to resolve before any assertion runs.
+const sourceScriptPath = fileURLToPath(new URL('./ensure-native-runtime.mjs', import.meta.url))
+const SIBLING_MODULES = ['native-rebuild-retry.mjs', 'node-pty-staged-rebuild.mjs']
+// Why: outside Windows the script rebuilds node-pty with node-gyp in a staged copy, not `pnpm rebuild` (ORCA-634).
+const NODE_PTY_REBUILD_LOG =
+  process.platform === 'win32' ? 'pnpm rebuild node-pty\n' : 'node-gyp rebuild staged\n'
+
+// Why all: the script imports its sibling modules, so a staged copy missing one
+// fails to resolve before any assertion runs.
 function stageRuntimeScripts(projectDir) {
   const scriptsDir = join(projectDir, 'config', 'scripts')
   copyFileSync(sourceScriptPath, join(scriptsDir, 'ensure-native-runtime.mjs'))
-  copyFileSync(sourceRetryPath, join(scriptsDir, 'native-rebuild-retry.mjs'))
+  for (const name of SIBLING_MODULES) {
+    copyFileSync(fileURLToPath(new URL(`./${name}`, import.meta.url)), join(scriptsDir, name))
+  }
 }
 
 describe('ensure-native-runtime', () => {
@@ -35,7 +43,7 @@ describe('ensure-native-runtime', () => {
       const binDir = join(projectDir, 'bin')
       stageRuntimeScripts(projectDir)
       writeFakeNativeModules(projectDir)
-      writeFakePnpm(binDir)
+      writeFakeRebuilders(projectDir, binDir)
 
       const result = spawnSync(process.execPath, [scriptPath, '--runtime=node'], {
         cwd: projectDir,
@@ -48,7 +56,7 @@ describe('ensure-native-runtime', () => {
 
       expect(result.status, result.stderr).toBe(0)
       const log = readFileSync(logPath, 'utf8')
-      expect(log).toContain('pnpm rebuild node-pty\n')
+      expect(log).toContain(NODE_PTY_REBUILD_LOG)
       expect(log.split('\n').filter((line) => line.startsWith('node-pty child '))).toEqual([
         expect.stringMatching(/^node-pty child (?:conpty|pty) marker=false$/),
         expect.stringMatching(/^node-pty child (?:conpty|pty) marker=true$/)
@@ -71,7 +79,7 @@ describe('ensure-native-runtime', () => {
         stageRuntimeScripts(projectDir)
         writeLoadableNativeModules(projectDir)
         writeNodePtyPatchFile(projectDir)
-        writeFakePnpm(binDir)
+        writeFakeRebuilders(projectDir, binDir)
 
         const result = spawnSync(process.execPath, [scriptPath, '--runtime=node'], {
           cwd: projectDir,
@@ -86,7 +94,7 @@ describe('ensure-native-runtime', () => {
         expect(result.stderr).toContain(
           'Patched node-pty build artifacts are missing; rebuilding native deps.'
         )
-        expect(readFileSync(logPath, 'utf8')).toContain('pnpm rebuild node-pty\n')
+        expect(readFileSync(logPath, 'utf8')).toContain(NODE_PTY_REBUILD_LOG)
       } finally {
         rmSync(projectDir, { recursive: true, force: true })
       }
@@ -107,7 +115,7 @@ describe('ensure-native-runtime', () => {
         writeLoadableNativeModules(projectDir)
         writeNodePtyPatchFile(projectDir)
         writePatchedNodePtyBuildArtifacts(projectDir)
-        writeFakePnpm(binDir)
+        writeFakeRebuilders(projectDir, binDir)
 
         const result = spawnSync(process.execPath, [scriptPath, '--runtime=node'], {
           cwd: projectDir,
@@ -120,7 +128,49 @@ describe('ensure-native-runtime', () => {
 
         expect(result.status, result.stderr).toBe(0)
         expect(result.stderr).toContain("expected build/Release so Orca's node-pty patch is active")
-        expect(readFileSync(logPath, 'utf8')).toContain('pnpm rebuild node-pty\n')
+        expect(readFileSync(logPath, 'utf8')).toContain(NODE_PTY_REBUILD_LOG)
+      } finally {
+        rmSync(projectDir, { recursive: true, force: true })
+      }
+    }
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps pty.node and spawn-helper present at every instant while it rebuilds node-pty',
+    async () => {
+      const projectDir = mkTempProject()
+
+      try {
+        const scriptPath = join(projectDir, 'config', 'scripts', 'ensure-native-runtime.mjs')
+        const logPath = join(projectDir, 'native-runtime.log')
+        const binDir = join(projectDir, 'bin')
+        const releaseDir = join(projectDir, 'node_modules', 'node-pty', 'build', 'Release')
+        stageRuntimeScripts(projectDir)
+        writeLoadableNativeModules(projectDir)
+        writeNodePtyPatchFile(projectDir)
+        mkdirSync(releaseDir, { recursive: true })
+        writeFileSync(join(releaseDir, 'pty.node'), 'old')
+        writeFileSync(join(releaseDir, 'spawn-helper'), 'old')
+        writeFakeRebuilders(projectDir, binDir)
+        const livePaths = [join(releaseDir, 'pty.node'), join(releaseDir, 'spawn-helper')]
+        const watch = await watchPathPresence(livePaths)
+
+        const result = spawnSync(process.execPath, [scriptPath, '--runtime=node'], {
+          cwd: projectDir,
+          encoding: 'utf8',
+          env: envWithPrependedPath(binDir, {
+            ORCA_NATIVE_TEST_LOG: logPath,
+            ORCA_NATIVE_TEST_MARKER: join(projectDir, 'rebuilt.marker'),
+            ORCA_NATIVE_TEST_BUILD_MS: '300'
+          })
+        })
+        const presence = await watch.stop()
+
+        expect(result.status, result.stderr).toBe(0)
+        expect(presence.polls).toBeGreaterThan(20)
+        expect(presence.missing).toEqual([])
+        expect(livePaths.map((path) => readFileSync(path, 'utf8'))).toEqual(['rebuilt', 'rebuilt'])
+        expect(readdirSync(join(projectDir, 'node_modules'))).toEqual(['node-gyp', 'node-pty'])
       } finally {
         rmSync(projectDir, { recursive: true, force: true })
       }
@@ -141,7 +191,7 @@ describe('ensure-native-runtime', () => {
         writeLoadableNativeModules(projectDir, { nativeDir: '../build/Release/' })
         writeNodePtyPatchFile(projectDir)
         writePatchedNodePtyBuildArtifacts(projectDir)
-        writeFakePnpm(binDir)
+        writeFakeRebuilders(projectDir, binDir)
 
         const result = spawnSync(process.execPath, [scriptPath, '--runtime=node'], {
           cwd: projectDir,
@@ -154,7 +204,7 @@ describe('ensure-native-runtime', () => {
 
         expect(result.status, result.stderr).toBe(0)
         expect(result.stderr).not.toContain('Patched node-pty build artifacts are missing')
-        expect(readFileSync(logPath, 'utf8')).not.toContain('pnpm rebuild node-pty')
+        expect(readFileSync(logPath, 'utf8')).not.toContain('rebuild')
       } finally {
         rmSync(projectDir, { recursive: true, force: true })
       }
@@ -253,16 +303,32 @@ function writePatchedNodePtyBuildArtifacts(projectDir) {
   }
 }
 
-function writeFakePnpm(binDir) {
+// Why: both fakes rebuild like node-gyp, which deletes build/ before it writes the
+// new artifacts, so a rebuild in the live package leaves them missing for a while.
+const FAKE_NODE_GYP_REBUILD = `
+const { appendFileSync, mkdirSync, rmSync, writeFileSync } = require('node:fs')
+const { join } = require('node:path')
+
+function rebuildLikeNodeGyp(packageDir) {
+  rmSync(join(packageDir, 'build'), { recursive: true, force: true })
+  const delayMs = Number(process.env.ORCA_NATIVE_TEST_BUILD_MS ?? 0)
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs)
+  const releaseDir = join(packageDir, 'build', 'Release')
+  mkdirSync(releaseDir, { recursive: true })
+  writeFileSync(join(releaseDir, 'pty.node'), 'rebuilt')
+  writeFileSync(join(releaseDir, 'spawn-helper'), 'rebuilt')
+  writeFileSync(process.env.ORCA_NATIVE_TEST_MARKER, 'rebuilt')
+}
+`
+
+function writeFakeRebuilders(projectDir, binDir) {
   mkdirSync(binDir, { recursive: true })
   const shimPath = join(binDir, 'pnpm-shim.cjs')
   writeFileSync(
     shimPath,
-    `
-const { appendFileSync, writeFileSync } = require('node:fs')
-
+    `${FAKE_NODE_GYP_REBUILD}
 appendFileSync(process.env.ORCA_NATIVE_TEST_LOG, \`pnpm \${process.argv.slice(2).join(' ')}\\n\`)
-writeFileSync(process.env.ORCA_NATIVE_TEST_MARKER, 'rebuilt')
+rebuildLikeNodeGyp(join(process.cwd(), 'node_modules', 'node-pty'))
 `
   )
 
@@ -272,5 +338,16 @@ writeFileSync(process.env.ORCA_NATIVE_TEST_MARKER, 'rebuilt')
   writeFileSync(
     join(binDir, 'pnpm.cmd'),
     `@echo off\r\n"${process.execPath}" "%~dp0\\pnpm-shim.cjs" %*\r\n`
+  )
+
+  const nodeGypDir = join(projectDir, 'node_modules', 'node-gyp', 'bin')
+  mkdirSync(nodeGypDir, { recursive: true })
+  writeFileSync(
+    join(nodeGypDir, 'node-gyp.js'),
+    `${FAKE_NODE_GYP_REBUILD}
+const where = /[\\\\/]\\.orca-node-pty-rebuild-\\d+[\\\\/]/.test(process.cwd()) ? 'staged' : 'in-place'
+appendFileSync(process.env.ORCA_NATIVE_TEST_LOG, \`node-gyp \${process.argv.slice(2).join(' ')} \${where}\\n\`)
+rebuildLikeNodeGyp(process.cwd())
+`
   )
 }

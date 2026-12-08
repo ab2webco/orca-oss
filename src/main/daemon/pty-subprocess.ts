@@ -5,6 +5,7 @@ import { release } from 'node:os'
 import { delimiter, win32 as pathWin32 } from 'node:path'
 import type { SubprocessHandle } from './session'
 import { DaemonProtocolError } from './types'
+import { nameMissingSpawnHelper } from './node-pty-error-hints'
 import {
   getAttributionShellLaunchConfig,
   getShellReadyLaunchConfig,
@@ -590,7 +591,7 @@ function spawnDaemonPtyWithWindowsFallback(args: {
     }
   } catch (primaryErr) {
     if (process.platform !== 'win32') {
-      throw primaryErr
+      throw nameMissingSpawnHelper(primaryErr)
     }
     // Skip the first entry: it is the primary that already failed above.
     for (const attempt of args.windowsFallbackAttempts.slice(1)) {

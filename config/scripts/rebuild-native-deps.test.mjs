@@ -14,12 +14,18 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { writeFakeElectronRebuild } from './fake-electron-rebuild-fixture.mjs'
+import { watchPathPresence } from './path-presence-watch-fixture.mjs'
+
 const sourceScriptPath = fileURLToPath(new URL('./rebuild-native-deps.mjs', import.meta.url))
 const sourceInstallScriptPath = fileURLToPath(
   new URL('./install-electron-package-binary.mjs', import.meta.url)
 )
 const sourceExtractorCommandPath = fileURLToPath(
   new URL('./electron-archive-extractor-command.mjs', import.meta.url)
+)
+const sourceStagedRebuildPath = fileURLToPath(
+  new URL('./node-pty-staged-rebuild.mjs', import.meta.url)
 )
 const PID_RECORDER_FILE = 'pid-recorder.cjs'
 const SPAWNED_PIDS_FILE = 'spawned-pids.log'
@@ -237,6 +243,43 @@ describe('rebuild-native-deps patched node-pty rebuild', () => {
         expect(rebuildCall.onlyModules).toEqual(['node-pty'])
         expect(rebuildCall.ignoreModules).toEqual(['cpu-features'])
         expect(rebuildCall.force).toBe(true)
+        expect(rebuildCall.buildPath).toBe(
+          join(projectDir, 'node_modules', `.orca-node-pty-rebuild-${result.pid}`)
+        )
+        expect(rebuildCall.projectRootPath).toBe(rebuildCall.buildPath)
+      } finally {
+        removeTempProject(projectDir)
+      }
+    }
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps pty.node and spawn-helper present at every instant while Electron rebuilds node-pty',
+    async () => {
+      const projectDir = mkTempProject()
+
+      try {
+        const releaseDir = join(projectDir, 'node_modules', 'node-pty', 'build', 'Release')
+        writeFakeUsableElectronPackage(projectDir)
+        writeFakeElectronRebuild(projectDir)
+        writeFakeLoadableNodePty(projectDir, { nativeDir: '../prebuilds/darwin-arm64/' })
+        writeNodePtyPatchFile(projectDir)
+        mkdirSync(releaseDir, { recursive: true })
+        writeFileSync(join(releaseDir, 'pty.node'), 'old')
+        writeFileSync(join(releaseDir, 'spawn-helper'), 'old')
+        const livePaths = [join(releaseDir, 'pty.node'), join(releaseDir, 'spawn-helper')]
+        const watch = await watchPathPresence(livePaths)
+
+        const result = runRebuildScript(projectDir, { ORCA_REBUILD_TEST_BUILD_MS: '300' })
+        const presence = await watch.stop()
+
+        expect(result.status, result.stderr).toBe(0)
+        expect(presence.polls).toBeGreaterThan(20)
+        expect(presence.missing).toEqual([])
+        expect(livePaths.map((path) => readFileSync(path, 'utf8'))).toEqual(['rebuilt', 'rebuilt'])
+        expect(
+          existsSync(join(projectDir, 'node_modules', `.orca-node-pty-rebuild-${result.pid}`))
+        ).toBe(false)
       } finally {
         removeTempProject(projectDir)
       }
@@ -335,6 +378,10 @@ function mkTempProject() {
   copyFileSync(
     sourceExtractorCommandPath,
     join(projectDir, 'config', 'scripts', 'electron-archive-extractor-command.mjs')
+  )
+  copyFileSync(
+    sourceStagedRebuildPath,
+    join(projectDir, 'config', 'scripts', 'node-pty-staged-rebuild.mjs')
   )
   writeFileSync(
     join(projectDir, PID_RECORDER_FILE),
@@ -500,38 +547,6 @@ module.exports = async function extract(_zipPath, options) {
 `
   )
   chmodSync(join(extractDir, 'index.js'), 0o755)
-}
-
-function writeFakeElectronRebuild(projectDir, { logPathEnv = null } = {}) {
-  const rebuildDir = join(projectDir, 'node_modules', '@electron', 'rebuild')
-  mkdirSync(rebuildDir, { recursive: true })
-  writeFileSync(join(rebuildDir, 'package.json'), JSON.stringify({ type: 'module' }))
-  writeFileSync(
-    join(rebuildDir, 'index.js'),
-    logPathEnv
-      ? `
-import { appendFileSync } from 'node:fs'
-
-export async function rebuild(options) {
-  const logPath = process.env[${JSON.stringify(logPathEnv)}]
-  if (!logPath) {
-    return
-  }
-  appendFileSync(
-    logPath,
-    JSON.stringify({
-      arch: options.arch,
-      electronVersion: options.electronVersion,
-      force: options.force,
-      ignoreModules: options.ignoreModules,
-      onlyModules: options.onlyModules,
-      platform: options.platform
-    }) + '\\n'
-  )
-}
-`
-      : 'export async function rebuild() {}\n'
-  )
 }
 
 function writeFakeUsableElectronPackage(projectDir, { platform = 'linux' } = {}) {
