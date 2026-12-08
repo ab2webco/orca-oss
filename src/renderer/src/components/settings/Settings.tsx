@@ -130,7 +130,10 @@ import { deriveNeededSectionIds, getInitialMountedSectionIds } from './settings-
 import { translate } from '@/i18n/i18n'
 import { getProjectHostSetupProjectionFromState } from '../../store/selectors'
 import { getRepoHostIdentity } from '../../store/slices/repo-host-identity'
-import { shouldClearSettingsSearchOnSectionPick } from '../../store/slices/settings-search-state'
+import {
+  getComputerUseJumpSearchPlan,
+  shouldClearSettingsSearchOnSectionPick
+} from '../../store/slices/settings-search-state'
 import {
   buildRepoIdToHostSelection,
   buildRepoIdToRepresentative,
@@ -1158,13 +1161,23 @@ function Settings(): React.JSX.Element {
     }
     pendingNavSectionRef.current = 'computer-use'
     pendingScrollTargetRef.current = 'computer-use'
-    if (settingsSearchQuery !== '') {
+    const searchPlan = getComputerUseJumpSearchPlan({
+      settingsSearchInputQuery,
+      settingsSearchQuery
+    })
+    if (searchPlan.clearSearch) {
       setSettingsSearchQuery('')
-      return
     }
-    // Why: pending refs don't schedule a render; bump state to rerun the jump effect.
-    setPendingNavRequestTick((tick) => tick + 1)
-  }, [confirmDiscardSourceControlAiPromptChanges, setSettingsSearchQuery, settingsSearchQuery])
+    if (searchPlan.bumpJumpTick) {
+      // Why: pending refs don't schedule a render; bump state to rerun the jump effect.
+      setPendingNavRequestTick((tick) => tick + 1)
+    }
+  }, [
+    confirmDiscardSourceControlAiPromptChanges,
+    setSettingsSearchQuery,
+    settingsSearchInputQuery,
+    settingsSearchQuery
+  ])
 
   if (!settings) {
     return (

@@ -13,6 +13,14 @@ export function shouldClearSettingsSearchOnSectionPick(
   return state.settingsSearchInputQuery.trim() !== '' || state.settingsSearchQuery.trim() !== ''
 }
 
+// Why: the jump effect reruns on its own only when the clear changes settingsSearchQuery; else it needs the tick.
+export function getComputerUseJumpSearchPlan(
+  state: Pick<SettingsSearchState, 'settingsSearchInputQuery' | 'settingsSearchQuery'>
+): { clearSearch: boolean; bumpJumpTick: boolean } {
+  const clearSearch = shouldClearSettingsSearchOnSectionPick(state)
+  return { clearSearch, bumpJumpTick: !clearSearch || state.settingsSearchQuery === '' }
+}
+
 export function createSettingsSearchState(
   set: (state: Partial<SettingsSearchState>) => void
 ): SettingsSearchState {
