@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { gameCommandOf } from '../hooks/game-commands'
 import { gameConfigOfEnv, isAbsorbingConfig } from '../hooks/game-config'
 import { setGameLocale } from '../hooks/game-strings'
-import { isSceneMode, questCommandOf } from '../hooks/quest-policy'
+import { questCommandOf } from '../hooks/quest-policy'
 
 afterEach(() => setGameLocale('en'))
 
@@ -14,10 +14,7 @@ describe('the flat mode', () => {
     expect(gameCommandOf('orca-game:mode', 'flat')).toEqual({ mode: 'flat' })
   })
 
-  it('draws no scene but still holds the allies strip', () => {
-    expect(isSceneMode('flat')).toBe(false)
-    expect(isSceneMode('off')).toBe(false)
-    expect(isSceneMode('on') && isSceneMode('zen')).toBe(true)
+  it('still holds the allies strip', () => {
     expect(isAbsorbingConfig({ ...gameConfigOfEnv({}), mode: 'flat' })).toBe(true)
   })
 

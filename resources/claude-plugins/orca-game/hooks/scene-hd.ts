@@ -14,8 +14,7 @@ import {
   MAX_SHOWN,
   placedPartyOf,
   STATE_RING,
-  type HdMember,
-  type March
+  type HdMember
 } from './hd-party'
 import { hdBackdropPixel } from './hd-backdrop'
 import { hdLandBakeOf } from './hd-land-bake'
@@ -60,7 +59,6 @@ export type HdSceneInput = {
   light?: Daylight
   party?: readonly HdMember[]
   leavers?: readonly HdMember[]
-  marches?: ReadonlyMap<string, March>
   /** The lead's label; the hero wears the crown only when it is set. */
   lead?: string
   /** Whose figure the hero is; without one it wears the phase costume. */
@@ -166,7 +164,6 @@ export const hdSceneGridOf = (input: HdSceneInput): number[][] => {
     scene,
     party,
     leavers: input.leavers ?? [],
-    marches: input.marches ?? new Map(),
     columns: stage,
     ground,
     tick,

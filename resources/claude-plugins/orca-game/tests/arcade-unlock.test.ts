@@ -1,17 +1,12 @@
 // Runs under `claude plugin test`: a member's perfect merge, seen by its lead between two polls of
-// `game state`, celebrates once in the scene and opens no pane: the host saves the play for the
-// Team panel (ORCA-1053). Never twice for the same merge, never from a member's pane. The offers the
-// old countdown kept are sent to the host once, which pays each as a saved play.
+// `game state`, opens no pane: the host saves the play for the Team panel (ORCA-1053). The offers
+// the old countdown kept are sent to the host once, which pays each as a saved play.
 import { describe, expect, mock } from 'claude-code/testing'
 import { test } from './test-budget'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import {
-  ARCADE_CHEERS_KEY,
-  ARCADE_OFFERS_KEY,
-  ARCADE_OFFERS_MIGRATED_KEY
-} from '../hooks/arcade-unlock'
+import { ARCADE_OFFERS_KEY, ARCADE_OFFERS_MIGRATED_KEY } from '../hooks/arcade-unlock'
 import { POLL_EVERY_MS } from '../hooks/fleet-sync'
 
 const review = (perfectMerge?: boolean) => ({
@@ -134,84 +129,20 @@ const start = async ($: Engine, on: On, patch: Partial<World> = {}) => {
 
 // Why every pane: the mod has no pane of its own since ORCA-1055, so any open is wrong.
 const panes = (world: World) => world.opened
-const celebrated = (world: World) => world.store.get(ARCADE_CHEERS_KEY) ?? []
-
-const mergePerfectly = async (world: World, clock: { advance: (ms: number) => Promise<void> }) => {
-  world.agents = [member({ review: review(true) })]
-  await clock.advance(POLL_EVERY_MS)
-}
 
 describe("a member's perfect merge", () => {
-  test('celebrates in its lead scene and opens no pane, with no countdown', async ($, on) => {
+  test('opens no pane, with no countdown: the host saves the play', async ($, on) => {
     const { clock, world } = await start($, on)
-    await mergePerfectly(world, clock)
-    expect(celebrated(world)).toEqual(['perfect-merge:github#41@wt-12'])
-    await clock.advance(POLL_EVERY_MS * 3)
+    world.agents = [member({ review: review(true) })]
+    await clock.advance(POLL_EVERY_MS * 4)
     expect(panes(world)).toEqual([])
-  })
-
-  test('celebrates once, even when the merge shows again after a reload', async ($, on) => {
-    const { clock, world } = await start($, on)
-    await mergePerfectly(world, clock)
-    world.agents = [member()]
-    await clock.advance(POLL_EVERY_MS)
-    await mergePerfectly(world, clock)
-    expect(celebrated(world)).toEqual(['perfect-merge:github#41@wt-12'])
-  })
-
-  // Why: a merge the old countdown already offered must not cheer again after the update.
-  test('remembers a merge the terminal offered before the update', async ($, on) => {
-    const store = new Map<string, unknown>([[ARCADE_OFFERS_KEY, ['perfect-merge:github#41@wt-12']]])
-    const { clock, world } = await start($, on, { store })
-    await mergePerfectly(world, clock)
-    expect(celebrated(world)).toEqual([])
-    expect(world.store.get(ARCADE_OFFERS_KEY)).toEqual(['perfect-merge:github#41@wt-12'])
   })
 
   test('never takes the keyboard while a teammate needs the user', async ($, on) => {
     const { clock, world } = await start($, on, { agents: [member(), WAITING] })
     world.agents = [member({ review: review(true) }), WAITING]
     await clock.advance(POLL_EVERY_MS)
-    expect(celebrated(world)).toHaveLength(1)
     expect(panes(world)).toEqual([])
-  })
-
-  // ORCA-887: the lead or auto-release frees the member right after its merge, before a poll sees it.
-  test('celebrates once when the member is released before the next poll sees its merge', async ($, on) => {
-    const { clock, world } = await start($, on, { merges: [] })
-    world.agents = []
-    world.merges = [
-      {
-        key: 'merged ORCA-12 #41',
-        ticket: 'ORCA-12',
-        provider: 'github',
-        number: 41,
-        worktreeId: 'wt-12',
-        perfect: true
-      }
-    ]
-    await clock.advance(POLL_EVERY_MS * 4)
-    expect(celebrated(world)).toEqual(['perfect-merge:github#41@wt-12'])
-    expect(panes(world)).toEqual([])
-  })
-
-  test("celebrates nothing from a member's own pane", async ($, on) => {
-    const own = await start($, on, { role: 'member' })
-    await mergePerfectly(own.world, own.clock)
-    expect(celebrated(own.world)).toEqual([])
-  })
-
-  test('celebrates nothing with rewards off', async ($, on) => {
-    const { clock, world } = await start($, on, { rewards: false })
-    await mergePerfectly(world, clock)
-    expect(celebrated(world)).toEqual([])
-  })
-
-  test('celebrates nothing for a merge the host did not call perfect', async ($, on) => {
-    const { clock, world } = await start($, on)
-    world.agents = [member({ review: review(false) })]
-    await clock.advance(POLL_EVERY_MS)
-    expect(celebrated(world)).toEqual([])
   })
 })
 
@@ -257,11 +188,10 @@ describe('the offers the old countdown kept', () => {
 })
 
 describe('/orca-game:demo offer', () => {
-  test('cheers like a saved play, points to the Team panel and opens no pane', async ($, on) => {
+  test('points to the Team panel and opens no pane', async ($, on) => {
     const { world } = await start($, on, { agents: [] })
     const said = await $.command.run({ command: 'orca-game:demo', args: 'offer' } as never)
     expect(JSON.stringify(said)).toContain('Team panel')
     expect(panes(world)).toEqual([])
-    expect(celebrated(world)).toEqual([])
   })
 })

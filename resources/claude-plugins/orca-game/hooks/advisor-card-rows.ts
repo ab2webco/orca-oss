@@ -1,5 +1,5 @@
 import type { AdvisorLogEntry } from '../types'
-import { CI_GESTURES, decisionOf, type AdvisorDecision } from './advisor-cues'
+import { CI_GESTURES, decisionOf, type AdvisorDecision } from './advisor-decisions'
 import { ciLineOf, noticeLineOf, type Advisor, type AdvisorCi, type AdvisorNotice } from './allies'
 import { gameStrings, localizedNameOf } from './game-strings'
 import type { AdvisorGesture, SceneAdvisor } from './scenes/index'

@@ -2274,52 +2274,23 @@ same block in a project's scene file, a plugin's scene and a built-in one.
 - **The pet** walks at the lead's heels in the Team panel's Pixel scene and stops when the lead
   stops ([`team-scene-pixel-cast.ts`](../../src/renderer/src/components/team-scene/team-scene-pixel-cast.ts)); the band's **Pet** button is gone.
 - **The advisor** is drawn in the Team panel's scene, the Pixel style in the scene's own figure and
-  gesture frames. The mod still works out its gestures in each pane, from Jev's `AdvisorState`
-  (`version: 1`) and Claude's advisor calls, while the game is on with the HUD (`absorbing`), and
-  reports Jev's latest decisions with their gesture on its poll (below). It acts out
-  what changed, never every frame: a new decision, CI state or block notice plays its gesture and
-  bubble for about five seconds (a red card about eight), then it goes idle.
-  The first value it sees is where things stand and plays nothing, and a value already acted out
-  never plays again, even if a later read brings it back. When
-  several changes arrive at once the most important plays: escalation, a stop or CI failure, CI
-  success, lowered or raised, unsure or an advisor call's answer, CI running or an advisor call
-  opening, then approved; a weaker gesture never cuts one still playing.
-- **Jev's gate** answers every Bash command from a settings `PreToolUse` hook (orca-supervisor's
-  `gate-bash.ts`), beneath the game's `classic.PreToolUse`, so the game reads its verdict from
-  `next(e)`. The `advisor` value carries no verdict. Jev or Clef may have judged it (Clef first in
-  Both mode since orca-supervisor 0.13.0, policy commands too since 0.13.4); both are acted out
-  alike, and neither touches the advisor's value. A deny whose reason is the gate's own
-  (`REFUSED: …` or `Jev advice (not a refusal)` / `Clef advice …`) plays `stopped`; an `allow` plays
-  `approved` as a routine decision. The engine drops an allow's reason, so another hook's `allow`
-  on Bash plays it too. Another hook's deny, an `ask`, and an obviously safe command the gate
-  passes without a verdict play nothing.
-- **Claude's advisor calls** come from the session itself, not from Jev: the game hooks
-  `session.append` and reads the main conversation's rows. Claude Code keeps an advisor call as
-  an assistant row holding a `server_tool_use` block named `advisor`, then, when the advice is
-  back (80 s to several minutes later), an assistant row holding an `advisor_tool_result` block
-  whose `tool_use_id` matches it. The advisor plays `consulting` from the first row until the
-  second, then `advised`; a turn that ends with the call still open (aborted, failed) drops it
-  without a reaction. Another server tool, a subagent's call and a session that never calls the
-  advisor play nothing, and nothing is replayed from the transcript on load. It is the same
-  advisor slot as Jev's: the call plays on Jev's advisor and Jev's stronger cues still cut it.
+  gesture frames, from the decisions each pane reports. The mod reads Jev's `AdvisorState`
+  (`version: 1`) in each pane while the game is on with the HUD (`absorbing`), and reports Jev's
+  latest decisions with their gesture on its poll (below). The first value it sees is where things
+  stand, and a decision already logged is never logged again, even if a later read brings it back.
+  Since ORCA-1630 the mod no longer acts out CI runs, block notices, Jev's gate verdicts or Claude's
+  advisor calls: they played only in the pane's scene, which ORCA-1048 removed.
 
-| Jev                                             | Gesture                 | The advisor holds                | Bubble                     |
-| ----------------------------------------------- | ----------------------- | -------------------------------- | -------------------------- |
-| subagent `why: lowered`                         | `lowered`               | an arrow pointing down           | its model · Jev's verdict  |
-| subagent `why: raised`                          | `raised`                | an arrow pointing up             | its model · Jev's verdict  |
-| `chosen`, `same`, `explicit`, `inherited`       | `approved`              | a thumbs-up and a whistle's toot | its model · Jev's verdict  |
-| `kept-unsure`, `measuring`                      | `unsure`                | a yellow card and a magnifier    | its model · Jev's verdict  |
-| a new `block` notice                            | `escalated`             | a red card and a long whistle    | the notice                 |
-| a CI run `watching`                             | `ciRunning`             | a stopwatch                      | the run's line             |
-| a CI run `success` / `failure`                  | `ciPassed` / `ciFailed` | a green / red flag               | the run's line             |
-| the main conversation's model or effort changes | `approved`              | a thumbs-up                      | `model·effort`             |
-| Claude's advisor call, while it is open         | `consulting`            | a thought cloud, dots filling in | `let me think...`          |
-| the advisor call's result                       | `advised`               | a lit bulb                       | `here is my advice`        |
-| the gate denies a Bash command                  | `stopped`               | a stop sign, pushing             | `jev ·` / `clef ·` command |
-| the gate allows a Bash command it judged        | `approved`              | a thumbs-up                      | the command                |
+| Jev                                             | Gesture    | The advisor holds                |
+| ----------------------------------------------- | ---------- | -------------------------------- |
+| subagent `why: lowered`                         | `lowered`  | an arrow pointing down           |
+| subagent `why: raised`                          | `raised`   | an arrow pointing up             |
+| `chosen`, `same`, `explicit`, `inherited`       | `approved` | a thumbs-up and a whistle's toot |
+| `kept-unsure`, `measuring`                      | `unsure`   | a yellow card and a magnifier    |
+| the main conversation's model or effort changes | `approved` | a thumbs-up                      |
 
-Other `why` values (`kept-pointer`, `teammate`, `no-jev`…) play nothing. The Bubble column was
-drawn in the pane; in the Team panel the advisor's bubble says Jev's `line`.
+Other `why` values (`kept-pointer`, `teammate`, `no-jev`…) carry no gesture. In the Team panel the
+advisor's bubble says Jev's `line`.
 
 - **Jev's decisions** live in the game's own `$.state` `{ plugin: 'orca-game', key: 'advisor' }`
   (`{ decisions: [...] }`), written when Jev writes its value.
@@ -2531,12 +2502,9 @@ the cap, and records them all in the project's file, so a second migration pays 
 restart or a repo adoption too. Only the host's answer marks them sent (`arcade-offers-migrated`);
 an Orca older than `game arcade` refuses the command, and the pane tries again in a later session.
 
-The terminal no longer offers a run. A lead pane (`role` not `member`, rewards on) still raises a
-cheer for a saved play
-([`arcade-unlock.ts`](../../resources/claude-plugins/orca-game/hooks/arcade-unlock.ts)), but it
-was drawn in the pane's scene and shows nowhere since ORCA-1048. The cheer is keyed by the
-perfect-merge reward's id and kept under `arcade-cheers` in `$.store`, so a merge seen again never
-cheers twice. `/orca-game:demo offer` (or `/quest demo offer`) only says where the arcade is.
+The terminal no longer offers or cheers a run: its cheer was drawn only in the pane's scene, and
+ORCA-1630 removed it with the `arcade-cheers` list in `$.store`. `/orca-game:demo offer` (or
+`/quest demo offer`) only says where the arcade is.
 
 ## Other plugins in a game pane
 

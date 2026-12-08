@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { daylightAt, duskOf, hourOf, nightnessOf } from '../hooks/hd-daylight'
 import { flashInto, flashOf, floatingRowOf, particleKindOf, particlesInto } from '../hooks/hd-fx'
-import { marchesOf, marchShiftOf, MARCH_TICKS } from '../hooks/hd-party'
 import { hdHeroPoseOf } from '../hooks/scene-hd'
 
 const NOON_BOGOTA = Date.UTC(2026, 9, 16, 17, 0)
@@ -61,15 +60,5 @@ describe('motion', () => {
     const poses = new Set([0, 2, 4, 6].map((tick) => JSON.stringify(hdHeroPoseOf(tick, false))))
     expect(poses.size).toBe(4)
     expect(hdHeroPoseOf(3, true).bob).toBe(0)
-  })
-
-  it('marches a new member in from the right edge and a gone one out', () => {
-    const marches = marchesOf(['a', 'b'], ['b', 'c'], new Map(), 100)
-    expect(marches.get('c')).toEqual({ kind: 'in', at: 100 })
-    expect(marches.get('a')).toEqual({ kind: 'out', at: 100 })
-    expect(marchShiftOf(marches.get('c'), 100, 40)).toBe(40)
-    expect(marchShiftOf(marches.get('c'), 100 + MARCH_TICKS, 40)).toBe(0)
-    expect(marchShiftOf(marches.get('a'), 100 + MARCH_TICKS / 2, 40)).toBe(20)
-    expect(marchesOf(['b'], ['b'], marches, 100 + MARCH_TICKS).size).toBe(0)
   })
 })

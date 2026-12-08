@@ -3,9 +3,7 @@
 # vendor fails the check, so this list only shrinks. Checked by check:core-vendor-dependencies.
 # Format: <vendor> <path> -- <why it is safe without the vendor>
 
-jev resources/claude-plugins/orca-game/hooks/advisor-calls.ts -- draws Jev's calls only when a Jev report is held
 jev resources/claude-plugins/orca-game/hooks/advisor-card-rows.ts -- marks which rows Jev picked; plain rows otherwise
-jev resources/claude-plugins/orca-game/hooks/advisor-cues.ts -- matches Jev's gate wording; no gate, no cue
 jev resources/claude-plugins/orca-game/hooks/advisor-state.ts -- reads Jev's mod state key, which catches to null
 jev resources/claude-plugins/orca-game/hooks/advisor-sync.ts -- listens for Jev's state writes, which never fire without it
 jev resources/claude-plugins/orca-game/hooks/allies.ts -- builds Jev's ally rows from a held report only

@@ -9,7 +9,7 @@ import { SCENES } from '../hooks/scenes/index'
 const QUEST = SCENES.quest!
 
 describe('demo', () => {
-  it('cycles every reaction and action, with one level-up and fake data only', () => {
+  it('cycles every reaction and action, with fake data only', () => {
     const frames = Array.from({ length: DEMO_FRAMES }, (_, step) => demoFrameOf(step))
     const actions = frames.flatMap((one) => (one.action === undefined ? [] : [one.action]))
     expect(new Set(actions)).toEqual(new Set(ACTIONS))
@@ -21,7 +21,6 @@ describe('demo', () => {
       true
     )
     expect(frames.some((one) => one.isResting)).toBe(true)
-    expect(frames.filter((one) => one.isLevelUp)).toHaveLength(1)
     expect(frames.every((one) => (one.state.project?.reviews?.items.length ?? 0) > 0)).toBe(true)
     expect(frames.every((one) => (one.state.project?.todo?.items.length ?? 0) > 0)).toBe(true)
     const project = frames.flatMap((one) => [

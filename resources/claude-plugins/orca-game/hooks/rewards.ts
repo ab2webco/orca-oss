@@ -1,5 +1,4 @@
 import type { GameReview, GameState, RewardKind, RewardWeights } from '../types'
-import type { Level } from './fleet-hud'
 import { gameStrings } from './game-strings'
 
 export type { RewardKind }
@@ -169,16 +168,4 @@ export const awardXp = (
     awards[one.id] = { xp: one.xp, at }
   }
   return { ledger: { total: totalOf(awards), awards }, awarded }
-}
-
-export const levelOf = (total: number): Level => {
-  let level = 1
-  let into = Math.max(0, total)
-  let need = 100
-  while (into >= need) {
-    into -= need
-    level += 1
-    need = 100 * level
-  }
-  return { level, into, need }
 }

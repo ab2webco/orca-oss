@@ -1,15 +1,14 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { GameConfig, GameSources } from '../types'
-import { isAdvisorCueEndingAt } from './advisor-state'
 import { DEMO_STEP_TICKS } from './demo'
 import { gameConfigOfEnv, isAbsorbingConfig } from './game-config'
-import { gameLocaleOf, gameStrings, setGameLocale } from './game-strings'
+import { gameLocaleOf, setGameLocale } from './game-strings'
 import { restoredNotesOf, type FlowPhase, type StoredRow } from './quest-policy'
 import { bumpLive, isLiveTicking, LIVE_EVERY_TICKS } from './live-turn'
 import { setLaunchRole } from './member-pane'
-import { demoNow, gameConfig, quest } from './quest-state'
-import { REACTION_TICKS, SCENE_TICK_MS, type Reaction } from './scene'
+import { gameConfig, quest } from './quest-state'
+import { SCENE_TICK_MS } from './scene'
 
 export {
   configuredConfig,
@@ -41,24 +40,11 @@ export async function publishAbsorbing($: EngineInterface): Promise<void> {
   })
 }
 
-export function clawdReact($: EngineInterface, kind: Reaction['kind']): void {
-  quest.reaction = { kind, at: quest.tick }
-  if (kind !== 'hello') {
-    $.ui.invalidate('ui.render')
-  }
-}
-
-export function questFleet(
-  $: EngineInterface,
-  aggregate: FlowPhase | undefined,
-  waiting: string
-): void {
-  const alert = waiting === '' ? '' : gameStrings().art.alert(waiting)
-  if (aggregate === quest.fleetPhase && alert === quest.alert) {
+export function questFleet($: EngineInterface, aggregate: FlowPhase | undefined): void {
+  if (aggregate === quest.fleetPhase) {
     return
   }
   quest.fleetPhase = aggregate
-  quest.alert = alert
   $.ui.invalidate('ui.render')
 }
 
@@ -77,11 +63,6 @@ export function questLiveConfig(
 }
 
 async function repaint($: EngineInterface): Promise<void> {
-  const isReactionOver =
-    quest.reaction !== undefined && quest.tick - quest.reaction.at === REACTION_TICKS
-  if (isReactionOver || isAdvisorCueEndingAt(quest.tick)) {
-    $.ui.invalidate('ui.render')
-  }
   quest.tick += 1
   if (quest.tick % LIVE_EVERY_TICKS === 0 && isLiveTicking()) {
     await bumpLive($)
@@ -92,9 +73,6 @@ async function repaint($: EngineInterface): Promise<void> {
   if (quest.isDemo && quest.tick - quest.demoAt >= DEMO_STEP_TICKS) {
     quest.demoAt = quest.tick
     quest.demoStep += 1
-    if (demoNow().isLevelUp && gameConfig().rewards) {
-      quest.reaction = { kind: 'level', at: quest.tick }
-    }
     $.ui.invalidate('ui.render')
   }
 }
@@ -159,9 +137,7 @@ export function resetQuest(): void {
   Object.assign(quest, {
     phase: undefined,
     fleetPhase: undefined,
-    alert: '',
     isDone: false,
-    action: undefined,
     isTabsMigrationAsked: false,
     isDemo: false,
     caption: '',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { GameReview, GameState, GameWorkItem } from '../types'
-import { awardXp, isCiRed, levelOf, rewardsOf, xpLedgerOf } from '../hooks/rewards'
+import { awardXp, isCiRed, rewardsOf, xpLedgerOf } from '../hooks/rewards'
 
 const review = (patch: Partial<GameReview> = {}): GameReview => ({
   provider: 'github',
@@ -86,12 +86,6 @@ describe('xp ledger', () => {
       total: 5,
       awards: { b: { xp: 5, at: 2 } }
     })
-  })
-
-  it('climbs a level per 100 XP times the level', () => {
-    expect(levelOf(0)).toEqual({ level: 1, into: 0, need: 100 })
-    expect(levelOf(130)).toEqual({ level: 2, into: 30, need: 200 })
-    expect(levelOf(300)).toEqual({ level: 3, into: 0, need: 300 })
   })
 })
 

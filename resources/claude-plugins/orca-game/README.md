@@ -61,7 +61,7 @@ overrides the mode for the session:
 | `ORCA_GAME_MODE`     | `on`, `zen`, `flat`, `off` | `on`      | Quest mode                                             |
 | `ORCA_GAME_SCENE`    | a scene id                 | `quest`   | Art set; an unknown id falls back to `quest`           |
 | `ORCA_GAME_HUD`      | `1`/`0`, `true`/`false`    | `1`       | `0` keeps Claude Code's band and hides Jev's alerts    |
-| `ORCA_GAME_REWARDS`  | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP, level-ups and the cheer confetti     |
+| `ORCA_GAME_REWARDS`  | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP and level-ups                         |
 | `ORCA_GAME_RENDER`   | `classic`, `hd`            | `classic` | The 5-row pixel art, or the 9-row 2D-HD scene          |
 | `ORCA_GAME_TIMEZONE` | `local` or an IANA zone    | `local`   | The clock hd's day and night follow                    |
 | `ORCA_GAME_LOCALE`   | `en`, `es`                 | `en`      | Language of the game's words; anything else is English |

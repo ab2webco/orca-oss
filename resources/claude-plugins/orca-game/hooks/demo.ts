@@ -10,7 +10,6 @@ import type {
 } from '../types'
 import { gameStrings, type ArtStrings } from './game-strings'
 import type { Action, FlowPhase } from './quest-policy'
-import { levelOf } from './rewards'
 
 export const DEMO_STEP_TICKS = 40
 
@@ -21,7 +20,6 @@ export type DemoFrame = {
   action: Action | undefined
   caption: string
   isResting: boolean
-  isLevelUp: boolean
 }
 
 type Seat = readonly [name: string, state: GameAgent['state'], tool: string | null]
@@ -279,8 +277,7 @@ const stateOf = (step: Step, names: readonly string[]): GameState => ({
 export const demoFrameOf = (step: number, names: readonly string[] = []): DemoFrame => {
   const at = ((step % SCRIPT.length) + SCRIPT.length) % SCRIPT.length
   const frame = SCRIPT[at] ?? SCRIPT[0]
-  const before = SCRIPT[(at + SCRIPT.length - 1) % SCRIPT.length] ?? frame
-  if (frame === undefined || before === undefined) {
+  if (frame === undefined) {
     throw new Error('the demo script is empty')
   }
   return {
@@ -289,7 +286,6 @@ export const demoFrameOf = (step: number, names: readonly string[] = []): DemoFr
     phase: frame.phase,
     action: frame.action,
     caption: frame.caption(gameStrings().art),
-    isResting: frame.isResting === true,
-    isLevelUp: at !== 0 && levelOf(frame.xp).level > levelOf(before.xp).level
+    isResting: frame.isResting === true
   }
 }

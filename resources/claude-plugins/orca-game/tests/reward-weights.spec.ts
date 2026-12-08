@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { GameAgent, GameReview, GameState, GameWorkItem } from '../types'
 import { earnedRewardsOf } from '../hooks/fleet-rewards'
 import { parseGameState } from '../hooks/game-state'
-import { awardXp, levelOf, signedXpOf, xpLedgerOf } from '../hooks/rewards'
+import { awardXp, signedXpOf, xpLedgerOf } from '../hooks/rewards'
 
 const review = (patch: Partial<GameReview> = {}): GameReview => ({
   provider: 'github',
@@ -139,7 +139,7 @@ describe('Reward weights on the wire', () => {
 })
 
 describe('A row that takes XP away', () => {
-  it('lowers the total, keeps the level at 1 or more, and reads with its sign', () => {
+  it('lowers the total and reads with its sign', () => {
     const { ledger } = awardXp(
       xpLedgerOf({ awards: { 'ci-green:a': { xp: 20, at: 1 } } }),
       [{ id: 'loss:a', kind: 'ci-green', xp: -50, label: 'x' }],
@@ -147,7 +147,6 @@ describe('A row that takes XP away', () => {
     )
 
     expect(ledger.total).toBe(-30)
-    expect(levelOf(ledger.total)).toEqual({ level: 1, into: 0, need: 100 })
     expect(signedXpOf(-30)).toBe('-30')
     expect(signedXpOf(20)).toBe('+20')
   })

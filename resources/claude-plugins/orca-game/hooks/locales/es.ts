@@ -113,7 +113,6 @@ export const ES: GameCatalog = {
   },
   art: {
     needsYou: '¡te necesita!',
-    alert: (name) => `¡${name} te necesita!`,
     ciIsRed: 'CI en rojo',
     lead: 'Líder',
     noParty: 'Aún no hay grupo.',

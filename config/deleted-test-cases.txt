@@ -188,3 +188,12 @@ resources/claude-plugins/orca-game/tests/scene-hd.spec.ts # hdRowsOf 9-to-14 gro
 
 # ORCA-1629: the mod no longer keeps a party; party-order.spec.ts asserts the same ORCA-886 order on partyOf.
 resources/claude-plugins/orca-game/tests/lead-band.test.ts # turn banner trail read quest.hdParty, removed
+
+# ORCA-1630: the mod code these covered had no product caller left after ORCA-1629.
+resources/claude-plugins/orca-game/tests/advisor-calls.spec.ts # advisorPoseOf and Claude's advisor call, which nothing drew
+resources/claude-plugins/orca-game/tests/advisor-cues.spec.ts # gestures, gate cues and bubbles; its decision cases moved to advisor-decisions.spec.ts
+resources/claude-plugins/orca-game/tests/arcade-unlock.test.ts # the perfect-merge cheer list, removed with clawdReact
+resources/claude-plugins/orca-game/tests/hd-effects.spec.ts # marchesOf and marchShiftOf, which no scene fed
+resources/claude-plugins/orca-game/tests/hd-scene-effects.spec.ts # the hd scene's march input, which no scene fed
+resources/claude-plugins/orca-game/tests/rewards.spec.ts # levelOf, whose last caller was the level-up cheer
+resources/claude-plugins/orca-game/tests/team-events.spec.ts # teamEventsOf, which nothing called

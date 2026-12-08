@@ -2432,7 +2432,7 @@ vista previa dibuja Quest, como lo haría el pane. Un `sceneFile` heredado de `o
 motivo bajo la fila.
 
 ## El elenco: una mascota y el advisor de Jev
-<!-- sourceHash: 9df7935bfb04f6b5 -->
+<!-- sourceHash: e508bafc363e21f5 -->
 
 El `cast` opcional de una escena agrega dos personajes junto a su héroe
 ([`cast-shape.ts`](../../../resources/claude-plugins/orca-game/hooks/scenes/cast-shape.ts),
@@ -2478,55 +2478,24 @@ mismo bloque en el archivo de escena de un proyecto, en la escena de un plugin y
   cuando el líder se detiene
   ([`team-scene-pixel-cast.ts`](../../../src/renderer/src/components/team-scene/team-scene-pixel-cast.ts)); el botón **Pet** de la banda ya no existe.
 - **El advisor** se dibuja en la escena del panel de Equipo, el estilo Pixel con la figura propia de la
-  escena y los fotogramas de su gesto. El mod sigue calculando sus gestos en cada pane, a partir del
-  `AdvisorState` de Jev (`version: 1`) y de las llamadas al advisor de Claude, mientras el juego está
-  activo con el HUD (`absorbing`), e informa de las últimas decisiones de Jev con su gesto en su sondeo
-  (abajo). Representa lo que cambió, nunca cada fotograma: una nueva decisión, un estado de CI
-  o un aviso de bloqueo reproduce su gesto y su burbuja durante unos cinco segundos (una tarjeta roja,
-  unos ocho), y luego queda en reposo.
-  El primer valor que ve es el punto de partida y no reproduce nada, y un valor ya representado nunca
-  vuelve a reproducirse, aunque una lectura posterior lo traiga de vuelta. Cuando
-  llegan varios cambios a la vez se reproduce el más importante: escalación, una detención o un fallo de
-  CI, éxito de CI, bajado o subido, dudoso o la respuesta de una llamada al advisor, CI en ejecución o la
-  apertura de una llamada al advisor, y luego aprobado; un gesto más débil nunca corta a uno que todavía
-  se está reproduciendo.
-- **La compuerta de Jev** responde a cada comando Bash desde un hook `PreToolUse` de settings
-  (`gate-bash.ts` de orca-supervisor), por debajo del `classic.PreToolUse` del juego, así que el juego
-  lee su veredicto de `next(e)`. El valor `advisor` no lleva veredicto. Puede haberlo juzgado Jev o Clef
-  (Clef primero en el modo Both desde orca-supervisor 0.13.0, también los comandos de política desde
-  0.13.4); ambos se representan igual, y ninguno toca el valor del advisor. Una denegación cuyo motivo es
-  el de la propia compuerta (`REFUSED: …` o `Jev advice (not a refusal)` / `Clef advice …`) reproduce
-  `stopped`; un `allow` reproduce `approved` como decisión rutinaria. El motor descarta el motivo de un
-  allow, así que el `allow` de otro hook en Bash también lo reproduce. La denegación de otro hook, un
-  `ask` y un comando obviamente seguro que la compuerta deja pasar sin veredicto no reproducen nada.
-- **Las llamadas al advisor de Claude** vienen de la propia sesión, no de Jev: el juego engancha
-  `session.append` y lee las filas de la conversación principal. Claude Code guarda una llamada al
-  advisor como una fila de assistant que contiene un bloque `server_tool_use` llamado `advisor`, y
-  luego, cuando vuelve el consejo (de 80 s a varios minutos después), una fila de assistant que contiene
-  un bloque `advisor_tool_result` cuyo `tool_use_id` coincide. El advisor reproduce `consulting` desde la
-  primera fila hasta la segunda, y luego `advised`; un turno que termina con la llamada todavía abierta
-  (abortada, fallida) la descarta sin reacción. Otra herramienta de servidor, la llamada de un subagente
-  y una sesión que nunca llama al advisor no reproducen nada, y no se repite nada del transcript al
-  cargar. Es el mismo hueco de advisor que el de Jev: la llamada se reproduce en el advisor de Jev y las
-  señales más fuertes de Jev siguen cortándola.
+  escena y los fotogramas de su gesto, a partir de las decisiones que informa cada pane. El mod lee el
+  `AdvisorState` de Jev (`version: 1`) en cada pane mientras el juego está activo con el HUD
+  (`absorbing`), e informa de las últimas decisiones de Jev con su gesto en su sondeo (abajo). El primer
+  valor que ve es el punto de partida, y una decisión ya registrada nunca se registra de nuevo, aunque
+  una lectura posterior la traiga de vuelta. Desde ORCA-1630 el mod ya no representa runs de CI, avisos
+  de bloqueo, veredictos de la compuerta de Jev ni llamadas al advisor de Claude: solo se reproducían en
+  la escena del pane, que ORCA-1048 eliminó.
 
-| Jev                                                         | Gesto                   | El advisor sostiene                          | Burbuja                      |
-| ----------------------------------------------------------- | ----------------------- | -------------------------------------------- | ---------------------------- |
-| subagente `why: lowered`                                    | `lowered`               | una flecha hacia abajo                       | su modelo · veredicto de Jev |
-| subagente `why: raised`                                     | `raised`                | una flecha hacia arriba                      | su modelo · veredicto de Jev |
-| `chosen`, `same`, `explicit`, `inherited`                   | `approved`              | un pulgar arriba y un toque de silbato       | su modelo · veredicto de Jev |
-| `kept-unsure`, `measuring`                                  | `unsure`                | una tarjeta amarilla y una lupa              | su modelo · veredicto de Jev |
-| un nuevo aviso `block`                                      | `escalated`             | una tarjeta roja y un silbato largo          | el aviso                     |
-| un run de CI `watching`                                     | `ciRunning`             | un cronómetro                                | la línea del run             |
-| un run de CI `success` / `failure`                          | `ciPassed` / `ciFailed` | una bandera verde / roja                     | la línea del run             |
-| cambia el modelo o el esfuerzo de la conversación principal | `approved`              | un pulgar arriba                             | `model·effort`               |
-| la llamada al advisor de Claude, mientras está abierta      | `consulting`            | una nube de pensamiento llenándose de puntos | `let me think...`            |
-| el resultado de la llamada al advisor                       | `advised`               | una bombilla encendida                       | `here is my advice`          |
-| la compuerta deniega un comando Bash                        | `stopped`               | una señal de stop, empujando                 | `jev ·` / `clef ·` comando   |
-| la compuerta permite un comando Bash que juzgó              | `approved`              | un pulgar arriba                             | el comando                   |
+| Jev                                                         | Gesto      | El advisor sostiene                    |
+| ----------------------------------------------------------- | ---------- | -------------------------------------- |
+| subagente `why: lowered`                                    | `lowered`  | una flecha hacia abajo                 |
+| subagente `why: raised`                                     | `raised`   | una flecha hacia arriba                |
+| `chosen`, `same`, `explicit`, `inherited`                   | `approved` | un pulgar arriba y un toque de silbato |
+| `kept-unsure`, `measuring`                                  | `unsure`   | una tarjeta amarilla y una lupa        |
+| cambia el modelo o el esfuerzo de la conversación principal | `approved` | un pulgar arriba                       |
 
-Otros valores de `why` (`kept-pointer`, `teammate`, `no-jev`…) no reproducen nada. La columna Burbuja
-se dibujaba en el pane; en el panel de Equipo la burbuja del advisor dice la `line` de Jev.
+Otros valores de `why` (`kept-pointer`, `teammate`, `no-jev`…) no llevan gesto. En el panel de Equipo
+la burbuja del advisor dice la `line` de Jev.
 
 - **Las decisiones de Jev** viven en el `$.state` propio del juego
   `{ plugin: 'orca-game', key: 'advisor' }` (`{ decisions: [...] }`), escrito cuando Jev escribe su
@@ -2704,7 +2673,7 @@ Un bloque `portrait` opcional, `{ field }`, se juega en su lugar cuando la pesta
 ancha al empezar la partida, como en `bricks`.
 
 ### El runner
-<!-- sourceHash: bc2fdd095a80d89e -->
+<!-- sourceHash: 654b20e15126104f -->
 
 El arcade del panel de Equipo (abajo) juega el runner desde
 [`orchestrator-game-arcade-runner-rules.ts`](../../../src/shared/orchestrator-game-arcade-runner-rules.ts),
@@ -2755,12 +2724,8 @@ segunda migración no paga nada, tampoco después de un reinicio o de adoptar el
 respuesta del host las marca como enviadas (`arcade-offers-migrated`); un Orca anterior a
 `game arcade` rechaza el comando, y el pane lo intenta de nuevo en una sesión posterior.
 
-La terminal ya no ofrece partidas. Un pane de líder (`role` distinto de `member`, recompensas
-activadas) todavía lanza una celebración por una partida guardada
-([`arcade-unlock.ts`](../../../resources/claude-plugins/orca-game/hooks/arcade-unlock.ts)), pero se
-dibujaba en la escena del pane y no aparece en ningún sitio desde ORCA-1048. La celebración se
-identifica por el id de la recompensa del merge perfecto y se guarda bajo `arcade-cheers` en
-`$.store`, así que un merge visto de nuevo nunca se celebra dos veces. `/orca-game:demo offer` (o
+La terminal ya no ofrece ni celebra partidas: su celebración solo se dibujaba en la escena del pane,
+y ORCA-1630 la eliminó junto con la lista `arcade-cheers` de `$.store`. `/orca-game:demo offer` (o
 `/quest demo offer`) solo dice dónde está el arcade.
 
 ## Otros plugins en un pane del juego

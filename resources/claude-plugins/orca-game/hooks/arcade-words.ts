@@ -10,7 +10,6 @@ export type ArcadeWords = {
   ready: string
   paused: string
   held: string
-  /** The scene's line when a perfect merge saves a play. */
   over: (score: number) => string
   /** A run that ended above the best before it. */
   best: (score: number) => string
