@@ -134,20 +134,26 @@ describe('AI Vault resume of a captured launch (ORCA-624)', () => {
   })
 
   it('resumes a session scanned on an SSH host through the record captured on that host', () => {
-    const startup = buildAiVaultResumeStartupForWorktree({
+    const args: Parameters<typeof buildAiVaultResumeStartupForWorktree>[0] = {
       state: makeState([record({ worktreeId: SSH_WORKTREE })]),
       worktreeId: SSH_WORKTREE,
       session: {
         agent: 'claude',
         sessionId: SESSION_ID,
-        cwd: '/home/ada/repo',
+        cwd: '/home/ada/sub/dir',
         codexHome: null,
         executionHostId: 'ssh:conn-1',
         executionHostPlatform: 'linux',
-        resumeCommand: `cd '/home/ada/repo' && claude --resume ${SESSION_ID}`
+        resumeCommand: `cd '/home/ada/sub/dir' && claude --resume ${SESSION_ID}`
       }
-    })
+    }
+    const startup = buildAiVaultResumeStartupForWorktree(args)
 
     expect(startup.command).toBe(TEAMS)
+    // Why: the host's line carried its own `cd`; Claude finds a session only from its own cwd.
+    expect(startup.cwd).toBe('/home/ada/sub/dir')
+    expect(buildAiVaultResumeCopyCommandForWorktree(args)).toBe(
+      `cd '/home/ada/sub/dir' && ${TEAMS}`
+    )
   })
 })
