@@ -41,5 +41,13 @@ export async function readLeadGameScene(args: {
     worktree.connectionId,
     resolved.sceneFile
   ).catch(() => null)
-  return text !== null && parseOrchestratorGameScene(text, id).ok ? { id, text } : null
+  return text !== null && parseOrchestratorGameScene(text, id).ok
+    ? { id, text: carriedSceneTextOf(text) }
+    : null
+}
+
+// Why: nothing draws the finale, and a member's host on an Orca before ORCA-1642 refuses the scene over a CJK one.
+function carriedSceneTextOf(text: string): string {
+  const { finale, ...rest } = JSON.parse(text) as Record<string, unknown>
+  return finale === undefined ? text : JSON.stringify(rest)
 }

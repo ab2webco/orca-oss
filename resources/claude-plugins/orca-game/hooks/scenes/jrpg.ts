@@ -194,7 +194,6 @@ export const JRPG_SCENE: SceneDefinition = {
     legs: ['.K.K.K.K..', 'K.K.K.K.K.'],
     colors: { W: 0xdfe3ea, S: 0xf3dcc8, Q: 0x5fd38a, L: 0xc8ced8, K: 0x15161c }
   },
-  // Why ★: PR #32 framed it with ♪, which is outside the characters a Raster is known to draw.
   finale: { en: '★ VICTORY ★', es: '★ ¡VICTORIA! ★' },
   hud: {
     skyTop: 0x0d1650,
