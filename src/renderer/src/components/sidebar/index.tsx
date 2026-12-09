@@ -18,6 +18,9 @@ import { useWorkspaceBoardPanel } from './useWorkspaceBoardPanel'
 import { resolveLeftSidebarStyleVariables } from '@/lib/left-sidebar-appearance'
 import { useSystemPrefersDark } from '@/components/terminal-pane/use-system-prefers-dark'
 import { lazyWithRetry } from '@/lib/lazy-with-retry'
+import { TeamSidebarRail } from '@/components/team-sidebar/TeamSidebarRail'
+import { TeamSidebarBody } from '@/components/team-sidebar/TeamSidebarBody'
+import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
 
 const WorktreeMetaDialog = lazyWithRetry(() => import('./WorktreeMetaDialog'))
 const RemoveFolderDialog = lazyWithRetry(() => import('./RemoveFolderDialog'))
@@ -53,6 +56,9 @@ function Sidebar({
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
   const activeModal = useAppStore((s) => s.activeModal)
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
+  const teamSidebar = settings?.experimentalTeamSidebar === true
+  const teamSidebarView = useTeamSidebarStore((s) => s.view)
+  const showTeamBody = teamSidebar && teamSidebarView === 'team'
   const systemPrefersDark = useSystemPrefersDark()
   const leftSidebarStyle = useMemo(
     () => resolveLeftSidebarStyleVariables(settings, systemPrefersDark),
@@ -106,6 +112,8 @@ function Sidebar({
 
   return (
     <TooltipProvider delayDuration={400}>
+      {/* Why outside the container: the rail keeps the panel's own 220/280/500 widths (ORCA-1652). */}
+      {sidebarOpen && teamSidebar ? <TeamSidebarRail /> : null}
       <div
         ref={containerRef}
         data-worktree-sidebar-root=""
@@ -117,30 +125,35 @@ function Sidebar({
         {sidebarOpen && (
           <>
             <SidebarTeamRosterSync />
+            {showTeamBody ? <TeamSidebarBody /> : null}
             {/* Fixed controls */}
-            <SidebarNav />
-            <SidebarHeader onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen} />
-            <SidebarResumeStrip />
+            {showTeamBody ? null : <SidebarNav />}
+            {showTeamBody ? null : (
+              <>
+                <SidebarHeader onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen} />
+                <SidebarResumeStrip />
 
-            <WorktreeList
-              scrollOffsetRef={worktreeScrollOffsetRef}
-              scrollAnchorRef={worktreeScrollAnchorRef}
-              workspaceBoardOpen={workspaceBoardOpen}
-              onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
-              onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
-              onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
-            />
+                <WorktreeList
+                  scrollOffsetRef={worktreeScrollOffsetRef}
+                  scrollAnchorRef={worktreeScrollAnchorRef}
+                  workspaceBoardOpen={workspaceBoardOpen}
+                  onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
+                  onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
+                  onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
+                />
 
-            <div className="relative shrink-0">
-              <SetupScriptPromptCard />
+                <div className="relative shrink-0">
+                  <SetupScriptPromptCard />
 
-              {/* Fixed bottom toolbar */}
-              <SidebarToolbar
-                workspaceBoardOpen={workspaceBoardOpen}
-                workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                onWorkspaceBoardToggle={toggleWorkspaceBoard}
-              />
-            </div>
+                  {/* Fixed bottom toolbar */}
+                  <SidebarToolbar
+                    workspaceBoardOpen={workspaceBoardOpen}
+                    workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
+                    onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                  />
+                </div>
+              </>
+            )}
           </>
         )}
 

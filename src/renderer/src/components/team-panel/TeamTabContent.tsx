@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import type { TeamPanelLook } from './use-team-panel-look'
@@ -14,6 +14,7 @@ import { TeamStaleNotice } from './team-panel-stale-notice'
 import type { SelectTeamPanelTab } from './team-panel-tab-definition'
 import { TeamArcadeSection, type TeamArcadeActions } from './TeamArcadeSection'
 import { TeamDroppedSection } from './TeamDroppedSection'
+import { useTeamSidebarFocusedPaneKey } from '@/components/team-sidebar/team-sidebar-store'
 
 // Why not its paneKey: the card's open state must hold even before the lead's pane is known.
 const LEAD_KEY = 'lead'
@@ -124,7 +125,14 @@ export function TeamTabContent({
   onResume?: (() => Promise<void>) | null
   onOpenTasks: () => void
 }): React.JSX.Element {
-  const [expanded, setExpanded] = useState<string | null>(null)
+  const focused = useTeamSidebarFocusedPaneKey()
+  const [expanded, setExpanded] = useState<string | null>(focused)
+  // Why: the Team sidebar's member selection opens that member's card here (ORCA-1652).
+  useEffect(() => {
+    if (focused) {
+      setExpanded(focused)
+    }
+  }, [focused])
   const toggle = (key: string): void => setExpanded((open) => (open === key ? null : key))
   const game = look === 'game'
   return (

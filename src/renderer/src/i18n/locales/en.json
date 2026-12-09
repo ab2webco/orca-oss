@@ -9164,7 +9164,17 @@
             "agentDashboard": {
               "title": "Agent Dashboard",
               "description": "Kanban board for monitoring agents across worktrees, in-window or as a pop-out."
+            },
+            "teamSidebar": {
+              "team": "team",
+              "rail": "rail",
+              "lead": "lead"
             }
+          },
+          "teamSidebar": {
+            "description": "Left sidebar led by the lead, its members by host, the merge queue and projects, with an icon rail.",
+            "toggle": "Toggle Team sidebar",
+            "title": "Team sidebar"
           }
         },
         "floating": {
@@ -18056,6 +18066,35 @@
       "refuse": "Cancel",
       "accept": "Trust and connect",
       "answerFailed": "Failed to answer the host key prompt"
+    }
+  },
+  "teamSidebar": {
+    "add": {
+      "label": "New",
+      "fromTicket": "Start from a ticket"
+    },
+    "loading": "Reading the team…",
+    "error": {
+      "title": "The team could not be read",
+      "retry": "Retry"
+    },
+    "empty": {
+      "title": "No lead in this project",
+      "text": "Start a lead from the + menu, or pick a ticket for it."
+    },
+    "rail": {
+      "team": "Team",
+      "label": "Navigation",
+      "workspaces": "Workspaces"
+    },
+    "needsYou": {
+      "placeholder": "Answer"
+    },
+    "host": {
+      "offline": "Offline"
+    },
+    "projects": {
+      "title": "Projects"
     }
   }
 }

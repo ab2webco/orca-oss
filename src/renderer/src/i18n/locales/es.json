@@ -8790,7 +8790,17 @@
             "agentDashboard": {
               "title": "Panel de agentes",
               "description": "Tablero Kanban para monitorear agentes en diferentes worktrees, en ventana o como ventana emergente."
+            },
+            "teamSidebar": {
+              "team": "equipo",
+              "rail": "barra",
+              "lead": "lead"
             }
+          },
+          "teamSidebar": {
+            "title": "Barra lateral de equipo",
+            "description": "Barra lateral encabezada por el lead, sus miembros por host, la cola de merge y los proyectos, con una barra de iconos.",
+            "toggle": "Activar la barra lateral de equipo"
           }
         },
         "floating": {
@@ -17163,6 +17173,35 @@
       "refuse": "Cancelar",
       "accept": "Confiar y conectar",
       "answerFailed": "No se pudo responder a la solicitud de clave de host"
+    }
+  },
+  "teamSidebar": {
+    "add": {
+      "label": "Nuevo",
+      "fromTicket": "Empezar desde un ticket"
+    },
+    "loading": "Leyendo el equipo…",
+    "error": {
+      "title": "No se pudo leer el equipo",
+      "retry": "Reintentar"
+    },
+    "empty": {
+      "title": "No hay lead en este proyecto",
+      "text": "Inicia un lead desde el menú +, o elige un ticket para él."
+    },
+    "rail": {
+      "team": "Equipo",
+      "label": "Navegación",
+      "workspaces": "Workspaces"
+    },
+    "needsYou": {
+      "placeholder": "Responder"
+    },
+    "host": {
+      "offline": "Sin conexión"
+    },
+    "projects": {
+      "title": "Proyectos"
     }
   }
 }
