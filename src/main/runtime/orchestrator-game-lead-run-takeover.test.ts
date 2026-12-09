@@ -18,7 +18,8 @@ afterEach(() => {
     db.close()
   }
   for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true })
+    // Why: Windows can hold a just-closed -wal/-shm file briefly (Defender, indexer); rmSync retries EPERM/EBUSY.
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
 })
 
