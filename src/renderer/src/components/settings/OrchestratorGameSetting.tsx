@@ -37,6 +37,7 @@ import { ProjectOrchestratorGameActionsSetting } from './OrchestratorGameActions
 import { ProjectOrchestratorGameMergePolicySetting } from './OrchestratorGameMergePolicySetting'
 import { OrchestratorGameTimezoneRow } from './OrchestratorGameRenderSetting'
 import { OrchestratorGameScenesSkillCard } from './OrchestratorGameScenesSkillCard'
+import { OrchestratorGameSceneThemeRow, sceneThemeNamesOf } from './OrchestratorGameSceneThemeRow'
 import { ProjectGamePanelRows } from './OrchestratorGamePanelSetting'
 import { getAgentTeamsGameSearchEntry } from './orchestrator-game-panel-search'
 import { useAdvisorPluginPresence } from './use-advisor-plugin-presence'
@@ -109,7 +110,7 @@ export function ProjectOrchestratorGameSetting({
   const advisorPlugin = useAdvisorPluginPresence(repo)
   const local = settings.orchestratorGameProjects?.[repoId]
   const layers = { global: settings.orchestratorGame, project: projectLayer, local }
-  const { config, sources, sceneFile } = resolveOrchestratorGameConfig(layers)
+  const { config, sources, sceneFile, sceneTheme } = resolveOrchestratorGameConfig(layers)
   const facts = gameRowFactsOf({ page: 'project', layers, advisorPlugin })
   const shown = shownGameRows(facts)
   const connectionId = repo.connectionId ?? undefined
@@ -132,7 +133,8 @@ export function ProjectOrchestratorGameSetting({
     extensions:
       sceneFile !== null && file.state?.status === 'ok'
         ? [{ id: config.scene, pluginId: 'file', definition: file.state.definition }]
-        : []
+        : [],
+    ...(sceneTheme === null ? {} : { theme: sceneTheme })
   }
   const projectFiles = useOrchestratorGameProjectSceneFiles({
     rootPath: target.path,
@@ -222,6 +224,13 @@ export function ProjectOrchestratorGameSetting({
       ) : (
         <OrchestratorGameSceneFileStatus read={file.state} />
       )}
+      <OrchestratorGameSceneThemeRow
+        repoId={repoId}
+        settings={settings}
+        projectLayer={projectLayer}
+        themeNames={sceneThemeNamesOf({ scene: config.scene, sceneFile, file: file.state })}
+        updateSettings={updateSettings}
+      />
     </>
   )
   const stored = local?.timezone ?? ''

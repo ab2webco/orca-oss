@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { OrcaRuntimeService } from './orca-runtime'
 import { readWorktreeOrcaYaml } from '../worktree-orca-yaml'
+import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../shared/orchestrator-game-scene-authoring'
 import type { GlobalSettings } from '../../shared/types'
 
 vi.mock('../worktree-orca-yaml', () => ({ readWorktreeOrcaYaml: vi.fn() }))
@@ -99,6 +100,31 @@ describe('the scene theme through the runtime', () => {
     await expect(
       runtime.orchestratorGameSceneTheme({ theme: 'Autumn', worktreeId: 'w1' })
     ).rejects.toMatchObject({ code: 'invalid_argument' })
+  })
+
+  it("accepts a theme of the scene the lead carried to a member's worktree", async () => {
+    const themes = [
+      { name: { en: 'Nebula', es: 'Nebulosa' }, weight: 0.4, look: { near: '#3a2f6b' } }
+    ]
+    const text = JSON.stringify({ ...JSON.parse(ORCHESTRATOR_GAME_SCENE_TEMPLATE), themes })
+    const { runtime, writes } = runtimeWith({})
+    const internals = runtime as unknown as {
+      _orchestrationDb: { getGameSceneForWorktree: (id: string) => unknown }
+    }
+    internals._orchestrationDb = {
+      getGameSceneForWorktree: (id) => (id === 'w1' ? { id: 'acme.space', text } : null)
+    }
+
+    await expect(
+      runtime.orchestratorGameSceneTheme({ theme: 'nebulosa', worktreeId: 'w1' })
+    ).resolves.toEqual({ stored: 'nebulosa', applied: 'nebulosa' })
+    expect(writes).toHaveLength(1)
+    await expect(
+      runtime.orchestratorGameSceneTheme({ theme: 'Autumn', worktreeId: 'w1' })
+    ).rejects.toMatchObject({
+      code: 'invalid_argument',
+      message: expect.stringContaining('not a theme of scene acme.space (it has Nebula')
+    })
   })
 
   it('refuses a caller with no repo and writes nothing', async () => {

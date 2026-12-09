@@ -61,6 +61,19 @@ plugin adds, or a scene file in the project. A scene themes Pixel; Figures and O
 Orca's own art, and a note in Settings says so when a scene other than Quest is chosen. The preview
 in Settings shows the chosen scene in the chosen style.
 
+A scene can have themes, color variants such as Quest's **Autumn** and **Frost**. With no choice,
+the day rotation takes the scene's themes and its plain look in turn, one a day. To keep one
+look every day, pick it in the **Theme** row of the project's page in Settings, run
+`orca game scene theme <name>` in one of the project's panes, or commit
+`orchestratorGame.sceneTheme: <name>` in `orca.yaml`. `plain` keeps the plain look, and
+`orca game scene theme none` clears this machine's choice. A theme's name works in any language and
+case. The command refuses a name the scene doesn't have. A name stored some other way that the
+scene doesn't have keeps the day rotation, and Settings and `orca game scene validate` say so.
+
+When `orca.yaml` sets a theme, **Day rotation** is greyed out in the **Theme** row. `orca.yaml` is
+the choice committed for everyone on the repo, and no layer stores "the rotation" to put over it.
+Pick another theme or **Plain** for this machine, and **Reset** goes back to `orca.yaml`'s choice.
+
 ## Which setting wins
 
 The same settings exist in three places, and each field resolves on its own: the later layer wins.
@@ -80,10 +93,10 @@ The same settings exist in three places, and each field resolves on its own: the
   current choices use it.
 - `orca.yaml`: `orchestratorGame.panel` (`look`, `style`, `tabs`, `advisor`, `arcade`, `quality`,
   `pace`, `diorama`),
-  `orchestratorGame.scene` and `orchestratorGame.sceneFile`, plus the lead's
+  `orchestratorGame.scene`, `orchestratorGame.sceneFile` and `orchestratorGame.sceneTheme`, plus the lead's
   `orchestratorGame.orchestrator.rules`.
 - The project's page in **Settings**, section **Agent Teams game**: the same rows for this project
-  on this machine, plus **Advisor**, **Arcade** and a scene file. Each row shows the value it
+  on this machine, plus **Advisor**, **Arcade**, a scene file and the scene's **Theme**. Each row shows the value it
   applies and where it comes from; **Reset to …** appears while this machine changes it.
 
 So a setting you change on the project's page beats the repo's `orca.yaml` on your machine only,

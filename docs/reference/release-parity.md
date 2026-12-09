@@ -69,7 +69,7 @@ lead's terminal, and the phone's host Inbox and Agent Teams settings.
 | PRs and the merge queue                       | The PRs tab                                                                                                        | yes                                                                                   |           |
 | Machines                                      | The Machines tab, with Reconnect for an offline one                                                                | partial: no Reconnect                                                                 |           |
 | Activity with no team                         | The Activity tab lists every running agent                                                                         | no                                                                                    |           |
-| Agent Teams settings                          | Look, scene, quality, pace, scene file, timezone, actions, names, lead model and cap, merge policy, status colours | partial: scene, scene style, names and status colours only                            |           |
+| Agent Teams settings                          | Look, scene, quality, pace, scene file, scene theme, timezone, actions, names, lead model and cap, merge policy, status colours | partial: scene, scene style, names and status colours only                            |           |
 
 ## Local -> paired host
 

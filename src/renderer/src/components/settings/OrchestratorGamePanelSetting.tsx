@@ -223,7 +223,7 @@ export function ProjectGamePanelRows({
   projectLayer: OrchestratorGameLayer | undefined
   advisorPlugin: AdvisorPluginPresence
   /** The project's scene with a custom file's definition; without it the preview resolves the id. */
-  scene?: { id: string; extensions: OrchestratorGameSceneExtension[] }
+  scene?: { id: string; extensions: OrchestratorGameSceneExtension[]; theme?: string }
   /** Rows of the Panel group the project page draws itself (scene, time zone). */
   drawers?: GameRowDrawers
   updateSettings: Update
