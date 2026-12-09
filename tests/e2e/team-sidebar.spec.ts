@@ -125,6 +125,17 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(failed.getByRole('button', { name: 'Retry' })).toBeVisible()
     await capturePanel(orcaPage, 'error', testInfo)
 
+    // Why open the Team tab: the model shows loading only while a shown panel opens, and the read still waits 6 s.
+    await orcaPage.evaluate(() => {
+      const state = window.__store!.getState()
+      state.setRightSidebarTab('team')
+      state.setRightSidebarOpen(true)
+    })
+    await expect(loading).toBeVisible({ timeout: 10_000 })
+    await capturePanel(orcaPage, 'loading', testInfo)
+    await expect(failed).toBeVisible({ timeout: 60_000 })
+    await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
+
     // One member.
     // Why no Retry click: the seed swap re-reads at once, which already settles the error.
     await setTeamSidebarSeed(electronApp, { agents: ONE_MEMBER, project: null })
