@@ -53,7 +53,10 @@ const STATES = [
   { id: 'st-done', name: 'Done', group: 'completed', sequence: 2 }
 ]
 
-function rawItems(projectId: string): Record<string, unknown>[] {
+function rawItems(
+  projectId: string,
+  viewerProjects: ReadonlySet<string> = VIEWER_PROJECTS
+): Record<string, unknown>[] {
   return Array.from({ length: 300 }, (_unused, index) => ({
     id: `${projectId}-${index}`,
     project: projectId,
@@ -63,19 +66,22 @@ function rawItems(projectId: string): Record<string, unknown>[] {
     state: index % 2 === 0 ? 'st-todo' : 'st-done',
     labels: [],
     assignees:
-      VIEWER_PROJECTS.has(projectId) && index % 50 === 0 ? ['me', 'teammate'] : ['teammate'],
+      viewerProjects.has(projectId) && index % 50 === 0 ? ['me', 'teammate'] : ['teammate'],
     created_by: 'teammate',
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z'
   }))
 }
 
-function fakePlane(): string[] {
+// `pageSize` makes the server walk its items by cursor, as a large project does.
+function fakePlane(
+  options: { viewerProjects?: ReadonlySet<string>; pageSize?: number } = {}
+): string[] {
   const requests: string[] = []
   getClientsMock.mockReturnValue([CLIENT])
   planeRequestMock.mockImplementation(async (_client: PlaneClientForWorkspace, url: string) => {
     requests.push(url)
-    const { pathname } = new URL(url, 'http://placeholder')
+    const { pathname, searchParams } = new URL(url, 'http://placeholder')
     if (pathname.endsWith('/workspaces/acme/projects/')) {
       return { results: PROJECTS, next_cursor: '', next_page_results: false }
     }
@@ -92,9 +98,20 @@ function fakePlane(): string[] {
     if (!projectId) {
       throw new Error(`unexpected request ${url}`)
     }
-    return { results: rawItems(projectId), next_cursor: '', next_page_results: false }
+    const items = rawItems(projectId, options.viewerProjects)
+    const size = options.pageSize ?? items.length
+    const from = Number(searchParams.get('cursor') ?? 0)
+    return {
+      results: items.slice(from, from + size),
+      next_cursor: String(from + size),
+      next_page_results: from + size < items.length
+    }
   })
   return requests
+}
+
+function workItemPagesOf(requests: string[], projectId: string): string[] {
+  return requests.filter((url) => url.includes(`/projects/${projectId}/work-items/`))
 }
 
 function referenceReadsOutside(requests: string[], projects: ReadonlySet<string>): string[] {
@@ -141,6 +158,41 @@ describe('plane list --filter assigned across 57 projects (ORCA-1619)', () => {
     )
     expect(listed.every((item) => item.state.name !== '')).toBe(true)
     expect(referenceReadsOutside(requests, VIEWER_PROJECTS)).toEqual([])
+  })
+
+  it('reads no states for a project page with none of the viewer’s items', async () => {
+    const requests = fakePlane({ pageSize: 100 })
+
+    const listed = await listWorkItems({ filter: 'assigned', limit: 5 })
+
+    expect(listed.map((item) => item.id)).toEqual([
+      'proj-3-0',
+      'proj-3-50',
+      'proj-3-100',
+      'proj-3-150',
+      'proj-3-200'
+    ])
+    expect(workItemPagesOf(requests, 'proj-0')).toHaveLength(3)
+    expect(referenceReadsOutside(requests, VIEWER_PROJECTS)).toEqual([])
+  })
+
+  it('reads no further project once those read hold --limit matches', async () => {
+    const everyProject = new Set(PROJECTS.map((project) => project.id))
+    const requests = fakePlane({ viewerProjects: everyProject })
+
+    const listed = await listWorkItems({ filter: 'assigned', limit: 5 })
+
+    expect(listed.map((item) => item.id)).toEqual([
+      'proj-0-0',
+      'proj-0-50',
+      'proj-0-100',
+      'proj-0-150',
+      'proj-0-200'
+    ])
+    // The first batch of four projects runs together; nothing after it is read.
+    expect(workItemPagesOf(requests, 'proj-3')).toHaveLength(1)
+    expect(workItemPagesOf(requests, 'proj-4')).toEqual([])
+    expect(requests.length).toBeLessThanOrEqual(1 + 4 + 4 * 2)
   })
 
   it('keeps reading states everywhere for a filter that needs them', async () => {

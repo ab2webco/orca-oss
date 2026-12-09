@@ -140,7 +140,10 @@ async function fetchWorkItemsForClient(
   const fanout = await runBoundedIntegrationFanout(
     projectIds,
     (pid) => fetchProjectWorkItems(client, pid, pql, projectsById, stop, candidate),
-    (items) => items
+    (items) => items,
+    // Why: projects are read in order, so once those read hold `count` matches
+    // a later project cannot change the first `count` (ORCA-1619).
+    { isEnough: stop && ((results) => results.flat().filter(stop.matches).length >= stop.count) }
   )
   return fanout.results.flat()
 }
@@ -197,8 +200,9 @@ export async function listWorkItems(args: {
   priority?: string
   /**
    * Stop paging once this many items match. Order is kept: each project's walk
-   * stops after its own first `limit` matches, and projects and workspaces are
-   * concatenated in order, so the first `limit` are those of the full walk.
+   * stops after its own first `limit` matches, no further project is read once
+   * those read hold `limit`, and projects and workspaces are concatenated in
+   * order, so the first `limit` are those of the full walk.
    */
   limit?: number
 }): Promise<PlaneWorkItem[]> {

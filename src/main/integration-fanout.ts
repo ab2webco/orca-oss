@@ -26,6 +26,8 @@ export async function runBoundedIntegrationFanout<TEntry, TResult>(
     budget?: IntegrationPaginationBudget
     maxConcurrent?: number
     limits?: IntegrationPaginationLimits
+    // Ends the walk after a batch once the results so far are all the caller needs.
+    isEnough?: (results: readonly TResult[]) => boolean
   } = {}
 ): Promise<{ results: TResult[]; truncated: boolean; attemptedCount: number }> {
   const maxConcurrent = options.maxConcurrent ?? INTEGRATION_FANOUT_MAX_CONCURRENT
@@ -48,6 +50,9 @@ export async function runBoundedIntegrationFanout<TEntry, TResult>(
         return { results, truncated: true, attemptedCount }
       }
       results.push(result)
+    }
+    if (options.isEnough?.(results)) {
+      return { results, truncated: false, attemptedCount }
     }
     if (!budget.canRequestPage && offset + batch.length < entries.length) {
       return { results, truncated: true, attemptedCount }
