@@ -16,6 +16,7 @@ import {
 } from './helpers/paired-electron-client'
 import { attachRepoAndOpenTerminal, createRestartSession } from './helpers/orca-restart'
 import { settlePairedCleanupCall } from './helpers/paired-cleanup-call-budget'
+import { withTimeout } from './helpers/electron-process-shutdown'
 import { waitForTabParked } from './helpers/terminal-hidden-parking'
 import {
   describeTerminalFixture,
@@ -267,14 +268,17 @@ async function readPtyConnectDiagnostics(page: Page): Promise<string> {
     .catch(() => 'unavailable')
 }
 
+// Why: this runs on the failure path before the evidence attaches, so a busy client renderer must not hold it until the suite timeout.
 async function readClientPanePtyId(page: Page, webTabId: string): Promise<string | null> {
-  return page
-    .evaluate((id) => {
+  return withTimeout(
+    page.evaluate((id) => {
       const manager = window.__paneManagers?.get(id)
       const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()[0] ?? null
       return pane?.container.dataset.ptyId ?? null
-    }, webTabId)
-    .catch(() => null)
+    }, webTabId),
+    5_000,
+    'client pane read timed out after 5 s'
+  ).catch(() => null)
 }
 
 async function resolveHostPtyIdForHandle(
@@ -282,17 +286,16 @@ async function resolveHostPtyIdForHandle(
   worktreeId: string,
   handle: string
 ): Promise<string> {
-  const snapshot = await Promise.race([
+  const snapshot = await withTimeout(
     callRuntime<{ tabs: { terminal?: string | null; ptyId?: string | null }[] }>(
       client.page,
       client.environmentId,
       'session.tabs.list',
       { worktree: `id:${worktreeId}` }
     ),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('session.tabs.list timed out after 5 s')), 5_000)
-    )
-  ])
+    5_000,
+    'session.tabs.list timed out after 5 s'
+  )
   const ptyId = snapshot.tabs.find((tab) => tab.terminal === handle)?.ptyId
   if (!ptyId) {
     throw new Error(`host lists no PTY for handle ${handle}`)
