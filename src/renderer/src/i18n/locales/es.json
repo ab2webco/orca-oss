@@ -11222,7 +11222,8 @@
           "rotationOff": "La rotación diaria está desactivada porque orca.yaml fija {{value0}} para todo el proyecto; los Ajustes no pueden guardar la rotación por encima.",
           "plain": "Simple (sin tema)",
           "unknown": "Esta escena no tiene un tema llamado {{value0}}, así que la rotación diaria elige uno.",
-          "unknownItem": "{{value0}} (no está en esta escena)"
+          "unknownItem": "{{value0}} (no está en esta escena)",
+          "unread": "Los Ajustes no pueden leer los temas de esta escena ahora, así que no pueden comprobar {{value0}}."
         },
         "MemoryPressureWarningSection": {
           "title": "Memoria baja",

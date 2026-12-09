@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { RpcDispatcher } from '../dispatcher'
 import { ORCHESTRATOR_GAME_SCENE_THEME_METHODS } from './orchestrator-game-scene-theme'
+import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../../../shared/orchestrator-game-scene-authoring'
+
+const plugins = vi.hoisted(() => ({ read: vi.fn() }))
+vi.mock('../../../plugins/plugin-game-scene-sources', () => ({
+  readPluginGameSceneSources: plugins.read
+}))
 
 describe('game.sceneTheme RPC', () => {
   it('stores a name, clears with null, reads with none, and refuses an empty name', async () => {
@@ -53,5 +59,32 @@ describe('game.sceneTheme RPC', () => {
         params: { theme: 'Bogus', worktreeId: 'w1' }
       })
     ).resolves.toMatchObject({ ok: false, error: { code: 'invalid_argument', message: refusal } })
+  })
+})
+
+describe('game.sceneThemes RPC', () => {
+  it("names a running plugin scene's themes, and answers null for a scene no plugin serves", async () => {
+    const themes = [
+      { name: { en: 'Nebula', es: 'Nebulosa' }, weight: 0.4, look: { near: '#3a2f6b' } }
+    ]
+    const text = JSON.stringify({ ...JSON.parse(ORCHESTRATOR_GAME_SCENE_TEMPLATE), themes })
+    plugins.read.mockResolvedValue([{ pluginId: 'acme.space', id: 'orbit', text }])
+    const runtime = { getRuntimeId: () => 'runtime' } as unknown as OrcaRuntimeService
+    const dispatcher = new RpcDispatcher({
+      runtime,
+      methods: ORCHESTRATOR_GAME_SCENE_THEME_METHODS
+    })
+    const send = (params: unknown) =>
+      dispatcher.dispatch({ id: 't', authToken: 'test', method: 'game.sceneThemes', params })
+
+    await expect(send({ sceneId: 'acme.space/orbit' })).resolves.toMatchObject({
+      ok: true,
+      result: { themes: [{ name: { en: 'Nebula', es: 'Nebulosa' } }] }
+    })
+    await expect(send({ sceneId: 'acme.space/gone' })).resolves.toMatchObject({
+      ok: true,
+      result: { themes: null }
+    })
+    await expect(send({ sceneId: '' })).resolves.toMatchObject({ ok: false })
   })
 })

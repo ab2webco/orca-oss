@@ -37,7 +37,8 @@ import { ProjectOrchestratorGameActionsSetting } from './OrchestratorGameActions
 import { ProjectOrchestratorGameMergePolicySetting } from './OrchestratorGameMergePolicySetting'
 import { OrchestratorGameTimezoneRow } from './OrchestratorGameRenderSetting'
 import { OrchestratorGameScenesSkillCard } from './OrchestratorGameScenesSkillCard'
-import { OrchestratorGameSceneThemeRow, sceneThemeNamesOf } from './OrchestratorGameSceneThemeRow'
+import { OrchestratorGameSceneThemeRow } from './OrchestratorGameSceneThemeRow'
+import { useOrchestratorGameSceneThemes } from './use-orchestrator-game-scene-themes'
 import { ProjectGamePanelRows } from './OrchestratorGamePanelSetting'
 import { getAgentTeamsGameSearchEntry } from './orchestrator-game-panel-search'
 import { useAdvisorPluginPresence } from './use-advisor-plugin-presence'
@@ -126,6 +127,11 @@ export function ProjectOrchestratorGameSetting({
     connectionId,
     isReachable,
     path: sceneFile
+  })
+  const sceneThemes = useOrchestratorGameSceneThemes({
+    scene: config.scene,
+    sceneFile,
+    file: file.state
   })
   // Why the file's definition: the panel draws a custom scene's own cast, as the band does.
   const panelScene = {
@@ -228,7 +234,7 @@ export function ProjectOrchestratorGameSetting({
         repoId={repoId}
         settings={settings}
         projectLayer={projectLayer}
-        themeNames={sceneThemeNamesOf({ scene: config.scene, sceneFile, file: file.state })}
+        themes={sceneThemes}
         updateSettings={updateSettings}
       />
     </>
