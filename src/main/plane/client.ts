@@ -22,6 +22,7 @@ import {
   parsePlaneRetryAfterMs
 } from './plane-rate-limiter'
 import { currentPlanePriority } from './plane-call-priority'
+import { currentPlaneAbortSignal } from './plane-call-abort-signal'
 import {
   assertWorkspaceFileBounds,
   deleteWorkspaceToken,
@@ -170,7 +171,8 @@ async function planeFetchWithRetry(
   init: RequestInit
 ): Promise<Response> {
   for (let attempt = 0; ; attempt += 1) {
-    await rateLimiter.acquire(rateLimiterKey, currentPlanePriority())
+    // Why the signal: an abandoned list stops spending the workspace's budget; a sent request may finish (ORCA-1650).
+    await rateLimiter.acquire(rateLimiterKey, currentPlanePriority(), currentPlaneAbortSignal())
     const response = await planeFetch(url, init)
     rateLimiter.observe(rateLimiterKey, parsePlaneRateLimitHeaders(response.headers))
     if (response.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) {
