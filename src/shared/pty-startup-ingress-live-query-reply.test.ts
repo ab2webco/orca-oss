@@ -144,13 +144,64 @@ describe('live query replies', () => {
 
   it('leaves latency-critical replies on the host path, in call order', () => {
     const { ingress, writes } = harness()
-    // CPR and DA1 need no echo containment, so the delivery declines them and the host
-    // writes them itself — which is what keeps them behind the daemon's post-ready flush
-    // gate instead of splicing into a buffered startup command.
+    // The delivery declines CPR and DA1 and the host writes them itself, which is what
+    // keeps them behind the daemon's post-ready flush gate instead of splicing into a
+    // buffered startup command.
     for (const reply of [CPR_REPLY, DA1_REPLY, OSC_COLOR_REPLY + DA1_REPLY]) {
       expect(ingress.answerLiveQueryReply(reply)).toBe(false)
     }
     expect(writes).toEqual([])
+    ingress.drainAndClose()
+  })
+
+  // A program that queries before its raw switch still has ECHO on when these land, so the
+  // kernel echoes them like a colour reply (ORCA-537).
+  it.each([
+    { name: 'CPR', reply: CPR_REPLY },
+    { name: 'DA1', reply: DA1_REPLY },
+    { name: 'DECRPM', reply: '\x1b[?2026;2$y' },
+    { name: 'kitty flags', reply: '\x1b[?0u' },
+    { name: 'a coalesced colour and DA1 burst', reply: OSC_COLOR_REPLY + DA1_REPLY }
+  ])('swallows the cooked echo of $name written on the host path', ({ reply }) => {
+    for (const echoOf of [caretEcho, (raw: string) => raw]) {
+      const { ingress, emissions } = harness()
+      expect(ingress.answerLiveQueryReply(reply)).toBe(false)
+      ingress.accept(`before${echoOf(reply)}after`)
+      expect(visible(emissions), echoOf(reply)).toBe('beforeafter')
+      ingress.drainAndClose()
+    }
+  })
+
+  it('arms a host-path echo once per reply, and not on ConPTY', () => {
+    const { ingress, emissions } = harness()
+    ingress.answerLiveQueryReply(CPR_REPLY)
+    ingress.accept(caretEcho(CPR_REPLY) + caretEcho(CPR_REPLY))
+    expect(visible(emissions)).toBe(caretEcho(CPR_REPLY))
+    ingress.drainAndClose()
+
+    // How conhost echoes CPR is unobserved, and its ESC-stripped guess would hold output.
+    const conptyEmissions: PtyIngressEmission[] = []
+    const conpty = new PtyStartupIngress({
+      ownerBackend: 'windows-conpty',
+      write: () => {},
+      onEmission: (emission) => void conptyEmissions.push(emission)
+    })
+    expect(conpty.answerLiveQueryReply(CPR_REPLY)).toBe(false)
+    conpty.accept('[6;1R')
+    expect(visible(conptyEmissions)).toBe('[6;1R')
+    conpty.drainAndClose()
+  })
+
+  // A raw-mode program that asks for CPR on every prompt never echoes one, so nothing
+  // retires these arms but the cap; without it each read scans every CPR of the session.
+  it('keeps only the newest 64 host-path echoes armed', () => {
+    const { ingress, emissions } = harness()
+    const replies = Array.from({ length: 65 }, (_, index) => `\x1b[${index + 1};1R`)
+    for (const reply of replies) {
+      expect(ingress.answerLiveQueryReply(reply)).toBe(false)
+    }
+    ingress.accept(caretEcho(replies[0]!) + caretEcho(replies[64]!))
+    expect(visible(emissions)).toBe(caretEcho(replies[0]!))
     ingress.drainAndClose()
   })
 

@@ -110,12 +110,23 @@ function replyCount() {
   return tokenize(received).filter((token) => token.kind !== 'bytes').length
 }
 
-process.stdin.on('data', (chunk) => {
+function onData(chunk) {
   received += chunk.toString('binary')
   if (resolveRun && !settleTimer && replyCount() >= config.expectedCount) {
     settleTimer = setTimeout(resolveRun, settleMs)
   }
-})
+}
+
+// Why only once raw: a read started while the tty is cooked stays blocked on macOS when the
+// tty turns raw, so the replies sit unread until the next byte (ORCA-537). A program reads
+// after its raw switch, so the probe does too.
+function readRaw() {
+  setRaw(true)
+  if (process.stdin.listenerCount('data') === 0) {
+    process.stdin.on('data', onData)
+  }
+  process.stdin.resume()
+}
 
 // Why: `received` is only reset after a run, so a late reply from run 1 counts against run 2.
 function collectRun() {
@@ -149,17 +160,15 @@ async function main() {
   const runs = []
   for (let run = 0; run < (config.runs ?? 1); run += 1) {
     if (config.mode === 'raw') {
-      setRaw(true)
-      process.stdin.resume()
+      readRaw()
       fs.writeSync(1, config.burst)
     } else {
       // Why: a prober that queries before its raw-mode switch lands still has ECHO on when
-      // the query leaves; that window is what Orca's echo containment defers replies for.
+      // the query leaves; a reply that lands in that window is echoed unless Orca contains it.
       setRaw(false)
       fs.writeSync(1, config.burst)
       await sleep(config.cookedHoldMs ?? 20)
-      setRaw(true)
-      process.stdin.resume()
+      readRaw()
     }
     // Stays raw between runs: a cooked tty would discard a late reply that belongs to run 1.
     runs.push(await collectRun())

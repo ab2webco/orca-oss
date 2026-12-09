@@ -290,7 +290,7 @@ export class Session {
     }
 
     // Daemon POSIX PTYs need the local provider's cooked-echo containment (#13137).
-    // DA1/CPR stay immediate unless an echo-risk reply is already held (#13892, #15559).
+    // DA1/CPR come back false and take the gated path below, their echo armed (ORCA-537).
     if (this.startupIngress.answerLiveQueryReply(data)) {
       return
     }

@@ -1172,8 +1172,8 @@ export class LocalPtyProvider implements IPtyProvider {
     return ptyProcesses.has(id)
   }
   write(id: string, data: string): void {
-    // Cooked PTYs echo private DSR/OSC replies; CPR/DA stay immediate unless one of
-    // those is still held, which they must not overtake (#13137, #7329, #15559).
+    // Cooked PTYs echo every reply: DSR/OSC are written by the ingress, CPR/DA here with
+    // their echo armed by it (#13137, #7329, #15559, ORCA-537).
     if (startupIngressByPty.get(id)?.answerLiveQueryReply(data)) {
       return
     }

@@ -69,19 +69,12 @@ export class PtyStartupReplyDelivery {
     if (this.closed) {
       return false
     }
-    const projections = replyEchoProjections(reply, this.ownerBackend)
     // Why register before the write: node-pty can synchronously re-enter onData, so the
     // echo can arrive inside `writeProvider` itself.
-    const expected: ExpectedEcho | null =
-      projections.length > 0 ? { projections, remainingBytes: ECHO_SEARCH_BUDGET_BYTES } : null
-    if (expected) {
-      this.expectedEchoes.push(expected)
-    }
+    const expected = this.armEcho(reply)
     try {
       this.writeProvider(reply)
-      if (this.expectedEchoes.length > MAX_TRACKED_ECHOES) {
-        this.expectedEchoes.shift()
-      }
+      this.capTrackedEchoes()
       return true
     } catch {
       // Why splice by identity, not pop: the write above can re-enter onData and retire a
@@ -91,6 +84,36 @@ export class PtyStartupReplyDelivery {
         this.expectedEchoes.splice(index, 1)
       }
       return false
+    }
+  }
+
+  /**
+   * Arms the echo of a reply the HOST is about to write on its own path (CPR, DA, DECRPM,
+   * kitty flags), so a tty that is still cooked does not paint it (ORCA-537). POSIX only:
+   * how ConPTY echoes these is unobserved, and an ESC-stripped guess would hold ordinary
+   * output ending in `[` (#9500 Decision 3).
+   */
+  expectEcho(reply: string): void {
+    if (this.closed || this.ownerBackend !== 'posix-pty') {
+      return
+    }
+    this.armEcho(reply)
+    this.capTrackedEchoes()
+  }
+
+  private armEcho(reply: string): ExpectedEcho | null {
+    const projections = replyEchoProjections(reply, this.ownerBackend)
+    if (projections.length === 0) {
+      return null
+    }
+    const expected = { projections, remainingBytes: ECHO_SEARCH_BUDGET_BYTES }
+    this.expectedEchoes.push(expected)
+    return expected
+  }
+
+  private capTrackedEchoes(): void {
+    if (this.expectedEchoes.length > MAX_TRACKED_ECHOES) {
+      this.expectedEchoes.shift()
     }
   }
 
