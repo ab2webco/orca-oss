@@ -32103,7 +32103,18 @@ export class OrcaRuntimeService {
         ? await sceneThemeRefusalOf(
             args.theme,
             resolved,
-            worktree ? { path: worktree.path, connectionId } : null
+            worktree ? { path: worktree.path, connectionId } : null,
+            async () => {
+              const paneKey = args.terminalHandle
+                ? this.getPaneKeyForTerminalHandle(args.terminalHandle)
+                : null
+              const parent = paneKey
+                ? (await this.getWorktreePs()).worktrees
+                    .flatMap((one) => one.agents)
+                    .find((row) => row.paneKey === paneKey)?.parentPaneKey
+                : null
+              return this.readGameCarriedScene(worktree?.id, parent)
+            }
           )
         : null
     if (refusal !== null) {
@@ -33562,6 +33573,16 @@ export class OrcaRuntimeService {
     })
   }
 
+  /** The scene sent with a member's worktree, else the one its lead's pane draws. */
+  private async readGameCarriedScene(
+    worktreeId: string | undefined,
+    parentPaneKey: string | null | undefined
+  ): Promise<CarriedGameScene | null> {
+    const sent = worktreeId ? this._orchestrationDb?.getGameSceneForWorktree(worktreeId) : null
+    const lead = parentPaneKey ? this.getTerminalHandleForPaneKey(parentPaneKey) : null
+    return sent ?? (lead ? this.readCallerGameScene(lead) : null)
+  }
+
   /** The scene file a lead pane draws, sent with its remote game members (ORCA-794). */
   async readCallerGameScene(handle: string): Promise<CarriedGameScene | null> {
     const worktreeId = (await this.showTerminal(handle).catch(() => null))?.worktreeId
@@ -33776,13 +33797,7 @@ export class OrcaRuntimeService {
       activityMemory: this.gameActivityMemory,
       readScenes: () => readPluginGameSceneSources(),
       // Why the lead's pane too: a scene file its checkout leaves untracked is not in a member's worktree.
-      readCarriedScene: async () => {
-        const sent = worktree ? this._orchestrationDb?.getGameSceneForWorktree(worktree.id) : null
-        const lead = callerParentPaneKey
-          ? this.getTerminalHandleForPaneKey(callerParentPaneKey)
-          : null
-        return sent ?? (lead ? this.readCallerGameScene(lead) : null)
-      },
+      readCarriedScene: () => this.readGameCarriedScene(worktree?.id, callerParentPaneKey),
       // Why worktreeId: the map can miss a worktree it has not scanned yet; the board keys by the id's repo.
       readInboxes: () =>
         this.gameBoard.inboxSummary({

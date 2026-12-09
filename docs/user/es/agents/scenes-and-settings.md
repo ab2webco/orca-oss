@@ -60,15 +60,30 @@ estado (**Needs you**, **At risk**, **Working**, **Verified**, **Idle**), para c
 panel y la escena los usan.
 
 ## Escenas
-<!-- sourceHash: 60fd75f08a4097cd -->
+<!-- sourceHash: 9c1764bf7ac9c45e -->
 
 Una escena es una de las incluidas (**Quest**, **Night Watch**, **Crystal Saga**, **Beast Tamer**),
 una que agrega un plugin o un archivo de escena del proyecto. Una escena cambia Pixel; Figures y
 Office siempre usan el arte propio de Orca, y una nota en Settings lo dice cuando se elige una escena
 que no es Quest. La vista previa en Settings muestra la escena elegida en el estilo elegido.
 
+Una escena puede tener temas, variantes de color como **Autumn** y **Frost** de Quest. Sin una
+elección, la rotación diaria alterna los temas de la escena y su aspecto sencillo, uno por día.
+Para mantener un mismo aspecto todos los días, elígelo en la fila **Theme** de la página del
+proyecto en Settings, ejecuta `orca game scene theme <nombre>` en un panel del proyecto, o fija
+`orchestratorGame.sceneTheme: <nombre>` en `orca.yaml`. `plain` mantiene el aspecto sencillo, y
+`orca game scene theme none` borra la elección de este equipo. El nombre de un tema sirve en
+cualquier idioma y sin importar mayúsculas. El comando rechaza un nombre que la escena no tiene.
+Un nombre guardado de otra forma que la escena no tiene mantiene la rotación diaria, y Settings y
+`orca game scene validate` lo indican.
+
+Cuando `orca.yaml` fija un tema, **Day rotation** aparece desactivada en la fila **Theme**.
+`orca.yaml` es la elección compartida con todos en el repo, y ninguna capa guarda «la rotación»
+para ponerla encima. Elige otro tema o **Plain** para este equipo, y **Reset** vuelve a la elección
+de `orca.yaml`.
+
 ## Qué ajuste gana
-<!-- sourceHash: 86f74eec96492929 -->
+<!-- sourceHash: 8622774032a65d71 -->
 
 Los mismos ajustes existen en tres lugares, y cada campo se resuelve por separado: gana la capa
 posterior.
@@ -88,10 +103,10 @@ posterior.
   aparece solo mientras tus elecciones actuales la usan.
 - `orca.yaml`: `orchestratorGame.panel` (`look`, `style`, `tabs`, `advisor`, `arcade`, `quality`,
   `pace`, `diorama`),
-  `orchestratorGame.scene` y `orchestratorGame.sceneFile`, más las
+  `orchestratorGame.scene`, `orchestratorGame.sceneFile` y `orchestratorGame.sceneTheme`, más las
   `orchestratorGame.orchestrator.rules` del líder.
 - La página del proyecto en **Settings**, sección **Agent Teams game**: las mismas filas para este
-  proyecto en este equipo, más **Advisor**, **Arcade** y un archivo de escena. Cada fila muestra el
+  proyecto en este equipo, más **Advisor**, **Arcade**, un archivo de escena y el **Theme** de la escena. Cada fila muestra el
   valor que aplica y de dónde viene; **Reset to …** aparece mientras este equipo lo cambia.
 
 Así, un ajuste que cambias en la página del proyecto gana al `orca.yaml` del repo solo en tu equipo,
