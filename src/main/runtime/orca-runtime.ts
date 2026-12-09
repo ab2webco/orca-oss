@@ -818,6 +818,7 @@ import {
   type GameProjectWorkPort
 } from './orchestrator-game-project-work'
 import { readPluginGameSceneSources } from '../plugins/plugin-game-scene-sources'
+import { sceneThemeRefusalOf } from './orchestrator-game-scene-theme-check'
 import {
   gameAgentStateOf,
   type GameAgent,
@@ -32078,20 +32079,40 @@ export class OrcaRuntimeService {
       throw new Error('no_game_project')
     }
     const repoId = key.slice('repo:'.length)
-    let projects = this.store.getSettings().orchestratorGameProjects
+    const settings = this.store.getSettings()
+    const projects =
+      args.theme === undefined
+        ? settings.orchestratorGameProjects
+        : withOrchestratorGameProjectSceneTheme(
+            settings.orchestratorGameProjects,
+            repoId,
+            args.theme
+          )
+    const connectionId = worktree
+      ? (this.store.getRepo?.(worktree.repoId)?.connectionId ?? null)
+      : null
+    const yaml = worktree ? await readWorktreeOrcaYaml(worktree.path, connectionId) : null
+    const local = projects?.[repoId]
+    const resolved = resolveOrchestratorGameConfig({
+      global: settings.orchestratorGame,
+      project: yaml?.orchestratorGame,
+      local
+    })
+    const refusal =
+      typeof args.theme === 'string'
+        ? await sceneThemeRefusalOf(
+            args.theme,
+            resolved,
+            worktree ? { path: worktree.path, connectionId } : null
+          )
+        : null
+    if (refusal !== null) {
+      throw Object.assign(new Error(refusal), { code: 'invalid_argument' })
+    }
     if (args.theme !== undefined) {
-      projects = withOrchestratorGameProjectSceneTheme(projects, repoId, args.theme)
       this.store.updateSettings({ orchestratorGameProjects: projects }, { notifyListeners: true })
     }
-    const yaml = worktree
-      ? await readWorktreeOrcaYaml(
-          worktree.path,
-          this.store.getRepo?.(worktree.repoId)?.connectionId ?? null
-        )
-      : null
-    const local = projects?.[repoId]
-    const { sceneTheme } = resolveOrchestratorGameConfig({ project: yaml?.orchestratorGame, local })
-    return { stored: local?.sceneTheme ?? null, applied: sceneTheme }
+    return { stored: local?.sceneTheme ?? null, applied: resolved.sceneTheme }
   }
 
   /** Hides a panel tab for the caller's repo on this machine, for the mod's layout migration. */

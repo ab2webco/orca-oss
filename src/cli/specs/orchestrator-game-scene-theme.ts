@@ -11,7 +11,7 @@ export const ORCHESTRATOR_GAME_SCENE_THEME_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       "Stores orchestratorGame.sceneTheme for the calling pane's repo on this machine (Settings → the project); orca.yaml is never written.",
       "A name matches a theme of the project's scene in any language, ignoring case; plain pins its plain look; none clears this machine's choice.",
-      'A name the scene does not have keeps the day rotation: `orca game scene validate <file>` says so. An older host refuses this command.'
+      "A name the project's scene does not have is refused and nothing is saved; the message lists the scene's themes. A host whose Orca predates this command says it is too old."
     ],
     examples: [
       'orca game scene theme Autumn',

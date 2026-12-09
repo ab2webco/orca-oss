@@ -5,6 +5,9 @@ import { readWorktreeOrcaYaml } from '../worktree-orca-yaml'
 import type { GlobalSettings } from '../../shared/types'
 
 vi.mock('../worktree-orca-yaml', () => ({ readWorktreeOrcaYaml: vi.fn() }))
+vi.mock('../plugins/plugin-game-scene-sources', () => ({
+  readPluginGameSceneSources: vi.fn(async () => [])
+}))
 
 beforeEach(() => {
   vi.mocked(readWorktreeOrcaYaml).mockReset().mockResolvedValue(null)
@@ -69,6 +72,33 @@ describe('the scene theme through the runtime', () => {
       applied: 'plain'
     })
     expect(writes).toEqual([])
+  })
+
+  it("refuses a name the project's scene lacks, says which themes it has, and writes nothing", async () => {
+    const { runtime, writes } = runtimeWith({ orchestratorGameProjects: { r1: {} } })
+
+    const refused = runtime.orchestratorGameSceneTheme({ theme: 'Bogus', worktreeId: 'w1' })
+
+    await expect(refused).rejects.toMatchObject({
+      code: 'invalid_argument',
+      message: expect.stringContaining('Bogus is not a theme of scene quest (it has Autumn')
+    })
+    expect(writes).toEqual([])
+  })
+
+  it("checks the name against orca.yaml's scene, in any language and case", async () => {
+    vi.mocked(readWorktreeOrcaYaml).mockResolvedValue({
+      scripts: {},
+      orchestratorGame: { scene: 'jrpg' }
+    })
+    const { runtime } = runtimeWith({})
+
+    await expect(
+      runtime.orchestratorGameSceneTheme({ theme: 'lunar', worktreeId: 'w1' })
+    ).resolves.toEqual({ stored: 'lunar', applied: 'lunar' })
+    await expect(
+      runtime.orchestratorGameSceneTheme({ theme: 'Autumn', worktreeId: 'w1' })
+    ).rejects.toMatchObject({ code: 'invalid_argument' })
   })
 
   it('refuses a caller with no repo and writes nothing', async () => {

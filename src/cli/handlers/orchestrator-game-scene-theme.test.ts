@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../shared/orchestrator-game-scene-authoring'
 import type { RuntimeClient } from '../runtime-client'
+import { RuntimeClientError } from '../runtime/types'
 import { ORCHESTRATOR_GAME_SCENE_THEME_HANDLERS } from './orchestrator-game-scene-theme'
 import { ORCHESTRATOR_GAME_SCENE_HANDLERS } from './orchestrator-game-scenes'
 
@@ -78,6 +79,35 @@ describe('orca game scene theme', () => {
 
     await expect(theme(client, '  ')).rejects.toThrow(/plain for its plain look, or none/)
     expect(calls).toEqual([])
+  })
+
+  it("passes on the host's refusal of a name the scene lacks, so the command fails", async () => {
+    const refusal =
+      'orchestratorGame.sceneTheme Bogus is not a theme of scene quest (it has Autumn)'
+    const client = {
+      call: async () => {
+        throw new RuntimeClientError('invalid_argument', refusal)
+      }
+    } as unknown as RuntimeClient
+
+    await expect(theme(client, 'Bogus')).rejects.toMatchObject({
+      code: 'invalid_argument',
+      message: refusal
+    })
+    expect(out).not.toContain('saved')
+  })
+
+  it("says the host's Orca is too old when it has no game.sceneTheme", async () => {
+    const client = {
+      call: async () => {
+        throw new RuntimeClientError('method_not_found', 'Unknown method: game.sceneTheme')
+      }
+    } as unknown as RuntimeClient
+
+    await expect(theme(client, 'Autumn')).rejects.toMatchObject({
+      code: 'method_not_supported',
+      message: expect.stringMatching(/^This host's Orca is too old for scene theme/)
+    })
   })
 })
 

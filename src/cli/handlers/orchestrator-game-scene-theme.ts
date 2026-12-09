@@ -38,10 +38,17 @@ export const ORCHESTRATOR_GAME_SCENE_THEME_HANDLERS: Record<string, CommandHandl
         `Name a theme of the scene, plain for its plain look, or ${CLEAR} for the day rotation.`
       )
     }
-    const result = await client.call<OrchestratorGameSceneThemeWrite>('game.sceneTheme', {
-      theme,
-      ...callerOf()
-    })
+    const result = await client
+      .call<OrchestratorGameSceneThemeWrite>('game.sceneTheme', { theme, ...callerOf() })
+      .catch((error: unknown) => {
+        if (error instanceof RuntimeClientError && error.code === 'method_not_found') {
+          throw new RuntimeClientError(
+            'method_not_supported',
+            "This host's Orca is too old for scene theme: update it, or set orchestratorGame.sceneTheme in orca.yaml."
+          )
+        }
+        throw error
+      })
     printResult(result, json, (one) => savedLineOf(theme, one))
   }
 }
