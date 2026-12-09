@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
@@ -243,8 +244,9 @@ describe('rebuild-native-deps patched node-pty rebuild', () => {
         expect(rebuildCall.onlyModules).toEqual(['node-pty'])
         expect(rebuildCall.ignoreModules).toEqual(['cpu-features'])
         expect(rebuildCall.force).toBe(true)
+        // The script's projectDir is process.cwd(), which the OS resolves (macOS /var -> /private/var).
         expect(rebuildCall.buildPath).toBe(
-          join(projectDir, 'node_modules', `.orca-node-pty-rebuild-${result.pid}`)
+          join(realpathSync(projectDir), 'node_modules', `.orca-node-pty-rebuild-${result.pid}`)
         )
         expect(rebuildCall.projectRootPath).toBe(rebuildCall.buildPath)
       } finally {
