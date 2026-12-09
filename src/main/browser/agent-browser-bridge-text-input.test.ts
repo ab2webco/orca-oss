@@ -40,6 +40,10 @@ const { CdpWsProxyMock } = vi.hoisted(() => {
 vi.mock('./cdp-ws-proxy', () => ({
   CdpWsProxy: CdpWsProxyMock
 }))
+vi.mock('./agent-browser-cdp-target', async (importOriginal) => {
+  const { mockAgentBrowserCdpTarget } = await import('./agent-browser-bridge-test-harness')
+  return mockAgentBrowserCdpTarget(importOriginal)
+})
 vi.mock('./cdp-bridge', () => ({
   BrowserError: class BrowserError extends Error {
     code: string

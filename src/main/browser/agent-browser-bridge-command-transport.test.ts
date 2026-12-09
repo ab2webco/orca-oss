@@ -40,6 +40,10 @@ const { CdpWsProxyMock } = vi.hoisted(() => {
 vi.mock('./cdp-ws-proxy', () => ({
   CdpWsProxy: CdpWsProxyMock
 }))
+vi.mock('./agent-browser-cdp-target', async (importOriginal) => {
+  const { mockAgentBrowserCdpTarget } = await import('./agent-browser-bridge-test-harness')
+  return mockAgentBrowserCdpTarget(importOriginal)
+})
 vi.mock('./cdp-bridge', () => ({
   BrowserError: class BrowserError extends Error {
     code: string
@@ -338,10 +342,8 @@ describe('AgentBrowserBridge', () => {
     expect(args).toContain('wait')
     expect(args).toContain('#ready')
     expect(options.timeout).toBe(2200)
-    expect(options.env).toMatchObject({
-      PATH: process.env.PATH,
-      AGENT_BROWSER_CDP: 'ws://127.0.0.1:9222'
-    })
+    expect(options.env).toMatchObject({ PATH: process.env.PATH })
+    expect(agentBrowserCdpTarget(execFileMock, args)).toBe('ws://127.0.0.1:9222')
   })
 
   it('returns browser_timeout for timed conditional waits without recycling the session', async () => {

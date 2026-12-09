@@ -5,7 +5,12 @@ import { join } from 'node:path'
 import { platform, arch } from 'node:os'
 import { app, type WebContents } from 'electron'
 import { CdpWsProxy } from './cdp-ws-proxy'
-import { agentBrowserSpawnEnv, isCdpProxyRejectedError } from './agent-browser-cdp-env'
+import {
+  agentBrowserSpawnEnv,
+  isCdpProxyRejectedError,
+  removeAgentBrowserCdpConfig,
+  writeAgentBrowserCdpConfig
+} from './agent-browser-cdp-target'
 import { captureFullPageScreenshot } from './cdp-screenshot'
 import { acquireElectronDebugger } from './electron-debugger-lease'
 import type { BrowserManager } from './browser-manager'
@@ -63,7 +68,7 @@ export const AGENT_BROWSER_CLIPBOARD_WRITE_MAX_BYTES = AGENT_BROWSER_TEXT_ARGUME
 
 type SessionState = {
   proxy: CdpWsProxy
-  cdpEndpoint: string
+  cdpConfigPath: string
   initialized: boolean
   consecutiveTimeouts: number
   // Why: track active interception patterns so they can be re-enabled after session restart
@@ -248,11 +253,11 @@ function stripAgentBrowserTargetArgs(args: string[]): string[] {
   const stripped: string[] = []
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]
-    if (arg === '--cdp' || arg === '--session') {
+    if (arg === '--cdp' || arg === '--session' || arg === '--config') {
       index++
       continue
     }
-    if (arg.startsWith('--cdp=') || arg.startsWith('--session=')) {
+    if (arg.startsWith('--cdp=') || arg.startsWith('--session=') || arg.startsWith('--config=')) {
       continue
     }
     stripped.push(arg)
@@ -2346,10 +2351,17 @@ export class AgentBrowserBridge {
 
       const proxy = new CdpWsProxy(wc)
       const cdpEndpoint = await proxy.start()
+      let cdpConfigPath: string
+      try {
+        cdpConfigPath = await writeAgentBrowserCdpConfig(cdpEndpoint)
+      } catch (error) {
+        await proxy.stop()
+        throw error
+      }
 
       this.sessions.set(sessionName, {
         proxy,
-        cdpEndpoint,
+        cdpConfigPath,
         initialized: false,
         consecutiveTimeouts: 0,
         activeInterceptPatterns: [],
@@ -2403,6 +2415,7 @@ export class AgentBrowserBridge {
           // Session may already be dead.
         }
         await session.proxy.stop()
+        await removeAgentBrowserCdpConfig(session.cdpConfigPath)
       })()
       this.pendingSessionDestruction.set(sessionName, destroy)
       try {
@@ -2466,6 +2479,7 @@ export class AgentBrowserBridge {
       }
 
       await session.proxy.stop()
+      await removeAgentBrowserCdpConfig(session.cdpConfigPath)
     })()
     this.pendingSessionDestruction.set(sessionName, destroy)
     try {
@@ -2512,7 +2526,7 @@ export class AgentBrowserBridge {
     // Why: a restarted named daemon auto-launches Chrome unless every invocation reasserts Orca's CDP owner.
     execOptions = {
       ...execOptions,
-      envOverrides: { ...execOptions?.envOverrides, AGENT_BROWSER_CDP: session.cdpEndpoint }
+      envOverrides: { ...execOptions?.envOverrides, AGENT_BROWSER_CONFIG: session.cdpConfigPath }
     }
     const managesInterceptRoutes =
       commandArgs[0] === 'network' && (commandArgs[1] === 'route' || commandArgs[1] === 'unroute')
@@ -2552,7 +2566,7 @@ export class AgentBrowserBridge {
           await this.runAgentBrowserRaw(
             sessionName,
             ['--session', sessionName, 'network', 'route', urlPattern, '--json'],
-            { envOverrides: { AGENT_BROWSER_CDP: session.cdpEndpoint } }
+            { envOverrides: { AGENT_BROWSER_CONFIG: session.cdpConfigPath } }
           )
           session.activeInterceptPatterns = pendingPatterns
         } catch {

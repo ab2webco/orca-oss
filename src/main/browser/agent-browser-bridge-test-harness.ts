@@ -1,5 +1,8 @@
 import { vi, type Mock } from 'vitest'
 import type { BrowserManager } from './browser-manager'
+import type * as AgentBrowserCdpTargetModule from './agent-browser-cdp-target'
+
+type AgentBrowserCdpTarget = typeof AgentBrowserCdpTargetModule
 
 export type ExecFileCallback = (error: unknown, stdout?: string, stderr?: string) => void
 
@@ -120,8 +123,29 @@ export function resetAgentBrowserBridgeMocks(mocks: AgentBrowserBridgeMocks): vo
   mocks.webContentsFromIdMock.mockReturnValue(mockWebContents(100))
 }
 
-/** The CDP target the bridge gave the spawn whose argv is `args` (the same array execFile received). */
+/** In-memory stand-in for the helper's CDP config files, so bridge tests write nothing to disk. */
+export const fakeCdpConfigs = new Map<string, string>()
+
+export async function mockAgentBrowserCdpTarget(
+  importOriginal: () => Promise<AgentBrowserCdpTarget>
+): Promise<AgentBrowserCdpTarget> {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    writeAgentBrowserCdpConfig: async (endpoint: string) => {
+      const path = `/orca-cdp-config-${fakeCdpConfigs.size}.json`
+      fakeCdpConfigs.set(path, endpoint)
+      return path
+    },
+    removeAgentBrowserCdpConfig: async (path: string) => {
+      fakeCdpConfigs.set(path, 'removed')
+    }
+  }
+}
+
+/** The CDP target the helper reads for the spawn whose argv is `args` (the same array execFile received). */
 export function agentBrowserCdpTarget(execFileMock: Mock, args: unknown): string | undefined {
   const call = execFileMock.mock.calls.find((candidate: unknown[]) => candidate[1] === args)
-  return (call?.[2] as { env?: NodeJS.ProcessEnv } | undefined)?.env?.AGENT_BROWSER_CDP
+  const env = (call?.[2] as { env?: NodeJS.ProcessEnv } | undefined)?.env
+  return fakeCdpConfigs.get(env?.AGENT_BROWSER_CONFIG ?? '')
 }

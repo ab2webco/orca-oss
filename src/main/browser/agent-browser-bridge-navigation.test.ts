@@ -40,6 +40,10 @@ const { CdpWsProxyMock } = vi.hoisted(() => {
 vi.mock('./cdp-ws-proxy', () => ({
   CdpWsProxy: CdpWsProxyMock
 }))
+vi.mock('./agent-browser-cdp-target', async (importOriginal) => {
+  const { mockAgentBrowserCdpTarget } = await import('./agent-browser-bridge-test-harness')
+  return mockAgentBrowserCdpTarget(importOriginal)
+})
 vi.mock('./cdp-bridge', () => ({
   BrowserError: class BrowserError extends Error {
     code: string
@@ -397,7 +401,7 @@ describe('AgentBrowserBridge', () => {
           } else if (args.includes('snapshot')) {
             cb(null, JSON.stringify({ success: true, data: { snapshot: 'ready' } }), '')
           } else {
-            if (helperSessionIsStale && !opts.env?.AGENT_BROWSER_CDP) {
+            if (helperSessionIsStale && !opts.env?.AGENT_BROWSER_CONFIG) {
               wrongOwnerCalls.push(args)
             }
             cb(

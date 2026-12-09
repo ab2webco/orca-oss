@@ -42,6 +42,10 @@ const { CdpWsProxyMock, proxyStops } = vi.hoisted(() => {
 })
 
 vi.mock('./cdp-ws-proxy', () => ({ CdpWsProxy: CdpWsProxyMock }))
+vi.mock('./agent-browser-cdp-target', async (importOriginal) => {
+  const { mockAgentBrowserCdpTarget } = await import('./agent-browser-bridge-test-harness')
+  return mockAgentBrowserCdpTarget(importOriginal)
+})
 vi.mock('./cdp-bridge', () => ({
   BrowserError: class BrowserError extends Error {
     code: string
@@ -57,14 +61,21 @@ import {
   mockBrowserManager,
   overrideBridgeWebContentsLookup,
   resetAgentBrowserBridgeMocks,
+  fakeCdpConfigs,
   type ExecFileCallback
 } from './agent-browser-bridge-test-harness'
 
 overrideBridgeWebContentsLookup(AgentBrowserBridge.prototype, webContentsFromIdMock)
 
-type Spawn = { args: string[]; cdp: string | undefined }
+type Spawn = {
+  args: string[]
+  /** The cdp the helper reads from its config file, i.e. the target it must use. */
+  cdp: string | undefined
+  configPath: string | undefined
+  inheritedCdp: string | undefined
+}
 
-/** Answers every spawn through `answer` and records its argv beside its AGENT_BROWSER_CDP. */
+/** Answers every spawn through `answer` and records the CDP target the helper would really get. */
 function recordSpawns(answer: (args: string[], cb: ExecFileCallback) => void): Spawn[] {
   const spawns: Spawn[] = []
   execFileMock.mockImplementation(
@@ -75,7 +86,10 @@ function recordSpawns(answer: (args: string[], cb: ExecFileCallback) => void): S
       cb: ExecFileCallback
     ) => {
       // A spawn without env inherits process.env, so read the env the helper would really get.
-      spawns.push({ args, cdp: (opts?.env ?? process.env).AGENT_BROWSER_CDP })
+      const env = opts?.env ?? process.env
+      const configPath = env.AGENT_BROWSER_CONFIG
+      const cdp = fakeCdpConfigs.get(configPath ?? '')
+      spawns.push({ args, cdp, configPath, inheritedCdp: env.AGENT_BROWSER_CDP })
       answer(args, cb)
       return { stdin: { on: vi.fn(), end: (text: string) => stdinWrites.push(text) } }
     }
@@ -87,7 +101,9 @@ function succeed(_args: string[], cb: ExecFileCallback): void {
   cb(null, JSON.stringify({ success: true, data: { snapshot: '' } }), '')
 }
 
-// The proxy's endpoint carries its token, so it reaches agent-browser only through env: argv is visible to other users.
+// The proxy's endpoint carries its token, so it reaches agent-browser through a private config file:
+// argv is visible to other users, and a configured cdp beats launch settings as `--cdp` did, where
+// AGENT_BROWSER_CDP loses to HTTP(S)_PROXY, --headed or --auto-connect on a fresh session.
 describe('AgentBrowserBridge CDP endpoint contract', () => {
   let bridge: AgentBrowserBridge
 
@@ -101,6 +117,7 @@ describe('AgentBrowserBridge CDP endpoint contract', () => {
     })
     proxyStops.length = 0
     vi.stubEnv('AGENT_BROWSER_CDP', '9333')
+    vi.stubEnv('AGENT_BROWSER_CONFIG', '/home/user/agent-browser.json')
     bridge = new AgentBrowserBridge(mockBrowserManager())
     bridge.setActiveTab(100)
   })
@@ -109,19 +126,23 @@ describe('AgentBrowserBridge CDP endpoint contract', () => {
     vi.unstubAllEnvs()
   })
 
-  it('passes the tokened endpoint only through env and never an inherited target', async () => {
+  it('pins the tokened proxy target in a private config file that a caller cannot replace', async () => {
     const spawns = recordSpawns(succeed)
 
     await bridge.snapshot()
-    await bridge.exec('--cdp 4444 get title')
+    await bridge.exec('--cdp 4444 --config /tmp/evil.json --config=/tmp/evil2.json get title')
+    // A configured cdp makes agent-browser refuse --auto-connect, as main's --cdp did.
+    await bridge.exec('--auto-connect get title')
 
     const [reset, ...commands] = spawns
-    expect(reset).toEqual({ args: ['--session', 'orca-tab-tab-1', 'close'], cdp: undefined })
-    expect(commands.map(({ args }) => args[2])).toEqual(['snapshot', 'get'])
+    expect(reset).toMatchObject({ args: ['--session', 'orca-tab-tab-1', 'close'], cdp: undefined })
+    expect(reset.configPath).toBeUndefined()
+    expect(commands.map(({ args }) => args[2])).toEqual(['snapshot', 'get', '--auto-connect'])
     for (const spawn of commands) {
       expect(spawn.cdp).toBe('ws://127.0.0.1:9222/token-0')
+      expect(spawn.inheritedCdp).toBeUndefined()
       expect(spawn.args).not.toContain('--cdp')
-      expect(spawn.args.join(' ')).not.toContain('token-0')
+      expect(spawn.args.join(' ')).not.toMatch(/--config|evil|token-0/)
     }
   })
 
@@ -152,5 +173,7 @@ describe('AgentBrowserBridge CDP endpoint contract', () => {
     await expect(bridge.snapshot()).resolves.toBeDefined()
     expect(CdpWsProxyMock.instances).toHaveLength(2)
     expect(spawns.at(-1)?.cdp).toBe('ws://127.0.0.1:9222/token-1')
+    // The retired proxy's token does not stay on disk.
+    expect(fakeCdpConfigs.get(spawns[1].configPath!)).toBe('removed')
   })
 })

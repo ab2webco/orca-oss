@@ -44,6 +44,10 @@ vi.mock('./cdp-bridge', () => ({
     }
   }
 }))
+vi.mock('./agent-browser-cdp-target', async (importOriginal) => {
+  const { mockAgentBrowserCdpTarget } = await import('./agent-browser-bridge-test-harness')
+  return mockAgentBrowserCdpTarget(importOriginal)
+})
 
 import { AgentBrowserBridge } from './agent-browser-bridge'
 import {
