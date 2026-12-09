@@ -144,6 +144,9 @@ describe('AgentBrowserBridge CDP endpoint contract', () => {
       expect(spawn.args).not.toContain('--cdp')
       expect(spawn.args.join(' ')).not.toMatch(/--config|evil|token-0/)
     }
+
+    await bridge.destroyAllSessions()
+    expect(fakeCdpConfigs.get(commands[0].configPath!)).toBe('removed')
   })
 
   it('resets the session and explains a proxy refusal so the next command reconnects', async () => {
