@@ -292,8 +292,8 @@ an older file that has it keeps loading; a new scene can leave it out.
 
 The caption the band painted while a merge ran. Nothing draws it now (ORCA-1637 removed the band's
 renderer). Orca still validates it when present, so an older file that has it keeps loading: 1 to
-24 width-1 characters (Latin letters and accents, digits, punctuation, box drawing and block
-characters, `★` and card suits; no CJK or emoji), as a plain string or per-language object.
+24 characters in any script, as a plain string or per-language object. An Orca before ORCA-1642
+refuses a finale with CJK characters or emoji; leave it out if the scene must load there too.
 
 ### `cast` (optional)
 
@@ -502,7 +502,6 @@ Never use third-party characters in anything committed or published: see
 | `cards.<phase>.color: must be a #rrggbb color`                    | Cards, teller and band take `#rrggbb` strings only                    |
 | `looks.<phase>: Invalid input: expected object…`                  | A phase is missing: all six of `working docs build verify pr handoff` |
 | `…name: Too big: expected string to have <=32 characters`         | Shorten it (each language separately)                                 |
-| `finale…: must be width-1 characters…`                            | Remove emoji and CJK characters from the finale                       |
 | `cast.<member>…: every row of a frame must be the same width`     | Pad the short rows with `.`                                           |
 | `cast.<member>.frames: every frame must be the size of the first` | Same width and height for every frame, `happy` and gesture            |
 | `prop: must be "sword" or { rows, colors }`                       | A string other than `"sword"`: draw the prop, or leave the key out    |

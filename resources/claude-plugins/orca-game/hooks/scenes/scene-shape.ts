@@ -1,5 +1,5 @@
 import { ACCESSORIES } from '../character-look'
-import { isRasterText, type LocalizedName } from '../game-strings'
+import type { LocalizedName } from '../game-strings'
 import { castOf, propOf } from './cast-shape'
 import {
   PLANT_KINDS,
@@ -82,13 +82,6 @@ const costumeOf = (value: unknown): Costume | undefined => {
     return undefined
   }
   return { rows, legs: [legs[0], legs[1]], colors }
-}
-
-// Why width-1: a Raster refuses the whole frame over one wide character.
-const finaleOf = (value: unknown): LocalizedName | undefined => {
-  const finale = nameOf(value, FINALE_MAX)
-  const texts = typeof finale === 'object' ? Object.values(finale) : [finale]
-  return texts.every((one) => one !== undefined && isRasterText(one)) ? finale : undefined
 }
 
 // Absent stays absent; present but invalid drops the scene, as Orca's schema does.
@@ -237,7 +230,7 @@ export const sceneDefinitionOf = (value: unknown, id: string): SceneDefinition |
     const teller = cardOf(value.teller)
     const band = bandOf(value.band)
     const foe = optionalOf(value.foe, costumeOf)
-    const finale = optionalOf(value.finale, finaleOf)
+    const finale = optionalOf(value.finale, (one) => nameOf(one, FINALE_MAX))
     const hud = optionalOf(value.hud, hudOf)
     const cast = castOf(value.cast)
     const roster = rosterOf(value.roster)

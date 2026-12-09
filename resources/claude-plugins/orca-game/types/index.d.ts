@@ -299,7 +299,7 @@ export type SceneDefinition = {
   band: BandPalette
   /** Faces a teammate whose CI is red, on its tile and in turns with it on the HUD. */
   foe?: Costume
-  /** Caption painted while a merge runs; pixel art, so width-1 characters only. */
+  /** The caption a merge once showed; nothing draws it since ORCA-1637, and Orca no longer publishes it. */
   finale?: LocalizedName
   hud?: HudPalette
   /** The pet and Jev's advisor; either left out keeps Clawd or the referee. */

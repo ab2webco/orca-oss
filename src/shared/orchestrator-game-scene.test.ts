@@ -82,6 +82,13 @@ describe('parseOrchestratorGameScene', () => {
     expect(plain.ok && 'scenery' in plain.definition.looks.pr).toBe(false)
   })
 
+  // Why: nothing paints the finale since ORCA-1637, so it takes any text a scene name does (ORCA-1642).
+  it('takes a finale in Japanese, Korean or Chinese', () => {
+    const parsed = parse(scene({ finale: { en: '勝利', es: '승리' } }))
+    expect(parsed.ok && parsed.definition.finale).toEqual({ en: '勝利', es: '승리' })
+    expect(parse(scene({ finale: '胜利' })).ok).toBe(true)
+  })
+
   it('takes an optional member roster, and leaves a bad one out with a warning', () => {
     const named = parse(scene({ roster: ['Mario', { en: 'Peach', es: 'Melocotón' }] }))
     expect(named.ok && named.definition.roster).toEqual(['Mario', { en: 'Peach', es: 'Melocotón' }])
@@ -200,11 +207,6 @@ describe('parseOrchestratorGameScene', () => {
       'a foe glyph with no color',
       JSON.stringify(scene({ foe: { ...costume, legs: ['.Z.O.O.O..', 'O.O.O.O.O.'] } })),
       'foe'
-    ],
-    [
-      'a finale the pixel art cannot draw',
-      JSON.stringify(scene({ finale: { en: 'WIN', es: '胜利' } })),
-      'finale'
     ],
     ['an overlong finale', JSON.stringify(scene({ finale: 'x'.repeat(25) })), 'finale'],
     [

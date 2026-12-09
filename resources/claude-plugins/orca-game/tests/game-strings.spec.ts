@@ -5,28 +5,12 @@ import {
   GAME_LOCALES,
   gameLocaleOf,
   gameStrings,
-  isRasterText,
   localizedNameOf,
   setGameLocale,
-  stringsOf,
-  type ArtStrings,
-  type TextStrings
+  stringsOf
 } from '../hooks/game-strings'
 
 afterEach(() => setGameLocale('en'))
-
-// Every entry rendered with sample arguments, so a function entry is checked like a string one.
-const rendered = (strings: TextStrings | ArtStrings): string[] =>
-  Object.values(strings).flatMap((value: unknown) => {
-    if (typeof value === 'string') {
-      return [value]
-    }
-    if (typeof value === 'function') {
-      const entry = value as (first: unknown, second: unknown) => string
-      return [entry(2, 'x')]
-    }
-    return Object.values(value as Record<string, string>)
-  })
 
 describe('gameLocaleOf', () => {
   it('takes the two languages Orca ships, in any case or padding', () => {
@@ -61,6 +45,7 @@ describe('the catalog', () => {
   it('gives Spanish its own text and art over the English base', () => {
     expect(stringsOf('es').text).not.toEqual(stringsOf('en').text)
     expect(stringsOf('es').art).not.toEqual(stringsOf('en').art)
+    expect(stringsOf('es').art.searchingCode).toBe('Buscando en el código')
   })
 
   it('speaks Spanish with tú and counts with the right plural', () => {
@@ -69,21 +54,6 @@ describe('the catalog', () => {
     expect(text.teammates(3)).toBe('Equipo: 3 compañeros')
     expect(text.waiting(2)).toBe('2 te esperan')
     expect(text.waiting(1)).toBe('1 te espera')
-  })
-
-  // Why: a Raster takes only width-1 characters and refuses the whole frame otherwise.
-  it('keeps every pixel-art string to width-1 characters, falling back to English', () => {
-    for (const locale of GAME_LOCALES) {
-      expect(rendered(stringsOf(locale).art).filter((one) => !isRasterText(one))).toEqual([])
-    }
-    expect(stringsOf('es').art.searchingCode).toBe('Buscando en el código')
-  })
-
-  it('tells width-1 text from text a terminal draws two columns wide', () => {
-    expect(isRasterText('¡Leyendo índice.ts! ♥ ★ … □■')).toBe(true)
-    expect(isRasterText('考え中')).toBe(false)
-    expect(isRasterText('생각 중')).toBe(false)
-    expect(isRasterText('🎉')).toBe(false)
   })
 
   it('shows a scene name in the launch language, else its English', () => {

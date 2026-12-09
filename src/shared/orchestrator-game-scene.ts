@@ -60,28 +60,13 @@ const lookSchema = z.object({
 
 const cardSchema = z.object({ icon: displayText(4), name: localizedSceneName, color: hexColor })
 
-// Mirrors the mod's isRasterText: Latin, punctuation, box drawing and blocks, ★ and card suits.
-const isPixelArtCode = (code: number): boolean =>
-  (code >= 0x20 && code < 0x7f) ||
-  (code >= 0xa0 && code < 0x300) ||
-  (code >= 0x2010 && code <= 0x2027) ||
-  (code >= 0x2500 && code <= 0x25ff) ||
-  code === 0x2605 ||
-  (code >= 0x2660 && code <= 0x2667)
-// Why: older scene files carry a finale the pixel art once painted; it keeps its narrow-glyph rule so they still load.
-const pixelArtText = z
-  .string()
-  .min(1)
-  .max(24)
-  .refine(
-    (value) => [...value].every((one) => isPixelArtCode(one.codePointAt(0) ?? 0)),
-    'must be width-1 characters (Latin, punctuation, box drawing, ★ or card suits)'
-  )
+// Why kept though nothing draws it since ORCA-1637: older scene files and the template carry it.
+const finaleText = displayText(24)
 const finaleSchema = z.union([
-  pixelArtText,
+  finaleText,
   z.object({
-    en: pixelArtText,
-    es: pixelArtText.optional()
+    en: finaleText,
+    es: finaleText.optional()
   })
 ])
 
@@ -195,6 +180,14 @@ export type OrchestratorGameSceneExtension = {
   id: string
   pluginId: string
   definition: OrchestratorGameSceneDefinition
+}
+
+/** A scene as game.state publishes it: no finale, which nothing draws and a mod before ORCA-1642 drops the scene over. */
+export function orchestratorGameScenePublishedOf(
+  scene: OrchestratorGameSceneExtension
+): OrchestratorGameSceneExtension {
+  const { finale: _finale, ...definition } = scene.definition
+  return { ...scene, definition }
 }
 
 export type OrchestratorGameSceneSource = { pluginId: string; id: string } & (

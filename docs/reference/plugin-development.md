@@ -901,9 +901,10 @@ Every phase — `working`, `docs`, `build`, `verify`, `pr`, `handoff` — must b
 - Optional `foe` is a costume, same rules as above, for a teammate whose CI is red. It is still
   validated, but nothing draws it since ORCA-1635 removed the Fleet tile and HUD that showed it.
 - Optional `finale` is the caption the band painted while a merge ran: a string or one per
-  language, at most 24 characters, only width-1 characters (Latin with accents, punctuation, box
-  drawing and blocks, `★`, card suits). It is still validated, but nothing draws it since ORCA-1637
-  removed the band's renderer.
+  language, 1 to 24 characters in any script. It is still validated, but nothing draws it since
+  ORCA-1637 removed the band's renderer, and `game.state` leaves it out of the scene it publishes.
+  An Orca or mod before ORCA-1642 takes only width-1 characters there (no CJK or emoji) and drops
+  the scene over any other.
 - An Orca or mod older than these fields ignores `scenery`, `isSignal`, `foe` and `finale`; one
   that predates the `antenna`, `crystal` and `flower` plants drops a scene that uses them and draws
   `quest`.

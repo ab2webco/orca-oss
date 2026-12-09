@@ -39,6 +39,18 @@ describe('readLeadGameScene', () => {
     })
   })
 
+  // Why: a member's host on an Orca before ORCA-1642 parses the text it gets, and drops the scene over a CJK finale.
+  it('carries a scene file without its finale, which nothing draws', async () => {
+    const root = checkout({
+      '.orca/space.json': JSON.stringify(sceneFile({ finale: { en: '勝利', es: '승리' } }))
+    })
+
+    await expect(read(root, { sceneFile: '.orca/space.json' })).resolves.toEqual({
+      id: 'file:.orca/space.json',
+      text: MARIO
+    })
+  })
+
   it('returns nothing when the lead draws no scene file', async () => {
     await expect(read(checkout({}))).resolves.toBeNull()
   })
