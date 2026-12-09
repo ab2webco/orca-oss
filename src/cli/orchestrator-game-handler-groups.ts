@@ -230,6 +230,13 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('./handlers/orchestrator-game-scenes.js')).ORCHESTRATOR_GAME_SCENE_HANDLERS
   },
   {
+    name: 'orchestrator-game-scene-theme',
+    keys: ['game scene theme'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-scene-theme.js'))
+        .ORCHESTRATOR_GAME_SCENE_THEME_HANDLERS
+  },
+  {
     name: 'orchestrator-game-arcade',
     keys: ['game game validate'],
     load: async () =>

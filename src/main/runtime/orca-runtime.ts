@@ -781,6 +781,11 @@ import {
   orchestratorGameViewSettingsOf,
   type OrchestratorGameViewWrite
 } from '../../shared/orchestrator-game-view-settings'
+import { resolveOrchestratorGameConfig } from '../../shared/orchestrator-game-config'
+import {
+  withOrchestratorGameProjectSceneTheme,
+  type OrchestratorGameSceneThemeWrite
+} from '../../shared/orchestrator-game-scene-theme-settings'
 import type {
   OrchestratorGameViewId,
   OrchestratorGameViewScope
@@ -813,6 +818,7 @@ import {
   type GameProjectWorkPort
 } from './orchestrator-game-project-work'
 import { readPluginGameSceneSources } from '../plugins/plugin-game-scene-sources'
+import { sceneThemeRefusalOf } from './orchestrator-game-scene-theme-check'
 import {
   gameAgentStateOf,
   type GameAgent,
@@ -32057,6 +32063,56 @@ export class OrcaRuntimeService {
       scope: args.scope,
       layer: args.scope === 'global' ? 'global' : 'local'
     }
+  }
+
+  /** The caller's repo scene theme on this machine, stored or cleared (null) first when `theme` is given. */
+  async orchestratorGameSceneTheme(args: {
+    theme?: string | null
+    worktreeId?: string
+    terminalHandle?: string
+  }): Promise<OrchestratorGameSceneThemeWrite> {
+    if (!this.store?.getSettings || !this.store.updateSettings) {
+      throw new Error('runtime_unavailable')
+    }
+    const { key, worktree } = await this.gameHistoryProjectOf(args)
+    if (!key.startsWith('repo:')) {
+      throw new Error('no_game_project')
+    }
+    const repoId = key.slice('repo:'.length)
+    const settings = this.store.getSettings()
+    const projects =
+      args.theme === undefined
+        ? settings.orchestratorGameProjects
+        : withOrchestratorGameProjectSceneTheme(
+            settings.orchestratorGameProjects,
+            repoId,
+            args.theme
+          )
+    const connectionId = worktree
+      ? (this.store.getRepo?.(worktree.repoId)?.connectionId ?? null)
+      : null
+    const yaml = worktree ? await readWorktreeOrcaYaml(worktree.path, connectionId) : null
+    const local = projects?.[repoId]
+    const resolved = resolveOrchestratorGameConfig({
+      global: settings.orchestratorGame,
+      project: yaml?.orchestratorGame,
+      local
+    })
+    const refusal =
+      typeof args.theme === 'string'
+        ? await sceneThemeRefusalOf(
+            args.theme,
+            resolved,
+            worktree ? { path: worktree.path, connectionId } : null
+          )
+        : null
+    if (refusal !== null) {
+      throw Object.assign(new Error(refusal), { code: 'invalid_argument' })
+    }
+    if (args.theme !== undefined) {
+      this.store.updateSettings({ orchestratorGameProjects: projects }, { notifyListeners: true })
+    }
+    return { stored: local?.sceneTheme ?? null, applied: resolved.sceneTheme }
   }
 
   /** Hides a panel tab for the caller's repo on this machine, for the mod's layout migration. */

@@ -13,10 +13,16 @@ export type SceneFileOutcome =
   | { scene: OrchestratorGameSceneExtension; warning?: undefined; notes: string[] }
   | { scene?: undefined; warning: string; notes?: undefined }
 
+/** Where a worktree's scene file is read from. */
+export type SceneFileWorktree = Pick<
+  NonNullable<OrchestratorGameStateInput['worktree']>,
+  'path' | 'connectionId'
+>
+
 // Why re-read every build: a scene being authored should redraw on the next poll, not after a restart.
 export async function readSceneFile(
   resolved: ResolvedOrchestratorGameConfig,
-  worktree: NonNullable<OrchestratorGameStateInput['worktree']> | null
+  worktree: SceneFileWorktree | null
 ): Promise<SceneFileOutcome | null> {
   const path = resolved.sceneFile
   if (path === null) {
@@ -47,7 +53,7 @@ export async function readSceneFile(
 /** The worktree's own scene file, else the one its member's lead draws. */
 export async function readSceneFileOrCarried(
   resolved: ResolvedOrchestratorGameConfig,
-  worktree: NonNullable<OrchestratorGameStateInput['worktree']> | null,
+  worktree: SceneFileWorktree | null,
   readCarried: (() => Promise<CarriedGameScene | null>) | undefined
 ): Promise<SceneFileOutcome | null> {
   const own = await readSceneFile(resolved, worktree)

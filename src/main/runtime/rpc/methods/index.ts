@@ -45,6 +45,7 @@ import { AGENT_SESSION_METHODS } from './agent-session'
 import { ARTIFACT_METHODS } from './artifacts'
 import { DASHBOARD_POPOUT_METHODS } from './dashboard-popout'
 import { ORCHESTRATOR_GAME_METHODS } from './orchestrator-game'
+import { ORCHESTRATOR_GAME_SCENE_THEME_METHODS } from './orchestrator-game-scene-theme'
 import { ORCHESTRATOR_GAME_QUEUE_DEPARTURE_METHODS } from './orchestrator-game-queue-departure'
 import { ORCHESTRATOR_GAME_PR_CAP_METHODS } from './orchestrator-game-pr-cap'
 import { ORCHESTRATOR_GAME_SCENE_ART_METHODS } from './orchestrator-game-scene-art'
@@ -75,6 +76,7 @@ export const ALL_RPC_METHODS: readonly RpcAnyMethod[] = [
   ...ARTIFACT_METHODS,
   ...DASHBOARD_POPOUT_METHODS,
   ...ORCHESTRATOR_GAME_METHODS,
+  ...ORCHESTRATOR_GAME_SCENE_THEME_METHODS,
   ...ORCHESTRATOR_GAME_QUEUE_DEPARTURE_METHODS,
   ...ORCHESTRATOR_GAME_PR_CAP_METHODS,
   ...ORCHESTRATOR_GAME_SCENE_ART_METHODS,
