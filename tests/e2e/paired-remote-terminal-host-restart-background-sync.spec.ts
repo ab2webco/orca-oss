@@ -16,7 +16,14 @@ import {
 } from './helpers/paired-electron-client'
 import { attachRepoAndOpenTerminal, createRestartSession } from './helpers/orca-restart'
 import { settlePairedCleanupCall } from './helpers/paired-cleanup-call-budget'
+import { withTimeout } from './helpers/electron-process-shutdown'
 import { waitForTabParked } from './helpers/terminal-hidden-parking'
+import {
+  describeTerminalFixture,
+  expectTerminalFixtureRunning,
+  readTerminalFixtureState,
+  terminalSinkFixtureSource
+} from './helpers/terminal-fixture-lifecycle'
 import {
   attachFailureEvidence,
   capturePageWarnings,
@@ -34,26 +41,7 @@ const scratch = mkdtempSync(path.join(os.tmpdir(), 'orca-paired-host-restart-bac
 const fixturePath = path.join(scratch, 'paired-host-restart-terminal.mjs')
 const backlogPath = path.join(scratch, 'daemon-stream-backlog.jsonl')
 
-writeFileSync(
-  fixturePath,
-  [
-    "import { appendFileSync } from 'node:fs'",
-    'const sink = process.argv[2]',
-    "process.stdout.write('READY\\r\\n')",
-    "process.stdin.setEncoding('utf8')",
-    "let pending = ''",
-    "process.stdin.on('data', (data) => {",
-    '  pending += data',
-    '  const lines = pending.split(/\\r\\n|\\r|\\n/)',
-    "  pending = lines.pop() ?? ''",
-    '  for (const line of lines) {',
-    '    appendFileSync(sink, `${line}\\n`)',
-    '    process.stdout.write(`LIVE:${line}\\r\\n`)',
-    '  }',
-    '})',
-    'process.stdin.resume()'
-  ].join('\n')
-)
+writeFileSync(fixturePath, terminalSinkFixtureSource())
 
 test.afterAll(() => {
   rmSync(scratch, { recursive: true, force: true })
@@ -280,6 +268,71 @@ async function readPtyConnectDiagnostics(page: Page): Promise<string> {
     .catch(() => 'unavailable')
 }
 
+// Why: this runs on the failure path before the evidence attaches, so a busy client renderer must not hold it until the suite timeout.
+async function readClientPanePtyId(page: Page, webTabId: string): Promise<string | null> {
+  return withTimeout(
+    page.evaluate((id) => {
+      const manager = window.__paneManagers?.get(id)
+      const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()[0] ?? null
+      return pane?.container.dataset.ptyId ?? null
+    }, webTabId),
+    5_000,
+    'client pane read timed out after 5 s'
+  ).catch(() => null)
+}
+
+async function resolveHostPtyIdForHandle(
+  client: PairedElectronClient,
+  worktreeId: string,
+  handle: string
+): Promise<string> {
+  const snapshot = await withTimeout(
+    callRuntime<{ tabs: { terminal?: string | null; ptyId?: string | null }[] }>(
+      client.page,
+      client.environmentId,
+      'session.tabs.list',
+      { worktree: `id:${worktreeId}` }
+    ),
+    5_000,
+    'session.tabs.list timed out after 5 s'
+  )
+  const ptyId = snapshot.tabs.find((tab) => tab.terminal === handle)?.ptyId
+  if (!ptyId) {
+    throw new Error(`host lists no PTY for handle ${handle}`)
+  }
+  return ptyId
+}
+
+// Why: a key that reaches a bare shell means the fixture died (H1) or the pane attached another PTY (H2); say which, or that it is neither (ORCA-1648).
+async function describeTypedKeyVerdict(
+  client: PairedElectronClient,
+  worktreeId: string | null,
+  terminal: HostTerminal,
+  marker: string
+): Promise<string> {
+  const fixture = readTerminalFixtureState(terminal.sinkPath)
+  if (fixture.kind === 'ended') {
+    return `H1: the ${marker} fixture (pid ${fixture.pid}) exited (${fixture.how})`
+  }
+  if (fixture.kind === 'not-started') {
+    return `unknown: the ${marker} fixture never recorded a start`
+  }
+  const panePtyId = await readClientPanePtyId(client.page, terminal.webTabId)
+  const handle = panePtyId?.split('@@').at(-1)
+  if (!worktreeId || !handle) {
+    return `unknown: the ${marker} fixture is alive (pid ${fixture.pid}) but the client pane PTY is ${panePtyId ?? 'not mounted'}`
+  }
+  let paneHostPtyId: string
+  try {
+    paneHostPtyId = await resolveHostPtyIdForHandle(client, worktreeId, handle)
+  } catch (error) {
+    return `unknown: the ${marker} fixture is alive (pid ${fixture.pid}) but client pane ${panePtyId} did not resolve to a host PTY (${String(error)})`
+  }
+  return paneHostPtyId === terminal.ptyId
+    ? `neither: the ${marker} fixture is alive (pid ${fixture.pid}) and the client pane is on its PTY ${terminal.ptyId}`
+    : `H2: the ${marker} fixture is alive (pid ${fixture.pid}) on PTY ${terminal.ptyId}, but the client pane is attached to PTY ${paneHostPtyId}`
+}
+
 async function waitForPaneConnected(
   page: Page,
   webTabId: string,
@@ -329,6 +382,8 @@ async function expectTerminalInteractive(
   target: HostTerminal,
   marker: string
 ): Promise<void> {
+  // Why: connected and foregrounded cannot tell a live fixture from the bare shell under it (ORCA-1648).
+  expectTerminalFixtureRunning(target.sinkPath, marker)
   await client.page.evaluate((id) => {
     const manager = window.__paneManagers?.get(id)
     const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()[0] ?? null
@@ -407,11 +462,14 @@ test('foregrounds a preserved daemon PTY after the paired host relaunches', asyn
   let secondHost: ElectronApplication | null = null
   let client: PairedElectronClient | null = null
   const terminals: HostTerminal[] = []
+  let evidenceWorktreeId: string | null = null
+  let typing: { terminal: HostTerminal; marker: string } | null = null
   try {
     const first = await session.launch()
     firstHost = first.app
     captureProcessOutput(evidence, 'host-1 process', first.app)
     const worktreeId = await attachRepoAndOpenTerminal(first.page, repoPath)
+    evidenceWorktreeId = worktreeId
     const daemonPid = readDaemonPid(session.userDataDir)
     client = await launchPairedElectronClient(
       await createRuntimeDesktopPairingOffer(first.page),
@@ -503,7 +561,9 @@ test('foregrounds a preserved daemon PTY after the paired host relaunches', asyn
         { timeout: 15_000, message: 'Relaunched host never foregrounded the preserved PTY' }
       )
       .toBe(true)
+    typing = { terminal: target, marker: 'x' }
     await expectTerminalInteractive(client, target, 'x')
+    typing = null
     target.handle = await findTerminalHandle(client, worktreeId, target.parentTabId)
     // Why: a relaunched host must keep every restored tab, not only those whose PTYs were reattached first (ORCA-946).
     await expect
@@ -531,8 +591,22 @@ test('foregrounds a preserved daemon PTY after the paired host relaunches', asyn
     expect(reconnectControl.ptyId).not.toBe(target.ptyId)
     await openClientTab(client, worktreeId, reconnectControl.webTabId)
     await waitForPaneConnected(client.page, reconnectControl.webTabId, evidence)
+    typing = { terminal: reconnectControl, marker: 'y' }
     await expectTerminalInteractive(client, reconnectControl, 'y')
+    typing = null
   } catch (error) {
+    for (const terminal of terminals) {
+      evidence.append(
+        `fixture ${path.basename(terminal.sinkPath)}`,
+        describeTerminalFixture(terminal.sinkPath)
+      )
+    }
+    evidence.append(
+      'typed key verdict',
+      typing && client
+        ? await describeTypedKeyVerdict(client, evidenceWorktreeId, typing.terminal, typing.marker)
+        : 'no typed-key check was in flight'
+    )
     await attachFailureEvidence(evidence, testInfo, 'host-restart-failure-evidence.txt')
     throw error
   } finally {
