@@ -168,7 +168,8 @@ export function teamPanelModelOf(args: {
     scene: {
       id: typeof state.config?.scene === 'string' ? state.config.scene : null,
       extensions: state.extensions?.scenes ?? [],
-      ...(typeof state.config?.timezone === 'string' ? { timezone: state.config.timezone } : {})
+      ...(typeof state.config?.timezone === 'string' ? { timezone: state.config.timezone } : {}),
+      ...(typeof state.config?.sceneTheme === 'string' ? { theme: state.config.sceneTheme } : {})
     },
     actions: teamActionsOf(state),
     todo: teamTodoTicketsOf(state, cards.members),

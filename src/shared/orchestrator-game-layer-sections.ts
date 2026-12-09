@@ -5,6 +5,8 @@ import { parseGameOrcaActions } from './orchestrator-game-orca-actions'
 import { parseGamePanel } from './orchestrator-game-panel'
 import { parseGameReviewsSource, parseGameTodoSource } from './orchestrator-game-project-work'
 import { parseGameRewardWeights } from './orchestrator-game-reward-weights'
+import { parseGameSceneFile } from './orchestrator-game-scene-file'
+import { parseGameSceneTheme } from './orchestrator-game-scene-theme'
 import { parseGameSecondReview } from './orchestrator-game-second-review'
 import { parseGameStewardConfig } from './orchestrator-game-steward-config'
 
@@ -20,5 +22,7 @@ export const ORCHESTRATOR_GAME_SECTION_PARSERS = {
   reviews: parseGameReviewsSource,
   todo: parseGameTodoSource,
   steward: parseGameStewardConfig,
-  secondReview: parseGameSecondReview
+  secondReview: parseGameSecondReview,
+  sceneFile: parseGameSceneFile,
+  sceneTheme: parseGameSceneTheme
 } satisfies Record<string, (raw: unknown) => { value: unknown; warnings: string[] }>

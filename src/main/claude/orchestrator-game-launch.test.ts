@@ -110,6 +110,18 @@ describe('buildOrchestratorGameLaunch', () => {
     })
   })
 
+  it("hands the game the project's chosen scene theme only while one is set", () => {
+    const launchOf = (local: { sceneTheme?: string }) =>
+      buildOrchestratorGameLaunch({
+        resolved: resolveOrchestratorGameConfig({ local }),
+        claudeVersion: '2.1.301',
+        pluginDir: PLUGIN_DIR
+      })
+
+    expect(launchOf({ sceneTheme: 'Autumn' }).env.ORCA_GAME_SCENE_THEME).toBe('Autumn')
+    expect('ORCA_GAME_SCENE_THEME' in launchOf({}).env).toBe(false)
+  })
+
   it('tells the game English when no language is given', () => {
     const launch = buildOrchestratorGameLaunch({
       resolved: resolveOrchestratorGameConfig({}),

@@ -47,6 +47,7 @@ import {
   type OrchestratorGameState
 } from '../../shared/orchestrator-game-state'
 import { settleGameStop } from '../../shared/orchestrator-game-stop-state'
+import { sceneThemeWarningsOf } from '../../shared/orchestrator-game-scene-theme'
 
 export async function buildOrchestratorGameState(
   input: OrchestratorGameStateInput
@@ -139,7 +140,8 @@ export async function buildOrchestratorGameState(
       : sceneFile?.warning === undefined
         ? {}
         : { scene: DEFAULT_ORCHESTRATOR_GAME_CONFIG.scene }),
-    timezone
+    timezone,
+    ...(resolved.sceneTheme === null ? {} : { sceneTheme: resolved.sceneTheme })
   }
   const workItem =
     trackerWorkItemOf(plane, linear) ??
@@ -248,6 +250,7 @@ export async function buildOrchestratorGameState(
       ...(stop?.warning ? [stop.warning] : []),
       ...(project?.orchestratorGameWarnings ?? []),
       ...resolved.warnings,
+      ...sceneThemeWarningsOf(resolved.sceneTheme, config.scene, sceneList),
       ...scenes.warnings,
       ...listActions.warnings
     ],

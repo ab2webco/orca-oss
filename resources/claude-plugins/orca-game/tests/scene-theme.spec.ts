@@ -5,6 +5,7 @@ import { mix } from '../hooks/pixel-canvas'
 import type { ScenePhase } from '../hooks/scenes/index'
 import { sceneDefinitionOf } from '../hooks/scenes/scene-shape'
 import { themedSceneOf, themeOfDay } from '../hooks/scenes/scene-theme'
+import { DEFAULT_GAME_CONFIG, effectiveConfigOf, gameConfigOfEnv } from '../hooks/game-config'
 import { ORCHESTRATOR_GAME_SCENE_TEMPLATE } from '../../../../src/shared/orchestrator-game-scene-authoring'
 
 const PHASES: readonly ScenePhase[] = ['working', 'docs', 'build', 'verify', 'pr', 'handoff']
@@ -84,6 +85,63 @@ describe('the theme of the day', () => {
   it('shows the plain look until the clock is read', () => {
     const scene = sceneWith([DUSK])
     expect(themedSceneOf(scene, undefined)).toBe(scene)
+  })
+})
+
+describe("the project's chosen theme", () => {
+  const WEEK = Array.from({ length: 7 }, (_, day) => 200 + day)
+  const groundsOver = (choice: string | undefined): Set<number> => {
+    const scene = sceneWith([DUSK, FROST])
+    return new Set(WEEK.map((day) => themedSceneOf(scene, day, choice).looks.working.ground))
+  }
+  const plainGround = (): number => sceneWith().looks.working.ground
+  const frostGround = (): number => mix(plainGround(), 0xffffff, 1)
+
+  it('wears the named theme every day, by any of its names and in any case', () => {
+    for (const choice of ['Frost', 'frost', ' ESCARCHA ']) {
+      expect(groundsOver(choice)).toEqual(new Set([frostGround()]))
+    }
+  })
+
+  it('pins the plain look with plain, even before the clock is read', () => {
+    const scene = sceneWith([DUSK, FROST])
+    expect(groundsOver('Plain')).toEqual(new Set([plainGround()]))
+    expect(themedSceneOf(scene, undefined, 'plain')).toBe(scene)
+  })
+
+  it('wears a named theme before the clock is read', () => {
+    expect(themedSceneOf(sceneWith([FROST]), undefined, 'Frost').looks.working.ground).toBe(
+      frostGround()
+    )
+  })
+
+  it('keeps the day rotation for a name the scene does not have, or none', () => {
+    const rotation = groundsOver(undefined)
+    expect(rotation.size).toBeGreaterThan(1)
+    expect(groundsOver('Autumn')).toEqual(rotation)
+  })
+
+  it('drops a theme that takes the reserved name plain, as Orca does', () => {
+    expect(sceneWith([{ ...DUSK, name: 'Plain' }]).themes).toBeUndefined()
+    expect(sceneWith([{ ...DUSK, name: { en: 'Clear', es: 'plain' } }]).themes).toBeUndefined()
+  })
+})
+
+describe('the chosen theme in the game config', () => {
+  it('comes from the launch env until Orca answers', () => {
+    const env = gameConfigOfEnv({ ORCA_GAME_SCENE_THEME: ' Frost ' })
+    expect(env.sceneTheme).toBe('Frost')
+    expect(effectiveConfigOf(env, {}, undefined).sceneTheme).toBe('Frost')
+  })
+
+  it("follows Orca's answer, which clears it by leaving it out", () => {
+    const env = gameConfigOfEnv({ ORCA_GAME_SCENE_THEME: 'Frost' })
+    expect(
+      effectiveConfigOf(env, { scene: 'quest', sceneTheme: 'Dusk' }, undefined).sceneTheme
+    ).toBe('Dusk')
+    expect(effectiveConfigOf(env, { scene: 'quest' }, undefined).sceneTheme).toBeUndefined()
+    expect(gameConfigOfEnv({}).sceneTheme).toBeUndefined()
+    expect(DEFAULT_GAME_CONFIG.sceneTheme).toBeUndefined()
   })
 })
 

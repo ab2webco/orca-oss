@@ -280,6 +280,7 @@ orchestratorGame:
   show: true # false hides the game and keeps mode for when it is shown again
   scene: quest # quest, vigilante, jrpg, tamer, or a plugin scene: <publisher>.<id>/<scene id>
   sceneFile: .orca/scenes/mario.json # optional: the project's own scene; wins over scene (below)
+  sceneTheme: Autumn # optional: one of the scene's themes every day, or plain; unset rotates by day
   hud: true # false keeps Claude Code's own band above the prompt and hides Jev's alert lines
   rewards: false # XP, level-ups, celebrations
   rewardWeights: # XP per reward, 0 to 1000; 0 turns one off (see "The scoring table" below)
@@ -2192,6 +2193,38 @@ The preview under the picker paints the file with the mod's drawing code and rea
 window regains focus; an unreadable or invalid file shows the parser's reason and the preview draws
 Quest, as the pane would. A `sceneFile` inherited from `orca.yaml` shows the same reason under the
 row.
+
+## Scene themes
+
+A scene may list up to eight `themes`, each a `name`, a `weight` from 0 to 1 and a partial `look`
+mixed into every phase by that weight
+([`scene-theme.ts`](../../resources/claude-plugins/orca-game/hooks/scenes/scene-theme.ts)). Unless
+the project picks one, they take turns with the scene's plain look, one per calendar day in the
+game's `timezone`, offset by the scene id so two scenes do not change on the same day.
+
+`orchestratorGame.sceneTheme` picks one for every day
+([`orchestrator-game-scene-theme.ts`](../../src/shared/orchestrator-game-scene-theme.ts)):
+
+```yaml
+# orca.yaml
+orchestratorGame:
+  sceneTheme: Autumn
+```
+
+- **Matching.** A name matches a theme's name in any language, ignoring case: `Autumn` and `otoño`
+  both pick Quest's Autumn. `plain` pins the plain look, so no theme may take that name: `orca game
+  scene validate` refuses one, and Orca and the game drop it like any bad theme.
+- **Where it is read from.** Only the project layers, like `sceneFile`: a theme name belongs to one
+  scene, so a global value is ignored with a warning. This machine's project Settings win over
+  `orca.yaml`.
+- **Unknown or unset.** A name the scene does not have, or no value, keeps the day rotation. An
+  unknown name also adds a `game.state` warning, which `orca game state` and the band's state
+  report show, naming the scene's own themes
+  ([`orchestrator-game-scene-theme.ts`](../../src/shared/orchestrator-game-scene-theme.ts)).
+- **What the game gets.** `game.state` publishes `config.sceneTheme` only while one is set, and the
+  launch env carries it as `ORCA_GAME_SCENE_THEME`; a state without it clears the launch's value.
+  The band, the desktop Team panel's Pixel and the phone's Team sheet draw it the same way. An older
+  mod or phone ignores it and keeps the rotation.
 
 ## The cast: a pet and Jev's advisor
 

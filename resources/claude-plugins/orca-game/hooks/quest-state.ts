@@ -56,12 +56,16 @@ export const gameConfig = (): GameConfig =>
 export const configuredConfig = (): GameConfig =>
   effectiveConfigOf(quest.envConfig, quest.liveConfig, undefined)
 
-/** The configured scene in its theme of the day, on the project's timezone; plain until the clock is read. */
-export const currentScene = (): SceneDefinition =>
-  themedSceneOf(
-    sceneOf(gameConfig().scene),
-    quest.clockMs === 0 ? undefined : dayOf(quest.clockMs, gameConfig().timezone)
+/** The configured scene in the project's chosen theme, else its theme of the day on the project's
+ *  timezone; a day theme waits for the first clock read. */
+export const currentScene = (): SceneDefinition => {
+  const config = gameConfig()
+  return themedSceneOf(
+    sceneOf(config.scene),
+    quest.clockMs === 0 ? undefined : dayOf(quest.clockMs, config.timezone),
+    config.sceneTheme
   )
+}
 
 export const shownPhase = (): FlowPhase | undefined => quest.phase ?? quest.fleetPhase
 

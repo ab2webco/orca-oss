@@ -94,8 +94,27 @@ const sceneFileSchema = z.object({
 const THEMES_MAX = 8
 const themesError = `must be a list of 1 to ${THEMES_MAX} themes`
 const weightError = 'must be from 0 to 1'
+
+/** The theme choice that pins a scene's plain look, so no theme may take its name. */
+export const ORCHESTRATOR_GAME_PLAIN_SCENE_THEME = 'plain'
+
+const PLAIN_THEME_NAME_ERROR = `"${ORCHESTRATOR_GAME_PLAIN_SCENE_THEME}" is reserved for the scene's plain look`
+
+const isPlainName = (name: string): boolean =>
+  name.trim().toLowerCase() === ORCHESTRATOR_GAME_PLAIN_SCENE_THEME
+
+const namesOfTheme = (name: z.infer<typeof localizedSceneName>): string[] =>
+  (typeof name === 'string' ? [name] : Object.values(name)).filter(
+    (one): one is string => one !== undefined
+  )
+
+const themeName = localizedSceneName.refine(
+  (name) => !namesOfTheme(name).some(isPlainName),
+  PLAIN_THEME_NAME_ERROR
+)
+
 const themeSchema = z.object({
-  name: localizedSceneName,
+  name: themeName,
   weight: z.number({ error: weightError }).min(0, weightError).max(1, weightError),
   look: lookSchema
     .pick({

@@ -55,18 +55,19 @@ claude --plugin-dir "$(pwd)/resources/claude-plugins/orca-game"
 ## Configuration
 
 The env is the launch snapshot. Orca's live answer from `orca game state` (every 30 s and after
-each turn) can change mode, scene, HUD, rewards, render and timezone since, and `/orca-game:mode`
-overrides the mode for the session:
+each turn) can change mode, scene, scene theme, HUD, rewards, render and timezone since, and
+`/orca-game:mode` overrides the mode for the session:
 
-| Variable             | Values                     | Default   | Effect                                                 |
-| -------------------- | -------------------------- | --------- | ------------------------------------------------------ |
-| `ORCA_GAME_MODE`     | `on`, `zen`, `flat`, `off` | `on`      | Quest mode                                             |
-| `ORCA_GAME_SCENE`    | a scene id                 | `quest`   | Art set; an unknown id falls back to `quest`           |
-| `ORCA_GAME_HUD`      | `1`/`0`, `true`/`false`    | `1`       | `0` keeps Claude Code's band and hides Jev's alerts    |
-| `ORCA_GAME_REWARDS`  | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP and level-ups                         |
-| `ORCA_GAME_RENDER`   | `classic`, `hd`            | `classic` | Reported only; draws nothing since ORCA-1637           |
-| `ORCA_GAME_TIMEZONE` | `local` or an IANA zone    | `local`   | The clock hd's day and night follow                    |
-| `ORCA_GAME_LOCALE`   | `en`, `es`                 | `en`      | Language of the game's words; anything else is English |
+| Variable                | Values                     | Default   | Effect                                                       |
+| ----------------------- | -------------------------- | --------- | ------------------------------------------------------------ |
+| `ORCA_GAME_MODE`        | `on`, `zen`, `flat`, `off` | `on`      | Quest mode                                                   |
+| `ORCA_GAME_SCENE`       | a scene id                 | `quest`   | Art set; an unknown id falls back to `quest`                 |
+| `ORCA_GAME_HUD`         | `1`/`0`, `true`/`false`    | `1`       | `0` keeps Claude Code's band and hides Jev's alerts          |
+| `ORCA_GAME_REWARDS`     | `1`/`0`, `true`/`false`    | `1`       | `0` turns off XP and level-ups                               |
+| `ORCA_GAME_RENDER`      | `classic`, `hd`            | `classic` | Reported only; draws nothing since ORCA-1637                 |
+| `ORCA_GAME_TIMEZONE`    | `local` or an IANA zone    | `local`   | The clock hd's day and night follow                          |
+| `ORCA_GAME_LOCALE`      | `en`, `es`                 | `en`      | Language of the game's words; anything else is English       |
+| `ORCA_GAME_SCENE_THEME` | a theme name or `plain`    | unset     | The scene's theme every day; unset or unknown rotates by day |
 
 A project's own scene file comes from `sceneFile` in its `orca.yaml`, which Orca reads and serves
 through `orca game state`; the env never carries a path.

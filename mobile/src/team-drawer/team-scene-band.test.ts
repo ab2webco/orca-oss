@@ -224,6 +224,11 @@ describe('the Team sheet scene band', () => {
     })
   })
 
+  it("carries the project's chosen scene theme for Pixel, and none while it rotates by day", () => {
+    expect(stageOf({ config: { scene: 'quest', sceneTheme: 'Frost' } }).theme).toBe('Frost')
+    expect('theme' in stageOf({ config: { scene: 'quest' } })).toBe(false)
+  })
+
   it('draws no band when the desktop panel is not in the Game look', () => {
     expect(sceneOf({ panel: panel('plain', 'figures') })).toBeNull()
     expect(sceneOf({ panel: panel('display', 'figures') })).toBeNull()

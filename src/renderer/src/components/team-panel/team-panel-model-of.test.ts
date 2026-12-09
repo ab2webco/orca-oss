@@ -415,6 +415,19 @@ describe('teamPanelModelOf', () => {
     expect(model?.scene).toEqual({ id: 'quest', extensions: [], timezone: 'Asia/Tokyo' })
   })
 
+  it("carries the project's chosen scene theme for Pixel", () => {
+    teamCardsOf.mockReturnValue(CARDS)
+    const model = teamPanelModelOf(
+      args({
+        state: state({
+          config: { scene: 'quest', sceneTheme: 'Frost' }
+        } as unknown as Partial<OrchestratorGameState>)
+      })
+    )
+
+    expect(model?.scene).toEqual({ id: 'quest', extensions: [], theme: 'Frost' })
+  })
+
   it("carries the host's saved plays and the perfect merge that offers one", () => {
     teamCardsOf.mockReturnValue(CARDS)
     const withOffer = state({

@@ -66,16 +66,19 @@ async function repaint($: EngineInterface): Promise<void> {
 
 async function load($: EngineInterface): Promise<void> {
   // The engine lists what a mod reads only from literal names.
-  const [mode, scene, hud, rewards, render, timezone, locale, role] = await Promise.all([
-    $.env.get('ORCA_GAME_MODE').catch(() => undefined),
-    $.env.get('ORCA_GAME_SCENE').catch(() => undefined),
-    $.env.get('ORCA_GAME_HUD').catch(() => undefined),
-    $.env.get('ORCA_GAME_REWARDS').catch(() => undefined),
-    $.env.get('ORCA_GAME_RENDER').catch(() => undefined),
-    $.env.get('ORCA_GAME_TIMEZONE').catch(() => undefined),
-    $.env.get('ORCA_GAME_LOCALE').catch(() => undefined),
-    $.env.get('ORCA_GAME_ROLE').catch(() => undefined)
-  ])
+  const [mode, scene, hud, rewards, render, timezone, locale, role, sceneTheme] = await Promise.all(
+    [
+      $.env.get('ORCA_GAME_MODE').catch(() => undefined),
+      $.env.get('ORCA_GAME_SCENE').catch(() => undefined),
+      $.env.get('ORCA_GAME_HUD').catch(() => undefined),
+      $.env.get('ORCA_GAME_REWARDS').catch(() => undefined),
+      $.env.get('ORCA_GAME_RENDER').catch(() => undefined),
+      $.env.get('ORCA_GAME_TIMEZONE').catch(() => undefined),
+      $.env.get('ORCA_GAME_LOCALE').catch(() => undefined),
+      $.env.get('ORCA_GAME_ROLE').catch(() => undefined),
+      $.env.get('ORCA_GAME_SCENE_THEME').catch(() => undefined)
+    ]
+  )
   setGameLocale(gameLocaleOf(locale))
   setLaunchRole(role)
   quest.envConfig = gameConfigOfEnv({
@@ -84,7 +87,8 @@ async function load($: EngineInterface): Promise<void> {
     ORCA_GAME_HUD: hud,
     ORCA_GAME_REWARDS: rewards,
     ORCA_GAME_RENDER: render,
-    ORCA_GAME_TIMEZONE: timezone
+    ORCA_GAME_TIMEZONE: timezone,
+    ORCA_GAME_SCENE_THEME: sceneTheme
   })
   await publishAbsorbing($)
   quest.clockMs = await $.clock.now().catch(() => 0)

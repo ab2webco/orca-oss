@@ -40,6 +40,7 @@ import {
 } from './orchestrator-game-render'
 import type { OrchestratorGamePanelLayer } from './orchestrator-game-panel'
 import { ORCHESTRATOR_GAME_SECTION_PARSERS } from './orchestrator-game-layer-sections'
+import { layerSceneThemeOf } from './orchestrator-game-scene-theme'
 import {
   orchestratorGameSceneFileErrorText,
   orchestratorGameSceneFileId,
@@ -96,6 +97,8 @@ export type OrchestratorGameLayer = Partial<OrchestratorGameConfig> &
     rewardWeights?: Partial<GameRewardWeights>
     /** A scene JSON relative to the worktree root; read only from the project layers. */
     sceneFile?: string
+    /** The scene's theme to wear every day, by name or `plain`; read only from the project layers. */
+    sceneTheme?: string
     /** The native panel's look and tabs; merged key by key across layers. */
     panel?: OrchestratorGamePanelLayer
     /** Settings' per-action changes over orca.yaml's actions, keyed by command; read only from the
@@ -113,6 +116,8 @@ export type ResolvedOrchestratorGameConfig = {
   sources: Record<keyof OrchestratorGameConfig, OrchestratorGameSource>
   /** The worktree path the effective scene is read from, when a scene file won over `scene`. */
   sceneFile: string | null
+  /** The project's pinned theme name or `plain`; null keeps the day rotation. */
+  sceneTheme: string | null
   warnings: string[]
 }
 
@@ -149,12 +154,14 @@ export function resolveOrchestratorGameConfig(
     OrchestratorGameSource
   >
   let sceneFile: string | null = null
+  let sceneTheme: string | null = null
   const warnings: string[] = []
   for (const source of ORCHESTRATOR_GAME_LAYER_ORDER) {
     const layer = layers[source]
     if (!layer) {
       continue
     }
+    sceneTheme = layerSceneThemeOf(source, layer.sceneTheme, sceneTheme, warnings)
     for (const key of KEYS) {
       if (layer[key] === undefined) {
         continue
@@ -194,7 +201,7 @@ export function resolveOrchestratorGameConfig(
     config.scene = orchestratorGameSceneFileId(parsed.path)
     sources.scene = source
   }
-  return { config, sources, sceneFile, warnings }
+  return { config, sources, sceneFile, sceneTheme, warnings }
 }
 
 // Why: Settings layers are plain JSON a user can hand-edit, so every layer is re-validated, not only orca.yaml.
@@ -293,15 +300,6 @@ export function parseOrchestratorGameLayer(raw: unknown): {
         layer.scene = value.trim()
       } else {
         warnings.push('orchestratorGame.scene must be a non-empty scene id')
-      }
-    } else if (key === 'sceneFile') {
-      const parsed = parseOrchestratorGameSceneFile(value)
-      if (parsed.ok) {
-        layer.sceneFile = parsed.path
-      } else {
-        warnings.push(
-          `orchestratorGame.sceneFile ${orchestratorGameSceneFileErrorText(parsed.error)}`
-        )
       }
     } else if (key === 'openLinks') {
       if (value === 'orca' || value === 'system') {

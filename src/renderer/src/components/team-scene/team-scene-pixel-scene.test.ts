@@ -32,6 +32,24 @@ describe('teamScenePixelSceneOf', () => {
     expect(scene.id).toBe('acme.pack/night')
   })
 
+  it("wears the project's chosen theme every day, and the day's theme without one", () => {
+    const groundOn = (day: number, theme?: string) =>
+      teamScenePixelSceneOf({
+        sceneId: QUEST_SCENE.id,
+        nowMs: NOON_UTC + day * 86_400_000,
+        timezone: 'UTC',
+        theme
+      }).looks.working.ground
+    const week = [0, 1, 2, 3, 4, 5]
+    expect(new Set(week.map((day) => groundOn(day, 'autumn'))).size).toBe(1)
+    expect(groundOn(0, 'Otoño')).toBe(groundOn(0, 'autumn'))
+    expect(groundOn(0, 'autumn')).not.toBe(QUEST_SCENE.looks.working.ground)
+    expect(new Set(week.map((day) => groundOn(day, 'plain')))).toEqual(
+      new Set([QUEST_SCENE.looks.working.ground])
+    )
+    expect(new Set(week.map((day) => groundOn(day))).size).toBeGreaterThan(1)
+  })
+
   it('falls back to Quest for a scene an older host did not send', () => {
     const scene = teamScenePixelSceneOf({
       sceneId: 'acme.pack/gone',

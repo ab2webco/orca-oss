@@ -25,6 +25,8 @@ export type TeamSceneEngineStage = {
   images: Record<string, string>
   scenes: OrchestratorGameSceneExtension[]
   timezone: string
+  /** The project's chosen theme; absent, Pixel wears the theme of the day. */
+  theme?: string
   nowMs: number
   colors: TeamSceneEngineColors
   /** Figures as the 3D diorama, when the host's panel asks for it; absent draws Figures in 2D. */

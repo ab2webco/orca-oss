@@ -161,9 +161,11 @@ const projectWorkOf = (value: unknown): { project?: GameProjectWork } =>
 const configOf = (value: unknown): Partial<GameConfig> => {
   const raw = isShape(value) ? value : {}
   const scene = str(raw.scene)?.trim() ?? ''
+  const sceneTheme = str(raw.sceneTheme)?.trim() ?? ''
   return {
     ...(isQuestMode(raw.mode) ? { mode: raw.mode } : {}),
     ...(scene === '' ? {} : { scene }),
+    ...(sceneTheme === '' ? {} : { sceneTheme }),
     ...(typeof raw.hud === 'boolean' ? { hud: raw.hud } : {}),
     ...(typeof raw.rewards === 'boolean' ? { rewards: raw.rewards } : {}),
     ...(raw.openLinks === 'orca' || raw.openLinks === 'system' ? { openLinks: raw.openLinks } : {}),

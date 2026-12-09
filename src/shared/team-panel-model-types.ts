@@ -333,6 +333,8 @@ export type TeamSceneSource = {
   extensions: OrchestratorGameSceneExtension[]
   /** `config.timezone`, the zone Pixel's day and night follow; absent when the host did not say. */
   timezone?: string
+  /** `config.sceneTheme`, the theme Pixel wears every day; absent, it rotates by day. */
+  theme?: string
 }
 
 /** A To Do ticket no member holds yet, with what work-on sends the lead for it (ORCA-717). */
