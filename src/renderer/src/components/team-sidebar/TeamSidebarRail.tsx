@@ -14,6 +14,12 @@ import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTeamSidebarStore, type TeamSidebarView } from './team-sidebar-store'
+import { TEAM_SIDEBAR_RAIL_WIDTH_PX } from './team-sidebar-rail-width'
+import {
+  shouldShowArtifactsButton,
+  shouldShowAutomationsButton,
+  shouldShowMobileButton
+} from '@/components/sidebar/SidebarNav'
 
 function RailButton({
   icon: Icon,
@@ -65,6 +71,10 @@ export function TeamSidebarRail(): React.JSX.Element {
   const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
   const openMobilePage = useAppStore((s) => s.openMobilePage)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
+  // Why: the rail honours the same Hide from sidebar choices as today's nav.
+  const showAutomations = useAppStore((s) => shouldShowAutomationsButton(s.settings))
+  const showArtifacts = useAppStore((s) => shouldShowArtifactsButton(s.settings))
+  const showMobile = useAppStore((s) => shouldShowMobileButton(s.settings))
 
   // Why back to the terminal: a sidebar body is only useful beside the workspace it opens.
   const showBody = (next: TeamSidebarView): void => {
@@ -79,7 +89,8 @@ export function TeamSidebarRail(): React.JSX.Element {
     <nav
       data-team-sidebar-rail=""
       aria-label={translate('teamSidebar.rail.label', 'Navigation')}
-      className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-worktree-sidebar-border bg-worktree-sidebar py-2"
+      style={{ width: TEAM_SIDEBAR_RAIL_WIDTH_PX }}
+      className="flex shrink-0 flex-col items-center gap-1 border-r border-worktree-sidebar-border bg-worktree-sidebar py-2"
     >
       <RailButton
         id="team"
@@ -102,27 +113,33 @@ export function TeamSidebarRail(): React.JSX.Element {
         active={activeView === 'tasks'}
         onClick={() => openTaskPage()}
       />
-      <RailButton
-        id="automations"
-        icon={CalendarClock}
-        label={translate('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')}
-        active={activeView === 'automations'}
-        onClick={openAutomationsPage}
-      />
-      <RailButton
-        id="artifacts"
-        icon={Files}
-        label={translate('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')}
-        active={activeView === 'artifacts'}
-        onClick={openArtifactsPage}
-      />
-      <RailButton
-        id="mobile"
-        icon={Smartphone}
-        label={translate('auto.components.sidebar.SidebarNav.1b5c41caee', 'Orca Lab Mobile')}
-        active={activeView === 'mobile'}
-        onClick={openMobilePage}
-      />
+      {showAutomations ? (
+        <RailButton
+          id="automations"
+          icon={CalendarClock}
+          label={translate('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')}
+          active={activeView === 'automations'}
+          onClick={openAutomationsPage}
+        />
+      ) : null}
+      {showArtifacts ? (
+        <RailButton
+          id="artifacts"
+          icon={Files}
+          label={translate('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')}
+          active={activeView === 'artifacts'}
+          onClick={openArtifactsPage}
+        />
+      ) : null}
+      {showMobile ? (
+        <RailButton
+          id="mobile"
+          icon={Smartphone}
+          label={translate('auto.components.sidebar.SidebarNav.1b5c41caee', 'Orca Lab Mobile')}
+          active={activeView === 'mobile'}
+          onClick={openMobilePage}
+        />
+      ) : null}
       <div className="flex-1" />
       <RailButton
         id="settings"

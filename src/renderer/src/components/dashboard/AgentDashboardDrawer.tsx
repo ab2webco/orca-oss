@@ -16,6 +16,7 @@ import { AgentDashboardSettingsMenu } from './AgentDashboardSettingsMenu'
 import { launchDashboardAgent } from './launch-dashboard-agent'
 import { useLiveDashboardSnapshot } from './useLiveDashboardSnapshot'
 import { translate } from '@/i18n/i18n'
+import { useTeamSidebarRailOffsetPx } from '@/components/team-sidebar/team-sidebar-rail-width'
 
 // Why: Escape should dismiss interactive nested overlays (e.g. the terminal
 // preview dialog) before this companion sheet, which is excluded by its own
@@ -181,9 +182,11 @@ export function AgentDashboardDrawer({
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth)
   const besideSidebar =
     sidebarOpen && viewportWidth - sidebarWidth >= SHEET_MIN_WIDTH_BESIDE_SIDEBAR
-  const drawerLeft = besideSidebar ? sidebarWidth : 0
+  // Why: the Team sidebar's rail sits left of the panel, so the board starts past both (ORCA-1652).
+  const railOffset = useTeamSidebarRailOffsetPx()
+  const drawerLeft = besideSidebar ? sidebarWidth + railOffset : 0
   const drawerLeftCss = besideSidebar
-    ? `var(--workspace-sidebar-live-width, ${sidebarWidth}px)`
+    ? `calc(var(--workspace-sidebar-live-width, ${sidebarWidth}px) + ${railOffset}px)`
     : '0px'
   // Why: App reserves a bottom status row while visible; the portalled board
   // must share that viewport bound instead of covering the status controls.

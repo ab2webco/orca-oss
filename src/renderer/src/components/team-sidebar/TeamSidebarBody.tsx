@@ -5,12 +5,9 @@ import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
 import { useLocalHostName } from '@/lib/use-local-host-name'
-import {
-  gameInboxTargetOf,
-  type GameInboxScope
-} from '@/components/game-inbox/game-owner-questions-client'
+import type { GameInboxScope } from '@/components/game-inbox/game-owner-questions-client'
 import { useGameOwnerQuestions } from '@/components/game-inbox/useGameOwnerQuestions'
-import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
+import { useTeamPanelModel, useTeamPanelTarget } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import {
   TeamPanelQueueSection,
@@ -35,14 +32,14 @@ function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
   const look = useTeamPanelLook({ background: true })
   const now = useNow(30_000)
   const localHostName = useLocalHostName()
-  const hostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
+  // Why the panel's target: selecting a remote member moves the active host, not the lead's board.
+  const target = useTeamPanelTarget()
   const selection = useTeamSidebarStore((s) => s.selection)
   const leadWorktreeId = team.lead.worktreeId
   // Why the lead's worktree: the board is the lead's, and selecting a member moves the active worktree.
   const scope = useMemo<GameInboxScope | null>(
-    () =>
-      leadWorktreeId ? { target: gameInboxTargetOf(hostId), worktreeId: leadWorktreeId } : null,
-    [leadWorktreeId, hostId]
+    () => (leadWorktreeId && target ? { target, worktreeId: leadWorktreeId } : null),
+    [leadWorktreeId, target]
   )
   const read = useGameOwnerQuestions(scope)
   const questions = useMemo(() => teamSidebarOpenQuestions(read.questions), [read.questions])

@@ -56,6 +56,7 @@ import { STATUS_BAR_RESERVE_HEIGHT, WORKSPACE_TOP_CHROME_HEIGHT } from './worksp
 import { useContextualTour } from '@/components/contextual-tours/use-contextual-tour'
 import { translate } from '@/i18n/i18n'
 import { registerWorkspaceKanbanSidebarDropGroups } from './workspace-kanban-sidebar-drop'
+import { useTeamSidebarRailOffsetPx } from '@/components/team-sidebar/team-sidebar-rail-width'
 
 type WorkspaceKanbanDrawerProps = {
   leftSidebarStyle?: React.CSSProperties
@@ -706,9 +707,11 @@ function WorkspaceKanbanDrawerContent({
     return () => document.removeEventListener('pointerdown', clearSelectionOutsideBoard, true)
   }, [clearSelection, open, selectedWorktreeIds.size])
 
-  const drawerLeft = sidebarOpen ? sidebarWidth : 0
+  // Why: the Team sidebar's rail sits left of the panel, so the board starts past both (ORCA-1652).
+  const railOffset = useTeamSidebarRailOffsetPx()
+  const drawerLeft = sidebarOpen ? sidebarWidth + railOffset : 0
   const drawerLeftCss = sidebarOpen
-    ? `var(--workspace-sidebar-live-width, ${sidebarWidth}px)`
+    ? `calc(var(--workspace-sidebar-live-width, ${sidebarWidth}px) + ${railOffset}px)`
     : '0px'
   // Why: App reserves a bottom status row while visible; the portalled board
   // must share that viewport bound instead of covering the status controls.
