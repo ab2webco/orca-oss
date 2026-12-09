@@ -256,6 +256,23 @@ describe('orca worktree commands from an agent session (ORCA-970)', () => {
     expect(printed()).toContain(`${IMAC_BLUE.path} is outside this agent session's project`)
   })
 
+  // Why: the renderer sets ORCA_WORKSPACE_ID to a repo worktree's own id on every pane (ORCA-1658).
+  it("keeps a lead pane's repo project when its ORCA_WORKSPACE_ID is its worktree id", async () => {
+    process.env.ORCA_WORKSPACE_ID = SELF.id
+
+    await main(['worktree', 'list', '--json'], '/tmp')
+    await main(['worktree', 'rm', '--worktree', `id:${MEMBER.id}`], '/tmp')
+    await main(['worktree', 'rm', '--environment', 'imac', '--worktree', 'name:member'], '/tmp')
+    await main(['worktree', 'rm', '--environment', 'imac', '--worktree', 'name:pr-20'], '/tmp')
+    await main(['worktree', 'rm', '--worktree', `id:${INBOX_77.id}`], '/tmp')
+
+    expect(listedPaths()).toEqual([SELF.path, MEMBER.path])
+    expect(removedOn('here').map((call) => call[2].worktree)).toEqual([`id:${MEMBER.id}`])
+    expect(removedOn('imac').map((call) => call[2].worktree)).toEqual(['name:member'])
+    expect(printed()).toContain(`${IMAC_BLUE.path} is outside this agent session's project (orca)`)
+    expect(printed()).toContain(`${INBOX_77.path} is outside this agent session's project (orca)`)
+  })
+
   it("scopes a folder workspace to its project group's repos", async () => {
     process.env.ORCA_WORKTREE_ID = 'fw-1'
     process.env.ORCA_WORKSPACE_ID = 'folder:fw-1'

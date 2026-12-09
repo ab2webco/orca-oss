@@ -87,6 +87,30 @@ sweep_line() {
   done < <(git worktree list --porcelain 2>/dev/null |
     awk '/^worktree /{p=$2} /^branch /{sub("refs/heads/","",$2); print p, $2}')
 
+  # Members also run on paired hosts, which `git worktree list` here never sees (ORCA-1658). There
+  # only a merged PR with no open one counts, and a host whose list was not read prints `?`.
+  local hosts host rows
+  hosts=$(orca environment list --json 2>/dev/null |
+    jq -er 'if .ok then [.result|objects|.environments[]?|.name|strings]|join("\n") else error end' 2>/dev/null) ||
+    stale="$stale hosts:?"
+  while read -r host; do
+    [ -n "$host" ] || continue
+    if ! rows=$(orca worktree list --environment "$host" --json 2>/dev/null |
+      jq -er 'if .ok then [.result.worktrees[]|select(.isMainWorktree|not)|.branch|strings|sub("^refs/heads/";"")]|join("\n") else error end' 2>/dev/null); then
+      stale="$stale $host:?"
+      continue
+    fi
+    while read -r branch; do
+      [ -z "$branch" ] || [ "$branch" = "main" ] && continue
+      [ -n "$(gh pr list -R "$REPO" --head "$branch" --state open --json number --jq '.[].number' 2>/dev/null)" ] && continue
+      [ -n "$(gh pr list -R "$REPO" --head "$branch" --state merged --json number --jq '.[].number' 2>/dev/null)" ] || continue
+      based=$(jq -r --arg b "$branch" '[.[]|select(.baseRefName==$b)|"#\(.number)"]|join(",")' <<<"$prs" 2>/dev/null)
+      tag=""
+      [ -n "$based" ] && tag="(base-de-$based)"
+      stale="$stale $host:${branch##*/}$tag"
+    done <<<"$rows"
+  done <<<"$hosts"
+
   # A conflicted PR has no failing check and no passing one, so every bucket above misses it
   # — it reads as "nothing to do" while being unmergeable.
   dirty=$(jq -r '[.[]|select(.mergeStateStatus=="DIRTY")|"#\(.number)"]|join(" ")' <<<"$prs" 2>/dev/null)
