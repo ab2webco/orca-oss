@@ -1180,6 +1180,7 @@ import {
   type RepoWorktreeRowDeps
 } from './repo-worktree-row-resolution'
 import { withTimeout } from '../../shared/promise-timeout-fallback'
+import { PtyControllerInventoryRuns } from './pty-controller-inventory-runs'
 import {
   getLocalWorktreePathAccess,
   removeLocalWorktreePath,
@@ -4463,9 +4464,7 @@ export class OrcaRuntimeService {
     string,
     RestoredOrchestrationAuthorityReceipt
   >()
-  private ptyControllerInventorySequence = 0
-  private ptyControllerAggregateInventoryGeneration = 0
-  private ptyControllerInventoryGenerationByProvider = new Map<string, number>()
+  private readonly ptyControllerInventoryRuns = new PtyControllerInventoryRuns()
   private accountServices: RuntimeAccountServices | null = null
   private commitMessageAgentEnv: CommitMessageAgentEnvironmentResolvers | null = null
   private automationService: AutomationService | null = null
@@ -36773,40 +36772,35 @@ export class OrcaRuntimeService {
         }
       }
     }
-    if (!this.ptyController?.listProcesses) {
+    const controller = this.ptyController
+    if (!controller?.listProcesses) {
       return null
     }
-    const inventoryGeneration = this.ptyControllerInventorySequence + 1
-    this.ptyControllerInventorySequence = inventoryGeneration
-    const providerKey = typeof connectionId === 'string' ? `ssh:${connectionId}` : 'local'
-    if (connectionId === undefined) {
-      this.ptyControllerAggregateInventoryGeneration = inventoryGeneration
-    } else {
-      this.ptyControllerInventoryGenerationByProvider.set(providerKey, inventoryGeneration)
-    }
-    const sessionsResult = await withTimeoutResult(
-      this.ptyController.listProcesses(connectionId),
+    const listProcesses = controller.listProcesses.bind(controller)
+    return await this.ptyControllerInventoryRuns.list(
+      connectionId,
+      listProcesses,
       deadline === undefined
         ? PTY_CONTROLLER_LIST_TIMEOUT_MS
-        : Math.max(1, Math.min(PTY_CONTROLLER_LIST_TIMEOUT_MS, deadline - Date.now()))
+        : Math.max(1, Math.min(PTY_CONTROLLER_LIST_TIMEOUT_MS, deadline - Date.now())),
+      (sessions) =>
+        this.applyPtyControllerInventory(
+          controller,
+          sessions,
+          resolvedWorktrees,
+          targetWorktreeId,
+          connectionId
+        )
     )
-    if (!sessionsResult.ok) {
-      // Why: a transient controller failure is not evidence that retained PTYs exited.
-      return null
-    }
-    const isCurrentInventory =
-      connectionId === undefined
-        ? this.ptyControllerAggregateInventoryGeneration === inventoryGeneration &&
-          ![...this.ptyControllerInventoryGenerationByProvider.values()].some(
-            (generation) => generation > inventoryGeneration
-          )
-        : this.ptyControllerInventoryGenerationByProvider.get(providerKey) ===
-            inventoryGeneration &&
-          this.ptyControllerAggregateInventoryGeneration <= inventoryGeneration
-    if (!isCurrentInventory) {
-      return null
-    }
-    const sessions = sessionsResult.value
+  }
+
+  private applyPtyControllerInventory(
+    controller: RuntimePtyController,
+    sessions: PtyProcessInfo[],
+    resolvedWorktrees: ResolvedWorktree[],
+    targetWorktreeId: string | null,
+    connectionId: string | null | undefined
+  ): PtyControllerInventory {
     const controllerIdentityByPtyId = new Map<string, PtyControllerTerminalIdentity>()
     const ptyIdByControllerHandle = new Map<string, string>()
     const ambiguousControllerPtyIds = new Set<string>()
@@ -36964,7 +36958,7 @@ export class OrcaRuntimeService {
         continue
       }
       if (!allLivePtyIds.has(pty.ptyId) && !this.leafExistsForPty(pty.ptyId)) {
-        if (this.ptyController.hasPty?.(pty.ptyId) === true) {
+        if (controller.hasPty?.(pty.ptyId) === true) {
           // Why: an SSH spawn can become addressable before an overlapping relay list includes it.
           allLivePtyIds.add(pty.ptyId)
           if (
