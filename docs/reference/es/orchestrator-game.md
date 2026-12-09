@@ -2393,7 +2393,7 @@ vista previa dibuja Quest, como lo haría el pane. Un `sceneFile` heredado de `o
 motivo bajo la fila.
 
 ## Temas de escena
-<!-- sourceHash: 5b880769486c9161 -->
+<!-- sourceHash: 42db73c78727eacf -->
 
 Una escena puede listar hasta ocho `themes`, cada uno con un `name`, un `weight` de 0 a 1 y un
 `look` parcial que se mezcla en cada fase según ese peso
@@ -2419,7 +2419,9 @@ orchestratorGame:
   a una escena, así que un valor global se ignora con un aviso. La configuración del proyecto en esta
   máquina gana sobre `orca.yaml`.
 - **Desconocido o sin valor.** Un nombre que la escena no tiene, o ningún valor, mantiene la rotación
-  diaria.
+  diaria. Un nombre desconocido además agrega un aviso a `game.state`, que muestran `orca game state`
+  y el informe de estado de la banda, con los temas que sí tiene la escena
+  ([`orchestrator-game-scene-theme.ts`](../../../src/shared/orchestrator-game-scene-theme.ts)).
 - **Qué recibe el juego.** `game.state` publica `config.sceneTheme` solo mientras hay uno, y el env
   de arranque lo lleva como `ORCA_GAME_SCENE_THEME`; un estado sin él borra el valor del arranque. La
   banda, el Pixel del panel Team del escritorio y la hoja Team del teléfono lo dibujan igual. Un mod

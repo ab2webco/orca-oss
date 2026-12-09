@@ -44,6 +44,7 @@ import {
   type OrchestratorGameState
 } from '../../shared/orchestrator-game-state'
 import { settleGameStop } from '../../shared/orchestrator-game-stop-state'
+import { sceneThemeWarningsOf } from '../../shared/orchestrator-game-scene-theme'
 
 export async function buildOrchestratorGameState(
   input: OrchestratorGameStateInput
@@ -244,6 +245,7 @@ export async function buildOrchestratorGameState(
       ...(stop?.warning ? [stop.warning] : []),
       ...(project?.orchestratorGameWarnings ?? []),
       ...resolved.warnings,
+      ...sceneThemeWarningsOf(resolved.sceneTheme, config.scene, sceneList),
       ...scenes.warnings,
       ...listActions.warnings
     ],

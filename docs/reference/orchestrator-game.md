@@ -2217,7 +2217,10 @@ orchestratorGame:
 - **Where it is read from.** Only the project layers, like `sceneFile`: a theme name belongs to one
   scene, so a global value is ignored with a warning. This machine's project Settings win over
   `orca.yaml`.
-- **Unknown or unset.** A name the scene does not have, or no value, keeps the day rotation.
+- **Unknown or unset.** A name the scene does not have, or no value, keeps the day rotation. An
+  unknown name also adds a `game.state` warning, which `orca game state` and the band's state
+  report show, naming the scene's own themes
+  ([`orchestrator-game-scene-theme.ts`](../../src/shared/orchestrator-game-scene-theme.ts)).
 - **What the game gets.** `game.state` publishes `config.sceneTheme` only while one is set, and the
   launch env carries it as `ORCA_GAME_SCENE_THEME`; a state without it clears the launch's value.
   The band, the desktop Team panel's Pixel and the phone's Team sheet draw it the same way. An older

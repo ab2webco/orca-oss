@@ -30,4 +30,14 @@ describe('the scene theme the game state hands the band and the panel', () => {
   it('leaves it out while the scene rotates by day', async () => {
     expect('sceneTheme' in (await stateWith()).config).toBe(false)
   })
+
+  it('warns about a name the scene lacks, which keeps the rotation, and not about one it has', async () => {
+    const unknown = await stateWith({ r1: { sceneTheme: 'Autum' } })
+    expect(unknown.warnings).toContain(
+      'orchestratorGame.sceneTheme Autum is not a theme of scene quest (it has Autumn, Otoño, Frost, Escarcha); drawing the theme of the day'
+    )
+    expect((await stateWith({ r1: { sceneTheme: 'Autumn' } })).warnings).toEqual(
+      (await stateWith()).warnings
+    )
+  })
 })
