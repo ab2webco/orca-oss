@@ -30,18 +30,28 @@ function rejectedUpgradeStatus(endpoint: string, headers: Record<string, string>
   })
 }
 
-function httpStatus(port: number, path: string, host: string): Promise<number> {
+function httpGet(
+  port: number,
+  path: string,
+  host = `127.0.0.1:${port}`
+): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port, path, headers: { Host: host } }, (res) => {
-      res.resume()
-      resolve(res.statusCode ?? 0)
+      let body = ''
+      res.setEncoding('utf8')
+      res.on('data', (chunk: string) => (body += chunk))
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body }))
     })
     req.on('error', reject)
     req.end()
   })
 }
 
-// Ported from stablyai/orca #37938's origin guard, without its per-session token.
+async function httpStatus(port: number, path: string, host: string): Promise<number> {
+  return (await httpGet(port, path, host)).status
+}
+
+// Ported from stablyai/orca #37938 (5ed96fbdd9): origin guard and per-session token.
 describe('CdpWsProxy loopback request guard', () => {
   let mock: MockWebContents
   let proxy: CdpWsProxy
@@ -82,7 +92,7 @@ describe('CdpWsProxy loopback request guard', () => {
   })
 
   it('accepts the agent client addressed to localhost', async () => {
-    const client = await connect(`ws://localhost:${proxy.getPort()}`)
+    const client = await connect(endpoint.replace('127.0.0.1', 'localhost'))
     mock.webContents.debugger.sendCommand.mockResolvedValueOnce({ ok: true })
     await expect(sendAndReceive(client, { id: 1, method: 'DOM.getDocument' })).resolves.toEqual(
       expect.objectContaining({ result: { ok: true } })
@@ -91,14 +101,48 @@ describe('CdpWsProxy loopback request guard', () => {
   })
 
   it('refuses discovery requests whose Host is not loopback', async () => {
+    const port = proxy.getPort()
     await expect(
-      httpStatus(proxy.getPort(), '/json/version', `evil.example:${proxy.getPort()}`)
+      httpStatus(port, `${tokenPath()}/json/version`, `evil.example:${port}`)
     ).resolves.toBe(403)
   })
 
-  it('still answers discovery requests addressed to loopback', async () => {
+  it('still answers discovery requests addressed to loopback, in any letter case', async () => {
     const port = proxy.getPort()
-    await expect(httpStatus(port, '/json/version', `127.0.0.1:${port}`)).resolves.toBe(200)
-    await expect(httpStatus(port, '/json/version', `localhost:${port}`)).resolves.toBe(200)
+    const path = `${tokenPath()}/json/version`
+    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `LocalHost:${port}`]) {
+      await expect(httpStatus(port, path, host)).resolves.toBe(200)
+    }
   })
+
+  it('hides discovery and the websocket from loopback clients without the token', async () => {
+    const port = proxy.getPort()
+    const wrongToken = `/${'0'.repeat(64)}`
+    for (const path of ['/json/version', '/json/list', `${wrongToken}/json/version`, '/']) {
+      await expect(httpGet(port, path)).resolves.toEqual({ status: 404, body: '' })
+    }
+    for (const path of ['', wrongToken, '/devtools/browser']) {
+      await expect(rejectedUpgradeStatus(`ws://127.0.0.1:${port}${path}`, {})).resolves.toBe(404)
+    }
+  })
+
+  it('accepts the token and returns it in discovered websocket URLs', async () => {
+    const port = proxy.getPort()
+    expect(endpoint).toMatch(/^ws:\/\/127\.0\.0\.1:\d+\/[\da-f]{64}$/)
+    const version = await httpGet(port, `${tokenPath()}/json/version`)
+    expect(JSON.parse(version.body).webSocketDebuggerUrl).toBe(endpoint)
+    const list = await httpGet(port, `${tokenPath()}/json/list`)
+    expect(JSON.parse(list.body)[0].webSocketDebuggerUrl).toBe(endpoint)
+
+    const client = await connect(endpoint)
+    mock.webContents.debugger.sendCommand.mockResolvedValueOnce({ ok: true })
+    await expect(sendAndReceive(client, { id: 1, method: 'DOM.getDocument' })).resolves.toEqual(
+      expect.objectContaining({ result: { ok: true } })
+    )
+    client.close()
+  })
+
+  function tokenPath(): string {
+    return new URL(endpoint).pathname
+  }
 })

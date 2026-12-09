@@ -119,3 +119,9 @@ export function resetAgentBrowserBridgeMocks(mocks: AgentBrowserBridgeMocks): vo
   mocks.readFileSyncMock.mockReturnValue(Buffer.from(''))
   mocks.webContentsFromIdMock.mockReturnValue(mockWebContents(100))
 }
+
+/** The CDP target the bridge gave the spawn whose argv is `args` (the same array execFile received). */
+export function agentBrowserCdpTarget(execFileMock: Mock, args: unknown): string | undefined {
+  const call = execFileMock.mock.calls.find((candidate: unknown[]) => candidate[1] === args)
+  return (call?.[2] as { env?: NodeJS.ProcessEnv } | undefined)?.env?.AGENT_BROWSER_CDP
+}

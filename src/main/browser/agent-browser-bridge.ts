@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { platform, arch } from 'node:os'
 import { app, type WebContents } from 'electron'
 import { CdpWsProxy } from './cdp-ws-proxy'
+import { agentBrowserSpawnEnv, isCdpProxyRejectedError } from './agent-browser-cdp-env'
 import { captureFullPageScreenshot } from './cdp-screenshot'
 import { acquireElectronDebugger } from './electron-debugger-lease'
 import type { BrowserManager } from './browser-manager'
@@ -2340,7 +2341,7 @@ export class AgentBrowserBridge {
         )
       }
 
-      // Why: the daemon persists sessions (incl. CDP port) across restarts; close the stale one first or it ignores --cdp and hits the dead port.
+      // Why: the daemon persists sessions (incl. CDP endpoint) across restarts; close the stale one first or it keeps the dead endpoint.
       await this.closeStaleAgentBrowserSession(sessionName)
 
       const proxy = new CdpWsProxy(wc)
@@ -2508,12 +2509,15 @@ export class AgentBrowserBridge {
     }
 
     const args = ['--session', sessionName]
+    // Why: a restarted named daemon auto-launches Chrome unless every invocation reasserts Orca's CDP owner.
+    execOptions = {
+      ...execOptions,
+      envOverrides: { ...execOptions?.envOverrides, AGENT_BROWSER_CDP: session.cdpEndpoint }
+    }
     const managesInterceptRoutes =
       commandArgs[0] === 'network' && (commandArgs[1] === 'route' || commandArgs[1] === 'unroute')
 
     const needsInit = !session.initialized
-    // Why: a restarted named daemon auto-launches Chrome unless every invocation reasserts Orca's CDP owner.
-    args.push('--cdp', String(session.proxy.getPort()))
 
     // Why: exec passthrough can produce a large argv; spreading into push risks V8 argument limits.
     for (const commandArg of commandArgs) {
@@ -2545,16 +2549,11 @@ export class AgentBrowserBridge {
         this.pendingInterceptRestore.delete(sessionName)
         try {
           const urlPattern = pendingPatterns[0] ?? '**/*'
-          await this.runAgentBrowserRaw(sessionName, [
-            '--session',
+          await this.runAgentBrowserRaw(
             sessionName,
-            '--cdp',
-            String(session.proxy.getPort()),
-            'network',
-            'route',
-            urlPattern,
-            '--json'
-          ])
+            ['--session', sessionName, 'network', 'route', urlPattern, '--json'],
+            { envOverrides: { AGENT_BROWSER_CDP: session.cdpEndpoint } }
+          )
           session.activeInterceptPatterns = pendingPatterns
         } catch {
           // Why: intercept restore is best-effort — don't fail the user's command if the new page can't support it.
@@ -2627,7 +2626,7 @@ export class AgentBrowserBridge {
         child = execFile(
           this.agentBrowserBin,
           ['--session', sessionName, 'close'],
-          { timeout: STALE_SESSION_CLOSE_TIMEOUT_MS },
+          { timeout: STALE_SESSION_CLOSE_TIMEOUT_MS, env: agentBrowserSpawnEnv() },
           (error) =>
             finish(
               error
@@ -2663,6 +2662,18 @@ export class AgentBrowserBridge {
     ) {
       return this.createPageUnavailableError(sessionName)
     }
+    const session = this.sessions.get(sessionName)
+    if (session && isCdpProxyRejectedError(message)) {
+      // The helper named an endpoint this session's proxy does not serve; the next command starts fresh.
+      const browserPageId = sessionName.slice('orca-tab-'.length)
+      void this.restartSessionForTarget(sessionName, browserPageId, session.webContentsId, {
+        recreate: false
+      })
+      return new BrowserError(
+        'browser_error',
+        `The agent-browser helper was refused by Orca's browser proxy (${message}). The helper session was reset; retry the command.`
+      )
+    }
     return new BrowserError(fallbackCode, message)
   }
 
@@ -2690,9 +2701,7 @@ export class AgentBrowserBridge {
         {
           timeout: execOptions?.timeoutMs ?? EXEC_TIMEOUT_MS,
           maxBuffer: 50 * 1024 * 1024,
-          env: execOptions?.envOverrides
-            ? { ...process.env, ...execOptions.envOverrides }
-            : process.env
+          env: agentBrowserSpawnEnv(execOptions?.envOverrides)
         },
         (error, stdout, stderr) => {
           if (session && session.activeProcess === child) {
