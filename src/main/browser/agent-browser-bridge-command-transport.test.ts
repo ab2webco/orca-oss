@@ -40,6 +40,10 @@ const { CdpWsProxyMock } = vi.hoisted(() => {
 vi.mock('./cdp-ws-proxy', () => ({
   CdpWsProxy: CdpWsProxyMock
 }))
+vi.mock('./agent-browser-cdp-target', async (importOriginal) => {
+  const { mockAgentBrowserCdpTarget } = await import('./agent-browser-bridge-test-harness')
+  return mockAgentBrowserCdpTarget(importOriginal)
+})
 vi.mock('./cdp-bridge', () => ({
   BrowserError: class BrowserError extends Error {
     code: string
@@ -53,6 +57,7 @@ vi.mock('./cdp-bridge', () => ({
 import { AgentBrowserBridge } from './agent-browser-bridge'
 import {
   createSucceedWith,
+  agentBrowserCdpTarget,
   mockBrowserManager,
   mockWebContents,
   overrideBridgeWebContentsLookup,
@@ -103,7 +108,7 @@ describe('AgentBrowserBridge', () => {
 
   // ── Embedded CDP ownership ──
 
-  it('passes --cdp on every helper command family so a restarted daemon cannot launch Chrome', async () => {
+  it('names the CDP target on every helper command family so a restarted daemon cannot launch Chrome', async () => {
     succeedWith({ snapshot: '...' })
     await bridge.snapshot()
 
@@ -111,9 +116,8 @@ describe('AgentBrowserBridge', () => {
     const snapshotCall = execFileMock.mock.calls.find((c: unknown[]) =>
       (c[1] as string[]).includes('snapshot')
     )
-    expect(snapshotCall![1]).toContain('--cdp')
-    const cdpIdx = (snapshotCall![1] as string[]).indexOf('--cdp')
-    expect((snapshotCall![1] as string[])[cdpIdx + 1]).toBe('9222')
+    expect(snapshotCall![1]).not.toContain('--cdp')
+    expect(agentBrowserCdpTarget(execFileMock, snapshotCall![1])).toBe('ws://127.0.0.1:9222')
 
     await bridge.click('@e1')
     await bridge.mouseMove(10, 20)
@@ -127,8 +131,8 @@ describe('AgentBrowserBridge', () => {
       )
       expect(call).toBeDefined()
       const args = call![1] as string[]
-      expect(args).toContain('--cdp')
-      expect(args[args.indexOf('--cdp') + 1]).toBe('9222')
+      expect(args).not.toContain('--cdp')
+      expect(agentBrowserCdpTarget(execFileMock, args)).toBe('ws://127.0.0.1:9222')
     }
   })
 
@@ -230,7 +234,7 @@ describe('AgentBrowserBridge', () => {
       (c[1] as string[]).includes('dblclick')
     )
     const args = execCall![1] as string[]
-    // The bridge's own --session and --cdp (for session init) are expected.
+    // The bridge's own --session is expected; its CDP target travels in env.
     // Verify the user-injected ones were stripped, including --flag=value forms.
     expect(args.join(' ')).not.toContain('ws://evil')
     expect(args.join(' ')).not.toContain('ws://evil-equals')
@@ -338,7 +342,8 @@ describe('AgentBrowserBridge', () => {
     expect(args).toContain('wait')
     expect(args).toContain('#ready')
     expect(options.timeout).toBe(2200)
-    expect(options.env).toBe(process.env)
+    expect(options.env).toMatchObject({ PATH: process.env.PATH })
+    expect(agentBrowserCdpTarget(execFileMock, args)).toBe('ws://127.0.0.1:9222')
   })
 
   it('returns browser_timeout for timed conditional waits without recycling the session', async () => {

@@ -40,6 +40,10 @@ const { CdpWsProxyMock } = vi.hoisted(() => {
 vi.mock('./cdp-ws-proxy', () => ({
   CdpWsProxy: CdpWsProxyMock
 }))
+vi.mock('./agent-browser-cdp-target', async (importOriginal) => {
+  const { mockAgentBrowserCdpTarget } = await import('./agent-browser-bridge-test-harness')
+  return mockAgentBrowserCdpTarget(importOriginal)
+})
 vi.mock('./cdp-bridge', () => ({
   BrowserError: class BrowserError extends Error {
     code: string
@@ -53,6 +57,7 @@ vi.mock('./cdp-bridge', () => ({
 import { AgentBrowserBridge } from './agent-browser-bridge'
 import {
   createSucceedWith,
+  agentBrowserCdpTarget,
   mockBrowserManager,
   mockWebContents,
   overrideBridgeWebContentsLookup,
@@ -208,8 +213,7 @@ describe('AgentBrowserBridge', () => {
     )
     expect(routeCalls).toHaveLength(2)
     expect(routeCalls.at(-1)).toContain('https://old.example/**')
-    expect(routeCalls.at(-1)).toContain('--cdp')
-    expect(routeCalls.at(-1)).toContain('9222')
+    expect(agentBrowserCdpTarget(execFileMock, routeCalls.at(-1))).toBe('ws://127.0.0.1:9222')
   })
 
   it('clears stale sessions after direct CDP visibility re-registration', async () => {
