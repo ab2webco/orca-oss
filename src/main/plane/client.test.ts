@@ -380,6 +380,31 @@ describe('429 handling', () => {
     expect(response.status).toBe(200)
     expect(netFetchMock).toHaveBeenCalledTimes(3)
   })
+
+  // ORCA-1650: an abandoned list must not sit out Plane's Retry-After holding a fan-out slot.
+  it('stops waiting out Retry-After once the call signal aborts', async () => {
+    const { rawClientRequest } = await loadClientModule()
+    const { runWithPlaneAbortSignal } = await import('./plane-call-abort-signal')
+    netFetchMock.mockResolvedValue(jsonResponse({}, 429, { 'retry-after': '3600' }))
+    const abort = new AbortController()
+    const request = runWithPlaneAbortSignal(abort.signal, () =>
+      rawClientRequest(CLIENT, '/api/v1/users/me/')
+    ).then(
+      () => 'answered',
+      () => 'rejected'
+    )
+    await vi.waitFor(() => expect(netFetchMock).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    abort.abort()
+    const outcome = await Promise.race([
+      request,
+      new Promise((resolve) => setTimeout(() => resolve('still waiting'), 500))
+    ])
+
+    expect(outcome).toBe('rejected')
+    expect(netFetchMock).toHaveBeenCalledTimes(1)
+  })
 })
 
 // ORCA-1166: agents' calls used up a fixed 60/min, so the Tasks page waited up to a minute.

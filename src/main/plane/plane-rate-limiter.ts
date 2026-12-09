@@ -38,11 +38,33 @@ export class PlaneRateLimiter {
     private readonly windowMs = PLANE_RATE_LIMIT_WINDOW_MS
   ) {}
 
-  /** Awaits a free slot in `key`'s window, interactive callers ahead of background ones. */
-  acquire(key: string, priority: PlaneCallPriority = 'interactive'): Promise<void> {
-    return new Promise((resolve) => {
+  /**
+   * Awaits a free slot in `key`'s window, interactive callers ahead of background ones.
+   * An aborted `signal` rejects and leaves the queue without taking a slot.
+   */
+  acquire(
+    key: string,
+    priority: PlaneCallPriority = 'interactive',
+    signal?: AbortSignal
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason)
+        return
+      }
       const state = this.stateOf(key)
-      const waiter = { priority, resolve }
+      const onAbort = (): void => {
+        state.waiters = state.waiters.filter((one) => one !== waiter)
+        reject(signal?.reason)
+      }
+      const waiter: Waiter = {
+        priority,
+        resolve: () => {
+          signal?.removeEventListener('abort', onAbort)
+          resolve()
+        }
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
       // Why after the last interactive: callers of one priority keep their arrival order.
       const at =
         priority === 'interactive'

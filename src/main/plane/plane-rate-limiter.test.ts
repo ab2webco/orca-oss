@@ -133,6 +133,53 @@ describe('PlaneRateLimiter budget from the server', () => {
   })
 })
 
+// ORCA-1650: an abandoned `plane list` must not hold a place in the workspace's window.
+describe('PlaneRateLimiter with an aborted caller', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('drops an aborted waiter so the next one takes the slot it would have used', async () => {
+    const limiter = new PlaneRateLimiter(1, 1_000)
+    await limiter.acquire('a')
+    const abort = new AbortController()
+    const order: string[] = []
+    const abandoned = limiter.acquire('a', 'background', abort.signal).then(
+      () => order.push('abandoned'),
+      () => order.push('abandoned rejected')
+    )
+    const next = limiter.acquire('a', 'background').then(() => order.push('next'))
+    const after = limiter.acquire('a', 'background').then(() => order.push('after'))
+
+    abort.abort()
+    await abandoned
+    expect(order).toEqual(['abandoned rejected'])
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(order).toEqual(['abandoned rejected', 'next'])
+    await vi.advanceTimersByTimeAsync(1_000)
+    await Promise.all([next, after])
+    expect(order).toEqual(['abandoned rejected', 'next', 'after'])
+  })
+
+  it('rejects a caller whose signal already aborted without taking a slot', async () => {
+    const limiter = new PlaneRateLimiter(1, 1_000)
+
+    await expect(limiter.acquire('a', 'interactive', AbortSignal.abort())).rejects.toThrow()
+
+    let resolved = false
+    void limiter.acquire('a').then(() => {
+      resolved = true
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(resolved).toBe(true)
+  })
+})
+
 describe('parsePlaneRateLimitHeaders', () => {
   it("reads Plane's remaining count and unix-seconds reset", () => {
     const headers = new Headers({

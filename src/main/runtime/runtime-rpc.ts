@@ -555,6 +555,12 @@ function longPollClassOf(request: RpcRequest): LongPollClass | null {
   return null
 }
 
+// Why: short reads that walk many requests stop when the CLI gives up and closes its socket (ORCA-1650).
+const ABORTS_ON_DISCONNECT_METHODS: ReadonlySet<string> = new Set([
+  'plane.listWorkItems',
+  'plane.searchWorkItems'
+])
+
 // Why: status.get has no per-connection context in the dispatcher, so stamp the scope here at the transport boundary.
 function injectDeviceScope(response: string, scope: DeviceScope): string {
   try {
@@ -1768,7 +1774,10 @@ export class OrcaRuntimeRpcServer {
 
     try {
       return await this.dispatcher.dispatch(request, {
-        signal: longPoll ? context?.signal : undefined,
+        signal:
+          longPoll || ABORTS_ON_DISCONNECT_METHODS.has(request.method)
+            ? context?.signal
+            : undefined,
         // Why: the socket token is the 0o600 metadata secret, so its caller is this machine's owner (ORCA-1238).
         mobilePairingQr: this.mintMobilePairingQr
       })

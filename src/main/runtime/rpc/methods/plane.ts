@@ -1,5 +1,6 @@
 import type { PlaneMember, PlaneUser } from '../../../../shared/plane-types'
 import { defineMethod, type RpcMethod } from '../core'
+import { runWithPlaneAbortSignal } from '../../../plane/plane-call-abort-signal'
 import {
   AddWorkItemComment,
   Connect,
@@ -66,26 +67,31 @@ const PLANE_BASE_METHODS: RpcMethod[] = [
   defineMethod({
     name: 'plane.listWorkItems',
     params: ListWorkItems,
-    handler: async (params, { runtime }) =>
-      runtime.planeListWorkItems({
-        projectId: params?.projectId,
-        filter: params?.filter ?? 'all',
-        workspaceId: params?.workspaceId,
-        omitDescription: params?.omitDescription,
-        state: params?.state,
-        priority: params?.priority,
-        limit: params?.limit
-      })
+    // Why the signal: an abandoned walk across every project must stop spending Plane's budget (ORCA-1650).
+    handler: async (params, { runtime, signal }) =>
+      runWithPlaneAbortSignal(signal, () =>
+        runtime.planeListWorkItems({
+          projectId: params?.projectId,
+          filter: params?.filter ?? 'all',
+          workspaceId: params?.workspaceId,
+          omitDescription: params?.omitDescription,
+          state: params?.state,
+          priority: params?.priority,
+          limit: params?.limit
+        })
+      )
   }),
   defineMethod({
     name: 'plane.searchWorkItems',
     params: SearchWorkItems,
-    handler: async (params, { runtime }) =>
-      runtime.planeSearchWorkItems({
-        query: params.query.trim(),
-        projectId: params.projectId,
-        workspaceId: params.workspaceId
-      })
+    handler: async (params, { runtime, signal }) =>
+      runWithPlaneAbortSignal(signal, () =>
+        runtime.planeSearchWorkItems({
+          query: params.query.trim(),
+          projectId: params.projectId,
+          workspaceId: params.workspaceId
+        })
+      )
   }),
   defineMethod({
     name: 'plane.getWorkItem',
