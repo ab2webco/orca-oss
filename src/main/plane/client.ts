@@ -22,7 +22,7 @@ import {
   parsePlaneRetryAfterMs
 } from './plane-rate-limiter'
 import { currentPlanePriority } from './plane-call-priority'
-import { currentPlaneAbortSignal } from './plane-call-abort-signal'
+import { currentPlaneAbortSignal, sleepUnlessAborted } from './plane-call-abort-signal'
 import {
   assertWorkspaceFileBounds,
   deleteWorkspaceToken,
@@ -71,10 +71,6 @@ export class PlaneApiError extends Error {
     super(boundedIntegrationErrorMessage(message))
     this.status = status
   }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 export function normalizePlaneBaseUrl(input: string): string {
@@ -170,9 +166,10 @@ async function planeFetchWithRetry(
   url: string,
   init: RequestInit
 ): Promise<Response> {
+  // Why the signal: an abandoned list stops spending the workspace's budget; a sent request may finish (ORCA-1650).
+  const signal = currentPlaneAbortSignal()
   for (let attempt = 0; ; attempt += 1) {
-    // Why the signal: an abandoned list stops spending the workspace's budget; a sent request may finish (ORCA-1650).
-    await rateLimiter.acquire(rateLimiterKey, currentPlanePriority(), currentPlaneAbortSignal())
+    await rateLimiter.acquire(rateLimiterKey, currentPlanePriority(), signal)
     const response = await planeFetch(url, init)
     rateLimiter.observe(rateLimiterKey, parsePlaneRateLimitHeaders(response.headers))
     if (response.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) {
@@ -182,7 +179,7 @@ async function planeFetchWithRetry(
     const retryAfterMs =
       parsePlaneRetryAfterMs(response.headers.get('retry-after')) ??
       DEFAULT_RETRY_DELAY_MS * 2 ** attempt
-    await sleep(retryAfterMs)
+    await sleepUnlessAborted(retryAfterMs, signal)
   }
 }
 
