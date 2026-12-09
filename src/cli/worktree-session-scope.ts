@@ -53,14 +53,25 @@ async function callerRepoOf(local: RuntimeClient, worktreeId: string): Promise<G
   )
 }
 
+// Why: the renderer sets ORCA_WORKSPACE_ID on every pane, a repo worktree's own id included (ORCA-1658).
+function folderWorkspaceIdOf(workspaceId: string | undefined): string | null {
+  const value = workspaceId?.trim()
+  if (!value) {
+    return null
+  }
+  const scope = parseWorkspaceKey(value)
+  if (scope) {
+    return scope.type === 'folder' ? scope.folderWorkspaceId : null
+  }
+  return value.includes('::') ? null : value
+}
+
 // Why: a folder workspace has no repo of its own; its project is its project group's repos.
 async function folderWorkspaceScopeOf(
   local: RuntimeClient,
   client: RuntimeClient,
-  workspaceId: string
+  id: string
 ): Promise<WorktreeSessionScope> {
-  const scope = parseWorkspaceKey(workspaceId)
-  const id = scope?.type === 'folder' ? scope.folderWorkspaceId : workspaceId
   const listed = await local.call<{ folderWorkspaces: FolderWorkspace[] }>('folderWorkspace.list')
   const workspace = listed.result.folderWorkspaces.find((one) => one.id === id)
   // Why none on a paired host: a project group id names a group in this Orca's store only.
@@ -85,8 +96,9 @@ export async function readWorktreeSessionScope(
   }
   // Why a local client: the caller's pane and orca.yaml live on this Orca, not on the paired host.
   const local = client.isRemote ? new RuntimeClient(undefined, undefined, null, null) : client
-  if (env.ORCA_WORKSPACE_ID) {
-    return await folderWorkspaceScopeOf(local, client, env.ORCA_WORKSPACE_ID)
+  const folderWorkspaceId = folderWorkspaceIdOf(env.ORCA_WORKSPACE_ID)
+  if (folderWorkspaceId !== null) {
+    return await folderWorkspaceScopeOf(local, client, folderWorkspaceId)
   }
   const lead = await callerRepoOf(local, worktreeId)
   const memberRepos = await local
