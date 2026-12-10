@@ -281,7 +281,7 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
     await expect(home.locator('[data-agent-home-member]')).toHaveCount(4)
     await expect(home.locator('[data-agent-home-host]')).toHaveCount(3)
-    await expect(home.locator('[data-team-sidebar-section="needs-you"]')).toContainText(
+    await expect(home.locator('[data-agent-home-section="needs-you"]')).toContainText(
       'Ship the Team sidebar to the lab build?'
     )
     await expect(home.locator('[data-agent-home-section="project"]')).toBeVisible()
