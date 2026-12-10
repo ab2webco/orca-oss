@@ -9,7 +9,7 @@ import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../sha
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import { teamQueueEntriesOf } from '@/components/team-panel/team-panel-queue-section'
-import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
+import type { TeamMachine, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { teamSidebarHostGroups, teamSidebarProjects } from './team-sidebar-model'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
@@ -21,6 +21,7 @@ import { useTeamSidebarLeads } from './use-team-sidebar-leads'
 import { openLeadHome, useLeadHomeVisible } from './team-sidebar-lead-home'
 import { TeamSidebarNeedsYouLink, TeamSidebarQueueLink } from './team-sidebar-home-links'
 import { TeamSkeletonRows } from './team-sidebar-skeleton'
+import { TeamSidebarSolo } from './team-sidebar-solo'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import {
@@ -80,6 +81,7 @@ function TeamView({
         look={look}
         now={now}
         selectedPaneKey={selectedPaneKey}
+        machines={team.machines?.kind === 'ready' ? team.machines.value : NO_MACHINES}
         onSelectLead={() =>
           selectTeamSidebarRow({
             kind: 'lead',
@@ -99,6 +101,7 @@ function TeamView({
 type NoticeAction = { label: string; run: () => void; primary?: boolean; disabled?: boolean }
 
 const NO_ACTIONS: readonly NoticeAction[] = []
+const NO_MACHINES: readonly TeamMachine[] = []
 
 function Notice({
   title,
@@ -185,22 +188,26 @@ export function TeamSidebarBody(): React.JSX.Element {
       />
     )
   } else {
+    const solo = section.kind === 'ready' && section.value.kind === 'solo' ? section.value : null
     body = (
-      <Notice
-        title={translate('teamSidebar.empty.title', 'No lead in this project')}
-        actions={[
-          {
-            label: translate('teamPanel.firstRun.startLead', 'Start the lead'),
-            run: () => startTeam?.('lead'),
-            primary: true,
-            disabled: !startTeam
-          },
-          {
-            label: translate('teamSidebar.add.fromTicket', 'Start from a ticket'),
-            run: () => openTaskPage()
-          }
-        ]}
-      />
+      <>
+        {solo ? <TeamSidebarSolo model={solo} /> : null}
+        <Notice
+          title={translate('teamSidebar.empty.title', 'No lead in this project')}
+          actions={[
+            {
+              label: translate('teamPanel.firstRun.startLead', 'Start the lead'),
+              run: () => startTeam?.('lead'),
+              primary: true,
+              disabled: !startTeam
+            },
+            {
+              label: translate('teamSidebar.add.fromTicket', 'Start from a ticket'),
+              run: () => openTaskPage()
+            }
+          ]}
+        />
+      </>
     )
   }
 

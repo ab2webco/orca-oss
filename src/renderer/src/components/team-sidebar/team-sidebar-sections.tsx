@@ -12,15 +12,15 @@ import {
   useSidebarTeamRowSince,
   type SidebarTeamRow
 } from '@/components/sidebar/sidebar-team-roster'
-import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import type {
   GameOwnerQuestion,
   GameOwnerReply
 } from '../../../../shared/orchestrator-game-owner-questions'
-import type { TeamLeadCard } from '../../../../shared/team-panel-model-types'
+import type { TeamLeadCard, TeamMachine } from '../../../../shared/team-panel-model-types'
 import type { TeamSidebarHostGroup, TeamSidebarProject } from './team-sidebar-model'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
+import { TeamSidebarHostHeader, teamMachineOfGroup } from './team-sidebar-host-header'
 
 export const ROW_BUTTON =
   'relative w-full rounded-md px-2 text-left transition-colors hover:bg-worktree-sidebar-foreground/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring'
@@ -205,6 +205,7 @@ export function TeamSidebarAgents({
   look,
   now,
   selectedPaneKey,
+  machines,
   onSelectLead,
   onSelectMember
 }: {
@@ -215,6 +216,8 @@ export function TeamSidebarAgents({
   look: GamePanelLook
   now: number
   selectedPaneKey: string | null
+  /** The hosts' readings, for each host heading's load. */
+  machines: readonly TeamMachine[]
   onSelectLead: () => void
   onSelectMember: (paneKey: string, worktreeId: string | null) => void
 }): React.JSX.Element {
@@ -243,14 +246,10 @@ export function TeamSidebarAgents({
         ) : null}
         {groups.map((group) => (
           <div key={group.key} data-team-sidebar-host={group.key} className="flex flex-col">
-            <div className="flex items-center gap-1.5 px-2 pb-0.5 pt-2 text-[11px] text-muted-foreground">
-              <TeamStatusMark status={group.reachable ? 'idle' : 'risk'} />
-              <span className="truncate">{group.label}</span>
-              {group.reachable ? null : (
-                <span>{translate('teamSidebar.host.offline', 'Offline')}</span>
-              )}
-              <span className="ml-auto tabular-nums">{group.members.length}</span>
-            </div>
+            <TeamSidebarHostHeader
+              group={group}
+              machine={teamMachineOfGroup(group.key, machines)}
+            />
             {group.members.map((card) => (
               <AgentRowButton
                 key={card.paneKey}
