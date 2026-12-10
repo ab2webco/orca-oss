@@ -119,7 +119,8 @@ async function startGameMember(
       })
   refuseAuthorAccount(review, memberAccount.account)
   const excluded = review?.authorAccount ? [review.authorAccount.email] : []
-  await checkGameMemberMcpServers({
+  const overrides = args.overrides ?? {}
+  const mcp = await checkGameMemberMcpServers({
     client,
     state,
     ticket,
@@ -129,11 +130,11 @@ async function startGameMember(
     repo,
     remote: args.remote ?? null,
     account: memberAccount.account,
-    excluded
+    excluded,
+    ...(overrides.mcpGrant ? { grant: overrides.mcpGrant } : {})
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)
   const capabilities = await runtimeCapabilitiesOf(client)
-  const overrides = args.overrides ?? {}
   const itemTitle = item?.title ?? ''
   const model = gameMemberModelParamsOf(choice, overrides, itemTitle, capabilities)
   const seed = gameKindEffortPlanSeedOf(choice.agent, model, overrides, itemTitle, args.leadPlan)
@@ -201,6 +202,7 @@ async function startGameMember(
     from,
     devMode: isDevCliInvocation(),
     ...setupAdmissionOf(capabilities),
+    ...(mcp ? { mcpGrant: mcp.granted } : {}),
     game: true
   }
   start.asked = true
@@ -239,6 +241,7 @@ async function startGameMember(
     ...(hostAccount ? { account: hostAccount.email } : {}),
     ...(args.remote && hostGlobalLogin ? remoteGlobalLoginOf(args.remote.on, hostGlobalLogin) : {}),
     ...(folder ? { folder } : {}),
+    ...(mcp ? { mcp } : {}),
     ...started
   }
   return recordGameStartOutcome(client, launched, args.remote?.on ?? null)
