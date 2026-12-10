@@ -22,7 +22,11 @@ function git(
   opts: { stdin?: string } = {}
 ): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', args, { cwd })
+    // Why: Git exits before reading an unused stdin, and writing to it then raises EPIPE on Linux.
+    const child = spawn('git', args, {
+      cwd,
+      stdio: [opts.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe']
+    })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk) => (stdout += chunk))
@@ -33,7 +37,10 @@ function git(
         ? resolve({ stdout, stderr })
         : reject(Object.assign(new Error(`git ${args[0]} exited ${code}: ${stderr}`), { stderr }))
     )
-    child.stdin.end(opts.stdin ?? '')
+    if (opts.stdin !== undefined) {
+      child.stdin?.on('error', () => {})
+      child.stdin?.end(opts.stdin)
+    }
   })
 }
 
