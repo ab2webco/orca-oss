@@ -6,7 +6,7 @@ import { readFleetText, refresh, viewOf } from './fleet-sync'
 import { gameLocale } from './game-strings'
 import { rearmLeadOnce, unmarkLeadStarted } from './lead-autostart'
 import { isLeadStarted } from './lead-started'
-import { isLeadWatchRunning, syncLeadWatch } from './lead-watch-delivery'
+import { isLeadWatchRunning, noteLeadWatchCompacted, syncLeadWatch } from './lead-watch-delivery'
 
 /** The session starts after which a lead no longer sees its members; a fresh start runs `game lead`. */
 export type LeadBriefSource = 'resume' | 'compact'
@@ -88,6 +88,9 @@ export const registerLeadBrief = (on: On): void => {
       $.ui.toast(NOT_LEAD_WORDS[gameLocale()](returning.elsewhere))
       const brief = notLeadBriefOf(returning.elsewhere)
       return { ...answered, additionalContext: [...(answered.additionalContext ?? []), brief] }
+    }
+    if (source === 'compact') {
+      noteLeadWatchCompacted()
     }
     if (source === 'resume') {
       // Why: a restart killed the lead's report watcher, and its rules say whether to resume members.

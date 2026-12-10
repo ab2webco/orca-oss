@@ -339,9 +339,7 @@ describe('orca game watch --lead: reports in the same watch (ORCA-1338)', () => 
       wait: true
     })
     expect(checks[1]).toMatchObject({ ack: 'dlv_1' })
-    expect(output[0]).toBe(
-      'report worker_done from term_1 no envelope "done" read in full: orca orchestration inbox --id msg_1'
-    )
+    expect(output[0]).toBe('report worker_done from term_1 no envelope "done" read: msg_1')
     expect(output.at(-1)).toBe(
       'alert watch stopped: the report wait failed: test ended. Start it again: orca game watch --lead'
     )

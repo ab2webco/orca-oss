@@ -92,6 +92,9 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
         'merged',
         `PR ${review}: ticket to done with a comment, remove its worktree and branch, free it (${row.next}).`
       )
+    } else if (row.found && (row.leftover || !row.stateKnown)) {
+      // Why one key: a found pane turns idle, leftover or silent as its host answers, each once its own alert (ORCA-1664).
+      add(who, 'found', row.next)
     } else if (row.phase === 'limited' || row.phase === 'needs-you') {
       add(who, row.phase, `${row.phase === 'limited' ? 'limited' : 'needs you'}: ${row.next}`)
     } else if (row.orphaned) {

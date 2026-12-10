@@ -166,11 +166,18 @@ export function sweepAlertsOf(
   stopped: ReadonlyMap<string, number> = new Map(),
   now: number = Date.now()
 ): GameLeadAlert[] {
-  return gameSweepOf(state).map((entry) => ({
-    key: `sweep:${entry.row.ticket ?? entry.row.name}`,
-    line: `${entry.row.ticket ?? entry.row.name} ${entry.reason}: free it with orca game sweep --close.`,
-    ...(isStoppedLeftover(entry.row, stopped, now) ? { quiet: true as const } : {})
-  }))
+  // Why not leftovers: the member's own `found` alert names them, once (ORCA-1664).
+  return gameSweepOf(state).flatMap((entry) =>
+    entry.foundOnHost
+      ? []
+      : [
+          {
+            key: `sweep:${entry.row.ticket ?? entry.row.name}`,
+            line: `${entry.row.ticket ?? entry.row.name} ${entry.reason}: free it with orca game sweep --close.`,
+            ...(isStoppedLeftover(entry.row, stopped, now) ? { quiet: true as const } : {})
+          }
+        ]
+  )
 }
 
 /** `connected` is true on the first read after the watch (re)connected to Orca. */

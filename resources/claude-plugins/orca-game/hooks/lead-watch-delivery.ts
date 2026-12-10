@@ -37,9 +37,16 @@ let isTurnRunning = false
 let isDeliveryArmed = false
 let isSubmitting = false
 let failure: string | undefined
+// Why module state: a reload is a fresh mod, so the lead reads the preamble again then.
+let isPreambleTold = false
 
 /** Whether the mod runs the lead's watch now, so a second one the lead arms is refused. */
 export const isLeadWatchRunning = (): boolean => watch !== undefined
+
+/** After a compaction the summary may have lost the preamble, so the next delivery carries it again. */
+export function noteLeadWatchCompacted(): void {
+  isPreambleTold = false
+}
 
 export function noteLeadWatchTurnStart(): void {
   isTurnRunning = true
@@ -92,7 +99,8 @@ async function deliver($: EngineInterface): Promise<void> {
   })
   failure = undefined
   isSubmitting = true
-  const result = await $.prompt.submit({ text: deliveryTextOf(lines, note) }).catch(() => undefined)
+  const text = deliveryTextOf(lines, note, !isPreambleTold)
+  const result = await $.prompt.submit({ text }).catch(() => undefined)
   isSubmitting = false
   if (result === undefined || result.drop !== undefined) {
     const kept = lines
@@ -101,6 +109,7 @@ async function deliver($: EngineInterface): Promise<void> {
     deliverSoon($, RESUBMIT_MS)
     return
   }
+  isPreambleTold = true
   if ((await pendingOf($)).length > 0) {
     deliverSoon($, BURST_MS)
   }
