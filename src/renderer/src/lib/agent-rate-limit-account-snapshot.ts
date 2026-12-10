@@ -6,7 +6,7 @@ import { callRuntimeRpc, type RuntimeClientTarget } from '@/runtime/runtime-rpc-
 import type {
   AutoSwitchAccountCandidate,
   AutoSwitchAccountsSnapshot
-} from './agent-rate-limit-auto-switch'
+} from '../../../shared/agent-rate-limit-account-choice'
 
 export type AccountsSnapshotResult = {
   accounts: AutoSwitchAccountsSnapshot

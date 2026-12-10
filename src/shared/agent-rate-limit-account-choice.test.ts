@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProviderRateLimits, RateLimitState } from '../../../shared/rate-limit-types'
-import type {
-  ClaudeRateLimitAccountsState,
-  CodexRateLimitAccountsState
-} from '../../../shared/types'
-import { assessSourceAccountQuota, selectAutoSwitchAccount } from './agent-rate-limit-auto-switch'
+import type { ProviderRateLimits, RateLimitState } from './rate-limit-types'
+import type { ClaudeRateLimitAccountsState, CodexRateLimitAccountsState } from './types'
+import {
+  assessSourceAccountQuota,
+  selectAutoSwitchAccount
+} from './agent-rate-limit-account-choice'
 
 function limits(provider: 'claude' | 'codex', usedPercent: number): ProviderRateLimits {
   return {

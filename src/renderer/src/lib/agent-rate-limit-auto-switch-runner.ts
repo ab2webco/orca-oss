@@ -12,7 +12,10 @@ import { useAppStore } from '@/store'
 import { sendRuntimePtyInputVerified } from '@/runtime/runtime-terminal-inspection'
 import { translate } from '@/i18n/i18n'
 import { buildAgentResumeStartupPlan } from './tui-agent-startup'
-import { assessSourceAccountQuota, selectAutoSwitchAccount } from './agent-rate-limit-auto-switch'
+import {
+  assessSourceAccountQuota,
+  selectAutoSwitchAccount
+} from '../../../shared/agent-rate-limit-account-choice'
 import {
   loadAccountsSnapshot,
   loadManagedPtyAccountOwner,
@@ -26,6 +29,7 @@ import {
 } from './agent-rate-limit-terminal-control'
 import { resolveAgentRateLimitResumePlatform } from './agent-rate-limit-resume-platform'
 import { resolveClaudeSessionBackingAccount } from './agent-rate-limit-failover'
+import { isLimitSwitchDrivenByRuntime } from './agent-rate-limit-runtime-owner'
 import {
   errorMessage,
   failure,
@@ -33,8 +37,6 @@ import {
   tryPinnedManagedSwitch,
   type AgentRateLimitAutoSwitchResult
 } from './agent-rate-limit-auto-switch-routing'
-
-export type { AgentRateLimitAutoSwitchResult } from './agent-rate-limit-auto-switch-routing'
 
 /** Runs the stop/switch/resume/continue flow for a detected account-limit event. */
 export async function runAgentRateLimitAutoSwitch(args: {
@@ -51,6 +53,9 @@ export async function runAgentRateLimitAutoSwitch(args: {
       'disabled',
       translate('auto.lib.agentRateLimitAutoSwitchRunner.07ff1f8806', 'Auto-switch is disabled.')
     )
+  }
+  if (await isLimitSwitchDrivenByRuntime(args)) {
+    return failure('runtime-owned', '')
   }
   if (args.connectionId) {
     return failure(
