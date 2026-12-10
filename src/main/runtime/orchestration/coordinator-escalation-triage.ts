@@ -1,5 +1,6 @@
 /** Turns a worker escalation into a dispatch failure, honoring the circuit breaker. */
 import type { OrchestrationDb } from './db'
+import { parseObjectPayload } from './message-object-payload'
 import type { MessageRow } from './types'
 
 /** Returns the task id when the escalation broke the circuit (task is now failed), else null. */
@@ -8,17 +9,17 @@ export function applyEscalationToDispatch(
   msg: MessageRow,
   onLog: (msg: string) => void
 ): string | null {
-  let taskId: string | undefined
-  if (msg.payload) {
-    try {
-      const payload = JSON.parse(msg.payload)
-      taskId = payload.taskId
-    } catch {
-      // Escalation without structured payload — log subject as context
-    }
+  // An escalation without a payload is valid: its subject is the whole report.
+  const { taskId, dispatchId } = parseObjectPayload(msg, () =>
+    onLog(`Warning: escalation from ${msg.from_handle} has a payload that is not a JSON object`)
+  )
+  if (taskId === undefined || taskId === '') {
+    return null
   }
-
-  if (!taskId) {
+  if (typeof taskId !== 'string' || (dispatchId !== undefined && typeof dispatchId !== 'string')) {
+    onLog(
+      `Warning: escalation from ${msg.from_handle} needs a string taskId (and dispatchId if set); its Dispatch is left as is`
+    )
     return null
   }
 
