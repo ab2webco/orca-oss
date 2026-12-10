@@ -21,6 +21,7 @@ import { useTeamSidebarLeads } from './use-team-sidebar-leads'
 import { openLeadHome, useLeadHomeVisible } from './team-sidebar-lead-home'
 import { TeamSidebarNeedsYouLink, TeamSidebarQueueLink } from './team-sidebar-home-links'
 import { TeamSkeletonRows } from './team-sidebar-skeleton'
+import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import {
   TeamSidebarAgents,
@@ -52,6 +53,8 @@ function TeamView({
   const selectedPaneKey = selection && selection.kind !== 'project' ? selection.paneKey : null
   return (
     <>
+      {/* Why the same notice as the lead's Home: a failed read reads alike in both (ORCA-1652). */}
+      {homeVisible ? null : <TeamReadNoticeConnected />}
       {/* Why: one full question card on screen; while the lead's Home shows it, the left points there. */}
       {homeVisible ? (
         <TeamSidebarNeedsYouLink

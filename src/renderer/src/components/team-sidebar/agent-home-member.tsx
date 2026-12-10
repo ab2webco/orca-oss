@@ -12,6 +12,7 @@ import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel
 import { AgentHomeHeader, AgentHomeNote, AgentHomeSection } from './agent-home-parts'
 import { AgentHomeBreadcrumb } from './agent-home-nav'
 import { AgentProjectSection } from './agent-home-project-section'
+import { MemberHomeMessages } from './agent-home-messages'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { openLeadHome } from './team-sidebar-lead-home'
 
@@ -99,6 +100,10 @@ export function MemberHome({
           </div>
         ) : null}
       </AgentHomeSection>
+      <MemberHomeMessages
+        leadWorktreeId={lead.worktreeId}
+        ticket={member.ticket?.identifier ?? null}
+      />
       <AgentProjectSection project={project} />
     </>
   )

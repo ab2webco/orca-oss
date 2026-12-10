@@ -27,13 +27,17 @@ import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
 import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
 import type { TeamLeadCard, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { AgentHomeHeader, AgentHomeNote, AgentHomeSection } from './agent-home-parts'
-import { AGENT_HOME_SCENE_HEIGHT, AgentHomeSceneToggle } from './agent-home-scene-toggle'
+import { AGENT_HOME_SCENE_HEIGHT, AgentHomeBandBar } from './agent-home-band-bar'
+import { TeamDisplayCarousel } from '@/components/team-panel/TeamDisplayCarousel'
 import { MemberHome } from './agent-home-member'
 import { backToLeadHome } from './agent-home-nav'
 import { teamSidebarHostGroups } from './team-sidebar-model'
-import { TeamSidebarNeedsYou, ROW_BUTTON } from './team-sidebar-sections'
+import { ROW_BUTTON } from './team-sidebar-sections'
+import { LeadInboxSections } from './agent-home-inbox'
+import { AgentHomeLeadActions } from './agent-home-lead-actions'
+import { AgentHomeLeadNotices } from './agent-home-lead-notices'
+import { TeamDroppedSection } from '@/components/team-panel/TeamDroppedSection'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
-import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { AgentProjectSection } from './agent-home-project-section'
@@ -51,7 +55,6 @@ function LeadHome({
   const now = useNow(30_000)
   const look = useTeamPanelLook()
   const localHostName = useLocalHostName()
-  const { questions, answer } = useTeamSidebarQuestions(lead.worktreeId)
   const groups = useMemo(
     () => teamSidebarHostGroups(team.members, localHostName),
     [team.members, localHostName]
@@ -96,9 +99,9 @@ function LeadHome({
       <div data-agent-home-meta="" className="px-3">
         <MetaLine model={teamModelText(lead.model)} parts={[lead.branch]} />
       </div>
-      <div ref={needsYouRef} data-agent-home-section="needs-you" className="pt-1 empty:hidden">
-        <TeamSidebarNeedsYou questions={questions} onAnswer={answer} />
-      </div>
+      <AgentHomeLeadActions team={team} />
+      <AgentHomeLeadNotices team={team} game={look === 'game'} />
+      <LeadInboxSections team={team} focusRef={needsYouRef} />
       <AgentHomeSection
         id="members"
         title={translate('teamSidebar.agent.members', 'Members')}
@@ -154,6 +157,7 @@ function LeadHome({
       <div ref={queueRef} data-agent-home-section="queue" className="pt-2 empty:hidden">
         <TeamPanelQueueSection entries={teamQueueEntriesOf(team)} />
       </div>
+      <TeamDroppedSection dropped={team.dropped} />
       <AgentProjectSection project={project} />
     </>
   )
@@ -223,17 +227,29 @@ export default function AgentHomePanel(): React.JSX.Element {
         }
       }}
     >
-      {read.card.role === 'lead' && look === 'game' ? (
+      {read.card.role === 'lead' && (look === 'game' || look === 'display') ? (
         <>
-          <AgentHomeSceneToggle expanded={sceneExpanded} onToggle={toggleScene} />
-          <TeamPanelScene
-            model={read.team}
-            style={sceneStyle}
-            diorama={diorama}
-            compactHeight={sceneExpanded ? null : AGENT_HOME_SCENE_HEIGHT}
-          >
-            {body}
-          </TeamPanelScene>
+          <AgentHomeBandBar
+            team={read.team}
+            look={look}
+            expanded={sceneExpanded}
+            onToggle={toggleScene}
+          />
+          {look === 'game' ? (
+            <TeamPanelScene
+              model={read.team}
+              style={sceneStyle}
+              diorama={diorama}
+              compactHeight={sceneExpanded ? null : AGENT_HOME_SCENE_HEIGHT}
+            >
+              {body}
+            </TeamPanelScene>
+          ) : (
+            <>
+              <TeamDisplayCarousel model={read.team} />
+              {body}
+            </>
+          )}
         </>
       ) : look === 'game' ? (
         <AgentFacePainter team={read.team} style={sceneStyle}>
