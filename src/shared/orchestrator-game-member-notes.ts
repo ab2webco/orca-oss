@@ -7,6 +7,8 @@ export const GAME_MEMBER_REPORT_RULES = [
   'Before your first commit, estimate the diff: when it will pass about 400 lines outside tests, send your lead a split plan (one PR per part, in order) before you commit.',
   "Send worker_done once, with `--dispatch-capability`, after your last PR; on a ticket with several PRs, report each earlier one with the `merge_ready` command in your brief, which keeps you working. If Orca refuses it for anything but the envelope field errors it lists, send the same text to your lead with `orca orchestration send --to <lead handle> --dispatch-capability <yours> --type escalation --subject report` (a paired-host member's lead handle is `Run home`); never resend worker_done.",
   'When CI is red and the cause is outside your change, still name the failing job, its run id and the cause, propose who fixes it, and tell your lead. Never go idle on a red PR.',
+  // Why: members spent 3.6 turns each re-running a sleep or status read in Nov-Dec 2026 (ORCA-1661).
+  'Wait by blocking on one command or by ending your turn, never by polling turn after turn. For CI, start one shell loop that reads `orca game state --json` about once a minute and exits when `.review.ci` is no longer pending (in the background when your tool wakes you on its exit, then end your turn); for an answer from your lead, `orca orchestration ask` already blocks. A turn spent on a lone `sleep`, or on the same status read or `orca orchestration check` as the turn before, is a poll turn.',
   "When your lead relays the person's answer, check its `oq_` id with `orca game owner-question <id>` before a hard-to-undo step (merge, deploy, release). Ask the person again only when that record is missing, not answered, or does not cover the step."
 ].join('\n')
 
