@@ -10,7 +10,6 @@ import { agentMcpParamsOf, agentMcpViewOf, type AgentMcpView } from './agent-mcp
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 
 const MCP_READ_TIMEOUT_MS = 35_000
-const GRANTS_TICKET = 'ORCA-1669'
 
 type Read = { key: string; view: AgentMcpView } | null
 
@@ -140,13 +139,6 @@ export default function AgentConnectorsPanel(): React.JSX.Element {
           ) : null}
         </>
       )}
-      <p data-agent-connectors-grants="" className="px-3 pt-3 text-[11px] text-muted-foreground">
-        {translate(
-          'teamSidebar.agent.connectorsGrants',
-          'Read-only. Giving or taking a connector per member is {{ticket}}.',
-          { ticket: GRANTS_TICKET }
-        )}
-      </p>
     </div>
   )
 }

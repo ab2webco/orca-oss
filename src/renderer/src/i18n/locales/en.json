@@ -18119,7 +18119,6 @@
       "noneLoaded": "None.",
       "claudeConnectors": "claude.ai connectors",
       "connectorsAccount": "Read for {{account}}.",
-      "connectorsGrants": "Read-only. Giving or taking a connector per member is {{ticket}}.",
       "project": "Project",
       "projectUnknown": "This window does not hold this agent's project.",
       "automations": "Project's automations",

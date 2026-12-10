@@ -248,13 +248,14 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await captureWindow(orcaPage, 'window-member-selected', testInfo)
     await captureRightPanel(orcaPage, 'member-home', testInfo)
 
-    // Connectors reads what the member would load where it runs, read-only; grants are ORCA-1669.
+    // Connectors lists what the member would load where it runs.
     await orcaPage.locator('[data-right-sidebar-tab="agent-connectors"]').click()
     const connectors = orcaPage.locator('[data-agent-connectors]')
     await expect(connectors).toHaveAttribute('data-agent-connectors-state', /^(listed|unread)$/, {
       timeout: 40_000
     })
-    await expect(connectors.locator('[data-agent-connectors-grants]')).toContainText('ORCA-1669')
+    // A ticket id or a note about what the product cannot do never shows in it.
+    await expect(connectors).not.toContainText(/ORCA-\d+|[Rr]ead-only/)
     await captureRightPanel(orcaPage, 'member-connectors', testInfo)
     // Chats and Files say whose workspace they read.
     await orcaPage.locator('[data-right-sidebar-tab="vault"]').click()
