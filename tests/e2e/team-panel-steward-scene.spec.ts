@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome, expandHomeScene, openLeadHome, openMemberHome } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, seedOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -56,13 +57,23 @@ test.use({ orcaAppExtraEnv: { ORCA_E2E_SHOW_INACTIVE: '1' } })
 
 /** Peach's moves on a seeded team, the visit each one starts, and the panel shown for it. */
 function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo: TestInfo) {
-  const panel = orcaPage.getByTestId('team-panel')
+  const panel = agentHome(orcaPage)
   let moves = 0
-  const peachModel = panel.locator('article', { hasText: 'Peach' }).locator('[data-team-model]')
+  const peachModel = panel.locator('[data-agent-home-meta] [data-team-model]')
   const visit = async (style: string, name: string): Promise<void> => {
     // Why: a member the scene first meets with the move already made only joins, unvisited, so
     // the move goes out once the scene holds Peach as the last move left her (ORCA-1466).
+    // Peach's model shows on her Home now (ORCA-1652); the scene is on the lead's.
+    await openMemberHome(orcaPage, { text: 'Peach' })
     await expect(peachModel).toHaveText(movedText(moves), { timeout: 30_000 })
+    await openLeadHome(orcaPage)
+    await expandHomeScene(orcaPage)
+    await expect(
+      panel
+        .locator(`[data-team-scene="${style}"]`)
+        .first()
+        .getByRole('img', { name: 'Live team scene' })
+    ).toBeVisible()
     // Why: a read still marked updating sets no baseline, so the next read would be the first.
     await expect(panel.getByText('Updating the team…')).toBeHidden({ timeout: 30_000 })
     moves += 1
@@ -125,7 +136,7 @@ function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo
       (wanted) => {
         const state = window.__store!.getState()
         state.setRightSidebarOpen(true)
-        state.setRightSidebarTab('team')
+        state.setRightSidebarTab('agent')
         if (wanted !== null) {
           state.setRightSidebarWidth(wanted)
         }

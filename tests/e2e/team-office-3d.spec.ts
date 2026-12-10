@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -41,7 +42,7 @@ test('Illustrated draws the Office in 3D at every container width; Low resources
     jev: 'Jev · approves Ada’s Edit'
   })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     const scene = panel.locator('[data-team-scene-webgl]')
     const canvas = panel.locator('[data-team-scene-office3d] canvas')
     await writeSettings(orcaPage, office('high'))
@@ -118,7 +119,7 @@ test('Illustrated draws the Office in 3D at every container width; Low resources
     await orcaPage.evaluate(() => {
       const s = window.__store!.getState()
       s.setRightSidebarOpen(true)
-      s.setRightSidebarTab('team')
+      s.setRightSidebarTab('agent')
     })
     // The panel's container widths: its minimum, its 280 default, the common ones, a tall 410, 600
     // and the large view.
@@ -210,11 +211,11 @@ test('hovering a Team row or a figure lights the other in the Office, and leavin
     jev: 'Jev · approves Ada’s Edit'
   })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     const scene = panel.locator('[data-team-scene-webgl]')
     const canvas = panel.locator('[data-team-scene-office3d] canvas')
-    const bo = panel.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-402' })
-    const lead = panel.locator('[data-team-card="lead"]')
+    const bo = panel.locator('[data-agent-home-member]').filter({ hasText: 'ORCA-402' })
+    const lead = panel.locator('[data-agent-home-header]')
     const advisor = panel.locator('[data-team-card="advisor"]')
     for (const theme of THEMES) {
       await writeSettings(orcaPage, office('high'))
@@ -222,7 +223,7 @@ test('hovering a Team row or a figure lights the other in the Office, and leavin
       await expect(scene).toHaveAttribute('data-team-scene-webgl', /on|off/, { timeout: 30_000 })
       const webgl = await scene.getAttribute('data-team-scene-webgl')
       testInfo.annotations.push({ type: 'webgl', description: String(webgl) })
-      const boKey = (await bo.getAttribute('data-pane-key'))!
+      const boKey = (await bo.getAttribute('data-agent-home-member'))!
 
       if (webgl !== 'off') {
         await expect(canvas).toHaveAttribute('data-office3d-floors', '3', { timeout: 30_000 })

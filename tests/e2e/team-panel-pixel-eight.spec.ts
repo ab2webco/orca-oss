@@ -2,6 +2,7 @@ import { test, expect } from './helpers/orca-app'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, type SeededMember } from './helpers/team-office-seed'
+import { agentHome } from './helpers/agent-home'
 
 // ORCA-1393: a lead and seven members, the 2026-11-14 QA case where Pixel's ground row crowded.
 const team: SeededMember[] = [
@@ -25,7 +26,7 @@ test('Pixel draws a lead and seven members at the widest and narrowest panel', a
   test.setTimeout(300_000)
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: team })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     await writeSettings(orcaPage, {
       orchestratorGame: { scene: 'quest', panel: { look: 'game', style: 'pixel' } }
     })

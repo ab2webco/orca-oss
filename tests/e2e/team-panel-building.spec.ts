@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import type { ElectronApplication } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { expandHomeScene, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
@@ -184,11 +185,11 @@ test('the Team panel draws a team on five machines as a building in Office', asy
           panel: { ...game?.panel, look: 'game', style: 'office', quality: 'low' }
         }
       })
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
     })
 
-    const panel = orcaPage.getByTestId('team-panel')
+    // The office band is the lead Home's; the whole office shows once the band is opened (ORCA-1652).
+    const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+    await expandHomeScene(orcaPage)
     const building = panel.locator('[data-team-building]')
     const floors = building.locator('[data-team-floor]')
     await expect(building).toBeVisible({ timeout: 90_000 })

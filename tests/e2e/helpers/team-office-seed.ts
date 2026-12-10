@@ -2,6 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-te
 import { expect } from './orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './agent-hook-endpoint'
 import { createStdinLoggingAgent } from './game-member-stdin-agent'
+import { agentHome, expandHomeScene, openLeadHome } from './agent-home'
 import { setWindowWidth } from './settings-window'
 import { writeSettings } from './settings-write'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './store'
@@ -221,11 +222,12 @@ async function launchOfficeTeam(
         panel: { ...game?.panel, look: 'game', style: 'office', quality: 'low' }
       }
     })
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
     state.setRightSidebarWidth(640)
   })
-  const scene = orcaPage.getByTestId('team-panel').locator('[data-team-scene="office"]')
+  await openLeadHome(orcaPage)
+  // Why expanded: the Office specs read every floor, and the lead Home starts the band compact.
+  await expandHomeScene(orcaPage)
+  const scene = agentHome(orcaPage).locator('[data-team-scene="office"]')
   // Why the first: a team on several machines draws one stage per floor.
   await expect(scene.getByRole('img', { name: 'Live team scene' }).first()).toBeVisible({
     timeout: 90_000

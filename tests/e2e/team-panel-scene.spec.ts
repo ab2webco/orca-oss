@@ -2,6 +2,13 @@ import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import {
+  agentHome,
+  expandHomeScene,
+  homeMembers,
+  openLeadHome,
+  openMemberHome
+} from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -387,13 +394,11 @@ test('the Team panel draws the live scene beside a member opened under its heade
     // Why reopen: the lead start's panel drew the scene before the members came, and a member
     // arriving mid-scene walks in; this spec judges a scene opened on a seated team.
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     await expect(panel).toHaveCount(0)
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
+    // The scene lives on the lead's Home, opened to its full height (ORCA-1652).
+    await openLeadHome(orcaPage)
+    await expandHomeScene(orcaPage)
     const scene = panel.locator('[data-team-scene]')
     await expect(sceneCanvasIn(scene)).toBeVisible({ timeout: 90_000 })
     await expect.poll(() => paintedColors(orcaPage), { timeout: 30_000 }).toBeGreaterThan(8)
@@ -404,9 +409,7 @@ test('the Team panel draws the live scene beside a member opened under its heade
     await expect(askerTag).toHaveText(/\S/)
     const askerName = (await askerTag.textContent())!.trim()
     expect(askerName).not.toContain('ORCA-14')
-    await expect(
-      panel.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-14' })
-    ).toContainText(askerName)
+    await expect(homeMembers(orcaPage, 'ORCA-14')).toContainText(askerName)
 
     for (const language of ['en', 'es'] as const) {
       await writeSettings(orcaPage, { uiLanguage: language })
@@ -685,7 +688,7 @@ test('the Team panel draws the live scene beside a member opened under its heade
     await writeSettings(orcaPage, { orchestratorGame: { panel: { style: 'pixel' } } })
     await orcaPage.setViewportSize({ width: 320, height: 900 })
     await expect(leadBubble).toHaveText(leadAsks, { timeout: 30_000 })
-    const leadCard = panel.locator('[data-team-card="lead"]')
+    const leadCard = panel.locator('[data-agent-home-header]')
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(orcaPage, theme)
       // Why by the bubble's state: a walking lead can leave room for both lines, and then the card needs none.
@@ -694,7 +697,7 @@ test('the Team panel draws the live scene beside a member opened under its heade
           async () =>
             (await leadBubble.getAttribute('data-scene-clamped')) === null
               ? (await linesOffBubble(orcaPage, 'lead')).join('; ') || leadAsks
-              : cardLine(leadCard, '[data-team-lead-line]'),
+              : cardLine(leadCard, '[data-agent-home-line]'),
           {
             message: `the lead's whole line shows in neither its bubble nor its card at 320px pixel ${theme}`
           }
@@ -738,10 +741,15 @@ test('the Team panel draws the live scene beside a member opened under its heade
       await expect(advisorBubble).toBeHidden({ timeout: 10_000 })
     }
 
-    // A member opened from the Team tab gets its native header while the scene keeps drawing.
+    // A member opened from its Home gets its native header while the lead Home's scene keeps drawing.
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    const asker = panel.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-14' })
-    await asker.getByRole('button', { name: 'Open terminal' }).click()
+    const asker = await openMemberHome(orcaPage, { text: 'ORCA-14' })
+    await asker
+      .locator('[data-agent-home-header]')
+      .getByRole('button', { name: 'Open terminal' })
+      .click()
+    await asker.locator('[data-agent-home-back]').click()
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
     const askerTab = members[1].paneKey.split(':')[0]
     const header = orcaPage.locator(
       `[data-terminal-overlay-tab-id="${askerTab}"] [data-team-member-header]`

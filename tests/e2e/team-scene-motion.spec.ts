@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome } from './helpers/agent-home'
 import { writeSettings } from './helpers/settings-write'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { openOfficeTeam, seedOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -58,7 +59,7 @@ async function record(canvas: Locator, out: (f: string) => string, name: string,
  * building, so the recording is skipped with that reason instead of saving frames nobody can use.
  */
 async function webglScene(page: Page, selector: string): Promise<Locator> {
-  const panel = page.getByTestId('team-panel')
+  const panel = agentHome(page)
   const scene = panel.locator('[data-team-scene-webgl]')
   await expect(scene).toHaveAttribute('data-team-scene-webgl', /on|off/, { timeout: 30_000 })
   const webgl = await scene.getAttribute('data-team-scene-webgl')
@@ -79,7 +80,7 @@ const readLift = async (canvas: Locator) => {
 }
 
 const follow = async (page: Page, mode: 'Follow the lead' | 'Show all') => {
-  await page.getByTestId('team-panel').getByRole('button', { name: mode }).click()
+  await agentHome(page).getByRole('button', { name: mode }).click()
   await page.waitForTimeout(1500)
 }
 

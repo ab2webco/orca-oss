@@ -2,6 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-te
 import { writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { test, expect } from './helpers/orca-app'
+import { agentHome } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, seedOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -53,7 +54,7 @@ test('Figures draws the team as the diorama, an island per machine, at every wid
   const jev = 'Jev · approves Ada’s Edit'
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: team, jev })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     // Why the plugin system: the panel shows Jev only while it is on.
     await writeSettings(orcaPage, {
       pluginSystemEnabled: true,
@@ -148,7 +149,7 @@ test('Figures draws the team as the diorama, an island per machine, at every wid
       await orcaPage.evaluate((wide) => {
         const s = window.__store!.getState()
         s.setRightSidebarOpen(true)
-        s.setRightSidebarTab('team')
+        s.setRightSidebarTab('agent')
         if (wide) {
           s.setRightSidebarWidth(350)
         }
@@ -199,11 +200,11 @@ test('hovering a Team row or a figure lights the other in Figures, and leaving c
   const jev = 'Jev · approves Ada’s Edit'
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: team, jev })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     const canvas = panel.locator('[data-team-scene-diorama] canvas')
     const flat = panel.getByRole('img', { name: 'Live team scene' })
-    const bo = panel.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-402' })
-    const lead = panel.locator('[data-team-card="lead"]')
+    const bo = panel.locator('[data-agent-home-member]').filter({ hasText: 'ORCA-402' })
+    const lead = panel.locator('[data-agent-home-header]')
     const advisor = panel.locator('[data-team-card="advisor"]')
     for (const look of [
       { name: 'illustrated', quality: 'high' },
@@ -218,7 +219,7 @@ test('hovering a Team row or a figure lights the other in Figures, and leaving c
           }
         })
         await setTheme(orcaPage, theme)
-        const boKey = (await bo.getAttribute('data-pane-key'))!
+        const boKey = (await bo.getAttribute('data-agent-home-member'))!
         const tag = `${look.name}-${theme}`
         const webgl = await dioramaWebgl(panel)
         testInfo.annotations.push({ type: 'webgl', description: webgl })
@@ -331,9 +332,9 @@ test('hovering a resting member’s row rings its figure by the fire, visible in
     ]
   })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     const canvas = panel.locator('[data-team-scene-diorama] canvas')
-    const resting = panel.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-409' })
+    const resting = panel.locator('[data-agent-home-member]').filter({ hasText: 'ORCA-409' })
     for (const theme of THEMES) {
       await writeSettings(orcaPage, {
         orchestratorGame: {
@@ -345,7 +346,7 @@ test('hovering a resting member’s row rings its figure by the fire, visible in
       const webgl = await dioramaWebgl(panel)
       testInfo.annotations.push({ type: 'webgl', description: webgl })
       test.skip(webgl !== 'on', 'WebGL is off (Linux E2E turns the GPU off): no 3D ring to see')
-      const key = (await resting.getAttribute('data-pane-key'))!
+      const key = (await resting.getAttribute('data-agent-home-member'))!
       await orcaPage.mouse.move(1, 1)
       await expect(canvas).toHaveAttribute('data-diorama-lit', '')
       await orcaPage.waitForTimeout(500)

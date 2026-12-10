@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { test, expect } from './helpers/orca-app'
+import { agentHome } from './helpers/agent-home'
 import { setTheme, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
@@ -46,7 +47,7 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
       pluginSystemEnabled: true,
       orchestratorGame: { panel: { look: 'game', style: 'figures', quality: 'low' } }
     })
-    const scene = orcaPage.getByTestId('team-panel').locator('[data-team-scene="figures"]')
+    const scene = agentHome(orcaPage).locator('[data-team-scene="figures"]')
     const stage = scene.getByRole('img', { name: 'Live team scene' }).first()
     await expect(stage).toBeVisible({ timeout: 30_000 })
     await expect(scene.locator('[data-scene-bubble="lead"]')).toHaveText('Exec command', {
@@ -144,7 +145,7 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
       for (const theme of THEMES) {
         await setTheme(orcaPage, theme)
         await orcaPage.waitForTimeout(400)
-        await orcaPage.getByTestId('team-panel').screenshot({
+        await agentHome(orcaPage).screenshot({
           path: testInfo.outputPath(`team-panel-advisor-hold-${label}-${theme}.png`)
         })
       }

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome, expandHomeScene, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -212,12 +213,10 @@ test('every Team scene style moves while its team works, with no one entering or
       .toBe(2)
 
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
+    // The scene lives on the lead's Home, opened to its full height (ORCA-1652).
+    await openLeadHome(orcaPage)
+    await expandHomeScene(orcaPage)
+    const panel = agentHome(orcaPage)
     const reduced = await orcaPage.evaluate(
       () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
     )

@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { setTheme, THEMES, WIDTHS } from './helpers/settings-window'
@@ -110,7 +111,8 @@ const setOverlay = (
 // Why through another tab: the panel re-reads on mount, far sooner than its 20 s poll.
 async function rereadPanel(page: Page): Promise<void> {
   await page.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
-  await page.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
+  await expect(agentHome(page)).toHaveCount(0)
+  await openLeadHome(page)
 }
 
 const setLook = (page: Page, look: 'game' | 'display' | 'plain'): Promise<void> =>
@@ -118,7 +120,7 @@ const setLook = (page: Page, look: 'game' | 'display' | 'plain'): Promise<void> 
 
 // A soft check: names every label the narrow panel cuts and every block row squeezed to nothing.
 async function expectNothingCut(page: Page, label: string): Promise<void> {
-  const cut = await page.getByTestId('team-panel').evaluate((node) => {
+  const cut = await agentHome(page).evaluate((node) => {
     const carousel = node.querySelector('[aria-roledescription="carousel"]')!
     const texts = [...carousel.querySelectorAll<HTMLElement>('[data-team-display-stage] span')]
       // Why height too: a line-clamp cuts below, as 'This / comput…' did in the Machines column (ORCA-1188).
@@ -137,7 +139,7 @@ async function expectNothingCut(page: Page, label: string): Promise<void> {
 }
 
 async function expectNoSidewaysScroll(page: Page, label: string): Promise<void> {
-  const overflow = await page.getByTestId('team-panel').evaluate((node) => {
+  const overflow = await agentHome(page).evaluate((node) => {
     const carousel = node.querySelector('[aria-roledescription="carousel"]')
     return Math.max(
       node.scrollWidth - node.clientWidth,
@@ -193,16 +195,15 @@ test('the Display look draws a metrics carousel from real game.state metrics', a
     await orcaPage.evaluate(() => {
       const state = window.__store!.getState()
       state.updateSettings({ uiLanguage: 'en' })
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
     })
-    const panel = orcaPage.getByTestId('team-panel')
+    // The Display look draws on the lead Home band, in place of the scene (ORCA-1652).
+    const panel = await openLeadHome(orcaPage)
     const carousel = panel.locator('[aria-roledescription="carousel"]')
     const title = carousel.locator('[data-team-display-title]')
 
     // Plain draws no carousel; Display draws it in place of the scene.
     await setLook(orcaPage, 'plain')
-    await expect(panel.getByRole('tab', { name: 'Team' })).toBeVisible({ timeout: 30_000 })
+    await expect(panel.locator('[data-agent-home-header]')).toBeVisible({ timeout: 30_000 })
     await expect(carousel).toHaveCount(0)
     if (CAPTURE_EVIDENCE) {
       for (const width of WIDTHS) {
