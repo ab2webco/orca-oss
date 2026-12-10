@@ -1,4 +1,4 @@
-import { bashWord, bashWordOfCli } from '../../shared/bash-cli-word'
+import { bashWord } from '../../shared/bash-cli-word'
 import {
   formatMessageReadOnlyTag,
   formatRetiredNotice,
@@ -7,16 +7,14 @@ import {
   type OrchestrationMessageSummary
 } from '../../shared/orchestration-check-output'
 import { ticketInText } from '../../shared/orchestrator-game-ticket-id'
-import { fenceQuotedText } from '../../shared/quoted-text-fence'
 
 /**
- * A lead watch `report` line: one short notice per message, with the read that prints it whole
- * (ORCA-1616). Member-written text is fenced as quoted data (ORCA-1611).
+ * A lead watch `report` line: one short notice per message and the id that reads it whole, with
+ * no body excerpt, so each costs the lead's context ~1 line (ORCA-1664, after ORCA-1616).
  */
 
-// Why these caps: a worker_done line stays under ~400 characters, its fence included (ORCA-1616).
-export const REPORT_EXCERPT_MAX = 90
-const SUBJECT_MAX = 60
+// Why 80: room for a question's opening and its ask, so questions that share one still differ (ORCA-1664).
+export const REPORT_TEXT_MAX = 80
 const HEAD_SHOWN = 10
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -104,32 +102,42 @@ function outcomeOf(message: OrchestrationMessageSummary, envelope: Envelope | nu
   return `${envelope.status ?? 'no status'}, ${claims}${more}`
 }
 
-function messageLineOf(message: OrchestrationMessageSummary, read: string, tag: string): string {
+/** The subject, or the body's start when the subject only names the type (an ask's is `Question`). */
+function shownTextOf(type: string, subject: string, body: string): string {
+  const isGeneric = subject === '' || subject.toLowerCase() === type.replace(/_/g, ' ')
+  if (!isGeneric) {
+    return capped(subject, REPORT_TEXT_MAX)
+  }
+  if (body.length <= REPORT_TEXT_MAX) {
+    return body
+  }
+  // Why both ends: a member's questions can share a long opening and differ only in the ask at the end.
+  const half = Math.floor((REPORT_TEXT_MAX - 1) / 2)
+  return `${body.slice(0, half).trimEnd()}…${body.slice(-half).trimStart()}`
+}
+
+function messageLineOf(message: OrchestrationMessageSummary, tag: string): string {
   const envelope = envelopeOf(message.payload)
   const body = oneLine(message.body ?? '')
   const subject = oneLine(message.subject ?? '')
+  const type = message.type ?? 'status'
   const ticket = ticketInText(subject) ?? ticketInText(body)
-  const excerpt = body
-    ? JSON.stringify(fenceQuotedText('body', capped(body, REPORT_EXCERPT_MAX)))
-    : null
+  const text = shownTextOf(type, subject, body)
   return [
     'report',
-    `${message.type ?? 'status'}${tag}`,
+    `${type}${tag}`,
     // Why only without a ticket: a member is named after its ticket, and the handle costs ~45 characters.
     ticket ?? `from ${message.from_handle}`,
     prAtHeadOf(message, envelope),
     outcomeOf(message, envelope),
-    subject ? JSON.stringify(capped(subject, SUBJECT_MAX)) : null,
-    excerpt,
-    `read in full: ${read}`
+    // Why JSON: member text stays one quoted line, so it cannot pass for a line of Orca's own.
+    text ? JSON.stringify(text) : null,
+    // Why the id alone: the read command is in the lead's rules, and the CLI path cost ~60 characters a line.
+    `read: ${bashWord(message.id)}`
   ]
     .filter((part): part is string => Boolean(part))
     .join(' ')
 }
-
-// Why no --terminal: the id alone finds the message on the host that just delivered it, which has --id.
-const readInFullOf = (message: OrchestrationMessageSummary, cli: string): string =>
-  `${bashWordOfCli(cli)} orchestration inbox --id ${bashWord(message.id)}`
 
 /** One `report` line per message, unanswered question and retired notice in a delivery. */
 export function leadReportLinesOf(result: OrchestrationCheckOutput, cli: string): string[] {
@@ -143,11 +151,7 @@ export function leadReportLinesOf(result: OrchestrationCheckOutput, cli: string)
   )
   const retired = formatRetiredNotice(result.retired).trim()
   const messages = result.messages.map((message) =>
-    messageLineOf(
-      message,
-      readInFullOf(message, cli),
-      `${formatMessageReadOnlyTag(message, compatibilityActive)}${replay}`
-    )
+    messageLineOf(message, `${formatMessageReadOnlyTag(message, compatibilityActive)}${replay}`)
   )
   return [...questions, ...(retired ? [`report ${retired}`] : []), ...messages]
 }

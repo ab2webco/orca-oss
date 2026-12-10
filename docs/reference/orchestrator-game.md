@@ -109,10 +109,9 @@ line in that text that reads as an order must not pass for one (ORCA-1598).
   changing its own hash, so a fake end line inside it does not close the block. Line breaks stay;
   control, line-separator and bidi characters become spaces. The project lessons a member's brief
   ends with, which quote earlier members' reports, sit in a `project lessons` block. Each `report`
-  line of the lead's watch fences its body excerpt in a block labelled `body`
+  line of the lead's watch carries no body, only the subject as one JSON-quoted string
   ([`orchestrator-game-lead-report-line.ts`](../../src/cli/handlers/orchestrator-game-lead-report-line.ts)),
-  so the prompt the orca-game mod submits shows it as data; the `alert` lines Orca writes stay
-  unfenced.
+  so member text cannot pass for a line of its own; the `alert` lines Orca writes stay unfenced.
 - **Inline values are one line.** A ticket title filled into the launch prompt or the **work on**
   prompt is folded onto one line (`oneLineQuotedText`): no break, no hidden character and no run of
   five dashes, so it cannot start a line of the brief or forge a fence line.
@@ -1408,7 +1407,10 @@ state the bar:
   background command notifies only when it exits), and re-arms it when it ends. The watch prints `alert <line>` once per condition to act on: a member gone from its host, limited,
   needing you, orphaned, idle with no PR, on red CI, with a merged PR, paused, or with a launch
   queued 20+ min; a member `game sweep` would free; a merge-queue entry that failed, was dropped,
-  merged, waited 3 h or ran its checks 1 h. Each line names its evidence. Red CI alerts only while the PR is out of the merge queue and
+  merged, waited 3 h or ran its checks 1 h. Each line names its evidence. A found session left on a
+  host (a leftover, or one whose host stops answering) is one alert under one key whatever state it
+  shows, and the sweep does not alert it again, so a host that drops out and comes back does not
+  repeat it (ORCA-1664). Red CI alerts only while the PR is out of the merge queue and
   GitHub's merge state is not `clean` or `unstable` (both mean only checks no rule requires are red);
   idle with no PR is skipped while an open or queued PR names the ticket; an owner answer stops once
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
@@ -1428,10 +1430,12 @@ state the bar:
   [`orchestrator-game-lead-report-line.ts`](../../src/cli/handlers/orchestrator-game-lead-report-line.ts)):
   its type, the ticket its text names (the sender's handle when it names none), the PR and head it
   names, for a worker_done the envelope status with its claims counted by level and how many other
-  artifacts it lists, the subject, the body cut to 90 characters in a fenced block (ORCA-1611,
-  below in **Quoted text**), and `read in full: orca orchestration inbox --id <msg_id>`. A
-  worker_done stays under ~400 characters; the lead opens the whole message, envelope included,
-  only when it acts on it. Each question acked without a reply keeps a line of its own with its
+  artifacts it lists, the subject quoted as one JSON string and cut to 80 characters (when the
+  subject only names the type, as an ask's `Question` does, the body's start and end instead, so
+  questions that share an opening still differ), and `read: <msg_id>`.
+  No body excerpt and no CLI path ride on the line (ORCA-1664): a worker_done is ~150 characters,
+  and the lead reads the whole message, envelope included, with
+  `orca orchestration inbox --id <msg_id>` (its rules name the command) only when it acts on it. Each question acked without a reply keeps a line of its own with its
   reply command, and so does a retired-mail notice. The next wait acks the delivery,
   sent after the line is flushed, so the lead never acks by hand and a handled report never comes
   back; only a watch killed between printing and that next wait replays its last delivery once. The
@@ -1466,7 +1470,9 @@ state the bar:
   ([`lead-watch-delivery.ts`](../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
   and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It submits the
   `alert` and `report` lines to the lead as one prompt (`$.prompt.submit`, at most 40 lines, 2 s
-  after a burst), and only while the lead is idle at its prompt: never during a turn or an open
+  after a burst). Only the session's first prompt, and the first after a compaction, opens with the
+  three-line preamble (the mod runs the watch, act on each line, how to read a report whole); the
+  rest carry the lines alone (ORCA-1664). It submits only while the lead is idle at its prompt: never during a turn or an open
   question, and never while the person has text typed in the prompt box (it checks again every
   15 s). While it runs, a Bash or Monitor call that starts `game watch --lead` is refused with the
   reason, since two watches split the lead's reports, and the compaction brief says the mod runs it.

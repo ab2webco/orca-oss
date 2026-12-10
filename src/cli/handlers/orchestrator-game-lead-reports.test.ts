@@ -14,7 +14,7 @@ const report = (id: string, deliveryId: string) => ({
   count: 1,
   timedOut: false
 })
-const idOf = (line: string): string | undefined => /--id (\S+)$/.exec(line)?.[1]
+const idOf = (line: string): string | undefined => /read: (\S+)$/.exec(line)?.[1]
 const quiet = { deliveryId: null, messages: [], count: 0, timedOut: true }
 
 type Step = { result: unknown } | { error: unknown }
@@ -155,7 +155,7 @@ describe('game watch --lead carries the report wait (ORCA-1338)', () => {
     ])
   })
 
-  it('names the lead CLI in its reads but never sends the host a path it would refuse', async () => {
+  it('keeps the lead CLI and the body out of each line, and never sends the host the path', async () => {
     const long = { ...report('msg_1', 'dlv_1') }
     long.messages[0].body = 'x'.repeat(2_000)
     const host = fakeHost([{ result: long }])
@@ -165,10 +165,9 @@ describe('game watch --lead carries the report wait (ORCA-1338)', () => {
     await expect(watchLeadReports(host.client, { ...lead, cli }, deps)).rejects.toBe(END)
 
     expect(host.checks[0].compatibilityCliCommand).toBeUndefined()
-    expect(lines[0]).toMatch(
-      /read in full: '\/Applications\/Orca Lab\.app\/orca' orchestration inbox --id msg_1$/
-    )
-    expect(lines[0]).not.toContain('x'.repeat(200))
+    expect(lines[0]).toMatch(/ read: msg_1$/)
+    expect(lines[0]).not.toContain('Orca Lab.app')
+    expect(lines[0]).not.toContain('x'.repeat(80))
   })
 
   it('without an Orca terminal says once that reports are not in the watch, and never ends it', async () => {

@@ -17,7 +17,7 @@ const STATE = {
 }
 
 const REPORT =
-  'report worker_done ORCA-12 PR #12@1a2b3c4d5e success, claims 1 unit "PR #12 ready" read in full: orca orchestration inbox --id msg_1'
+  'report worker_done ORCA-12 PR #12@1a2b3c4d5e success, claims 1 unit "PR #12 ready" read: msg_1'
 const ALERT = 'alert Merlin (ORCA-9) is idle with no PR'
 
 type World = {
@@ -52,6 +52,7 @@ const start = async ($: Engine, on: On, world: World) => {
   on('command.run', () => ({ text: '' }) as never)
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
+  on('classic.SessionStart', () => ({}))
   on('prompt.read', () => ({ value: { text: world.draft, cursor: world.draft.length } }))
   on('prompt.submit', ($s, e) => {
     prompts.push(e.text)
@@ -118,6 +119,27 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts[0]).toContain(REPORT)
     expect(lead.prompts[0]).toContain(ALERT)
     expect(lead.prompts[0]).not.toContain('not a line for the lead')
+  })
+
+  test('opens only the first prompt, and the first after a compaction, with the preamble (ORCA-1664)', async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
+    const deliver = async (line: string) => {
+      await lead.print(`${line}\n`)
+      await lead.clock.advance(2000)
+      await lead.clock.settle()
+    }
+
+    await deliver(ALERT)
+    await deliver(REPORT)
+    await $.classic.SessionStart({ source: 'compact' } as never)
+    await lead.clock.settle()
+    await deliver(ALERT)
+
+    expect(lead.prompts).toHaveLength(3)
+    expect(lead.prompts[0]).toMatch(/^Orca: the orca-game mod runs your lead watch/)
+    expect(lead.prompts[0]?.split('\n').at(-1)).toBe(ALERT)
+    expect(lead.prompts[1]).toBe(REPORT)
+    expect(lead.prompts[2]).toMatch(/^Orca: the orca-game mod runs your lead watch/)
   })
 
   test('waits for the turn to end before it hands anything over', async ($, on) => {

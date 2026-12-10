@@ -398,7 +398,7 @@ describe('gameLeadBriefOf', () => {
       )
       expect(brief).toContain('Re-arm it when it ends.')
       expect(brief).toContain('one short `report` line per message of your members')
-      expect(brief).toContain('run its `read in full` command for the whole body and envelope')
+      expect(brief).toContain('read it whole with `orca orchestration inbox --id <id>`')
       expect(brief).toContain('and one `alert` line per member gone from its host')
       expect(brief).toContain('or is past its budget. Act on each line')
     })
