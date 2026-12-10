@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { AgentWorkingSpinner } from '@/components/AgentWorkingSpinner'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -24,6 +24,13 @@ export type TeamActionDockProps = {
   /** Null when the project has no settings pane (a folder workspace). */
   onNewAction: (() => void) | null
   onEditActions: (() => void) | null
+  /**
+   * Where the menu goes when the dock sits in a header (the lead's Home): the dock then draws no chips,
+   * only a run's confirmation, progress and reply, and the menu holds every action (ORCA-1652).
+   */
+  menuSlot?: HTMLElement | null
+  /** More rows at the menu's foot, before New and Edit. */
+  menuFooter?: React.ReactNode
 }
 
 // Why 9 s: V30 keeps the result line that long, then the row stands alone again.
@@ -90,8 +97,11 @@ export function TeamActionDock({
   onRun,
   onOpenLead,
   onNewAction,
-  onEditActions
+  onEditActions,
+  menuSlot,
+  menuFooter
 }: TeamActionDockProps): React.JSX.Element | null {
+  const inHeader = menuSlot !== undefined
   const [confirming, setConfirming] = useState(false)
   const [running, setRunning] = useState<{ action: TeamAction; sentAt: number } | null>(null)
   const [receipt, setReceipt] = useState<{ label: string; text: string } | null>(null)
@@ -148,7 +158,11 @@ export function TeamActionDock({
       ref={setDock}
       data-team-action-dock=""
       aria-label={translate('teamPanel.actions.label', 'Actions')}
-      className="relative flex flex-none flex-col gap-1.5 border-t border-border bg-sidebar px-2.5 py-2"
+      className={
+        inHeader
+          ? 'relative flex flex-none flex-col gap-1.5 px-3 pb-2 empty:hidden'
+          : 'relative flex flex-none flex-col gap-1.5 border-t border-border bg-sidebar px-2.5 py-2'
+      }
     >
       {confirming && stop ? (
         <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
@@ -187,83 +201,117 @@ export function TeamActionDock({
               </button>
             </div>
           ) : null}
-          <div className="flex min-w-0 items-center gap-1">
-            <div ref={row} className="flex min-w-0 flex-1 gap-1 overflow-hidden">
-              {chips.map((action, at) => {
-                const now = action.now !== null
-                const own = running?.action.id === action.id
-                const hidden = at >= fit
-                return (
-                  <button
-                    key={action.id}
-                    type="button"
-                    data-team-action={action.id}
-                    data-team-action-fresh={action.id === fresh ? '' : undefined}
-                    title={action.off ? teamActionOffText(action.off) : teamActionHint(action)}
-                    aria-label={
-                      now && !own
-                        ? `${teamActionLabel(action)}, ${teamActionHint(action)}`
-                        : undefined
-                    }
-                    disabled={(busy && !own) || action.off !== null}
-                    aria-hidden={hidden || undefined}
-                    tabIndex={hidden ? -1 : undefined}
-                    onClick={() => (own ? undefined : run(action))}
-                    className={cn(
-                      'inline-flex h-7 flex-none items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent',
-                      now && 'bg-muted text-foreground hover:bg-accent',
-                      action.id === fresh &&
-                        'motion-safe:animate-[team-action-fresh_1.2s_ease-out_2]',
-                      hidden && 'invisible'
-                    )}
-                  >
-                    {own ? (
-                      <AgentWorkingSpinner className="mx-0.5 size-[9px]" />
-                    ) : (
-                      <TeamActionIcon
-                        icon={action.icon}
-                        className={now ? 'text-muted-foreground' : 'text-muted-foreground/70'}
-                      />
-                    )}
-                    <span>{teamActionLabel(action)}</span>
-                    {now && !own ? (
-                      <b className="text-[11px] font-medium tabular-nums text-muted-foreground">
-                        {action.now?.count}
-                      </b>
-                    ) : null}
-                  </button>
-                )
-              })}
+          {inHeader && running && !receipt ? (
+            <div
+              role="status"
+              aria-live="polite"
+              data-team-action-running={running.action.id}
+              className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
+            >
+              <AgentWorkingSpinner className="size-[9px] flex-none" />
+              <span className="min-w-0 flex-1 truncate">
+                {translate('teamPanel.actions.running', 'Running {{action}}…', {
+                  action: teamActionLabel(running.action)
+                })}
+              </span>
             </div>
-            {stop ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="size-7 text-muted-foreground hover:text-status-attention"
-                    aria-label={stopLabel}
-                    disabled={stop.off !== null || busy}
-                    onClick={() => setConfirming(true)}
-                  >
-                    <TeamActionIcon icon="stop" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" sideOffset={4}>
-                  {stopLabel}
-                </TooltipContent>
-              </Tooltip>
-            ) : null}
-            <TeamActionMenu
-              actions={actions}
-              disabled={busy}
-              anchor={dock}
-              onRun={run}
-              onStop={() => setConfirming(true)}
-              onNewAction={onNewAction}
-              onEditActions={onEditActions}
-            />
-          </div>
+          ) : null}
+          {inHeader ? (
+            menuSlot ? (
+              createPortal(
+                <TeamActionMenu
+                  actions={actions}
+                  disabled={busy}
+                  side="bottom"
+                  onRun={run}
+                  onStop={() => setConfirming(true)}
+                  onNewAction={onNewAction}
+                  onEditActions={onEditActions}
+                  footer={menuFooter}
+                />,
+                menuSlot
+              )
+            ) : null
+          ) : (
+            <div className="flex min-w-0 items-center gap-1">
+              <div ref={row} className="flex min-w-0 flex-1 gap-1 overflow-hidden">
+                {chips.map((action, at) => {
+                  const now = action.now !== null
+                  const own = running?.action.id === action.id
+                  const hidden = at >= fit
+                  return (
+                    <button
+                      key={action.id}
+                      type="button"
+                      data-team-action={action.id}
+                      data-team-action-fresh={action.id === fresh ? '' : undefined}
+                      title={action.off ? teamActionOffText(action.off) : teamActionHint(action)}
+                      aria-label={
+                        now && !own
+                          ? `${teamActionLabel(action)}, ${teamActionHint(action)}`
+                          : undefined
+                      }
+                      disabled={(busy && !own) || action.off !== null}
+                      aria-hidden={hidden || undefined}
+                      tabIndex={hidden ? -1 : undefined}
+                      onClick={() => (own ? undefined : run(action))}
+                      className={cn(
+                        'inline-flex h-7 flex-none items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent',
+                        now && 'bg-muted text-foreground hover:bg-accent',
+                        action.id === fresh &&
+                          'motion-safe:animate-[team-action-fresh_1.2s_ease-out_2]',
+                        hidden && 'invisible'
+                      )}
+                    >
+                      {own ? (
+                        <AgentWorkingSpinner className="mx-0.5 size-[9px]" />
+                      ) : (
+                        <TeamActionIcon
+                          icon={action.icon}
+                          className={now ? 'text-muted-foreground' : 'text-muted-foreground/70'}
+                        />
+                      )}
+                      <span>{teamActionLabel(action)}</span>
+                      {now && !own ? (
+                        <b className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                          {action.now?.count}
+                        </b>
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+              {stop ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="size-7 text-muted-foreground hover:text-status-attention"
+                      aria-label={stopLabel}
+                      disabled={stop.off !== null || busy}
+                      onClick={() => setConfirming(true)}
+                    >
+                      <TeamActionIcon icon="stop" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={4}>
+                    {stopLabel}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+              <TeamActionMenu
+                actions={actions}
+                disabled={busy}
+                anchor={dock}
+                onRun={run}
+                onStop={() => setConfirming(true)}
+                onNewAction={onNewAction}
+                onEditActions={onEditActions}
+                footer={menuFooter}
+              />
+            </div>
+          )}
         </>
       )}
     </section>

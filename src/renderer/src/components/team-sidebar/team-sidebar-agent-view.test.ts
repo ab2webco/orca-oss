@@ -35,8 +35,8 @@ describe('agentRightSidebarItemOrder', () => {
         'plugin:acme/panel'
       ])
     ).toEqual([
+      // Why no Connectors: hidden until a member's servers can be switched (ORCA-1669 part 2).
       'agent',
-      'agent-connectors',
       'vault',
       'explorer',
       'source-control',

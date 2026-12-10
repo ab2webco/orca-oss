@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Pause } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
@@ -18,22 +19,32 @@ export function TeamStopBanner({
     setResuming(true)
     void onResume().finally(() => setResuming(false))
   }
+  const holds = stopped.by
+    ? translate(
+        'teamPanel.stopped.holdsBy',
+        'New launches, waves and pushes wait until you resume · set by {{by}}',
+        { by: stopped.by }
+      )
+    : translate('teamPanel.stopped.holds', 'New launches, waves and pushes wait until you resume')
+  // Why neutral: a STOP is a hold the person or the lead chose, not a failure (ORCA-1652).
   return (
-    <div data-team-stop="" className="flex items-center gap-2 px-3 py-1.5">
-      <p className="min-w-0 flex-1 truncate text-xs font-medium text-status-attention">
-        {(stopped.membersRunning ?? 0) > 0
-          ? translate('teamPanel.stopped.paused', 'Launches and pushes paused')
-          : stopped.by
-            ? translate('teamPanel.stopped.by', 'Stopped by {{by}}', { by: stopped.by })
-            : translate('teamPanel.stopped.plain', 'Stopped')}
-      </p>
+    <div data-team-stop="" className="flex flex-wrap items-start gap-x-2 gap-y-1 px-3 py-1.5">
+      <Pause aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+      <div className="flex min-w-[8rem] flex-1 basis-0 flex-col">
+        <p className="break-words text-xs font-medium text-foreground">
+          {(stopped.membersRunning ?? 0) > 0
+            ? translate('teamPanel.stopped.paused', 'Launches and pushes paused')
+            : translate('teamPanel.stopped.launchesPaused', 'Launches paused')}
+        </p>
+        <p className="line-clamp-2 break-words text-[11px] text-muted-foreground">{holds}</p>
+      </div>
       {onResume ? (
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           size="xs"
           data-team-stop-resume=""
-          className="shrink-0"
+          className="ml-auto shrink-0"
           disabled={resuming}
           title={translate(
             'teamPanel.stopped.resumeHint',

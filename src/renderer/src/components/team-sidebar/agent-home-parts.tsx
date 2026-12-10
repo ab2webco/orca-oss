@@ -12,6 +12,8 @@ import { useLocalHostName } from '@/lib/use-local-host-name'
 import type { TeamScenePortraitSubject } from '@/components/team-scene/team-scene-painter'
 import type { TeamAgentFacts, TeamStatus } from '../../../../shared/team-panel-model-types'
 
+const NO_META: (string | null)[] = []
+
 /** The agent's header, as upstream's bot Home opens: face, name, what it is doing, then its actions and the gear. */
 export function AgentHomeHeader({
   role,
@@ -22,7 +24,9 @@ export function AgentHomeHeader({
   line,
   lineAsks,
   repoId,
-  actions
+  actions,
+  model = null,
+  meta = NO_META
 }: {
   role: TeamScenePortraitSubject['role']
   facts: TeamAgentFacts
@@ -34,13 +38,21 @@ export function AgentHomeHeader({
   lineAsks: boolean
   repoId: string | null
   actions: React.ReactNode
+  /** The model, after the host on the muted facts line, in the UI font (ORCA-1652). */
+  model?: string | null
+  /** More facts after the model: branch, phase, age. */
+  meta?: (string | null)[]
 }): React.JSX.Element {
   const localHostName = useLocalHostName()
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const settingsLabel = translate('teamSidebar.agent.settings', 'Team settings')
   return (
-    <header data-agent-home-header="" className="flex items-start gap-2.5 px-3 pb-2 pt-3">
+    // Why wrap: at the panel's narrowest the actions take their own row instead of squeezing the name.
+    <header
+      data-agent-home-header=""
+      className="flex flex-wrap items-start gap-x-2.5 gap-y-1 px-3 pb-2 pt-3"
+    >
       <AgentAvatar
         who={{
           role,
@@ -51,7 +63,7 @@ export function AgentHomeHeader({
         status={tone}
         size={40}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex min-w-[7.5rem] flex-1 basis-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-start gap-1.5">
           <h2
             data-agent-home-title=""
@@ -69,11 +81,24 @@ export function AgentHomeHeader({
         >
           {line}
         </p>
-        <p className="truncate text-[11px] text-muted-foreground">
+        <p
+          data-agent-home-meta=""
+          className="line-clamp-2 break-words text-[11px] text-muted-foreground"
+        >
           {teamHostText(facts.host, localHostName)}
+          {model ? (
+            <>
+              {' · '}
+              <span data-team-model="">{model}</span>
+            </>
+          ) : null}
+          {meta
+            .filter((part): part is string => Boolean(part))
+            .map((part) => ` · ${part}`)
+            .join('')}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">
         {actions}
         <Tooltip>
           <TooltipTrigger asChild>

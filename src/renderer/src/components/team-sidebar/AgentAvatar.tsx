@@ -20,11 +20,14 @@ const BOX: Record<AgentAvatarSize, string> = {
 export function AgentAvatar({
   who,
   status,
-  size
+  size,
+  dot = true
 }: {
   who: TeamScenePortraitSubject
   status: TeamStatus
   size: AgentAvatarSize
+  /** Off for a face that has no status of its own, as the advisor's mark. */
+  dot?: boolean
 }): React.JSX.Element {
   return (
     <span
@@ -39,12 +42,14 @@ export function AgentAvatar({
       <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-[inherit] empty:hidden">
         <TeamCardFace who={who} size={size} />
       </span>
-      <span
-        data-team-row-part="state"
-        className="absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full bg-background p-px"
-      >
-        <TeamStatusMark status={status} />
-      </span>
+      {dot ? (
+        <span
+          data-team-row-part="state"
+          className="absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full bg-background p-px"
+        >
+          <TeamStatusMark status={status} />
+        </span>
+      ) : null}
     </span>
   )
 }

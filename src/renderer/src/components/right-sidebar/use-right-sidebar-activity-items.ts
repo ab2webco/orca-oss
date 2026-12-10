@@ -17,7 +17,10 @@ import { translate } from '@/i18n/i18n'
 import { AgentSessionHistoryIcon } from './agent-session-history-icon'
 import type { ActivityBarItem } from './activity-bar-buttons'
 import { useTeamSidebarAgent } from '../team-sidebar/use-team-sidebar-agent'
-import { agentRightSidebarItemOrder } from '../team-sidebar/team-sidebar-agent-view'
+import {
+  AGENT_CONNECTORS_TAB_SHOWN,
+  agentRightSidebarItemOrder
+} from '../team-sidebar/team-sidebar-agent-view'
 
 export type RightSidebarActivityItems = {
   visibleItems: ActivityBarItem[]
@@ -27,16 +30,20 @@ export type RightSidebarActivityItems = {
   installedPluginTabKeys: Set<string>
 }
 
-/** The selected agent's strip: Home and Connectors first, Sessions and Explorer named Chats and Files. */
+/** The selected agent's strip: Home first, Sessions and Explorer named Chats and Files. */
 function agentActivityItems(items: readonly ActivityBarItem[]): ActivityBarItem[] {
   const own: ActivityBarItem[] = [
     { id: 'agent', icon: House, title: translate('teamSidebar.agent.home', 'Home'), shortcut: '' },
-    {
-      id: 'agent-connectors',
-      icon: Cable,
-      title: translate('teamSidebar.agent.connectors', 'Connectors'),
-      shortcut: ''
-    }
+    ...(AGENT_CONNECTORS_TAB_SHOWN
+      ? [
+          {
+            id: 'agent-connectors' as const,
+            icon: Cable,
+            title: translate('teamSidebar.agent.connectors', 'Connectors'),
+            shortcut: ''
+          }
+        ]
+      : [])
   ]
   const renamed = items.map((item) =>
     item.id === 'vault'

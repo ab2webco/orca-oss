@@ -20,10 +20,15 @@ export type TeamActionMenuProps = {
   onEditActions: (() => void) | null
   /** The dock, which the menu spans; the trigger when absent. */
   anchor?: React.RefObject<HTMLElement | null>
+  /** Top over the dock; bottom under a header's trigger. */
+  side?: 'top' | 'bottom'
+  /** More rows at the foot, before New and Edit. */
+  footer?: React.ReactNode
 }
 
-const ROW =
+export const TEAM_ACTION_MENU_ROW =
   'flex min-h-[30px] w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12.5px] hover:bg-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent'
+const ROW = TEAM_ACTION_MENU_ROW
 
 function MenuRow({
   action,
@@ -69,7 +74,9 @@ export function TeamActionMenu({
   onStop,
   onNewAction,
   onEditActions,
-  anchor
+  anchor,
+  side = 'top',
+  footer = null
 }: TeamActionMenuProps): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -124,7 +131,8 @@ export function TeamActionMenu({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        side="top"
+        side={side}
+        align={side === 'bottom' ? 'end' : 'center'}
         sideOffset={6}
         role="menu"
         aria-label={label}
@@ -136,7 +144,10 @@ export function TeamActionMenu({
             setQuery('')
           }
         }}
-        className="flex max-h-[min(440px,62vh)] w-[calc(var(--radix-popper-anchor-width)-16px)] min-w-[200px] flex-col p-0"
+        className={cn(
+          'flex max-h-[min(440px,62vh)] min-w-[200px] flex-col p-0',
+          anchor ? 'w-[calc(var(--radix-popper-anchor-width)-16px)]' : 'w-64'
+        )}
       >
         <input
           type="search"
@@ -172,6 +183,15 @@ export function TeamActionMenu({
             )
           )}
         </div>
+        {footer ? (
+          <div
+            data-team-actions-footer=""
+            className="flex flex-none flex-col border-t border-border px-2 py-1"
+            onClick={() => setOpen(false)}
+          >
+            {footer}
+          </div>
+        ) : null}
         {onNewAction && onEditActions ? (
           <div className="flex flex-none gap-0.5 border-t border-border px-2 pb-2 pt-1">
             <button

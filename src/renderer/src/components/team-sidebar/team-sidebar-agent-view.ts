@@ -17,10 +17,17 @@ export function teamSidebarAgentOf(
   return anchorWorktreeId === activeWorktreeId ? selection : null
 }
 
-/** The agent's own tabs lead the strip (Home, Connectors, Chats, Files), then the other built-ins, then plugins. */
-const AGENT_FIRST = ['agent', 'agent-connectors', 'vault', 'explorer']
+/**
+ * Why hidden: a read-only list of servers did nothing for the owner; Connectors comes back with a
+ * per-member on/off switch once the stored grant and its RPC are in (ORCA-1669 part 2).
+ */
+export const AGENT_CONNECTORS_TAB_SHOWN = false
+/** The agent's own tabs lead the strip (Home, Chats, Files), then the other built-ins, then plugins. */
+const AGENT_FIRST = AGENT_CONNECTORS_TAB_SHOWN
+  ? ['agent', 'agent-connectors', 'vault', 'explorer']
+  : ['agent', 'vault', 'explorer']
 /** Why left out: the lead's Home is the team overview now (ORCA-1652 coherence audit). */
-const AGENT_LEAVES_OUT = ['team']
+const AGENT_LEAVES_OUT = AGENT_CONNECTORS_TAB_SHOWN ? ['team'] : ['team', 'agent-connectors']
 
 export function agentRightSidebarItemOrder(ids: readonly string[]): string[] {
   const rest = ids.filter((id) => !AGENT_FIRST.includes(id) && !AGENT_LEAVES_OUT.includes(id))

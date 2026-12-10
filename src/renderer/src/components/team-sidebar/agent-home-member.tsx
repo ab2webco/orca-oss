@@ -3,7 +3,6 @@ import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
-import { MetaLine } from '@/components/team-panel/team-meta-line'
 import { teamAgeText, teamModelText, teamPhaseText } from '@/components/team-panel/team-card-text'
 import { TeamMemberCardDetail } from '@/components/team-panel/TeamMemberCardDetail'
 import { teamMemberCardLine } from '@/components/team-panel/team-card-line'
@@ -17,7 +16,6 @@ import { gameMoveTicketOf } from '../../../../shared/orchestrator-game-move-prom
 import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { AgentHomeHeader, AgentHomeNote, AgentHomeSection } from './agent-home-parts'
 import { AgentHomeBreadcrumb } from './agent-home-nav'
-import { AgentProjectSection } from './agent-home-project-section'
 import { MemberHomeMessages } from './agent-home-messages'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { openLeadHome } from './team-sidebar-lead-home'
@@ -72,6 +70,14 @@ export function MemberHome({
         line={line.text}
         lineAsks={line.attention}
         repoId={project?.repoId ?? null}
+        model={teamModelText(member.model)}
+        meta={[
+          member.flowPhase ? teamPhaseText(member.flowPhase, member.pr?.state) : null,
+          member.since !== null ? teamAgeText(member.since, now) : null,
+          member.inFolder
+            ? translate('teamPanel.card.inFolder', 'In the folder, no worktree')
+            : null
+        ]}
         actions={
           <TeamSidebarMemberActions
             card={member}
@@ -79,18 +85,6 @@ export function MemberHome({
           />
         }
       />
-      <div data-agent-home-meta="" className="px-3">
-        <MetaLine
-          model={teamModelText(member.model)}
-          parts={[
-            member.flowPhase ? teamPhaseText(member.flowPhase, member.pr?.state) : null,
-            member.since !== null ? teamAgeText(member.since, now) : null,
-            member.inFolder
-              ? translate('teamPanel.card.inFolder', 'In the folder, no worktree')
-              : null
-          ]}
-        />
-      </div>
       <AgentHomeSection id="work" title={translate('teamSidebar.agent.work', 'Work')}>
         <div className="-mx-3 empty:hidden">
           <TeamSubagentRows card={member} now={now} inset="status" />
@@ -137,7 +131,6 @@ export function MemberHome({
         leadWorktreeId={lead.worktreeId}
         ticket={member.ticket?.identifier ?? null}
       />
-      <AgentProjectSection project={project} />
     </>
   )
 }

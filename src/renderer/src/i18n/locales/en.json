@@ -17729,7 +17729,8 @@
       "retireFailed": "Could not retire the lead: {{value}}",
       "retireRunning": "The lead still runs, so it stays",
       "retireRestoring": "The lead is still being restored after the restart. Try again in a minute.",
-      "retireNotFound": "Orca found no single lead to retire"
+      "retireNotFound": "Orca found no single lead to retire",
+      "ready": "Ready"
     },
     "advisor": {
       "label": "Advisor",
@@ -17755,12 +17756,13 @@
       }
     },
     "stopped": {
-      "by": "Stopped by {{by}}",
-      "plain": "Stopped",
       "paused": "Launches and pushes paused",
       "resume": "Resume",
       "resumeHint": "Lets launches, waves and pushes run again; queued starts begin",
-      "resumeFailed": "Could not clear the STOP"
+      "resumeFailed": "Could not clear the STOP",
+      "launchesPaused": "Launches paused",
+      "holds": "New launches, waves and pushes wait until you resume",
+      "holdsBy": "New launches, waves and pushes wait until you resume · set by {{by}}"
     },
     "dropped": {
       "title": "Dropped · {{count}}",
@@ -17838,7 +17840,8 @@
         "new": "New action",
         "edit": "Edit",
         "noSettings": "A folder workspace has no project settings. Add its actions to orca.yaml in the folder."
-      }
+      },
+      "running": "Running {{action}}…"
     },
     "display": {
       "label": "Team metrics",
@@ -18158,7 +18161,11 @@
       "lookScene": "Scene",
       "messages": "Messages",
       "sceneLess": "Show less of the office",
-      "sceneMore": "Show the whole office"
+      "sceneMore": "Show the whole office",
+      "advisorMark": "{{name}}, advisor ({{source}})",
+      "now": "Now",
+      "levelBar": "Progress to the next level",
+      "levelNext": "{{left}} XP to Lv {{next}}"
     },
     "gear": {
       "account": "Orca account"

@@ -1,11 +1,7 @@
-import React, { useEffect, useMemo, useRef } from 'react'
-import { useAppStore } from '@/store'
+import React, { useEffect, useRef, useState } from 'react'
 import { translate } from '@/i18n/i18n'
-import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
-import { useLocalHostName } from '@/lib/use-local-host-name'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
-import { MetaLine } from '@/components/team-panel/team-meta-line'
 import { teamModelText } from '@/components/team-panel/team-card-text'
 import { TeamOpenTerminalButton } from '@/components/team-panel/TeamOpenTerminalButton'
 import { TeamLeadRetireAction } from '@/components/team-panel/TeamLeadRetireAction'
@@ -20,24 +16,21 @@ import {
   useTeamSceneDiorama,
   useTeamSceneStyle
 } from '@/components/team-scene/use-team-scene-style'
-import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
-import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
 import type { TeamLeadCard, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
-import { AgentHomeHeader, AgentHomeNote, AgentHomeSection } from './agent-home-parts'
+import { AgentHomeHeader, AgentHomeNote } from './agent-home-parts'
+import { AgentHomeNow } from './agent-home-now'
+import { AgentHomeAdvisorMark } from './agent-home-advisor-mark'
+import { branchName } from '@/lib/git-utils'
 import { AGENT_HOME_SCENE_HEIGHT, AgentHomeBandBar } from './agent-home-band-bar'
 import { TeamDisplayCarousel } from '@/components/team-panel/TeamDisplayCarousel'
 import { MemberHome } from './agent-home-member'
 import { backToLeadHome } from './agent-home-nav'
-import { teamSidebarHostGroups } from './team-sidebar-model'
-import { ROW_BUTTON } from './team-sidebar-sections'
 import { LeadInboxSections } from './agent-home-inbox'
 import { AgentHomeLeadActions } from './agent-home-lead-actions'
 import { AgentHomeLeadNotices } from './agent-home-lead-notices'
 import { TeamDroppedSection } from '@/components/team-panel/TeamDroppedSection'
-import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { useTeamSidebarStore } from './team-sidebar-store'
-import { AgentProjectSection } from './agent-home-project-section'
 import { AgentFacePainter } from './agent-face-painter'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
 
@@ -52,13 +45,8 @@ function LeadHome({
 }): React.JSX.Element {
   const now = useNow(30_000)
   const look = useTeamPanelLook()
-  const localHostName = useLocalHostName()
-  const groups = useMemo(
-    () => teamSidebarHostGroups(team.members, localHostName),
-    [team.members, localHostName]
-  )
   const line = teamLeadCardLine(lead)
-  const openTaskPage = useAppStore((s) => s.openTaskPage)
+  const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null)
   const needsYouRef = useRef<HTMLDivElement>(null)
   const queueRef = useRef<HTMLDivElement>(null)
   const homeFocus = useTeamSidebarStore((s) => s.homeFocus)
@@ -87,76 +75,26 @@ function LeadHome({
         line={line.text}
         lineAsks={line.attention}
         repoId={project?.repoId ?? null}
+        model={teamModelText(lead.model)}
+        meta={[lead.branch ? branchName(lead.branch) : null]}
         actions={
           <>
+            <AgentHomeAdvisorMark advisor={team.advisor} />
             <TeamOpenTerminalButton session={lead} name={lead.name} />
+            {/* Why a slot: the actions' run line sits under the header, their menu in it. */}
+            <span ref={setMenuSlot} data-agent-home-menu-slot="" className="contents" />
             <TeamLeadRetireAction lead={lead} />
           </>
         }
       />
-      <div data-agent-home-meta="" className="px-3">
-        <MetaLine model={teamModelText(lead.model)} parts={[lead.branch]} />
-      </div>
-      <AgentHomeLeadActions team={team} />
-      <AgentHomeLeadNotices team={team} game={look === 'game'} />
+      <AgentHomeLeadActions team={team} menuSlot={menuSlot} />
+      <AgentHomeLeadNotices team={team} />
       <LeadInboxSections team={team} focusRef={needsYouRef} />
-      <AgentHomeSection
-        id="members"
-        title={translate('teamSidebar.agent.members', 'Members')}
-        aside={<span className="tabular-nums">{team.members.length}</span>}
-      >
-        {team.members.length === 0 ? (
-          <div data-agent-home-empty="members" className="flex items-center justify-between gap-2">
-            <AgentHomeNote>
-              {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
-            </AgentHomeNote>
-            <Button size="xs" variant="outline" onClick={() => openTaskPage()}>
-              {translate('teamSidebar.add.fromTicket', 'Start from a ticket')}
-            </Button>
-          </div>
-        ) : (
-          groups.map((group) => (
-            <div key={group.key} data-agent-home-host={group.key} className="flex flex-col">
-              <p className="truncate pb-0.5 pt-1 text-[11px] text-muted-foreground">
-                {group.label}
-                {group.reachable ? '' : ` · ${translate('teamSidebar.host.offline', 'Offline')}`}
-              </p>
-              {group.members.map((card) => (
-                <button
-                  key={card.paneKey}
-                  type="button"
-                  data-agent-home-member={card.paneKey}
-                  onClick={() =>
-                    selectTeamSidebarRow({
-                      kind: 'member',
-                      paneKey: card.paneKey,
-                      worktreeId: card.worktreeId
-                    })
-                  }
-                  className={ROW_BUTTON}
-                >
-                  <SidebarTeamAgentRow
-                    row={{ role: 'member', card }}
-                    look={look}
-                    showPr
-                    now={now}
-                    since={card.since}
-                    lines={{
-                      activity: sidebarTeamRowActivity({ role: 'member', card }),
-                      extra: null
-                    }}
-                  />
-                </button>
-              ))}
-            </div>
-          ))
-        )}
-      </AgentHomeSection>
+      <AgentHomeNow members={team.members} look={look} now={now} />
       <div ref={queueRef} data-agent-home-section="queue" className="pt-2 empty:hidden">
         <TeamPanelQueueSection entries={teamQueueEntriesOf(team)} />
       </div>
       <TeamDroppedSection dropped={team.dropped} />
-      <AgentProjectSection project={project} />
     </>
   )
 }

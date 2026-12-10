@@ -55,8 +55,10 @@ export function Scene3dStewardLine(props: {
   line: Line | null
   width: number
   camera: { mode: DioramaCameraMode; setMode: (mode: DioramaCameraMode) => void }
+  /** Off on a compact strip, where the whole stage shows and there is no room for them. */
+  cameraButtons?: boolean
 }): React.JSX.Element {
-  const { line, width, camera } = props
+  const { line, width, camera, cameraButtons = true } = props
   const row = useRef<HTMLDivElement>(null)
   const [controls, setControls] = useState<readonly TeamSceneRect[]>(NONE)
   // The line that found no spot clear of the buttons; any other line tries again first.
@@ -88,18 +90,20 @@ export function Scene3dStewardLine(props: {
           speeches={[line.speech]}
           width={width}
           height={line.height}
-          obstacles={yields ? NONE : controls}
+          obstacles={yields || !cameraButtons ? NONE : controls}
           // Why only while the buttons show: laid out without them, its report says nothing of them.
           onUnplaced={(keys) => (yields ? undefined : setCrowded(keys.length > 0 ? key : ''))}
         />
       ) : null}
-      <DioramaCameraButtons
-        rowRef={row}
-        mode={camera.mode}
-        setMode={camera.setMode}
-        yields={yields}
-        onFocusWithin={setFocused}
-      />
+      {cameraButtons ? (
+        <DioramaCameraButtons
+          rowRef={row}
+          mode={camera.mode}
+          setMode={camera.setMode}
+          yields={yields}
+          onFocusWithin={setFocused}
+        />
+      ) : null}
     </>
   )
 }

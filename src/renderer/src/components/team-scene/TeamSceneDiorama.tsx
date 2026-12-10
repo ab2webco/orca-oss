@@ -25,6 +25,7 @@ import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
 import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
 import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
+import { useTeamSceneCompactHeight } from './team-scene-compact'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { translate } from '@/i18n/i18n'
 
@@ -82,7 +83,8 @@ export function TeamSceneDiorama({
   const [wanted, setWanted] = useTeamBuildingHeight(FIGURES_HEIGHT_KEY)
   const [fitted, setFitted] = useState(0)
   const bounds = { min: fitted, max: fitted * FIGURES_GROWTH }
-  const height = fitted > 0 ? teamBuildingHeightOf(wanted, bounds) : 0
+  const compact = useTeamSceneCompactHeight()
+  const height = fitted > 0 ? (compact ?? teamBuildingHeightOf(wanted, bounds)) : 0
   const steward = useScene3dSteward()
   const { read: readSteward, show: showSteward, visits: stewardVisits } = steward
 
@@ -215,8 +217,13 @@ export function TeamSceneDiorama({
         className="block w-full"
         data-diorama-camera={camera.mode}
       />
-      <Scene3dStewardLine line={steward.line} width={width} camera={camera} />
-      {fitted > 0 ? (
+      <Scene3dStewardLine
+        line={steward.line}
+        width={width}
+        camera={camera}
+        cameraButtons={compact === null}
+      />
+      {fitted > 0 && compact === null ? (
         <TeamBuildingResizeHandle
           height={height}
           min={bounds.min}

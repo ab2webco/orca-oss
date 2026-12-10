@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useAppStore } from '@/store'
 import { requestNewGameAction } from '@/components/settings/game-actions-settings-intent'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
-import { TeamActionDock } from './TeamActionDock'
+import { TeamActionDock, type TeamActionDockProps } from './TeamActionDock'
 import { teamLeadTurnOf } from './team-lead-turn'
 import { teamActionLabel } from './team-action-words'
 import { openTeamSession } from './team-session-open'
@@ -11,8 +11,10 @@ import { useTeamLeadPrompt } from './use-team-lead-prompt'
 /** The dock fed by the lead's pane: its hook status ends a run and carries the reply. */
 export function TeamActionDockConnected({
   model,
-  onOpenActions
-}: {
+  onOpenActions,
+  menuSlot,
+  menuFooter
+}: Pick<TeamActionDockProps, 'menuSlot' | 'menuFooter'> & {
   model: TeamPanelGameModel
   /** Null when the project has no settings pane; the menu then says why. */
   onOpenActions: ((repoId: string) => void) | null
@@ -44,6 +46,8 @@ export function TeamActionDockConnected({
         })
       }
       onEditActions={onOpenActions && (() => onOpenActions(model.repoId))}
+      menuSlot={menuSlot}
+      menuFooter={menuFooter}
     />
   )
 }

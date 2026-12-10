@@ -16836,7 +16836,8 @@
       "retireFailed": "No se pudo retirar al líder: {{value}}",
       "retireRunning": "El líder sigue corriendo, así que se queda",
       "retireRestoring": "El líder todavía se está restaurando tras el reinicio. Intenta de nuevo en un minuto.",
-      "retireNotFound": "Orca no encontró un único líder para retirar"
+      "retireNotFound": "Orca no encontró un único líder para retirar",
+      "ready": "Listo"
     },
     "advisor": {
       "label": "Advisor",
@@ -16862,12 +16863,13 @@
       }
     },
     "stopped": {
-      "by": "Detenido por {{by}}",
-      "plain": "Detenido",
       "paused": "Lanzamientos y pushes en pausa",
       "resume": "Reanudar",
       "resumeHint": "Permite de nuevo lanzamientos, oleadas y pushes; los inicios en cola arrancan",
-      "resumeFailed": "No se pudo quitar el STOP"
+      "resumeFailed": "No se pudo quitar el STOP",
+      "launchesPaused": "Lanzamientos en pausa",
+      "holds": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes",
+      "holdsBy": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes · lo activó {{by}}"
     },
     "dropped": {
       "title": "Descartados · {{count}}",
@@ -16945,7 +16947,8 @@
         "new": "Nueva acción",
         "edit": "Editar",
         "noSettings": "Un espacio de trabajo de carpeta no tiene ajustes de proyecto. Agrega sus acciones a orca.yaml en la carpeta."
-      }
+      },
+      "running": "Ejecutando {{action}}…"
     },
     "display": {
       "label": "Métricas del equipo",
@@ -17265,7 +17268,11 @@
       "lookScene": "Escena",
       "messages": "Mensajes",
       "sceneLess": "Mostrar menos de la oficina",
-      "sceneMore": "Mostrar toda la oficina"
+      "sceneMore": "Mostrar toda la oficina",
+      "advisorMark": "{{name}}, advisor ({{source}})",
+      "now": "Ahora",
+      "levelBar": "Progreso al siguiente nivel",
+      "levelNext": "{{left}} XP para Nv {{next}}"
     },
     "gear": {
       "account": "Cuenta de Orca"

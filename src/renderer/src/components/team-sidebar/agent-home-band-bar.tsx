@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Progress } from '@/components/ui/progress'
 import { TeamArcadeSection } from '@/components/team-panel/TeamArcadeSection'
 import { useTeamArcadeActions } from '@/components/team-panel/use-team-arcade-actions'
 import { withGamePanelField, type GamePanelLook } from '../../../../shared/orchestrator-game-panel'
@@ -79,31 +79,36 @@ export function AgentHomeBandBar({
   }
   return (
     <>
-      <div data-agent-home-band-bar="" className="flex shrink-0 items-center gap-1.5 px-3 py-1">
+      <div data-agent-home-band-bar="" className="flex shrink-0 items-center gap-1.5 px-3 py-1.5">
         {look === 'game' && team.xp ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span
-                data-agent-home-xp=""
-                className="flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground"
-              >
-                <Sparkles aria-hidden className="size-3" />
-                {translate('teamSidebar.agent.level', 'Lv {{level}}', { level: team.xp.level })}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {translate(
-                'teamSidebar.agent.levelProgress',
-                '{{into}} of {{need}} XP to the next level',
-                {
-                  into: team.xp.into,
-                  need: team.xp.need
-                }
-              )}
-            </TooltipContent>
-          </Tooltip>
-        ) : null}
-        <span className="flex-1" />
+          <div
+            data-agent-home-xp=""
+            className="flex min-w-0 flex-1 items-center gap-2"
+            title={translate(
+              'teamSidebar.agent.levelProgress',
+              '{{into}} of {{need}} XP to the next level',
+              { into: team.xp.into, need: team.xp.need }
+            )}
+          >
+            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-foreground">
+              <Sparkles aria-hidden className="size-3.5 text-muted-foreground" />
+              {translate('teamSidebar.agent.level', 'Lv {{level}}', { level: team.xp.level })}
+            </span>
+            <Progress
+              aria-label={translate('teamSidebar.agent.levelBar', 'Progress to the next level')}
+              value={team.xp.need > 0 ? Math.min(100, (team.xp.into / team.xp.need) * 100) : 0}
+              className="h-1.5 w-16 shrink-0 bg-muted"
+            />
+            <span className="min-w-0 truncate text-[11px] tabular-nums text-muted-foreground">
+              {translate('teamSidebar.agent.levelNext', '{{left}} XP to Lv {{next}}', {
+                left: Math.max(0, team.xp.need - team.xp.into),
+                next: team.xp.level + 1
+              })}
+            </span>
+          </div>
+        ) : (
+          <span className="flex-1" />
+        )}
         {look === 'game' ? (
           <Button
             type="button"

@@ -13,6 +13,7 @@ import { useTeamScenePainter } from './use-team-scene-painter'
 import { teamSceneWhoOf } from './team-scene-who'
 import { TeamScenePainterContext } from './team-scene-painter-context'
 import { TeamSceneLeadLineContext } from './team-scene-lead-line-context'
+import { TeamSceneCompactContext } from './team-scene-compact'
 import { useAppStore } from '@/store'
 import { teamLeadQuestionOf } from '../team-panel/team-panel-inbox-agents'
 
@@ -66,50 +67,55 @@ export function TeamPanelScene({
   const office3d = drawn === 'office' && quality === 'high'
   const webgl = (diorama && drawn === 'figures') || office3d
   return (
-    <TeamScenePainterContext.Provider value={painter}>
-      <TeamSceneLeadLineContext.Provider value={painter && leadUnplaced ? leadLine : null}>
-        <div
-          className={
-            compactHeight === null
-              ? 'shrink-0 border-b border-border'
-              : 'flex shrink-0 flex-col justify-end overflow-hidden border-b border-border'
-          }
-          style={compactHeight === null ? undefined : { maxHeight: compactHeight }}
-          data-team-scene={drawn}
-          data-team-scene-art={art}
-          data-team-scene-webgl={webgl ? (noWebgl ? 'off' : 'on') : undefined}
-          // Why exposed: the zone and the clock reach the stage on their own reads, and a spec
-          // must know which hour the sky it measures was lit for (ORCA-1563).
-          data-team-scene-hour={lightHour === null ? undefined : lightHour.toFixed(2)}
-        >
-          {/* Why Office and Pixel: a floor per machine; one machine keeps its single stage. */}
-          {diorama && drawn === 'figures' && !noWebgl ? (
-            <TeamSceneDiorama model={model} onNoWebgl={onNoWebgl} members={members} />
-          ) : office3d && !noWebgl ? (
-            <TeamSceneOffice3d model={model} onNoWebgl={onNoWebgl} members={members} />
-          ) : painter && (drawn === 'office' || drawn === 'pixel') && teamSceneHasFloors(model) ? (
-            <TeamSceneBuilding
-              model={model}
-              unconfirmed={unconfirmed}
-              makePainter={makePainter}
-              artHeight={painter.height}
-              leadLine={leadLine}
-              onUnplaced={onUnplaced}
-            />
-          ) : painter ? (
-            <TeamSceneCanvas
-              input={input}
-              painter={painter}
-              leadLine={leadLine}
-              onUnplaced={onUnplaced}
-              members={members}
-            />
-          ) : (
-            <div style={{ height: TEAM_SCENE_ART_HEIGHT }} />
-          )}
-        </div>
-        {children}
-      </TeamSceneLeadLineContext.Provider>
-    </TeamScenePainterContext.Provider>
+    <TeamSceneCompactContext.Provider value={compactHeight}>
+      <TeamScenePainterContext.Provider value={painter}>
+        <TeamSceneLeadLineContext.Provider value={painter && leadUnplaced ? leadLine : null}>
+          <div
+            className={
+              compactHeight === null || webgl
+                ? 'shrink-0 border-b border-border'
+                : 'flex shrink-0 flex-col justify-end overflow-hidden border-b border-border'
+            }
+            // Why only the 2D art is cut: a 3D stage draws itself at the strip's height, whole.
+            style={compactHeight === null || webgl ? undefined : { maxHeight: compactHeight }}
+            data-team-scene={drawn}
+            data-team-scene-art={art}
+            data-team-scene-webgl={webgl ? (noWebgl ? 'off' : 'on') : undefined}
+            // Why exposed: the zone and the clock reach the stage on their own reads, and a spec
+            // must know which hour the sky it measures was lit for (ORCA-1563).
+            data-team-scene-hour={lightHour === null ? undefined : lightHour.toFixed(2)}
+          >
+            {/* Why Office and Pixel: a floor per machine; one machine keeps its single stage. */}
+            {diorama && drawn === 'figures' && !noWebgl ? (
+              <TeamSceneDiorama model={model} onNoWebgl={onNoWebgl} members={members} />
+            ) : office3d && !noWebgl ? (
+              <TeamSceneOffice3d model={model} onNoWebgl={onNoWebgl} members={members} />
+            ) : painter &&
+              (drawn === 'office' || drawn === 'pixel') &&
+              teamSceneHasFloors(model) ? (
+              <TeamSceneBuilding
+                model={model}
+                unconfirmed={unconfirmed}
+                makePainter={makePainter}
+                artHeight={painter.height}
+                leadLine={leadLine}
+                onUnplaced={onUnplaced}
+              />
+            ) : painter ? (
+              <TeamSceneCanvas
+                input={input}
+                painter={painter}
+                leadLine={leadLine}
+                onUnplaced={onUnplaced}
+                members={members}
+              />
+            ) : (
+              <div style={{ height: TEAM_SCENE_ART_HEIGHT }} />
+            )}
+          </div>
+          {children}
+        </TeamSceneLeadLineContext.Provider>
+      </TeamScenePainterContext.Provider>
+    </TeamSceneCompactContext.Provider>
   )
 }
