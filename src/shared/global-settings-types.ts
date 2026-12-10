@@ -231,6 +231,8 @@ export type GlobalSettings = SplitOutSettings & {
   showTasksButton: boolean
   /** Only toggles the sidebar shortcut; Automations stay reachable from Settings/View menu. */
   showAutomationsButton?: boolean
+  /** Left-rail entries removed by the person, and extras (dashboard, plugin pages) pinned from More (ORCA-1652). */
+  railEntries?: { hidden?: string[]; pinned?: string[] }
   /** Deprecated: Artifacts are always available. Use showArtifactsButton for sidebar visibility. */
   artifactsEnabled?: boolean
   /** Capability gate for agent-driven publishing; off until granted, enforced in main, not just the UI. */

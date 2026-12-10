@@ -307,8 +307,8 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
       await expect(current).toHaveAttribute('data-team-rail', id)
     }
     await expect(body).toBeVisible()
-    // More holds plugin pages and the agent dashboard, and is absent while it would be empty.
-    await expect(rail.locator('[data-team-rail="more"]')).toHaveCount(0)
+    // More always stays: it is where every entry is put on the rail or taken off it.
+    await expect(rail.locator('[data-team-rail="more"]')).toHaveCount(1)
     await writeSettings(orcaPage, { experimentalAgentDashboardPopout: true })
     await rail.locator('[data-team-rail="more"]').click()
     await expect(orcaPage.locator('[data-team-rail-more]')).toBeVisible()

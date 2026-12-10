@@ -21,6 +21,8 @@ import { WorkspacesLeads } from '@/components/team-sidebar/TeamSidebarLeads'
 import { useTeamSidebarShortcuts } from '@/components/team-sidebar/use-team-sidebar-shortcuts'
 import { TeamSidebarBody } from '@/components/team-sidebar/TeamSidebarBody'
 import { useTeamSidebarView } from '@/components/team-sidebar/team-sidebar-store'
+import { teamSidebarPanelWidthPx } from '@/components/team-sidebar/team-sidebar-rail-width'
+import { useWindowWidth } from '@/components/right-sidebar/use-window-width'
 
 const WorktreeMetaDialog = lazyWithRetry(() => import('./WorktreeMetaDialog'))
 const RemoveFolderDialog = lazyWithRetry(() => import('./RemoveFolderDialog'))
@@ -99,9 +101,11 @@ function Sidebar({
   }, [closeWorkspaceBoard, sidebarOpen, workspaceBoardRenderedOpen])
 
   useTeamSidebarShortcuts()
+  // Why: in a narrow window the rail's width comes out of the panel, not out of the work area.
+  const panelWidth = teamSidebarPanelWidthPx(sidebarWidth, useWindowWidth())
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
-    width: sidebarWidth,
+    width: panelWidth,
     minWidth: MIN_WIDTH,
     maxWidth: MAX_WIDTH,
     deltaSign: 1,

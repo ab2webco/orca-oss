@@ -18078,7 +18078,9 @@
       "label": "Navigation",
       "workspaces": "Workspaces",
       "more": "More",
-      "activity": "Activity"
+      "activity": "Activity",
+      "pin": "Show {{name}} on the rail",
+      "customize": "On the rail"
     },
     "needsYou": {
       "placeholder": "Answer"

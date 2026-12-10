@@ -70,7 +70,12 @@ function ExternalMenuItem({
   )
 }
 
-export function SidebarSettingsHelpMenu(): React.JSX.Element {
+/** Help and Settings at the rail's foot; Settings leaves the rail when the person unpins it (ORCA-1652). */
+export function SidebarSettingsHelpMenu({
+  showSettings = true
+}: {
+  showSettings?: boolean
+}): React.JSX.Element {
   const openModal = useAppStore((s) => s.openModal)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
@@ -281,32 +286,34 @@ export function SidebarSettingsHelpMenu(): React.JSX.Element {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              data-team-rail="settings"
-              aria-label={settingsLabel}
-              aria-current={activeView === 'settings' ? 'page' : undefined}
-              className={railButtonClassName(activeView === 'settings')}
-              onClick={openSettingsPage}
-            >
-              <Settings className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right" sideOffset={6} className="flex items-center gap-1.5">
-            {settingsLabel}
-            {settingsShortcut.keys.length > 0 ? (
-              <ShortcutKeyCombo
-                keys={settingsShortcut.keys}
-                doubleTap={settingsShortcut.doubleTap}
-                className="gap-0.5"
-                keyCapClassName="min-w-0 border-background/20 bg-background/10 px-1 py-0 text-[10px] text-background shadow-none"
-                separatorClassName="text-[10px] text-background/70"
-              />
-            ) : null}
-          </TooltipContent>
-        </Tooltip>
+        {showSettings ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                data-team-rail="settings"
+                aria-label={settingsLabel}
+                aria-current={activeView === 'settings' ? 'page' : undefined}
+                className={railButtonClassName(activeView === 'settings')}
+                onClick={openSettingsPage}
+              >
+                <Settings className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={6} className="flex items-center gap-1.5">
+              {settingsLabel}
+              {settingsShortcut.keys.length > 0 ? (
+                <ShortcutKeyCombo
+                  keys={settingsShortcut.keys}
+                  doubleTap={settingsShortcut.doubleTap}
+                  className="gap-0.5"
+                  keyCapClassName="min-w-0 border-background/20 bg-background/10 px-1 py-0 text-[10px] text-background shadow-none"
+                  separatorClassName="text-[10px] text-background/70"
+                />
+              ) : null}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
       </div>
       <SidebarFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </>

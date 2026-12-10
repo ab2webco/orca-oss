@@ -22,6 +22,8 @@ const CAPTURE = process.env.ORCA_E2E_CAPTURE === '1'
 const WIDTHS = [1440, 768, 390, 320] as const
 const NARROW_WIDTHS = new Set<number>([390, 320])
 const DEFAULT_SIDEBAR_WIDTH = 280
+// Why its own copy: team-sidebar-rail-width.ts imports the store, which a spec cannot load.
+const TEAM_SIDEBAR_RAIL_WIDTH_PX = 40
 const SEEDED: { state: 'blocked' | 'working' | 'done'; title: string }[] = [
   { state: 'blocked', title: 'Needs a merge answer' },
   { state: 'working', title: 'Running the narrow sheet spec' },
@@ -175,7 +177,10 @@ async function expectBoardLayout(root: Locator, label: string, copy: Copy): Prom
 
 async function expectSheetLayout(sheet: Locator, width: number, copy: Copy): Promise<void> {
   const rect = await box(sheet)
-  const expectedLeft = NARROW_WIDTHS.has(width) ? 0 : DEFAULT_SIDEBAR_WIDTH
+  // Why plus the rail: the board starts past the Team sidebar's rail and its panel (ORCA-1652).
+  const expectedLeft = NARROW_WIDTHS.has(width)
+    ? 0
+    : DEFAULT_SIDEBAR_WIDTH + TEAM_SIDEBAR_RAIL_WIDTH_PX
   expect.soft(Math.round(rect.left), `sheet left at ${width}`).toBe(expectedLeft)
   expect.soft(Math.round(rect.right), `sheet right at ${width}`).toBe(width)
   await expectBoardLayout(sheet, `at ${width}`, copy)

@@ -1,5 +1,5 @@
 import React from 'react'
-import type { LucideIcon } from 'lucide-react'
+import type { LucideProps } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
@@ -46,7 +46,7 @@ export function RailBadge({
 export const RailButton = React.forwardRef<
   HTMLButtonElement,
   {
-    icon: LucideIcon
+    icon: React.ComponentType<LucideProps>
     label: string
     active: boolean
     id: string
