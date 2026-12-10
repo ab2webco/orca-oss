@@ -78,4 +78,44 @@ test.describe('Workspace board is opaque', () => {
       }
     }
   })
+
+  // ORCA-1689: a sidebar matched to a see-through terminal is an rgba token; the board overlays the terminal, so it must not inherit that alpha.
+  test('stays solid when the sidebar matches a see-through terminal', async ({
+    orcaPage
+  }, testInfo) => {
+    await ensureTerminalVisible(orcaPage)
+    const ptyId = await waitForActivePanePtyId(orcaPage)
+    await sendToTerminal(
+      orcaPage,
+      ptyId,
+      `for i in $(seq 1 200); do printf '%s %s %s %s %s\\n' ${MARKER} ${MARKER} ${MARKER} ${MARKER} $i; done\r`
+    )
+    await expect
+      .poll(() => getTerminalContent(orcaPage), { timeout: 20_000 })
+      .toContain(`${MARKER} 200`)
+    await writeSettings(orcaPage, {
+      leftSidebarAppearanceMode: 'match-terminal',
+      terminalBackgroundOpacity: 0.6
+    })
+    await openBoard(orcaPage)
+
+    for (const theme of ['dark', 'light'] as const) {
+      await setTheme(orcaPage, theme)
+      const sheet = orcaPage.locator('[data-workspace-board-sheet]')
+      const fill = await sheet.evaluate((element) => {
+        const probe = document.createElement('canvas').getContext('2d')!
+        probe.fillStyle = getComputedStyle(element).backgroundColor
+        probe.fillRect(0, 0, 1, 1)
+        return {
+          css: getComputedStyle(element).backgroundColor,
+          sidebarToken: getComputedStyle(element).getPropertyValue('--worktree-sidebar'),
+          alpha: probe.getImageData(0, 0, 1, 1).data[3]
+        }
+      })
+      await orcaPage.screenshot({ path: testInfo.outputPath(`board-match-terminal-${theme}.png`) })
+      // Why: without a translucent token the check below would pass against the bug.
+      expect(fill.sidebarToken, 'the sidebar token is translucent in this mode').toMatch(/rgba/)
+      expect(fill.alpha, `${theme} board fill ${fill.css}`).toBe(255)
+    }
+  })
 })
