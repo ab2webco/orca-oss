@@ -29,6 +29,14 @@ const home = (page: Page): Locator => right(page).locator('[data-agent-home]')
 const leftAgent = (page: Page, key: string): Locator =>
   left(page).locator(`[data-team-sidebar-agent="${key}"]`)
 
+/** The scene's drawn strip: the floors' view or the 3D stage, without the floor buttons or the grip. */
+async function sceneStripHeight(page: Page): Promise<number> {
+  const stage = home(page)
+    .locator('[data-team-floors-scroll], [data-team-scene-office3d], [data-team-scene-diorama]')
+    .first()
+  return stage.evaluate((node) => Math.round(node.getBoundingClientRect().height))
+}
+
 async function visibleCount(locator: Locator): Promise<number> {
   return locator.evaluateAll(
     (nodes) => nodes.filter((node) => (node as HTMLElement).checkVisibility()).length
@@ -128,9 +136,13 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await openTeam(electronApp, orcaPage)
     const band = home(orcaPage).locator('[data-team-scene]')
     await expect(band).toHaveCount(1)
-    const height = await band.evaluate((node) => node.getBoundingClientRect().height)
-    expect(height, 'the band on Home is a compact strip').toBeLessThanOrEqual(140)
-    await expect(home(orcaPage).locator('[data-agent-home-scene-toggle]')).toBeVisible()
+    expect(
+      await sceneStripHeight(orcaPage),
+      'the band on Home is a compact strip'
+    ).toBeLessThanOrEqual(140)
+    // Sized by dragging its bottom edge, not by a toggle (owner, 2026-12-10).
+    await expect(home(orcaPage).locator('[data-agent-home-scene-toggle]')).toHaveCount(0)
+    await expect(home(orcaPage).locator('[data-team-building-resize]')).toBeVisible()
 
     await expect.poll(() => visibleCount(orcaPage.getByText('Launch E2E waits'))).toBe(1)
     await expect(home(orcaPage).getByText('Launch E2E waits')).toBeVisible()
@@ -169,6 +181,35 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     }
     // Model and branch read as one muted line in the UI font, never the mono crumb.
     await expect(header.locator('[data-agent-home-meta]')).not.toHaveCSS('font-family', /mono/i)
+  })
+
+  test('the lead Home scene grows by dragging its bottom edge and keeps that height after a reload', async ({
+    electronApp,
+    orcaPage
+  }) => {
+    await openTeam(electronApp, orcaPage)
+    const heightOf = () => sceneStripHeight(orcaPage)
+    const opened = await heightOf()
+    expect(opened, 'the scene opens as a short strip').toBeLessThanOrEqual(140)
+    const grip = home(orcaPage).locator('[data-team-building-resize]')
+    const box = await grip.boundingBox()
+    expect(box, 'the grip under the scene').not.toBeNull()
+    const x = box!.x + box!.width / 2
+    const y = box!.y + box!.height / 2
+    await orcaPage.mouse.move(x, y)
+    await orcaPage.mouse.down()
+    await orcaPage.mouse.move(x, y + 40, { steps: 4 })
+    await orcaPage.mouse.move(x, y + 80, { steps: 4 })
+    await orcaPage.mouse.up()
+    await expect.poll(heightOf).toBeGreaterThan(opened + 40)
+    const dragged = await heightOf()
+
+    await orcaPage.reload()
+    await waitForSessionReady(orcaPage)
+    await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="team"]').click()
+    await left(orcaPage).locator('[data-team-sidebar-agent]').first().click()
+    await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'lead')
+    await expect.poll(heightOf, { timeout: 30_000 }).toBe(dragged)
   })
 
   test('the old Team tab and its Inbox, PRs and Machines are gone', async ({
