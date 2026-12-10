@@ -19,7 +19,7 @@ const CAPTURE = process.env.ORCA_E2E_CAPTURE === '1'
 const WIDTHS = CAPTURE ? [1440, 768, 390, 320] : [320]
 const THEMES = CAPTURE ? (['dark', 'light'] as const) : (['dark'] as const)
 // Why the Members heading: with the Inbox tab gone (ORCA-1652), it is the lead Home's own words to wait on.
-const MEMBERS = { en: 'Members', es: 'Miembros' } as const
+const NOW = { en: 'Now', es: 'Ahora' } as const
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -103,8 +103,8 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     const capture = async (name: string, scroller: Locator | null): Promise<void> => {
       for (const language of ['en', 'es'] as const) {
         await writeSettings(orcaPage, { uiLanguage: language })
-        await expect(panel.locator('[data-agent-home-section="members"] h3')).toContainText(
-          MEMBERS[language]
+        await expect(panel.locator('[data-agent-home-section="now"] h3')).toContainText(
+          NOW[language]
         )
         for (const width of WIDTHS) {
           await orcaPage.setViewportSize({ width, height: 900 })
