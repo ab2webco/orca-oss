@@ -9,7 +9,6 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import NewWorkspaceComposerCard from '@/components/NewWorkspaceComposerCard'
-import AgentSettingsDialog from '@/components/agent/AgentSettingsDialog'
 import type { AddRepoDialogHostedController } from '@/components/sidebar/use-add-repo-hosted-controller'
 import { useComposerState } from '@/hooks/useComposerState'
 import {
@@ -38,6 +37,12 @@ import { useComposerClaudeAccounts } from '@/hooks/use-composer-claude-accounts'
 // path for the composer, so keep its clone/SSH machinery out of the entry render.
 const HostedAddRepoDialog = lazyWithRetry(() => import('@/components/sidebar/AddRepoDialog'), {
   reloadKey: 'composer-add-repo'
+})
+
+// Why: the agent settings dialog drags in the game scene (three.js) and onboarding terminal;
+// only mount it once the user opens it so the entry bundle stays small.
+const AgentSettingsDialog = lazyWithRetry(() => import('@/components/agent/AgentSettingsDialog'), {
+  reloadKey: 'composer-agent-settings'
 })
 
 type ComposerModalData = {
@@ -160,6 +165,7 @@ function QuickTabBody({
   // so the user can tweak agents without losing their in-progress workspace
   // name/repo selection.
   const [agentSettingsOpen, setAgentSettingsOpen] = useState(false)
+  const [agentSettingsMounted, setAgentSettingsMounted] = useState(false)
   // Why: once the user picks an agent, their choice wins and must not be
   // overwritten when the derived "preferred" value changes (e.g. detection
   // finishes and adds more installed agents to the set). Track that with an
@@ -376,11 +382,18 @@ function QuickTabBody({
         onClaudeAccountIdChange={handleClaudeAccountIdChange}
         {...cardProps}
         primaryActionLabel={primaryActionLabel}
-        onOpenAgentSettings={() => setAgentSettingsOpen(true)}
+        onOpenAgentSettings={() => {
+          setAgentSettingsMounted(true)
+          setAgentSettingsOpen(true)
+        }}
         onCreate={() => void handleCreate()}
         onAddProjectOverride={handleOpenAddProject}
       />
-      <AgentSettingsDialog open={agentSettingsOpen} onOpenChange={setAgentSettingsOpen} />
+      {agentSettingsMounted ? (
+        <Suspense fallback={null}>
+          <AgentSettingsDialog open={agentSettingsOpen} onOpenChange={setAgentSettingsOpen} />
+        </Suspense>
+      ) : null}
       {addProjectMounted ? (
         <Suspense fallback={null}>
           <HostedAddRepoDialog hosted={addProjectController} />
