@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { expect, test } from './helpers/orca-app'
+import { railMoreEntry } from './helpers/team-rail-more'
 import { writeSettings } from './helpers/settings-write'
 
 const PANEL_HTML = `<!doctype html>
@@ -88,9 +89,12 @@ async function activeView(page: Page): Promise<string> {
 }
 
 async function openInbox(page: Page): Promise<void> {
-  const navEntry = page.getByRole('button', { name: 'Inbox', exact: true })
+  // Why More: plugin pages live in the rail's More menu (ORCA-1652).
+  const navEntry = await railMoreEntry(page, 'Inbox')
   await expect(navEntry).toBeVisible({ timeout: 15_000 })
   await navEntry.click()
+  // Why wait: a More menu still in its exit animation is the layer that would take the next Escape.
+  await expect(page.locator('[data-team-rail-more]')).toHaveCount(0)
   await expect(page.locator('iframe[title="Inbox"]')).toBeVisible()
   await expect(page.frameLocator('iframe[title="Inbox"]').locator('h1')).toBeVisible({
     timeout: 15_000
@@ -116,7 +120,10 @@ test('a nav plugin page closes from the host button, Escape and panel.close', as
     expect(await activeView(orcaPage)).toBe(before)
 
     await openInbox(orcaPage)
-    await orcaPage.getByRole('button', { name: 'Inbox', exact: true }).focus()
+    // Why blur: the entry sat in the More menu, now closed (ORCA-1652), and every host button left here carries a
+    // tooltip that would take Escape; blurring the frame puts focus back on the host page itself.
+    await orcaPage.mouse.move(0, 0)
+    await orcaPage.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await orcaPage.keyboard.press('Escape')
     await expect(orcaPage.locator('iframe[title="Inbox"]')).toHaveCount(0)
     expect(await activeView(orcaPage)).toBe(before)

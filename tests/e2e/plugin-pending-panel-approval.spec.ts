@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { expect, test } from './helpers/orca-app'
+import { railMoreEntry } from './helpers/team-rail-more'
 import { writeSettings } from './helpers/settings-write'
 
 const PANELS = [
@@ -89,7 +90,8 @@ test('serves the approval notice over the panels of a plugin awaiting consent', 
       return { pluginKey: result.pluginKey }
     }, pluginRoot)
 
-    const navEntry = orcaPage.getByRole('button', { name: 'Messages', exact: true })
+    // Why More: plugin pages live in the rail's More menu (ORCA-1652).
+    const navEntry = await railMoreEntry(orcaPage, 'Messages')
     // La destinacion sobrevive a la espera: si desaparece, el usuario no tiene
     // donde enterarse de que falta aprobar el plugin.
     await expect(navEntry).toBeVisible({ timeout: 15_000 })
@@ -158,7 +160,7 @@ test('serves the approval notice over the panels of a plugin awaiting consent', 
     await orcaPage.evaluate(() => {
       window.__store?.getState().closeSettingsPage()
     })
-    await navEntry.click()
+    await (await railMoreEntry(orcaPage, 'Messages')).click()
     // Aprobado, el panel real vuelve: el aviso no se queda pegado.
     await expect(orcaPage.locator('iframe[title="Messages"]')).toBeVisible({ timeout: 15_000 })
     await expect(orcaPage.locator('[data-testid="plugin-pending-approval"]')).toHaveCount(0)

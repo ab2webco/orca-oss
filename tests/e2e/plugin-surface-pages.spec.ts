@@ -10,6 +10,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from './helpers/orca-app'
+import { railMoreEntry } from './helpers/team-rail-more'
 import { writeSettings } from './helpers/settings-write'
 
 test('renders settings-surface and nav-surface panels as their own pages', async ({ orcaPage }) => {
@@ -110,15 +111,20 @@ test('renders settings-surface and nav-surface panels as their own pages', async
       }
       state.closeSettingsPage()
     })
-    const navEntry = orcaPage.getByRole('button', { name: 'Messages', exact: true })
+    // Why More: plugin pages live in the rail's More menu, which marks itself while one is open (ORCA-1652).
+    const navEntry = await railMoreEntry(orcaPage, 'Messages')
     await expect(navEntry).toBeVisible({ timeout: 15_000 })
     await navEntry.click()
-    await expect(navEntry).toHaveAttribute('aria-current', 'page')
+    await expect(orcaPage.locator('[data-team-rail="more"]')).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
     await expect(orcaPage.locator('iframe[title="Messages"]')).toBeVisible()
     // The per-worktree rail stays out of a global plugin page.
     await expect(orcaPage.getByRole('button', { name: 'Toggle right sidebar' })).toBeHidden()
     // Each panel belongs to one surface only.
     expect(await orcaPage.locator('iframe[title="Registry"]').count()).toBe(0)
+    await expect(await railMoreEntry(orcaPage, 'Messages')).toHaveAttribute('aria-current', 'page')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }

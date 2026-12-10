@@ -59,6 +59,8 @@ export function TeamSidebarRailMore(): React.JSX.Element | null {
         className="w-56 bg-worktree-sidebar p-1.5"
         // Why close on click: each entry opens a page, and the menu should not stay over it.
         onClick={() => setOpen(false)}
+        // Why no refocus: focus back on More opens its tooltip over the page and takes the page's first Escape.
+        onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <div className="flex flex-col gap-0.5">
           {showAgentDashboard ? (
