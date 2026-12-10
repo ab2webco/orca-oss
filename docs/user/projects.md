@@ -41,6 +41,10 @@ create a workspace.
 - In a folder or a group, **Create workspace** opens the folder itself. In a group, worktrees made
   from that workspace show up in its **Attached worktrees** panel, and **PR Checks** shows their
   checks together.
+- When a project is set up on several hosts, **Settings > General > Default Host for New
+  Workspaces** picks the one a new workspace opens on: this computer, a paired Orca server or an
+  SSH host. A sidebar narrowed to one host still wins, and a project not set up on that host opens
+  where it is.
 
 [Worktrees](model/worktrees.md) covers switching between them and the right-click menu.
 
