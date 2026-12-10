@@ -5,14 +5,27 @@ const calls = vi.hoisted(() => ({
   reveal: vi.fn(),
   focusPane: vi.fn(),
   rpc: vi.fn(),
-  toastError: vi.fn()
+  toastError: vi.fn(),
+  setTabViewMode: vi.fn()
 }))
-let tabsByWorktree: Record<string, { id: string }[]> = {}
+let tabsByWorktree: Record<string, { id: string; launchAgent?: string }[]> = {}
 let hostId: string | null = null
+let defaultViewChat = false
 
 vi.mock('@/store', () => ({
   useAppStore: {
-    getState: () => ({ tabsByWorktree, activeWorkspaceExecutionHostId: hostId })
+    getState: () => ({
+      tabsByWorktree,
+      activeWorkspaceExecutionHostId: hostId,
+      settings: { experimentalNativeChat: true, openAgentTabsInChatByDefault: defaultViewChat },
+      unifiedTabsByWorktree: {
+        'wt-7': [{ id: 'u-7', entityId: 'tab-7', contentType: 'terminal', worktreeId: 'wt-7' }]
+      },
+      agentStatusByPaneKey: {},
+      repos: [],
+      worktreesByRepo: {},
+      setTabViewMode: calls.setTabViewMode
+    })
   }
 }))
 vi.mock('@/lib/worktree-activation', () => ({ activateAndRevealWorktree: calls.reveal }))
@@ -37,6 +50,7 @@ describe('openTeamSession', () => {
     vi.clearAllMocks()
     tabsByWorktree = { 'wt-7': [{ id: 'tab-7' }] }
     hostId = null
+    defaultViewChat = false
   })
 
   it("opens a local member's own tab and pane the way its sidebar row does", async () => {
@@ -49,6 +63,16 @@ describe('openTeamSession', () => {
       scrollToBottomIfOutputSinceLastView: true
     })
     expect(calls.rpc).not.toHaveBeenCalled()
+    expect(calls.setTabViewMode).not.toHaveBeenCalled()
+  })
+
+  it('shows a terminal member as chat when Default view is Chat (ORCA-1687)', async () => {
+    defaultViewChat = true
+    tabsByWorktree = { 'wt-7': [{ id: 'tab-7', launchAgent: 'claude' }] }
+
+    await openTeamSession(local(), 'ORCA-12')
+
+    expect(calls.setTabViewMode).toHaveBeenCalledWith('u-7', 'chat')
   })
 
   it('asks the host to focus the terminal when this window has not loaded its tab', async () => {

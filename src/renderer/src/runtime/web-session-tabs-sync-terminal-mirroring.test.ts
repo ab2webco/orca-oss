@@ -235,6 +235,53 @@ describe('applyWebSessionTabsSnapshot', () => {
     ).toBe('chat')
   })
 
+  it("keeps the user's toggle back to terminal across a host snapshot (ORCA-1687)", () => {
+    const mirroredId = toWebTerminalSurfaceTabId('host-tab-1')
+    const existingTab: TerminalTab = {
+      id: mirroredId,
+      ptyId: 'remote:web-env-1@@terminal-1',
+      worktreeId: WT,
+      title: 'old title',
+      defaultTitle: 'old title',
+      customTitle: null,
+      color: null,
+      sortOrder: 0,
+      createdAt: NOW,
+      viewMode: 'terminal'
+    }
+    const kept = { id: mirroredId, entityId: mirroredId, contentType: 'terminal' as const }
+
+    const patch = applyWebSessionTabsSnapshot(
+      makeState({
+        tabsByWorktree: { [WT]: [existingTab] },
+        ptyIdsByTabId: { [mirroredId]: ['remote:web-env-1@@terminal-1'] },
+        unifiedTabsByWorktree: {
+          [WT]: [{ ...kept, viewMode: 'terminal', keepTerminalView: true }]
+        } as unknown as WebSessionTabsSyncState['unifiedTabsByWorktree']
+      }),
+      makeSnapshot([
+        {
+          type: 'terminal',
+          id: HOST_SURFACE_ID,
+          title: 'new title',
+          parentTabId: 'host-tab-1',
+          leafId: LEAF_ID,
+          isActive: true,
+          viewMode: 'terminal',
+          status: 'ready',
+          terminal: 'terminal-1'
+        }
+      ]),
+      ENV,
+      NOW + 1
+    ) as Partial<WebSessionTabsSyncState>
+
+    expect(
+      patch.unifiedTabsByWorktree?.[WT]?.find((tab) => tab.entityId === mirroredId)
+        ?.keepTerminalView
+    ).toBe(true)
+  })
+
   it('preserves quick command labels from host terminal surfaces', () => {
     const patch = applyWebSessionTabsSnapshot(
       makeState(),
