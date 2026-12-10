@@ -83,6 +83,8 @@ type Props = {
   onAnswer: () => void
   onOpenLink: (url: string) => void
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
+  /** On the host's Team view: a tap only expands; model, report and quota wait for it; Terminal is its own button. */
+  inHostGroup?: boolean
 }
 
 export function TeamMemberCard({
@@ -91,6 +93,7 @@ export function TeamMemberCard({
   now,
   words,
   expanded,
+  inHostGroup = false,
   onToggle,
   onAnswer,
   onOpenLink,
@@ -145,18 +148,18 @@ export function TeamMemberCard({
             {status.text}
           </Text>
         </View>
-        {meta ? (
+        {meta && (expanded || !inHostGroup) ? (
           <Text style={styles.meta} numberOfLines={2}>
             {meta}
           </Text>
         ) : null}
-        {account ? (
+        {account && (expanded || !inHostGroup) ? (
           <Text style={styles.meta} numberOfLines={1}>
             {usageText(account)}
           </Text>
         ) : null}
       </Pressable>
-      {inPane && terminal ? (
+      {inPane && terminal && !inHostGroup ? (
         <Pressable
           style={[styles.action, styles.answer]}
           onPress={() => onOpenTerminal(terminal)}
@@ -213,7 +216,20 @@ export function TeamMemberCard({
           {pr.comments ? <Text style={styles.meta}>{words.comments(pr.comments)}</Text> : null}
         </Pressable>
       ) : null}
-      {expanded ? (
+      {inHostGroup && terminal ? (
+        // Why its own row: a tap on the card only expands it, as on the desktop Team view.
+        <View style={styles.actions}>
+          <Pressable
+            style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
+            onPress={() => onOpenTerminal(terminal)}
+            accessibilityRole="button"
+            accessibilityLabel={`${words.openTerminal}, ${member.name}`}
+          >
+            <Text style={styles.actionLabel}>{words.terminal}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {expanded && !inHostGroup ? (
         terminal ? (
           <Pressable
             style={[styles.action, styles.outline]}
@@ -239,6 +255,27 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgBase,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: spacing.xs
+  },
+  actionButton: {
+    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.button,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSubtle
+  },
+  actionPressed: {
+    backgroundColor: colors.bgRaised
+  },
+  actionLabel: {
+    color: colors.textPrimary,
+    fontSize: typography.metaSize + 1,
+    fontWeight: '600'
   },
   head: {
     gap: spacing.xs

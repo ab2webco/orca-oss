@@ -23,6 +23,7 @@ type Words = {
   reviewGate: Record<GameReviewGate, string>
   answerInInbox: string
   openTerminal: string
+  terminal: string
   terminalOnHost: (host: string) => string
   condition: Record<TeamCondition, string>
   lead: string
@@ -87,6 +88,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     },
     answerInInbox: 'Answer in Inbox',
     openTerminal: 'Open terminal',
+    terminal: 'Terminal',
     terminalOnHost: (host) => `Its terminal is on ${host}`,
     condition: {
       working: 'Working',
@@ -161,6 +163,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     },
     answerInInbox: 'Responder en Bandeja',
     openTerminal: 'Abrir terminal',
+    terminal: 'Terminal',
     terminalOnHost: (host) => `Su terminal está en ${host}`,
     condition: {
       working: 'Trabajando',

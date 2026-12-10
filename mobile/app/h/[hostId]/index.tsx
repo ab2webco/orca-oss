@@ -109,7 +109,12 @@ import { useGameOwnerQuestions } from '../../../src/game-inbox/use-game-owner-qu
 import { useHostScreenShown } from '../../../src/host-team/use-host-screen-shown'
 import { useHostLeads } from '../../../src/host-team/use-host-leads'
 import { HostTeamLeads } from '../../../src/host-team/HostTeamLeads'
-import { hostLeadSessionPath } from '../../../src/host-team/host-team-routes'
+import {
+  hostLeadSessionPath,
+  hostMemberTerminalPath
+} from '../../../src/host-team/host-team-routes'
+import { HostTeamMembers } from '../../../src/host-team/HostTeamMembers'
+import { hostMemberGroupsOf } from '../../../src/host-team/host-member-groups'
 import { useHostView } from '../../../src/host-team/use-host-view'
 import { openMobilePrUrl } from '../../../src/components/mobile-pr-url'
 
@@ -1135,6 +1140,19 @@ export function HostScreen({
             }
             onShowWorkspaces={() => setHostView('workspaces')}
           />
+          {leads.entries[0] ? (
+            <HostTeamMembers
+              groups={hostMemberGroupsOf(leads.entries)}
+              hostName={hostName}
+              now={now}
+              locale={leads.entries[0].view.locale}
+              onAnswer={() => navigateFromHostList(`/h/${hostId}/inbox`)}
+              onOpenLink={openMobilePrUrl}
+              onOpenTerminal={(target) =>
+                hostId && navigateFromHostList(hostMemberTerminalPath(hostId, target))
+              }
+            />
+          ) : null}
         </GameInboxList>
       ) : null}
 
