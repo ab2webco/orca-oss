@@ -66,6 +66,7 @@
     "tests/e2e/dispatch-capability-redaction.spec.ts": 132,
     "tests/e2e/droid-notification.spec.ts": 64,
     "tests/e2e/editable-context-paste-ownership.spec.ts": 17,
+    "tests/e2e/editor-jsonc-diagnostics.spec.ts": 13,
     "tests/e2e/electron-home-isolation.spec.ts": 13,
     "tests/e2e/electron-launch-home-read-gc.spec.ts": 19,
     "tests/e2e/ephemeral-vm-cleanup-retry.spec.ts": 26,
