@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { branchName } from '@/lib/git-utils'
 import { translate } from '@/i18n/i18n'
 import { statusToneTextClass } from '@/components/status-tone'
+import { teamAgentToneOf } from '@/components/team-panel/team-agent-status'
 import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 import {
   statusToneOfCi,
@@ -102,7 +103,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
         )}
       >
         <span data-team-row-part="state" className="grid w-3.5 shrink-0 place-items-center">
-          <TeamStatusMark status={row.card.status} />
+          <TeamStatusMark status={teamAgentToneOf(row)} />
         </span>
         <span
           data-team-row-part="kind"

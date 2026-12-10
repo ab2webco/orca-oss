@@ -18,7 +18,6 @@ import {
   statusToneOfCi,
   teamBranchParts,
   teamCiText,
-  teamLiveText,
   teamModelCreditText,
   teamPrNumberText,
   teamUsageBarClass
@@ -41,12 +40,8 @@ export function BranchText({ branch }: { branch: string }): React.JSX.Element {
   )
 }
 
-// Why only these: the header above already shows model, phase, time in state and host (owner).
+// Why only these: the header above already shows what it does now, model, phase, time in state and host (owner).
 function factsOf(card: TeamMemberCard): TeamFact[] {
-  const tool =
-    card.liveAction && card.liveAction.kind !== 'question'
-      ? teamLiveText(card.liveAction, card.condition)
-      : null
   const credit = teamModelCreditText(card.model)
   const facts: (TeamFact | null)[] = [
     card.branch
@@ -55,9 +50,6 @@ function factsOf(card: TeamMemberCard): TeamFact[] {
           label: translate('teamPanel.card.detail.branch', 'Branch'),
           value: <BranchText branch={card.branch} />
         }
-      : null,
-    tool
-      ? { key: 'tool', label: translate('teamPanel.card.detail.tool', 'Last tool'), value: tool }
       : null,
     credit
       ? {

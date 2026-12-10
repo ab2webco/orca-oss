@@ -17,19 +17,14 @@ export function teamSidebarAgentOf(
   return anchorWorktreeId === activeWorktreeId ? selection : null
 }
 
-/** The agent's own tabs lead the strip (Home, Connectors, Chats, Files, Team), then the other built-ins, then plugins. */
-const AGENT_FIRST = ['agent', 'agent-connectors', 'vault', 'explorer', 'team']
+/** The agent's own tabs lead the strip (Home, Connectors, Chats, Files), then the other built-ins, then plugins. */
+const AGENT_FIRST = ['agent', 'agent-connectors', 'vault', 'explorer']
+/** Why left out: the lead's Home is the team overview now (ORCA-1652 coherence audit). */
+const AGENT_LEAVES_OUT = ['team']
 
 export function agentRightSidebarItemOrder(ids: readonly string[]): string[] {
-  const rest = ids.filter((id) => !AGENT_FIRST.includes(id))
+  const rest = ids.filter((id) => !AGENT_FIRST.includes(id) && !AGENT_LEAVES_OUT.includes(id))
   const builtIns = rest.filter((id) => !id.startsWith('plugin:'))
   const plugins = rest.filter((id) => id.startsWith('plugin:'))
   return [...AGENT_FIRST, ...builtIns, ...plugins]
-}
-
-/** The header already names status and host; the steward log is a wall of text in a 280px column. */
-const HOME_LEAVES_OUT = ['status', 'host', 'steward']
-
-export function agentHomeFacts<T extends { key: string }>(facts: readonly T[]): T[] {
-  return facts.filter((fact) => !HOME_LEAVES_OUT.includes(fact.key))
 }

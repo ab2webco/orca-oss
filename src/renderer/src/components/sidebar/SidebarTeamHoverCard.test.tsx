@@ -109,7 +109,7 @@ describe('SidebarTeamHoverDetails (V30 hoverHtml)', () => {
       title: 'Smith · ORCA-1012',
       subtitle: 'Fix the tooltip',
       rows: [
-        ['Now', 'Edit · tooltip.tsx'],
+        ['Now', 'Editing tooltip.tsx'],
         ['Model', 'Sonnet 5.5 · medium'],
         ['Account', 'fabiana@example.test'],
         ['PR', '#930 · CI green'],
@@ -137,7 +137,7 @@ describe('SidebarTeamHoverDetails (V30 hoverHtml)', () => {
       title: 'ORCA-1012',
       subtitle: null,
       rows: [
-        ['Now', 'Edit · tooltip.tsx'],
+        ['Now', 'Editing tooltip.tsx'],
         ['Host', 'm1']
       ]
     })
@@ -170,7 +170,7 @@ describe('SidebarTeamHoverDetails (V30 hoverHtml)', () => {
       title: 'Castle · main',
       subtitle: 'orca-oss · Mac de Fabian',
       rows: [
-        ['Now', 'Orchestrating · Bash · gh pr checks 912'],
+        ['Now', 'Running a command'],
         ['Model', 'Opus 5.5 · high'],
         ['Account', 'lead@example.test']
       ]

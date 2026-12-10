@@ -8,6 +8,7 @@ import type { TeamAgentFacts } from '../../../../shared/team-panel-model-types'
 import { AgentHomeNote, AgentHomeSection } from './agent-home-parts'
 import { agentMcpParamsOf, agentMcpViewOf, type AgentMcpView } from './agent-mcp-inventory'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
+import { TeamSkeletonRows } from './team-sidebar-skeleton'
 
 const MCP_READ_TIMEOUT_MS = 35_000
 
@@ -54,14 +55,16 @@ function NameList({ icon: Icon, names }: { icon: typeof Server; names: string[] 
           className="flex h-7 min-w-0 items-center gap-2 rounded-md px-2 text-[12.5px] text-foreground"
         >
           <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate">{name}</span>
+          <span className="min-w-0 flex-1 truncate">{name}</span>
+          {/* Why a fixed slot: ORCA-1669's per-member grant switch lands here without moving the row. */}
+          <span data-agent-connector-control="" className="flex w-8 shrink-0 justify-end" />
         </li>
       ))}
     </ul>
   )
 }
 
-/** The selected agent's MCP servers and claude.ai connectors, read-only; granting them per member is ORCA-1669. */
+/** The selected agent's MCP servers and claude.ai connectors; each row keeps room for ORCA-1669's grant switch. */
 export default function AgentConnectorsPanel(): React.JSX.Element {
   const read = useTeamSidebarAgentCard()
   const facts =
@@ -83,13 +86,11 @@ export default function AgentConnectorsPanel(): React.JSX.Element {
           </AgentHomeNote>
         </div>
       ) : view === null ? (
-        <div className="p-3">
-          <AgentHomeNote>
-            {translate('teamSidebar.agent.connectorsReading', 'Reading what {{name}} loads…', {
-              name: facts.name
-            })}
-          </AgentHomeNote>
-        </div>
+        <TeamSkeletonRows
+          label={translate('teamSidebar.agent.connectorsReading', 'Reading what {{name}} loads…', {
+            name: facts.name
+          })}
+        />
       ) : view.kind === 'unread' ? (
         <div className="p-3">
           <AgentHomeNote>

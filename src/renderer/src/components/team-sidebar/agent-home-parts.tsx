@@ -11,12 +11,13 @@ import { teamHostText } from '@/components/team-panel/team-card-text'
 import { openGamePanelSettings } from '@/components/settings/game-panel-settings-link'
 import { useLocalHostName } from '@/lib/use-local-host-name'
 import type { TeamScenePortraitSubject } from '@/components/team-scene/team-scene-painter'
-import type { TeamAgentFacts } from '../../../../shared/team-panel-model-types'
+import type { TeamAgentFacts, TeamStatus } from '../../../../shared/team-panel-model-types'
 
 /** The agent's header, as upstream's bot Home opens: face, name, what it is doing, then its actions and the gear. */
 export function AgentHomeHeader({
   role,
   facts,
+  tone,
   characterKey,
   title,
   line,
@@ -26,6 +27,8 @@ export function AgentHomeHeader({
 }: {
   role: TeamScenePortraitSubject['role']
   facts: TeamAgentFacts
+  /** The mark's tone, from the same status reading as `line`. */
+  tone: TeamStatus
   characterKey: string | null
   title: string
   line: string
@@ -56,9 +59,12 @@ export function AgentHomeHeader({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-start gap-1.5">
           <span className="mt-[3px] shrink-0">
-            <TeamStatusMark status={facts.status} />
+            <TeamStatusMark status={tone} />
           </span>
-          <h2 className="line-clamp-2 break-words text-[13px] font-semibold text-foreground">
+          <h2
+            data-agent-home-title=""
+            className="line-clamp-2 break-words text-[13px] font-semibold text-foreground"
+          >
             {title}
           </h2>
         </div>

@@ -89,15 +89,15 @@ describe('TeamMemberCardDetail', () => {
     expect(text(container, '[data-team-card-title]')).toBe('SSO sign-in')
   })
 
-  it('lists only what the card header lacks: the branch in mono, and the last tool', async () => {
+  it('lists only what the card header lacks: the branch in mono, not the tool its status line names', async () => {
     const container = await render(card())
     const facts = [...container.querySelectorAll('[data-team-detail]')].map((one) =>
       one.getAttribute('data-team-detail')
     )
     // Why not model, phase, time or host: the header above already shows each once (owner).
-    expect(facts).toEqual(['branch', 'tool'])
+    expect(facts).toEqual(['branch'])
     expect(container.querySelector('[data-team-detail="branch"] dd code')).toBeTruthy()
-    expect(text(container, '[data-team-detail="tool"] dd')).toContain('pnpm test')
+    expect(container.textContent).not.toContain('pnpm test')
   })
 
   it("shows the Orca steward's credit, its plan line and latest moves (ORCA-1242)", async () => {

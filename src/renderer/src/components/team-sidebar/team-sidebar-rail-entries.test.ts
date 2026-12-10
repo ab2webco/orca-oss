@@ -21,8 +21,7 @@ describe('railEntryPinned', () => {
       'tasks',
       'automations',
       'mobile',
-      'dashboard',
-      'settings'
+      'dashboard'
     ]) {
       expect(railEntryPinned(id, DEFAULTS), id).toBe(true)
     }
@@ -46,10 +45,10 @@ describe('railEntryPinned', () => {
     expect(railEntryPinned('tasks', { ...DEFAULTS, showTasksButton: false })).toBe(false)
   })
 
-  it('lets Team and Settings be removed too', () => {
-    const settings = { ...DEFAULTS, railEntries: { hidden: ['team', 'settings'] } }
+  it('lets Team and Search be removed too', () => {
+    const settings = { ...DEFAULTS, railEntries: { hidden: ['team', 'search'] } }
     expect(railEntryPinned('team', settings)).toBe(false)
-    expect(railEntryPinned('settings', settings)).toBe(false)
+    expect(railEntryPinned('search', settings)).toBe(false)
     expect(railEntryPinned('workspaces', settings)).toBe(true)
   })
 })
@@ -57,7 +56,7 @@ describe('railEntryPinned', () => {
 describe('railEntryPinPatch', () => {
   it('round-trips every kind of entry through the settings it writes', () => {
     let settings: RailPinSettings = { ...DEFAULTS }
-    for (const id of ['team', 'tasks', 'automations', 'mobile', 'dashboard', 'settings']) {
+    for (const id of ['team', 'tasks', 'automations', 'mobile', 'dashboard', 'search']) {
       settings = { ...settings, ...railEntryPinPatch(id, false, settings) }
       expect(railEntryPinned(id, settings), `${id} removed`).toBe(false)
       settings = { ...settings, ...railEntryPinPatch(id, true, settings) }

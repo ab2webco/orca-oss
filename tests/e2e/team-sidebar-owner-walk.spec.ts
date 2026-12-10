@@ -5,12 +5,11 @@
  * sidebar tab and rail settings already on disk), which is how the dev window broke, and it all
  * runs again.
  */
-import type { ElectronApplication, Locator, Page, TestInfo } from '@stablyai/playwright-test'
+import type { Locator, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { writeSettings } from './helpers/settings-write'
-import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
-import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
+import { waitForSessionReady } from './helpers/store'
+import { QUESTION, startLead } from './helpers/team-sidebar-lead'
 import {
   CAPTURE,
   QUEUE,
@@ -19,9 +18,6 @@ import {
   installTeamSidebarSeed,
   setTeamSidebarSeed
 } from './helpers/team-sidebar-seed'
-import { RuntimeClient } from '../../src/cli/runtime-client'
-
-const QUESTION = 'Ship the Team sidebar to the lab build?'
 
 function rightSidebar(page: Page): Locator {
   return page.locator('[data-right-sidebar-root]')
@@ -35,49 +31,6 @@ async function expectRightTab(page: Page, id: string, label: string): Promise<vo
   const tab = rightTab(page, id)
   await expect(tab, `the ${label} tab is not the one shown`).toHaveAttribute('aria-current', 'page')
   await expect(tab).toBeVisible()
-}
-
-async function startLead(app: ElectronApplication, page: Page): Promise<void> {
-  const worktreeId = await waitForActiveWorktree(page)
-  await ensureTerminalVisible(page)
-  await waitForActivePanePtyId(page)
-  const pane = await waitForActivePaneHookDescriptor(page)
-  const userDataDir = await app.evaluate(({ app }) => app.getPath('userData'))
-  const client = new RuntimeClient(userDataDir, 30_000, null, null)
-  const lead = (
-    await client.call<{ terminal: { handle: string } }>('terminal.resolvePane', {
-      paneKey: pane.paneKey
-    })
-  ).result.terminal.handle
-  // Why a foreground process: a lead pane back at its shell is not a live lead.
-  await client.call('terminal.send', {
-    terminal: lead,
-    text: 'node -e "setInterval(() => {}, 1e9)"',
-    enter: true
-  })
-  await expect
-    .poll(async () => {
-      const registered = await client.call<{ registered: boolean }>('game.leadRegister', {
-        terminalHandle: lead,
-        project: 'e2e',
-        label: 'Alfred'
-      })
-      return registered.result.registered
-    })
-    .toBe(true)
-  await emitCodexHookStatus(await readHookEndpoint(app), {
-    paneKey: pane.paneKey,
-    worktreeId,
-    state: 'working',
-    prompt: 'Lead the team'
-  })
-  await client.call('game.ownerAsk', {
-    worktreeId,
-    terminalHandle: lead,
-    ticket: 'ORCA-1652',
-    question: QUESTION,
-    options: ['Yes', 'Not yet']
-  })
 }
 
 /** The page each rail icon opens, by what is on screen once it has opened. */

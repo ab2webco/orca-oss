@@ -82,6 +82,7 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
     </button>
   ),
   DropdownMenuSeparator: () => <hr />,
+  DropdownMenuShortcut: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   DropdownMenuTrigger: ({ children }: { children: ReactNode }) => <>{children}</>
 }))
 
@@ -177,23 +178,24 @@ describe('SidebarSettingsHelpMenu', () => {
     document.body.replaceChildren()
   })
 
-  it('renders the help button with correct aria-label', () => {
-    const html = renderToStaticMarkup(<SidebarSettingsHelpMenu />)
-    expect(html).toContain('Help')
-  })
-
-  it('renders the settings button with correct aria-label', () => {
+  // ORCA-1652: the rail foot is one gear; Help folds into its menu, as upstream's does.
+  it('renders one gear button named Settings and no Help button', () => {
     const html = renderToStaticMarkup(<SidebarSettingsHelpMenu />)
     expect(html).toContain('aria-label="Settings"')
+    expect(html).not.toContain('aria-label="Help"')
+    expect(html).not.toContain('lucide-circle-question-mark')
+    expect(html.match(/data-team-rail=/g)).toHaveLength(1)
   })
 
-  // ORCA-1652: Help sits above Settings at the rail's foot, as upstream's rail keeps them.
-  it('renders the help button above the settings button', () => {
-    const html = renderToStaticMarkup(<SidebarSettingsHelpMenu />)
-    const settingsIndex = html.indexOf('lucide-settings')
-    const helpIndex = html.indexOf('lucide-circle-question-mark')
-    expect(helpIndex).toBeGreaterThanOrEqual(0)
-    expect(settingsIndex).toBeGreaterThan(helpIndex)
+  it('opens the account, then Settings, in its first groups', async () => {
+    const container = await renderMenu()
+    const labels = Array.from(container.querySelectorAll('[data-testid="menu-item"]')).map(
+      (item) => item.textContent ?? ''
+    )
+    expect(labels[0]).toContain('Orca account')
+    expect(labels.findIndex((label) => label.startsWith('Settings'))).toBeLessThan(
+      labels.indexOf('Keyboard Shortcuts')
+    )
   })
 
   it('renders Send Feedback menu item', () => {
@@ -326,7 +328,7 @@ describe('SidebarSettingsHelpMenu', () => {
     })
   })
 
-  it('renders shortcut keys in the settings tooltip', () => {
+  it('shows the Settings shortcut beside its menu item', () => {
     const html = renderToStaticMarkup(<SidebarSettingsHelpMenu />)
     expect(html).toContain('⌘')
     expect(html).toContain('>,</span>')

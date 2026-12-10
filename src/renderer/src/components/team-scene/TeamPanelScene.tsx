@@ -25,6 +25,8 @@ type Props = {
   diorama?: boolean
   /** The panel below the scene; its card faces draw with the scene's painter. */
   children?: React.ReactNode
+  /** Clips the band to this height from the bottom, where the lead's floor stands; null draws it whole. */
+  compactHeight?: number | null
 }
 
 /** The live scene for a team in the Game look, drawn from the Team model only. */
@@ -33,7 +35,8 @@ export function TeamPanelScene({
   style,
   unconfirmed,
   diorama,
-  children
+  children,
+  compactHeight = null
 }: Props): React.JSX.Element {
   const { timezone = 'local', ...scene } = model.scene
   const { drawn, art, painter, lightHour, makePainter } = useTeamScenePainter({
@@ -66,7 +69,12 @@ export function TeamPanelScene({
     <TeamScenePainterContext.Provider value={painter}>
       <TeamSceneLeadLineContext.Provider value={painter && leadUnplaced ? leadLine : null}>
         <div
-          className="shrink-0 border-b border-border"
+          className={
+            compactHeight === null
+              ? 'shrink-0 border-b border-border'
+              : 'flex shrink-0 flex-col justify-end overflow-hidden border-b border-border'
+          }
+          style={compactHeight === null ? undefined : { maxHeight: compactHeight }}
           data-team-scene={drawn}
           data-team-scene-art={art}
           data-team-scene-webgl={webgl ? (noWebgl ? 'off' : 'on') : undefined}

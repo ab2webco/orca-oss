@@ -80,7 +80,7 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(
       orcaPage.locator('[data-contextual-tour-target="sidebar-navigation"]')
     ).toHaveCount(0)
-    await expect(rail.locator('[data-team-rail="help"]')).toBeVisible()
+    await expect(rail.locator('[data-team-rail="help"]')).toHaveCount(0)
     await expect(rail.locator('[data-team-rail="settings"]')).toBeVisible()
     await rail.locator('[data-team-rail="team"]').click()
     await expect(body).toBeVisible()

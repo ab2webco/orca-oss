@@ -140,13 +140,17 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
         </>
       ) : (
         <>
-          <DropdownMenuItem className={ROW} onSelect={props.onReopen}>
-            <RotateCcw aria-hidden className={ICON} />
-            <span className="flex-1 truncate">
-              {translate('newTabMenu.team.reopen', 'Reopen team')}
-            </span>
-            <span className="truncate text-[11px] font-normal text-muted-foreground">
-              {props.labelOf('claude', state.accountId)}
+          <DropdownMenuItem className={`items-start ${ROW}`} onSelect={props.onReopen}>
+            <RotateCcw aria-hidden className={`mt-0.5 ${ICON}`} />
+            {/* Why stacked: beside the label a long account cut it to "Reopen te…" (owner, ORCA-1652). */}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span data-menu-label="">{translate('newTabMenu.team.reopen', 'Reopen team')}</span>
+              <span
+                data-menu-account=""
+                className="truncate text-[11px] font-normal text-muted-foreground"
+              >
+                {props.labelOf('claude', state.accountId)}
+              </span>
             </span>
           </DropdownMenuItem>
           {confirming ? (
@@ -183,9 +187,9 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
               </div>
             </>
           ) : (
-            <div className="flex items-center">
+            <div className="flex flex-col">
               <DropdownMenuItem
-                className={`min-w-0 flex-1 ${ROW}`}
+                className={ROW}
                 onSelect={(event) => {
                   // Why in the menu: starting fresh retires the kept lead, so it asks first, no dialog.
                   event.preventDefault()
@@ -193,11 +197,16 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
                 }}
               >
                 <Plus aria-hidden className={ICON} />
-                <span className="truncate">
+                <span data-menu-label="">
                   {translate('newTabMenu.team.startFresh', 'Start fresh lead…')}
                 </span>
               </DropdownMenuItem>
-              {accountBeside(translate('newTabMenu.team.chooseLead', "Choose the lead's account"))}
+              {/* Why its own line: the account picker beside the label cut it (owner, ORCA-1652). */}
+              <div data-menu-account="" className="flex min-w-0 pl-6 empty:hidden">
+                {accountBeside(
+                  translate('newTabMenu.team.chooseLead', "Choose the lead's account")
+                )}
+              </div>
             </div>
           )}
           {confirming ? null : (

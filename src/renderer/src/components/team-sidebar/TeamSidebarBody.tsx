@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react'
-import { Loader2 } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
@@ -9,10 +8,7 @@ import { useTeamSidebarHostLabel } from './team-sidebar-host-label'
 import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
-import {
-  TeamPanelQueueSection,
-  teamQueueEntriesOf
-} from '@/components/team-panel/team-panel-queue-section'
+import { teamQueueEntriesOf } from '@/components/team-panel/team-panel-queue-section'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { teamSidebarHostGroups, teamSidebarProjects } from './team-sidebar-model'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
@@ -22,6 +18,9 @@ import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
 import { selectTeamSidebarLead, TeamSidebarLeads } from './TeamSidebarLeads'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
+import { openLeadHome, useLeadHomeVisible } from './team-sidebar-lead-home'
+import { TeamSidebarNeedsYouLink, TeamSidebarQueueLink } from './team-sidebar-home-links'
+import { TeamSkeletonRows } from './team-sidebar-skeleton'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import {
   TeamSidebarAgents,
@@ -43,6 +42,9 @@ function TeamView({
   const leadWorktreeId = team.lead.worktreeId
   const read = useTeamSidebarQuestions(leadWorktreeId)
   const questions = read.questions
+  const homeVisible = useLeadHomeVisible()
+  const queue = teamQueueEntriesOf(team)
+  const leadRef = { paneKey: team.lead.paneKey, worktreeId: leadWorktreeId }
   const groups = useMemo(
     () => teamSidebarHostGroups(team.members, localHostName),
     [team.members, localHostName]
@@ -50,7 +52,15 @@ function TeamView({
   const selectedPaneKey = selection && selection.kind !== 'project' ? selection.paneKey : null
   return (
     <>
-      <TeamSidebarNeedsYou questions={questions} onAnswer={read.answer} />
+      {/* Why: one full question card on screen; while the lead's Home shows it, the left points there. */}
+      {homeVisible ? (
+        <TeamSidebarNeedsYouLink
+          count={questions.length}
+          onOpen={() => openLeadHome(leadRef, 'needs-you')}
+        />
+      ) : (
+        <TeamSidebarNeedsYou questions={questions} onAnswer={read.answer} />
+      )}
       {/* Why two or more: with one lead the Team section already opens on it. */}
       {leads.length > 1 ? (
         <TeamSidebarLeads
@@ -78,9 +88,7 @@ function TeamView({
           selectTeamSidebarRow({ kind: 'member', paneKey, worktreeId })
         }
       />
-      <div data-team-sidebar-section="queue" className="mt-2 empty:hidden">
-        <TeamPanelQueueSection entries={teamQueueEntriesOf(team)} />
-      </div>
+      <TeamSidebarQueueLink count={queue.length} onOpen={() => openLeadHome(leadRef, 'queue')} />
     </>
   )
 }
@@ -157,12 +165,8 @@ export function TeamSidebarBody(): React.JSX.Element {
     body = <TeamView team={team} leads={leads} />
   } else if (section.kind === 'loading') {
     body = (
-      <div
-        data-team-sidebar-loading=""
-        className="flex items-center gap-2 px-3 py-4 text-xs text-muted-foreground"
-      >
-        <Loader2 className="size-3.5 animate-spin" />
-        {translate('teamSidebar.loading', 'Reading the team…')}
+      <div data-team-sidebar-loading="">
+        <TeamSkeletonRows label={translate('teamSidebar.loading', 'Reading the team…')} />
       </div>
     )
   } else if (section.kind === 'error') {

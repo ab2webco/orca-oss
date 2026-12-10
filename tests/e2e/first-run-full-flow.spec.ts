@@ -413,13 +413,12 @@ test('a first run reaches every new view with no old screen, dead end or console
     await orcaPage.getByRole('button', { name: 'Close Inbox' }).click()
     await expect(orcaPage.locator('iframe[title="Inbox"]')).toHaveCount(0)
 
-    // 7. Help and Settings sit at the rail's foot; Settings is a full page with no Team sidebar
-    // toggle, and Back to app returns to the rail.
-    await rail.locator('[data-team-rail="help"]').click()
-    await expect(orcaPage.getByRole('menu')).toBeVisible()
-    await orcaPage.keyboard.press('Escape')
-    await expect(orcaPage.getByRole('menu')).toHaveCount(0)
+    // 7. The gear at the rail's foot holds Help and Settings; Settings is a full page with no Team
+    // sidebar toggle, and Back to app returns to the rail.
     await rail.locator('[data-team-rail="settings"]').click()
+    const gear = orcaPage.getByRole('menu')
+    await expect(gear.getByRole('menuitem', { name: 'Docs' })).toBeVisible()
+    await gear.getByRole('menuitem', { name: /^Settings/ }).click()
     await expect
       .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeView))
       .toBe('settings')

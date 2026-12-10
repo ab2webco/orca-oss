@@ -56,24 +56,27 @@ test('rail entries come off the rail and back from More, and the choice is saved
 
   await captureMenu(orcaPage, 'rail-more', testInfo)
   const menu = await openMore(orcaPage)
-  for (const id of ['team', 'workspaces', 'search', 'automations', 'artifacts', 'settings']) {
+  for (const id of ['team', 'workspaces', 'search', 'automations', 'artifacts']) {
     await expect(menu.locator(`[data-team-rail-entry="${id}"]`), id).toBeVisible()
   }
+  // The gear is the rail's foot, never an entry that can leave it (ORCA-1652).
+  await expect(menu.locator('[data-team-rail-entry="settings"]')).toHaveCount(0)
 
-  // Team and Settings can leave the rail too; the menu stays open while the person chooses.
+  // Team and Search can leave the rail too; the menu stays open while the person chooses.
   await menu.locator('[data-team-rail-pin="team"]').click()
-  await menu.locator('[data-team-rail-pin="settings"]').click()
+  await menu.locator('[data-team-rail-pin="search"]').click()
   await menu.locator('[data-team-rail-pin="automations"]').click()
   await menu.locator('[data-team-rail-pin="artifacts"]').click()
   await expect(menu).toBeVisible()
   await expect(railEntry(orcaPage, 'team')).toHaveCount(0)
-  await expect(railEntry(orcaPage, 'settings')).toHaveCount(0)
+  await expect(railEntry(orcaPage, 'search')).toHaveCount(0)
+  await expect(railEntry(orcaPage, 'settings')).toBeVisible()
   await expect(railEntry(orcaPage, 'automations')).toHaveCount(0)
   await expect(railEntry(orcaPage, 'artifacts')).toBeVisible()
   await expect(railEntry(orcaPage, 'more')).toBeVisible()
   await expect
     .poll(() => savedRail(orcaPage))
-    .toEqual({ entries: { hidden: ['team', 'settings'] }, automations: false })
+    .toEqual({ entries: { hidden: ['team', 'search'] }, automations: false })
   await captureMenu(orcaPage, 'rail-more-customized', testInfo)
 
   // A view off the rail still opens from More, which then marks itself as the current place.
@@ -86,11 +89,11 @@ test('rail entries come off the rail and back from More, and the choice is saved
 
   // Putting everything back restores the default rail.
   const again = await openMore(orcaPage)
-  for (const id of ['team', 'settings', 'automations', 'artifacts']) {
+  for (const id of ['team', 'search', 'automations', 'artifacts']) {
     await again.locator(`[data-team-rail-pin="${id}"]`).click()
   }
   await expect(railEntry(orcaPage, 'team')).toBeVisible()
-  await expect(railEntry(orcaPage, 'settings')).toBeVisible()
+  await expect(railEntry(orcaPage, 'search')).toBeVisible()
   await expect(railEntry(orcaPage, 'automations')).toBeVisible()
   await expect(railEntry(orcaPage, 'artifacts')).toHaveCount(0)
   await expect

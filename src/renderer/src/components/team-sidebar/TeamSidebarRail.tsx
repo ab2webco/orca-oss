@@ -74,9 +74,6 @@ export function TeamSidebarRail(): React.JSX.Element {
       className="flex shrink-0 flex-col items-center gap-3 border-r border-worktree-sidebar-border bg-worktree-sidebar py-2.5"
     >
       {[...shown.values()].map((entry) => {
-        if (entry.id === 'settings') {
-          return null
-        }
         if (entry.id === 'tasks') {
           return <TeamSidebarRailTasks key={entry.id} />
         }
@@ -107,7 +104,7 @@ export function TeamSidebarRail(): React.JSX.Element {
       })}
       <TeamSidebarRailMore />
       <div className="flex-1" />
-      <SidebarSettingsHelpMenu showSettings={shown.has('settings')} />
+      <SidebarSettingsHelpMenu />
     </nav>
   )
 }

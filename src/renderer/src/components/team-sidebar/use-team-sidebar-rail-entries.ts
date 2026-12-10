@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   ListTodo,
   Search,
-  Settings,
   Smartphone,
   Users
 } from 'lucide-react'
@@ -52,7 +51,6 @@ export function useTeamSidebarRailEntries(): {
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
   const openMobilePage = useAppStore((s) => s.openMobilePage)
-  const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const openPluginNavPage = useAppStore((s) => s.openPluginNavPage)
   const pluginPanels = useEnabledPluginNavPanels()
   const dashboardDrawerOpen = useAppStore((s) => s.agentDashboardDrawerOpen)
@@ -162,14 +160,7 @@ export function useTeamSidebarRailEntries(): {
         () => openPluginNavPage(panel.tabKey)
       ),
       badgeCount: panel.badgeCount
-    })),
-    entry(
-      'settings',
-      translate('auto.components.sidebar.SidebarSettingsHelpMenu.a428c25998', 'Settings'),
-      Settings,
-      activeView === 'settings',
-      openSettingsPage
-    )
+    }))
   ]
   return {
     entries,
