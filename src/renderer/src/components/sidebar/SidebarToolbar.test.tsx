@@ -34,10 +34,6 @@ vi.mock('./ScrollToCurrentWorkspaceToolbarButton', () => ({
   ScrollToCurrentWorkspaceToolbarButton: () => <button type="button">Current workspace</button>
 }))
 
-vi.mock('./SidebarSettingsHelpMenu', () => ({
-  SidebarSettingsHelpMenu: () => <button type="button">Settings</button>
-}))
-
 const roots: Root[] = []
 
 async function renderToolbar(onWorkspaceBoardToggle = vi.fn()): Promise<{
@@ -237,10 +233,11 @@ describe('SidebarToolbar moved workspace board hint', () => {
     expect(container.querySelector(`button[aria-label="${localized}"]`)).not.toBeNull()
   })
 
-  it('keeps account controls out of the sidebar footer', async () => {
+  // ORCA-1652: Settings and Help moved to the rail's foot, so the footer keeps only workspace controls.
+  it('keeps account, settings and help controls out of the sidebar footer', async () => {
     const { container } = await renderToolbar()
 
     expect(container.textContent).not.toContain('Profile')
-    expect(container.textContent).toContain('Settings')
+    expect(container.textContent).not.toContain('Settings')
   })
 })

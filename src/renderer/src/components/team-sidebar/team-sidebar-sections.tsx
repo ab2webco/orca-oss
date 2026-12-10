@@ -184,25 +184,33 @@ export function TeamSidebarProjects({
       />
       <div className="flex flex-col px-1">
         {projects.map((project) => {
-          const current = selectedRepoId === project.repoId
+          const current = selectedRepoId !== null && project.repoIds.includes(selectedRepoId)
           return (
             <button
-              key={project.repoId}
+              key={project.key}
               type="button"
               data-team-sidebar-project={project.repoId}
               data-current={current ? 'true' : undefined}
               onClick={() => onSelect(project)}
               className={cn(
                 ROW_BUTTON,
-                'flex h-7 items-center gap-2 text-[12.5px]',
+                'flex min-h-7 items-center gap-2 py-1 text-[12.5px]',
                 current && ROW_CURRENT
               )}
             >
-              <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                {project.name}
+              <Folder className="mt-0.5 size-3.5 shrink-0 self-start text-muted-foreground" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-medium text-foreground">{project.name}</span>
+                {project.hosts.length > 0 ? (
+                  <span
+                    data-team-sidebar-project-hosts=""
+                    className="truncate text-[11px] text-muted-foreground"
+                  >
+                    {project.hosts.map((host) => `${host.label} ${host.count}`).join(' · ')}
+                  </span>
+                ) : null}
               </span>
-              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 self-start text-[11px] tabular-nums text-muted-foreground">
                 {project.workspaceCount}
               </span>
             </button>

@@ -39,8 +39,12 @@ vi.mock('./SidebarHeader', () => ({
   default: () => <div data-testid="sidebar-header" />
 }))
 
-vi.mock('./SidebarNav', () => ({
-  default: () => <div data-testid="sidebar-nav" />
+vi.mock('@/components/team-sidebar/TeamSidebarRail', () => ({
+  TeamSidebarRail: () => <nav data-testid="team-sidebar-rail" />
+}))
+
+vi.mock('@/components/team-sidebar/TeamSidebarBody', () => ({
+  TeamSidebarBody: () => <div data-testid="team-sidebar-body" />
 }))
 
 vi.mock('./SetupScriptPromptCard', () => ({

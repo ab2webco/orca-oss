@@ -6,15 +6,8 @@ describe('teamSidebarRailOffsetPx', () => {
     expect(TEAM_SIDEBAR_RAIL_WIDTH_PX).toBe(40)
   })
 
-  it('is the rail width while the Team sidebar is on and the sidebar is open', () => {
-    expect(teamSidebarRailOffsetPx({ experimentalTeamSidebar: true }, true)).toBe(
-      TEAM_SIDEBAR_RAIL_WIDTH_PX
-    )
-  })
-
-  it('is zero with the setting off, unset, or the sidebar closed', () => {
-    expect(teamSidebarRailOffsetPx({ experimentalTeamSidebar: false }, true)).toBe(0)
-    expect(teamSidebarRailOffsetPx(null, true)).toBe(0)
-    expect(teamSidebarRailOffsetPx({ experimentalTeamSidebar: true }, false)).toBe(0)
+  it('is the rail width while the sidebar is open and zero when it is closed', () => {
+    expect(teamSidebarRailOffsetPx(true)).toBe(TEAM_SIDEBAR_RAIL_WIDTH_PX)
+    expect(teamSidebarRailOffsetPx(false)).toBe(0)
   })
 })

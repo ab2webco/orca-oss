@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { ScrollToCurrentWorkspaceToolbarButton } from './ScrollToCurrentWorkspaceToolbarButton'
-import { SidebarSettingsHelpMenu } from './SidebarSettingsHelpMenu'
 import { useElementUncovered } from './use-element-uncovered'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
@@ -18,12 +17,15 @@ type SidebarToolbarProps = {
   workspaceBoardOpen: boolean
   workspaceBoardDragPreviewOpen?: boolean
   onWorkspaceBoardToggle: () => void
+  /** Reveal scrolls the workspace list, so the Team view leaves it out. */
+  showRevealButton?: boolean
 }
 
 const SidebarToolbar = React.memo(function SidebarToolbar({
   workspaceBoardOpen,
   workspaceBoardDragPreviewOpen = false,
-  onWorkspaceBoardToggle
+  onWorkspaceBoardToggle,
+  showRevealButton = true
 }: SidebarToolbarProps) {
   // Why: this memo boundary needs its own language subscription, while
   // translate() preserves Orca's pseudo-localization behavior. Without it the
@@ -83,12 +85,10 @@ const SidebarToolbar = React.memo(function SidebarToolbar({
 
   return (
     <div className="mt-auto shrink-0">
-      <div className="flex items-center justify-between border-t border-worktree-sidebar-border px-2 py-1.5">
-        <div className="flex min-w-0 items-center gap-1">
-          <SidebarSettingsHelpMenu />
-        </div>
+      {/* Why only the right cluster: Settings and Help moved to the rail's foot. */}
+      <div className="flex items-center justify-end border-t border-worktree-sidebar-border px-2 py-1.5">
         <div className="flex items-center gap-1">
-          <ScrollToCurrentWorkspaceToolbarButton />
+          {showRevealButton ? <ScrollToCurrentWorkspaceToolbarButton /> : null}
           <Tooltip open={workspaceBoardMovedHintOpen ? boardTriggerSeen : undefined}>
             <TooltipTrigger asChild>
               <Button

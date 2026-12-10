@@ -6,6 +6,7 @@ import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { canShowRightSidebarForView } from '@/lib/right-sidebar-visibility'
 import { useGameInboxAppState } from './game-inbox-app-state'
 import { useTeamPanelTabStore } from '@/components/team-panel/team-panel-tab-store'
+import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
 import {
   newGameOwnerQuestions,
   openGameOwnerQuestionCount,
@@ -61,19 +62,24 @@ function announce(hosts: readonly GameOwnerQuestionHost[], next: GameOwnerQuesti
 
 function openInboxAt(target: GameInboxNotificationTarget): void {
   const state = useAppStore.getState()
-  if (target.worktreeId && state.getKnownWorktreeById(target.worktreeId)) {
+  const known = target.worktreeId ? state.getKnownWorktreeById(target.worktreeId) : undefined
+  if (target.worktreeId && known) {
     activateAndRevealWorktree(
       target.worktreeId,
       target.environmentId
         ? { executionHostId: toRuntimeExecutionHostId(target.environmentId) }
         : undefined
     )
+    // Why the Team view: Needs you at its top is the one home of an open question (ORCA-1652).
+    useAppStore.getState().setActiveView('terminal')
+    useAppStore.getState().setSidebarOpen(true)
+    useTeamSidebarStore.getState().setView('team')
+    return
   }
-  // Why: full-page views suppress the right sidebar, and a question may have no workspace to open.
+  // Why the Inbox with no workspace: Needs you is scoped to an open project, and this question has none here.
   if (!canShowRightSidebarForView(useAppStore.getState().activeView)) {
     state.setActiveView('terminal')
   }
-  // Why the Team panel: its Inbox tab is the only place a question shows in full.
   useTeamPanelTabStore.getState().select('inbox')
   state.setRightSidebarTab('team')
   state.setRightSidebarOpen(true)

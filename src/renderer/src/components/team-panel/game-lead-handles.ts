@@ -68,3 +68,8 @@ export function useGameLeadHandles(): ReadonlySet<string> {
   useEffect(() => poller.subscribe(hostId ?? 'local', gameInboxTargetOf(hostId)), [hostId])
   return useGameLeadHandlesStore((s) => s.handles)
 }
+
+/** Whether a lead runs on the active host, read from the poller without starting it. */
+export function useHasGameLeadHandle(): boolean {
+  return useGameLeadHandlesStore((s) => s.handles.size > 0)
+}

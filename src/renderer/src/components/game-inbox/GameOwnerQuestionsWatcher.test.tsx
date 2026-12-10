@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { useGameInboxAppState } from './game-inbox-app-state'
 import { useTeamPanelTabStore } from '@/components/team-panel/team-panel-tab-store'
+import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
 import { GameOwnerQuestionsWatcher } from './GameOwnerQuestionsWatcher'
+
+const activate = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/worktree-activation', () => ({ activateAndRevealWorktree: activate }))
 
 const question = (id: string) => ({
   id,
@@ -68,6 +72,8 @@ afterEach(() => {
   useAppStore.setState(useAppStore.getInitialState(), true)
   useGameInboxAppState.setState({ hosts: [] })
   useTeamPanelTabStore.setState({ selected: null })
+  useTeamSidebarStore.setState({ view: null })
+  activate.mockClear()
   Reflect.deleteProperty(window, 'api')
 })
 
@@ -123,5 +129,26 @@ describe('GameOwnerQuestionsWatcher', () => {
     expect(useAppStore.getState().activeView).toBe('terminal')
     expect(useAppStore.getState().rightSidebarOpen).toBe(true)
     expect(useTeamPanelTabStore.getState().selected).toBe('inbox')
+  })
+
+  // ORCA-1652: Needs you, at the top of the Team view, is the one home of an open question.
+  it("opens the question's project on the Team view, where Needs you shows it", async () => {
+    render(<GameOwnerQuestionsWatcher />)
+    await waitFor(() => expect(setBadgeCount).toHaveBeenLastCalledWith(0))
+
+    useAppStore.setState({
+      activeView: 'tasks',
+      sidebarOpen: false,
+      rightSidebarOpen: false,
+      getKnownWorktreeById: (id: string) => (id === 'r1::/w' ? ({ id } as never) : undefined)
+    })
+    useTeamSidebarStore.setState({ view: 'workspaces' })
+    openInbox?.({ environmentId: null, worktreeId: 'r1::/w' })
+
+    expect(activate).toHaveBeenCalledWith('r1::/w', undefined)
+    expect(useAppStore.getState().activeView).toBe('terminal')
+    expect(useAppStore.getState().sidebarOpen).toBe(true)
+    expect(useTeamSidebarStore.getState().view).toBe('team')
+    expect(useTeamPanelTabStore.getState().selected).toBeNull()
   })
 })

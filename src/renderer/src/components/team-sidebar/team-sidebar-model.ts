@@ -43,33 +43,98 @@ export function teamSidebarOpenQuestions(
   return questions.filter((one) => !one.answer && !one.withdrawn)
 }
 
+export type TeamSidebarProjectRepo = {
+  id: string
+  displayName: string
+  hostId: string
+  hostLabel: string
+  /** This computer; its workspaces open first. */
+  local: boolean
+}
+
 export type TeamSidebarProject = {
+  /** The project's name: the same repo on several hosts folds into one row (ORCA-1652). */
+  key: string
+  /** The repo a click opens: the one holding latestWorktreeId, else this computer's. */
   repoId: string
+  repoIds: string[]
   name: string
   workspaceCount: number
   /** The workspace a click opens; null when the project has none loaded. */
   latestWorktreeId: string | null
+  /** One label per host with its workspace count; empty when the project lives on one host. */
+  hosts: { label: string; count: number }[]
 }
 
-export function teamSidebarProjects(
-  repos: readonly { id: string; displayName: string }[],
-  worktreesByRepo: Readonly<Record<string, readonly { id: string; lastActivityAt: number }[]>>
-): TeamSidebarProject[] {
-  return repos.map((repo) => {
-    const worktrees = worktreesByRepo[repo.id] ?? []
-    let latest: { id: string; lastActivityAt: number } | null = null
-    for (const one of worktrees) {
-      if (!latest || one.lastActivityAt > latest.lastActivityAt) {
-        latest = one
+type Workspace = { id: string; lastActivityAt: number }
+
+function newestOf(worktrees: readonly Workspace[]): Workspace | null {
+  let latest: Workspace | null = null
+  for (const one of worktrees) {
+    if (!latest || one.lastActivityAt > latest.lastActivityAt) {
+      latest = one
+    }
+  }
+  return latest
+}
+
+function projectOf(
+  name: string,
+  repos: readonly TeamSidebarProjectRepo[],
+  worktreesByRepo: Readonly<Record<string, readonly Workspace[]>>
+): TeamSidebarProject {
+  const pick = (candidates: readonly TeamSidebarProjectRepo[]) => {
+    let best: { repoId: string; worktree: Workspace } | null = null
+    for (const repo of candidates) {
+      const latest = newestOf(worktreesByRepo[repo.id] ?? [])
+      if (latest && (!best || latest.lastActivityAt > best.worktree.lastActivityAt)) {
+        best = { repoId: repo.id, worktree: latest }
       }
     }
-    return {
-      repoId: repo.id,
-      name: repo.displayName,
-      workspaceCount: worktrees.length,
-      latestWorktreeId: latest?.id ?? null
+    return best
+  }
+  const opened = pick(repos.filter((repo) => repo.local)) ?? pick(repos)
+  const counted = repos.map((repo) => ({
+    repo,
+    count: (worktreesByRepo[repo.id] ?? []).length
+  }))
+  const hosts =
+    new Set(repos.map((repo) => repo.hostId)).size > 1
+      ? [...counted]
+          .sort(
+            (a, b) =>
+              Number(b.repo.local) - Number(a.repo.local) ||
+              b.count - a.count ||
+              a.repo.hostLabel.localeCompare(b.repo.hostLabel)
+          )
+          .map(({ repo, count }) => ({ label: repo.hostLabel, count }))
+      : []
+  return {
+    key: name,
+    repoId: opened?.repoId ?? (repos.find((repo) => repo.local) ?? repos[0]).id,
+    repoIds: repos.map((repo) => repo.id),
+    name,
+    workspaceCount: counted.reduce((sum, one) => sum + one.count, 0),
+    latestWorktreeId: opened?.worktree.id ?? null,
+    hosts
+  }
+}
+
+/** Projects in first-seen order, one row per name, so a repo registered on five hosts reads once. */
+export function teamSidebarProjects(
+  repos: readonly TeamSidebarProjectRepo[],
+  worktreesByRepo: Readonly<Record<string, readonly Workspace[]>>
+): TeamSidebarProject[] {
+  const byName = new Map<string, TeamSidebarProjectRepo[]>()
+  for (const repo of repos) {
+    const group = byName.get(repo.displayName)
+    if (group) {
+      group.push(repo)
+    } else {
+      byName.set(repo.displayName, [repo])
     }
-  })
+  }
+  return [...byName].map(([name, group]) => projectOf(name, group, worktreesByRepo))
 }
 
 export type TeamSidebarSelection =

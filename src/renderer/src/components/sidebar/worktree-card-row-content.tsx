@@ -1,6 +1,9 @@
 import React, { useMemo } from 'react'
 import { useAppStore } from '@/store'
+import { Users } from 'lucide-react'
 import { useNow } from '@/components/dashboard/useNow'
+import { translate } from '@/i18n/i18n'
+import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
 import { useLocalHostName } from '@/lib/use-local-host-name'
 import { WorktreeCardParentContent } from './worktree-card-parent-content'
 import type { WorktreeCardPresentation } from './worktree-card-presentation'
@@ -13,7 +16,6 @@ import {
 } from './sidebar-team-roster'
 import { SidebarTeamAgentRow } from './SidebarTeamAgentRow'
 import { sidebarTeamRowLines } from './sidebar-team-row-lines'
-import { WorktreeLineageChildChip } from './worktree-lineage-child-chip'
 import { SidebarDeliveredRow } from './SidebarDeliveredRow'
 import { SidebarDeliveredGroup, splitTeamChildren } from './SidebarDeliveredGroup'
 import { useSidebarDeliveredStore } from './sidebar-delivered-store'
@@ -103,50 +105,51 @@ function WorktreeCardTeamContent({
   )
 }
 
-/** The lead's members, drawn by the card surface outside the lead's hover trigger. */
+/** The lead's members fold into one count that opens the Team view, the roster's one home (ORCA-1652); delivered members stay listed. */
 export function WorktreeCardTeamChildren({
   card
 }: {
   card: WorktreeCardController
 }): React.JSX.Element | null {
-  const {
-    newCardStyle,
-    lineageChildren,
-    lineageCollapsed,
-    showLineageChildChip,
-    lineageChildAriaLabel,
-    childWorkspaceShortLabel,
-    onLineageToggle
-  } = card
+  const { lineageChildren } = card
   const delivered = useSidebarDeliveredStore((s) => s.delivered)
+  const setTeamSidebarView = useTeamSidebarStore((s) => s.setView)
   const { live, freed } = splitTeamChildren(lineageChildren, delivered)
+  if (live.length === 0 && freed.length === 0) {
+    return null
+  }
   return (
-    <>
-      {/* Why only collapsed: V30 lists members under the lead, so the control shows only to reopen them. */}
-      {showLineageChildChip && lineageCollapsed ? (
-        <WorktreeLineageChildChip
-          newCardStyle={newCardStyle}
-          collapsed={lineageCollapsed}
-          ariaLabel={lineageChildAriaLabel}
-          shortLabel={childWorkspaceShortLabel}
-          onToggle={onLineageToggle}
-        />
-      ) : null}
-      {lineageChildren ? (
-        <SidebarTeamChildContext.Provider value>
-          {/* Why 3 px and no row inset: with each child's 1 px border and 8 px padding the row lands
-              12 px in from the lead, V30's step; mt-px matches the 2 px of borders between children. */}
-          <div
-            data-sidebar-team-children=""
-            className="mt-px ml-[3px] w-[calc(100%-3px)] [&>[role=option]]:pl-0!"
+    <SidebarTeamChildContext.Provider value>
+      <div
+        data-sidebar-team-children=""
+        className="mt-px ml-[3px] w-[calc(100%-3px)] [&>[role=option]]:pl-0!"
+      >
+        {live.length > 0 ? (
+          <button
+            type="button"
+            data-sidebar-team-count=""
+            // Why stop: the count sits inside the lead's card, whose click opens the lead and whose pointer-down starts a drag.
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation()
+              setTeamSidebarView('team')
+            }}
+            className="flex h-6 w-full min-w-0 items-center gap-1.5 rounded-md pl-[9px] text-left text-[11.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring"
           >
-            {live}
-            {freed.length > 0 ? (
-              <SidebarDeliveredGroup leadWorktreeId={card.worktree.id} rows={freed} />
-            ) : null}
-          </div>
-        </SidebarTeamChildContext.Provider>
-      ) : null}
-    </>
+            <Users className="size-3 shrink-0" />
+            <span className="truncate">
+              {live.length === 1
+                ? translate('sidebar.teamCount.one', '1 member · Team')
+                : translate('sidebar.teamCount.other', '{{count}} members · Team', {
+                    count: live.length
+                  })}
+            </span>
+          </button>
+        ) : null}
+        {freed.length > 0 ? (
+          <SidebarDeliveredGroup leadWorktreeId={card.worktree.id} rows={freed} />
+        ) : null}
+      </div>
+    </SidebarTeamChildContext.Provider>
   )
 }

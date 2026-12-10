@@ -8790,17 +8790,7 @@
             "agentDashboard": {
               "title": "Panel de agentes",
               "description": "Tablero Kanban para monitorear agentes en diferentes worktrees, en ventana o como ventana emergente."
-            },
-            "teamSidebar": {
-              "team": "equipo",
-              "rail": "barra",
-              "lead": "lead"
             }
-          },
-          "teamSidebar": {
-            "title": "Barra lateral de equipo",
-            "description": "Barra lateral encabezada por el lead, sus miembros por host, la cola de merge y los proyectos, con una barra de iconos.",
-            "toggle": "Activar la barra lateral de equipo"
           }
         },
         "floating": {
@@ -17193,7 +17183,8 @@
       "team": "Equipo",
       "label": "Navegación",
       "workspaces": "Workspaces",
-      "more": "Más"
+      "more": "Más",
+      "activity": "Actividad"
     },
     "needsYou": {
       "placeholder": "Responder"
@@ -17203,6 +17194,15 @@
     },
     "projects": {
       "title": "Proyectos"
+    }
+  },
+  "rightSidebar": {
+    "sessions": "Sesiones"
+  },
+  "sidebar": {
+    "teamCount": {
+      "one": "1 miembro · Equipo",
+      "other": "{{count}} miembros · Equipo"
     }
   }
 }

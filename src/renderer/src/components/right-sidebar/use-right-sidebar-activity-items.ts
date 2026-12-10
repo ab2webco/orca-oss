@@ -73,7 +73,7 @@ export function useRightSidebarActivityItems({
       {
         id: 'vault',
         icon: AgentSessionHistoryIcon,
-        title: translate('auto.components.right.sidebar.index.aiVaultSessionHistory', 'Agents'),
+        title: translate('rightSidebar.sessions', 'Sessions'),
         shortcut: ''
       },
       {

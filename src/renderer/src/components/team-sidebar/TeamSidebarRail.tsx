@@ -6,83 +6,76 @@ import {
   FolderTree,
   ListTodo,
   Search,
-  Settings,
   Smartphone,
-  Users,
-  type LucideIcon
+  Users
 } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTeamSidebarStore, type TeamSidebarView } from './team-sidebar-store'
-import { TEAM_SIDEBAR_RAIL_WIDTH_PX } from './team-sidebar-rail-width'
-import { TeamSidebarRailMore } from './TeamSidebarRailMore'
+import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { useActivityUnreadCount } from '@/components/activity/useActivityUnreadCount'
+import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
+import { useHasGameLeadHandle } from '@/components/team-panel/game-lead-handles'
 import {
   shouldShowAgentsButton,
   shouldShowArtifactsButton,
   shouldShowAutomationsButton,
   shouldShowMobileButton
-} from '@/components/sidebar/SidebarNav'
+} from '@/components/sidebar/sidebar-nav-visibility'
+import { HideSidebarMenu } from '@/components/sidebar/sidebar-nav-controls'
+import { useMobileSidebarOnboardingBadge } from '@/components/sidebar/mobile-sidebar-onboarding-badge'
+import { SidebarSettingsHelpMenu } from '@/components/sidebar/SidebarSettingsHelpMenu'
+import { useTeamSidebarStore, useTeamSidebarView, type TeamSidebarView } from './team-sidebar-store'
+import { TEAM_SIDEBAR_RAIL_WIDTH_PX } from './team-sidebar-rail-width'
+import { TeamSidebarRailMore } from './TeamSidebarRailMore'
+import { RailBadge, RailButton } from './team-sidebar-rail-button'
+import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 
-function RailButton({
-  icon: Icon,
-  label,
-  active,
-  onClick,
-  id
+/** The open owner questions on the Team icon; mounted only while a lead runs, so no read starts without one. */
+function TeamNeedsYouBadge(): React.JSX.Element | null {
+  const { section } = useTeamPanelModel({ background: true })
+  const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
+  const { questions } = useTeamSidebarQuestions(team?.lead.worktreeId ?? null)
+  return <RailBadge count={questions.length} tone="attention" />
+}
+
+/** A rail entry the person can hide from its right-click menu, as the old nav rows could. */
+function Hideable({
+  onHide,
+  children
 }: {
-  icon: LucideIcon
-  label: string
-  active: boolean
-  onClick: () => void
-  id: string
+  onHide: () => void
+  children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          data-team-rail={id}
-          aria-label={label}
-          aria-current={active ? 'page' : undefined}
-          onClick={onClick}
-          // Why foreground/10, not the accent: the accent sits almost on the sidebar fill, so the active item read as stuck.
-          className={cn(
-            'grid size-7 place-items-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring',
-            active
-              ? 'bg-worktree-sidebar-foreground/10 text-worktree-sidebar-foreground'
-              : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/5 hover:text-worktree-sidebar-foreground'
-          )}
-        >
-          <Icon className="size-[18px]" strokeWidth={1.5} />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="right" sideOffset={6}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <HideSidebarMenu onHide={onHide} />
+    </ContextMenu>
   )
 }
 
-/** The slim icon rail beside the Team sidebar; every entry opens a surface Orca already has. */
+/** The slim icon rail left of the sidebar panel; it carries every entry of the old nav, and exactly one item is marked. */
 export function TeamSidebarRail(): React.JSX.Element {
-  const view = useTeamSidebarStore((s) => s.view)
+  const view = useTeamSidebarView()
   const setView = useTeamSidebarStore((s) => s.setView)
+  const hasLead = useHasGameLeadHandle()
   const activeView = useAppStore((s) => s.activeView)
   const setActiveView = useAppStore((s) => s.setActiveView)
   const openTaskPage = useAppStore((s) => s.openTaskPage)
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
-  const openMobilePage = useAppStore((s) => s.openMobilePage)
-  const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const openActivityPage = useAppStore((s) => s.openActivityPage)
+  const openMobilePage = useAppStore((s) => s.openMobilePage)
   const openModal = useAppStore((s) => s.openModal)
-  // Why: the rail honours the same Hide from sidebar choices as today's nav.
-  const showAgents = useAppStore((s) => shouldShowAgentsButton(s.settings))
+  const updateSettings = useAppStore((s) => s.updateSettings)
+  // Why: the rail honours the same Hide from sidebar choices as the old nav.
+  const showTasks = useAppStore((s) => s.settings?.showTasksButton !== false)
+  const showActivity = useAppStore((s) => shouldShowAgentsButton(s.settings))
   const showAutomations = useAppStore((s) => shouldShowAutomationsButton(s.settings))
   const showArtifacts = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showMobile = useAppStore((s) => shouldShowMobileButton(s.settings))
+  const activityUnread = useActivityUnreadCount(showActivity, 'sidebar-badge')
+  const mobileBadge = useMobileSidebarOnboardingBadge(showMobile)
 
   // Why back to the terminal: a sidebar body is only useful beside the workspace it opens.
   const showBody = (next: TeamSidebarView): void => {
@@ -106,6 +99,7 @@ export function TeamSidebarRail(): React.JSX.Element {
         label={translate('teamSidebar.rail.team', 'Team')}
         active={onTerminal && view === 'team'}
         onClick={() => showBody('team')}
+        badge={hasLead ? <TeamNeedsYouBadge /> : null}
       />
       <RailButton
         id="workspaces"
@@ -121,58 +115,67 @@ export function TeamSidebarRail(): React.JSX.Element {
         active={false}
         onClick={() => openModal('worktree-palette')}
       />
-      <RailButton
-        id="tasks"
-        icon={ListTodo}
-        label={translate('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')}
-        active={activeView === 'tasks'}
-        onClick={() => openTaskPage()}
-      />
-      {showAgents ? (
+      {showTasks ? (
+        <Hideable onHide={() => void updateSettings({ showTasksButton: false })}>
+          <RailButton
+            id="tasks"
+            icon={ListTodo}
+            label={translate('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')}
+            active={activeView === 'tasks'}
+            onClick={() => openTaskPage()}
+          />
+        </Hideable>
+      ) : null}
+      {showActivity ? (
         <RailButton
-          id="agents"
+          id="activity"
           icon={Bell}
-          label={translate('auto.components.sidebar.SidebarNav.9c95e1ce91', 'Agents')}
+          label={translate('teamSidebar.rail.activity', 'Activity')}
           active={activeView === 'activity'}
           onClick={openActivityPage}
+          badge={<RailBadge count={activityUnread} tone="neutral" />}
         />
       ) : null}
       {showAutomations ? (
-        <RailButton
-          id="automations"
-          icon={CalendarClock}
-          label={translate('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')}
-          active={activeView === 'automations'}
-          onClick={openAutomationsPage}
-        />
+        <Hideable onHide={() => void updateSettings({ showAutomationsButton: false })}>
+          <RailButton
+            id="automations"
+            icon={CalendarClock}
+            label={translate('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')}
+            active={activeView === 'automations'}
+            onClick={openAutomationsPage}
+          />
+        </Hideable>
       ) : null}
       {showArtifacts ? (
-        <RailButton
-          id="artifacts"
-          icon={Files}
-          label={translate('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')}
-          active={activeView === 'artifacts'}
-          onClick={openArtifactsPage}
-        />
+        <Hideable onHide={() => void updateSettings({ showArtifactsButton: false })}>
+          <RailButton
+            id="artifacts"
+            icon={Files}
+            label={translate('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')}
+            active={activeView === 'artifacts'}
+            onClick={openArtifactsPage}
+          />
+        </Hideable>
       ) : null}
       {showMobile ? (
-        <RailButton
-          id="mobile"
-          icon={Smartphone}
-          label={translate('auto.components.sidebar.SidebarNav.1b5c41caee', 'Orca Lab Mobile')}
-          active={activeView === 'mobile'}
-          onClick={openMobilePage}
-        />
+        <Hideable onHide={() => void updateSettings({ showMobileButton: false })}>
+          <RailButton
+            id="mobile"
+            icon={Smartphone}
+            label={translate('auto.components.sidebar.SidebarNav.1b5c41caee', 'Orca Lab Mobile')}
+            active={activeView === 'mobile'}
+            onClick={() => {
+              mobileBadge.dismiss()
+              openMobilePage()
+            }}
+            badge={<RailBadge count={mobileBadge.visible ? 'dot' : null} tone="neutral" />}
+          />
+        </Hideable>
       ) : null}
       <TeamSidebarRailMore />
       <div className="flex-1" />
-      <RailButton
-        id="settings"
-        icon={Settings}
-        label={translate('auto.components.sidebar.SidebarSettingsHelpMenu.a428c25998', 'Settings')}
-        active={activeView === 'settings'}
-        onClick={openSettingsPage}
-      />
+      <SidebarSettingsHelpMenu />
     </nav>
   )
 }

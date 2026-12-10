@@ -9164,17 +9164,7 @@
             "agentDashboard": {
               "title": "Agent Dashboard",
               "description": "Kanban board for monitoring agents across worktrees, in-window or as a pop-out."
-            },
-            "teamSidebar": {
-              "team": "team",
-              "rail": "rail",
-              "lead": "lead"
             }
-          },
-          "teamSidebar": {
-            "description": "Left sidebar led by the lead, its members by host, the merge queue and projects, with an icon rail.",
-            "toggle": "Toggle Team sidebar",
-            "title": "Team sidebar"
           }
         },
         "floating": {
@@ -18086,7 +18076,8 @@
       "team": "Team",
       "label": "Navigation",
       "workspaces": "Workspaces",
-      "more": "More"
+      "more": "More",
+      "activity": "Activity"
     },
     "needsYou": {
       "placeholder": "Answer"
@@ -18096,6 +18087,15 @@
     },
     "projects": {
       "title": "Projects"
+    }
+  },
+  "rightSidebar": {
+    "sessions": "Sessions"
+  },
+  "sidebar": {
+    "teamCount": {
+      "one": "1 member · Team",
+      "other": "{{count}} members · Team"
     }
   }
 }

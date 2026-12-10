@@ -3,8 +3,6 @@ import { useAppStore } from '@/store'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
 import SidebarHeader from './SidebarHeader'
-import { SidebarResumeStrip } from './SidebarResumeStrip'
-import SidebarNav from './SidebarNav'
 import SetupScriptPromptCard from './SetupScriptPromptCard'
 import WorktreeList from './WorktreeList'
 import SidebarToolbar from './SidebarToolbar'
@@ -20,7 +18,7 @@ import { useSystemPrefersDark } from '@/components/terminal-pane/use-system-pref
 import { lazyWithRetry } from '@/lib/lazy-with-retry'
 import { TeamSidebarRail } from '@/components/team-sidebar/TeamSidebarRail'
 import { TeamSidebarBody } from '@/components/team-sidebar/TeamSidebarBody'
-import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
+import { useTeamSidebarView } from '@/components/team-sidebar/team-sidebar-store'
 
 const WorktreeMetaDialog = lazyWithRetry(() => import('./WorktreeMetaDialog'))
 const RemoveFolderDialog = lazyWithRetry(() => import('./RemoveFolderDialog'))
@@ -56,9 +54,7 @@ function Sidebar({
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
   const activeModal = useAppStore((s) => s.activeModal)
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
-  const teamSidebar = settings?.experimentalTeamSidebar === true
-  const teamSidebarView = useTeamSidebarStore((s) => s.view)
-  const showTeamBody = teamSidebar && teamSidebarView === 'team'
+  const showTeamBody = useTeamSidebarView() === 'team'
   const systemPrefersDark = useSystemPrefersDark()
   const leftSidebarStyle = useMemo(
     () => resolveLeftSidebarStyleVariables(settings, systemPrefersDark),
@@ -113,7 +109,7 @@ function Sidebar({
   return (
     <TooltipProvider delayDuration={400}>
       {/* Why outside the container: the rail keeps the panel's own 220/280/500 widths (ORCA-1652). */}
-      {sidebarOpen && teamSidebar ? <TeamSidebarRail /> : null}
+      {sidebarOpen ? <TeamSidebarRail /> : null}
       <div
         ref={containerRef}
         data-worktree-sidebar-root=""
@@ -125,14 +121,20 @@ function Sidebar({
         {sidebarOpen && (
           <>
             <SidebarTeamRosterSync />
-            {showTeamBody ? <TeamSidebarBody /> : null}
-            {/* Fixed controls */}
-            {/* Why: with the Team sidebar on, the rail carries the old nav, so Workspaces shows projects and workspaces only. */}
-            {teamSidebar ? null : <SidebarNav />}
-            {showTeamBody ? null : (
+            {showTeamBody ? (
+              <>
+                <TeamSidebarBody />
+                {/* Why the toolbar here too: the Workspace board must open from the Team view. */}
+                <SidebarToolbar
+                  workspaceBoardOpen={workspaceBoardOpen}
+                  workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
+                  onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                  showRevealButton={false}
+                />
+              </>
+            ) : (
               <>
                 <SidebarHeader onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen} />
-                {teamSidebar ? null : <SidebarResumeStrip />}
 
                 <WorktreeList
                   scrollOffsetRef={worktreeScrollOffsetRef}

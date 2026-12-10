@@ -84,7 +84,7 @@ export function AiVaultPanelHeader({
               )}
             </span>
             <span className="hidden @max-[300px]/ai-vault:inline">
-              {translate('auto.components.right.sidebar.AiVaultPanel.agents', 'Agents')}
+              {translate('rightSidebar.sessions', 'Sessions')}
             </span>
           </div>
           <div className="truncate text-[11px] text-muted-foreground">

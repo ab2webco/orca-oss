@@ -54,11 +54,15 @@ describe('teamSidebarOpenQuestions', () => {
 })
 
 describe('teamSidebarProjects', () => {
-  it('lists repos in order with their workspace count and most recent workspace', () => {
+  const local = { hostId: 'local', hostLabel: 'This computer', local: true }
+  const m1 = { hostId: 'runtime:m1', hostLabel: 'm1', local: false }
+  const imac = { hostId: 'runtime:imac', hostLabel: 'imac', local: false }
+
+  it('lists one row per repo with its workspace count and most recent workspace', () => {
     const projects = teamSidebarProjects(
       [
-        { id: 'r1', displayName: 'orca-oss' },
-        { id: 'r2', displayName: 'site' }
+        { id: 'r1', displayName: 'orca-oss', ...local },
+        { id: 'r2', displayName: 'site', ...local }
       ],
       {
         r1: [
@@ -68,9 +72,67 @@ describe('teamSidebarProjects', () => {
       }
     )
     expect(projects).toEqual([
-      { repoId: 'r1', name: 'orca-oss', workspaceCount: 2, latestWorktreeId: 'w2' },
-      { repoId: 'r2', name: 'site', workspaceCount: 0, latestWorktreeId: null }
+      {
+        key: 'orca-oss',
+        repoId: 'r1',
+        repoIds: ['r1'],
+        name: 'orca-oss',
+        workspaceCount: 2,
+        latestWorktreeId: 'w2',
+        hosts: []
+      },
+      {
+        key: 'site',
+        repoId: 'r2',
+        repoIds: ['r2'],
+        name: 'site',
+        workspaceCount: 0,
+        latestWorktreeId: null,
+        hosts: []
+      }
     ])
+  })
+
+  it('folds the same project on several hosts into one row with a label per host', () => {
+    const [project] = teamSidebarProjects(
+      [
+        { id: 'r-m1', displayName: 'orca-oss', ...m1 },
+        { id: 'r-local', displayName: 'orca-oss', ...local },
+        { id: 'r-imac', displayName: 'orca-oss', ...imac }
+      ],
+      {
+        'r-m1': [{ id: 'm1-a', lastActivityAt: 90 }],
+        'r-local': [
+          { id: 'l-a', lastActivityAt: 10 },
+          { id: 'l-b', lastActivityAt: 20 }
+        ],
+        'r-imac': []
+      }
+    )
+    expect(project.workspaceCount).toBe(3)
+    expect(project.repoIds).toEqual(['r-m1', 'r-local', 'r-imac'])
+    expect(project.hosts).toEqual([
+      { label: 'This computer', count: 2 },
+      { label: 'm1', count: 1 },
+      { label: 'imac', count: 0 }
+    ])
+    // Why this computer's: a click opens work here before work on a remote host, even an older one.
+    expect([project.repoId, project.latestWorktreeId]).toEqual(['r-local', 'l-b'])
+  })
+
+  it('opens the newest remote workspace when this computer has none', () => {
+    const [project] = teamSidebarProjects(
+      [
+        { id: 'r-local', displayName: 'site', ...local },
+        { id: 'r-m1', displayName: 'site', ...m1 },
+        { id: 'r-imac', displayName: 'site', ...imac }
+      ],
+      {
+        'r-m1': [{ id: 'm1-a', lastActivityAt: 5 }],
+        'r-imac': [{ id: 'imac-a', lastActivityAt: 50 }]
+      }
+    )
+    expect([project.repoId, project.latestWorktreeId]).toEqual(['r-imac', 'imac-a'])
   })
 })
 

@@ -5,20 +5,18 @@ import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
 import { useLocalHostName } from '@/lib/use-local-host-name'
-import type { GameInboxScope } from '@/components/game-inbox/game-owner-questions-client'
-import { useGameOwnerQuestions } from '@/components/game-inbox/useGameOwnerQuestions'
-import { useTeamPanelModel, useTeamPanelTarget } from '@/components/team-panel/use-team-panel-model'
+import { hostDisplayLabel } from '@/lib/local-host-display-label'
+import { getHostDisplayLabelOverrides } from '../../../../shared/host-setting-overrides'
+import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
+import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import {
   TeamPanelQueueSection,
   teamQueueEntriesOf
 } from '@/components/team-panel/team-panel-queue-section'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
-import {
-  teamSidebarHostGroups,
-  teamSidebarOpenQuestions,
-  teamSidebarProjects
-} from './team-sidebar-model'
+import { teamSidebarHostGroups, teamSidebarProjects } from './team-sidebar-model'
+import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
@@ -32,17 +30,10 @@ function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
   const look = useTeamPanelLook({ background: true })
   const now = useNow(30_000)
   const localHostName = useLocalHostName()
-  // Why the panel's target: selecting a remote member moves the active host, not the lead's board.
-  const target = useTeamPanelTarget()
   const selection = useTeamSidebarStore((s) => s.selection)
   const leadWorktreeId = team.lead.worktreeId
-  // Why the lead's worktree: the board is the lead's, and selecting a member moves the active worktree.
-  const scope = useMemo<GameInboxScope | null>(
-    () => (leadWorktreeId && target ? { target, worktreeId: leadWorktreeId } : null),
-    [leadWorktreeId, target]
-  )
-  const read = useGameOwnerQuestions(scope)
-  const questions = useMemo(() => teamSidebarOpenQuestions(read.questions), [read.questions])
+  const read = useTeamSidebarQuestions(leadWorktreeId)
+  const questions = read.questions
   const groups = useMemo(
     () => teamSidebarHostGroups(team.members, localHostName),
     [team.members, localHostName]
@@ -113,10 +104,21 @@ export function TeamSidebarBody(): React.JSX.Element {
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const openTaskPage = useAppStore((s) => s.openTaskPage)
   const selection = useTeamSidebarStore((s) => s.selection)
-  const projects = useMemo(
-    () => teamSidebarProjects(repos, worktreesByRepo),
-    [repos, worktreesByRepo]
-  )
+  const settings = useAppStore((s) => s.settings)
+  const projects = useMemo(() => {
+    const overrides = getHostDisplayLabelOverrides(settings)
+    const withHosts = repos.map((repo) => {
+      const hostId = getRepoExecutionHostId(repo)
+      return {
+        id: repo.id,
+        displayName: repo.displayName,
+        hostId,
+        hostLabel: overrides.get(hostId) ?? hostDisplayLabel(hostId),
+        local: hostId === LOCAL_EXECUTION_HOST_ID
+      }
+    })
+    return teamSidebarProjects(withHosts, worktreesByRepo)
+  }, [repos, settings, worktreesByRepo])
   const { section } = source
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
 

@@ -1,41 +1,56 @@
 import React from 'react'
 import { Ellipsis } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { lazyWithRetry } from '@/lib/lazy-with-retry'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { shouldShowAgentDashboardButton } from '@/components/sidebar/SidebarNav'
-import { SetupGuideSidebarEntry } from '@/components/sidebar/SetupGuideSidebarEntry'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { shouldShowAgentDashboardButton } from '@/components/sidebar/sidebar-nav-visibility'
 import { PluginNavSidebarEntries } from '@/components/sidebar/PluginNavSidebarEntries'
+import { useEnabledPluginNavPanels } from '@/components/plugins/plugin-surface-pages'
+import {
+  RAIL_ICON_CLASS,
+  RAIL_ICON_STROKE,
+  RailBadge,
+  railButtonClassName
+} from './team-sidebar-rail-button'
 
 const AgentDashboardSidebarEntry = lazyWithRetry(
   () => import('@/components/sidebar/AgentDashboardSidebarEntry')
 )
 
-/** The rail's More menu: the old nav's remaining entries (setup guide, agent dashboard, plugins), as upstream's rail does. */
-export function TeamSidebarRailMore(): React.JSX.Element {
+/** The rail's More menu: plugin pages and the agent dashboard, as upstream's rail does; absent when it would be empty. */
+export function TeamSidebarRailMore(): React.JSX.Element | null {
   const [open, setOpen] = React.useState(false)
   const showAgentDashboard = useAppStore((s) => shouldShowAgentDashboardButton(s.settings))
+  const pluginPanels = useEnabledPluginNavPanels()
+  const onPluginPage = useAppStore((s) => s.activeView === 'plugin')
+  if (!showAgentDashboard && pluginPanels.length === 0) {
+    return null
+  }
+  const pluginBadge = pluginPanels.some((panel) => (panel.badgeCount ?? 0) > 0)
   const label = translate('teamSidebar.rail.more', 'More')
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          data-team-rail="more"
-          aria-label={label}
-          title={label}
-          className={cn(
-            'grid size-7 place-items-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring',
-            open
-              ? 'bg-worktree-sidebar-foreground/10 text-worktree-sidebar-foreground'
-              : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/5 hover:text-worktree-sidebar-foreground'
-          )}
-        >
-          <Ellipsis className="size-[18px]" strokeWidth={1.5} />
-        </button>
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              data-team-rail="more"
+              aria-label={label}
+              aria-current={onPluginPage ? 'page' : undefined}
+              className={railButtonClassName(open || onPluginPage)}
+            >
+              <Ellipsis className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
+              <RailBadge count={pluginBadge && !open ? 'dot' : null} tone="neutral" />
+            </button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={6}>
+          {label}
+        </TooltipContent>
+      </Tooltip>
       <PopoverContent
         side="right"
         align="start"
@@ -46,7 +61,6 @@ export function TeamSidebarRailMore(): React.JSX.Element {
         onClick={() => setOpen(false)}
       >
         <div className="flex flex-col gap-0.5">
-          <SetupGuideSidebarEntry />
           {showAgentDashboard ? (
             <React.Suspense fallback={null}>
               <AgentDashboardSidebarEntry />

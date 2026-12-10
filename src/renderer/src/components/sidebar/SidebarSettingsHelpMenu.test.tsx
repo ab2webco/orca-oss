@@ -187,12 +187,13 @@ describe('SidebarSettingsHelpMenu', () => {
     expect(html).toContain('aria-label="Settings"')
   })
 
-  it('renders the settings button before the help button', () => {
+  // ORCA-1652: Help sits above Settings at the rail's foot, as upstream's rail keeps them.
+  it('renders the help button above the settings button', () => {
     const html = renderToStaticMarkup(<SidebarSettingsHelpMenu />)
     const settingsIndex = html.indexOf('lucide-settings')
     const helpIndex = html.indexOf('lucide-circle-question-mark')
-    expect(settingsIndex).toBeGreaterThanOrEqual(0)
-    expect(helpIndex).toBeGreaterThan(settingsIndex)
+    expect(helpIndex).toBeGreaterThanOrEqual(0)
+    expect(settingsIndex).toBeGreaterThan(helpIndex)
   })
 
   it('renders Send Feedback menu item', () => {

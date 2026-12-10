@@ -16,7 +16,6 @@ import {
 import { toast } from 'sonner'
 import logo from '../../../../../resources/logo.svg'
 import { useAppStore } from '@/store'
-import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   DropdownMenu,
@@ -33,6 +32,11 @@ import { SetupGuideProgressRing } from '../setup-guide/SetupGuideProgressRing'
 import { useSetupGuideProgress } from '../setup-guide/use-setup-guide-progress'
 import { SidebarFeedbackDialog } from './SidebarFeedbackDialog'
 import { translate } from '@/i18n/i18n'
+import {
+  RAIL_ICON_CLASS,
+  RAIL_ICON_STROKE,
+  railButtonClassName
+} from '../team-sidebar/team-sidebar-rail-button'
 import { getUpdateCheckClickOptions, getUpdateCheckHint } from '@/lib/update-check-click-options'
 import { ORCA_REPOSITORY_URL } from '../../../../shared/orca-repository-url'
 import { ORCA_CHANGELOG_URL, ORCA_DOCS_INDEX_URL } from '../../../../shared/orca-docs-urls'
@@ -71,6 +75,7 @@ export function SidebarSettingsHelpMenu(): React.JSX.Element {
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const updateStatus = useAppStore((s) => s.updateStatus)
+  const activeView = useAppStore((s) => s.activeView)
   const setupProgress = useSetupGuideProgress(true, false, false)
 
   const settingsShortcut = useShortcutKeyDetails('app.settings')
@@ -150,61 +155,34 @@ export function SidebarSettingsHelpMenu(): React.JSX.Element {
     openModal('setup-guide', { telemetrySource: 'help_menu' })
   }
 
+  const helpLabel = translate('auto.components.sidebar.SidebarSettingsHelpMenu.2991a0106c', 'Help')
+  const settingsLabel = translate(
+    'auto.components.sidebar.SidebarSettingsHelpMenu.a428c25998',
+    'Settings'
+  )
+  // Why the rail's foot: Help and Settings sit at the rail's bottom, as upstream's rail keeps them.
   return (
     <>
-      <div className="flex items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              type="button"
-              aria-label={translate(
-                'auto.components.sidebar.SidebarSettingsHelpMenu.a428c25998',
-                'Settings'
-              )}
-              className="text-muted-foreground"
-              onClick={openSettingsPage}
-            >
-              <Settings className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4} className="flex items-center gap-1.5">
-            {translate('auto.components.sidebar.SidebarSettingsHelpMenu.a428c25998', 'Settings')}
-            {settingsShortcut.keys.length > 0 ? (
-              <ShortcutKeyCombo
-                keys={settingsShortcut.keys}
-                doubleTap={settingsShortcut.doubleTap}
-                className="gap-0.5"
-                keyCapClassName="min-w-0 border-background/20 bg-background/10 px-1 py-0 text-[10px] text-background shadow-none"
-                separatorClassName="text-[10px] text-background/70"
-              />
-            ) : null}
-          </TooltipContent>
-        </Tooltip>
+      <div className="flex flex-col items-center gap-3">
         <DropdownMenu modal={false} open={menuOpen} onOpenChange={handleMenuOpenChange}>
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
+                <button
                   type="button"
-                  aria-label={translate(
-                    'auto.components.sidebar.SidebarSettingsHelpMenu.2991a0106c',
-                    'Help'
-                  )}
-                  className="text-muted-foreground"
+                  data-team-rail="help"
+                  aria-label={helpLabel}
+                  className={railButtonClassName(menuOpen)}
                 >
-                  <CircleHelp className="size-3.5" />
-                </Button>
+                  <CircleHelp className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
+                </button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {translate('auto.components.sidebar.SidebarSettingsHelpMenu.2991a0106c', 'Help')}
+            <TooltipContent side="right" sideOffset={6}>
+              {helpLabel}
             </TooltipContent>
           </Tooltip>
-          <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-52">
+          <DropdownMenuContent side="right" align="end" sideOffset={8} className="w-52">
             <DropdownMenuItem onSelect={openShortcutsSettings}>
               <Keyboard className="size-3.5" />
               {translate(
@@ -303,6 +281,32 @@ export function SidebarSettingsHelpMenu(): React.JSX.Element {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              data-team-rail="settings"
+              aria-label={settingsLabel}
+              aria-current={activeView === 'settings' ? 'page' : undefined}
+              className={railButtonClassName(activeView === 'settings')}
+              onClick={openSettingsPage}
+            >
+              <Settings className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right" sideOffset={6} className="flex items-center gap-1.5">
+            {settingsLabel}
+            {settingsShortcut.keys.length > 0 ? (
+              <ShortcutKeyCombo
+                keys={settingsShortcut.keys}
+                doubleTap={settingsShortcut.doubleTap}
+                className="gap-0.5"
+                keyCapClassName="min-w-0 border-background/20 bg-background/10 px-1 py-0 text-[10px] text-background shadow-none"
+                separatorClassName="text-[10px] text-background/70"
+              />
+            ) : null}
+          </TooltipContent>
+        </Tooltip>
       </div>
       <SidebarFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </>
