@@ -30,6 +30,7 @@ import { useRightSidebarActivityItems } from './use-right-sidebar-activity-items
 import { useRightSidebarTabRouting } from './use-right-sidebar-tab-routing'
 import { useWindowWidth } from './use-window-width'
 import { RightSidebarDrawerScrim, useRightSidebarDrawer } from './right-sidebar-drawer'
+import { useTeamSidebarOccupiedWidthPx } from '@/components/team-sidebar/team-sidebar-rail-width'
 
 function RightSidebarInner(): React.JSX.Element {
   const hasDesktopWindowChrome = shouldRenderDesktopWindowChrome({
@@ -69,14 +70,14 @@ function RightSidebarInner(): React.JSX.Element {
     windowWidth,
     activityBarSideWidth
   )
-  const leftSidebarOpen = useAppStore((s) => s.sidebarOpen)
-  const leftSidebarWidth = useAppStore((s) => s.sidebarWidth)
+  // Why the rail too: measured without it, 768 left the tabs a 98 px column (new-tab-menu-team).
+  const leftSidebarWidth = useTeamSidebarOccupiedWidthPx(windowWidth ?? null)
   // Why: when the columns cannot fit, the panel floats over the content instead of overflowing the app row.
   const overlaysContent =
     rightSidebarOpen &&
     rightSidebarOverlaysContent({
       windowWidth,
-      leftSidebarWidth: leftSidebarOpen ? leftSidebarWidth : 0,
+      leftSidebarWidth,
       rightPanelWidth: renderedRightSidebarWidth + activityBarSideWidth
     })
   const persistedUIReady = useAppStore((s) => s.persistedUIReady)

@@ -215,7 +215,9 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     // This machine first, then imac, then m1, which reads offline.
     await expect(body.locator('[data-team-sidebar-host]')).toHaveCount(3)
     await expect(body.locator('[data-team-sidebar-host]').nth(2)).toContainText('Offline')
-    await expect(body.locator('[data-team-queue]')).toHaveCount(2)
+    // The queue lives on the lead's Home; the left keeps its count and the way there (ORCA-1652).
+    await expect(body.locator('[data-team-queue]')).toHaveCount(0)
+    await expect(body.locator('[data-team-sidebar-queue-link]')).toContainText('2')
     await capturePanel(orcaPage, 'team', testInfo)
 
     // The real member: its worktree opens, the right sidebar becomes the member's own Home, as

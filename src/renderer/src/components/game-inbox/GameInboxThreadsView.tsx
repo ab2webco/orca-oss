@@ -52,7 +52,11 @@ function ThreadMessage({ message }: { message: GameThreadMessage }): React.JSX.E
 }
 
 // Why virtualized: a long-running member's thread holds up to 200 messages.
-function ThreadMessages({ thread }: { thread: GameInboxThread }): React.JSX.Element {
+export function GameInboxThreadMessages({
+  thread
+}: {
+  thread: GameInboxThread
+}): React.JSX.Element {
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const virtualizer = useVirtualizer({
     count: thread.messages.length,
@@ -118,7 +122,7 @@ export function GameInboxThreadsView({
           </Button>
           <span className="ml-auto pr-2 font-mono text-xs font-medium">{thread.ticket}</span>
         </div>
-        <ThreadMessages thread={thread} />
+        <GameInboxThreadMessages thread={thread} />
       </div>
     )
   }

@@ -21,7 +21,7 @@ import { WorkspacesLeads } from '@/components/team-sidebar/TeamSidebarLeads'
 import { useTeamSidebarShortcuts } from '@/components/team-sidebar/use-team-sidebar-shortcuts'
 import { TeamSidebarBody } from '@/components/team-sidebar/TeamSidebarBody'
 import { useTeamSidebarView } from '@/components/team-sidebar/team-sidebar-store'
-import { teamSidebarPanelWidthPx } from '@/components/team-sidebar/team-sidebar-rail-width'
+import { useTeamSidebarPanelWidthPx } from '@/components/team-sidebar/team-sidebar-rail-width'
 import { useWindowWidth } from '@/components/right-sidebar/use-window-width'
 
 const WorktreeMetaDialog = lazyWithRetry(() => import('./WorktreeMetaDialog'))
@@ -50,7 +50,6 @@ function Sidebar({
   worktreeScrollAnchorRef
 }: SidebarProps): React.JSX.Element {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
-  const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
   const repos = useAppStore((s) => s.repos)
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
@@ -102,7 +101,7 @@ function Sidebar({
 
   useTeamSidebarShortcuts()
   // Why: in a narrow window the rail's width comes out of the panel, not out of the work area.
-  const panelWidth = teamSidebarPanelWidthPx(sidebarWidth, useWindowWidth())
+  const panelWidth = useTeamSidebarPanelWidthPx(useWindowWidth())
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
     width: panelWidth,
