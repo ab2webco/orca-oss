@@ -84,6 +84,25 @@ const target = {
 }
 
 describe('GameMemberResume.resume', () => {
+  it('hands the saved MCP grant to a relaunch and to a reopened conversation (ORCA-1669)', async () => {
+    const { store, resume, resumed } = setup({
+      worktrees: ['wt-ORCA-1', 'wt-ORCA-2', 'wt-ORCA-3']
+    })
+    await store.upsert('repo:a', saved('ORCA-1', { mcpGrant: ['plane'] }))
+    await store.upsert('repo:a', saved('ORCA-2', { sessionId: null, mcpGrant: [] }))
+    await store.upsert('repo:a', saved('ORCA-3'))
+
+    const reopened = await resume.resume('repo:a', 'ORCA-1')
+    const relaunch = await resume.resume('repo:a', 'ORCA-2')
+    const plain = await resume.resume('repo:a', 'ORCA-3')
+
+    expect(reopened).toMatchObject({ outcome: 'resumed', member: { mcpGrant: ['plane'] } })
+    expect(resumed[0]?.mcpGrant).toEqual(['plane'])
+    expect(relaunch).toMatchObject({ outcome: 'relaunch', member: { mcpGrant: [] } })
+    expect(plain).toMatchObject({ outcome: 'resumed' })
+    expect((plain as { member: object }).member).not.toHaveProperty('mcpGrant')
+  })
+
   it('resumes a ticket once when two leads ask at the same time', async () => {
     let finish: (terminal: string) => void = () => undefined
     let entered: () => void = () => undefined
