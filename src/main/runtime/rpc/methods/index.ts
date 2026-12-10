@@ -63,6 +63,7 @@ import { ORCHESTRATOR_GAME_REVIEW_START_METHODS } from './orchestrator-game-revi
 import { ORCHESTRATOR_GAME_RED_CHECK_METHODS } from './orchestrator-game-red-check'
 import { ORCHESTRATOR_GAME_LEAD_WATCH_METHODS } from './orchestrator-game-lead-watch'
 import { ORCHESTRATOR_GAME_EFFORT_PLAN_METHODS } from './orchestrator-game-effort-plan'
+import { ORCHESTRATOR_GAME_MEMBER_MCP_GRANT_METHODS } from './orchestrator-game-member-mcp-grant'
 import { ORCHESTRATOR_GAME_STEWARD_LOG_METHODS } from './orchestrator-game-steward-log'
 import { ORCHESTRATOR_GAME_DECISION_METHODS } from './orchestrator-game-decisions'
 import { ORCHESTRATOR_GAME_HANDOFF_METHODS } from './orchestrator-game-handoff'
@@ -94,6 +95,7 @@ export const ALL_RPC_METHODS: readonly RpcAnyMethod[] = [
   ...ORCHESTRATOR_GAME_RED_CHECK_METHODS,
   ...ORCHESTRATOR_GAME_LEAD_WATCH_METHODS,
   ...ORCHESTRATOR_GAME_EFFORT_PLAN_METHODS,
+  ...ORCHESTRATOR_GAME_MEMBER_MCP_GRANT_METHODS,
   ...ORCHESTRATOR_GAME_STEWARD_LOG_METHODS,
   ...ORCHESTRATOR_GAME_DECISION_METHODS,
   ...ORCHESTRATOR_GAME_HANDOFF_METHODS,
