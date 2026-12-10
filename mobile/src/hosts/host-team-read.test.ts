@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY } from '../../../src/shared/protocol-version'
-import { readHostLeadStates, readHostTeamLine } from './host-team-read'
+import { readHostLeads, readHostLeadStates, readHostTeamLine } from './host-team-read'
 
 const LEAD_STATE = {
   role: 'lead',
@@ -59,5 +59,43 @@ describe('readHostLeadStates', () => {
       readHostLeadStates(client, [MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY])
     ).resolves.toEqual([LEAD_STATE])
     await expect(readHostLeadStates(client, [])).resolves.toBeNull()
+  })
+})
+
+describe('readHostLeads', () => {
+  it('says the host is unsupported, without asking it, when it does not advertise the team', async () => {
+    const { client, sendRequest } = clientWith({ 'game.leads': { ok: true, result: LEADS } })
+
+    await expect(readHostLeads(client, [])).resolves.toEqual({ status: 'unsupported' })
+    expect(sendRequest).not.toHaveBeenCalled()
+  })
+
+  it('keeps each lead with the terminal that opens it and its project name', async () => {
+    const { client } = clientWith({
+      'game.leads': { ok: true, result: LEADS },
+      'game.state': { ok: true, result: LEAD_STATE }
+    })
+
+    await expect(readHostLeads(client, [MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY])).resolves.toEqual({
+      status: 'ok',
+      leads: [
+        {
+          caller: { worktreeId: 'wt-a', terminalHandle: 'term_a', paneKey: 'tab:a' },
+          project: 'web',
+          state: LEAD_STATE
+        }
+      ]
+    })
+  })
+
+  it('throws the host refusal, so the Team view can show it instead of an empty team', async () => {
+    const sendRequest = vi.fn(async () => ({
+      ok: false,
+      error: { code: 'runtime_busy', message: 'The runtime is busy.' }
+    }))
+
+    await expect(
+      readHostLeads({ sendRequest } as never, [MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY])
+    ).rejects.toThrow('The runtime is busy.')
   })
 })

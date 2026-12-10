@@ -176,10 +176,22 @@ const LEAD_AGENT: GameAgent = {
   }
 }
 
+// MOCK_MEMBERS=1 keeps one member; MOCK_MEMBERS=13 adds seven more.
+const sizedMembers = (): GameAgent[] =>
+  process.env.MOCK_MEMBERS === '1'
+    ? DEFAULT_MEMBERS.slice(0, 1)
+    : process.env.MOCK_MEMBERS === '13'
+      ? DEFAULT_MEMBERS.concat(
+          ['Ivo', 'Lena', 'Mateo', 'Sol', 'Tavi', 'Uma', 'Wes'].map((name, i) =>
+            member(`tab-${30 + i}:a`, name, i % 3 === 0 ? 'working' : 'idle', {})
+          )
+        )
+      : DEFAULT_MEMBERS
+
 // MOCK_DOCK=1 gives each member a terminal (the lead dock) and raises the cap to 9;
 // MOCK_EXTRA_MEMBERS=1 adds three more members.
 function leadAgents(): GameAgent[] {
-  const members = DEFAULT_MEMBERS.map((one, i) =>
+  const members = sizedMembers().map((one, i) =>
     process.env.MOCK_DOCK ? { ...one, terminalHandle: `term-m${i}` } : one
   )
   const extra = process.env.MOCK_EXTRA_MEMBERS

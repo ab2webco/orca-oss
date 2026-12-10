@@ -38,6 +38,7 @@ import {
   type ConnectionVerdict
 } from '../../../src/transport/connection-health'
 import type { RpcSuccess } from '../../../src/transport/types'
+import type { GameOwnerQuestionProject } from '../../../../src/shared/orchestrator-game-owner-questions'
 import { StatusDot } from '../../../src/components/StatusDot'
 import { NewWorktreeModalController } from '../../../src/components/NewWorktreeModalController'
 import { NewWorkspaceFab, FAB_SIZE } from '../../../src/components/NewWorkspaceFab'
@@ -103,7 +104,11 @@ import { HostRemoteUpdateRow } from '../../../src/remote-update/HostRemoteUpdate
 import { GameInboxList } from '../../../src/game-inbox/GameInboxList'
 import { openOwnerQuestionCount } from '../../../src/game-inbox/game-owner-questions-rpc'
 import { HostViewSegments } from '../../../src/host-team/HostViewSegments'
-import { useHostQuestions } from '../../../src/host-team/use-host-questions'
+import { useGameOwnerQuestions } from '../../../src/game-inbox/use-game-owner-questions'
+import { useHostScreenShown } from '../../../src/host-team/use-host-screen-shown'
+import { useHostLeads } from '../../../src/host-team/use-host-leads'
+import { HostTeamLeads } from '../../../src/host-team/HostTeamLeads'
+import { hostLeadSessionPath } from '../../../src/host-team/host-team-routes'
 import { useHostView } from '../../../src/host-team/use-host-view'
 import { openMobilePrUrl } from '../../../src/components/mobile-pr-url'
 
@@ -112,6 +117,7 @@ function isErrorVerdict(v: ConnectionVerdict): boolean {
 }
 
 const REPO_METADATA_REFRESH_MS = 60_000
+const NO_PROJECTS: GameOwnerQuestionProject[] = []
 
 type HostScreenProps = {
   // When true, rendered as the persistent tablet sidebar by the host layout, not as its own routed screen.
@@ -675,7 +681,16 @@ export function HostScreen({
   )
   const pluginsRow = { hostId, client, connState, open: navigateFromHostList }
   const [hostView, setHostView] = useHostView(hostId, params.view)
-  const questions = useHostQuestions(client, connState === 'connected', embedded)
+  const screenShown = useHostScreenShown(embedded)
+  const connected = connState === 'connected'
+  const questions = useGameOwnerQuestions(client, connected, connected && screenShown)
+  const projects = questions.state.kind === 'ready' ? questions.state.projects : NO_PROJECTS
+  const leads = useHostLeads({
+    client,
+    hostId,
+    active: connected && screenShown && hostView === 'team',
+    projects
+  })
   const questionCount =
     questions.state.kind === 'ready' ? openOwnerQuestionCount(questions.state.projects) : 0
 
@@ -1087,7 +1102,18 @@ export function HostScreen({
           onRefresh={() => void questions.reload()}
           onAnswer={questions.answer}
           onOpenLink={openMobilePrUrl}
-        />
+          emptyText={null}
+        >
+          <HostTeamLeads
+            leads={leads}
+            connected={connected}
+            hostName={hostName}
+            onOpenLead={(entry) =>
+              hostId && navigateFromHostList(hostLeadSessionPath(hostId, entry))
+            }
+            onShowWorkspaces={() => setHostView('workspaces')}
+          />
+        </GameInboxList>
       ) : null}
 
       {/* Search bar */}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -23,13 +24,38 @@ export type GameInboxListProps = {
   onRefresh: () => void
   onAnswer: (worktreeId: string, id: string, reply: OwnerQuestionReply) => Promise<void>
   onOpenLink: (url: string) => void
+  /** null hides the empty line, e.g. when the host's leads follow below. */
+  emptyText?: string | null
+  /** Shown under the questions in every state, e.g. the host's leads. */
+  children?: ReactNode
 }
 
-function Placeholder({ text, busy }: { text: string; busy?: boolean }) {
+/** A centred line, a spinner while busy, and at most one action; the Team view's states use it too. */
+export function GameInboxPlaceholder({
+  text,
+  busy,
+  error,
+  action
+}: {
+  text: string
+  busy?: boolean
+  error?: boolean
+  action?: { label: string; onPress: () => void }
+}) {
   return (
     <View style={styles.placeholder}>
       {busy ? <ActivityIndicator color={colors.textSecondary} /> : null}
-      <Text style={styles.placeholderText}>{text}</Text>
+      <Text style={error ? styles.errorText : styles.placeholderText}>{text}</Text>
+      {action ? (
+        <Pressable
+          style={({ pressed }) => [styles.retry, pressed && styles.retryPressed]}
+          onPress={action.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+        >
+          <Text style={styles.retryLabel}>{action.label}</Text>
+        </Pressable>
+      ) : null}
     </View>
   )
 }
@@ -39,24 +65,22 @@ export function GameInboxList(props: GameInboxListProps) {
   const { state } = props
   const body = (() => {
     if (state.kind === 'loading') {
-      return <Placeholder text={props.connecting ? 'Connecting…' : 'Loading questions…'} busy />
+      return (
+        <GameInboxPlaceholder text={props.connecting ? 'Connecting…' : 'Loading questions…'} busy />
+      )
     }
     if (state.kind === 'unavailable') {
-      return <Placeholder text="The Inbox is unavailable on this host — update Orca on it." />
+      return (
+        <GameInboxPlaceholder text="The Inbox is unavailable on this host — update Orca on it." />
+      )
     }
     if (state.kind === 'error') {
       return (
-        <View style={styles.placeholder}>
-          <Text style={styles.errorText}>{`Could not read the questions — ${state.message}`}</Text>
-          <Pressable
-            style={({ pressed }) => [styles.retry, pressed && styles.retryPressed]}
-            onPress={props.onRefresh}
-            accessibilityRole="button"
-            accessibilityLabel="Retry"
-          >
-            <Text style={styles.retryLabel}>Retry</Text>
-          </Pressable>
-        </View>
+        <GameInboxPlaceholder
+          text={`Could not read the questions — ${state.message}`}
+          error
+          action={{ label: 'Retry', onPress: props.onRefresh }}
+        />
       )
     }
     return (
@@ -67,7 +91,9 @@ export function GameInboxList(props: GameInboxListProps) {
           </View>
         ) : null}
         {state.projects.length === 0 ? (
-          <Placeholder text="No questions are waiting for you." />
+          props.emptyText === null ? null : (
+            <GameInboxPlaceholder text={props.emptyText ?? 'No questions are waiting for you.'} />
+          )
         ) : (
           state.projects.map((project) => (
             <View key={project.repoId} style={styles.section}>
@@ -106,6 +132,7 @@ export function GameInboxList(props: GameInboxListProps) {
       }
     >
       {body}
+      {props.children}
     </ScrollView>
   )
 }
@@ -164,3 +191,6 @@ const styles = StyleSheet.create({
     fontWeight: '600'
   }
 })
+
+/** The Team view reuses the section heading under its questions. */
+export const gameInboxListStyles = styles

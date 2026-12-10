@@ -6,12 +6,14 @@ import type { TeamCardWords } from './team-card-words'
 import { teamLeadLiveText } from './team-sheet-lead'
 import { TEAM_STATUS_ROLE, useTeamTones } from './team-status-tone'
 
-function Head({ name, badge, side }: { name: string; badge: string; side: string | null }) {
+function Head({ name, badge, side }: { name: string | null; badge: string; side: string | null }) {
   return (
     <View style={styles.top}>
-      <Text style={styles.name} numberOfLines={1}>
-        {name}
-      </Text>
+      {name ? (
+        <Text style={styles.name} numberOfLines={1}>
+          {name}
+        </Text>
+      ) : null}
       <Text style={styles.mono}>{badge}</Text>
       {side ? (
         <Text style={[styles.mono, styles.side]} numberOfLines={1}>
@@ -26,12 +28,15 @@ export function TeamLeadCardView({
   lead,
   memberCount,
   hostName,
+  side,
   words
 }: {
   lead: TeamLeadCard
   memberCount: number
   /** The paired desktop's name, for a lead on that desktop. */
   hostName: string | null
+  /** Replaces the machine on the right, e.g. the project on the host's own Team view. */
+  side?: string | null
   words: TeamCardWords
 }) {
   const tone = useTeamTones()[TEAM_STATUS_ROLE[lead.status]]
@@ -43,9 +48,10 @@ export function TeamLeadCardView({
   return (
     <View style={styles.card}>
       <Head
-        name={lead.name}
+        // Why: an unnamed lead is "Lead", which the badge already says, as on the desktop card.
+        name={lead.name.trim().toLowerCase() === words.lead.toLowerCase() ? null : lead.name}
         badge={words.lead}
-        side={lead.host.kind === 'remote' ? lead.host.name : hostName}
+        side={side !== undefined ? side : lead.host.kind === 'remote' ? lead.host.name : hostName}
       />
       <View style={styles.statusLine}>
         <View style={[styles.dot, { backgroundColor: tone }]} />

@@ -24,6 +24,18 @@ export function hostLeadCallersOf(raw: unknown): HostLeadCaller[] {
   })
 }
 
+/** The project name game.leads gives each lead, by its pane key; a lead without one is left out. */
+export function hostLeadProjectsOf(raw: unknown): Map<string, string> {
+  const leads = isRecord(raw) && Array.isArray(raw.leads) ? raw.leads : []
+  return new Map(
+    leads.flatMap((one) => {
+      const paneKey = isRecord(one) ? text(one.paneKey) : null
+      const project = isRecord(one) ? text(one.project) : null
+      return paneKey && project ? [[paneKey, project] as const] : []
+    })
+  )
+}
+
 /** Adds up the members of every lead team in the given game.state answers; null when none has a team. */
 export function hostTeamLineOf(states: readonly unknown[]): HostTeamLine | null {
   let members = 0
