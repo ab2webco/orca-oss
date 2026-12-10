@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
+import { toWebTerminalSurfaceTabId } from '../../../../shared/terminal-surface-id'
 import {
   findTeamLeadCaller,
   readTeamHistory,
@@ -77,6 +78,41 @@ describe('findTeamLeadCaller', () => {
     })
   })
 
+  // Why (ORCA-1694): this window mirrors a paired host's tab under its own id, and game.state on
+  // the host finds the lead's members only by the host's pane key.
+  describe('a lead on a paired host, its tab mirrored in this window', () => {
+    const LEAF = '1b4e28ba-2fa1-41d2-883f-0016d3cca427'
+    const HOST_PANE = `tab-lead:${LEAF}`
+    const MIRRORED_PANE = `${toWebTerminalSurfaceTabId('tab-lead')}:${LEAF}`
+    const remote = {
+      leads: [{ handle: 'term-lead', paneKey: HOST_PANE, worktreeId: 'wt-main' }],
+      entries: { [MIRRORED_PANE]: { paneKey: MIRRORED_PANE, terminalHandle: 'term-lead' } },
+      worktreeIdOfTab: (tabId: string) =>
+        tabId === toWebTerminalSurfaceTabId('tab-lead') ? 'wt-main' : null,
+      repoWorktreeIds: new Set(['wt-main'])
+    }
+
+    it("reads the host's game.state with the host's pane key once the lead's tab is open here", () => {
+      expect(findTeamLeadCaller(remote)).toEqual({
+        worktreeId: 'wt-main',
+        terminalHandle: 'term-lead',
+        paneKey: HOST_PANE
+      })
+    })
+
+    it("turns the mirrored pane back into the host's for a host that lists no pane", () => {
+      expect(findTeamLeadCaller({ ...remote, leads: [{ handle: 'term-lead' }] })).toEqual({
+        worktreeId: 'wt-main',
+        terminalHandle: 'term-lead',
+        paneKey: HOST_PANE
+      })
+    })
+
+    it('says restoring for a lead pane the host brings back into a mirrored tab', () => {
+      expect(findTeamLeadCaller({ ...remote, leads: [], restoring: [HOST_PANE] })).toBe('restoring')
+    })
+  })
+
   it('says restoring while the host is bringing back a lead of this project', () => {
     const restoring = { leads: [], entries: {}, restoring: [PANE] }
     expect(findTeamLeadCaller({ ...base, ...restoring })).toBe('restoring')
@@ -94,6 +130,12 @@ describe('unplacedLeadCountOf', () => {
       { handle: 'c' }
     ]
     expect(unplacedLeadCountOf(leads, (tabId) => (tabId === 'tab-lead' ? 'wt' : null))).toBe(2)
+  })
+
+  it("does not count a paired host's lead whose tab this window mirrors (ORCA-1694)", () => {
+    const leads = [{ handle: 'a', paneKey: PANE }]
+    const mirrored = toWebTerminalSurfaceTabId('tab-lead')
+    expect(unplacedLeadCountOf(leads, (tabId) => (tabId === mirrored ? 'wt' : null))).toBe(0)
   })
 
   it('does not count a lead with no tab here that the worktree fallback places', () => {
