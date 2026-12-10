@@ -1878,9 +1878,10 @@ html.native-shell .app-layout {
 
 /* Why: this board is attached to the worktree sidebar, not floating above it;
    the generic Sheet elevation casts a haze over the sidebar when left open.
-   Opaque fill: without the blur, the Sheet's 96% dark fill lets terminal text show through. */
+   Opaque fill: without the blur, the Sheet's 96% dark fill lets terminal text show through.
+   The solid twin: a sidebar matched to a see-through terminal makes --worktree-sidebar rgba (ORCA-1689). */
 .workspace-kanban-sheet-content {
-  background-color: var(--worktree-sidebar);
+  background-color: var(--worktree-sidebar-solid, var(--worktree-sidebar));
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--worktree-sidebar-border) 80%, transparent);
   backdrop-filter: none;
 }
@@ -1888,7 +1889,11 @@ html.native-shell .app-layout {
 /* Why: a sidebar-card drag should advertise the board as a possible drop
    surface without fully committing the companion panel until the pointer enters it. */
 .workspace-kanban-sheet-content[data-workspace-board-drag-preview='true'] {
-  background: color-mix(in srgb, var(--worktree-sidebar) 88%, var(--background));
+  background: color-mix(
+    in srgb,
+    var(--worktree-sidebar-solid, var(--worktree-sidebar)) 88%,
+    var(--background)
+  );
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--sidebar-ring) 58%, transparent),
     0 10px 24px color-mix(in srgb, var(--foreground) 12%, transparent);
