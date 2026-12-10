@@ -28,14 +28,14 @@ describe('hostMemberGroupsOf', () => {
     ])
   })
 
-  it('marks a machine the lead cannot reach as offline, with when it last answered', () => {
+  it('marks a machine the lead cannot reach as offline, with when it last answered, and puts it last', () => {
     const groups = hostMemberGroupsOf([
       entry([member('a', 'build'), member('b', 'imac')], [unreachable('build', 1_000)])
     ])
 
     expect(groups.map((one) => [one.host, one.offline])).toEqual([
-      ['build', { lastSeenAt: 1_000 }],
-      ['imac', null]
+      ['imac', null],
+      ['build', { lastSeenAt: 1_000 }]
     ])
   })
 

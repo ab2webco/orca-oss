@@ -97,6 +97,17 @@ function modelOf(launch: unknown): string | null {
   return effort ? `${model} · ${effort}` : model
 }
 
+/** A paired-host member's terminal there, for a phone paired with that host too (ORCA-1673). */
+function remoteTerminalOf(raw: Rec, remote: Rec | null): TeamMemberRow['remoteTerminal'] {
+  const peerFingerprint = remote ? text(remote.peerFingerprint) : null
+  const handle = text(raw.terminalHandle)
+  if (!peerFingerprint || !handle) {
+    return null
+  }
+  const worktreeId = isRecord(raw.worktree) ? text(raw.worktree.id) : null
+  return { peerFingerprint, handle, worktreeId }
+}
+
 // Why the desktop card: the phone must read the same derived state, not the raw hook state (ORCA-1205).
 export function memberRowOf(
   raw: Rec,
@@ -128,7 +139,9 @@ export function memberRowOf(
   const used = email ? usage.get(email) : undefined
   const review = isRecord(raw.review) ? raw.review : null
   const pr = prOf(raw.review)
+  const remoteTerminal = remoteTerminalOf(raw, remote)
   return {
+    ...(remoteTerminal ? { remoteTerminal } : {}),
     key,
     name,
     ticket,

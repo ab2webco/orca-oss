@@ -64,6 +64,8 @@ export type TeamMemberRow = {
   summary: string | null
   /** The session tab on this host; null for a member on a paired host. */
   terminal: TerminalOpenTarget | null
+  /** On a paired host: its terminal there and that host's key fingerprint; null on this host or an older desktop. */
+  remoteTerminal?: { peerFingerprint: string; handle: string; worktreeId: string | null } | null
   /** `usedPercent` is the 5 h window, `weeklyPercent` the 7 d one. */
   account: { email: string; usedPercent: number | null; weeklyPercent: number | null } | null
   limit: { resetsAt: number | null; loggedOut: boolean } | null

@@ -130,6 +130,29 @@ describe('teamLeadViewOf', () => {
     expect(view?.members[0]).toMatchObject({ pr: null, ticket: null, ticketStatus: null })
   })
 
+  it("keeps a paired-host member's terminal there only when its host names its key fingerprint", () => {
+    const remote = (extra: Record<string, unknown>) =>
+      teamLeadViewOf(
+        leadState({
+          agents: [
+            member({
+              terminalHandle: 'term-9',
+              worktree: { id: 'w::/imac' },
+              remote: { host: 'iMac', stateKnown: true, ...extra }
+            })
+          ]
+        })
+      )?.members[0]?.remoteTerminal
+
+    expect(remote({ peerFingerprint: 'fp-imac' })).toEqual({
+      peerFingerprint: 'fp-imac',
+      handle: 'term-9',
+      worktreeId: 'w::/imac'
+    })
+    // Why: a desktop older than ORCA-1673 sends no fingerprint, so the phone cannot find the host.
+    expect(remote({})).toBeUndefined()
+  })
+
   it('says what a remote member whose home Run completed still waits for, as the desktop fleet does', () => {
     const pr = (state: string) => ({
       provider: 'github',

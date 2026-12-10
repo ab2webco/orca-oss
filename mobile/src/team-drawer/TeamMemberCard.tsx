@@ -85,6 +85,10 @@ type Props = {
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
   /** On the host's Team view: a tap only expands; model, report and quota wait for it; Terminal is its own button. */
   inHostGroup?: boolean
+  /** Opens a paired-host member's terminal through the phone's own pairing with that host; null when unpaired. */
+  onOpenRemote?: (() => void) | null
+  /** Pairs the phone with the member's host, offered when its desktop names that host and the phone is not paired. */
+  onPair?: (() => void) | null
 }
 
 export function TeamMemberCard({
@@ -94,6 +98,8 @@ export function TeamMemberCard({
   words,
   expanded,
   inHostGroup = false,
+  onOpenRemote = null,
+  onPair = null,
   onToggle,
   onAnswer,
   onOpenLink,
@@ -117,6 +123,14 @@ export function TeamMemberCard({
   const gate = pr?.gate ? words.reviewGate[pr.gate] : null
   const terminal = member.terminal
   const inPane = member.needsYou && member.ask?.kind === 'permission'
+  // Why one: the card's single action here; an unpaired host offers pairing instead of a dead Terminal.
+  const hostAction = terminal
+    ? { run: () => onOpenTerminal(terminal), short: words.terminal, label: words.openTerminal }
+    : onOpenRemote
+      ? { run: onOpenRemote, short: words.terminal, label: words.openTerminal }
+      : member.remoteTerminal && onPair
+        ? { run: onPair, short: words.pair, label: words.pair }
+        : null
   return (
     <View style={styles.card}>
       <Pressable
@@ -216,16 +230,16 @@ export function TeamMemberCard({
           {pr.comments ? <Text style={styles.meta}>{words.comments(pr.comments)}</Text> : null}
         </Pressable>
       ) : null}
-      {inHostGroup && terminal ? (
+      {inHostGroup && hostAction ? (
         // Why its own row: a tap on the card only expands it, as on the desktop Team view.
         <View style={styles.actions}>
           <Pressable
             style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
-            onPress={() => onOpenTerminal(terminal)}
+            onPress={hostAction.run}
             accessibilityRole="button"
-            accessibilityLabel={`${words.openTerminal}, ${member.name}`}
+            accessibilityLabel={`${hostAction.label}, ${member.name}`}
           >
-            <Text style={styles.actionLabel}>{words.terminal}</Text>
+            <Text style={styles.actionLabel}>{hostAction.short}</Text>
           </Pressable>
         </View>
       ) : null}

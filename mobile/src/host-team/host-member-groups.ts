@@ -22,15 +22,17 @@ function offlineHosts(entries: readonly HostLeadEntry[]): Map<string, number | n
   return offline
 }
 
-/** Every lead's members by the machine they run on: this computer first, then the others by name. */
+/** Every lead's members by the machine they run on: this computer, the others by name, offline ones last. */
 export function hostMemberGroupsOf(entries: readonly HostLeadEntry[]): HostMemberGroup[] {
   const byHost = new Map<string | null, TeamMemberRow[]>()
   for (const member of entries.flatMap((entry) => entry.view.members)) {
     byHost.set(member.host, [...(byHost.get(member.host) ?? []), member])
   }
   const offline = offlineHosts(entries)
+  // Why offline last: a machine that does not answer has nothing to open, so it never pushes live ones down.
+  const rank = (host: string | null): number => (host === null ? 0 : offline.has(host) ? 2 : 1)
   return [...byHost.entries()]
-    .sort(([a], [b]) => (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
+    .sort(([a], [b]) => rank(a) - rank(b) || (a ?? '').localeCompare(b ?? ''))
     .map(([host, members]) => ({
       host,
       members,

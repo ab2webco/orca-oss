@@ -25,6 +25,7 @@ type Words = {
   openTerminal: string
   terminal: string
   terminalOnHost: (host: string) => string
+  pair: string
   condition: Record<TeamCondition, string>
   lead: string
   orchestrating: (action: string) => string
@@ -90,6 +91,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     openTerminal: 'Open terminal',
     terminal: 'Terminal',
     terminalOnHost: (host) => `Its terminal is on ${host}`,
+    pair: 'Pair',
     condition: {
       working: 'Working',
       waiting: 'Waiting for you',
@@ -165,6 +167,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     openTerminal: 'Abrir terminal',
     terminal: 'Terminal',
     terminalOnHost: (host) => `Su terminal está en ${host}`,
+    pair: 'Emparejar',
     condition: {
       working: 'Trabajando',
       waiting: 'Esperándote',

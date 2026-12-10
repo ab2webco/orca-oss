@@ -1,3 +1,4 @@
+import { sizedMembers } from './mock-server-team-size'
 import { normalizeSupportedUiLocale } from '../../src/shared/ui-locale'
 import { getRepoIdFromWorktreeId } from '../../src/shared/worktree/id'
 import type {
@@ -176,30 +177,10 @@ const LEAD_AGENT: GameAgent = {
   }
 }
 
-// MOCK_MEMBERS=1 keeps one member; MOCK_MEMBERS=13 adds seven more, five on paired hosts.
-const sizedMembers = (): GameAgent[] =>
-  process.env.MOCK_MEMBERS === '1'
-    ? DEFAULT_MEMBERS.slice(0, 1)
-    : process.env.MOCK_MEMBERS === '13'
-      ? DEFAULT_MEMBERS.concat(
-          ['Ivo', 'Lena', 'Mateo', 'Sol', 'Tavi', 'Uma', 'Wes'].map((name, i) =>
-            member(
-              `tab-${30 + i}:a`,
-              name,
-              i % 3 === 0 ? 'working' : 'idle',
-              // Why: three on the paired iMac and two on the mock's unreachable box, for the host groups.
-              i < 5
-                ? { remote: { host: i < 3 ? 'iMac' : 'build-box-linux-02', stateKnown: i < 3 } }
-                : {}
-            )
-          )
-        )
-      : DEFAULT_MEMBERS
-
 // MOCK_DOCK=1 gives each member a terminal (the lead dock) and raises the cap to 9;
 // MOCK_EXTRA_MEMBERS=1 adds three more members.
-function leadAgents(): GameAgent[] {
-  const members = sizedMembers().map((one, i) =>
+function leadAgents(worktreeId: string): GameAgent[] {
+  const members = sizedMembers(DEFAULT_MEMBERS, member, worktreeId).map((one, i) =>
     process.env.MOCK_DOCK ? { ...one, terminalHandle: `term-m${i}` } : one
   )
   const extra = process.env.MOCK_EXTRA_MEMBERS
@@ -225,7 +206,7 @@ function leadState(worktreeId: unknown): Partial<OrchestratorGameState> {
       agent: 'claude',
       label: isShowcaseScenario ? SHOWCASE_LEAD_LABEL : 'Lead'
     },
-    agents: isShowcaseScenario ? showcaseAgentsNow() : leadAgents(),
+    agents: isShowcaseScenario ? showcaseAgentsNow() : leadAgents(String(worktreeId)),
     worktree: isShowcaseScenario
       ? SHOWCASE_LEAD_WORKTREE
       : {

@@ -43,16 +43,25 @@ const row = (key: string, host: string | null, over: Partial<TeamMemberRow> = {}
     ...over
   }) as TeamMemberRow
 
+const PAIRED = new Map([['fp-imac', { id: 'host-imac', name: 'iMac' }]])
+
+const remoteRow = (key: string, host: string, peerFingerprint: string, worktreeId: string | null) =>
+  row(key, host, { remoteTerminal: { peerFingerprint, handle: `term-${key}`, worktreeId } })
+
 describe('HostTeamMembers', () => {
   let container: HTMLDivElement
   let root: Root
   const onOpenTerminal = vi.fn()
+  const onOpenPaired = vi.fn()
+  const onPair = vi.fn()
 
   beforeEach(() => {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
     onOpenTerminal.mockClear()
+    onOpenPaired.mockClear()
+    onPair.mockClear()
   })
 
   afterEach(() => {
@@ -74,6 +83,9 @@ describe('HostTeamMembers', () => {
           onAnswer={vi.fn()}
           onOpenLink={vi.fn()}
           onOpenTerminal={onOpenTerminal}
+          pairedHosts={PAIRED}
+          onOpenPaired={onOpenPaired}
+          onPair={onPair}
         />
       )
     )
@@ -98,6 +110,9 @@ describe('HostTeamMembers', () => {
           onAnswer={vi.fn()}
           onOpenLink={vi.fn()}
           onOpenTerminal={onOpenTerminal}
+          pairedHosts={PAIRED}
+          onOpenPaired={onOpenPaired}
+          onPair={onPair}
         />
       )
     )
@@ -127,6 +142,9 @@ describe('HostTeamMembers', () => {
           onAnswer={vi.fn()}
           onOpenLink={vi.fn()}
           onOpenTerminal={onOpenTerminal}
+          pairedHosts={PAIRED}
+          onOpenPaired={onOpenPaired}
+          onPair={onPair}
         />
       )
     )
@@ -140,5 +158,50 @@ describe('HostTeamMembers', () => {
     expect(card()).toContain('dev@example.com')
     expect(card()).toContain('Tests green, opening the PR')
     expect(card()).toContain('opus')
+  })
+
+  it("opens a paired host's member through that host, and offers Pair for an unpaired one", () => {
+    act(() =>
+      root.render(
+        <HostTeamMembers
+          groups={[
+            {
+              host: 'iMac',
+              members: [remoteRow('Ivo', 'iMac', 'fp-imac', 'w::/imac')],
+              offline: null
+            },
+            {
+              host: 'koombea',
+              members: [remoteRow('Sol', 'koombea', 'fp-other', 'w::/k')],
+              offline: null
+            },
+            { host: 'veteran', members: [row('Old', 'veteran')], offline: null }
+          ]}
+          hostName="m1"
+          now={NOW}
+          locale="en"
+          onAnswer={vi.fn()}
+          onOpenLink={vi.fn()}
+          onOpenTerminal={onOpenTerminal}
+          pairedHosts={PAIRED}
+          onOpenPaired={onOpenPaired}
+          onPair={onPair}
+        />
+      )
+    )
+
+    act(() => button('Open terminal, Ivo').click())
+    expect(onOpenPaired).toHaveBeenCalledWith('host-imac', {
+      handle: 'term-Ivo',
+      worktreeId: 'w::/imac'
+    })
+    expect(onOpenTerminal).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[aria-label="Open terminal, Sol"]')).toBeNull()
+    act(() => button('Pair, Sol').click())
+    expect(onPair).toHaveBeenCalledWith('koombea')
+    expect(container.textContent).toContain('koombea')
+    // Why: an older desktop names no fingerprint, so the phone cannot say pairing would help.
+    expect(document.body.querySelector('[aria-label="Pair, Old"]')).toBeNull()
+    expect(document.body.querySelector('[aria-label="Open terminal, Old"]')).toBeNull()
   })
 })

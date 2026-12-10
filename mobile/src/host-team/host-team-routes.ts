@@ -20,3 +20,12 @@ export function hostMemberTerminalPath(hostId: string, target: TerminalOpenTarge
   const tab = `tab=${encodeURIComponent(target.tabId)}`
   return `/h/${hostId}/session/${encodeURIComponent(target.worktreeId)}?${terminal}${tab}`
 }
+
+/** A paired-host member's terminal through the phone's own connection to that host. */
+export function pairedHostTerminalPath(
+  hostId: string,
+  remote: { handle: string; worktreeId: string }
+): string {
+  const terminal = `terminal=${encodeURIComponent(remote.handle)}`
+  return `/h/${hostId}/session/${encodeURIComponent(remote.worktreeId)}?${terminal}`
+}

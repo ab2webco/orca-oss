@@ -203,6 +203,7 @@ import {
   remoteGameMembersOf,
   type RemoteGameMemberShow
 } from './orchestrator-game-remote-members'
+import { withRemotePeerFingerprints } from './orchestrator-game-remote-peer'
 import { remoteMemberWorktreesOf } from './orchestrator-game-remote-member-worktrees'
 import { STOPPED_MEMBER_RELEASE_GRACE_MS } from '../../shared/orchestrator-game-stopped-members'
 import { remoteAsleepShowOf } from './orchestrator-game-remote-asleep-show'
@@ -5948,6 +5949,15 @@ export class OrcaRuntimeService {
 
   getRuntimeId(): string {
     return this.runtimeId
+  }
+
+  /** Null when the environment is gone or this runtime cannot resolve paired servers. */
+  private remotePeerFingerprintOf(environmentId: string): string | null {
+    try {
+      return this.resolveOrchestrationWorkerServer(environmentId).peerFingerprint
+    } catch {
+      return null
+    }
   }
 
   resolveOrchestrationWorkerServer(selector: string): OrchestrationWorkerServer {
@@ -33949,9 +33959,12 @@ export class OrcaRuntimeService {
         return null
       }
     })
-    const withRemote = await this.withRemoteFoundSessions(
-      await this.withRemoteGameMembers(state, args.paneKey, worktree, worktreesById),
-      worktree
+    const withRemote = withRemotePeerFingerprints(
+      await this.withRemoteFoundSessions(
+        await this.withRemoteGameMembers(state, args.paneKey, worktree, worktreesById),
+        worktree
+      ),
+      (environmentId) => this.remotePeerFingerprintOf(environmentId)
     )
     const withPaused = await this.withPausedGameMembers(withRemote, {
       repoId: args.paneKey ? worktree?.repoId : undefined,

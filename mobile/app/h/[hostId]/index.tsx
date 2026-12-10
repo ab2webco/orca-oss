@@ -111,8 +111,10 @@ import { useHostLeads } from '../../../src/host-team/use-host-leads'
 import { HostTeamLeads } from '../../../src/host-team/HostTeamLeads'
 import {
   hostLeadSessionPath,
-  hostMemberTerminalPath
+  hostMemberTerminalPath,
+  pairedHostTerminalPath
 } from '../../../src/host-team/host-team-routes'
+import { usePairedHostsByFingerprint } from '../../../src/host-team/use-paired-hosts'
 import { HostTeamMembers } from '../../../src/host-team/HostTeamMembers'
 import { hostMemberGroupsOf } from '../../../src/host-team/host-member-groups'
 import { useHostView } from '../../../src/host-team/use-host-view'
@@ -699,6 +701,7 @@ export function HostScreen({
     projects
   })
   const needsYou = useMemo(() => hostNeedsYouOf(projects), [projects])
+  const pairedHosts = usePairedHostsByFingerprint()
   const waiter = leads.entries.find((entry) => entry.waiting.length > 0)
 
   const openWorktreeSession = useCallback(
@@ -1151,6 +1154,11 @@ export function HostScreen({
               onOpenTerminal={(target) =>
                 hostId && navigateFromHostList(hostMemberTerminalPath(hostId, target))
               }
+              pairedHosts={pairedHosts}
+              onOpenPaired={(otherHostId, remote) =>
+                navigateFromHostList(pairedHostTerminalPath(otherHostId, remote))
+              }
+              onPair={() => router.push('/pair-scan')}
             />
           ) : null}
         </GameInboxList>

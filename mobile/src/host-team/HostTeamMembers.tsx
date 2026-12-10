@@ -9,6 +9,7 @@ import type { TeamMemberRow } from '../team-drawer/team-drawer-model'
 import { teamCardWordsOf } from '../team-drawer/team-card-words'
 import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
 import type { HostMemberGroup } from './host-member-groups'
+import type { PairedHost } from './host-peer-fingerprint'
 
 type Props = {
   groups: HostMemberGroup[]
@@ -19,10 +20,30 @@ type Props = {
   onAnswer: () => void
   onOpenLink: (url: string) => void
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
+  /** The phone's own paired hosts, by key fingerprint. */
+  pairedHosts: ReadonlyMap<string, PairedHost>
+  onOpenPaired: (hostId: string, remote: { handle: string; worktreeId: string }) => void
+  /** Pairs the phone with a host it is not paired with yet. */
+  onPair: (host: string) => void
+}
+
+/** Opens a paired-host member through the phone's pairing with that host; null when it cannot. */
+function pairedOpenOf(
+  member: TeamMemberRow,
+  pairedHosts: ReadonlyMap<string, PairedHost>,
+  open: Props['onOpenPaired']
+): (() => void) | null {
+  const remote = member.remoteTerminal
+  const host = remote ? pairedHosts.get(remote.peerFingerprint) : undefined
+  const worktreeId = remote?.worktreeId
+  return remote && host && worktreeId
+    ? () => open(host.id, { handle: remote.handle, worktreeId })
+    : null
 }
 
 /** Every lead's members by the machine they run on, as the desktop's Team view groups them. */
-export function HostTeamMembers({ groups, hostName, now, locale, ...props }: Props) {
+export function HostTeamMembers(allProps: Props) {
+  const { groups, hostName, now, locale, pairedHosts, onOpenPaired, onPair, ...props } = allProps
   const [expanded, setExpanded] = useState<string | null>(null)
   const words = teamCardWordsOf(locale)
   return (
@@ -47,6 +68,8 @@ export function HostTeamMembers({ groups, hostName, now, locale, ...props }: Pro
                 words={words}
                 expanded={expanded === member.key}
                 inHostGroup
+                onOpenRemote={pairedOpenOf(member, pairedHosts, onOpenPaired)}
+                onPair={member.host ? () => onPair(member.host as string) : null}
                 onToggle={() => setExpanded(expanded === member.key ? null : member.key)}
                 {...props}
               />
