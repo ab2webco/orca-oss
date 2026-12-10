@@ -368,6 +368,20 @@ test('a first run reaches every new view with no old screen, dead end or console
         .locator('[data-team-row-part="name"] b')
         .evaluate((el) => el.scrollWidth > el.clientWidth)
       expect(nameClipped, `the member's name reads whole at ${width}px`).toBe(false)
+      const ticketShown = await memberRow.locator('[data-team-row-ticket]').evaluate((el) => {
+        const name = el.previousElementSibling as HTMLElement
+        if (el.offsetTop !== name.offsetTop) {
+          return 'hidden'
+        }
+        const probe = document.createElement('span')
+        probe.style.font = getComputedStyle(el).font
+        probe.textContent = 'ORCA-…'
+        document.body.append(probe)
+        const need = probe.getBoundingClientRect().width
+        probe.remove()
+        return el.clientWidth + 0.5 >= need ? 'readable' : 'fragment'
+      })
+      expect(ticketShown, `the ticket is whole enough or hidden at ${width}px`).not.toBe('fragment')
     }
     await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(280))
     await capturePanel(orcaPage, 'flow-5-row-actions', testInfo)

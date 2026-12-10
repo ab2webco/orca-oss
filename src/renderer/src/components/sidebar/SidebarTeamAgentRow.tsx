@@ -115,7 +115,11 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
         >
           <KindIcon className="size-3" aria-hidden="true" />
         </span>
-        <span data-team-row-part="name" className="flex min-w-0 flex-1 items-center truncate">
+        {/* Why flex-wrap in a one-line box: a ticket that cannot show "ORCA-…" wraps out of sight instead of leaving a fragment. */}
+        <span
+          data-team-row-part="name"
+          className="flex h-4.5 min-w-0 flex-1 flex-wrap items-center overflow-hidden"
+        >
           {row.role === 'lead' ? (
             <Crown
               data-game-lead-crown=""
@@ -128,7 +132,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           {mono ? (
             <span
               data-team-row-ticket=""
-              className="ml-1.5 min-w-0 truncate font-mono text-[11.5px] text-muted-foreground"
+              className="ml-1.5 min-w-[6ch] flex-1 basis-0 truncate font-mono text-[11.5px] text-muted-foreground"
             >
               {mono}
             </span>
