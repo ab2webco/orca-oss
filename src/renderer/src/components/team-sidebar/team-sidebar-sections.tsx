@@ -1,5 +1,6 @@
 import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 import React from 'react'
+import { useAgentHomePaneKey } from './team-sidebar-lead-home'
 import { Folder } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
@@ -227,6 +228,7 @@ export function TeamSidebarAgents({
   onSelectMember: (paneKey: string, worktreeId: string | null) => void
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
+  const homePaneKey = useAgentHomePaneKey()
   return (
     <section data-team-sidebar-section="team">
       <TeamSidebarSectionLabel
@@ -264,7 +266,12 @@ export function TeamSidebarAgents({
                 current={selectedPaneKey === card.paneKey}
                 child
                 onSelect={() => onSelectMember(card.paneKey, card.worktreeId)}
-                actions={<TeamSidebarMemberActions card={card} offline={!group.reachable} />}
+                // Why: with its Home open, the header holds these; one action, one place (ORCA-1652).
+                actions={
+                  homePaneKey === card.paneKey ? null : (
+                    <TeamSidebarMemberActions card={card} offline={!group.reachable} />
+                  )
+                }
               />
             ))}
           </div>

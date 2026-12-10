@@ -12,9 +12,8 @@ import { useTeamLeadPrompt } from './use-team-lead-prompt'
 export function TeamActionDockConnected({
   model,
   onOpenActions,
-  menuSlot,
-  menuFooter
-}: Pick<TeamActionDockProps, 'menuSlot' | 'menuFooter'> & {
+  menuSlot
+}: Pick<TeamActionDockProps, 'menuSlot'> & {
   model: TeamPanelGameModel
   /** Null when the project has no settings pane; the menu then says why. */
   onOpenActions: ((repoId: string) => void) | null
@@ -47,7 +46,6 @@ export function TeamActionDockConnected({
       }
       onEditActions={onOpenActions && (() => onOpenActions(model.repoId))}
       menuSlot={menuSlot}
-      menuFooter={menuFooter}
     />
   )
 }

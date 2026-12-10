@@ -29,8 +29,6 @@ export type TeamActionDockProps = {
    * only a run's confirmation, progress and reply, and the menu holds every action (ORCA-1652).
    */
   menuSlot?: HTMLElement | null
-  /** More rows at the menu's foot, before New and Edit. */
-  menuFooter?: React.ReactNode
 }
 
 // Why 9 s: V30 keeps the result line that long, then the row stands alone again.
@@ -98,8 +96,7 @@ export function TeamActionDock({
   onOpenLead,
   onNewAction,
   onEditActions,
-  menuSlot,
-  menuFooter
+  menuSlot
 }: TeamActionDockProps): React.JSX.Element | null {
   const inHeader = menuSlot !== undefined
   const [confirming, setConfirming] = useState(false)
@@ -227,7 +224,6 @@ export function TeamActionDock({
                   onStop={() => setConfirming(true)}
                   onNewAction={onNewAction}
                   onEditActions={onEditActions}
-                  footer={menuFooter}
                 />,
                 menuSlot
               )
@@ -308,7 +304,6 @@ export function TeamActionDock({
                 onStop={() => setConfirming(true)}
                 onNewAction={onNewAction}
                 onEditActions={onEditActions}
-                footer={menuFooter}
               />
             </div>
           )}

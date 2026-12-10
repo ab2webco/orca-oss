@@ -22,13 +22,10 @@ export type TeamActionMenuProps = {
   anchor?: React.RefObject<HTMLElement | null>
   /** Top over the dock; bottom under a header's trigger. */
   side?: 'top' | 'bottom'
-  /** More rows at the foot, before New and Edit. */
-  footer?: React.ReactNode
 }
 
-export const TEAM_ACTION_MENU_ROW =
+const ROW =
   'flex min-h-[30px] w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12.5px] hover:bg-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent'
-const ROW = TEAM_ACTION_MENU_ROW
 
 function MenuRow({
   action,
@@ -75,8 +72,7 @@ export function TeamActionMenu({
   onNewAction,
   onEditActions,
   anchor,
-  side = 'top',
-  footer = null
+  side = 'top'
 }: TeamActionMenuProps): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -183,15 +179,6 @@ export function TeamActionMenu({
             )
           )}
         </div>
-        {footer ? (
-          <div
-            data-team-actions-footer=""
-            className="flex flex-none flex-col border-t border-border px-2 py-1"
-            onClick={() => setOpen(false)}
-          >
-            {footer}
-          </div>
-        ) : null}
         {onNewAction && onEditActions ? (
           <div className="flex flex-none gap-0.5 border-t border-border px-2 pb-2 pt-1">
             <button
