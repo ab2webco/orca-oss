@@ -18088,6 +18088,22 @@
     },
     "projects": {
       "title": "Projects"
+    },
+    "leads": {
+      "unproven": "Not shown running",
+      "title": "Leads"
+    },
+    "member": {
+      "stop": "Stop and remove",
+      "stopOffline": "Its host is offline; Orca cannot reach it.",
+      "openPr": "Open {{pr}}"
+    },
+    "shortcut": {
+      "answer": "Answer the first question",
+      "next": "Next member needing you",
+      "lead": "Go to the lead",
+      "noQuestion": "Nothing needs you right now",
+      "noMember": "No member needs you right now"
     }
   },
   "rightSidebar": {

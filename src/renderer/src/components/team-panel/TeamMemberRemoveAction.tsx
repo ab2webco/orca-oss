@@ -8,14 +8,13 @@ import {
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { useTeamLeadPrompt } from './use-team-lead-prompt'
 
-/** The card's Remove: asks first, then has the lead run `orca game remove` on this member alone (ORCA-1476). */
-export function TeamMemberRemoveAction({
-  card
-}: {
-  card: Pick<TeamMemberCard, 'paneKey' | 'name' | 'condition' | 'ticket'>
-}): React.JSX.Element | null {
+type RemovableCard = Pick<TeamMemberCard, 'paneKey' | 'name' | 'condition' | 'ticket'>
+
+/** Remove's words and its run; null where Remove is not offered (no lead pane, or a queued card). */
+export function useTeamMemberRemove(
+  card: RemovableCard
+): { label: string; confirmText: string; run: () => void } | null {
   const send = useTeamLeadPrompt()
-  const [confirming, setConfirming] = useState(false)
   const pausedTicket = card.condition === 'paused' ? card.ticket?.identifier : undefined
   // Why hidden: with no lead pane nothing would run it, and a queued card's way out is Cancel launch.
   if (!send || card.condition === 'queued' || (card.condition === 'paused' && !pausedTicket)) {
@@ -33,6 +32,31 @@ export function TeamMemberRemoveAction({
         'Remove {{name}}? Orca stops its session if it runs, otherwise forgets it. No other member is touched.',
         { name: card.name }
       )
+  return {
+    label,
+    confirmText,
+    run: () =>
+      void send(
+        `remove:${card.paneKey}`,
+        pausedTicket
+          ? gamePausedRemovePromptOf({ name: card.name, ticket: pausedTicket })
+          : gameRemovePromptOf(card),
+        `${label} ${card.name}`
+      )
+  }
+}
+
+/** The card's Remove: asks first, then has the lead run `orca game remove` on this member alone (ORCA-1476). */
+export function TeamMemberRemoveAction({
+  card
+}: {
+  card: RemovableCard
+}): React.JSX.Element | null {
+  const remove = useTeamMemberRemove(card)
+  const [confirming, setConfirming] = useState(false)
+  if (!remove) {
+    return null
+  }
   if (!confirming) {
     return (
       <Button
@@ -42,28 +66,24 @@ export function TeamMemberRemoveAction({
         className="w-max text-muted-foreground"
         onClick={() => setConfirming(true)}
       >
-        {label}
+        {remove.label}
       </Button>
     )
   }
   return (
     <div data-team-remove-confirm="" role="group" className="flex flex-wrap items-center gap-2">
-      <span className="min-w-0 flex-[1_1_140px] break-words text-foreground">{confirmText}</span>
+      <span className="min-w-0 flex-[1_1_140px] break-words text-foreground">
+        {remove.confirmText}
+      </span>
       <Button
         variant="destructive"
         size="xs"
         onClick={() => {
           setConfirming(false)
-          void send(
-            `remove:${card.paneKey}`,
-            pausedTicket
-              ? gamePausedRemovePromptOf({ name: card.name, ticket: pausedTicket })
-              : gameRemovePromptOf(card),
-            `${label} ${card.name}`
-          )
+          remove.run()
         }}
       >
-        {label}
+        {remove.label}
       </Button>
       <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>
         {translate('teamPanel.card.removeCancel', 'Cancel')}

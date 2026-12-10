@@ -157,3 +157,17 @@ export function teamSidebarFollowOf(selection: TeamSidebarSelection): TeamSideba
     focusPaneKey: selection.kind === 'member' ? selection.paneKey : null
   }
 }
+
+/** The next member that needs you after the selected one, wrapping; null when none does. */
+export function nextMemberNeedingYou(
+  members: readonly Pick<TeamMemberCard, 'paneKey' | 'needsYou' | 'status'>[],
+  selectedPaneKey: string | null
+): string | null {
+  const needing = members.filter((card) => card.needsYou || card.status === 'attention')
+  if (needing.length === 0) {
+    return null
+  }
+  const at = members.findIndex((card) => card.paneKey === selectedPaneKey)
+  const after = needing.find((card) => members.indexOf(card) > at)
+  return (after ?? needing[0]).paneKey
+}

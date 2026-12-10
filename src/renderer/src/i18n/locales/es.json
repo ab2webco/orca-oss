@@ -17195,6 +17195,22 @@
     },
     "projects": {
       "title": "Proyectos"
+    },
+    "leads": {
+      "unproven": "No se ve en ejecución",
+      "title": "Leads"
+    },
+    "member": {
+      "stop": "Detener y quitar",
+      "stopOffline": "Su host está desconectado; Orca no puede alcanzarlo.",
+      "openPr": "Abrir {{pr}}"
+    },
+    "shortcut": {
+      "answer": "Responder la primera pregunta",
+      "next": "Siguiente miembro que te necesita",
+      "lead": "Ir al lead",
+      "noQuestion": "Nada te necesita ahora",
+      "noMember": "Ningún miembro te necesita ahora"
     }
   },
   "rightSidebar": {

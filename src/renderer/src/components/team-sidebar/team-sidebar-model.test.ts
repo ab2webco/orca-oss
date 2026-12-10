@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TeamHost, TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import {
+  nextMemberNeedingYou,
   teamSidebarFollowOf,
   teamSidebarHostGroups,
   teamSidebarOpenQuestions,
@@ -159,5 +160,26 @@ describe('teamSidebarFollowOf', () => {
       rightTab: 'explorer',
       focusPaneKey: null
     })
+  })
+})
+
+describe('nextMemberNeedingYou', () => {
+  const m = (
+    paneKey: string,
+    needsYou: boolean,
+    status: TeamMemberCard['status'] = 'working'
+  ): Pick<TeamMemberCard, 'paneKey' | 'needsYou' | 'status'> => ({ paneKey, needsYou, status })
+  const members = [m('a', false), m('b', true), m('c', false, 'attention'), m('d', true)]
+
+  it('cycles through the members that need you, after the selected one, and wraps', () => {
+    expect(nextMemberNeedingYou(members, null)).toBe('b')
+    expect(nextMemberNeedingYou(members, 'b')).toBe('c')
+    expect(nextMemberNeedingYou(members, 'c')).toBe('d')
+    expect(nextMemberNeedingYou(members, 'd')).toBe('b')
+    expect(nextMemberNeedingYou(members, 'a')).toBe('b')
+  })
+
+  it('returns null when no member needs you', () => {
+    expect(nextMemberNeedingYou([m('a', false)], null)).toBeNull()
   })
 })

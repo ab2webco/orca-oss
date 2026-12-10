@@ -49,8 +49,10 @@ export const RailButton = React.forwardRef<
     active: boolean
     id: string
     badge?: React.ReactNode
+    /** Its keyboard shortcut, shown after the label in the tooltip. */
+    shortcut?: string
   } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'id'>
->(function RailButton({ icon: Icon, label, active, id, badge, className, ...rest }, ref) {
+>(function RailButton({ icon: Icon, label, active, id, badge, shortcut, className, ...rest }, ref) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -69,6 +71,11 @@ export const RailButton = React.forwardRef<
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={6}>
         {label}
+        {shortcut ? (
+          <span data-team-rail-shortcut="" className="ml-1.5 opacity-70">
+            {shortcut}
+          </span>
+        ) : null}
       </TooltipContent>
     </Tooltip>
   )

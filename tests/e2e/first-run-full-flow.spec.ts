@@ -113,6 +113,8 @@ async function installPluginPage(page: Page, root: string): Promise<void> {
   await expect(consent).toBeHidden()
 }
 
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'
+
 test('a first run reaches every new view with no old screen, dead end or console error', async ({
   electronApp,
   orcaPage
@@ -282,7 +284,10 @@ test('a first run reaches every new view with no old screen, dead end or console
     await expect(needsYou).toContainText('Merge ORCA-1700 now?', { timeout: 30_000 })
     await expect(rail.locator('[data-team-rail="team"] [data-team-rail-badge]')).toHaveText('1')
     await capturePanel(orcaPage, 'flow-4-owner-question', testInfo)
-    await needsYou.getByRole('button', { name: 'Yes', exact: true }).click()
+    // The answer shortcut only moves focus to the first answer; Enter sends it.
+    await orcaPage.keyboard.press(`${MOD}+Shift+Y`)
+    await expect(needsYou.getByRole('button', { name: 'Yes', exact: true })).toBeFocused()
+    await orcaPage.keyboard.press('Enter')
     await expect(needsYou).toHaveCount(0, { timeout: 30_000 })
     await expect(rail.locator('[data-team-rail="team"] [data-team-rail-badge]')).toHaveCount(0)
 
@@ -295,6 +300,9 @@ test('a first run reaches every new view with no old screen, dead end or console
     const kind = memberRow.locator('[data-team-row-part="kind"]')
     await expect(kind).toHaveAttribute('data-kind', 'pr', { timeout: 60_000 })
     await expect(kind).toHaveAttribute('data-ci-tone', 'success')
+    const prChip = memberRow.locator('[data-team-row-part="pr"]')
+    await expect(prChip).toHaveAttribute('data-pr-glyph', 'passed')
+    await expect(prChip).toHaveText('#1701')
     await memberRow.click()
     await expect
       .poll(() =>
@@ -312,9 +320,23 @@ test('a first run reaches every new view with no old screen, dead end or console
       project: null,
       memberReviews: { 'ORCA-1700': seededReview(1701, 'merged', 'success') }
     })
-    await expect(card).toContainText('Merged', { timeout: 60_000 })
+    await expect(card).toContainText(/Merged ·/, { timeout: 60_000 })
+    await expect(prChip).toHaveAttribute('data-pr-glyph', 'merged')
     await captureWindow(orcaPage, 'flow-5-member-merged', testInfo)
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
+
+    // The row's own actions, one click each: terminal, PR and stop, which asks before it acts.
+    const actions = memberRow.locator('xpath=..').locator('[data-team-member-actions]')
+    await memberRow.hover()
+    await expect(actions).toBeVisible()
+    await expect(actions.locator('[data-team-open-terminal]')).toBeVisible()
+    await expect(actions.locator('[data-team-member-pr]')).toHaveAttribute('href', /\/pull\/1701$/)
+    await actions.locator('[data-team-member-stop]').click()
+    const stopConfirm = orcaPage.locator('[data-team-member-stop-confirm]')
+    await expect(stopConfirm).toBeVisible()
+    await capturePanel(orcaPage, 'flow-5-row-actions', testInfo)
+    await orcaPage.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(stopConfirm).toHaveCount(0)
 
     // 6. A plugin page opens from the rail's More menu and closes back to the workspace.
     await installPluginPage(orcaPage, root)
@@ -379,15 +401,80 @@ test('a first run reaches every new view with no old screen, dead end or console
         })
       )
       .toBe('second-app')
-    // The team follows the open project: second-app has no lead yet, so it says how to start one.
+    // The team follows the open project: second-app has no lead yet, so it says how to start one,
+    // and the other project's lead stays one click away.
     await expect(body).toContainText('No lead in this project')
-    await projects.filter({ hasText: 'demo-app' }).click()
+    const leadRows = body.locator('[data-team-sidebar-section="leads"] [data-team-sidebar-lead]')
+    await expect(leadRows).toHaveCount(1, { timeout: 45_000 })
+    await expect(leadRows.first()).toContainText('demo-app')
+
+    // A second lead starts in second-app: Leads lists both, the open project's first.
+    await ensureTerminalVisible(orcaPage)
+    await createTerminalTabFromMenu(orcaPage)
+    await waitForActivePanePtyId(orcaPage)
+    const secondPane = await waitForActivePaneHookDescriptor(orcaPage)
+    const secondLead = (
+      await client.call<{ terminal: { handle: string } }>('terminal.resolvePane', {
+        paneKey: secondPane.paneKey
+      })
+    ).result.terminal.handle
+    await client.call('terminal.send', {
+      terminal: secondLead,
+      text: 'node -e "setInterval(() => {}, 1e9)"',
+      enter: true
+    })
+    await expect
+      .poll(async () => {
+        const registered = await client.call<{ registered: boolean }>('game.leadRegister', {
+          terminalHandle: secondLead,
+          project: 'second',
+          label: 'Robin'
+        })
+        return registered.result.registered
+      })
+      .toBe(true)
+    await expect(leadRows).toHaveCount(2, { timeout: 45_000 })
+    await expect(leadRows.first()).toContainText('second-app')
+    await expect(leadRows.first()).toHaveAttribute('data-current', 'true')
+    await expect(body.locator('[data-team-sidebar-section="team"]')).toBeVisible()
+    await capturePanel(orcaPage, 'flow-8-two-leads', testInfo)
+
+    // Workspaces lists the same leads above the workspaces; the rail's shortcuts swap the views.
+    await orcaPage.keyboard.press(`${MOD}+Shift+K`)
+    await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await expect(orcaPage.locator('[data-workspaces-leads] [data-team-sidebar-lead]')).toHaveCount(
+      2
+    )
+    await capturePanel(orcaPage, 'flow-8-workspaces-leads', testInfo)
+    await orcaPage.keyboard.press(`${MOD}+Shift+H`)
+    await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-current', 'page')
+
+    // Back on the first project from its lead row; a member host that went offline says so.
+    await leadRows.filter({ hasText: 'demo-app' }).click()
+    await expect
+      .poll(() =>
+        orcaPage.evaluate(() => {
+          const s = window.__store!.getState()
+          const repoId = s.getKnownWorktreeById(s.activeWorktreeId!)?.repoId
+          return s.repos.find((repo) => repo.id === repoId)?.displayName
+        })
+      )
+      .toBe('demo-app')
     await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: null })
     await expect(body.locator('[data-team-sidebar-host]').last()).toContainText('Offline', {
       timeout: 60_000
     })
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
     await capturePanel(orcaPage, 'flow-8-projects-and-hosts', testInfo)
+
+    // The next-member shortcut selects the member waiting on a permission prompt.
+    await orcaPage.keyboard.press(`${MOD}+Shift+X`)
+    await expect(body.locator('[data-team-sidebar-agent][data-current="true"]')).toContainText(
+      'Nibbles'
+    )
 
     await expect(oldNav).toHaveCount(0)
     expect(consoleErrors, 'the first run printed console errors').toEqual([])

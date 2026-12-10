@@ -1,5 +1,13 @@
 import React from 'react'
-import { Crown, GitBranch, GitPullRequest } from 'lucide-react'
+import {
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Crown,
+  GitBranch,
+  GitMerge,
+  GitPullRequest
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { branchName } from '@/lib/git-utils'
 import { translate } from '@/i18n/i18n'
@@ -9,12 +17,22 @@ import {
   statusToneOfCi,
   teamAgeLabel,
   teamAgeText,
+  teamCiText,
+  teamPrNumberText,
   teamTicketBesideName
 } from '@/components/team-panel/team-card-text'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import { ticketInText } from '../../../../shared/orchestrator-game-ticket-id'
 import type { SidebarTeamRow } from './sidebar-team-roster'
 import type { SidebarTeamRowLines } from './sidebar-team-row-lines'
+import { teamRowPrGlyph, type TeamRowPrGlyph } from './team-row-pr-glyph'
+
+const PR_GLYPH_ICON: Record<TeamRowPrGlyph, typeof CircleCheck> = {
+  merged: GitMerge,
+  failed: CircleX,
+  running: CircleDashed,
+  passed: CircleCheck
+}
 
 type NameParts = { name: string; mono: string | null }
 
@@ -65,6 +83,8 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   const KindIcon = pr ? GitPullRequest : GitBranch
   const hasLines = Boolean(lines?.activity || lines?.extra)
   const ageLabel = since !== null ? teamAgeLabel(since, now) : undefined
+  const prGlyph = pr ? teamRowPrGlyph(pr) : null
+  const PrGlyphIcon = prGlyph ? PR_GLYPH_ICON[prGlyph] : null
   return (
     <div
       data-sidebar-team-row={row.role}
@@ -110,6 +130,20 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
             </span>
           ) : null}
         </span>
+        {pr ? (
+          <span
+            data-team-row-part="pr"
+            data-pr-glyph={prGlyph ?? undefined}
+            title={[teamPrNumberText(pr), teamCiText(pr)].filter(Boolean).join(' · ')}
+            className={cn(
+              'flex shrink-0 items-center gap-0.5 font-mono text-[11px] tabular-nums',
+              ciTone ? statusToneTextClass(ciTone) : 'text-muted-foreground'
+            )}
+          >
+            {PrGlyphIcon ? <PrGlyphIcon className="size-3" aria-hidden="true" /> : null}
+            {teamPrNumberText(pr)}
+          </span>
+        ) : null}
         <span
           data-team-row-part="age"
           title={ageLabel}

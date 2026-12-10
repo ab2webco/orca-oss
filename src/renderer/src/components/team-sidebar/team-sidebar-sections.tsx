@@ -2,6 +2,7 @@ import React from 'react'
 import { Folder } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
+import { useShortcutLabel } from '@/hooks/useShortcutLabel'
 import { GameOwnerQuestionCard } from '@/components/game-inbox/GameOwnerQuestionCard'
 import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
 import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
@@ -17,22 +18,35 @@ import type {
 } from '../../../../shared/orchestrator-game-owner-questions'
 import type { TeamLeadCard } from '../../../../shared/team-panel-model-types'
 import type { TeamSidebarHostGroup, TeamSidebarProject } from './team-sidebar-model'
+import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 
-const ROW_BUTTON =
+export const ROW_BUTTON =
   'relative w-full rounded-md px-2 text-left transition-colors hover:bg-worktree-sidebar-foreground/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring'
-const ROW_CURRENT = 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
+export const ROW_CURRENT = 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
 
 export function TeamSidebarSectionLabel({
   title,
-  count
+  count,
+  shortcut
 }: {
   title: string
   count?: number
+  /** A keyboard shortcut for the section, its keys shown at the right with what they do on hover. */
+  shortcut?: { keys: string; title: string }
 }): React.JSX.Element {
   return (
     <h3 className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">
       <span className="truncate">{title}</span>
       {count !== undefined ? <span className="tabular-nums">{count}</span> : null}
+      {shortcut ? (
+        <kbd
+          data-team-sidebar-shortcut=""
+          title={`${shortcut.title} (${shortcut.keys})`}
+          className="ml-auto shrink-0 font-sans text-[11px] font-normal opacity-70"
+        >
+          {shortcut.keys}
+        </kbd>
+      ) : null}
     </h3>
   )
 }
@@ -44,6 +58,7 @@ export function TeamSidebarNeedsYou({
   questions: readonly GameOwnerQuestion[]
   onAnswer: (id: string, reply: GameOwnerReply) => Promise<void>
 }): React.JSX.Element | null {
+  const answerKeys = useShortcutLabel('team.answerNeedsYou')
   if (questions.length === 0) {
     return null
   }
@@ -52,6 +67,10 @@ export function TeamSidebarNeedsYou({
       <TeamSidebarSectionLabel
         title={translate('auto.components.game-inbox.GameOwnerQuestionCard.needsYou', 'Needs you')}
         count={questions.length}
+        shortcut={{
+          keys: answerKeys,
+          title: translate('teamSidebar.shortcut.answer', 'Answer the first question')
+        }}
       />
       <div className="flex flex-col gap-2 px-2">
         {questions.map((question) => (
@@ -74,7 +93,8 @@ function AgentRowButton({
   now,
   current,
   child,
-  onSelect
+  onSelect,
+  actions = null
 }: {
   row: SidebarTeamRow
   look: GamePanelLook
@@ -82,31 +102,46 @@ function AgentRowButton({
   current: boolean
   child: boolean
   onSelect: () => void
+  /** One-click actions shown on hover, focus and selection; a sibling, since a button cannot nest one. */
+  actions?: React.ReactNode
 }): React.JSX.Element {
   const since = useSidebarTeamRowSince(row)
   return (
-    <button
-      type="button"
-      data-team-sidebar-agent={row.card.paneKey}
-      data-current={current ? 'true' : undefined}
-      onClick={onSelect}
-      className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT)}
-    >
-      <SidebarTeamAgentRow
-        row={row}
-        look={look}
-        showPr
-        now={now}
-        since={since}
-        child={child}
-        lines={{ activity: sidebarTeamRowActivity(row), extra: null }}
-      />
-    </button>
+    <div className="group/row relative">
+      <button
+        type="button"
+        data-team-sidebar-agent={row.card.paneKey}
+        data-current={current ? 'true' : undefined}
+        onClick={onSelect}
+        className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT)}
+      >
+        <SidebarTeamAgentRow
+          row={row}
+          look={look}
+          showPr
+          now={now}
+          since={since}
+          child={child}
+          lines={{ activity: sidebarTeamRowActivity(row), extra: null }}
+        />
+      </button>
+      {actions ? (
+        <div
+          className={cn(
+            'absolute right-1 top-[3px] rounded-md border border-worktree-sidebar-border bg-worktree-sidebar px-0.5',
+            current ? 'flex' : 'hidden group-focus-within/row:flex group-hover/row:flex'
+          )}
+        >
+          {actions}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
 export function TeamSidebarAgents({
   lead,
+  showLead,
   groups,
   look,
   now,
@@ -115,6 +150,8 @@ export function TeamSidebarAgents({
   onSelectMember
 }: {
   lead: TeamLeadCard
+  /** False when the Leads block above already lists this lead. */
+  showLead: boolean
   groups: readonly TeamSidebarHostGroup[]
   look: GamePanelLook
   now: number
@@ -123,21 +160,35 @@ export function TeamSidebarAgents({
   onSelectMember: (paneKey: string, worktreeId: string | null) => void
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
+  const nextKeys = useShortcutLabel('team.nextNeedsYou')
+  const leadKeys = useShortcutLabel('team.goToLead')
   return (
     <section data-team-sidebar-section="team">
       <TeamSidebarSectionLabel
         title={translate('teamSidebar.rail.team', 'Team')}
         count={memberCount}
+        shortcut={
+          groups.some((group) =>
+            group.members.some((card) => card.needsYou || card.status === 'attention')
+          )
+            ? {
+                keys: nextKeys,
+                title: translate('teamSidebar.shortcut.next', 'Next member needing you')
+              }
+            : { keys: leadKeys, title: translate('teamSidebar.shortcut.lead', 'Go to the lead') }
+        }
       />
       <div className="flex flex-col px-1">
-        <AgentRowButton
-          row={{ role: 'lead', card: lead }}
-          look={look}
-          now={now}
-          current={selectedPaneKey === lead.paneKey}
-          child={false}
-          onSelect={onSelectLead}
-        />
+        {showLead ? (
+          <AgentRowButton
+            row={{ role: 'lead', card: lead }}
+            look={look}
+            now={now}
+            current={selectedPaneKey === lead.paneKey}
+            child={false}
+            onSelect={onSelectLead}
+          />
+        ) : null}
         {memberCount === 0 ? (
           <p className="px-3 py-2 text-xs text-muted-foreground">
             {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
@@ -162,6 +213,7 @@ export function TeamSidebarAgents({
                 current={selectedPaneKey === card.paneKey}
                 child
                 onSelect={() => onSelectMember(card.paneKey, card.worktreeId)}
+                actions={<TeamSidebarMemberActions card={card} offline={!group.reachable} />}
               />
             ))}
           </div>

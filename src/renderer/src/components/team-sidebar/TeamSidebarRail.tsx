@@ -1,6 +1,7 @@
 import React from 'react'
 import { Bell, CalendarClock, Files, FolderTree, Search, Smartphone, Users } from 'lucide-react'
 import { useAppStore } from '@/store'
+import { useShortcutLabel } from '@/hooks/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useActivityUnreadCount } from '@/components/activity/useActivityUnreadCount'
@@ -75,6 +76,8 @@ export function TeamSidebarRail(): React.JSX.Element {
     }
   }
   const onTerminal = activeView === 'terminal'
+  const teamShortcut = useShortcutLabel('team.showTeam')
+  const workspacesShortcut = useShortcutLabel('team.showWorkspaces')
 
   return (
     <nav
@@ -88,6 +91,7 @@ export function TeamSidebarRail(): React.JSX.Element {
         icon={Users}
         label={translate('teamSidebar.rail.team', 'Team')}
         active={onTerminal && view === 'team'}
+        shortcut={teamShortcut}
         onClick={() => showBody('team')}
         badge={hasLead ? <TeamNeedsYouBadge /> : null}
       />
@@ -96,6 +100,7 @@ export function TeamSidebarRail(): React.JSX.Element {
         icon={FolderTree}
         label={translate('teamSidebar.rail.workspaces', 'Workspaces')}
         active={onTerminal && view === 'workspaces'}
+        shortcut={workspacesShortcut}
         onClick={() => showBody('workspaces')}
       />
       <RailButton
