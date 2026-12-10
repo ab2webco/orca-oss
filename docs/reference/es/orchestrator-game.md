@@ -1485,7 +1485,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: dd821c8cb1968776 -->
+<!-- sourceHash: c115c1b496fb7f9a -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1616,6 +1616,12 @@ fijan el criterio:
   atascada, y tras cada merge pasa el ticket a terminado, elimina su worktree y su rama, y libera al
   miembro. Cierra él mismo cada línea del sweep (worktrees sobrantes, tablero desfasado, PRs sin
   verificar).
+- **La barrera de cierre.** `orca plane status set` y `plane save-issue --state` rechazan pasar a
+  Done o Cancelled un ticket que aún tiene un PR abierto (de un miembro, de la lista de PRs abiertos
+  del proyecto o de su merge queue), un miembro vivo o en cola, o una espera pendiente (la pregunta de
+  un miembro al líder, una pregunta a la persona sin responder). Un miembro con merge no retiene su
+  ticket. `--force --reason` lo cierra igual y escribe el motivo en el registro de decisiones
+  ([`ticket-close-gate.ts`](../../../src/shared/ticket-close-gate.ts), ORCA-1667).
 - **Carriles y ubicación.** Antes de carriles paralelos el líder lista los archivos que toca cada uno,
   docs y locales incluidos, y serializa los que se solapan; pide al miembro un plan de división cuando
   un ticket parece pasar de 400 líneas. Lanza en un host emparejado libre cuando este está ocupado, y

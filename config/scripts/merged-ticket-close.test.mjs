@@ -33,7 +33,7 @@ function issue({ comments = [], description = '', updatedAt = '2026-12-06T10:00:
 }
 
 /** A fake `orca` CLI: answers `plane issue` from `tickets`, records every call. */
-function fakeOrca(tickets = { 'ORCA-99': issue() }, { statusFails = false } = {}) {
+function fakeOrca(tickets = { 'ORCA-99': issue() }, { statusFails = false, statusError } = {}) {
   const calls = []
   const runOrca = async (args) => {
     calls.push(args)
@@ -44,8 +44,8 @@ function fakeOrca(tickets = { 'ORCA-99': issue() }, { statusFails = false } = {}
       }
       return answer
     }
-    if (args[1] === 'status' && statusFails) {
-      throw new Error('runtime_unavailable')
+    if (args[1] === 'status' && (statusFails || statusError)) {
+      throw new Error(statusError ?? 'runtime_unavailable')
     }
     return '{"ok":true}'
   }
@@ -108,6 +108,15 @@ describe('closing a ticket a merged PR fixed', () => {
 
     expect(commented(calls)).toEqual([])
     expect(line).toBe('board-closed:none | board-drift:ORCA-99(move-failed)')
+  })
+
+  it('names a close gate refusal apart from a failed move', async () => {
+    const statusError =
+      'Command failed: orca plane status set --id ORCA-99\nOrca will not move ORCA-99 to Done: it still has open work.'
+    const { line, calls } = await sweep({}, fakeOrca(undefined, { statusError }))
+
+    expect(commented(calls)).toEqual([])
+    expect(line).toBe('board-closed:none | board-drift:ORCA-99(close-gate)')
   })
 
   it('leaves alone a ticket that is not In Progress', async () => {

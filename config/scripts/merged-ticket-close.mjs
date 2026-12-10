@@ -181,8 +181,10 @@ export async function closeMergedTickets({ input, runOrca, now = Date.now(), sle
           '--to',
           'Done'
         ])
-      } catch {
-        drift.push(`${one.id}(move-failed)`)
+      } catch (error) {
+        // Why named apart: the close gate (ORCA-1667) refused, so the ticket still has live work.
+        const gated = /Orca will not move/.test(String(error?.message ?? ''))
+        drift.push(`${one.id}(${gated ? 'close-gate' : 'move-failed'})`)
         continue
       }
       closed.push(`${one.id}(#${one.fix.pr})`)

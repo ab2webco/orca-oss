@@ -1494,6 +1494,12 @@ state the bar:
 - **Done means merged.** The lead acts on each merge-queue drop, red queue run or stuck entry, and
   after each merge moves the ticket to done, removes its worktree and branch, and frees the member.
   It closes every sweep line itself (leftover worktrees, board drift, unverified PRs).
+- **The close gate.** `orca plane status set` and `plane save-issue --state` refuse a Done or
+  Cancelled move while the ticket has an open PR (a member's, the project's open list or its merge
+  queue), a live or queued member, or a pending wait (a member's question to the lead, an unanswered
+  owner question). A merged member does not hold its ticket. `--force --reason` closes it anyway and
+  writes the reason to the decision log
+  ([`ticket-close-gate.ts`](../../src/shared/ticket-close-gate.ts), ORCA-1667).
 - **Lanes and placement.** Before parallel lanes the lead lists the files each touches, docs and
   locales included, and serializes overlaps; it asks a member for a split plan when a ticket looks
   over 400 lines. It launches on a free paired host when this one is busy, and tells the person once
