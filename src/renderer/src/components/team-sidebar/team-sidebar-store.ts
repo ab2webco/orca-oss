@@ -8,16 +8,21 @@ type TeamSidebarState = {
   /** The left-panel body the person picked on the rail; null until they pick one. */
   view: TeamSidebarView | null
   selection: TeamSidebarSelection | null
+  /** The workspace active right after the selection; once another opens, the agent view lets go. */
+  anchorWorktreeId: string | null
   setView: (view: TeamSidebarView) => void
   select: (selection: TeamSidebarSelection | null) => void
+  anchor: (worktreeId: string | null) => void
 }
 
 // Why a module store: the rail, the body and the Team panel's focused card all read one selection.
 export const useTeamSidebarStore = create<TeamSidebarState>((set) => ({
   view: null,
   selection: null,
+  anchorWorktreeId: null,
   setView: (view) => set({ view }),
-  select: (selection) => set({ selection })
+  select: (selection) => set({ selection }),
+  anchor: (anchorWorktreeId) => set({ anchorWorktreeId })
 }))
 
 /** Team while a lead runs, else Workspaces, until the person picks a view on the rail. */

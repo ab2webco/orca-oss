@@ -241,6 +241,7 @@ import {
   refreshTerminalProviderSnapshotCapabilities
 } from './components/terminal/terminal-provider-snapshot-capability'
 import { useRemoteRuntimeRecoveryTriggers } from './runtime/use-remote-runtime-recovery-triggers'
+import { persistableRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 
 // Why: bound the resume-record loss window on a hard kill to ~1 min; capture skips unchanged records so per-tick cost is negligible.
 const SLEEPING_AGENT_RESUME_CAPTURE_INTERVAL_MS = 60_000
@@ -1440,7 +1441,8 @@ function App(): React.JSX.Element {
     const write: Partial<PersistedUIState> = {
       sidebarWidth,
       rightSidebarOpen,
-      rightSidebarTab,
+      // Why: the agent tabs follow a live selection that does not survive a restart (ORCA-1652).
+      rightSidebarTab: persistableRightSidebarTab(rightSidebarTab),
       rightSidebarExplorerView,
       rightSidebarWidth,
       markdownTocPanelWidth,

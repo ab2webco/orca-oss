@@ -27,7 +27,7 @@ function coordinatesText(count: number): string {
 }
 
 // Why only these: each is already in the lead's model, so the open card adds no wire field.
-function leadFactsOf(lead: TeamLeadCard): TeamFact[] {
+export function leadFactsOf(lead: TeamLeadCard): TeamFact[] {
   const waitingOn = lead.waitingOn ?? 0
   const facts: (TeamFact | null)[] = [
     {

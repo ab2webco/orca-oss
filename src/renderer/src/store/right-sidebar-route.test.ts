@@ -16,6 +16,11 @@ describe('normalizeRightSidebarRoute', () => {
     })
   })
 
+  it("preserves the selected agent's Home and Connectors routes", () => {
+    expect(normalizeRightSidebarRoute('agent').rightSidebarTab).toBe('agent')
+    expect(normalizeRightSidebarRoute('agent-connectors').rightSidebarTab).toBe('agent-connectors')
+  })
+
   it('still normalizes invalid tabs to Explorer files', () => {
     expect(normalizeRightSidebarRoute('missing')).toEqual({
       rightSidebarTab: 'explorer',

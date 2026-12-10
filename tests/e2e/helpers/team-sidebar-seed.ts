@@ -177,3 +177,36 @@ export async function captureWindow(page: Page, name: string, testInfo: TestInfo
     })
   }
 }
+
+/** The right sidebar's min, default and max widths; 4000 asks for the most the window allows. */
+export const RIGHT_PANEL_WIDTHS = [
+  { label: 'min', width: 220 },
+  { label: 'default', width: 280 },
+  { label: 'max', width: 4000 }
+] as const
+
+/** The right sidebar alone, at its min, default and max width and in each theme. */
+export async function captureRightPanel(
+  page: Page,
+  name: string,
+  testInfo: TestInfo
+): Promise<void> {
+  if (!CAPTURE) {
+    return
+  }
+  await page.mouse.move(10, 600)
+  const before = await page.evaluate(() => window.__store!.getState().rightSidebarWidth)
+  for (const { label, width } of RIGHT_PANEL_WIDTHS) {
+    await page.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      const box = (await page.locator('[data-right-sidebar-root]').boundingBox())!
+      await page.screenshot({
+        animations: 'disabled',
+        clip: box,
+        path: testInfo.outputPath(`${name}-right-${label}-${theme}.png`)
+      })
+    }
+  }
+  await page.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), before)
+}

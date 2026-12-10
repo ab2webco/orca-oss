@@ -13,6 +13,7 @@ export function selectTeamSidebarRow(selection: TeamSidebarSelection): void {
   if (follow.worktreeId && state.getKnownWorktreeById(follow.worktreeId)) {
     activateAndRevealWorktree(follow.worktreeId, { revealInSidebar: false })
   }
+  useTeamSidebarStore.getState().anchor(useAppStore.getState().activeWorktreeId)
   state.setRightSidebarTab(follow.rightTab)
   state.setRightSidebarOpen(true)
   if (follow.rightTab === 'team') {

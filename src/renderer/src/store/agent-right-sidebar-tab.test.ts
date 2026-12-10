@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import {
+  hydratedRightSidebarTab,
+  isAgentRightSidebarTab,
+  persistableRightSidebarTab
+} from './agent-right-sidebar-tab'
+
+describe('agent right sidebar tabs', () => {
+  it('saves the agent tabs as the Team panel, since the selection they follow does not survive a restart', () => {
+    expect(persistableRightSidebarTab('agent')).toBe('team')
+    expect(persistableRightSidebarTab('agent-connectors')).toBe('team')
+    expect(persistableRightSidebarTab('explorer')).toBe('explorer')
+    expect(isAgentRightSidebarTab('agent')).toBe(true)
+    expect(isAgentRightSidebarTab('team')).toBe(false)
+  })
+
+  it('keeps an open agent tab through any saved state coming back, its own Team echo or an older save', () => {
+    expect(hydratedRightSidebarTab('agent', 'team')).toBe('agent')
+    expect(hydratedRightSidebarTab('agent-connectors', 'team')).toBe('agent-connectors')
+    expect(hydratedRightSidebarTab('agent', 'explorer')).toBe('agent')
+  })
+
+  it('takes the saved tab when no agent tab is open', () => {
+    expect(hydratedRightSidebarTab('vault', 'team')).toBe('team')
+    expect(hydratedRightSidebarTab('explorer', 'checks')).toBe('checks')
+  })
+})

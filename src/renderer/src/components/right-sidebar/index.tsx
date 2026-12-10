@@ -174,6 +174,7 @@ function RightSidebarInner(): React.JSX.Element {
           // stays mounted for performance — see App.tsx).
           rightSidebarOpen ? 'overflow-visible' : 'overflow-hidden'
         )}
+        data-right-sidebar-root=""
         data-right-sidebar-overlay={overlaysContent ? '' : undefined}
       >
         {/* Panel content area */}

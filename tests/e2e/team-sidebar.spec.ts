@@ -19,6 +19,7 @@ import {
   SMALL_TEAM,
   captureWindow,
   capturePanel,
+  captureRightPanel,
   installTeamSidebarSeed,
   setTeamSidebarSeed
 } from './helpers/team-sidebar-seed'
@@ -217,8 +218,8 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(body.locator('[data-team-queue]')).toHaveCount(2)
     await capturePanel(orcaPage, 'team', testInfo)
 
-    // The real member: its worktree opens, the Team panel shows its card expanded, and the Team
-    // view keeps the lead's team and question though the active worktree moved.
+    // The real member: its worktree opens, the right sidebar becomes the member's own Home, as
+    // upstream's bot view does, and the Team view keeps the lead's team and question.
     const realRow = body.locator(`[data-team-sidebar-agent="${memberPaneKey}"]`)
     await realRow.click()
     await expect
@@ -228,25 +229,74 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
           return `${s.activeWorktreeId}|${s.rightSidebarOpen}:${s.rightSidebarTab}`
         })
       )
-      .toBe(`${memberWorktreeId}|true:team`)
+      .toBe(`${memberWorktreeId}|true:agent`)
     await expect(realRow).toHaveAttribute('data-current', 'true')
-    const expandedCard = orcaPage.locator('[data-team-card="member"] button[aria-expanded="true"]')
-    await expect(expandedCard).toHaveCount(1)
+    const home = orcaPage.locator('[data-agent-home]')
+    await expect(home).toHaveAttribute('data-agent-home-role', 'member')
+    await expect(home.locator('[data-agent-home-header]')).toContainText('ORCA-1653')
+    // The strip leads with the member's own tabs, then the other built-ins.
+    const tabs = orcaPage.locator('[data-right-sidebar-tab]')
+    await expect(tabs.first()).toHaveAttribute('data-right-sidebar-tab', 'agent')
+    await expect(tabs.nth(1)).toHaveAttribute('data-right-sidebar-tab', 'agent-connectors')
+    await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await expect(home.locator('[data-agent-home-section="work"]')).toBeVisible()
     await expect(agents).toHaveCount(5)
     await expect(needsYou).toContainText('Ship the Team sidebar to the lab build?')
     await captureWindow(orcaPage, 'window-member-selected', testInfo)
+    await captureRightPanel(orcaPage, 'member-home', testInfo)
 
-    // A member on another host has no worktree here: the Team panel still follows to its card.
+    // Connectors reads what the member would load where it runs, read-only; grants are ORCA-1669.
+    await orcaPage.locator('[data-right-sidebar-tab="agent-connectors"]').click()
+    const connectors = orcaPage.locator('[data-agent-connectors]')
+    await expect(connectors).toHaveAttribute('data-agent-connectors-state', /^(listed|unread)$/, {
+      timeout: 40_000
+    })
+    await expect(connectors.locator('[data-agent-connectors-grants]')).toContainText('ORCA-1669')
+    await captureRightPanel(orcaPage, 'member-connectors', testInfo)
+    // Chats and Files say whose workspace they read.
+    await orcaPage.locator('[data-right-sidebar-tab="vault"]').click()
+    await expect(orcaPage.locator('[data-agent-scope="vault"]')).toContainText('Clover')
+    await orcaPage.locator('[data-right-sidebar-tab="agent"]').click()
+    await expect(home).toHaveAttribute('data-agent-home-role', 'member')
+
+    // A member on another host has no worktree here: its Home still opens, and Files says plainly
+    // that this window does not hold its workspace instead of showing another one's files.
     const remoteRow = body.locator('[data-team-sidebar-agent="seed:1141"]')
     await remoteRow.click()
     await expect(remoteRow).toHaveAttribute('data-current', 'true')
-    await expect(expandedCard).toHaveCount(1)
+    await expect(home.locator('[data-agent-home-header]')).toContainText('ORCA-1141')
+    await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
+    await expect(orcaPage.locator('[data-agent-scope-missing="explorer"]')).toContainText('imac')
+    await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('agent'))
+    await captureRightPanel(orcaPage, 'remote-member-home', testInfo)
+
+    // The lead's Home: its questions, its members by host with PR and CI, the queue, its project.
+    await body.locator('[data-team-sidebar-agent]').first().click()
+    await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
+    await expect(home.locator('[data-agent-home-member]')).toHaveCount(4)
+    await expect(home.locator('[data-agent-home-host]')).toHaveCount(3)
+    await expect(home.locator('[data-team-sidebar-section="needs-you"]')).toContainText(
+      'Ship the Team sidebar to the lab build?'
+    )
+    await expect(home.locator('[data-agent-home-section="project"]')).toBeVisible()
+    await captureRightPanel(orcaPage, 'lead-home', testInfo)
+    // Opening another workspace lets the agent go: the strip is the normal one again.
+    await orcaPage.evaluate(
+      (id) => window.__store!.getState().setActiveWorktree(id),
+      memberWorktreeId
+    )
+    await expect(tabs.first()).not.toHaveAttribute('data-right-sidebar-tab', 'agent')
+    await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveCount(0)
 
     // A project: the right sidebar follows to the Explorer.
     await body.locator('[data-team-sidebar-project]').first().click()
     await expect
       .poll(() => orcaPage.evaluate(() => window.__store!.getState().rightSidebarTab))
       .toBe('explorer')
+    await captureRightPanel(orcaPage, 'project', testInfo)
 
     // The + menu follows the selection: a project offers a workspace in it, not a ticket.
     await body.locator('[data-team-sidebar-add]').click()

@@ -136,6 +136,7 @@ import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import { translate } from '@/i18n/i18n'
 import { getRepoHostIdentity } from './repo-host-identity'
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace-scope'
+import { hydratedRightSidebarTab } from '../agent-right-sidebar-tab'
 
 export type PendingSidebarWorktreeReveal = {
   worktreeId: string
@@ -2567,7 +2568,10 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
           s.combinedDiffFileTreeWidth
         ),
         rightSidebarOpen: typeof ui.rightSidebarOpen === 'boolean' ? ui.rightSidebarOpen : true,
-        rightSidebarTab: rightSidebarRoute.rightSidebarTab,
+        rightSidebarTab: hydratedRightSidebarTab(
+          s.rightSidebarTab,
+          rightSidebarRoute.rightSidebarTab
+        ),
         rightSidebarExplorerView: rightSidebarRoute.rightSidebarExplorerView,
         // Why: offline web clients hydrate their own storage; retired values ('parent', 'workspace-status') fall back to Proyecto.
         groupBy: (['none', 'agent-status', 'repo', 'pr-status'] as const).includes(ui.groupBy)

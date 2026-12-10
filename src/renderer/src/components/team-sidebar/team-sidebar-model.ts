@@ -149,11 +149,11 @@ export type TeamSidebarFollow = {
   focusPaneKey: string | null
 }
 
-/** What the right sidebar shows for a selection: the Team panel for agents, the Explorer for a project. */
+/** What the right sidebar shows for a selection: the agent's own Home, or the Explorer for a project. */
 export function teamSidebarFollowOf(selection: TeamSidebarSelection): TeamSidebarFollow {
   return {
     worktreeId: selection.worktreeId,
-    rightTab: selection.kind === 'project' ? 'explorer' : 'team',
+    rightTab: selection.kind === 'project' ? 'explorer' : 'agent',
     focusPaneKey: selection.kind === 'member' ? selection.paneKey : null
   }
 }

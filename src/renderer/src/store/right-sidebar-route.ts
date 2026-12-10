@@ -47,7 +47,10 @@ export function normalizeRightSidebarRoute(
     tab === 'source-control' ||
     tab === 'checks' ||
     tab === 'ports' ||
-    tab === 'team'
+    tab === 'team' ||
+    // Why: the selected agent's own tabs route here; they are never saved, so only the live tab carries them.
+    tab === 'agent' ||
+    tab === 'agent-connectors'
   ) {
     return {
       rightSidebarTab: tab,

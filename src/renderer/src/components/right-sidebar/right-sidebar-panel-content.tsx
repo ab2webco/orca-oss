@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazy-with-retry'
 import type { ActiveRightSidebarTab } from '@/store/slices/editor'
 import { isPluginPanelTabKey } from '../../../../shared/plugins/plugin-manifest'
+import { AgentScopeGate } from '../team-sidebar/AgentScopeGate'
 
 const FileExplorer = lazy(() => import('./FileExplorer'))
 const SourceControl = lazy(() => import('./SourceControl'))
@@ -12,6 +13,8 @@ const FolderWorkspaceWorktreesPanel = lazy(() => import('./FolderWorkspaceWorktr
 const FolderWorkspacePrChecksPanel = lazy(() => import('./FolderWorkspacePrChecksPanel'))
 const PluginPanel = lazy(() => import('./PluginPanel'))
 const TeamPanel = lazy(() => import('../team-panel/TeamPanel'))
+const AgentHomePanel = lazy(() => import('../team-sidebar/AgentHomePanel'))
+const AgentConnectorsPanel = lazy(() => import('../team-sidebar/AgentConnectorsPanel'))
 
 type RightSidebarPanelContentProps = {
   effectiveTab: ActiveRightSidebarTab
@@ -25,7 +28,11 @@ export function RightSidebarPanelContent({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Suspense fallback={null}>
-        {effectiveTab === 'explorer' && <FileExplorer />}
+        {effectiveTab === 'explorer' && (
+          <AgentScopeGate tab="explorer">
+            <FileExplorer />
+          </AgentScopeGate>
+        )}
         {effectiveTab === 'source-control' && <SourceControl />}
         {effectiveTab === 'checks' && <ChecksPanel />}
         {/* Why: SSH port forwarding still depends on the raw ports.detect data,
@@ -34,7 +41,13 @@ export function RightSidebarPanelContent({
         {effectiveTab === 'ports' && (
           <PortsPanel isVisible={rightSidebarOpen && effectiveTab === 'ports'} />
         )}
-        {effectiveTab === 'vault' && <AiVaultPanel />}
+        {effectiveTab === 'vault' && (
+          <AgentScopeGate tab="vault">
+            <AiVaultPanel />
+          </AgentScopeGate>
+        )}
+        {effectiveTab === 'agent' && <AgentHomePanel />}
+        {effectiveTab === 'agent-connectors' && <AgentConnectorsPanel />}
         {effectiveTab === 'workspaces' && <FolderWorkspaceWorktreesPanel />}
         {effectiveTab === 'team' && <TeamPanel />}
         {effectiveTab === 'pr-checks' && (

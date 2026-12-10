@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store'
 import { rightSidebarWouldOverlay } from '@/components/right-sidebar/right-sidebar-width'
+import { isAgentRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 
 // Why one-shot: V30 opens on Team, but once the person picks a tab, or Orca applied it, it never forces it again.
 const DEFAULTED_KEY = '_rightSidebarTeamTabDefaulted'
@@ -46,6 +47,10 @@ export function openTeamTabOnLeadStart(worktreeId: string): void {
     return
   }
   const state = useAppStore.getState()
+  // Why: a selected agent's Home or Connectors is the person's pick, and a lead start must not take it.
+  if (isAgentRightSidebarTab(state.rightSidebarTab)) {
+    return
+  }
   // Why: an overlaid sidebar would cover the left sidebar and content the person is using.
   if (
     !state.rightSidebarOpen &&

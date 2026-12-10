@@ -311,8 +311,10 @@ test('a first run reaches every new view with no old screen, dead end or console
           return `${s.activeWorktreeId}|${s.rightSidebarOpen}:${s.rightSidebarTab}`
         })
       )
-      .toBe(`${memberWorktreeId}|true:team`)
-    const card = orcaPage.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-1700' })
+      .toBe(`${memberWorktreeId}|true:agent`)
+    // The right sidebar is the member's own Home, as upstream's bot view is.
+    const card = orcaPage.locator('[data-agent-home][data-agent-home-role="member"]')
+    await expect(card.locator('[data-agent-home-header]')).toContainText('ORCA-1700')
     await expect(card).toContainText('#1701')
     await captureWindow(orcaPage, 'flow-5-member-pr', testInfo)
     await setTeamSidebarSeed(electronApp, {
@@ -368,7 +370,8 @@ test('a first run reaches every new view with no old screen, dead end or console
         .locator('[data-team-row-part="name"] b')
         .evaluate((el) => el.scrollWidth > el.clientWidth)
       expect(nameClipped, `the member's name reads whole at ${width}px`).toBe(false)
-      const ticketShown = await memberRow.locator('[data-team-row-ticket]').evaluate((el) => {
+      const ticketShown = await memberRow.locator('[data-team-row-ticket]').evaluate((node) => {
+        const el = node as HTMLElement
         const name = el.previousElementSibling as HTMLElement
         if (el.offsetTop !== name.offsetTop) {
           return 'hidden'

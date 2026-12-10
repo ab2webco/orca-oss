@@ -141,7 +141,7 @@ describe('teamSidebarFollowOf', () => {
   it('opens the Team panel on the lead, on its worktree', () => {
     expect(teamSidebarFollowOf({ kind: 'lead', paneKey: 'L', worktreeId: 'w1' })).toEqual({
       worktreeId: 'w1',
-      rightTab: 'team',
+      rightTab: 'agent',
       focusPaneKey: null
     })
   })
@@ -149,7 +149,7 @@ describe('teamSidebarFollowOf', () => {
   it('opens the Team panel with the member card focused, on its worktree', () => {
     expect(teamSidebarFollowOf({ kind: 'member', paneKey: 'M', worktreeId: 'w2' })).toEqual({
       worktreeId: 'w2',
-      rightTab: 'team',
+      rightTab: 'agent',
       focusPaneKey: 'M'
     })
   })

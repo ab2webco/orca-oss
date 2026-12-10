@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isAgentRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 import { useAppStore } from '@/store'
 import { useTeamPanelKind } from './use-team-panel-model'
 import {
@@ -31,7 +32,7 @@ export function TeamTabAutoOpen(): null {
     }
     let disposed = false
     void readTeamTabDefaulted().then((done) => {
-      if (disposed || done) {
+      if (disposed || done || isAgentRightSidebarTab(useAppStore.getState().rightSidebarTab)) {
         return
       }
       // Why not open the sidebar: a closed one is the person's choice; it shows Team when reopened.
