@@ -1,9 +1,7 @@
 import React, { useMemo } from 'react'
-import { ChevronRight } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useGameOwnerQuestions } from '@/components/game-inbox/useGameOwnerQuestions'
 import { useGameInboxThreads } from '@/components/game-inbox/useGameInboxThreads'
 import { useOtherGameInboxGroups } from '@/components/game-inbox/use-other-game-inbox-groups'
@@ -16,7 +14,6 @@ import {
 } from '@/components/team-panel/team-panel-inbox-agents'
 import {
   TeamInboxAgentCard,
-  TeamInboxAnsweredRows,
   TeamInboxWaitingRows
 } from '@/components/team-panel/team-panel-inbox-items'
 import { TeamInboxOtherProjects } from '@/components/team-panel/team-panel-inbox-other-projects'
@@ -26,6 +23,7 @@ import { answerTeamInboxAgentOf } from '@/components/team-panel/team-panel-inbox
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { TeamSidebarSectionLabel } from './team-sidebar-sections'
 import { AgentHomeThreads } from './agent-home-messages'
+import { TeamSidebarAnswered } from './team-sidebar-answered'
 import { useLeadInboxScope } from './use-lead-inbox-scope'
 
 function useMemberNames(team: TeamPanelGameModel): ReadonlyMap<string, string> {
@@ -79,7 +77,6 @@ export function LeadInboxSections({
   const replyTo = (item: { id: string; ticket: string }) => (text: string) =>
     threads.reply({ id: item.id, text, ticket: item.ticket })
   const needsCount = agentQuestions.length + open.length + threads.waiting.length
-  const answeredCount = answered.length + threads.answered.length + agentAnswers.length
   return (
     <>
       <div
@@ -160,34 +157,20 @@ export function LeadInboxSections({
       </div>
       {/* Why not a member's: those show on that member's Home, where its ticket is. */}
       <AgentHomeThreads threads={threads.threads.filter((one) => !memberNames.has(one.ticket))} />
-      {answeredCount > 0 ? (
-        <Collapsible data-agent-home-answered="" className="group/answered px-3 pt-2">
-          <CollapsibleTrigger className="flex w-full items-center gap-1 rounded-sm py-1 text-left text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-            <ChevronRight
-              aria-hidden
-              className="size-3.5 shrink-0 transition-transform motion-reduce:transition-none group-data-[state=open]/answered:rotate-90"
-            />
-            {translate('teamPanel.inbox.answered', 'Answered')}
-            <span className="tabular-nums">{answeredCount}</span>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <TeamInboxAnsweredRows
-              agents={agentAnswers}
-              yours={answered}
-              lead={threads.answered}
-              now={Date.now()}
-              renderOverride={(item) => (
-                <GameMemberOverride
-                  id={item.id}
-                  ticket={item.ticket}
-                  placeholder={yourAnswer}
-                  onReply={replyTo(item)}
-                />
-              )}
-            />
-          </CollapsibleContent>
-        </Collapsible>
-      ) : null}
+      <TeamSidebarAnswered
+        agents={agentAnswers}
+        yours={answered}
+        lead={threads.answered}
+        now={Date.now()}
+        renderOverride={(item) => (
+          <GameMemberOverride
+            id={item.id}
+            ticket={item.ticket}
+            placeholder={yourAnswer}
+            onReply={replyTo(item)}
+          />
+        )}
+      />
     </>
   )
 }

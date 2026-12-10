@@ -19,6 +19,14 @@ import { useTeamPanelSettings } from '@/components/team-panel/use-team-panel-loo
 import type { TeamPanelSoloModel } from '../../../../shared/team-panel-model-types'
 import { TeamSidebarSectionLabel } from './team-sidebar-sections'
 import { teamSidebarOpenQuestions } from './team-sidebar-model'
+import { TeamSidebarAnswered } from './team-sidebar-answered'
+import { GameInboxUndelivered } from '@/components/game-inbox/GameInboxUndelivered'
+import { useOtherGameInboxGroups } from '@/components/game-inbox/use-other-game-inbox-groups'
+import { TeamInboxOtherProjects } from '@/components/team-panel/team-panel-inbox-other-projects'
+import { useTeamInboxAgentAnswersHere } from '@/components/team-panel/team-panel-inbox-agent-answers'
+
+// Why empty: with no lead nothing was answered by a lead.
+const NO_LEAD_ANSWERS: [] = []
 
 /**
  * With no lead there is no lead Home, so the left holds what the Inbox did for solo sessions: the
@@ -31,8 +39,14 @@ export function TeamSidebarSolo({ model }: { model: TeamPanelSoloModel }): React
     () => (worktreeId ? { target: gameInboxTargetOf(hostId), worktreeId } : null),
     [worktreeId, hostId]
   )
-  const read = useGameOwnerQuestions(scope)
+  const read = useGameOwnerQuestions(scope, { all: true })
   const open = useMemo(() => teamSidebarOpenQuestions(read.questions), [read.questions])
+  const answered = useMemo(() => {
+    const done = read.questions.filter((one) => one.answer)
+    return done.sort((a, b) => (b.answer?.at ?? '').localeCompare(a.answer?.at ?? ''))
+  }, [read.questions])
+  const agentAnswers = useTeamInboxAgentAnswersHere()
+  const otherGroups = useOtherGameInboxGroups()
   const liveState = useAppStore(
     useShallow((s) => ({
       agentStatusByPaneKey: s.agentStatusByPaneKey,
@@ -55,7 +69,7 @@ export function TeamSidebarSolo({ model }: { model: TeamPanelSoloModel }): React
   const count = agentQuestions.length + open.length
   return (
     <div data-team-sidebar-solo="" className="flex flex-col empty:hidden">
-      {count > 0 ? (
+      {count + read.undelivered.length > 0 ? (
         <section data-team-sidebar-section="needs-you">
           <TeamSidebarSectionLabel
             title={translate(
@@ -65,6 +79,7 @@ export function TeamSidebarSolo({ model }: { model: TeamPanelSoloModel }): React
             count={count}
           />
           <div className="flex flex-col gap-2 px-2">
+            <GameInboxUndelivered questions={read.undelivered} />
             {agentQuestions.map((question) => (
               <TeamInboxAgentCard
                 key={question.paneKey}
@@ -85,6 +100,19 @@ export function TeamSidebarSolo({ model }: { model: TeamPanelSoloModel }): React
           </div>
         </section>
       ) : null}
+      <div className="px-3 empty:hidden">
+        <TeamInboxOtherProjects
+          groups={otherGroups}
+          placeholder={translate('teamSidebar.needsYou.placeholder', 'Answer')}
+        />
+      </div>
+      <TeamSidebarAnswered
+        agents={agentAnswers}
+        yours={answered}
+        lead={NO_LEAD_ANSWERS}
+        now={Date.now()}
+        renderOverride={() => null}
+      />
       {advisor ? (
         <div data-team-sidebar-advisor="" className="pt-2">
           <AdvisorCardRow advisor={advisor} showName={false} />

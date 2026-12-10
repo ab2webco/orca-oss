@@ -23,6 +23,7 @@ import { openLeadHome, useLeadHomeVisible } from './team-sidebar-lead-home'
 import { TeamSidebarNeedsYouLink, TeamSidebarQueueLink } from './team-sidebar-home-links'
 import { TeamSkeletonRows } from './team-sidebar-skeleton'
 import { TeamSidebarSolo } from './team-sidebar-solo'
+import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
 import { AgentFacePainter } from './agent-face-painter'
 import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
@@ -227,6 +228,11 @@ export function TeamSidebarBody(): React.JSX.Element {
               disabled: !startTeam
             },
             {
+              label: translate('teamPanel.firstRun.setUp', 'Set up the project'),
+              run: () => startTeam?.('setup'),
+              disabled: !startTeam
+            },
+            {
               label: translate('teamSidebar.add.fromTicket', 'Start from a ticket'),
               run: () => openTaskPage()
             }
@@ -245,6 +251,8 @@ export function TeamSidebarBody(): React.JSX.Element {
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {team?.projectName ?? ''}
         </span>
+        {/* Why only with no lead: the lead's Home header carries the same settings then. */}
+        {team ? null : <TeamSidebarProjectSettings />}
         <TeamSidebarAddMenu leadWorktreeId={team?.lead.worktreeId ?? null} />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
