@@ -59,6 +59,7 @@
     "tests/e2e/dead-terminal-repro.spec.ts": 0,
     "tests/e2e/dead-terminal-stress.spec.ts": 0,
     "tests/e2e/default-branch-visibility.spec.ts": 14,
+    "tests/e2e/default-workspace-host.spec.ts": 15,
     "tests/e2e/diff-note-delete.spec.ts": 19,
     "tests/e2e/diff-note-edit.spec.ts": 21,
     "tests/e2e/diff-note-layout.spec.ts": 22,
