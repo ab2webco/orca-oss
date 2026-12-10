@@ -73,7 +73,7 @@ function member(overrides: Partial<TeamMemberCard> = {}): TeamMemberCard {
 
 const ALL: WorktreeCardProperty[] = ['inline-agents', 'ports', 'account', 'model']
 const base = {
-  teamTabOpen: false,
+  leadHomeOpen: false,
   properties: ALL,
   flat: false,
   ports: [],
@@ -93,7 +93,7 @@ describe('sidebarTeamRowLines (V30 drawLeft)', () => {
       { role: 'member', card: member() },
       {
         ...base,
-        teamTabOpen: true
+        leadHomeOpen: true
       }
     )
     expect(lines.activity).toBeNull()

@@ -12,7 +12,6 @@ const AiVaultPanel = lazy(() => import('./AiVaultPanel'))
 const FolderWorkspaceWorktreesPanel = lazy(() => import('./FolderWorkspaceWorktreesPanel'))
 const FolderWorkspacePrChecksPanel = lazy(() => import('./FolderWorkspacePrChecksPanel'))
 const PluginPanel = lazy(() => import('./PluginPanel'))
-const TeamPanel = lazy(() => import('../team-panel/TeamPanel'))
 const AgentHomePanel = lazy(() => import('../team-sidebar/AgentHomePanel'))
 const AgentConnectorsPanel = lazy(() => import('../team-sidebar/AgentConnectorsPanel'))
 
@@ -49,7 +48,6 @@ export function RightSidebarPanelContent({
         {effectiveTab === 'agent' && <AgentHomePanel />}
         {effectiveTab === 'agent-connectors' && <AgentConnectorsPanel />}
         {effectiveTab === 'workspaces' && <FolderWorkspaceWorktreesPanel />}
-        {effectiveTab === 'team' && <TeamPanel />}
         {effectiveTab === 'pr-checks' && (
           <FolderWorkspacePrChecksPanel
             isVisible={rightSidebarOpen && effectiveTab === 'pr-checks'}

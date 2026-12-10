@@ -1,8 +1,11 @@
 import { useAppStore } from '@/store'
 import { rightSidebarWouldOverlay } from '@/components/right-sidebar/right-sidebar-width'
 import { isAgentRightSidebarTab } from '@/store/agent-right-sidebar-tab'
+import { teamPanelLeadNow } from '@/components/team-panel/use-team-panel-model'
+import { useTeamSidebarStore } from './team-sidebar-store'
 
-// Why one-shot: V30 opens on Team, but once the person picks a tab, or Orca applied it, it never forces it again.
+// Why one-shot: a team project opens on its lead's Home, but once the person picks a tab, or Orca applied it, it never forces it again.
+// Why the old key: a profile that already had its Team default keeps it as done (ORCA-1414).
 const DEFAULTED_KEY = '_rightSidebarTeamTabDefaulted'
 let defaulted: boolean | null = null
 
@@ -41,8 +44,21 @@ function showsWorktreeProject(worktreeId: string): boolean {
   return repoId !== undefined && state.getKnownWorktreeById(active)?.repoId === repoId
 }
 
-/** A lead start opens the right sidebar on Team where its project is shown; terminal focus stays put. */
-export function openTeamTabOnLeadStart(worktreeId: string): void {
+/** Points the right sidebar at the lead's Home without moving the center off the shown worktree. */
+export function showLeadHome(worktreeId: string): void {
+  const lead = teamPanelLeadNow()
+  const store = useTeamSidebarStore.getState()
+  store.select({
+    kind: 'lead',
+    paneKey: lead?.paneKey ?? '',
+    worktreeId: lead?.worktreeId ?? worktreeId
+  })
+  store.anchor(useAppStore.getState().activeWorktreeId)
+  useAppStore.getState().setRightSidebarTab('agent')
+}
+
+/** A lead start opens the right sidebar on the lead's Home where its project is shown; terminal focus stays put. */
+export function openLeadHomeOnLeadStart(worktreeId: string): void {
   if (!showsWorktreeProject(worktreeId)) {
     return
   }
@@ -64,7 +80,7 @@ export function openTeamTabOnLeadStart(worktreeId: string): void {
   ) {
     return
   }
-  state.setRightSidebarTab('team')
+  showLeadHome(worktreeId)
   state.setRightSidebarOpen(true)
   markTeamTabDefaulted()
 }

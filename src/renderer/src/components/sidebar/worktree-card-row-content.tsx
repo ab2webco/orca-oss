@@ -22,6 +22,7 @@ import { useSidebarDeliveredStore } from './sidebar-delivered-store'
 import type { DeliveredView } from './use-sidebar-delivered-view'
 import type { SidebarSoloAgent } from './sidebar-solo-row'
 import { WorktreeCardSoloContent } from './worktree-card-solo-content'
+import { useLeadHomeVisible } from '@/components/team-sidebar/team-sidebar-lead-home'
 
 /** The lead's or a member's card reads as V30's agent row, a freed member's as its delivery. */
 export function WorktreeCardRowContent({
@@ -74,7 +75,7 @@ function WorktreeCardTeamContent({
   const look = useSidebarTeamLook()
   const properties = useAppStore((s) => s.worktreeCardProperties)
   const showPr = properties?.includes('pr') === true
-  const teamTabOpen = useAppStore((s) => s.rightSidebarOpen && s.rightSidebarTab === 'team')
+  const leadHomeOpen = useLeadHomeVisible()
   const flat = useAppStore((s) => s.groupBy !== 'repo')
   const localHostName = useLocalHostName()
   const now = useNow(30_000)
@@ -82,13 +83,13 @@ function WorktreeCardTeamContent({
   const lines = useMemo(
     () =>
       sidebarTeamRowLines(row, {
-        teamTabOpen,
+        leadHomeOpen,
         properties: properties ?? [],
         flat,
         ports: ports.map((one) => one.port),
         localHostName
       }),
-    [row, teamTabOpen, properties, flat, ports, localHostName]
+    [row, leadHomeOpen, properties, flat, ports, localHostName]
   )
   return (
     <div className="flex w-full min-w-0 flex-col" data-worktree-card-team-content="">

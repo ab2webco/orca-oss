@@ -12,7 +12,7 @@ export type SidebarTeamRowLines = {
 }
 
 export type SidebarTeamRowLineOptions = {
-  teamTabOpen: boolean
+  leadHomeOpen: boolean
   properties: readonly WorktreeCardProperty[]
   /** Not grouped by project, so no host header names the machine above the row. */
   flat: boolean
@@ -51,9 +51,9 @@ export function sidebarTeamRowLines(
   options: SidebarTeamRowLineOptions
 ): SidebarTeamRowLines {
   return {
-    // Why the tab: with the Team panel open its cards already say what each agent does.
+    // Why: with the lead's Home open its member rows already say what each agent does (ORCA-1652).
     activity:
-      !options.teamTabOpen && options.properties.includes('inline-agents')
+      !options.leadHomeOpen && options.properties.includes('inline-agents')
         ? sidebarTeamRowActivity(row)
         : null,
     extra: row.role === 'member' ? extraOf(row, options) : null

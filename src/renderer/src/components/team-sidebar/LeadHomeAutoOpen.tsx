@@ -1,19 +1,20 @@
 import { useEffect } from 'react'
 import { isAgentRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 import { useAppStore } from '@/store'
-import { useTeamPanelKind } from './use-team-panel-model'
+import { useTeamPanelKind } from '@/components/team-panel/use-team-panel-model'
 import {
   markTeamTabDefaulted,
-  openTeamTabOnLeadStart,
-  readTeamTabDefaulted
-} from './team-tab-auto-open'
+  openLeadHomeOnLeadStart,
+  readTeamTabDefaulted,
+  showLeadHome
+} from './lead-home-auto-open'
 
-/** Opens Team on a lead start, and makes it the first tab a team project shows (ORCA-1414). */
-export function TeamTabAutoOpen(): null {
+/** Opens the lead's Home on a lead start, and makes it the first tab a team project shows (ORCA-1414). */
+export function LeadHomeAutoOpen(): null {
   const kind = useTeamPanelKind()
   const ready = useAppStore((s) => s.persistedUIReady)
 
-  useEffect(() => window.api.runtime.onGameLeadStarted?.(openTeamTabOnLeadStart), [])
+  useEffect(() => window.api.runtime.onGameLeadStarted?.(openLeadHomeOnLeadStart), [])
 
   // Why any change after hydration: a click, a shortcut or a flow that moved the tab is a tab chosen.
   useEffect(
@@ -35,8 +36,12 @@ export function TeamTabAutoOpen(): null {
       if (disposed || done || isAgentRightSidebarTab(useAppStore.getState().rightSidebarTab)) {
         return
       }
-      // Why not open the sidebar: a closed one is the person's choice; it shows Team when reopened.
-      useAppStore.getState().setRightSidebarTab('team')
+      const worktreeId = useAppStore.getState().activeWorktreeId
+      if (!worktreeId) {
+        return
+      }
+      // Why not open the sidebar: a closed one is the person's choice; it shows the Home when reopened.
+      showLeadHome(worktreeId)
       markTeamTabDefaulted()
     })
     return () => {

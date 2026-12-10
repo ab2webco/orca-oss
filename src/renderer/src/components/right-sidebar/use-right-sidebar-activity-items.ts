@@ -16,8 +16,6 @@ import { useShortcutLabel } from '@/hooks/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
 import { AgentSessionHistoryIcon } from './agent-session-history-icon'
 import type { ActivityBarItem } from './activity-bar-buttons'
-import { teamPanelActivityItem } from '../team-panel/team-panel-activity-item'
-import { useTeamPanelKind } from '../team-panel/use-team-panel-model'
 import { useTeamSidebarAgent } from '../team-sidebar/use-team-sidebar-agent'
 import { agentRightSidebarItemOrder } from '../team-sidebar/team-sidebar-agent-view'
 
@@ -83,7 +81,6 @@ export function useRightSidebarActivityItems({
   const installedPlugins = usePluginPanelsStore((s) => s.plugins)
   const pluginFetchStatus = usePluginPanelsStore((s) => s.fetchStatus)
   const pluginPanelErrors = usePluginPanelsStore((s) => s.panelErrors)
-  const teamKind = useTeamPanelKind()
   const agentSelected = useTeamSidebarAgent() !== null
   const installedPluginTabKeys = useMemo(
     () => collectInstalledPluginTabKeys(installedPlugins),
@@ -142,7 +139,6 @@ export function useRightSidebarActivityItems({
         shortcut: portsShortcut === 'Unassigned' ? '' : portsShortcut,
         sshOnly: true
       },
-      teamPanelActivityItem(teamKind),
       // Why: plugin panels append after the built-in tabs so core navigation
       // keeps stable positions regardless of which plugins are installed.
       ...getPluginPanelActivityItems(visiblePluginPanels, pluginPanelErrors)
@@ -153,8 +149,7 @@ export function useRightSidebarActivityItems({
       pluginPanelErrors,
       visiblePluginPanels,
       portsShortcut,
-      sourceControlShortcut,
-      teamKind
+      sourceControlShortcut
     ]
   )
 

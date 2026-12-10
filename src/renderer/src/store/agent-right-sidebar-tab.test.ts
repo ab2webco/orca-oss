@@ -6,9 +6,9 @@ import {
 } from './agent-right-sidebar-tab'
 
 describe('agent right sidebar tabs', () => {
-  it('saves the agent tabs as the Team panel, since the selection they follow does not survive a restart', () => {
-    expect(persistableRightSidebarTab('agent')).toBe('team')
-    expect(persistableRightSidebarTab('agent-connectors')).toBe('team')
+  it('saves the agent tabs as Explorer, since the selection they follow does not survive a restart', () => {
+    expect(persistableRightSidebarTab('agent')).toBe('explorer')
+    expect(persistableRightSidebarTab('agent-connectors')).toBe('explorer')
     expect(persistableRightSidebarTab('explorer')).toBe('explorer')
     expect(isAgentRightSidebarTab('agent')).toBe(true)
     expect(isAgentRightSidebarTab('team')).toBe(false)

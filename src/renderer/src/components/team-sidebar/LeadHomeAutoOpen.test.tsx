@@ -30,11 +30,15 @@ vi.mock('@/store', () => ({
   })
 }))
 let kind: 'team' | 'solo' | null = null
-vi.mock('./use-team-panel-model', () => ({ useTeamPanelKind: () => kind }))
+vi.mock('@/components/team-panel/use-team-panel-model', () => ({
+  useTeamPanelKind: () => kind,
+  teamPanelLeadNow: () => (kind === 'team' ? { paneKey: 'pane-lead', worktreeId: 'wt-1' } : null)
+}))
 
-const { TeamTabAutoOpen } = await import('./TeamTabAutoOpen')
-const { openTeamTabOnLeadStart, resetTeamTabDefaultedForTests } =
-  await import('./team-tab-auto-open')
+const { LeadHomeAutoOpen } = await import('./LeadHomeAutoOpen')
+const { openLeadHomeOnLeadStart, resetTeamTabDefaultedForTests } =
+  await import('./lead-home-auto-open')
+const { useTeamSidebarStore } = await import('./team-sidebar-store')
 
 let stored: Record<string, unknown>
 const set = vi.fn(async (patch: Record<string, unknown>) => void Object.assign(stored, patch))
@@ -42,6 +46,7 @@ let leadStarted: ((worktreeId: string) => void) | null
 let root: Root | null = null
 
 beforeEach(() => {
+  useTeamSidebarStore.setState({ selection: null, anchorWorktreeId: null })
   window.innerWidth = 1440
   resetTeamTabDefaultedForTests()
   stored = {}
@@ -81,47 +86,52 @@ afterEach(() => {
 
 async function mount(): Promise<void> {
   root = createRoot(document.createElement('div'))
-  await act(async () => root?.render(<TeamTabAutoOpen />))
+  await act(async () => root?.render(<LeadHomeAutoOpen />))
 }
 
-describe('Team tab on a lead start (ORCA-1414)', () => {
-  it('opens the right sidebar on Team where the lead worktree is shown', async () => {
+describe("The lead's Home on a lead start (ORCA-1414, ORCA-1652)", () => {
+  it("opens the right sidebar on the lead's Home where the lead worktree is shown", async () => {
     await mount()
 
     act(() => leadStarted?.('wt-1'))
 
-    expect(state).toMatchObject({ rightSidebarTab: 'team', rightSidebarOpen: true })
+    expect(state).toMatchObject({ rightSidebarTab: 'agent', rightSidebarOpen: true })
   })
 
   it("opens it from another worktree of the lead's project", () => {
-    openTeamTabOnLeadStart('wt-2')
+    openLeadHomeOnLeadStart('wt-2')
 
-    expect(state).toMatchObject({ rightSidebarTab: 'team', rightSidebarOpen: true })
+    expect(state).toMatchObject({ rightSidebarTab: 'agent', rightSidebarOpen: true })
   })
 
   it('does not open where the sidebar would overlay the left sidebar and content', () => {
     // 280 + 350 + 120 > 700: the sidebar would float over the content instead of docking.
     window.innerWidth = 700
-    openTeamTabOnLeadStart('wt-1')
+    openLeadHomeOnLeadStart('wt-1')
     expect(state).toMatchObject({ rightSidebarOpen: false, rightSidebarTab: 'explorer' })
     window.innerWidth = 1440
-    openTeamTabOnLeadStart('wt-1')
-    expect(state).toMatchObject({ rightSidebarOpen: true, rightSidebarTab: 'team' })
+    openLeadHomeOnLeadStart('wt-1')
+    expect(state).toMatchObject({ rightSidebarOpen: true, rightSidebarTab: 'agent' })
   })
 
   it('leaves the sidebar alone when another project is shown', () => {
-    openTeamTabOnLeadStart('wt-9')
+    openLeadHomeOnLeadStart('wt-9')
 
     expect(state).toMatchObject({ rightSidebarTab: 'explorer', rightSidebarOpen: false })
   })
 })
 
-describe('Team as the first tab of a team project (ORCA-1414)', () => {
-  it('picks Team once, without opening a closed sidebar, and records it', async () => {
+describe("The lead's Home as the first tab of a team project (ORCA-1414, ORCA-1652)", () => {
+  it("picks the lead's Home once, without opening a closed sidebar, and records it", async () => {
     kind = 'team'
     await mount()
 
-    expect(state).toMatchObject({ rightSidebarTab: 'team', rightSidebarOpen: false })
+    expect(state).toMatchObject({ rightSidebarTab: 'agent', rightSidebarOpen: false })
+    expect(useTeamSidebarStore.getState().selection).toEqual({
+      kind: 'lead',
+      paneKey: 'pane-lead',
+      worktreeId: 'wt-1'
+    })
     expect(stored).toEqual({ _rightSidebarTeamTabDefaulted: true })
   })
 
@@ -139,7 +149,7 @@ describe('Team as the first tab of a team project (ORCA-1414)', () => {
     state.rightSidebarTab = 'source-control'
     act(() => listener?.(state, prev))
     kind = 'team'
-    await act(async () => root?.render(<TeamTabAutoOpen />))
+    await act(async () => root?.render(<LeadHomeAutoOpen />))
 
     expect(state.rightSidebarTab).toBe('source-control')
     expect(stored).toEqual({ _rightSidebarTeamTabDefaulted: true })
@@ -150,9 +160,9 @@ describe('Team as the first tab of a team project (ORCA-1414)', () => {
     const prev = { ...state, persistedUIReady: false }
     act(() => listener?.(state, prev))
     kind = 'team'
-    await act(async () => root?.render(<TeamTabAutoOpen />))
+    await act(async () => root?.render(<LeadHomeAutoOpen />))
 
-    expect(state.rightSidebarTab).toBe('team')
+    expect(state.rightSidebarTab).toBe('agent')
   })
 
   it('does nothing for a project with no team', async () => {

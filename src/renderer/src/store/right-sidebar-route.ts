@@ -31,6 +31,10 @@ export function normalizeRightSidebarRoute(
   if (tab === 'search') {
     return { rightSidebarTab: 'explorer', rightSidebarExplorerView: 'search' }
   }
+  // Why: the Team tab became the lead's Home (ORCA-1652); with no agent selected it shows Explorer.
+  if (tab === 'team') {
+    return { rightSidebarTab: 'agent', rightSidebarExplorerView: 'files' }
+  }
   // Why: plugin tabs are open-ended keys; validate their shape so a persisted
   // plugin tab isn't reset to Explorer on restart.
   if (typeof tab === 'string' && isPluginPanelTabKey(tab)) {
@@ -47,7 +51,6 @@ export function normalizeRightSidebarRoute(
     tab === 'source-control' ||
     tab === 'checks' ||
     tab === 'ports' ||
-    tab === 'team' ||
     // Why: the selected agent's own tabs route here; they are never saved, so only the live tab carries them.
     tab === 'agent' ||
     tab === 'agent-connectors'

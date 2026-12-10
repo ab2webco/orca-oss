@@ -5,7 +5,6 @@ import { useAppStore } from '@/store'
 import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { canShowRightSidebarForView } from '@/lib/right-sidebar-visibility'
 import { useGameInboxAppState } from './game-inbox-app-state'
-import { useTeamPanelTabStore } from '@/components/team-panel/team-panel-tab-store'
 import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
 import {
   newGameOwnerQuestions,
@@ -15,6 +14,8 @@ import {
 } from './game-owner-questions-across-hosts'
 import { environmentIdOfHost, isActiveGameProject } from './game-owner-question-groups'
 import { onGameOwnerQuestionsChanged } from './game-owner-questions-signal'
+import { teamPanelLeadNow } from '@/components/team-panel/use-team-panel-model'
+import { showLeadHome } from '@/components/team-sidebar/lead-home-auto-open'
 
 function reachableEnvironmentKey(): string {
   const ids: string[] = []
@@ -60,6 +61,23 @@ function announce(hosts: readonly GameOwnerQuestionHost[], next: GameOwnerQuesti
   }
 }
 
+/** The left Team view, and the lead's Home on its Needs you when a team shows (ORCA-1652). */
+function openNeedsYou(): void {
+  const state = useAppStore.getState()
+  if (!canShowRightSidebarForView(state.activeView)) {
+    state.setActiveView('terminal')
+  }
+  state.setSidebarOpen(true)
+  useTeamSidebarStore.getState().setView('team')
+  const worktreeId = useAppStore.getState().activeWorktreeId
+  // Why only with a team: another project's question still lists under the lead's Other projects.
+  if (worktreeId && teamPanelLeadNow()) {
+    showLeadHome(worktreeId)
+    useAppStore.getState().setRightSidebarOpen(true)
+    useTeamSidebarStore.getState().focusHome('needs-you')
+  }
+}
+
 function openInboxAt(target: GameInboxNotificationTarget): void {
   const state = useAppStore.getState()
   const known = target.worktreeId ? state.getKnownWorktreeById(target.worktreeId) : undefined
@@ -70,19 +88,8 @@ function openInboxAt(target: GameInboxNotificationTarget): void {
         ? { executionHostId: toRuntimeExecutionHostId(target.environmentId) }
         : undefined
     )
-    // Why the Team view: Needs you at its top is the one home of an open question (ORCA-1652).
-    useAppStore.getState().setActiveView('terminal')
-    useAppStore.getState().setSidebarOpen(true)
-    useTeamSidebarStore.getState().setView('team')
-    return
   }
-  // Why the Inbox with no workspace: Needs you is scoped to an open project, and this question has none here.
-  if (!canShowRightSidebarForView(useAppStore.getState().activeView)) {
-    state.setActiveView('terminal')
-  }
-  useTeamPanelTabStore.getState().select('inbox')
-  state.setRightSidebarTab('team')
-  state.setRightSidebarOpen(true)
+  openNeedsYou()
 }
 
 /** Keeps every host's open owner questions, the dock count and a notification per new question. */

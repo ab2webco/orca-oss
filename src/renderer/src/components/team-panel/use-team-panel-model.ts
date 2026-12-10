@@ -68,6 +68,14 @@ const useTeamPanelModelStore = create<{
 export const useTeamPanelScopeKey = (): string | null => useTeamPanelModelStore((s) => s.scopeKey)
 export const teamPanelScopeKeyNow = (): string | null => useTeamPanelModelStore.getState().scopeKey
 
+/** The shown team's lead, read outside React; null with no team. */
+export function teamPanelLeadNow(): { paneKey: string; worktreeId: string | null } | null {
+  const { section } = useTeamPanelModelStore.getState().source
+  return section.kind === 'ready' && section.value.kind === 'team'
+    ? { paneKey: section.value.lead.paneKey, worktreeId: section.value.lead.worktreeId }
+    : null
+}
+
 const NO_MEMBERS: readonly TeamMemberCard[] = []
 const membersOf = (source: TeamPanelModelSource): readonly TeamMemberCard[] =>
   source.section.kind === 'ready' && source.section.value.kind === 'team'
@@ -301,10 +309,6 @@ export function useTeamPanelMembers(): readonly TeamMemberCard[] {
 /** The member whose pane is in this terminal tab, from the last model the panel read; never polls. */
 export function useTeamMemberOfTab(tabId: string): TeamMemberCard | null {
   const members = useTeamPanelModelStore((s) => membersOf(s.source))
-  const index = useAppStore((s) =>
-    s.rightSidebarOpen && s.rightSidebarTab === 'team'
-      ? members.findIndex((card) => isMemberInTab(card, tabId, s))
-      : -1
-  )
+  const index = useAppStore((s) => members.findIndex((card) => isMemberInTab(card, tabId, s)))
   return members[index] ?? null
 }

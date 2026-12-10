@@ -198,7 +198,7 @@ import { signalGameOwnerQuestionsChanged } from '@/components/game-inbox/game-ow
 import { signalGameInboxChanged } from '@/components/game-inbox/game-inbox-signal'
 import { signalGameAdvisorChanged } from '@/components/team-panel/game-advisor-signal'
 import { signalGameFleetChanged } from '@/components/team-panel/game-fleet-change-signal'
-import { openTeamTabOnLeadStart } from '@/components/team-panel/team-tab-auto-open'
+import { openLeadHomeOnLeadStart } from '@/components/team-sidebar/lead-home-auto-open'
 
 function getShortcutPlatform(): NodeJS.Platform {
   if (navigator.userAgent.includes('Mac')) {
@@ -1033,7 +1033,7 @@ export function useIpcEvents(): void {
         return
       }
       if (event.type === 'gameLeadStarted') {
-        openTeamTabOnLeadStart(event.worktreeId)
+        openLeadHomeOnLeadStart(event.worktreeId)
         return
       }
       if (event.type === 'linearLinkedIssueUpdated') {

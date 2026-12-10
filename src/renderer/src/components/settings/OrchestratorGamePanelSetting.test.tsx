@@ -41,12 +41,6 @@ function press(container: HTMLElement, group: string, label: string): void {
   act(() => target?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
 }
 
-function toggle(container: HTMLElement, label: string): void {
-  const target = container.querySelector<HTMLElement>(`[role="switch"][aria-label="${label}"]`)
-  expect(target, label).toBeTruthy()
-  act(() => target?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-}
-
 const segments = (container: HTMLElement, group: string): string[] =>
   Array.from(container.querySelectorAll(`[aria-label="${group}"] [role="radio"]`)).map(
     (entry) => entry.textContent?.trim() ?? ''
@@ -111,13 +105,10 @@ describe('GamePanelSetting', () => {
     expect(view.container.textContent).not.toContain('Arcade')
     press(view.container, 'Scene style', 'Figures')
     expect(view.container.querySelector('[aria-label="Show Queue"]')).toBeNull()
-    toggle(view.container, 'Show Machines')
-    expect(updates).toEqual([
-      { orchestratorGame: { scene: 'quest', panel: { style: 'figures' } } },
-      {
-        orchestratorGame: { scene: 'quest', panel: { tabs: { machines: false } } }
-      }
-    ])
+    // ORCA-1652: the Team tab's PRs and Machines are gone, so are their switches.
+    expect(view.container.querySelector('[aria-label="Show Machines"]')).toBeNull()
+    expect(view.container.querySelector('[aria-label="Show PRs"]')).toBeNull()
+    expect(updates).toEqual([{ orchestratorGame: { scene: 'quest', panel: { style: 'figures' } } }])
     view.unmount()
   })
 
@@ -205,7 +196,7 @@ describe('ProjectGamePanelRows', () => {
 
   it('says what each row resolves to and which layer set it', () => {
     const view = projectRows(
-      { orchestratorGame: { panel: { tabs: { prs: false } } } },
+      { orchestratorGame: { panel: { advisor: false } } },
       { panel: { look: 'game', style: 'office' } }
     )
 

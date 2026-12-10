@@ -19,8 +19,7 @@ import { SearchableSetting } from './SearchableSetting'
 import {
   SettingsRow,
   SettingsSegmentedControl,
-  SettingsSubsectionHeader,
-  SettingsSwitchRow
+  SettingsSubsectionHeader
 } from './SettingsFormControls'
 import {
   orchestratorGameModeLabels,
@@ -46,7 +45,6 @@ import { GameStatusColorsRow } from './GameStatusColorsRow'
 import {
   gamePanelChoicesOf as choicesOf,
   gamePanelRowCopy as copy,
-  gamePanelShowLabel as showLabel,
   gamePanelStyleLabels as styleLabels,
   gamePanelValueNameOf as valueNameOf,
   gameSceneTitle as sceneTitle
@@ -118,20 +116,6 @@ export function GamePanelSetting({
       }
     />
   )
-  const tab = (id: GamePanelTab) => () => (
-    <SettingsSwitchRow
-      label={text[id][0]}
-      description={
-        <>
-          {text[id][1]}
-          {overrideNote(id)}
-        </>
-      }
-      ariaLabel={showLabel(text[id][0])}
-      checked={panel.tabs[id]}
-      onChange={() => set(id, !panel.tabs[id])}
-    />
-  )
   const draw: GameRowDrawers = {
     look: segment('look'),
     style: segment('style'),
@@ -175,8 +159,6 @@ export function GamePanelSetting({
         }
       />
     ),
-    prs: tab('prs'),
-    machines: tab('machines'),
     timezone: () => (
       <OrchestratorGameTimezoneRow
         key={layer?.timezone ?? ''}
@@ -300,8 +282,6 @@ export function ProjectGamePanelRows({
       />
     ),
     diorama: () => <ProjectGamePanelDioramaRows layers={layers} panel={panel} set={set} />,
-    prs: row('prs'),
-    machines: row('machines'),
     advisor: row('advisor'),
     arcade: row('arcade'),
     statusColors: () => <GameStatusColorsRow />,

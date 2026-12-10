@@ -185,7 +185,7 @@ describe('the game rows follow one table (ORCA-1112)', () => {
       />
     )
 
-    expect(rowIds(view.container)).toEqual(['look', 'prs', 'machines', 'statusColors'])
+    expect(rowIds(view.container)).toEqual(['look', 'statusColors'])
     expect(updates).toEqual([])
     view.unmount()
   })

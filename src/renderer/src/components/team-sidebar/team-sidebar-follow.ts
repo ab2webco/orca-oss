@@ -1,6 +1,5 @@
 import { useAppStore } from '@/store'
 import { activateAndRevealWorktree } from '@/lib/worktree-activation'
-import { useTeamPanelTabStore } from '@/components/team-panel/team-panel-tab-store'
 import { teamSidebarFollowOf, type TeamSidebarSelection } from './team-sidebar-model'
 import { useTeamSidebarStore } from './team-sidebar-store'
 
@@ -16,7 +15,4 @@ export function selectTeamSidebarRow(selection: TeamSidebarSelection): void {
   useTeamSidebarStore.getState().anchor(useAppStore.getState().activeWorktreeId)
   state.setRightSidebarTab(follow.rightTab)
   state.setRightSidebarOpen(true)
-  if (follow.rightTab === 'team') {
-    useTeamPanelTabStore.getState().select('team')
-  }
 }

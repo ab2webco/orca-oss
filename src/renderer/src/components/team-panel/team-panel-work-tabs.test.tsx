@@ -6,12 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   TeamMachine,
   TeamPanelModel,
-  TeamPrList,
-  TeamPrRow,
   TeamQueueEntry
 } from '../../../../shared/team-panel-model-types'
 import { TeamPanelMachinesTab } from './team-panel-machines-tab'
-import { TeamPanelPrsTab } from './team-panel-prs-tab'
 import { TeamPanelQueueSection } from './team-panel-queue-section'
 
 vi.mock('@/i18n/i18n', () => ({
@@ -49,97 +46,6 @@ afterEach(() => {
   host?.remove()
   root = null
   host = null
-})
-
-const row = (over: Partial<TeamPrRow> = {}): TeamPrRow => ({
-  label: '#924',
-  number: 924,
-  title: 'Keep a remote member',
-  url: 'https://example.test/924',
-  status: 'attention',
-  reason: 'checksFailed',
-  memberKey: null,
-  ...over
-})
-
-const list = (rows: TeamPrRow[], over: Partial<TeamPrList> = {}): TeamPrList => ({
-  rows,
-  total: rows.length,
-  listUrl: 'https://example.test/pulls',
-  listAction: null,
-  ...over
-})
-
-const prs = (value: TeamPrList): HTMLElement =>
-  mount(<TeamPanelPrsTab value={value} model={model} selectTab={selectTab} />)
-
-describe('TeamPanelPrsTab', () => {
-  it('draws the label, the title and why it is in that state, linked to the PR', () => {
-    const view = prs(list([row()]))
-    const link = view.querySelector('a[data-team-pr="#924"]')
-
-    expect(link?.getAttribute('href')).toBe('https://example.test/924')
-    expect(link?.textContent).toContain('#924')
-    expect(link?.textContent).toContain('Keep a remote member')
-    expect(link?.textContent).toContain('Check failed')
-  })
-
-  it.each([
-    ['conflict', 'Conflict'],
-    ['inReview', 'In review'],
-    ['ready', 'Ready'],
-    ['draft', 'Draft'],
-    ['checksUnknown', 'CI unknown']
-  ] as const)('names %s', (reason, word) => {
-    expect(prs(list([row({ reason })])).textContent).toContain(word)
-  })
-
-  it('shows a GitLab label as sent', () => {
-    const view = prs(list([row({ label: '!12', reason: 'checksUnknown', status: 'idle' })]))
-
-    expect(view.querySelector('a[data-team-pr="!12"]')).not.toBeNull()
-    expect(view.textContent).not.toContain('Ready')
-  })
-
-  it('links to the full list when the host kept only some rows', () => {
-    const view = prs(list([row()], { total: 12 }))
-    const more = view.querySelector('a[data-team-pr-more]')
-
-    expect(more?.getAttribute('href')).toBe('https://example.test/pulls')
-    expect(more?.textContent).toContain('12')
-  })
-
-  it('offers no link when every row is shown, or the host has no list', () => {
-    expect(prs(list([row()])).querySelector('a[data-team-pr-more]')).toBeNull()
-    act(() => root?.unmount())
-    const noUrl = prs(list([row()], { total: 12, listUrl: null }))
-
-    expect(noUrl.querySelector('a[data-team-pr-more]')).toBeNull()
-  })
-
-  it("sends the lead the list's action instead of opening the list", () => {
-    const send = vi.fn()
-    useTeamLeadPrompt.mockReturnValue(send)
-    const listAction = { id: 'action-0', label: 'Review', prompt: 'Review my PRs' }
-    const view = prs(list([row()], { total: 12, listAction }))
-
-    expect(view.querySelector('a[data-team-pr-more]')).toBeNull()
-    act(() =>
-      view
-        .querySelector('button[data-team-pr-more]')
-        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    )
-
-    expect(send).toHaveBeenCalledWith('action-0', 'Review my PRs', 'Review')
-  })
-
-  it('keeps the list link when there is no lead pane to run the action in', () => {
-    useTeamLeadPrompt.mockReturnValue(null)
-    const listAction = { id: 'action-0', label: 'Review', prompt: 'Review my PRs' }
-    const view = prs(list([row()], { total: 12, listAction }))
-
-    expect(view.querySelector('a[data-team-pr-more]')).not.toBeNull()
-  })
 })
 
 const queueEntry = (over: Partial<TeamQueueEntry> = {}): TeamQueueEntry => ({
@@ -285,12 +191,6 @@ describe('status marks, as V28 draws them', () => {
     [...view.querySelectorAll('[data-status-glyph]')].map((one) =>
       one.getAttribute('data-status-glyph')
     )
-
-  it('marks a failed PR with a question and a ready one with a dot', () => {
-    expect(
-      glyphs(prs(list([row(), row({ label: '#925', url: 'u2', status: 'done', reason: 'ready' })])))
-    ).toEqual(['question', 'dot'])
-  })
 
   it('spins for a queue entry in checks', () => {
     expect(glyphs(queue([queueEntry()]))).toEqual(['spinner'])

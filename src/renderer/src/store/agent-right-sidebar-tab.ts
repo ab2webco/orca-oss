@@ -4,14 +4,14 @@ export function isAgentRightSidebarTab(tab: ActiveRightSidebarTab): tab is Agent
   return tab === 'agent' || tab === 'agent-connectors'
 }
 
-/** What a restart and a paired host see: the agent tabs persist as the Team panel they came from. */
+/** What a restart and a paired host see: the agent tabs follow a selection that is not saved, so Explorer. */
 export function persistableRightSidebarTab(
   tab: ActiveRightSidebarTab
 ): Exclude<ActiveRightSidebarTab, AgentRightSidebarTab> {
-  return isAgentRightSidebarTab(tab) ? 'team' : tab
+  return isAgentRightSidebarTab(tab) ? 'explorer' : tab
 }
 
-/** Why: an agent tab follows this window's selection; a saved state coming back (its own 'team' echo or an older save) must not close it. */
+/** Why: an agent tab follows this window's selection; a saved state coming back (its own echo or an older save) must not close it. */
 export function hydratedRightSidebarTab(
   current: ActiveRightSidebarTab,
   saved: ActiveRightSidebarTab

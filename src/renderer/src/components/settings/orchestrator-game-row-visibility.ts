@@ -50,8 +50,6 @@ export const GAME_ROWS = [
   },
   // Why the band too: ORCA_GAME_SCENE is what a drawing band paints.
   { id: 'scene', group: 'panel', shows: (f: GameRowFacts) => isGameLook(f) || bandDraws(f) },
-  { id: 'prs', group: 'panel', shows: () => true },
-  { id: 'machines', group: 'panel', shows: () => true },
   {
     id: 'advisor',
     group: 'panel',

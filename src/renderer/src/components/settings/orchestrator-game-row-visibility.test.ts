@@ -33,8 +33,6 @@ describe('the game row table', () => {
       'stylePreview',
       'diorama',
       'scene',
-      'prs',
-      'machines',
       'advisor',
       'arcade',
       'timezone',
@@ -48,7 +46,7 @@ describe('the game row table', () => {
       'band'
     ])
     expect(GAME_ROWS.map((row) => row.group)).toEqual([
-      ...Array(11).fill('panel'),
+      ...Array(9).fill('panel'),
       ...Array(6).fill('terminal'),
       'band'
     ])

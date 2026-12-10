@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { useAppStore } from '@/store'
 import { StatusDot } from '@/components/StatusDot'
 import { translate } from '@/i18n/i18n'
 import {
@@ -13,13 +12,14 @@ import {
 import { TeamHostName } from './TeamHostName'
 import { useTeamMemberOfTab } from './use-team-panel-model'
 import { useTeamPanelLook } from './use-team-panel-look'
+import { useTeamModelShown } from '@/components/team-sidebar/use-team-model-shown'
 
 /**
  * The native header over a member's terminal tab (ORCA-1048), replacing the mod's member band.
- * Why only while the Team panel is open: that is when its model is read, so it is never stale.
+ * Why only while the team model is on screen: that is when it is read, so it is never stale.
  */
 export function TeamMemberPaneHeader({ tabId }: { tabId: string }): React.JSX.Element | null {
-  const panelOpen = useAppStore((s) => s.rightSidebarOpen && s.rightSidebarTab === 'team')
+  const panelOpen = useTeamModelShown()
   // Why gated before any read: every terminal tab mounts this, and a closed panel reads nothing.
   return panelOpen ? <OpenTeamMemberPaneHeader tabId={tabId} /> : null
 }
