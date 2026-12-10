@@ -12,15 +12,15 @@ describe('agent dashboard performance isolation', () => {
   it('keeps all dashboard feature modules out of the disabled app and sidebar path', () => {
     const backgroundServices = source('app-shell/AppBackgroundServices.tsx')
     const sidebar = source('components/sidebar/index.tsx')
-    const nav = source('components/sidebar/SidebarNav.tsx')
+    const more = source('components/team-sidebar/TeamSidebarRailMore.tsx')
 
     expect(backgroundServices).not.toMatch(/from ['"].*DashboardPopoutBridge['"]/)
     expect(backgroundServices).toContain("import('../components/dashboard/DashboardPopoutBridge')")
     expect(sidebar).not.toMatch(/from ['"].*AgentDashboard(?:Drawer|SidebarHost)['"]/)
     expect(sidebar).toContain("import('./AgentDashboardSidebarHost')")
-    expect(nav).not.toContain('useAgentBucketCounts')
-    expect(nav).not.toContain('shared/dashboard-snapshot')
-    expect(nav).toContain("import('./AgentDashboardSidebarEntry')")
+    expect(more).not.toContain('useAgentBucketCounts')
+    expect(more).not.toContain('shared/dashboard-snapshot')
+    expect(more).toContain("import('@/components/sidebar/AgentDashboardSidebarEntry')")
   })
 
   it('keeps map computation out of the main-renderer drawer', () => {

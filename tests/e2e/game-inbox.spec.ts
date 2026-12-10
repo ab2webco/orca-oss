@@ -122,8 +122,8 @@ test('the Inbox lists every open question for the person and sends the answer th
     }
   }
 
-  // Six questions wait, and the sidebar keeps no Inbox row: they live on the tab alone.
-  const nav = orcaPage.locator('[data-contextual-tour-target="sidebar-navigation"]')
+  // Six questions wait, and the rail keeps no Inbox entry: they live on the tab and in Needs you.
+  const nav = orcaPage.locator('[data-team-sidebar-rail]')
   for (const width of [1440, 768, 390, 320]) {
     await orcaPage.setViewportSize({ width, height: 900 })
     await orcaPage.evaluate(() => {

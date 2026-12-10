@@ -68,13 +68,24 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     const body = orcaPage.locator('[data-team-sidebar]')
     const workspaces = orcaPage.locator('[data-worktree-sidebar]')
 
-    // Off by default: today's sidebar, no rail.
-    await expect(workspaces).toBeVisible()
-    await expect(rail).toHaveCount(0)
-    await writeSettings(orcaPage, { experimentalTeamSidebar: true })
+    // The rail is the only layout; with no lead running it opens on Workspaces, without the old nav block.
     await expect(rail).toBeVisible()
+    await expect(workspaces).toBeVisible()
+    await expect(body).toHaveCount(0)
+    await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await expect(
+      orcaPage.locator('[data-contextual-tour-target="sidebar-navigation"]')
+    ).toHaveCount(0)
+    await expect(rail.locator('[data-team-rail="help"]')).toBeVisible()
+    await expect(rail.locator('[data-team-rail="settings"]')).toBeVisible()
+    await rail.locator('[data-team-rail="team"]').click()
     await expect(body).toBeVisible()
     await expect(workspaces).toHaveCount(0)
+    // Why: the Workspace board must open from the Team view too, and Reveal belongs to the list.
+    await expect(orcaPage.locator('[data-workspace-board-trigger]')).toBeVisible()
 
     // No lead yet: the empty state offers a way to start one, and Projects still lists the repo.
     const notice = body.locator('[data-team-sidebar-notice]')
@@ -296,10 +307,18 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
       await expect(current).toHaveAttribute('data-team-rail', id)
     }
     await expect(body).toBeVisible()
+    // More holds plugin pages and the agent dashboard, and is absent while it would be empty.
+    await expect(rail.locator('[data-team-rail="more"]')).toHaveCount(0)
+    await writeSettings(orcaPage, { experimentalAgentDashboardPopout: true })
     await rail.locator('[data-team-rail="more"]').click()
     await expect(orcaPage.locator('[data-team-rail-more]')).toBeVisible()
     await orcaPage.keyboard.press('Escape')
     await expect(orcaPage.locator('[data-team-rail-more]')).toHaveCount(0)
+
+    // The rail honours Hide from sidebar, as the old nav did.
+    await writeSettings(orcaPage, { showTasksButton: false })
+    await expect(rail.locator('[data-team-rail="tasks"]')).toHaveCount(0)
+    await writeSettings(orcaPage, { showTasksButton: true })
 
     // Workspaces shows projects and their workspaces only; the old nav lives in the rail now.
     await rail.locator('[data-team-rail="workspaces"]').click()
@@ -308,7 +327,6 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(
       orcaPage.locator('[data-contextual-tour-target="sidebar-navigation"]')
     ).toHaveCount(0)
-    await expect(orcaPage.locator('[data-resume-strip]')).toHaveCount(0)
     await captureWindow(orcaPage, 'window-workspaces-view', testInfo)
     await orcaPage.locator('[data-workspace-board-trigger]').click()
     await expect(orcaPage.locator('.workspace-kanban-sheet-content')).toBeVisible()

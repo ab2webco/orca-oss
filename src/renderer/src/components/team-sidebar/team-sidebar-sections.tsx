@@ -5,7 +5,10 @@ import { translate } from '@/i18n/i18n'
 import { GameOwnerQuestionCard } from '@/components/game-inbox/GameOwnerQuestionCard'
 import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
 import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
-import type { SidebarTeamRow } from '@/components/sidebar/sidebar-team-roster'
+import {
+  useSidebarTeamRowSince,
+  type SidebarTeamRow
+} from '@/components/sidebar/sidebar-team-roster'
 import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import type {
@@ -80,6 +83,7 @@ function AgentRowButton({
   child: boolean
   onSelect: () => void
 }): React.JSX.Element {
+  const since = useSidebarTeamRowSince(row)
   return (
     <button
       type="button"
@@ -93,7 +97,7 @@ function AgentRowButton({
         look={look}
         showPr
         now={now}
-        since={row.card.since}
+        since={since}
         child={child}
         lines={{ activity: sidebarTeamRowActivity(row), extra: null }}
       />

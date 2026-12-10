@@ -50,7 +50,7 @@ export const RailButton = React.forwardRef<
     id: string
     badge?: React.ReactNode
   } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'id'>
->(function RailButton({ icon: Icon, label, active, id, badge, ...rest }, ref) {
+>(function RailButton({ icon: Icon, label, active, id, badge, className, ...rest }, ref) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -58,10 +58,10 @@ export const RailButton = React.forwardRef<
           ref={ref}
           type="button"
           data-team-rail={id}
-          aria-label={label}
           aria-current={active ? 'page' : undefined}
-          className={railButtonClassName(active)}
           {...rest}
+          aria-label={rest['aria-label'] ?? label}
+          className={cn(railButtonClassName(active), className)}
         >
           <Icon className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
           {badge}

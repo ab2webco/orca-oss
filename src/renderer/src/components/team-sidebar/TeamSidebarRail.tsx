@@ -1,14 +1,5 @@
 import React from 'react'
-import {
-  Bell,
-  CalendarClock,
-  Files,
-  FolderTree,
-  ListTodo,
-  Search,
-  Smartphone,
-  Users
-} from 'lucide-react'
+import { Bell, CalendarClock, Files, FolderTree, Search, Smartphone, Users } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -27,6 +18,7 @@ import { SidebarSettingsHelpMenu } from '@/components/sidebar/SidebarSettingsHel
 import { useTeamSidebarStore, useTeamSidebarView, type TeamSidebarView } from './team-sidebar-store'
 import { TEAM_SIDEBAR_RAIL_WIDTH_PX } from './team-sidebar-rail-width'
 import { TeamSidebarRailMore } from './TeamSidebarRailMore'
+import { TeamSidebarRailTasks } from './TeamSidebarRailTasks'
 import { RailBadge, RailButton } from './team-sidebar-rail-button'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 
@@ -61,7 +53,6 @@ export function TeamSidebarRail(): React.JSX.Element {
   const hasLead = useHasGameLeadHandle()
   const activeView = useAppStore((s) => s.activeView)
   const setActiveView = useAppStore((s) => s.setActiveView)
-  const openTaskPage = useAppStore((s) => s.openTaskPage)
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
   const openActivityPage = useAppStore((s) => s.openActivityPage)
@@ -69,7 +60,6 @@ export function TeamSidebarRail(): React.JSX.Element {
   const openModal = useAppStore((s) => s.openModal)
   const updateSettings = useAppStore((s) => s.updateSettings)
   // Why: the rail honours the same Hide from sidebar choices as the old nav.
-  const showTasks = useAppStore((s) => s.settings?.showTasksButton !== false)
   const showActivity = useAppStore((s) => shouldShowAgentsButton(s.settings))
   const showAutomations = useAppStore((s) => shouldShowAutomationsButton(s.settings))
   const showArtifacts = useAppStore((s) => shouldShowArtifactsButton(s.settings))
@@ -115,22 +105,18 @@ export function TeamSidebarRail(): React.JSX.Element {
         active={false}
         onClick={() => openModal('worktree-palette')}
       />
-      {showTasks ? (
-        <Hideable onHide={() => void updateSettings({ showTasksButton: false })}>
-          <RailButton
-            id="tasks"
-            icon={ListTodo}
-            label={translate('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')}
-            active={activeView === 'tasks'}
-            onClick={() => openTaskPage()}
-          />
-        </Hideable>
-      ) : null}
+      <TeamSidebarRailTasks />
       {showActivity ? (
         <RailButton
           id="activity"
           icon={Bell}
           label={translate('teamSidebar.rail.activity', 'Activity')}
+          // Why the count in the name: the old nav row read "Agents 3" to a screen reader.
+          aria-label={
+            activityUnread > 0
+              ? `${translate('teamSidebar.rail.activity', 'Activity')} ${activityUnread}`
+              : undefined
+          }
           active={activeView === 'activity'}
           onClick={openActivityPage}
           badge={<RailBadge count={activityUnread} tone="neutral" />}
