@@ -35,7 +35,14 @@ import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
 
 /** A finding judged not to be a duplicate to a person; each carries its reason. */
-type Allowed = { rule: DuplicateFinding['rule']; name: string; screen?: RegExp; why: string }
+type Allowed = {
+  rule: DuplicateFinding['rule']
+  name: string
+  screen: RegExp
+  /** Text the finding's place must hold, so the entry matches this case and no other. */
+  where: string
+  why: string
+}
 
 // Why: the More menu's "On the rail" rows are checkboxes that pin an entry, not a second way to open it.
 const PIN_ROWS = [
@@ -43,17 +50,16 @@ const PIN_ROWS = [
   'workspaces',
   'search',
   'tasks',
-  'activity',
   'automations',
   'artifacts',
-  'orca lab mobile',
-  'agent dashboard'
+  'orca lab mobile'
 ]
 
 const ALLOWLIST: Allowed[] = PIN_ROWS.map((name) => ({
   rule: 'same action twice',
   name,
   screen: /^rail: more$/,
+  where: 'role=menuitemcheckbox][data-team-rail-entry=',
   why: 'the More menu pin checkbox shares its label with the entry it pins'
 }))
 
@@ -65,8 +71,31 @@ const allowed = (finding: DuplicateFinding): boolean =>
     (entry) =>
       entry.rule === finding.rule &&
       entry.name === finding.name &&
-      (entry.screen === undefined || entry.screen.test(finding.screen))
+      entry.screen.test(finding.screen) &&
+      finding.where.includes(entry.where)
   )
+
+/** Planted on screen once: each rule must fire on it, or a clean run proves nothing. */
+async function guardSelfCheck(page: Page): Promise<string[]> {
+  await page.evaluate(() => {
+    const box = document.createElement('div')
+    box.dataset.duplicateGuardFixture = ''
+    box.style.cssText = 'position:fixed;top:48px;right:8px;z-index:2147483647;background:white'
+    box.innerHTML =
+      '<button aria-disabled="true">Planted action</button><button>Planted action</button>' +
+      '<span>PLANT-1</span> <span>PLANT-1</span> <span>planted 2&gt;&amp;1</span>'
+    document.querySelector('[data-right-sidebar-root]')!.append(box)
+  })
+  try {
+    const scan = await scanScreen(page, 'guard self-check')
+    const planted = ['planted action', 'PLANT-1', '2>&1']
+    return [
+      ...new Set(scan.findings.filter((one) => planted.includes(one.name)).map((one) => one.rule))
+    ].sort()
+  } finally {
+    await page.evaluate(() => document.querySelector('[data-duplicate-guard-fixture]')?.remove())
+  }
+}
 
 /** An error's message without terminal colours, short enough to read in the findings list. */
 const plain = (error: unknown): string =>
@@ -189,24 +218,36 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
     orcaPage
   }, testInfo) => {
     const agent = createStdinLoggingAgent()
+    const selfCheck: string[] = []
     const findings: DuplicateFinding[] = []
     const unreached: { screen: string; reason: string }[] = []
     const empty: string[] = []
-    const inspected: Record<string, { controls: number; unnamed: string[] }> = {}
+    const suppressed: DuplicateFinding[] = []
+    const inspected: Record<
+      string,
+      { controls: number; controlsByPart: Record<string, number>; unnamed: string[] }
+    > = {}
 
     /** Opens one screen and reads it; a screen that cannot be opened is listed, not skipped. */
+    // Why a part: a screen whose own part (its menu, dialog, page or Home) read nothing is not clean.
     const visit = async (
       screen: string,
       open: () => Promise<void>,
+      part: string,
       roots: ScreenRoots = 'panels'
     ): Promise<void> => {
       try {
         await open()
         const scan = await scanScreen(orcaPage, screen, roots)
         findings.push(...scan.findings.filter((finding) => !allowed(finding)))
-        inspected[screen] = { controls: scan.controls, unnamed: scan.unnamed }
-        if (scan.controls === 0) {
-          empty.push(screen)
+        suppressed.push(...scan.findings.filter(allowed))
+        inspected[screen] = {
+          controls: scan.controls,
+          controlsByPart: scan.controlsByPart,
+          unnamed: scan.unnamed
+        }
+        if (!scan.controlsByPart[part]) {
+          empty.push(`${screen} (no control in its ${part})`)
         }
       } catch (error) {
         unreached.push({ screen, reason: plain(error) })
@@ -225,41 +266,57 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
       })
       await ensureTerminalVisible(orcaPage)
 
-      await visit('Team view, no lead', async () => {
-        await showTeamView(orcaPage)
-        await expect(teamRows(orcaPage)).toHaveCount(0)
-      })
+      await visit(
+        'Team view, no lead',
+        async () => {
+          await showTeamView(orcaPage)
+          await expect(teamRows(orcaPage)).toHaveCount(0)
+        },
+        'left'
+      )
 
       await startLead(electronApp, orcaPage)
       const { client, lead, worktreeId } = await leadClient(electronApp, orcaPage)
       await setTeamSidebarSeed(electronApp, { agents: [], project: null })
-      await visit('lead Home, no members', async () => {
-        await expect.poll(() => teamRows(orcaPage).count(), { timeout: 120_000 }).toBe(1)
-        await openLeadHome(orcaPage)
-        await expect(agentHome(orcaPage).getByText(QUESTION).first()).toBeVisible()
-      })
+      await visit(
+        'lead Home, no members',
+        async () => {
+          await expect.poll(() => teamRows(orcaPage).count(), { timeout: 120_000 }).toBe(1)
+          await openLeadHome(orcaPage)
+          await expect(agentHome(orcaPage).getByText(QUESTION).first()).toBeVisible()
+        },
+        'right'
+      )
 
       const nudgeLive = await addRealMembers(electronApp, orcaPage, client, lead, worktreeId)
       await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: QUEUE })
-      await visit('lead Home with a question and members (left Team view beside it)', async () => {
-        // The lead, the live member, Sprocket (paused) and the three seeded members.
-        await expect
-          .poll(
-            async () => {
-              await nudgeLive()
-              return teamRows(orcaPage).count()
-            },
-            { timeout: 120_000 }
-          )
-          .toBe(6)
-        await openLeadHome(orcaPage)
-        await expect(agentHome(orcaPage).getByText(QUESTION).first()).toBeVisible()
-        await expect(agentHome(orcaPage).getByText('Launch E2E waits')).toBeVisible()
-      })
-      await visit('lead Home, actions menu open', async () => {
-        await openLeadHome(orcaPage)
-        await openActionsMenu(orcaPage)
-      })
+      await visit(
+        'lead Home with a question and members (left Team view beside it)',
+        async () => {
+          // The lead, the live member, Sprocket (paused) and the three seeded members.
+          await expect
+            .poll(
+              async () => {
+                await nudgeLive()
+                return teamRows(orcaPage).count()
+              },
+              { timeout: 120_000 }
+            )
+            .toBe(6)
+          await openLeadHome(orcaPage)
+          await expect(agentHome(orcaPage).getByText(QUESTION).first()).toBeVisible()
+          await expect(agentHome(orcaPage).getByText('Launch E2E waits')).toBeVisible()
+        },
+        'right'
+      )
+      await visit(
+        'lead Home, actions menu open',
+        async () => {
+          await openLeadHome(orcaPage)
+          await openActionsMenu(orcaPage)
+        },
+        'menu'
+      )
       await closeActionsMenu(orcaPage).catch(() => orcaPage.keyboard.press('Escape'))
 
       const members: { screen: string; member: Parameters<typeof openMemberHome>[1] }[] = [
@@ -273,22 +330,30 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
         { screen: 'member Home, done on an unknown host', member: { paneKey: 'seed:1600' } }
       ]
       for (const { screen, member } of members) {
-        await visit(screen, async () => {
-          await openLeadHome(orcaPage)
-          await openMemberHome(orcaPage, member)
-          if (screen.includes('mail')) {
-            // Why wait: the member's thread reads from the lead's board after the Home mounts.
-            await expect(
-              agentHome(orcaPage).locator('[data-agent-home-section="messages"]')
-            ).toBeVisible({ timeout: 60_000 })
-          }
-        })
+        await visit(
+          screen,
+          async () => {
+            await openLeadHome(orcaPage)
+            await openMemberHome(orcaPage, member)
+            if (screen.includes('mail')) {
+              // Why wait: the member's thread reads from the lead's board after the Home mounts.
+              await expect(
+                agentHome(orcaPage).locator('[data-agent-home-section="messages"]')
+              ).toBeVisible({ timeout: 60_000 })
+            }
+          },
+          'right'
+        )
       }
 
-      await visit('Workspaces view (project rows)', async () => {
-        await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
-        await expect(teamView(orcaPage)).toHaveCount(0)
-      })
+      await visit(
+        'Workspaces view (project rows)',
+        async () => {
+          await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
+          await expect(teamView(orcaPage)).toHaveCount(0)
+        },
+        'left'
+      )
       await backToTeam(orcaPage)
       // Why: the rail screens read beside the lead Home, not the last member visited.
       await openLeadHome(orcaPage).catch((error: unknown) =>
@@ -322,6 +387,7 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
               })
               .toBe(true)
           },
+          id === 'search' ? 'dialog' : opensOverlay ? 'menu' : isBody ? 'left' : 'window',
           opensOverlay || isBody ? 'panels' : 'window'
         )
         if (id === 'dashboard') {
@@ -338,17 +404,29 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
           await orcaPage.getByRole('button', { name: 'New tab' }).first().click()
           await expect(orcaPage.getByRole('menu').first()).toBeVisible()
         },
+        'menu',
         'tab strip'
       )
       await orcaPage.keyboard.press('Escape')
+      selfCheck.push(...(await guardSelfCheck(orcaPage)))
     } finally {
       agent.dispose()
     }
 
-    const record = { findings, unreached, empty, inspected }
+    const record = { findings, unreached, empty, selfCheck, suppressed, inspected }
     const path = testInfo.outputPath('duplicate-guard-findings.json')
     writeFileSync(path, JSON.stringify(record, null, 2))
     await testInfo.attach('duplicate-guard-findings', { path, contentType: 'application/json' })
-    expect({ findings, unreached, empty }).toEqual({ findings: [], unreached: [], empty: [] })
+    expect({ findings, unreached, empty, selfCheck }).toEqual({
+      findings: [],
+      unreached: [],
+      empty: [],
+      selfCheck: [
+        'disabled with an enabled twin',
+        'raw command shown',
+        'same action twice',
+        'ticket id repeated'
+      ]
+    })
   })
 })

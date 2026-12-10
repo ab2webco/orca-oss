@@ -17,6 +17,8 @@ export type ScreenScan = {
   findings: DuplicateFinding[]
   /** Visible controls read; zero means the screen's roots matched nothing, not a clean screen. */
   controls: number
+  /** The same count per part of the screen (rail, left, right, menu, dialog, popover, tab strip, window). */
+  controlsByPart: Record<string, number>
   /** Visible controls with no name at all: they cannot be compared, so they are listed. */
   unnamed: string[]
 }
@@ -52,7 +54,7 @@ export async function scanScreen(
   const raw = await page.evaluate(
     ({ roots, commands }) => {
       const CONTROLS =
-        'button, a[href], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="switch"], input[type="checkbox"]'
+        'button, a[href], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="switch"], [role="option"], input[type="checkbox"]'
       const SCOPES =
         '[data-agent-home-member], [data-team-sidebar-agent], [data-team-inbox-item], [data-agent-home-waiting], article, li, [role="listitem"], [role="menuitem"]'
       // Inside a member's Home its own list rows (messages, subagents) do not split the Home.
@@ -163,7 +165,9 @@ export async function scanScreen(
         }
         return `${rootLabel(el)} › ${chain.join(' › ')}`
       }
-      const scopeOf = (start: Element | null): Element | null => start?.closest(SCOPES) ?? null
+      // Why a menu item starts above itself: it is a scope too, and its own scope would hide a doubled entry.
+      const scopeOf = (el: Element): Element | null =>
+        (el.matches('[role^="menuitem"]') ? el.parentElement : el)?.closest(SCOPES) ?? null
       const ticketScopeOf = (el: Element): Element | null => {
         const home = el.closest(MEMBER_HOME)
         if (!home) {
@@ -203,7 +207,7 @@ export async function scanScreen(
 
       const byScope = new Map<Element | null, Map<string, Element[]>>()
       for (const el of controls) {
-        const scope = scopeOf(el.parentElement)
+        const scope = scopeOf(el)
         const names = byScope.get(scope) ?? new Map<string, Element[]>()
         byScope.set(scope, names)
         const name = nameOf(el)
@@ -283,7 +287,11 @@ export async function scanScreen(
           }
         }
       }
-      return { findings, controls: controls.length, unnamed }
+      const controlsByPart: Record<string, number> = {}
+      for (const el of controls) {
+        controlsByPart[rootLabel(el)] = (controlsByPart[rootLabel(el)] ?? 0) + 1
+      }
+      return { findings, controls: controls.length, controlsByPart, unnamed }
     },
     { roots, commands: [...RAW_COMMAND_TEXT] }
   )
@@ -295,6 +303,7 @@ export async function scanScreen(
       where: finding.where
     })),
     controls: raw.controls,
+    controlsByPart: raw.controlsByPart,
     unnamed: raw.unnamed
   }
 }
