@@ -146,6 +146,31 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await expect(home(orcaPage).getByText('Launch E2E waits')).toBeVisible()
   })
 
+  test('the lead Home adds what the left cannot show and keeps its actions in the header menu', async ({
+    electronApp,
+    orcaPage
+  }) => {
+    await openTeam(electronApp, orcaPage)
+    const header = home(orcaPage).locator('[data-agent-home-header]')
+    // The orca.yaml and Orca actions sit one click away in the header, not as a row over the Home.
+    await expect(
+      header.locator('[data-agent-home-menu-slot] [aria-label="All actions"]')
+    ).toBeVisible()
+    await expect(home(orcaPage).locator('[data-team-action]')).toHaveCount(0)
+    await header.locator('[aria-label="All actions"]').click()
+    await expect(orcaPage.getByRole('menu', { name: 'All actions' })).toBeVisible()
+    await expect(orcaPage.locator('[data-agent-home-automations]')).toBeVisible()
+    await orcaPage.keyboard.press('Escape')
+    // Now says what each member does; the host-grouped rows and the project row stay on the left.
+    const nowSection = home(orcaPage).locator('[data-agent-home-section="now"]')
+    await expect(nowSection.locator('[data-agent-home-member]')).toHaveCount(3)
+    for (const gone of ['members', 'project', 'automations']) {
+      await expect(home(orcaPage).locator(`[data-agent-home-section="${gone}"]`)).toHaveCount(0)
+    }
+    // Model and branch read as one muted line in the UI font, never the mono crumb.
+    await expect(header.locator('[data-agent-home-meta]')).not.toHaveCSS('font-family', /mono/i)
+  })
+
   test('the old Team tab and its Inbox, PRs and Machines are gone', async ({
     electronApp,
     orcaPage
@@ -155,7 +180,9 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     const ids = await strip.evaluateAll((tabs) =>
       tabs.map((tab) => (tab as HTMLElement).dataset.rightSidebarTab ?? '')
     )
-    expect(ids.slice(0, 4)).toEqual(['agent', 'agent-connectors', 'vault', 'explorer'])
+    // Connectors is hidden until a member's servers can be switched (ORCA-1669 part 2).
+    expect(ids.slice(0, 3)).toEqual(['agent', 'vault', 'explorer'])
+    expect(ids).not.toContain('agent-connectors')
     expect(ids).not.toContain('team')
     for (const name of ['Inbox', 'PRs', 'Machines']) {
       await expect(right(orcaPage).getByRole('tab', { name, exact: true })).toHaveCount(0)
