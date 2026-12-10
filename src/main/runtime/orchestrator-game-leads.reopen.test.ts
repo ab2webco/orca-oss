@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GameLeads, type GameLeadSession } from './orchestrator-game-leads'
 import type { GameBoardProject } from './orchestrator-game-board'
+import { ClaudeResumeFailedError } from './orchestrator-game-lead-sessions'
 
 // Why no lead: the + menu calls with a worktree only, no pane of its own.
 const PROJECT: GameBoardProject = { key: 'repo:a', isMember: false, memberTicket: null, lead: null }
@@ -89,6 +90,24 @@ describe('GameLeads.reopen', () => {
       resumeError: 'No conversation found'
     })
     expect((await game.list()).leads).toEqual([])
+  })
+
+  // Why (ORCA-1686): a client words the typed reason in the person's language, with the next step.
+  it('hands the client the typed reason beside the English one', async () => {
+    const failure = { kind: 'not-started', account: 'lead@example.com', said: null } as const
+    const { game } = reopening({
+      stored: SESSION,
+      resume: async () => {
+        throw new ClaudeResumeFailedError(failure)
+      }
+    })
+
+    await expect(game.reopen(CALL)).resolves.toEqual({
+      registered: false,
+      resumeError:
+        'Claude did not start in the reopened pane on account lead@example.com before Orca stopped waiting',
+      resumeFailure: failure
+    })
   })
 
   it("never reopens from a member's worktree or one Orca cannot place", async () => {

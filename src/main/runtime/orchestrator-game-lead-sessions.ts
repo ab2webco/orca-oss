@@ -3,6 +3,8 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { recognizeAgentProcess } from '../../shared/agent-process-recognition'
 import { isShellProcess } from '../../shared/shell-process-detection'
+import type { GameLeadResumeFailure } from '../../shared/game-lead-resume-failure'
+import { CLAUDE_RESUME_SESSION_MISSING_MESSAGE } from '../claude-accounts/claude-resume-launch-account'
 import type { GameLeadSession } from './orchestrator-game-leads'
 import type { GameStoreNaming } from './orchestrator-game-store-names'
 
@@ -78,7 +80,8 @@ export const leadPaneStateOf = (foreground: string | null): 'running' | 'shell' 
 /**
  * Whether a reopened lead took. Why wait: the terminal spawns before Claude reads the conversation, and
  * a missing one makes Claude exit to the shell within seconds. The pane starts at its shell too, so only
- * a shell after Claude ran is a failure; Claude still up after `settleMs`, or at the deadline, counts.
+ * a shell after Claude ran is `exited`; Claude still up after `settleMs`, or at the deadline, counts.
+ * Why `not-started` apart: a pane where Claude never showed has no refusal to quote (ORCA-1686).
  */
 export const awaitResumedLead = async (args: {
   read: () => Promise<'session' | 'running' | 'shell' | 'starting'>
@@ -87,7 +90,7 @@ export const awaitResumedLead = async (args: {
   intervalMs: number
   now?: () => number
   sleep?: (ms: number) => Promise<void>
-}): Promise<'resumed' | 'exited'> => {
+}): Promise<'resumed' | 'exited' | 'not-started'> => {
   const now = args.now ?? Date.now
   const sleep = args.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
   const deadline = now() + args.timeoutMs
@@ -107,7 +110,7 @@ export const awaitResumedLead = async (args: {
       return 'resumed'
     }
     if (now() >= deadline) {
-      return ranSince === null ? 'exited' : 'resumed'
+      return ranSince === null ? 'not-started' : 'resumed'
     }
     await sleep(args.intervalMs)
   }
@@ -115,17 +118,52 @@ export const awaitResumedLead = async (args: {
 
 const MISSING_CONVERSATION = /no conversation found/i
 
+/** A reopen that did not take, carrying why, so the RPC can hand a client the typed reason. */
+export class ClaudeResumeFailedError extends Error {
+  constructor(readonly failure: GameLeadResumeFailure) {
+    super(resumeFailureMessageOf(failure))
+    this.name = 'ClaudeResumeFailedError'
+  }
+}
+
 /** Why the pane's own words: Claude prints why it refused, e.g. a conversation its account's store lacks. */
-export const resumeExitErrorOf = (args: {
+export const resumeFailureOf = (args: {
+  outcome: 'exited' | 'not-started'
   output: readonly string[]
   account: string | null
-}): string => {
+}): GameLeadResumeFailure => {
+  // Why nothing quoted when Claude never started: the pane holds only the shell's own lines.
+  if (args.outcome === 'not-started') {
+    return { kind: 'not-started', account: args.account, said: null }
+  }
   const lines = args.output.map((line) => line.trim()).filter((line) => line !== '')
-  const reason =
-    lines.find((line) => MISSING_CONVERSATION.test(line)) ??
-    (lines.slice(-2).join(' | ') || 'the pane printed nothing')
-  const on = args.account === null ? '' : ` on account ${args.account}`
-  return `Claude exited instead of reopening the conversation${on}: ${reason}`
+  const said =
+    lines.find((line) => MISSING_CONVERSATION.test(line)) ?? (lines.slice(-2).join(' | ') || null)
+  return { kind: 'exited', account: args.account, said }
+}
+
+/** The host's English sentence, which older clients show as is. */
+export const resumeFailureMessageOf = (failure: GameLeadResumeFailure): string => {
+  if (failure.kind === 'missing') {
+    return CLAUDE_RESUME_SESSION_MISSING_MESSAGE
+  }
+  const on = failure.account === null ? '' : ` on account ${failure.account}`
+  if (failure.kind === 'not-started') {
+    return `Claude did not start in the reopened pane${on} before Orca stopped waiting`
+  }
+  return `Claude exited instead of reopening the conversation${on}: ${
+    failure.said ?? 'it closed without printing why'
+  }`
+}
+
+/** The typed reason of a failed reopen, when the error carries one Orca knows. */
+export const resumeFailureOfError = (error: unknown): GameLeadResumeFailure | null => {
+  if (error instanceof ClaudeResumeFailedError) {
+    return error.failure
+  }
+  return error instanceof Error && error.message === CLAUDE_RESUME_SESSION_MISSING_MESSAGE
+    ? { kind: 'missing', account: null, said: null }
+    : null
 }
 
 /** Each project's last lead conversation, one file per project, so it survives a restart of Orca. */

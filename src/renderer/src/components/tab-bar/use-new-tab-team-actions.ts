@@ -9,6 +9,7 @@ import { addMemberPromptOf } from '../../../../shared/team-add-member-prompt'
 import { reopenTeamLead, type TeamLeadReopen } from './new-tab-lead-reopen'
 import { retireTeamLead, teamLeadRetireFailureOf } from '@/components/team-panel/team-lead-retire'
 import type { NewTabTeamMenu } from './use-new-tab-team-menu'
+import { teamLeadReopenFailureCopy } from './team-lead-reopen-failure-copy'
 
 export type NewTabTeamActions = {
   onGoToLead: () => void
@@ -26,15 +27,21 @@ function reopenFailureOf(answer: TeamLeadReopen): string | null {
     case 'lead':
       return null
     case 'failed':
-      return translate('newTabMenu.team.reopenFailed', 'Could not reopen the team: {{value}}', {
-        value: answer.reason
-      })
+      return answer.failure
+        ? teamLeadReopenFailureCopy(answer.failure)
+        : translate('newTabMenu.team.reopenFailed', 'Could not reopen the team: {{value}}', {
+            value: answer.reason
+          })
     case 'nothing-kept':
       return translate('newTabMenu.team.reopenNothingKept', 'No kept lead to reopen')
     case 'unsupported':
       return translate('newTabMenu.team.reopenUnsupported', 'This host cannot reopen the team')
   }
 }
+
+// Why per worktree and outside the hook: the + menu closes on click, so a second click, or the
+// lead notice beside it, would queue a second reopen that fails the same way and toasts again.
+const reopening = new Set<string>()
 
 /** What each Team row does; the lead and its kept conversation come from `menu` (ORCA-717). */
 export function useNewTabTeamActions(args: {
@@ -64,15 +71,21 @@ export function useNewTabTeamActions(args: {
       },
       // Why the host and no pane here: /orca-game:lead in a new pane would reopen the lead beside it.
       onReopen: async () => {
+        if (reopening.has(worktreeId)) {
+          return false
+        }
+        reopening.add(worktreeId)
         const answer = await reopenTeamLead(menu.target, {
           worktreeId,
           project: menu.projectName ?? ''
-        }).catch(
-          (error: unknown): TeamLeadReopen => ({
-            kind: 'failed',
-            reason: error instanceof Error ? error.message : String(error)
-          })
-        )
+        })
+          .catch(
+            (error: unknown): TeamLeadReopen => ({
+              kind: 'failed',
+              reason: error instanceof Error ? error.message : String(error)
+            })
+          )
+          .finally(() => reopening.delete(worktreeId))
         const failure = reopenFailureOf(answer)
         if (failure) {
           toast.error(failure)

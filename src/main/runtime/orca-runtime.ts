@@ -1012,7 +1012,8 @@ import {
   awaitResumedLead,
   leadPaneStateOf,
   leadResumeArgsOf,
-  resumeExitErrorOf,
+  resumeFailureOf,
+  ClaudeResumeFailedError,
   resumedPaneStateOf
 } from './orchestrator-game-lead-sessions'
 import { GameStopSwitch } from './orchestrator-game-stop-switch'
@@ -32910,6 +32911,7 @@ export class OrcaRuntimeService {
         }
       )
     ).terminal
+    const startedAt = Date.now()
     const outcome = await awaitResumedLead({
       read: async () => {
         if (
@@ -32925,15 +32927,22 @@ export class OrcaRuntimeService {
       settleMs: 5_000,
       intervalMs: 500
     })
-    if (outcome === 'exited') {
+    if (outcome !== 'resumed') {
       // Why read before closing: the pane's output is the only record of why Claude refused.
       const output = await this.readTerminal(handle, { limit: 40 })
         .then((read) => read.tail)
         .catch(() => [])
       await this.closeTerminal(handle).catch(() => undefined)
-      throw new Error(
-        resumeExitErrorOf({ output, account: this.claudeAccountLabelOf(args.accountId) })
+      const failure = resumeFailureOf({
+        outcome,
+        output,
+        account: this.claudeAccountLabelOf(args.accountId)
+      })
+      // Why logged: the next report of a failed reopen needs the route, not only the toast.
+      console.warn(
+        `[game-lead] reopen of ${args.sessionId} failed after ${Date.now() - startedAt} ms: ${failure.kind}, ${output.length} pane lines`
       )
+      throw new ClaudeResumeFailedError(failure)
     }
     return handle
   }
