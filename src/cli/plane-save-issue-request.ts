@@ -17,6 +17,13 @@ export type PlaneUpdateWorkItemRequest = {
   updates: PlaneWorkItemUpdate
 }
 
+/** The PATCH, plus what the close gate reads: the ticket id and the state --state names. */
+export type PlaneSaveIssuePlan = {
+  request: PlaneUpdateWorkItemRequest
+  identifier: string
+  state?: PlaneState
+}
+
 // Assembles a partial PATCH for `plane save-issue`, resolving --state (name/id)
 // and --assignee me client-side against existing RPC reads. Only flags actually
 // present become update keys so an omitted field is never written server-side.
@@ -24,8 +31,8 @@ export async function buildPlaneSaveIssueRequest(
   flags: Map<string, string | boolean>,
   client: RuntimeClient,
   cwd: string
-): Promise<PlaneUpdateWorkItemRequest> {
-  const { workItemId, projectId, workspaceId } = await resolvePlaneWriteTarget({
+): Promise<PlaneSaveIssuePlan> {
+  const { workItemId, projectId, workspaceId, identifier } = await resolvePlaneWriteTarget({
     flags,
     client,
     cwd
@@ -36,8 +43,10 @@ export async function buildPlaneSaveIssueRequest(
   if (title !== undefined) {
     updates.title = title
   }
+  let state: PlaneState | undefined
   if (flags.has('state')) {
-    updates.stateId = await resolveStateId(flags, client, projectId, workspaceId)
+    state = await resolveState(flags, client, projectId, workspaceId)
+    updates.stateId = state.id
   }
   if (flags.has('assignee')) {
     updates.assigneeIds = await resolveAssigneeIds(flags, client, workspaceId)
@@ -65,7 +74,26 @@ export async function buildPlaneSaveIssueRequest(
     updates.targetDate = targetDate
   }
 
-  return { projectId, workItemId, workspaceId, updates }
+  return {
+    request: { projectId, workItemId, workspaceId, updates },
+    identifier,
+    ...(state ? { state } : {})
+  }
+}
+
+async function resolveState(
+  flags: Map<string, string | boolean>,
+  client: RuntimeClient,
+  projectId: string,
+  workspaceId: string | undefined
+): Promise<PlaneState> {
+  const input = getRequiredStringFlag(flags, 'state')
+  const response = await client.call<PlaneState[]>('plane.listStates', {
+    projectId,
+    workspaceId
+  })
+  const id = resolvePlaneStateId(response.result, input)
+  return response.result.find((one) => one.id === id) as PlaneState
 }
 
 export async function resolveStateId(
@@ -74,9 +102,7 @@ export async function resolveStateId(
   projectId: string,
   workspaceId: string | undefined
 ): Promise<string> {
-  const input = getRequiredStringFlag(flags, 'state')
-  const response = await client.call<PlaneState[]>('plane.listStates', { projectId, workspaceId })
-  return resolvePlaneStateId(response.result, input)
+  return (await resolveState(flags, client, projectId, workspaceId)).id
 }
 
 export async function resolveAssigneeIds(
@@ -98,7 +124,9 @@ export async function resolveViewerId(
   client: RuntimeClient,
   workspaceId: string | undefined
 ): Promise<string> {
-  const response = await client.call<PlaneViewer | null>('plane.getMe', { workspaceId })
+  const response = await client.call<PlaneViewer | null>('plane.getMe', {
+    workspaceId
+  })
   if (!response.result?.id) {
     throw new RuntimeClientError(
       'plane_viewer_unavailable',

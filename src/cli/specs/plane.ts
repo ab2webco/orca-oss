@@ -4,6 +4,7 @@ import { PLANE_EXTENDED_COMMAND_SPECS } from './plane-extended'
 import { PLANE_PLANNING_COMMAND_SPECS } from './plane-planning'
 import { PLANE_PROJECT_COMMAND_SPECS } from './plane-project'
 import { PLANE_INTAKE_COMMAND_SPECS } from './plane-intake'
+import { CLOSE_GATE_NOTE, PLANE_SAVE_ISSUE_COMMAND_SPECS } from './plane-save-issue'
 
 const PLANE_BASE_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -107,15 +108,25 @@ const PLANE_BASE_COMMAND_SPECS: CommandSpec[] = [
     path: ['plane', 'status', 'set'],
     summary: 'Set a Plane work item state',
     usage:
-      'orca plane status set [<id>] [--current] --to <state-name-or-id> [--project <id>] [--workspace <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'current', 'to', 'project', 'workspace', 'id'],
+      'orca plane status set [<id>] [--current] --to <state-name-or-id> [--force --reason <why>] [--project <id>] [--workspace <id>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'current',
+      'to',
+      'force',
+      'reason',
+      'project',
+      'workspace',
+      'id'
+    ],
     positionalArgs: ['id'],
     examples: [
       'orca plane status set PROJ-12 --to "In Review" --json',
       'orca plane status set --current --to "In Review" --json'
     ],
     notes: [
-      'Pass --current instead of <id> to target the work item linked to the current worktree. --project is optional and accepts the project identifier or UUID.'
+      'Pass --current instead of <id> to target the work item linked to the current worktree. --project is optional and accepts the project identifier or UUID.',
+      CLOSE_GATE_NOTE
     ]
   },
   {
@@ -253,45 +264,12 @@ const PLANE_BASE_COMMAND_SPECS: CommandSpec[] = [
     usage: 'orca plane members list [--project <id>] [--workspace <id>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'project', 'workspace'],
     examples: ['orca plane members list --project <projectId> --json']
-  },
-  {
-    path: ['plane', 'save-issue'],
-    summary: 'Update Plane work item fields in one partial write',
-    usage:
-      'orca plane save-issue [<id>] [--current] [--project <id>] [--title <title>] [--body <text> | --body-file <path|->] [--state <state>] [--assignee me|<userId>|null] [--priority none|low|medium|high|urgent] [--label <labelId>]... [--parent <id>|null] [--start-date <YYYY-MM-DD>] [--target-date <YYYY-MM-DD>] [--workspace <id>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'current',
-      'project',
-      'title',
-      'body',
-      'body-file',
-      'state',
-      'assignee',
-      'priority',
-      'label',
-      'parent',
-      'start-date',
-      'target-date',
-      'workspace',
-      'id'
-    ],
-    positionalArgs: ['id'],
-    examples: [
-      'orca plane save-issue PROJ-12 --project <projectId> --state "In Review" --assignee me --json',
-      'orca plane save-issue --current --state "In Review" --assignee me --json'
-    ],
-    notes: [
-      'Repeated --label replaces the full label set with the provided label ids.',
-      '--body/--body-file set the description (Markdown; --body-file - reads stdin).',
-      '--parent takes a work item id/identifier; pass --parent null to clear it.',
-      'Pass --current instead of <id> to target the work item linked to the current worktree. --project is optional and accepts the project identifier or UUID.'
-    ]
   }
 ]
 
 export const PLANE_COMMAND_SPECS: CommandSpec[] = [
   ...PLANE_BASE_COMMAND_SPECS,
+  ...PLANE_SAVE_ISSUE_COMMAND_SPECS,
   ...PLANE_EXTENDED_COMMAND_SPECS,
   ...PLANE_PLANNING_COMMAND_SPECS,
   ...PLANE_PROJECT_COMMAND_SPECS,
