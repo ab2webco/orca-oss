@@ -171,7 +171,8 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await expect(home(orcaPage).locator('[data-team-action]')).toHaveCount(0)
     await header.locator('[aria-label="All actions"]').click()
     await expect(orcaPage.getByRole('menu', { name: 'All actions' })).toBeVisible()
-    await expect(orcaPage.locator('[data-agent-home-automations]')).toBeVisible()
+    // Automations is a rail page; the menu does not repeat it.
+    await expect(orcaPage.locator('[data-agent-home-automations]')).toHaveCount(0)
     await orcaPage.keyboard.press('Escape')
     // Now says what each member does; the host-grouped rows and the project row stay on the left.
     const nowSection = home(orcaPage).locator('[data-agent-home-section="now"]')
