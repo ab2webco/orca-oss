@@ -76,6 +76,18 @@ const text = (container: HTMLElement, selector: string): string | null =>
   container.querySelector(selector)?.textContent ?? null
 
 describe('TeamMemberCardDetail', () => {
+  it("shows the whole path a file tool works on, and never a command's text", async () => {
+    const editing = await render(
+      card({ liveAction: { kind: 'tool', tool: 'Edit', detail: 'src/a.ts' } })
+    )
+    expect(text(editing, '[data-team-detail="tool"]')).toContain('src/a.ts')
+    const running = await render(
+      card({ liveAction: { kind: 'tool', tool: 'Bash', detail: 'rm -rf build --json' } })
+    )
+    expect(running.querySelector('[data-team-detail="tool"]')).toBeNull()
+    expect(running.textContent).not.toContain('rm -rf build')
+  })
+
   it("heads the open card with the ticket's title, never the last message's subject", async () => {
     const container = await render(card())
     expect(text(container, '[data-team-card-title]')).toBe('Sign in with SSO')

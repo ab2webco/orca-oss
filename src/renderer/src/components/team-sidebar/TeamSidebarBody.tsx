@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
@@ -163,6 +164,8 @@ function Notice({
 
 /** The Team-first left sidebar body: needs you, the lead and its members by host, the queue, projects. */
 export function TeamSidebarBody(): React.JSX.Element {
+  // Why: the left sidebar is a memo boundary; without its own subscription the Team view keeps its boot language.
+  useTranslation()
   const source = useTeamPanelModel({ background: true })
   const repos = useAppStore((s) => s.repos)
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)

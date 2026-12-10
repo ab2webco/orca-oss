@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { translate } from '@/i18n/i18n'
 import { useNow } from '@/components/dashboard/useNow'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
@@ -24,6 +25,8 @@ import { branchName } from '@/lib/git-utils'
 import { AGENT_HOME_SCENE_HEIGHT, AgentHomeBandBar } from './agent-home-band-bar'
 import { TeamDisplayCarousel } from '@/components/team-panel/TeamDisplayCarousel'
 import { MemberHome } from './agent-home-member'
+import { AgentHomeLeadUnnamed } from './agent-home-lead-unnamed'
+import { TeamSubagentRows } from '@/components/team-panel/TeamSubagentRows'
 import { backToLeadHome } from './agent-home-nav'
 import { LeadInboxSections } from './agent-home-inbox'
 import { AgentHomeLeadActions } from './agent-home-lead-actions'
@@ -83,10 +86,15 @@ function LeadHome({
             <TeamOpenTerminalButton session={lead} name={lead.name} />
             {/* Why a slot: the actions' run line sits under the header, their menu in it. */}
             <span ref={setMenuSlot} data-agent-home-menu-slot="" className="contents" />
-            <TeamLeadRetireAction lead={lead} />
           </>
         }
       />
+      {/* Why under the header, not in its icon row: its sentence and buttons need the Home's width. */}
+      <AgentHomeLeadUnnamed lead={lead} />
+      <TeamLeadRetireAction lead={lead} />
+      <div data-agent-home-lead-helpers="" className="empty:hidden">
+        <TeamSubagentRows card={lead} now={now} inset="status" />
+      </div>
       <AgentHomeLeadActions team={team} menuSlot={menuSlot} />
       <AgentHomeLeadNotices team={team} />
       <LeadInboxSections team={team} focusRef={needsYouRef} />
@@ -101,6 +109,8 @@ function LeadHome({
 
 /** The selected lead or member's Home, as upstream's bot Home: who it is, what it needs, its work, its project. */
 export default function AgentHomePanel(): React.JSX.Element {
+  // Why: the right sidebar is a memo boundary; without its own subscription the Home keeps its boot language.
+  useTranslation()
   const read = useTeamSidebarAgentCard()
   const look = useTeamPanelLook()
   const sceneStyle = useTeamSceneStyle()

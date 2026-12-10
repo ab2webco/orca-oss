@@ -40,15 +40,33 @@ export function BranchText({ branch }: { branch: string }): React.JSX.Element {
   )
 }
 
+const FILE_TOOLS = new Set(['Read', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
+
+/** The file a reading or editing tool works on, whole; null for any other action. */
+export function teamLiveFileOf(action: TeamMemberCard['liveAction']): string | null {
+  return action?.kind === 'tool' && FILE_TOOLS.has(action.tool) && action.detail
+    ? action.detail
+    : null
+}
+
 // Why only these: the header above already shows what it does now, model, phase, time in state and host (owner).
 function factsOf(card: TeamMemberCard): TeamFact[] {
   const credit = teamModelCreditText(card.model)
+  const file = teamLiveFileOf(card.liveAction)
   const facts: (TeamFact | null)[] = [
     card.branch
       ? {
           key: 'branch',
           label: translate('teamPanel.card.detail.branch', 'Branch'),
           value: <BranchText branch={card.branch} />
+        }
+      : null,
+    // Why the path only: the header names the file; the whole path is the detail, never a command.
+    file
+      ? {
+          key: 'tool',
+          label: translate('teamPanel.card.detail.file', 'File'),
+          value: <code className="break-all font-mono text-[11.5px]">{file}</code>
         }
       : null,
     credit

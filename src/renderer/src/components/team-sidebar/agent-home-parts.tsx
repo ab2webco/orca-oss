@@ -75,7 +75,7 @@ export function AgentHomeHeader({
         <p
           data-agent-home-line=""
           className={cn(
-            'line-clamp-2 break-words text-xs',
+            'break-words text-xs',
             lineAsks ? 'text-agent-question-text' : 'text-muted-foreground'
           )}
         >

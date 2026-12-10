@@ -3,7 +3,12 @@ import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
-import { teamAgeText, teamModelText, teamPhaseText } from '@/components/team-panel/team-card-text'
+import {
+  teamAgeText,
+  teamHelpersCountText,
+  teamModelText,
+  teamPhaseText
+} from '@/components/team-panel/team-card-text'
 import { TeamMemberCardDetail } from '@/components/team-panel/TeamMemberCardDetail'
 import { teamMemberCardLine } from '@/components/team-panel/team-card-line'
 import { teamMemberStatusOf } from '@/components/team-panel/team-agent-status'
@@ -11,7 +16,7 @@ import { openTeamSession } from '@/components/team-panel/team-session-open'
 import { teamHostWorktreeMissing } from '@/components/team-panel/team-session-host-worktree'
 import { TeamMemberMoveAction } from '@/components/team-panel/TeamMemberMoveAction'
 import { TeamMemberCancelLaunchAction } from '@/components/team-panel/TeamMemberCancelLaunchAction'
-import { TeamSubagentRows } from '@/components/team-panel/TeamSubagentRows'
+import { TeamSubagentRows, useTeamHelpers } from '@/components/team-panel/TeamSubagentRows'
 import { gameMoveTicketOf } from '../../../../shared/orchestrator-game-move-prompt'
 import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { AgentHomeHeader, AgentHomeNote, AgentHomeSection } from './agent-home-parts'
@@ -55,6 +60,7 @@ export function MemberHome({
     ) : member.condition === 'queued' ? (
       <TeamMemberCancelLaunchAction card={member} />
     ) : null)
+  const { helpers } = useTeamHelpers(member)
   const hostWorktreeMissing = useAppStore((state) =>
     teamHostWorktreeMissing(member, state.getKnownWorktreeById)
   )
@@ -85,7 +91,17 @@ export function MemberHome({
           />
         }
       />
-      <AgentHomeSection id="work" title={translate('teamSidebar.agent.work', 'Work')}>
+      <AgentHomeSection
+        id="work"
+        title={translate('teamSidebar.agent.work', 'Work')}
+        aside={
+          helpers.length > 0 ? (
+            <span data-team-helpers="" className="tabular-nums">
+              {teamHelpersCountText(helpers.length)}
+            </span>
+          ) : null
+        }
+      >
         <div className="-mx-3 empty:hidden">
           <TeamSubagentRows card={member} now={now} inset="status" />
         </div>

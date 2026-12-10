@@ -35,7 +35,10 @@ export function AgentHomeNow({
   return (
     <AgentHomeSection id="now" title={translate('teamSidebar.agent.now', 'Now')}>
       {members.length === 0 ? (
-        <div data-agent-home-empty="members" className="flex items-center justify-between gap-2">
+        <div
+          data-agent-home-empty="members"
+          className="flex flex-wrap items-center justify-between gap-2"
+        >
           <AgentHomeNote>
             {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
           </AgentHomeNote>

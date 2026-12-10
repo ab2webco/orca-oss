@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   CircleCheck,
   CircleDashed,
@@ -23,7 +24,7 @@ import {
   teamTicketBesideName
 } from '@/components/team-panel/team-card-text'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
-import { ticketInText } from '../../../../shared/orchestrator-game-ticket-id'
+import { isTicketTitle } from '../../../../shared/team-panel-member-names'
 import type { SidebarTeamRow } from './sidebar-team-roster'
 import type { SidebarTeamRowLines } from './sidebar-team-row-lines'
 import { teamRowPrGlyph, type TeamRowPrGlyph } from './team-row-pr-glyph'
@@ -46,8 +47,8 @@ function namePartsOf(row: SidebarTeamRow, game: boolean): NameParts {
   }
   const ticket = row.card.ticket?.identifier ?? null
   // Why: plain mode names a member by its ticket; game mode by its character, with the ticket beside it.
-  // A roster name never parses as a ticket, so a name that does is the ticket and its title: no character.
-  if (!game || (ticket !== null && ticketInText(row.card.name) !== null)) {
+  // A name that starts with its ticket is the ticket and its title, not a character; one that only mentions it is a name.
+  if (!game || (ticket !== null && isTicketTitle(row.card.name))) {
     return { name: ticket ?? row.card.name, mono: null }
   }
   return { name: row.card.name, mono: teamTicketBesideName(row.card, true) }
@@ -81,6 +82,8 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   /** Row actions drawn at the end of the activity line, which makes room, so the name, ticket, PR chip and age stay whole. */
   actionSlot?: 'hover' | 'always' | null
 }): React.JSX.Element {
+  // Why: a memo row whose props stay the same on a language switch must relabel itself.
+  useTranslation()
   const { name, mono } = namePartsOf(row, look === 'game')
   const pr = row.role === 'member' && showPr ? row.card.pr : null
   const ciTone = pr ? statusToneOfCi(pr) : null
