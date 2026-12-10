@@ -45,6 +45,8 @@ describe('removeWorktree', () => {
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: beforeRemoval }) // list before
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // clean probe before the rename attempt
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // worktree remove
+    gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // default/base-branch guard: config
+    gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // default/base-branch guard: remote HEADs
     // Git refuses to delete an unmerged branch with `-d`.
     gitExecFileAsyncMock.mockRejectedValueOnce(new Error('not fully merged')) // branch -d
 
@@ -62,6 +64,8 @@ describe('removeWorktree', () => {
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: beforeRemoval }) // list before
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // clean probe before the rename attempt
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // worktree remove
+    gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // default/base-branch guard: config
+    gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // default/base-branch guard: remote HEADs
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // branch -d succeeds
 
     await removeWorktree('/repo', '/repo-feature', false)
@@ -77,6 +81,8 @@ describe('removeWorktree', () => {
   it('reuses known removed worktree metadata instead of relisting before removal', async () => {
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // clean probe before the rename attempt
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // worktree remove
+    gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // default/base-branch guard: config
+    gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // default/base-branch guard: remote HEADs
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // branch -d succeeds
 
     await removeWorktree('/repo', '/repo-feature', false, {
@@ -89,6 +95,8 @@ describe('removeWorktree', () => {
     expect(gitExecFileAsyncMock.mock.calls.map((call) => call[0])).toEqual([
       ['status', '--porcelain', '--untracked-files=all'],
       ['worktree', 'remove', '/repo-feature'],
+      ['config', '-z', '--list'],
+      ['for-each-ref', '--format=%(refname)%00%(symref)', 'refs/remotes'],
       ['branch', '-d', '--', 'feature/test']
     ])
   })
@@ -97,6 +105,8 @@ describe('removeWorktree', () => {
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: beforeRemoval }) // list before
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // clean probe before the rename attempt
     gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // worktree remove
+    gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // default/base-branch guard: config
+    gitExecFileAsyncMock.mockResolvedValueOnce({ stdout: '' }) // default/base-branch guard: remote HEADs
     gitExecFileAsyncMock.mockRejectedValueOnce(
       new Error("error: cannot delete branch 'feature/test' used by worktree at '/repo-stale'")
     ) // branch -d hits stale worktree metadata
@@ -109,6 +119,8 @@ describe('removeWorktree', () => {
       ['worktree', 'list', '--porcelain', '-z'],
       ['status', '--porcelain', '--untracked-files=all'],
       ['worktree', 'remove', '/repo-feature'],
+      ['config', '-z', '--list'],
+      ['for-each-ref', '--format=%(refname)%00%(symref)', 'refs/remotes'],
       ['branch', '-d', '--', 'feature/test'],
       ['worktree', 'prune'],
       ['branch', '-d', '--', 'feature/test']

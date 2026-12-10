@@ -3,8 +3,10 @@ import { readFile, stat } from 'node:fs/promises'
 import { isAbsolute, join, posix, resolve, win32 } from 'node:path'
 import {
   branchHasNoUnmergedChangesWithLazyTargetRefresh,
-  getBranchCleanupTargetRefs
+  getBranchCleanupTargetRefs,
+  type GitBranchCleanupExec
 } from '../../shared/git-branch-cleanup'
+import { isProtectedCleanupBranch } from '../../shared/git-protected-branch'
 import { resolveWorktreeAddBaseRef } from '../../shared/worktree/base-ref'
 import { withSpan } from '../observability/tracer'
 import { withWorktreeRemoveStageSpan } from '../observability/instrumentation'
@@ -1297,6 +1299,16 @@ async function deleteBranchAfterWorktreeRemoval(
   branchHead: string,
   options: RemoveWorktreeOptions
 ): Promise<RemoveWorktreeResult> {
+  // Why: `branch -d` accepts a default or base branch that its upstream contains; removal must never take it.
+  if (
+    !options.forceBranchDelete &&
+    (await isProtectedCleanupBranch(branchCleanupGitExec(repoPath, options), branchName))
+  ) {
+    console.warn(
+      `[git] Kept local branch "${branchName}" after removing worktree (default or base)`
+    )
+    return {}
+  }
   try {
     // Why: also drop the now-orphaned branch so delete-worktree leaves none; `-d` (not `-D`) preserves
     // unmerged work, and forceBranchDelete opts into `-D` for failed-creation rollback.
@@ -1381,17 +1393,24 @@ async function deleteLocalBranchAfterWorktreeRemoval(
   }
 }
 
+function branchCleanupGitExec(
+  repoPath: string,
+  options: GitWorktreeExecOptions
+): GitBranchCleanupExec {
+  return (args, execOptions) =>
+    gitExecFileAsync(args, {
+      ...gitExecOptions(repoPath, options),
+      ...(execOptions?.stdin !== undefined ? { stdin: execOptions.stdin } : {})
+    })
+}
+
 async function deleteAlreadyMergedBranchAfterSafeDeleteFailure(
   repoPath: string,
   branchName: string,
   branchHead: string,
   options: GitWorktreeExecOptions = {}
 ): Promise<boolean> {
-  const runGit = (args: string[], execOptions?: { stdin?: string }) =>
-    gitExecFileAsync(args, {
-      ...gitExecOptions(repoPath, options),
-      ...(execOptions?.stdin !== undefined ? { stdin: execOptions.stdin } : {})
-    })
+  const runGit = branchCleanupGitExec(repoPath, options)
   const targetRefs = await getBranchCleanupTargetRefs(runGit, branchName)
   // Why: squash merges rewrite commit IDs, so `branch -d` rejects already-merged branches; delete only when Git proves no unmerged tree changes.
   const hasNoUnmergedChanges = await withLocalGitCapabilityCacheForExecution(
