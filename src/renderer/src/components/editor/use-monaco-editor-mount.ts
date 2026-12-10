@@ -3,6 +3,7 @@ import type { OnMount } from '@monaco-editor/react'
 import { useAppStore } from '@/store'
 import { registerFileSearchSelectedTextProvider } from '@/lib/file-search-selection'
 import { syncContentOnMount } from './monaco-content-sync'
+import { isTabShowingDiskText } from './editor-tab-disk-text'
 import {
   beginProgrammaticContentSync,
   endProgrammaticContentSync
@@ -101,11 +102,10 @@ export function useMonacoEditorMount(params: MonacoEditorMountParams): OnMount {
       beginProgrammaticContentSync(filePath)
       isApplyingProgrammaticContentRef.current = true
       try {
-        const didSyncOnMount = syncContentOnMount(
-          editorInstance,
-          contentRef.current,
-          contentSyncModeRef.current
-        )
+        const mode = contentSyncModeRef.current
+        const didSyncOnMount = syncContentOnMount(editorInstance, contentRef.current, mode, {
+          diskText: mode === 'undoable' && isTabShowingDiskText(fileId)
+        })
         if (didSyncOnMount) {
           lastSyncedContentRef.current = contentRef.current
         }

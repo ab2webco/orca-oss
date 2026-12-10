@@ -125,6 +125,7 @@ export default function MonacoEditor({
     content,
     contentRef,
     contentSyncModeRef,
+    fileId,
     filePath,
     onContentChange
   })
