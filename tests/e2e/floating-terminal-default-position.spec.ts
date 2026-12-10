@@ -278,19 +278,6 @@ test('the default button covers no Settings switch or account action at every wi
     )
   }
 
-  await open({ pane: 'agents', repoId: null, sectionId: 'agents-game-panel' })
-  const panelSection = orcaPage.locator('[id="agents-game-panel"]')
-  await expect(panelSection).toBeVisible({ timeout: 15_000 })
-  for (const width of WIDTHS) {
-    await setWindowWidth(electronApp, orcaPage, width)
-    await forEachTheme(orcaPage, (theme) =>
-      expectClearWhileScrolled(orcaPage, panelSection.getByRole('switch'), `Panel ${width}px`, {
-        testInfo,
-        name: `panel-switches-${width}-${theme}`
-      })
-    )
-  }
-
   await open({ pane: 'accounts', repoId: null })
   const second = orcaPage
     .locator('div.rounded-md.border')

@@ -488,7 +488,7 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
       const members = homeMembers(page)
       await expect(members).toHaveCount(3, { timeout: 30_000 })
       await expect.soft(panel.locator('[data-agent-home-header]')).toBeVisible()
-      await expect.soft(panel.locator('[data-agent-home-xp]')).toHaveText(/^Lv \d+$/)
+      await expect.soft(panel.locator('[data-agent-home-xp] span').first()).toHaveText(/^Lv \d+$/)
       // A waiting member with no Inbox question is at a permission prompt in its own terminal.
       await expect.soft(panel.getByText('Permission prompt in its terminal').first()).toBeVisible()
       await openMemberHome(page, { text: 'LUM-14' })
@@ -562,6 +562,8 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
         .toBe(true)
       expect(await top('warned')).toBe(await top('ready'))
       await captureBothThemes(page, testInfo, 'machines', async () => {
+        // Why to the top: in Settings the section sits under the page's own header and sections.
+        await hosts.evaluate((node) => node.scrollIntoView({ block: 'start' }))
         const box = (await hosts.boundingBox())!
         const end = (await host('nas-02').boundingBox())!
         // Why hard: a board taller than the window would be captured cut.

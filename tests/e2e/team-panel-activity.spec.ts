@@ -255,6 +255,8 @@ test('with no team, Needs you holds the agent question, the rows stay live, and 
   })
 
   await seedAgents(orcaPage, [panes[0]!, panes[1]!])
+  // Why Workspaces: the agent rows live on the Workspaces cards, not in the Team view.
+  await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
   const summary = orcaPage.locator('.compact-agent-summary-button[aria-expanded="false"]').first()
   if (await summary.isVisible()) {
     await summary.click()

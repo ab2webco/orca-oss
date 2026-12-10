@@ -601,9 +601,10 @@ test("with Display, the project's band group holds only its switch, apart from t
     }
   }
   await setWindowWidth(electronApp, orcaPage, 1440)
-  await expect(section).toContainText('Team panel: Display · this machine')
+  // The look row names the lead Home's band now (ORCA-1652 copy).
+  await expect(section).toContainText('Lead Home band: Display · this machine')
   await expect(band).toContainText(
-    'How Agent Teams terminal panes start; they draw no scene since the Team panel, which uses Panel look.'
+    "How Agent Teams terminal panes start; they draw no scene since the lead's Home band, which uses Panel look."
   )
   await expect(band.getByRole('radiogroup', { name: 'Show the band' })).toBeVisible()
   await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())

@@ -245,7 +245,7 @@ test('a queued launch that starts is one card, and its paused card removes only 
     })
     // Why the lead Home: the removed member's own Home now reads gone, which has no rows either.
     await openLeadHome(orcaPage)
-    await expect(panel.locator('[data-agent-home-section="members"]')).toBeVisible()
+    await expect(panel.locator('[data-agent-home-section="now"]')).toBeVisible()
     await expect(cards).toHaveCount(0, { timeout: 30_000 })
   } finally {
     leadAgent.dispose()

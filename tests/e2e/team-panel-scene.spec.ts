@@ -6,6 +6,7 @@ import {
   agentHome,
   expandHomeScene,
   homeMembers,
+  hoverAdvisor,
   openLeadHome,
   openMemberHome
 } from './helpers/agent-home'
@@ -481,7 +482,6 @@ test('the Team panel draws the live scene beside a member opened under its heade
       state: 'working',
       tool: 'exec_command'
     })
-    const advisorCard = panel.locator('[data-team-card="advisor"]')
     const leadBubble = panel.locator('[data-scene-bubble="lead"]')
     const advisorBubble = panel.locator('[data-scene-bubble="advisor"]')
     const reportJev = (line: string) =>
@@ -512,14 +512,31 @@ test('the Team panel draws the live scene beside a member opened under its heade
       said += 1
       const line = `Keep this one small, step ${said}`
       await reportJev(line)
-      await expect(advisorCard).toContainText(line, { timeout: 5_000 })
+      // The advisor's card is the header mark now; its whole line is the mark's tooltip (ORCA-1652).
+      const advisorTip = await hoverAdvisor(orcaPage)
+      await expect(advisorTip).toContainText(line, { timeout: 5_000 })
       // Why no model line: V28's advisor row has none; Jev's sentence names the model (ORCA-1094).
-      await expect(advisorCard).not.toContainText('Opus 5.5 · high')
+      await expect(advisorTip).not.toContainText('Opus 5.5 · high')
+      // Why the boxes: a tooltip clamps nothing, so its line is cut only where it leaves the tooltip.
+      const tipLine = (): Promise<string> =>
+        advisorTip
+          .locator('p')
+          .last()
+          .evaluate((line) => {
+            const box = line.getBoundingClientRect()
+            const tip = line.closest('[data-slot="tooltip-content"]')!.getBoundingClientRect()
+            const inside =
+              box.left >= tip.left - 0.5 &&
+              box.right <= tip.right + 0.5 &&
+              box.bottom <= tip.bottom + 0.5
+            return inside ? (line.textContent ?? '') : `cut: ${line.textContent}`
+          })
       await expect
-        .poll(() => cardLine(advisorCard, '[data-team-advisor-line]'), {
-          message: `the advisor's card does not show its whole line at ${width}px ${style} ${theme}`
+        .poll(tipLine, {
+          message: `the advisor's mark does not show its whole line at ${width}px ${style} ${theme}`
         })
         .toBe(line)
+      await orcaPage.mouse.move(0, 0)
       await expect(advisorBubble).toHaveText(line)
       const asking = (await askerTag.count()) > 0
       let shown = await shownBubbles(orcaPage)

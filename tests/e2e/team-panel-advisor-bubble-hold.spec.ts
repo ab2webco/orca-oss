@@ -42,10 +42,13 @@ test("Jev's bubble never flashes while the lead walks home past it, at the panel
       state: 'working',
       tool: 'exec_command'
     })
-    // Why low: the 2D Figures stage, the one whose bubbles flashed; Illustrated draws it in 3D.
+    // Why low and no diorama: the 2D Figures stage, the one whose bubbles flashed; the diorama
+    // setting, not quality, draws Figures in 3D.
     await writeSettings(orcaPage, {
       pluginSystemEnabled: true,
-      orchestratorGame: { panel: { look: 'game', style: 'figures', quality: 'low' } }
+      orchestratorGame: {
+        panel: { look: 'game', style: 'figures', quality: 'low', diorama: false }
+      }
     })
     const scene = agentHome(orcaPage).locator('[data-team-scene="figures"]')
     const stage = scene.getByRole('img', { name: 'Live team scene' }).first()

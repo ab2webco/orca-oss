@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { agentHome } from './helpers/agent-home'
+import { advisorMark, agentHome } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -216,7 +216,7 @@ test('hovering a Team row or a figure lights the other in the Office, and leavin
     const canvas = panel.locator('[data-team-scene-office3d] canvas')
     const bo = panel.locator('[data-agent-home-member]').filter({ hasText: 'ORCA-402' })
     const lead = panel.locator('[data-agent-home-header]')
-    const advisor = panel.locator('[data-team-card="advisor"]')
+    const advisor = advisorMark(orcaPage)
     for (const theme of THEMES) {
       await writeSettings(orcaPage, office('high'))
       await setTheme(orcaPage, theme)

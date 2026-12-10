@@ -2,7 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-te
 import { writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { test, expect } from './helpers/orca-app'
-import { agentHome } from './helpers/agent-home'
+import { advisorMark, agentHome } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, seedOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -205,7 +205,7 @@ test('hovering a Team row or a figure lights the other in Figures, and leaving c
     const flat = panel.getByRole('img', { name: 'Live team scene' })
     const bo = panel.locator('[data-agent-home-member]').filter({ hasText: 'ORCA-402' })
     const lead = panel.locator('[data-agent-home-header]')
-    const advisor = panel.locator('[data-team-card="advisor"]')
+    const advisor = advisorMark(orcaPage)
     for (const look of [
       { name: 'illustrated', quality: 'high' },
       { name: 'low', quality: 'low' }
