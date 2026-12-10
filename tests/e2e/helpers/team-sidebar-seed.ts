@@ -15,6 +15,8 @@ export type TeamSidebarSeed = {
   fail?: boolean
   /** The read answers this late, so its loading state can be seen. */
   delayMs?: number
+  /** A PR for real members, keyed by text in their display name: E2E reaches no PR provider. */
+  memberReviews?: Record<string, Record<string, unknown>>
 }
 
 type RuntimeCall = (event: unknown, args: { method: string }) => Promise<unknown>
@@ -45,7 +47,12 @@ export async function installTeamSidebarSeed(app: ElectronApplication): Promise<
         result?: { agents?: unknown[]; project?: unknown }
       }
       if (args.method === 'game.state' && response?.result?.agents && seed) {
-        response.result.agents = [...response.result.agents, ...seed.agents]
+        const reviews = Object.entries(seed.memberReviews ?? {})
+        const real = (response.result.agents as { displayName?: string }[]).map((agent) => {
+          const match = reviews.find(([text]) => agent.displayName?.includes(text))
+          return match ? { ...agent, review: match[1] } : agent
+        })
+        response.result.agents = [...real, ...seed.agents]
         if (seed.project) {
           response.result.project = seed.project
         }
