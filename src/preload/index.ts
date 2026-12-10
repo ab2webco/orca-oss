@@ -1045,6 +1045,12 @@ const api = {
     write: (id: string, data: string): void => {
       ipcRenderer.send('pty:write', { id, data })
     },
+    noteInputSource: (
+      id: string,
+      source: 'ime-native-text' | 'ime-composition' | 'shortcut'
+    ): void => {
+      ipcRenderer.send('pty:noteInputSource', { id, source })
+    },
     writeAccepted: (id: string, data: string): Promise<boolean> =>
       ipcRenderer.invoke('pty:writeAccepted', { id, data }),
     beginClaudeAccountSwitch: (args: {

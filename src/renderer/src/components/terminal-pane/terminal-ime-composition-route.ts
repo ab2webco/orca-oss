@@ -1,5 +1,6 @@
 import type { IDisposable, Terminal } from '@xterm/xterm'
 import type { PtyTransport } from './pty-transport'
+import { noteTerminalSubmitInputSource } from './terminal-submit-input-source'
 
 export const XTERM_COMPOSITION_SESSION_START_EVENT = 'xterm-composition-session-start'
 export const XTERM_COMPOSITION_SESSION_END_EVENT = 'xterm-composition-session-end'
@@ -99,6 +100,7 @@ export function installTerminalImeCompositionRoute(args: {
     ) {
       return
     }
+    noteTerminalSubmitInputSource(captured.ptyId, 'ime-composition', detail.data)
     args.terminal.input(detail.data)
   }
 

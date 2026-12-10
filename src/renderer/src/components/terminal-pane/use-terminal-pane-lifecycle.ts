@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: terminal pane lifecycle wiring is intentionally co-located so PTY attach, theme sync, and runtime graph publication remain consistent for live terminals. */
+import { noteTerminalSubmitInputSource } from './terminal-submit-input-source'
 import { useEffect, useRef } from 'react'
 import type { IDisposable, Terminal } from '@xterm/xterm'
 import type { ParsedAgentStatusPayload } from '../../../../shared/agent-status-types'
@@ -1026,7 +1027,14 @@ export function useTerminalPaneLifecycle({
           ? installTerminalImeNativeTextForwarder({
               terminalElement: pane.terminal.element,
               isComposing: () => imeCompositionTracker.isActive(),
-              sendInput: (data) => pane.terminal.input(data),
+              sendInput: (data) => {
+                noteTerminalSubmitInputSource(
+                  paneTransportsRef.current.get(pane.id)?.getPtyId(),
+                  'ime-native-text',
+                  data
+                )
+                pane.terminal.input(data)
+              },
               getKittyKeyboardFlags: () =>
                 paneKittyKeyboardModesRef.current.get(pane.id)?.flags ?? 0
             })

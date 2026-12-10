@@ -56,7 +56,8 @@ vi.mock('../codex/codex-state-db-backfill-recovery', () =>
 )
 
 describe('registerPtyHandlers', () => {
-  const { mainWindow, mainWindowIpcEvent, getPtyWriteListener } = setupPtyIpcSuite()
+  const { mainWindow, mainWindowIpcEvent, getPtyWriteListener, getPtyNoteInputSourceListener } =
+    setupPtyIpcSuite()
 
   it('rejects runtime-owned binding persistence without complete stable identity', async () => {
     type RuntimeSpawnController = {
@@ -432,8 +433,23 @@ describe('registerPtyHandlers', () => {
     // ORCA-1162: an SSH pane's keystrokes must reach the draft tracker that holds the mail pointer.
     expect(runtime.notePersonTerminalInput).toHaveBeenCalledWith(
       'ssh:ssh-reattach-fail@@relay-pty',
-      'echo remains-routable'
+      'echo remains-routable',
+      'keystroke'
     )
+    // ORCA-1663: a renderer-named source labels only its next write; main refuses sources it does not own.
+    const remotePtyId = 'ssh:ssh-reattach-fail@@relay-pty'
+    getPtyNoteInputSourceListener()(mainWindowIpcEvent, { id: remotePtyId, source: 'shortcut' })
+    getPtyWriteListener()(mainWindowIpcEvent, { id: remotePtyId, data: '\x1b[13;2u' })
+    expect(runtime.notePersonTerminalInput).toHaveBeenLastCalledWith(
+      remotePtyId,
+      '\x1b[13;2u',
+      'shortcut'
+    )
+    getPtyWriteListener()(mainWindowIpcEvent, { id: remotePtyId, data: '\r' })
+    expect(runtime.notePersonTerminalInput).toHaveBeenLastCalledWith(remotePtyId, '\r', 'keystroke')
+    getPtyNoteInputSourceListener()(mainWindowIpcEvent, { id: remotePtyId, source: 'mail-pointer' })
+    getPtyWriteListener()(mainWindowIpcEvent, { id: remotePtyId, data: '\r' })
+    expect(runtime.notePersonTerminalInput).toHaveBeenLastCalledWith(remotePtyId, '\r', 'keystroke')
     unregisterSshPtyProvider('ssh-reattach-fail')
   })
   it('marks runtime-owned SSH reattach as expired and clears stale local ownership', async () => {

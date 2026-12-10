@@ -46,7 +46,7 @@ describe('terminal multiplex input and the person draft (ORCA-1162)', () => {
       sendTerminal as unknown as OrcaRuntimeService['sendTerminal'],
       'draft'
     )
-    expect(noted).toHaveBeenCalledWith('pty-1', 'draft')
+    expect(noted).toHaveBeenCalledWith('pty-1', 'draft', 'remote-client')
   })
 
   it('does not note keystrokes the host refused', async () => {
