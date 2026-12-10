@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   MESSAGE_TYPES,
   type MessagePriority,
@@ -155,16 +156,17 @@ async function syncFederatedDispatchPages(
   if (
     cursor > Math.max(getFederationAckedThrough(ackLease, ackIdentity), durableAcknowledgedThrough)
   ) {
+    const ackParams = {
+      dispatchId,
+      throughSequence: cursor,
+      ...(settlements.length > 0 ? { settlements } : {})
+    }
     const delivered = (await runtime.callOrchestrationWorkerServer(
       federated.environment_id,
       'orchestration.federationAck',
-      {
-        dispatchId,
-        throughSequence: cursor,
-        ...(settlements.length > 0 ? { settlements } : {})
-      },
+      ackParams,
       15_000,
-      { orchestrationRequestId: `relay_ack_${dispatchId}_${cursor}` }
+      { orchestrationRequestId: federationAckRequestId(ackParams) }
     )) as { acknowledgedThrough: number }
     const keepRelayEligible =
       pulled.items.length === FEDERATION_PULL_PAGE_SIZE && remainingPages === 1
@@ -199,6 +201,13 @@ async function syncFederatedDispatchPages(
     }
   }
   return { imported, acknowledgedThrough: cursor }
+}
+
+// Why the input is in the id: a re-ack at the same cursor after a lost reply or a host restart
+// carries no settlements, and the host refuses a reused id with other input (ORCA-1662).
+function federationAckRequestId(params: { dispatchId: string; throughSequence: number }): string {
+  const inputHash = createHash('sha256').update(JSON.stringify(params)).digest('hex').slice(0, 16)
+  return `relay_ack_${params.dispatchId}_${params.throughSequence}_${inputHash}`
 }
 
 export function parseRelayedMessage(payload: string): RelayedMessage {
