@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Why: terminal keyboard routing keeps shortcut
  * precedence in one ordered handler so shell input, pane commands, search, and
  * split actions do not race across separate window listeners. */
+import { noteTerminalSubmitInputSource } from './terminal-submit-input-source'
 import { useEffect } from 'react'
 import type { IDisposable } from '@xterm/xterm'
 import type { ManagedPane, PaneManager } from '@/lib/pane-manager/pane-manager'
@@ -467,6 +468,11 @@ export function useTerminalKeyboardShortcuts({
             ?.getPanes()
             .some((candidate) => candidate.id === pane.id && candidate.leafId === pane.leafId) ===
           true
+        noteTerminalSubmitInputSource(
+          getCurrentTransport()?.getPtyId() ?? capturedPtyId,
+          'shortcut',
+          data
+        )
         const sent = sendCapturedTerminalInput({
           targetPaneMounted,
           currentTransport: getCurrentTransport(),

@@ -323,7 +323,11 @@ import { publishStatuslineResetCountdown } from './claude/statusline-reset-count
 import { StarNagService } from './star-nag/service'
 import { createMemoryPressureService } from './memory/memory-pressure-service'
 import { createMemoryPressurePopupLog } from './memory/memory-pressure-popup-log'
-import { getMemoryPressureWarningLogPath } from './observability/logs-directory'
+import {
+  getMemoryPressureWarningLogPath,
+  getTerminalSubmitWriteLogPath
+} from './observability/logs-directory'
+import { createTerminalSubmitWriteLog } from './runtime/terminal-submit-write-log'
 import { registerMemoryPressureHandlers } from './ipc/memory-pressure'
 import { agentHookServer, type AgentHookProviderSessionIdentity } from './agent-hooks/server'
 import { createHookProviderSessionInvalidator } from './agent-hooks/hook-provider-session-invalidation'
@@ -465,6 +469,7 @@ let headlessBrowserDisplayAvailable = false
 
 let starNag: StarNagService | null = null
 let memoryPressure: ReturnType<typeof createMemoryPressureService> | null = null
+let terminalSubmitWriteLog: ReturnType<typeof createTerminalSubmitWriteLog> | null = null
 let agentAwakeService: AgentAwakeService | null = null
 let crashReports: CrashReportStore | null = null
 let unsubscribeAgentAwakeStatusChanges: (() => void) | null = null
@@ -2929,6 +2934,8 @@ void app.whenReady().then(async () => {
     orchestrationEnvironmentTransport
   })
   runtime = runtimeService
+  terminalSubmitWriteLog = createTerminalSubmitWriteLog(getTerminalSubmitWriteLogPath())
+  runtimeService.setTerminalSubmitWriteLog(terminalSubmitWriteLog)
   startOrchestrationAtLaunch(runtimeService)
   claudeAccounts = new ClaudeAccountService(
     store,
@@ -3632,6 +3639,7 @@ app.on('will-quit', (e) => {
   // Why: stats.flushAsync() must precede killAllPty() so still-running agents emit synthetic agent_stop events (killAllPty skips runtime.onPtyExit()). It closes them out synchronously and only defers the write.
   starNag?.stop()
   memoryPressure?.dispose()
+  terminalSubmitWriteLog?.close()
   automations?.stop()
   // Why: plugin hosts are forked children; dispose sends shutdown and
   // escalates to SIGKILL so they cannot outlive the app. The promise joins

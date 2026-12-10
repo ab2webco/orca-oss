@@ -3442,6 +3442,7 @@ function createPtyApi(): NonNullable<Partial<PreloadApi>['pty']> {
   return {
     spawn: () => Promise.reject(new Error('Local PTYs are unavailable in the web client.')),
     write: () => {},
+    noteInputSource: () => {},
     writeAccepted: () => Promise.resolve(false),
     beginClaudeAccountSwitch: () => Promise.resolve({ ok: false, reason: 'unhealthy' }),
     commitClaudeAccountSwitch: () => Promise.resolve(false),

@@ -69,6 +69,8 @@ export type PtyApi = {
     agentResumeUnavailable?: true
   }>
   write: (id: string, data: string) => void
+  /** Names the renderer source of the next write that carries a submit byte (ORCA-1663). */
+  noteInputSource: (id: string, source: 'ime-native-text' | 'ime-composition' | 'shortcut') => void
   writeAccepted: (id: string, data: string) => Promise<boolean>
   beginClaudeAccountSwitch: (args: {
     ptyId: string
@@ -85,7 +87,12 @@ export type PtyApi = {
       }
     | {
         ok: false
-        reason: 'unhealthy' | 'source-mismatch' | 'prepare-failed' | 'runtime-mismatch' | 'concurrent'
+        reason:
+          | 'unhealthy'
+          | 'source-mismatch'
+          | 'prepare-failed'
+          | 'runtime-mismatch'
+          | 'concurrent'
       }
   >
   commitClaudeAccountSwitch: (args: {

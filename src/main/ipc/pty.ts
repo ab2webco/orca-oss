@@ -4,6 +4,10 @@ import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
 import {
+  RENDERER_SUBMIT_SOURCES,
+  type TerminalSubmitWriteSource
+} from '../../shared/terminal-submit-byte'
+import {
   type BrowserWindow,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
@@ -2722,6 +2726,7 @@ export function registerPtyHandlers(
   ipcMain.removeHandler('pty:reportRendererDeliveryState')
   ipcMain.removeHandler('pty:writeAccepted')
   ipcMain.removeAllListeners('pty:write')
+  ipcMain.removeAllListeners('pty:noteInputSource')
   ipcMain.removeAllListeners('pty:ackColdRestore')
   ipcMain.removeAllListeners('pty:ackData')
   ipcMain.removeAllListeners('pty:deliveryResyncResponse')
@@ -8359,6 +8364,14 @@ export function registerPtyHandlers(
     !mainWindow.isDestroyed() &&
     !(typeof mainWebContents.isDestroyed === 'function' && mainWebContents.isDestroyed())
 
+  // Why: the renderer names the source of its next write that carries a submit byte (ORCA-1663).
+  const pendingSubmitSourceByPty = new Map<string, TerminalSubmitWriteSource>()
+  const takeSubmitSource = (ptyId: string): TerminalSubmitWriteSource => {
+    const source = pendingSubmitSourceByPty.get(ptyId) ?? 'keystroke'
+    pendingSubmitSourceByPty.delete(ptyId)
+    return source
+  }
+
   const writePtyInput = (args: PtyWritePayload): boolean | Promise<boolean> => {
     // Why: mobile-presence-lock defense-in-depth — the renderer's onData guard can let one keystroke slip during the state-flip lag, so catch it server-side. See docs/mobile-presence-lock.md.
     if (runtime?.getDriver(args.id).kind === 'mobile') {
@@ -8375,7 +8388,7 @@ export function registerPtyHandlers(
       if (visibleRendererPtys.has(args.id)) {
         clearHiddenRendererResizeOutput(args.id)
       }
-      runtime?.notePersonTerminalInput(args.id, args.data)
+      runtime?.notePersonTerminalInput(args.id, args.data, takeSubmitSource(args.id))
       return writePtyProviderInput(provider, args.id, args.data)
     } catch {
       return false
@@ -8401,7 +8414,7 @@ export function registerPtyHandlers(
       if (visibleRendererPtys.has(args.id)) {
         clearHiddenRendererResizeOutput(args.id)
       }
-      runtime?.notePersonTerminalInput(args.id, args.data)
+      runtime?.notePersonTerminalInput(args.id, args.data, takeSubmitSource(args.id))
       return writePtyProviderInput(provider, args.id, args.data)
     } catch {
       return false
@@ -8409,6 +8422,17 @@ export function registerPtyHandlers(
   }
 
   const hostViewportClaimTails = new Map<string, Promise<boolean>>()
+
+  ipcMain.on('pty:noteInputSource', (event, args: unknown) => {
+    const { id, source } = (args ?? {}) as { id?: unknown; source?: unknown }
+    if (
+      isPtyWriteEventFromMainWindow(event, mainWindow.webContents) &&
+      typeof id === 'string' &&
+      RENDERER_SUBMIT_SOURCES.has(source as TerminalSubmitWriteSource)
+    ) {
+      pendingSubmitSourceByPty.set(id, source as TerminalSubmitWriteSource)
+    }
+  })
 
   ipcMain.on('pty:write', (event, args: unknown) => {
     if (!isPtyWriteEventFromMainWindow(event, mainWindow.webContents) || !isPtyWritePayload(args)) {
