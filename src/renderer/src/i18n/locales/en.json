@@ -17646,7 +17646,8 @@
         "tool": "Last tool",
         "modelChoice": "Model choice",
         "hostWorktreeMissing": "Add the host's repository to this window to open its terminal.",
-        "steward": "Steward"
+        "steward": "Steward",
+        "file": "File"
       },
       "usage": {
         "session": "5 h",

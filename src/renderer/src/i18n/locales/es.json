@@ -16753,7 +16753,8 @@
         "tool": "Última herramienta",
         "modelChoice": "Elección del modelo",
         "hostWorktreeMissing": "Agrega el repositorio del host a esta ventana para abrir su terminal.",
-        "steward": "Administrador"
+        "steward": "Administrador",
+        "file": "Archivo"
       },
       "usage": {
         "session": "5 h",
