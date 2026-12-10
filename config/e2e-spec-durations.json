@@ -329,6 +329,7 @@
     "tests/e2e/tab-sidebar-closed-overlap.spec.ts": 28,
     "tests/e2e/tabs.spec.ts": 146,
     "tests/e2e/tasks-page.spec.ts": 94,
+    "tests/e2e/tasks-project-tracker-scope.spec.ts": 15,
     "tests/e2e/team-card-closed-session.spec.ts": 22,
     "tests/e2e/team-dropped-agents.spec.ts": 15,
     "tests/e2e/team-lead-notice.spec.ts": 30,
