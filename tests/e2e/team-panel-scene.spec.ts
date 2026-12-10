@@ -519,8 +519,9 @@ test('the Team panel draws the live scene beside a member opened under its heade
       await expect(advisorTip).not.toContainText('Opus 5.5 · high')
       // Why the boxes: a tooltip clamps nothing, so its line is cut only where it leaves the tooltip.
       const tipLine = (): Promise<string> =>
+        // Why not the role=tooltip copy: Radix repeats the content, visually hidden, for readers.
         advisorTip
-          .locator('p')
+          .locator('p:not([role="tooltip"] p)')
           .last()
           .evaluate((line) => {
             const box = line.getBoundingClientRect()
@@ -529,7 +530,10 @@ test('the Team panel draws the live scene beside a member opened under its heade
               box.left >= tip.left - 0.5 &&
               box.right <= tip.right + 0.5 &&
               box.bottom <= tip.bottom + 0.5
-            return inside ? (line.textContent ?? '') : `cut: ${line.textContent}`
+            const by = [tip.left - box.left, box.right - tip.right, box.bottom - tip.bottom]
+            return inside
+              ? (line.textContent ?? '')
+              : `cut by ${by.map((one) => Math.round(one)).join('/')} px: ${line.textContent}`
           })
       await expect
         .poll(tipLine, {

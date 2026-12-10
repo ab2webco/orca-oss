@@ -168,7 +168,11 @@ test('a queued launch card names what holds it and cancels it, so it never start
     })
     expect(cancelled.result).toMatchObject({ ticket: TICKET, waitedOn: STOP_HOLD })
     await client.call('game.stopSwitch', { terminalHandle: lead, set: false })
-    await expect(card).toHaveCount(0, { timeout: 30_000 })
+    // The card is gone: its Home says so and no row on the left or the lead Home holds it.
+    await expect(card).toHaveAttribute('data-agent-home-state', 'gone', { timeout: 30_000 })
+    await expect(orcaPage.locator(`[data-team-sidebar-agent="queued:${TICKET}"]`)).toHaveCount(0)
+    await openLeadHome(orcaPage)
+    await expect(row).toHaveCount(0)
     const tasks = await client.call<{ tasks: { id: string; status: string }[] }>(
       'orchestration.taskList',
       { run: run.result.run.id }

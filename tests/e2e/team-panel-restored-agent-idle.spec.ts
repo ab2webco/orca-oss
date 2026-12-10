@@ -130,7 +130,8 @@ for (const plugins of ['off', 'on'] as const) {
       await expectTeamShown(second.page)
       await openTeamView(second.page)
       const after = agentHome(second.page)
-      await expect(after).toContainText('Idle', { timeout: 30_000 })
+      // The lead at its prompt with nothing pending reads Ready (ORCA-1652 contract), never the tool.
+      await expect(after).toContainText('Ready', { timeout: 30_000 })
       const text = `${await after.innerText()}\n${await teamView(second.page).innerText()}`
       expect(text).not.toContain('mcp__')
       expect(text).not.toContain(TOOL_LABEL)
