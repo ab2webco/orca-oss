@@ -82,7 +82,8 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
   const card = panel
   await expect(card.locator('[data-agent-home-header]')).toHaveCount(1)
-  await expect(card.locator('[data-team-detail="host"]')).toBeVisible()
+  // The host reads in the header's facts line; the Home has no separate host row (ORCA-1652).
+  await expect(card.locator('[data-agent-home-meta]')).toBeVisible()
   await expect(card.locator('[data-team-detail="steward"]')).toHaveCount(0)
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
   await panel.screenshot({ animations: 'disabled', path: testInfo.outputPath('before.png') })
