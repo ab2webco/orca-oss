@@ -17,6 +17,8 @@ import { resolveLeftSidebarStyleVariables } from '@/lib/left-sidebar-appearance'
 import { useSystemPrefersDark } from '@/components/terminal-pane/use-system-prefers-dark'
 import { lazyWithRetry } from '@/lib/lazy-with-retry'
 import { TeamSidebarRail } from '@/components/team-sidebar/TeamSidebarRail'
+import { WorkspacesLeads } from '@/components/team-sidebar/TeamSidebarLeads'
+import { useTeamSidebarShortcuts } from '@/components/team-sidebar/use-team-sidebar-shortcuts'
 import { TeamSidebarBody } from '@/components/team-sidebar/TeamSidebarBody'
 import { useTeamSidebarView } from '@/components/team-sidebar/team-sidebar-store'
 
@@ -96,6 +98,7 @@ function Sidebar({
     }
   }, [closeWorkspaceBoard, sidebarOpen, workspaceBoardRenderedOpen])
 
+  useTeamSidebarShortcuts()
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
     width: sidebarWidth,
@@ -135,6 +138,7 @@ function Sidebar({
             ) : (
               <>
                 <SidebarHeader onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen} />
+                <WorkspacesLeads />
 
                 <WorktreeList
                   scrollOffsetRef={worktreeScrollOffsetRef}

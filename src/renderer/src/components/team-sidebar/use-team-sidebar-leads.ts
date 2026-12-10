@@ -1,0 +1,90 @@
+import { useEffect, useMemo } from 'react'
+import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
+import { useAppStore } from '@/store'
+import { hostDisplayLabel } from '@/lib/local-host-display-label'
+import { gameInboxTargetOf } from '@/components/game-inbox/game-owner-questions-client'
+import { readTeamLeadRoster } from '@/components/team-panel/team-panel-lead-read'
+import { getHostDisplayLabelOverrides } from '../../../../shared/host-setting-overrides'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host'
+import {
+  teamSidebarLeads,
+  type TeamSidebarLeadListing,
+  type TeamSidebarLeadRow
+} from './team-sidebar-leads'
+
+// Why 30 s: game.leads is each host's in-memory registry, as cheap as the sidebar crown's poll.
+const LEADS_REFRESH_MS = 30_000
+
+type LeadsByHost = Readonly<Record<string, readonly TeamSidebarLeadListing[]>>
+
+// Why a store: Team and Workspaces swap on the rail, and the block must not blink empty on each swap.
+const useLeadsByHostStore = create<{ byHost: LeadsByHost }>(() => ({ byHost: {} }))
+
+// Why shallow: the poll restarts only when the set of hosts changes, not on every repo edit.
+function useRepoHostIds(): ExecutionHostId[] {
+  return useAppStore(
+    useShallow((s) => [...new Set(s.repos.map((repo) => getRepoExecutionHostId(repo)))].sort())
+  )
+}
+
+function usePollLeads(hostIds: readonly ExecutionHostId[]): void {
+  useEffect(() => {
+    let live = true
+    const refresh = (): void => {
+      for (const hostId of hostIds) {
+        readTeamLeadRoster(gameInboxTargetOf(hostId))
+          .then((roster) => {
+            if (live) {
+              useLeadsByHostStore.setState((s) => ({
+                byHost: { ...s.byHost, [hostId]: roster.leads }
+              }))
+            }
+          })
+          // Why keep the last read: one failed read of a paired host does not erase its lead.
+          .catch(() => undefined)
+      }
+    }
+    refresh()
+    const timer = setInterval(refresh, LEADS_REFRESH_MS)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [hostIds])
+}
+
+/** The live leads of every host that holds a project, one row each, the open project's first. */
+export function useTeamSidebarLeads(): TeamSidebarLeadRow[] {
+  const hostIds = useRepoHostIds()
+  usePollLeads(hostIds)
+  const byHost = useLeadsByHostStore((s) => s.byHost)
+  const settings = useAppStore((s) => s.settings)
+  const repos = useAppStore((s) => s.repos)
+  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
+  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
+  return useMemo(() => {
+    const overrides = getHostDisplayLabelOverrides(settings)
+    const nameOfRepo = new Map(repos.map((repo) => [repo.id, repo.displayName]))
+    const projectOfWorktree = (worktreeId: string): string | null => {
+      for (const [repoId, worktrees] of Object.entries(worktreesByRepo)) {
+        if (worktrees.some((one) => one.id === worktreeId)) {
+          return nameOfRepo.get(repoId) ?? null
+        }
+      }
+      return null
+    }
+    const hosts = hostIds.map((hostId) => ({
+      hostId,
+      hostLabel: overrides.get(hostId) ?? hostDisplayLabel(hostId),
+      local: hostId === LOCAL_EXECUTION_HOST_ID,
+      leads: byHost[hostId] ?? []
+    }))
+    const openProject = activeWorktreeId ? projectOfWorktree(activeWorktreeId) : null
+    return teamSidebarLeads(hosts, projectOfWorktree, openProject)
+  }, [activeWorktreeId, byHost, hostIds, repos, settings, worktreesByRepo])
+}

@@ -20,13 +20,22 @@ import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
+import { selectTeamSidebarLead, TeamSidebarLeads } from './TeamSidebarLeads'
+import { useTeamSidebarLeads } from './use-team-sidebar-leads'
+import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import {
   TeamSidebarAgents,
   TeamSidebarNeedsYou,
   TeamSidebarProjects
 } from './team-sidebar-sections'
 
-function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
+function TeamView({
+  team,
+  leads
+}: {
+  team: TeamPanelGameModel
+  leads: readonly TeamSidebarLeadRow[]
+}): React.JSX.Element {
   const look = useTeamPanelLook({ background: true })
   const now = useNow(30_000)
   const localHostName = useLocalHostName()
@@ -42,8 +51,18 @@ function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
   return (
     <>
       <TeamSidebarNeedsYou questions={questions} onAnswer={read.answer} />
+      {/* Why two or more: with one lead the Team section already opens on it. */}
+      {leads.length > 1 ? (
+        <TeamSidebarLeads
+          rows={leads}
+          openTeamStatus={team.lead.status}
+          now={now}
+          onSelect={selectTeamSidebarLead}
+        />
+      ) : null}
       <TeamSidebarAgents
         lead={team.lead}
+        showLead={leads.length <= 1}
         groups={groups}
         look={look}
         now={now}
@@ -105,6 +124,8 @@ export function TeamSidebarBody(): React.JSX.Element {
   const openTaskPage = useAppStore((s) => s.openTaskPage)
   const selection = useTeamSidebarStore((s) => s.selection)
   const settings = useAppStore((s) => s.settings)
+  const leads = useTeamSidebarLeads()
+  const now = useNow(30_000)
   const projects = useMemo(() => {
     const overrides = getHostDisplayLabelOverrides(settings)
     const withHosts = repos.map((repo) => {
@@ -124,7 +145,7 @@ export function TeamSidebarBody(): React.JSX.Element {
 
   let body: React.JSX.Element
   if (team) {
-    body = <TeamView team={team} />
+    body = <TeamView team={team} leads={leads} />
   } else if (section.kind === 'loading') {
     body = (
       <div
@@ -175,6 +196,15 @@ export function TeamSidebarBody(): React.JSX.Element {
         <TeamSidebarAddMenu leadWorktreeId={team?.lead.worktreeId ?? null} />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
+        {/* Why: a project with no lead still lists the other projects' leads, so it is no dead end. */}
+        {team ? null : (
+          <TeamSidebarLeads
+            rows={leads}
+            openTeamStatus={null}
+            now={now}
+            onSelect={selectTeamSidebarLead}
+          />
+        )}
         {body}
         <TeamSidebarProjects
           projects={projects}

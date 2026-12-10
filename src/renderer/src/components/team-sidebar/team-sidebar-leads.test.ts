@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { teamSidebarLeads, teamSidebarLeadStatus } from './team-sidebar-leads'
+
+const listing = (handle: string, project: string, extra: Record<string, unknown> = {}) => ({
+  handle,
+  project,
+  label: '',
+  since: '2026-12-09T10:00:00.000Z',
+  paneKey: `tab-${handle}:leaf`,
+  worktreeId: `wt-${handle}`,
+  ...extra
+})
+
+const names: Record<string, string> = {
+  'wt-a': 'orca-oss',
+  'wt-b': 'cineco',
+  'wt-c': 'cineco'
+}
+const projectOf = (worktreeId: string): string | null => names[worktreeId] ?? null
+
+describe('teamSidebarLeads', () => {
+  it('lists one lead per project, the open project first, then by name', () => {
+    const rows = teamSidebarLeads(
+      [
+        { hostId: 'local', hostLabel: 'This computer', local: true, leads: [listing('a', 'p1')] },
+        {
+          hostId: 'runtime:m1',
+          hostLabel: 'm1',
+          local: false,
+          leads: [listing('b', 'p2', { label: 'Alfred' })]
+        }
+      ],
+      projectOf,
+      'cineco'
+    )
+    expect(rows.map((row) => [row.projectName, row.label, row.hostLabel, row.current])).toEqual([
+      ['cineco', 'Alfred', 'm1', true],
+      ['orca-oss', null, null, false]
+    ])
+    expect(rows[0]?.since).toBe(Date.parse('2026-12-09T10:00:00.000Z'))
+  })
+
+  it('names a lead whose worktree is not loaded by its registered project', () => {
+    const rows = teamSidebarLeads(
+      [
+        {
+          hostId: 'local',
+          hostLabel: 'This computer',
+          local: true,
+          leads: [listing('z', 'stray', { worktreeId: undefined })]
+        }
+      ],
+      projectOf,
+      null
+    )
+    expect(rows[0]).toMatchObject({ projectName: 'stray', worktreeId: null, current: false })
+  })
+
+  it('keeps an unproven lead and an unparseable start as unknown, never a guess', () => {
+    const rows = teamSidebarLeads(
+      [
+        {
+          hostId: 'runtime:imac',
+          hostLabel: 'imac',
+          local: false,
+          leads: [listing('c', 'p3', { unproven: true, since: 'not a date' })]
+        }
+      ],
+      projectOf,
+      null
+    )
+    expect(rows[0]).toMatchObject({ unproven: true, since: null, hostLabel: 'imac' })
+  })
+})
+
+describe('teamSidebarLeadStatus', () => {
+  it('trusts the open team first, then the pane state, and shows nothing it did not read', () => {
+    expect(teamSidebarLeadStatus({ unproven: false }, 'working', 'attention')).toBe('attention')
+    expect(teamSidebarLeadStatus({ unproven: false }, 'working', null)).toBe('working')
+    expect(teamSidebarLeadStatus({ unproven: false }, 'blocked', null)).toBe('attention')
+    expect(teamSidebarLeadStatus({ unproven: false }, 'waiting', null)).toBe('attention')
+    expect(teamSidebarLeadStatus({ unproven: false }, 'done', null)).toBe('idle')
+    expect(teamSidebarLeadStatus({ unproven: false }, null, null)).toBeNull()
+    expect(teamSidebarLeadStatus({ unproven: true }, 'working', null)).toBe('risk')
+  })
+})

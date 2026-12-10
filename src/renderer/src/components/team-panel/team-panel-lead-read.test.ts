@@ -131,17 +131,31 @@ describe('an unproven lead', () => {
 })
 
 describe('readTeamLeadRoster', () => {
-  it('keeps the worktree each lead registered from, and drops one that is not a string', async () => {
+  it("keeps each lead's worktree, project, name and start, and drops a field that is not a string", async () => {
     callRuntimeRpc.mockResolvedValueOnce({
       leads: [
-        { handle: 'term-lead', paneKey: PANE, worktreeId: 'wt-main', project: 'orca' },
-        { handle: 'term-old', worktreeId: 7 }
+        {
+          handle: 'term-lead',
+          paneKey: PANE,
+          worktreeId: 'wt-main',
+          project: 'orca',
+          label: 'Alfred',
+          since: '2026-12-09T10:00:00.000Z'
+        },
+        { handle: 'term-old', worktreeId: 7, label: 3 }
       ]
     })
 
     expect(await readTeamLeadRoster({ kind: 'local' })).toEqual({
       leads: [
-        { handle: 'term-lead', paneKey: PANE, worktreeId: 'wt-main' },
+        {
+          handle: 'term-lead',
+          paneKey: PANE,
+          worktreeId: 'wt-main',
+          project: 'orca',
+          label: 'Alfred',
+          since: '2026-12-09T10:00:00.000Z'
+        },
         { handle: 'term-old' }
       ],
       restoring: []

@@ -1,0 +1,94 @@
+import type { AgentStatusState } from '../../../../shared/agent-status-types'
+import type { TeamStatus } from '../../../../shared/team-panel-model-types'
+
+/** One lead as `game.leads` lists it; a field an older host leaves out stays absent. */
+export type TeamSidebarLeadListing = {
+  handle: string
+  project?: string
+  label?: string
+  since?: string
+  paneKey?: string
+  worktreeId?: string
+  unproven?: true
+}
+
+export type TeamSidebarLeadHost = {
+  hostId: string
+  hostLabel: string
+  local: boolean
+  leads: readonly TeamSidebarLeadListing[]
+}
+
+export type TeamSidebarLeadRow = {
+  key: string
+  hostId: string
+  handle: string
+  paneKey: string | null
+  worktreeId: string | null
+  /** Null when the lead has no name yet. */
+  label: string | null
+  projectName: string
+  /** Null on this computer. */
+  hostLabel: string | null
+  /** Milliseconds; null when the host did not say when the lead started. */
+  since: number | null
+  unproven: boolean
+  /** The lead of the project open now. */
+  current: boolean
+}
+
+/** Every host's leads, one row each: the open project's first, then by project name (ORCA-1652). */
+export function teamSidebarLeads(
+  hosts: readonly TeamSidebarLeadHost[],
+  projectOfWorktree: (worktreeId: string) => string | null,
+  openProjectName: string | null
+): TeamSidebarLeadRow[] {
+  const rows = hosts.flatMap((host) =>
+    host.leads.map((lead): TeamSidebarLeadRow => {
+      const projectName =
+        (lead.worktreeId ? projectOfWorktree(lead.worktreeId) : null) ?? lead.project ?? lead.handle
+      const since = lead.since ? Date.parse(lead.since) : Number.NaN
+      return {
+        key: `${host.hostId}:${lead.handle}`,
+        hostId: host.hostId,
+        handle: lead.handle,
+        paneKey: lead.paneKey ?? null,
+        worktreeId: lead.worktreeId ?? null,
+        label: lead.label?.trim() || null,
+        projectName,
+        hostLabel: host.local ? null : host.hostLabel,
+        since: Number.isFinite(since) ? since : null,
+        unproven: lead.unproven === true,
+        current: openProjectName !== null && projectName === openProjectName
+      }
+    })
+  )
+  return rows.sort(
+    (a, b) => Number(b.current) - Number(a.current) || a.projectName.localeCompare(b.projectName)
+  )
+}
+
+/** A lead's mark: the open team's own status, else its pane's agent state; null when neither was read. */
+export function teamSidebarLeadStatus(
+  row: Pick<TeamSidebarLeadRow, 'unproven'>,
+  paneState: AgentStatusState | null,
+  openTeamStatus: TeamStatus | null
+): TeamStatus | null {
+  if (row.unproven) {
+    return 'risk'
+  }
+  if (openTeamStatus) {
+    return openTeamStatus
+  }
+  switch (paneState) {
+    case 'working':
+      return 'working'
+    case 'blocked':
+    case 'waiting':
+      return 'attention'
+    case 'done':
+      return 'idle'
+    case null:
+      return null
+  }
+}
