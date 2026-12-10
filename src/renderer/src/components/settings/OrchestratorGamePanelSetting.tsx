@@ -253,13 +253,13 @@ export function ProjectGamePanelRows({
           source: orchestratorGameSourceLabel(sourceOf(below, field))
         }}
         isOverridden={ownOf(local, field) !== undefined}
-        // Why named: the band preview below also draws pixels, and only this row sets the Team panel.
+        // Why named: the band preview below also draws pixels, and only this row sets the lead Home's band.
         lineOf={
           field === 'look'
             ? (look) =>
                 translate(
                   'auto.components.settings.OrchestratorGamePanelSetting.teamPanelLook',
-                  'Team panel: {{look}}',
+                  'Lead Home band: {{look}}',
                   { look }
                 )
             : undefined

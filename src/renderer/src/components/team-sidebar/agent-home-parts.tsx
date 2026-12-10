@@ -5,8 +5,7 @@ import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { TeamCardFace } from '@/components/team-panel/TeamCardFace'
-import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
+import { AgentAvatar } from './AgentAvatar'
 import { teamHostText } from '@/components/team-panel/team-card-text'
 import { openGamePanelSettings } from '@/components/settings/game-panel-settings-link'
 import { useLocalHostName } from '@/lib/use-local-host-name'
@@ -42,25 +41,18 @@ export function AgentHomeHeader({
   const settingsLabel = translate('teamSidebar.agent.settings', 'Team settings')
   return (
     <header data-agent-home-header="" className="flex items-start gap-2.5 px-3 pb-2 pt-3">
-      <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-sm font-semibold text-muted-foreground">
-        {/* Why an initial under the face: the classic look has no scene painter to draw one. */}
-        <span aria-hidden="true">{facts.name.slice(0, 1).toUpperCase()}</span>
-        <span className="absolute inset-0 grid place-items-center empty:hidden">
-          <TeamCardFace
-            who={{
-              role,
-              key: role === 'lead' ? 'lead' : facts.paneKey,
-              characterKey,
-              name: facts.name
-            }}
-          />
-        </span>
-      </span>
+      <AgentAvatar
+        who={{
+          role,
+          key: role === 'lead' ? 'lead' : facts.paneKey,
+          characterKey,
+          name: facts.name
+        }}
+        status={tone}
+        size={40}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-start gap-1.5">
-          <span className="mt-[3px] shrink-0">
-            <TeamStatusMark status={tone} />
-          </span>
           <h2
             data-agent-home-title=""
             className="line-clamp-2 break-words text-[13px] font-semibold text-foreground"

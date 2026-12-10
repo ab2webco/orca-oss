@@ -11146,7 +11146,7 @@
           "terminalBand": "Banda del terminal",
           "band": "Mostrar la banda",
           "bandDescription": "Apagada, los paneles de Agent Teams van en modo flat y sin HUD. Encendida, toman el modo y el HUD de aquí.",
-          "terminalBandDescription": "Cómo arrancan los paneles de terminal de Agent Teams; no dibujan escena desde el panel Team, que usa la Apariencia del panel."
+          "terminalBandDescription": "Cómo arrancan los paneles de terminal de Agent Teams; no dibujan escena desde la banda del Inicio del lead, que usa la Apariencia del panel."
         },
         "OrchestratorGameMemberNamesRow": {
           "label": "Nombres de los miembros",
@@ -11236,7 +11236,7 @@
           "show": "Mostrar el juego",
           "view": "Vista por defecto",
           "showDescription": "Apagado abre los paneles de Agent Teams como Claude normal y guarda la vista por defecto para cuando vuelva a encenderse.",
-          "viewDescription": "Cómo dibujan el juego los paneles de terminal de Agent Teams y lo que cuesta. El panel Team la sigue hasta que eliges una Apariencia del panel. Cada proyecto puede cambiarla, y un panel con /orca-game:view."
+          "viewDescription": "Cómo dibujan el juego los paneles de terminal de Agent Teams y lo que cuesta. La banda del Inicio del lead la sigue hasta que eliges una Apariencia del panel. Cada proyecto puede cambiarla, y un panel con /orca-game:view."
         },
         "OrchestratorGamePanelSetting": {
           "advisor": "Advisor",
@@ -11245,7 +11245,7 @@
           "arcadeDescription": "Un merge perfecto guarda una partida.",
           "description": "El panel de la barra derecha para tus agentes. Cada proyecto puede cambiarlo en sus propios ajustes.",
           "look": "Apariencia del panel",
-          "lookDescription": "El panel Team de la barra derecha; la Vista por defecto define los paneles de terminal. Los mismos datos y acciones en las tres.",
+          "lookDescription": "La banda del Inicio del lead en la barra derecha; la Vista por defecto define los paneles de terminal. Los mismos datos y acciones en las tres.",
           "lookDisplay": "Display",
           "lookGame": "Juego",
           "lookPlain": "Sobrio",
@@ -11260,7 +11260,7 @@
           "styleOffice": "Oficina",
           "stylePixel": "Pixel",
           "title": "Panel",
-          "teamPanelLook": "Panel Team: {{look}}"
+          "teamPanelLook": "Banda del Inicio del lead: {{look}}"
         },
         "orchestrator-game-style-fallback-note": {
           "fixed": "{{style}} siempre usa el arte de Orca; esta escena solo cambia Pixel."
@@ -17075,6 +17075,17 @@
       "liveIn": "Su lead está en la pestaña “{{tab}}” de {{worktree}}.",
       "live": "Su lead está activo en otro panel.",
       "dismiss": "Descartar"
+    },
+    "status": {
+      "command": "Ejecutando un comando",
+      "delegating": "Delegando en un subagente",
+      "editing": "Editando archivos",
+      "editingFile": "Editando {{file}}",
+      "questionOn": "Pregunta sobre {{ticket}}",
+      "reading": "Leyendo archivos",
+      "readingFile": "Leyendo {{file}}",
+      "searching": "Buscando en el código",
+      "web": "Leyendo la web"
     }
   },
   "claudeDeadHooks": {
@@ -17192,7 +17203,8 @@
       "placeholder": "Responder"
     },
     "host": {
-      "offline": "Sin conexión"
+      "offline": "Sin conexión",
+      "menu": "Opciones del host"
     },
     "projects": {
       "title": "Proyectos"
@@ -17242,7 +17254,30 @@
       "scopeFiles": "Archivos del espacio de trabajo de {{name}}",
       "settings": "Ajustes del equipo",
       "latestReport": "Último reporte",
-      "workEmpty": "Aún sin reporte ni PR"
+      "workEmpty": "Aún sin reporte ni PR",
+      "answerInNeedsYou": "Responder en Te necesita",
+      "back": "Volver a {{name}}",
+      "bandMenu": "Opciones de la escena",
+      "breadcrumb": "Ruta",
+      "level": "Nv {{level}}",
+      "levelProgress": "{{into}} de {{need}} XP para el siguiente nivel",
+      "lookDisplay": "Display",
+      "lookScene": "Escena",
+      "messages": "Mensajes",
+      "sceneLess": "Mostrar menos de la oficina",
+      "sceneMore": "Mostrar toda la oficina"
+    },
+    "gear": {
+      "account": "Cuenta de Orca"
+    },
+    "hosts": {
+      "description": "Carga, disco y espacios libres de cada máquina donde {{project}} corre miembros.",
+      "open": "Hosts del equipo…",
+      "title": "Hosts del equipo",
+      "unread": "Los hosts aún no respondieron."
+    },
+    "queue": {
+      "title": "Cola de merge"
     }
   },
   "rightSidebar": {

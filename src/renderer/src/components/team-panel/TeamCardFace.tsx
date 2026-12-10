@@ -2,10 +2,18 @@ import { useContext, useEffect, useRef } from 'react'
 import { TeamScenePainterContext } from '../team-scene/team-scene-painter-context'
 import type { TeamScenePortraitSubject } from '../team-scene/team-scene-painter'
 
-const SIZE = 38
+const DEFAULT_SIZE = 38
 
 /** V28's card face; nothing without a scene painter that can draw one. */
-export function TeamCardFace({ who }: { who: TeamScenePortraitSubject }): React.JSX.Element | null {
+export function TeamCardFace({
+  who,
+  size = DEFAULT_SIZE
+}: {
+  who: TeamScenePortraitSubject
+  /** Its side in px; the avatar's scale passes 20, 24 or 40. */
+  size?: number
+}): React.JSX.Element | null {
+  const SIZE = size
   const painter = useContext(TeamScenePainterContext)
   const ref = useRef<HTMLCanvasElement>(null)
   const { role, key, characterKey, name } = who
@@ -21,7 +29,7 @@ export function TeamCardFace({ who }: { who: TeamScenePortraitSubject }): React.
     g.setTransform(ratio, 0, 0, ratio, 0, 0)
     g.clearRect(0, 0, SIZE, SIZE)
     painter.portrait(g, { role, key, characterKey, name }, SIZE)
-  }, [painter, role, key, characterKey, name])
+  }, [painter, role, key, characterKey, name, SIZE])
   if (!painter?.portrait) {
     return null
   }

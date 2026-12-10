@@ -16,9 +16,6 @@ import {
   teamQueueEntriesOf
 } from '@/components/team-panel/team-panel-queue-section'
 import { TeamPanelScene } from '@/components/team-scene/TeamPanelScene'
-import { useTeamScenePainter } from '@/components/team-scene/use-team-scene-painter'
-import { TeamScenePainterContext } from '@/components/team-scene/team-scene-painter-context'
-import type { GamePanelStyle } from '../../../../shared/orchestrator-game-panel'
 import {
   useTeamSceneDiorama,
   useTeamSceneStyle
@@ -41,6 +38,7 @@ import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { AgentProjectSection } from './agent-home-project-section'
+import { AgentFacePainter } from './agent-face-painter'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
 
 function LeadHome({
@@ -160,23 +158,6 @@ function LeadHome({
       <TeamDroppedSection dropped={team.dropped} />
       <AgentProjectSection project={project} />
     </>
-  )
-}
-
-/** A member's face draws with the scene's painter, without the scene band the lead's Home leads with. */
-function AgentFacePainter({
-  team,
-  style,
-  children
-}: {
-  team: TeamPanelGameModel
-  style: GamePanelStyle
-  children: React.ReactNode
-}): React.JSX.Element {
-  const { timezone = 'local', ...scene } = team.scene
-  const { painter } = useTeamScenePainter({ style, scene, timezone })
-  return (
-    <TeamScenePainterContext.Provider value={painter}>{children}</TeamScenePainterContext.Provider>
   )
 }
 

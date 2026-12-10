@@ -13,7 +13,7 @@ import { branchName } from '@/lib/git-utils'
 import { translate } from '@/i18n/i18n'
 import { statusToneTextClass } from '@/components/status-tone'
 import { teamAgentToneOf } from '@/components/team-panel/team-agent-status'
-import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
+import { AgentAvatar } from '@/components/team-sidebar/AgentAvatar'
 import {
   statusToneOfCi,
   teamAgeLabel,
@@ -102,9 +102,16 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           child && TEAM_CHILD_CONNECTOR_CLASS
         )}
       >
-        <span data-team-row-part="state" className="grid w-3.5 shrink-0 place-items-center">
-          <TeamStatusMark status={teamAgentToneOf(row)} />
-        </span>
+        <AgentAvatar
+          who={{
+            role: row.role,
+            key: row.role === 'lead' ? 'lead' : row.card.paneKey,
+            characterKey: row.card.characterKey,
+            name: row.card.name
+          }}
+          status={teamAgentToneOf(row)}
+          size={20}
+        />
         <span
           data-team-row-part="kind"
           data-kind={pr ? 'pr' : 'branch'}
@@ -162,13 +169,13 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           {since !== null ? teamAgeText(since, now) : null}
         </span>
       </div>
-      {/* Why pl-10: V30's act-lines start under the name, past the dot, the icon and their gaps. */}
+      {/* Why pl-[46px]: the act-lines start under the name, past the avatar, the icon and their gaps. */}
       {lines?.activity ? (
         <span
           data-team-row-part="act"
           data-asks={lines.activity.asks ? '' : undefined}
           className={cn(
-            '-mt-1 truncate pl-10 text-[11.5px] leading-4',
+            '-mt-1 truncate pl-[46px] text-[11.5px] leading-4',
             actionSlot === 'always' && 'pr-16',
             actionSlot === 'hover' && 'group-focus-within/row:pr-16 group-hover/row:pr-16',
             lines.activity.asks ? 'text-agent-question-text' : 'text-muted-foreground'
@@ -181,7 +188,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
         <span
           data-team-row-part="extra"
           className={cn(
-            'truncate pl-10 text-[11.5px] leading-4 text-muted-foreground',
+            'truncate pl-[46px] text-[11.5px] leading-4 text-muted-foreground',
             !lines.activity && '-mt-1'
           )}
         >

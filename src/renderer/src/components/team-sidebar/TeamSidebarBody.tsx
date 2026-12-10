@@ -22,6 +22,8 @@ import { openLeadHome, useLeadHomeVisible } from './team-sidebar-lead-home'
 import { TeamSidebarNeedsYouLink, TeamSidebarQueueLink } from './team-sidebar-home-links'
 import { TeamSkeletonRows } from './team-sidebar-skeleton'
 import { TeamSidebarSolo } from './team-sidebar-solo'
+import { AgentFacePainter } from './agent-face-painter'
+import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import {
@@ -29,6 +31,26 @@ import {
   TeamSidebarNeedsYou,
   TeamSidebarProjects
 } from './team-sidebar-sections'
+
+/** The rows' faces draw with the scene's painter in the Game look, as the lead's Home draws them. */
+function TeamViewFaces({
+  team,
+  game,
+  children
+}: {
+  team: TeamPanelGameModel
+  game: boolean
+  children: React.ReactNode
+}): React.JSX.Element {
+  const style = useTeamSceneStyle()
+  return game ? (
+    <AgentFacePainter team={team} style={style}>
+      {children}
+    </AgentFacePainter>
+  ) : (
+    <>{children}</>
+  )
+}
 
 function TeamView({
   team,
@@ -53,7 +75,7 @@ function TeamView({
   )
   const selectedPaneKey = selection && selection.kind !== 'project' ? selection.paneKey : null
   return (
-    <>
+    <TeamViewFaces team={team} game={look === 'game'}>
       {/* Why the same notice as the lead's Home: a failed read reads alike in both (ORCA-1652). */}
       {homeVisible ? null : <TeamReadNoticeConnected />}
       {/* Why: one full question card on screen; while the lead's Home shows it, the left points there. */}
@@ -94,7 +116,7 @@ function TeamView({
         }
       />
       <TeamSidebarQueueLink count={queue.length} onOpen={() => openLeadHome(leadRef, 'queue')} />
-    </>
+    </TeamViewFaces>
   )
 }
 

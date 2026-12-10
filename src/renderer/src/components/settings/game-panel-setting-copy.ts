@@ -32,7 +32,7 @@ export const gamePanelRowCopy = () => ({
     translate('auto.components.settings.OrchestratorGamePanelSetting.look', 'Panel look'),
     translate(
       'auto.components.settings.OrchestratorGamePanelSetting.lookDescription',
-      'The Team panel in the right sidebar; Default view sets the terminal panes. Same data and actions in all three.'
+      "The band on the lead's Home in the right sidebar; Default view sets the terminal panes. Same data and actions in all three."
     )
   ],
   style: [
