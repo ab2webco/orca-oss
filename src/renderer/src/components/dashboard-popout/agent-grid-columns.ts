@@ -63,7 +63,9 @@ export function resolveAgentGridTailLines(cellHeight: number, maxLines: number):
   if (!Number.isFinite(cellHeight) || cellHeight <= 0) {
     return AGENT_GRID_TAIL_LINES
   }
-  const fits = Math.floor((cellHeight - AGENT_GRID_CELL_CHROME_HEIGHT) / AGENT_GRID_TAIL_LINE_HEIGHT)
+  const fits = Math.floor(
+    (cellHeight - AGENT_GRID_CELL_CHROME_HEIGHT) / AGENT_GRID_TAIL_LINE_HEIGHT
+  )
   return Math.min(maxLines, Math.max(4, fits))
 }
 

@@ -64,7 +64,8 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   now,
   since,
   child = false,
-  lines = null
+  lines = null,
+  actionSlot = null
 }: {
   row: SidebarTeamRow
   look: GamePanelLook
@@ -76,6 +77,8 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   child?: boolean
   /** V30's act-lines under the name; none when absent. */
   lines?: SidebarTeamRowLines | null
+  /** Row actions drawn at the end of the activity line, which makes room, so the name, ticket, PR chip and age stay whole. */
+  actionSlot?: 'hover' | 'always' | null
 }): React.JSX.Element {
   const { name, mono } = namePartsOf(row, look === 'game')
   const pr = row.role === 'member' && showPr ? row.card.pr : null
@@ -161,6 +164,8 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           data-asks={lines.activity.asks ? '' : undefined}
           className={cn(
             '-mt-1 truncate pl-10 text-[11.5px] leading-4',
+            actionSlot === 'always' && 'pr-16',
+            actionSlot === 'hover' && 'group-focus-within/row:pr-16 group-hover/row:pr-16',
             lines.activity.asks ? 'text-agent-question-text' : 'text-muted-foreground'
           )}
         >

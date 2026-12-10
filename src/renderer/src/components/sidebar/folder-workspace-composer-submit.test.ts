@@ -866,5 +866,4 @@ describe('folder-workspace draft: seeded set == chat-opening set', () => {
     expect(seeded).toBe(expectMirrored)
     expect(opensInChat).toBe(expectMirrored)
   })
-
 })

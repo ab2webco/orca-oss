@@ -272,4 +272,3 @@ export function subscribeTrackEnded(track: MediaStreamTrack, onEnded: () => void
     track.removeEventListener('ended', onEnded)
   }
 }
-

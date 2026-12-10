@@ -28,7 +28,10 @@ function card(overrides: Partial<DashboardCard> = {}): DashboardCard {
   }
 }
 
-function reading(session: AgentSessionLogReading, paneKey = 'tab1:leaf1'): AgentSessionLogPaneReading {
+function reading(
+  session: AgentSessionLogReading,
+  paneKey = 'tab1:leaf1'
+): AgentSessionLogPaneReading {
   return { paneKey, agent: 'claude', sessionId: 's1', session }
 }
 

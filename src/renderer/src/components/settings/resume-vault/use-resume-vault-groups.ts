@@ -45,6 +45,12 @@ export function useResumeVaultProjectGroups(): ResumeVaultProjectGroup[] {
         agentStatusByPaneKey,
         retainedAgentsByPaneKey
       }),
-    [sleepingAgentSessionsByPaneKey, worktreesByRepo, repos, agentStatusByPaneKey, retainedAgentsByPaneKey]
+    [
+      sleepingAgentSessionsByPaneKey,
+      worktreesByRepo,
+      repos,
+      agentStatusByPaneKey,
+      retainedAgentsByPaneKey
+    ]
   )
 }

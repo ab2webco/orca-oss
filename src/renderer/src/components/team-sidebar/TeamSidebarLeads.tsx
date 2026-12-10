@@ -7,7 +7,12 @@ import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 import { teamAgeLabel, teamAgeText } from '@/components/team-panel/team-card-text'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
 import { teamSidebarLeadStatus, type TeamSidebarLeadRow } from './team-sidebar-leads'
-import { ROW_BUTTON, ROW_CURRENT, TeamSidebarSectionLabel } from './team-sidebar-sections'
+import {
+  ROW_BUTTON,
+  ROW_CURRENT,
+  TeamLeadShortcutTooltip,
+  TeamSidebarSectionLabel
+} from './team-sidebar-sections'
 import { useNow } from '@/components/dashboard/useNow'
 import { useSidebarTeamRosterStore } from '@/components/sidebar/sidebar-team-roster'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
@@ -36,7 +41,7 @@ function LeadRow({
     row.unproven ? translate('teamSidebar.leads.unproven', 'Not shown running') : null
   ].filter((part): part is string => part !== null)
   const ageLabel = row.since !== null ? teamAgeLabel(row.since, now) : undefined
-  return (
+  const button = (
     <button
       type="button"
       data-team-sidebar-lead={row.key}
@@ -70,6 +75,7 @@ function LeadRow({
       ) : null}
     </button>
   )
+  return row.current ? <TeamLeadShortcutTooltip>{button}</TeamLeadShortcutTooltip> : button
 }
 
 /** Every project's lead, above everything else, as upstream lists its Bots first (ORCA-1652). */

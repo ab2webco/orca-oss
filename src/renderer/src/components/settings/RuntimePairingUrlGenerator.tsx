@@ -46,7 +46,9 @@ export function RuntimePairingUrlGenerator({
   const accessGrantLoadIdRef = useRef(0)
   const copiedTargetResetTimerRef = useRef<number | null>(null)
   const mountedRef = useMountedRef()
-  const activeRuntimeEnvironmentId = useAppStore((s) => s.settings?.activeRuntimeEnvironmentId ?? null)
+  const activeRuntimeEnvironmentId = useAppStore(
+    (s) => s.settings?.activeRuntimeEnvironmentId ?? null
+  )
   const {
     networkInterfaces,
     refreshing: refreshingNetworkInterfaces,

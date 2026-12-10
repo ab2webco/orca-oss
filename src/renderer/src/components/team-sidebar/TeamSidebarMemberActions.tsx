@@ -49,7 +49,8 @@ function StopAction({
         </TooltipTrigger>
         <TooltipContent side="top">{blocked ?? label}</TooltipContent>
       </Tooltip>
-      <PopoverContent side="right" align="start" className="w-64 p-3 text-xs">
+      {/* Why bottom-end and w-48: it opens inside the panel, whole even at its 220 px minimum. */}
+      <PopoverContent side="bottom" align="end" collisionPadding={8} className="w-48 p-3 text-xs">
         <p className="break-words text-foreground">{remove.confirmText}</p>
         <div className="mt-2.5 flex justify-end gap-2">
           <Button variant="ghost" size="xs" onClick={() => setOpen(false)}>

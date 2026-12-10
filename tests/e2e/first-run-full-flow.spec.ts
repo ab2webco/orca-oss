@@ -334,9 +334,57 @@ test('a first run reaches every new view with no old screen, dead end or console
     await actions.locator('[data-team-member-stop]').click()
     const stopConfirm = orcaPage.locator('[data-team-member-stop-confirm]')
     await expect(stopConfirm).toBeVisible()
+    // At every panel width the confirm opens whole inside the panel and the actions leave the PR chip in view.
+    const stopPopover = orcaPage.locator('[data-radix-popper-content-wrapper]', {
+      has: stopConfirm
+    })
+    for (const width of [220, 280, 500]) {
+      await orcaPage.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
+      await expect
+        .poll(
+          async () => {
+            const panel = (await orcaPage.locator('[data-worktree-sidebar-root]').boundingBox())!
+            const pop = (await stopPopover.boundingBox())!
+            return pop.x >= panel.x && pop.x + pop.width <= panel.x + panel.width
+          },
+          { message: `stop confirm sits inside the ${width}px panel` }
+        )
+        .toBe(true)
+      const pill = (await actions.boundingBox())!
+      for (const part of ['pr', 'age', 'name']) {
+        const box = (await memberRow.locator(`[data-team-row-part="${part}"]`).boundingBox())!
+        const overlaps =
+          box.x < pill.x + pill.width &&
+          pill.x < box.x + box.width &&
+          box.y < pill.y + pill.height &&
+          pill.y < box.y + box.height
+        expect(overlaps, `the actions leave the row's ${part} in view at ${width}px`).toBe(false)
+      }
+      await expect(memberRow.locator('[data-team-row-part="name"] b')).toHaveJSProperty(
+        'textContent',
+        'Clover'
+      )
+      const nameClipped = await memberRow
+        .locator('[data-team-row-part="name"] b')
+        .evaluate((el) => el.scrollWidth > el.clientWidth)
+      expect(nameClipped, `the member's name reads whole at ${width}px`).toBe(false)
+    }
+    await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(280))
     await capturePanel(orcaPage, 'flow-5-row-actions', testInfo)
     await orcaPage.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(stopConfirm).toHaveCount(0)
+
+    // "Go to the lead" is named on the lead's row, not as keys beside the Team header.
+    await expect(
+      body.locator('[data-team-sidebar-section="team"] [data-team-sidebar-shortcut]')
+    ).toHaveCount(0)
+    await body
+      .locator('[data-team-sidebar-agent]', {
+        has: orcaPage.locator('[data-sidebar-team-row="lead"]')
+      })
+      .hover()
+    await expect(orcaPage.getByRole('tooltip').filter({ hasText: 'Go to the lead' })).toBeVisible()
+    await orcaPage.mouse.move(1200, 600)
 
     // 6. A plugin page opens from the rail's More menu and closes back to the workspace.
     await installPluginPage(orcaPage, root)

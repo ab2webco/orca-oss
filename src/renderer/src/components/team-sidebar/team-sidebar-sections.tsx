@@ -26,37 +26,76 @@ export const ROW_BUTTON =
   'relative w-full rounded-md px-2 text-left transition-colors hover:bg-worktree-sidebar-foreground/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring'
 export const ROW_CURRENT = 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
 
+type SectionShortcut = { combo: ShortcutKeyComboDetails | undefined; title: string }
+
+function ShortcutKeys({ combo }: { combo: ShortcutKeyComboDetails }): React.JSX.Element {
+  return (
+    <ShortcutKeyCombo
+      keys={combo.keys}
+      doubleTap={combo.doubleTap}
+      keyCapClassName="min-w-4 px-1 py-0 text-[10px] shadow-none"
+    />
+  )
+}
+
+const NO_SHORTCUTS: readonly SectionShortcut[] = []
+
 export function TeamSidebarSectionLabel({
   title,
   count,
-  shortcut
+  shortcuts = NO_SHORTCUTS
 }: {
   title: string
   count?: number
-  /** A keyboard shortcut for the section: its keys at the right, named in a tooltip. */
-  shortcut?: { combo: ShortcutKeyComboDetails | undefined; title: string }
+  /** The section's shortcuts: the first one's keys at the right, every one named in its tooltip. */
+  shortcuts?: readonly SectionShortcut[]
 }): React.JSX.Element {
+  const shown = shortcuts.filter(
+    (item): item is { combo: ShortcutKeyComboDetails; title: string } => item.combo !== undefined
+  )
   return (
     <h3 className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">
       <span className="truncate">{title}</span>
       {count !== undefined ? <span className="tabular-nums">{count}</span> : null}
-      {shortcut?.combo ? (
+      {shown.length > 0 ? (
         <Tooltip>
           <TooltipTrigger asChild>
             <span data-team-sidebar-shortcut="" className="ml-auto shrink-0">
-              <ShortcutKeyCombo
-                keys={shortcut.combo.keys}
-                doubleTap={shortcut.combo.doubleTap}
-                keyCapClassName="min-w-4 px-1 py-0 text-[10px] shadow-none"
-              />
+              <ShortcutKeys combo={shown[0].combo} />
             </span>
           </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4}>
-            {shortcut.title}
+          <TooltipContent side="top" sideOffset={4} className="flex flex-col gap-1">
+            {shown.map((item) => (
+              <span key={item.title} className="flex items-center justify-between gap-3">
+                {item.title}
+                <ShortcutKeys combo={item.combo} />
+              </span>
+            ))}
           </TooltipContent>
         </Tooltip>
       ) : null}
     </h3>
+  )
+}
+
+/** Names "go to the lead" and its keys on the lead's own row, not on a section header. */
+export function TeamLeadShortcutTooltip({
+  children
+}: {
+  children: React.ReactElement
+}): React.JSX.Element {
+  const [leadKeys] = useShortcutKeyComboDetails('team.goToLead')
+  if (!leadKeys) {
+    return children
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4} className="flex items-center gap-3">
+        {translate('teamSidebar.shortcut.lead', 'Go to the lead')}
+        <ShortcutKeys combo={leadKeys} />
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -68,6 +107,7 @@ export function TeamSidebarNeedsYou({
   onAnswer: (id: string, reply: GameOwnerReply) => Promise<void>
 }): React.JSX.Element | null {
   const [answerKeys] = useShortcutKeyComboDetails('team.answerNeedsYou')
+  const [nextKeys] = useShortcutKeyComboDetails('team.nextNeedsYou')
   if (questions.length === 0) {
     return null
   }
@@ -76,10 +116,16 @@ export function TeamSidebarNeedsYou({
       <TeamSidebarSectionLabel
         title={translate('auto.components.game-inbox.GameOwnerQuestionCard.needsYou', 'Needs you')}
         count={questions.length}
-        shortcut={{
-          combo: answerKeys,
-          title: translate('teamSidebar.shortcut.answer', 'Answer the first question')
-        }}
+        shortcuts={[
+          {
+            combo: answerKeys,
+            title: translate('teamSidebar.shortcut.answer', 'Answer the first question')
+          },
+          {
+            combo: nextKeys,
+            title: translate('teamSidebar.shortcut.next', 'Next member needing you')
+          }
+        ]}
       />
       <div className="flex flex-col gap-2 px-2">
         {questions.map((question) => (
@@ -115,29 +161,33 @@ function AgentRowButton({
   actions?: React.ReactNode
 }): React.JSX.Element {
   const since = useSidebarTeamRowSince(row)
+  const button = (
+    <button
+      type="button"
+      data-team-sidebar-agent={row.card.paneKey}
+      data-current={current ? 'true' : undefined}
+      onClick={onSelect}
+      className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT)}
+    >
+      <SidebarTeamAgentRow
+        row={row}
+        look={look}
+        showPr
+        now={now}
+        since={since}
+        child={child}
+        lines={{ activity: sidebarTeamRowActivity(row), extra: null }}
+        actionSlot={actions ? (current ? 'always' : 'hover') : null}
+      />
+    </button>
+  )
   return (
     <div className="group/row relative">
-      <button
-        type="button"
-        data-team-sidebar-agent={row.card.paneKey}
-        data-current={current ? 'true' : undefined}
-        onClick={onSelect}
-        className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT)}
-      >
-        <SidebarTeamAgentRow
-          row={row}
-          look={look}
-          showPr
-          now={now}
-          since={since}
-          child={child}
-          lines={{ activity: sidebarTeamRowActivity(row), extra: null }}
-        />
-      </button>
+      {row.role === 'lead' ? <TeamLeadShortcutTooltip>{button}</TeamLeadShortcutTooltip> : button}
       {actions ? (
         <div
           className={cn(
-            'absolute right-1 top-[3px] rounded-md border border-worktree-sidebar-border bg-worktree-sidebar px-0.5',
+            'absolute bottom-1 right-2 w-16 justify-end [&_a]:h-4 [&_button]:h-4',
             current ? 'flex' : 'hidden group-focus-within/row:flex group-hover/row:flex'
           )}
         >
@@ -169,23 +219,11 @@ export function TeamSidebarAgents({
   onSelectMember: (paneKey: string, worktreeId: string | null) => void
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
-  const [nextKeys] = useShortcutKeyComboDetails('team.nextNeedsYou')
-  const [leadKeys] = useShortcutKeyComboDetails('team.goToLead')
   return (
     <section data-team-sidebar-section="team">
       <TeamSidebarSectionLabel
         title={translate('teamSidebar.rail.team', 'Team')}
         count={memberCount}
-        shortcut={
-          groups.some((group) =>
-            group.members.some((card) => card.needsYou || card.status === 'attention')
-          )
-            ? {
-                combo: nextKeys,
-                title: translate('teamSidebar.shortcut.next', 'Next member needing you')
-              }
-            : { combo: leadKeys, title: translate('teamSidebar.shortcut.lead', 'Go to the lead') }
-        }
       />
       <div className="flex flex-col px-1">
         {showLead ? (
