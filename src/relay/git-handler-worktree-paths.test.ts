@@ -105,6 +105,8 @@ describe('relay worktree path parsing', () => {
       `${resolvedRepoPath()}$ worktree list --porcelain -z`,
       `${resolvedRepoPath()}$ worktree list --porcelain`,
       `${resolvedRepoPath()}$ worktree remove /repo-feature`,
+      `${resolvedRepoPath()}$ config -z --list`,
+      `${resolvedRepoPath()}$ for-each-ref --format=%(refname)%00%(symref) refs/remotes`,
       `${resolvedRepoPath()}$ branch -d -- feature/test`
     ])
   })

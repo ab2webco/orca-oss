@@ -1,5 +1,5 @@
 // Real-binary coverage for which local branch a worktree removal deletes: squash and rebase merges
-// rewrite commit ids, so only Git itself can prove which branches the merge proof accepts.
+// rewrite commit ids, so only Git itself can prove the merge proof and the default-branch guard agree.
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -202,6 +202,38 @@ describe.each(removers)('local branch after %s, against the real Git binary', (_
 
     expect(result.preservedBranch?.branchName).toBe('feature')
     expect(await localBranchExists('feature')).toBe(true)
+  })
+
+  it('keeps the default branch when its worktree is removed', async () => {
+    const path = join(workspaceRoot, 'main')
+    await git(['worktree', 'add', '-q', path, 'main'], repoPath)
+
+    await remove(path)
+
+    expect(await localBranchExists('main')).toBe(true)
+  })
+
+  it('keeps the branch origin/HEAD names even when it is not main or master', async () => {
+    await git(['push', '-q', 'origin', 'main:trunk'], repoPath)
+    await git(['fetch', '-q', 'origin'], repoPath)
+    await git(['remote', 'set-head', 'origin', 'trunk'], repoPath)
+    const path = join(workspaceRoot, 'trunk')
+    await git(['worktree', 'add', '-q', '-b', 'trunk', path, 'origin/trunk'], repoPath)
+
+    await remove(path)
+
+    expect(await localBranchExists('trunk')).toBe(true)
+  })
+
+  it('keeps a branch that another branch records as its base', async () => {
+    const path = join(workspaceRoot, 'develop')
+    await git(['worktree', 'add', '-q', '-b', 'develop', path, 'main'], repoPath)
+    await git(['branch', 'stacked', 'develop'], repoPath)
+    await git(['config', 'branch.stacked.base', 'refs/heads/develop'], repoPath)
+
+    await remove(path)
+
+    expect(await localBranchExists('develop')).toBe(true)
   })
 
   it('still deletes a fully merged branch nothing protects', async () => {

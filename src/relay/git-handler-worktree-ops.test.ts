@@ -192,6 +192,8 @@ describe('removeWorktreeOp', () => {
       '/repo-feature$ rev-parse --git-common-dir',
       `${resolvedRepoPath()}$ worktree list --porcelain -z`,
       `${resolvedRepoPath()}$ worktree remove /repo-feature`,
+      `${resolvedRepoPath()}$ config -z --list`,
+      `${resolvedRepoPath()}$ for-each-ref --format=%(refname)%00%(symref) refs/remotes`,
       `${resolvedRepoPath()}$ branch -d -- feature/test`
     ])
   })
@@ -233,6 +235,8 @@ describe('removeWorktreeOp', () => {
       `${resolvedRepoPath()}$ worktree remove /repo-feature`,
       '/repo-feature$ status --porcelain --untracked-files=all',
       `${resolvedRepoPath()}$ worktree remove --force /repo-feature`,
+      `${resolvedRepoPath()}$ config -z --list`,
+      `${resolvedRepoPath()}$ for-each-ref --format=%(refname)%00%(symref) refs/remotes`,
       `${resolvedRepoPath()}$ branch -d -- feature/test`
     ])
   })
