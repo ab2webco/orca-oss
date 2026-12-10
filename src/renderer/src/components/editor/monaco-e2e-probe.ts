@@ -1,3 +1,4 @@
+import { editor as monacoEditorApi } from 'monaco-editor'
 import type { editor, IRange, ISelection } from 'monaco-editor'
 
 export type MonacoE2ESnapshot = {
@@ -16,8 +17,11 @@ export type MonacoE2ESnapshot = {
   }
 }
 
+export type MonacoE2EMarker = { line: number; severity: number; message: string }
+
 export type MonacoE2EProbe = {
   filePath: string
+  markers: () => MonacoE2EMarker[]
   restoreLegacySetValueControl: () => void
   restoreScrollTop: (scrollTop: number) => void
   runLegacySetValueAppend: (suffix: string) => void
@@ -35,6 +39,16 @@ export function installMonacoE2EProbe(
   let legacyControlIncomingValue: string | null = null
   const probe: MonacoE2EProbe = {
     filePath,
+    markers: (): MonacoE2EMarker[] => {
+      const model = editorInstance.getModel()
+      return model
+        ? monacoEditorApi.getModelMarkers({ resource: model.uri }).map((marker) => ({
+            line: marker.startLineNumber,
+            severity: marker.severity,
+            message: marker.message
+          }))
+        : []
+    },
     runLegacySetValueAppend: (suffix: string): void => {
       if (legacyControlOriginalValue !== null) {
         throw new Error('Legacy control must be restored before running again')
