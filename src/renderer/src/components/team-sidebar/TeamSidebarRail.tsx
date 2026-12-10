@@ -1,9 +1,11 @@
 import React from 'react'
 import {
+  Bell,
   CalendarClock,
   Files,
   FolderTree,
   ListTodo,
+  Search,
   Settings,
   Smartphone,
   Users,
@@ -15,7 +17,9 @@ import { translate } from '@/i18n/i18n'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTeamSidebarStore, type TeamSidebarView } from './team-sidebar-store'
 import { TEAM_SIDEBAR_RAIL_WIDTH_PX } from './team-sidebar-rail-width'
+import { TeamSidebarRailMore } from './TeamSidebarRailMore'
 import {
+  shouldShowAgentsButton,
   shouldShowArtifactsButton,
   shouldShowAutomationsButton,
   shouldShowMobileButton
@@ -43,14 +47,15 @@ function RailButton({
           aria-label={label}
           aria-current={active ? 'page' : undefined}
           onClick={onClick}
+          // Why foreground/10, not the accent: the accent sits almost on the sidebar fill, so the active item read as stuck.
           className={cn(
-            'grid size-8 place-items-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring',
+            'grid size-7 place-items-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring',
             active
-              ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-              : 'text-worktree-sidebar-foreground/50 hover:bg-worktree-sidebar-foreground/8 hover:text-worktree-sidebar-foreground'
+              ? 'bg-worktree-sidebar-foreground/10 text-worktree-sidebar-foreground'
+              : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/5 hover:text-worktree-sidebar-foreground'
           )}
         >
-          <Icon className="size-4" strokeWidth={active ? 2.25 : 1.75} />
+          <Icon className="size-[18px]" strokeWidth={1.5} />
         </button>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={6}>
@@ -71,7 +76,10 @@ export function TeamSidebarRail(): React.JSX.Element {
   const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
   const openMobilePage = useAppStore((s) => s.openMobilePage)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
+  const openActivityPage = useAppStore((s) => s.openActivityPage)
+  const openModal = useAppStore((s) => s.openModal)
   // Why: the rail honours the same Hide from sidebar choices as today's nav.
+  const showAgents = useAppStore((s) => shouldShowAgentsButton(s.settings))
   const showAutomations = useAppStore((s) => shouldShowAutomationsButton(s.settings))
   const showArtifacts = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showMobile = useAppStore((s) => shouldShowMobileButton(s.settings))
@@ -90,7 +98,7 @@ export function TeamSidebarRail(): React.JSX.Element {
       data-team-sidebar-rail=""
       aria-label={translate('teamSidebar.rail.label', 'Navigation')}
       style={{ width: TEAM_SIDEBAR_RAIL_WIDTH_PX }}
-      className="flex shrink-0 flex-col items-center gap-1 border-r border-worktree-sidebar-border bg-worktree-sidebar py-2"
+      className="flex shrink-0 flex-col items-center gap-3 border-r border-worktree-sidebar-border bg-worktree-sidebar py-2.5"
     >
       <RailButton
         id="team"
@@ -107,12 +115,28 @@ export function TeamSidebarRail(): React.JSX.Element {
         onClick={() => showBody('workspaces')}
       />
       <RailButton
+        id="search"
+        icon={Search}
+        label={translate('auto.components.sidebar.SidebarNav.80611a8b10', 'Search')}
+        active={false}
+        onClick={() => openModal('worktree-palette')}
+      />
+      <RailButton
         id="tasks"
         icon={ListTodo}
         label={translate('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')}
         active={activeView === 'tasks'}
         onClick={() => openTaskPage()}
       />
+      {showAgents ? (
+        <RailButton
+          id="agents"
+          icon={Bell}
+          label={translate('auto.components.sidebar.SidebarNav.9c95e1ce91', 'Agents')}
+          active={activeView === 'activity'}
+          onClick={openActivityPage}
+        />
+      ) : null}
       {showAutomations ? (
         <RailButton
           id="automations"
@@ -140,6 +164,7 @@ export function TeamSidebarRail(): React.JSX.Element {
           onClick={openMobilePage}
         />
       ) : null}
+      <TeamSidebarRailMore />
       <div className="flex-1" />
       <RailButton
         id="settings"

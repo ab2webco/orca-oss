@@ -18085,7 +18085,8 @@
     "rail": {
       "team": "Team",
       "label": "Navigation",
-      "workspaces": "Workspaces"
+      "workspaces": "Workspaces",
+      "more": "More"
     },
     "needsYou": {
       "placeholder": "Answer"

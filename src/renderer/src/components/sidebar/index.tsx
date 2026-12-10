@@ -127,11 +127,12 @@ function Sidebar({
             <SidebarTeamRosterSync />
             {showTeamBody ? <TeamSidebarBody /> : null}
             {/* Fixed controls */}
-            {showTeamBody ? null : <SidebarNav />}
+            {/* Why: with the Team sidebar on, the rail carries the old nav, so Workspaces shows projects and workspaces only. */}
+            {teamSidebar ? null : <SidebarNav />}
             {showTeamBody ? null : (
               <>
                 <SidebarHeader onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen} />
-                <SidebarResumeStrip />
+                {teamSidebar ? null : <SidebarResumeStrip />}
 
                 <WorktreeList
                   scrollOffsetRef={worktreeScrollOffsetRef}

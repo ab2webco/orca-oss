@@ -2,7 +2,7 @@ import { useAppStore } from '@/store'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 
 /** The icon rail's width; it sits left of the sidebar panel, outside the panel's own widths. */
-export const TEAM_SIDEBAR_RAIL_WIDTH_PX = 44
+export const TEAM_SIDEBAR_RAIL_WIDTH_PX = 40
 
 export function teamSidebarRailOffsetPx(
   settings: Pick<GlobalSettings, 'experimentalTeamSidebar'> | null | undefined,

@@ -288,10 +288,27 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     }
     await capturePanel(orcaPage, 'team12-long', testInfo)
 
-    // Workspaces brings back today's list beside the rail; its board opens past the rail.
+    // One click switches view and leaves exactly one item marked, as upstream's rail does.
+    const current = rail.locator('[aria-current="page"]')
+    for (const id of ['tasks', 'automations', 'team', 'team']) {
+      await rail.locator(`[data-team-rail="${id}"]`).click()
+      await expect(current).toHaveCount(1)
+      await expect(current).toHaveAttribute('data-team-rail', id)
+    }
+    await expect(body).toBeVisible()
+    await rail.locator('[data-team-rail="more"]').click()
+    await expect(orcaPage.locator('[data-team-rail-more]')).toBeVisible()
+    await orcaPage.keyboard.press('Escape')
+    await expect(orcaPage.locator('[data-team-rail-more]')).toHaveCount(0)
+
+    // Workspaces shows projects and their workspaces only; the old nav lives in the rail now.
     await rail.locator('[data-team-rail="workspaces"]').click()
     await expect(workspaces).toBeVisible()
     await expect(body).toHaveCount(0)
+    await expect(
+      orcaPage.locator('[data-contextual-tour-target="sidebar-navigation"]')
+    ).toHaveCount(0)
+    await expect(orcaPage.locator('[data-resume-strip]')).toHaveCount(0)
     await captureWindow(orcaPage, 'window-workspaces-view', testInfo)
     await orcaPage.locator('[data-workspace-board-trigger]').click()
     await expect(orcaPage.locator('.workspace-kanban-sheet-content')).toBeVisible()

@@ -17192,7 +17192,8 @@
     "rail": {
       "team": "Equipo",
       "label": "Navegación",
-      "workspaces": "Workspaces"
+      "workspaces": "Workspaces",
+      "more": "Más"
     },
     "needsYou": {
       "placeholder": "Responder"
