@@ -79,6 +79,21 @@ describe('teamLeadStatusOf', () => {
       }).line
     ).toBe('Waiting on 2 agents')
   })
+
+  // Why: a lead whose turn ended sits at its prompt ready for the next one; 'Done' read as finished for good.
+  it('reads ready, never done, when its turn ended and nothing is pending', () => {
+    for (const condition of ['done', 'idle'] as const) {
+      const view = teamLeadStatusOf({
+        status: 'idle',
+        condition,
+        ownerAsk: null,
+        liveAction: null,
+        waitingOn: 0
+      })
+      expect(view.label).toBe('Ready')
+      expect(view.line).toBeNull()
+    }
+  })
 })
 
 describe('teamMemberStatusOf', () => {

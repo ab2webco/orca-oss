@@ -39,9 +39,13 @@ export function teamLeadStatusOf(
   // Why (ORCA-1205): a lead whose turn ended still coordinates while members work.
   const coordinating =
     !lead.liveAction && waitingOn > 0 && (lead.condition === 'idle' || lead.condition === 'done')
+  // Why: a lead whose turn ended sits at its prompt, ready for the next; 'Done' read as finished for good.
+  const atPrompt = !lead.liveAction && (lead.condition === 'idle' || lead.condition === 'done')
   return {
     tone: lead.status,
-    label: teamConditionText(lead.condition),
+    label: atPrompt
+      ? translate('teamPanel.lead.ready', 'Ready')
+      : teamConditionText(lead.condition),
     line: coordinating
       ? waitingOn === 1
         ? translate('teamPanel.lead.waitingOnOne', 'Waiting on 1 agent')

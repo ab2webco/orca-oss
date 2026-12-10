@@ -20,7 +20,11 @@ import {
   memberAskOf,
   shownConditionOf
 } from './team-member-shown-state'
-import { memberNamesOf } from './team-panel-member-names'
+import {
+  memberNamesOf,
+  offlineMemberNamesOf,
+  recordedMemberNameOf
+} from './team-panel-member-names'
 import type {
   TeamAccount,
   TeamCondition,
@@ -218,7 +222,8 @@ function memberCardOf(
 function offlineCardOf(
   member: GamePausedMember | GameQueuedMember,
   condition: 'paused' | 'queued',
-  roster: readonly GameMemberName[]
+  roster: readonly GameMemberName[],
+  given: string | null
 ): TeamMemberCard {
   const paused = condition === 'paused' ? (member as GamePausedMember) : null
   const queued = condition === 'queued' ? (member as GameQueuedMember) : null
@@ -228,7 +233,7 @@ function offlineCardOf(
     terminalHandle: paused?.terminal ?? null,
     worktreeId: null,
     host: { kind: 'local' },
-    name: member.name ?? member.ticket,
+    name: given ?? member.ticket,
     agentType: paused?.agent ?? null,
     status: condition === 'paused' ? 'risk' : 'idle',
     condition,
@@ -236,7 +241,7 @@ function offlineCardOf(
     liveAction: null,
     model: null,
     account: null,
-    characterKey: characterOf(roster, member.name),
+    characterKey: characterOf(roster, given),
     ticket: { identifier: member.ticket, title: null, url: null, statusGroup: null },
     branch: null,
     flowPhase: null,
@@ -289,16 +294,28 @@ export function teamCardsOf(
   }
   const live = state.agents.filter((one) => one.isMember && !one.isLeader)
   const offline = [...(state.pausedMembers ?? []), ...(state.queuedMembers ?? [])]
+  const recorded = offline.map((one) => recordedMemberNameOf(one.name))
   const names = memberNamesOf(
     live,
     roster,
-    [lead.name, ...offline.flatMap((one) => (one.name ? [one.name] : []))],
+    [lead.name, ...recorded.flatMap((one) => (one ? [one] : []))],
     locale
   )
+  const offlineNames = offlineMemberNamesOf(
+    recorded,
+    roster,
+    [lead.name, ...names.flatMap((one) => (one ? [one] : []))],
+    locale
+  )
+  const pausedCount = state.pausedMembers?.length ?? 0
   const members = [
     ...live.map((one, at) => memberCardOf(one, state, questionTickets, roster, names[at] ?? null)),
-    ...(state.pausedMembers ?? []).map((one) => offlineCardOf(one, 'paused', roster)),
-    ...(state.queuedMembers ?? []).map((one) => offlineCardOf(one, 'queued', roster))
+    ...(state.pausedMembers ?? []).map((one, at) =>
+      offlineCardOf(one, 'paused', roster, offlineNames[at] ?? null)
+    ),
+    ...(state.queuedMembers ?? []).map((one, at) =>
+      offlineCardOf(one, 'queued', roster, offlineNames[pausedCount + at] ?? null)
+    )
   ]
     .map((card, index) => ({ card, index }))
     .sort((a, b) => STATUS_RANK[a.card.status] - STATUS_RANK[b.card.status] || a.index - b.index)
