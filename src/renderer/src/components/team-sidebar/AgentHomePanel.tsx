@@ -27,6 +27,8 @@ import { TeamDisplayCarousel } from '@/components/team-panel/TeamDisplayCarousel
 import { MemberHome } from './agent-home-member'
 import { AgentHomeLeadUnnamed } from './agent-home-lead-unnamed'
 import { TeamSubagentRows } from '@/components/team-panel/TeamSubagentRows'
+import { TeamFactsGrid } from '@/components/team-panel/TeamMemberCardDetail'
+import { TeamStewardSteps } from '@/components/team-panel/TeamStewardSteps'
 import { backToLeadHome } from './agent-home-nav'
 import { LeadInboxSections } from './agent-home-inbox'
 import { AgentHomeLeadActions } from './agent-home-lead-actions'
@@ -95,6 +97,21 @@ function LeadHome({
       <div data-agent-home-lead-helpers="" className="empty:hidden">
         <TeamSubagentRows card={lead} now={now} inset="status" />
       </div>
+      {lead.steward ? (
+        // Why only the steward: host, model and branch already read in the header's facts line.
+        <div data-agent-home-lead-detail="" className="@container px-3 pb-2 text-xs">
+          <TeamFactsGrid
+            facts={[
+              {
+                key: 'steward',
+                label: translate('teamPanel.card.detail.steward', 'Steward'),
+                value: <TeamStewardSteps row={lead.steward} />,
+                wraps: true
+              }
+            ]}
+          />
+        </div>
+      ) : null}
       <AgentHomeLeadActions team={team} menuSlot={menuSlot} />
       <AgentHomeLeadNotices team={team} />
       <LeadInboxSections team={team} focusRef={needsYouRef} />
