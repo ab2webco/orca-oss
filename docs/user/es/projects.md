@@ -36,7 +36,7 @@ Lo que hace Orca Lab depende de la carpeta que elijas:
 ![El diálogo Open as Folder para una carpeta que no es un repositorio Git](../../assets/projects/open-as-folder.png)
 
 ## Un espacio de trabajo por tarea
-<!-- sourceHash: 36f4639edc7791e8 -->
+<!-- sourceHash: 4467fd2030f5218a -->
 
 Pulsa `Mod+N` (Cmd en macOS, Ctrl en Windows y Linux), o haz clic en el **+** junto a
 **Projects**, para crear un espacio de trabajo.
@@ -47,6 +47,10 @@ Pulsa `Mod+N` (Cmd en macOS, Ctrl en Windows y Linux), o haz clic en el **+** ju
 - En una carpeta o un grupo, **Create workspace** abre la carpeta misma. En un grupo, los worktrees
   creados desde ese espacio aparecen en su panel **Attached worktrees**, y **PR Checks** muestra
   sus checks juntos.
+- Cuando un proyecto está configurado en varios hosts, **Settings > General > Default Host for New
+  Workspaces** elige en cuál se abre un espacio de trabajo nuevo: este equipo, un servidor de Orca
+  emparejado o un host SSH. Si la barra lateral muestra un solo host, ese host manda, y un proyecto
+  que no está configurado en ese host se abre donde está.
 
 [Worktrees](model/worktrees.md) explica cómo cambiar entre ellos y el menú del clic derecho.
 

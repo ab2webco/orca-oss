@@ -9338,7 +9338,9 @@
             "4880297fec": "z.ai",
             "71bf3d35f5": "glm",
             "externalWorktrees": "External worktrees",
-            "externalWorktreesDescription": "Choose whether worktrees created outside Orca Lab appear by default."
+            "externalWorktreesDescription": "Choose whether worktrees created outside Orca Lab appear by default.",
+            "defaultWorkspaceHost": "Default Host for New Workspaces",
+            "defaultWorkspaceHostDescription": "Choose this computer, a paired Orca server or an SSH host for new workspaces."
           }
         },
         "git": {
@@ -11890,6 +11892,13 @@
         },
         "GameStatusColorsRow": {
           "change": "Change status colors"
+        },
+        "DefaultWorkspaceHostSetting": {
+          "title": "Default Host for New Workspaces",
+          "searchDescription": "Choose this computer, a paired Orca server or an SSH host for new workspaces.",
+          "description": "New workspaces open on this host when their project is set up there. A sidebar narrowed to one host still wins.",
+          "automatic": "Automatic",
+          "missingHost": "{{host}} (not available)"
         }
       },
       "right": {
