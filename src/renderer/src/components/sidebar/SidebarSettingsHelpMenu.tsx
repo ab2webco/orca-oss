@@ -11,7 +11,7 @@ import {
   RotateCw,
   School,
   ScrollText,
-  Settings
+  Settings2
 } from 'lucide-react'
 import { toast } from 'sonner'
 import logo from '../../../../../resources/logo.svg'
@@ -179,7 +179,7 @@ export function SidebarSettingsHelpMenu(): React.JSX.Element {
                 aria-current={activeView === 'settings' ? 'page' : undefined}
                 className={railButtonClassName(menuOpen || activeView === 'settings')}
               >
-                <Settings className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
+                <Settings2 className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
               </button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -214,7 +214,7 @@ export function SidebarSettingsHelpMenu(): React.JSX.Element {
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem onSelect={openSettingsPage}>
-            <Settings className="size-3.5" />
+            <Settings2 className="size-3.5" />
             {settingsLabel}
             {settingsShortcut.keys.length > 0 ? (
               <DropdownMenuShortcut>

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Settings } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
@@ -113,7 +113,7 @@ export function AgentHomeHeader({
                 openGamePanelSettings({ openSettingsTarget, openSettingsPage }, repoId)
               }
             >
-              <Settings className="size-3.5" />
+              <Settings2 className="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">{settingsLabel}</TooltipContent>

@@ -94,16 +94,10 @@ export function MemberHome({
             data-agent-home-empty="work"
             className="flex flex-wrap items-center justify-between gap-2"
           >
+            {/* Why no terminal button here: the header's terminal icon is its one place (ORCA-1652). */}
             <AgentHomeNote>
               {translate('teamSidebar.agent.workEmpty', 'No report or PR yet')}
             </AgentHomeNote>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => void openTeamSession(member, member.name)}
-            >
-              {translate('teamPanel.card.openTerminal', 'Open terminal')}
-            </Button>
             {action ? <div className="w-full empty:hidden">{action}</div> : null}
           </div>
         ) : (
@@ -130,6 +124,7 @@ export function MemberHome({
       <MemberHomeMessages
         leadWorktreeId={lead.worktreeId}
         ticket={member.ticket?.identifier ?? null}
+        names={{ lead: lead.name, member: member.name }}
       />
     </>
   )

@@ -1,8 +1,7 @@
 import React, { useState } from 'react'
-import { ChevronDown, Ellipsis, Gamepad2, Sparkles } from 'lucide-react'
+import { Ellipsis, Gamepad2, Sparkles } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -19,8 +18,15 @@ import { useTeamArcadeActions } from '@/components/team-panel/use-team-arcade-ac
 import { withGamePanelField, type GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 
-/** The scene's compact height on the lead's Home: the lead's own floor, as floor 1 sits at the bottom. */
-export const AGENT_HOME_SCENE_HEIGHT = 120
+/**
+ * The scene on the lead's Home opens as a short strip and the person drags its bottom edge taller;
+ * the dragged height is kept on this machine under its own key (ORCA-1652).
+ */
+export const AGENT_HOME_SCENE_HEIGHT = {
+  key: 'orca.agentHome.sceneHeight',
+  initial: 120,
+  min: 88
+} as const
 
 function savedPlaysText(count: number): string {
   return count === 1
@@ -49,23 +55,16 @@ function useSetProjectLook(repoId: string): (look: GamePanelLook) => void {
  */
 export function AgentHomeBandBar({
   team,
-  look,
-  expanded,
-  onToggle
+  look
 }: {
   team: TeamPanelGameModel
   look: Extract<GamePanelLook, 'game' | 'display'>
-  expanded: boolean
-  onToggle: () => void
 }): React.JSX.Element {
   const setLook = useSetProjectLook(team.repoId)
   const arcadeActions = useTeamArcadeActions(team)
   const [busy, setBusy] = useState(false)
   const credits = team.arcade?.credits ?? 0
   const menuLabel = translate('teamSidebar.agent.bandMenu', 'Scene options')
-  const toggleLabel = expanded
-    ? translate('teamSidebar.agent.sceneLess', 'Show less of the office')
-    : translate('teamSidebar.agent.sceneMore', 'Show the whole office')
   const play = async (): Promise<void> => {
     if (!arcadeActions || busy) {
       return
@@ -109,23 +108,6 @@ export function AgentHomeBandBar({
         ) : (
           <span className="flex-1" />
         )}
-        {look === 'game' ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            data-agent-home-scene-toggle=""
-            aria-expanded={expanded}
-            aria-label={toggleLabel}
-            title={toggleLabel}
-            onClick={onToggle}
-            className="text-muted-foreground"
-          >
-            <ChevronDown
-              className={cn('size-3.5 transition-transform', expanded && 'rotate-180')}
-            />
-          </Button>
-        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

@@ -4,17 +4,23 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store'
-import type { TeamSessionRef } from '../../../../shared/team-panel-model-types'
+import type { TeamCondition, TeamSessionRef } from '../../../../shared/team-panel-model-types'
 import { openTeamSession } from './team-session-open'
 import { teamHostWorktreeMissing } from './team-session-host-worktree'
 
 /** Why this window cannot open the session's terminal; null when it can. */
 export function teamOpenTerminalBlock(
-  session: TeamSessionRef,
+  session: TeamSessionRef & { condition?: TeamCondition },
   hostWorktreeMissing: boolean
 ): string | null {
   if (!session.terminalHandle && !session.worktreeId) {
-    return translate('teamPanel.card.noTerminal', 'This agent has no terminal to open yet.')
+    // Why its own reason: a paused member's pane is gone until it is resumed; 'yet' read as a wait.
+    return session.condition === 'paused'
+      ? translate(
+          'teamPanel.card.pausedNoTerminal',
+          'Paused: its terminal closed. Resume it to open one.'
+        )
+      : translate('teamPanel.card.noTerminal', 'This agent has no terminal to open yet.')
   }
   return hostWorktreeMissing
     ? translate(
@@ -29,7 +35,7 @@ export function TeamOpenTerminalButton({
   session,
   name
 }: {
-  session: TeamSessionRef
+  session: TeamSessionRef & { condition?: TeamCondition }
   name: string
 }): React.JSX.Element {
   const hostWorktreeMissing = useAppStore((state) =>

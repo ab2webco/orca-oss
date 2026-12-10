@@ -21,10 +21,9 @@ import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { translate } from '@/i18n/i18n'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { OFFICE3D_HEIGHT_KEY, office3dDefaultHeight } from './team-office3d-height'
-import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
 import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
 import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
-import { useTeamSceneCompactHeight } from './team-scene-compact'
+import { useTeamSceneHeight } from './team-scene-compact'
 
 const FRAME_MS = 1000 / 30
 // The arrow keys' step: one 2D floor strip.
@@ -73,13 +72,13 @@ export function TeamSceneOffice3d({
     order.current = layout.order
   }, [layout])
   const machines = layout.floors.filter((f) => !f.lobby).length
-  const [wanted, setWanted] = useTeamBuildingHeight(OFFICE3D_HEIGHT_KEY)
   // Why the stage's full height as the top: past it the building only grows empty margins.
   const [full, setFull] = useState(0)
-  const bounds = { min: office3dDefaultHeight(machines), max: 0 }
-  bounds.max = Math.max(bounds.min, full)
-  const compact = useTeamSceneCompactHeight()
-  const height = compact ?? teamBuildingHeightOf(wanted, bounds)
+  const ownMin = office3dDefaultHeight(machines)
+  const { height, bounds, setWanted } = useTeamSceneHeight(OFFICE3D_HEIGHT_KEY, {
+    min: ownMin,
+    max: Math.max(ownMin, full)
+  })
   // Why a ref: each read rebuilds the stage, and a trip under way must carry on, not restart.
   const traffic = useRef(office3dTraffic())
   const steward = useScene3dSteward()
@@ -218,21 +217,14 @@ export function TeamSceneOffice3d({
         className="block w-full"
         data-office3d-camera={camera.mode}
       />
-      <Scene3dStewardLine
-        line={steward.line}
-        width={width}
-        camera={camera}
-        cameraButtons={compact === null}
+      <Scene3dStewardLine line={steward.line} width={width} camera={camera} />
+      <TeamBuildingResizeHandle
+        height={height}
+        min={bounds.min}
+        max={bounds.max}
+        step={OFFICE3D_STEP}
+        onResize={setWanted}
       />
-      {compact === null ? (
-        <TeamBuildingResizeHandle
-          height={height}
-          min={bounds.min}
-          max={bounds.max}
-          step={OFFICE3D_STEP}
-          onResize={setWanted}
-        />
-      ) : null}
     </div>
   )
 }

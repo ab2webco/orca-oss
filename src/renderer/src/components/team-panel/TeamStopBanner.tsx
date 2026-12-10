@@ -6,10 +6,13 @@ import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-typ
 
 export function TeamStopBanner({
   stopped,
-  onResume
+  onResume,
+  leadName = null
 }: {
   stopped: NonNullable<TeamPanelGameModel['stopped']>
   onResume: (() => Promise<void>) | null
+  /** Names who set it when the host says only `lead`. */
+  leadName?: string | null
 }): React.JSX.Element {
   const [resuming, setResuming] = useState(false)
   const resume = (): void => {
@@ -19,11 +22,12 @@ export function TeamStopBanner({
     setResuming(true)
     void onResume().finally(() => setResuming(false))
   }
-  const holds = stopped.by
+  const by = stopped.by === 'lead' && leadName ? leadName : stopped.by
+  const holds = by
     ? translate(
         'teamPanel.stopped.holdsBy',
         'New launches, waves and pushes wait until you resume · set by {{by}}',
-        { by: stopped.by }
+        { by }
       )
     : translate('teamPanel.stopped.holds', 'New launches, waves and pushes wait until you resume')
   // Why neutral: a STOP is a hold the person or the lead chose, not a failure (ORCA-1652).

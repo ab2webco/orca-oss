@@ -105,8 +105,6 @@ export default function AgentHomePanel(): React.JSX.Element {
   const look = useTeamPanelLook()
   const sceneStyle = useTeamSceneStyle()
   const diorama = useTeamSceneDiorama()
-  const sceneExpanded = useTeamSidebarStore((s) => s.homeSceneExpanded)
-  const toggleScene = useTeamSidebarStore((s) => s.toggleHomeScene)
   if (read.state === 'loading') {
     return (
       <div data-agent-home="" data-agent-home-state="loading">
@@ -148,18 +146,13 @@ export default function AgentHomePanel(): React.JSX.Element {
     >
       {read.card.role === 'lead' && (look === 'game' || look === 'display') ? (
         <>
-          <AgentHomeBandBar
-            team={read.team}
-            look={look}
-            expanded={sceneExpanded}
-            onToggle={toggleScene}
-          />
+          <AgentHomeBandBar team={read.team} look={look} />
           {look === 'game' ? (
             <TeamPanelScene
               model={read.team}
               style={sceneStyle}
               diorama={diorama}
-              compactHeight={sceneExpanded ? null : AGENT_HOME_SCENE_HEIGHT}
+              homeHeight={AGENT_HOME_SCENE_HEIGHT}
             >
               {body}
             </TeamPanelScene>

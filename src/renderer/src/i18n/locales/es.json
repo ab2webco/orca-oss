@@ -16770,7 +16770,8 @@
       "queuedOn": "En cola #{{position}} · esperando a {{reason}}",
       "cancelLaunch": "Cancelar lanzamiento",
       "cancelLaunchConfirm": "¿Cancelar el lanzamiento de {{name}}? Sale de la cola y nunca arranca; lánzalo de nuevo más tarde si hace falta.",
-      "cancelLaunchKeep": "Dejarlo en cola"
+      "cancelLaunchKeep": "Dejarlo en cola",
+      "pausedNoTerminal": "En pausa: su terminal se cerró. Reanúdalo para abrir uno."
     },
     "activity": {
       "state": "Estado",
@@ -16869,7 +16870,7 @@
       "resumeFailed": "No se pudo quitar el STOP",
       "launchesPaused": "Lanzamientos en pausa",
       "holds": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes",
-      "holdsBy": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes · lo activó {{by}}"
+      "holdsBy": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes · activado por {{by}}"
     },
     "dropped": {
       "title": "Descartados · {{count}}",
@@ -17267,8 +17268,6 @@
       "lookDisplay": "Display",
       "lookScene": "Escena",
       "messages": "Mensajes",
-      "sceneLess": "Mostrar menos de la oficina",
-      "sceneMore": "Mostrar toda la oficina",
       "advisorMark": "{{name}}, advisor ({{source}})",
       "now": "Ahora",
       "levelBar": "Progreso al siguiente nivel",

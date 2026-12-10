@@ -10,7 +10,9 @@ export function AgentHomeLeadNotices({ team }: { team: TeamPanelGameModel }): Re
   const onResume = useTeamStopResume(team)
   return (
     <div data-agent-home-notices="" className="flex flex-col empty:hidden">
-      {team.stopped ? <TeamStopBanner stopped={team.stopped} onResume={onResume} /> : null}
+      {team.stopped ? (
+        <TeamStopBanner stopped={team.stopped} onResume={onResume} leadName={team.lead.name} />
+      ) : null}
       <TeamReadNoticeConnected />
       <TeamStaleNotice sources={team.staleSources} />
     </div>

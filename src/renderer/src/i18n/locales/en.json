@@ -17663,7 +17663,8 @@
       "queuedOn": "Queued #{{position}} · waiting on {{reason}}",
       "cancelLaunch": "Cancel launch",
       "cancelLaunchConfirm": "Cancel the launch of {{name}}? It leaves the queue and never starts; launch it again later if needed.",
-      "cancelLaunchKeep": "Keep it queued"
+      "cancelLaunchKeep": "Keep it queued",
+      "pausedNoTerminal": "Paused: its terminal closed. Resume it to open one."
     },
     "activity": {
       "state": "State",
@@ -18160,8 +18161,6 @@
       "lookDisplay": "Display",
       "lookScene": "Scene",
       "messages": "Messages",
-      "sceneLess": "Show less of the office",
-      "sceneMore": "Show the whole office",
       "advisorMark": "{{name}}, advisor ({{source}})",
       "now": "Now",
       "levelBar": "Progress to the next level",

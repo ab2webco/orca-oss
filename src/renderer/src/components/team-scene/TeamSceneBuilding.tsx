@@ -23,7 +23,7 @@ import { useTeamSceneRideLegs } from './use-team-scene-ride-legs'
 import { teamSceneWhoOf } from './team-scene-who'
 import type { TeamSceneWho } from './team-scene-hit'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
-import { teamBuildingHeightOf, useTeamBuildingHeight } from './use-team-building-height'
+import { useTeamSceneHeight } from './team-scene-compact'
 import type { TeamScenePainter } from './team-scene-painter'
 
 export type TeamSceneBuildingModel = Pick<
@@ -237,9 +237,14 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
   const who = useMemo(() => teamSceneWhoOf(props.model.members), [props.model.members])
   // Why a handle: past two floors the building scrolls, and the owner could not see it all.
   const row = props.artHeight
-  const bounds = { min: Math.min(VIEW_FLOORS, shown.length) * row, max: shown.length * row }
-  const [wanted, setWanted] = useTeamBuildingHeight()
-  const viewHeight = teamBuildingHeightOf(wanted, bounds)
+  const {
+    height: viewHeight,
+    bounds,
+    setWanted
+  } = useTeamSceneHeight('orca.teamBuilding.height', {
+    min: Math.min(VIEW_FLOORS, shown.length) * row,
+    max: shown.length * row
+  })
   const [askers, setAskers] = useState<Record<string, TeamSceneRect[]>>({})
   const [scrollTop, setScrollTop] = useState(0)
   const onAskers = useCallback(

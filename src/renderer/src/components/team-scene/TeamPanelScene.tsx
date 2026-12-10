@@ -13,7 +13,7 @@ import { useTeamScenePainter } from './use-team-scene-painter'
 import { teamSceneWhoOf } from './team-scene-who'
 import { TeamScenePainterContext } from './team-scene-painter-context'
 import { TeamSceneLeadLineContext } from './team-scene-lead-line-context'
-import { TeamSceneCompactContext } from './team-scene-compact'
+import { TeamSceneHomeHeightContext, type TeamSceneHomeHeight } from './team-scene-compact'
 import { useAppStore } from '@/store'
 import { teamLeadQuestionOf } from '../team-panel/team-panel-inbox-agents'
 
@@ -26,8 +26,8 @@ type Props = {
   diorama?: boolean
   /** The panel below the scene; its card faces draw with the scene's painter. */
   children?: React.ReactNode
-  /** Clips the band to this height from the bottom, where the lead's floor stands; null draws it whole. */
-  compactHeight?: number | null
+  /** On the lead's Home: the strip's opening height, floor and kept key; null keeps each scene's own. */
+  homeHeight?: TeamSceneHomeHeight | null
 }
 
 /** The live scene for a team in the Game look, drawn from the Team model only. */
@@ -37,7 +37,7 @@ export function TeamPanelScene({
   unconfirmed,
   diorama,
   children,
-  compactHeight = null
+  homeHeight = null
 }: Props): React.JSX.Element {
   const { timezone = 'local', ...scene } = model.scene
   const { drawn, art, painter, lightHour, makePainter } = useTeamScenePainter({
@@ -67,17 +67,11 @@ export function TeamPanelScene({
   const office3d = drawn === 'office' && quality === 'high'
   const webgl = (diorama && drawn === 'figures') || office3d
   return (
-    <TeamSceneCompactContext.Provider value={compactHeight}>
+    <TeamSceneHomeHeightContext.Provider value={homeHeight}>
       <TeamScenePainterContext.Provider value={painter}>
         <TeamSceneLeadLineContext.Provider value={painter && leadUnplaced ? leadLine : null}>
           <div
-            className={
-              compactHeight === null || webgl
-                ? 'shrink-0 border-b border-border'
-                : 'flex shrink-0 flex-col justify-end overflow-hidden border-b border-border'
-            }
-            // Why only the 2D art is cut: a 3D stage draws itself at the strip's height, whole.
-            style={compactHeight === null || webgl ? undefined : { maxHeight: compactHeight }}
+            className="shrink-0 border-b border-border"
             data-team-scene={drawn}
             data-team-scene-art={art}
             data-team-scene-webgl={webgl ? (noWebgl ? 'off' : 'on') : undefined}
@@ -116,6 +110,6 @@ export function TeamPanelScene({
           {children}
         </TeamSceneLeadLineContext.Provider>
       </TeamScenePainterContext.Provider>
-    </TeamSceneCompactContext.Provider>
+    </TeamSceneHomeHeightContext.Provider>
   )
 }
