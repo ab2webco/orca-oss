@@ -36,15 +36,13 @@ const COPY = {
     notRegistered: 'Not registered',
     refused: 'Refused',
     queueTitle: 'Merge queue · 16',
-    fromTicket: 'Start from a ticket',
-    sent: 'Sent to the lead: Review'
+    fromTicket: 'Start from a ticket'
   },
   es: {
     notRegistered: 'Sin registrar',
     refused: 'Rechazada',
     queueTitle: 'Cola de merge · 16',
-    fromTicket: 'Empezar desde un ticket',
-    sent: 'Enviado al líder: Review'
+    fromTicket: 'Empezar desde un ticket'
   }
 } as const
 
@@ -440,7 +438,8 @@ test('the merge queue, the Team hosts board, To Do and Actions draw every state 
     const review = menu.getByRole('menuitem', { name: /^Review/ })
     await expect(review).toBeVisible()
     await review.click()
-    await expect(orcaPage.getByText(COPY.es.sent).first()).toBeVisible()
+    // The run line under the header replaced the sent toast (ORCA-1652 contract).
+    await expect(home.locator('[data-agent-home-actions] [data-team-action-running]')).toBeVisible()
     await expect.poll(() => agent.readStdin()).toContain('Review my open pull requests')
 
     // V28's only Tasks surface: the lead Home's empty Members opens Orca's Tasks view.

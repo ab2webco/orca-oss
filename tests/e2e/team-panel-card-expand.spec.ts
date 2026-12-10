@@ -214,6 +214,8 @@ test('a Team row click opens its Home, and its terminal icon opens the session',
         path: testInfo.outputPath(`member-pane-header-${theme}.png`)
       })
     }
+    // Why last: the card's tool detail has no home on the member Home yet (ORCA-1652 report, G24).
+    await expect(panel.locator('[data-team-detail="tool"]')).toContainText('team-panel')
   } finally {
     agent.dispose()
   }
