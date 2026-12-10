@@ -44,7 +44,7 @@ The original is the 2D team scene (Pixel, Figures and Office). The ports are the
 ## Desktop -> phone
 
 The original is the desktop Team panel. The port is the phone's Team sheet, which opens over a live
-lead's terminal, and the phone's host Inbox and Agent Teams settings.
+lead's terminal, the host screen's Team view (ORCA-1673) and the phone's Agent Teams settings.
 
 | Behaviour                                     | Original                                                                                                           | Port                                                                                  | Ticket    |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | --------- |
@@ -54,7 +54,7 @@ lead's terminal, and the phone's host Inbox and Agent Teams settings.
 | A member's PR, CI and review                  | PR, CI dot and review gate                                                                                         | yes                                                                                   |           |
 | A member's model and effort                   | `model · effort`, and why the steward chose it                                                                     | partial: `model · effort` only                                                        |           |
 | Answer a member that asks                     | Answer in Inbox or in its terminal                                                                                 | partial: both buttons, but the phone Inbox lists no question asked in a member's pane |           |
-| Inbox, For you                                | Owner questions, questions in members' panes, undelivered questions                                                | partial: owner questions only, in the sheet and the host Inbox                        |           |
+| Inbox, For you                                | Owner questions, questions in members' panes, undelivered questions                                                | partial: owner questions only, in the sheet and the host's Team view                  |           |
 | Inbox, Waiting on lead, Threads and Answered  | Answer, override or dismiss a stuck item                                                                           | partial: read only                                                                    |           |
 | A notification when someone asks              | A notification per question; a tap opens the Inbox                                                                 | yes                                                                                   |           |
 | Go to the lead                                | Go to lead in the + menu, and the lead card's terminal button                                                      | yes                                                                                   |           |
