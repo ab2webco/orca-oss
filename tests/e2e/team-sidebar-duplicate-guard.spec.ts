@@ -1,0 +1,354 @@
+/**
+ * ORCA-1652 duplicate guard: every screen of the Team layout (the left Team and Workspaces views,
+ * the lead's and each member's Home, every rail page and menu) offers each action once, never a
+ * disabled control beside an enabled twin, never one ticket id twice in one item, and never raw
+ * shell text. One run walks every screen and lists every finding.
+ */
+import { writeFileSync } from 'node:fs'
+import type { ElectronApplication, Page } from '@stablyai/playwright-test'
+import { test, expect } from './helpers/orca-app'
+import { writeSettings } from './helpers/settings-write'
+import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { waitForActivePaneHookDescriptor } from './helpers/terminal'
+import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
+import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
+import { waitForRuntimeWorktree } from './helpers/game-cycle-contract'
+import { QUESTION, startLead } from './helpers/team-sidebar-lead'
+import {
+  QUEUE,
+  SMALL_TEAM,
+  installTeamSidebarSeed,
+  setTeamSidebarSeed
+} from './helpers/team-sidebar-seed'
+import {
+  agentHome,
+  closeActionsMenu,
+  openActionsMenu,
+  openLeadHome,
+  openMemberHome,
+  showTeamView,
+  teamRows,
+  teamView
+} from './helpers/agent-home'
+import { scanScreen, type DuplicateFinding, type ScreenRoots } from './helpers/duplicate-guard'
+import { RuntimeClient } from '../../src/cli/runtime-client'
+import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
+
+/** A finding judged not to be a duplicate to a person; each carries its reason. */
+type Allowed = { rule: DuplicateFinding['rule']; name: string; screen?: RegExp; why: string }
+
+// Why: the More menu's "On the rail" rows are checkboxes that pin an entry, not a second way to open it.
+const PIN_ROWS = [
+  'team',
+  'workspaces',
+  'search',
+  'tasks',
+  'activity',
+  'automations',
+  'artifacts',
+  'orca lab mobile',
+  'agent dashboard'
+]
+
+const ALLOWLIST: Allowed[] = PIN_ROWS.map((name) => ({
+  rule: 'same action twice',
+  name,
+  screen: /^rail: more$/,
+  why: 'the More menu pin checkbox shares its label with the entry it pins'
+}))
+
+const LIVE_TICKET = 'ORCA-1700'
+const PAUSED_TICKET = 'ORCA-1701'
+
+const allowed = (finding: DuplicateFinding): boolean =>
+  ALLOWLIST.some(
+    (entry) =>
+      entry.rule === finding.rule &&
+      entry.name === finding.name &&
+      (entry.screen === undefined || entry.screen.test(finding.screen))
+  )
+
+/** An error's message without terminal colours, short enough to read in the findings list. */
+const plain = (error: unknown): string =>
+  String(error)
+    .replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 500)
+
+const activeView = (page: Page): Promise<string> =>
+  page.evaluate(() => window.__store!.getState().activeView)
+
+/** Back on the terminal view with the left Team view shown, as every Home screen starts. */
+async function backToTeam(page: Page): Promise<void> {
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[role="menu"], [role="dialog"]')).toHaveCount(0)
+  await showTeamView(page)
+  await expect.poll(() => activeView(page)).toBe('terminal')
+}
+
+/** The lead's client and handle, resolved from its pane as startLead did. */
+async function leadClient(
+  app: ElectronApplication,
+  page: Page
+): Promise<{ client: RuntimeClient; lead: string; worktreeId: string }> {
+  const worktreeId = await waitForActiveWorktree(page)
+  const pane = await waitForActivePaneHookDescriptor(page)
+  const userDataDir = await app.evaluate(({ app }) => app.getPath('userData'))
+  const client = new RuntimeClient(userDataDir, 30_000, null, null)
+  const lead = (
+    await client.call<{ terminal: { handle: string } }>('terminal.resolvePane', {
+      paneKey: pane.paneKey
+    })
+  ).result.terminal.handle
+  return { client, lead, worktreeId }
+}
+
+/** A live member with its own terminal and one message to the lead, and a paused one with none. */
+async function addRealMembers(
+  app: ElectronApplication,
+  page: Page,
+  client: RuntimeClient,
+  lead: string,
+  worktreeId: string
+): Promise<() => Promise<void>> {
+  await waitForRuntimeWorktree(client, worktreeId)
+  // Why its own worktree: a worker in the lead's worktree is not listed as a member.
+  const memberWorktreeId = await page.evaluate(async () => {
+    const state = window.__store!.getState()
+    const repoId = Object.values(state.worktreesByRepo)
+      .flat()
+      .find((one) => one.id === state.activeWorktreeId)!.repoId
+    return (await state.createWorktree(repoId, 'e2e-1700')).worktree.id
+  })
+  await waitForRuntimeWorktree(client, memberWorktreeId)
+  const run = await client.call<{ run: { id: string } }>('orchestration.runCreate', {
+    objective: 'Duplicate guard',
+    from: lead
+  })
+  const task = async (ticket: string): Promise<string> =>
+    (
+      await client.call<{ task: { id: string } }>('orchestration.taskCreate', {
+        spec: `Work on ${ticket}`,
+        taskTitle: ticket,
+        run: run.result.run.id,
+        callerTerminalHandle: lead
+      })
+    ).result.task.id
+  const started = await client.call<{ effects: { kind: string; role?: string; id?: string }[] }>(
+    'orchestration.workerStart',
+    {
+      task: await task(LIVE_TICKET),
+      from: lead,
+      worktree: `id:${memberWorktreeId}`,
+      displayName: `Merlin · ${LIVE_TICKET}`,
+      agent: 'codex',
+      timeoutMs: 20_000
+    }
+  )
+  const member = started.result.effects.find(
+    (effect) => effect.kind === 'terminal' && effect.role === 'agent'
+  )?.id
+  expect(member, 'workerStart opened no agent terminal').toBeTruthy()
+  const listed = await client.call<RuntimeTerminalListResult>('terminal.list')
+  const terminal = listed.result.terminals.find((one) => one.handle === member)!
+  const endpoint = await readHookEndpoint(app)
+  await client.call('orchestration.send', {
+    from: member,
+    to: lead,
+    type: 'status',
+    subject: 'Started the duplicate guard',
+    body: 'Reading the screens.'
+  })
+  await client.call('game.memberRecord', {
+    worktreeId,
+    terminalHandle: lead,
+    member: {
+      ticket: PAUSED_TICKET,
+      name: `Sprocket · ${PAUSED_TICKET}`,
+      runId: run.result.run.id,
+      taskId: await task(PAUSED_TICKET),
+      agent: 'codex',
+      lastState: 'idle'
+    }
+  })
+  // Why a hook: the fake agent reports no state, and a member with none is not listed.
+  return () =>
+    emitCodexHookStatus(endpoint, {
+      paneKey: `${terminal.tabId}:${terminal.leafId}`,
+      worktreeId: terminal.worktreeId,
+      state: 'working',
+      prompt: 'Read the screens'
+    })
+}
+
+test.describe('Team layout duplicate guard (ORCA-1652)', () => {
+  test.setTimeout(600_000)
+
+  test('no screen shows the same action twice, a disabled twin, a repeated ticket or shell text', async ({
+    electronApp,
+    orcaPage
+  }, testInfo) => {
+    const agent = createStdinLoggingAgent()
+    const findings: DuplicateFinding[] = []
+    const unreached: { screen: string; reason: string }[] = []
+    const empty: string[] = []
+    const inspected: Record<string, { controls: number; unnamed: string[] }> = {}
+
+    /** Opens one screen and reads it; a screen that cannot be opened is listed, not skipped. */
+    const visit = async (
+      screen: string,
+      open: () => Promise<void>,
+      roots: ScreenRoots = 'panels'
+    ): Promise<void> => {
+      try {
+        await open()
+        const scan = await scanScreen(orcaPage, screen, roots)
+        findings.push(...scan.findings.filter((finding) => !allowed(finding)))
+        inspected[screen] = { controls: scan.controls, unnamed: scan.unnamed }
+        if (scan.controls === 0) {
+          empty.push(screen)
+        }
+      } catch (error) {
+        unreached.push({ screen, reason: plain(error) })
+      }
+    }
+
+    try {
+      await waitForSessionReady(orcaPage)
+      await installTeamSidebarSeed(electronApp)
+      await writeSettings(orcaPage, {
+        uiLanguage: 'en',
+        orchestratorGame: { panel: { look: 'game', style: 'pixel' } },
+        defaultTuiAgent: 'codex',
+        agentCmdOverrides: { codex: agent.command },
+        agentDefaultArgs: { codex: '' }
+      })
+      await ensureTerminalVisible(orcaPage)
+
+      await visit('Team view, no lead', async () => {
+        await showTeamView(orcaPage)
+        await expect(teamRows(orcaPage)).toHaveCount(0)
+      })
+
+      await startLead(electronApp, orcaPage)
+      const { client, lead, worktreeId } = await leadClient(electronApp, orcaPage)
+      await setTeamSidebarSeed(electronApp, { agents: [], project: null })
+      await visit('lead Home, no members', async () => {
+        await expect.poll(() => teamRows(orcaPage).count(), { timeout: 120_000 }).toBe(1)
+        await openLeadHome(orcaPage)
+        await expect(agentHome(orcaPage).getByText(QUESTION).first()).toBeVisible()
+      })
+
+      const nudgeLive = await addRealMembers(electronApp, orcaPage, client, lead, worktreeId)
+      await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: QUEUE })
+      await visit('lead Home with a question and members (left Team view beside it)', async () => {
+        // The lead, the live member, Sprocket (paused) and the three seeded members.
+        await expect
+          .poll(
+            async () => {
+              await nudgeLive()
+              return teamRows(orcaPage).count()
+            },
+            { timeout: 120_000 }
+          )
+          .toBe(6)
+        await openLeadHome(orcaPage)
+        await expect(agentHome(orcaPage).getByText(QUESTION).first()).toBeVisible()
+        await expect(agentHome(orcaPage).getByText('Launch E2E waits')).toBeVisible()
+      })
+      await visit('lead Home, actions menu open', async () => {
+        await openLeadHome(orcaPage)
+        await openActionsMenu(orcaPage)
+      })
+      await closeActionsMenu(orcaPage).catch(() => orcaPage.keyboard.press('Escape'))
+
+      const members: { screen: string; member: Parameters<typeof openMemberHome>[1] }[] = [
+        {
+          screen: 'member Home, live with its terminal and mail',
+          member: { text: new RegExp(LIVE_TICKET) }
+        },
+        { screen: 'member Home, paused', member: { paneKey: `paused:${PAUSED_TICKET}` } },
+        { screen: 'member Home, working with a PR', member: { paneKey: 'seed:1142' } },
+        { screen: 'member Home, waiting on a remote host', member: { paneKey: 'seed:1141' } },
+        { screen: 'member Home, done on an unknown host', member: { paneKey: 'seed:1600' } }
+      ]
+      for (const { screen, member } of members) {
+        await visit(screen, async () => {
+          await openLeadHome(orcaPage)
+          await openMemberHome(orcaPage, member)
+          if (screen.includes('mail')) {
+            // Why wait: the member's thread reads from the lead's board after the Home mounts.
+            await expect(
+              agentHome(orcaPage).locator('[data-agent-home-section="messages"]')
+            ).toBeVisible({ timeout: 60_000 })
+          }
+        })
+      }
+
+      await visit('Workspaces view (project rows)', async () => {
+        await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
+        await expect(teamView(orcaPage)).toHaveCount(0)
+      })
+      await backToTeam(orcaPage)
+      // Why: the rail screens read beside the lead Home, not the last member visited.
+      await openLeadHome(orcaPage).catch((error: unknown) =>
+        unreached.push({ screen: 'lead Home before the rail walk', reason: plain(error) })
+      )
+
+      const railIds = await orcaPage
+        .locator('[data-team-sidebar-rail] [data-team-rail]')
+        .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.teamRail ?? ''))
+      for (const id of railIds) {
+        const button = orcaPage.locator(`[data-team-sidebar-rail] [data-team-rail="${id}"]`)
+        const opensOverlay = ['search', 'more', 'settings'].includes(id)
+        const isBody = ['team', 'workspaces'].includes(id)
+        await visit(
+          `rail: ${id}${id === 'settings' ? ' (gear menu)' : ''}`,
+          async () => {
+            await button.click()
+            if (opensOverlay) {
+              await expect(orcaPage.locator('[role="menu"], [role="dialog"]').first()).toBeVisible()
+            } else if (!isBody && id !== 'dashboard') {
+              await expect.poll(() => activeView(orcaPage)).not.toBe('terminal')
+            }
+            // Why poll the count: lazy pages fill in after their first paint.
+            let last = -1
+            await expect
+              .poll(async () => {
+                const now = await orcaPage.locator('button:visible').count()
+                const settled = now === last
+                last = now
+                return settled
+              })
+              .toBe(true)
+          },
+          opensOverlay || isBody ? 'panels' : 'window'
+        )
+        if (id === 'dashboard') {
+          await button.click().catch(() => undefined)
+        }
+        await backToTeam(orcaPage).catch((error: unknown) =>
+          unreached.push({ screen: `back from rail: ${id}`, reason: plain(error) })
+        )
+      }
+
+      await visit(
+        'tab strip + menu',
+        async () => {
+          await orcaPage.getByRole('button', { name: 'New tab' }).first().click()
+          await expect(orcaPage.getByRole('menu').first()).toBeVisible()
+        },
+        'tab strip'
+      )
+      await orcaPage.keyboard.press('Escape')
+    } finally {
+      agent.dispose()
+    }
+
+    const record = { findings, unreached, empty, inspected }
+    const path = testInfo.outputPath('duplicate-guard-findings.json')
+    writeFileSync(path, JSON.stringify(record, null, 2))
+    await testInfo.attach('duplicate-guard-findings', { path, contentType: 'application/json' })
+    expect({ findings, unreached, empty }).toEqual({ findings: [], unreached: [], empty: [] })
+  })
+})
