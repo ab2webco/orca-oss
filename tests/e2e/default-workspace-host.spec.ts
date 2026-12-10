@@ -15,42 +15,60 @@ const SSH_TARGET_ID = 'e2e-default-host-builder'
 const SSH_LABEL = 'builder-box'
 const SETTING_NAME = 'Default Host for New Workspaces'
 
-/** Adds an SSH copy of the active project, ready on its host, next to the local one. */
+/**
+ * Puts the active repo and an SSH copy of it in one project, ready on both hosts.
+ * Why built here: the seeded profile's catalog may hold no setup for the active repo yet.
+ */
 async function seedProjectOnSshHost(page: Page): Promise<void> {
   await page.evaluate(
     ({ targetId, label }) => {
       const store = window.__store!
       const state = store.getState()
-      const localSetup = state.projectHostSetups.find(
-        (setup) => setup.repoId === state.activeRepoId
-      )
-      const localRepo = state.repos.find((repo) => repo.id === state.activeRepoId)
-      if (!localSetup || !localRepo) {
-        throw new Error('the active repo has no project host setup to copy')
+      const activeRepoId = Object.entries(state.worktreesByRepo).find(([, worktrees]) =>
+        worktrees.some((worktree) => worktree.id === state.activeWorktreeId)
+      )?.[0]
+      const localRepo = state.repos.find((repo) => repo.id === activeRepoId)
+      if (!localRepo) {
+        throw new Error('the active worktree has no repo')
       }
+      const projectId = 'e2e-default-host-project'
       const sshRepoId = `${localRepo.id}-on-${targetId}`
+      const setupFor = (repoId: string, hostId: 'local' | `ssh:${string}`, path: string) => ({
+        id: repoId,
+        projectId,
+        hostId,
+        repoId,
+        path,
+        displayName: localRepo.displayName,
+        setupState: 'ready' as const,
+        setupMethod: 'legacy-repo' as const,
+        createdAt: 1,
+        updatedAt: 1
+      })
       const sshTargetLabels = new Map(state.sshTargetLabels)
       sshTargetLabels.set(targetId, label)
       store.setState({
+        activeRepoId: localRepo.id,
         sshTargetLabels,
         repos: [
           ...state.repos,
           { ...localRepo, id: sshRepoId, path: '/srv/orca-e2e', connectionId: targetId }
         ],
-        projects: state.projects.map((project) =>
-          project.id === localSetup.projectId
-            ? { ...project, sourceRepoIds: [...project.sourceRepoIds, sshRepoId] }
-            : project
-        ),
-        projectHostSetups: [
-          ...state.projectHostSetups,
+        projects: [
+          ...state.projects.filter((project) => !project.sourceRepoIds.includes(localRepo.id)),
           {
-            ...localSetup,
-            id: sshRepoId,
-            hostId: `ssh:${targetId}`,
-            repoId: sshRepoId,
-            path: '/srv/orca-e2e'
+            id: projectId,
+            displayName: localRepo.displayName,
+            badgeColor: localRepo.badgeColor,
+            sourceRepoIds: [localRepo.id, sshRepoId],
+            createdAt: 1,
+            updatedAt: 1
           }
+        ],
+        projectHostSetups: [
+          ...state.projectHostSetups.filter((setup) => setup.repoId !== localRepo.id),
+          setupFor(localRepo.id, 'local', localRepo.path),
+          setupFor(sshRepoId, `ssh:${targetId}`, '/srv/orca-e2e')
         ]
       })
     },
