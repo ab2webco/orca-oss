@@ -702,7 +702,7 @@ todavía lee una vez por proyecto las secciones que guardó en `$.store` bajo `p
 PRs oculto ahí sigue oculto en la pestaña PRs del panel Team.
 
 ## My PRs y To Do
-<!-- sourceHash: 3548dbc1272e3d67 -->
+<!-- sourceHash: a9da9377ba381000 -->
 
 Dos listas de todo el proyecto van en `game state` como `project` (el estado de un miembro no tiene
 ninguna), para que un líder en `main` sin PR propio siga sabiendo el trabajo abierto del equipo.
@@ -750,6 +750,11 @@ De dónde sale el To Do, gana la primera coincidencia:
 4. Los issues asignados a mí en el GitHub o GitLab del repo.
 
 Un proveedor que falla solo cuesta su propia lista.
+
+La misma fuente acota la página Tasks abierta con el proyecto activo (ORCA-1688): Tasks empieza en
+ese proveedor y, en Plane, en ese workspace y proyecto, antes que el proyecto elegido antes en la
+sesión o el predeterminado de Settings. **All projects** sigue siendo una opción del selector.
+Lanzar un ticket de ese proyecto lo preselecciona.
 
 ## Acciones: botones y comandos slash
 <!-- sourceHash: 3cb473a3e54a6b09 -->
