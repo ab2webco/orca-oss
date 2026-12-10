@@ -220,7 +220,7 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
     )
 
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
-    const { inbox } = await openTeamInbox(orcaPage)
+    const { home, needsYou: inbox } = await openTeamInbox(orcaPage)
     const captureEveryWidth = async (shot: string): Promise<void> => {
       for (const width of WIDTHS) {
         await orcaPage.setViewportSize({ width, height: 900 })
@@ -235,29 +235,32 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
 
-    await inbox.getByRole('tab', { name: /Waiting/ }).click()
+    // The Inbox's sub-tabs are sections of the lead Home now (ORCA-1652).
+    await expect(inbox.locator('[data-agent-home-waiting]')).toBeVisible()
     const row = inbox.getByTestId(`team-inbox-waiting-${questionId}`)
     await expect(row).toContainText(`${name}: Which scene should I polish first?`)
     await expect(row).not.toContainText('ctx_')
     await captureEveryWidth('adopted-waiting')
 
-    await inbox.getByRole('tab', { name: /Threads/ }).click()
-    await expect(inbox.getByTestId(`game-inbox-thread-${name}`)).toContainText('2 messages')
+    const thread = home
+      .locator('[data-agent-home-section="messages"]')
+      .getByTestId(`game-inbox-thread-${name}`)
+    await expect(thread).toContainText('2 messages')
     await captureEveryWidth('adopted-threads')
-    await inbox.getByTestId(`game-inbox-thread-${name}`).click()
-    await expect(inbox.getByTestId('game-inbox-thread-messages')).toContainText('member ready')
+    await thread.click()
+    await expect(home.getByTestId('game-inbox-thread-messages')).toContainText('member ready')
     await captureEveryWidth('adopted-thread')
-    await inbox.getByRole('button', { name: /All threads/ }).click()
+    await thread.click()
+    await expect(home.getByTestId('game-inbox-thread-messages')).toHaveCount(0)
 
     // The person answers it: the member's ask returns their words, and Answered says so.
-    await inbox.getByRole('tab', { name: /Waiting/ }).click()
     await row.getByRole('button', { name: 'Answer' }).click()
     const box = row.getByRole('textbox')
     await box.fill('The harbor first')
     await box.press('Enter')
     expect(JSON.stringify(await ask)).toContain('The harbor first')
-    await inbox.getByRole('tab', { name: /Answered/ }).click()
-    const answered = inbox.getByTestId(`team-inbox-answered-${questionId}`)
+    await home.locator('[data-agent-home-answered] > button').click()
+    const answered = home.getByTestId(`team-inbox-answered-${questionId}`)
     await expect(answered).toContainText('You answered: The harbor first')
     await expect(answered).not.toContainText('The lead answered')
     await captureEveryWidth('adopted-answered')

@@ -7,6 +7,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import { writeSettings } from './helpers/settings-write'
+import { openTeamHosts } from './helpers/agent-home'
 
 const GB = 1024 ** 3
 const LANGUAGES = ['en', 'es'] as const
@@ -14,19 +15,11 @@ const LANGUAGES = ['en', 'es'] as const
 const CAPTURE_EVIDENCE = process.env.ORCA_CAPTURE_EVIDENCE === '1'
 const CHECK_WIDTHS = CAPTURE_EVIDENCE ? WIDTHS : ([1440, 320] as const)
 const CHECK_THEMES = CAPTURE_EVIDENCE ? THEMES : (['dark'] as const)
-// Why 2000 for max: the panel clamps it to the widest this window allows.
-const PANEL_WIDTHS = [
-  ['min', 220],
-  ['default', 350],
-  ['max', 2000]
-] as const
 // Why tall: the board must be captured whole, not cut at the panel's fold.
 const CAPTURE_HEIGHT = 2200
 
 const COPY = {
   en: {
-    tab: 'Machines',
-    team: 'Team',
     busy: 'Busy',
     unknown: 'Unknown',
     lastSignal: /^Last signal \d+ min ago$/,
@@ -35,8 +28,6 @@ const COPY = {
     advisorIdle: 'Advisor not routing: router off, no Agent hooks'
   },
   es: {
-    tab: 'Máquinas',
-    team: 'Equipo',
     busy: 'Ocupada',
     unknown: 'Desconocida',
     lastSignal: /^Última señal hace \d+ min$/,
@@ -146,10 +137,10 @@ async function seedHosts(electronApp: ElectronApplication): Promise<void> {
   }, HOSTS)
 }
 
-// Why through another tab: the panel re-reads on mount, far sooner than its 20 s poll.
+// Why leave and come back: the hosts section re-reads on mount, far sooner than its 20 s poll.
 async function rereadPanel(page: Page): Promise<void> {
-  await page.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
-  await page.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
+  await page.evaluate(() => window.__store!.getState().closeSettingsPage())
+  await openTeamHosts(page)
 }
 
 // Why two frames: a check read right after a resize can still see the wider layout.
@@ -161,8 +152,8 @@ const settleLayout = (page: Page): Promise<void> =>
       )
   )
 
-/** A registered lead with the made-up hosts, and the Team panel open in the right sidebar. */
-async function openTeamPanel(
+/** A registered lead with the made-up hosts, and Settings › Team hosts open, where the Machines board went. */
+async function openHostsBoard(
   electronApp: ElectronApplication,
   orcaPage: Page,
   agentCommand: string
@@ -204,12 +195,7 @@ async function openTeamPanel(
   await expect(orcaPage.getByText('Workspace board moved to the bottom bar').first()).toBeHidden({
     timeout: 15_000
   })
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  return orcaPage.getByTestId('team-panel')
+  return openTeamHosts(orcaPage)
 }
 
 test('the Machines board draws each host collapsed with its CPU, memory and disk, opens a busy one, and keeps a choice (ORCA-1252)', async ({
@@ -219,7 +205,7 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
   test.setTimeout(CAPTURE_EVIDENCE ? 1_200_000 : 600_000)
   const agent = createStdinLoggingAgent()
   try {
-    const panel = await openTeamPanel(electronApp, orcaPage, agent.command)
+    const panel = await openHostsBoard(electronApp, orcaPage, agent.command)
     const row = (name: string) => panel.locator(`[data-team-machine="${name}"]`)
 
     for (const language of LANGUAGES) {
@@ -227,7 +213,6 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       await writeSettings(orcaPage, { uiLanguage: language })
       await orcaPage.setViewportSize({ width: 1440, height: CAPTURE_HEIGHT })
       await rereadPanel(orcaPage)
-      await panel.getByRole('tab', { name: words.tab }).click({ timeout: 30_000 })
       await expect(row('buildbox')).toBeVisible({ timeout: 30_000 })
 
       await expect(row('studio')).toHaveAttribute('data-state', 'closed')
@@ -267,7 +252,6 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       await expect(figure('agents')).toContainText(/6 (slots free|lugares libres)/)
       await expect(figure('warned')).toHaveText(/1.*buildbox$/)
 
-      await panel.getByRole('tab', { name: words.tab }).click()
       await orcaPage.mouse.move(0, 0)
       for (const width of CHECK_WIDTHS) {
         await orcaPage.setViewportSize({ width, height: CAPTURE_HEIGHT })
@@ -331,27 +315,11 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       }
     }
 
-    // The user's open or closed choice outlives a tab switch while the panel stays open.
+    // The user's open or closed choice outlives leaving Settings and coming back.
     await orcaPage.setViewportSize({ width: 1440, height: CAPTURE_HEIGHT })
-    if (CAPTURE_EVIDENCE) {
-      // Why by panel width: a desktop window stays wide; the person resizes the panel (min, default, max).
-      for (const [name, width] of PANEL_WIDTHS) {
-        await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
-        for (const theme of THEMES) {
-          await setTheme(orcaPage, theme)
-          await settleLayout(orcaPage)
-          await panel.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath(`machines-${name}-${theme}.png`)
-          })
-        }
-      }
-      await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(350))
-    }
     await row('studio').getByRole('button').first().click()
     await row('buildbox').getByRole('button').first().click()
-    await panel.getByRole('tab', { name: COPY.es.team }).click()
-    await panel.getByRole('tab', { name: COPY.es.tab }).click()
+    await rereadPanel(orcaPage)
     await expect(row('studio')).toHaveAttribute('data-state', 'open')
     await expect(row('buildbox')).toHaveAttribute('data-state', 'closed')
     await expect(row('studio').locator('[data-team-machine-readout="disk"]')).toContainText('%')
@@ -374,8 +342,8 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
  */
 function sweepStrip(strip: HTMLElement, [from, to]: [number, number]): string[] {
   const container = strip.parentElement!
-  const panel = strip.closest<HTMLElement>('[data-testid="team-panel"]')!
-  // Why an offset: the container sits inside the panel's padding and scrollbar.
+  const panel = strip.closest<HTMLElement>('[data-settings-section="team-hosts"]')!
+  // Why an offset: the container sits inside the section's padding and border.
   const inset = panel.getBoundingClientRect().width - container.getBoundingClientRect().width
   const textBox = (node: Element): DOMRect => {
     const range = document.createRange()
@@ -424,7 +392,7 @@ test('the summary strip keeps each number clear of its label at every sidebar wi
   test.setTimeout(CAPTURE_EVIDENCE ? 600_000 : 180_000)
   const agent = createStdinLoggingAgent()
   try {
-    const panel = await openTeamPanel(electronApp, orcaPage, agent.command)
+    const panel = await openHostsBoard(electronApp, orcaPage, agent.command)
     const strip = panel.locator('[data-team-machines-summary]')
     // Why a wide window: the sidebar is clamped to the room the window leaves it.
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
@@ -436,7 +404,6 @@ test('the summary strip keeps each number clear of its label at every sidebar wi
     for (const language of LANGUAGES) {
       await writeSettings(orcaPage, { uiLanguage: language })
       await rereadPanel(orcaPage)
-      await panel.getByRole('tab', { name: COPY[language].tab }).click({ timeout: 30_000 })
       await expect(strip).toBeVisible({ timeout: 30_000 })
       const started = Date.now()
       const faults = await strip.evaluate(sweepStrip, [219, 600] as [number, number])

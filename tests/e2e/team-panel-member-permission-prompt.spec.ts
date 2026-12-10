@@ -12,6 +12,7 @@ import { test as base, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { seededReview, seedRendererGameState } from './helpers/game-state-renderer-seed'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
+import { needsYou, openLeadHome, teamView } from './helpers/agent-home'
 import { writeSettings } from './helpers/settings-write'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -234,12 +235,15 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
     timeoutMs: 20_000
   })
   expect(launched.result.effects.some((effect) => effect.role === 'agent')).toBe(true)
-  // Why by title: the fake Codex names its own pane, as the stdout-visibility spec finds its worker.
+  // Why by handle: a member's tab now carries its display name, not the title the fake Codex sets.
+  const agentHandle = launched.result.effects.find(
+    (effect) => effect.kind === 'terminal' && effect.role === 'agent'
+  )?.id
   let worker: RuntimeTerminalListResult['terminals'][number] | undefined
   await expect
     .poll(async () => {
       const listed = await client.call<RuntimeTerminalListResult>('terminal.list')
-      worker = listed.result.terminals.find((one) => one.title === 'Codex Ready')
+      worker = listed.result.terminals.find((one) => one.handle === agentHandle)
       return worker?.handle ?? null
     })
     .toBeTruthy()
@@ -286,33 +290,30 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
   await emitCodexHookStatus(endpoint, { paneKey: pane.paneKey, worktreeId, state: 'done' })
 
   await setLook(orcaPage, 'plain')
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const card = panel.locator(`[data-team-card="member"][data-pane-key="${memberPaneKey}"]`)
-  const rosalina = panel.locator('[data-team-card="member"][data-pane-key="seed:1198"]')
-  const leadCard = panel.locator('[data-team-card="lead"]')
+  // The Team tab's cards are the left Team view's rows and the Homes they open (ORCA-1652).
+  const panel = await openLeadHome(orcaPage)
+  const card = teamView(orcaPage).locator(`[data-team-sidebar-agent="${memberPaneKey}"]`)
+  const rosalina = teamView(orcaPage).locator('[data-team-sidebar-agent="seed:1198"]')
+  const leadLine = panel.locator('[data-agent-home-header] [data-agent-home-line]')
   await expect(card).toBeVisible({ timeout: 90_000 })
 
   await expect(card).toContainText('Permission prompt: Bash', { timeout: 30_000 })
   await expect(card).not.toContainText('Waiting for your answer')
-  await expect(card.getByRole('button', { name: 'Answer in Inbox' })).toHaveCount(0)
-  await expect(rosalina).toContainText('CI failing')
+  await expect(rosalina.locator('[data-team-row-part="pr"]')).toHaveAttribute('title', /CI failing/)
   await expect(rosalina).not.toContainText('Done')
   // Why 2: the member at its prompt and Rosalina on red CI; the merged one is finished.
-  await expect(leadCard).toContainText('Waiting on 2 agents')
-  await expect(leadCard).not.toContainText('Done')
+  await expect(leadLine).toContainText('Waiting on 2 agents')
+  await expect(leadLine).not.toContainText('Done')
   await capture(electronApp, orcaPage, panel, 'team-card-permission-prompt', testInfo)
 
-  // The Inbox holds no question for it, and says so.
-  const inboxTab = panel.getByRole('tab', { name: /Inbox/ })
-  await inboxTab.click()
-  await expect(panel.getByText('Nothing waits for you')).toBeVisible()
+  // The lead Home's Needs you holds no question for it.
+  await expect(needsYou(orcaPage)).toBeEmpty()
   await capture(electronApp, orcaPage, panel, 'inbox-with-permission-prompt', testInfo)
-  await panel.getByRole('tab', { name: /^Team/ }).click()
+
+  await card.click()
+  await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+  await expect(panel.getByRole('button', { name: 'Answer in Needs you' })).toHaveCount(0)
+  await openLeadHome(orcaPage)
 
   for (const style of ['office', 'pixel'] as const) {
     await setLook(orcaPage, 'game', style)
@@ -324,7 +325,9 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
   }
   await setLook(orcaPage, 'plain')
 
-  const answer = card.getByRole('button', { name: 'Answer in its terminal' })
+  await card.click()
+  await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+  const answer = panel.getByRole('button', { name: 'Answer in its terminal' })
   await answer.click()
   await expect
     .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeTabId))
@@ -345,6 +348,7 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
     )
     .not.toContain('Permission prompt')
   await expect(card).toContainText('Idle')
-  await expect(card.getByRole('button', { name: 'Answer in its terminal' })).toHaveCount(0)
+  await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+  await expect(panel.getByRole('button', { name: 'Answer in its terminal' })).toHaveCount(0)
   await capture(electronApp, orcaPage, panel, 'team-card-after-cancel', testInfo)
 })

@@ -167,11 +167,12 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     const renameAsk = ask('May I rename the Inbox tab to Mail?')
     const renameQuestion = await pendingQuestion('rename the Inbox')
 
-    // Since ORCA-1072 the Inbox is the Team panel's tab; it finds the lead through its agent row.
+    // Since ORCA-1652 the Inbox is the lead Home's Needs you; it finds the lead through its agent row.
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
-    const { inboxTab, inbox } = await openTeamInbox(orcaPage)
+    const { home, needsYou: inbox, count } = await openTeamInbox(orcaPage)
     // The team's mail lands, but nothing is for the person, so no count.
-    await expect(inboxTab).toHaveText('Inbox')
+    await expect(home).toBeVisible()
+    await expect(count).toHaveCount(0)
     // Every Inbox screen at each width in both themes.
     const captureEveryWidth = async (name: string): Promise<void> => {
       for (const width of WIDTHS) {
@@ -187,23 +188,26 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
       }
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
-    await expect(inbox.getByRole('tab', { name: /Waiting/ })).toContainText('2')
-
-    await inbox.getByRole('tab', { name: /Waiting/ }).click()
-    await expect(inbox.locator('[data-testid^="team-inbox-waiting-"]')).toHaveCount(2)
+    const waiting = inbox.locator('[data-agent-home-waiting] [data-testid^="team-inbox-waiting-"]')
+    await expect(waiting).toHaveCount(2)
     await captureEveryWidth('waiting')
 
-    await inbox.getByRole('tab', { name: /Answered/ }).click()
-    const answered = inbox.locator('[data-testid^="team-inbox-answered-"]')
+    const answeredList = home.locator('[data-agent-home-answered]')
+    await answeredList.locator('> button').click()
+    await expect(answeredList).toHaveAttribute('data-state', 'open')
+    const answered = home.locator('[data-testid^="team-inbox-answered-"]')
     await expect(answered).toHaveCount(1)
     await expect(answered).toContainText('8080')
 
-    await inbox.getByRole('tab', { name: /Threads/ }).click()
+    // The Inbox's Threads are the lead Home's Messages; a team member's would be on its own Home.
+    const thread = home
+      .locator('[data-agent-home-section="messages"]')
+      .getByTestId('game-inbox-thread-ORCA-12')
     // V28's thread row (ORCA-1095): its message count and last line, not a waiting badge.
-    await expect(inbox.getByTestId('game-inbox-thread-ORCA-12')).toContainText(/\d+ messages/)
-    await expect(inbox.getByTestId('game-inbox-thread-ORCA-12')).toContainText('Ship now?')
-    await inbox.getByTestId('game-inbox-thread-ORCA-12').click()
-    const messages = inbox.getByTestId('game-inbox-thread-messages')
+    await expect(thread).toContainText(/\d+ messages/)
+    await expect(thread).toContainText('Ship now?')
+    await thread.click()
+    const messages = home.getByTestId('game-inbox-thread-messages')
     await expect(
       messages.getByText('Ship the arcade in lab.111, or wait for lab.112?')
     ).toBeVisible()
@@ -215,13 +219,10 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     await expect(messages.getByText('Blocked on CI')).toBeVisible()
 
     await captureEveryWidth('thread')
-    await inbox.getByRole('button', { name: /All threads/ }).click()
+    await thread.click()
+    await expect(messages).toHaveCount(0)
     await captureEveryWidth('threads')
-    await inbox.getByRole('tab', { name: /Answered/ }).click()
-    await expect(inbox.getByRole('tab', { name: /Answered/ })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
+    await expect(answeredList).toHaveAttribute('data-state', 'open')
     await captureEveryWidth('answered')
 
     // The person answers a member for the lead: the member's blocked ask returns their words.
@@ -231,7 +232,6 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
           terminalHandle: lead
         })
       ).result.inbox.messages.map((one) => one.subject)
-    await inbox.getByRole('tab', { name: /Waiting/ }).click()
     const renameRow = inbox.getByTestId(`team-inbox-waiting-${renameQuestion}`)
     // Why a click first: V28 keeps answering a member behind a button; the lead answers by default.
     await renameRow.getByRole('button', { name: 'Answer' }).click()
@@ -239,13 +239,13 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     await renameRow.getByRole('textbox', { name: 'Your answer to ORCA-14' }).press('Enter')
     await expect(renameRow).toHaveCount(0)
     // Why 2: the gate and the CI escalation still wait on the lead, as game watch --lead alerts (ORCA-1482).
-    await expect(inbox.getByRole('tab', { name: /Waiting/ })).toContainText('2')
+    await expect(waiting).toHaveCount(2)
     expect(JSON.stringify(await renameAsk)).toContain('Keep Inbox')
     await expect.poll(leadMail).toContainEqual(expect.stringContaining('Owner answered ORCA-14'))
 
     // And overrides an answer the lead gave: the member hears it on that question's thread.
-    await inbox.getByRole('tab', { name: /Answered/ }).click()
-    const portRow = inbox.getByTestId(`team-inbox-answered-${portQuestion}`)
+    await expect(answeredList).toHaveAttribute('data-state', 'open')
+    const portRow = home.getByTestId(`team-inbox-answered-${portQuestion}`)
     await portRow.getByRole('button', { name: 'Override' }).click()
     await portRow.getByRole('textbox', { name: 'Your answer to ORCA-14' }).fill('Use 3000')
     await captureEveryWidth('override')

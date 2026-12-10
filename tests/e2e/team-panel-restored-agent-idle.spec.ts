@@ -18,11 +18,12 @@ import { readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { writeSettings } from './helpers/settings-write'
 import {
   createFakeClaude,
-  expectTeamTabs,
-  openTeamPanel,
+  expectTeamShown,
+  openTeamView,
   postClaudeHook,
   startIdleLead
 } from './helpers/idle-lead-restart'
+import { agentHome, teamView } from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 
 const MCP_TOOL = 'mcp__plugin_engram_engram__mem_current_project'
@@ -96,9 +97,9 @@ for (const plugins of ['off', 'on'] as const) {
         tool_name: MCP_TOOL,
         tool_input: {}
       })
-      await openTeamPanel(first.page)
-      await expectTeamTabs(first.page)
-      const panel = first.page.getByTestId('team-panel')
+      await expectTeamShown(first.page)
+      await openTeamView(first.page)
+      const panel = agentHome(first.page)
       await expect(panel).toContainText(TOOL_LABEL, { timeout: 30_000 })
       expect(await panel.innerText()).not.toContain('mcp__')
       await first.page.screenshot({ path: testInfo.outputPath('working-before.png') })
@@ -126,11 +127,11 @@ for (const plugins of ['off', 'on'] as const) {
         ])
       }
 
-      await openTeamPanel(second.page)
-      await expectTeamTabs(second.page)
-      const after = second.page.getByTestId('team-panel')
+      await expectTeamShown(second.page)
+      await openTeamView(second.page)
+      const after = agentHome(second.page)
       await expect(after).toContainText('Idle', { timeout: 30_000 })
-      const text = await after.innerText()
+      const text = `${await after.innerText()}\n${await teamView(second.page).innerText()}`
       expect(text).not.toContain('mcp__')
       expect(text).not.toContain(TOOL_LABEL)
       expect(text).not.toContain('Working')

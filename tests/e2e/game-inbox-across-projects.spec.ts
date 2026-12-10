@@ -6,7 +6,7 @@ import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { expectPlaceholdersFit } from './helpers/placeholder-fit'
-import { openTeamInbox } from './helpers/team-panel-inbox'
+import { showTeamView } from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameOwnerQuestion } from '../../src/shared/orchestrator-game-owner-questions'
 import { writeSettings } from './helpers/settings-write'
@@ -113,9 +113,11 @@ test('another project’s question is announced, counted, answered and opens the
       )
     await expect.poll(async () => (await recorded()).badge.at(-1)).toBe(2)
 
-    const { inboxTab, inbox } = await openTeamInbox(orcaPage)
-    // Why 1: the tab counts this project's questions; another project's waits under its own heading (ORCA-1169).
-    await expect(inboxTab).toContainText('1')
+    // With no lead, the left Team view holds the questions the Inbox did (ORCA-1652).
+    const left = await showTeamView(orcaPage)
+    const needsYou = left.locator('[data-team-sidebar-section="needs-you"]')
+    // Why 1: Needs you counts this project's questions; another project's waits under its own heading (ORCA-1169).
+    await expect(needsYou.locator('h3 .tabular-nums')).toHaveText('1')
 
     // The host names the worktree the click opens; the window must know it to switch to it.
     const target = (await recorded()).dispatched.find(
@@ -143,11 +145,12 @@ test('another project’s question is announced, counted, answered and opens the
     await electronApp.evaluate(({ BrowserWindow }, inbox) => {
       BrowserWindow.getAllWindows()[0]?.webContents.send('ui:openGameInbox', inbox)
     }, target)
-    await expect(inboxTab).toHaveAttribute('aria-selected', 'true')
+    await expect(left).toBeVisible()
     await expect
       .poll(() => orcaPage.evaluate(() => window.__store?.getState().activeWorktreeId))
       .toBe(target?.worktreeId)
     // The project left behind is now the other one, folded under Other projects and listed by name.
+    const inbox = left
     const others = inbox.locator('[data-team-inbox-project="others"] button[aria-expanded]')
     await expect(others).toHaveAttribute('aria-expanded', 'false')
     await others.click()
@@ -188,7 +191,8 @@ test('another project’s question is announced, counted, answered and opens the
       answered.result.questions.find((one) => one.id === other.result.question.id)?.answer?.text
     ).toBe('Wait for Monday')
     // This project has nothing left; the OS badge still counts the first project's question.
-    await expect(inboxTab).not.toHaveText(/\d/)
+    await expect(left).toBeVisible()
+    await expect(needsYou).toHaveCount(0)
     await expect.poll(async () => (await recorded()).badge.at(-1)).toBe(1)
   } finally {
     rmSync(otherRepo, { recursive: true, force: true })

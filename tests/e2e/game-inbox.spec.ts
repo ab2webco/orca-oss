@@ -18,7 +18,7 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
 }
 
 // The person answers the lead's questions in Orca's own Inbox, not in the lead's chat (ORCA-782);
-// since ORCA-1072 that Inbox is the Team panel's tab.
+// since ORCA-1652 that Inbox is the lead Home's Needs you.
 test('the Inbox lists every open question for the person and sends the answer they pick or type', async ({
   electronApp,
   orcaPage
@@ -66,8 +66,8 @@ test('the Inbox lists every open question for the person and sends the answer th
       })
     ).result.questions.find((one) => one.id === id)?.answer?.text ?? null
 
-  const { inboxTab, inbox } = await openTeamInbox(orcaPage)
-  await expect(inboxTab).toHaveText('Inbox')
+  const { home, needsYou: inbox, count } = await openTeamInbox(orcaPage)
+  await expect(count).toHaveCount(0)
 
   const byOption = await ask({
     ticket: 'orca-782',
@@ -89,8 +89,8 @@ test('the Inbox lists every open question for the person and sends the answer th
   }
 
   // Pushed by the runtime: no reload, focus or poll brings the count in.
-  await expect(inboxTab).toContainText('6', { timeout: 15_000 })
-  await expect(inbox.getByRole('tab', { name: /For you/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(count).toHaveText('6', { timeout: 15_000 })
+  await expect(inbox).toBeVisible()
   await expect(inbox.locator('[data-game-owner-question]')).toHaveCount(6)
   // V28's card starts closed (ORCA-1095); opened here so the boxes are measured, not skipped.
   await expect(inbox.getByRole('textbox')).toHaveCount(0)
@@ -103,12 +103,7 @@ test('the Inbox lists every open question for the person and sends the answer th
   }
   await expect(inbox.getByRole('textbox')).toHaveCount(6)
   // A screenshot of a list that does not scroll proves nothing about the rows below the fold.
-  expect(
-    await inbox.evaluate((node) => {
-      const scroller = node.parentElement
-      return scroller ? scroller.scrollHeight > scroller.clientHeight : false
-    })
-  ).toBe(true)
+  expect(await home.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
 
   for (const width of [1440, 768, 390, 320]) {
     await orcaPage.setViewportSize({ width, height: 900 })
@@ -122,7 +117,7 @@ test('the Inbox lists every open question for the person and sends the answer th
     }
   }
 
-  // Six questions wait, and the rail keeps no Inbox entry: they live on the tab and in Needs you.
+  // Six questions wait, and the rail keeps no Inbox entry: they live in the lead Home's Needs you.
   const nav = orcaPage.locator('[data-team-sidebar-rail]')
   for (const width of [1440, 768, 390, 320]) {
     await orcaPage.setViewportSize({ width, height: 900 })
@@ -159,10 +154,10 @@ test('the Inbox lists every open question for the person and sends the answer th
   await textCard.getByRole('textbox', { name: 'Your answer' }).press('Enter')
   await expect(textCard).toHaveCount(0)
   expect(await answerOf(byText.result.question.id)).toBe('The iMac, it has room')
-  await expect(inboxTab).toContainText('4')
+  await expect(count).toHaveText('4')
 
   // A question asked while the Inbox is open shows up in it.
   await ask({ question: 'Merge #747 now?', options: ['Yes', 'No'] })
   await expect(inbox.locator('[data-game-owner-question]')).toHaveCount(5)
-  await expect(inboxTab).toContainText('5')
+  await expect(count).toHaveText('5')
 })

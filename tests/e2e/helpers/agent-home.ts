@@ -1,0 +1,120 @@
+/**
+ * The homes the right sidebar's Team tab left behind (ORCA-1652): the left Team view, the lead's
+ * and a member's Home in the right sidebar, and Settings › Orchestration › Team hosts.
+ */
+
+import type { Locator, Page } from '@stablyai/playwright-test'
+import { expect } from '@stablyai/playwright-test'
+
+export const rightSidebar = (page: Page): Locator => page.locator('[data-right-sidebar-root]')
+export const teamView = (page: Page): Locator => page.locator('[data-team-sidebar]')
+export const agentHome = (page: Page): Locator => rightSidebar(page).locator('[data-agent-home]')
+export const homeSection = (page: Page, id: string): Locator =>
+  agentHome(page).locator(`[data-agent-home-section="${id}"]`)
+export const needsYou = (page: Page): Locator => homeSection(page, 'needs-you')
+/** The Needs you heading's count: the person's questions plus the members waiting on them. */
+export const needsYouCount = (page: Page): Locator => needsYou(page).locator('h3 .tabular-nums')
+/** The Team rail entry's badge: this project's questions for the person, as the Inbox tab counted. */
+export const teamRailBadge = (page: Page): Locator =>
+  page.locator('[data-team-sidebar-rail] [data-team-rail="team"] [data-team-rail-badge]')
+/** The lead Home's Answered list, opened: it starts folded. */
+export async function openAnswered(page: Page): Promise<Locator> {
+  const list = agentHome(page).locator('[data-agent-home-answered]')
+  if ((await list.getAttribute('data-state')) !== 'open') {
+    await list.locator('> button').click()
+  }
+  await expect(list).toHaveAttribute('data-state', 'open')
+  return list
+}
+/** Every agent row on the left, lead and members, optionally narrowed to the ones with `text`. */
+export const teamRows = (page: Page, text?: string | RegExp): Locator => {
+  const rows = teamView(page).locator('[data-team-sidebar-agent]')
+  return text === undefined ? rows : rows.filter({ hasText: text })
+}
+/** The member rows on the left, never the lead's (its row carries the crown), optionally by text. */
+export const memberRows = (page: Page, text?: string | RegExp): Locator =>
+  teamRows(page, text).filter({ hasNot: page.locator('[data-game-lead-crown]') })
+export const homeMembers = (page: Page, text?: string | RegExp): Locator => {
+  const rows = agentHome(page).locator('[data-agent-home-member]')
+  return text === undefined ? rows : rows.filter({ hasText: text })
+}
+
+/** Shows the left Team view; the rail entry only sets the view, so a second click is harmless. */
+export async function showTeamView(page: Page): Promise<Locator> {
+  await page.locator('[data-team-sidebar-rail] [data-team-rail="team"]').click()
+  await expect(teamView(page)).toBeVisible()
+  return teamView(page)
+}
+
+/**
+ * Opens the lead's Home from its row on the left. With several leads the left lists them first and
+ * marks this project's as current; with one, the lead is the team's first row.
+ */
+export async function openLeadHome(
+  page: Page,
+  options: { timeout?: number } = {}
+): Promise<Locator> {
+  const timeout = options.timeout ?? 90_000
+  const left = await showTeamView(page)
+  const row = left
+    .locator('[data-team-sidebar-lead][data-current="true"]')
+    .or(left.locator('[data-team-sidebar-agent]'))
+    .first()
+  await expect(row).toBeVisible({ timeout })
+  await row.click()
+  await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'lead', { timeout })
+  return agentHome(page)
+}
+
+/** Opens a member's Home from its row on the left, by pane key or by text on its row. */
+export async function openMemberHome(
+  page: Page,
+  member: { paneKey: string } | { text: string | RegExp },
+  options: { timeout?: number } = {}
+): Promise<Locator> {
+  const timeout = options.timeout ?? 90_000
+  const left = await showTeamView(page)
+  const row =
+    'paneKey' in member
+      ? left.locator(`[data-team-sidebar-agent="${member.paneKey}"]`)
+      : memberRows(page, member.text)
+  await expect(row).toHaveCount(1, { timeout })
+  await row.click()
+  await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'member', { timeout })
+  return agentHome(page)
+}
+
+/** Opens the lead's Home and returns its Needs you section, where every question for the person lives. */
+export async function openLeadNeedsYou(
+  page: Page,
+  options: { timeout?: number } = {}
+): Promise<{ home: Locator; needsYou: Locator }> {
+  const home = await openLeadHome(page, options)
+  return { home, needsYou: needsYou(page) }
+}
+
+/**
+ * The lead Home's scene at its full height: the band starts as a compact strip, so anything that
+ * reads the scene's floors or seats opens it first.
+ */
+export async function expandHomeScene(page: Page): Promise<Locator> {
+  const toggle = agentHome(page).locator('[data-agent-home-scene-toggle]')
+  await expect(toggle).toBeVisible({ timeout: 60_000 })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  return agentHome(page).locator('[data-team-scene]')
+}
+
+/** Opens Settings › Orchestration › Team hosts, where the Machines board now lives. */
+export async function openTeamHosts(page: Page): Promise<Locator> {
+  await page.evaluate(() => {
+    const state = window.__store!.getState()
+    state.openSettingsTarget({ pane: 'orchestration', repoId: null, sectionId: 'team-hosts' })
+    state.openSettingsPage()
+  })
+  const section = page.locator('[data-settings-section="team-hosts"]')
+  await expect(section).toBeVisible({ timeout: 60_000 })
+  return section
+}

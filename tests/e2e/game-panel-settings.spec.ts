@@ -15,7 +15,8 @@ import {
   sceneLook
 } from '../../src/shared/__fixtures__/orchestrator-game-scene'
 import { writeSettings } from './helpers/settings-write'
-import { openTeamPanelWithLead } from './helpers/team-panel-lead'
+import { openLeadHomeWithLead } from './helpers/team-panel-lead'
+import { agentHome } from './helpers/agent-home'
 
 const WIDTHS = [1440, 768, 390, 320] as const
 const THEMES = ['light', 'dark'] as const
@@ -450,11 +451,12 @@ test('a look this machine sets for the project wins over Display, and the global
   orcaPage
 }, testInfo: TestInfo) => {
   test.setTimeout(600_000)
-  const { repoId } = await openTeamPanelWithLead(electronApp, orcaPage)
+  const { repoId } = await openLeadHomeWithLead(electronApp, orcaPage)
   expect(repoId, 'the active worktree has a repo').not.toBe('')
   await applySettings(orcaPage, { uiLanguage: 'en' })
   await writeSettings(orcaPage, OWNER_LAYERS(repoId))
-  const panel = orcaPage.getByTestId('team-panel')
+  // The Team panel's band is the lead Home's (ORCA-1652).
+  const panel = agentHome(orcaPage)
   const scene = panel.locator('[data-team-scene]')
   const display = panel.getByTestId('team-panel-display')
   const hint = orcaPage.locator(
@@ -512,14 +514,15 @@ test('each look picked globally draws in the Team panel', async ({
   orcaPage
 }, testInfo: TestInfo) => {
   test.setTimeout(600_000)
-  const { repoId } = await openTeamPanelWithLead(electronApp, orcaPage)
+  const { repoId } = await openLeadHomeWithLead(electronApp, orcaPage)
   await applySettings(orcaPage, { uiLanguage: 'en' })
   const layers = OWNER_LAYERS(repoId) as {
     orchestratorGameProjects: Record<string, { panel: Record<string, string> }>
   }
   delete layers.orchestratorGameProjects[repoId].panel.look
   await writeSettings(orcaPage, layers as Parameters<typeof window.api.settings.set>[0])
-  const panel = orcaPage.getByTestId('team-panel')
+  // The Team panel's band is the lead Home's (ORCA-1652).
+  const panel = agentHome(orcaPage)
   const scene = panel.locator('[data-team-scene]')
   const display = panel.getByTestId('team-panel-display')
   for (const look of ['Display', 'Plain', 'Game'] as const) {

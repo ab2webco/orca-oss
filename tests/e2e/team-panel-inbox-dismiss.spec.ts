@@ -3,6 +3,7 @@ import { test, expect } from './helpers/orca-app'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { expectPlaceholdersFit } from './helpers/placeholder-fit'
+import { openLeadNeedsYou } from './helpers/agent-home'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
@@ -65,15 +66,9 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
     })
     .toBeTruthy()
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  await panel.getByRole('tab', { name: /Inbox/ }).click()
-  const inbox = panel.getByTestId('team-panel-inbox')
-  await inbox.getByRole('tab', { name: /Waiting/ }).click()
+  // The Inbox's Waiting is on the lead Home, under Needs you (ORCA-1652).
+  const { home: panel, needsYou: inbox } = await openLeadNeedsYou(orcaPage)
+  await expect(inbox.locator('[data-agent-home-waiting]')).toBeVisible({ timeout: 60_000 })
   const row = inbox.getByTestId(`team-inbox-waiting-${stuckId}`)
   await expect(row).toBeVisible({ timeout: 60_000 })
   await expect(row.getByRole('button', { name: 'Answer' })).toHaveCount(0)
@@ -130,6 +125,7 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
   expect((await leadInbox()).messages.map((one) => one.body)).toContainEqual(
     `Settled ${stuckId} without a reply (inbox): Sender is gone; noted on ORCA-1482`
   )
-  // Why the panel: with nothing left in any list the Inbox shows its empty state, not the tabs.
-  await capture('settled', panel, panel.getByText('Nothing waits for you'))
+  // Why the Home: with nothing left, Needs you folds away and the lead Home stays.
+  await expect(inbox).toBeEmpty()
+  await capture('settled', panel, panel.locator('[data-agent-home-title]'))
 })

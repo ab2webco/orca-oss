@@ -167,10 +167,13 @@ test('two adopted agents that share a worktree name get their own names and thre
     writeFileSync(testInfo.outputPath('threads.json'), JSON.stringify(threads, null, 2))
 
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
-    const { inbox } = await openTeamInbox(orcaPage)
-    await inbox.getByRole('tab', { name: /Threads/ }).click()
-    await expect(inbox.getByTestId('game-inbox-thread-e2e-secondary')).toContainText('1 message')
-    await expect(inbox.getByTestId('game-inbox-thread-e2e-secondary 2')).toContainText('1 message')
+    // The Inbox's Threads are the lead Home's Messages now (ORCA-1652).
+    const { home } = await openTeamInbox(orcaPage)
+    const messages = home.locator('[data-agent-home-section="messages"]')
+    await expect(messages.getByTestId('game-inbox-thread-e2e-secondary')).toContainText('1 message')
+    await expect(messages.getByTestId('game-inbox-thread-e2e-secondary 2')).toContainText(
+      '1 message'
+    )
     await orcaPage.screenshot({ path: testInfo.outputPath('two-threads.png') })
   } finally {
     agents.forEach((one) => one.dispose())

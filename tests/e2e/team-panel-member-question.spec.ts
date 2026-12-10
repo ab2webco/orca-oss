@@ -11,6 +11,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { writeSettings } from './helpers/settings-write'
+import { needsYou, needsYouCount, openAnswered, openLeadHome, teamView } from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 
 const QUESTION = 'Rebase on #1077 before the PR?'
@@ -190,13 +191,8 @@ for (const plugins of [false, true]) {
       }
       // Why a prompt first: game.state lists an agent only once its hooks report one.
       await postHook({ hook_event_name: 'UserPromptSubmit', prompt: 'Work on ORCA-12' })
-      await orcaPage.evaluate(() => {
-        const state = window.__store!.getState()
-        state.setRightSidebarOpen(true)
-        state.setRightSidebarTab('team')
-      })
-      const panel = orcaPage.getByTestId('team-panel')
-      const card = panel.locator(`[data-team-card="member"][data-pane-key="${memberPaneKey}"]`)
+      const panel = await openLeadHome(orcaPage)
+      const card = teamView(orcaPage).locator(`[data-team-sidebar-agent="${memberPaneKey}"]`)
       await expect(card).toBeVisible({ timeout: 90_000 })
 
       await postHook({
@@ -215,10 +211,9 @@ for (const plugins of [false, true]) {
       })
       const asked = Date.now()
 
-      // For you reads agent status, so the question must show within one Team poll.
-      const inboxTab = panel.getByRole('tab', { name: /Inbox/ })
-      await inboxTab.click()
-      const inbox = panel.getByTestId('team-panel-inbox')
+      // Needs you reads agent status, so the question must show within one Team poll.
+      const inboxTab = needsYouCount(orcaPage)
+      const inbox = needsYou(orcaPage)
       const question = inbox.locator(`[data-team-inbox-agent="${memberPaneKey}"]`)
       await expect(question).toContainText(QUESTION, { timeout: TEAM_POLL_MS })
       testInfo.annotations.push({
@@ -228,23 +223,21 @@ for (const plugins of [false, true]) {
       await expect(question).toContainText('ORCA-12')
       // Why (ORCA-1141): V28 groups it under this project in the tinted Needs-you card.
       await expect(question).toHaveAttribute('data-needs-you', 'true')
-      await expect(
-        inbox.locator(
-          `[data-team-inbox-project="active"] [data-team-inbox-agent="${memberPaneKey}"]`
-        )
-      ).toHaveCount(1)
-      await expect(inbox.getByRole('tab', { name: /For you/ })).toContainText('1')
-      await expect(inboxTab).toContainText('1')
+      // This project's questions are Needs you itself; another project's fold under Other projects.
+      await expect(inbox.locator(`[data-team-inbox-agent="${memberPaneKey}"]`)).toHaveCount(1)
+      await expect(inbox.locator('[data-team-inbox-agent]')).toHaveCount(1)
+      await expect(inboxTab).toHaveText('1')
 
-      // Why two polls: the card's cue comes from game.state on the Team poll, not agent status.
-      await panel.getByRole('tab', { name: /^Team/ }).click()
-      const answerInInbox = card.getByRole('button', { name: 'Answer in Inbox' })
+      // Why two polls: the member Home's cue comes from game.state on the Team poll, not agent status.
+      await card.click()
+      await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+      const answerInInbox = panel.getByRole('button', { name: 'Answer in Needs you' })
       await expect(answerInInbox).toBeVisible({ timeout: 2 * TEAM_POLL_MS + 5_000 })
       if (!plugins) {
         await capturePanel(orcaPage, panel, 'member-card-cue', testInfo)
       }
       await answerInInbox.click()
-      await expect(inboxTab).toHaveAttribute('aria-selected', 'true')
+      await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
       await expect(question).toContainText(QUESTION)
       if (!plugins) {
         await capturePanel(orcaPage, panel, 'member-inbox-foryou', testInfo)
@@ -271,16 +264,15 @@ for (const plugins of [false, true]) {
       // Claude reports the answered tool and moves on; For you then empties.
       await postHook({ hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion' })
       await expect(question).toHaveCount(0, { timeout: TEAM_POLL_MS })
-      // Why (review L1): For you itself must empty, so a card left behind after the answer fails.
-      await inbox.getByRole('tab', { name: /For you/ }).click()
-      await expect(inbox.getByText('No questions are waiting for you.')).toBeVisible()
+      // Why (review L1): Needs you itself must empty, so a card left behind after the answer fails.
+      await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
+      await expect(inbox).toBeEmpty()
       // Why not empty (ORCA-1329 P9): the answered question is kept under Answered for the session.
-      await inbox.getByRole('tab', { name: /Answered/ }).click()
-      const answered = inbox.getByTestId('team-inbox-answered-agent')
+      const answered = (await openAnswered(orcaPage)).getByTestId('team-inbox-answered-agent')
       await expect(answered).toHaveCount(1)
       await expect(answered).toContainText(QUESTION)
       await expect(answered).toContainText(OPTIONS[1])
-      await expect(inboxTab).not.toContainText('1')
+      await expect(inboxTab).toHaveCount(0)
       if (!plugins) {
         await capturePanel(orcaPage, panel, 'member-after-answer', testInfo)
       }
