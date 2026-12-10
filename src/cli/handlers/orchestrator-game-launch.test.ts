@@ -240,6 +240,15 @@ describe('orca game launch', () => {
     expect(GAME_MEMBER_REPORT_RULES).toContain('Never go idle on a red PR')
   })
 
+  // Why: members averaged 3.6 poll turns each (a lone sleep or a repeated status read) in Nov-Dec 2026 (ORCA-1661).
+  it('tells the member to wait on one blocking command or by ending its turn, never by polling turns', () => {
+    expect(GAME_MEMBER_REPORT_RULES).toContain(
+      'Wait by blocking on one command or by ending your turn, never by polling turn after turn.'
+    )
+    expect(GAME_MEMBER_REPORT_RULES).toContain('exits when `.review.ci` is no longer pending')
+    expect(GAME_MEMBER_REPORT_RULES).toContain('`orca orchestration ask` already blocks')
+  })
+
   it("ends the member's brief with the project's lessons as untrusted data", async () => {
     const { client, calls } = fakeClient(stateWith())
     const results = client.call.bind(client)

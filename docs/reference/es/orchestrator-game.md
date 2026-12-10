@@ -1485,7 +1485,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: e0ad7a3e342b690d -->
+<!-- sourceHash: dd821c8cb1968776 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1622,10 +1622,11 @@ fijan el criterio:
   avisa a la persona una vez cuando todos los `--on` se rechazan. Comprueba dónde se lee la config (un
   `orca.yaml` local sin seguimiento, el registro de hosts) antes de decir que hace falta un arreglo.
 - **Los miembros** reciben las mismas lecciones con su ticket (`GAME_MEMBER_REPORT_RULES` en
-  [`orchestrator-game-lead.ts`](../../../src/shared/orchestrator-game-lead.ts)): un plan de división
-  antes de un primer commit de más de unas 400 líneas, worker_done enviado una vez tras el último PR,
-  y un CI rojo ajeno a su cambio nombrado (job, id de corrida, causa, quién lo arregla) en vez de
-  quedarse inactivo.
+  [`orchestrator-game-member-notes.ts`](../../../src/shared/orchestrator-game-member-notes.ts)): un
+  plan de división antes de un primer commit de más de unas 400 líneas, worker_done enviado una vez
+  tras el último PR, un CI rojo ajeno a su cambio nombrado (job, id de corrida, causa, quién lo
+  arregla) en vez de quedarse inactivo, y esperas con un solo comando bloqueante o un turno
+  terminado en vez de un `sleep` o una lectura de estado repetidos turno tras turno (ORCA-1661).
 - **Las reglas del proyecto ganan.** `orchestrator.rules` se imprimen después, sin cambios, bajo
   `## Project rules`, con una línea que dice que ganan donde difieren.
 
