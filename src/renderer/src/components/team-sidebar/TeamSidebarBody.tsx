@@ -5,8 +5,7 @@ import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
 import { useLocalHostName } from '@/lib/use-local-host-name'
-import { hostDisplayLabel } from '@/lib/local-host-display-label'
-import { getHostDisplayLabelOverrides } from '../../../../shared/host-setting-overrides'
+import { useTeamSidebarHostLabel } from './team-sidebar-host-label'
 import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
@@ -123,23 +122,22 @@ export function TeamSidebarBody(): React.JSX.Element {
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const openTaskPage = useAppStore((s) => s.openTaskPage)
   const selection = useTeamSidebarStore((s) => s.selection)
-  const settings = useAppStore((s) => s.settings)
+  const hostLabelOf = useTeamSidebarHostLabel()
   const leads = useTeamSidebarLeads()
   const now = useNow(30_000)
   const projects = useMemo(() => {
-    const overrides = getHostDisplayLabelOverrides(settings)
     const withHosts = repos.map((repo) => {
       const hostId = getRepoExecutionHostId(repo)
       return {
         id: repo.id,
         displayName: repo.displayName,
         hostId,
-        hostLabel: overrides.get(hostId) ?? hostDisplayLabel(hostId),
+        hostLabel: hostLabelOf(hostId),
         local: hostId === LOCAL_EXECUTION_HOST_ID
       }
     })
     return teamSidebarProjects(withHosts, worktreesByRepo)
-  }, [repos, settings, worktreesByRepo])
+  }, [hostLabelOf, repos, worktreesByRepo])
   const { section } = source
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
 

@@ -2,10 +2,9 @@ import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
-import { hostDisplayLabel } from '@/lib/local-host-display-label'
 import { gameInboxTargetOf } from '@/components/game-inbox/game-owner-questions-client'
 import { readTeamLeadRoster } from '@/components/team-panel/team-panel-lead-read'
-import { getHostDisplayLabelOverrides } from '../../../../shared/host-setting-overrides'
+import { useTeamSidebarHostLabel } from './team-sidebar-host-label'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
@@ -63,12 +62,11 @@ export function useTeamSidebarLeads(): TeamSidebarLeadRow[] {
   const hostIds = useRepoHostIds()
   usePollLeads(hostIds)
   const byHost = useLeadsByHostStore((s) => s.byHost)
-  const settings = useAppStore((s) => s.settings)
+  const hostLabelOf = useTeamSidebarHostLabel()
   const repos = useAppStore((s) => s.repos)
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   return useMemo(() => {
-    const overrides = getHostDisplayLabelOverrides(settings)
     const nameOfRepo = new Map(repos.map((repo) => [repo.id, repo.displayName]))
     const projectOfWorktree = (worktreeId: string): string | null => {
       for (const [repoId, worktrees] of Object.entries(worktreesByRepo)) {
@@ -80,11 +78,11 @@ export function useTeamSidebarLeads(): TeamSidebarLeadRow[] {
     }
     const hosts = hostIds.map((hostId) => ({
       hostId,
-      hostLabel: overrides.get(hostId) ?? hostDisplayLabel(hostId),
+      hostLabel: hostLabelOf(hostId),
       local: hostId === LOCAL_EXECUTION_HOST_ID,
       leads: byHost[hostId] ?? []
     }))
     const openProject = activeWorktreeId ? projectOfWorktree(activeWorktreeId) : null
     return teamSidebarLeads(hosts, projectOfWorktree, openProject)
-  }, [activeWorktreeId, byHost, hostIds, repos, settings, worktreesByRepo])
+  }, [activeWorktreeId, byHost, hostIds, hostLabelOf, repos, worktreesByRepo])
 }
