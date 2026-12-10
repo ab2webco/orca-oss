@@ -123,10 +123,10 @@ test('a first run reaches every new view with no old screen, dead end or console
   const consoleErrors: string[] = []
   orcaPage.on('console', (message) => {
     const { url } = message.location()
-    // Why: a remote image (Settings' Open In Apps favicons) fails on a host whose DNS blocks it; that is the network, not the app.
+    // Why: Settings' Open In Apps favicons come from Google's favicon service, which some DNS blocks; that is the network, not the app.
     const remoteResource =
       message.text().startsWith('Failed to load resource') &&
-      /^https?:\/\/(?!localhost|127\.0\.0\.1)/.test(url)
+      /^https:\/\/t\d\.gstatic\.com\/faviconV2/.test(url)
     if (message.type() === 'error' && !remoteResource) {
       consoleErrors.push(url ? `${message.text()} (${url})` : message.text())
     }

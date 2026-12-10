@@ -120,11 +120,12 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
               aria-label={translate('teamPanel.lead.badge', 'Lead')}
             />
           ) : null}
-          <b className="truncate font-medium text-foreground">{name}</b>
+          {/* Why the name keeps its width and the ticket truncates: at 220 px the name is what tells rows apart. */}
+          <b className="max-w-full shrink-0 truncate font-medium text-foreground">{name}</b>
           {mono ? (
             <span
               data-team-row-ticket=""
-              className="ml-1.5 shrink-0 font-mono text-[11.5px] text-muted-foreground"
+              className="ml-1.5 min-w-0 truncate font-mono text-[11.5px] text-muted-foreground"
             >
               {mono}
             </span>

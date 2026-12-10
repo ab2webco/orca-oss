@@ -2,6 +2,8 @@ import React from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
+import type { ShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 
 // Why foreground/10, not the accent: the accent sits almost on the sidebar fill, so the active item read as stuck.
 export function railButtonClassName(active: boolean): string {
@@ -50,7 +52,7 @@ export const RailButton = React.forwardRef<
     id: string
     badge?: React.ReactNode
     /** Its keyboard shortcut, shown after the label in the tooltip. */
-    shortcut?: string
+    shortcut?: ShortcutKeyComboDetails | null
   } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'id'>
 >(function RailButton({ icon: Icon, label, active, id, badge, shortcut, className, ...rest }, ref) {
   return (
@@ -72,9 +74,12 @@ export const RailButton = React.forwardRef<
       <TooltipContent side="right" sideOffset={6}>
         {label}
         {shortcut ? (
-          <span data-team-rail-shortcut="" className="ml-1.5 opacity-70">
-            {shortcut}
-          </span>
+          <ShortcutKeyCombo
+            keys={shortcut.keys}
+            doubleTap={shortcut.doubleTap}
+            className="ml-2"
+            keyCapClassName="min-w-5 px-1 py-0"
+          />
         ) : null}
       </TooltipContent>
     </Tooltip>

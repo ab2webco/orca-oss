@@ -1,7 +1,7 @@
 import React from 'react'
 import { Bell, CalendarClock, Files, FolderTree, Search, Smartphone, Users } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { useShortcutLabel } from '@/hooks/useShortcutLabel'
+import { useShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useActivityUnreadCount } from '@/components/activity/useActivityUnreadCount'
@@ -76,8 +76,8 @@ export function TeamSidebarRail(): React.JSX.Element {
     }
   }
   const onTerminal = activeView === 'terminal'
-  const teamShortcut = useShortcutLabel('team.showTeam')
-  const workspacesShortcut = useShortcutLabel('team.showWorkspaces')
+  const [teamShortcut] = useShortcutKeyComboDetails('team.showTeam')
+  const [workspacesShortcut] = useShortcutKeyComboDetails('team.showWorkspaces')
 
   return (
     <nav

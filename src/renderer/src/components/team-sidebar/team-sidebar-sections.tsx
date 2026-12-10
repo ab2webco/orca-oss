@@ -2,7 +2,9 @@ import React from 'react'
 import { Folder } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
-import { useShortcutLabel } from '@/hooks/useShortcutLabel'
+import { useShortcutKeyComboDetails, type ShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
+import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { GameOwnerQuestionCard } from '@/components/game-inbox/GameOwnerQuestionCard'
 import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
 import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
@@ -31,21 +33,28 @@ export function TeamSidebarSectionLabel({
 }: {
   title: string
   count?: number
-  /** A keyboard shortcut for the section, its keys shown at the right with what they do on hover. */
-  shortcut?: { keys: string; title: string }
+  /** A keyboard shortcut for the section: its keys at the right, named in a tooltip. */
+  shortcut?: { combo: ShortcutKeyComboDetails | undefined; title: string }
 }): React.JSX.Element {
   return (
     <h3 className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">
       <span className="truncate">{title}</span>
       {count !== undefined ? <span className="tabular-nums">{count}</span> : null}
-      {shortcut ? (
-        <kbd
-          data-team-sidebar-shortcut=""
-          title={`${shortcut.title} (${shortcut.keys})`}
-          className="ml-auto shrink-0 font-sans text-[11px] font-normal opacity-70"
-        >
-          {shortcut.keys}
-        </kbd>
+      {shortcut?.combo ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span data-team-sidebar-shortcut="" className="ml-auto shrink-0">
+              <ShortcutKeyCombo
+                keys={shortcut.combo.keys}
+                doubleTap={shortcut.combo.doubleTap}
+                keyCapClassName="min-w-4 px-1 py-0 text-[10px] shadow-none"
+              />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={4}>
+            {shortcut.title}
+          </TooltipContent>
+        </Tooltip>
       ) : null}
     </h3>
   )
@@ -58,7 +67,7 @@ export function TeamSidebarNeedsYou({
   questions: readonly GameOwnerQuestion[]
   onAnswer: (id: string, reply: GameOwnerReply) => Promise<void>
 }): React.JSX.Element | null {
-  const answerKeys = useShortcutLabel('team.answerNeedsYou')
+  const [answerKeys] = useShortcutKeyComboDetails('team.answerNeedsYou')
   if (questions.length === 0) {
     return null
   }
@@ -68,7 +77,7 @@ export function TeamSidebarNeedsYou({
         title={translate('auto.components.game-inbox.GameOwnerQuestionCard.needsYou', 'Needs you')}
         count={questions.length}
         shortcut={{
-          keys: answerKeys,
+          combo: answerKeys,
           title: translate('teamSidebar.shortcut.answer', 'Answer the first question')
         }}
       />
@@ -160,8 +169,8 @@ export function TeamSidebarAgents({
   onSelectMember: (paneKey: string, worktreeId: string | null) => void
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
-  const nextKeys = useShortcutLabel('team.nextNeedsYou')
-  const leadKeys = useShortcutLabel('team.goToLead')
+  const [nextKeys] = useShortcutKeyComboDetails('team.nextNeedsYou')
+  const [leadKeys] = useShortcutKeyComboDetails('team.goToLead')
   return (
     <section data-team-sidebar-section="team">
       <TeamSidebarSectionLabel
@@ -172,10 +181,10 @@ export function TeamSidebarAgents({
             group.members.some((card) => card.needsYou || card.status === 'attention')
           )
             ? {
-                keys: nextKeys,
+                combo: nextKeys,
                 title: translate('teamSidebar.shortcut.next', 'Next member needing you')
               }
-            : { keys: leadKeys, title: translate('teamSidebar.shortcut.lead', 'Go to the lead') }
+            : { combo: leadKeys, title: translate('teamSidebar.shortcut.lead', 'Go to the lead') }
         }
       />
       <div className="flex flex-col px-1">
