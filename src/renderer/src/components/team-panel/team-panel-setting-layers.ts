@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import { useAppStore } from '@/store'
 import { checkRuntimeHooks } from '@/runtime/runtime-hooks-client'
@@ -60,10 +60,18 @@ function readProjectLayer(scope: string, repoId: string, hostId: ExecutionHostId
 export function useTeamPanelSettingLayers(
   options: { background?: boolean } = {}
 ): TeamPanelSettingLayers {
-  const background = options.background === true
   const repoId = useAppStore((s) =>
     s.activeWorktreeId ? (s.getKnownWorktreeById(s.activeWorktreeId)?.repoId ?? null) : null
   )
+  return useProjectSettingLayers(repoId, options).layers
+}
+
+/** One project's layers; `read` turns true once its orca.yaml answered, or when it has none to read. */
+export function useProjectSettingLayers(
+  repoId: string | null,
+  options: { background?: boolean } = {}
+): { layers: TeamPanelSettingLayers; read: boolean } {
+  const background = options.background === true
   const repo = useAppStore((s) => (repoId ? s.repos.find((one) => one.id === repoId) : undefined))
   // Why the repo's host, not the active workspace's: orca.yaml lives where the project lives.
   const hostId = repo && !isFolderRepo(repo) ? getRepoExecutionHostId(repo) : null
@@ -78,5 +86,7 @@ export function useTeamPanelSettingLayers(
       : undefined
   }, [background, hostId, repoId, scope])
   const project = useProjectLayers((s) => (scope ? (s.byScope[scope] ?? undefined) : undefined))
-  return { global, project, local }
+  const read = useProjectLayers((s) => scope === null || scope in s.byScope)
+  const layers = useMemo(() => ({ global, project, local }), [global, project, local])
+  return { layers, read }
 }

@@ -697,6 +697,11 @@ Where the To Do comes from, first match wins:
 
 A provider that fails costs only its own list.
 
+The same source scopes the Tasks page opened while the project is active (ORCA-1688): Tasks starts
+on that provider, and on Plane on that workspace and project, before the project picked earlier in
+the session or Settings' default. **All projects** stays a choice in the switcher. Launching one of
+that project's tickets preselects the project.
+
 ## Actions: buttons and slash commands
 
 A project gives its lead up to 6 buttons ([`orchestrator-game-actions.ts`](../../src/shared/orchestrator-game-actions.ts)).
