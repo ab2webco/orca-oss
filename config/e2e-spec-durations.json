@@ -395,6 +395,7 @@
     "tests/e2e/team-panel-tab-fit.spec.ts": 75,
     "tests/e2e/team-panel-team-tab.spec.ts": 470,
     "tests/e2e/team-panel-work-tabs.spec.ts": 302,
+    "tests/e2e/team-panes-open-as-chat.spec.ts": 20,
     "tests/e2e/team-scene-motion.spec.ts": 0,
     "tests/e2e/team-your-work-filter.spec.ts": 36,
     "tests/e2e/terminal-ai-vault-typing-latency.spec.ts": 14,
