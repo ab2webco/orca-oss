@@ -8,6 +8,7 @@ import {
 import { TEAM_ADVISOR_NAME } from '../../../../shared/team-model-advisor-words'
 import type { GameTicketKind } from '../../../../shared/orchestrator-game-ticket-kind'
 import type { AgentSubagentState } from '../../../../shared/agent-status-types'
+import type { HostedReviewState } from '../../../../shared/hosted-review'
 import { translate } from '@/i18n/i18n'
 import { teamStewardCreditText } from './team-steward-text'
 import type { StatusTone } from '@/components/status-tone'
@@ -185,7 +186,7 @@ export function teamPrNumberText(pr: Pick<TeamPullRequest, 'provider' | 'number'
   return pr.provider === 'gitlab' ? `!${pr.number}` : `#${pr.number}`
 }
 
-export function teamPhaseText(phase: TeamFlowPhase): string {
+export function teamPhaseText(phase: TeamFlowPhase, prState?: HostedReviewState): string {
   switch (phase) {
     case 'plan':
       return translate('teamPanel.phase.plan', 'Planning')
@@ -198,7 +199,9 @@ export function teamPhaseText(phase: TeamFlowPhase): string {
     case 'pr':
       return translate('teamPanel.phase.pr', 'In PR')
     case 'merge':
-      return translate('teamPanel.phase.merge', 'Merging')
+      return prState === 'merged'
+        ? translate('teamPanel.phase.merged', 'Merged')
+        : translate('teamPanel.phase.merge', 'Merging')
   }
 }
 

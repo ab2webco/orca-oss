@@ -138,6 +138,12 @@ describe('card words', () => {
     expect(teamPhaseText('pr')).toBe('In PR')
   })
 
+  it('says Merged, not Merging, once the PR has merged', () => {
+    expect(teamPhaseText('merge', 'merged')).toBe('Merged')
+    expect(teamPhaseText('merge', 'open')).toBe('Merging')
+    expect(teamPhaseText('merge')).toBe('Merging')
+  })
+
   it('joins model and effort, and drops a missing effort', () => {
     expect(teamModelText({ label: 'Opus 5.5', effort: 'high', source: 'session' })).toBe(
       'Opus 5.5 · high'

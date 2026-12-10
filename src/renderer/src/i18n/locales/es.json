@@ -16717,7 +16717,8 @@
       "code": "Programando",
       "tests": "Probando",
       "pr": "En PR",
-      "merge": "En merge"
+      "merge": "En merge",
+      "merged": "Fusionado"
     },
     "card": {
       "merged": "Mergeado",

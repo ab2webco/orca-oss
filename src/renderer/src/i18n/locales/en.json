@@ -17610,7 +17610,8 @@
       "code": "Coding",
       "tests": "Testing",
       "pr": "In PR",
-      "merge": "Merging"
+      "merge": "Merging",
+      "merged": "Merged"
     },
     "card": {
       "merged": "Merged",
