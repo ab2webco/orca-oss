@@ -7,7 +7,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
-import { openLeadHome } from './helpers/agent-home'
+import { advisorMark, openLeadHome } from './helpers/agent-home'
 
 const GB = 1024 ** 3
 // Why: one capture per toggle value and width outruns the CI budget; ORCA_CAPTURE_EVIDENCE=1 runs it.
@@ -176,7 +176,7 @@ test('each panel setting changes the lead Home: the merge queue stays and the Ad
         .soft(queue.locator('[data-team-queue-title]'), `${one.name}: queue`)
         .toHaveCount(one.queue ? 1 : 0, { timeout: SETTLE_MS })
       await expect
-        .soft(panel.locator('[data-team-card="advisor"]'), `${one.name}: advisor`)
+        .soft(advisorMark(orcaPage), `${one.name}: advisor`)
         .toHaveCount(one.advisor ? 1 : 0, { timeout: SETTLE_MS })
       if (!CAPTURE_EVIDENCE) {
         continue

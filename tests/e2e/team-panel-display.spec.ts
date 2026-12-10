@@ -197,7 +197,10 @@ test('the Display look draws a metrics carousel from real game.state metrics', a
       state.updateSettings({ uiLanguage: 'en' })
     })
     // The Display look draws on the lead Home band, in place of the scene (ORCA-1652).
-    const panel = await openLeadHome(orcaPage)
+    // Why a reread: the left Team view read the team before the overlay, and the Home shares it.
+    await openLeadHome(orcaPage)
+    await rereadPanel(orcaPage)
+    const panel = agentHome(orcaPage)
     const carousel = panel.locator('[aria-roledescription="carousel"]')
     const title = carousel.locator('[data-team-display-title]')
 

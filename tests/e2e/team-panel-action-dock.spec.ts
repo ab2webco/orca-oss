@@ -2,7 +2,12 @@ import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { openLeadHome } from './helpers/agent-home'
+import {
+  actionsMenuTrigger,
+  closeActionsMenu,
+  openActionsMenu,
+  openLeadHome
+} from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -41,106 +46,6 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))
     .toBe(theme === 'dark')
-}
-
-type ChipFit = {
-  shown: number
-  tops: number
-  spill: number
-  dockSpill: number
-}
-
-/** How the shown chips sit in the row right now. */
-function readChipFit(dock: Locator): Promise<ChipFit | null> {
-  return dock.evaluate((node) => {
-    const row = node.querySelector('[data-team-action]')?.parentElement
-    if (!row) {
-      return null
-    }
-    const box = row.getBoundingClientRect()
-    const shown = [...row.querySelectorAll<HTMLElement>('[data-team-action]:not([aria-hidden])')]
-    return {
-      shown: shown.length,
-      tops: new Set(shown.map((chip) => Math.round(chip.getBoundingClientRect().top))).size,
-      spill: Math.max(...shown.map((chip) => chip.getBoundingClientRect().right - box.right)),
-      dockSpill: node.scrollWidth - node.clientWidth
-    }
-  })
-}
-
-/** Every chip the row shows sits on one line inside it; the ones that do not fit are hidden. */
-async function expectOneLine(dock: Locator, where: string): Promise<number> {
-  let shown = 0
-  // Why retried: the dock re-fits on its ResizeObserver's frame, and a hidden CI window gives about one a second.
-  await expect(async () => {
-    const fit = await readChipFit(dock)
-    expect(fit, `no chip row at ${where}`).not.toBeNull()
-    expect(fit!.shown, `no chip shown at ${where}`).toBeGreaterThan(0)
-    expect(fit!.tops, `chips wrap at ${where}`).toBe(1)
-    expect(fit!.spill, `a shown chip is cut at ${where}`).toBeLessThanOrEqual(1)
-    expect(fit!.dockSpill, `the dock overflows at ${where}`).toBeLessThanOrEqual(0)
-    shown = fit!.shown
-  }).toPass({ timeout: 15_000 })
-  return shown
-}
-
-/**
- * Resizes the window and returns how far a shown chip spills in the first frame the row has its
- * new width, or null when the row kept its width. Read from a ResizeObserver made after the dock's,
- * so it runs after the dock's own in that frame and before it is painted.
- */
-async function resizeAndReadPaintedSpill(
-  page: Page,
-  dock: Locator,
-  width: number
-): Promise<number | null> {
-  type Frame = { width: number; spill: number }
-  const before = await dock.evaluate((node) => {
-    const row = node.querySelector('[data-team-action]')!.parentElement!
-    const frames: Frame[] = []
-    // Why every report with its width: observe() reports once on its own, and in a hidden window
-    // that first report can land before the resize or in the resized frame itself.
-    const observer = new ResizeObserver(() => {
-      const box = row.getBoundingClientRect()
-      const shown = [...row.querySelectorAll<HTMLElement>('[data-team-action]:not([aria-hidden])')]
-      frames.push({
-        width: box.width,
-        spill: Math.max(...shown.map((chip) => chip.getBoundingClientRect().right - box.right))
-      })
-    })
-    observer.observe(row)
-    Object.assign(window, { __dockPaintProbe: { observer, frames } })
-    return row.getBoundingClientRect().width
-  })
-  try {
-    await page.setViewportSize({ width, height: 900 })
-    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
-    const after = await dock.evaluate(
-      (node) =>
-        node.querySelector('[data-team-action]')!.parentElement!.getBoundingClientRect().width
-    )
-    if (Math.abs(after - before) < 0.5) {
-      return null
-    }
-    const resized = async (): Promise<Frame | undefined> =>
-      (
-        await page.evaluate(
-          () =>
-            (window as unknown as { __dockPaintProbe: { frames: Frame[] } }).__dockPaintProbe.frames
-        )
-      ).find((frame) => Math.abs(frame.width - after) < 0.5)
-    await expect
-      .poll(resized, { timeout: 15_000, message: `no frame reached the ${width}px row` })
-      .toBeDefined()
-    return (await resized())!.spill
-  } finally {
-    await page.evaluate(() => {
-      const probe = (window as unknown as { __dockPaintProbe?: { observer: ResizeObserver } })
-        .__dockPaintProbe
-      probe?.observer.disconnect()
-      delete (window as unknown as { __dockPaintProbe?: unknown }).__dockPaintProbe
-    })
-  }
 }
 
 // Why: the app's star and update cards can open mid-run over the panel's foot, where the dock is.
@@ -242,27 +147,8 @@ async function clearForCapture(page: Page): Promise<void> {
   await page.mouse.move(0, 0)
 }
 
-async function captureDock(page: Page, panel: Locator, file: string): Promise<void> {
-  await clearForCapture(page)
-  const box = await panel.boundingBox()
-  if (!box) {
-    return
-  }
-  const height = Math.min(box.height, 240)
-  await page.screenshot({
-    animations: 'disabled',
-    path: file,
-    clip: {
-      x: box.x,
-      y: box.y + box.height - height,
-      width: box.width,
-      height
-    }
-  })
-}
-
-// A real lead pane and real members; the dock is drawn from the lead's own game.state (ORCA-1093).
-test('the action dock shows what applies now, runs it on the lead and shows its reply', async ({
+// A real lead pane and real members; the actions are drawn from the lead's own game.state (ORCA-1093).
+test("the lead header's actions menu shows what applies now, runs it on the lead and shows its reply", async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -382,18 +268,20 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
       lastAssistantMessage: 'Ready'
     })
 
-    // The dock sits on the lead's Home, under its header (ORCA-1652).
+    // The actions are the lead header's menu, and the run line and Stop's question sit under the
+    // header; the dock's row of chips is gone (ORCA-1652 contract).
     const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
-    const dock = panel.locator('[data-team-action-dock]')
-    await expect(panel.getByRole('region', { name: 'Actions' })).toBeVisible({
-      timeout: 90_000
-    })
-    const chips = dock.locator('[data-team-action]')
-    await expect(chips).toHaveText(['Push2', 'Release', 'Deploy staging'], {
-      timeout: 90_000
-    })
-    await expect(dock.getByRole('button', { name: 'Stop every member' })).toBeEnabled()
-    await expect(dock).not.toContainText(/Board|Wave|Sweep|Status/)
+    const trigger = actionsMenuTrigger(orcaPage)
+    const dock = panel.locator('[data-agent-home-actions]')
+    // Why the header's action row: the menu's slot is display: contents, so its row holds the box.
+    const slot = trigger.locator('xpath=ancestor::div[1]')
+    await expect(trigger).toBeVisible({ timeout: 90_000 })
+    const pushRow = (menu: Locator): Locator =>
+      menu.getByRole('menuitem', { name: /^(Push|Reactivar)/ })
+    const first = await openActionsMenu(orcaPage)
+    await expect(pushRow(first)).toBeEnabled({ timeout: 90_000 })
+    await expect(first.getByRole('menuitem', { name: /^Stop.*\/stop$/ })).toBeEnabled()
+    await closeActionsMenu(orcaPage)
 
     for (const [language, theme] of [
       ['en', 'dark'],
@@ -401,44 +289,29 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
     ] as const) {
       await writeSettings(orcaPage, { uiLanguage: language })
       await setTheme(orcaPage, theme)
-      await expect(chips.first()).toHaveText(language === 'en' ? 'Push2' : 'Reactivar2')
-      await expect(chips.first()).toHaveAccessibleName(
-        language === 'en' ? 'Push, 2 stopped' : 'Reactivar, 2 detenidos'
+      const menu = await openActionsMenu(orcaPage)
+      await expect(pushRow(menu)).toHaveAccessibleName(
+        language === 'en' ? /^Push\s*2 stopped$/ : /^Reactivar\s*2 detenidos$/
       )
+      await closeActionsMenu(orcaPage)
       for (const width of WIDTHS) {
-        const painted = await resizeAndReadPaintedSpill(orcaPage, dock, width)
-        // A person resizing sees this frame, so no chip may be drawn cut in it (ORCA-1262).
-        expect(
-          painted ?? 0,
-          `a chip is drawn cut after the resize to ${width}px ${language}`
-        ).toBeLessThanOrEqual(1)
-        const shown = await expectOneLine(dock, `${width}px ${language}`)
+        await orcaPage.setViewportSize({ width, height: 900 })
         await reopenBoardHint(orcaPage)
-        await expectDockUncovered(orcaPage, dock, `${width}px ${language}`)
-        testInfo.annotations.push({
-          type: 'dock',
-          description: `${width} ${language}: ${shown} chips`
-        })
+        await expectDockUncovered(orcaPage, slot, `${width}px ${language}`)
         if (CAPTURE_EVIDENCE) {
-          await captureDock(
-            orcaPage,
-            panel,
-            testInfo.outputPath(`dock-${language}-${width}-${theme}.png`)
-          )
-          if (width === 1440 || width === 320) {
-            await clearForCapture(orcaPage)
-            await orcaPage.screenshot({
-              animations: 'disabled',
-              path: testInfo.outputPath(`window-${language}-${width}-${theme}.png`)
-            })
-          }
+          await clearForCapture(orcaPage)
+          await panel.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath(`actions-${language}-${width}-${theme}.png`)
+          })
         }
       }
     }
 
-    // The menu holds every action: what applies now, this project's, then Orca's, each with why.
+    // The menu holds every action: what applies now, this project's, then Orca's, each with why,
+    // and the project's automations at its foot.
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await clickPastAppCards(orcaPage, dock.getByRole('button', { name: 'Todas las acciones' }))
+    await clickPastAppCards(orcaPage, trigger)
     const menu = orcaPage.getByRole('menu', { name: 'Todas las acciones' })
     await expect(menu.locator('h4')).toHaveText(['Ahora', 'De este proyecto', 'De Orca'])
     await expect(menu.getByRole('menuitem')).toHaveText([
@@ -449,11 +322,12 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
       /^Ola.*Nada por hacer$/,
       /^Estado.*\/status$/,
       /^Barrer.*Nada por cerrar$/,
-      /^Detener.*\/stop$/
+      /^Detener.*\/stop$/,
+      /^Automatizaciones$/
     ])
     await expect(menu.getByRole('menuitem', { name: /^Ola/ })).toBeDisabled()
     await expect(menu.getByPlaceholder('Buscar acción')).toBeFocused()
-    // The menu opens over the dock it spans, at every sidebar width (ORCA-1092 row 19).
+    // The menu opens under its trigger and stays inside the window, at every sidebar width.
     const sidebarBefore = await orcaPage.evaluate(
       () => window.__store!.getState().rightSidebarWidth
     )
@@ -461,16 +335,16 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
       await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), sidebar)
       await expect
         .poll(async () => {
-          const [box, dockBox] = await Promise.all([menu.boundingBox(), dock.boundingBox()])
-          if (!box || !dockBox) {
+          const [box, triggerBox] = await Promise.all([menu.boundingBox(), trigger.boundingBox()])
+          const view = orcaPage.viewportSize()
+          if (!box || !triggerBox || !view) {
             return 'unmeasured'
           }
-          const inside =
-            box.x >= dockBox.x - 1 && box.x + box.width <= dockBox.x + dockBox.width + 1
-          const gap = Math.round(dockBox.y - (box.y + box.height))
-          return inside && gap >= 0 && gap <= 12 ? 'over the dock' : `x ${box.x} gap ${gap}`
+          const inside = box.x >= 0 && box.x + box.width <= view.width
+          const gap = Math.round(box.y - (triggerBox.y + triggerBox.height))
+          return inside && gap >= 0 && gap <= 12 ? 'under the trigger' : `x ${box.x} gap ${gap}`
         }, `menu at sidebar ${sidebar}`)
-        .toBe('over the dock')
+        .toBe('under the trigger')
     }
     await orcaPage.evaluate(
       (w) => window.__store!.getState().setRightSidebarWidth(w),
@@ -493,7 +367,7 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
             path: testInfo.outputPath(`menu-es-${width}-${theme}.png`),
             clip: {
               x: panelBox!.x,
-              y: 300,
+              y: 0,
               width: panelBox!.width,
               height: 600
             }
@@ -503,7 +377,7 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
     await menu.getByPlaceholder('Buscar acción').fill('dep')
-    await expect(menu.getByRole('menuitem')).toHaveText([/^Deploy staging/])
+    await expect(menu.getByRole('menuitem')).toHaveText([/^Deploy staging/, /^Automatizaciones$/])
     // The board hint stays closed over an open menu, so it never takes the menu's Escape (ORCA-1256).
     await reopenBoardHint(orcaPage)
     // Why the wait: the hint re-reads its cover every 250 ms; two reads prove it stayed closed.
@@ -516,9 +390,10 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
     await expect(menu).toBeHidden()
     await expect(boardHint, 'the hint was never eligible').toBeVisible()
 
-    // Stop asks inline, in the dock, and sends nothing on Cancel.
+    // Stop asks inline, under the header, and sends nothing on Cancel.
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await clickPastAppCards(orcaPage, dock.getByRole('button', { name: 'Detener a todos' }))
+    await clickPastAppCards(orcaPage, trigger)
+    await clickPastAppCards(orcaPage, menu.getByRole('menuitem', { name: /^Detener/ }))
     await expect(dock).toContainText(
       '¿Detener a los 2 miembros? Siguen parados hasta que los reactives.'
     )
@@ -529,26 +404,31 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
         await reopenBoardHint(orcaPage)
         await expectDockUncovered(orcaPage, dock, `${width}px, Stop's question`)
         if (CAPTURE_EVIDENCE) {
-          await captureDock(
-            orcaPage,
-            panel,
-            testInfo.outputPath(`stop-confirm-es-${width}-${theme}.png`)
-          )
+          await clearForCapture(orcaPage)
+          await panel.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath(`stop-confirm-es-${width}-${theme}.png`)
+          })
         }
       }
     }
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
     await clickPastAppCards(orcaPage, dock.getByRole('button', { name: 'Cancelar' }))
-    await expect(chips).toHaveCount(3)
+    await expect(dock).not.toContainText('¿Detener a los 2 miembros?')
+    await expect(trigger).toBeVisible()
 
-    // The lead's own Stop hook carries the reply the dock shows: lastAssistantMessage reaches it.
+    // The lead's own Stop hook carries the reply the run line shows: lastAssistantMessage reaches it.
     await writeSettings(orcaPage, { uiLanguage: 'en' })
     await setTheme(orcaPage, 'dark')
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    const release = chips.filter({ hasText: 'Release' })
-    await clickPastAppCards(orcaPage, release)
-    await expect(release.locator('[data-agent-spinner]')).toBeVisible()
-    await expect(chips.filter({ hasText: 'Push' })).toBeDisabled()
+    const menuEn = orcaPage.getByRole('menu', { name: 'All actions' })
+    await clickPastAppCards(orcaPage, trigger)
+    await clickPastAppCards(orcaPage, menuEn.getByRole('menuitem', { name: /^Release/ }))
+    await expect(dock.locator('[data-team-action-running]')).toBeVisible()
+    // While the lead works on a run, nothing else may start.
+    const busy = await openActionsMenu(orcaPage)
+    await expect(pushRow(busy)).toBeDisabled()
+    await closeActionsMenu(orcaPage)
     // Why squashed: the lead's pane wraps the prompt at its width.
     await expect
       .poll(async () => {
@@ -571,7 +451,9 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
     })
     const receipt = dock.getByRole('status')
     await expect(receipt).toContainText('Release: Two PRs still have to merge before the release.')
-    await expect(chips.filter({ hasText: 'Push' })).toBeEnabled()
+    const idle = await openActionsMenu(orcaPage)
+    await expect(pushRow(idle)).toBeEnabled()
+    await closeActionsMenu(orcaPage)
     // Why one pass, widths outside: the reply line clears after 9 s.
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 900 })
@@ -580,19 +462,19 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
       await expectDockUncovered(orcaPage, dock, `${width}px, the reply`)
       for (const theme of CAPTURE_EVIDENCE ? (['dark', 'light'] as const) : []) {
         await setTheme(orcaPage, theme)
-        await captureDock(orcaPage, panel, testInfo.outputPath(`reply-en-${width}-${theme}.png`))
+        await clearForCapture(orcaPage)
+        await panel.screenshot({ path: testInfo.outputPath(`reply-en-${width}-${theme}.png`) })
       }
     }
 
     // New action opens Settings > Actions on its form; Edit opens the section with none.
     const actionsSection = orcaPage.locator('[id$="-game-actions"]')
-    const menuEn = orcaPage.getByRole('menu', { name: 'All actions' })
     for (const [item, form] of [
       ['New action', 1],
       ['Edit', 0]
     ] as const) {
       await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())
-      await clickPastAppCards(orcaPage, dock.getByRole('button', { name: 'All actions' }))
+      await clickPastAppCards(orcaPage, trigger)
       await clickPastAppCards(orcaPage, menuEn.getByRole('button', { name: item, exact: true }))
       await expect(menuEn).toBeHidden()
       await expect(actionsSection).toBeInViewport({ timeout: 15_000 })
