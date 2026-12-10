@@ -1494,9 +1494,11 @@ state the bar:
   when every `--on` is refused. It checks where config is read (a local, untracked `orca.yaml`, the
   host registry) before it says a fix is needed.
 - **Members** get the same lessons with their ticket (`GAME_MEMBER_REPORT_RULES` in
-  [`orchestrator-game-lead.ts`](../../src/shared/orchestrator-game-lead.ts)): a split plan before a
-  first commit over about 400 lines, worker_done sent once after the last PR, and a red CI outside
-  their change named (job, run id, cause, who fixes it) instead of going idle.
+  [`orchestrator-game-member-notes.ts`](../../src/shared/orchestrator-game-member-notes.ts)): a
+  split plan before a first commit over about 400 lines, worker_done sent once after the last PR, a
+  red CI outside their change named (job, run id, cause, who fixes it) instead of going idle, and
+  waits on one blocking command or an ended turn instead of a `sleep` or status read repeated turn
+  after turn (ORCA-1661).
 - **Project rules win.** `orchestrator.rules` print after these under `## Project rules`, unchanged,
   with a line saying they win where they differ.
 
