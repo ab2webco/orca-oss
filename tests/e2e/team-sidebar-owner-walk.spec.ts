@@ -5,15 +5,17 @@
  * sidebar tab and rail settings already on disk), which is how the dev window broke, and it all
  * runs again.
  */
-import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Locator, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { writeSettings } from './helpers/settings-write'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import {
+  CAPTURE,
   QUEUE,
   SMALL_TEAM,
+  captureRightPanel,
   installTeamSidebarSeed,
   setTeamSidebarSeed
 } from './helpers/team-sidebar-seed'
@@ -111,7 +113,7 @@ async function expectRailView(page: Page, id: string): Promise<void> {
   }
 }
 
-async function walk(page: Page, round: string): Promise<void> {
+async function walk(page: Page, round: string, testInfo: TestInfo): Promise<void> {
   const rail = page.locator('[data-team-sidebar-rail]')
   const body = page.locator('[data-team-sidebar]')
   await rail.locator('[data-team-rail="team"]').click()
@@ -142,6 +144,7 @@ async function walk(page: Page, round: string): Promise<void> {
   // The question still holds after the UI save that a selection triggers echoes back.
   await page.waitForTimeout(1_500)
   await expectRightTab(page, 'agent', `${round}: lead Home after the UI save`)
+  await captureRightPanel(page, `${round}-lead-home`, testInfo)
 
   // (2) A member: its own Home, with its work, its PR and CI, and its actions.
   await body.locator('[data-team-sidebar-agent="seed:1142"]').click()
@@ -151,6 +154,7 @@ async function walk(page: Page, round: string): Promise<void> {
   await expect(home.locator('[data-agent-home-section="work"]')).toBeVisible()
   await page.waitForTimeout(1_500)
   await expectRightTab(page, 'agent', `${round}: member Home after the UI save`)
+  await captureRightPanel(page, `${round}-member-home`, testInfo)
 
   // (3) A project: its files.
   await body.locator('[data-team-sidebar-project]').first().click()
@@ -172,15 +176,15 @@ async function walk(page: Page, round: string): Promise<void> {
 test('the right sidebar and rail open what the owner selects, also after a reload over saved UI', async ({
   electronApp,
   orcaPage
-}) => {
-  test.setTimeout(480_000)
+}, testInfo) => {
+  test.setTimeout(CAPTURE ? 900_000 : 480_000)
   await waitForSessionReady(orcaPage)
   await installTeamSidebarSeed(electronApp)
   await writeSettings(orcaPage, { uiLanguage: 'en' })
   await startLead(electronApp, orcaPage)
   await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: QUEUE })
 
-  await walk(orcaPage, 'fresh')
+  await walk(orcaPage, 'fresh', testInfo)
 
   // (5) Saved UI state on disk, as a profile that has run before: Files open, Search and Mobile
   // off the rail.
@@ -195,5 +199,5 @@ test('the right sidebar and rail open what the owner selects, also after a reloa
       0
     )
   }
-  await walk(orcaPage, 'reloaded')
+  await walk(orcaPage, 'reloaded', testInfo)
 })

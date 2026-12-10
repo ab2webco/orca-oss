@@ -11,10 +11,10 @@ export async function openRailMore(page: Page): Promise<Locator> {
   return menu
 }
 
-/** A plugin page's entry inside the open More menu; clicking it closes the menu. */
+/** A view off the rail inside the open More menu, such as a plugin page; choosing it closes the menu. */
 export async function railMoreEntry(page: Page, name: string | RegExp): Promise<Locator> {
   const menu = await openRailMore(page)
   return typeof name === 'string'
-    ? menu.getByRole('button', { name, exact: true })
-    : menu.getByRole('button', { name })
+    ? menu.getByRole('menuitem', { name, exact: true })
+    : menu.getByRole('menuitem', { name })
 }

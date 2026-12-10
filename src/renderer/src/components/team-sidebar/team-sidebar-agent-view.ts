@@ -26,3 +26,10 @@ export function agentRightSidebarItemOrder(ids: readonly string[]): string[] {
   const plugins = rest.filter((id) => id.startsWith('plugin:'))
   return [...AGENT_FIRST, ...builtIns, ...plugins]
 }
+
+/** The header already names status and host; the steward log is a wall of text in a 280px column. */
+const HOME_LEAVES_OUT = ['status', 'host', 'steward']
+
+export function agentHomeFacts<T extends { key: string }>(facts: readonly T[]): T[] {
+  return facts.filter((fact) => !HOME_LEAVES_OUT.includes(fact.key))
+}

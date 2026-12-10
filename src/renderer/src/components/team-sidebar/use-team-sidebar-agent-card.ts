@@ -17,7 +17,7 @@ export type TeamSidebarAgentCard =
       agent: TeamSidebarAgentSelection
       team: TeamPanelGameModel
       card: { role: 'lead'; lead: TeamLeadCard } | { role: 'member'; member: TeamMemberCard }
-      /** The project of the agent's worktree, when this window knows it. */
+      /** The project of the agent's worktree, else of its lead's, when this window knows it. */
       project: { repoId: string; name: string } | null
     }
 
@@ -29,7 +29,9 @@ export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
     agent && section.kind === 'ready' && section.value.kind === 'team'
       ? agent.kind === 'lead'
         ? section.value.lead.worktreeId
-        : (section.value.members.find((one) => one.paneKey === agent.paneKey)?.worktreeId ?? null)
+        : // Why the lead's as fallback: a member on another host works on the lead's project too.
+          (section.value.members.find((one) => one.paneKey === agent.paneKey)?.worktreeId ??
+          section.value.lead.worktreeId)
       : null
   const repoId = useAppStore((s) =>
     worktreeId ? (s.getKnownWorktreeById(worktreeId)?.repoId ?? null) : null

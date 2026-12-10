@@ -18079,8 +18079,8 @@
       "workspaces": "Workspaces",
       "more": "More",
       "activity": "Activity",
-      "pin": "Show {{name}} on the rail",
-      "customize": "On the rail"
+      "customize": "On the rail",
+      "offRail": "Open"
     },
     "needsYou": {
       "placeholder": "Answer"
@@ -18126,7 +18126,8 @@
       "automations": "Project's automations",
       "automationsLoading": "Reading…",
       "automationsUnavailable": "This project's automations cannot be read here.",
-      "automationsNone": "None yet. Automations belong to the project; an agent has none of its own.",
+      "automationsEmpty": "None yet",
+      "automationsOpen": "Automations",
       "members": "Members",
       "work": "Work",
       "loading": "Reading the team…",
@@ -18134,7 +18135,8 @@
       "scopeMissing": "{{name}} works on {{host}}, and this window does not hold its workspace, so its files and chats are not here.",
       "scopeChats": "Chats in {{name}}'s workspace",
       "scopeFiles": "Files of {{name}}'s workspace",
-      "settings": "Team settings"
+      "settings": "Team settings",
+      "latestReport": "Latest report"
     }
   },
   "rightSidebar": {

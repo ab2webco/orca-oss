@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { agentRightSidebarItemOrder, teamSidebarAgentOf } from './team-sidebar-agent-view'
+import {
+  agentHomeFacts,
+  agentRightSidebarItemOrder,
+  teamSidebarAgentOf
+} from './team-sidebar-agent-view'
 
 const member = { kind: 'member', paneKey: 'tab-1:leaf-1', worktreeId: 'wt-1' } as const
 const lead = { kind: 'lead', paneKey: 'tab-0:leaf-0', worktreeId: null } as const
@@ -43,6 +47,32 @@ describe('agentRightSidebarItemOrder', () => {
       'source-control',
       'checks',
       'plugin:acme/panel'
+    ])
+  })
+})
+
+describe('agentHomeFacts', () => {
+  const fact = (key: string) => ({ key, label: key, value: key })
+
+  it('leaves out what the header already says and the steward log, keeping the rest in order', () => {
+    const facts = [
+      'status',
+      'action',
+      'waitingOn',
+      'question',
+      'host',
+      'model',
+      'effort',
+      'branch',
+      'steward'
+    ].map(fact)
+    expect(agentHomeFacts(facts).map((one) => one.key)).toEqual([
+      'action',
+      'waitingOn',
+      'question',
+      'model',
+      'effort',
+      'branch'
     ])
   })
 })

@@ -39,20 +39,28 @@ export function AgentHomeHeader({
   const settingsLabel = translate('teamSidebar.agent.settings', 'Team settings')
   return (
     <header data-agent-home-header="" className="flex items-start gap-2.5 px-3 pb-2 pt-3">
-      <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-muted">
-        <TeamCardFace
-          who={{
-            role,
-            key: role === 'lead' ? 'lead' : facts.paneKey,
-            characterKey,
-            name: facts.name
-          }}
-        />
+      <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-sm font-semibold text-muted-foreground">
+        {/* Why an initial under the face: the classic look has no scene painter to draw one. */}
+        <span aria-hidden="true">{facts.name.slice(0, 1).toUpperCase()}</span>
+        <span className="absolute inset-0 grid place-items-center empty:hidden">
+          <TeamCardFace
+            who={{
+              role,
+              key: role === 'lead' ? 'lead' : facts.paneKey,
+              characterKey,
+              name: facts.name
+            }}
+          />
+        </span>
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <TeamStatusMark status={facts.status} />
-          <h2 className="truncate text-[13px] font-semibold text-foreground">{title}</h2>
+        <div className="flex min-w-0 items-start gap-1.5">
+          <span className="mt-[3px] shrink-0">
+            <TeamStatusMark status={facts.status} />
+          </span>
+          <h2 className="line-clamp-2 break-words text-[13px] font-semibold text-foreground">
+            {title}
+          </h2>
         </div>
         <p
           data-agent-home-line=""

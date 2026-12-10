@@ -77,7 +77,7 @@ test('rail entries come off the rail and back from More, and the choice is saved
   await captureMenu(orcaPage, 'rail-more-customized', testInfo)
 
   // A view off the rail still opens from More, which then marks itself as the current place.
-  await menu.locator('[data-team-rail-entry="automations"] button').first().click()
+  await menu.locator('[data-team-rail-open="automations"]').click()
   await expect(menu).toHaveCount(0)
   await expect
     .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeView))

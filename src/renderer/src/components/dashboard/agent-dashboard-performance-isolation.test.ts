@@ -20,7 +20,7 @@ describe('agent dashboard performance isolation', () => {
     expect(sidebar).toContain("import('./AgentDashboardSidebarHost')")
     expect(more).not.toContain('useAgentBucketCounts')
     expect(more).not.toContain('shared/dashboard-snapshot')
-    expect(more).toContain("import('@/components/sidebar/AgentDashboardSidebarEntry')")
+    expect(more).not.toMatch(/from ['"].*AgentDashboardSidebarEntry['"]/)
   })
 
   it('keeps map computation out of the main-renderer drawer', () => {

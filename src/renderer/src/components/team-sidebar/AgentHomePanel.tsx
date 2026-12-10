@@ -20,6 +20,9 @@ import {
   teamQueueEntriesOf
 } from '@/components/team-panel/team-panel-queue-section'
 import { TeamPanelScene } from '@/components/team-scene/TeamPanelScene'
+import { useTeamScenePainter } from '@/components/team-scene/use-team-scene-painter'
+import { TeamScenePainterContext } from '@/components/team-scene/team-scene-painter-context'
+import type { GamePanelStyle } from '../../../../shared/orchestrator-game-panel'
 import {
   useTeamSceneDiorama,
   useTeamSceneStyle
@@ -39,6 +42,7 @@ import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { useAgentProjectAutomations } from './use-agent-project-automations'
+import { agentHomeFacts } from './team-sidebar-agent-view'
 
 function ProjectSection({ project }: { project: { repoId: string; name: string } | null }) {
   const setRightSidebarTab = useAppStore((s) => s.setRightSidebarTab)
@@ -83,19 +87,26 @@ function ProjectSection({ project }: { project: { repoId: string; name: string }
             </button>
           ))
         ) : (
-          <AgentHomeNote>
-            {automations.kind === 'loading'
-              ? translate('teamSidebar.agent.automationsLoading', 'Reading…')
-              : automations.kind === 'unavailable'
-                ? translate(
-                    'teamSidebar.agent.automationsUnavailable',
-                    "This project's automations cannot be read here."
-                  )
-                : translate(
-                    'teamSidebar.agent.automationsNone',
-                    'None yet. Automations belong to the project; an agent has none of its own.'
-                  )}
-          </AgentHomeNote>
+          <div
+            data-agent-home-empty="automations"
+            className="flex items-center justify-between gap-2"
+          >
+            <AgentHomeNote>
+              {automations.kind === 'loading'
+                ? translate('teamSidebar.agent.automationsLoading', 'Reading…')
+                : automations.kind === 'unavailable'
+                  ? translate(
+                      'teamSidebar.agent.automationsUnavailable',
+                      "This project's automations cannot be read here."
+                    )
+                  : translate('teamSidebar.agent.automationsEmpty', 'None yet')}
+            </AgentHomeNote>
+            {automations.kind === 'ready' ? (
+              <Button size="xs" variant="outline" onClick={openAutomationsPage}>
+                {translate('teamSidebar.agent.automationsOpen', 'Automations')}
+              </Button>
+            ) : null}
+          </div>
         )}
       </AgentHomeSection>
     </>
@@ -120,6 +131,7 @@ function LeadHome({
     [team.members, localHostName]
   )
   const line = teamLeadCardLine(lead)
+  const openTaskPage = useAppStore((s) => s.openTaskPage)
   return (
     <>
       <AgentHomeHeader
@@ -137,8 +149,8 @@ function LeadHome({
           </>
         }
       />
-      <div className="px-3">
-        <TeamFactsGrid facts={leadFactsOf(lead)} />
+      <div data-agent-home-facts="" className="px-3 text-xs">
+        <TeamFactsGrid facts={agentHomeFacts(leadFactsOf(lead))} />
       </div>
       <div className="pt-1">
         <TeamSidebarNeedsYou questions={questions} onAnswer={answer} />
@@ -149,9 +161,14 @@ function LeadHome({
         aside={<span className="tabular-nums">{team.members.length}</span>}
       >
         {team.members.length === 0 ? (
-          <AgentHomeNote>
-            {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
-          </AgentHomeNote>
+          <div data-agent-home-empty="members" className="flex items-center justify-between gap-2">
+            <AgentHomeNote>
+              {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
+            </AgentHomeNote>
+            <Button size="xs" variant="outline" onClick={() => openTaskPage()}>
+              {translate('teamSidebar.add.fromTicket', 'Start from a ticket')}
+            </Button>
+          </div>
         ) : (
           groups.map((group) => (
             <div key={group.key} data-agent-home-host={group.key} className="flex flex-col">
@@ -255,9 +272,36 @@ function MemberHome({
         <div className="-mx-3">
           <TeamMemberCardDetail card={member} now={now} answer={answer} />
         </div>
+        {member.summary ? (
+          <div data-agent-home-report="" className="flex flex-col gap-0.5 pb-1">
+            <span className="text-[11px] text-muted-foreground">
+              {translate('teamSidebar.agent.latestReport', 'Latest report')}
+            </span>
+            <p className="line-clamp-6 whitespace-pre-line break-words text-xs text-foreground">
+              {member.summary}
+            </p>
+          </div>
+        ) : null}
       </AgentHomeSection>
       <ProjectSection project={project} />
     </>
+  )
+}
+
+/** A member's face draws with the scene's painter, without the scene band the lead's Home leads with. */
+function AgentFacePainter({
+  team,
+  style,
+  children
+}: {
+  team: TeamPanelGameModel
+  style: GamePanelStyle
+  children: React.ReactNode
+}): React.JSX.Element {
+  const { timezone = 'local', ...scene } = team.scene
+  const { painter } = useTeamScenePainter({ style, scene, timezone })
+  return (
+    <TeamScenePainterContext.Provider value={painter}>{children}</TeamScenePainterContext.Provider>
   )
 }
 
@@ -296,6 +340,10 @@ export default function AgentHomePanel(): React.JSX.Element {
         <TeamPanelScene model={read.team} style={sceneStyle} diorama={diorama}>
           {body}
         </TeamPanelScene>
+      ) : look === 'game' ? (
+        <AgentFacePainter team={read.team} style={sceneStyle}>
+          {body}
+        </AgentFacePainter>
       ) : (
         body
       )}

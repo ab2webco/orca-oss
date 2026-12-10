@@ -1,12 +1,17 @@
 import React from 'react'
 import { Ellipsis } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { lazyWithRetry } from '@/lib/lazy-with-retry'
 import { translate } from '@/i18n/i18n'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Checkbox } from '@/components/ui/checkbox'
-import { cn } from '@/lib/utils'
 import { formatPluginNavBadgeCount } from '../../../../shared/plugins/plugin-nav-badge'
 import { useEnabledPluginNavPanels } from '@/components/plugins/plugin-surface-pages'
 import {
@@ -20,74 +25,22 @@ import {
   type TeamSidebarRailEntry
 } from './use-team-sidebar-rail-entries'
 
-// Why lazy: the dashboard's bucket counts stay out of the main renderer until More opens.
-const AgentDashboardSidebarEntry = lazyWithRetry(
-  () => import('@/components/sidebar/AgentDashboardSidebarEntry')
-)
+const LABEL = 'px-2 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground'
+// Why the check on the right: the icon leads each row, as upstream's Customize menu draws it.
+const PIN_ROW =
+  'pl-2 pr-7 [&>span:first-child]:left-auto [&>span:first-child]:right-2 [&>span:first-child]:text-muted-foreground [&>svg]:text-muted-foreground'
 
-function RailMoreRow({
-  entry,
-  onOpen,
-  onPin,
-  opener = null
-}: {
-  entry: TeamSidebarRailEntry
-  onOpen: () => void
-  onPin: (pinned: boolean) => void
-  /** Its own opening row, for an entry that draws more than a label (the dashboard's counts). */
-  opener?: React.ReactNode
-}): React.JSX.Element {
+function EntryLabel({ entry }: { entry: TeamSidebarRailEntry }): React.JSX.Element {
   const Icon = entry.icon
-  const pinLabel = translate('teamSidebar.rail.pin', 'Show {{name}} on the rail', {
-    name: entry.label
-  })
   return (
-    <div data-team-rail-entry={entry.id} className="flex items-center gap-1">
-      {opener ? (
-        <div className="min-w-0 flex-1" onClick={onOpen}>
-          {opener}
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-current={entry.active ? 'page' : undefined}
-          className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium transition-colors',
-            entry.active
-              ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-              : 'text-worktree-sidebar-foreground/80 hover:bg-worktree-sidebar-foreground/8'
-          )}
-        >
-          <Icon className="size-4 shrink-0 text-worktree-sidebar-foreground/50" />
-          <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-          {entry.badgeCount !== undefined && entry.badgeCount > 0 ? (
-            <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground">
-              {formatPluginNavBadgeCount(entry.badgeCount)}
-            </span>
-          ) : null}
-        </button>
-      )}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="grid size-7 shrink-0 place-items-center">
-            <Checkbox
-              data-team-rail-pin={entry.id}
-              aria-label={pinLabel}
-              checked={entry.pinned}
-              onCheckedChange={(next) => onPin(next === true)}
-            />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={6}>
-          {pinLabel}
-        </TooltipContent>
-      </Tooltip>
-    </div>
+    <>
+      <Icon />
+      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+    </>
   )
 }
 
-/** The rail's More menu, always present: every destination opens from here, and its box keeps it on the rail or off it, as upstream's Customize menu does. */
+/** The rail's More menu, always present: a view off the rail opens from here, and every entry is kept on the rail or taken off it, as upstream's Customize menu does. */
 export function TeamSidebarRailMore(): React.JSX.Element {
   const [open, setOpen] = React.useState(false)
   const pluginPanels = useEnabledPluginNavPanels()
@@ -95,12 +48,13 @@ export function TeamSidebarRailMore(): React.JSX.Element {
   const { entries, setPinned } = useTeamSidebarRailEntries()
   const pluginBadge = pluginPanels.some((panel) => (panel.badgeCount ?? 0) > 0)
   const label = translate('teamSidebar.rail.more', 'More')
-  const offRailActive = entries.some((entry) => entry.active && !entry.pinned)
+  const offRail = entries.filter((entry) => !entry.pinned)
+  const offRailActive = offRail.some((entry) => entry.active)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
+          <DropdownMenuTrigger asChild>
             <button
               type="button"
               data-team-rail="more"
@@ -111,48 +65,62 @@ export function TeamSidebarRailMore(): React.JSX.Element {
               <Ellipsis className={RAIL_ICON_CLASS} strokeWidth={RAIL_ICON_STROKE} />
               <RailBadge count={pluginBadge && !open ? 'dot' : null} tone="neutral" />
             </button>
-          </PopoverTrigger>
+          </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="right" sideOffset={6}>
           {label}
         </TooltipContent>
       </Tooltip>
-      <PopoverContent
+      <DropdownMenuContent
         side="right"
         align="start"
         sideOffset={6}
         data-team-rail-more=""
-        className="w-60 bg-worktree-sidebar p-1.5"
+        className="w-52"
         // Why no refocus: focus back on More opens its tooltip over the page and takes the page's first Escape.
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
-        <div className="flex flex-col gap-0.5">
-          <p className="px-2 pb-0.5 pt-1 text-[11px] font-medium text-muted-foreground">
-            {translate('teamSidebar.rail.customize', 'On the rail')}
-          </p>
-          {entries.map((entry) => (
-            <RailMoreRow
-              key={entry.id}
-              entry={entry}
-              // Why close only on open: pinning is a choice made in place, as in upstream's menu.
-              onOpen={() => {
-                setOpen(false)
-                if (entry.id !== 'dashboard') {
-                  entry.open()
-                }
-              }}
-              opener={
-                entry.id === 'dashboard' ? (
-                  <React.Suspense fallback={null}>
-                    <AgentDashboardSidebarEntry />
-                  </React.Suspense>
-                ) : null
-              }
-              onPin={(pinned) => setPinned(entry.id, pinned)}
-            />
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+        {offRail.length > 0 ? (
+          <>
+            <DropdownMenuLabel className={LABEL}>
+              {translate('teamSidebar.rail.offRail', 'Open')}
+            </DropdownMenuLabel>
+            {offRail.map((entry) => (
+              <DropdownMenuItem
+                key={entry.id}
+                data-team-rail-open={entry.id}
+                aria-current={entry.active ? 'page' : undefined}
+                onSelect={() => entry.open()}
+              >
+                <EntryLabel entry={entry} />
+                {entry.badgeCount !== undefined && entry.badgeCount > 0 ? (
+                  <span className="shrink-0 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">
+                    {formatPluginNavBadgeCount(entry.badgeCount)}
+                  </span>
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        <DropdownMenuLabel className={LABEL}>
+          {translate('teamSidebar.rail.customize', 'On the rail')}
+        </DropdownMenuLabel>
+        {entries.map((entry) => (
+          <DropdownMenuCheckboxItem
+            key={entry.id}
+            data-team-rail-entry={entry.id}
+            data-team-rail-pin={entry.id}
+            checked={entry.pinned}
+            onCheckedChange={(next) => setPinned(entry.id, next === true)}
+            // Why keep it open: choosing what stays on the rail is done in place, as in upstream's menu.
+            onSelect={(event) => event.preventDefault()}
+            className={PIN_ROW}
+          >
+            <EntryLabel entry={entry} />
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

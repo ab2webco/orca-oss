@@ -17186,8 +17186,8 @@
       "workspaces": "Workspaces",
       "more": "Más",
       "activity": "Actividad",
-      "pin": "Mostrar {{name}} en el riel",
-      "customize": "En el riel"
+      "customize": "En el riel",
+      "offRail": "Abrir"
     },
     "needsYou": {
       "placeholder": "Responder"
@@ -17233,7 +17233,8 @@
       "automations": "Automatizaciones del proyecto",
       "automationsLoading": "Leyendo…",
       "automationsUnavailable": "No se pueden leer aquí las automatizaciones de este proyecto.",
-      "automationsNone": "Ninguna todavía. Las automatizaciones son del proyecto; un agente no tiene propias.",
+      "automationsEmpty": "Ninguna todavía",
+      "automationsOpen": "Automatizaciones",
       "members": "Miembros",
       "work": "Trabajo",
       "loading": "Leyendo el equipo…",
@@ -17241,7 +17242,8 @@
       "scopeMissing": "{{name}} trabaja en {{host}} y esta ventana no tiene su espacio de trabajo, así que sus archivos y chats no están aquí.",
       "scopeChats": "Chats en el espacio de trabajo de {{name}}",
       "scopeFiles": "Archivos del espacio de trabajo de {{name}}",
-      "settings": "Ajustes del equipo"
+      "settings": "Ajustes del equipo",
+      "latestReport": "Último reporte"
     }
   },
   "rightSidebar": {
