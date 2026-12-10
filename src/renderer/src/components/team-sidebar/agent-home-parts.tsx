@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentAvatar } from './AgentAvatar'
+import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 import { teamHostText } from '@/components/team-panel/team-card-text'
 import { openGamePanelSettings } from '@/components/settings/game-panel-settings-link'
 import { useLocalHostName } from '@/lib/use-local-host-name'
@@ -47,11 +48,17 @@ export function AgentHomeHeader({
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const settingsLabel = translate('teamSidebar.agent.settings', 'Team settings')
+  // Why: the header is this agent's row on its Home; pointing at it rings its figure, and back.
+  const { lit, rowProps } = useTeamSceneHoverRow(role === 'lead' ? 'lead' : facts.paneKey)
   return (
     // Why wrap: at the panel's narrowest the actions take their own row instead of squeezing the name.
     <header
       data-agent-home-header=""
-      className="flex flex-wrap items-start gap-x-2.5 gap-y-1 px-3 pb-2 pt-3"
+      {...rowProps}
+      className={cn(
+        'flex flex-wrap items-start gap-x-2.5 gap-y-1 px-3 pb-2 pt-3',
+        lit && TEAM_ROW_LIT_CLASS
+      )}
     >
       <AgentAvatar
         who={{

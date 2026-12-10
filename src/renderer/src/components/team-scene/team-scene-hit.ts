@@ -78,11 +78,11 @@ export const TEAM_ROW_LIT_CLASS =
   'bg-status-info/15 hover:bg-status-info/15 shadow-[inset_3px_0_0_var(--status-info)]'
 
 /** A Team row's half of the link: lit while its figure is pointed at, and lighting it on hover. */
-export function useTeamSceneHoverRow(key: string) {
+export function useTeamSceneHoverRow<T extends HTMLElement = HTMLElement>(key: string) {
   const lit = useTeamSceneHover((s) => s.key === key)
   const litByScene = useTeamSceneHover((s) => s.key === key && s.fromScene)
   const set = useTeamSceneHover((s) => s.set)
-  const row = useRef<HTMLElement | null>(null)
+  const row = useRef<T | null>(null)
   // Why: with seven rows the lit one sat below the fold, so a figure lit a row nobody saw (ORCA-1358).
   useEffect(() => {
     if (litByScene) {

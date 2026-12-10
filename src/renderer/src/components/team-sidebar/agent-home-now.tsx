@@ -10,12 +10,55 @@ import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { AgentHomeNote, AgentHomeSection } from './agent-home-parts'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { ROW_BUTTON } from './team-sidebar-sections'
+import { cn } from '@/lib/utils'
+import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 
 /** CI in words and the latest report: what the left row cannot hold. */
 function nowExtraOf(card: TeamMemberCard): string | null {
   const parts = [card.pr ? teamCiText(card.pr) : null, card.summary]
   const shown = parts.filter((part): part is string => Boolean(part))
   return shown.length > 0 ? shown.join(' · ') : null
+}
+
+function NowRow({
+  card,
+  look,
+  now
+}: {
+  card: TeamMemberCard
+  look: GamePanelLook
+  now: number
+}): React.JSX.Element {
+  const { lit, rowProps } = useTeamSceneHoverRow<HTMLDivElement>(card.paneKey)
+  return (
+    <div {...rowProps}>
+      <button
+        type="button"
+        data-agent-home-member={card.paneKey}
+        data-team-card-lit={lit ? '' : undefined}
+        onClick={() =>
+          selectTeamSidebarRow({
+            kind: 'member',
+            paneKey: card.paneKey,
+            worktreeId: card.worktreeId
+          })
+        }
+        className={cn(ROW_BUTTON, lit && TEAM_ROW_LIT_CLASS)}
+      >
+        <SidebarTeamAgentRow
+          row={{ role: 'member', card }}
+          look={look}
+          showPr
+          now={now}
+          since={card.since}
+          lines={{
+            activity: sidebarTeamRowActivity({ role: 'member', card }),
+            extra: nowExtraOf(card)
+          }}
+        />
+      </button>
+    </div>
+  )
 }
 
 /**
@@ -47,33 +90,7 @@ export function AgentHomeNow({
           </Button>
         </div>
       ) : (
-        members.map((card) => (
-          <button
-            key={card.paneKey}
-            type="button"
-            data-agent-home-member={card.paneKey}
-            onClick={() =>
-              selectTeamSidebarRow({
-                kind: 'member',
-                paneKey: card.paneKey,
-                worktreeId: card.worktreeId
-              })
-            }
-            className={ROW_BUTTON}
-          >
-            <SidebarTeamAgentRow
-              row={{ role: 'member', card }}
-              look={look}
-              showPr
-              now={now}
-              since={card.since}
-              lines={{
-                activity: sidebarTeamRowActivity({ role: 'member', card }),
-                extra: nowExtraOf(card)
-              }}
-            />
-          </button>
-        ))
+        members.map((card) => <NowRow key={card.paneKey} card={card} look={look} now={now} />)
       )}
     </AgentHomeSection>
   )

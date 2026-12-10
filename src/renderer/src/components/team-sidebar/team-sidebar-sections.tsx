@@ -1,3 +1,4 @@
+import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 import React from 'react'
 import { Folder } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -161,13 +162,17 @@ function AgentRowButton({
   actions?: React.ReactNode
 }): React.JSX.Element {
   const since = useSidebarTeamRowSince(row)
+  const { lit, rowProps } = useTeamSceneHoverRow<HTMLDivElement>(
+    row.role === 'lead' ? 'lead' : row.card.paneKey
+  )
   const button = (
     <button
       type="button"
       data-team-sidebar-agent={row.card.paneKey}
       data-current={current ? 'true' : undefined}
       onClick={onSelect}
-      className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT)}
+      data-team-card-lit={lit ? '' : undefined}
+      className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT, lit && TEAM_ROW_LIT_CLASS)}
     >
       <SidebarTeamAgentRow
         row={row}
@@ -182,7 +187,7 @@ function AgentRowButton({
     </button>
   )
   return (
-    <div className="group/row relative">
+    <div {...rowProps} className="group/row relative">
       {row.role === 'lead' ? <TeamLeadShortcutTooltip>{button}</TeamLeadShortcutTooltip> : button}
       {actions ? (
         <div

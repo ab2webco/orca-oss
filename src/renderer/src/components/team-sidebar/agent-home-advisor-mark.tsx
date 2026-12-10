@@ -6,6 +6,8 @@ import { teamAdvisorSourceText } from '@/components/team-panel/TeamAdvisorCardRo
 import { useTeamPanelSettings } from '@/components/team-panel/use-team-panel-look'
 import type { TeamAdvisorRow } from '../../../../shared/team-panel-model-types'
 import { AgentAvatar } from './AgentAvatar'
+import { cn } from '@/lib/utils'
+import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 
 /** The advisor watching the team, as one mark in the lead's header; its line is the hover (ORCA-1652). */
 export function AgentHomeAdvisorMark({
@@ -14,6 +16,7 @@ export function AgentHomeAdvisorMark({
   advisor: TeamAdvisorRow | null | undefined
 }): React.JSX.Element | null {
   const panel = useTeamPanelSettings()
+  const { lit, rowProps } = useTeamSceneHoverRow<HTMLSpanElement>('advisor')
   // Why the plugin system too: the advisor reaches a pane only through its plugin, and a kept report outlives it.
   const shown = useAppStore((s) => panel.advisor && s.settings?.pluginSystemEnabled === true)
   if (!shown || !advisor) {
@@ -28,11 +31,15 @@ export function AgentHomeAdvisorMark({
     <Tooltip>
       <TooltipTrigger asChild>
         <span
+          {...rowProps}
           data-agent-home-advisor=""
           role="img"
           aria-label={label}
           tabIndex={0}
-          className="grid size-6 place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className={cn(
+            'grid size-6 place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+            lit && TEAM_ROW_LIT_CLASS
+          )}
         >
           <AgentAvatar
             who={{ role: 'advisor', key: 'advisor', characterKey: null, name }}
