@@ -235,15 +235,12 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
     timeoutMs: 20_000
   })
   expect(launched.result.effects.some((effect) => effect.role === 'agent')).toBe(true)
-  // Why by handle: a member's tab now carries its display name, not the title the fake Codex sets.
-  const agentHandle = launched.result.effects.find(
-    (effect) => effect.kind === 'terminal' && effect.role === 'agent'
-  )?.id
+  // Why by title: the fake Codex names its own pane, as the stdout-visibility spec finds its worker.
   let worker: RuntimeTerminalListResult['terminals'][number] | undefined
   await expect
     .poll(async () => {
       const listed = await client.call<RuntimeTerminalListResult>('terminal.list')
-      worker = listed.result.terminals.find((one) => one.handle === agentHandle)
+      worker = listed.result.terminals.find((one) => one.title === 'Codex Ready')
       return worker?.handle ?? null
     })
     .toBeTruthy()

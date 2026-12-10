@@ -46,15 +46,28 @@ export async function showTeamView(page: Page): Promise<Locator> {
   return teamView(page)
 }
 
+/** The role of the Home on screen now, or null when none is mounted. */
+async function shownHomeRole(page: Page): Promise<string | null> {
+  return (await agentHome(page).count()) === 1
+    ? agentHome(page).getAttribute('data-agent-home-role')
+    : null
+}
+
 /**
- * Opens the lead's Home from its row on the left. With several leads the left lists them first and
- * marks this project's as current; with one, the lead is the team's first row.
+ * Opens the lead's Home: from a member's Home by its Back, else from its row on the left. With
+ * several leads the left lists them first and marks this project's as current; with one, the lead
+ * is the team's first row. Why Back first: a narrow window lays the right sidebar over the left.
  */
 export async function openLeadHome(
   page: Page,
   options: { timeout?: number } = {}
 ): Promise<Locator> {
   const timeout = options.timeout ?? 90_000
+  if ((await shownHomeRole(page)) === 'member') {
+    await agentHome(page).locator('[data-agent-home-back]').click()
+    await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'lead', { timeout })
+    return agentHome(page)
+  }
   const left = await showTeamView(page)
   const row = left
     .locator('[data-team-sidebar-lead][data-current="true"]')
@@ -66,13 +79,27 @@ export async function openLeadHome(
   return agentHome(page)
 }
 
-/** Opens a member's Home from its row on the left, by pane key or by text on its row. */
+/**
+ * Opens a member's Home by pane key or by text on its row: from the lead Home's member row when
+ * that Home is on screen, else from its row on the left.
+ */
 export async function openMemberHome(
   page: Page,
   member: { paneKey: string } | { text: string | RegExp },
   options: { timeout?: number } = {}
 ): Promise<Locator> {
   const timeout = options.timeout ?? 90_000
+  if ((await shownHomeRole(page)) === 'lead') {
+    const inHome =
+      'paneKey' in member
+        ? agentHome(page).locator(`[data-agent-home-member="${member.paneKey}"]`)
+        : homeMembers(page, member.text)
+    if ((await inHome.count()) === 1) {
+      await inHome.click()
+      await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'member', { timeout })
+      return agentHome(page)
+    }
+  }
   const left = await showTeamView(page)
   const row =
     'paneKey' in member
