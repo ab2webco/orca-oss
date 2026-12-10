@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -205,29 +206,30 @@ test('Team cards carry names, live detail and V28 status marks', async ({
       .toBe(true)
 
     await addAdvisorAndPr(electronApp)
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const leadCard = panel.locator('[data-team-card="lead"]')
+    // The Team tab's cards are the lead Home's header, advisor line and member rows (ORCA-1652).
+    const panel = await openLeadHome(orcaPage)
+    const leadCard = panel.locator('[data-agent-home-header]')
     const advisor = panel.locator('[data-team-card="advisor"]')
-    const cards = panel.locator('[data-team-card="member"]')
+    const cards = homeMembers(orcaPage)
     await expect(cards).toHaveCount(2, { timeout: 90_000 })
     await postHooks()
 
     await expect(leadCard).toContainText('Alfred')
-    // The lead asked about ORCA-1141, so its card says it waits, not what its tool runs.
-    await expect(leadCard).toContainText('Te espera · Pregunta sobre ORCA-1141')
-    await expect(leadCard.locator('[data-team-model]')).toHaveCSS('font-family', /mono/i)
+    // The lead asked about ORCA-1141, so its Home says it waits, not what its tool runs.
+    await expect(leadCard).toContainText('Esperándote · Pregunta sobre ORCA-1141')
+    await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).toHaveCSS(
+      'font-family',
+      /mono/i
+    )
     await expect(advisor).toContainText('Mago')
     await expect(advisor.locator('[data-team-model]')).toHaveCount(0)
     const knight = cards.filter({ hasText: 'ORCA-1142' })
     const squire = cards.filter({ hasText: 'ORCA-1141' })
     await expect(knight).toContainText('Caballero')
     await expect(knight).not.toContainText('Keep the look')
-    await expect(knight).toContainText(COMMAND, { timeout: 30_000 })
+    // Why words: rows read one status in words, never the shell command (ORCA-1652 coherence).
+    await expect(knight).toContainText('Ejecutando un comando', { timeout: 30_000 })
+    await expect(knight).not.toContainText(COMMAND)
     await expect(knight.locator('[data-status-glyph]')).toHaveAttribute(
       'data-status-glyph',
       'spinner'
@@ -272,7 +274,7 @@ test('Team cards carry names, live detail and V28 status marks', async ({
     // Names stay whole in every style, and beside a scrollbar. Why the style: macOS overlays its
     // bar; Windows, Linux and a Mac with a mouse take its width from every card.
     await orcaPage.addStyleTag({
-      content: '[role="tabpanel"] { scrollbar-width: auto; scrollbar-color: auto }'
+      content: '[data-agent-home] { scrollbar-width: auto; scrollbar-color: auto }'
     })
     // Why: another feature's first-run hint would sit on the narrow captures.
     await expect(orcaPage.getByText('se movió a la barra inferior').first()).toBeHidden({
@@ -284,14 +286,14 @@ test('Team cards carry names, live detail and V28 status marks', async ({
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(orcaPage, theme)
         const where = `${style} at ${width}px ${theme}`
-        const bar = await panel
-          .getByRole('tabpanel')
-          .evaluate((node: HTMLElement) => node.offsetWidth - node.clientWidth)
+        const bar = await panel.evaluate((node: HTMLElement) => node.offsetWidth - node.clientWidth)
         expect(bar, `the list does not scroll: ${where}`).toBeGreaterThan(0)
         const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
         expect(overflow, `panel overflows: ${where}`).toBeLessThanOrEqual(0)
         const cutNames = await panel
-          .locator('[data-team-name]')
+          .locator(
+            '[data-agent-home-title], [data-agent-home-member] [data-team-row-part="name"] b'
+          )
           .evaluateAll((list) =>
             list
               .filter((node) => node.scrollWidth > node.clientWidth)
@@ -309,8 +311,9 @@ test('Team cards carry names, live detail and V28 status marks', async ({
 
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
     await setTheme(orcaPage, 'dark')
-    await knight.locator('button[aria-expanded]').click()
-    await expect(knight.locator('[data-team-pr-chip] [data-status-tone]')).toHaveAttribute(
+    await knight.click()
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+    await expect(panel.locator('[data-team-pr-chip] [data-status-tone]')).toHaveAttribute(
       'data-status-tone',
       'attention'
     )

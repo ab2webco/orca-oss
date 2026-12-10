@@ -3,6 +3,7 @@
  * and a paused card's Remove frees only that saved record, asked first, at every panel width.
  */
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { waitForRuntimeWorktree } from './helpers/game-cycle-contract'
@@ -117,14 +118,10 @@ test('a queued launch that starts is one card, and its paused card removes only 
         })
       ).result
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const cards = panel.locator('[data-team-card="member"]')
-    await expect(panel.locator(`[data-pane-key="queued:${TICKET}"]`)).toBeVisible({
+    // The Team tab's cards are the lead Home's member rows (ORCA-1652).
+    const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+    const cards = homeMembers(orcaPage)
+    await expect(panel.locator(`[data-agent-home-member="queued:${TICKET}"]`)).toBeVisible({
       timeout: 90_000
     })
 
@@ -153,8 +150,10 @@ test('a queued launch that starts is one card, and its paused card removes only 
       )
       .toBe(true)
     const running = member!
+    // Why again: a member's new terminal may take the active workspace, which lets the lead Home go.
+    await openLeadHome(orcaPage)
     // CI's order: the panel draws the record paused before the agent's first hook (ORCA-1172 run 46335337256).
-    await expect(panel.locator(`[data-pane-key="paused:${TICKET}"]`)).toBeVisible({
+    await expect(panel.locator(`[data-agent-home-member="paused:${TICKET}"]`)).toBeVisible({
       timeout: 60_000
     })
     await expect
@@ -178,7 +177,7 @@ test('a queued launch that starts is one card, and its paused card removes only 
       )
       .toEqual({ live: 1, queued: [], paused: [] })
     // Why 30 s: the panel rereads game.state every 20 s, so it may still draw the pre-hook paused card.
-    await expect(panel.locator(`[data-pane-key="${running.paneKey}"]`)).toBeVisible({
+    await expect(panel.locator(`[data-agent-home-member="${running.paneKey}"]`)).toBeVisible({
       timeout: 30_000
     })
     await expect(cards).toHaveCount(1)
@@ -189,14 +188,19 @@ test('a queued launch that starts is one card, and its paused card removes only 
 
     // Its terminal closes: the saved record reads paused, and its card is the only one left.
     await client.call('terminal.close', { terminal: running.handle })
-    const paused = panel.locator(`[data-team-card="member"][data-pane-key="paused:${TICKET}"]`)
+    await openLeadHome(orcaPage)
+    const paused = panel.locator(`[data-agent-home-member="paused:${TICKET}"]`)
     await expect(paused).toBeVisible({ timeout: 60_000 })
     await expect(cards).toHaveCount(1)
-    await paused.locator('button[aria-expanded]').click()
-    const remove = paused.locator('[data-team-remove]')
-    await expect(remove).toHaveText('Remove')
+    // The card's Remove is the member Home's Stop and remove, which asks in a popover.
+    await paused.click()
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+    const remove = panel.locator('[data-agent-home-header] [data-team-member-stop]')
+    await expect(remove).toHaveAttribute('aria-label', 'Stop and remove')
     await remove.click()
-    const confirm = paused.locator('[data-team-remove-confirm]')
+    const confirm = orcaPage
+      .getByRole('dialog')
+      .filter({ has: orcaPage.locator('[data-team-member-stop-confirm]') })
     await expect(confirm).toContainText('Orca forgets its saved record')
     // Why read once: the window caps the panel, and the max is what that cap leaves.
     const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
@@ -208,7 +212,8 @@ test('a queued launch that starts is one card, and its paused card removes only 
       await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
       await expect(confirm.getByRole('button', { name: 'Remove' })).toBeVisible()
       const fit = await confirm.evaluate((node) => {
-        const cardBox = node.closest('[data-team-card]')!.getBoundingClientRect()
+        // Why the sidebar: the popover is portaled, and it must open whole inside the panel.
+        const cardBox = document.querySelector('[data-right-sidebar-root]')!.getBoundingClientRect()
         const buttons = [...node.querySelectorAll('button')].map((one) =>
           one.getBoundingClientRect()
         )
@@ -238,6 +243,9 @@ test('a queued launch that starts is one card, and its paused card removes only 
       terminalHandle: lead,
       tickets: [TICKET]
     })
+    // Why the lead Home: the removed member's own Home now reads gone, which has no rows either.
+    await openLeadHome(orcaPage)
+    await expect(panel.locator('[data-agent-home-section="members"]')).toBeVisible()
     await expect(cards).toHaveCount(0, { timeout: 30_000 })
   } finally {
     leadAgent.dispose()

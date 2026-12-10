@@ -2,6 +2,7 @@ import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -381,12 +382,8 @@ test('the action dock shows what applies now, runs it on the lead and shows its 
       lastAssistantMessage: 'Ready'
     })
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
+    // The dock sits on the lead's Home, under its header (ORCA-1652).
+    const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
     const dock = panel.locator('[data-team-action-dock]')
     await expect(panel.getByRole('region', { name: 'Actions' })).toBeVisible({
       timeout: 90_000

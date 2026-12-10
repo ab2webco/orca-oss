@@ -7,6 +7,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
+import { openLeadHome } from './helpers/agent-home'
 
 const GB = 1024 ** 3
 // Why: one capture per toggle value and width outruns the CI budget; ORCA_CAPTURE_EVIDENCE=1 runs it.
@@ -107,40 +108,17 @@ async function setPanel(page: Page, panel: Record<string, unknown>): Promise<voi
 }
 
 // Why queue-off still draws the queue: V30 has no Queue toggle, so a stored one is ignored (ORCA-1112).
+// Why a stored machines-off: the Machines row went with its tab (ORCA-1652); a value saved before
+// must not hide the queue or the Advisor row. The PRs row and its tab were removed by decision.
 const CASES = [
-  { name: 'all-on', panel: {}, hidden: [] as string[], queue: true, advisor: true },
-  {
-    name: 'prs-off',
-    panel: { tabs: { prs: false } },
-    hidden: ['PRs'],
-    queue: false,
-    advisor: true
-  },
-  {
-    name: 'queue-off',
-    panel: { tabs: { queue: false } },
-    hidden: [] as string[],
-    queue: true,
-    advisor: true
-  },
-  {
-    name: 'machines-off',
-    panel: { tabs: { machines: false } },
-    hidden: ['Machines'],
-    queue: true,
-    advisor: true
-  },
-  {
-    name: 'advisor-off',
-    panel: { advisor: false },
-    hidden: [] as string[],
-    queue: true,
-    advisor: false
-  }
+  { name: 'all-on', panel: {}, queue: true, advisor: true },
+  { name: 'queue-off', panel: { tabs: { queue: false } }, queue: true, advisor: true },
+  { name: 'machines-off', panel: { tabs: { machines: false } }, queue: true, advisor: true },
+  { name: 'advisor-off', panel: { advisor: false }, queue: true, advisor: false }
 ] as const
 
 // A real lead's game.state drives the panel; only the global Settings layer changes between captures.
-test('each panel setting changes the Team panel: PRs and Machines tabs, the merge queue and the Advisor row', async ({
+test('each panel setting changes the lead Home: the merge queue stays and the Advisor row follows its switch', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -186,31 +164,17 @@ test('each panel setting changes the Team panel: PRs and Machines tabs, the merg
       const state = window.__store!.getState()
       // Why plugins on: the panel draws no Jev row with the plugin system off.
       state.updateSettings({ uiLanguage: 'en', pluginSystemEnabled: true })
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
     })
-    const panel = orcaPage.getByTestId('team-panel')
-    await expect(panel.getByRole('tab', { name: 'Machines' })).toBeVisible({ timeout: 30_000 })
+    // The merge queue and the Advisor row sit on the lead's Home since ORCA-1652.
+    const panel = await openLeadHome(orcaPage, { timeout: 30_000 })
+    const queue = panel.locator('[data-agent-home-section="queue"]')
 
     // Soft, so one run names every setting that changes nothing and still captures each value.
-    // SETTLE_MS: game.state's own panel.tabs hides a tab only on the next 20 s poll; a toggle must show now.
     for (const one of CASES) {
       await setPanel(orcaPage, { look: 'plain', ...one.panel })
-      await panel.getByRole('tab', { name: 'Team' }).click()
-      for (const name of ['PRs', 'Queue', 'Machines']) {
-        // Why Queue stays listed: no setting may bring back a Queue tab.
-        const hidden = name === 'Queue' || (one.hidden as readonly string[]).includes(name)
-        await expect
-          .soft(panel.getByRole('tab', { name }), `${one.name}: ${name}`)
-          .toHaveCount(hidden ? 0 : 1, { timeout: SETTLE_MS })
-      }
-      if (!(one.hidden as readonly string[]).includes('PRs')) {
-        await panel.getByRole('tab', { name: 'PRs' }).click()
-        await expect
-          .soft(panel.locator('[data-team-queue-title]'), `${one.name}: queue`)
-          .toHaveCount(one.queue ? 1 : 0, { timeout: SETTLE_MS })
-        await panel.getByRole('tab', { name: 'Team' }).click()
-      }
+      await expect
+        .soft(queue.locator('[data-team-queue-title]'), `${one.name}: queue`)
+        .toHaveCount(one.queue ? 1 : 0, { timeout: SETTLE_MS })
       await expect
         .soft(panel.locator('[data-team-card="advisor"]'), `${one.name}: advisor`)
         .toHaveCount(one.advisor ? 1 : 0, { timeout: SETTLE_MS })
@@ -224,134 +188,6 @@ test('each panel setting changes the Team panel: PRs and Machines tabs, the merg
           animations: 'disabled',
           path: testInfo.outputPath(`${one.name}-${width}.png`)
         })
-      }
-      await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    }
-
-    // The selected tab falls back to Team when its toggle hides it, as V28 does.
-    await setPanel(orcaPage, { look: 'plain' })
-    await panel.getByRole('tab', { name: 'Machines' }).click()
-    await setPanel(orcaPage, { look: 'plain', tabs: { machines: false } })
-    await expect(panel.getByRole('tab', { name: 'Team' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-      {
-        timeout: SETTLE_MS
-      }
-    )
-
-    // At 320 the fit level shortens the labels so all four tabs sit whole, with no cue on either side
-    // (ORCA-1142). No panel state overflows any more; the start/end cue and the scroll-into-view are
-    // covered by tabStripOverflowOf and tabStripScrollLeftFor in team-panel-tab-strip.test.ts.
-    await setPanel(orcaPage, { look: 'plain' })
-    // Why first: once Inbox opens, its sub-tab list is a second tablist inside the panel.
-    const strip = panel.getByRole('tablist').first()
-    await orcaPage.setViewportSize({ width: 320, height: 900 })
-    for (const end of ['Team', 'Machines']) {
-      await panel.getByRole('tab', { name: end }).click()
-      await orcaPage.mouse.move(0, 0)
-      await expect(strip.getByRole('tab')).toHaveCount(4)
-      await expect(strip).toHaveAttribute('data-overflow-start', 'false')
-      await expect(strip).toHaveAttribute('data-overflow-end', 'false')
-      expect(
-        await strip.evaluate((list) => list.scrollWidth <= list.clientWidth),
-        `320 ${end}: the strip scrolls`
-      ).toBe(true)
-      if (CAPTURE_EVIDENCE) {
-        await panel.screenshot({
-          animations: 'disabled',
-          path: testInfo.outputPath(`strip-320-${end}.png`)
-        })
-      }
-    }
-    await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await expect(strip).toHaveAttribute('data-overflow-start', 'false')
-    await expect(strip).toHaveAttribute('data-overflow-end', 'false')
-
-    // ORCA-1094 F9 / ORCA-1142: from the narrowest 220 sidebar up all four tabs fit, in either language.
-    const edges = (): Promise<{ panel: number; scroll: number; client: number; cut: string[] }> =>
-      strip.evaluate((list) => {
-        const right = list.getBoundingClientRect().right
-        const cut = [...list.querySelectorAll<HTMLElement>('[role="tab"]')]
-          .filter((tab) => tab.getBoundingClientRect().right > right + 0.5)
-          .map(
-            (tab) =>
-              `${tab.textContent} ends ${Math.round(tab.getBoundingClientRect().right - right)} px past`
-          )
-        return { panel: right, scroll: list.scrollWidth, client: list.clientWidth, cut }
-      })
-    // Why a question: Inbox draws its sub-tabs only with something in it, and the count widens its tab.
-    await client.call('game.ownerAsk', {
-      worktreeId,
-      terminalHandle: lead,
-      ticket: 'ORCA-12',
-      question: 'Merge #923 now or wait for #915 first?',
-      options: ['Merge now', 'Wait for #915']
-    })
-    await orcaPage.evaluate(() => window.dispatchEvent(new Event('focus')))
-    for (const language of ['es', 'en'] as const) {
-      await writeSettings(orcaPage, { uiLanguage: language })
-      const tabs = strip.getByRole('tab')
-      await expect(tabs).toHaveCount(4)
-      for (const width of [220, 280, 2000]) {
-        await orcaPage.evaluate(
-          (next) => window.__store!.getState().setRightSidebarWidth(next),
-          width
-        )
-        await tabs.first().click()
-        await expect
-          .poll(async () => (await edges()).cut, {
-            message: `${language} ${width}: tabs past the edge`
-          })
-          .toEqual([])
-        const fit = await edges()
-        expect(fit.scroll, `${language} ${width}: the strip scrolls`).toBeLessThanOrEqual(
-          fit.client
-        )
-        await expect(strip).toHaveAttribute('data-overflow-end', 'false')
-      }
-
-      // The Inbox sub-tabs stay on one line at 280, as V28 `.subs` does; what does not fit scrolls
-      // behind a cue, and the selected one is scrolled into view.
-      await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(280))
-      await tabs.nth(1).click()
-      const subList = panel.getByTestId('team-panel-inbox').getByRole('tablist')
-      const subs = await subList.evaluate((list) => ({
-        tops: [...list.querySelectorAll('[role="tab"]')].map((sub) =>
-          Math.round(sub.getBoundingClientRect().top)
-        ),
-        scrolls: list.scrollWidth > list.clientWidth + 1
-      }))
-      expect(new Set(subs.tops).size, `${language}: Inbox sub-tabs wrap`).toBe(1)
-      await expect(subList).toHaveAttribute('data-overflow-end', String(subs.scrolls))
-      await subList.getByRole('tab').last().click()
-      await expect
-        .poll(() =>
-          subList.evaluate((list) => {
-            const last = [...list.querySelectorAll('[role="tab"]')].at(-1)
-            return (
-              (last?.getBoundingClientRect().right ?? Infinity) <=
-              list.getBoundingClientRect().right + 0.5
-            )
-          })
-        )
-        .toBe(true)
-      await subList.getByRole('tab').first().click()
-
-      if (!CAPTURE_EVIDENCE) {
-        continue
-      }
-      await orcaPage.mouse.move(0, 0)
-      for (const width of WIDTHS) {
-        await orcaPage.setViewportSize({ width, height: 900 })
-        for (const theme of ['dark', 'light'] as const) {
-          await writeSettings(orcaPage, { theme })
-          await orcaPage.waitForTimeout(300)
-          await orcaPage.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath(`strip-fit-${language}-${width}-${theme}.png`)
-          })
-        }
       }
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }

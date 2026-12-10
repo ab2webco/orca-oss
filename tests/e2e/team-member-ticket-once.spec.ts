@@ -1,9 +1,10 @@
 /**
  * ORCA-1148: a member named 'Merlin · E2E-801' showed its ticket again beneath the name once the row
- * wrapped. The ticket shows once on the Team card, the sidebar row and the member's pane header.
+ * wrapped. The ticket shows once on the lead Home's member row and the member's Home, the sidebar row and the member's pane header.
  */
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -137,11 +138,10 @@ test('a member whose name carries its ticket shows the ticket once on the card, 
     await orcaPage.evaluate(() => {
       const state = window.__store!.getState()
       state.setSidebarOpen(true)
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
     })
-    const panel = orcaPage.getByTestId('team-panel')
-    const cards = panel.locator('[data-team-card="member"]')
+    // The Team tab's cards are the lead Home's member rows (ORCA-1652).
+    const panel = await openLeadHome(orcaPage)
+    const cards = panel.locator('[data-agent-home-member]')
     await expect
       .poll(
         async () => {
@@ -160,8 +160,13 @@ test('a member whose name carries its ticket shows the ticket once on the card, 
     expect(await countOf(row, 'E2E-801'), 'sidebar row').toBe(1)
     await capture(orcaPage, testInfo.outputPath.bind(testInfo), 'ticket-once-panel')
 
-    // Why the icon: since #1374 the card button only expands the card (ORCA-1308).
-    await cards.filter({ hasText: 'E2E-801' }).locator('[data-team-open-terminal]').click()
+    // Why the icon: a row only opens the member's Home; its header's icon opens the terminal.
+    await cards.filter({ hasText: 'E2E-801' }).click()
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+    expect(await countOf(panel.locator('[data-agent-home-title]'), 'E2E-801'), 'member Home').toBe(
+      1
+    )
+    await panel.locator('[data-agent-home-header] [data-team-open-terminal]').click()
     const header = orcaPage.locator(
       `[data-terminal-overlay-tab-id="${terminal.tabId}"] [data-team-member-header]`
     )

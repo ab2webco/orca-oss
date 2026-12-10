@@ -8,6 +8,7 @@ import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ElectronApplication, Locator, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { WIDTHS, setTheme, setWindowWidth } from './helpers/settings-window'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -375,28 +376,28 @@ test("the default button covers no terminal row nor a Team card's meta at any wi
     prompt: 'Lead the team'
   })
   await addMembers(electronApp)
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const members = panel.locator('[data-team-card="member"]')
+  // The Team tab's cards are the lead Home's member rows, and an open card the member's Home (ORCA-1652).
+  const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
+  const members = homeMembers(orcaPage)
   await expect(members).toHaveCount(6, { timeout: 60_000 })
-  const meta = panel.locator('[data-team-card] [data-team-meta]')
-  // Why both states: collapsed, the last meta ends the list; opened, the last card's actions do.
+  // Why the row's activity line: it carries what the card's meta line did.
+  const meta = members.locator('[data-team-row-part="act"]')
+  // Why both states: on the lead Home the last row ends the list; on a member's Home its actions do.
   const states = [
     { name: 'collapsed', targets: meta },
-    { name: 'open', targets: members.last().locator('[data-team-meta], button') },
+    {
+      name: 'open',
+      targets: panel.locator('[data-agent-home-meta], [data-agent-home-header] button')
+    },
     { name: 'asked', targets: meta }
   ]
   for (const state of states) {
     if (state.name === 'open') {
-      await members.last().locator('button[aria-expanded]').click()
-      await expect(members.last().locator('button[aria-expanded="true"]')).toBeVisible()
+      await members.last().click()
+      await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
     }
     if (state.name === 'asked') {
-      await members.last().locator('button[aria-expanded]').click()
+      await openLeadHome(orcaPage)
       // Why: a question adds its answer row, so the list's last meta reaches the button.
       await client.call('game.ownerAsk', {
         worktreeId,

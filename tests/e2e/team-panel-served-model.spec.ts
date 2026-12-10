@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome, openMemberHome } from './helpers/agent-home'
 import {
   emitClaudeHookPayload,
   emitCodexHookStatus,
@@ -219,23 +220,26 @@ test('Team cards show the served model and who chose it', async ({
         ['ORCA-9003 Served model', 'Opus 5.5', false, 'flag']
       ])
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const cards = panel.locator('[data-team-card="member"]')
+    // The Team tab's cards are the lead Home's member rows; a card's model and detail are on the
+    // member's Home (ORCA-1652), so each card below is that Home, opened from the lead's.
+    const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+    const cards = homeMembers(orcaPage)
     await expect(cards).toHaveCount(3, { timeout: 90_000 })
-    const soloCard = cards.filter({ hasText: 'ORCA-9001' })
-    const routedCard = cards.filter({ hasText: 'ORCA-9002' })
-    const chosenCard = cards.filter({ hasText: 'ORCA-9003' })
-    await expect(chosenCard.locator('[data-team-model]')).toHaveText('Opus 5.5 · high')
-    await expect(soloCard.locator('[data-team-model]')).toHaveText('Opus 5.5 · high')
-    await expect(routedCard.locator('[data-team-model]')).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
+    const openCard = async (ticket: string) => {
+      await openLeadHome(orcaPage)
+      return openMemberHome(orcaPage, { text: ticket })
+    }
+    const model = panel.locator('[data-agent-home-meta] [data-team-model]')
+    await openCard('ORCA-9003')
+    await expect(model).toHaveText('Opus 5.5 · high')
+    await openCard('ORCA-9001')
+    await expect(model).toHaveText('Opus 5.5 · high')
+    await openCard('ORCA-9002')
+    await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
+    await openLeadHome(orcaPage)
 
     await orcaPage.addStyleTag({
-      content: '[role="tabpanel"] { scrollbar-width: auto; scrollbar-color: auto }'
+      content: '[data-agent-home] { scrollbar-width: auto; scrollbar-color: auto }'
     })
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 720 })
@@ -246,7 +250,7 @@ test('Team cards show the served model and who chose it', async ({
         expect(overflow, `panel overflows: ${where}`).toBeLessThanOrEqual(0)
         // Why the list too: a long model line once scrolled the list sideways inside a fitting panel.
         const listOverflow = await panel
-          .getByRole('tabpanel')
+          .locator('[data-agent-home-section="members"]')
           .evaluate((node: HTMLElement) => node.scrollWidth - node.clientWidth)
         expect(listOverflow, `list scrolls sideways: ${where}`).toBeLessThanOrEqual(0)
         await panel.screenshot({
@@ -258,12 +262,13 @@ test('Team cards show the served model and who chose it', async ({
 
     // The detail says who chose the model: Jev for the routed member, nobody for the solo one.
     // Why this order: the list opens one card at a time, and the captures show the routed one.
-    await soloCard.locator('button[aria-expanded]').first().click()
+    const soloCard = await openCard('ORCA-9001')
     await expect(soloCard).toContainText('src/a.ts')
     await expect(soloCard).not.toContainText('Jev')
-    await routedCard.locator('button[aria-expanded]').first().click()
+    const routedCard = await openCard('ORCA-9002')
     await expect(routedCard).toContainText('code floor (Jev: code)')
     // Opening the card opens the member's terminal, whose header says the same.
+    await routedCard.locator('[data-agent-home-header] [data-team-open-terminal]').click()
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
     const header = orcaPage.locator(
       `[data-terminal-overlay-tab-id="${routed.paneKey.split(':')[0]}"] [data-team-member-header]`
@@ -293,7 +298,7 @@ test('Team cards show the served model and who chose it', async ({
     }
 
     // A member without Jev on the lead's ticket-kind pick says so.
-    await chosenCard.locator('button[aria-expanded]').first().click()
+    const chosenCard = await openCard('ORCA-9003')
     await expect(chosenCard).toContainText('Chosen by the lead: implementation')
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 900 })

@@ -12,6 +12,7 @@ import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { ExecutionHostId } from '../../src/shared/execution-host'
 import { GAME_MEMBER_ADVISOR_VERSION } from '../../src/shared/orchestrator-game-member-advisor'
+import { openTeamHosts, showTeamView, teamView } from './helpers/agent-home'
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -28,37 +29,20 @@ async function setLanguage(page: Page, uiLanguage: 'en' | 'es'): Promise<void> {
 
 const COPY = {
   en: {
-    title: 'Your work',
-    activity: 'Activity',
-    others: 'Other sessions',
-    prompt: 'Prompt',
-    count: '1 need',
-    inbox: 'Inbox',
     openTerminal: 'Open terminal',
-    machines: 'Machines',
     offline: 'Offline',
     oneAgent: '1 agent',
     memoryUsed: /^Memory used \d+%$/
   },
   es: {
-    title: 'Tu trabajo',
-    activity: 'Actividad',
-    others: 'Otras sesiones',
-    prompt: 'Pedido',
-    count: '1 te necesita',
-    inbox: 'Bandeja',
     openTerminal: 'Abrir terminal',
-    machines: 'Máquinas',
     offline: 'Sin conexión',
     oneAgent: '1 agente',
     memoryUsed: /^Memoria en uso \d+%$/
   }
 } as const
 
-const EMPTY = { en: 'No agents running', es: 'No hay agentes en marcha' } as const
-
 const QUESTION = 'Apply the migration now or at release?'
-const PINNED = { en: 'Model pinned', es: 'Modelo fijado' } as const
 
 /** Every language, width and theme, after checking the screen means what the name says. */
 async function capture(
@@ -198,11 +182,10 @@ const releaseMachineReads = (app: ElectronApplication): Promise<void> =>
   })
 
 /** Why: a read gives up after 15 s and lists the hosts, and a slow runner outlasts that. */
-async function reopenTeamPanel(page: Page): Promise<void> {
-  await page.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
-  await expect(page.getByTestId('team-panel')).toHaveCount(0)
-  await page.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
-  await expect(page.getByTestId('team-panel')).toBeVisible()
+async function reopenTeamHosts(page: Page): Promise<void> {
+  await page.evaluate(() => window.__store!.getState().closeSettingsPage())
+  await expect(page.locator('[data-settings-section="team-hosts"]')).toHaveCount(0)
+  await openTeamHosts(page)
 }
 
 /** A session on another host, with the worktree facts a real one carries in the store. */
@@ -237,8 +220,8 @@ async function seedSessionOn(
   }, session)
 }
 
-// ORCA-1074: with no game team the panel is "Your work", opened on Activity, built from agent status.
-test('the no-team panel shows Activity for the selected agent and live sidebar rows', async ({
+// ORCA-1074: with no game team, the left Team view and Settings > Team hosts carry the no-team panel.
+test('with no team, Needs you holds the agent question, the rows stay live, and Team hosts reads the hosts', async ({
   orcaPage,
   electronApp
 }, testInfo) => {
@@ -261,14 +244,14 @@ test('the no-team panel shows Activity for the selected agent and live sidebar r
     if (!state.worktreeCardProperties.includes('inline-agents')) {
       state.setWorktreeCardProperties([...state.worktreeCardProperties, 'inline-agents'])
     }
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
   })
-
-  const panel = orcaPage.getByTestId('team-panel')
-  await capture(orcaPage, testInfo, 'empty', async (language) => {
-    await expect(panel.getByRole('heading', { name: COPY[language].title })).toBeVisible()
-    await expect(panel.getByRole('tabpanel')).toContainText(EMPTY[language])
+  // With no team, the no-team panel's Inbox is the left Team view's Needs you; its Activity tab was
+  // removed by decision and its Machines tab is Settings > Team hosts (ORCA-1652).
+  await showTeamView(orcaPage)
+  const left = teamView(orcaPage)
+  const forYou = left.locator('[data-team-sidebar-solo] [data-team-sidebar-section="needs-you"]')
+  await capture(orcaPage, testInfo, 'empty', async () => {
+    await expect(forYou).toHaveCount(0)
   })
 
   await seedAgents(orcaPage, [panes[0]!, panes[1]!])
@@ -282,20 +265,6 @@ test('the no-team panel shows Activity for the selected agent and live sidebar r
     orcaPage.locator('.compact-agent-row').getByText('Bash · gh pr checks 912')
   ).toBeVisible()
 
-  await capture(orcaPage, testInfo, 'full', async (language) => {
-    const copy = COPY[language]
-    await expect(panel.getByRole('heading', { name: copy.title })).toBeVisible()
-    await expect(panel.getByRole('tab', { name: copy.activity })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
-    await expect(panel.locator('[data-team-activity="selected"]')).toContainText(copy.prompt)
-    await expect(panel.locator('[data-team-activity-count]')).toContainText(copy.count)
-    await expect(panel.getByText(copy.others)).toBeVisible()
-    await expect(panel.locator('[data-team-activity="other"]')).toHaveCount(1)
-    await expect(panel.getByRole('tab', { name: copy.machines })).toHaveCount(0)
-  })
-
   // Why: a worker's own Bash line carries its capability, a bearer secret no screen may print.
   const panePair: [string, string] = [panes[0]!, panes[1]!]
   await seedAgents(
@@ -304,94 +273,62 @@ test('the no-team panel shows Activity for the selected agent and live sidebar r
     `orca game send --dispatch-capability dcap_${'A'.repeat(43)}`
   )
   await capture(orcaPage, testInfo, 'redacted', async () => {
-    await expect(panel.locator('[data-team-activity="other"]')).toContainText('[redacted]')
     await expect(
       orcaPage.locator('.compact-agent-row').filter({ hasText: '[redacted]' })
     ).toHaveCount(1)
     await expect(orcaPage.locator('body')).not.toContainText('dcap_')
   })
   await seedAgents(orcaPage, panePair)
-
+  // Jev's reports, as the mod's poll sends them, then the plugins off, so the hover below reads seeds.
   await setPluginSystem(orcaPage, false)
   await reportJev(electronApp, panes, 'Opus 5.5')
   await reportJev(electronApp, panes, 'Sonnet 5.5')
-  const jev = panel.locator('[data-team-activity-advisor]')
-  await expect(jev).toHaveCount(0)
   await setPluginSystem(orcaPage, true)
-  await capture(orcaPage, testInfo, 'jev', async (language) => {
-    await expect(jev).toContainText(`Sonnet 5.5 · ${PINNED[language]}`)
-    await expect(jev.getByRole('heading', { name: 'Jev' })).toBeVisible()
-    await expect(jev).toContainText('Opus 5.5 → Sonnet 5.5')
-  })
-  // Why shorter than the 20 s read: only the host's push can meet this wait (ORCA-1120).
   await reportJev(electronApp, panes, 'Haiku 5.5')
-  await expect(jev).toContainText('Sonnet 5.5 → Haiku 5.5', { timeout: 5_000 })
   await setPluginSystem(orcaPage, false)
-  await expect(jev).toHaveCount(0)
-  // Why: this session was seeded on Opus; a held report must not go on naming its model.
-  await expect(panel.locator('[data-team-activity="other"]')).toContainText('Opus 5.5')
 
-  await panel.getByRole('tab', { name: new RegExp(COPY.en.inbox) }).click()
+  await showTeamView(orcaPage)
   await capture(orcaPage, testInfo, 'inbox', async (language) => {
     const copy = COPY[language]
-    const tab = panel.getByRole('tab', { name: new RegExp(copy.inbox) })
-    await expect(tab).toHaveAttribute('aria-selected', 'true')
-    await expect(tab).toContainText('1')
-    await expect(panel).toContainText(QUESTION)
+    await expect(forYou.locator('h3 .tabular-nums')).toHaveText('1')
+    await expect(forYou).toContainText(QUESTION)
     // ORCA-1129 D5: V28's options are buttons that answer, not text.
-    await expect(panel.getByRole('button', { name: 'At release', exact: true })).toBeVisible()
-    await expect(panel.getByRole('button', { name: copy.openTerminal })).toBeVisible()
+    await expect(forYou.getByRole('button', { name: 'At release', exact: true })).toBeVisible()
+    await expect(forYou.getByRole('button', { name: copy.openTerminal })).toBeVisible()
   })
-  await panel.getByRole('tab', { name: COPY.en.activity }).click()
 
-  // Pressing the other session focuses its pane, and Activity follows that focus.
-  const selected = panel.locator('[data-team-activity="selected"]')
-  const before = await selected.getAttribute('data-pane-key')
-  const other = panel.locator('[data-team-activity="other"]')
-  const target = await other.getAttribute('data-pane-key')
-  expect(target).not.toBe(before)
-  // Why: activateTabAndFocusPane waits one frame and a never-shown window has none; only that frame
-  // is substituted, so the click, the focus event, the pane and the panel below are all real.
+  // A question opens its own pane. Why the rAF stand-in: activateTabAndFocusPane waits one frame
+  // and a never-shown window has none; only that frame is substituted.
   await orcaPage.evaluate(() => {
     window.requestAnimationFrame = (callback) =>
       window.setTimeout(() => callback(performance.now()), 16)
     window.cancelAnimationFrame = (id) => window.clearTimeout(id)
   })
-  // A press on the pane the manager already holds fires no change, so the store must agree first.
-  await expect
-    .poll(() =>
-      orcaPage.evaluate(() => {
-        const state = window.__store!.getState()
-        const tabId = state.activeTabId!
-        const stored = state.terminalLayoutsByTabId[tabId]?.activeLeafId
-        return stored === window.__paneManagers?.get(tabId)?.getActivePane()?.leafId
-      })
-    )
-    .toBe(true)
-  await clickWithoutFrameDependency(other, orcaPage)
-  await expect(selected).toHaveAttribute('data-pane-key', target!)
-  await expect(other).toHaveAttribute('data-pane-key', before!)
-  await orcaPage.screenshot({
-    animations: 'disabled',
-    path: testInfo.outputPath('team-activity-after-switch.png')
-  })
-
-  // A question opens its own pane, by the same path as its Activity row.
   const asker = panes[1]!
-  await expect(selected).not.toHaveAttribute('data-pane-key', asker)
-  await panel.getByRole('tab', { name: new RegExp(COPY.en.inbox) }).click()
+  const activePane = () =>
+    orcaPage.evaluate(() => {
+      const state = window.__store!.getState()
+      const tabId = state.activeTabId!
+      return `${tabId}:${state.terminalLayoutsByTabId[tabId]?.activeLeafId}`
+    })
+  // Why the other pane first: the split left the asker focused, which would prove nothing.
+  await orcaPage.evaluate((leafId) => {
+    const state = window.__store!.getState()
+    const tabId = state.activeTabId!
+    const manager = window.__paneManagers?.get(tabId)
+    const pane = manager?.getPanes?.().find((one) => one.leafId === leafId)
+    if (pane) {
+      manager!.setActivePane!(pane.id, { focus: true })
+    }
+  }, panes[0]!.split(':')[1]!)
+  await expect.poll(activePane).not.toBe(asker)
   await clickWithoutFrameDependency(
-    panel.getByRole('button', { name: COPY.en.openTerminal }),
+    forYou.getByRole('button', { name: COPY.en.openTerminal }),
     orcaPage
   )
-  await panel.getByRole('tab', { name: COPY.en.activity }).click()
-  await expect(selected).toHaveAttribute('data-pane-key', asker)
+  await expect.poll(activePane).toBe(asker)
 
   const defaultFacts = orcaPage.locator('[data-worktree-agent-hover]')
-  await (await defaultCardHover(orcaPage)).hover()
-  await orcaPage.waitForTimeout(600)
-  await expect(defaultFacts).toHaveCount(0)
-  await orcaPage.mouse.move(700, 600)
   await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
   // Why retried: the host's port scan can land mid-step and move the hover to the plug.
   await expect(async () => {
@@ -407,14 +344,10 @@ test('the no-team panel shows Activity for the selected agent and live sidebar r
   await orcaPage.mouse.move(700, 600)
   await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(true))
 
-  // The hover card holds what left the row; it stays off while Activity shows the same facts.
+  // The hover card holds what left the row.
   await writeSettings(orcaPage, { experimentalNewWorktreeCardStyle: true })
   const card = orcaPage.locator('[data-worktree-card-hover-trigger]').first()
   const agentFacts = orcaPage.locator('[data-worktree-agent-hover]')
-  await card.hover()
-  await orcaPage.waitForTimeout(600)
-  await expect(agentFacts).toHaveCount(0)
-  await orcaPage.mouse.move(700, 600)
   await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
   await card.hover()
   await expect(agentFacts).toBeVisible()
@@ -431,7 +364,7 @@ test('the no-team panel shows Activity for the selected agent and live sidebar r
     state.setRightSidebarOpen(true)
   })
 
-  // Machines appears once sessions span a second host, here an SSH target with no Orca to read.
+  // The hosts board, here with an SSH target that has no Orca to read, is in Settings > Team hosts.
   await holdMachineReads(electronApp)
   await orcaPage.evaluate(() =>
     window.__store!.setState({ sshTargetLabels: new Map([['box-id', 'box']]) })
@@ -442,13 +375,11 @@ test('the no-team panel shows Activity for the selected agent and live sidebar r
     name: 'on-box',
     paneKey: 'tab-box:44444444-4444-4444-8444-444444444444'
   })
-  await panel.getByRole('tab', { name: COPY.en.machines }).click()
+  const panel = await openTeamHosts(orcaPage)
   const rows = panel.locator('[data-team-machine]')
-  await capture(orcaPage, testInfo, 'machines-loading', async (language) => {
-    await reopenTeamPanel(orcaPage)
-    const tab = panel.getByRole('tab', { name: COPY[language].machines })
-    await tab.click()
-    await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await capture(orcaPage, testInfo, 'machines-loading', async () => {
+    await reopenTeamHosts(orcaPage)
+    await expect(panel).toBeVisible()
     await expect(rows).toHaveCount(0)
   })
   await releaseMachineReads(electronApp)
@@ -470,7 +401,7 @@ test('the no-team panel shows Activity for the selected agent and live sidebar r
   })
   await capture(orcaPage, testInfo, 'machines', async (language) => {
     const copy = COPY[language]
-    await expect(panel.getByRole('tab', { name: copy.machines })).toBeVisible()
+    await expect(panel).toBeVisible()
     await expect(rows).toHaveCount(3)
     // Why this long: a read that gave up while held lands on the next 20 s poll.
     await expect(rows.nth(0).getByRole('img', { name: copy.memoryUsed })).toBeVisible({

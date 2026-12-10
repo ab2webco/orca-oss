@@ -1,5 +1,6 @@
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -18,9 +19,9 @@ const LONG_NAME = 'Kaelthas Sunstrider Keeper of the Very Long README Hook ORCA-
 // Every box in the panel that scrolls sideways, by how far: a hidden bar still scrolls.
 async function sidewaysScrollers(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const panel = document.querySelector('[data-testid="team-panel"]')
+    const panel = document.querySelector('[data-right-sidebar-root] [data-agent-home]')
     if (!panel) {
-      return ['no team panel']
+      return ['no agent Home']
     }
     return [panel, ...panel.querySelectorAll('*')]
       .filter((node) => {
@@ -52,7 +53,7 @@ async function expectNoSidewaysScroll(page: Page, where: string): Promise<void> 
   }
 }
 
-test('the Team panel never scrolls sideways, with a long member name or no team', async ({
+test('the lead Home never scrolls sideways with a long member name', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -70,15 +71,9 @@ test('the Team panel never scrolls sideways, with a long member name or no team'
       agentCmdOverrides: { codex: agent.command },
       agentDefaultArgs: { codex: '' }
     })
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    await expect(panel).toBeVisible({ timeout: 60_000 })
-
-    // No team yet: the Activity view (ORCA-1074), with a long session name, prompt and tool line.
+    // No team yet: a long session name, prompt and tool line, which the no-team Activity view drew
+    // until ORCA-1652 removed it; the lead Home below must still hold the long name.
+    await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(true))
     await orcaPage.evaluate(
       ({ paneKey, name }) =>
         window.__store!.getState().setAgentStatus(
@@ -94,16 +89,6 @@ test('the Team panel never scrolls sideways, with a long member name or no team'
         ),
       { paneKey: pane.paneKey, name: LONG_NAME }
     )
-    await expect(panel.locator('[data-team-activity-tab]')).toBeVisible({ timeout: 60_000 })
-    await expect(panel.locator('[data-team-activity="selected"]')).toContainText('gh pr checks 912')
-    await expectNoSidewaysScroll(orcaPage, 'the no-team Activity view')
-    for (const width of WIDTHS) {
-      await orcaPage.setViewportSize({ width, height: 900 })
-      for (const theme of ['dark', 'light'] as const) {
-        await setTheme(orcaPage, theme)
-        await orcaPage.screenshot({ path: testInfo.outputPath(`no-team-${width}-${theme}.png`) })
-      }
-    }
 
     const userDataDir = await electronApp.evaluate(({ app }) => app.getPath('userData'))
     const client = new RuntimeClient(userDataDir, 30_000, null, null)
@@ -197,16 +182,18 @@ test('the Team panel never scrolls sideways, with a long member name or no team'
         { timeout: 90_000, message: 'game.state never listed the two members' }
       )
       .toBe(2)
-    const cards = panel.locator('[data-team-card="member"]')
+    // The Team tab is the lead's Home since ORCA-1652, its cards the member rows.
+    await openLeadHome(orcaPage, { timeout: 90_000 })
+    const cards = homeMembers(orcaPage)
     await expect(cards).toHaveCount(2, { timeout: 90_000 })
     await expect(cards.filter({ hasText: 'ORCA-957' })).toContainText('Kaelthas')
 
-    await expectNoSidewaysScroll(orcaPage, 'the Team tab with a long member name')
+    await expectNoSidewaysScroll(orcaPage, 'the lead Home with a long member name')
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 900 })
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(orcaPage, theme)
-        expect(await sidewaysScrollers(orcaPage), `Team tab at ${width}px ${theme}`).toEqual([])
+        expect(await sidewaysScrollers(orcaPage), `lead Home at ${width}px ${theme}`).toEqual([])
         await orcaPage.screenshot({
           path: testInfo.outputPath(`team-long-name-${width}-${theme}.png`)
         })

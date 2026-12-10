@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome, openMemberHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import {
@@ -201,22 +202,20 @@ test('a member on a paired host gets its card, character, face and host name', a
       )
       .toContain('Herrero')
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const card = panel.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-21' })
-    await expect(card).toHaveCount(1, { timeout: 90_000 })
-    await expect(card).toContainText('Herrero')
-    await expect(card).not.toContainText('Remote look')
-    await expect(card).toContainText('imac')
-    await expect(card.locator('canvas[data-team-face]')).toHaveCount(1)
-    await expect(card.locator('[data-team-model]')).toHaveText('Opus 5.5 · high', {
-      timeout: 60_000
-    })
-    await card.locator('button[aria-expanded]').first().click()
+    // The Team tab's card is the lead Home's member row, and its detail the member's Home (ORCA-1652).
+    await openLeadHome(orcaPage, { timeout: 90_000 })
+    const row = homeMembers(orcaPage, 'ORCA-21')
+    await expect(row).toHaveCount(1, { timeout: 90_000 })
+    await expect(row).toContainText('Herrero')
+    await expect(row).not.toContainText('Remote look')
+    await expect(row.locator('canvas[data-team-face]')).toHaveCount(1)
+    const card = await openMemberHome(orcaPage, { text: 'ORCA-21' })
+    const panel = card
+    await expect(card.locator('[data-agent-home-header]')).toContainText('imac')
+    await expect(card.locator('[data-agent-home-meta] [data-team-model]')).toHaveText(
+      'Opus 5.5 · high',
+      { timeout: 60_000 }
+    )
     await expect(card).toContainText('Elegido por el lead: implementación')
     // Why: this window lacks the host's repo, so the card says so instead of a failed reveal.
     await expect(card.locator('[data-team-card-host-hint]')).toHaveText(

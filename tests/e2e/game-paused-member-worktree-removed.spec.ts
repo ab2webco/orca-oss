@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -112,13 +113,9 @@ test('removing a paused member’s worktree takes it off the Team panel, from th
     })
   }
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const cards = panel.locator('[data-team-card="member"]')
+  // The Team tab's cards are the lead Home's member rows (ORCA-1652).
+  const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
+  const cards = homeMembers(orcaPage)
   await expect(cards).toHaveCount(TICKETS.length, { timeout: 60_000 })
   for (const ticket of TICKETS) {
     await expect(panel).toContainText(ticket)
@@ -134,6 +131,8 @@ test('removing a paused member’s worktree takes it off the Team panel, from th
   await orcaPage.evaluate(async (id) => {
     await window.__store!.getState().removeWorktree(id, true)
   }, worktreeOf['E2E-802'])
+  // Why again: removing a workspace can move the active one, which lets the lead Home go.
+  await openLeadHome(orcaPage)
 
   // Why count the cards: a panel between reads holds no text, so 'not.toContainText' passes on it.
   await expect(cards).toHaveCount(1, { timeout: 60_000 })

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome, openTeamHosts } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { setTheme, THEMES, WIDTHS } from './helpers/settings-window'
@@ -138,26 +139,22 @@ test('PRs opens with the GitHub merge queue, Machines lists this machine alone, 
     await orcaPage.evaluate(() => {
       const state = window.__store!.getState()
       state.updateSettings({ uiLanguage: 'en' })
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
     })
-    const panel = orcaPage.getByTestId('team-panel')
-    await expect(panel.locator('[data-team-card="lead"]')).toBeVisible({ timeout: 60_000 })
-
-    // Why PRs: V30 draws the merge queue at the top of PRs, with no Queue tab.
-    await expect(panel.getByRole('tab', { name: 'Queue' })).toHaveCount(0)
-    await panel.getByRole('tab', { name: 'PRs' }).click()
-    await expect(panel.locator('[data-team-queue-title]')).toHaveText('Merge queue · 2', {
+    // The PRs tab's merge queue is on the lead Home, its Machines tab in Settings > Team hosts (ORCA-1652).
+    const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
+    await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
+    const queue = panel.locator('[data-agent-home-section="queue"]')
+    await expect(queue.locator('[data-team-queue-title]')).toHaveText('Merge queue · 2', {
       timeout: 60_000
     })
-    const first = panel.locator('[data-team-queue="#951"]')
+    const first = queue.locator('[data-team-queue="#951"]')
     await expect(first).toContainText('Launch E2E waits', { timeout: 60_000 })
     await expect(first).toContainText('In checks')
     await expect(first).toHaveAttribute('href', 'https://github.com/acme/repo/pull/951')
-    await expect(panel.locator('[data-team-queue="#952"]')).toContainText('In queue')
+    await expect(queue.locator('[data-team-queue="#952"]')).toContainText('In queue')
 
-    await panel.getByRole('tab', { name: 'Machines' }).click()
-    const local = panel.locator('[data-team-machine="local"]')
+    const hosts = await openTeamHosts(orcaPage)
+    const local = hosts.locator('[data-team-machine="local"]')
     await expect(local).toBeVisible()
     // Why closed first: a loaded host reads busy and starts open, with its row bars unmounted.
     const trigger = local.getByRole('button').first()
@@ -172,48 +169,53 @@ test('PRs opens with the GitHub merge queue, Machines lists this machine alone, 
     await expect(local).toHaveAttribute('data-state', 'open')
     await expect(local).toContainText(/GB free/)
     await expect(local.locator('[data-team-machine-readout="memory"] [role="img"]')).toBeVisible()
-    await expect(panel).toContainText('Only this machine')
-    await expect(panel).toContainText('Pair another machine to spread agents across hosts.')
-    await expect(panel).not.toContainText('Could not read the machines')
-    await expect(panel).not.toContainText('does not publish it yet')
+    await expect(hosts).toContainText('Only this machine')
+    await expect(hosts).toContainText('Pair another machine to spread agents across hosts.')
+    await expect(hosts).not.toContainText('Could not read the machines')
+    await expect(hosts).not.toContainText('does not publish it yet')
+    await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())
 
     const advisor = panel.locator('[data-team-card="advisor"]')
     const capture = async (plugins: 'off' | 'on'): Promise<void> => {
       if (!CAPTURE_EVIDENCE) {
         return
       }
-      for (const tab of ['Team', 'PRs', 'Machines']) {
-        await panel.getByRole('tab', { name: tab }).click()
+      for (const tab of ['Home', 'Hosts']) {
+        const target = tab === 'Home' ? panel : await openTeamHosts(orcaPage)
+        if (tab === 'Home') {
+          await openLeadHome(orcaPage)
+        }
         await orcaPage.mouse.move(0, 0)
         for (const width of WIDTHS) {
           await orcaPage.setViewportSize({ width, height: 900 })
           for (const theme of THEMES) {
             await setTheme(orcaPage, theme)
-            const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
+            const overflow = await target.evaluate((node) => node.scrollWidth - node.clientWidth)
             expect(overflow, `${tab} ${width} ${theme} overflows`).toBeLessThanOrEqual(0)
-            await panel.screenshot({
+            await target.screenshot({
               animations: 'disabled',
               path: testInfo.outputPath(`plugins-${plugins}-${tab}-${width}-${theme}.png`)
             })
           }
         }
       }
+      await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
 
     // Plugins off: the report reached the host, and the panel still draws no Jev row.
-    await panel.getByRole('tab', { name: 'Team' }).click()
-    // Why through another tab: the panel re-reads on mount, far sooner than its 20 s poll.
+    // Why through another tab: the Home re-reads on mount, far sooner than its 20 s poll.
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
-    await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
-    await expect(panel.locator('[data-team-card="lead"]')).toBeVisible({ timeout: 30_000 })
+    await expect(panel).toHaveCount(0)
+    await openLeadHome(orcaPage, { timeout: 30_000 })
+    await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
     await expect(advisor).toHaveCount(0)
     await capture('off')
 
     const plugins = (on: boolean): Promise<unknown> =>
       writeSettings(orcaPage, { pluginSystemEnabled: on })
     await plugins(true)
-    await panel.getByRole('tab', { name: 'Team' }).click()
+    await openLeadHome(orcaPage)
     await expect(advisor).toContainText(JEV_LINE, { timeout: 30_000 })
     // Two lines then an ellipsis on the card; the whole sentence is its hover title (ORCA-1173).
     await expect(advisor.locator('[data-team-advisor-line]')).toHaveAttribute('title', JEV_LINE)

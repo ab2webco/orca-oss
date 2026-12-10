@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import {
   copyInstalledPlugin,
   enablePluginSystem,
@@ -153,16 +154,10 @@ for (const [index, one] of CASES.entries()) {
         expect(actions.filter((one) => one.off === null).map((one) => one.orca)).toEqual(
           expect.arrayContaining(['status', 'stop'])
         )
-        await orcaPage.evaluate(() => {
-          const store = window.__store!.getState()
-          store.setRightSidebarOpen(true)
-          store.setRightSidebarTab('team')
-        })
-        const panel = orcaPage.getByTestId('team-panel')
-        await expect(panel.locator('[data-team-card="lead"]')).toBeVisible({ timeout: 90_000 })
-        await expect(
-          panel.locator('[data-team-card="member"]').filter({ hasText: ticket(2) })
-        ).toHaveCount(1, { timeout: 60_000 })
+        // The Team tab's cards are the lead's Home and its member rows (ORCA-1652).
+        const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+        await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
+        await expect(homeMembers(orcaPage, ticket(2))).toHaveCount(1, { timeout: 60_000 })
         // Why the row is absent: with no Jev report there is nothing to show, and nothing breaks.
         await expect(panel.locator('[data-team-card="advisor"]')).toHaveCount(0)
         await orcaPage.screenshot({ path: testInfo.outputPath('team-no-report.png') })
@@ -183,8 +178,9 @@ for (const [index, one] of CASES.entries()) {
         } else {
           // Why a reread first: the absence must come from the gate, not from a read still to land.
           await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
-          await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
-          await expect(panel.locator('[data-team-card="lead"]')).toBeVisible({ timeout: 30_000 })
+          await expect(panel).toHaveCount(0)
+          await openLeadHome(orcaPage, { timeout: 30_000 })
+          await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
           await expect(advisor).toHaveCount(0)
         }
         await orcaPage.screenshot({ path: testInfo.outputPath('team-jev-shaped-report.png') })

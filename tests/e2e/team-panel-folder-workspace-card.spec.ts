@@ -2,6 +2,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { waitForSessionReady } from './helpers/store'
@@ -110,13 +111,9 @@ test('a team in a folder workspace gets its cards, names and faces', async ({
       )
       .toBe(1)
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const card = panel.locator('[data-team-card="member"]')
+    // The Team tab's cards are the lead Home's member rows (ORCA-1652).
+    const panel = await openLeadHome(orcaPage)
+    const card = homeMembers(orcaPage)
     await expect(card).toHaveCount(1, { timeout: 90_000 })
     await expect(card).toContainText('Sabio')
     await expect(card).toContainText('ORCA-33')

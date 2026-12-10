@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome, openMemberHome } from './helpers/agent-home'
 import { emitClaudeHookPayload, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { seedRendererGameState } from './helpers/game-state-renderer-seed'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -155,26 +156,13 @@ test('nests the lead and members subagents under their Team cards at every panel
     ]
   })
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const leadCard = panel.locator('[data-team-card="lead"]')
-  const member = panel.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-1012' })
-  await expect(member).toHaveCount(1, { timeout: 90_000 })
-  await expect(leadCard.locator('[data-team-subagent]')).toHaveCount(2, { timeout: 30_000 })
-
-  expect(await rowsOf(leadCard)).toEqual([
-    { state: 'working', tone: 'info', type: 'Explore', task: 'Map every Team panel row' },
-    {
-      state: 'working',
-      tone: 'info',
-      type: 'code-reviewer',
-      task: 'Review the nested rows diff'
-    }
-  ])
+  // Subagents nest under their agent on its Home: the member's in its Work section (ORCA-1652).
+  // Why the member first: the lead's rows are checked last, on the lead's Home.
+  await openLeadHome(orcaPage, { timeout: 90_000 })
+  await expect(homeMembers(orcaPage, 'ORCA-1012')).toHaveCount(1, { timeout: 90_000 })
+  const panel = await openMemberHome(orcaPage, { text: 'ORCA-1012' })
+  const member = panel
+  await expect(member.locator('[data-team-subagent]')).toHaveCount(3, { timeout: 30_000 })
   expect(await rowsOf(member)).toEqual([
     {
       state: 'working',
@@ -229,4 +217,16 @@ test('nests the lead and members subagents under their Team cards at every panel
       })
     }
   }
+
+  const leadCard = await openLeadHome(orcaPage)
+  await expect(leadCard.locator('[data-team-subagent]')).toHaveCount(2, { timeout: 30_000 })
+  expect(await rowsOf(leadCard)).toEqual([
+    { state: 'working', tone: 'info', type: 'Explore', task: 'Map every Team panel row' },
+    {
+      state: 'working',
+      tone: 'info',
+      type: 'code-reviewer',
+      task: 'Review the nested rows diff'
+    }
+  ])
 })

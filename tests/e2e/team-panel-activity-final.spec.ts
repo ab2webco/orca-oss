@@ -1,6 +1,7 @@
 /**
- * ORCA-1130 D9: after two turns, Activity's Final is the second turn's last message, with the
- * plugin system off and on.
+ * ORCA-1130 D9: after two turns, the session's Final is the second turn's last message, with the
+ * plugin system off and on. The Team tab's solo Activity is gone (ORCA-1652); the session's row in
+ * the left Workspaces view reads the same Final.
  *
  * Why real /hook/claude events: the stale Final came from how the store keeps one completed message
  * per pane, which only the real server, listener and renderer row exercise together.
@@ -13,13 +14,14 @@ import { test, expect } from './helpers/orca-app'
 import { readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor } from './helpers/terminal'
-import { openTeamPanel, postClaudeHook } from './helpers/idle-lead-restart'
+import { postClaudeHook } from './helpers/idle-lead-restart'
+import { worktreeRow } from './worktree-row-locators'
 import { writeSettings } from './helpers/settings-write'
 
 const SESSION = 'e2e-d9-session'
 
 for (const plugins of ['off', 'on'] as const) {
-  test(`Activity's Final is the last finished turn after two turns (plugins ${plugins})`, async ({
+  test(`the session's Final is the last finished turn after two turns (plugins ${plugins})`, async ({
     electronApp,
     orcaPage
   }, testInfo) => {
@@ -75,11 +77,17 @@ for (const plugins of ['off', 'on'] as const) {
         )
         .toEqual(['done', 'Second turn finished.'])
 
-      await openTeamPanel(orcaPage)
-      const selected = orcaPage.getByTestId('team-panel').locator('[data-team-activity="selected"]')
-      await expect(selected).toContainText('Turn 2', { timeout: 30_000 })
-      await expect(selected).toContainText('Second turn finished.')
-      await expect(selected).not.toContainText('First turn finished.')
+      await orcaPage.evaluate(() => {
+        const state = window.__store!.getState()
+        if (!state.worktreeCardProperties.includes('inline-agents')) {
+          state.setWorktreeCardProperties([...state.worktreeCardProperties, 'inline-agents'])
+        }
+      })
+      const final = worktreeRow(orcaPage, pane.worktreeId).locator(
+        '[data-sidebar-solo-row] [data-team-row-part="act"]'
+      )
+      await expect(final).toHaveText('Second turn finished.', { timeout: 30_000 })
+      await expect(final).not.toContainText('First turn finished.')
       await orcaPage.screenshot({ path: testInfo.outputPath('activity-final.png') })
     } finally {
       rmSync(pluginRoot, { recursive: true, force: true })

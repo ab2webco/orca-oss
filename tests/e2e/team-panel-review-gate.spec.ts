@@ -6,6 +6,7 @@
 
 import type { ElectronApplication, Locator } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome, openMemberHome } from './helpers/agent-home'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
@@ -230,28 +231,24 @@ test('a member card badges its PR with the review gate at every sidebar width', 
     await setGates(electronApp, GATE_SETS[0])
     await addGatedPrs(electronApp)
     await setWindowWidth(electronApp, orcaPage, WINDOW)
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const cards = panel.locator('[data-team-card="member"]')
-    await expect(cards).toHaveCount(2, { timeout: 90_000 })
-    const knight = cards.filter({ hasText: 'ORCA-4101' })
-    const squire = cards.filter({ hasText: 'ORCA-4102' })
-    // Why one at a time: the panel keeps a single card open, so opening one closes the other.
-    const openCard = async (card: Locator): Promise<void> => {
-      const toggle = card.locator('button[aria-expanded]').first()
-      if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-        await toggle.click()
-      }
-      await expect(card.locator('[data-team-pr-chip]')).toBeVisible({ timeout: 30_000 })
+    // The Team tab's cards are the lead Home's member rows; an open card is the member Home's Work
+    // section, so each card below is that section on the member's Home (ORCA-1652).
+    const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+    await expect(homeMembers(orcaPage)).toHaveCount(2, { timeout: 90_000 })
+    const work = panel.locator('[data-agent-home-section="work"]')
+    const knight = work
+    const squire = work
+    const tickets = ['ORCA-4101', 'ORCA-4102'] as const
+    // Why one at a time: the right sidebar shows a single Home, so opening one leaves the other.
+    const openCard = async (ticket: (typeof tickets)[number]): Promise<void> => {
+      await openLeadHome(orcaPage)
+      await openMemberHome(orcaPage, { text: ticket })
+      await expect(work.locator('[data-team-pr-chip]')).toBeVisible({ timeout: 30_000 })
     }
-    await openCard(knight)
+    await openCard('ORCA-4101')
     await expect(knight.locator('[data-team-pr-gate]')).toHaveText('Findings open')
     await expect(knight.locator('[data-team-pr-gate]')).toHaveClass(/text-status-warning/)
-    await openCard(squire)
+    await openCard('ORCA-4102')
     await expect(squire.locator('[data-team-pr-gate]')).toHaveText('Review clean')
     await expect(squire.locator('[data-team-pr-gate]')).toHaveClass(/text-status-success/)
 
@@ -266,12 +263,13 @@ test('a member card badges its PR with the review gate at every sidebar width', 
         const gate = gates[index] ?? null
         // Why: an older host's set has no gate on either PR, so one card shows it.
         if (gate === null && index > 0) {
+          await openCard(tickets[index]!)
           await expect(card.locator('[data-team-pr-gate]')).toHaveCount(0, {
             timeout: NEXT_READ_MS
           })
           continue
         }
-        await openCard(card)
+        await openCard(tickets[index]!)
         const badge = card.locator('[data-team-pr-gate]')
         await (gate
           ? expect(badge).toHaveText(WORDS[language][gate]!, { timeout: NEXT_READ_MS })

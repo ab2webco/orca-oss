@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
@@ -81,14 +82,9 @@ test('a gone lead retires from its card and a kept lead from the + menu, after a
     .toBe(true)
   await withUnprovenLeads(electronApp)
 
-  // The lead card: Retire shows only for the unproven lead, asks first, and fits every width.
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const card = panel.locator('[data-team-card="lead"]')
+  // The lead's Home: Retire shows only for the unproven lead, asks first, and fits every width.
+  const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
+  const card = panel.locator('[data-agent-home-header]')
   const row = card.locator('[data-team-lead-retire]')
   await expect(row).toContainText('Orca cannot see this lead running. Retire it if it is gone.', {
     timeout: 60_000
@@ -108,7 +104,7 @@ test('a gone lead retires from its card and a kept lead from the + menu, after a
     await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
     await expect(row.locator('[data-team-lead-retire-confirm]')).toBeVisible()
     const fit = await row.evaluate((node) => {
-      const cardBox = node.closest('[data-team-card]')!.getBoundingClientRect()
+      const cardBox = node.closest('[data-agent-home]')!.getBoundingClientRect()
       const buttons = [...node.querySelectorAll('button')].map((one) => one.getBoundingClientRect())
       return {
         overflow: node.scrollWidth - node.clientWidth,
@@ -116,7 +112,7 @@ test('a gone lead retires from its card and a kept lead from the + menu, after a
       }
     })
     expect(fit.overflow, `${label}: the confirmation scrolls sideways`).toBeLessThanOrEqual(0)
-    expect(fit.inside, `${label}: a button sits outside the card`).toBe(true)
+    expect(fit.inside, `${label}: a button sits outside the Home`).toBe(true)
     await panel.screenshot({
       animations: 'disabled',
       path: testInfo.outputPath(`lead-retire-confirm-${label}.png`)

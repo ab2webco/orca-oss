@@ -1,4 +1,5 @@
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { waitForRuntimeWorktree } from './helpers/game-cycle-contract'
@@ -103,14 +104,17 @@ test('a queued launch card names what holds it and cancels it, so it never start
       .poll(async () => (await gameState()).queuedMembers ?? [], { timeout: 30_000 })
       .toEqual([{ ticket: TICKET, name: `Ginebra · ${TICKET}`, position: 1, waitingOn: STOP_HOLD }])
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const card = panel.locator(`[data-team-card="member"][data-pane-key="queued:${TICKET}"]`)
-    await expect(card).toContainText(`Queued #1 · waiting on ${STOP_HOLD}`, { timeout: 90_000 })
+    // The queued card is a lead Home member row; its Cancel launch is on the member's Home (ORCA-1652).
+    const home = await openLeadHome(orcaPage, { timeout: 90_000 })
+    const row = home.locator(`[data-agent-home-member="queued:${TICKET}"]`)
+    await expect(row).toContainText(`Queued #1 · waiting on ${STOP_HOLD}`, { timeout: 90_000 })
+    await row.click()
+    const card = home
+    const panel = card
+    await expect(card).toHaveAttribute('data-agent-home-role', 'member')
+    await expect(card.locator('[data-agent-home-header]')).toContainText(
+      `Queued #1 · waiting on ${STOP_HOLD}`
+    )
     const cancel = card.locator('[data-team-cancel-launch]')
     // Why read once: the window caps the panel, and the max is what that cap leaves.
     const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
@@ -123,7 +127,7 @@ test('a queued launch card names what holds it and cancels it, so it never start
       await expect(cancel).toBeVisible()
       const fit = await cancel.evaluate((node) => {
         const box = node.getBoundingClientRect()
-        const cardBox = node.closest('[data-team-card]')!.getBoundingClientRect()
+        const cardBox = node.closest('[data-agent-home]')!.getBoundingClientRect()
         return {
           inside: box.left >= cardBox.left && box.right <= cardBox.right + 0.5,
           overflow: node.scrollWidth - node.clientWidth

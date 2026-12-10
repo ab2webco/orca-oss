@@ -9,6 +9,7 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -116,14 +117,9 @@ test('a brief failed team read stays quiet; only a sustained one shows the error
     prompt: 'Lead the team'
   })
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const leadCard = panel.locator('[data-team-card="lead"]')
-  await expect(panel).toHaveAttribute('data-team-panel-state', 'team', { timeout: 90_000 })
+  // The read failure notice sits on the lead's Home, under its header (ORCA-1652).
+  const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+  const leadCard = panel.locator('[data-agent-home-header]')
   await expect(leadCard).toBeVisible()
 
   const updating = panel.getByRole('status').filter({ hasText: UPDATING })

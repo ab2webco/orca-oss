@@ -5,6 +5,7 @@
  */
 import type { ElectronApplication } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -75,7 +76,7 @@ async function withDropped(
   }, extra)
 }
 
-test('the Team tab lists the sessions the lead dropped, apart from its members, at every panel width', async ({
+test('the lead Home lists the sessions the lead dropped, apart from its members, at every panel width', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -117,17 +118,13 @@ test('the Team tab lists the sessions the lead dropped, apart from its members, 
   })
   await withDropped(electronApp, { members: [MEMBER], dropped: DROPPED })
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
+  // Dropped members are at the end of the lead's Home (ORCA-1652).
+  const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
   const section = panel.locator('[data-team-dropped-section]')
   await expect(section).toBeVisible({ timeout: 60_000 })
   await expect(section).toContainText('Dropped · 2')
-  await expect(panel.locator('[data-team-card="member"]')).toHaveCount(1)
-  await expect(panel.locator('[data-team-card="member"]')).toContainText('E2E-1484')
+  await expect(homeMembers(orcaPage)).toHaveCount(1)
+  await expect(homeMembers(orcaPage)).toContainText('E2E-1484')
   const remote = section.locator(`[data-team-dropped="${DROPPED[0].paneKey}"]`)
   await expect(remote).toContainText('Merlin')
   await expect(remote).toContainText('ORCA-1485')

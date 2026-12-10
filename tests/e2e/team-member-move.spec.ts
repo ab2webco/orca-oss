@@ -1,9 +1,10 @@
 /**
- * ORCA-1487: a member its account limit stopped offers Move on its card, which has the lead run
+ * ORCA-1487: a member its account limit stopped offers Move on its Home, which has the lead run
  * `orca game move` on that ticket. Captured at the panel's min, default and max widths.
  */
 import type { ElectronApplication } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome, openMemberHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -92,24 +93,16 @@ test('a member its account stopped offers Move on its card at every panel width'
   })
   await withRemoteMembers(electronApp, [LIMITED])
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const card = panel.locator('[data-team-card="member"]').filter({ hasText: 'E2E-1487' })
-  await expect(card).toBeVisible({ timeout: 60_000 })
-  const move = card.locator('[data-team-move]')
+  // The card's Move is on the member's Home, in its Work section (ORCA-1652).
+  await openLeadHome(orcaPage, { timeout: 60_000 })
+  const card = await openMemberHome(orcaPage, { text: 'E2E-1487' }, { timeout: 60_000 })
+  const panel = card
+  const move = card.locator('[data-agent-home-section="work"] [data-team-move]')
   await expect(move).toHaveText('Move to another account')
 
   // Why read once: the window caps the panel, and the max is what that cap leaves.
   const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
-  for (const expanded of [false, true]) {
-    if (expanded) {
-      await card.locator('button[aria-expanded]').click()
-      await expect(card.locator('[data-team-card-detail] [data-team-move]')).toBeVisible()
-    }
+  for (const expanded of [true]) {
     for (const [label, width] of [
       ['min', 220],
       ['default', defaultWidth],
@@ -119,7 +112,7 @@ test('a member its account stopped offers Move on its card at every panel width'
       await expect(move).toBeVisible()
       const fit = await move.evaluate((node) => {
         const box = node.getBoundingClientRect()
-        const cardBox = node.closest('[data-team-card]')!.getBoundingClientRect()
+        const cardBox = node.closest('[data-agent-home]')!.getBoundingClientRect()
         return {
           inside: box.left >= cardBox.left && box.right <= cardBox.right + 0.5,
           overflow: node.scrollWidth - node.clientWidth

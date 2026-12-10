@@ -1,5 +1,6 @@
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -77,15 +78,10 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
     prompt: 'Lead the team'
   })
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const card = panel.locator('[data-team-card="lead"]')
-  await expect(card).toHaveCount(1, { timeout: 90_000 })
-  await card.locator('button[aria-expanded]').first().click()
+  // The Team tab's open lead card is the lead's Home, which has no card to expand (ORCA-1652).
+  const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+  const card = panel
+  await expect(card.locator('[data-agent-home-header]')).toHaveCount(1)
   await expect(card.locator('[data-team-detail="host"]')).toBeVisible()
   await expect(card.locator('[data-team-detail="steward"]')).toHaveCount(0)
   await orcaPage.setViewportSize({ width: 1440, height: 900 })

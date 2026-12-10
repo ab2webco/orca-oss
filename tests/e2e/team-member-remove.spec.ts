@@ -1,9 +1,10 @@
 /**
- * ORCA-1476: a member card offers Remove, which asks first and names only that member. The capture
+ * ORCA-1476: a member Home offers Stop and remove, which asks first and names only that member. The capture
  * covers the panel's min, default and max widths, where the confirmation must wrap, never cut.
  */
 import type { ElectronApplication } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome, openMemberHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -83,21 +84,18 @@ test('a member card removes only that member, after asking, at every panel width
   })
   await withRemoteMembers(electronApp, [STALE])
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const card = panel.locator('[data-team-card="member"]').filter({ hasText: 'E2E-1177' })
-  await expect(card).toBeVisible({ timeout: 60_000 })
-  await card.locator('button[aria-expanded]').click()
-  const remove = card.locator('[data-team-remove]')
-  await expect(remove).toHaveText('Remove')
+  // The card's Remove is the member Home's Stop and remove, which asks in a popover (ORCA-1652).
+  await openLeadHome(orcaPage, { timeout: 60_000 })
+  const card = await openMemberHome(orcaPage, { text: 'E2E-1177' }, { timeout: 60_000 })
+  const panel = card
+  const remove = card.locator('[data-agent-home-header] [data-team-member-stop]')
+  await expect(remove).toHaveAttribute('aria-label', 'Stop and remove')
   await remove.click()
-  const confirm = card.locator('[data-team-remove-confirm]')
-  // Why the card's own name: a member shows its roster name, which the question repeats.
-  const name = (await card.locator('[data-team-name]').textContent())?.trim()
+  const confirm = orcaPage
+    .getByRole('dialog')
+    .filter({ has: orcaPage.locator('[data-team-member-stop-confirm]') })
+  // Why the Home's own name: a member shows its roster name, which the question repeats.
+  const name = (await card.locator('[data-agent-home-title]').textContent())?.split(' · ')[0].trim()
   expect(name).toBeTruthy()
   await expect(confirm).toContainText(
     `Remove ${name}? Orca stops its session if it runs, otherwise forgets it. No other member is touched.`
@@ -114,7 +112,8 @@ test('a member card removes only that member, after asking, at every panel width
     await expect(confirm.getByRole('button', { name: 'Remove' })).toBeVisible()
     const fit = await confirm.evaluate((node) => {
       const box = node.getBoundingClientRect()
-      const cardBox = node.closest('[data-team-card]')!.getBoundingClientRect()
+      // Why the sidebar: the popover is portaled, and it must open whole inside the panel.
+      const cardBox = document.querySelector('[data-right-sidebar-root]')!.getBoundingClientRect()
       const buttons = [...node.querySelectorAll('button')].map((one) => one.getBoundingClientRect())
       return {
         overflow: node.scrollWidth - node.clientWidth,

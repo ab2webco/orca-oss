@@ -6,6 +6,7 @@ import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
+import { memberRows, needsYou, openLeadHome } from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
 
@@ -24,8 +25,8 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
 const activeTab = (page: Page): Promise<string | null> =>
   page.evaluate(() => window.__store!.getState().activeTabId)
 
-// ORCA-1300: a click on a Team card unfolds it, the lead's too; only its terminal icon opens the terminal.
-test('a Team card click expands it, and its terminal icon opens the session', async ({
+// ORCA-1300: a click on a Team row opens its Home, the lead's too; only the terminal icon opens the terminal.
+test('a Team row click opens its Home, and its terminal icon opens the session', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -138,16 +139,10 @@ test('a Team card click expands it, and its terminal icon opens the session', as
     })
 
     // Why the center starts away from the member: opening it must be the icon's doing.
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const leadCard = panel.locator('[data-team-card="lead"]')
-    const knight = panel.locator('[data-team-card="member"]').filter({ hasText: 'ORCA-1142' })
+    const panel = await openLeadHome(orcaPage)
+    const knight = memberRows(orcaPage, 'ORCA-1142')
     await expect(knight).toHaveCount(1, { timeout: 90_000 })
-    await expect(leadCard).toContainText('Alfred')
+    await expect(panel.locator('[data-agent-home-title]')).toContainText('Alfred')
     const memberTab = member.paneKey.split(':')[0]
     const leadTab = pane.paneKey.split(':')[0]
     await orcaPage.evaluate((tab) => window.__store!.getState().setActiveTab(tab), leadTab)
@@ -170,40 +165,45 @@ test('a Team card click expands it, and its terminal icon opens the session', as
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
 
-    const knightToggle = knight.locator('button[aria-expanded]')
-    await knightToggle.click()
-    await expect(knightToggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(knight.locator('[data-team-card-detail]')).toBeVisible()
-    await expect(knight.locator('[data-team-detail="tool"]')).toContainText('team-panel')
-    await expect(knight.locator('[data-team-pr-chip]')).toHaveText(/^!924\b/)
-    expect(await activeTab(orcaPage), 'expanding a member opened its terminal').toBe(leadTab)
+    // The member's row opens its Home, where the card's detail went (ORCA-1652).
+    await knight.click()
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+    await expect(panel.locator('[data-team-card-detail]')).toBeVisible()
+    await expect(panel.locator('[data-team-pr-chip]')).toHaveText(/^!924\b/)
+    expect(await activeTab(orcaPage), 'opening a member opened its terminal').toBe(leadTab)
     await capture('member-expanded')
 
-    const leadToggle = leadCard.locator('button[aria-expanded]')
-    await leadToggle.click()
-    await expect(leadToggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(knightToggle).toHaveAttribute('aria-expanded', 'false')
-    const leadDetail = leadCard.locator('[data-team-card-detail]')
-    await expect(leadDetail.locator('[data-team-detail="question"] dd')).toHaveText(
-      'Open, on ORCA-1142'
+    // The lead's Home holds what its card's detail did: the question, model, effort, host, branch.
+    await panel.locator('[data-agent-home-back]').click()
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
+    const leadHeader = panel.locator('[data-agent-home-header]')
+    await expect(leadHeader.locator('[data-agent-home-line]')).toHaveText(
+      'Waiting for you · Question on ORCA-1142'
     )
-    await expect(leadDetail.locator('[data-team-detail="model"] dd')).toHaveText('Opus 5.5')
-    await expect(leadDetail.locator('[data-team-detail="effort"] dd')).toHaveText('high')
-    await expect(leadDetail.locator('[data-team-detail="host"] dd')).not.toBeEmpty()
-    await expect(leadDetail.locator('[data-team-detail="branch"] dd')).not.toContainText(
-      'refs/heads/'
+    const question = needsYou(orcaPage)
+      .locator('[data-game-owner-question]')
+      .filter({ hasText: 'ORCA-1142' })
+    await expect(question).toHaveCount(1)
+    await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).toHaveText(
+      'Opus 5.5 · high'
     )
-    await expect(leadDetail.getByRole('button', { name: 'Answer in Inbox' })).toBeVisible()
+    await expect(leadHeader.locator('p').last()).not.toBeEmpty()
+    await expect(panel.locator('[data-agent-home-meta]')).not.toContainText('refs/heads/')
+    await expect(question.getByRole('button', { name: 'Answer' })).toBeVisible()
     await capture('lead-expanded')
 
-    const icon = knight.getByRole('button', { name: 'Open terminal' })
+    await knight.click()
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+    const icon = panel
+      .locator('[data-agent-home-header]')
+      .getByRole('button', { name: 'Open terminal' })
     await icon.hover()
     // Why by name: the sidebar's first-run board hint is a second tooltip for its first 12 s.
     await expect(orcaPage.getByRole('tooltip', { name: 'Open terminal' })).toBeVisible()
     await panel.screenshot({ path: testInfo.outputPath('terminal-icon-tooltip.png') })
     await icon.click()
     await expect.poll(() => activeTab(orcaPage)).toBe(memberTab)
-    await expect(knightToggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
     const header = orcaPage.locator('[data-team-member-header]')
     await expect(header).toContainText('!924')
     await expect(header).not.toContainText('#924')
