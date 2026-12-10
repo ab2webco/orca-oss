@@ -14380,6 +14380,61 @@ describe('OrcaRuntimeService', () => {
     }
   )
 
+  it.skipIf(process.platform === 'win32')(
+    'starts a granted Claude member on only its granted MCP servers, from a private file outside the worktree (ORCA-1669)',
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), 'orca-member-mcp-grant-'))
+      onTestFinished(() => rm(root, { recursive: true, force: true }))
+      const vault = join(root, 'vault')
+      await mkdir(vault)
+      await writeFile(
+        join(vault, '.claude.json'),
+        JSON.stringify({
+          mcpServers: { tambora: { command: 'uvx' }, plane: { command: 'plane-mcp' } }
+        })
+      )
+      vi.stubEnv('CLAUDE_CONFIG_DIR', vault)
+      vi.mocked(electronMocks.app.getPath).mockReturnValue(join(root, 'userData'))
+      onTestFinished(() => {
+        vi.unstubAllEnvs()
+        vi.mocked(electronMocks.app.getPath).mockReturnValue('/tmp')
+      })
+      const spawn = vi.fn().mockResolvedValue({ id: 'pty-bg' })
+      const runtime = new OrcaRuntimeService(store)
+      runtime.setPtyController({
+        spawn,
+        write: () => true,
+        kill: () => true,
+        getForegroundProcess: async () => null
+      })
+      const member = (agent: 'claude' | 'codex', grant: string[] | undefined) =>
+        runtime.createTerminal(`path:${TEST_WORKTREE_PATH}`, {
+          startupAgent: agent,
+          orchestrationWorker: true,
+          orchestrationGameMember: true,
+          ...(grant ? { memberMcpGrant: grant } : {}),
+          title: 'member'
+        })
+
+      await member('claude', ['Plane'])
+      await member('claude', undefined)
+      await expect(member('codex', ['plane'])).rejects.toThrow(
+        "This member's MCP grant cannot be applied: Orca cannot narrow a codex member's servers yet."
+      )
+      await expect(member('claude', ['jira'])).rejects.toThrow('MCP grant names jira')
+
+      const [granted, plain] = spawn.mock.calls.map((call) => call[0] as { command?: string })
+      const file = granted?.command?.match(/'--mcp-config' '([^']+)' '--strict-mcp-config'/)?.[1]
+      expect(file?.startsWith(join(root, 'userData', 'orchestrator-game-member-mcp'))).toBe(true)
+      expect(JSON.parse(readFileSync(file as string, 'utf8'))).toEqual({
+        mcpServers: { plane: { command: 'plane-mcp' } }
+      })
+      expect((await lstat(file as string)).mode & 0o777).toBe(0o600)
+      expect(plain?.command).not.toContain('--mcp-config')
+      expect(spawn).toHaveBeenCalledTimes(2)
+    }
+  )
+
   it('launches and resumes a Claude game member with prompt suggestions off, even without the mod', async () => {
     const spawn = vi.fn().mockResolvedValue({ id: 'pty-bg' })
     const runtime = new OrcaRuntimeService(store)

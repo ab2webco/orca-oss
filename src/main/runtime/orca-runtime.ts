@@ -754,6 +754,12 @@ import {
   withOrchestratorGameMemberLaunch,
   type OrchestratorGameMemberLaunch
 } from '../claude/orchestrator-game-member-launch'
+import { assertMemberMcpGrantCarried } from '../claude/orchestrator-game-member-mcp-launch'
+import {
+  memberClaudeConfigOf,
+  writeMemberMcpGrantFile
+} from '../claude-accounts/member-mcp-grant-file'
+import { claudeMcpGrantArgsOf } from '../../shared/orchestrator-game-member-mcp-grant'
 import { buildOrchestratorGameState } from './orchestrator-game-state-builder'
 import { orcaGameAppearanceOf } from './orchestrator-game-appearance'
 import { withCallerOwnRow } from './orchestrator-game-lead-own-row'
@@ -2057,6 +2063,8 @@ type TerminalCreateOptions = {
   orchestrationWorker?: boolean
   /** A member `orca game launch` started; a Claude one loads the game in its member render. */
   orchestrationGameMember?: boolean
+  /** The only MCP servers a game member's Claude loads (ORCA-1669). */
+  memberMcpGrant?: string[]
   launchPreferences?: AgentLaunchPreferences
   terminalColorQueryReplies?: TerminalOscColorQueryReplyColors
   viewMode?: 'terminal' | 'chat'
@@ -25157,6 +25165,8 @@ export class OrcaRuntimeService {
     orchestrationWorker?: boolean
     /** A Claude startup member `orca game launch` started loads the game in its member render. */
     orchestrationGameMember?: boolean
+    /** The only MCP servers the startup member's Claude loads (ORCA-1669). */
+    memberMcpGrant?: string[]
     startupLaunchPreferences?: AgentLaunchPreferences
     startupPrompt?: string
     pendingFirstAgentMessageRename?: boolean
@@ -25208,7 +25218,9 @@ export class OrcaRuntimeService {
         ? await this.orchestratorGameMemberFor({
             repoId: repo.id,
             path: repo.path,
-            connectionId: repo.connectionId ?? null
+            connectionId: repo.connectionId ?? null,
+            mcpGrant: args.memberMcpGrant,
+            claudeAccountId: args.claudeAccountId
           })
         : null
     const agentStartup =
@@ -25222,6 +25234,12 @@ export class OrcaRuntimeService {
             args.orchestrationGameMember
           )
         : null
+    const startupCommand = args.startup ? undefined : agentStartup?.startup.command
+    assertMemberMcpGrantCarried(args.startup ? undefined : args.memberMcpGrant, {
+      agent: args.startupAgent ?? 'none',
+      command: startupCommand,
+      member: gameMember
+    })
     const draftStartup =
       !args.startup && !agentStartup && args.startupDraft
         ? await this.buildStartupForDraft(repo, args.startupDraft, requestedAgent)
@@ -28908,13 +28926,20 @@ export class OrcaRuntimeService {
             repoId: workspace.repo?.id ?? null,
             path: workspace.path,
             connectionId: workspace.connectionId,
-            worktreeId: workspace.id
+            worktreeId: workspace.id,
+            mcpGrant: opts.memberMcpGrant,
+            claudeAccountId: opts.claudeAccountId
           })
         : null
     const startupPlan =
       builtPlan && member
         ? withOrchestratorGameMemberLaunch(builtPlan, member.game, member.shell)
         : builtPlan
+    assertMemberMcpGrantCarried(opts.memberMcpGrant, {
+      agent,
+      command: startupPlan?.launchCommand,
+      member
+    })
     if (!startupPlan) {
       // Why: an explicit agent that yields no plan would otherwise spawn a bare
       // shell that never reaches agent readiness.
@@ -34562,6 +34587,8 @@ export class OrcaRuntimeService {
     path: string
     connectionId: string | null
     worktreeId?: string
+    mcpGrant?: readonly string[]
+    claudeAccountId?: string | null
   }): Promise<OrchestratorGameMemberLaunch | null> {
     // Why local only: the plugin folder is on this machine, as for the lead.
     if (scope.connectionId !== null) {
@@ -34586,7 +34613,23 @@ export class OrcaRuntimeService {
       connectionId: null,
       role: 'member'
     })
-    return { game, shell }
+    if (!scope.mcpGrant) {
+      return { game, shell }
+    }
+    // Why this order: the PTY spawns on the launch pin, else the worktree's, else the active account.
+    const snapshot = this.accountServices ? this.getAccountsSnapshot() : null
+    const accountId =
+      scope.claudeAccountId ??
+      (scope.worktreeId ? this.store?.getWorktreeMeta(scope.worktreeId)?.claudeAccountId : null) ??
+      snapshot?.claude.activeAccountIdsByRuntime?.host ??
+      snapshot?.claude.activeAccountId
+    const file = await writeMemberMcpGrantFile({
+      dir: join(app.getPath('userData'), 'orchestrator-game-member-mcp'),
+      config: memberClaudeConfigOf(accountId, (id) => this.getClaudeManagedAuthPath(id)),
+      repoPath: scope.path,
+      grant: scope.mcpGrant
+    })
+    return { game: { ...game, args: [...game.args, ...claudeMcpGrantArgsOf(file)] }, shell }
   }
 
   async prepareClaudeAgentTeamsLeaderForHandle(args: {

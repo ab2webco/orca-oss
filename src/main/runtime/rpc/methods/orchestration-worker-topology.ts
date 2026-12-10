@@ -54,6 +54,12 @@ export function requireWorkerAuthority(runtime: OrcaRuntimeService, terminalHand
   }
 }
 
+/** What a game member's start asks of the runtime: its member render and any MCP grant. */
+export const gameMemberStartOf = (mcpGrant: string[] | undefined) => ({
+  orchestrationGameMember: true as const,
+  ...(mcpGrant ? { memberMcpGrant: mcpGrant } : {})
+})
+
 export async function createExistingWorktreeWorkerTerminal(args: {
   runtime: OrcaRuntimeService
   worktreeId: string
@@ -66,6 +72,7 @@ export async function createExistingWorktreeWorkerTerminal(args: {
   codexAccountId?: string
   /** A member `orca game launch` started. */
   gameMember?: boolean
+  mcpGrant?: string[]
   effects: WorkerEffect[]
 }): Promise<{ handle: string; warning?: string }> {
   const terminal = await args.runtime.createTerminal(`id:${args.worktreeId}`, {
@@ -74,7 +81,7 @@ export async function createExistingWorktreeWorkerTerminal(args: {
     // configured launcher instead of executing the raw id.
     startupAgent: args.agent,
     orchestrationWorker: true,
-    ...(args.gameMember ? { orchestrationGameMember: true } : {}),
+    ...(args.gameMember ? gameMemberStartOf(args.mcpGrant) : {}),
     ...(args.launchPreferences ? { launchPreferences: args.launchPreferences } : {}),
     // Why `local`: this path runs the member on the Orca that creates it (ORCA-1094).
     title: workerTabTitleOf({ displayName: args.displayName, taskId: args.taskId, host: 'local' }),
@@ -133,6 +140,7 @@ export async function createWorkerWorktree(args: {
     codexAccountId?: string
     from: string
     game?: boolean
+    mcpGrant?: string[]
   }
   agent: TuiAgent
   launchPreferences?: AgentLaunchPreferences
@@ -161,7 +169,7 @@ export async function createWorkerWorktree(args: {
     createdWithAgent: args.agent,
     startupAgent: args.agent,
     orchestrationWorker: true,
-    ...(params.game ? { orchestrationGameMember: true } : {}),
+    ...(params.game ? gameMemberStartOf(params.mcpGrant) : {}),
     ...(args.launchPreferences ? { startupLaunchPreferences: args.launchPreferences } : {}),
     activate: false,
     lineage: {

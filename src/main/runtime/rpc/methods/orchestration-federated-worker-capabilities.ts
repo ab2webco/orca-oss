@@ -1,5 +1,6 @@
 import type { RuntimeStatus } from '../../../../shared/runtime-types'
 import {
+  GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY,
   ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_CONTROL_MAIL_PROTOCOL_VERSION,
   ORCHESTRATION_FEDERATION_CONTROL_MAIL_RUNTIME_CAPABILITY,
@@ -32,6 +33,7 @@ export type FederatedWorkerNegotiation = {
     game?: true
     setupAdmission?: 'queue'
     gameEffortPlan?: WorkerStartInput['gameEffortPlan']
+    mcpGrant?: string[]
   }
   /** An older host drops the lead's scene, so it is read only for a host that keeps it. */
   carriesGameScene: boolean
@@ -70,6 +72,13 @@ export function negotiateFederatedWorkerStart(args: {
     capabilities,
     serverName
   })
+  if (params.mcpGrant && !capabilities.includes(GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY)) {
+    throw new OrchestrationError(
+      'capability_unsupported',
+      `Connected server ${serverName} cannot limit a member's MCP servers (${GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY}); update Orca there, or launch without --mcp. No effects were applied.`,
+      { capability: GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY }
+    )
+  }
   if (
     params.game &&
     !capabilities.includes(ORCHESTRATION_FEDERATION_GAME_MEMBER_RUNTIME_CAPABILITY)
@@ -158,7 +167,8 @@ export function negotiateFederatedWorkerStart(args: {
           ...(params.gameEffortPlan &&
           capabilities.includes(ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY)
             ? { gameEffortPlan: params.gameEffortPlan }
-            : {})
+            : {}),
+          ...(params.mcpGrant ? { mcpGrant: params.mcpGrant } : {})
         }
       : {},
     carriesGameScene:
