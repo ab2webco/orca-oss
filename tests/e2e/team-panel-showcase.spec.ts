@@ -19,6 +19,16 @@ import { createShowcaseRepo } from './helpers/showcase-repo'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { postLeadAgentRow } from './helpers/team-panel-inbox'
 import {
+  expandHomeScene,
+  homeMembers,
+  homeSection,
+  openLeadHome,
+  openLeadNeedsYou,
+  openMemberHome,
+  openTeamHosts
+} from './helpers/agent-home'
+import { closeSettingsPage } from './helpers/ssh-config-host-picker'
+import {
   execInTerminal,
   sendToTerminal,
   waitForActivePaneHookDescriptor,
@@ -490,14 +500,15 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
     await orcaPage.evaluate(() => {
       const state = window.__store!.getState()
       state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
       state.setRightSidebarWidth(560)
     })
 
-    const panel = orcaPage.getByTestId('team-panel')
+    // The Team panel's scene, cards and XP live on the lead's Home band now (ORCA-1652).
+    const panel = await openLeadHome(orcaPage)
+    await expandHomeScene(orcaPage)
     const building = panel.locator('[data-team-building]')
     const floors = building.locator('[data-team-floor]')
-    const cards = panel.locator('[data-team-card="member"]')
+    const cards = homeMembers(orcaPage)
     // Why both paths: Illustrated draws the Office in 3D where WebGL opens (the macOS recording);
     // Linux CI runs with the GPU off, so it draws today's 2D building there.
     const office3d = panel.locator('[data-team-scene-office3d] canvas')
@@ -511,7 +522,7 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
       'on'
     await expect(cards).toHaveCount(MEMBERS.length)
     await expect(panel).toContainText('Atlas')
-    await expect(panel).toContainText('XP')
+    await expect(panel.locator('[data-agent-home-xp]')).toBeVisible()
     await expect(panel).not.toContainText(/orca-e2e|ORCA-\d/)
     // Why: the sidebar's one-time 'Workspace board moved' tip would sit in every frame for 12 s.
     await expect(orcaPage.getByText('Workspace board moved to the bottom bar')).toBeHidden({
@@ -627,12 +638,15 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
 
     // Kai's LUM-19 from a claimed ticket to a merged PR, its card open, the level moving with each award.
     await setStyle(orcaPage, 'figures')
-    const kai = cards.filter({ hasText: 'LUM-19' })
-    const chip = kai.locator('[data-team-pr-chip] [data-status-tone]')
+    const chip = panel.locator('[data-team-pr-chip] [data-status-tone]')
     await stepDemo(electronApp, demoOf(0))
+    // Kai's card is its member Home; the level stays on the lead Home's band.
+    const openKai = async (): Promise<void> => {
+      await openMemberHome(orcaPage, { text: 'LUM-19' })
+      await expect(panel.locator('[data-agent-home-title]')).toContainText('LUM-19')
+    }
+    await openKai()
     await expect(chip).toHaveCount(0)
-    await kai.locator('button[aria-expanded]').click()
-    await expect(kai.locator('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true')
     await orcaPage.waitForTimeout(800)
     // Why: opening a demo card tries its terminal, which a clone has not, and the toast must leave first.
     await expect(orcaPage.getByText(/Could not open/)).toBeHidden({ timeout: 20_000 })
@@ -646,30 +660,33 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
         await orcaPage.waitForTimeout(XP_MOTION_MS)
         await panel.screenshot({ path: testInfo.outputPath(`merge-${step}-${theme}.png`) })
       }
-      await expect(panel.locator('[data-team-xp-level]')).toHaveAttribute('data-team-xp-level', '8')
+      await openLeadHome(orcaPage)
+      await expect(panel.locator('[data-agent-home-xp] span').first()).toHaveText('Lv 8')
     }
     const merge = await showcaseClip(electronApp, testInfo, 'team-merge')
     await playMerge('dark')
     await merge.stop()
     // Why the light stills after the take: a theme switch inside it would flash and end the poster light.
     await setTheme(orcaPage, 'light')
+    await stepDemo(electronApp, demoOf(0))
+    await openKai()
     await playMerge('light')
     await setTheme(orcaPage, 'dark')
 
     // The steward on Pico's card: Sonnet to map the ticket, Opus once it edits.
     // Why no click on Kai: one card opens at a time, and a merged member may have left the list.
-    const pico = cards.filter({ hasText: 'LUM-14' })
-    await pico.locator('button[aria-expanded]').click()
+    await openMemberHome(orcaPage, { text: 'LUM-14' })
     await expect(orcaPage.getByText(/Could not open/)).toBeHidden({ timeout: 20_000 })
-    await expect(pico.locator('[data-team-steward-step]')).toHaveCount(2)
+    await expect(panel.locator('[data-team-steward-step]')).toHaveCount(2)
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(orcaPage, theme)
       await orcaPage.waitForTimeout(800)
       await panel.screenshot({ path: testInfo.outputPath(`panel-steward-${theme}.png`) })
     }
 
-    // The Inbox with an open owner question, the PRs tab with Kai's merge queue entry, and the Machines
-    // tab: each recorded dark from the Team tab, then its stills in both themes.
+    // The open owner question in the lead Home's Needs you, Kai's merge queue entry on the lead Home,
+    // and the Team hosts board in Settings: each recorded dark from the lead Home, then its stills
+    // in both themes. The clip names stay, as the site points at them.
     await stepDemo(electronApp, demoOf(2))
     await client.call('game.ownerAsk', {
       worktreeId,
@@ -680,24 +697,35 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
     })
     for (const tab of ['Inbox', 'PRs', 'Machines'] as const) {
       await setTheme(orcaPage, 'dark')
-      await panel.getByRole('tab', { name: 'Team' }).click()
+      await openLeadHome(orcaPage)
       await orcaPage.waitForTimeout(800)
       const take = await showcaseClip(electronApp, testInfo, `team-${tab.toLowerCase()}`)
       await orcaPage.waitForTimeout(HOLD_MS)
-      await panel.getByRole('tab', { name: tab }).click()
+      let shown = panel
+      if (tab === 'Inbox') {
+        shown = (await openLeadNeedsYou(orcaPage)).needsYou
+      } else if (tab === 'PRs') {
+        shown = homeSection(orcaPage, 'queue')
+        await shown.scrollIntoViewIfNeeded()
+      } else {
+        shown = await openTeamHosts(orcaPage)
+      }
       await orcaPage.waitForTimeout(HOLD_MS * 2)
       await take.stop()
-      await expect(panel.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
-      await expect(panel).not.toContainText('Could not read')
+      await expect(shown).toBeVisible()
+      await expect(shown).not.toContainText('Could not read')
       if (tab === 'Inbox') {
-        await expect(panel).toContainText('Retry uploads on cellular?')
+        await expect(shown).toContainText('Retry uploads on cellular?')
       }
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(orcaPage, theme)
         await orcaPage.waitForTimeout(800)
-        await panel.screenshot({
+        await shown.screenshot({
           path: testInfo.outputPath(`panel-${tab.toLowerCase()}-${theme}.png`)
         })
+      }
+      if (tab === 'Machines') {
+        await closeSettingsPage(orcaPage)
       }
     }
   } finally {

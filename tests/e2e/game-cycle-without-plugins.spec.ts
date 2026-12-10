@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { test, expect } from './helpers/orca-app'
-import { homeMembers, openLeadHome } from './helpers/agent-home'
+import { advisorMark, homeMembers, hoverAdvisor, openLeadHome } from './helpers/agent-home'
 import {
   copyInstalledPlugin,
   enablePluginSystem,
@@ -159,7 +159,7 @@ for (const [index, one] of CASES.entries()) {
         await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
         await expect(homeMembers(orcaPage, ticket(2))).toHaveCount(1, { timeout: 60_000 })
         // Why the row is absent: with no Jev report there is nothing to show, and nothing breaks.
-        await expect(panel.locator('[data-team-card="advisor"]')).toHaveCount(0)
+        await expect(advisorMark(orcaPage)).toHaveCount(0)
         await orcaPage.screenshot({ path: testInfo.outputPath('team-no-report.png') })
 
         // A report in Jev's shape reaches game.state either way; the panel draws it only with
@@ -168,13 +168,17 @@ for (const [index, one] of CASES.entries()) {
         expect(reported.agents.find((one) => one.isLeader)?.advisor?.line).toBe(
           'Keeps the lead on Sonnet for review work'
         )
-        const advisor = panel.locator('[data-team-card="advisor"]')
+        // The advisor is a mark in the lead's header now; its line is the mark's tooltip (ORCA-1652).
+        const advisor = advisorMark(orcaPage)
         if (one.system) {
-          await expect(advisor).toContainText('Keeps the lead on Sonnet for review work', {
+          await expect(advisor).toBeVisible({ timeout: 60_000 })
+          const tip = await hoverAdvisor(orcaPage)
+          await expect(tip).toContainText('Keeps the lead on Sonnet for review work', {
             timeout: 60_000
           })
           // Why no model line: V28's advisor row has none; Jev's sentence names the model (ORCA-1094).
-          await expect(advisor).not.toContainText('Sonnet 5.5')
+          await expect(tip).not.toContainText('Sonnet 5.5')
+          await orcaPage.mouse.move(0, 0)
         } else {
           // Why a reread first: the absence must come from the gate, not from a read still to land.
           await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))

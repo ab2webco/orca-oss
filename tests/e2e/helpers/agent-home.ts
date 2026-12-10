@@ -39,9 +39,11 @@ export const homeMembers = (page: Page, text?: string | RegExp): Locator => {
   return text === undefined ? rows : rows.filter({ hasText: text })
 }
 
+const TEAM_RAIL = '[data-team-sidebar-rail] [data-team-rail="team"]'
+
 /** Shows the left Team view; the rail entry only sets the view, so a second click is harmless. */
 export async function showTeamView(page: Page): Promise<Locator> {
-  await page.locator('[data-team-sidebar-rail] [data-team-rail="team"]').click()
+  await page.locator(TEAM_RAIL).click()
   await expect(teamView(page)).toBeVisible()
   return teamView(page)
 }
@@ -63,9 +65,14 @@ export async function openLeadHome(
   options: { timeout?: number } = {}
 ): Promise<Locator> {
   const timeout = options.timeout ?? 90_000
-  if ((await shownHomeRole(page)) === 'member') {
+  const role = await shownHomeRole(page)
+  if (role === 'member') {
     await agentHome(page).locator('[data-agent-home-back]').click()
     await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'lead', { timeout })
+    return agentHome(page)
+  }
+  // Why: with the left sidebar collapsed, the lead Home the lead's start opened is the only way in.
+  if (role === 'lead' && !(await page.locator(TEAM_RAIL).isVisible())) {
     return agentHome(page)
   }
   const left = await showTeamView(page)
@@ -144,4 +151,36 @@ export async function openTeamHosts(page: Page): Promise<Locator> {
   const section = page.locator('[data-settings-section="team-hosts"]')
   await expect(section).toBeVisible({ timeout: 60_000 })
   return section
+}
+
+/** The advisor's mark in the lead Home's header; its line reads in the mark's tooltip (ORCA-1652). */
+export const advisorMark = (page: Page): Locator =>
+  agentHome(page).locator('[data-agent-home-advisor]')
+
+/** Hovers the advisor's mark and returns its tooltip, which holds the mark's label and the line. */
+export async function hoverAdvisor(page: Page): Promise<Locator> {
+  await advisorMark(page).hover()
+  const tip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: 'advisor' })
+  await expect(tip).toBeVisible()
+  return tip
+}
+
+/** The lead header's actions menu trigger ("All actions"); the orca.yaml and Orca actions live there. */
+export const actionsMenuTrigger = (page: Page): Locator =>
+  agentHome(page).locator('[data-agent-home-menu-slot] button')
+
+/** Opens the lead header's actions menu and returns it; its rows are menuitems. */
+export async function openActionsMenu(page: Page): Promise<Locator> {
+  await actionsMenuTrigger(page).click()
+  const menu = page.locator('[role="menu"]').filter({ has: page.locator('input[type="search"]') })
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+/** Closes the actions menu with Escape, as a person does. */
+export async function closeActionsMenu(page: Page): Promise<void> {
+  await page.keyboard.press('Escape')
+  await expect(
+    page.locator('[role="menu"]').filter({ has: page.locator('input[type="search"]') })
+  ).toHaveCount(0)
 }

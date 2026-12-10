@@ -38,7 +38,7 @@ async function clickPastAppCards(page: Page, target: Locator): Promise<void> {
   await target.click()
 }
 
-/** ORCA-1348: a folder group has no settings pane, so the dock's menu says so instead of opening none. */
+/** ORCA-1348: a folder group has no settings pane, so the lead header's actions menu says so instead of opening none. */
 async function expectMenuSaysNoSettings(
   page: Page,
   panel: Locator,
@@ -48,7 +48,7 @@ async function expectMenuSaysNoSettings(
   const label = language === 'en' ? 'All actions' : 'Todas las acciones'
   await clickPastAppCards(
     page,
-    panel.locator('[data-team-action-dock]').getByRole('button', { name: label })
+    panel.locator('[data-agent-home-menu-slot]').getByRole('button', { name: label })
   )
   const menu = page.getByRole('menu', { name: label })
   await expect(menu.locator('[data-team-actions-no-settings]')).toHaveText(NO_SETTINGS[language])
@@ -240,10 +240,10 @@ for (const [plugins, group] of [false, true].flatMap((one) =>
       await expect(panel.locator('[data-agent-home-header]')).toHaveCount(1)
       const cards = homeMembers(orcaPage)
       await expect(cards).toHaveCount(2, { timeout: 60_000 })
-      // Why its Home: the card's folder line is a fact in the member Home's header now.
+      // Why its Home: the card's folder line is a fact under the member Home's header now.
       await panel.locator(`[data-agent-home-member="${memberPane.paneKey}"]`).click()
       await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
-      await expect(panel.locator('[data-agent-home-header]')).toContainText(
+      await expect(panel.locator('[data-agent-home-meta]')).toContainText(
         'In the folder, no worktree'
       )
       await openLeadHome(orcaPage)
