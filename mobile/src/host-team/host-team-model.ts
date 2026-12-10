@@ -1,10 +1,14 @@
-import type { GameOwnerQuestionProject } from '../../../src/shared/orchestrator-game-owner-questions'
+import type {
+  GameOwnerQuestion,
+  GameOwnerQuestionProject
+} from '../../../src/shared/orchestrator-game-owner-questions'
 import type { TeamLeadCard } from '../../../src/shared/team-panel-model-types'
 import type { HostLeadCaller } from '../hosts/host-team-line'
 import type { HostLeadState } from '../hosts/host-team-read'
 import {
   leadOwnerQuestionsOf,
   teamLeadViewOf,
+  teamWaitingUnaskedOf,
   type TeamLeadView
 } from '../team-drawer/team-drawer-model'
 
@@ -15,6 +19,15 @@ export type HostLeadEntry = {
   project: string | null
   lead: TeamLeadCard
   view: TeamLeadView
+  /** Members waiting on the person with no question of their own: asks the Inbox does not list. */
+  waiting: string[]
+}
+
+/** One open owner question and the worktree that answers it; null when the host has none for its repo. */
+export type HostNeedsYouItem = {
+  question: GameOwnerQuestion
+  repoName: string
+  worktreeId: string | null
 }
 
 const asksYou = (entry: HostLeadEntry): boolean =>
@@ -37,11 +50,32 @@ export function hostLeadEntriesOf(
     if (!view?.lead) {
       return []
     }
+    const waiting = teamWaitingUnaskedOf(view.members, tickets).map((member) => member.name)
     const { caller, project } = one
-    return [{ key: caller.paneKey, caller, project, lead: view.lead, view }]
+    return [{ key: caller.paneKey, caller, project, lead: view.lead, view, waiting }]
   })
   return entries
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => Number(asksYou(b.entry)) - Number(asksYou(a.entry)) || a.index - b.index)
     .map(({ entry }) => entry)
+}
+
+/** Every open owner question on the host, the longest waiting first. */
+export function hostNeedsYouOf(projects: readonly GameOwnerQuestionProject[]): HostNeedsYouItem[] {
+  return projects
+    .flatMap((project) =>
+      project.questions.map((question) => {
+        const { repoName, worktreeId } = project
+        return { question, repoName, worktreeId }
+      })
+    )
+    .sort((a, b) => a.question.askedAt.localeCompare(b.question.askedAt))
+}
+
+/** Every ask on the host: each open question once, plus each waiting member without one. */
+export function hostAskCountOf(
+  entries: readonly HostLeadEntry[],
+  needsYou: readonly HostNeedsYouItem[]
+): number {
+  return needsYou.length + entries.reduce((sum, entry) => sum + entry.waiting.length, 0)
 }

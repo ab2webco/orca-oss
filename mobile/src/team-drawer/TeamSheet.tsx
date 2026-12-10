@@ -8,6 +8,7 @@ import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/m
 import {
   formatLeadTime,
   teamPeekOf,
+  teamWaitingUnaskedOf,
   type TeamDrawerData,
   type TeamMemberRow,
   type TeamMetrics
@@ -125,12 +126,10 @@ export function TeamSheet({
   const words = teamCardWordsOf(view.locale)
   const workWords = teamWorkWordsOf(view.locale)
   const controlWords = teamControlWordsOf(view.locale)
-  const peek = teamPeekOf(
-    view,
-    questions.length,
-    questions.flatMap((one) => (one.ticket ? [one.ticket.toUpperCase()] : [])),
-    words
-  )
+  const tickets = questions.flatMap((one) => (one.ticket ? [one.ticket.toUpperCase()] : []))
+  const peek = teamPeekOf(view, questions.length, tickets, words)
+  // Why: the Inbox tab counts and lists every ask the peek counts, so the two never disagree.
+  const waiting = teamWaitingUnaskedOf(view.members, tickets)
   const close = (): void => setOpen(false)
   return (
     <TeamTonesProvider value={team.tones}>
@@ -205,7 +204,7 @@ export function TeamSheet({
                   {parked ? null : (
                     <TeamSheetTabBar
                       active={tab}
-                      inboxCount={questions.length}
+                      inboxCount={questions.length + waiting.length}
                       work={view.work}
                       words={words}
                       workWords={workWords}
@@ -225,6 +224,11 @@ export function TeamSheet({
                   ) : tab === 'inbox' ? (
                     <TeamInboxTab
                       team={team}
+                      waiting={waiting}
+                      onOpenTerminal={(terminal) => {
+                        close()
+                        onOpenTerminal(terminal)
+                      }}
                       now={now}
                       words={teamInboxWordsOf(view.locale)}
                       onOpenLink={onOpenLink}

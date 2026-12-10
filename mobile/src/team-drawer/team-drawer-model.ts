@@ -206,6 +206,15 @@ export function leadOwnerQuestionsOf(
 
 export type TeamPeek = { tone: 'question' | 'working' | 'idle'; text: string }
 
+/** Waiting members whose ticket has no open question: a waiting member with one is that one ask. */
+export function teamWaitingUnaskedOf(
+  members: readonly TeamMemberRow[],
+  questionTickets: Iterable<string>
+): TeamMemberRow[] {
+  const asked = new Set(questionTickets)
+  return members.filter((one) => one.state === 'waiting' && !(one.ticket && asked.has(one.ticket)))
+}
+
 /** The sheet's collapsed line: who needs you, else who works. */
 export function teamPeekOf(
   view: TeamLeadView,
@@ -213,12 +222,7 @@ export function teamPeekOf(
   questionTickets: readonly string[] = [],
   words: Pick<TeamCardWords, 'needYou' | 'workingOf' | 'noMembers'> = teamCardWordsOf('en')
 ): TeamPeek {
-  const asked = new Set(questionTickets)
-  // Why: a waiting member whose ticket already has an open question is that one ask.
-  const waiting = view.members.filter(
-    (one) => one.state === 'waiting' && !(one.ticket && asked.has(one.ticket))
-  ).length
-  const need = openQuestions + waiting
+  const need = openQuestions + teamWaitingUnaskedOf(view.members, questionTickets).length
   if (need > 0) {
     return { tone: 'question', text: words.needYou(need) }
   }

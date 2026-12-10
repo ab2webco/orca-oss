@@ -5,6 +5,7 @@ import { GameInboxPlaceholder, gameInboxListStyles } from '../game-inbox/GameInb
 import { TeamLeadCardView } from '../team-drawer/TeamLeadCards'
 import { teamCardWordsOf } from '../team-drawer/team-card-words'
 import type { HostLeadEntry } from './host-team-model'
+import { HostTeamSkeleton } from './HostTeamSkeleton'
 import type { HostLeads } from './use-host-leads'
 
 type Props = {
@@ -20,7 +21,7 @@ export function HostTeamLeads({ leads, connected, hostName, onOpenLead, onShowWo
   const host = hostName || 'this computer'
   const { state, entries } = leads
   if (state.kind === 'loading') {
-    return <GameInboxPlaceholder text={connected ? 'Reading the team…' : 'Connecting…'} busy />
+    return <HostTeamSkeleton label={connected ? 'Reading the team…' : 'Connecting…'} />
   }
   if (state.kind === 'unsupported') {
     return (

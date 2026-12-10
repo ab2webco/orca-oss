@@ -24,8 +24,8 @@ export type GameInboxListProps = {
   onRefresh: () => void
   onAnswer: (worktreeId: string, id: string, reply: OwnerQuestionReply) => Promise<void>
   onOpenLink: (url: string) => void
-  /** null hides the empty line, e.g. when the host's leads follow below. */
-  emptyText?: string | null
+  /** false leaves the questions to the children, e.g. the Team view's own Needs you. */
+  listed?: boolean
   /** Shown under the questions in every state, e.g. the host's leads. */
   children?: ReactNode
 }
@@ -90,10 +90,8 @@ export function GameInboxList(props: GameInboxListProps) {
             <Text style={styles.errorText}>{`Could not refresh — ${props.refreshError}`}</Text>
           </View>
         ) : null}
-        {state.projects.length === 0 ? (
-          props.emptyText === null ? null : (
-            <GameInboxPlaceholder text={props.emptyText ?? 'No questions are waiting for you.'} />
-          )
+        {props.listed === false ? null : state.projects.length === 0 ? (
+          <GameInboxPlaceholder text="No questions are waiting for you." />
         ) : (
           state.projects.map((project) => (
             <View key={project.repoId} style={styles.section}>

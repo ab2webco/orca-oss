@@ -102,7 +102,8 @@ import { DEFAULT_MOBILE_WORKSPACE_STATUSES } from '../../../src/worktree/mobile-
 import { HostPluginPanelsRow } from '../../../src/plugin-panels/HostPluginPanelsRow'
 import { HostRemoteUpdateRow } from '../../../src/remote-update/HostRemoteUpdateRow'
 import { GameInboxList } from '../../../src/game-inbox/GameInboxList'
-import { openOwnerQuestionCount } from '../../../src/game-inbox/game-owner-questions-rpc'
+import { hostAskCountOf, hostNeedsYouOf } from '../../../src/host-team/host-team-model'
+import { HostNeedsYouSection } from '../../../src/host-team/HostNeedsYouSection'
 import { HostViewSegments } from '../../../src/host-team/HostViewSegments'
 import { useGameOwnerQuestions } from '../../../src/game-inbox/use-game-owner-questions'
 import { useHostScreenShown } from '../../../src/host-team/use-host-screen-shown'
@@ -688,11 +689,12 @@ export function HostScreen({
   const leads = useHostLeads({
     client,
     hostId,
-    active: connected && screenShown && hostView === 'team',
+    // Why both views: the Team count names members waiting in their terminals too.
+    active: connected && screenShown,
     projects
   })
-  const questionCount =
-    questions.state.kind === 'ready' ? openOwnerQuestionCount(questions.state.projects) : 0
+  const needsYou = useMemo(() => hostNeedsYouOf(projects), [projects])
+  const waiter = leads.entries.find((entry) => entry.waiting.length > 0)
 
   const openWorktreeSession = useCallback(
     (item: Worktree) => {
@@ -919,7 +921,11 @@ export function HostScreen({
           ) : null}
         </View>
 
-        <HostViewSegments active={hostView} needsYou={questionCount} onSelect={setHostView} />
+        <HostViewSegments
+          active={hostView}
+          needsYou={hostAskCountOf(leads.entries, needsYou)}
+          onSelect={setHostView}
+        />
 
         {/* Filter/sort/group toolbar */}
         {hostView === 'team' ? null : embedded ? (
@@ -1102,8 +1108,24 @@ export function HostScreen({
           onRefresh={() => void questions.reload()}
           onAnswer={questions.answer}
           onOpenLink={openMobilePrUrl}
-          emptyText={null}
+          listed={false}
         >
+          <HostNeedsYouSection
+            items={needsYou}
+            waiting={
+              waiter
+                ? {
+                    names: leads.entries.flatMap((entry) => entry.waiting),
+                    onOpen: () =>
+                      hostId && navigateFromHostList(hostLeadSessionPath(hostId, waiter))
+                  }
+                : null
+            }
+            now={now}
+            onAnswer={questions.answer}
+            onOpenInbox={() => navigateFromHostList(`/h/${hostId}/inbox`)}
+            onOpenLink={openMobilePrUrl}
+          />
           <HostTeamLeads
             leads={leads}
             connected={connected}

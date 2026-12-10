@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import type {
   GameAnsweredItem,
   GameWaitingItem
@@ -7,16 +7,54 @@ import type {
 import { GameInboxQuestionCard } from '../game-inbox/GameInboxQuestionCard'
 import { Text } from '../theme/dynamic-type-text'
 import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import type { TeamDrawerData } from './team-drawer-model'
+import type { TeamDrawerData, TeamMemberRow } from './team-drawer-model'
 import { inboxMetaStyles as metaStyles, timeAgoOf } from './team-inbox-meta'
 import { TeamInboxThreadRow } from './TeamInboxThreadRow'
 import type { TeamInboxWords } from './team-inbox-words'
 
 type Props = {
   team: TeamDrawerData
+  /** Members waiting on you in their terminals with no question of their own. */
+  waiting: TeamMemberRow[]
   now: number
   words: TeamInboxWords
   onOpenLink: (url: string) => void
+  onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
+}
+
+/** A member waiting on you in its terminal: there is nothing to answer here, so it opens the terminal. */
+function WaitingMemberCard({
+  member,
+  words,
+  onOpenTerminal
+}: {
+  member: TeamMemberRow
+  words: TeamInboxWords
+  onOpenTerminal: Props['onOpenTerminal']
+}) {
+  const terminal = member.terminal
+  return (
+    <View style={styles.card}>
+      {member.ticket ? (
+        <View style={metaStyles.meta}>
+          <Text style={metaStyles.ticket}>{member.ticket}</Text>
+        </View>
+      ) : null}
+      <Text style={styles.title}>{words.memberWaits(member.name)}</Text>
+      {terminal ? (
+        <Pressable
+          style={({ pressed }) => [styles.open, pressed && styles.openPressed]}
+          onPress={() => onOpenTerminal(terminal)}
+          accessibilityRole="button"
+          accessibilityLabel={`${words.openTerminal}, ${member.name}`}
+        >
+          <Text style={styles.openLabel}>{words.openTerminal}</Text>
+        </Pressable>
+      ) : member.host ? (
+        <Text style={metaStyles.age}>{words.terminalOn(member.host)}</Text>
+      ) : null}
+    </View>
+  )
 }
 
 function WaitingCard({
@@ -93,15 +131,22 @@ function Section({
 }
 
 /** The lead's Inbox on the phone: the desktop sheet's lists, read-only except the owner's answers. */
-export function TeamInboxTab({ team, now, words, onOpenLink }: Props) {
+export function TeamInboxTab({ team, waiting, now, words, ...props }: Props) {
   const { questions, inbox } = team
+  const { onOpenLink } = props
+  const forYou = questions.length + waiting.length
   return (
     <View>
-      <Section
-        title={words.forYou(questions.length)}
-        tone={questions.length > 0 ? 'danger' : undefined}
-      >
-        {questions.length > 0 ? (
+      <Section title={words.forYou(forYou)} tone={forYou > 0 ? 'danger' : undefined}>
+        {waiting.map((member) => (
+          <WaitingMemberCard
+            key={member.key}
+            member={member}
+            words={words}
+            onOpenTerminal={props.onOpenTerminal}
+          />
+        ))}
+        {forYou > 0 ? (
           questions.map((question) => (
             <GameInboxQuestionCard
               key={question.id}
@@ -165,6 +210,23 @@ const styles = StyleSheet.create({
   },
   danger: {
     color: colors.statusRed
+  },
+  open: {
+    alignSelf: 'flex-start',
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.button,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSubtle
+  },
+  openPressed: {
+    backgroundColor: colors.bgRaised
+  },
+  openLabel: {
+    color: colors.textPrimary,
+    fontSize: typography.bodySize,
+    fontWeight: '600'
   },
   empty: {
     color: colors.textMuted,

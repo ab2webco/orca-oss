@@ -71,6 +71,8 @@ describe('HostTeamLeads', () => {
     show({ kind: 'ready', leads: LEADS })
 
     expect(texts()).toEqual(expect.arrayContaining(['Lead', 'Castillo', 'web']))
+    // Why: the Team count and Needs you header carry the asks; the lead card says only its own state.
+    expect(texts().join(' ')).not.toContain('need you')
     act(() => button('Lead Castillo, web').click())
     expect(onOpenLead).toHaveBeenCalledWith(expect.objectContaining({ key: 'tab-1:a' }))
   })
@@ -95,10 +97,11 @@ describe('HostTeamLeads', () => {
     expect(onShowWorkspaces).toHaveBeenCalledTimes(1)
   })
 
-  it('shows that it is reading while the first read is on its way', () => {
+  it('holds the leads place with lead-shaped placeholders while the first read is on its way', () => {
     show({ kind: 'loading' })
 
-    expect(texts()).toContain('Reading the team…')
+    expect(document.body.querySelector('[aria-label="Reading the team…"]')).not.toBeNull()
+    expect(texts()).not.toContain('Castillo')
   })
 
   it('names a failed read and retries it', () => {

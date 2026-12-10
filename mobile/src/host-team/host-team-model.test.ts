@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameOwnerQuestionProject } from '../../../src/shared/orchestrator-game-owner-questions'
 import { leader, member, NOW } from '../team-drawer/team-sheet-render-fixtures'
-import { hostLeadEntriesOf } from './host-team-model'
+import { hostAskCountOf, hostLeadEntriesOf, hostNeedsYouOf } from './host-team-model'
 
 const leadState = (name: string, worktreeId: string, agents: unknown[]) => ({
   role: 'lead',
@@ -118,6 +118,49 @@ describe('hostLeadEntriesOf', () => {
     expect(entries[0]?.view.members[0]?.needsYou).toBe(true)
   })
 
+  it("counts asks as the lead's Team sheet does: each question, plus waiting members without one", () => {
+    const projects = [
+      {
+        repoId: 'web',
+        repoName: 'web',
+        worktreeId: 'web::/a',
+        // q2 is the lead's own question: no member works on ORCA-99, and it still waits on you.
+        questions: [
+          question('q1', 'ORCA-7', '2026-12-09T10:00:00Z'),
+          question('q2', 'ORCA-99', '2026-12-09T11:00:00Z')
+        ]
+      }
+    ]
+    const ticketed = (id: string) => ({
+      workItem: {
+        provider: 'plane',
+        identifier: id,
+        title: 't',
+        url: 'u',
+        status: 'In Progress',
+        statusGroup: 'started'
+      }
+    })
+    const entries = hostLeadEntriesOf(
+      [
+        {
+          caller: caller('web::/a', 'tab-1:a'),
+          project: 'web',
+          state: leadState('Castillo', 'web::/a', [
+            member('m1', 'Asks and waits', 'waiting', ticketed('ORCA-7')),
+            member('m2', 'Waits only', 'waiting', ticketed('ORCA-8')),
+            member('m3', 'Works', 'working', ticketed('ORCA-9'))
+          ])
+        }
+      ],
+      projects,
+      NOW
+    )
+
+    expect(entries[0]?.waiting).toEqual(['Waits only'])
+    expect(hostAskCountOf(entries, hostNeedsYouOf(projects))).toBe(3)
+  })
+
   it('leaves out a pane that is not a lead with a team, so no empty row shows', () => {
     const noLeaderPane = { ...leadState('Ghost', 'web::/c', []), agents: [] }
     const entries = hostLeadEntriesOf(
@@ -131,5 +174,38 @@ describe('hostLeadEntriesOf', () => {
     )
 
     expect(entries).toEqual([])
+  })
+})
+
+describe('hostNeedsYouOf', () => {
+  it('lists every open question across projects, the longest waiting first, with what answers it', () => {
+    const items = hostNeedsYouOf([
+      {
+        repoId: 'web',
+        repoName: 'web',
+        worktreeId: 'web::/a',
+        questions: [question('new', 'ORCA-2', '2026-12-09T12:00:00Z')]
+      },
+      {
+        repoId: 'api',
+        repoName: 'api',
+        worktreeId: null,
+        questions: [question('old', 'ORCA-1', '2026-12-09T08:00:00Z')]
+      }
+    ])
+
+    expect(items.map((one) => [one.question.id, one.repoName, one.worktreeId])).toEqual([
+      ['old', 'api', null],
+      ['new', 'web', 'web::/a']
+    ])
+  })
+})
+
+describe('hostAskCountOf', () => {
+  it('counts each question once across leads, plus each waiting member without one', () => {
+    const entries = [{ waiting: ['Nova'] }, { waiting: ['Kiro', 'Juno'] }] as never
+    const needsYou = [{ question: question('q1', 'ORCA-1', 'x') }] as never
+
+    expect(hostAskCountOf(entries, needsYou)).toBe(4)
   })
 })
