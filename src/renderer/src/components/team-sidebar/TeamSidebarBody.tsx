@@ -18,6 +18,7 @@ import { teamSidebarHostGroups, teamSidebarProjects } from './team-sidebar-model
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
 import { selectTeamSidebarLead, TeamSidebarLeads } from './TeamSidebarLeads'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
@@ -84,14 +85,18 @@ function TeamView({
   )
 }
 
+type NoticeAction = { label: string; run: () => void; primary?: boolean; disabled?: boolean }
+
+const NO_ACTIONS: readonly NoticeAction[] = []
+
 function Notice({
   title,
   text,
-  action
+  actions = NO_ACTIONS
 }: {
   title: string
   text?: string
-  action?: { label: string; run: () => void }
+  actions?: readonly NoticeAction[]
 }): React.JSX.Element {
   return (
     <div
@@ -100,16 +105,21 @@ function Notice({
     >
       <p className="text-[13px] font-medium text-foreground">{title}</p>
       {text ? <p className="break-words">{text}</p> : null}
-      {action ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-1.5 self-start text-xs"
-          onClick={action.run}
-        >
-          {action.label}
-        </Button>
+      {actions.length > 0 ? (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {actions.map((action) => (
+            <Button
+              key={action.label}
+              type="button"
+              variant={action.primary ? 'default' : 'outline'}
+              size="xs"
+              disabled={action.disabled}
+              onClick={action.run}
+            >
+              {action.label}
+            </Button>
+          ))}
+        </div>
       ) : null}
     </div>
   )
@@ -121,6 +131,7 @@ export function TeamSidebarBody(): React.JSX.Element {
   const repos = useAppStore((s) => s.repos)
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const openTaskPage = useAppStore((s) => s.openTaskPage)
+  const startTeam = useStartTeam()
   const selection = useTeamSidebarStore((s) => s.selection)
   const hostLabelOf = useTeamSidebarHostLabel()
   const leads = useTeamSidebarLeads()
@@ -159,10 +170,10 @@ export function TeamSidebarBody(): React.JSX.Element {
       <Notice
         title={translate('teamSidebar.error.title', 'The team could not be read')}
         text={section.message}
-        action={
+        actions={
           source.retry
-            ? { label: translate('teamSidebar.error.retry', 'Retry'), run: source.retry }
-            : undefined
+            ? [{ label: translate('teamSidebar.error.retry', 'Retry'), run: source.retry }]
+            : NO_ACTIONS
         }
       />
     )
@@ -170,14 +181,18 @@ export function TeamSidebarBody(): React.JSX.Element {
     body = (
       <Notice
         title={translate('teamSidebar.empty.title', 'No lead in this project')}
-        text={translate(
-          'teamSidebar.empty.text',
-          'Start a lead from the + menu, or pick a ticket for it.'
-        )}
-        action={{
-          label: translate('teamSidebar.add.fromTicket', 'Start from a ticket'),
-          run: () => openTaskPage()
-        }}
+        actions={[
+          {
+            label: translate('teamPanel.firstRun.startLead', 'Start the lead'),
+            run: () => startTeam?.('lead'),
+            primary: true,
+            disabled: !startTeam
+          },
+          {
+            label: translate('teamSidebar.add.fromTicket', 'Start from a ticket'),
+            run: () => openTaskPage()
+          }
+        ]}
       />
     )
   }

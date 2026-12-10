@@ -17065,8 +17065,8 @@
     },
     "firstRun": {
       "title": "Arma un equipo",
-      "setup": "en una sesión de Claude aquí le pone nombre a tu lead y configura el juego del proyecto.",
-      "lead": "inicia el lead. Dale un ticket: lanza un member por ticket."
+      "startLead": "Inicia el lead",
+      "setUp": "Configura el proyecto"
     },
     "leadNotice": {
       "title": "{{project}} tiene un equipo.",
@@ -17177,8 +17177,7 @@
       "retry": "Reintentar"
     },
     "empty": {
-      "title": "No hay lead en este proyecto",
-      "text": "Inicia un lead desde el menú +, o elige un ticket para él."
+      "title": "No hay lead en este proyecto"
     },
     "rail": {
       "team": "Equipo",

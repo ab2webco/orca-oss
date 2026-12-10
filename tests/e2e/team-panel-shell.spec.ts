@@ -2,6 +2,7 @@ import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
+import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -21,12 +22,16 @@ const COPY = {
     title: 'Your work',
     empty: 'No agents running',
     firstRun: 'Start a team',
+    startLead: 'Start the lead',
+    setUp: 'Set up the project',
     gear: 'Project settings'
   },
   es: {
     title: 'Tu trabajo',
     empty: 'No hay agentes en marcha',
     firstRun: 'Arma un equipo',
+    startLead: 'Inicia el lead',
+    setUp: 'Configura el proyecto',
     gear: 'Ajustes del proyecto'
   }
 } as const
@@ -54,10 +59,12 @@ test('the Team tab opens in the right sidebar as Your work when there is no team
     const copy = COPY[language]
     await expect(panel.getByRole('heading', { name: copy.title })).toBeVisible()
     await expect(panel.getByText(copy.empty)).toBeVisible()
-    // ORCA-1304: with no team, the panel says how to start one.
+    // ORCA-1304, ORCA-1652: with no team, the panel offers buttons that start one, never commands to type.
     const firstRun = panel.locator('[data-team-first-run]')
     await expect(firstRun).toContainText(copy.firstRun)
-    await expect(firstRun).toContainText('/orca-game:setup')
+    await expect(firstRun.getByRole('button', { name: copy.startLead })).toBeEnabled()
+    await expect(firstRun.getByRole('button', { name: copy.setUp })).toBeEnabled()
+    await expect(firstRun).not.toContainText('/orca-game')
     // Why the side panel's widths: the hint's room is the panel's (219 clamps to 220).
     for (const sidebar of [220, 320, 350, 640]) {
       await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), sidebar)
@@ -113,4 +120,43 @@ test('the Team tab opens in the right sidebar as Your work when there is no team
     )
     .toEqual({ view: 'settings', pane: 'repo', repoId })
   await expect(orcaPage.locator(`[id="repo-${repoId}-game"]`)).toBeInViewport({ timeout: 15_000 })
+})
+
+// ORCA-1652: Start the lead is a real action: a new Claude Agent Teams tab opens in the workspace,
+// instead of the panel telling the person what to type.
+test('Start the lead opens a Claude Agent Teams tab', async ({ orcaPage }) => {
+  const agent = createStdinLoggingAgent()
+  try {
+    await waitForSessionReady(orcaPage)
+    const worktreeId = await waitForActiveWorktree(orcaPage)
+    await writeSettings(orcaPage, {
+      uiLanguage: 'en',
+      agentCmdOverrides: { 'claude-agent-teams': agent.command }
+    })
+    await orcaPage.evaluate(() => {
+      const state = window.__store!.getState()
+      state.setRightSidebarOpen(true)
+      state.setRightSidebarTab('team')
+    })
+    const tabCount = () =>
+      orcaPage.evaluate(
+        (id) => (window.__store!.getState().tabsByWorktree[id] ?? []).length,
+        worktreeId
+      )
+    const before = await tabCount()
+    const firstRun = orcaPage.getByTestId('team-panel').locator('[data-team-first-run]')
+    await firstRun.getByRole('button', { name: 'Start the lead' }).click()
+    await expect.poll(tabCount, { message: 'no new tab opened' }).toBe(before + 1)
+    // The Claude Agent Teams command started in that tab. Why not its prompt: the lead skill is
+    // pasted once the real `claude` process is in front, which this fake agent is not.
+    await expect
+      .poll(() => agent.readLaunches().length, {
+        timeout: 30_000,
+        message: 'the new tab never started Claude Agent Teams'
+      })
+      .toBe(1)
+    await expect(orcaPage.locator('[data-team-first-run]')).toBeVisible()
+  } finally {
+    agent.dispose()
+  }
 })

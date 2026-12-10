@@ -17958,8 +17958,8 @@
     },
     "firstRun": {
       "title": "Start a team",
-      "setup": "in a Claude session here names your lead and sets up the project's game.",
-      "lead": "starts the lead. Give it a ticket: it launches one member per ticket."
+      "startLead": "Start the lead",
+      "setUp": "Set up the project"
     },
     "leadNotice": {
       "title": "{{project}} has a team.",
@@ -18070,8 +18070,7 @@
       "retry": "Retry"
     },
     "empty": {
-      "title": "No lead in this project",
-      "text": "Start a lead from the + menu, or pick a ticket for it."
+      "title": "No lead in this project"
     },
     "rail": {
       "team": "Team",

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { FolderPlus, ListTodo, Plus } from 'lucide-react'
+import { Crown, FolderPlus, ListTodo, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import { useNewTabAgentAccounts } from '@/components/tab-bar/use-new-tab-agent-a
 import { useNewTabTeamActions } from '@/components/tab-bar/use-new-tab-team-actions'
 import { useNewTabTeamMenu } from '@/components/tab-bar/use-new-tab-team-menu'
 import { openWorkspaceCreationComposerWithTourHandoff } from '@/components/contextual-tours/workspace-creation-tour-handoff'
+import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { useTeamSidebarStore } from './team-sidebar-store'
 
 const ROW = 'gap-2 rounded-[7px] px-2 py-1.5 text-[12px] leading-5 font-medium'
@@ -75,6 +76,7 @@ export function TeamSidebarAddMenu({
     leadWorktreeId ? (s.activeGroupIdByWorktree[leadWorktreeId] ?? null) : null
   )
   const project = selection?.kind === 'project' ? selection : null
+  const startTeam = useStartTeam()
   const label = translate('teamSidebar.add.label', 'New')
 
   return (
@@ -101,6 +103,17 @@ export function TeamSidebarAddMenu({
         {/* Why mount on open: the Team group reads the host's leads once per menu open, as the tab bar's. */}
         {open && !project && leadWorktreeId && groupId ? (
           <TeamGroup worktreeId={leadWorktreeId} groupId={groupId} />
+        ) : null}
+        {!project && !leadWorktreeId ? (
+          <DropdownMenuItem
+            className={ROW}
+            data-team-sidebar-start-lead=""
+            disabled={!startTeam}
+            onSelect={() => startTeam?.('lead')}
+          >
+            <Crown className={ICON} />
+            {translate('teamPanel.firstRun.startLead', 'Start the lead')}
+          </DropdownMenuItem>
         ) : null}
         {project ? null : (
           <DropdownMenuItem className={ROW} onSelect={() => openTaskPage()}>
