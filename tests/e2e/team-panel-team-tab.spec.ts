@@ -1,10 +1,18 @@
-import type { ElectronApplication, Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
+import {
+  agentHome,
+  homeMembers,
+  needsYou,
+  needsYouCount,
+  openLeadHome,
+  showTeamView
+} from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { OrchestratorGameState } from '../../src/shared/orchestrator-game-state'
 import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
@@ -14,9 +22,7 @@ const WIDTHS = [1440, 768, 390, 320]
 const SUSTAINED_ERROR_TIMEOUT_MS = 120_000
 const COPY = {
   en: {
-    team: 'Team',
-    inbox: 'Inbox',
-    answer: 'Answer in Inbox',
+    answer: 'Answer in Needs you',
     lead: 'Lead',
     waiting: 'Waiting for your answer',
     open: 'Open terminal',
@@ -28,9 +34,7 @@ const COPY = {
     updating: 'Updating the team…'
   },
   es: {
-    team: 'Equipo',
-    inbox: 'Bandeja',
-    answer: 'Responder en Bandeja',
+    answer: 'Responder en Te necesita',
     lead: 'Líder',
     waiting: 'Esperando tu respuesta',
     open: 'Abrir terminal',
@@ -89,9 +93,9 @@ async function captureEvery(
   page: Page,
   outputPath: (name: string) => string,
   name: string,
+  box: Locator,
   check: (language: 'en' | 'es') => Promise<void>
 ): Promise<void> {
-  const panel = page.getByTestId('team-panel')
   for (const language of ['en', 'es'] as const) {
     await writeSettings(page, { uiLanguage: language })
     await check(language)
@@ -100,10 +104,11 @@ async function captureEvery(
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(page, theme)
         // A card wider than the panel is cut, and the person cannot read the member's line.
-        const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
-        expect(overflow, `panel overflows at ${width}px ${theme} ${language}`).toBeLessThanOrEqual(
-          0
-        )
+        const overflow = await box.evaluate((node) => node.scrollWidth - node.clientWidth)
+        expect(
+          overflow,
+          `${name} overflows at ${width}px ${theme} ${language}`
+        ).toBeLessThanOrEqual(0)
         await page.screenshot({
           animations: 'disabled',
           path: outputPath(`${name}-${language}-${width}-${theme}.png`)
@@ -117,7 +122,7 @@ async function captureEvery(
 
 // The Team tab draws the lead and members the runtime itself reports; nothing is seeded into the
 // panel (ORCA-1050). A real lead pane, real orchestration members and a real owner question.
-test('the Team tab shows the live lead and its members from the lead game state', async ({
+test('the lead Home and Team view show the live lead and its members from the lead game state', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -235,37 +240,40 @@ test('the Team tab shows the live lead and its members from the lead game state'
       .toBe(2)
 
     // A live lead whose game.state fails: first the quiet line, the error only once it is sustained,
-    // and never the user's own sessions (ORCA-1199).
+    // and never the user's own sessions (ORCA-1199). The Team tab's notice is the lead Home's now;
+    // the left Team view shows it only while that Home is closed (ORCA-1652).
     await wrapPanelReads(electronApp)
     await failPanelReads(electronApp, true)
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const cards = panel.locator('[data-team-card="member"]')
-    const readError = async (language: 'en' | 'es', timeout = 5_000): Promise<void> => {
-      await expect(panel).toContainText(COPY[language].readError, { timeout })
-      await expect(panel).toContainText(COPY[language].readErrorText)
-      await expect(panel.getByRole('button', { name: COPY[language].retry })).toBeVisible()
-      await expect(panel).not.toContainText('runtime:call')
-      await expect(panel).not.toContainText(COPY[language].noTeam)
+    await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(true))
+    const left = await showTeamView(orcaPage)
+    const home = agentHome(orcaPage)
+    const cards = homeMembers(orcaPage)
+    const leadHeader = home.locator('[data-agent-home-header]')
+    const readError = async (
+      box: Locator,
+      language: 'en' | 'es',
+      timeout = 5_000
+    ): Promise<void> => {
+      await expect(box).toContainText(COPY[language].readError, { timeout })
+      await expect(box).toContainText(COPY[language].readErrorText)
+      await expect(box.getByRole('button', { name: COPY[language].retry })).toBeVisible()
+      await expect(box).not.toContainText('runtime:call')
+      await expect(box).not.toContainText(COPY[language].noTeam)
     }
     /** A miss short of the sustained window: the quiet line, in each language, and no alarm. */
-    const updatingQuietly = async (name: string): Promise<void> => {
+    const updatingQuietly = async (box: Locator, name: string): Promise<void> => {
       // Why one theme per language pass: every settings write costs time inside the sustained window.
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(orcaPage, theme)
         for (const language of ['en', 'es'] as const) {
           await writeSettings(orcaPage, { uiLanguage: language })
           await expect(
-            panel.getByRole('status').filter({ hasText: COPY[language].updating })
+            box.getByRole('status').filter({ hasText: COPY[language].updating })
           ).toBeVisible({ timeout: 40_000 })
-          await expect(panel).not.toContainText(COPY[language].readError)
-          await expect(panel.getByRole('button', { name: COPY[language].retry })).toHaveCount(0)
-          await expect(panel).not.toContainText(COPY[language].noTeam)
-          await expect(panel).not.toContainText('runtime:call')
+          await expect(box).not.toContainText(COPY[language].readError)
+          await expect(box.getByRole('button', { name: COPY[language].retry })).toHaveCount(0)
+          await expect(box).not.toContainText(COPY[language].noTeam)
+          await expect(box).not.toContainText('runtime:call')
           for (const width of WIDTHS) {
             await orcaPage.setViewportSize({ width, height: 900 })
             await orcaPage.screenshot({
@@ -278,43 +286,52 @@ test('the Team tab shows the live lead and its members from the lead game state'
       await writeSettings(orcaPage, { uiLanguage: 'en' })
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
-    await updatingQuietly('read-updating-first')
-    await readError('en', SUSTAINED_ERROR_TIMEOUT_MS)
-    await expect(panel).not.toContainText(COPY.en.updating)
-    await captureEvery(orcaPage, testInfo.outputPath.bind(testInfo), 'read-error-first', readError)
-    // Why Retry while reads still fail: the panel also re-reads on its 20 s poll and on main's change
+    await openLeadHome(orcaPage)
+    await updatingQuietly(home, 'read-updating-first')
+    await readError(home, 'en', SUSTAINED_ERROR_TIMEOUT_MS)
+    await expect(home).not.toContainText(COPY.en.updating)
+    await captureEvery(
+      orcaPage,
+      testInfo.outputPath.bind(testInfo),
+      'read-error-first',
+      home,
+      (language) => readError(home, language)
+    )
+    // Why Retry while reads still fail: the view also re-reads on its 20 s poll and on main's change
     // events, so once reads succeed it recovers on its own; the read within a second is Retry's (ORCA-1184).
     // Why at least one, not exactly one: a poll or change event landing in that second adds a read
     // that Retry's own read does not cancel (ORCA-1464).
     const readsBefore = await panelReads(electronApp)
-    await panel.getByRole('button', { name: COPY.en.retry }).click()
+    await home.getByRole('button', { name: COPY.en.retry }).click()
     await expect
       .poll(() => panelReads(electronApp), {
         timeout: 1_000,
         message: 'Retry made no game.state read'
       })
       .toBeGreaterThan(readsBefore)
-    await expect(panel).toContainText(COPY.en.readError)
+    await expect(home).toContainText(COPY.en.readError)
     await failPanelReads(electronApp, false)
-    // Why wait for the error to clear: the kept cards pass the checks below before any read succeeds,
+    // Why wait for the error to clear: the kept rows pass the checks below before any read succeeds,
     // and an unbroken failure streak turns the reopen's first miss into the error (ORCA-1465).
-    await expect(panel).not.toContainText(COPY.en.readError, { timeout: 60_000 })
-    await expect(panel.getByRole('status').filter({ hasText: COPY.en.updating })).toHaveCount(0)
+    await expect(home).not.toContainText(COPY.en.readError, { timeout: 60_000 })
+    await expect(home.getByRole('status').filter({ hasText: COPY.en.updating })).toHaveCount(0)
 
-    await expect(panel.locator('[data-team-card="lead"]')).toContainText(COPY.en.lead, {
+    await openLeadHome(orcaPage)
+    await expect(leadHeader.locator('[data-agent-home-title]')).toContainText(COPY.en.lead, {
       timeout: 90_000
     })
     await expect(cards).toHaveCount(2, { timeout: 60_000 })
     await expect(cards.filter({ hasText: 'ORCA-12' })).toHaveCount(1)
     await expect(cards.filter({ hasText: 'ORCA-14' })).toHaveCount(1)
-    await expect(panel.getByRole('tab', { name: /Inbox/ })).toContainText('1')
+    await expect(needsYouCount(orcaPage)).toHaveText('1')
 
     await captureEvery(
       orcaPage,
       testInfo.outputPath.bind(testInfo),
-      'team-tab',
+      'team-home',
+      home,
       async (language) => {
-        await expect(panel.getByRole('tab', { name: COPY[language].team })).toBeVisible()
+        await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
         // The red tone says ORCA-14 needs the user, so its line must say so too, and name it once.
         const asking = cards.filter({ hasText: 'ORCA-14' })
         await expect(asking).toContainText(COPY[language].waiting)
@@ -323,44 +340,45 @@ test('the Team tab shows the live lead and its members from the lead game state'
       }
     )
 
-    // Reopening the panel starts a new read; a host that stopped answering must not cost the team.
+    // Reopening the Home starts a new read; a host that stopped answering must not cost the team.
     await failPanelReads(electronApp, true)
     const readsBeforeReopen = await panelReads(electronApp)
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
     // Why wait for the unmount: Explorer's lazy chunk suspends the switch, and a switch back before
-    // it lands keeps the same panel, which starts no read (ORCA-1465).
-    await expect(panel).toHaveCount(0)
-    await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
+    // it lands keeps the same Home, which starts no read (ORCA-1465).
+    await expect(home).toHaveCount(0)
+    await openLeadHome(orcaPage)
     await expect
       .poll(() => panelReads(electronApp), {
-        message: 'the reopened panel made no game.state read'
+        message: 'the reopened Home made no game.state read'
       })
       .toBeGreaterThan(readsBeforeReopen)
-    await updatingQuietly('read-updating-team-kept')
-    await expect(panel.locator('[data-team-card="lead"]')).toBeVisible()
+    await updatingQuietly(home, 'read-updating-team-kept')
+    await expect(leadHeader).toBeVisible()
     await expect(cards).toHaveCount(2)
-    await readError('en', SUSTAINED_ERROR_TIMEOUT_MS)
+    await readError(home, 'en', SUSTAINED_ERROR_TIMEOUT_MS)
     await captureEvery(
       orcaPage,
       testInfo.outputPath.bind(testInfo),
       'read-error-team-kept',
+      home,
       async (language) => {
-        await readError(language)
-        await expect(panel.locator('[data-team-card="lead"]')).toBeVisible()
+        await readError(home, language)
+        await expect(leadHeader).toBeVisible()
         await expect(cards).toHaveCount(2)
       }
     )
     const readsBeforeSecondRetry = await panelReads(electronApp)
-    await panel.getByRole('button', { name: COPY.en.retry }).click()
+    await home.getByRole('button', { name: COPY.en.retry }).click()
     await expect.poll(() => panelReads(electronApp)).toBeGreaterThan(readsBeforeSecondRetry)
     await failPanelReads(electronApp, false)
     // Why retry until clear: the next poll can beat the click, and clears the error just the same.
     await expect(async () => {
-      const retry = panel.getByRole('button', { name: COPY.en.retry })
+      const retry = home.getByRole('button', { name: COPY.en.retry })
       if (await retry.isVisible()) {
         await retry.click({ timeout: 1_000 })
       }
-      await expect(panel).not.toContainText(COPY.en.readError, { timeout: 2_000 })
+      await expect(home).not.toContainText(COPY.en.readError, { timeout: 2_000 })
     }).toPass({ timeout: 30_000 })
     await expect(cards).toHaveCount(2)
 
@@ -373,35 +391,36 @@ test('the Team tab shows the live lead and its members from the lead game state'
         orchestratorGame: { ...game, panel: { ...game?.panel, look } }
       })
     }
-    const leadCard = panel.locator('[data-team-card="lead"]')
     // ORCA-1304: with no Lead name the lead is "Lead", never a roster name or the worktree.
     const rosterName = 'Elaine'
-    await expect(panel.locator('[data-team-scene]')).toHaveCount(1)
-    await expect(leadCard).toContainText('Lead')
-    await expect(leadCard).not.toContainText(rosterName)
+    await expect(home.locator('[data-team-scene]')).toHaveCount(1)
+    await expect(leadHeader).toContainText('Lead')
+    await expect(leadHeader).not.toContainText(rosterName)
     for (const look of ['display', 'plain'] as const) {
       await setLook(look)
-      await expect(panel.locator('[data-team-scene]')).toHaveCount(0)
-      // Display adds its metrics carousel above the tabs; Plain draws none.
-      await expect(panel.locator('[aria-roledescription="carousel"]')).toHaveCount(
+      await expect(home.locator('[data-team-scene]')).toHaveCount(0)
+      // Display adds its metrics carousel above the lead; Plain draws none.
+      await expect(home.locator('[aria-roledescription="carousel"]')).toHaveCount(
         look === 'display' ? 1 : 0
       )
-      await expect(leadCard).not.toContainText(rosterName)
+      await expect(leadHeader).not.toContainText(rosterName)
       // ORCA-1094 row 5: as V28 draws Plain and Display, members sit indented under the lead with
-      // their status in a column of its own, left of the text, not inline under the ticket.
-      const layout = await panel.evaluate((node) => {
-        const left = (el: Element | null | undefined) =>
+      // their status in a column of its own, left of the text; the left Team view nests them now.
+      const layout = await left.evaluate((node) => {
+        const leftOf = (el: Element | null | undefined) =>
           el?.getBoundingClientRect().left ?? Number.NaN
-        const badge = node.querySelector('[data-team-card="lead"] [data-crown]')?.parentElement
-        return [...node.querySelectorAll('[data-team-card="member"]')].map((card) => {
-          const text = card.querySelector('code')
-          const glyph = card.querySelector('[data-status-glyph]')
-          return {
-            indent: left(text) - left(badge),
-            glyphRight: glyph?.getBoundingClientRect().right ?? Number.NaN,
-            textLeft: left(text)
-          }
-        })
+        const badge = node.querySelector('[data-team-sidebar-agent] [data-game-lead-crown]')
+        return [...node.querySelectorAll('[data-team-sidebar-agent]')]
+          .filter((row) => !row.querySelector('[data-game-lead-crown]'))
+          .map((row) => {
+            const text = row.querySelector('[data-team-row-part="name"]')
+            const glyph = row.querySelector('[data-agent-avatar]')
+            return {
+              indent: leftOf(text) - leftOf(badge),
+              glyphRight: glyph?.getBoundingClientRect().right ?? Number.NaN,
+              textLeft: leftOf(text)
+            }
+          })
       })
       expect(layout.length, `members in ${look}`).toBeGreaterThan(0)
       for (const row of layout) {
@@ -410,12 +429,12 @@ test('the Team tab shows the live lead and its members from the lead game state'
       }
       for (const language of ['en', 'es'] as const) {
         await writeSettings(orcaPage, { uiLanguage: language })
-        await expect(leadCard).toContainText(COPY[language].lead)
+        await expect(leadHeader).toContainText(COPY[language].lead)
         for (const width of WIDTHS) {
           await orcaPage.setViewportSize({ width, height: 900 })
           for (const theme of ['dark', 'light'] as const) {
             await setTheme(orcaPage, theme)
-            const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
+            const overflow = await home.evaluate((node) => node.scrollWidth - node.clientWidth)
             expect(
               overflow,
               `${look} overflows at ${width}px ${theme} ${language}`
@@ -429,32 +448,37 @@ test('the Team tab shows the live lead and its members from the lead game state'
       }
     }
     await setLook('game')
-    await expect(panel.locator('[data-team-scene]')).toHaveCount(1)
+    await expect(home.locator('[data-team-scene]')).toHaveCount(1)
 
     await writeSettings(orcaPage, { uiLanguage: 'en' })
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await panel.getByRole('button', { name: COPY.en.answer }).first().click()
-    await expect(panel.getByRole('tab', { name: /Inbox/ })).toHaveAttribute('aria-selected', 'true')
-
-    // A click on a member only opens its card (ORCA-1300); its terminal icon opens the terminal.
-    await panel.getByRole('tab', { name: COPY.en.team }).click()
-    const asker = cards.filter({ hasText: 'ORCA-14' })
+    // A click on a member only opens its Home (ORCA-1300); its terminal icon opens the terminal.
     const activeTab = (): Promise<string | null> =>
       orcaPage.evaluate(() => window.__store!.getState().activeTabId)
     const tabBefore = await activeTab()
-    await asker.locator('button[aria-expanded]').click()
-    await expect(asker.locator('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true')
+    await cards.filter({ hasText: 'ORCA-14' }).click()
+    await expect(home).toHaveAttribute('data-agent-home-role', 'member')
     expect(await activeTab()).toBe(tabBefore)
-    await asker.getByRole('button', { name: COPY.en.open }).click()
+    // The asker's answer waits in the lead's Needs you, which its Home opens.
+    await home.getByRole('button', { name: COPY.en.answer }).click()
+    await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
+    await expect(needsYou(orcaPage)).toBeVisible()
+    await cards.filter({ hasText: 'ORCA-14' }).click()
+    await expect(home).toHaveAttribute('data-agent-home-role', 'member')
+    await home
+      .locator('[data-agent-home-header]')
+      .getByRole('button', { name: COPY.en.open })
+      .click()
     await expect.poll(activeTab).toBe(members[1].paneKey.split(':')[0])
     await captureEvery(
       orcaPage,
       testInfo.outputPath.bind(testInfo),
-      'member-card-open',
+      'member-home-open',
+      home,
       async (language) => {
-        const detail = asker.locator('[data-team-card-detail]')
+        const detail = home.locator('[data-team-card-detail]')
         await expect(detail).toBeVisible()
-        await expect(asker.getByRole('button', { name: COPY[language].open })).toHaveCount(1)
+        await expect(home.getByRole('button', { name: COPY[language].open })).toHaveCount(1)
         await expect(detail.getByRole('button', { name: COPY[language].answer })).toBeVisible()
         // Each fact once: the header shows model, phase, time and host, so the grid does not.
         await expect(detail.locator('[data-team-detail]')).toHaveCount(
@@ -464,47 +488,15 @@ test('the Team tab shows the live lead and its members from the lead game state'
           'refs/heads/'
         )
         await expect(detail.locator('[data-team-detail="branch"] code')).not.toBeEmpty()
-        // A card wider than the panel is cut; the open card's surface must fit it too.
-        const spill = await asker.evaluate((node) => {
-          const panelBox = node.closest('[data-testid="team-panel"]')!.getBoundingClientRect()
-          return node.getBoundingClientRect().right - panelBox.right
+        // A detail wider than the Home is cut; the open Home's surface must fit it too.
+        const spill = await detail.evaluate((node) => {
+          const homeBox = node.closest('[data-agent-home]')!.getBoundingClientRect()
+          return node.getBoundingClientRect().right - homeBox.right
         })
         expect(spill).toBeLessThanOrEqual(0)
       }
     )
 
-    // Subagents are helpers inside the member's session: a live count on its row, a nested row each.
-    await orcaPage.evaluate((paneKey) => {
-      window.__store!.setState((state) => ({
-        agentStatusByPaneKey: {
-          ...state.agentStatusByPaneKey,
-          [paneKey]: {
-            ...state.agentStatusByPaneKey[paneKey],
-            subagents: [
-              { id: 'a1', description: 'Map sidebar rows', state: 'working', startedAt: 1 },
-              {
-                id: 'a2',
-                description: 'Inventory sidebar features',
-                state: 'working',
-                startedAt: 2
-              },
-              { id: 'a3', agentType: 'Explore', state: 'idle', startedAt: 3 }
-            ]
-          }
-        }
-      }))
-    }, members[1].paneKey)
-    await captureEvery(
-      orcaPage,
-      testInfo.outputPath.bind(testInfo),
-      'member-helpers',
-      async (language) => {
-        await expect(asker.locator('[data-team-helpers]')).toHaveText(
-          language === 'en' ? '2 helpers' : '2 ayudantes'
-        )
-        await expect(asker.locator('[data-team-subagent]')).toHaveCount(3)
-      }
-    )
     await writeSettings(orcaPage, { uiLanguage: 'en' })
     const askerTab = members[1].paneKey.split(':')[0]
     // Why by tab, not :visible: where both sidebars leave the center 0px wide, the header clips to 0.
@@ -515,7 +507,7 @@ test('the Team tab shows the live lead and its members from the lead game state'
     await expect(orcaPage.locator('[data-team-member-header]:visible')).toHaveCount(1)
     await expect(header).toContainText('This computer')
     expect((await header.innerText()).match(/ORCA-14/g)).toHaveLength(1)
-    await expect(panel).toBeVisible()
+    await expect(home).toBeVisible()
     for (const language of ['en', 'es'] as const) {
       await writeSettings(orcaPage, { uiLanguage: language })
       await expect(header).toContainText(COPY[language].awaited)
@@ -549,10 +541,45 @@ test('the Team tab shows the live lead and its members from the lead game state'
       }
     }
 
-    // The gear leaves the panel for Settings, so it runs last, back in English at full width.
+    // Why after the pane header: the count has no home yet (ORCA-1652 report), so it fails last.
+    // Subagents are helpers inside the member's session: a live count on its row, a nested row each.
+    await orcaPage.evaluate((paneKey) => {
+      window.__store!.setState((state) => ({
+        agentStatusByPaneKey: {
+          ...state.agentStatusByPaneKey,
+          [paneKey]: {
+            ...state.agentStatusByPaneKey[paneKey],
+            subagents: [
+              { id: 'a1', description: 'Map sidebar rows', state: 'working', startedAt: 1 },
+              {
+                id: 'a2',
+                description: 'Inventory sidebar features',
+                state: 'working',
+                startedAt: 2
+              },
+              { id: 'a3', agentType: 'Explore', state: 'idle', startedAt: 3 }
+            ]
+          }
+        }
+      }))
+    }, members[1].paneKey)
+    await captureEvery(
+      orcaPage,
+      testInfo.outputPath.bind(testInfo),
+      'member-helpers',
+      home,
+      async (language) => {
+        await expect(home.locator('[data-team-helpers]')).toHaveText(
+          language === 'en' ? '2 helpers' : '2 ayudantes'
+        )
+        await expect(home.locator('[data-team-subagent]')).toHaveCount(3)
+      }
+    )
+    // The gear leaves the Home for Settings, so it runs last, back in English at full width.
     await writeSettings(orcaPage, { uiLanguage: 'en' })
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await panel.getByRole('button', { name: 'Project settings' }).click()
+    await openLeadHome(orcaPage)
+    await home.locator('[data-agent-home-settings]').click()
     const gameSection = orcaPage.locator('[id^="repo-"][id$="-game"]')
     await expect(gameSection).toBeVisible({ timeout: 15_000 })
     // Why the top: the section already shows low on the project page without being scrolled to.

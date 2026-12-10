@@ -1,11 +1,12 @@
 /**
- * ORCA-1148: in 'Your work', each count filters the session list to its own sessions, and a
- * dispatched member's request reads as its task, never as the raw brief.
+ * ORCA-1148: a dispatched member's request reads as its task, never as the raw brief, on the
+ * Workspaces rows that kept the sessions when the no-team Activity view went (ORCA-1652).
  */
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
+import { worktreeRow } from './worktree-row-locators'
 
 const WIDTHS = [1440, 768, 390, 320]
 const BRIEF = [
@@ -27,7 +28,7 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
     .toBe(theme)
 }
 
-test('Your work counts filter the list, and a dispatched request reads as its task', async ({
+test('a dispatched request reads as its task on the Workspaces rows', async ({
   orcaPage
 }, testInfo) => {
   test.setTimeout(240_000)
@@ -48,43 +49,33 @@ test('Your work counts filter the list, and a dispatched request reads as its ta
             { updatedAt: Date.now(), stateStartedAt: Date.now() },
             { tabId: tab.id, terminalHandle: `your-work-${n}`, worktreeId: id }
           )
+      // Why one session: a Workspaces row draws its agent's line only when it is the only one.
       seed(1, 'blocked', brief)
-      seed(2, 'working', 'Fix the checks tooltip')
-      seed(3, 'working', 'Rename the sidebar groups')
-      seed(4, 'done', 'Ship the release notes')
-      store.getState().setRightSidebarOpen(true)
-      store.getState().setRightSidebarTab('team')
+      if (!store.getState().worktreeCardProperties.includes('inline-agents')) {
+        store
+          .getState()
+          .setWorktreeCardProperties([...store.getState().worktreeCardProperties, 'inline-agents'])
+      }
     },
     { worktreeId, brief: BRIEF }
   )
-  const panel = orcaPage.getByTestId('team-panel')
-  const rows = panel.locator('[data-team-activity][data-pane-key]')
-  await expect(rows).toHaveCount(4, { timeout: 30_000 })
+  // The no-team Activity view and its filters were removed (ORCA-1652); the sessions stay on the
+  // Workspaces rows, where a dispatched request must still read as its task.
+  await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
+  const card = worktreeRow(orcaPage, worktreeId)
+  const rows = card.locator('[data-sidebar-solo-row]')
+  await expect(rows).toHaveCount(1, { timeout: 30_000 })
+  await expect(rows).toContainText('Answer the WAINBOX-121 inbox thread')
+  await expect(card).not.toContainText('pasted_content')
+  await expect(card).not.toContainText('You are working inside')
 
-  // The waiting member opens first: its request is the task, not the brief.
-  const selected = panel.locator('[data-team-activity="selected"]')
-  await expect(selected).toContainText('Answer the WAINBOX-121 inbox thread')
-  await expect(selected).not.toContainText('pasted_content')
-  await expect(selected).not.toContainText('You are working inside')
-
-  const working = panel.locator('[data-team-activity-filter="working"]')
   for (const width of WIDTHS) {
     await orcaPage.setViewportSize({ width, height: 900 })
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(orcaPage, theme)
-      await expect(working).toHaveAttribute('aria-pressed', 'false')
       await orcaPage.screenshot({
-        path: testInfo.outputPath(`your-work-all-${width}-${theme}.png`)
+        path: testInfo.outputPath(`your-work-rows-${width}-${theme}.png`)
       })
-      await working.click()
-      await expect(working).toHaveAttribute('aria-pressed', 'true')
-      await expect(rows).toHaveCount(2)
-      await expect(panel.locator('[data-team-activity-count]')).toContainText('2 working')
-      await orcaPage.screenshot({
-        path: testInfo.outputPath(`your-work-working-${width}-${theme}.png`)
-      })
-      await working.press('Escape')
-      await expect(rows).toHaveCount(4)
     }
   }
 })

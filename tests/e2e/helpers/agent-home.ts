@@ -71,9 +71,15 @@ export async function openLeadHome(
     await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'lead', { timeout })
     return agentHome(page)
   }
-  // Why: with the left sidebar collapsed, the lead Home the lead's start opened is the only way in.
-  if (role === 'lead' && !(await page.locator(TEAM_RAIL).isVisible())) {
-    return agentHome(page)
+  if (role === 'lead') {
+    // Why: with the left sidebar collapsed, the lead Home the lead's start opened is the only way in.
+    if (!(await page.locator(TEAM_RAIL).isVisible())) {
+      return agentHome(page)
+    }
+    // Why: with one lead the Home on screen is its own, and a narrow window lays it over the left.
+    if ((await (await showTeamView(page)).locator('[data-team-sidebar-lead]').count()) === 0) {
+      return agentHome(page)
+    }
   }
   const left = await showTeamView(page)
   const row = left
@@ -179,7 +185,12 @@ export async function openActionsMenu(page: Page): Promise<Locator> {
 
 /** Closes the actions menu with Escape, as a person does. */
 export async function closeActionsMenu(page: Page): Promise<void> {
-  await page.keyboard.press('Escape')
+  // Why on its search box: a run can move focus to the lead's pane, which would take the Escape.
+  await page
+    .locator('[role="menu"]')
+    .filter({ has: page.locator('input[type="search"]') })
+    .locator('input[type="search"]')
+    .press('Escape')
   await expect(
     page.locator('[role="menu"]').filter({ has: page.locator('input[type="search"]') })
   ).toHaveCount(0)

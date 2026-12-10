@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from './helpers/orca-app'
-import { openLeadHome, openTeamHosts } from './helpers/agent-home'
+import { advisorMark, hoverAdvisor, openLeadHome, openTeamHosts } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { setTheme, THEMES, WIDTHS } from './helpers/settings-window'
@@ -175,7 +175,8 @@ test('PRs opens with the GitHub merge queue, Machines lists this machine alone, 
     await expect(hosts).not.toContainText('does not publish it yet')
     await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())
 
-    const advisor = panel.locator('[data-team-card="advisor"]')
+    // The advisor is a mark in the lead's header now; its line is the mark's tooltip (ORCA-1652).
+    const advisor = advisorMark(orcaPage)
     const capture = async (plugins: 'off' | 'on'): Promise<void> => {
       if (!CAPTURE_EVIDENCE) {
         return
@@ -216,22 +217,24 @@ test('PRs opens with the GitHub merge queue, Machines lists this machine alone, 
       writeSettings(orcaPage, { pluginSystemEnabled: on })
     await plugins(true)
     await openLeadHome(orcaPage)
-    await expect(advisor).toContainText(JEV_LINE, { timeout: 30_000 })
-    // Two lines then an ellipsis on the card; the whole sentence is its hover title (ORCA-1173).
-    await expect(advisor.locator('[data-team-advisor-line]')).toHaveAttribute('title', JEV_LINE)
+    await expect(advisor).toBeVisible({ timeout: 30_000 })
+    // The whole sentence, never cut mid-word, is the mark's hover (ORCA-1173).
+    await expect(await hoverAdvisor(orcaPage)).toContainText(JEV_LINE, { timeout: 30_000 })
     if (CAPTURE_EVIDENCE) {
       for (const width of WIDTHS) {
         await orcaPage.setViewportSize({ width, height: 900 })
         for (const theme of THEMES) {
           await setTheme(orcaPage, theme)
-          await advisor.screenshot({
+          const tip = await hoverAdvisor(orcaPage)
+          await tip.screenshot({
             animations: 'disabled',
-            path: testInfo.outputPath(`advisor-card-${width}-${theme}.png`)
+            path: testInfo.outputPath(`advisor-mark-${width}-${theme}.png`)
           })
         }
       }
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
+    await orcaPage.mouse.move(0, 0)
     await capture('on')
 
     await plugins(false)

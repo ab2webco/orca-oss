@@ -250,7 +250,7 @@ test('Team cards show the served model and who chose it', async ({
         expect(overflow, `panel overflows: ${where}`).toBeLessThanOrEqual(0)
         // Why the list too: a long model line once scrolled the list sideways inside a fitting panel.
         const listOverflow = await panel
-          .locator('[data-agent-home-section="members"]')
+          .locator('[data-agent-home-section="now"]')
           .evaluate((node: HTMLElement) => node.scrollWidth - node.clientWidth)
         expect(listOverflow, `list scrolls sideways: ${where}`).toBeLessThanOrEqual(0)
         await panel.screenshot({

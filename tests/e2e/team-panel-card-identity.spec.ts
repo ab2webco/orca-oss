@@ -1,6 +1,12 @@
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { homeMembers, openLeadHome } from './helpers/agent-home'
+import {
+  advisorMark,
+  expandHomeScene,
+  homeMembers,
+  hoverAdvisor,
+  openLeadHome
+} from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -206,10 +212,10 @@ test('Team cards carry names, live detail and V28 status marks', async ({
       .toBe(true)
 
     await addAdvisorAndPr(electronApp)
-    // The Team tab's cards are the lead Home's header, advisor line and member rows (ORCA-1652).
+    // The Team tab's cards are the lead Home's header, its advisor mark and member rows (ORCA-1652).
     const panel = await openLeadHome(orcaPage)
     const leadCard = panel.locator('[data-agent-home-header]')
-    const advisor = panel.locator('[data-team-card="advisor"]')
+    const advisor = advisorMark(orcaPage)
     const cards = homeMembers(orcaPage)
     await expect(cards).toHaveCount(2, { timeout: 90_000 })
     await postHooks()
@@ -217,12 +223,16 @@ test('Team cards carry names, live detail and V28 status marks', async ({
     await expect(leadCard).toContainText('Alfred')
     // The lead asked about ORCA-1141, so its Home says it waits, not what its tool runs.
     await expect(leadCard).toContainText('Esperándote · Pregunta sobre ORCA-1141')
-    await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).toHaveCSS(
+    // The model sits in the header's facts line in the UI font now, not mono (ORCA-1652 contract).
+    await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).not.toHaveCSS(
       'font-family',
       /mono/i
     )
-    await expect(advisor).toContainText('Mago')
-    await expect(advisor.locator('[data-team-model]')).toHaveCount(0)
+    await expect(advisor).toHaveAttribute('aria-label', /^Mago, /)
+    const advisorTip = await hoverAdvisor(orcaPage)
+    await expect(advisorTip).toContainText('Mago')
+    await expect(advisorTip.locator('[data-team-model]')).toHaveCount(0)
+    await orcaPage.mouse.move(0, 0)
     const knight = cards.filter({ hasText: 'ORCA-1142' })
     const squire = cards.filter({ hasText: 'ORCA-1141' })
     await expect(knight).toContainText('Caballero')
@@ -276,6 +286,8 @@ test('Team cards carry names, live detail and V28 status marks', async ({
     await orcaPage.addStyleTag({
       content: '[data-agent-home] { scrollbar-width: auto; scrollbar-color: auto }'
     })
+    // Why the full scene: the Home is shorter than the old list, so only a tall band makes it scroll.
+    await expandHomeScene(orcaPage)
     // Why: another feature's first-run hint would sit on the narrow captures.
     await expect(orcaPage.getByText('se movió a la barra inferior').first()).toBeHidden({
       timeout: 15_000

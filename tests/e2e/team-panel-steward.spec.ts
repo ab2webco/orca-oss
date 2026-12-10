@@ -301,7 +301,7 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
           const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
           expect(overflow, `panel overflows: ${where}`).toBeLessThanOrEqual(0)
           const listOverflow = await panel
-            .locator('[data-agent-home-section="members"], [data-agent-home-section="work"]')
+            .locator('[data-agent-home-section="now"], [data-agent-home-section="work"]')
             .first()
             .evaluate((node: HTMLElement) => node.scrollWidth - node.clientWidth)
           expect(listOverflow, `list scrolls sideways: ${where}`).toBeLessThanOrEqual(0)

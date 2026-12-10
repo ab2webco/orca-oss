@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
@@ -7,12 +7,19 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import { writeSettings } from './helpers/settings-write'
+import {
+  actionsMenuTrigger,
+  agentHome,
+  openActionsMenu,
+  openLeadHome,
+  openTeamHosts,
+  showTeamView
+} from './helpers/agent-home'
+import { closeSettingsPage } from './helpers/ssh-config-host-picker'
 
 const GB = 1024 ** 3
 const HOUR_MS = 3_600_000
 const LANGUAGES = ['en', 'es'] as const
-// Why no queue: V30 draws the merge queue at the top of PRs.
-const TABS = ['team', 'prs', 'machines'] as const
 // Why: the full capture matrix outruns the CI test budget; ORCA_CAPTURE_EVIDENCE=1 runs it locally.
 const CAPTURE_EVIDENCE = process.env.ORCA_CAPTURE_EVIDENCE === '1'
 // Why 390 on the way: a jump from 1440 straight to 320 can leave the selected tab in view by chance.
@@ -20,36 +27,23 @@ const CHECK_WIDTHS = CAPTURE_EVIDENCE ? WIDTHS : ([1440, 390, 320] as const)
 const CHECK_THEMES = CAPTURE_EVIDENCE ? THEMES : (['dark'] as const)
 
 type Language = (typeof LANGUAGES)[number]
-type Tab = (typeof TABS)[number]
 type SceneName = 'full' | 'empty' | 'error' | 'limited' | 'unavailable'
 /** What the panel's `game.state` reads get on top of the real answer. */
 type Scene = { set: Record<string, unknown>; remove: string[] }
 
 const COPY = {
   en: {
-    tabs: { team: 'Team', prs: 'PRs', machines: 'Machines' },
     notRegistered: 'Not registered',
     refused: 'Refused',
-    prsEmpty: 'You have no open PRs',
-    prsError: 'Could not read pull requests',
-    retryNow: 'Retry now',
-    limitTitle: 'GitHub did not answer',
     queueTitle: 'Merge queue · 16',
-    viewAll: 'View all 12',
-    viewTasks: 'View tasks',
+    fromTicket: 'Start from a ticket',
     sent: 'Sent to the lead: Review'
   },
   es: {
-    tabs: { team: 'Equipo', prs: 'PRs', machines: 'Máquinas' },
     notRegistered: 'Sin registrar',
     refused: 'Rechazada',
-    prsEmpty: 'No tienes PRs abiertos',
-    prsError: 'No se pudieron leer los pull requests',
-    retryNow: 'Reintentar ahora',
-    limitTitle: 'GitHub no respondió',
     queueTitle: 'Cola de merge · 16',
-    viewAll: 'Ver los 12',
-    viewTasks: 'Ver tareas',
+    fromTicket: 'Empezar desde un ticket',
     sent: 'Enviado al líder: Review'
   }
 } as const
@@ -239,26 +233,31 @@ const setScene = (electronApp: ElectronApplication, scene: Scene): Promise<void>
     ;(globalThis as RigGlobal).__teamScene = next
   }, scene)
 
-// Why through another tab: the panel re-reads on mount, far sooner than its 20 s poll.
-async function rereadPanel(page: Page): Promise<void> {
+// Why through another tab: the Home re-reads on mount, far sooner than its 20 s poll.
+async function rereadHome(page: Page): Promise<Locator> {
   await page.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
-  await page.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
+  await expect(agentHome(page)).toHaveCount(0)
+  return openLeadHome(page, { timeout: 30_000 })
 }
 
-async function expectNoSidewaysScroll(page: Page, label: string): Promise<void> {
-  const overflow = await page
-    .getByTestId('team-panel')
-    .evaluate((node) => node.scrollWidth - node.clientWidth)
-  expect(overflow, `panel overflows: ${label}`).toBeLessThanOrEqual(0)
+// Why through Workspaces: the left Team view re-reads when it mounts again.
+async function rereadTeamView(page: Page): Promise<Locator> {
+  await page.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
+  return showTeamView(page)
+}
+
+async function expectNoSidewaysScroll(box: Locator, label: string): Promise<void> {
+  const overflow = await box.evaluate((node) => node.scrollWidth - node.clientWidth)
+  expect(overflow, `overflows sideways: ${label}`).toBeLessThanOrEqual(0)
 }
 
 // A soft check, so one run names every row and width the trigger covers.
-async function expectNoRowUnderTrigger(page: Page, label: string): Promise<void> {
-  const covered = await page.getByTestId('team-panel').evaluate((node) => {
+async function expectNoRowUnderTrigger(home: Locator, label: string): Promise<void> {
+  const covered = await home.evaluate((node) => {
     const trigger = document
       .querySelector('[data-floating-terminal-toggle]')!
       .getBoundingClientRect()
-    return [...node.querySelectorAll('[role="tabpanel"] :is(a, button)')]
+    return [...node.querySelectorAll(':is(a, button)')]
       .filter((row) => {
         const box = row.getBoundingClientRect()
         return (
@@ -273,17 +272,6 @@ async function expectNoRowUnderTrigger(page: Page, label: string): Promise<void>
   expect.soft(covered, `under the floating trigger: ${label}`).toEqual([])
 }
 
-async function expectTabInsideStrip(page: Page, name: string): Promise<void> {
-  const panel = page.getByTestId('team-panel')
-  await expect
-    .poll(async () => {
-      const strip = (await panel.getByRole('tablist').boundingBox())!
-      const tab = (await panel.getByRole('tab', { name }).boundingBox())!
-      return tab.x >= strip.x && tab.x + tab.width <= strip.x + strip.width
-    }, `${name} sits inside the tab strip`)
-    .toBe(true)
-}
-
 // Why two frames: a check read right after a resize can still see the wider layout.
 const settleLayout = (page: Page): Promise<void> =>
   page.evaluate(
@@ -293,27 +281,9 @@ const settleLayout = (page: Page): Promise<void> =>
       )
   )
 
-async function expectActiveTabInsideStrip(page: Page, label: string): Promise<void> {
-  const clipped = await page.getByTestId('team-panel').evaluate((node) => {
-    const strip = node.querySelector('[role="tablist"]')!.getBoundingClientRect()
-    const tab = node.querySelector('[role="tab"][aria-selected="true"]')!.getBoundingClientRect()
-    return tab.left < strip.left || tab.right > strip.right
-  })
-  expect.soft(clipped, `selected tab clipped by the strip: ${label}`).toBe(false)
-}
-
-async function scrollTabToEnd(page: Page): Promise<void> {
-  await page
-    .getByTestId('team-panel')
-    .locator('[role="tabpanel"]')
-    .evaluate((node) => {
-      node.scrollTop = node.scrollHeight
-    })
-}
-
-// The tabs read a real lead's `game.state` with provider data laid over it: nothing is seeded into
-// the panel's own model, and a press has to reach the lead pane's process.
-test('the PRs (with its merge queue) and Machines tabs, To Do and Actions draw every state and reach the lead', async ({
+// The lead Home and Team hosts read a real lead's `game.state` with provider data laid over it:
+// nothing is seeded into the Home's own model, and a press has to reach the lead pane's process.
+test('the merge queue, the Team hosts board, To Do and Actions draw every state and reach the lead', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -360,24 +330,20 @@ test('the PRs (with its merge queue) and Machines tabs, To Do and Actions draw e
       timeout: 15_000
     })
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
+    await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(true))
 
     // Loading holds the read; it has no words, so one language says all of it.
-    await expect(panel.locator('[aria-busy="true"]')).toBeVisible({ timeout: 30_000 })
+    const loading = (await showTeamView(orcaPage)).locator('[data-team-sidebar-loading]')
+    await expect(loading).toBeVisible({ timeout: 30_000 })
     for (const width of CHECK_WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 900 })
       for (const theme of CHECK_THEMES) {
         await setTheme(orcaPage, theme)
-        // Why: a fresh read per capture keeps each one inside the panel's 15 s request timeout.
-        await rereadPanel(orcaPage)
-        await expect(panel.locator('[aria-busy="true"]')).toBeVisible()
+        // Why: a fresh read per capture keeps each one inside the 15 s request timeout.
+        const left = await rereadTeamView(orcaPage)
+        await expect(loading).toBeVisible()
         if (CAPTURE_EVIDENCE) {
-          await panel.screenshot({
+          await left.screenshot({
             animations: 'disabled',
             path: testInfo.outputPath(`loading-${width}-${theme}.png`)
           })
@@ -386,146 +352,110 @@ test('the PRs (with its merge queue) and Machines tabs, To Do and Actions draw e
     }
     await electronApp.evaluate(() => (globalThis as RigGlobal).__teamOpenGate?.())
 
-    const expectScene = async (name: SceneName, language: Language): Promise<void> => {
+    // The Machines tab's board lives in Settings › Team hosts (ORCA-1652).
+    const expectHosts = async (language: Language): Promise<void> => {
       const words = COPY[language]
-      await panel.getByRole('tab', { name: words.tabs.prs }).click()
-      if (name === 'full') {
-        await expect(panel.locator('[data-team-pr="#924"]')).toBeVisible({ timeout: 30_000 })
-        await expect(panel.locator('[data-team-pr="#924"]')).toHaveAttribute(
-          'href',
-          'https://github.com/o/r/pull/924'
-        )
-        await panel.getByRole('tab', { name: words.tabs.machines }).click()
-        const mini = panel.locator('[data-team-machine="mini"]')
-        await expect(mini).toContainText(words.notRegistered)
-        await expect(mini.locator('[data-team-machine-launch="unregistered"]')).toBeVisible()
-        await expect(
-          panel.locator('[data-team-machine="koombea"] [data-team-machine-launch="refused"]')
-        ).toHaveText(KOOMBEA_REFUSAL)
-        const contabo = panel.locator('[data-team-machine="orca-contabo"]')
-        await expect(contabo).toContainText(words.refused)
-        await expect(contabo.locator('[data-team-machine-launch="refused"]')).toHaveText(
-          CONTABO_REFUSAL
-        )
-        await panel.getByRole('tab', { name: words.tabs.prs }).click()
-      } else if (name === 'empty') {
-        await expect(panel).toContainText(words.prsEmpty, { timeout: 30_000 })
-      } else if (name === 'limited') {
-        await expect(panel).toContainText(words.limitTitle, { timeout: 30_000 })
-        await expect(panel.getByRole('button', { name: words.retryNow })).toHaveCount(0)
-      } else {
-        await expect(panel).toContainText(words.prsError, { timeout: 30_000 })
-        if (name === 'error') {
-          await expect(panel.getByRole('button', { name: words.retryNow })).toBeVisible()
+      const hosts = await openTeamHosts(orcaPage)
+      const mini = hosts.locator('[data-team-machine="mini"]')
+      await expect(mini).toContainText(words.notRegistered, { timeout: 30_000 })
+      await expect(mini.locator('[data-team-machine-launch="unregistered"]')).toBeVisible()
+      await expect(
+        hosts.locator('[data-team-machine="koombea"] [data-team-machine-launch="refused"]')
+      ).toHaveText(KOOMBEA_REFUSAL)
+      const contabo = hosts.locator('[data-team-machine="orca-contabo"]')
+      await expect(contabo).toContainText(words.refused)
+      await expect(contabo.locator('[data-team-machine-launch="refused"]')).toHaveText(
+        CONTABO_REFUSAL
+      )
+      for (const width of CHECK_WIDTHS) {
+        await orcaPage.setViewportSize({ width, height: 900 })
+        for (const theme of CHECK_THEMES) {
+          await setTheme(orcaPage, theme)
+          await settleLayout(orcaPage)
+          await expectNoSidewaysScroll(hosts, `hosts ${width} ${theme} ${language}`)
+          if (CAPTURE_EVIDENCE) {
+            await hosts.screenshot({
+              animations: 'disabled',
+              path: testInfo.outputPath(`hosts-${language}-${width}-${theme}.png`)
+            })
+          }
         }
       }
+      await orcaPage.setViewportSize({ width: 1440, height: 900 })
+      await closeSettingsPage(orcaPage)
     }
 
     for (const language of LANGUAGES) {
       await writeSettings(orcaPage, { uiLanguage: language })
       for (const name of ['full', 'empty', 'error', 'limited', 'unavailable'] as const) {
         await setScene(electronApp, all[name])
-        await rereadPanel(orcaPage)
         await orcaPage.setViewportSize({ width: 1440, height: 900 })
-        await expect(panel.getByRole('tab', { name: COPY[language].tabs.prs })).toBeVisible({
-          timeout: 30_000
-        })
-        await expectScene(name, language)
-        await expect(panel.getByRole('tab', { name: /^(Queue|Cola)$/ })).toHaveCount(0)
-        await panel.getByRole('tab', { name: COPY[language].tabs.prs }).click()
-        const queueTitle = panel.locator('[data-team-queue-title]')
+        const home = await rereadHome(orcaPage)
+        const queueTitle = home.locator('[data-team-queue-title]')
         await (name === 'full'
-          ? expect(queueTitle).toHaveText(COPY[language].queueTitle)
-          : expect(queueTitle).toHaveCount(0))
-        for (const tab of TABS satisfies readonly Tab[]) {
-          await panel.getByRole('tab', { name: COPY[language].tabs[tab] }).click()
-          // Why: the pointer stays on the tab it pressed, and draws another tab's hover once narrow.
-          await orcaPage.mouse.move(0, 0)
-          // Why: a focused tab is sometimes kept in view by the browser, which hid a missing reveal.
-          await orcaPage.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-          for (const width of CHECK_WIDTHS) {
-            await orcaPage.setViewportSize({ width, height: 900 })
-            for (const theme of CHECK_THEMES) {
-              await setTheme(orcaPage, theme)
-              await scrollTabToEnd(orcaPage)
-              await settleLayout(orcaPage)
-              const label = `${name} ${tab} ${width} ${theme} ${language}`
-              await expectNoSidewaysScroll(orcaPage, label)
-              await expectNoRowUnderTrigger(orcaPage, label)
-              await expectActiveTabInsideStrip(orcaPage, label)
-              if (!CAPTURE_EVIDENCE) {
-                continue
-              }
-              if (name === 'full') {
-                await orcaPage.screenshot({
-                  animations: 'disabled',
-                  path: testInfo.outputPath(`window-${tab}-${language}-${width}-${theme}.png`)
-                })
-              }
-              await panel.screenshot({
+          ? expect(queueTitle).toHaveText(COPY[language].queueTitle, { timeout: 30_000 })
+          : expect(queueTitle).toHaveCount(0, { timeout: 30_000 }))
+        if (name === 'full') {
+          await expectHosts(language)
+          await rereadHome(orcaPage)
+        }
+        // Why: the pointer stays on what it pressed, and draws its hover once narrow.
+        await orcaPage.mouse.move(0, 0)
+        for (const width of CHECK_WIDTHS) {
+          await orcaPage.setViewportSize({ width, height: 900 })
+          for (const theme of CHECK_THEMES) {
+            await setTheme(orcaPage, theme)
+            await home.evaluate((node) => {
+              node.scrollTop = node.scrollHeight
+            })
+            await settleLayout(orcaPage)
+            const label = `${name} ${width} ${theme} ${language}`
+            await expectNoSidewaysScroll(home, label)
+            await expectNoRowUnderTrigger(home, label)
+            if (!CAPTURE_EVIDENCE) {
+              continue
+            }
+            if (name === 'full') {
+              await orcaPage.screenshot({
                 animations: 'disabled',
-                path: testInfo.outputPath(`${name}-${tab}-${language}-${width}-${theme}.png`)
+                path: testInfo.outputPath(`window-home-${language}-${width}-${theme}.png`)
               })
             }
+            await home.screenshot({
+              animations: 'disabled',
+              path: testInfo.outputPath(`${name}-home-${language}-${width}-${theme}.png`)
+            })
           }
         }
       }
     }
 
-    // One Retry now reaches the host as one fresh read; the rig keeps the failure, as a host older
-    // than the flag would, so the error stays and the button comes back for another try.
-    await setScene(electronApp, all.error)
-    await rereadPanel(orcaPage)
-    await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await panel.getByRole('tab', { name: COPY.es.tabs.prs }).click()
-    const retryNow = panel.getByRole('button', { name: COPY.es.retryNow })
-    await expect(retryNow).toBeEnabled({ timeout: 30_000 })
-    const freshBefore = await electronApp.evaluate(
-      () => (globalThis as RigGlobal).__teamFreshReads ?? 0
-    )
-    await retryNow.click()
-    await expect
-      .poll(() => electronApp.evaluate(() => (globalThis as RigGlobal).__teamFreshReads ?? 0))
-      .toBe(freshBefore + 1)
-    await expect(retryNow).toBeEnabled({ timeout: 30_000 })
-    await expect(panel).toContainText(COPY.es.prsError)
-
-    await setScene(electronApp, all.full)
-    await rereadPanel(orcaPage)
-
-    // Narrow, the strip shortens its labels so the last tab sits whole; the keys and a sideways wheel reach it.
-    await orcaPage.setViewportSize({ width: 320, height: 900 })
-    const firstTab = panel.getByRole('tab', { name: COPY.es.tabs.team })
-    const lastTab = panel.getByRole('tab', { name: COPY.es.tabs.machines })
-    await firstTab.click()
-    await firstTab.press('ArrowLeft')
-    await expect(lastTab).toHaveAttribute('aria-selected', 'true')
-    await expectTabInsideStrip(orcaPage, COPY.es.tabs.machines)
-    await firstTab.click()
-    await panel.getByRole('tablist').hover()
-    await orcaPage.mouse.wheel(300, 0)
-    await expectTabInsideStrip(orcaPage, COPY.es.tabs.machines)
-
     // A press has to reach the process in the lead pane, not only the terminal's echo.
+    await setScene(electronApp, all.full)
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await panel.getByRole('tab', { name: COPY.es.tabs.prs }).click()
-    const viewAll = panel.getByRole('button', { name: COPY.es.viewAll })
-    await expect(viewAll).toBeVisible({ timeout: 30_000 })
-    await viewAll.click()
+    const home = await rereadHome(orcaPage)
+    // The project's actions are the lead header's menu rows (ORCA-1652).
+    await expect(actionsMenuTrigger(orcaPage)).toBeVisible({ timeout: 30_000 })
+    const menu = await openActionsMenu(orcaPage)
+    const review = menu.getByRole('menuitem', { name: /^Review/ })
+    await expect(review).toBeVisible()
+    await review.click()
     await expect(orcaPage.getByText(COPY.es.sent).first()).toBeVisible()
     await expect.poll(() => agent.readStdin()).toContain('Review my open pull requests')
 
-    // V28's only Tasks surface: the Team tab's empty state opens Orca's Tasks view.
+    // V28's only Tasks surface: the lead Home's empty Members opens Orca's Tasks view.
     await setScene(electronApp, all.empty)
-    await rereadPanel(orcaPage)
-    await panel.getByRole('tab', { name: COPY.es.tabs.team }).click()
+    await rereadHome(orcaPage)
     if (CAPTURE_EVIDENCE) {
       await orcaPage.screenshot({
         animations: 'disabled',
         path: testInfo.outputPath('empty-team-window.png')
       })
     }
-    await panel.getByRole('button', { name: COPY.es.viewTasks }).click()
+    await home
+      .locator('[data-agent-home-empty="members"]')
+      .getByRole('button', { name: COPY.es.fromTicket })
+      .click()
     await expect
       .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeView))
       .toBe('tasks')
