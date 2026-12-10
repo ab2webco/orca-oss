@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react'
-import { CalendarClock, FolderOpen } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
@@ -41,77 +40,8 @@ import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
-import { useAgentProjectAutomations } from './use-agent-project-automations'
+import { AgentProjectSection } from './agent-home-project-section'
 import { agentHomeFacts } from './team-sidebar-agent-view'
-
-function ProjectSection({ project }: { project: { repoId: string; name: string } | null }) {
-  const setRightSidebarTab = useAppStore((s) => s.setRightSidebarTab)
-  const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
-  const automations = useAgentProjectAutomations(project?.repoId ?? null)
-  return (
-    <>
-      <AgentHomeSection id="project" title={translate('teamSidebar.agent.project', 'Project')}>
-        {project ? (
-          <button
-            type="button"
-            data-agent-home-project={project.repoId}
-            onClick={() => setRightSidebarTab('explorer')}
-            className={`${ROW_BUTTON} flex h-7 items-center gap-2 text-[12.5px]`}
-          >
-            <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate font-medium text-foreground">{project.name}</span>
-          </button>
-        ) : (
-          <AgentHomeNote>
-            {translate(
-              'teamSidebar.agent.projectUnknown',
-              "This window does not hold this agent's project."
-            )}
-          </AgentHomeNote>
-        )}
-      </AgentHomeSection>
-      <AgentHomeSection
-        id="automations"
-        title={translate('teamSidebar.agent.automations', "Project's automations")}
-      >
-        {automations.kind === 'ready' && automations.automations.length > 0 ? (
-          automations.automations.map((one) => (
-            <button
-              key={one.id}
-              type="button"
-              onClick={openAutomationsPage}
-              className={`${ROW_BUTTON} flex h-7 items-center gap-2 text-[12.5px]`}
-            >
-              <CalendarClock className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate text-foreground">{one.name}</span>
-            </button>
-          ))
-        ) : (
-          <div
-            data-agent-home-empty="automations"
-            className="flex items-center justify-between gap-2"
-          >
-            <AgentHomeNote>
-              {automations.kind === 'loading'
-                ? translate('teamSidebar.agent.automationsLoading', 'Reading…')
-                : automations.kind === 'unavailable'
-                  ? translate(
-                      'teamSidebar.agent.automationsUnavailable',
-                      "This project's automations cannot be read here."
-                    )
-                  : translate('teamSidebar.agent.automationsEmpty', 'None yet')}
-            </AgentHomeNote>
-            {automations.kind === 'ready' ? (
-              <Button size="xs" variant="outline" onClick={openAutomationsPage}>
-                {translate('teamSidebar.agent.automationsOpen', 'Automations')}
-              </Button>
-            ) : null}
-          </div>
-        )}
-      </AgentHomeSection>
-    </>
-  )
-}
 
 function LeadHome({
   team,
@@ -210,7 +140,7 @@ function LeadHome({
       <div data-agent-home-section="queue" className="pt-2 empty:hidden">
         <TeamPanelQueueSection entries={teamQueueEntriesOf(team)} />
       </div>
-      <ProjectSection project={project} />
+      <AgentProjectSection project={project} />
     </>
   )
 }
@@ -226,6 +156,9 @@ function MemberHome({
   const setRightSidebarTab = useAppStore((s) => s.setRightSidebarTab)
   const line = teamMemberCardLine(member)
   const name = member.ticket ? `${member.name} · ${member.ticket.identifier}` : member.name
+  // Why: a member with no ticket, branch, PR or report would show a bare heading; its terminal is what is left to see.
+  const workEmpty =
+    !member.ticket?.title && !member.pr && !member.branch && !member.summary && !member.needsYou
   // Why the terminal for a permission: only its pane can answer it, and the Inbox does not hold it.
   const answer = !member.needsYou ? null : member.ask?.kind === 'permission' ? (
     <Button size="xs" onClick={() => void openTeamSession(member, member.name)}>
@@ -269,9 +202,24 @@ function MemberHome({
         />
       </div>
       <AgentHomeSection id="work" title={translate('teamSidebar.agent.work', 'Work')}>
-        <div className="-mx-3">
-          <TeamMemberCardDetail card={member} now={now} answer={answer} />
-        </div>
+        {workEmpty ? (
+          <div data-agent-home-empty="work" className="flex items-center justify-between gap-2">
+            <AgentHomeNote>
+              {translate('teamSidebar.agent.workEmpty', 'No report or PR yet')}
+            </AgentHomeNote>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => void openTeamSession(member, member.name)}
+            >
+              {translate('teamPanel.card.openTerminal', 'Open terminal')}
+            </Button>
+          </div>
+        ) : (
+          <div className="-mx-3">
+            <TeamMemberCardDetail card={member} now={now} answer={answer} />
+          </div>
+        )}
         {member.summary ? (
           <div data-agent-home-report="" className="flex flex-col gap-0.5 pb-1">
             <span className="text-[11px] text-muted-foreground">
@@ -283,7 +231,7 @@ function MemberHome({
           </div>
         ) : null}
       </AgentHomeSection>
-      <ProjectSection project={project} />
+      <AgentProjectSection project={project} />
     </>
   )
 }

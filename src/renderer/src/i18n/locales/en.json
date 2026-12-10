@@ -18136,7 +18136,8 @@
       "scopeChats": "Chats in {{name}}'s workspace",
       "scopeFiles": "Files of {{name}}'s workspace",
       "settings": "Team settings",
-      "latestReport": "Latest report"
+      "latestReport": "Latest report",
+      "workEmpty": "No report or PR yet"
     }
   },
   "rightSidebar": {

@@ -17243,7 +17243,8 @@
       "scopeChats": "Chats en el espacio de trabajo de {{name}}",
       "scopeFiles": "Archivos del espacio de trabajo de {{name}}",
       "settings": "Ajustes del equipo",
-      "latestReport": "Último reporte"
+      "latestReport": "Último reporte",
+      "workEmpty": "Aún sin reporte ni PR"
     }
   },
   "rightSidebar": {
