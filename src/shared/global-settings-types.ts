@@ -483,8 +483,6 @@ export type GlobalSettings = SplitOutSettings & {
   experimentalNewWorktreeCardStyle?: boolean
   /** Experimental: per-workspace on-demand environment recipes and setup surface. */
   experimentalEphemeralVms?: boolean
-  /** Experimental: Team-first left sidebar with an icon rail; the right sidebar follows its selection (ORCA-1652). */
-  experimentalTeamSidebar?: boolean
   /** Compact worktree cards: hide the metadata row when title and branch say the same thing. */
   compactWorktreeCards: boolean
   /** Legacy persisted key from the Experimental rollout; new writes use compactWorktreeCards. */
