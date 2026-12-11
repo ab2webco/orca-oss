@@ -17,6 +17,16 @@ describe('decideInitialAgentTabViewMode', () => {
     ).toBe('chat')
   })
 
+  it('opens an Agent Teams lead as chat, since it runs the real claude (ORCA-1687)', () => {
+    expect(
+      decideInitialAgentTabViewMode({
+        experimentalNativeChat: true,
+        openAgentTabsInChatByDefault: true,
+        agent: 'claude-agent-teams'
+      })
+    ).toBe('chat')
+  })
+
   it('returns undefined when native chat is disabled', () => {
     expect(
       decideInitialAgentTabViewMode({
