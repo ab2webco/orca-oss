@@ -86,3 +86,30 @@ describe('idle with no PR: a PR open on the branch the member has checked out (O
     ])
   })
 })
+
+describe('idle with no PR: a member whose message waits on the lead (ORCA-1700)', () => {
+  const waiting = (from: string, at: string) => [
+    {
+      key: 'lead',
+      unread: 1,
+      last: null,
+      waiting: [{ id: 'relay_4900a07aff7d', from, subject: 'Refused capability', at }]
+    }
+  ]
+
+  it('says nothing before the reply budget: the report line already brought the message', () => {
+    const idle = member('ORCA-1669', onBranch('fabolivark/orca-1698-mcp-settings'))
+    expect(
+      linesOf(stateOf([idle], { inboxes: waiting('ORCA-1669', '2026-12-11 02:10:50') }))
+    ).toEqual([])
+  })
+
+  it('alerts once the wait passes the budget, as waiting on the lead', () => {
+    const idle = member('ORCA-1669', onBranch('fabolivark/orca-1698-mcp-settings'))
+    expect(
+      linesOf(stateOf([idle], { inboxes: waiting('ORCA-1669', '2026-12-11 01:55:00') }))
+    ).toEqual([
+      'ORCA-1669 waiting on you 16m, no reply threads it: "Refused capability". Answer it: orca orchestration reply --id relay_4900a07aff7d'
+    ])
+  })
+})

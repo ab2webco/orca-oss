@@ -75,6 +75,10 @@ const minutesOf = (ms: number): number => Math.floor(ms / 60_000)
 function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, now: number) {
   const fleet = gameFleetReportOf(state, now)
   const queued = mergeQueuedOf(state)
+  // Why: its message reached the lead as a report line, and leadWaitAlertsOf names it past the budget (ORCA-1700).
+  const waitingOnLead = new Set(
+    state.inboxes?.find((inbox) => inbox.key === 'lead')?.waiting.map((one) => one.from)
+  )
   const alerts: GameLeadAlert[] = []
   const add = (who: string, kind: string, line: string): void => {
     alerts.push({ key: `${kind}:${who}`, line: `${who} ${line}` })
@@ -106,6 +110,7 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     } else if (
       row.phase === 'idle' &&
       row.review === null &&
+      !waitingOnLead.has(row.ticket ?? row.name) &&
       !hasPrNamingTicket(state, row.ticket) &&
       !hasPrOnBranch(state, row.branch)
     ) {
