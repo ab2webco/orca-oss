@@ -12,7 +12,6 @@ import {
 } from './orchestrator-game-queue-departure'
 import { GAME_LEAD_REPLY_ALERT_MINUTES, leadWaitAlertsOf } from './orchestrator-game-lead-wait'
 import type { OrchestratorGameState } from './orchestrator-game-state'
-import { stewardOffPlanAlertsOf } from './orchestrator-game-steward-alerts'
 import { readyToMergeAlertsOf, rememberQueuedHeads } from './orchestrator-game-ready-alerts'
 import { startFailedAlertsOf } from './orchestrator-game-start-failed-alerts'
 import {
@@ -297,7 +296,6 @@ export function gameLeadAlertsOf(
     ...startFailedAlertsOf(state),
     ...memberAlertsOf(state, memory, now),
     ...readyToMergeAlertsOf(state, memory.queuedHeads),
-    ...stewardOffPlanAlertsOf(state),
     ...undeliveredMailAlertsOf(state, now),
     ...prCapAlertsOf(state),
     ...leadWaitAlertsOf(

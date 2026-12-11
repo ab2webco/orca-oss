@@ -1417,7 +1417,11 @@ state the bar:
   shows, and the sweep does not alert it again, so a host that drops out and comes back does not
   repeat it (ORCA-1664). Red CI alerts only while the PR is out of the merge queue and
   GitHub's merge state is not `clean` or `unstable` (both mean only checks no rule requires are red);
-  idle with no PR is skipped while an open or queued PR names the ticket; an owner answer stops once
+  idle with no PR is skipped while an open or queued PR names the ticket, while an open PR heads the
+  branch the member has checked out (a member that switches branches per fix, ORCA-1700), and while
+  the member's own message waits on the lead (its report line brought it; past the reply budget it
+  alerts as waiting on you). A steward that leaves a member's plan is no alert: the steward acts on
+  it itself, and `game steward-log` and the member card record it. An owner answer stops once
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
   except a ready-to-merge line for a PR the watch saw queued at that head (ORCA-1616): its keys stay
   held, quiet, in the cursor, so a read that misses the queue does not make it news again; a push

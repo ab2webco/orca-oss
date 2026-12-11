@@ -7,6 +7,7 @@ import {
 } from './orchestrator-game-lead-alerts'
 import { DEFAULT_GAME_LEAD } from './orchestrator-game-lead'
 import type { GameProjectList } from './orchestrator-game-project-work'
+import type { GameMemberSteward, GameStewardDecision } from './orchestrator-game-member-steward'
 import type { GameAgent } from './orchestrator-game-state'
 
 /** ORCA-1700: lines the 2026-12-10 lead got that asked nothing of it. */
@@ -111,5 +112,34 @@ describe('idle with no PR: a member whose message waits on the lead (ORCA-1700)'
     ).toEqual([
       'ORCA-1669 waiting on you 16m, no reply threads it: "Refused capability". Answer it: orca orchestration reply --id relay_4900a07aff7d'
     ])
+  })
+})
+
+describe('steward moves stay off the lead watch (ORCA-1700)', () => {
+  it('names no member whose steward left the plan: the steward acts on it and logs it', () => {
+    const coldCache: GameStewardDecision = {
+      at: NOW - 60_000,
+      moment: 'cold',
+      phase: 'implement',
+      from: { model: 'claude-opus-5-5', effort: 'high' },
+      to: { model: 'claude-opus-5-5', effort: 'xhigh' },
+      applied: true,
+      source: 'haiku',
+      why: 'the cache went cold'
+    }
+    const steward: GameMemberSteward = {
+      session: 's1',
+      ticket: 'ORCA-1669',
+      model: 'claude-opus-5-5',
+      effort: 'xhigh',
+      phase: 'implement',
+      plan: 'plan',
+      standDown: null,
+      pinned: { model: false, effort: false },
+      stepsSeen: 3,
+      decisions: [coldCache]
+    }
+    const working = member('ORCA-1669', { state: 'working', steward })
+    expect(linesOf(stateOf([working]))).toEqual([])
   })
 })
