@@ -1,35 +1,50 @@
 import React from 'react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { teamCiText } from '@/components/team-panel/team-card-text'
-import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
-import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
-import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
+import { StatusDot } from '@/components/StatusDot'
+import {
+  statusToneOfCi,
+  teamAgeText,
+  teamCiText,
+  teamPrNumberText
+} from '@/components/team-panel/team-card-text'
+import { teamMemberCardLine } from '@/components/team-panel/team-card-line'
+import { teamMemberStatusOf } from '@/components/team-panel/team-agent-status'
+import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import { AgentAvatar } from './AgentAvatar'
 import { AgentHomeNote, AgentHomeSection } from './agent-home-parts'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
-import { ROW_BUTTON } from './team-sidebar-sections'
-import { cn } from '@/lib/utils'
-import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 
-/** CI in words and the latest report: what the left row cannot hold. */
-function nowExtraOf(card: TeamMemberCard): string | null {
-  const parts = [card.pr ? teamCiText(card.pr) : null, card.summary]
-  const shown = parts.filter((part): part is string => Boolean(part))
-  return shown.length > 0 ? shown.join(' · ') : null
+/** Not on the team right now: waiting to start, paused until resumed, or its session closed. */
+const INACTIVE: ReadonlySet<TeamMemberCard['condition']> = new Set(['queued', 'paused', 'gone'])
+
+/** The members working on something now, as the lead Home's Team now lists them. */
+export function activeTeamMembersOf(members: readonly TeamMemberCard[]): TeamMemberCard[] {
+  return members.filter((one) => !INACTIVE.has(one.condition))
 }
 
-function NowRow({
-  card,
-  look,
-  now
-}: {
-  card: TeamMemberCard
-  look: GamePanelLook
-  now: number
-}): React.JSX.Element {
+/**
+ * What a member is doing, in words: its state's line, else the first line of its latest report
+ * when the state says no more than its status. Never a command or a tool name (ORCA-1652).
+ */
+export function teamNowDoingOf(card: TeamMemberCard): { text: string; asks: boolean } {
+  const line = teamMemberCardLine(card)
+  const plain = line.text === teamMemberStatusOf(card).label
+  const report =
+    card.summary
+      ?.split('\n')
+      .find((one) => one.trim())
+      ?.trim() ?? null
+  return { text: plain && report && !line.attention ? report : line.text, asks: line.attention }
+}
+
+function NowRow({ card, now }: { card: TeamMemberCard; now: number }): React.JSX.Element {
   const { lit, rowProps } = useTeamSceneHoverRow<HTMLDivElement>(card.paneKey)
+  const doing = teamNowDoingOf(card)
+  const ciTone = card.pr ? statusToneOfCi(card.pr) : null
   return (
     <div {...rowProps}>
       <button
@@ -43,41 +58,72 @@ function NowRow({
             worktreeId: card.worktreeId
           })
         }
-        className={cn(ROW_BUTTON, lit && TEAM_ROW_LIT_CLASS)}
+        className={cn(
+          'flex w-full min-w-0 items-start gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+          lit && TEAM_ROW_LIT_CLASS
+        )}
       >
-        <SidebarTeamAgentRow
-          row={{ role: 'member', card }}
-          look={look}
-          showPr
-          now={now}
-          since={card.since}
-          lines={{
-            activity: sidebarTeamRowActivity({ role: 'member', card }),
-            extra: nowExtraOf(card)
+        <AgentAvatar
+          who={{
+            role: 'member',
+            key: card.paneKey,
+            characterKey: card.characterKey,
+            name: card.name
           }}
+          status={teamMemberStatusOf(card).tone}
+          size={24}
         />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground">
+              {card.name}
+            </span>
+            {card.since !== null ? (
+              <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
+                {teamAgeText(card.since, now)}
+              </span>
+            ) : null}
+          </span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              data-agent-home-doing=""
+              className={cn(
+                'min-w-0 flex-1 truncate text-xs',
+                doing.asks ? 'text-agent-question-text' : 'text-muted-foreground'
+              )}
+            >
+              {doing.text}
+            </span>
+            {card.pr ? (
+              <span
+                data-agent-home-pr=""
+                title={[teamPrNumberText(card.pr), teamCiText(card.pr)].filter(Boolean).join(' · ')}
+                className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-muted px-1.5 font-mono text-[11px] text-foreground"
+              >
+                {ciTone ? <StatusDot tone={ciTone} /> : null}
+                {teamPrNumberText(card.pr)}
+              </span>
+            ) : null}
+          </span>
+        </span>
       </button>
     </div>
   )
 }
 
-/**
- * What each member is doing now, its PR and CI and its latest report: the lead's Home adds this to the
- * left Team view's rows instead of repeating them by host (ORCA-1652).
- */
+/** Team now: one row per active member, what it is doing, its PR and CI, and since when (ORCA-1652). */
 export function AgentHomeNow({
   members,
-  look,
   now
 }: {
-  members: TeamMemberCard[]
-  look: GamePanelLook
+  members: readonly TeamMemberCard[]
   now: number
 }): React.JSX.Element {
   const openTaskPage = useAppStore((s) => s.openTaskPage)
+  const active = activeTeamMembersOf(members)
   return (
-    <AgentHomeSection id="now" title={translate('teamSidebar.agent.now', 'Now')}>
-      {members.length === 0 ? (
+    <AgentHomeSection id="now" title={translate('teamSidebar.agent.teamNow', 'Team now')}>
+      {active.length === 0 ? (
         <div
           data-agent-home-empty="members"
           className="flex flex-wrap items-center justify-between gap-2"
@@ -90,7 +136,11 @@ export function AgentHomeNow({
           </Button>
         </div>
       ) : (
-        members.map((card) => <NowRow key={card.paneKey} card={card} look={look} now={now} />)
+        <div className="-mx-2 flex flex-col">
+          {active.map((card) => (
+            <NowRow key={card.paneKey} card={card} now={now} />
+          ))}
+        </div>
       )}
     </AgentHomeSection>
   )

@@ -17732,7 +17732,8 @@
       "retireRunning": "The lead still runs, so it stays",
       "retireRestoring": "The lead is still being restored after the restart. Try again in a minute.",
       "retireNotFound": "Orca found no single lead to retire",
-      "ready": "Ready"
+      "ready": "Ready",
+      "notSeenRunning": "Not seen running"
     },
     "advisor": {
       "label": "Advisor",
@@ -18165,7 +18166,12 @@
       "advisorMark": "{{name}}, advisor ({{source}})",
       "now": "Now",
       "levelBar": "Progress to the next level",
-      "levelNext": "{{left}} XP to Lv {{next}}"
+      "levelNext": "{{left}} XP to Lv {{next}}",
+      "teamNow": "Team now",
+      "needsYouOne": "1 needs you",
+      "needsYouMany": "{{count}} need you",
+      "queueLine": "Queued: {{count}} · next {{pr}}",
+      "answerInInbox": "Answer in Inbox"
     },
     "gear": {
       "account": "Orca account"
@@ -18178,6 +18184,20 @@
     },
     "queue": {
       "title": "Merge queue"
+    },
+    "inbox": {
+      "pending": "Pending",
+      "noMessages": "No messages yet",
+      "noAnswered": "Nothing answered yet"
+    },
+    "prs": {
+      "actions": "Actions for {{pr}}",
+      "open": "Open the PR",
+      "openMember": "Open {{name}}",
+      "copyLink": "Copy link",
+      "noMember": "No member",
+      "queued": "Queue #{{position}}",
+      "unavailable": "This project has no PRs to show."
     }
   },
   "rightSidebar": {

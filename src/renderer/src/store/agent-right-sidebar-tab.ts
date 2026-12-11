@@ -1,7 +1,9 @@
 import type { ActiveRightSidebarTab, AgentRightSidebarTab } from '../../../shared/ui-chrome-types'
 
 export function isAgentRightSidebarTab(tab: ActiveRightSidebarTab): tab is AgentRightSidebarTab {
-  return tab === 'agent' || tab === 'agent-connectors'
+  return (
+    tab === 'agent' || tab === 'agent-connectors' || tab === 'agent-inbox' || tab === 'agent-prs'
+  )
 }
 
 /** What a restart and a paired host see: the agent tabs follow a selection that is not saved, so Explorer. */

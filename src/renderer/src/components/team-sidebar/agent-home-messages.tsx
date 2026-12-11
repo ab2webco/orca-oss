@@ -7,10 +7,9 @@ import { GameInboxThreadMessages } from '@/components/game-inbox/GameInboxThread
 import type { GameInboxThread } from '../../../../shared/orchestrator-game-inbox-threads'
 import { useNow } from '@/components/dashboard/useNow'
 import { teamAgeText } from '@/components/team-panel/team-card-text'
-import { AgentHomeSection } from './agent-home-parts'
 
-const NO_NAMES: SenderNames = { lead: null, member: null }
 import { useLeadInboxScope } from './use-lead-inbox-scope'
+import { openLeadInbox } from './team-sidebar-lead-home'
 
 function messagesText(count: number): string {
   return count === 1
@@ -37,14 +36,13 @@ function senderOf(from: string, ticket: string, names: SenderNames): string {
 function ThreadRow({
   thread,
   names,
-  showTicket
+  initiallyOpen
 }: {
   thread: GameInboxThread
   names: SenderNames
-  /** Off on a member's Home, whose header already names the ticket. */
-  showTicket: boolean
+  initiallyOpen: boolean
 }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen)
   const now = useNow(30_000)
   const last = thread.messages.at(-1) ?? null
   const at = last ? Date.parse(last.at) : Number.NaN
@@ -64,11 +62,7 @@ function ThreadRow({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span className="shrink-0 font-medium text-foreground">
-              {showTicket
-                ? thread.ticket
-                : last
-                  ? senderOf(last.from, thread.ticket, names)
-                  : thread.ticket}
+              {last ? senderOf(last.from, thread.ticket, names) : thread.ticket}
             </span>
             <span className="min-w-0 flex-1 truncate text-muted-foreground">
               {last?.subject || thread.last}
@@ -94,51 +88,66 @@ function ThreadRow({
   )
 }
 
-/** Threads as a Home section: the Inbox's Threads, now on the Home of whom they concern (ORCA-1652). */
+/**
+ * Bandeja's threads, one row each: who wrote last, by name, the last subject and its age; the
+ * team's one home of messages (ORCA-1652).
+ */
 export function AgentHomeThreads({
   threads,
-  names = NO_NAMES,
-  showTicket = true
+  memberNames,
+  leadName,
+  openThread
 }: {
   threads: readonly GameInboxThread[]
-  names?: SenderNames
-  showTicket?: boolean
+  /** Each member's name by its ticket, so a row names who wrote and not a ticket. */
+  memberNames: ReadonlyMap<string, string>
+  leadName: string
+  /** A thread to open on arrival, by its ticket. */
+  openThread: string | null
 }): React.JSX.Element | null {
   if (threads.length === 0) {
     return null
   }
   return (
-    <AgentHomeSection
-      id="messages"
-      title={translate('teamSidebar.agent.messages', 'Messages')}
-      aside={<span className="tabular-nums">{threads.length}</span>}
-    >
-      <ul className="flex flex-col">
-        {threads.map((thread) => (
-          <ThreadRow key={thread.ticket} thread={thread} names={names} showTicket={showTicket} />
-        ))}
-      </ul>
-    </AgentHomeSection>
+    <ul data-agent-home-section="messages" className="flex flex-col px-3">
+      {threads.map((thread) => (
+        <ThreadRow
+          key={thread.ticket}
+          thread={thread}
+          names={{ lead: leadName, member: memberNames.get(thread.ticket) ?? null }}
+          initiallyOpen={thread.ticket === openThread}
+        />
+      ))}
+    </ul>
   )
 }
 
-/** A member's mail with the lead, read from the lead's board. */
+/** A member's mail with the lead: a count that opens its thread in Bandeja, where messages live. */
 export function MemberHomeMessages({
-  leadWorktreeId,
-  ticket,
-  names
+  lead,
+  ticket
 }: {
-  leadWorktreeId: string | null
+  lead: { paneKey: string; worktreeId: string | null }
   ticket: string | null
-  names: SenderNames
 }): React.JSX.Element | null {
-  const scope = useLeadInboxScope(ticket ? leadWorktreeId : null)
+  const scope = useLeadInboxScope(ticket ? lead.worktreeId : null)
   const read = useGameInboxThreads(scope, true)
+  const thread = read.threads.find((one) => one.ticket === ticket) ?? null
+  if (!thread) {
+    return null
+  }
   return (
-    <AgentHomeThreads
-      threads={read.threads.filter((one) => one.ticket === ticket)}
-      names={names}
-      showTicket={false}
-    />
+    <button
+      type="button"
+      data-agent-home-messages-link=""
+      onClick={() => openLeadInbox(lead, 'messages', thread.ticket)}
+      className="mx-2 mt-1 flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+    >
+      <span className="font-medium text-foreground">
+        {translate('teamSidebar.agent.messages', 'Messages')}
+      </span>
+      <span className="tabular-nums text-muted-foreground">{thread.messages.length}</span>
+      <ChevronRight aria-hidden className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+    </button>
   )
 }

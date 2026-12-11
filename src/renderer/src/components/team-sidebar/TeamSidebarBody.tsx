@@ -19,7 +19,7 @@ import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
 import { selectTeamSidebarLead, TeamSidebarLeads } from './TeamSidebarLeads'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
-import { openLeadHome, useLeadHomeVisible } from './team-sidebar-lead-home'
+import { openLeadTab, useLeadHomeVisible, useTeamInboxVisible } from './team-sidebar-lead-home'
 import { TeamSidebarNeedsYouLink, TeamSidebarQueueLink } from './team-sidebar-home-links'
 import { TeamSkeletonRows } from './team-sidebar-skeleton'
 import { TeamSidebarSolo } from './team-sidebar-solo'
@@ -69,6 +69,7 @@ function TeamView({
   const read = useTeamSidebarQuestions(leadWorktreeId)
   const questions = read.questions
   const homeVisible = useLeadHomeVisible()
+  const inboxVisible = useTeamInboxVisible()
   const queue = teamQueueEntriesOf(team)
   const leadRef = { paneKey: team.lead.paneKey, worktreeId: leadWorktreeId }
   const groups = useMemo(
@@ -80,11 +81,11 @@ function TeamView({
     <TeamViewFaces team={team} game={look === 'game'}>
       {/* Why the same notice as the lead's Home: a failed read reads alike in both (ORCA-1652). */}
       {homeVisible ? null : <TeamReadNoticeConnected />}
-      {/* Why: one full question card on screen; while the lead's Home shows it, the left points there. */}
-      {homeVisible ? (
+      {/* Why: one full question card on screen; while Bandeja shows it, the left points there. */}
+      {inboxVisible ? (
         <TeamSidebarNeedsYouLink
           count={questions.length}
-          onOpen={() => openLeadHome(leadRef, 'needs-you')}
+          onOpen={() => openLeadTab(leadRef, 'agent-inbox')}
         />
       ) : (
         <TeamSidebarNeedsYou questions={questions} onAnswer={read.answer} />
@@ -118,7 +119,8 @@ function TeamView({
           selectTeamSidebarRow({ kind: 'member', paneKey, worktreeId })
         }
       />
-      <TeamSidebarQueueLink count={queue.length} onOpen={() => openLeadHome(leadRef, 'queue')} />
+      {/* Why PRs: the queue's order is part of the project's PRs, whose one home is that tab. */}
+      <TeamSidebarQueueLink count={queue.length} onOpen={() => openLeadTab(leadRef, 'agent-prs')} />
     </TeamViewFaces>
   )
 }

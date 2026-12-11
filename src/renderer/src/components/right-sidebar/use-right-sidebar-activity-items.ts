@@ -1,5 +1,15 @@
 import { useMemo } from 'react'
-import { Cable, House, Plug, Files, GitBranch, ListChecks, Workflow } from 'lucide-react'
+import {
+  Cable,
+  GitPullRequest,
+  House,
+  Inbox,
+  Plug,
+  Files,
+  GitBranch,
+  ListChecks,
+  Workflow
+} from 'lucide-react'
 import { useAppStore } from '@/store'
 import { useRepoById } from '@/store/selectors'
 import { isFolderRepo } from '../../../../shared/repo-kind'
@@ -34,6 +44,18 @@ export type RightSidebarActivityItems = {
 function agentActivityItems(items: readonly ActivityBarItem[]): ActivityBarItem[] {
   const own: ActivityBarItem[] = [
     { id: 'agent', icon: House, title: translate('teamSidebar.agent.home', 'Home'), shortcut: '' },
+    {
+      id: 'agent-inbox',
+      icon: Inbox,
+      title: translate('teamPanel.tabs.inbox.title', 'Inbox'),
+      shortcut: ''
+    },
+    {
+      id: 'agent-prs',
+      icon: GitPullRequest,
+      title: translate('teamPanel.tabs.prs.title', 'PRs'),
+      shortcut: ''
+    },
     ...(AGENT_CONNECTORS_TAB_SHOWN
       ? [
           {

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { useFloatingTerminalKeepOutElement } from '../floating-terminal/floating-terminal-trigger-keep-out'
 import { teamDockActionsOf, type TeamAction } from '../../../../shared/team-panel-actions'
 import { TeamActionIcon } from './team-action-icons'
-import { TeamActionMenu } from './TeamActionMenu'
+import { TeamActionMenu, type TeamLeadMenuItem } from './TeamActionMenu'
 import { teamActionHint, teamActionLabel, teamActionOffText } from './team-action-words'
 
 /** The lead pane's live hook status: what ends a run and carries its reply. */
@@ -29,6 +29,8 @@ export type TeamActionDockProps = {
    * only a run's confirmation, progress and reply, and the menu holds every action (ORCA-1652).
    */
   menuSlot?: HTMLElement | null
+  /** The lead's own entries for the header menu (Resume launches, Name your lead). */
+  leadItems?: readonly TeamLeadMenuItem[]
 }
 
 // Why 9 s: V30 keeps the result line that long, then the row stands alone again.
@@ -96,7 +98,8 @@ export function TeamActionDock({
   onOpenLead,
   onNewAction,
   onEditActions,
-  menuSlot
+  menuSlot,
+  leadItems
 }: TeamActionDockProps): React.JSX.Element | null {
   const inHeader = menuSlot !== undefined
   const [confirming, setConfirming] = useState(false)
@@ -218,6 +221,7 @@ export function TeamActionDock({
               createPortal(
                 <TeamActionMenu
                   actions={actions}
+                  leadItems={leadItems}
                   disabled={busy}
                   side="bottom"
                   onRun={run}

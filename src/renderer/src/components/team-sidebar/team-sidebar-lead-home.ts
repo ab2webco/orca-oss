@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { useTeamSidebarAgent } from './use-team-sidebar-agent'
-import { useTeamSidebarStore, type TeamSidebarHomeFocus } from './team-sidebar-store'
+import { useTeamInboxStore, type TeamInboxTab } from './team-inbox-store'
 
 type LeadRef = { paneKey: string; worktreeId: string | null }
 
@@ -19,8 +19,25 @@ export function useAgentHomePaneKey(): string | null {
   return open && agent ? agent.paneKey : null
 }
 
-/** Opens the lead's Home and brings one of its parts into view. */
-export function openLeadHome(lead: LeadRef, target: TeamSidebarHomeFocus['target']): void {
+/** Bandeja is on screen: the full questions and messages live there, so every other place only points. */
+export function useTeamInboxVisible(): boolean {
+  const agent = useTeamSidebarAgent()
+  const open = useAppStore((s) => s.rightSidebarOpen && s.rightSidebarTab === 'agent-inbox')
+  return open && agent !== null
+}
+
+/** Opens the lead's Bandeja or PRs tab, the team's one home of its questions or its PRs (ORCA-1652). */
+export function openLeadTab(lead: LeadRef, tab: 'agent-inbox' | 'agent-prs'): void {
   selectTeamSidebarRow({ kind: 'lead', paneKey: lead.paneKey, worktreeId: lead.worktreeId })
-  useTeamSidebarStore.getState().focusHome(target)
+  useAppStore.getState().setRightSidebarTab(tab)
+}
+
+/** Opens Bandeja on one of its parts, and on a thread when one is named. */
+export function openLeadInbox(
+  lead: LeadRef,
+  part: TeamInboxTab,
+  thread: string | null = null
+): void {
+  useTeamInboxStore.getState().show(part, thread)
+  openLeadTab(lead, 'agent-inbox')
 }

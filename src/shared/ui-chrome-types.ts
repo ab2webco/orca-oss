@@ -104,8 +104,8 @@ export type RightSidebarTab =
   // Plugin-contributed panels are keyed `plugin:<pluginId>/<panelId>` so the
   // static union stays closed while plugin tabs remain type-representable.
   | `plugin:${string}`
-/** The selected lead or member's own Home and Connectors (ORCA-1652): renderer-only, saved as 'team'. */
-export type AgentRightSidebarTab = 'agent' | 'agent-connectors'
+/** The selected agent's Home, Connectors, Bandeja and PRs (ORCA-1652): renderer-only, saved as Explorer. */
+export type AgentRightSidebarTab = 'agent' | 'agent-connectors' | 'agent-inbox' | 'agent-prs'
 export type ActiveRightSidebarTab = Exclude<RightSidebarTab, 'search'> | AgentRightSidebarTab
 export type RightSidebarExplorerView = 'files' | 'search'
 

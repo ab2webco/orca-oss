@@ -14,6 +14,8 @@ const FolderWorkspacePrChecksPanel = lazy(() => import('./FolderWorkspacePrCheck
 const PluginPanel = lazy(() => import('./PluginPanel'))
 const AgentHomePanel = lazy(() => import('../team-sidebar/AgentHomePanel'))
 const AgentConnectorsPanel = lazy(() => import('../team-sidebar/AgentConnectorsPanel'))
+const AgentInboxPanel = lazy(() => import('../team-sidebar/AgentInboxPanel'))
+const AgentPrsPanel = lazy(() => import('../team-sidebar/AgentPrsPanel'))
 
 type RightSidebarPanelContentProps = {
   effectiveTab: ActiveRightSidebarTab
@@ -47,6 +49,8 @@ export function RightSidebarPanelContent({
         )}
         {effectiveTab === 'agent' && <AgentHomePanel />}
         {effectiveTab === 'agent-connectors' && <AgentConnectorsPanel />}
+        {effectiveTab === 'agent-inbox' && <AgentInboxPanel />}
+        {effectiveTab === 'agent-prs' && <AgentPrsPanel />}
         {effectiveTab === 'workspaces' && <FolderWorkspaceWorktreesPanel />}
         {effectiveTab === 'pr-checks' && (
           <FolderWorkspacePrChecksPanel

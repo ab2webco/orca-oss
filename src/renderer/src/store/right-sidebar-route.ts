@@ -53,7 +53,9 @@ export function normalizeRightSidebarRoute(
     tab === 'ports' ||
     // Why: the selected agent's own tabs route here; they are never saved, so only the live tab carries them.
     tab === 'agent' ||
-    tab === 'agent-connectors'
+    tab === 'agent-connectors' ||
+    tab === 'agent-inbox' ||
+    tab === 'agent-prs'
   ) {
     return {
       rightSidebarTab: tab,

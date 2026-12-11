@@ -36,7 +36,10 @@ describe('agentRightSidebarItemOrder', () => {
       ])
     ).toEqual([
       // Why no Connectors: hidden until a member's servers can be switched (ORCA-1669 part 2).
+      // Bandeja and PRs follow Home: the team's one home of messages and of PRs (ORCA-1652).
       'agent',
+      'agent-inbox',
+      'agent-prs',
       'vault',
       'explorer',
       'source-control',

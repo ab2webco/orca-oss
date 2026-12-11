@@ -16698,7 +16698,7 @@
     },
     "condition": {
       "working": "Trabajando",
-      "waiting": "Esperándote",
+      "waiting": "Te espera",
       "idle": "En reposo",
       "done": "Terminado",
       "starting": "Arrancando",
@@ -16839,7 +16839,8 @@
       "retireRunning": "El líder sigue corriendo, así que se queda",
       "retireRestoring": "El líder todavía se está restaurando tras el reinicio. Intenta de nuevo en un minuto.",
       "retireNotFound": "Orca no encontró un único líder para retirar",
-      "ready": "Listo"
+      "ready": "Listo",
+      "notSeenRunning": "No se ve corriendo"
     },
     "advisor": {
       "label": "Advisor",
@@ -17272,7 +17273,12 @@
       "advisorMark": "{{name}}, advisor ({{source}})",
       "now": "Ahora",
       "levelBar": "Progreso al siguiente nivel",
-      "levelNext": "{{left}} XP para Nv {{next}}"
+      "levelNext": "{{left}} XP para Nv {{next}}",
+      "teamNow": "Equipo ahora",
+      "needsYouOne": "1 te necesita",
+      "needsYouMany": "{{count}} te necesitan",
+      "queueLine": "En cola: {{count}} · siguiente {{pr}}",
+      "answerInInbox": "Responder en la Bandeja"
     },
     "gear": {
       "account": "Cuenta de Orca"
@@ -17285,6 +17291,20 @@
     },
     "queue": {
       "title": "Cola de merge"
+    },
+    "inbox": {
+      "pending": "Pendientes",
+      "noMessages": "Aún no hay mensajes",
+      "noAnswered": "Aún no hay nada respondido"
+    },
+    "prs": {
+      "actions": "Acciones de {{pr}}",
+      "open": "Abrir el PR",
+      "openMember": "Abrir a {{name}}",
+      "copyLink": "Copiar enlace",
+      "noMember": "Sin miembro",
+      "queued": "Cola #{{position}}",
+      "unavailable": "Este proyecto no tiene PRs que mostrar."
     }
   },
   "rightSidebar": {

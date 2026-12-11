@@ -61,7 +61,7 @@ function announce(hosts: readonly GameOwnerQuestionHost[], next: GameOwnerQuesti
   }
 }
 
-/** The left Team view, and the lead's Home on its Needs you when a team shows (ORCA-1652). */
+/** The left Team view, and the lead's Bandeja, the one home of questions, when a team shows (ORCA-1652). */
 function openNeedsYou(): void {
   const state = useAppStore.getState()
   if (!canShowRightSidebarForView(state.activeView)) {
@@ -73,8 +73,8 @@ function openNeedsYou(): void {
   // Why only with a team: another project's question still lists under the lead's Other projects.
   if (worktreeId && teamPanelLeadNow()) {
     showLeadHome(worktreeId)
+    useAppStore.getState().setRightSidebarTab('agent-inbox')
     useAppStore.getState().setRightSidebarOpen(true)
-    useTeamSidebarStore.getState().focusHome('needs-you')
   }
 }
 

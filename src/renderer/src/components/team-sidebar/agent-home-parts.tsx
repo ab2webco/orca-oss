@@ -28,6 +28,7 @@ export function AgentHomeHeader({
   repoId,
   actions,
   model = null,
+  project = null,
   meta = NO_META
 }: {
   role: TeamScenePortraitSubject['role']
@@ -44,6 +45,8 @@ export function AgentHomeHeader({
   actions: React.ReactNode
   /** The model, after the host on the muted facts line, in the UI font (ORCA-1652). */
   model?: string | null
+  /** The project, first on the facts line: the lead Home reads `project · host · model` (ORCA-1652). */
+  project?: string | null
   /** More facts after the model: branch, phase, age. */
   meta?: (string | null)[]
 }): React.JSX.Element {
@@ -103,6 +106,7 @@ export function AgentHomeHeader({
           data-agent-home-meta=""
           className="line-clamp-2 break-words text-[11px] text-muted-foreground"
         >
+          {project ? `${project} · ` : null}
           {teamHostText(facts.host, localHostName)}
           {model ? (
             <>

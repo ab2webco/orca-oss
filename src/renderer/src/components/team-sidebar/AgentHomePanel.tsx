@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { translate } from '@/i18n/i18n'
 import { useNow } from '@/components/dashboard/useNow'
@@ -6,12 +6,12 @@ import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import { teamModelText } from '@/components/team-panel/team-card-text'
 import { TeamOpenTerminalButton } from '@/components/team-panel/TeamOpenTerminalButton'
 import { TeamLeadRetireAction } from '@/components/team-panel/TeamLeadRetireAction'
-import { teamLeadCardLine } from '@/components/team-panel/team-card-line'
 import { teamLeadStatusOf } from '@/components/team-panel/team-agent-status'
-import {
-  TeamPanelQueueSection,
-  teamQueueEntriesOf
-} from '@/components/team-panel/team-panel-queue-section'
+import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
+import { TeamStaleNotice } from '@/components/team-panel/team-panel-stale-notice'
+import { useTeamStopResume } from '@/components/team-panel/use-team-stop-resume'
+import { useTeamLeadPrompt } from '@/components/team-panel/use-team-lead-prompt'
+import type { TeamLeadMenuItem } from '@/components/team-panel/TeamActionMenu'
 import { TeamPanelScene } from '@/components/team-scene/TeamPanelScene'
 import {
   useTeamSceneDiorama,
@@ -20,22 +20,14 @@ import {
 import type { TeamLeadCard, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { AgentHomeHeader, AgentHomeNote } from './agent-home-parts'
 import { AgentHomeNow } from './agent-home-now'
-import { AgentHomeAdvisorMark } from './agent-home-advisor-mark'
-import { branchName } from '@/lib/git-utils'
 import { AGENT_HOME_SCENE_HEIGHT, AgentHomeBandBar } from './agent-home-band-bar'
 import { TeamDisplayCarousel } from '@/components/team-panel/TeamDisplayCarousel'
 import { MemberHome } from './agent-home-member'
-import { AgentHomeLeadUnnamed } from './agent-home-lead-unnamed'
-import { TeamSubagentRows } from '@/components/team-panel/TeamSubagentRows'
-import { TeamFactsGrid } from '@/components/team-panel/TeamMemberCardDetail'
-import { TeamStewardSteps } from '@/components/team-panel/TeamStewardSteps'
 import { backToLeadHome } from './agent-home-nav'
-import { LeadInboxSections } from './agent-home-inbox'
 import { AgentHomeLeadActions } from './agent-home-lead-actions'
-import { AgentHomeLeadNotices } from './agent-home-lead-notices'
-import { TeamDroppedSection } from '@/components/team-panel/TeamDroppedSection'
+import { AgentHomeNeedsYouLine, AgentHomeQueueLine } from './agent-home-lead-lines'
+import { leadHomeStatusOf } from './agent-home-lead-status'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
-import { useTeamSidebarStore } from './team-sidebar-store'
 import { AgentFacePainter } from './agent-face-painter'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
 
@@ -49,26 +41,29 @@ function LeadHome({
   project: { repoId: string; name: string } | null
 }): React.JSX.Element {
   const now = useNow(30_000)
-  const look = useTeamPanelLook()
-  const line = teamLeadCardLine(lead)
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null)
-  const needsYouRef = useRef<HTMLDivElement>(null)
-  const queueRef = useRef<HTMLDivElement>(null)
-  const homeFocus = useTeamSidebarStore((s) => s.homeFocus)
-  // Why after paint: the pointer that asked may have just opened this Home.
-  useEffect(() => {
-    if (!homeFocus) {
-      return
+  const status = leadHomeStatusOf(lead, Boolean(team.stopped))
+  const onResume = useTeamStopResume(team)
+  const sendToLead = useTeamLeadPrompt()
+  const leadItems = useMemo(() => {
+    const items: TeamLeadMenuItem[] = []
+    if (team.stopped && onResume) {
+      items.push({
+        id: 'resume',
+        label: translate('teamPanel.stopped.resume', 'Resume'),
+        onSelect: () => void onResume()
+      })
     }
-    const target = homeFocus.target === 'needs-you' ? needsYouRef.current : queueRef.current
-    const frame = requestAnimationFrame(() => {
-      target?.scrollIntoView({ block: 'nearest' })
-      if (homeFocus.target === 'needs-you') {
-        target?.querySelector<HTMLElement>('button, textarea, input')?.focus()
-      }
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [homeFocus])
+    if (lead.isNameDefault && sendToLead) {
+      const label = translate('teamPanel.lead.nameSetup', 'Name your lead')
+      items.push({
+        id: 'name',
+        label,
+        onSelect: () => void sendToLead('setup', '/orca-game:setup', label)
+      })
+    }
+    return items
+  }, [team.stopped, onResume, lead.isNameDefault, sendToLead])
   return (
     <>
       <AgentHomeHeader
@@ -77,49 +72,29 @@ function LeadHome({
         tone={teamLeadStatusOf(lead).tone}
         characterKey={lead.characterKey}
         title={lead.name}
-        line={line.text}
-        lineAsks={line.attention}
+        line={status.text}
+        lineAsks={status.asks}
         repoId={project?.repoId ?? null}
+        project={project?.name ?? null}
         model={teamModelText(lead.model)}
-        meta={[lead.branch ? branchName(lead.branch) : null]}
         actions={
           <>
-            <AgentHomeAdvisorMark advisor={team.advisor} />
             <TeamOpenTerminalButton session={lead} name={lead.name} />
             {/* Why a slot: the actions' run line sits under the header, their menu in it. */}
             <span ref={setMenuSlot} data-agent-home-menu-slot="" className="contents" />
           </>
         }
       />
-      {/* Why under the header, not in its icon row: its sentence and buttons need the Home's width. */}
-      <AgentHomeLeadUnnamed lead={lead} />
+      {/* Why here and not in the menu: with no lead pane the menu is gone, and Retire is the way out. */}
       <TeamLeadRetireAction lead={lead} />
-      <div data-agent-home-lead-helpers="" className="empty:hidden">
-        <TeamSubagentRows card={lead} now={now} inset="status" />
+      <AgentHomeLeadActions team={team} menuSlot={menuSlot} leadItems={leadItems} />
+      <div data-agent-home-notices="" className="flex flex-col empty:hidden">
+        <TeamReadNoticeConnected />
+        <TeamStaleNotice sources={team.staleSources} />
       </div>
-      {lead.steward ? (
-        // Why only the steward: host, model and branch already read in the header's facts line.
-        <div data-agent-home-lead-detail="" className="@container px-3 pb-2 text-xs">
-          <TeamFactsGrid
-            facts={[
-              {
-                key: 'steward',
-                label: translate('teamPanel.card.detail.steward', 'Steward'),
-                value: <TeamStewardSteps row={lead.steward} />,
-                wraps: true
-              }
-            ]}
-          />
-        </div>
-      ) : null}
-      <AgentHomeLeadActions team={team} menuSlot={menuSlot} />
-      <AgentHomeLeadNotices team={team} />
-      <LeadInboxSections team={team} focusRef={needsYouRef} />
-      <AgentHomeNow members={team.members} look={look} now={now} />
-      <div ref={queueRef} data-agent-home-section="queue" className="pt-2 empty:hidden">
-        <TeamPanelQueueSection entries={teamQueueEntriesOf(team)} />
-      </div>
-      <TeamDroppedSection dropped={team.dropped} />
+      <AgentHomeNeedsYouLine team={team} />
+      <AgentHomeNow members={team.members} now={now} />
+      <AgentHomeQueueLine team={team} />
     </>
   )
 }

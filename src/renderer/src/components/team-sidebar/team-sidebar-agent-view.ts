@@ -22,10 +22,13 @@ export function teamSidebarAgentOf(
  * per-member on/off switch once the stored grant and its RPC are in (ORCA-1669 part 2).
  */
 export const AGENT_CONNECTORS_TAB_SHOWN = false
-/** The agent's own tabs lead the strip (Home, Chats, Files), then the other built-ins, then plugins. */
+/**
+ * The agent's own tabs lead the strip (Home, Bandeja, PRs, Chats, Files), then the other built-ins,
+ * then plugins. Why Bandeja and PRs: each is the team's one home of its messages or its PRs (ORCA-1652).
+ */
 const AGENT_FIRST = AGENT_CONNECTORS_TAB_SHOWN
-  ? ['agent', 'agent-connectors', 'vault', 'explorer']
-  : ['agent', 'vault', 'explorer']
+  ? ['agent', 'agent-inbox', 'agent-prs', 'agent-connectors', 'vault', 'explorer']
+  : ['agent', 'agent-inbox', 'agent-prs', 'vault', 'explorer']
 /** Why left out: the lead's Home is the team overview now (ORCA-1652 coherence audit). */
 const AGENT_LEAVES_OUT = AGENT_CONNECTORS_TAB_SHOWN ? ['team'] : ['team', 'agent-connectors']
 

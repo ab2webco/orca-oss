@@ -41,7 +41,7 @@ const setBadgeCount = vi.fn(async () => undefined)
 
 beforeEach(() => {
   lead.now = null
-  useTeamSidebarStore.setState({ selection: null, homeFocus: null })
+  useTeamSidebarStore.setState({ selection: null })
   projects = []
   call.mockClear()
   dispatch.mockClear()
@@ -115,15 +115,15 @@ describe('GameOwnerQuestionsWatcher', () => {
     )
     expect(setBadgeCount).toHaveBeenLastCalledWith(1)
 
-    // ORCA-1652: with a team shown, the lead's Home opens on Needs you, which lists other projects too.
+    // ORCA-1652: with a team shown, the lead's Bandeja opens, the one home of questions, which lists
+    // other projects too.
     lead.now = { paneKey: 'pane-lead', worktreeId: 'active::/w' }
     useAppStore.setState({ rightSidebarOpen: false, rightSidebarTab: 'explorer' })
     openInbox?.({ environmentId: null, worktreeId: 'r1::/w' })
 
     expect(useAppStore.getState().rightSidebarOpen).toBe(true)
-    expect(useAppStore.getState().rightSidebarTab).toBe('agent')
+    expect(useAppStore.getState().rightSidebarTab).toBe('agent-inbox')
     expect(useTeamSidebarStore.getState().selection).toMatchObject({ kind: 'lead' })
-    expect(useTeamSidebarStore.getState().homeFocus?.target).toBe('needs-you')
   })
 
   // Why: full-page views suppress the right sidebar, and the Sheet used to open over them.

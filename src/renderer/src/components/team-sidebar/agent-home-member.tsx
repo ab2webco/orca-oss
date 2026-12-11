@@ -22,7 +22,7 @@ import { AgentHomeHeader, AgentHomeNote, AgentHomeSection } from './agent-home-p
 import { AgentHomeBreadcrumb } from './agent-home-nav'
 import { MemberHomeMessages } from './agent-home-messages'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
-import { openLeadHome } from './team-sidebar-lead-home'
+import { openLeadTab } from './team-sidebar-lead-home'
 
 /** A member's Home: the way back to its lead, who it is, its work and PR, its project. */
 export function MemberHome({
@@ -40,8 +40,8 @@ export function MemberHome({
   // place that opens the terminal (ORCA-1652); a question waits in the lead's Needs you.
   const answer =
     member.needsYou && member.ask && member.ask.kind !== 'permission' ? (
-      <Button size="xs" onClick={() => openLeadHome(lead, 'needs-you')}>
-        {translate('teamSidebar.agent.answerInNeedsYou', 'Answer in Needs you')}
+      <Button size="xs" onClick={() => openLeadTab(lead, 'agent-inbox')}>
+        {translate('teamSidebar.agent.answerInInbox', 'Answer in Inbox')}
       </Button>
     ) : null
   // Why: a member with no ticket, branch, PR or report would show a bare heading; its terminal is what is left to see.
@@ -134,11 +134,7 @@ export function MemberHome({
           </div>
         ) : null}
       </AgentHomeSection>
-      <MemberHomeMessages
-        leadWorktreeId={lead.worktreeId}
-        ticket={member.ticket?.identifier ?? null}
-        names={{ lead: lead.name, member: member.name }}
-      />
+      <MemberHomeMessages lead={lead} ticket={member.ticket?.identifier ?? null} />
     </>
   )
 }
