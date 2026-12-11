@@ -18,6 +18,7 @@ import { startFailedAlertsOf } from './orchestrator-game-start-failed-alerts'
 import {
   ciRedLineOf,
   hasPrNamingTicket,
+  hasPrOnBranch,
   noPrEvidenceOf
 } from './orchestrator-game-member-pr-alerts'
 import {
@@ -105,7 +106,8 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     } else if (
       row.phase === 'idle' &&
       row.review === null &&
-      !hasPrNamingTicket(state, row.ticket)
+      !hasPrNamingTicket(state, row.ticket) &&
+      !hasPrOnBranch(state, row.branch)
     ) {
       add(who, 'idle-no-pr', `idle with no PR (${noPrEvidenceOf(state, row)}): ${row.next}`)
     }
