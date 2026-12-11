@@ -223,7 +223,7 @@ export function applyTeamSceneInput(
     })
   }
   dismissUnseated(world, seatedKeys, byKey)
-  steward.queueStewardVisits(world, events)
+  steward.applyStewardInput(world, input, events, (at) => bodyAt('steward', 'steward', at, 1))
 
   for (const event of events) {
     const body = 'key' in event ? bodies.get(event.key) : undefined
@@ -294,7 +294,7 @@ export function stepTeamScene(
     stepLeadRounds(world, opts.width)
   }
   stepAdvisorWalk(world, opts.width)
-  steward.stepStewardVisit(world, opts.width, (at) => bodyAt('steward', 'steward', at, 1))
+  steward.stepStewardVisit(world, opts.width)
   for (const body of world.bodies.values()) {
     moveTeamSceneBody(body, dt, opts.width)
   }

@@ -4,8 +4,8 @@ import type { TeamSceneInput, TeamSceneStewardMove } from './team-scene-types'
 // Why on the stage's clock, kept across reads: the 3D stages are rebuilt on every read of the team,
 // and a visit under way must carry on; only a move made between two reads queues one (ORCA-1386).
 
-/** Seconds the steward takes to walk to the member, and back out. */
-export const SCENE3D_STEWARD_WALK = 1.6
+/** Seconds the steward takes to walk from its post to the member, and back. */
+export const SCENE3D_STEWARD_WALK = 2.4
 /** Seconds it stands by the member and says why, as long as in the 2D scenes. */
 export const SCENE3D_STEWARD_TELL = 3.2
 const VISIT = 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL

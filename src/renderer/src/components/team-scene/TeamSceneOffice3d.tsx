@@ -145,6 +145,7 @@ export function TeamSceneOffice3d({
       last = now
       stage.draw(now / 1000)
       showSteward(stage.steward(), stage.height)
+      el.dataset.sceneSteward = stage.stewardWhere()
     }
     const watch = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? true
@@ -152,6 +153,7 @@ export function TeamSceneOffice3d({
     watch.observe(el)
     stage.draw(reduced ? 1.3 : performance.now() / 1000)
     showSteward(stage.steward(), stage.height)
+    el.dataset.sceneSteward = stage.stewardWhere()
     // Under reduced motion nothing animates, so a camera move paints its own still frame.
     redraw.current = reduced
       ? () => {
