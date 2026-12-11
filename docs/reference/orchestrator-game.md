@@ -1473,11 +1473,16 @@ state the bar:
   project's lead (it ran `game lead`, or came back as the lead), the orca-game mod runs
   `game watch --lead` itself for the session's life
   ([`lead-watch-delivery.ts`](../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
-  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It submits the
-  `alert` and `report` lines to the lead as one prompt (`$.prompt.submit`, at most 40 lines, 2 s
-  after a burst). Only the session's first prompt, and the first after a compaction, opens with the
-  three-line preamble (the mod runs the watch, act on each line, how to read a report whole); the
-  rest carry the lines alone (ORCA-1664). It submits only while the lead is idle at its prompt: never during a turn or an open
+  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It hands the
+  `alert` and `report` lines to the lead in one delivery (at most 40 lines, 2 s after a burst): a
+  hidden user row with the lines (`$.session.append`, stored `isMeta`, which the model reads and
+  neither the terminal nor Orca's chat draws), then one prompt that only counts them
+  (`$.prompt.submit`, `Orca team: 2 reports, 1 alert`, in the person's language), so each delivery
+  is two lines in the lead's terminal (ORCA-1696). A plugin that refuses the row gets the lines in
+  the prompt, as before; a prompt the engine drops is submitted again as the count alone, so the
+  model never reads the lines twice. Only the session's first row, and the first after a compaction,
+  opens with the three-line preamble (the mod runs the watch, act on each line, how to read a report
+  whole); the rest open with one lead-in line (ORCA-1664). It submits only while the lead is idle at its prompt: never during a turn or an open
   question, and never while the person has text typed in the prompt box (it checks again every
   15 s). While it runs, a Bash or Monitor call that starts `game watch --lead` is refused with the
   reason, since two watches split the lead's reports, and the compaction brief says the mod runs it.
