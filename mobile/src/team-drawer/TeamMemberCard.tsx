@@ -5,72 +5,10 @@ import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/m
 import { GAME_REVIEW_GATE_TONE } from '../../../src/shared/orchestrator-game-review-gate-shown'
 import { teamAgeText, type TeamMemberRow } from './team-drawer-model'
 import type { TeamCardWords } from './team-card-words'
-import { MEMBER_STATE_ROLE, useTeamTones, type TeamTones } from './team-status-tone'
+import { useTeamTones } from './team-status-tone'
+import { CI_TONE, ciText, teamMemberStatusOf, teamUsageText } from './team-member-status'
 
 const PR_HIT_SLOP = { top: 12, bottom: 12 }
-
-const CI_TONE: Partial<Record<CheckStatus, string>> = {
-  success: colors.statusGreen,
-  failure: colors.statusRed,
-  pending: colors.statusAmber
-}
-
-const ciText = (ci: CheckStatus | 'none', words: TeamCardWords): string | null =>
-  ({ success: words.ciGreen, failure: words.ciFailing, pending: words.ciRunning })[
-    ci as 'success'
-  ] ?? null
-
-/** What the member does now; a limit or a logout outranks its tool. */
-function statusOf(
-  member: TeamMemberRow,
-  now: number,
-  words: TeamCardWords,
-  tones: TeamTones
-): { text: string; tone: string } {
-  // Why the ask: a prompt in its pane is answered there, never in the Inbox (ORCA-1231).
-  if (member.needsYou && member.ask !== null) {
-    const ask = member.ask
-    const text =
-      ask?.kind === 'permission' ? words.permissionPrompt(ask.tool) : words.waitingForAnswer
-    return { text, tone: tones.attention }
-  }
-  // Why these tones: the desktop's, paused at risk and a queued launch idle (team-panel-member-cards.ts).
-  if (member.hold) {
-    return member.hold.kind === 'paused'
-      ? { text: words.condition.paused, tone: tones.warning }
-      : { text: words.condition.queued, tone: tones.idle }
-  }
-  if (member.limit) {
-    if (member.limit.loggedOut) {
-      return { text: words.loggedOut, tone: tones.attention }
-    }
-    const resets = member.limit.resetsAt
-    return {
-      text:
-        resets && resets > now ? words.limitResetsIn(teamAgeText(now, resets)) : words.limitReached,
-      tone: tones.warning
-    }
-  }
-  // Why (ORCA-1205): a stopped member's open PR says more than its idle state.
-  if (member.idleCi === 'failure') {
-    return { text: words.ciFailing, tone: tones.attention }
-  }
-  if (member.idleCi === 'pending') {
-    return { text: words.ciRunning, tone: tones.idle }
-  }
-  return {
-    text: member.live ?? words.state[member.state],
-    tone: tones[MEMBER_STATE_ROLE[member.state]]
-  }
-}
-
-function usageText(account: NonNullable<TeamMemberRow['account']>): string {
-  const parts = [
-    account.usedPercent === null ? null : `5 h ${account.usedPercent}%`,
-    account.weeklyPercent === null ? null : `7 d ${account.weeklyPercent}%`
-  ]
-  return [account.email, ...parts].filter(Boolean).join(' · ')
-}
 
 type Props = {
   member: TeamMemberRow
@@ -106,7 +44,7 @@ export function TeamMemberCard({
   onOpenTerminal
 }: Props) {
   const tones = useTeamTones()
-  const status = statusOf(member, now, words, tones)
+  const status = teamMemberStatusOf(member, now, words, tones)
   const meta = [
     member.model,
     member.phase ? words.phase[member.phase] : null,
@@ -171,7 +109,7 @@ export function TeamMemberCard({
         ) : null}
         {account && (expanded || !inHostGroup) ? (
           <Text style={styles.meta} numberOfLines={1}>
-            {usageText(account)}
+            {teamUsageText(account)}
           </Text>
         ) : null}
       </Pressable>
