@@ -16031,6 +16031,13 @@
         "agentExited": "El agente terminó, así que esta pestaña muestra su terminal.",
         "noChatAgent": "Este panel no ejecuta un agente que el chat pueda mostrar, así que la pestaña muestra su terminal."
       },
+      "relay": {
+        "dispatchBrief": "Tarea del líder",
+        "backgroundTask": "Tarea en segundo plano",
+        "namedPlugin": "Plugin {{value0}}",
+        "plugin": "Plugin",
+        "system": "Sistema"
+      },
       "state": {
         "loading": {
           "title": "Cargando conversación…",

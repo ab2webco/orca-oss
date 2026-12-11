@@ -16904,6 +16904,13 @@
         "agentExited": "The agent exited, so this tab shows its terminal.",
         "noChatAgent": "This pane runs no agent the chat can show, so the tab shows its terminal."
       },
+      "relay": {
+        "dispatchBrief": "Task from the lead",
+        "backgroundTask": "Background task",
+        "namedPlugin": "{{value0}} plugin",
+        "plugin": "Plugin",
+        "system": "System"
+      },
       "state": {
         "loading": {
           "title": "Loading conversation…",
