@@ -16783,7 +16783,7 @@
         "tool": "Última herramienta",
         "modelChoice": "Elección del modelo",
         "hostWorktreeMissing": "Agrega el repositorio del host a esta ventana para abrir su terminal.",
-        "steward": "Administrador",
+        "steward": "Steward",
         "file": "Archivo"
       },
       "usage": {
@@ -17327,7 +17327,7 @@
       "teamCrumb": "Equipo",
       "helpers": "Ayudantes",
       "noHelpers": "Ningún ayudante en marcha",
-      "noSteward": "El administrador aún no ha cambiado el modelo"
+      "noSteward": "El steward aún no ha cambiado el modelo"
     },
     "gear": {
       "account": "Cuenta de Orca"

@@ -15,6 +15,7 @@ import { teamSidebarHostGroups, teamSidebarProjects } from './team-sidebar-model
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { useRestoreTeamSelection } from './use-restore-team-selection'
 import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
 import { selectTeamSidebarLead, TeamSidebarLeads } from './TeamSidebarLeads'
@@ -74,6 +75,7 @@ function TeamView({
   const inboxVisible = useTeamInboxVisible()
   const queue = teamQueueEntriesOf(team)
   const leadRef = { paneKey: team.lead.paneKey, worktreeId: leadWorktreeId }
+  useRestoreTeamSelection(team.lead)
   const groups = useMemo(
     () => teamSidebarHostGroups(team.members, localHostName),
     [team.members, localHostName]
