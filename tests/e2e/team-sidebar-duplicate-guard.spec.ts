@@ -419,6 +419,14 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
         async () => {
           await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
           await expect(teamView(orcaPage)).toHaveCount(0)
+          // Why: the open project's lead draws as its worktree's team row; Leads must not repeat it.
+          await expect(orcaPage.locator('[data-worktree-card-team-content]').first()).toBeVisible()
+          await expect(
+            orcaPage.locator(
+              '[data-workspaces-leads] [data-team-sidebar-lead][data-current="true"]'
+            ),
+            'the open lead shows twice in Workspaces'
+          ).toHaveCount(0)
         },
         'left'
       )

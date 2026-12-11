@@ -505,15 +505,16 @@ test('a first run reaches every new view with no old screen, dead end or console
     await expect(body.locator('[data-team-sidebar-section="team"]')).toBeVisible()
     await capturePanel(orcaPage, 'flow-8-two-leads', testInfo)
 
-    // Workspaces lists the same leads above the workspaces; the rail's shortcuts swap the views.
+    // Workspaces lists the other project's lead above the workspaces; the open project's lead is its
+    // worktree's own row there, never twice. The rail's shortcuts swap the views.
     await orcaPage.keyboard.press(`${MOD}+Shift+K`)
     await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
       'aria-current',
       'page'
     )
-    await expect(orcaPage.locator('[data-workspaces-leads] [data-team-sidebar-lead]')).toHaveCount(
-      2
-    )
+    const workspacesLeads = orcaPage.locator('[data-workspaces-leads] [data-team-sidebar-lead]')
+    await expect(workspacesLeads).toHaveCount(1)
+    await expect(workspacesLeads).toContainText('demo-app')
     await capturePanel(orcaPage, 'flow-8-workspaces-leads', testInfo)
     await orcaPage.keyboard.press(`${MOD}+Shift+H`)
     await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-current', 'page')

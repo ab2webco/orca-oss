@@ -110,3 +110,13 @@ export function teamSidebarProjectLead(
 ): TeamSidebarLeadRow | null {
   return rows.find((row) => row.current) ?? null
 }
+
+/** The Workspaces Leads block's rows: every lead but the one the workspace list draws as a team row. */
+export function workspacesLeadRows(
+  rows: readonly TeamSidebarLeadRow[],
+  listedLeadPaneKey: string | null
+): TeamSidebarLeadRow[] {
+  return listedLeadPaneKey === null
+    ? [...rows]
+    : rows.filter((row) => row.paneKey !== listedLeadPaneKey)
+}

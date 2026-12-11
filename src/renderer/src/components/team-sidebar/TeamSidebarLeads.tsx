@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
@@ -9,6 +9,7 @@ import type { TeamStatus } from '../../../../shared/team-panel-model-types'
 import {
   teamSidebarLeadName,
   teamSidebarLeadStatus,
+  workspacesLeadRows,
   type TeamSidebarLeadRow
 } from './team-sidebar-leads'
 import {
@@ -124,12 +125,15 @@ export function TeamSidebarLeads({
   )
 }
 
-/** The Workspaces view's Leads block: the same rows above the workspace list, even with one lead. */
+/** The Workspaces view's Leads block: the other projects' leads above the workspace list. */
 export function WorkspacesLeads(): React.JSX.Element | null {
-  const rows = useTeamSidebarLeads()
+  const all = useTeamSidebarLeads()
   const now = useNow(30_000)
   const openTeamStatus = useSidebarTeamRosterStore((s) => s.model?.lead.status ?? null)
   const openLeadName = useSidebarTeamRosterStore((s) => s.model?.lead.name ?? null)
+  // Why: the open project's lead already draws as its worktree's team row below (ORCA-1652).
+  const listedLead = useSidebarTeamRosterStore((s) => s.model?.lead.paneKey ?? null)
+  const rows = useMemo(() => workspacesLeadRows(all, listedLead), [all, listedLead])
   if (rows.length === 0) {
     return null
   }

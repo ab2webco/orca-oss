@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { teamSidebarLeadName, teamSidebarLeads, teamSidebarLeadStatus } from './team-sidebar-leads'
+import {
+  teamSidebarLeadName,
+  teamSidebarLeads,
+  teamSidebarLeadStatus,
+  workspacesLeadRows,
+  type TeamSidebarLeadRow
+} from './team-sidebar-leads'
 
 const listing = (handle: string, project: string, extra: Record<string, unknown> = {}) => ({
   handle,
@@ -93,5 +99,34 @@ describe('teamSidebarLeadName', () => {
     expect(teamSidebarLeadName({ current: false, label: 'Alfred' }, 'Lead')).toBe('Alfred')
     expect(teamSidebarLeadName({ current: true, label: 'Alfred' }, null)).toBe('Alfred')
     expect(teamSidebarLeadName({ current: false, label: null }, null)).toBeNull()
+  })
+})
+
+// Why: the owner saw the open project's lead twice in Workspaces, in Leads and as its worktree's row.
+describe('workspacesLeadRows', () => {
+  const lead = (key: string, paneKey: string | null): TeamSidebarLeadRow => ({
+    key,
+    hostId: 'local',
+    handle: key,
+    paneKey,
+    worktreeId: null,
+    label: 'Alfred',
+    projectName: key,
+    hostLabel: null,
+    since: null,
+    unproven: false,
+    current: false
+  })
+
+  it('leaves out the lead the workspace list already draws as its team row', () => {
+    const open = lead('helpdesk', 'pane-lead')
+    const other = lead('orca-oss', 'pane-other')
+    expect(workspacesLeadRows([open, other], 'pane-lead')).toEqual([other])
+    expect(workspacesLeadRows([open], 'pane-lead')).toEqual([])
+  })
+
+  it('keeps every lead while no team row draws one', () => {
+    const rows = [lead('helpdesk', 'pane-lead'), lead('orca-oss', null)]
+    expect(workspacesLeadRows(rows, null)).toEqual(rows)
   })
 })
