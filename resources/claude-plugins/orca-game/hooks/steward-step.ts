@@ -9,6 +9,7 @@ import {
   trackStepResult,
   trackStepStart
 } from './steward-cache-track'
+import { noteContextCompacted } from './steward-context'
 import { STEWARD_MOMENT_WHY } from './steward-record'
 import { routerRouteOf } from './steward-router'
 import { isSamePick, stewardEffortOf } from './steward-rules'
@@ -89,6 +90,9 @@ export const registerStewardCompact = (on: On): void => {
     const result = await next(e)
     // Why not precompute: that summary is made ahead of time and has not replaced the history yet.
     const isApplied = result.skip === undefined && e.trigger !== 'precompute'
+    if (isApplied && e.agentId === undefined) {
+      noteContextCompacted()
+    }
     if (isApplied && e.agentId === undefined && isSteering()) {
       runtime.cache = { ...runtime.cache, isCompacted: true }
     }
