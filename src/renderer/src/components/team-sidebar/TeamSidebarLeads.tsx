@@ -6,7 +6,11 @@ import { useAppStore } from '@/store'
 import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 import { teamAgeLabel, teamAgeText } from '@/components/team-panel/team-card-text'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
-import { teamSidebarLeadStatus, type TeamSidebarLeadRow } from './team-sidebar-leads'
+import {
+  teamSidebarLeadName,
+  teamSidebarLeadStatus,
+  type TeamSidebarLeadRow
+} from './team-sidebar-leads'
 import {
   ROW_BUTTON,
   ROW_CURRENT,
@@ -24,11 +28,13 @@ export const selectTeamSidebarLead = (row: TeamSidebarLeadRow): void =>
 function LeadRow({
   row,
   openTeamStatus,
+  openLeadName,
   now,
   onSelect
 }: {
   row: TeamSidebarLeadRow
   openTeamStatus: TeamStatus | null
+  openLeadName: string | null
   now: number
   onSelect: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element {
@@ -57,7 +63,7 @@ function LeadRow({
         <span className="flex min-w-0 flex-1 items-center truncate">
           <b className="truncate font-medium text-foreground">{row.projectName}</b>
           <span className="ml-1.5 truncate text-[11.5px] text-muted-foreground">
-            {row.label ?? translate('teamPanel.lead.badge', 'Lead')}
+            {teamSidebarLeadName(row, openLeadName) ?? translate('teamPanel.lead.badge', 'Lead')}
           </span>
         </span>
         <span
@@ -82,11 +88,14 @@ function LeadRow({
 export function TeamSidebarLeads({
   rows,
   openTeamStatus,
+  openLeadName,
   now,
   onSelect
 }: {
   rows: readonly TeamSidebarLeadRow[]
   openTeamStatus: TeamStatus | null
+  /** The open team's lead name, as its card shows it; null when no team is open. */
+  openLeadName: string | null
   now: number
   onSelect: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element | null {
@@ -105,6 +114,7 @@ export function TeamSidebarLeads({
             key={row.key}
             row={row}
             openTeamStatus={openTeamStatus}
+            openLeadName={openLeadName}
             now={now}
             onSelect={onSelect}
           />
@@ -119,6 +129,7 @@ export function WorkspacesLeads(): React.JSX.Element | null {
   const rows = useTeamSidebarLeads()
   const now = useNow(30_000)
   const openTeamStatus = useSidebarTeamRosterStore((s) => s.model?.lead.status ?? null)
+  const openLeadName = useSidebarTeamRosterStore((s) => s.model?.lead.name ?? null)
   if (rows.length === 0) {
     return null
   }
@@ -130,6 +141,7 @@ export function WorkspacesLeads(): React.JSX.Element | null {
       <TeamSidebarLeads
         rows={rows}
         openTeamStatus={openTeamStatus}
+        openLeadName={openLeadName}
         now={now}
         onSelect={selectTeamSidebarLead}
       />

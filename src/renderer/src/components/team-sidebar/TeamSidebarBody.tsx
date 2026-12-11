@@ -94,6 +94,7 @@ function TeamView({
         <TeamSidebarLeads
           rows={leads}
           openTeamStatus={team.lead.status}
+          openLeadName={team.lead.name}
           now={now}
           onSelect={selectTeamSidebarLead}
         />
@@ -261,6 +262,7 @@ export function TeamSidebarBody(): React.JSX.Element {
           <TeamSidebarLeads
             rows={leads}
             openTeamStatus={null}
+            openLeadName={null}
             now={now}
             onSelect={selectTeamSidebarLead}
           />

@@ -83,6 +83,17 @@ export function useTeamSceneHoverRow<T extends HTMLElement = HTMLElement>(key: s
   const litByScene = useTeamSceneHover((s) => s.key === key && s.fromScene)
   const set = useTeamSceneHover((s) => s.set)
   const row = useRef<T | null>(null)
+  const hovered = useRef(false)
+  // Why: a row unmounted under the pointer (a Now row that opens its member's Home) gets no
+  // pointerleave, so its key stayed lit on the new Home's header and the left row (ORCA-1652).
+  useEffect(
+    () => () => {
+      if (hovered.current && useTeamSceneHover.getState().key === key) {
+        set(null)
+      }
+    },
+    [key, set]
+  )
   // Why: with seven rows the lit one sat below the fold, so a figure lit a row nobody saw (ORCA-1358).
   useEffect(() => {
     if (litByScene) {
@@ -94,8 +105,16 @@ export function useTeamSceneHoverRow<T extends HTMLElement = HTMLElement>(key: s
     rowProps: {
       ref: row,
       'data-team-card-lit': lit ? '' : undefined,
-      onPointerEnter: () => set(key),
-      onPointerLeave: () => useTeamSceneHover.getState().key === key && set(null)
+      onPointerEnter: () => {
+        hovered.current = true
+        set(key)
+      },
+      onPointerLeave: () => {
+        hovered.current = false
+        if (useTeamSceneHover.getState().key === key) {
+          set(null)
+        }
+      }
     }
   }
 }

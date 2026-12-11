@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { teamSidebarLeads, teamSidebarLeadStatus } from './team-sidebar-leads'
+import { teamSidebarLeadName, teamSidebarLeads, teamSidebarLeadStatus } from './team-sidebar-leads'
 
 const listing = (handle: string, project: string, extra: Record<string, unknown> = {}) => ({
   handle,
@@ -82,5 +82,16 @@ describe('teamSidebarLeadStatus', () => {
     expect(teamSidebarLeadStatus({ unproven: false }, 'done', null)).toBe('idle')
     expect(teamSidebarLeadStatus({ unproven: false }, null, null)).toBeNull()
     expect(teamSidebarLeadStatus({ unproven: true }, 'working', null)).toBe('risk')
+  })
+})
+
+// ORCA-1652: the open project's lead read "Alfred" in Leads (its registration) and "Lead" on its card.
+describe('teamSidebarLeadName', () => {
+  it("names the open project's lead as its card does, the others by their registration", () => {
+    expect(teamSidebarLeadName({ current: true, label: 'Alfred' }, 'Lead')).toBe('Lead')
+    expect(teamSidebarLeadName({ current: true, label: null }, 'Castle')).toBe('Castle')
+    expect(teamSidebarLeadName({ current: false, label: 'Alfred' }, 'Lead')).toBe('Alfred')
+    expect(teamSidebarLeadName({ current: true, label: 'Alfred' }, null)).toBe('Alfred')
+    expect(teamSidebarLeadName({ current: false, label: null }, null)).toBeNull()
   })
 })

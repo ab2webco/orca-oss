@@ -12,7 +12,6 @@ import {
 import { TeamMemberCardDetail } from '@/components/team-panel/TeamMemberCardDetail'
 import { teamMemberCardLine } from '@/components/team-panel/team-card-line'
 import { teamMemberStatusOf } from '@/components/team-panel/team-agent-status'
-import { openTeamSession } from '@/components/team-panel/team-session-open'
 import { teamHostWorktreeMissing } from '@/components/team-panel/team-session-host-worktree'
 import { TeamMemberMoveAction } from '@/components/team-panel/TeamMemberMoveAction'
 import { TeamMemberCancelLaunchAction } from '@/components/team-panel/TeamMemberCancelLaunchAction'
@@ -37,20 +36,17 @@ export function MemberHome({
 }): React.JSX.Element {
   const now = useNow(30_000)
   const line = teamMemberCardLine(member)
-  const name = member.ticket ? `${member.name} · ${member.ticket.identifier}` : member.name
+  // Why no button for a permission: the header's terminal icon is where it is answered, the one
+  // place that opens the terminal (ORCA-1652); a question waits in the lead's Needs you.
+  const answer =
+    member.needsYou && member.ask && member.ask.kind !== 'permission' ? (
+      <Button size="xs" onClick={() => openLeadHome(lead, 'needs-you')}>
+        {translate('teamSidebar.agent.answerInNeedsYou', 'Answer in Needs you')}
+      </Button>
+    ) : null
   // Why: a member with no ticket, branch, PR or report would show a bare heading; its terminal is what is left to see.
   const workEmpty =
-    !member.ticket?.title && !member.pr && !member.branch && !member.summary && !member.needsYou
-  // Why the terminal for a permission: only its pane can answer it; a question waits in the lead's Needs you.
-  const answer = !member.needsYou ? null : member.ask?.kind === 'permission' ? (
-    <Button size="xs" onClick={() => void openTeamSession(member, member.name)}>
-      {translate('teamPanel.card.answerInTerminal', 'Answer in its terminal')}
-    </Button>
-  ) : member.ask ? (
-    <Button size="xs" onClick={() => openLeadHome(lead, 'needs-you')}>
-      {translate('teamSidebar.agent.answerInNeedsYou', 'Answer in Needs you')}
-    </Button>
-  ) : null
+    !member.ticket?.title && !member.pr && !member.branch && !member.summary && answer === null
   const moveTicket = gameMoveTicketOf(member)
   // Why one action: the card offered the answer first, then Move for a stopped ticket, then Cancel for a queued launch.
   const action =
@@ -72,7 +68,8 @@ export function MemberHome({
         facts={member}
         tone={teamMemberStatusOf(member).tone}
         characterKey={member.characterKey}
-        title={name}
+        title={member.name}
+        ticket={member.ticket?.identifier ?? null}
         line={line.text}
         lineAsks={line.attention}
         repoId={project?.repoId ?? null}

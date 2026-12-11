@@ -22,6 +22,7 @@ export function AgentHomeHeader({
   tone,
   characterKey,
   title,
+  ticket = null,
   line,
   lineAsks,
   repoId,
@@ -35,6 +36,8 @@ export function AgentHomeHeader({
   tone: TeamStatus
   characterKey: string | null
   title: string
+  /** The member's ticket, after its name, muted and in mono as on its row (ORCA-1652). */
+  ticket?: string | null
   line: string
   lineAsks: boolean
   repoId: string | null
@@ -76,7 +79,15 @@ export function AgentHomeHeader({
             data-agent-home-title=""
             className="line-clamp-2 break-words text-[13px] font-semibold text-foreground"
           >
-            {title}
+            <span data-agent-home-name="">{title}</span>
+            {ticket ? (
+              <span
+                data-agent-home-ticket=""
+                className="ml-1.5 font-mono text-[11.5px] font-normal text-muted-foreground"
+              >
+                {ticket}
+              </span>
+            ) : null}
           </h2>
         </div>
         <p

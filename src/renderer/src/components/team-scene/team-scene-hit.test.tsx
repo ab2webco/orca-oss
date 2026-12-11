@@ -155,6 +155,23 @@ describe('a Team row in the hover link', () => {
     act(() => useTeamSceneHover.getState().set(key))
     expect(result.current.lit).toBe(true)
   })
+
+  // ORCA-1652: clicking a Home's Now row opens that member's Home and unmounts the row under the
+  // pointer; no pointerleave came, so its header and left row stayed lit until another row was hovered.
+  it('lets go of the link when it unmounts under the pointer', () => {
+    const { result, unmount } = renderHook(() => useTeamSceneHoverRow('pane-a'))
+    act(() => result.current.rowProps.onPointerEnter())
+    expect(useTeamSceneHover.getState().key).toBe('pane-a')
+    unmount()
+    expect(useTeamSceneHover.getState().key).toBeNull()
+  })
+
+  it('keeps a figure lit from the scene when a row that was not hovered unmounts', () => {
+    const { unmount } = renderHook(() => useTeamSceneHoverRow('pane-a'))
+    act(() => useTeamSceneHover.getState().set('pane-a', 'scene'))
+    unmount()
+    expect(useTeamSceneHover.getState().key).toBe('pane-a')
+  })
 })
 
 // ORCA-1358: with seven rows the lit row sat below the fold, so a figure lit a row nobody saw.

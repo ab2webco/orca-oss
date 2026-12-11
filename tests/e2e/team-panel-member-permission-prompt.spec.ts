@@ -324,8 +324,8 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
 
   await card.click()
   await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
-  const answer = panel.getByRole('button', { name: 'Answer in its terminal' })
-  await answer.click()
+  // Why the header's icon: it is the member Home's one way into the terminal (ORCA-1652).
+  await panel.locator('[data-agent-home-header] [data-team-open-terminal]').click()
   await expect
     .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeTabId))
     .toBe(shown.result.terminal.tabId)
@@ -346,6 +346,6 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
     .not.toContain('Permission prompt')
   await expect(card).toContainText('Idle')
   await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
-  await expect(panel.getByRole('button', { name: 'Answer in its terminal' })).toHaveCount(0)
+  await expect(panel.locator('[data-team-open-terminal]')).toHaveCount(1)
   await capture(electronApp, orcaPage, panel, 'team-card-after-cancel', testInfo)
 })

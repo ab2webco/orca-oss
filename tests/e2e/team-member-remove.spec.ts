@@ -95,7 +95,7 @@ test('a member card removes only that member, after asking, at every panel width
     .getByRole('dialog')
     .filter({ has: orcaPage.locator('[data-team-member-stop-confirm]') })
   // Why the Home's own name: a member shows its roster name, which the question repeats.
-  const name = (await card.locator('[data-agent-home-title]').textContent())?.split(' · ')[0].trim()
+  const name = (await card.locator('[data-agent-home-name]').textContent())?.trim()
   expect(name).toBeTruthy()
   await expect(confirm).toContainText(
     `Remove ${name}? Orca stops its session if it runs, otherwise forgets it. No other member is touched.`

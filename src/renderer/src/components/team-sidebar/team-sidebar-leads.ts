@@ -68,6 +68,17 @@ export function teamSidebarLeads(
   )
 }
 
+/**
+ * A lead's name: the open project's lead reads as its card does (the project's lead name), others by
+ * their registration, so one lead never carries two names on screen (ORCA-1652). Null: no name yet.
+ */
+export function teamSidebarLeadName(
+  row: Pick<TeamSidebarLeadRow, 'current' | 'label'>,
+  openLeadName: string | null
+): string | null {
+  return (row.current ? openLeadName : null) ?? row.label
+}
+
 /** A lead's mark: the open team's own status, else its pane's agent state; null when neither was read. */
 export function teamSidebarLeadStatus(
   row: Pick<TeamSidebarLeadRow, 'unproven'>,

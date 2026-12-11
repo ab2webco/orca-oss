@@ -492,7 +492,9 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
       // A waiting member with no Inbox question is at a permission prompt in its own terminal.
       await expect.soft(panel.getByText('Permission prompt in its terminal').first()).toBeVisible()
       await openMemberHome(page, { text: 'LUM-14' })
-      await expect.soft(panel.getByRole('button', { name: 'Answer in its terminal' })).toBeVisible()
+      await expect
+        .soft(panel.locator('[data-agent-home-header] [data-team-open-terminal]'))
+        .toBeVisible()
       await openLeadHome(page)
       const panelBox = async () => (await panel.boundingBox())!
       testInfo.annotations.push({
