@@ -86,6 +86,27 @@ describe('nativeChatRelayTurnOf', () => {
     expect(nativeChatRelayTurnOf(user(TASK_NOTIFICATION))?.kind).toBe('background-task')
   })
 
+  it('names how a background task ended, so a failed or killed one is not read as done', () => {
+    const notice = (status: string, summary: string) =>
+      [
+        '<task-notification>',
+        '<task-id>b1</task-id>',
+        `<status>${status}</status>`,
+        `<summary>${summary}</summary>`,
+        '</task-notification>'
+      ].join('\n')
+    const ended = (status: string) =>
+      nativeChatRelayTurnOf(
+        user(notice(status, `Background command "build" ${status}`), { kind: 'task-notification' })
+      )
+    expect(ended('completed')).toMatchObject({ taskStatus: 'completed' })
+    expect(ended('failed')).toMatchObject({ taskStatus: 'failed' })
+    expect(ended('killed')).toMatchObject({ taskStatus: 'killed' })
+    expect(
+      nativeChatRelayTurnOf(user('<task-notification>\n</task-notification>'))?.taskStatus
+    ).toBe(null)
+  })
+
   it("folds Orca's brief, pasted as a human turn, to its task line", () => {
     expect(nativeChatRelayTurnOf(user(BRIEF, { kind: 'human' }))).toMatchObject({
       kind: 'dispatch-brief',
