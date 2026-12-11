@@ -85,6 +85,8 @@ export function NativeChatTuiPanelCard({
     panel.kind === 'mcpServer' ? panel.rows.filter((row) => row.label !== 'Back') : panel.rows
   const Icon = panel.kind === 'resume' ? History : Plug
   let lastHeading: string | null = null
+  const moreLabel = (count: number): string =>
+    translate('components.native-chat.tuiPanel.showMore', 'Show {{count}} more', { count })
 
   return (
     <div className="shrink-0 bg-background" data-testid="native-chat-tui-panel">
@@ -144,6 +146,17 @@ export function NativeChatTuiPanelCard({
             </dl>
           ) : null}
           <div className="scrollbar-sleek flex max-h-80 flex-col overflow-y-auto">
+            {panel.moreAbove > 0 ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => control.showMore('above')}
+              >
+                {moreLabel(panel.moreAbove)}
+              </Button>
+            ) : null}
             {rows.map((row) => {
               const heading = row.heading !== lastHeading ? row.heading : null
               lastHeading = row.heading
@@ -163,6 +176,17 @@ export function NativeChatTuiPanelCard({
                 </div>
               )
             })}
+            {panel.moreBelow > 0 ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => control.showMore('below')}
+              >
+                {moreLabel(panel.moreBelow)}
+              </Button>
+            ) : null}
             {panel.body.length > 0 ? (
               <pre className="whitespace-pre-wrap break-words font-mono text-xs text-foreground">
                 {panel.body.join('\n')}
