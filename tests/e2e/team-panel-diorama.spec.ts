@@ -2,7 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-te
 import { writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { test, expect } from './helpers/orca-app'
-import { advisorMark, agentHome } from './helpers/agent-home'
+import { agentHome, showTeamView } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, seedOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -203,9 +203,9 @@ test('hovering a Team row or a figure lights the other in Figures, and leaving c
     const panel = agentHome(orcaPage)
     const canvas = panel.locator('[data-team-scene-diorama] canvas')
     const flat = panel.getByRole('img', { name: 'Live team scene' })
-    const bo = panel.locator('[data-agent-home-member]').filter({ hasText: 'ORCA-402' })
+    // Why by key: a member row never prints its raw ticket id (owner rule); Bo is the second seed.
+    const bo = panel.locator('[data-agent-home-member="office:1"]')
     const lead = panel.locator('[data-agent-home-header]')
-    const advisor = advisorMark(orcaPage)
     for (const look of [
       { name: 'illustrated', quality: 'high' },
       { name: 'low', quality: 'low' }
@@ -226,11 +226,11 @@ test('hovering a Team row or a figure lights the other in Figures, and leaving c
 
         if (webgl === 'on') {
           await expect(canvas).toHaveAttribute('data-diorama-islands', /\d/)
-          // Row to figure: the Bo row, the lead row and the advisor row each light their figure.
+          // Row to figure: the Bo row and the lead row each light their figure. The advisor's
+          // header mark, its row on the Home, left the Home in 3da83296bfd (ORCA-1652).
           for (const [row, key] of [
             [bo, boKey],
-            [lead, 'lead'],
-            [advisor, 'advisor']
+            [lead, 'lead']
           ] as const) {
             await row.hover()
             await expect(canvas).toHaveAttribute('data-diorama-lit', key)
@@ -269,8 +269,8 @@ test('hovering a Team row or a figure lights the other in Figures, and leaving c
           await expect(bo).not.toHaveAttribute('data-team-card-lit')
           await orcaPage.waitForTimeout(500)
           await flat.screenshot({ path: testInfo.outputPath(`hover-2d-clear-${tag}.png`) })
-          // The lead and the advisor rows light their own row in the 2D scene too.
-          for (const row of [lead, advisor]) {
+          // The lead row lights its own row in the 2D scene too.
+          for (const row of [lead]) {
             await row.hover()
             await expect(row).toHaveAttribute('data-team-card-lit', '')
             await orcaPage.mouse.move(1, 1)
@@ -334,7 +334,9 @@ test('hovering a resting member’s row rings its figure by the fire, visible in
   try {
     const panel = agentHome(orcaPage)
     const canvas = panel.locator('[data-team-scene-diorama] canvas')
-    const resting = panel.locator('[data-agent-home-member]').filter({ hasText: 'ORCA-409' })
+    // Why the left row: a paused member is not in the Home's Team now (activeTeamMembersOf), and
+    // its left Team row rings its figure too (445c0ad34d8, ORCA-1652). Pa is the second seed.
+    const resting = (await showTeamView(orcaPage)).locator('[data-team-sidebar-agent="office:1"]')
     for (const theme of THEMES) {
       await writeSettings(orcaPage, {
         orchestratorGame: {
@@ -346,7 +348,7 @@ test('hovering a resting member’s row rings its figure by the fire, visible in
       const webgl = await dioramaWebgl(panel)
       testInfo.annotations.push({ type: 'webgl', description: webgl })
       test.skip(webgl !== 'on', 'WebGL is off (Linux E2E turns the GPU off): no 3D ring to see')
-      const key = (await resting.getAttribute('data-agent-home-member'))!
+      const key = (await resting.getAttribute('data-team-sidebar-agent'))!
       await orcaPage.mouse.move(1, 1)
       await expect(canvas).toHaveAttribute('data-diorama-lit', '')
       await orcaPage.waitForTimeout(500)

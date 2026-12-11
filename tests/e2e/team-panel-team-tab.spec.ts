@@ -9,8 +9,8 @@ import {
   agentHome,
   homeMembers,
   needsYou,
-  needsYouCount,
   openLeadHome,
+  openMemberHome,
   showTeamView
 } from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
@@ -22,9 +22,8 @@ const WIDTHS = [1440, 768, 390, 320]
 const SUSTAINED_ERROR_TIMEOUT_MS = 120_000
 const COPY = {
   en: {
-    answer: 'Answer in Needs you',
+    answer: 'Answer in Inbox',
     lead: 'Lead',
-    waiting: 'Waiting for your answer',
     open: /^Open (.+'s )?terminal$/,
     awaited: 'Waiting for you',
     noTeam: 'Your work',
@@ -34,9 +33,10 @@ const COPY = {
     updating: 'Updating the team…'
   },
   es: {
-    answer: 'Responder en Te necesita',
-    lead: 'Líder',
-    waiting: 'Esperando tu respuesta',
+    answer: 'Responder en la Bandeja',
+    // Why not Líder: an unnamed lead keeps the name it first had across a language switch
+    // (ORCA-1304; team-panel-lead-one-name.spec.ts).
+    lead: 'Lead',
     open: /^Abrir (la )?terminal( de .+)?$/,
     awaited: 'Te espera',
     noTeam: 'Tu trabajo',
@@ -321,9 +321,13 @@ test('the lead Home and Team view show the live lead and its members from the le
       timeout: 90_000
     })
     await expect(cards).toHaveCount(2, { timeout: 60_000 })
-    await expect(cards.filter({ hasText: 'ORCA-12' })).toHaveCount(1)
-    await expect(cards.filter({ hasText: 'ORCA-14' })).toHaveCount(1)
-    await expect(needsYouCount(orcaPage)).toHaveText('1')
+    // Why by key: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+    const cardOf = (one: { paneKey: string }): Locator =>
+      home.locator(`[data-agent-home-member="${one.paneKey}"]`)
+    await expect(cardOf(members[0]!)).toHaveCount(1)
+    await expect(cardOf(members[1]!)).toHaveCount(1)
+    // Needs you's count reads on the Home's one line; Bandeja holds the question (ORCA-1652).
+    await expect(home.locator('[data-agent-home-needs-you-line]')).toHaveText('1 needs you')
 
     await captureEvery(
       orcaPage,
@@ -332,11 +336,12 @@ test('the lead Home and Team view show the live lead and its members from the le
       home,
       async (language) => {
         await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
-        // The red tone says ORCA-14 needs the user, so its line must say so too, and name it once.
-        const asking = cards.filter({ hasText: 'ORCA-14' })
-        await expect(asking).toContainText(COPY[language].waiting)
+        // The red tone says ORCA-14 needs the user, so its line must say so too; the row never
+        // prints its raw ticket id (owner rule, the duplicate guard).
+        const asking = cardOf(members[1]!)
+        await expect(asking).toContainText(COPY[language].awaited)
         await expect(asking).not.toContainText(/Working|Trabajando/)
-        expect((await asking.innerText()).match(/ORCA-14/g)).toHaveLength(1)
+        await expect(asking).not.toContainText('ORCA-14')
       }
     )
 
@@ -456,15 +461,13 @@ test('the lead Home and Team view show the live lead and its members from the le
     const activeTab = (): Promise<string | null> =>
       orcaPage.evaluate(() => window.__store!.getState().activeTabId)
     const tabBefore = await activeTab()
-    await cards.filter({ hasText: 'ORCA-14' }).click()
-    await expect(home).toHaveAttribute('data-agent-home-role', 'member')
+    // Why the card's own way in: a Team now card expands on click; its Home opens from its icon.
+    await openMemberHome(orcaPage, { paneKey: members[1]!.paneKey })
     expect(await activeTab()).toBe(tabBefore)
-    // The asker's answer waits in the lead's Needs you, which its Home opens.
+    // The asker's answer waits in the lead's Bandeja, which its Home opens (ORCA-1652).
     await home.getByRole('button', { name: COPY.en.answer }).click()
-    await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
     await expect(needsYou(orcaPage)).toBeVisible()
-    await cards.filter({ hasText: 'ORCA-14' }).click()
-    await expect(home).toHaveAttribute('data-agent-home-role', 'member')
+    await openMemberHome(orcaPage, { paneKey: members[1]!.paneKey })
     await home
       .locator('[data-agent-home-header]')
       .getByRole('button', { name: COPY.en.open })

@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { homeMembers, openLeadHome, openMemberHome } from './helpers/agent-home'
+import { agentHome, openLeadHome, openMemberHome } from './helpers/agent-home'
 import { emitClaudeHookPayload, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { seedRendererGameState } from './helpers/game-state-renderer-seed'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -159,8 +159,12 @@ test('nests the lead and members subagents under their Team cards at every panel
   // Subagents nest under their agent on its Home: the member's in its Work section (ORCA-1652).
   // Why the member first: the lead's rows are checked last, on the lead's Home.
   await openLeadHome(orcaPage, { timeout: 90_000 })
-  await expect(homeMembers(orcaPage, 'ORCA-1012')).toHaveCount(1, { timeout: 90_000 })
-  const panel = await openMemberHome(orcaPage, { text: 'ORCA-1012' })
+  // Why by key: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+  const seeded = { paneKey: 'remote:ctx_1012' }
+  await expect(
+    agentHome(orcaPage).locator(`[data-agent-home-member="${seeded.paneKey}"]`)
+  ).toHaveCount(1, { timeout: 90_000 })
+  const panel = await openMemberHome(orcaPage, seeded)
   const member = panel
   await expect(member.locator('[data-team-subagent]')).toHaveCount(3, { timeout: 30_000 })
   expect(await rowsOf(member)).toEqual([
@@ -178,11 +182,12 @@ test('nests the lead and members subagents under their Team cards at every panel
     },
     { state: 'idle', tone: 'idle', type: 'reviewer', task: 'Turn over, awaiting mail' }
   ])
-  await expect(member.locator('[data-team-subagent-meta]')).toHaveText([
-    /^Working · 4 min$/,
-    /^Needs you · 2 min$/,
-    /^Idle · 21 min$/
-  ])
+  // Why 35 s: the member Home reads its ages off the shared 30 s clock (useNow(30_000) in
+  // agent-home-member.tsx), whose last tick can predate the seed by up to 30 s.
+  await expect(member.locator('[data-team-subagent-meta]')).toHaveText(
+    [/^Working · 4 min$/, /^Needs you · 2 min$/, /^Idle · 21 min$/],
+    { timeout: 35_000 }
+  )
 
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
   for (const [name, asked] of Object.entries(PANEL_WIDTHS)) {

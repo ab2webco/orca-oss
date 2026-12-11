@@ -1,11 +1,12 @@
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import {
-  advisorMark,
   expandHomeScene,
   homeMembers,
-  hoverAdvisor,
-  openLeadHome
+  needsYou,
+  openLeadHome,
+  openMemberHome,
+  openTeamInbox
 } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
@@ -212,33 +213,40 @@ test('Team cards carry names, live detail and V28 status marks', async ({
       .toBe(true)
 
     await addAdvisorAndPr(electronApp)
-    // The Team tab's cards are the lead Home's header, its advisor mark and member rows (ORCA-1652).
+    // The Team tab's cards are the lead Home's header and its member rows (ORCA-1652); the
+    // advisor's header mark left the Home in 3da83296bfd.
     const panel = await openLeadHome(orcaPage)
     const leadCard = panel.locator('[data-agent-home-header]')
-    const advisor = advisorMark(orcaPage)
     const cards = homeMembers(orcaPage)
     await expect(cards).toHaveCount(2, { timeout: 90_000 })
     await postHooks()
 
     await expect(leadCard).toContainText('Alfred')
-    // The lead asked about ORCA-1141, so its Home says it waits, not what its tool runs.
-    await expect(leadCard).toContainText('Esperándote · Pregunta sobre ORCA-1141')
+    // The lead asked about ORCA-1141, so its Home says it waits, not what its tool runs; the line
+    // names no ticket by decision (agent-home-lead-status.ts), Bandeja's Pending holds the question.
+    await expect(leadCard.locator('[data-agent-home-line]')).toHaveText('Te espera')
+    await expect(leadCard).not.toContainText('Ejecutando un comando')
+    await openTeamInbox(orcaPage, 'pending')
+    await expect(
+      needsYou(orcaPage).locator('[data-game-owner-question]').filter({ hasText: 'ORCA-1141' })
+    ).toContainText('¿Mergeo #14 ahora?')
+    await openLeadHome(orcaPage)
     // The model sits in the header's facts line in the UI font now, not mono (ORCA-1652 contract).
     await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).not.toHaveCSS(
       'font-family',
       /mono/i
     )
-    await expect(advisor).toHaveAttribute('aria-label', /^Mago, /)
-    const advisorTip = await hoverAdvisor(orcaPage)
-    await expect(advisorTip).toContainText('Mago')
-    await expect(advisorTip.locator('[data-team-model]')).toHaveCount(0)
-    await orcaPage.mouse.move(0, 0)
-    const knight = cards.filter({ hasText: 'ORCA-1142' })
-    const squire = cards.filter({ hasText: 'ORCA-1141' })
+    // Why by key: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+    const knight = panel.locator(`[data-agent-home-member="${runner.paneKey}"]`)
+    const squire = panel.locator(`[data-agent-home-member="${asker.paneKey}"]`)
     await expect(knight).toContainText('Caballero')
     await expect(knight).not.toContainText('Keep the look')
     // Why words: rows read one status in words, never the shell command (ORCA-1652 coherence).
-    await expect(knight).toContainText('Ejecutando un comando', { timeout: 30_000 })
+    // What it does is the open card's detail: a Team now card expands in place (7feededaee2).
+    await knight.locator('[data-agent-home-row-toggle]').click()
+    const knightDetail = knight.locator('[data-agent-home-row-detail]')
+    await expect(knightDetail).toContainText('Ejecutando un comando', { timeout: 30_000 })
+    await expect(knight).toContainText('Trabajando')
     await expect(knight).not.toContainText(COMMAND)
     await expect(knight.locator('[data-status-glyph]')).toHaveAttribute(
       'data-status-glyph',
@@ -258,12 +266,13 @@ test('Team cards carry names, live detail and V28 status marks', async ({
         orchestratorGame: { ...game, panel: { ...game?.panel, style, diorama: false } }
       })
     }
-    // V28 draws each card's face as the scene draws that character, in every style.
+    // V28 draws each card's face as the scene draws that character, in every style: the lead's and
+    // the two members'; the advisor's mark left the Home in 3da83296bfd.
     const faces = panel.locator('canvas[data-team-face]')
     for (const style of STYLES) {
       await setStyle(style)
       await expect(panel.locator(`[data-team-scene="${style}"]`)).toBeVisible()
-      await expect(faces).toHaveCount(4)
+      await expect(faces).toHaveCount(3)
       await expect
         .poll(() =>
           faces.evaluateAll((list) =>
@@ -274,7 +283,7 @@ test('Team cards carry names, live detail and V28 status marks', async ({
             })
           )
         )
-        .toEqual([true, true, true, true])
+        .toEqual([true, true, true])
       await panel.screenshot({
         animations: 'disabled',
         path: testInfo.outputPath(`faces-${style}.png`)
@@ -302,15 +311,15 @@ test('Team cards carry names, live detail and V28 status marks', async ({
         expect(bar, `the list does not scroll: ${where}`).toBeGreaterThan(0)
         const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
         expect(overflow, `panel overflows: ${where}`).toBeLessThanOrEqual(0)
-        const cutNames = await panel
-          .locator(
-            '[data-agent-home-title], [data-agent-home-member] [data-team-row-part="name"] b'
-          )
-          .evaluateAll((list) =>
-            list
-              .filter((node) => node.scrollWidth > node.clientWidth)
-              .map((node) => node.textContent)
-          )
+        const names = panel
+          .locator('[data-agent-home-title]')
+          .or(knight.getByText('Caballero', { exact: true }))
+          .or(squire.getByText('Escudero', { exact: true }))
+        // Why a count: a selector that finds no name would pass the cut check below with nothing read.
+        await expect(names).toHaveCount(3)
+        const cutNames = await names.evaluateAll((list) =>
+          list.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.textContent)
+        )
         expect(cutNames, `names cut: ${where}`).toEqual([])
         // Why: so both members' cards show whole, clear of the floating terminal button.
         await squire.evaluate((node) => node.scrollIntoView({ block: 'start' }))
@@ -323,8 +332,7 @@ test('Team cards carry names, live detail and V28 status marks', async ({
 
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
     await setTheme(orcaPage, 'dark')
-    await knight.click()
-    await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+    await openMemberHome(orcaPage, { paneKey: runner.paneKey })
     await expect(panel.locator('[data-team-pr-chip] [data-status-tone]')).toHaveAttribute(
       'data-status-tone',
       'attention'

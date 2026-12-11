@@ -21,11 +21,11 @@ import { postLeadAgentRow } from './helpers/team-panel-inbox'
 import {
   expandHomeScene,
   homeMembers,
-  homeSection,
   openLeadHome,
   openLeadNeedsYou,
   openMemberHome,
-  openTeamHosts
+  openTeamHosts,
+  openTeamPrs
 } from './helpers/agent-home'
 import { closeSettingsPage } from './helpers/ssh-config-host-picker'
 import {
@@ -642,8 +642,9 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
     await stepDemo(electronApp, demoOf(0))
     // Kai's card is its member Home; the level stays on the lead Home's band.
     const openKai = async (): Promise<void> => {
-      await openMemberHome(orcaPage, { text: 'LUM-19' })
-      await expect(panel.locator('[data-agent-home-title]')).toContainText('LUM-19')
+      // Why by name: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+      await openMemberHome(orcaPage, { text: 'Kai' })
+      await expect(panel.locator('[data-agent-home-ticket]')).toHaveText('LUM-19')
     }
     await openKai()
     await expect(chip).toHaveCount(0)
@@ -675,7 +676,8 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
 
     // The steward on Pico's card: Sonnet to map the ticket, Opus once it edits.
     // Why no click on Kai: one card opens at a time, and a merged member may have left the list.
-    await openMemberHome(orcaPage, { text: 'LUM-14' })
+    await openMemberHome(orcaPage, { text: 'Pico' })
+    await expect(panel.locator('[data-agent-home-ticket]')).toHaveText('LUM-14')
     await expect(orcaPage.getByText(/Could not open/)).toBeHidden({ timeout: 20_000 })
     await expect(panel.locator('[data-team-steward-step]')).toHaveCount(2)
     for (const theme of ['dark', 'light'] as const) {
@@ -705,8 +707,8 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
       if (tab === 'Inbox') {
         shown = (await openLeadNeedsYou(orcaPage)).needsYou
       } else if (tab === 'PRs') {
-        shown = homeSection(orcaPage, 'queue')
-        await shown.scrollIntoViewIfNeeded()
+        // The merge queue is the PRs tab's; the lead Home keeps one line that opens it (ORCA-1652).
+        shown = await openTeamPrs(orcaPage)
       } else {
         shown = await openTeamHosts(orcaPage)
       }
