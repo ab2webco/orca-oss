@@ -393,15 +393,10 @@ test('a first run reaches every new view with no old screen, dead end or console
     await orcaPage.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(stopConfirm).toHaveCount(0)
 
-    // "Go to the lead" is named on the lead's row, not as keys beside the Team header.
-    await expect(
-      body.locator('[data-team-sidebar-section="team"] [data-team-sidebar-shortcut]')
-    ).toHaveCount(0)
-    await body
-      .locator('[data-team-sidebar-agent]', {
-        has: orcaPage.locator('[data-sidebar-team-row="lead"]')
-      })
-      .hover()
+    // "Go to the lead" cycles every lead, so its keys sit on the Team heading, not on one row.
+    const leadKeys = body.locator('[data-team-sidebar-section="team"] [data-team-sidebar-shortcut]')
+    await expect(leadKeys).toHaveCount(1)
+    await leadKeys.hover()
     await expect(orcaPage.getByRole('tooltip').filter({ hasText: 'Go to the lead' })).toBeVisible()
     await orcaPage.mouse.move(1200, 600)
 

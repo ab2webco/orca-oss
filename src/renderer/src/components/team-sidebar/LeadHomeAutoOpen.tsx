@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { isAgentRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 import { useAppStore } from '@/store'
 import { useTeamPanelKind } from '@/components/team-panel/use-team-panel-model'
+import { refreshGameLeadHandles } from '@/components/team-panel/game-lead-handles'
 import {
   markTeamTabDefaulted,
   openLeadHomeOnLeadStart,
@@ -14,7 +15,14 @@ export function LeadHomeAutoOpen(): null {
   const kind = useTeamPanelKind()
   const ready = useAppStore((s) => s.persistedUIReady)
 
-  useEffect(() => window.api.runtime.onGameLeadStarted?.(openLeadHomeOnLeadStart), [])
+  useEffect(
+    () =>
+      window.api.runtime.onGameLeadStarted?.((worktreeId) => {
+        refreshGameLeadHandles()
+        openLeadHomeOnLeadStart(worktreeId)
+      }),
+    []
+  )
 
   // Why any change after hydration: a click, a shortcut or a flow that moved the tab is a tab chosen.
   useEffect(
