@@ -18296,8 +18296,6 @@
       "ok": "Ready; pick the account when the lead starts",
       "label": "Agent account",
       "fix": "Open accounts",
-      "remote": "This project runs on another machine; its lead uses that machine’s Claude login.",
-      "systemOnly": "The Claude login on this computer. Add accounts to spread the work by quota.",
       "add": "Add account",
       "remoteName": "This project’s machine"
     },
@@ -18306,7 +18304,6 @@
       "none": "None set; the lead works from what you ask it",
       "label": "Tracker",
       "fix": "Connect",
-      "noneName": "No tracker",
       "add": "Connect one"
     },
     "guided": {

@@ -17403,8 +17403,6 @@
       "ok": "Lista; elige la cuenta al iniciar el lead",
       "label": "Cuenta del agente",
       "fix": "Abrir cuentas",
-      "remote": "Este proyecto corre en otra máquina; su lead usa el login de Claude de esa máquina.",
-      "systemOnly": "El login de Claude de este equipo. Añade cuentas para repartir el trabajo según la cuota.",
       "add": "Añadir cuenta",
       "remoteName": "La máquina de este proyecto"
     },
@@ -17413,7 +17411,6 @@
       "none": "Sin tracker; el lead trabaja con lo que le pidas",
       "label": "Tracker",
       "fix": "Conectar",
-      "noneName": "Sin tracker",
       "add": "Conectar uno"
     },
     "guided": {

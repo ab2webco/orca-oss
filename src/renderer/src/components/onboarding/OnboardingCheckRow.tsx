@@ -73,6 +73,8 @@ export function OnboardingCheckRow({
   fixLabel,
   onFix,
   action,
+  trailing,
+  todoText,
   onRetry
 }: {
   id: string
@@ -84,9 +86,13 @@ export function OnboardingCheckRow({
   onFix?: () => void
   /** A control of its own in place of the fix button, such as Start lead with its account picker. */
   action?: React.ReactNode
+  /** A control the row keeps in every state, such as Add another beside a green project. */
+  trailing?: React.ReactNode
+  /** The second line while nothing is done yet, such as the account the lead will start on. */
+  todoText?: string
   onRetry?: () => void
 }): React.JSX.Element {
-  const text = stateText(check, okText)
+  const text = stateText(check, okText) ?? todoText ?? null
   const actionable = check.kind === 'fail' || check.kind === 'todo'
   const showsFix = actionable && !action && fixLabel && onFix
   const showsRetry = (check.kind === 'fail' || check.kind === 'unknown') && onRetry
@@ -116,6 +122,7 @@ export function OnboardingCheckRow({
         </Button>
       ) : null}
       {actionable && action ? action : null}
+      {trailing}
       {showsFix ? (
         <Button
           data-onboarding-check-fix=""

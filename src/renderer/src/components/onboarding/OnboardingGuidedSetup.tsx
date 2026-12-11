@@ -28,7 +28,12 @@ import {
   ProjectPreview,
   TrackerPreview
 } from './OnboardingStepPreviews'
-import { AccountAnswer, LeadAnswer, ProjectAnswer, TrackerAnswer } from './OnboardingStepAnswers'
+import {
+  AccountAnswer,
+  AddAccount,
+  AddAnotherProject,
+  ConnectTracker
+} from './OnboardingStepAnswers'
 
 const PROVIDER_NAMES: Record<string, string> = {
   plane: 'Plane',
@@ -126,7 +131,7 @@ export function OnboardingGuidedSetup({
     ? { session: selectedRow.sessionPercent, weekly: selectedRow.weeklyPercent }
     : systemQuota
 
-  const rowOf = (step: OnboardingStepId): React.JSX.Element => {
+  const rowOf = (step: OnboardingStepId, trailing: React.ReactNode = null): React.JSX.Element => {
     switch (step) {
       case 'project':
         return (
@@ -141,6 +146,7 @@ export function OnboardingGuidedSetup({
                 : translate('onboarding.project.add', 'Add a project')
             }
             onFix={project.fix}
+            trailing={trailing}
           />
         )
       case 'account':
@@ -152,6 +158,7 @@ export function OnboardingGuidedSetup({
             okText={accountName}
             fixLabel={translate('onboarding.account.fix', 'Open accounts')}
             onFix={account.fix}
+            trailing={trailing}
           />
         )
       case 'tracker':
@@ -173,6 +180,7 @@ export function OnboardingGuidedSetup({
             fixLabel={translate('onboarding.tracker.fix', 'Connect')}
             onFix={tracker.fix}
             onRetry={tracker.retry}
+            trailing={trailing}
           />
         )
       case 'lead':
@@ -182,34 +190,49 @@ export function OnboardingGuidedSetup({
             label={translate('onboarding.lead.label', 'Lead')}
             check={lead.check}
             okText={translate('onboarding.lead.ok', 'Running')}
+            todoText={
+              account.local
+                ? translate('onboarding.lead.on', 'On {{account}}', { account: accountName })
+                : undefined
+            }
+            action={
+              lead.start ? (
+                <Button
+                  data-onboarding-start-lead=""
+                  size="sm"
+                  onClick={() => lead.start?.(account.local ? account.selectedId : null)}
+                >
+                  {translate('onboarding.lead.start', 'Start lead')}
+                </Button>
+              ) : null
+            }
             onRetry={lead.retry}
           />
         )
     }
   }
 
-  const answerOf = (step: OnboardingStepId): React.JSX.Element | null => {
+  // Why one card per step: the answer carries its own check, so nothing is said twice.
+  const stepBodyOf = (step: OnboardingStepId): React.JSX.Element => {
     switch (step) {
       case 'project':
-        return <ProjectAnswer name={tree.name} />
+        return rowOf('project', project.check.kind === 'ok' ? <AddAnotherProject /> : null)
       case 'account':
-        return <AccountAnswer account={account} />
+        return account.local && account.rows.length > 0 ? (
+          <>
+            <AccountAnswer account={account} />
+            {account.check.kind === 'ok' ? null : rowOf('account')}
+          </>
+        ) : (
+          rowOf('account', account.local ? <AddAccount onAdd={account.fix} /> : null)
+        )
       case 'tracker':
-        return (
-          <TrackerAnswer
-            providerName={providerName}
-            project={tracker.project}
-            onConnect={tracker.fix}
-          />
+        return rowOf(
+          'tracker',
+          providerName === null ? <ConnectTracker onConnect={tracker.fix} /> : null
         )
       case 'lead':
-        return (
-          <LeadAnswer
-            lead={lead}
-            accountName={account.local ? accountName : null}
-            onStart={() => lead.start?.(account.local ? account.selectedId : null)}
-          />
-        )
+        return rowOf('lead')
     }
   }
 
@@ -266,15 +289,17 @@ export function OnboardingGuidedSetup({
 
       {step && copy ? (
         <div className="mt-8 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10">
-          <div className="scrollbar-sleek flex min-h-0 flex-col gap-5 overflow-y-auto pr-1">
+          <div
+            data-onboarding-question=""
+            className="scrollbar-sleek flex min-h-0 flex-col gap-5 overflow-y-auto pr-1"
+          >
             <div>
               <h1 className="text-[30px] font-semibold leading-[1.15] tracking-tight text-foreground">
                 {copy.title}
               </h1>
               <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{copy.text}</p>
             </div>
-            {answerOf(step)}
-            {rowOf(step)}
+            {stepBodyOf(step)}
           </div>
           <div className="flex min-h-0 flex-col">{previewOf(step)}</div>
         </div>

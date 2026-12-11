@@ -76,6 +76,13 @@ test.describe('Guided first run', () => {
     const tree = orcaPage.locator('[data-onboarding-preview="project"] li')
     await expect(tree.first()).toBeVisible({ timeout: 30_000 })
     await expect(next).toBeEnabled()
+    // The answer carries its own check: the project's name is said once, not in a card and a row.
+    const question = orcaPage.locator('[data-onboarding-question]')
+    const repoName = await orcaPage.evaluate(
+      (id) => window.__store!.getState().repos.find((repo) => repo.id === id)?.displayName ?? '',
+      repoId
+    )
+    await expect(question.getByText(repoName, { exact: true })).toHaveCount(1)
     await capture(orcaPage, testInfo, 'step-project')
 
     // Step 2: the account the lead starts on, with its quota preview.
@@ -85,6 +92,7 @@ test.describe('Guided first run', () => {
       'data-onboarding-check-state',
       'fail'
     )
+    await expect(question.getByText('System login', { exact: true })).toHaveCount(1)
     await capture(orcaPage, testInfo, 'step-account')
 
     // Step 3: no tracker is a pass; a signed-out one is red with its fix and Retry, yet optional.
