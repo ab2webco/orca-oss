@@ -400,7 +400,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 088f7fc90637a3a0 -->
+<!-- sourceHash: 3b7f44535e07bc97 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -539,6 +539,26 @@ Por eso:
   mantuvo el modelo y solo movió el esfuerzo", y la ocultan mientras el steward se hace a un lado.
   `orca game steward-log` la imprime por decisión, con los turnos que de verdad tomó cada fase que
   dejó.
+
+**El steward de contexto (ORCA-1714).** Claude compacta solo cerca del final de la ventana, así que
+los miembros releen cientos de miles de tokens mucho después de cerrar la tarea que los leyó (un host,
+una semana: 10 compactaciones en 124 sesiones de miembros, todas automáticas, con media de 334k). En
+el pane de un miembro el mod compacta la conversación principal con `$.session.compact` del motor,
+1,5 s después de que termina un turno, cuando el turno cerró una tarea (un `orca orchestration send
+--type worker_done` o `merge_ready` que salió bien, o `gh pr create`) por encima del umbral de la
+cuenta (120k por defecto), o al final de cualquier turno por encima del 80 % de la ventana. Nunca a
+mitad de una tarea por debajo de eso, en un turno interrumpido, un subagente, el líder (ver
+`compactionLimit`) ni un `claude` anidado. El resumen conserva el ticket, la ruta del brief, los ids y
+comandos `orca orchestration`, la rama, los commits, los PR con el reporte enviado para cada uno, las
+decisiones y lo que falta. Antes vuelve a leer el contexto y se aparta si otro steward o la persona
+ya compactaron. La línea de estado dice `context 140k → 12k (task closed)`; los últimos 50
+movimientos quedan en la clave `contextSteward` del store del mod (el transcript los escribe con
+`trigger` `manual`). Un miembro headless (`claude -p`, SDK) aún no puede compactar desde un mod:
+registra `failed` con el motivo.
+
+Las opciones del mod, guardadas por cuenta en su configuración de Claude (`/config` o
+`pluginConfigs`), eligen `contextSteward` (`active` por defecto, `measure` para solo registrar y decir
+lo que haría, u `off`) y `contextThresholdK` (de 40 a 900, en miles de tokens).
 
 `rewardWeights` se fusiona clave por clave como `orchestrator`: el proyecto puede bajar una recompensa
 en `orca.yaml` mientras un dev desactiva otra en el JSON de Settings del proyecto. Igual que las listas

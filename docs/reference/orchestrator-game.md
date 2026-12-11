@@ -497,6 +497,24 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   effort", and hide it while the steward stands down. `orca game steward-log` prints it per
   decision, with the turns each phase it left really took.
 
+**The context steward (ORCA-1714).** Claude compacts only near the end of the window, so members
+re-read hundreds of thousands of tokens long after the task that read them closed (one host, one
+week: 10 compactions in 124 member sessions, all automatic, at a mean 334k). In a member's pane the
+mod compacts the main conversation with the engine's `$.session.compact`, 1.5 s after a turn ends,
+when the turn closed a task (a successful `orca orchestration send --type worker_done` or
+`merge_ready`, or `gh pr create`) past the account's threshold (120k by default), or at any turn end
+past 80 % of the window. Never mid-task below that, an interrupted turn, a subagent, the lead (see
+`compactionLimit`) or a nested `claude`. The summary keeps the ticket, the brief's path, ids and
+`orca orchestration` commands, the branch, commits, PRs with the report sent for each, decisions and
+what is left. It re-reads the context first and steps back when another steward or the person
+compacted already. The status line says `context 140k → 12k (task closed)`; the last 50 moves are
+in the mod's store key `contextSteward` (the transcript writes them as `trigger` `manual`). A
+headless member (`claude -p`, SDK) cannot compact from a mod yet: it logs `failed` with the reason.
+
+The mod's options, kept per account in its Claude settings (`/config` or `pluginConfigs`), choose
+`contextSteward` (`active` by default, `measure` to only log and say what it would do, or `off`) and
+`contextThresholdK` (40 to 900, thousands of tokens).
+
 `rewardWeights` merges key by key like `orchestrator`: the project can lower one reward in
 `orca.yaml` while a dev turns another off in the project's Settings JSON. Like the lists below it
 has no Settings editor.
