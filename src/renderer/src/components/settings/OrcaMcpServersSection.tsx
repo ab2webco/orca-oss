@@ -1,13 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Server } from 'lucide-react'
+import { Ellipsis, Plus, Server } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { useConfirmationDialog } from '@/components/confirmation-dialog-context'
 import type { OrcaMcpServer } from '../../../../shared/orca-mcp-servers'
+import { OrcaMcpServerDialog } from './OrcaMcpServerDialog'
+import {
+  EMPTY_ORCA_MCP_SERVER_DRAFT,
+  orcaMcpServerDraftOf,
+  type OrcaMcpServerDraft
+} from './orca-mcp-server-form'
 
 /** "Yours": the servers Orca keeps itself. Why masked values only: a saved token never reaches this page. */
 export function OrcaMcpServersSection(): React.JSX.Element {
+  const confirm = useConfirmationDialog()
   const [servers, setServers] = useState<OrcaMcpServer[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [editing, setEditing] = useState<OrcaMcpServerDraft | null>(null)
 
   const refresh = useCallback(async (): Promise<void> => {
     setFailure(null)
@@ -21,6 +36,24 @@ export function OrcaMcpServersSection(): React.JSX.Element {
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  const remove = async (server: OrcaMcpServer): Promise<void> => {
+    const confirmed = await confirm({
+      title: translate('auto.components.settings.mcpServers.removeTitle', 'Remove "{{value0}}"?', {
+        value0: server.name
+      }),
+      description: translate(
+        'auto.components.settings.mcpServers.removeBody',
+        'New sessions will no longer get this server.'
+      ),
+      confirmLabel: translate('auto.components.settings.mcpServers.remove', 'Remove'),
+      confirmVariant: 'destructive'
+    })
+    if (confirmed) {
+      await window.api.orcaMcpServers.remove(server.id)
+      await refresh()
+    }
+  }
 
   return (
     <section className="space-y-2">
@@ -45,9 +78,54 @@ export function OrcaMcpServersSection(): React.JSX.Element {
                   : [server.command, ...server.args].join(' ')}
               </div>
             </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={translate(
+                    'auto.components.settings.mcpServers.actions',
+                    'Actions for {{value0}}',
+                    { value0: server.name }
+                  )}
+                >
+                  <Ellipsis className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setEditing(orcaMcpServerDraftOf(server))}>
+                  {translate('auto.components.settings.mcpServers.edit', 'Edit')}
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onSelect={() => void remove(server)}>
+                  {translate('auto.components.settings.mcpServers.remove', 'Remove')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </li>
         ))}
       </ul>
+      <button
+        type="button"
+        onClick={() => setEditing(EMPTY_ORCA_MCP_SERVER_DRAFT)}
+        className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+      >
+        <Plus className="size-4" />
+        {translate('auto.components.settings.mcpServers.add', 'Add a server')}
+      </button>
+      {editing ? (
+        <OrcaMcpServerDialog
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onSave={async (input) => {
+            const result = await window.api.orcaMcpServers.save(input)
+            if (result.ok) {
+              await refresh()
+              return null
+            }
+            return result.error
+          }}
+        />
+      ) : null}
     </section>
   )
 }
