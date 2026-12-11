@@ -201,7 +201,17 @@ test.describe('A lead tab keeps its chat (ORCA-1687)', () => {
       // A plain shell cannot be a chat: Orca switches it back and says why, once.
       const shell = await openChatTab(orcaPage, worktreeId, null)
       await expect.poll(() => viewModeOf(orcaPage, shell), { timeout: 15_000 }).toBe('terminal')
-      await expect(orcaPage.getByText(NO_CHAT_AGENT_NOTICE)).toHaveCount(1, { timeout: 10_000 })
+      const notice = orcaPage.getByText(NO_CHAT_AGENT_NOTICE)
+      await expect(notice).toHaveCount(1, { timeout: 10_000 })
+      // Why: the toast slides in; a capture taken mid-transition shows it faded and cut off.
+      await expect
+        .poll(() =>
+          notice.evaluate(
+            (el) =>
+              (el.closest('[data-sonner-toast]') ?? el).getAnimations({ subtree: true }).length
+          )
+        )
+        .toBe(0)
       await orcaPage.screenshot({ path: path.join(screenshotDir, '03-shell-says-why.png') })
     } finally {
       rmSync(scratchDir, { recursive: true, force: true })
