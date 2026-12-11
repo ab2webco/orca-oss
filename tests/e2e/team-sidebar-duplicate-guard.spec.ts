@@ -165,11 +165,13 @@ async function addRealMembers(
     objective: 'Duplicate guard',
     from: lead
   })
-  const task = async (ticket: string): Promise<string> =>
+  // Why the name in the title too: game launch titles the task and the terminal alike, so the card
+  // and the terminal read one name; a bare ticket here gave the card a roster name (Arthur).
+  const task = async (ticket: string, title = ticket): Promise<string> =>
     (
       await client.call<{ task: { id: string } }>('orchestration.taskCreate', {
         spec: `Work on ${ticket}`,
-        taskTitle: ticket,
+        taskTitle: title,
         run: run.result.run.id,
         callerTerminalHandle: lead
       })
@@ -177,7 +179,7 @@ async function addRealMembers(
   const started = await client.call<{ effects: { kind: string; role?: string; id?: string }[] }>(
     'orchestration.workerStart',
     {
-      task: await task(LIVE_TICKET),
+      task: await task(LIVE_TICKET, `Merlin · ${LIVE_TICKET}`),
       from: lead,
       worktree: `id:${memberWorktreeId}`,
       displayName: `Merlin · ${LIVE_TICKET}`,
@@ -404,6 +406,13 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
             await openLeadHome(orcaPage)
             await openMemberHome(orcaPage, member)
             if (screen.includes('mail')) {
+              // Why: its terminal is titled Merlin; the card, row and Home must not call it otherwise.
+              await expect(agentHome(orcaPage).locator('[data-agent-home-name]')).toHaveText(
+                'Merlin'
+              )
+              await expect(
+                teamView(orcaPage).locator('[data-team-sidebar-agent]', { hasText: 'Merlin' })
+              ).toHaveCount(1)
               // Why wait: the member's thread reads from the lead's board after the Home mounts.
               await expect(
                 agentHome(orcaPage).locator('[data-agent-home-messages-link]')
