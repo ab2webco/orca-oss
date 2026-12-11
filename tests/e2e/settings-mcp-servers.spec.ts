@@ -14,12 +14,13 @@ test('lists the servers found in Claude and Codex, with the project a server is 
   orcaPage
 }, testInfo) => {
   await waitForSessionReady(orcaPage)
-  // Why the app's own view: the e2e home is isolated, and an ambient CLAUDE_CONFIG_DIR still applies.
   const { home, claudeDir } = await electronApp.evaluate(({ app }) => ({
     home: app.getPath('home'),
     claudeDir: process.env.CLAUDE_CONFIG_DIR?.trim() || null
   }))
-  const claudeFile = path.join(claudeDir ?? home, '.claude.json')
+  // Why: the seed overwrites .claude.json, so it must land in the e2e home, never a real account (ORCA-1715).
+  expect(claudeDir, 'the app must not inherit the runner Claude home').toBeNull()
+  const claudeFile = path.join(home, '.claude.json')
   mkdirSync(path.dirname(claudeFile), { recursive: true })
   writeFileSync(
     claudeFile,
