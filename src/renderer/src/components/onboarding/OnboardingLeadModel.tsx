@@ -26,7 +26,10 @@ export function OnboardingLeadModel({
         'onboarding.extras.modelText',
         "The model the lead starts with. Empty uses the agent's own default."
       )}
-      placeholder="opus"
+      placeholder={translate(
+        'auto.components.settings.OrchestratorGameLeadSetting.notSet',
+        'Not set'
+      )}
       onCommit={(model) =>
         updateSettings({
           orchestratorGameProjects: withOrchestratorGameProjectLead(
