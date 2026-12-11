@@ -26,6 +26,8 @@ export type ClaudeStatusLineRateLimits = {
   model?: string | null
   /** ORCA_PANE_KEY of the reporting pane; null/absent when the script sent none. */
   paneKey?: string | null
+  /** Share (0-100) of the context window the session's last request filled; absent when the CLI omitted it. */
+  contextPercent?: number
 }
 
 function finiteNumber(value: unknown): number | undefined {
@@ -89,12 +91,18 @@ export function parseClaudeStatusLineBody(body: unknown): ClaudeStatusLineRateLi
   }
   const configDir = typeof fields.configDir === 'string' ? fields.configDir.trim() : ''
   const paneKey = typeof fields.paneKey === 'string' ? fields.paneKey.trim() : ''
+  const contextWindow = (payload as { context_window?: unknown }).context_window
+  const contextPercent =
+    typeof contextWindow === 'object' && contextWindow !== null
+      ? finiteNumber((contextWindow as { used_percentage?: unknown }).used_percentage)
+      : undefined
   return {
     configDir: configDir || null,
     fiveHour,
     sevenDay,
     model: parseModelLabel(payload),
-    paneKey: paneKey || null
+    paneKey: paneKey || null,
+    ...(contextPercent !== undefined ? { contextPercent } : {})
   }
 }
 
