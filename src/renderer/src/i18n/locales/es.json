@@ -16082,7 +16082,20 @@
         "allow": "Permitir",
         "deny": "Denegar"
       },
-      "launchPromptNotDelivered": "No entregado — revisa la terminal"
+      "launchPromptNotDelivered": "No entregado — revisa la terminal",
+      "tuiPanel": {
+        "back": "Atrás",
+        "close": "Cerrar",
+        "search": "Buscar sesiones",
+        "showMore": "Mostrar {{count}} más",
+        "unreachable": "Esa fila no se puede elegir desde el chat. Abre la terminal para elegirla.",
+        "status": {
+          "attention": "Requiere atención",
+          "connected": "Conectado",
+          "disabled": "Desactivado",
+          "failed": "Con error"
+        }
+      }
     },
     "tab": {
       "bar": {

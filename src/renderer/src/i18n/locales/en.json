@@ -16955,7 +16955,20 @@
         "allow": "Allow",
         "deny": "Deny"
       },
-      "launchPromptNotDelivered": "Not delivered — check the terminal"
+      "launchPromptNotDelivered": "Not delivered — check the terminal",
+      "tuiPanel": {
+        "back": "Back",
+        "close": "Close",
+        "search": "Search sessions",
+        "showMore": "Show {{count}} more",
+        "unreachable": "That row can't be picked from the chat. Open the terminal to pick it.",
+        "status": {
+          "attention": "Needs attention",
+          "connected": "Connected",
+          "disabled": "Disabled",
+          "failed": "Failed"
+        }
+      }
     },
     "tab": {
       "bar": {
