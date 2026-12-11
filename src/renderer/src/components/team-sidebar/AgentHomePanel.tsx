@@ -22,6 +22,7 @@ import { AgentHomeHeader, AgentHomeNote } from './agent-home-parts'
 import { AgentHomeNow } from './agent-home-now'
 import { AgentHomeAdvisorMark } from './agent-home-advisor-mark'
 import { AgentHomeLeadDetail } from './agent-home-lead-detail'
+import { LeadPage } from './agent-home-lead-page'
 import { AGENT_HOME_SCENE_HEIGHT, AgentHomeBandBar } from './agent-home-band-bar'
 import { TeamDisplayCarousel } from '@/components/team-panel/TeamDisplayCarousel'
 import { MemberHome } from './agent-home-member'
@@ -36,11 +37,13 @@ import { AgentHomeSkeleton } from './team-sidebar-skeleton'
 function LeadHome({
   team,
   lead,
-  project
+  project,
+  onOpen
 }: {
   team: TeamPanelGameModel
   lead: TeamLeadCard
   project: { repoId: string; name: string } | null
+  onOpen: () => void
 }): React.JSX.Element {
   const now = useNow(30_000)
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null)
@@ -82,6 +85,7 @@ function LeadHome({
         project={project?.name ?? null}
         model={teamModelText(lead.model)}
         meta={[lead.account?.email ?? null]}
+        onOpen={onOpen}
         actions={
           <>
             <AgentHomeAdvisorMark advisor={team.advisor} />
@@ -114,6 +118,8 @@ export default function AgentHomePanel(): React.JSX.Element {
   const look = useTeamPanelLook()
   const sceneStyle = useTeamSceneStyle()
   const diorama = useTeamSceneDiorama()
+  // Why the pane key: the lead's own page belongs to that lead; another lead opens on its Home.
+  const [leadPage, setLeadPage] = useState<string | null>(null)
   if (read.state === 'loading') {
     return (
       <div data-agent-home="" data-agent-home-state="loading">
@@ -132,9 +138,24 @@ export default function AgentHomePanel(): React.JSX.Element {
       </div>
     )
   }
+  const onLeadPage = read.card.role === 'lead' && leadPage === read.card.lead.paneKey
   const body =
     read.card.role === 'lead' ? (
-      <LeadHome team={read.team} lead={read.card.lead} project={read.project} />
+      onLeadPage ? (
+        <LeadPage
+          team={read.team}
+          lead={read.card.lead}
+          project={read.project}
+          onBack={() => setLeadPage(null)}
+        />
+      ) : (
+        <LeadHome
+          team={read.team}
+          lead={read.card.lead}
+          project={read.project}
+          onOpen={() => setLeadPage(read.card.role === 'lead' ? read.card.lead.paneKey : null)}
+        />
+      )
     ) : (
       <MemberHome lead={read.team.lead} member={read.card.member} project={read.project} />
     )
@@ -147,13 +168,20 @@ export default function AgentHomePanel(): React.JSX.Element {
       className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 outline-none scrollbar-sleek"
       onKeyDown={(event) => {
         // Why here: Esc steps back one level only while focus is in this Home, never in a terminal.
-        if (event.key === 'Escape' && read.card.role === 'member' && !event.defaultPrevented) {
+        if (event.key === 'Escape' && onLeadPage && !event.defaultPrevented) {
+          event.preventDefault()
+          setLeadPage(null)
+        } else if (
+          event.key === 'Escape' &&
+          read.card.role === 'member' &&
+          !event.defaultPrevented
+        ) {
           event.preventDefault()
           backToLeadHome(read.team.lead)
         }
       }}
     >
-      {read.card.role === 'lead' && (look === 'game' || look === 'display') ? (
+      {read.card.role === 'lead' && !onLeadPage && (look === 'game' || look === 'display') ? (
         <>
           <AgentHomeBandBar team={read.team} look={look} />
           {look === 'game' ? (

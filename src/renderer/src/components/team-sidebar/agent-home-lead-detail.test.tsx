@@ -53,7 +53,7 @@ async function render(
 }
 
 describe('AgentHomeLeadDetail', () => {
-  it("lists the lead's own subagents and the steward's steps under its header", async () => {
+  it("lists the lead's own subagents and folds the steward into one line under its header", async () => {
     const container = await render({
       paneKey: 'tab-1:lead',
       subagents: [
@@ -71,9 +71,12 @@ describe('AgentHomeLeadDetail', () => {
     expect(
       container.querySelectorAll('[data-agent-home-lead-helpers] [data-team-subagent]')
     ).toHaveLength(1)
-    expect(
-      container.querySelectorAll('[data-agent-home-lead-detail] [data-team-steward-step]')
-    ).toHaveLength(1)
+    // Folded by default: one line, the log one click away (owner, ORCA-1652).
+    const fold = container.querySelector('[data-agent-home-lead-detail] [data-team-steward-fold]')
+    expect(fold?.getAttribute('aria-expanded')).toBe('false')
+    expect(container.querySelectorAll('[data-team-steward-step]')).toHaveLength(0)
+    await act(async () => (fold as HTMLButtonElement).click())
+    expect(container.querySelectorAll('[data-team-steward-step]')).toHaveLength(1)
   })
 
   it('draws nothing for a lead with no subagents and no steward', async () => {

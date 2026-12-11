@@ -315,7 +315,7 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     }
     await capture('list', 720)
 
-    // The detail says why: the steward's reason, its plan line, its moves and when they apply.
+    // The detail says why: the steward's reason, and folded under one line its plan and moves.
     const pinnedCard = await openCard(pinned)
     await expect(pinnedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'kept the model pinned at launch (Orca steward)'
@@ -325,10 +325,19 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
       'code floor (Jev: code)'
     )
     const raisedCard = await openCard(raised)
-    const detail = raisedCard.locator('[data-team-detail="steward"] dd')
     await expect(raisedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'editing code (Orca steward)'
     )
+    // The member Home folds the steward to one line; a click opens its moves in place (ORCA-1652).
+    const fold = raisedCard.locator('[data-team-steward-fold]')
+    await expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await expect(fold).toContainText('Opus 5.5 · high')
+    await expect(raisedCard.locator('[data-team-steward-step]')).toHaveCount(0)
+    await capture('card-folded', 900, async () => {
+      await raisedCard.evaluate((node) => node.scrollIntoView({ block: 'start' }))
+    })
+    await fold.click()
+    const detail = raisedCard.locator('[data-team-steward-folded="open"]')
     await expect(detail.locator('[data-team-steward-plan]')).toHaveText(
       "Following the lead's plan · implement"
     )
@@ -339,7 +348,7 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     await expect(detail.locator('[data-team-steward-cache="warm"]')).toHaveText(
       /^\S.* the cache was warm · 1 h · 120k tokens: the work needed a bigger model$/
     )
-    await expect(detail).toContainText('a new effort from the next turn')
+    await expect(detail).not.toContainText('a new effort from the next turn')
     await capture('card', 900, async () => {
       await raisedCard.evaluate((node) => node.scrollIntoView({ block: 'start' }))
     })

@@ -17993,7 +17993,8 @@
           "paysBack": "the switch pays for its cache rewrite",
           "upward": "the work needed a bigger model"
         }
-      }
+      },
+      "noChange": "no change yet"
     },
     "firstRun": {
       "title": "Start a team",
@@ -18215,7 +18216,12 @@
       "doing": "Doing",
       "pr": "PR",
       "model": "Model",
-      "elapsed": "Elapsed"
+      "elapsed": "Elapsed",
+      "openPage": "Open {{name}}",
+      "teamCrumb": "Team",
+      "helpers": "Helpers",
+      "noHelpers": "No helpers running",
+      "noSteward": "The steward has not changed the model yet"
     },
     "gear": {
       "account": "Orca account"

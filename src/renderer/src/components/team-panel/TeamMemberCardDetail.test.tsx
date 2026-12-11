@@ -112,7 +112,7 @@ describe('TeamMemberCardDetail', () => {
     expect(container.textContent).not.toContain('pnpm test')
   })
 
-  it("shows the Orca steward's credit, its plan line and latest moves (ORCA-1242)", async () => {
+  it("shows the Orca steward's credit, and its plan and latest moves folded under one line (ORCA-1242)", async () => {
     const container = await render(
       card({
         model: {
@@ -156,6 +156,12 @@ describe('TeamMemberCardDetail', () => {
     expect(text(container, '[data-team-detail="modelChoice"] dd')).toBe(
       'editing code (Orca steward)'
     )
+    // Folded by default to one line with the last change; the log opens in place (owner, ORCA-1652).
+    const fold = container.querySelector<HTMLButtonElement>('[data-team-steward-fold]')
+    expect(fold?.getAttribute('aria-expanded')).toBe('false')
+    expect(fold?.textContent).toContain('Opus 5.5 · high')
+    expect(container.querySelectorAll('[data-team-steward-step]')).toHaveLength(0)
+    await act(async () => fold?.click())
     expect(text(container, '[data-team-steward-plan]')).toBe('Off the plan · implement')
     const steps = [...container.querySelectorAll('[data-team-steward-step]')].map(
       (one) => one.textContent
@@ -165,7 +171,8 @@ describe('TeamMemberCardDetail', () => {
     expect(steps[1]).toMatch(
       /editing code · Sonnet 5\.5 · medium → Opus 5\.5 · high \(not applied\)$/
     )
-    expect(text(container, '[data-team-detail="steward"] dd')).toContain('next turn')
+    // The Home's folded log carries no explainer.
+    expect(container.textContent).not.toContain('next turn')
   })
 
   it('cuts a long branch in the middle, keeping the ticket part whole', async () => {

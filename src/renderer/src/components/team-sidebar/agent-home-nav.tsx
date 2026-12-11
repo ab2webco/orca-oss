@@ -14,12 +14,20 @@ export function backToLeadHome(lead: Pick<TeamLeadCard, 'paneKey' | 'worktreeId'
 /** A member's way back: Back, then the lead's name as a crumb and the member's own name. */
 export function AgentHomeBreadcrumb({
   lead,
-  name
+  name,
+  onBack,
+  crumb
 }: {
   lead: Pick<TeamLeadCard, 'paneKey' | 'worktreeId' | 'name'>
   name: string
+  /** The way back when it is not the lead's Home, as from the lead's own page. */
+  onBack?: () => void
+  /** The crumb before the name; the lead's name by default. */
+  crumb?: string
 }): React.JSX.Element {
-  const backLabel = translate('teamSidebar.agent.back', 'Back to {{name}}', { name: lead.name })
+  const back = onBack ?? (() => backToLeadHome(lead))
+  const crumbText = crumb ?? lead.name
+  const backLabel = translate('teamSidebar.agent.back', 'Back to {{name}}', { name: crumbText })
   return (
     <nav
       data-agent-home-breadcrumb=""
@@ -34,7 +42,7 @@ export function AgentHomeBreadcrumb({
             size="icon-xs"
             data-agent-home-back=""
             aria-label={backLabel}
-            onClick={() => backToLeadHome(lead)}
+            onClick={back}
           >
             <ArrowLeft className="size-3.5" />
           </Button>
@@ -43,10 +51,10 @@ export function AgentHomeBreadcrumb({
       </Tooltip>
       <button
         type="button"
-        onClick={() => backToLeadHome(lead)}
+        onClick={back}
         className="max-w-[45%] truncate rounded px-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
-        {lead.name}
+        {crumbText}
       </button>
       <ChevronRight aria-hidden className="size-3 shrink-0" />
       <span aria-current="page" className="min-w-0 truncate text-foreground">

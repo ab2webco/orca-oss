@@ -17100,7 +17100,8 @@
           "paysBack": "el cambio paga la reescritura de su caché",
           "upward": "el trabajo pedía un modelo mayor"
         }
-      }
+      },
+      "noChange": "sin cambios aún"
     },
     "firstRun": {
       "title": "Arma un equipo",
@@ -17322,7 +17323,12 @@
       "doing": "Haciendo",
       "pr": "PR",
       "model": "Modelo",
-      "elapsed": "Tiempo"
+      "elapsed": "Tiempo",
+      "openPage": "Abrir {{name}}",
+      "teamCrumb": "Equipo",
+      "helpers": "Ayudantes",
+      "noHelpers": "Ningún ayudante en marcha",
+      "noSteward": "El administrador aún no ha cambiado el modelo"
     },
     "gear": {
       "account": "Cuenta de Orca"

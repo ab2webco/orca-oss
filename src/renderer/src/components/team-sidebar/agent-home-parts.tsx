@@ -29,7 +29,8 @@ export function AgentHomeHeader({
   actions,
   model = null,
   project = null,
-  meta = NO_META
+  meta = NO_META,
+  onOpen
 }: {
   role: TeamScenePortraitSubject['role']
   facts: TeamAgentFacts
@@ -49,6 +50,8 @@ export function AgentHomeHeader({
   project?: string | null
   /** More facts after the model: branch, phase, age. */
   meta?: (string | null)[]
+  /** Opens the agent's own page from its face or name, as a member's row opens its Home. */
+  onOpen?: () => void
 }): React.JSX.Element {
   const localHostName = useLocalHostName()
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
@@ -56,6 +59,18 @@ export function AgentHomeHeader({
   const settingsLabel = translate('teamSidebar.agent.settings', 'Team settings')
   // Why: the header is this agent's row on its Home; pointing at it rings its figure, and back.
   const { lit, rowProps } = useTeamSceneHoverRow(role === 'lead' ? 'lead' : facts.paneKey)
+  const avatar = (
+    <AgentAvatar
+      who={{
+        role,
+        key: role === 'lead' ? 'lead' : facts.paneKey,
+        characterKey,
+        name: facts.name
+      }}
+      status={tone}
+      size={40}
+    />
+  )
   return (
     // Why the actions on the name's row: the facts line keeps the full width at the panel's narrowest.
     <header
@@ -63,23 +78,38 @@ export function AgentHomeHeader({
       {...rowProps}
       className={cn('flex items-start gap-2.5 px-3 pb-2 pt-3', lit && TEAM_ROW_LIT_CLASS)}
     >
-      <AgentAvatar
-        who={{
-          role,
-          key: role === 'lead' ? 'lead' : facts.paneKey,
-          characterKey,
-          name: facts.name
-        }}
-        status={tone}
-        size={40}
-      />
+      {onOpen ? (
+        <button
+          type="button"
+          data-agent-home-open="avatar"
+          aria-label={translate('teamSidebar.agent.openPage', 'Open {{name}}', { name: title })}
+          onClick={onOpen}
+          className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {avatar}
+        </button>
+      ) : (
+        avatar
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-start gap-1.5">
           <h2
             data-agent-home-title=""
             className="min-w-0 line-clamp-2 break-words text-[13px] font-semibold text-foreground"
           >
-            <span data-agent-home-name="">{title}</span>
+            {onOpen ? (
+              <button
+                type="button"
+                data-agent-home-open="name"
+                data-agent-home-name=""
+                onClick={onOpen}
+                className="rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                {title}
+              </button>
+            ) : (
+              <span data-agent-home-name="">{title}</span>
+            )}
             {ticket ? (
               <span
                 data-agent-home-ticket=""
