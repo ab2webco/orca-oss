@@ -120,7 +120,6 @@ export function NativeChatInteractiveCard({
 
   // Tell the view when a question card is up so it can hide the composer (this
   // card supplies its own input). Reset on unmount so the composer comes back.
-  // An open overlay takes every key too, so the composer gives way to it the same way.
   const showingQuestion = card?.kind === 'question' && canSend && cardKey !== dismissedKey
   const replacesComposer = showingQuestion || tuiPanel !== null
   useEffect(() => {

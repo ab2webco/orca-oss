@@ -11,12 +11,10 @@ import {
   type ChatTuiPanelRow
 } from './native-chat-tui-panel'
 
-// Poll slowly while idle (an overlay can open any time), fast once one is up.
 const OPEN_POLL_MS = 300
 const IDLE_EVERY = 3
 const SETTLE_POLL_MS = 50
 const SETTLE_MAX_MS = 700
-const MAX_CLOSE_PRESSES = 4
 
 export type NativeChatTuiPanelControl = {
   panel: ChatTuiPanel
@@ -27,6 +25,14 @@ export type NativeChatTuiPanelControl = {
   setSearch: (next: string) => void
 }
 
+function notifyUnreachable(): void {
+  toast.info(
+    translate(
+      'components.native-chat.tuiPanel.unreachable',
+      "That row can't be picked from the chat. Open the terminal to pick it."
+    )
+  )
+}
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Claude Code's /resume and /mcp overlays as a chat panel, driven with the keys the TUI reads (ORCA-1687, S2). */
@@ -122,6 +128,9 @@ export function useNativeChatTuiPanel(args: {
   const press = useCallback(
     (key: string): void => {
       if (aliveRef.current) {
+        if (key === ESC) {
+          sentSearchRef.current = null
+        }
         beforeKeyRef.current = readTerminalScreen?.() ?? null
         sendRaw(key)
       }
@@ -137,12 +146,7 @@ export function useNativeChatTuiPanel(args: {
           press(ENTER)
           await settle()
         } else if (moved === 'unreachable') {
-          toast.info(
-            translate(
-              'components.native-chat.tuiPanel.unreachable',
-              "That row can't be picked from the chat. Open the terminal to pick it."
-            )
-          )
+          notifyUnreachable()
         }
       }),
     [press, read, run, settle]
@@ -151,7 +155,6 @@ export function useNativeChatTuiPanel(args: {
   const back = useCallback(
     (): void =>
       run(async () => {
-        sentSearchRef.current = null
         press(ESC)
         await settle()
       }),
@@ -162,8 +165,7 @@ export function useNativeChatTuiPanel(args: {
   const close = useCallback(
     (): void =>
       run(async () => {
-        sentSearchRef.current = null
-        for (let presses = 0; presses < MAX_CLOSE_PRESSES && read() !== null; presses += 1) {
+        for (let presses = 0; presses < 4 && read() !== null; presses += 1) {
           press(ESC)
           await settle()
         }
@@ -173,8 +175,7 @@ export function useNativeChatTuiPanel(args: {
 
   const setSearch = useCallback(
     (next: string): void => {
-      const previous = sentSearchRef.current ?? panel?.search ?? ''
-      const keys = tuiPanelSearchEdit(previous, next)
+      const keys = tuiPanelSearchEdit(sentSearchRef.current ?? panel?.search ?? '', next)
       sentSearchRef.current = next
       if (keys) {
         press(keys)
