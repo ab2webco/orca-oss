@@ -18269,5 +18269,60 @@
       "one": "1 member · Team",
       "other": "{{count}} members · Team"
     }
+  },
+  "onboarding": {
+    "check": {
+      "reason": {
+        "noProject": "No project yet",
+        "noWorkspace": "No workspace open",
+        "signedOut": "Signed out",
+        "limited": "Usage limit reached",
+        "noUsableAccount": "No account can start now",
+        "trackerSignedOut": "Not connected",
+        "leadDidNotStart": "The lead did not start"
+      },
+      "unknown": "Couldn't check",
+      "checking": "Checking…",
+      "retry": "Retry"
+    },
+    "project": {
+      "open": "Open a workspace",
+      "add": "Add a project",
+      "label": "Project",
+      "ok": "Workspace open"
+    },
+    "account": {
+      "ok": "Ready; pick the account when the lead starts",
+      "label": "Agent account",
+      "fix": "Open accounts"
+    },
+    "tracker": {
+      "connected": "{{name}} connected",
+      "none": "None set; the lead works from what you ask it",
+      "label": "Tracker",
+      "fix": "Connect"
+    },
+    "guided": {
+      "eyebrow": "Welcome to Orca Lab",
+      "readyTitle": "All set",
+      "title": "Get your team running",
+      "readySubtitle": "Every step checked. Your lead is running and ready for work.",
+      "subtitle": "Orca checks each step as you go. Fix what is red, then start the lead.",
+      "customize": "Customize",
+      "later": "Finish later",
+      "done": "Start working"
+    },
+    "lead": {
+      "label": "Lead",
+      "ok": "Running"
+    },
+    "summary": {
+      "noTracker": "No tracker",
+      "lead": "Lead running"
+    },
+    "customize": {
+      "finish": "Done",
+      "continue": "Continue"
+    }
   }
 }

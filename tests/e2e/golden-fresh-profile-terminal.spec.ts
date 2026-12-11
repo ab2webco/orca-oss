@@ -12,6 +12,12 @@ import {
   waitForActivePanePtyId,
   waitForActiveTerminalManager
 } from './helpers/terminal'
+import {
+  addProjectFromOnboarding,
+  chooseOnboardingAgent,
+  expectGuidedOnboarding,
+  finishOnboardingLater
+} from './helpers/onboarding-guided'
 
 test.use({ dismissOnboarding: false, seedTestRepo: false })
 
@@ -41,15 +47,10 @@ async function stubFolderPicker(
   }, selectedPath)
 }
 
-async function selectCodexAndSkipToProject(page: Page): Promise<void> {
-  const codexButton = page.getByRole('button', { name: /^Codex\s/ }).first()
-  if (!(await codexButton.isVisible())) {
-    await page.getByText(/Show \d+ more agents/).click()
-  }
-  await codexButton.click()
-  const footer = page.locator('footer').filter({ has: page.getByRole('button', { name: /Skip/i }) })
-  await footer.getByRole('button', { name: /^Skip to project setup$/i }).click()
-  await expect(page.getByRole('dialog', { name: /Add a project/i })).toBeVisible()
+// Why Customize then the project row: the guided first run opens Add a project (ORCA-1652).
+async function selectCodexAndAddProject(page: Page): Promise<void> {
+  await chooseOnboardingAgent(page)
+  await addProjectFromOnboarding(page)
 }
 
 test('fresh profile opens a live project terminal @golden', async ({
@@ -59,9 +60,9 @@ test('fresh profile opens a live project terminal @golden', async ({
 }) => {
   await waitForSessionReady(orcaPage)
   await expect(orcaPage.locator('#root')).toBeVisible()
-  await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible()
+  await expectGuidedOnboarding(orcaPage)
 
-  await selectCodexAndSkipToProject(orcaPage)
+  await selectCodexAndAddProject(orcaPage)
   const repoPath = await createGitRepo()
   registerPostElectronShutdownCleanup(async () =>
     rmSync(path.dirname(repoPath), { recursive: true, force: true })
@@ -75,6 +76,12 @@ test('fresh profile opens a live project terminal @golden', async ({
     timeout: 30_000
   })
   await waitForActiveWorktree(orcaPage)
+  // The run resumes with the project green; the rest of this test starts without a lead.
+  await expect(orcaPage.locator('[data-onboarding-check="project"]')).toHaveAttribute(
+    'data-onboarding-check-state',
+    'ok'
+  )
+  await finishOnboardingLater(orcaPage)
   await ensureTerminalVisible(orcaPage, 30_000)
   await waitForActiveTerminalManager(orcaPage, 30_000)
   const ptyId = await waitForActivePanePtyId(orcaPage, 30_000)

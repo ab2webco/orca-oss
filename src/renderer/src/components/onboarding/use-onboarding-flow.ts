@@ -543,7 +543,8 @@ export function useOnboardingFlow(
           if (currentStep.id === 'notifications') {
             setBusyLabel('Opening Add Project...')
             const closed = await closeWith('completed', ONBOARDING_FINAL_STEP, 'add_project_modal')
-            if (closed) {
+            // Why: after the guided first run a project already exists, so the picker opens only with none (ORCA-1652).
+            if (closed && useAppStore.getState().repos.length === 0) {
               openModal('add-repo')
             }
             return

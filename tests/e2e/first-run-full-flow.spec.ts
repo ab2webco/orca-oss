@@ -29,6 +29,12 @@ import { createTerminalTabFromMenu } from './helpers/terminal-tab-menu'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
+import {
+  addProjectFromOnboarding,
+  chooseOnboardingAgent,
+  expectGuidedOnboarding,
+  finishOnboardingLater
+} from './helpers/onboarding-guided'
 
 test.use({ dismissOnboarding: false, seedTestRepo: false })
 
@@ -139,23 +145,13 @@ test('a first run reaches every new view with no old screen, dead end or console
   const workspaces = orcaPage.locator('[data-worktree-sidebar]')
   const oldNav = orcaPage.locator('[data-contextual-tour-target="sidebar-navigation"]')
   try {
-    // 1. First launch: an empty app opens on onboarding, which ends in Add a project.
+    // 1. First launch: an empty app opens on the guided first run, whose project row adds a project.
     await waitForSessionReady(orcaPage)
-    await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
-      timeout: 15_000
-    })
+    await expectGuidedOnboarding(orcaPage)
     await captureWindow(orcaPage, 'flow-1-onboarding', testInfo)
-    const codex = orcaPage.getByRole('button', { name: /^Codex\s/ }).first()
-    if (!(await codex.isVisible())) {
-      await orcaPage.getByText(/Show \d+ more agents/).click()
-    }
-    await codex.click()
-    await orcaPage
-      .locator('footer')
-      .getByRole('button', { name: /^Skip to project setup$/i })
-      .click()
+    await chooseOnboardingAgent(orcaPage)
+    await addProjectFromOnboarding(orcaPage)
     const addProject = orcaPage.getByRole('dialog', { name: /Add a project/i })
-    await expect(addProject).toBeVisible()
     await captureWindow(orcaPage, 'flow-1-add-project', testInfo)
 
     // 2. The first project lands on the rail's Workspaces view; the first workspace opens in it.
@@ -164,6 +160,8 @@ test('a first run reaches every new view with no old screen, dead end or console
       .getByRole('button', { name: /Browse for a folder|Open a folder|Browse folder/i })
       .click()
     await waitForActiveWorktree(orcaPage)
+    // This flow starts its lead by hand below, so it leaves the guided run for later.
+    await finishOnboardingLater(orcaPage)
     await writeSettings(orcaPage, {
       uiLanguage: 'en',
       defaultTuiAgent: 'codex',

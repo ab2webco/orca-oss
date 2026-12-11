@@ -72,6 +72,7 @@ export function OnboardingCheckRow({
   okText,
   fixLabel,
   onFix,
+  action,
   onRetry
 }: {
   id: string
@@ -81,10 +82,13 @@ export function OnboardingCheckRow({
   /** The action that clears a red row, or takes a `todo` one; none when the row has none. */
   fixLabel?: string
   onFix?: () => void
+  /** A control of its own in place of the fix button, such as Start lead with its account picker. */
+  action?: React.ReactNode
   onRetry?: () => void
 }): React.JSX.Element {
   const text = stateText(check, okText)
-  const showsFix = (check.kind === 'fail' || check.kind === 'todo') && fixLabel && onFix
+  const actionable = check.kind === 'fail' || check.kind === 'todo'
+  const showsFix = actionable && !action && fixLabel && onFix
   const showsRetry = (check.kind === 'fail' || check.kind === 'unknown') && onRetry
   return (
     <div
@@ -111,6 +115,7 @@ export function OnboardingCheckRow({
           {translate('onboarding.check.retry', 'Retry')}
         </Button>
       ) : null}
+      {actionable && action ? action : null}
       {showsFix ? (
         <Button
           data-onboarding-check-fix=""

@@ -15,6 +15,11 @@ import { OnboardingFooter } from './OnboardingFooter'
 import { shouldRequestOnboardingSkipConfirmation } from './onboarding-dismiss-target'
 import logo from '../../../../../resources/logo.svg'
 import { translate } from '@/i18n/i18n'
+import { toast } from 'sonner'
+import { useAppStore } from '@/store'
+import { ONBOARDING_FINAL_STEP } from '../../../../shared/constants'
+import { OnboardingGuidedSetup } from './OnboardingGuidedSetup'
+import { useCloseWith } from './use-onboarding-flow-persistence'
 
 const stepCopy = {
   agent: {
@@ -100,20 +105,40 @@ const stepTooltipLabels = {
 type OnboardingFlowProps = {
   onboarding: OnboardingState
   onOnboardingChange: (state: OnboardingState) => void
+  /** Tests open the original steps directly; the app always starts guided. */
+  initialMode?: 'guided' | 'customize'
 }
 
 export default function OnboardingFlow({
   onboarding,
-  onOnboardingChange
-}: OnboardingFlowProps): React.JSX.Element {
+  onOnboardingChange,
+  initialMode = 'guided'
+}: OnboardingFlowProps): React.JSX.Element | null {
   const flow = useOnboardingFlow(onboarding, onOnboardingChange)
+  // Why guided first: the first run asks only what a team needs; the old steps are its extras (ORCA-1652).
+  const [mode, setMode] = useState<'guided' | 'customize'>(initialMode)
+  // Why hidden, not closed: Add a project and Settings open under this modal, and the run resumes after.
+  const hidden = useAppStore((s) => s.activeModal === 'add-repo' || s.activeView === 'settings')
+  const guidedStartRef = useRef(Date.now())
+  const closeGuided = useCloseWith({
+    onOnboardingChange,
+    startTimeRef: guidedStartRef,
+    setError: (message) => {
+      if (message) {
+        toast.error(message)
+      }
+    }
+  })
   const continueShortcutModifierLabel = getScreenSubmitModifierLabel()
   const { currentStep, stepIndex, busyLabel } = flow
   const copy = stepCopy[currentStep.id]
-  const shouldShowSkipToProjectSetup = currentStep.id !== 'notifications'
+  const shouldShowSkipToProjectSetup = false
   const shouldShowFooterBusy = Boolean(busyLabel)
   const footerPrimaryLabel =
-    busyLabel ?? (currentStep.id === 'notifications' ? 'Add your first project' : 'Continue')
+    busyLabel ??
+    (currentStep.id === 'notifications'
+      ? translate('onboarding.customize.finish', 'Done')
+      : translate('onboarding.customize.continue', 'Continue'))
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false)
   const skipConfirmAdvancedViaRef = useRef<'button' | 'keyboard'>('button')
   const { next: flowNext, dismissOnboarding: flowDismissOnboarding } = flow
@@ -122,13 +147,13 @@ export default function OnboardingFlow({
     (advancedVia: 'button' | 'keyboard') => {
       // Why: click-off / Escape dismissal stays available on every step,
       // including the final notifications step, so the modal never feels stuck.
-      if (busyLabel || skipConfirmOpen) {
+      if (busyLabel || skipConfirmOpen || hidden) {
         return
       }
       skipConfirmAdvancedViaRef.current = advancedVia
       setSkipConfirmOpen(true)
     },
-    [busyLabel, skipConfirmOpen]
+    [busyLabel, skipConfirmOpen, hidden]
   )
 
   const confirmSkipOnboarding = useCallback(() => {
@@ -148,7 +173,7 @@ export default function OnboardingFlow({
       }
       // Why: onboarding continue is screen-local submit behavior, not a
       // user-configurable app command.
-      if (!isScreenSubmitShortcut(event)) {
+      if (!isScreenSubmitShortcut(event) || mode !== 'customize' || hidden) {
         return
       }
       event.preventDefault()
@@ -156,7 +181,7 @@ export default function OnboardingFlow({
     }
     window.addEventListener('keydown', onKeyDown, { capture: true })
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true })
-  }, [flowNext])
+  }, [flowNext, mode, hidden])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -169,6 +194,10 @@ export default function OnboardingFlow({
     window.addEventListener('keydown', onKeyDown, { capture: true })
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true })
   }, [requestSkipConfirmation, skipConfirmOpen])
+
+  if (hidden) {
+    return null
+  }
 
   return (
     <TooltipProvider delayDuration={0} skipDelayDuration={0}>
@@ -209,118 +238,134 @@ export default function OnboardingFlow({
               </span>
             </div>
 
-            <div className="mt-10 flex items-center gap-2 transition-[margin-top] duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
-              {flow.progressSteps.map(({ step, index: realStepIndex }, progressIdx) => {
-                const isActive = realStepIndex === stepIndex
-                const isDone = realStepIndex < stepIndex
-                return (
-                  <Tooltip key={step.id}>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        className={cn(
-                          // Why: the visible bars stay 4px tall, but the invisible
-                          // hit area makes hover/click/tooltip targeting reliable.
-                          'relative h-1 rounded-full outline-none transition-all duration-300 before:absolute before:-inset-y-2 before:-inset-x-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
-                          isActive
-                            ? 'w-10 bg-foreground'
-                            : isDone
-                              ? 'w-6 bg-muted-foreground/70 hover:bg-foreground/80'
-                              : 'w-6 bg-muted-foreground/25 hover:bg-muted-foreground/45'
-                        )}
-                        aria-label={translate(
-                          'auto.components.onboarding.OnboardingFlow.adaa0aa627',
-                          'Go to onboarding step {{value0}}: {{value1}}',
-                          { value0: progressIdx + 1, value1: stepTooltipLabels[step.id] }
-                        )}
-                        aria-current={isActive ? 'step' : undefined}
-                        onClick={() => flow.jumpToStep(realStepIndex)}
-                      />
-                    </TooltipTrigger>
-                    <TooltipContent side="top" sideOffset={8} style={{ zIndex: 110 }}>
-                      {stepTooltipLabels[step.id]}
-                    </TooltipContent>
-                  </Tooltip>
-                )
-              })}
-              <span className="ml-3 text-xs font-medium text-muted-foreground">
-                {flow.progressStepIndex + 1}{' '}
-                {translate('auto.components.onboarding.OnboardingFlow.4db04f2f57', 'of')}{' '}
-                {flow.progressSteps.length}
-              </span>
-            </div>
+            {mode === 'guided' ? (
+              <div className="mt-10 flex min-h-0 flex-1 flex-col">
+                <OnboardingGuidedSetup
+                  onCustomize={() => setMode('customize')}
+                  onDone={() => void closeGuided('completed', ONBOARDING_FINAL_STEP)}
+                  onLater={() => requestSkipConfirmation('button')}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="mt-10 flex items-center gap-2 transition-[margin-top] duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
+                  {flow.progressSteps.map(({ step, index: realStepIndex }, progressIdx) => {
+                    const isActive = realStepIndex === stepIndex
+                    const isDone = realStepIndex < stepIndex
+                    return (
+                      <Tooltip key={step.id}>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            className={cn(
+                              // Why: the visible bars stay 4px tall, but the invisible
+                              // hit area makes hover/click/tooltip targeting reliable.
+                              'relative h-1 rounded-full outline-none transition-all duration-300 before:absolute before:-inset-y-2 before:-inset-x-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
+                              isActive
+                                ? 'w-10 bg-foreground'
+                                : isDone
+                                  ? 'w-6 bg-muted-foreground/70 hover:bg-foreground/80'
+                                  : 'w-6 bg-muted-foreground/25 hover:bg-muted-foreground/45'
+                            )}
+                            aria-label={translate(
+                              'auto.components.onboarding.OnboardingFlow.adaa0aa627',
+                              'Go to onboarding step {{value0}}: {{value1}}',
+                              { value0: progressIdx + 1, value1: stepTooltipLabels[step.id] }
+                            )}
+                            aria-current={isActive ? 'step' : undefined}
+                            onClick={() => flow.jumpToStep(realStepIndex)}
+                          />
+                        </TooltipTrigger>
+                        <TooltipContent side="top" sideOffset={8} style={{ zIndex: 110 }}>
+                          {stepTooltipLabels[step.id]}
+                        </TooltipContent>
+                      </Tooltip>
+                    )
+                  })}
+                  <span className="ml-3 text-xs font-medium text-muted-foreground">
+                    {flow.progressStepIndex + 1}{' '}
+                    {translate('auto.components.onboarding.OnboardingFlow.4db04f2f57', 'of')}{' '}
+                    {flow.progressSteps.length}
+                  </span>
+                </div>
 
-            <div className="mt-8 shrink-0">
-              {stepIndex === 0 && (
-                <div className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  {translate(
-                    'auto.components.onboarding.OnboardingFlow.1b5e182e9f',
-                    'Welcome to Orca Lab'
+                <div className="mt-8 shrink-0">
+                  {stepIndex === 0 && (
+                    <div className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                      {translate(
+                        'auto.components.onboarding.OnboardingFlow.1b5e182e9f',
+                        'Welcome to Orca Lab'
+                      )}
+                    </div>
+                  )}
+                  <h1 className="text-[34px] font-semibold leading-[1.15] tracking-tight text-foreground">
+                    {copy.title}
+                  </h1>
+                  {copy.subtitle ? (
+                    <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+                      {copy.subtitle}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div
+                  className={cn(
+                    'min-h-0 flex-1 transition-[margin-top] duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                    // Why: agent step pins permissions below a capped agent grid scroll
+                    // region; other steps keep the shared outer scroll container.
+                    currentStep.id === 'agent'
+                      ? 'mt-10 flex flex-col overflow-hidden'
+                      : cn('scrollbar-sleek overflow-y-auto pr-1', 'mt-10')
+                  )}
+                >
+                  {currentStep.id === 'agent' && (
+                    <AgentStep
+                      selectedAgent={flow.selectedAgent}
+                      onSelect={flow.setSelectedAgent}
+                      detectedSet={flow.detectedSet}
+                      isDetecting={flow.isDetectingAgents}
+                      yoloPermissions={flow.yoloPermissions}
+                      onYoloPermissionsChange={flow.setYoloPermissions}
+                    />
+                  )}
+                  {currentStep.id === 'theme' && (
+                    <ThemeStep
+                      theme={flow.theme}
+                      onThemeChange={flow.setTheme}
+                      settings={flow.settings}
+                      updateSettings={flow.updateSettings}
+                    />
+                  )}
+                  {currentStep.id === 'notifications' && (
+                    <NotificationStep
+                      settings={flow.settings}
+                      updateSettings={flow.updateSettings}
+                    />
+                  )}
+                  {currentStep.id === 'integrations' && <IntegrationsStep />}
+                  {currentStep.id === 'windows_terminal' && (
+                    <WindowsTerminalStep
+                      settings={flow.settings}
+                      updateSettings={flow.updateSettings}
+                    />
                   )}
                 </div>
-              )}
-              <h1 className="text-[34px] font-semibold leading-[1.15] tracking-tight text-foreground">
-                {copy.title}
-              </h1>
-              {copy.subtitle ? (
-                <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                  {copy.subtitle}
-                </p>
-              ) : null}
-            </div>
 
-            <div
-              className={cn(
-                'min-h-0 flex-1 transition-[margin-top] duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-                // Why: agent step pins permissions below a capped agent grid scroll
-                // region; other steps keep the shared outer scroll container.
-                currentStep.id === 'agent'
-                  ? 'mt-10 flex flex-col overflow-hidden'
-                  : cn('scrollbar-sleek overflow-y-auto pr-1', 'mt-10')
-              )}
-            >
-              {currentStep.id === 'agent' && (
-                <AgentStep
-                  selectedAgent={flow.selectedAgent}
-                  onSelect={flow.setSelectedAgent}
-                  detectedSet={flow.detectedSet}
-                  isDetecting={flow.isDetectingAgents}
-                  yoloPermissions={flow.yoloPermissions}
-                  onYoloPermissionsChange={flow.setYoloPermissions}
+                <OnboardingFooter
+                  shouldShowSkipToProjectSetup={shouldShowSkipToProjectSetup}
+                  busyLabel={busyLabel}
+                  onSkipToRepo={() => void flow.skipToRepo()}
+                  stepIndex={stepIndex}
+                  backOnFirstStep
+                  onBack={stepIndex === 0 ? () => setMode('guided') : flow.back}
+                  showPrimary
+                  primaryBusy={shouldShowFooterBusy}
+                  primaryLabel={footerPrimaryLabel}
+                  shortcutModifierLabel={continueShortcutModifierLabel}
+                  onPrimary={() => void flow.next()}
                 />
-              )}
-              {currentStep.id === 'theme' && (
-                <ThemeStep
-                  theme={flow.theme}
-                  onThemeChange={flow.setTheme}
-                  settings={flow.settings}
-                  updateSettings={flow.updateSettings}
-                />
-              )}
-              {currentStep.id === 'notifications' && (
-                <NotificationStep settings={flow.settings} updateSettings={flow.updateSettings} />
-              )}
-              {currentStep.id === 'integrations' && <IntegrationsStep />}
-              {currentStep.id === 'windows_terminal' && (
-                <WindowsTerminalStep
-                  settings={flow.settings}
-                  updateSettings={flow.updateSettings}
-                />
-              )}
-            </div>
-
-            <OnboardingFooter
-              shouldShowSkipToProjectSetup={shouldShowSkipToProjectSetup}
-              busyLabel={busyLabel}
-              onSkipToRepo={() => void flow.skipToRepo()}
-              stepIndex={stepIndex}
-              onBack={flow.back}
-              showPrimary
-              primaryBusy={shouldShowFooterBusy}
-              primaryLabel={footerPrimaryLabel}
-              shortcutModifierLabel={continueShortcutModifierLabel}
-              onPrimary={() => void flow.next()}
-            />
+              </>
+            )}
           </div>
         </section>
         <OnboardingSkipConfirmationDialog

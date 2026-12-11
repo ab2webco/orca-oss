@@ -13,12 +13,13 @@ import {
   waitForPaneCount,
   waitForPaneIdentitySnapshot
 } from './helpers/terminal'
+import { openOnboardingCustomize } from './helpers/onboarding-guided'
 
 const tempRoots: string[] = []
 const SORTABLE_TAB = '[data-testid="sortable-tab"]'
 const TASK_SOURCES_HEADING = /Set up GitHub tasks|Connect your task sources/i
 const WINDOWS_TERMINAL_HEADING = /Set Windows terminal defaults/i
-const ONBOARDING_ADVANCE_LABEL = /^Continue\b|^Add your first project\b/
+const ONBOARDING_ADVANCE_LABEL = /^Continue\b|^Done\b/
 test.describe.configure({ mode: 'serial' })
 test.afterAll(() => {
   for (const root of tempRoots.splice(0)) {
@@ -84,7 +85,7 @@ function onboardingFooter(page: Page) {
   return page
     .locator('footer')
     .filter({
-      has: page.getByRole('button', { name: /Back|Continue|Add your first project|Skip/i })
+      has: page.getByRole('button', { name: /Back|Continue|Done|Skip/i })
     })
     .first()
 }
@@ -431,6 +432,8 @@ test.describe('New-user golden core flow', () => {
     orcaPage
   }) => {
     await waitForSessionReady(orcaPage)
+    // Why Customize: the original steps sit behind the guided first run (ORCA-1652).
+    await openOnboardingCustomize(orcaPage)
     await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
       timeout: 15_000
     })

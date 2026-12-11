@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import React, { useMemo, useRef } from 'react'
 import { ChevronDown, Crown } from 'lucide-react'
 import { useAppStore } from '@/store'
@@ -23,8 +24,10 @@ import { rememberLeadAccount, rememberedLeadAccountOf } from './team-lead-accoun
 
 export type StartLead = (claudeAccountId: string | null) => void
 
-type LeadStartContext = {
+export type LeadStartContext = {
   start: LeadAccountStart
+  /** False for a paired or SSH host, whose own login this Mac cannot read. */
+  local: boolean
   labelOf: (accountId: string | null) => string
   /** Starts the lead and keeps the account for this project. */
   launch: (accountId: string | null) => void
@@ -56,7 +59,7 @@ export function leadAccountQuotaText(row: NewTabAccountRow): string {
 }
 
 /** What Start lead offers in the active workspace: the accounts, the preselection, the launch. */
-function useLeadStart(onStart: StartLead | null): LeadStartContext {
+export function useLeadStart(onStart: StartLead | null): LeadStartContext {
   const worktreeId = useAppStore((s) => s.activeWorktreeId)
   const repoId = useAppStore((s) =>
     worktreeId ? (s.getKnownWorktreeById(worktreeId)?.repoId ?? null) : null
@@ -68,6 +71,7 @@ function useLeadStart(onStart: StartLead | null): LeadStartContext {
     const start = leadAccountStartOf(provider, repoId ? rememberedLeadAccountOf(repoId) : null)
     return {
       start,
+      local: accounts.local,
       labelOf: (accountId) => accounts.labelOf('claude', accountId),
       launch: (accountId) => {
         if (!onStart) {
@@ -145,7 +149,14 @@ function directAccountText(
  * Start lead in the Team view's empty state: one account starts at once and names it; several open a
  * compact picker on the project's last or most-free account, which Enter starts (owner, ORCA-1652).
  */
-export function TeamStartLeadButton({ onStart }: { onStart: StartLead | null }): React.JSX.Element {
+export function TeamStartLeadButton({
+  onStart,
+  menuClassName
+}: {
+  onStart: StartLead | null
+  /** Lifts the account list over a modal surface such as the onboarding. */
+  menuClassName?: string
+}): React.JSX.Element {
   const { start, labelOf, launch } = useLeadStart(onStart)
   const preselectedRef = useRef<HTMLDivElement | null>(null)
   const label = translate('teamSidebar.noLead.start', 'Start lead')
@@ -167,7 +178,7 @@ export function TeamStartLeadButton({ onStart }: { onStart: StartLead | null }):
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          className="w-max min-w-56 max-w-[min(20rem,calc(100vw-16px))] p-1"
+          className={cn('w-max min-w-56 max-w-[min(20rem,calc(100vw-16px))] p-1', menuClassName)}
         >
           <AccountItems
             rows={start.rows}

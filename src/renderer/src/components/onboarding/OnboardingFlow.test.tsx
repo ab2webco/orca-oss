@@ -7,10 +7,11 @@ import { useAppStore } from '@/store'
 import OnboardingFlow from './OnboardingFlow'
 import { ONBOARDING_SKIP_CONFIRMATION_COPY } from './OnboardingSkipConfirmationDialog'
 
+// Why customize: these cases cover the original steps, which sit behind Customize since ORCA-1652.
 function renderOnboardingFlow(props: ComponentProps<typeof OnboardingFlow>): string {
   return renderToStaticMarkup(
     <TooltipProvider>
-      <OnboardingFlow {...props} />
+      <OnboardingFlow initialMode="customize" {...props} />
     </TooltipProvider>
   )
 }
@@ -30,6 +31,20 @@ describe('OnboardingFlow', () => {
     vi.unstubAllGlobals()
   })
 
+  it('opens on the guided first run, with the original steps behind Customize', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <OnboardingFlow onboarding={getDefaultOnboardingState()} onOnboardingChange={vi.fn()} />
+      </TooltipProvider>
+    )
+
+    expect(html).toContain('data-onboarding-guided')
+    expect(html).toContain('data-onboarding-check="project"')
+    expect(html).toContain('data-onboarding-check="lead"')
+    expect(html).toContain('data-onboarding-customize')
+    expect(html).not.toContain('Pick your default agent')
+  })
+
   it('does not render the removed agent setup or tour steps', () => {
     const html = renderOnboardingFlow({
       onboarding: {
@@ -43,7 +58,7 @@ describe('OnboardingFlow', () => {
     expect(html).not.toContain('Set up Orca for agents')
     expect(html).not.toContain('Explore Orca')
     expect(html).not.toContain('Take the tour')
-    expect(html).toContain('Add your first project')
+    expect(html).toContain('Done')
     expect(html).not.toContain('Point Orca at some code')
   })
 
@@ -174,7 +189,7 @@ describe('OnboardingFlow', () => {
     })
 
     expect(html).toContain('Set up notifications')
-    expect(html).toContain('Add your first project')
+    expect(html).toContain('Done')
     expect(html).not.toContain('Set up GitHub tasks')
     expect(html).not.toContain('Connect your task sources')
     expect(html).not.toContain('Point Orca at some code')

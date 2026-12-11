@@ -14,6 +14,11 @@ import type { GlobalSettings } from '../../src/shared/global-settings-types'
 import type { TuiAgent } from '../../src/shared/tui-agent'
 import { ONBOARDING_FINAL_STEP } from '../../src/shared/constants'
 import { encodePairingOffer, PAIRING_OFFER_VERSION } from '../../src/shared/pairing'
+import {
+  addProjectFromOnboarding,
+  expectGuidedOnboarding,
+  openOnboardingCustomize
+} from './helpers/onboarding-guided'
 
 type OnboardingState = {
   closedAt: number | null
@@ -45,7 +50,7 @@ function onboardingFooter(page: Page) {
   return page
     .locator('footer')
     .filter({
-      has: page.getByRole('button', { name: /Back|Continue|Add your first project|Set up|Skip/i })
+      has: page.getByRole('button', { name: /Back|Continue|Done|Set up|Skip/i })
     })
     .first()
 }
@@ -97,15 +102,17 @@ async function expectOnboardingCustomSoundOption(page: Page): Promise<void> {
 }
 
 async function continueOnboarding(page: Page): Promise<void> {
-  await onboardingFooterButton(page, /^(Continue|Add your first project)\b/).click()
+  await onboardingFooterButton(page, /^(Continue|Done)\b/).click()
 }
 
 async function expectOnboardingProgress(page: Page, label: RegExp): Promise<void> {
   await expect(page.getByText(label)).toBeVisible()
 }
 
-async function expectAddProjectDialog(page: Page): Promise<void> {
-  await expect(page.getByRole('heading', { name: ADD_PROJECT_DIALOG_HEADING })).toBeVisible()
+// Why closed, not Add Project: this spec seeds a project, and Done opens the picker only with none (ORCA-1652).
+async function expectOnboardingFinished(page: Page): Promise<void> {
+  await expect(page.locator('[data-onboarding-modal]')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: ADD_PROJECT_DIALOG_HEADING })).toHaveCount(0)
 }
 
 async function continueFromPostNotificationsToRepo(page: Page): Promise<void> {
@@ -115,9 +122,9 @@ async function continueFromPostNotificationsToRepo(page: Page): Promise<void> {
   await continueThroughOptionalTaskSourcesAndWindowsTerminal(page)
   await expect(page.getByRole('heading', { name: /Set up notifications/i })).toBeVisible()
   await expectOnboardingProgress(page, /^[345] of [345]$/)
-  await expect(onboardingFooterButton(page, /^Add your first project\b/)).toBeVisible()
+  await expect(onboardingFooterButton(page, /^Done\b/)).toBeVisible()
   await continueOnboarding(page)
-  await expectAddProjectDialog(page)
+  await expectOnboardingFinished(page)
 }
 
 async function continueThroughOptionalTaskSourcesAndWindowsTerminal(page: Page): Promise<void> {
@@ -158,6 +165,8 @@ test.describe('Onboarding flow', () => {
     // onboarding state defaults to `closedAt: null, lastCompletedStep: -1` and
     // the overlay paints on its own once App's bootstrap effect resolves.
     await waitForSessionReady(orcaPage)
+    // Why Customize: the original steps sit behind the guided first run since ORCA-1652.
+    await openOnboardingCustomize(orcaPage)
   })
 
   test('renders on first launch with the agent step active', async ({ orcaPage }) => {
@@ -166,10 +175,12 @@ test.describe('Onboarding flow', () => {
     })
     await expectOnboardingProgress(orcaPage, /^1 of [345]$/)
     await expect(onboardingFooterButton(orcaPage, /^Continue\b/)).toBeVisible()
-    await expect(onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON)).toBeVisible()
-    // Why: Back is not rendered on the first step (was previously rendered-but-
-    // disabled with `disabled:invisible`, now conditionally mounted).
-    await expect(orcaPage.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
+    // Why: Customize adds a project from the guided run's project row, not from its own footer.
+    await expect(onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON)).toHaveCount(0)
+    // Back on the first step returns to the guided first run.
+    await onboardingFooterButton(orcaPage, /^Back$/).click()
+    await expectGuidedOnboarding(orcaPage)
+    await openOnboardingCustomize(orcaPage)
     // Footer hint shows the platform-correct continue shortcut (⌘ on Mac,
     // Ctrl elsewhere). Match either form so the test runs cross-platform.
     // Why: scope to the footer action so background UI shortcut hints cannot
@@ -342,156 +353,149 @@ test.describe('Onboarding flow', () => {
       .toBe(1)
   })
 
-  test('Skip opens Add Project, saves the selected agent, and completes onboarding', async ({
-    orcaPage
-  }) => {
-    await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
-      timeout: 15_000
-    })
-    const codexButton = orcaPage.getByRole('button', { name: /^Codex\s/ })
-    const codexVisible = await codexButton
-      .first()
-      .waitFor({ state: 'visible', timeout: 1_000 })
-      .then(() => true)
-      .catch(() => false)
-    if (!codexVisible) {
-      await orcaPage.getByText(/Show \d+ more agents/).click()
-    }
-    await codexButton.click()
+  test.describe('with no project yet', () => {
+    // Why: the project row offers Add a project only while no project exists.
+    test.use({ seedTestRepo: false })
 
-    await onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON).click()
-
-    await expectAddProjectDialog(orcaPage)
-
-    await expect
-      .poll(
-        async () => {
-          const state = await getOnboardingState(orcaPage)
-          return {
-            closedAt: state.closedAt === null ? null : 'set',
-            outcome: state.outcome,
-            dismissed: state.checklist.dismissed,
-            lastCompletedStep: state.lastCompletedStep
-          }
-        },
-        { timeout: 5_000 }
+    test('typing in the clone-url input does not hijack Enter as a global shortcut', async ({
+      orcaPage
+    }) => {
+      await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible(
+        {
+          timeout: 15_000
+        }
       )
-      .toEqual({
-        closedAt: 'set',
-        outcome: 'completed',
-        dismissed: false,
-        lastCompletedStep: ONBOARDING_FINAL_STEP
-      })
-    await expect
-      .poll(async () => (await getSettings(orcaPage)).defaultTuiAgent, { timeout: 5_000 })
-      .toBe('codex')
-  })
+      // The guided run's project row opens the Add Project dialog.
+      await onboardingFooterButton(orcaPage, /^Back$/).click()
+      await addProjectFromOnboarding(orcaPage)
+      await orcaPage.getByRole('button', { name: /Clone from URL/i }).click()
 
-  test('Skip from theme restores the entry theme choice', async ({ orcaPage }) => {
-    await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
-      timeout: 15_000
+      // Why: focus the clone-url input and press Cmd/Ctrl+Enter. The capture-
+      // phase keydown handler should bail via isEditableTarget, so the dialog
+      // should remain visible and the empty clone form must not submit.
+      const isMac = await orcaPage.evaluate(() => navigator.userAgent.includes('Mac'))
+      const accelerator = isMac ? 'Meta+Enter' : 'Control+Enter'
+      const input = orcaPage.getByPlaceholder('https://github.com/user/repo.git')
+      await input.click()
+      await input.press(accelerator)
+      // Brief wait so any (incorrect) handler firing would have already happened.
+      await orcaPage.waitForTimeout(250)
+      await expect(orcaPage.getByRole('heading', { name: /Clone from URL/i })).toBeVisible()
+      await expect(input).toBeVisible()
+      // Why open: the guided run waits behind Add Project instead of closing (ORCA-1652).
+      expect((await getOnboardingState(orcaPage)).closedAt).toBeNull()
     })
-    await continueOnboarding(orcaPage)
-    await expect(orcaPage.getByRole('heading', { name: /Make it feel like home/i })).toBeVisible()
 
-    await orcaPage.waitForFunction(
-      () =>
-        document.documentElement.classList.contains('dark') ||
-        document.documentElement.classList.contains('light')
-    )
-    const entryTheme = (await getSettings(orcaPage)).theme
-    const startingTheme = await getDocumentThemeClass(orcaPage)
-    const oppositeTheme: 'dark' | 'light' = startingTheme === 'dark' ? 'light' : 'dark'
-    const oppositeTileName = oppositeTheme === 'light' ? /Bright & crisp/ : /Easy on the eyes/
-    await orcaPage.getByRole('button', { name: oppositeTileName }).click()
-    await expect
-      .poll(async () => getDocumentThemeClass(orcaPage), { timeout: 5_000 })
-      .toBe(oppositeTheme)
-
-    await onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON).click()
-
-    await expectAddProjectDialog(orcaPage)
-    await expect
-      .poll(async () => (await getSettings(orcaPage)).theme, { timeout: 5_000 })
-      .toBe(entryTheme)
-    await expect
-      .poll(async () => getDocumentThemeClass(orcaPage), { timeout: 5_000 })
-      .toBe(startingTheme)
-  })
-
-  test('Skip preserves runtime server project setup UI', async ({ orcaPage }) => {
-    await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
-      timeout: 15_000
-    })
-    // Why: since #10011 `settings:set` strips activeRuntimeEnvironmentId — the
-    // durable Active Server preference is only writable through its dedicated
-    // handler, which resolves the id against the main-process environment
-    // store. So the host has to be registered for real, not faked in the
-    // renderer. Pairing is offline (no live server needed).
-    const pairingCode = encodePairingOffer({
-      v: PAIRING_OFFER_VERSION,
-      scope: 'runtime',
-      endpoint: 'wss://e2e.invalid/ws',
-      deviceToken: 'e2e-device-token',
-      publicKeyB64: 'ZTJlLXB1YmxpYy1rZXk'
-    })
-    const environmentId = await orcaPage.evaluate(async (code) => {
-      const store = window.__store
-      if (!store) {
-        throw new Error('window.__store is not available')
+    test('the project row opens Add Project over the open run and Customize keeps the agent', async ({
+      orcaPage
+    }) => {
+      await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible(
+        {
+          timeout: 15_000
+        }
+      )
+      const codexButton = orcaPage.getByRole('button', { name: /^Codex\s/ })
+      const codexVisible = await codexButton
+        .first()
+        .waitFor({ state: 'visible', timeout: 1_000 })
+        .then(() => true)
+        .catch(() => false)
+      if (!codexVisible) {
+        await orcaPage.getByText(/Show \d+ more agents/).click()
       }
-      const { environment } = await window.api.runtimeEnvironments.addFromPairingCode({
-        name: 'E2E Server',
-        pairingCode: code
-      })
-      // Why: after #5071 the server-path add step gates on the registered
-      // runtime-environment list (store.runtimeEnvironments), not just the
-      // activeRuntimeEnvironmentId setting.
-      store.getState().setRuntimeEnvironments(await window.api.runtimeEnvironments.list())
-      // Why: a runtime host is only auto-selectable (health 'available') when it
-      // has a live, protocol-compatible status; without one it reads
-      // 'disconnected' and the Add Project dialog falls back to Local Mac.
-      // runtimeProtocolVersion 3 clears MIN_COMPATIBLE_RUNTIME_SERVER_VERSION.
-      store.getState().setRuntimeEnvironmentStatus(environment.id, {
-        status: {
-          runtimeId: `${environment.id}-runtime`,
-          rendererGraphEpoch: 0,
-          graphStatus: 'ready',
-          authoritativeWindowId: null,
-          liveTabCount: 0,
-          liveLeafCount: 0,
-          runtimeProtocolVersion: 3,
-          minCompatibleRuntimeClientVersion: 1
-        },
-        checkedAt: Date.now()
-      })
-      // Why: the store's switchRuntimeEnvironment probes reachability, which a
-      // synthetic host can't satisfy — write the preference directly and push
-      // the returned settings in rather than refetching (fetchSettings would
-      // kick off a status hydrate that clobbers the seeded 'available' health).
-      const settings = await window.api.settings.setActiveRuntimeEnvironmentPreference({
-        environmentId: environment.id
-      })
-      store.setState({ settings })
-      return environment.id
-    }, pairingCode)
-    await expect
-      .poll(async () => (await getSettings(orcaPage)).activeRuntimeEnvironmentId, {
-        timeout: 5_000
-      })
-      .toBe(environmentId)
+      await codexButton.click()
+      await continueOnboarding(orcaPage)
+      await onboardingFooterButton(orcaPage, /^Back$/).click()
+      await onboardingFooterButton(orcaPage, /^Back$/).click()
+      await expectGuidedOnboarding(orcaPage)
 
-    await onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON).click()
+      await addProjectFromOnboarding(orcaPage)
 
-    await expectAddProjectDialog(orcaPage)
-    // The runtime env is selected as the Add Project host and the browse action
-    // is host-scoped, proving the server project-setup UI is preserved on skip.
-    await expect(orcaPage.getByText('Existing Git repository or folder on this host')).toBeVisible()
-    await expect(orcaPage.getByRole('button', { name: /Browse folder/i })).toBeVisible()
-    await expect(orcaPage.getByRole('button', { name: /Clone from URL/i })).toBeVisible()
-    await expect(orcaPage.getByRole('button', { name: /Create new project/i })).toBeVisible()
-    await expect(onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON)).toHaveCount(0)
-    expect((await getOnboardingState(orcaPage)).closedAt).not.toBeNull()
+      // Why open: the run waits behind Add Project and resumes once a project is in.
+      expect((await getOnboardingState(orcaPage)).closedAt).toBeNull()
+      await expect
+        .poll(async () => (await getSettings(orcaPage)).defaultTuiAgent, { timeout: 5_000 })
+        .toBe('codex')
+    })
+
+    test('the project row preserves runtime server project setup UI', async ({ orcaPage }) => {
+      await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible(
+        {
+          timeout: 15_000
+        }
+      )
+      // Why: since #10011 `settings:set` strips activeRuntimeEnvironmentId — the
+      // durable Active Server preference is only writable through its dedicated
+      // handler, which resolves the id against the main-process environment
+      // store. So the host has to be registered for real, not faked in the
+      // renderer. Pairing is offline (no live server needed).
+      const pairingCode = encodePairingOffer({
+        v: PAIRING_OFFER_VERSION,
+        scope: 'runtime',
+        endpoint: 'wss://e2e.invalid/ws',
+        deviceToken: 'e2e-device-token',
+        publicKeyB64: 'ZTJlLXB1YmxpYy1rZXk'
+      })
+      const environmentId = await orcaPage.evaluate(async (code) => {
+        const store = window.__store
+        if (!store) {
+          throw new Error('window.__store is not available')
+        }
+        const { environment } = await window.api.runtimeEnvironments.addFromPairingCode({
+          name: 'E2E Server',
+          pairingCode: code
+        })
+        // Why: after #5071 the server-path add step gates on the registered
+        // runtime-environment list (store.runtimeEnvironments), not just the
+        // activeRuntimeEnvironmentId setting.
+        store.getState().setRuntimeEnvironments(await window.api.runtimeEnvironments.list())
+        // Why: a runtime host is only auto-selectable (health 'available') when it
+        // has a live, protocol-compatible status; without one it reads
+        // 'disconnected' and the Add Project dialog falls back to Local Mac.
+        // runtimeProtocolVersion 3 clears MIN_COMPATIBLE_RUNTIME_SERVER_VERSION.
+        store.getState().setRuntimeEnvironmentStatus(environment.id, {
+          status: {
+            runtimeId: `${environment.id}-runtime`,
+            rendererGraphEpoch: 0,
+            graphStatus: 'ready',
+            authoritativeWindowId: null,
+            liveTabCount: 0,
+            liveLeafCount: 0,
+            runtimeProtocolVersion: 3,
+            minCompatibleRuntimeClientVersion: 1
+          },
+          checkedAt: Date.now()
+        })
+        // Why: the store's switchRuntimeEnvironment probes reachability, which a
+        // synthetic host can't satisfy — write the preference directly and push
+        // the returned settings in rather than refetching (fetchSettings would
+        // kick off a status hydrate that clobbers the seeded 'available' health).
+        const settings = await window.api.settings.setActiveRuntimeEnvironmentPreference({
+          environmentId: environment.id
+        })
+        store.setState({ settings })
+        return environment.id
+      }, pairingCode)
+      await expect
+        .poll(async () => (await getSettings(orcaPage)).activeRuntimeEnvironmentId, {
+          timeout: 5_000
+        })
+        .toBe(environmentId)
+
+      await onboardingFooterButton(orcaPage, /^Back$/).click()
+      await addProjectFromOnboarding(orcaPage)
+      // The runtime env is selected as the Add Project host and the browse action
+      // is host-scoped, proving the server project-setup UI is preserved from the guided run.
+      await expect(
+        orcaPage.getByText('Existing Git repository or folder on this host')
+      ).toBeVisible()
+      await expect(orcaPage.getByRole('button', { name: /Browse folder/i })).toBeVisible()
+      await expect(orcaPage.getByRole('button', { name: /Clone from URL/i })).toBeVisible()
+      await expect(orcaPage.getByRole('button', { name: /Create new project/i })).toBeVisible()
+      await expect(onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON)).toHaveCount(0)
+      // Why open: the guided run waits behind Add Project instead of closing (ORCA-1652).
+      expect((await getOnboardingState(orcaPage)).closedAt).toBeNull()
+    })
   })
 
   test('Skip from notifications does not request permission', async ({ orcaPage }) => {
@@ -514,7 +518,7 @@ test.describe('Onboarding flow', () => {
     await expect(onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON)).toHaveCount(0)
     await continueOnboarding(orcaPage)
 
-    await expectAddProjectDialog(orcaPage)
+    await expectOnboardingFinished(orcaPage)
     await expect
       .poll(
         async () =>
@@ -568,33 +572,6 @@ test.describe('Onboarding flow', () => {
         { timeout: 5_000 }
       )
       .toEqual({ agentTaskComplete: true, terminalBell: true, customSoundId: 'ding' })
-  })
-
-  test('typing in the clone-url input does not hijack Enter as a global shortcut', async ({
-    orcaPage
-  }) => {
-    await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
-      timeout: 15_000
-    })
-    // Advance to the Add Project dialog.
-    await continueOnboarding(orcaPage)
-    await continueOnboarding(orcaPage)
-    await continueFromPostNotificationsToRepo(orcaPage)
-    await orcaPage.getByRole('button', { name: /Clone from URL/i }).click()
-
-    // Why: focus the clone-url input and press Cmd/Ctrl+Enter. The capture-
-    // phase keydown handler should bail via isEditableTarget, so the dialog
-    // should remain visible and the empty clone form must not submit.
-    const isMac = await orcaPage.evaluate(() => navigator.userAgent.includes('Mac'))
-    const accelerator = isMac ? 'Meta+Enter' : 'Control+Enter'
-    const input = orcaPage.getByPlaceholder('https://github.com/user/repo.git')
-    await input.click()
-    await input.press(accelerator)
-    // Brief wait so any (incorrect) handler firing would have already happened.
-    await orcaPage.waitForTimeout(250)
-    await expect(orcaPage.getByRole('heading', { name: /Clone from URL/i })).toBeVisible()
-    await expect(input).toBeVisible()
-    expect((await getOnboardingState(orcaPage)).closedAt).not.toBeNull()
   })
 
   test('Back returns to the previous step without losing progress', async ({ orcaPage }) => {

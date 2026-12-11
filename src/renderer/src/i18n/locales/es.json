@@ -17376,5 +17376,60 @@
       "one": "1 miembro · Equipo",
       "other": "{{count}} miembros · Equipo"
     }
+  },
+  "onboarding": {
+    "check": {
+      "reason": {
+        "noProject": "Aún no hay proyecto",
+        "noWorkspace": "No hay un espacio de trabajo abierto",
+        "signedOut": "Sesión cerrada",
+        "limited": "Límite de uso alcanzado",
+        "noUsableAccount": "Ninguna cuenta puede iniciar ahora",
+        "trackerSignedOut": "Sin conectar",
+        "leadDidNotStart": "El lead no arrancó"
+      },
+      "unknown": "No se pudo comprobar",
+      "checking": "Comprobando…",
+      "retry": "Reintentar"
+    },
+    "project": {
+      "open": "Abrir un espacio de trabajo",
+      "add": "Añadir un proyecto",
+      "label": "Proyecto",
+      "ok": "Espacio de trabajo abierto"
+    },
+    "account": {
+      "ok": "Lista; elige la cuenta al iniciar el lead",
+      "label": "Cuenta del agente",
+      "fix": "Abrir cuentas"
+    },
+    "tracker": {
+      "connected": "{{name}} conectado",
+      "none": "Sin tracker; el lead trabaja con lo que le pidas",
+      "label": "Tracker",
+      "fix": "Conectar"
+    },
+    "guided": {
+      "eyebrow": "Te damos la bienvenida a Orca Lab",
+      "readyTitle": "Todo listo",
+      "title": "Pon a tu equipo en marcha",
+      "readySubtitle": "Todo comprobado. Tu lead está en marcha y listo para trabajar.",
+      "subtitle": "Orca comprueba cada paso mientras avanzas. Corrige lo que esté en rojo y luego inicia el lead.",
+      "customize": "Personalizar",
+      "later": "Terminar después",
+      "done": "Empezar"
+    },
+    "lead": {
+      "label": "Lead",
+      "ok": "En marcha"
+    },
+    "summary": {
+      "noTracker": "Sin tracker",
+      "lead": "Lead en marcha"
+    },
+    "customize": {
+      "finish": "Listo",
+      "continue": "Continuar"
+    }
   }
 }

@@ -40,8 +40,9 @@ import {
   openTeamInbox,
   teamInbox
 } from './helpers/agent-home'
+import { openOnboardingCustomize } from './helpers/onboarding-guided'
 
-const ONBOARDING_ADVANCE = /^Continue\b|^Add your first project\b/
+const ONBOARDING_ADVANCE = /^Continue\b|^Done\b/
 const OPTIONAL_STEPS = [/Set up GitHub tasks|Connect your task sources/i, /Set Windows terminal/i]
 
 async function visible(page: Page, heading: RegExp): Promise<boolean> {
@@ -66,6 +67,8 @@ test.describe('Get started: first launch to a project', () => {
     test.setTimeout(180_000)
     await waitForSessionReady(page)
     await setWindowSize(electronApp, page)
+    // Why Customize: the original steps sit behind the guided first run (ORCA-1652).
+    await openOnboardingCustomize(page)
     await expect(page.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
       timeout: 15_000
     })
