@@ -16955,7 +16955,22 @@
         "allow": "Allow",
         "deny": "Deny"
       },
-      "launchPromptNotDelivered": "Not delivered — check the terminal"
+      "launchPromptNotDelivered": "Not delivered — check the terminal",
+      "permissionMode": {
+        "ask": "Ask",
+        "acceptEdits": "Accept edits",
+        "plan": "Plan",
+        "auto": "Auto",
+        "bypass": "Bypass",
+        "askHint": "Asks before edits and commands",
+        "acceptEditsHint": "Edits files without asking",
+        "planHint": "Plans first, changes nothing",
+        "autoHint": "Decides which actions need approval",
+        "bypassHint": "Skips every permission prompt",
+        "label": "Permission mode: {{value0}}",
+        "unavailable": "This session can't switch to that mode.",
+        "unreadable": "Answer the open prompt first, then change the mode."
+      }
     },
     "tab": {
       "bar": {

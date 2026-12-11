@@ -16082,7 +16082,22 @@
         "allow": "Permitir",
         "deny": "Denegar"
       },
-      "launchPromptNotDelivered": "No entregado — revisa la terminal"
+      "launchPromptNotDelivered": "No entregado — revisa la terminal",
+      "permissionMode": {
+        "ask": "Preguntar",
+        "acceptEdits": "Aceptar ediciones",
+        "plan": "Plan",
+        "auto": "Auto",
+        "bypass": "Sin permisos",
+        "askHint": "Pregunta antes de editar y ejecutar comandos",
+        "acceptEditsHint": "Edita archivos sin preguntar",
+        "planHint": "Planifica primero y no cambia nada",
+        "autoHint": "Decide qué acciones necesitan aprobación",
+        "bypassHint": "Omite todas las solicitudes de permiso",
+        "label": "Modo de permisos: {{value0}}",
+        "unavailable": "Esta sesión no puede cambiar a ese modo.",
+        "unreadable": "Responde primero a la solicitud abierta y luego cambia el modo."
+      }
     },
     "tab": {
       "bar": {
