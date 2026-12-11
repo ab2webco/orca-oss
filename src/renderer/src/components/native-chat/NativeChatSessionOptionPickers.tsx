@@ -20,6 +20,8 @@ import type {
   SessionOptionsSurface,
   SessionOptionValue
 } from '../../../../shared/native-chat-session-options'
+import { NativeChatModelPicker } from './NativeChatModelPicker'
+import { modelPickerLayout } from './native-chat-model-picker-model'
 import {
   nativeChatModelPillLabel,
   nativeChatOptionsPillLabel,
@@ -214,6 +216,11 @@ function NativeChatSessionOptionPickersInner({
   const options = sortNativeChatSessionOptions(snapshot)
   if (!surface || !model) {
     return null
+  }
+  // Why: the combined picker only takes snapshots it can show truthfully; the rest keep the pills.
+  const layout = modelPickerLayout(snapshot)
+  if (layout) {
+    return <NativeChatModelPicker surface={surface} layout={layout} isWorking={isWorking} />
   }
 
   const setOption = (descriptor: SessionOptionDescriptor, value: SessionOptionValue): void => {

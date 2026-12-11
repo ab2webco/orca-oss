@@ -185,6 +185,16 @@ const fast: SessionOptionDescriptor = {
   settable: true
 }
 
+// Why: an unknown on/off mode is something the combined picker cannot show truthfully, so the old pills render.
+const unknownThinking: SessionOptionDescriptor = {
+  id: 'thinking',
+  label: 'Thinking',
+  category: 'mode',
+  kind: { type: 'boolean' },
+  valueSource: 'unknown',
+  settable: true
+}
+
 afterEach(() => cleanup())
 
 describe('NativeChatSessionOptionPickers', () => {
@@ -192,7 +202,7 @@ describe('NativeChatSessionOptionPickers', () => {
     render(
       <NativeChatSessionOptionPickers
         surface={surface}
-        snapshot={[model(), effort]}
+        snapshot={[model(), effort, unknownThinking]}
         isWorking={false}
       />
     )
@@ -205,11 +215,11 @@ describe('NativeChatSessionOptionPickers', () => {
     }
   })
 
-  it('renders model and joined option labels, and hides an empty options pill', () => {
-    const { rerender } = render(
+  it('renders the model and effort pills in order when the combined picker cannot take the options', () => {
+    render(
       <NativeChatSessionOptionPickers
         surface={surface}
-        snapshot={[model(), effort, fast]}
+        snapshot={[model(), effort, unknownThinking]}
         isWorking={false}
       />
     )
@@ -217,20 +227,13 @@ describe('NativeChatSessionOptionPickers', () => {
     expect(screen.getByRole('button', { name: 'Model Opus 4.8' }).textContent).not.toContain(
       'Model:'
     )
-    expect(screen.getByRole('button', { name: 'Effort High · Fast' }).textContent).toContain(
-      'High · Fast'
-    )
+    expect(screen.getByRole('button', { name: 'Effort High' }).textContent).toContain('High')
     expect(
       screen
-        .getByRole('button', { name: 'Effort High · Fast' })
+        .getByRole('button', { name: 'Effort High' })
         .compareDocumentPosition(screen.getByRole('button', { name: 'Model Opus 4.8' })) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).not.toBe(0)
-
-    rerender(
-      <NativeChatSessionOptionPickers surface={surface} snapshot={[model()]} isWorking={false} />
-    )
-    expect(screen.queryByRole('button', { name: /Effort/ })).toBeNull()
   })
 
   it('names a lone unknown effort control explicitly', () => {
@@ -239,6 +242,7 @@ describe('NativeChatSessionOptionPickers', () => {
         surface={surface}
         snapshot={[
           model(),
+          unknownThinking,
           { ...effort, kind: { ...effort.kind, currentValue: undefined }, valueSource: 'unknown' }
         ]}
         isWorking={false}
@@ -250,7 +254,11 @@ describe('NativeChatSessionOptionPickers', () => {
 
   it('disables both picker triggers while the agent is working', () => {
     render(
-      <NativeChatSessionOptionPickers surface={surface} snapshot={[model(), effort]} isWorking />
+      <NativeChatSessionOptionPickers
+        surface={surface}
+        snapshot={[model(), effort, unknownThinking]}
+        isWorking
+      />
     )
     expect(
       screen
@@ -287,7 +295,7 @@ describe('NativeChatSessionOptionPickers', () => {
     rerender(
       <NativeChatSessionOptionPickers
         surface={surface}
-        snapshot={[model(), fast]}
+        snapshot={[model(), unknownThinking, fast]}
         isWorking={false}
       />
     )
@@ -372,6 +380,8 @@ describe('NativeChatSessionOptionPickers', () => {
         surface={liveSurface}
         snapshot={[
           model(),
+          // Why: a flip-only action keeps the old menus, so the known toggle below still renders as radios.
+          { ...unknownThinking, action: { type: 'toggle-command' } },
           {
             ...fast,
             kind: { type: 'boolean', currentValue: true },
