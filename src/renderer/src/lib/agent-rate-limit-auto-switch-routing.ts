@@ -2,7 +2,7 @@ import type { AutoSwitchRateLimitAgent } from '../../../shared/agent-rate-limit-
 import type { AgentProviderSessionMetadata } from '../../../shared/agent-session-resume'
 import type { ClaudeLivePtyAccountInfo } from '../../../shared/managed-account-types'
 import { useAppStore } from '@/store'
-import type { AutoSwitchAccountCandidate } from './agent-rate-limit-auto-switch'
+import type { AutoSwitchAccountCandidate } from '../../../shared/agent-rate-limit-account-choice'
 import type { AccountsSnapshotResult } from './agent-rate-limit-account-snapshot'
 import {
   runLastResortFailoverIfConfigured,
@@ -24,6 +24,8 @@ export type AgentRateLimitAutoSwitchResult =
       ok: false
       reason:
         | 'disabled'
+        /** The local runtime moves this pane at turn end and reports it itself (ORCA-1683). */
+        | 'runtime-owned'
         | 'ssh'
         | 'no-account'
         | 'custom-endpoint-session'

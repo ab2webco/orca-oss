@@ -348,7 +348,15 @@ import {
   readClaudeManagedAuthFile
 } from '../claude-accounts/managed-auth-path'
 import { assertClaudeAccountPinMatchesRepoRuntime } from '../claude-accounts/worktree-account-pin'
-import { readClaudeTerminalSwitchReadiness } from './claude-terminal-account-switch-service'
+import {
+  readClaudeTerminalSwitchReadiness,
+  runClaudeTerminalAccountSwitchToEnd
+} from './claude-terminal-account-switch-service'
+import {
+  ClaudeUsageLimitAutoSwitch,
+  type ClaudeTurnEndEvent
+} from './claude-usage-limit-auto-switch'
+import type { ClaudeLimitSwitchOutcome } from '../../shared/claude-limit-switch-outcome'
 import { getCodexPtyAccountOwner } from '../codex/codex-pane-account-registry'
 import type { TaskSourceContext } from '../../shared/task-source-context'
 import { assertWorktreeUnlockedForRemoval } from '../../shared/worktree/removal'
@@ -1701,6 +1709,10 @@ type GameReviewForBranchArgs = Omit<
   'onStaleAnswer'
 >
 
+// Why the hook fields: the limit auto-switch acts only on a local Claude turn end (ORCA-1683).
+type RuntimeAgentStatusEvent = AgentStatusEventSource &
+  Omit<ClaudeTurnEndEvent, 'paneKey' | 'payload'>
+
 type RuntimeAccountServices = {
   claudeAccounts: ClaudeAccountService
   codexAccounts: CodexAccountService
@@ -1835,6 +1847,8 @@ type RuntimeStore = {
     terminalMainSideEffectAuthority?: GlobalSettings['terminalMainSideEffectAuthority']
     terminalHiddenDeliveryGate?: GlobalSettings['terminalHiddenDeliveryGate']
     terminalModelQueryAuthority?: GlobalSettings['terminalModelQueryAuthority']
+    autoSwitchRateLimitedAccounts?: GlobalSettings['autoSwitchRateLimitedAccounts']
+    rateLimitFailoverAccountId?: GlobalSettings['rateLimitFailoverAccountId']
   }
   // Why: narrow to `unknown` return so test mocks can return void without
   // a cast. The runtime never reads the return value — the persisted value
@@ -4044,7 +4058,7 @@ export class OrcaRuntimeService {
   private readonly onPtyStopped: ((ptyId: string) => void) | null
   private readonly onTerminalAgentStatus: ((event: RuntimeTerminalAgentStatusEvent) => void) | null
   private readonly subscribeAgentStatusEventsFn:
-    | ((listener: (event: AgentStatusEventSource) => void) => () => void)
+    | ((listener: (event: RuntimeAgentStatusEvent) => void) => () => void)
     | null
   private readonly readGameMcpCallsFn: ((paneKey: string) => readonly GameActivityCall[]) | null
   // Why null without the hook server: no PostCompact can reach it, so the lead's state says nothing.
@@ -4501,7 +4515,9 @@ export class OrcaRuntimeService {
       onPtyStopped?: (ptyId: string) => void
       onTerminalAgentStatus?: (event: RuntimeTerminalAgentStatusEvent) => void
       // Why: `orca events` reads the hook pipeline, which lives outside the runtime.
-      subscribeAgentStatusEvents?: (listener: (event: AgentStatusEventSource) => void) => () => void
+      subscribeAgentStatusEvents?: (
+        listener: (event: RuntimeAgentStatusEvent) => void
+      ) => () => void
       // Why: the game's activity rules read recent MCP calls the hook server keeps in memory.
       readGameMcpCalls?: (paneKey: string) => readonly GameActivityCall[]
       // Why: a lead's compactions come from Claude's PostCompact hook, which the hook server hears (ORCA-1338).
@@ -14734,6 +14750,50 @@ export class OrcaRuntimeService {
 
   setAccountServices(services: RuntimeAccountServices): void {
     this.accountServices = services
+    // Why here: with no account services there is no account to move a limited pane to.
+    this.stopClaudeUsageLimitAutoSwitch ??=
+      this.subscribeAgentStatusEventsFn?.((event) =>
+        this.claudeUsageLimitAutoSwitch.observe(event)
+      ) ?? null
+  }
+
+  private stopClaudeUsageLimitAutoSwitch: (() => void) | null = null
+
+  private readonly claudeUsageLimitAutoSwitch = new ClaudeUsageLimitAutoSwitch({
+    settings: () => {
+      const settings = this.store?.getSettings?.()
+      return {
+        enabled: settings?.autoSwitchRateLimitedAccounts === true,
+        failoverAccountConfigured: Boolean(settings?.rateLimitFailoverAccountId)
+      }
+    },
+    paneOf: (paneKey) => {
+      const terminal = this.getTerminalHandleForPaneKey(paneKey)
+      const ptyId = terminal ? this.resolveClaudeAccountPtyRecordForHandle(terminal)?.ptyId : null
+      return terminal && ptyId ? { terminal, ptyId } : null
+    },
+    readTail: async (terminal) => {
+      const read = await this.readTerminal(terminal, {
+        limit: GAME_MEMBER_LIMIT_TAIL_LINES
+      }).catch(() => null)
+      return read ? read.tail.join('\n') : null
+    },
+    injectedAccountIdOf: (ptyId) => getLiveInjectedClaudePtyAccountId(ptyId),
+    refreshQuota: async () => {
+      const rateLimits = this.accountServices?.rateLimits
+      await Promise.allSettled([
+        rateLimits?.refresh(),
+        rateLimits?.fetchInactiveClaudeAccountsOnOpen()
+      ])
+    },
+    accounts: () => (this.accountServices ? this.getAccountsSnapshot() : null),
+    switchTerminal: (args) => runClaudeTerminalAccountSwitchToEnd(this, args),
+    report: (outcome) => this.reportClaudeLimitSwitch(outcome),
+    now: () => Date.now()
+  })
+
+  private reportClaudeLimitSwitch(outcome: ClaudeLimitSwitchOutcome): void {
+    console.info('[accounts] Claude usage limit at turn end', outcome)
   }
 
   setCommitMessageAgentEnvironmentResolvers(

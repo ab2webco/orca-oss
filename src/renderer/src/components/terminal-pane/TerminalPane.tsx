@@ -1073,7 +1073,7 @@ function TerminalPane(
             )
             return
           }
-          if (result.reason === 'disabled') {
+          if (result.reason === 'disabled' || result.reason === 'runtime-owned') {
             return
           }
           const toastFn =
