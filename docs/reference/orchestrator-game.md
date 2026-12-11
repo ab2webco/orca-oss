@@ -1440,7 +1440,9 @@ state the bar:
   the member's own message waits on the lead (its report line brought it; past the reply budget it
   alerts as waiting on you). Red CI and ready-to-merge lines wait while the project's PR list names
   another head than the member's review read, so a push in between alerts once at the new head
-  (ORCA-1700). A steward that leaves a member's plan is no alert: the steward acts on
+  (ORCA-1700). The merged line follows the member's ticket: in a review-group state
+  (Pending for Deployment, QA) it says the ticket has a step after the merge and keeps the member;
+  already done, it does not ask for the move (ORCA-1700). A steward that leaves a member's plan is no alert: the steward acts on
   it itself, and `game steward-log` and the member card record it. An owner answer stops once
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
   except a ready-to-merge line for a PR the watch saw queued at that head (ORCA-1616): its keys stay

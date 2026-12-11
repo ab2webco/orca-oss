@@ -58,3 +58,17 @@ export function noPrEvidenceOf(state: GameLeadAlertInput, row: GameFleetRow): st
     row.ticket && lists.length > 0 ? `, none naming ${row.ticket} in ${lists.join(' or ')}` : ''
   return `${branch}${named}`
 }
+
+// Why (ORCA-1700): a project may move a merged ticket to a deploy or QA state first; freeing the member then drops that step.
+export function mergedLineOf(
+  review: string,
+  status: string | null,
+  group: string | undefined,
+  next: string
+): string {
+  if (group === 'review') {
+    return `PR ${review}: ticket is ${status}, a step after the merge. Keep the member until it is done, then remove its worktree and branch and free it (${next}).`
+  }
+  const ticket = group === 'done' ? 'ticket already done' : 'ticket to done with a comment'
+  return `PR ${review}: ${ticket}, remove its worktree and branch, free it (${next}).`
+}

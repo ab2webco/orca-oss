@@ -19,6 +19,7 @@ import {
   hasPrNamingTicket,
   hasPrOnBranch,
   isStaleHead,
+  mergedLineOf,
   noPrEvidenceOf
 } from './orchestrator-game-member-pr-alerts'
 import {
@@ -82,6 +83,11 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
   const reviewOf = new Map(
     state.agents.flatMap((one) => (one.review ? [[one.review.url, one.review] as const] : []))
   )
+  const workOf = new Map(
+    state.agents.flatMap((one) =>
+      one.review && one.workItem ? [[one.review.url, one.workItem.statusGroup] as const] : []
+    )
+  )
   const alerts: GameLeadAlert[] = []
   const add = (who: string, kind: string, line: string): void => {
     alerts.push({ key: `${kind}:${who}`, line: `${who} ${line}` })
@@ -98,7 +104,7 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
       add(
         who,
         'merged',
-        `PR ${review}: ticket to done with a comment, remove its worktree and branch, free it (${row.next}).`
+        mergedLineOf(review, row.ticketStatus, workOf.get(row.reviewUrl ?? ''), row.next)
       )
     } else if (row.found && (row.leftover || !row.stateKnown)) {
       // Why one key: a found pane turns idle, leftover or silent as its host answers, each once its own alert (ORCA-1664).
