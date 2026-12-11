@@ -11934,7 +11934,20 @@
           "refresh": "Refresh",
           "actions": "Actions for {{value0}}",
           "edit": "Edit",
-          "add": "Add a server"
+          "add": "Add a server",
+          "moveAll": "Move all to Orca",
+          "moveOne": "Move to Orca",
+          "moveTitle": "Move {{value0}} to Orca?",
+          "moveBody": "Orca keeps them and gives them to new sessions. They are removed from {{value0}} config, after a backup is saved next to it.",
+          "moveConfirm": "Move to Orca",
+          "moved": "Moved {{value0}}. A backup of each config was saved next to it.",
+          "moveCount": "{{value0}} servers",
+          "copied": "Copied",
+          "copyBackups": "Copy backup paths",
+          "showBackups": "Show backups",
+          "backupOf": "{{value0}} backup",
+          "notMoved": "{{value0}} was not moved: {{value1}}",
+          "agentOwn": "{{value0}}'s"
         }
       },
       "right": {

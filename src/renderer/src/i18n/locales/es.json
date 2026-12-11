@@ -11377,7 +11377,20 @@
           "refresh": "Actualizar",
           "actions": "Acciones de {{value0}}",
           "edit": "Editar",
-          "add": "Añadir un servidor"
+          "add": "Añadir un servidor",
+          "moveTitle": "¿Mover {{value0}} a Orca?",
+          "moveBody": "Orca los guarda y se los da a las sesiones nuevas. Se quitan de la configuración de {{value0}}, después de guardar una copia de seguridad junto a ella.",
+          "moveConfirm": "Mover a Orca",
+          "moved": "Movidos: {{value0}}. Se guardó una copia de seguridad de cada configuración junto a ella.",
+          "moveAll": "Mover todo a Orca",
+          "moveOne": "Mover a Orca",
+          "moveCount": "{{value0}} servidores",
+          "agentOwn": "{{value0}}",
+          "showBackups": "Mostrar copias de seguridad",
+          "copyBackups": "Copiar rutas de las copias",
+          "copied": "Copiado",
+          "backupOf": "Copia de seguridad de {{value0}}",
+          "notMoved": "{{value0}} no se movió: {{value1}}"
         }
       },
       "right": {
