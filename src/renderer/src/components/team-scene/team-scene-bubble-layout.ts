@@ -140,6 +140,10 @@ function candidatesOf(
     ...placed.map((p) => p.box.top - r.height - GAP),
     ...obstacles.map((o) => o.top - r.height - GAP)
   ]
+  // Why less inset by an edge: a bubble keeps EDGE inside the stage, so a speaker nearer the edge than
+  // EDGE + TAIL_INSET found no spot at all, as the steward by a member at Figures' edge (ORCA-1692).
+  const insetLeft = Math.max(0, Math.min(TAIL_INSET, r.anchor.x - EDGE))
+  const insetRight = Math.max(0, Math.min(TAIL_INSET, scene.width - EDGE - r.anchor.x))
   // Why climbing first: a bubble stepped aside stays low and can block the next one's tail.
   return lefts
     .flatMap((at) =>
@@ -160,8 +164,8 @@ function candidatesOf(
     .filter(
       (c) =>
         c.box.top >= (scene.top ?? 0) &&
-        c.box.tailX >= TAIL_INSET &&
-        c.box.tailX <= r.width - TAIL_INSET
+        c.box.tailX >= insetLeft &&
+        c.box.tailX <= r.width - insetRight
     )
 }
 
