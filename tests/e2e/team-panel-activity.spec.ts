@@ -182,9 +182,9 @@ const releaseMachineReads = (app: ElectronApplication): Promise<void> =>
   })
 
 /** Why: a read gives up after 15 s and lists the hosts, and a slow runner outlasts that. */
-async function reopenTeamHosts(page: Page): Promise<void> {
+async function reopenTeamHosts(page: Page, hosts: Locator): Promise<void> {
   await page.evaluate(() => window.__store!.getState().closeSettingsPage())
-  await expect(page.locator('[data-settings-section="team-hosts"]')).toHaveCount(0)
+  await expect(hosts).toHaveCount(0)
   await openTeamHosts(page)
 }
 
@@ -331,6 +331,8 @@ test('with no team, Needs you holds the agent question, the rows stay live, and 
   await expect.poll(activePane).toBe(asker)
 
   const defaultFacts = orcaPage.locator('[data-worktree-agent-hover]')
+  // Why Workspaces: the worktree cards whose hover holds the agent facts live there, not in Team.
+  await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
   await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
   // Why retried: the host's port scan can land mid-step and move the hover to the plug.
   await expect(async () => {
@@ -380,7 +382,7 @@ test('with no team, Needs you holds the agent question, the rows stay live, and 
   const panel = await openTeamHosts(orcaPage)
   const rows = panel.locator('[data-team-machine]')
   await capture(orcaPage, testInfo, 'machines-loading', async () => {
-    await reopenTeamHosts(orcaPage)
+    await reopenTeamHosts(orcaPage, panel)
     await expect(panel).toBeVisible()
     await expect(rows).toHaveCount(0)
   })

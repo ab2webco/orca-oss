@@ -308,13 +308,15 @@ test("the lead header's actions menu shows what applies now, runs it on the lead
       }
     }
 
-    // The menu holds every action: what applies now, this project's, then Orca's, each with why,
-    // and the project's automations at its foot.
+    // The menu holds every action: the lead's own first (its Name your lead moved here from the
+    // Home, 3da83296bfd), what applies now, this project's, then Orca's, each with why. The
+    // project's automations left the menu for the rail (53cb00e5338, ORCA-1652).
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
     await clickPastAppCards(orcaPage, trigger)
     const menu = orcaPage.getByRole('menu', { name: 'Todas las acciones' })
-    await expect(menu.locator('h4')).toHaveText(['Ahora', 'De este proyecto', 'De Orca'])
+    await expect(menu.locator('h4')).toHaveText(['Líder', 'Ahora', 'De este proyecto', 'De Orca'])
     await expect(menu.getByRole('menuitem')).toHaveText([
+      /^Pon nombre al lead$/,
       /^Reactivar.*2 detenidos$/,
       /^Release.*\/release$/,
       /^Deploy staging.*\/deploy$/,
@@ -322,8 +324,7 @@ test("the lead header's actions menu shows what applies now, runs it on the lead
       /^Ola.*Nada por hacer$/,
       /^Estado.*\/status$/,
       /^Barrer.*Nada por cerrar$/,
-      /^Detener.*\/stop$/,
-      /^Automatizaciones$/
+      /^Detener.*\/stop$/
     ])
     await expect(menu.getByRole('menuitem', { name: /^Ola/ })).toBeDisabled()
     await expect(menu.getByPlaceholder('Buscar acción')).toBeFocused()
@@ -377,7 +378,7 @@ test("the lead header's actions menu shows what applies now, runs it on the lead
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
     await menu.getByPlaceholder('Buscar acción').fill('dep')
-    await expect(menu.getByRole('menuitem')).toHaveText([/^Deploy staging/, /^Automatizaciones$/])
+    await expect(menu.getByRole('menuitem')).toHaveText([/^Deploy staging/])
     // The board hint stays closed over an open menu, so it never takes the menu's Escape (ORCA-1256).
     await reopenBoardHint(orcaPage)
     // Why the wait: the hint re-reads its cover every 250 ms; two reads prove it stayed closed.

@@ -56,7 +56,10 @@ test('the Office building resizes to every floor, and a character names its agen
     await expect(building.locator('[data-team-floor]')).toHaveCount(5, { timeout: 60_000 })
     await orcaPage.waitForTimeout(6000)
 
-    // At its minimum the building shows two whole floors and scrolls.
+    // Why reset first: the Office helper opened the Home's scene to its full height; reset, it is
+    // the Home's opening strip (8979d075ffa, ORCA-1652), which still scrolls its floors.
+    await handle.dblclick()
+    // At its opening height the building shows part of its floors and scrolls.
     const floorsShown = () =>
       scroller.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }))
     const atMin = await floorsShown()

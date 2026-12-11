@@ -1,4 +1,4 @@
-import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, ElementHandle, Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
@@ -340,9 +340,11 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
  * its number over its label, lets text leave the tile, or splits "N of M".
  * Why in one evaluate: a sidebar resize and a round trip per width ran past the CI test budget.
  */
-function sweepStrip(strip: HTMLElement, [from, to]: [number, number]): string[] {
+function sweepStrip(
+  strip: HTMLElement,
+  { range: [from, to], panel }: { range: [number, number]; panel: HTMLElement }
+): string[] {
   const container = strip.parentElement!
-  const panel = strip.closest<HTMLElement>('[data-settings-section="team-hosts"]')!
   // Why an offset: the container sits inside the section's padding and border.
   const inset = panel.getBoundingClientRect().width - container.getBoundingClientRect().width
   const textBox = (node: Element): DOMRect => {
@@ -406,7 +408,13 @@ test('the summary strip keeps each number clear of its label at every sidebar wi
       await rereadPanel(orcaPage)
       await expect(strip).toBeVisible({ timeout: 30_000 })
       const started = Date.now()
-      const faults = await strip.evaluate(sweepStrip, [219, 600] as [number, number])
+      // Why the board's own element: openTeamHosts is the one place that knows where it lives.
+      const board = (await panel.elementHandle()) as ElementHandle<HTMLElement>
+      const faults = await strip.evaluate(sweepStrip, {
+        range: [219, 600] as [number, number],
+        panel: board
+      })
+      await board.dispose()
       testInfo.annotations.push({
         type: 'sweep',
         description: `${language}: 382 widths in ${Date.now() - started} ms`
