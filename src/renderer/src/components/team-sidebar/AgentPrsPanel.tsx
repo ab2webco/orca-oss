@@ -13,7 +13,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { teamStatusTone } from '@/components/team-panel/team-card-text'
 import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
-import { teamQueueEntriesOf } from '@/components/team-panel/team-panel-queue-section'
+import {
+  TeamPanelQueueSection,
+  teamQueueEntriesOf
+} from '@/components/team-panel/team-panel-queue-section'
 import { useTeamLeadPrompt } from '@/components/team-panel/use-team-lead-prompt'
 import type {
   TeamMemberCard,
@@ -107,20 +110,13 @@ function PrActions({
 
 function PrRow({
   row,
-  member,
-  queued
+  member
 }: {
   row: TeamPrRow
   member: TeamMemberCard | null
-  queued: TeamQueueEntry | null
 }): React.JSX.Element {
   const tone = teamStatusTone(row.status)
-  const facts = [
-    member ? member.name : translate('teamSidebar.prs.noMember', 'No member'),
-    queued
-      ? translate('teamSidebar.prs.queued', 'Queue #{{position}}', { position: queued.position })
-      : null
-  ].filter((part): part is string => part !== null)
+  const facts = [member ? member.name : translate('teamSidebar.prs.noMember', 'No member')]
   return (
     <li
       data-team-pr={row.label}
@@ -160,10 +156,18 @@ function PrRow({
   )
 }
 
-function TeamPrs({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
+function PrList({
+  team,
+  queue
+}: {
+  team: TeamPanelGameModel
+  queue: readonly TeamQueueEntry[]
+}): React.JSX.Element | null {
   const send = useTeamLeadPrompt()
-  const queue = teamQueueEntriesOf(team)
   if (team.prs === null || team.prs.kind === 'unavailable') {
+    if (queue.length > 0) {
+      return null
+    }
     return (
       <p data-team-prs-empty="" className="px-3 py-2 text-xs text-muted-foreground">
         {translate('teamSidebar.prs.unavailable', 'This project has no PRs to show.')}
@@ -180,12 +184,15 @@ function TeamPrs({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
       </p>
     )
   }
-  const { rows, total, listUrl, listAction } = team.prs.value
-  const more = total > rows.length
+  const { total, listUrl, listAction } = team.prs.value
+  // Why apart: a queued PR reads once, in the queue's order above, with its place and state.
+  const queued = new Set(queue.map((entry) => entry.url))
+  const rows = team.prs.value.rows.filter((row) => !queued.has(row.url))
+  const more = total > team.prs.value.rows.length
   const viewAll = translate('teamPanel.prs.viewAll', 'View all {{count}}', { count: total })
   return (
     <div className="flex flex-col">
-      {rows.length === 0 ? (
+      {rows.length === 0 && queue.length === 0 ? (
         <p data-team-prs-empty="" className="px-3 py-2 text-xs text-muted-foreground">
           {translate('teamPanel.tabs.prs.emptyTitle', 'You have no open PRs')}
         </p>
@@ -196,7 +203,6 @@ function TeamPrs({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
               key={row.url}
               row={row}
               member={team.members.find((one) => one.paneKey === row.memberKey) ?? null}
-              queued={queue.find((entry) => entry.url === row.url) ?? null}
             />
           ))}
         </ul>
@@ -221,6 +227,17 @@ function TeamPrs({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
           {viewAll}
         </a>
       ) : null}
+    </div>
+  )
+}
+
+/** The queue first, in its order, whatever the PR list's read says; then the other open PRs. */
+function TeamPrs({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
+  const queue = teamQueueEntriesOf(team)
+  return (
+    <div className="flex flex-col">
+      <TeamPanelQueueSection entries={queue} limit={queue.length} />
+      <PrList team={team} queue={queue} />
     </div>
   )
 }

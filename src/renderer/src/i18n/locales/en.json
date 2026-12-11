@@ -17665,7 +17665,8 @@
       "cancelLaunch": "Cancel launch",
       "cancelLaunchConfirm": "Cancel the launch of {{name}}? It leaves the queue and never starts; launch it again later if needed.",
       "cancelLaunchKeep": "Keep it queued",
-      "pausedNoTerminal": "Paused: its terminal closed. Resume it to open one."
+      "pausedNoTerminal": "Paused: its terminal closed. Resume it to open one.",
+      "openTerminalOf": "Open {{name}}'s terminal"
     },
     "activity": {
       "state": "State",
@@ -18171,7 +18172,14 @@
       "needsYouOne": "1 needs you",
       "needsYouMany": "{{count}} need you",
       "queueLine": "Queued: {{count}} · next {{pr}}",
-      "answerInInbox": "Answer in Inbox"
+      "answerInInbox": "Answer in Inbox",
+      "openHome": "Open its Home",
+      "machine": "Machine",
+      "ticket": "Ticket",
+      "doing": "Doing",
+      "pr": "PR",
+      "model": "Model",
+      "elapsed": "Elapsed"
     },
     "gear": {
       "account": "Orca account"

@@ -42,7 +42,8 @@ export function TeamOpenTerminalButton({
     teamHostWorktreeMissing(session, state.getKnownWorktreeById)
   )
   const blocked = teamOpenTerminalBlock(session, hostWorktreeMissing)
-  const label = translate('teamPanel.card.openTerminal', 'Open terminal')
+  // Why the name: a Home lists several agents' terminal icons, and each must say whose it opens.
+  const label = translate('teamPanel.card.openTerminalOf', "Open {{name}}'s terminal", { name })
   return (
     <TooltipProvider>
       <Tooltip>
@@ -52,7 +53,7 @@ export function TeamOpenTerminalButton({
             type="button"
             variant="ghost"
             size="icon-xs"
-            data-team-open-terminal=""
+            data-team-open-terminal={session.paneKey}
             aria-label={label}
             aria-disabled={blocked ? true : undefined}
             className={cn(

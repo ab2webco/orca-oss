@@ -16772,7 +16772,8 @@
       "cancelLaunch": "Cancelar lanzamiento",
       "cancelLaunchConfirm": "¿Cancelar el lanzamiento de {{name}}? Sale de la cola y nunca arranca; lánzalo de nuevo más tarde si hace falta.",
       "cancelLaunchKeep": "Dejarlo en cola",
-      "pausedNoTerminal": "En pausa: su terminal se cerró. Reanúdalo para abrir uno."
+      "pausedNoTerminal": "En pausa: su terminal se cerró. Reanúdalo para abrir uno.",
+      "openTerminalOf": "Abrir la terminal de {{name}}"
     },
     "activity": {
       "state": "Estado",
@@ -17278,7 +17279,14 @@
       "needsYouOne": "1 te necesita",
       "needsYouMany": "{{count}} te necesitan",
       "queueLine": "En cola: {{count}} · siguiente {{pr}}",
-      "answerInInbox": "Responder en la Bandeja"
+      "answerInInbox": "Responder en la Bandeja",
+      "openHome": "Abrir su Inicio",
+      "machine": "Máquina",
+      "ticket": "Ticket",
+      "doing": "Haciendo",
+      "pr": "PR",
+      "model": "Modelo",
+      "elapsed": "Tiempo"
     },
     "gear": {
       "account": "Cuenta de Orca"

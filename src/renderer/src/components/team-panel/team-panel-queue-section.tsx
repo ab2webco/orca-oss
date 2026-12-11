@@ -57,9 +57,12 @@ export function teamQueueEntriesOf(model: Pick<TeamPanelModel, 'queue'>): TeamQu
 
 /** V30's merge queue at the top of PRs: a count, the next four in order, then a rule. */
 export function TeamPanelQueueSection({
-  entries
+  entries,
+  limit = QUEUE_SHOWN
 }: {
   entries: readonly TeamQueueEntry[]
+  /** How many to list; the PRs tab lists the whole queue, since it is the queue's one home. */
+  limit?: number
 }): React.JSX.Element | null {
   if (entries.length === 0) {
     return null
@@ -71,7 +74,7 @@ export function TeamPanelQueueSection({
           count: entries.length
         })}
       </span>
-      {entries.slice(0, QUEUE_SHOWN).map((entry) => (
+      {entries.slice(0, limit).map((entry) => (
         <QueueRow key={entry.url} entry={entry} />
       ))}
     </div>
