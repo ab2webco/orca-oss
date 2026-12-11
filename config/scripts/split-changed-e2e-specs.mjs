@@ -5,7 +5,8 @@
 // Why not Playwright's --shard: it cuts the sorted list into runs of equal test count, so the
 // heavy team-panel-* specs, which sort together, all landed in the last shard. On one runner the
 // panel branch's 16 changed specs took 28 to 30 minutes against the job's 30 (ORCA-1120).
-import { appendFileSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 // Why 12: the full suite's count; #1191's 131 specs (140 measured minutes) need 10 (ORCA-1155).
@@ -16,6 +17,8 @@ const COUNT_SHARDS = 6
 export const SPECS_PER_SHARD = 4
 // Why half the 30-minute cap: the record runs low; #1191's 24.7 measured minutes ran past 28 (ORCA-1155).
 export const SHARD_BUDGET_SECONDS = 15 * 60
+// The record only a full run's --refresh writes; a PR puts a spec's figure in its own file under
+// config/e2e-spec-durations/, so two PRs that add specs never edit the same line (ORCA-1711).
 export const DURATIONS_FILE = 'config/e2e-spec-durations.json'
 // Why a floor: at 0 every skipped spec lands on the same lightest shard, and a skip can end.
 const FLOOR_SECONDS = 5
@@ -28,9 +31,39 @@ const sizeOnDisk = (file) => {
   }
 }
 
+export const figuresDirOf = (mapFile) => mapFile.replace(/\.json$/, '')
+
+/**
+ * One `<name>.json` of `{ seconds, source }` per spec, for tests/e2e/<name>.spec.ts.
+ * @returns {Record<string, { seconds: number, source?: string, file: string }>} by spec repo path.
+ */
+export function readFigureFiles(dir = figuresDirOf(DURATIONS_FILE)) {
+  if (!existsSync(dir)) {
+    return {}
+  }
+  const figures = readdirSync(dir, { recursive: true })
+    .map(String)
+    .filter((name) => name.endsWith('.json'))
+    .sort()
+    .map((name) => {
+      const file = join(dir, name)
+      const { seconds, source } = JSON.parse(readFileSync(file, 'utf8'))
+      if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) {
+        throw new Error(`${file}: "seconds" must be a number of at least 0`)
+      }
+      const spec = `tests/e2e/${name.split('\\').join('/').slice(0, -'.json'.length)}.spec.ts`
+      return [spec, { seconds, source, file }]
+    })
+  return Object.fromEntries(figures)
+}
+
 /** @returns {Record<string, number>} seconds each spec file took on CI, by repo path. */
-export function readDurations(mapFile = DURATIONS_FILE) {
-  return JSON.parse(readFileSync(mapFile, 'utf8')).seconds
+export function readDurations(mapFile = DURATIONS_FILE, figuresDir = figuresDirOf(mapFile)) {
+  const figures = Object.entries(readFigureFiles(figuresDir))
+  return {
+    ...JSON.parse(readFileSync(mapFile, 'utf8')).seconds,
+    ...Object.fromEntries(figures.map(([spec, { seconds }]) => [spec, seconds]))
+  }
 }
 
 /**

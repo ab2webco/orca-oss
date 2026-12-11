@@ -6,7 +6,8 @@
 // one-test team-panel-* specs, about 40 minutes together, all fell in shard 8 of run 42563987741,
 // which hit its 45-minute cap with 30 tests unrun (ORCA-1148).
 //
-// Refresh the measured durations from a full run's JSON reports:
+// Refresh the measured durations from a full run's JSON reports, which also folds the per-spec
+// figure files in config/e2e-spec-durations/ into the record:
 //   gh run download <run id> -p 'e2e-json-report-*' -D <dir>
 //   node config/scripts/split-e2e-suite-specs.mjs --refresh <dir> <run id>
 import {
@@ -14,6 +15,7 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
+  rmSync,
   statSync,
   writeFileSync
 } from 'node:fs'
@@ -22,11 +24,13 @@ import { pathToFileURL } from 'node:url'
 import {
   DURATIONS_FILE,
   balanceByWeight,
+  figuresDirOf,
   measuredSecondsOf,
-  readDurations
+  readDurations,
+  readFigureFiles
 } from './split-changed-e2e-specs.mjs'
 
-export { DURATIONS_FILE, readDurations }
+export { DURATIONS_FILE, readDurations, readFigureFiles }
 export const SUITE_SHARDS = 12
 // Why 28 of the 45-minute cap: a shard runs about 6% over its tests' sum plus 2 minutes of setup,
 // and the queue wants every shard done in 35 (ORCA-1272).
@@ -94,14 +98,19 @@ export function refreshDurations({ reportsDir, mapFile = DURATIONS_FILE, source 
     .map(String)
     .filter((file) => file.endsWith('e2e-report.json'))
     .map((file) => JSON.parse(readFileSync(join(reportsDir, file), 'utf8')))
+  const figuresDir = figuresDirOf(mapFile)
   // Why merge: a cancelled shard uploads no report, so its specs keep their last figure.
-  const merged = { ...readDurations(mapFile), ...durationsFromReports(reports) }
+  const merged = { ...readDurations(mapFile, figuresDir), ...durationsFromReports(reports) }
   const seconds = Object.fromEntries(
     Object.entries(merged)
       .filter(([file]) => existsSync(file))
       .sort(([a], [b]) => a.localeCompare(b))
   )
   writeFileSync(mapFile, `${JSON.stringify({ source, seconds }, null, 2)}\n`)
+  // Why remove them: the record now holds their figures, and a file left behind would shadow the next run's.
+  for (const { file } of Object.values(readFigureFiles(figuresDir))) {
+    rmSync(file)
+  }
 }
 
 export function main({ output = process.env.GITHUB_OUTPUT, log = console.log } = {}) {
