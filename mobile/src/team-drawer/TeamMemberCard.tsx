@@ -21,12 +21,6 @@ type Props = {
   onAnswer: () => void
   onOpenLink: (url: string) => void
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
-  /** On the host's Team view: a tap only expands, or goes to its question in Needs you; Terminal is its own button. */
-  inHostGroup?: boolean
-  /** Opens a paired-host member's terminal through the phone's own pairing with that host; null when unpaired. */
-  onOpenRemote?: (() => void) | null
-  /** Pairs the phone with the member's host, offered when its desktop names that host and the phone is not paired. */
-  onPair?: (() => void) | null
 }
 
 export function TeamMemberCard({
@@ -35,9 +29,6 @@ export function TeamMemberCard({
   now,
   words,
   expanded,
-  inHostGroup = false,
-  onOpenRemote = null,
-  onPair = null,
   onToggle,
   onAnswer,
   onOpenLink,
@@ -61,21 +52,11 @@ export function TeamMemberCard({
   const gate = pr?.gate ? words.reviewGate[pr.gate] : null
   const terminal = member.terminal
   const inPane = member.needsYou && member.ask?.kind === 'permission'
-  // Why: on the host's Team view the question is answered in place, in Needs you above.
-  const answersAbove = inHostGroup && member.needsYou && !inPane && member.ask !== null
-  // Why one: the card's single action here; an unpaired host offers pairing instead of a dead Terminal.
-  const hostAction = terminal
-    ? { run: () => onOpenTerminal(terminal), short: words.terminal, label: words.openTerminal }
-    : onOpenRemote
-      ? { run: onOpenRemote, short: words.terminal, label: words.openTerminal }
-      : member.remoteTerminal && onPair
-        ? { run: onPair, short: words.pair, label: words.pair }
-        : null
   return (
     <View style={styles.card}>
       <Pressable
         style={styles.head}
-        onPress={answersAbove ? onAnswer : onToggle}
+        onPress={onToggle}
         accessibilityRole="button"
         accessibilityLabel={`${member.name}, ${status.text}`}
         aria-expanded={expanded}
@@ -87,7 +68,7 @@ export function TeamMemberCard({
           {member.ticket && member.ticket !== member.name ? (
             <Text style={styles.mono}>{member.ticket}</Text>
           ) : null}
-          {!inHostGroup && (member.host ?? hostName) ? (
+          {(member.host ?? hostName) ? (
             <Text style={[styles.mono, styles.host]} numberOfLines={1}>
               {member.host ?? hostName}
             </Text>
@@ -102,18 +83,18 @@ export function TeamMemberCard({
             {status.text}
           </Text>
         </View>
-        {meta && (expanded || !inHostGroup) ? (
+        {meta ? (
           <Text style={styles.meta} numberOfLines={2}>
             {meta}
           </Text>
         ) : null}
-        {account && (expanded || !inHostGroup) ? (
+        {account ? (
           <Text style={styles.meta} numberOfLines={1}>
             {teamUsageText(account)}
           </Text>
         ) : null}
       </Pressable>
-      {inPane && terminal && !inHostGroup ? (
+      {inPane && terminal ? (
         <Pressable
           style={[styles.action, styles.answer]}
           onPress={() => onOpenTerminal(terminal)}
@@ -127,11 +108,9 @@ export function TeamMemberCard({
           style={[styles.action, styles.answer]}
           onPress={onAnswer}
           accessibilityRole="button"
-          accessibilityLabel={
-            answersAbove ? `${words.answer}, ${member.name}` : words.answerInInbox
-          }
+          accessibilityLabel={words.answerInInbox}
         >
-          <Text style={styles.answerText}>{answersAbove ? words.answer : words.answerInInbox}</Text>
+          <Text style={styles.answerText}>{words.answerInInbox}</Text>
         </Pressable>
       ) : null}
       {expanded && member.title ? <Text style={styles.title}>{member.title}</Text> : null}
@@ -172,20 +151,7 @@ export function TeamMemberCard({
           {pr.comments ? <Text style={styles.meta}>{words.comments(pr.comments)}</Text> : null}
         </Pressable>
       ) : null}
-      {inHostGroup && hostAction ? (
-        // Why its own row: a tap on the card only expands it, as on the desktop Team view.
-        <View style={styles.actions}>
-          <Pressable
-            style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
-            onPress={hostAction.run}
-            accessibilityRole="button"
-            accessibilityLabel={`${hostAction.label}, ${member.name}`}
-          >
-            <Text style={styles.actionLabel}>{hostAction.short}</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {expanded && !inHostGroup ? (
+      {expanded ? (
         terminal ? (
           <Pressable
             style={[styles.action, styles.outline]}
@@ -211,27 +177,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgBase,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle
-  },
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: spacing.xs
-  },
-  actionButton: {
-    minHeight: 32,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.button,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle
-  },
-  actionPressed: {
-    backgroundColor: colors.bgRaised
-  },
-  actionLabel: {
-    color: colors.textPrimary,
-    fontSize: typography.metaSize + 1,
-    fontWeight: '600'
   },
   head: {
     gap: spacing.xs

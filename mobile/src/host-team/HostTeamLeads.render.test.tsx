@@ -77,6 +77,15 @@ describe('HostTeamLeads', () => {
     expect(onOpenLead).toHaveBeenCalledWith(expect.objectContaining({ key: 'tab-1:a' }))
   })
 
+  it('shows the lead as one compact row: name, a short status, no model or member count', () => {
+    show({ kind: 'ready', leads: LEADS })
+    const shown = texts().join(' ')
+
+    expect(shown).toContain('Castillo')
+    expect(shown).not.toContain('Coordinates')
+    expect(shown).not.toContain('Opus')
+  })
+
   it('says "Lead" once for a lead with no name of its own, as the desktop card does', () => {
     const unnamed = [
       {

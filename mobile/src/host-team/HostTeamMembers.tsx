@@ -4,12 +4,12 @@ import { Text } from '../theme/dynamic-type-text'
 import { colors } from '../theme/mobile-theme'
 import { gameInboxListStyles } from '../game-inbox/GameInboxList'
 import { hostLastSeenLabel } from '../hosts/host-last-seen'
-import { TeamMemberCard } from '../team-drawer/TeamMemberCard'
 import type { TeamMemberRow } from '../team-drawer/team-drawer-model'
 import { teamCardWordsOf } from '../team-drawer/team-card-words'
 import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
 import type { HostMemberGroup } from './host-member-groups'
 import type { PairedHost } from './host-peer-fingerprint'
+import { HostMemberRow } from './HostMemberRow'
 
 type Props = {
   groups: HostMemberGroup[]
@@ -17,8 +17,8 @@ type Props = {
   hostName: string
   now: number
   locale: SupportedUiLocale
-  /** A waiting member's row and Answer button: its question in Needs you, else the Inbox. */
-  onAnswer: (member: TeamMemberRow) => void
+  /** Opens the Inbox, the one home of the members' questions. */
+  onAnswer: () => void
   onOpenLink: (url: string) => void
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
   /** The phone's own paired hosts, by key fingerprint. */
@@ -42,10 +42,9 @@ function pairedOpenOf(
     : null
 }
 
-/** Every lead's members by the machine they run on, as the desktop's Team view groups them. */
+/** Every lead's members by the machine they run on, as compact rows with one open at a time. */
 export function HostTeamMembers(allProps: Props) {
-  const { groups, hostName, now, locale, pairedHosts, onOpenPaired, onPair, onAnswer, ...props } =
-    allProps
+  const { groups, hostName, now, locale, pairedHosts, onOpenPaired, onPair, ...props } = allProps
   const [expanded, setExpanded] = useState<string | null>(null)
   const words = teamCardWordsOf(locale)
   return (
@@ -61,22 +60,21 @@ export function HostTeamMembers(allProps: Props) {
                 <Text style={styles.offline}>{` · Offline${seen ? `, ${seen}` : ''}`}</Text>
               ) : null}
             </Text>
-            {group.members.map((member) => (
-              <TeamMemberCard
-                key={member.key}
-                member={member}
-                hostName={hostName}
-                now={now}
-                words={words}
-                expanded={expanded === member.key}
-                inHostGroup
-                onOpenRemote={pairedOpenOf(member, pairedHosts, onOpenPaired)}
-                onPair={member.host ? () => onPair(member.host as string) : null}
-                onToggle={() => setExpanded(expanded === member.key ? null : member.key)}
-                onAnswer={() => onAnswer(member)}
-                {...props}
-              />
-            ))}
+            <View>
+              {group.members.map((member) => (
+                <HostMemberRow
+                  key={member.key}
+                  member={member}
+                  now={now}
+                  words={words}
+                  expanded={expanded === member.key}
+                  onToggle={() => setExpanded(expanded === member.key ? null : member.key)}
+                  onOpenRemote={pairedOpenOf(member, pairedHosts, onOpenPaired)}
+                  onPair={member.host ? () => onPair(member.host as string) : null}
+                  {...props}
+                />
+              ))}
+            </View>
           </View>
         )
       })}

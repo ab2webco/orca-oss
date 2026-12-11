@@ -24,7 +24,6 @@ type Words = {
   /** The desktop card's gate words; running and findings are the PRs tab's own (ORCA-1519). */
   reviewGate: Record<GameReviewGate, string>
   answerInInbox: string
-  answer: string
   openTerminal: string
   terminal: string
   terminalOnHost: (host: string) => string
@@ -92,7 +91,6 @@ const WORDS: Record<SupportedUiLocale, Words> = {
       clean: 'Review clean'
     },
     answerInInbox: 'Answer in Inbox',
-    answer: 'Answer',
     openTerminal: 'Open terminal',
     terminal: 'Terminal',
     terminalOnHost: (host) => `Its terminal is on ${host}`,
@@ -170,7 +168,6 @@ const WORDS: Record<SupportedUiLocale, Words> = {
       clean: 'Revisión limpia'
     },
     answerInInbox: 'Responder en Bandeja',
-    answer: 'Responder',
     openTerminal: 'Abrir terminal',
     terminal: 'Terminal',
     terminalOnHost: (host) => `Su terminal está en ${host}`,
