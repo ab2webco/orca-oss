@@ -232,7 +232,8 @@ import {
 } from '@/components/task-page-plane-load-state'
 import {
   getPlaneProjectIdForFetch,
-  isPlaneProjectSwitcherEnabled
+  isPlaneProjectSwitcherEnabled,
+  shouldSavePlaneProjectForResume
 } from '@/components/task-page-plane-scope'
 import {
   launchRepoIdForPlaneProject,
@@ -9251,8 +9252,7 @@ export default function TaskPage(): React.JSX.Element {
   }, [appliedPlaneSearch, setTaskResumeState, taskResumeApplied])
 
   useEffect(() => {
-    // Why seeded first: saving the page's own starting "all" would read back as a project the person switched to.
-    if (!taskResumeApplied || !planeScopeSeeded) {
+    if (!shouldSavePlaneProjectForResume({ taskResumeApplied, planeScopeSeeded })) {
       return
     }
     setTaskResumeState({ planeProjectId: selectedPlaneProjectId })
