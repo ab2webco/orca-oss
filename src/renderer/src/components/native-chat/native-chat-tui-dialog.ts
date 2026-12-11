@@ -9,6 +9,8 @@ import {
   type ChatTuiPanelKind,
   type TuiLine
 } from './native-chat-tui-panel'
+import { readTuiLogin, readTuiSignedOut } from './native-chat-tui-login'
+
 const DIALOG_HINT = /^enter to confirm · esc to \w+/i
 const DIALOG_RULE = /^─{8,}$/
 const DIALOGS: readonly (readonly [RegExp, ChatTuiDialogKind])[] = [
@@ -26,7 +28,9 @@ export function isTuiDialogKind(kind: ChatTuiPanelKind): kind is ChatTuiDialogKi
 export function readTuiScreen(screen: string | null | undefined): ChatTuiPanel | null {
   return (
     readTuiPanelFromScreen(screen) ??
-    (screen ? readDialog(screenTextFromSerialized(screen).split('\n')) : null)
+    readTuiLogin(screen) ??
+    (screen ? readDialog(screenTextFromSerialized(screen).split('\n')) : null) ??
+    readTuiSignedOut(screen)
   )
 }
 
