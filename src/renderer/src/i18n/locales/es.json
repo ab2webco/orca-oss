@@ -15961,7 +15961,7 @@
         "send": "Enviar",
         "noPty": "No hay terminal activa: vuelva a alternar para volver a conectarse.",
         "locked": "La entrada está retenida por otro dispositivo.",
-        "placeholder": "Enviar un mensaje…",
+        "placeholder": "Pregunta lo que quieras, @ para referenciar archivos, / para comandos",
         "mentionHint": "Archivo de referencia:",
         "attach": "Adjuntar archivo",
         "startDictation": "Iniciar dictado",

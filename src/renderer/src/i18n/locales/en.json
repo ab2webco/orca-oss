@@ -16832,7 +16832,7 @@
         "send": "Send",
         "noPty": "No live terminal — toggle back to reconnect.",
         "locked": "Input is held by another device.",
-        "placeholder": "Send a message…",
+        "placeholder": "Ask anything, @ to reference files, / for commands",
         "mentionHint": "Referencing file:",
         "attach": "Attach file",
         "startDictation": "Start dictation",
