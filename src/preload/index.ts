@@ -239,6 +239,7 @@ import type {
   SpeechTranscriptEvent
 } from '../shared/speech-types'
 import type { TelemetryConsentState } from '../shared/telemetry-consent-types'
+import type { NativeChatPaneStatusLine } from '../shared/native-chat-pane-status-line'
 import type {
   PreflightRuntimeContext,
   RefreshAgentsResult,
@@ -4723,6 +4724,14 @@ const api = {
         ipcRenderer.removeListener('nativeChat:appended', listener)
         ipcRenderer.send('nativeChat:unsubscribe', { subscriptionId: args.subscriptionId })
       }
+    },
+    paneStatusLines: (): Promise<NativeChatPaneStatusLine[]> =>
+      ipcRenderer.invoke('nativeChat:paneStatusLines'),
+    onPaneStatusLine: (callback: (line: NativeChatPaneStatusLine) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, line: NativeChatPaneStatusLine) =>
+        callback(line)
+      ipcRenderer.on('nativeChat:paneStatusLine', listener)
+      return () => ipcRenderer.removeListener('nativeChat:paneStatusLine', listener)
     }
   },
 
