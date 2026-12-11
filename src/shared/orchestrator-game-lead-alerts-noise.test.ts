@@ -143,3 +143,37 @@ describe('steward moves stay off the lead watch (ORCA-1700)', () => {
     expect(linesOf(stateOf([working]))).toEqual([])
   })
 })
+
+describe('a PR that moved past the head the member read (ORCA-1700)', () => {
+  const pr = (headSha: string, ci: 'failure' | 'success') => ({
+    provider: 'github' as const,
+    number: 1850,
+    title: 'x',
+    url: 'https://github.com/o/r/pull/1850',
+    state: 'open' as const,
+    ci,
+    headSha,
+    mergeState: 'blocked' as const,
+    ...(ci === 'success'
+      ? { ready: { verdict: 'ready' as const, why: 'PR #1850 ready to merge: CI green' } }
+      : {})
+  })
+  const listAt = (sha: string) => ({
+    provider: 'github',
+    total: 1,
+    url: null,
+    items: [],
+    headShas: { 'https://github.com/o/r/pull/1850': sha }
+  })
+  const withReview = (review: ReturnType<typeof pr>, listed: string) =>
+    stateOf([member('ORCA-9', { state: 'working', review })], {
+      project: { reviews: listAt(listed), todo: null }
+    })
+
+  it('names no red CI or ready line for the old head, and does at the current one', () => {
+    expect(linesOf(withReview(pr('old', 'failure'), 'new'))).toEqual([])
+    expect(linesOf(withReview(pr('old', 'success'), 'new'))).toEqual([])
+    expect(linesOf(withReview(pr('new', 'failure'), 'new'))).toHaveLength(1)
+    expect(linesOf(withReview(pr('new', 'success'), 'new'))).toHaveLength(1)
+  })
+})

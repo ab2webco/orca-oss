@@ -31,3 +31,21 @@ describe('readGitHubReviews heads (ORCA-1700)', () => {
     expect(list.heads).toContain(`fabolivark/orca-${1830 + GAME_PROJECT_ITEMS_MAX + 1}-fix`)
   })
 })
+
+describe('readGitHubReviews headShas (ORCA-1700)', () => {
+  it('maps each open PR url to its current head sha', async () => {
+    const port: GameProjectReviewsPort = {
+      githubPullRequests: async () => ({
+        repos: [{ owner: 'o', repo: 'r' }],
+        items: [{ number: 1, title: 't', url: 'https://github.com/o/r/pull/1', headSha: 'abc' }]
+      }),
+      githubChecks: async () => [],
+      githubMergeable: async () => new Map(),
+      githubMergeQueue: unused,
+      githubBudgetLow: unused,
+      gitlabMergeRequests: unused
+    }
+    const list = await readGitHubReviews(port, { owner: 'o', repo: 'r' })
+    expect(list.headShas).toEqual({ 'https://github.com/o/r/pull/1': 'abc' })
+  })
+})
