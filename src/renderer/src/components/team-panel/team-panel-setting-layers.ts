@@ -12,16 +12,17 @@ export type TeamPanelSettingLayers = {
   local: OrchestratorGameLayer | undefined
 }
 
-// Why a shared store: the look, the scene style and each member header ask; orca.yaml is read once per project.
+// Why a shared store: the look, the scene style and each member header ask one read of orca.yaml.
 const useProjectLayers = create<{ byScope: Record<string, OrchestratorGameLayer | null> }>(() => ({
   byScope: {}
 }))
-// Why counted: the first part to open re-reads, as Settings does, so a hand edit shows on reopen.
-const readers = new Map<string, number>()
+// Why every shown open: a hand edit shows when a panel opens, even while a terminal's member header
+// still holds the project; parts that mount together share the read already in flight.
+const reading = new Set<string>()
 
 /** Test seam: forget every orca.yaml layer read so far. */
 export function resetTeamPanelProjectLayers(): void {
-  readers.clear()
+  reading.clear()
   useProjectLayers.setState({ byScope: {} })
 }
 
@@ -30,30 +31,24 @@ function openProjectLayer(
   repoId: string,
   hostId: ExecutionHostId,
   background: boolean
-): () => void {
-  // Why: a background reader (the sidebar's rows) reads once but never holds off a panel's re-read.
-  if (background) {
-    if (!(scope in useProjectLayers.getState().byScope)) {
-      readProjectLayer(scope, repoId, hostId)
-    }
-    return () => {}
+): void {
+  // Why: a background reader (the sidebar's rows) reads once but never re-reads for a panel.
+  if (reading.has(scope) || (background && scope in useProjectLayers.getState().byScope)) {
+    return
   }
-  const open = readers.get(scope) ?? 0
-  readers.set(scope, open + 1)
-  if (open === 0) {
-    readProjectLayer(scope, repoId, hostId)
-  }
-  return () => readers.set(scope, Math.max(0, (readers.get(scope) ?? 1) - 1))
+  readProjectLayer(scope, repoId, hostId)
 }
 
 function readProjectLayer(scope: string, repoId: string, hostId: ExecutionHostId): void {
+  reading.add(scope)
   void checkRuntimeHooks(useAppStore.getState().settings, repoId, hostId)
     .then((result) => result.hooks?.orchestratorGame ?? null)
     // Why null on failure: an unreadable orca.yaml must not hide the global and machine layers.
     .catch(() => null)
-    .then((layer) =>
+    .then((layer) => {
+      reading.delete(scope)
       useProjectLayers.setState((s) => ({ byScope: { ...s.byScope, [scope]: layer } }))
-    )
+    })
 }
 
 /** The active project's panel settings: global Settings, its orca.yaml and this machine's override. */
@@ -81,9 +76,9 @@ export function useProjectSettingLayers(
   )
   const scope = repoId && hostId ? `${hostId}|${repoId}` : null
   useEffect(() => {
-    return scope && repoId && hostId
-      ? openProjectLayer(scope, repoId, hostId, background)
-      : undefined
+    if (scope && repoId && hostId) {
+      openProjectLayer(scope, repoId, hostId, background)
+    }
   }, [background, hostId, repoId, scope])
   const project = useProjectLayers((s) => (scope ? (s.byScope[scope] ?? undefined) : undefined))
   const read = useProjectLayers((s) => scope === null || scope in s.byScope)
