@@ -2524,6 +2524,10 @@ const api = {
     kimiStatus: (): Promise<AgentHookInstallStatus> => ipcRenderer.invoke('agentHooks:kimiStatus')
   },
 
+  agentMcpServers: {
+    list: (args?: { connectionId?: string }) => ipcRenderer.invoke('agentMcpServers:list', args)
+  },
+
   agentTrust: {
     markTrusted: (args: {
       preset: 'cursor' | 'copilot' | 'codex'
