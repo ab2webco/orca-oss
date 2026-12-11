@@ -9251,11 +9251,12 @@ export default function TaskPage(): React.JSX.Element {
   }, [appliedPlaneSearch, setTaskResumeState, taskResumeApplied])
 
   useEffect(() => {
-    if (!taskResumeApplied) {
+    // Why seeded first: saving the page's own starting "all" would read back as a project the person switched to.
+    if (!taskResumeApplied || !planeScopeSeeded) {
       return
     }
     setTaskResumeState({ planeProjectId: selectedPlaneProjectId })
-  }, [selectedPlaneProjectId, setTaskResumeState, taskResumeApplied])
+  }, [planeScopeSeeded, selectedPlaneProjectId, setTaskResumeState, taskResumeApplied])
 
   // Why: an orchestrated agent moving a work item through the CLI mutates Plane in
   // main, which the renderer never observes — the board showed stale cards until a
