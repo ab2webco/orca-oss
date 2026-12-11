@@ -4,6 +4,7 @@ import { useAppStore } from '@/store'
 import type { RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
 import { gameInboxTargetOf } from '@/components/game-inbox/game-owner-questions-client'
 import { readTeamLeads } from './team-panel-lead-read'
+import { onRuntimeGraphFirstPublished } from '@/runtime/runtime-graph-published'
 
 // Why 30 s: game.leads is the host's in-memory lead registry, far cheaper than game.state.
 const LEAD_REFRESH_MS = 30_000
@@ -87,6 +88,8 @@ export function refreshGameLeadHandles(): void {
 export function useGameLeadHandles(): ReadonlySet<string> {
   const hostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
   useEffect(() => poller.subscribe(hostId ?? 'local', gameInboxTargetOf(hostId)), [hostId])
+  // Why: after a reload the host lists the lead only once it has this window's panes again.
+  useEffect(() => onRuntimeGraphFirstPublished(() => poller.refresh()), [])
   return useGameLeadHandlesStore((s) => s.handles)
 }
 

@@ -1,3 +1,4 @@
+import { onRuntimeGraphFirstPublished } from '@/runtime/runtime-graph-published'
 import { i18n } from '@/i18n/i18n'
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
@@ -198,6 +199,7 @@ export function useTeamPanelModel(options: { background?: boolean } = {}): TeamP
     return poller.subscribe(scope, { background })
   }, [scope, background])
   // Why: an answer changes the Inbox count, and a Jev line the scene's bubble, now, not at the next 20 s read.
+  // Why the graph: after a reload the host lists the lead only once it has this window's panes again.
   useEffect(() => {
     if (!scope) {
       return
@@ -207,7 +209,8 @@ export function useTeamPanelModel(options: { background?: boolean } = {}): TeamP
       window.api.runtime.onGameOwnerQuestionsChanged?.(refreshNow),
       onGameOwnerQuestionsChanged(refreshNow),
       window.api.runtime.onGameAdvisorChanged?.(refreshNow),
-      onGameAdvisorChanged(refreshNow)
+      onGameAdvisorChanged(refreshNow),
+      onRuntimeGraphFirstPublished(refreshNow)
     ]
     return () => stops.forEach((stop) => stop?.())
   }, [scope])

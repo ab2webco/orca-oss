@@ -56,6 +56,10 @@ async function expectRailView(page: Page, id: string): Promise<void> {
     case 'mobile':
       await expect(page.locator('.mobile-page-root')).toBeVisible()
       return
+    case 'machines':
+      await expect(page.locator('[data-team-machines-page]')).toBeVisible()
+      await expect(page.locator('[data-team-machine="local"]')).toBeVisible()
+      return
     case 'dashboard':
       await expect(page.locator('[data-agent-dashboard-sheet]')).toBeVisible()
       return
@@ -152,5 +156,10 @@ test('the right sidebar and rail open what the owner selects, also after a reloa
       0
     )
   }
+  // Why 10 s, under the panel's 20 s read: the host lists the lead again once this window's panes are back.
+  await expect(
+    orcaPage.locator('[data-team-sidebar] [data-team-sidebar-agent]').first(),
+    'after a reload the team draws once the panes are back, not at the next 20 s read'
+  ).toBeVisible({ timeout: 10_000 })
   await walk(orcaPage, 'reloaded', testInfo)
 })

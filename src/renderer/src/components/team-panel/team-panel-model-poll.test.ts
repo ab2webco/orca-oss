@@ -66,6 +66,30 @@ describe('createTeamPanelModelPoller', () => {
     again()
   })
 
+  // ORCA-1652: after a reload the project's worktrees load after its scope, under the same key.
+  it('reads again with the new worktrees when a held scope gains them, so the lead is found', async () => {
+    const findCaller = vi.fn((_roster: unknown, scope: { worktreeIds: ReadonlySet<string> }) =>
+      scope.worktreeIds.has('wt') ? CALLER : null
+    )
+    const read = deps({ findCaller: findCaller as TeamPanelPollDeps['findCaller'] })
+    const poller = createTeamPanelModelPoller(read.all, 20_000)
+    const early = { ...SCOPE, worktreeIds: new Set<string>() }
+    const background = poller.subscribe(early, { background: true })
+    const shown = poller.subscribe(early)
+    await flush()
+    expect(read.all.readState).not.toHaveBeenCalled()
+
+    // The shown panel re-subscribes with the loaded worktrees while the sidebar keeps its hold.
+    shown()
+    const loaded = poller.subscribe(SCOPE)
+    await flush()
+
+    expect(findCaller).toHaveBeenLastCalledWith(expect.anything(), SCOPE)
+    expect(read.all.readState).toHaveBeenCalled()
+    loaded()
+    background()
+  })
+
   // ORCA-1264: the state's team XP counts every reward the mod toasted, so the bar moves with them.
   it("hands the model the state's team XP and skips the characters read", async () => {
     const read = deps({
