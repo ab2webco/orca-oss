@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { DioramaPlotView } from '../../../../shared/team-scene/team-diorama-actions'
 import type { DioramaCue } from '../../../../shared/team-scene/team-diorama-cues'
-import type { DioramaLayout } from '../../../../shared/team-scene/team-diorama-layout'
+import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
+import { dioramaWalkGrid } from '../../../../shared/team-scene/team-diorama-nav'
 import type { DioramaPace } from '../../../../shared/team-scene/team-diorama-lead-round'
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
 import type { TeamSceneStatusColors } from './team-scene-painter-marks'
@@ -128,7 +129,9 @@ export function dioramaStage(
     ...cast.figures
   ])
   const figures = new Map([...bodies].map(([key, f]) => [key, f.g] as const))
-  const steward = args.steward ? dioramaSteward(kit, world, args.steward, cast.figures, lite) : null
+  const steward = args.steward
+    ? dioramaSteward(kit, world, { layout, visits: args.steward, cast: cast.figures, lite })
+    : null
   ticks.push(...(steward ? [steward.tick] : []))
   const mark = scene3dHoverMark(world, args.status.working)
   let lit: string | null = null
@@ -250,24 +253,48 @@ const VIEW = new THREE.Vector2(1, 1).normalize()
 const ASIDE = 1.1
 const APPROACH = 2
 
-/** The Orca steward (ORCA-1386): walks up from behind the member to stand beside it, and back. */
+// Why front left of the gate: on the home island, off the lead's road and clear of Jev's tower.
+const STEWARD_POST: DioramaPoint = [-3.6, 4.6]
+const STEWARD_FACES: DioramaPoint = [0.4, 2.6]
+
+/**
+ * The Orca steward (ORCA-1386): at its post on the home island while the team has one, it walks
+ * to a member there and back (ORCA-1692); to another island's member it walks up from behind.
+ */
 function dioramaSteward(
   kit: DioramaKit,
   world: THREE.Object3D,
-  visits: Scene3dStewardVisits,
-  cast: ReadonlyMap<string, DioramaFigure>,
-  lite: boolean
+  args: {
+    layout: DioramaLayout
+    visits: Scene3dStewardVisits
+    cast: ReadonlyMap<string, DioramaFigure>
+    lite: boolean
+  }
 ): ReturnType<typeof scene3dStewardActor> {
-  const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite })
+  const { layout, cast } = args
+  const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite: args.lite })
   world.add(figure.g)
-  return scene3dStewardActor(figure, visits, (key) => {
-    const member = cast.get(key)?.g
-    if (!member?.visible) {
-      return null
-    }
-    const { x, z } = member.position
-    const shoulder = [x + VIEW.y * ASIDE, z - VIEW.x * ASIDE] as const
-    const from = [shoulder[0] - VIEW.x * APPROACH, shoulder[1] - VIEW.y * APPROACH] as const
-    return { path: [from, shoulder], face: [x, z], y: 0, scale: 1 }
-  })
+  const walk = dioramaWalkGrid(layout)
+  const home = layout.islands.find((isl) => isl.home)
+  const post = home ? walk.spot(STEWARD_POST) : null
+  return scene3dStewardActor(
+    figure,
+    args.visits,
+    (key) => {
+      const member = cast.get(key)?.g
+      if (!member?.visible) {
+        return null
+      }
+      const { x, z } = member.position
+      const shoulder = [x + VIEW.y * ASIDE, z - VIEW.x * ASIDE] as const
+      const onHome = home?.plots.some((plot) => plot.key === key)
+      const path = post && onHome ? walk.path(post, [shoulder[0], shoulder[1]]) : []
+      if (path.length >= 2) {
+        return { path, face: [x, z], y: 0, scale: 1, fromPost: true }
+      }
+      const from = [shoulder[0] - VIEW.x * APPROACH, shoulder[1] - VIEW.y * APPROACH] as const
+      return { path: [from, shoulder], face: [x, z], y: 0, scale: 1 }
+    },
+    post ? { at: post, face: STEWARD_FACES, y: 0, scale: 1 } : null
+  )
 }

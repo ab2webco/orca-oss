@@ -9,8 +9,20 @@ import { poseDioramaFigure } from './team-diorama-poses'
 
 type Point = readonly [number, number]
 
-/** Where the steward walks for one member: from `path[0]` to its shoulder (last), facing it. */
-export type Scene3dStewardPlace = { path: readonly Point[]; face: Point; y: number; scale: number }
+/**
+ * Where the steward walks for one member: from `path[0]` to its shoulder (last), facing it.
+ * `fromPost`: the path starts at its post; otherwise it comes out of the lift or from behind.
+ */
+export type Scene3dStewardPlace = {
+  path: readonly Point[]
+  face: Point
+  y: number
+  scale: number
+  fromPost?: true
+}
+
+/** Where it stands between visits, facing `face`, while the team has a steward (ORCA-1692). */
+export type Scene3dStewardPost = { at: Point; face: Point; y: number; scale: number }
 
 /** What the steward says while it stands by a member: its head (`top`) and feet in canvas px. */
 export type Scene3dStewardSays = {
@@ -36,11 +48,12 @@ function along(path: readonly Point[], d: number): { at: Point; heading: Point }
   return { at: path[0]!, heading: [0, 1] }
 }
 
-/** The Orca steward on a 3D stage (ORCA-1386): its walk, gesture and line for each visit. */
+/** The Orca steward on a 3D stage (ORCA-1386): its post, and its walk, gesture and line for each visit. */
 export function scene3dStewardActor(
   figure: DioramaFigure,
   visits: Scene3dStewardVisits,
-  placeOf: (key: string) => Scene3dStewardPlace | null
+  placeOf: (key: string) => Scene3dStewardPlace | null,
+  post: Scene3dStewardPost | null
 ): {
   tick: (t: number) => void
   says: (camera: THREE.Camera, size: { width: number; height: number }) => Scene3dStewardSays | null
@@ -49,13 +62,25 @@ export function scene3dStewardActor(
   const baseScale = figure.g.scale.x
   figure.g.visible = false
   let told: TeamSceneStewardMove | null = null
+  // Why apart from visible: a camera follows its visit, never the steward standing at its post.
+  let visiting = false
   const head = new THREE.Vector3()
   const tick = (t: number) => {
     const now = scene3dStewardAt(visits, t)
     const place = now ? placeOf(now.visit.key) : null
     told = null
-    figure.g.visible = place !== null
+    const atPost = post && visits.last?.steward && !place?.fromPost ? post : null
+    figure.g.visible = place !== null || atPost !== null
+    visiting = place !== null
     if (!now || !place) {
+      if (atPost) {
+        figure.g.position.set(atPost.at[0], 0, atPost.at[1])
+        figure.baseY = atPost.y
+        figure.g.scale.setScalar(baseScale * atPost.scale)
+        const [fx, fz] = [atPost.face[0] - atPost.at[0], atPost.face[1] - atPost.at[1]]
+        figure.g.rotation.y = Math.atan2(fx, fz)
+        poseDioramaFigure(figure, 'idle', t)
+      }
       return
     }
     const p = place.path
@@ -65,8 +90,9 @@ export function scene3dStewardActor(
     const { at, heading } = along(p, now.reach * total)
     figure.g.position.set(at[0], 0, at[1])
     figure.baseY = place.y
-    // Why it grows in and shrinks out: it appears and leaves where nobody stands, as with a puff.
-    figure.g.scale.setScalar(baseScale * place.scale * Math.min(1, 0.2 + now.reach * 3))
+    // Why it grows in and shrinks out off its post: it comes out of the lift or from behind.
+    const grow = place.fromPost ? 1 : Math.min(1, 0.2 + now.reach * 3)
+    figure.g.scale.setScalar(baseScale * place.scale * grow)
     const tell = now.stage === 'tell'
     const back = now.stage === 'out' ? -1 : 1
     const [hx, hz] = tell ? [place.face[0] - at[0], place.face[1] - at[1]] : heading
@@ -97,5 +123,5 @@ export function scene3dStewardActor(
       ? null
       : { move: told, x: Math.round(((p.x + 1) / 2) * size.width), top: yOf(p.y), feet: yOf(f.y) }
   }
-  return { tick, says, focus: () => (figure.g.visible ? figure.g.position : null) }
+  return { tick, says, focus: () => (visiting ? figure.g.position : null) }
 }

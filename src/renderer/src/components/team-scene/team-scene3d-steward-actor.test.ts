@@ -91,7 +91,7 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       y: 9,
       scale: 1
     }
-    const actor = scene3dStewardActor(figure, visitsFor(['a'], 'a'), () => place)
+    const actor = scene3dStewardActor(figure, visitsFor(['a'], 'a'), () => place, null)
     actor.tick(9)
     expect(figure.g.visible).toBe(false)
     actor.tick(10)
@@ -105,6 +105,42 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     expect(figure.g.position.x).toBeCloseTo(0, 2)
     actor.tick(10 + 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL)
     expect(figure.g.visible).toBe(false)
+  })
+
+  // ORCA-1692: the owner saw a figure come out of nowhere and fade; it now keeps a post.
+  it('stands at its post while the team has a steward, and walks out from it and back to it', () => {
+    const figure = office3dDev('steward', 'steward')
+    const visits = visitsFor(['a'], 'a')
+    const post = { at: [-1, 5] as const, face: [0, 0] as const, y: 9, scale: 1 }
+    const place = {
+      path: [
+        [-1, 5],
+        [2, 4],
+        [2, 3]
+      ] as const,
+      face: [3, 2] as const,
+      y: 9,
+      scale: 1,
+      fromPost: true as const
+    }
+    const actor = scene3dStewardActor(figure, visits, () => place, post)
+    const scale = figure.g.scale.x
+    actor.tick(9)
+    expect(figure.g.visible, 'no steward in the team').toBe(false)
+    visits.last = { ...visits.last!, steward: true }
+    actor.tick(9)
+    expect(figure.g.visible).toBe(true)
+    expect([figure.g.position.x, figure.g.position.z, figure.baseY]).toEqual([-1, 5, 9])
+    expect(figure.g.rotation.y).toBeCloseTo(Math.atan2(1, -5))
+    expect(actor.focus(), 'a camera follows its visits only').toBeNull()
+    actor.tick(10.2)
+    expect(actor.focus()).not.toBeNull()
+    expect(figure.g.scale.x, 'walks off its post at full size').toBeCloseTo(scale)
+    actor.tick(TELL_AT)
+    expect([figure.g.position.x, figure.g.position.z]).toEqual([2, 3])
+    actor.tick(10 + 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL + 1)
+    expect(figure.g.visible).toBe(true)
+    expect([figure.g.position.x, figure.g.position.z]).toEqual([-1, 5])
   })
 
   it('raises its free arm for a raise and lowers it for a lower, and says why only meanwhile', () => {
@@ -123,7 +159,7 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
         y: 0,
         scale: 1
       }
-      const actor = scene3dStewardActor(figure, visitsFor(['a'], 'a', lift), () => place)
+      const actor = scene3dStewardActor(figure, visitsFor(['a'], 'a', lift), () => place, null)
       actor.tick(10.5)
       expect(actor.says(camera, size)).toBeNull()
       actor.tick(TELL_AT)
@@ -158,6 +194,26 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       leadAdvisor: false
     })
     expect(at('b', cut)).toBeNull()
+  })
+
+  it('in the Office, keeps its post on the lead floor and walks from it to a member there', () => {
+    const layout = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['b'])], {
+      leadAdvisor: false
+    })
+    const lead = layout.floors.find((f) => f.lead)!
+    const world = new THREE.Group()
+    const visits = visitsFor(['a', 'b'], 'a')
+    visits.last = { ...visits.last!, steward: true }
+    office3dSteward(world, layout, visits).tick(9)
+    const f = world.children.at(-1)!
+    const post = [f.position.x, f.position.z]
+    expect(f.visible).toBe(true)
+    expect(post[0]).toBeLessThan(lead.seats[0]!.x)
+    const scale = f.scale.x
+    office3dSteward(world, layout, visits).tick(10.05)
+    const out = world.children.at(-1)!
+    expect(Math.hypot(out.position.x - post[0]!, out.position.z - post[1]!)).toBeLessThan(0.5)
+    expect(out.scale.x).toBeCloseTo(scale)
   })
 
   it('the Office stage draws it and gives its line, only while it stands by the member', () => {
