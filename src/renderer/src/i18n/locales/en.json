@@ -18264,6 +18264,12 @@
       "forget": "Forget this machine…",
       "pair": "Pair a machine",
       "loading": "Reading the machines"
+    },
+    "leadStart": {
+      "starting": "Starting the lead…",
+      "startingLine": "Claude is opening in a new tab with the lead command.",
+      "failed": "The lead did not start",
+      "failedLine": "Its Claude tab opened but never registered as the lead. Check that tab, then try again."
     }
   },
   "rightSidebar": {

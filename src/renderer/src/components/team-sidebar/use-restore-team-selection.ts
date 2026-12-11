@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { TeamLeadCard } from '../../../../shared/team-panel-model-types'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { useTeamSidebarStore } from './team-sidebar-store'
+import { useLeadStartPending } from '@/components/team-panel/lead-start-pending'
 
 // Why once per window: after that, a person's own choice in the right sidebar stands.
 let restored = false
@@ -13,6 +14,12 @@ let restored = false
  */
 export function useRestoreTeamSelection(lead: Pick<TeamLeadCard, 'paneKey' | 'worktreeId'>): void {
   const { paneKey, worktreeId } = lead
+  // Why: a lead that reads live ends its start, so a later loss never reads as a failed start.
+  useEffect(() => {
+    if (paneKey && worktreeId) {
+      useLeadStartPending.getState().clear(worktreeId)
+    }
+  }, [paneKey, worktreeId])
   useEffect(() => {
     if (restored || !paneKey) {
       return

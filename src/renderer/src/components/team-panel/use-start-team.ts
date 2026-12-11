@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { launchAgentInNewTab } from '@/lib/launch-agent-in-new-tab'
+import { useLeadStartPending } from './lead-start-pending'
 
 export type TeamStartStep = 'lead' | 'setup'
 
@@ -33,8 +34,13 @@ export function useStartTeam(): StartTeam | null {
         worktreeId,
         groupId,
         prompt: PROMPT[step],
+        // Why argv: typed after start, the command sat in Claude's slash menu unsent (owner, ORCA-1652).
+        promptOnArgv: true,
         ...(claudeAccountId ? { claudeAccountId } : {})
       })
+      if (result && step === 'lead') {
+        useLeadStartPending.getState().mark(worktreeId)
+      }
       if (!result) {
         toast.error(
           translate(

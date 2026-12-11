@@ -403,6 +403,7 @@
     "tests/e2e/team-panes-open-as-chat.spec.ts": 20,
     "tests/e2e/team-scene-motion.spec.ts": 0,
     "tests/e2e/team-sidebar-reload-selection.spec.ts": 30,
+    "tests/e2e/team-start-lead-submits.spec.ts": 25,
     "tests/e2e/team-your-work-filter.spec.ts": 36,
     "tests/e2e/terminal-ai-vault-typing-latency.spec.ts": 14,
     "tests/e2e/terminal-attention.spec.ts": 69,
