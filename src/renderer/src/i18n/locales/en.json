@@ -17017,6 +17017,18 @@
         "label": "Permission mode: {{value0}}",
         "unavailable": "This session can't switch to that mode.",
         "unreadable": "Answer the open prompt first, then change the mode."
+      },
+      "tuiPanel": {
+        "back": "Back",
+        "close": "Close",
+        "search": "Search sessions",
+        "unreachable": "That row can't be picked from the chat. Open the terminal to pick it.",
+        "status": {
+          "attention": "Needs attention",
+          "connected": "Connected",
+          "disabled": "Disabled",
+          "failed": "Failed"
+        }
       }
     },
     "tab": {
