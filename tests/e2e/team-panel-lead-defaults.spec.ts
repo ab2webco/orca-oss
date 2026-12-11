@@ -1,6 +1,6 @@
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { openLeadHome } from './helpers/agent-home'
+import { closeActionsMenu, openActionsMenu, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -117,22 +117,15 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
     // The band's level: "Lv n", a bar to the next level and what is left, with into/need on hover.
     const level = xp.locator('span').first()
     const tip = orcaPage.locator('[data-slot="tooltip-content"]')
-    // Why the indicator: the bar carries its fill only in the indicator's translateX.
-    const barFill = async (): Promise<number> => {
-      const transform = await xp
-        .locator('[data-slot="progress-indicator"]')
-        .evaluate((bar: HTMLElement) => bar.style.transform)
-      return 100 - Number.parseFloat(transform.replace('translateX(-', ''))
-    }
-    const expectLeft = async (into: number, need: number, language: 'en' | 'es' = 'en') => {
-      await expect(xp).toHaveAttribute(
-        'title',
-        language === 'es'
-          ? `${into} de ${need} XP para el siguiente nivel`
-          : `${into} of ${need} XP to the next level`,
-        { timeout: 60_000 }
+    // The settled fill, read from its width; a gain plays beside it and then settles into it.
+    const barFill = async (): Promise<number> =>
+      Number.parseFloat(
+        await xp.locator('[data-team-xp-fill]').evaluate((bar: HTMLElement) => bar.style.width)
       )
-      await expect.poll(() => barFill()).toBeCloseTo(Math.min(100, (into / need) * 100), 3)
+    const expectLeft = async (into: number, need: number, language: 'en' | 'es' = 'en') => {
+      await expect
+        .poll(() => barFill(), { timeout: 60_000 })
+        .toBeCloseTo(Math.min(100, (into / need) * 100), 3)
       await expect(xp).toContainText(
         language === 'es' ? `${need - into} XP para Nv` : `${need - into} XP to Lv`
       )
@@ -218,7 +211,8 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
                 }
                 seen ||= playing !== null
                 if (seen && !playing) {
-                  resolve({ floatTop, titleBottom: title.getBoundingClientRect().bottom, noteGap })
+                  // Why the bar's top: above it is the sidebar's tab strip, which the label must not cross.
+                  resolve({ floatTop, titleBottom: title.getBoundingClientRect().top, noteGap })
                   return
                 }
                 requestAnimationFrame(tick)
@@ -244,7 +238,7 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
         expect(floatTop, `no label floats over the ${width}px bar row`).toBeNull()
       } else {
         expect(floatTop, `the ${stage} label floats`).not.toBeNull()
-        expect(floatTop!, `the ${stage} label stays below the project name`).toBeGreaterThanOrEqual(
+        expect(floatTop!, `the ${stage} label stays below the tab strip`).toBeGreaterThanOrEqual(
           titleBottom
         )
       }
@@ -330,25 +324,26 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
       }
     }
 
-    // Why last: the unnamed lead's setup has no home on the lead Home yet (ORCA-1652 report), so it
-    // fails after the XP checks above have run. ORCA-1304: the setup that names the lead.
+    // ORCA-1304: the setup that names the lead is the first row of its header menu (3da83296bfd).
+    await writeSettings(orcaPage, { uiLanguage: 'en' })
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
     await openLeadHome(orcaPage)
-    const unnamed = leadCard.locator('[data-team-lead-unnamed]')
-    await expect(unnamed.getByRole('button', { name: 'Name your lead' })).toBeVisible({
-      timeout: 90_000
-    })
-    // Why the side panel's widths: the card's room is the panel's, not the window's (219 clamps to 220).
+    // Why the side panel's widths: the menu's room is the panel's, not the window's (219 clamps to 220).
     const sidebarWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
     for (const sidebar of [220, 320, 350, 640]) {
       await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), sidebar)
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(orcaPage, theme)
-        await expect(unnamed).toBeVisible()
-        await leadCard.screenshot({
+        const menu = await openActionsMenu(orcaPage)
+        await expect(menu.locator('[data-team-lead-menu-item="name"]')).toHaveText(
+          'Name your lead',
+          { timeout: 90_000 }
+        )
+        await orcaPage.screenshot({
           animations: 'disabled',
           path: testInfo.outputPath(`unnamed-lead-${sidebar}-${theme}.png`)
         })
+        await closeActionsMenu(orcaPage)
       }
     }
     await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), sidebarWidth)

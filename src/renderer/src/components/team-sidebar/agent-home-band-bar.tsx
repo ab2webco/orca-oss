@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Ellipsis, Gamepad2, Sparkles } from 'lucide-react'
+import { Ellipsis, Gamepad2 } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { Progress } from '@/components/ui/progress'
+import { TeamXpRow } from '@/components/team-panel/TeamXpRow'
 import { TeamArcadeSection } from '@/components/team-panel/TeamArcadeSection'
 import { useTeamArcadeActions } from '@/components/team-panel/use-team-arcade-actions'
 import { withGamePanelField, type GamePanelLook } from '../../../../shared/orchestrator-game-panel'
@@ -78,32 +78,14 @@ export function AgentHomeBandBar({
   }
   return (
     <>
-      <div data-agent-home-band-bar="" className="flex shrink-0 items-center gap-1.5 px-3 py-1.5">
+      <div
+        data-agent-home-band-bar=""
+        className="flex shrink-0 items-center gap-1.5 px-3 pb-1.5 pt-2"
+      >
         {look === 'game' && team.xp ? (
-          <div
-            data-agent-home-xp=""
-            className="flex min-w-0 flex-1 items-center gap-2"
-            title={translate(
-              'teamSidebar.agent.levelProgress',
-              '{{into}} of {{need}} XP to the next level',
-              { into: team.xp.into, need: team.xp.need }
-            )}
-          >
-            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-foreground">
-              <Sparkles aria-hidden className="size-3.5 text-muted-foreground" />
-              {translate('teamSidebar.agent.level', 'Lv {{level}}', { level: team.xp.level })}
-            </span>
-            <Progress
-              aria-label={translate('teamSidebar.agent.levelBar', 'Progress to the next level')}
-              value={team.xp.need > 0 ? Math.min(100, (team.xp.into / team.xp.need) * 100) : 0}
-              className="h-1.5 w-16 shrink-0 bg-muted"
-            />
-            <span className="min-w-0 truncate text-[11px] tabular-nums text-muted-foreground">
-              {translate('teamSidebar.agent.levelNext', '{{left}} XP to Lv {{next}}', {
-                left: Math.max(0, team.xp.need - team.xp.into),
-                next: team.xp.level + 1
-              })}
-            </span>
+          // Why the old row: it plays each gain, its level-up and what is left (ORCA-1264).
+          <div data-agent-home-xp="" className="min-w-0 flex-1">
+            <TeamXpRow xp={team.xp} className="px-0 pb-0" />
           </div>
         ) : (
           <span className="flex-1" />
