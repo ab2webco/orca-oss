@@ -182,6 +182,12 @@ export function dioramaStage(
     tower: isl.home ? tower : []
   }))
   const follow = () => {
+    // Why the steward first: while it visits, following frames it, as the Office does, or its line has no head to sit on.
+    const visit = steward?.focus()
+    if (visit) {
+      const keep = dioramaSpanOf([visit.clone(), visit.clone().setY(visit.y + STEWARD_HEIGHT)])
+      return dioramaFollow(fit, visit.clone(), keep, args.width, args.covered ?? 0)
+    }
     const at = lead.figure.g.position
     const on = keeps.find(
       ({ rect }) => Math.abs(at.x - rect.x) <= rect.hw && Math.abs(at.z - rect.z) <= rect.hd
@@ -249,6 +255,8 @@ export function dioramaStage(
 const VIEW = new THREE.Vector2(1, 1).normalize()
 const ASIDE = 1.1
 const APPROACH = 2
+
+const STEWARD_HEIGHT = 2
 
 /** The Orca steward (ORCA-1386): walks up from behind the member to stand beside it, and back. */
 function dioramaSteward(
