@@ -126,7 +126,7 @@ describe('HostTeamMembers', () => {
     expect(document.body.querySelector('[aria-label="Open terminal, Alex"]')).toBeNull()
   })
 
-  it('expands a row on a tap instead of opening it, and shows its machine on every row', () => {
+  it('expands a row on a tap instead of opening it, and names its machine once, in the group header', () => {
     const juno = row('Juno', null, {
       model: 'opus',
       summary: 'Tests green, opening the PR',
@@ -150,7 +150,7 @@ describe('HostTeamMembers', () => {
     )
     const card = () => container.textContent ?? ''
 
-    expect(card()).toContain('m1')
+    expect(card().split('m1').length - 1).toBe(1)
     expect(card()).not.toContain('dev@example.com')
     expect(card()).not.toContain('Tests green')
     act(() => button('Juno, Working').click())

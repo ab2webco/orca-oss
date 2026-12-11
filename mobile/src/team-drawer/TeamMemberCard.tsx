@@ -147,7 +147,7 @@ export function TeamMemberCard({
           {member.ticket && member.ticket !== member.name ? (
             <Text style={styles.mono}>{member.ticket}</Text>
           ) : null}
-          {(member.host ?? hostName) ? (
+          {!inHostGroup && (member.host ?? hostName) ? (
             <Text style={[styles.mono, styles.host]} numberOfLines={1}>
               {member.host ?? hostName}
             </Text>

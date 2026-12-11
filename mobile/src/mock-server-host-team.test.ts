@@ -25,13 +25,13 @@ async function mockHost() {
 }
 
 describe('mock server host team', () => {
-  it("answers the Home card's team read, so captures show the team line", async () => {
+  it("answers the Home card's team read, so captures show the team line and the Team badge count", async () => {
     const { client, capabilities } = await mockHost()
 
     await expect(readHostTeamLine(client, capabilities)).resolves.toEqual({
       members: 6,
       working: 2,
-      needsYou: 1
+      needsYou: 3
     })
   })
 

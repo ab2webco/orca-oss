@@ -159,7 +159,7 @@ function openQuestionCount(): number {
 // The lead's own row: the host sends no account, launch or isMember on it (leadAccount has the account).
 const LEAD_AGENT: GameAgent = {
   paneKey: LEAD_PANE_KEY,
-  displayName: 'Lead',
+  displayName: 'Castillo',
   agentType: 'claude',
   state: 'working',
   toolName: 'Bash',

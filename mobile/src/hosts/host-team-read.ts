@@ -1,4 +1,6 @@
 import { MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY } from '../../../src/shared/protocol-version'
+import { readHostOwnerQuestions } from '../game-inbox/game-owner-questions-rpc'
+import { hostAskCountOf, hostLeadEntriesOf, hostNeedsYouOf } from '../host-team/host-team-model'
 import { readLeadGameState } from '../team-drawer/team-drawer-rpc'
 import type { RpcClient } from '../transport/rpc-client'
 import {
@@ -56,6 +58,16 @@ export async function readHostTeamLine(
   client: RpcClient,
   capabilities: readonly string[]
 ): Promise<HostTeamLine | null> {
-  const states = await readHostLeadStates(client, capabilities)
-  return states ? hostTeamLineOf(states) : null
+  const read = await readHostLeads(client, capabilities).catch(() => null)
+  if (read?.status !== 'ok') {
+    return null
+  }
+  const line = hostTeamLineOf(read.leads.map((one) => one.state))
+  const questions = await readHostOwnerQuestions(client).catch(() => null)
+  if (!line || questions?.status !== 'ok') {
+    return line
+  }
+  // Why: one count everywhere, the Team badge's: each open question plus each waiting member without one.
+  const entries = hostLeadEntriesOf(read.leads, questions.projects, Date.now())
+  return { ...line, needsYou: hostAskCountOf(entries, hostNeedsYouOf(questions.projects)) }
 }
