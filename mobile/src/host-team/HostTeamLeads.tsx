@@ -6,6 +6,7 @@ import { GameInboxPlaceholder, gameInboxListStyles } from '../game-inbox/GameInb
 import { teamCardWordsOf } from '../team-drawer/team-card-words'
 import { TEAM_STATUS_ROLE, useTeamTones } from '../team-drawer/team-status-tone'
 import { HostTeamAvatar } from './HostTeamAvatar'
+import { hostPortraitSceneOf } from './host-team-portrait'
 import type { HostLeadEntry } from './host-team-model'
 import { HostTeamSkeleton } from './HostTeamSkeleton'
 import type { HostLeads } from './use-host-leads'
@@ -14,12 +15,14 @@ type Props = {
   leads: HostLeads
   connected: boolean
   hostName: string
+  now: number
   onOpenLead: (entry: HostLeadEntry) => void
   onShowWorkspaces: () => void
 }
 
 /** A lead as one compact row: who, a few words on its state and its project; the tap opens its terminal. */
-function HostLeadRow({ entry, onOpen }: { entry: HostLeadEntry; onOpen: () => void }) {
+function HostLeadRow(args: { entry: HostLeadEntry; now: number; onOpen: () => void }) {
+  const { entry, now, onOpen } = args
   const { lead, project } = entry
   const words = teamCardWordsOf(entry.view.locale)
   const tone = useTeamTones()[TEAM_STATUS_ROLE[lead.status]]
@@ -34,7 +37,11 @@ function HostLeadRow({ entry, onOpen }: { entry: HostLeadEntry; onOpen: () => vo
       accessibilityLabel={`Lead ${lead.name}${project ? `, ${project}` : ''}`}
       accessibilityHint="Opens its terminal with the Team"
     >
-      <HostTeamAvatar name={name ?? words.lead} />
+      <HostTeamAvatar
+        name={name ?? words.lead}
+        role="lead"
+        scene={hostPortraitSceneOf(entry.view.scene, now)}
+      />
       <View style={styles.middle}>
         <View style={styles.top}>
           {name ? (
@@ -65,7 +72,8 @@ function HostLeadRow({ entry, onOpen }: { entry: HostLeadEntry; onOpen: () => vo
 }
 
 /** The host's leads under its questions, each opening its terminal with the Team; else why not, and what to do. */
-export function HostTeamLeads({ leads, connected, hostName, onOpenLead, onShowWorkspaces }: Props) {
+export function HostTeamLeads(props: Props) {
+  const { leads, connected, hostName, now, onOpenLead, onShowWorkspaces } = props
   const host = hostName || 'this computer'
   const { state, entries } = leads
   if (state.kind === 'loading') {
@@ -103,7 +111,7 @@ export function HostTeamLeads({ leads, connected, hostName, onOpenLead, onShowWo
       </Text>
       <View>
         {entries.map((entry) => (
-          <HostLeadRow key={entry.key} entry={entry} onOpen={() => onOpenLead(entry)} />
+          <HostLeadRow key={entry.key} entry={entry} now={now} onOpen={() => onOpenLead(entry)} />
         ))}
       </View>
     </View>

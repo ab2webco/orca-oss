@@ -104,7 +104,7 @@ const drawnColorsOf = (costume: Costume): number[] => {
       counts.set(color, (counts.get(color) ?? 0) + 1)
     }
   }
-  return [...counts].toSorted((a, b) => b[1] - a[1]).map(([color]) => color)
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([color]) => color)
 }
 
 const rotatedColorsOf = (costume: Costume, degrees: number): Record<string, number> => {

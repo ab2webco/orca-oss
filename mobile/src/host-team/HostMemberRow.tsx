@@ -11,7 +11,8 @@ import {
   teamMemberStatusOf,
   teamUsageText
 } from '../team-drawer/team-member-status'
-import { HostTeamAvatar } from './HostTeamAvatar'
+import type { SceneDefinition } from '../../../resources/claude-plugins/orca-game/hooks/scenes/scene-definition'
+import { HOST_AVATAR_SIZE, HostTeamAvatar } from './HostTeamAvatar'
 
 const CHIP_HIT_SLOP = { top: 10, bottom: 10, left: 6, right: 6 }
 
@@ -29,6 +30,8 @@ type Props = {
   onOpenRemote: (() => void) | null
   /** Pairs the phone with the member's host, offered when its desktop names that host and the phone is not paired. */
   onPair: (() => void) | null
+  /** The host's Pixel scene the faces come from; null draws initials. */
+  portraitScene: SceneDefinition | null
 }
 
 /** A member on the host's Team view, as the desktop's compact row: who, a few words and its PR; a tap opens the rest. */
@@ -46,7 +49,7 @@ export function HostMemberRow(props: Props) {
         accessibilityLabel={`${member.name}, ${status.short}`}
         aria-expanded={expanded}
       >
-        <HostTeamAvatar name={member.name} />
+        <HostTeamAvatar name={member.name} role="member" scene={props.portraitScene} />
         <View style={styles.middle}>
           <Text style={styles.name} numberOfLines={1}>
             {member.name}
@@ -230,7 +233,7 @@ const styles = StyleSheet.create({
   details: {
     gap: spacing.xs,
     // Why: the details start under the name, past the avatar and its gap.
-    paddingLeft: 28 + spacing.md
+    paddingLeft: HOST_AVATAR_SIZE + spacing.md
   },
   detail: {
     color: colors.textPrimary,

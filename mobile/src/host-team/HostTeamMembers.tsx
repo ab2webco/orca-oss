@@ -10,6 +10,7 @@ import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
 import type { HostMemberGroup } from './host-member-groups'
 import type { PairedHost } from './host-peer-fingerprint'
 import { HostMemberRow } from './HostMemberRow'
+import type { SceneDefinition } from '../../../resources/claude-plugins/orca-game/hooks/scenes/scene-definition'
 
 type Props = {
   groups: HostMemberGroup[]
@@ -26,6 +27,8 @@ type Props = {
   onOpenPaired: (hostId: string, remote: { handle: string; worktreeId: string }) => void
   /** Pairs the phone with a host it is not paired with yet. */
   onPair: (host: string) => void
+  /** The host's Pixel scene the faces come from; null draws initials. */
+  portraitScene: SceneDefinition | null
 }
 
 /** Opens a paired-host member through the phone's pairing with that host; null when it cannot. */

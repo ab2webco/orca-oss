@@ -117,6 +117,7 @@ import {
 } from '../../../src/host-team/host-team-routes'
 import { usePairedHostsByFingerprint } from '../../../src/host-team/use-paired-hosts'
 import { HostTeamMembers } from '../../../src/host-team/HostTeamMembers'
+import { hostPortraitSceneOf } from '../../../src/host-team/host-team-portrait'
 import { hostMemberGroupsOf } from '../../../src/host-team/host-member-groups'
 import { useHostView } from '../../../src/host-team/use-host-view'
 import { openMobilePrUrl } from '../../../src/components/mobile-pr-url'
@@ -1130,6 +1131,7 @@ export function HostScreen({
             leads={leads}
             connected={connected}
             hostName={hostName}
+            now={now}
             onOpenLead={(entry) =>
               hostId && navigateFromHostList(hostLeadSessionPath(hostId, entry))
             }
@@ -1138,6 +1140,7 @@ export function HostScreen({
           {leads.entries[0] ? (
             <HostTeamMembers
               groups={hostMemberGroupsOf(leads.entries)}
+              portraitScene={hostPortraitSceneOf(leads.entries[0].view.scene, now)}
               hostName={hostName}
               now={now}
               locale={leads.entries[0].view.locale}
