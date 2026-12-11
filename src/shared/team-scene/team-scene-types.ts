@@ -69,6 +69,8 @@ export type TeamSceneInput = {
   advisorLeaves?: true
   /** The panel's last team, shown while a read confirms it: no moment is measured from it alone. */
   unconfirmed?: true
+  /** The Orca steward runs in a pane of this team, so it stands at its post (ORCA-1692). */
+  steward?: true
 }
 
 export type TeamSceneEvent =
