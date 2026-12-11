@@ -17,7 +17,7 @@ monta en un proyecto nuevo, paso a paso.
 </figure>
 
 ## 1. Inicia un líder
-<!-- sourceHash: eabf0aa86285ab0f -->
+<!-- sourceHash: 1ab297efc8356374 -->
 
 1. Abre el proyecto y elige **+** al final de la barra de pestañas. En **Agents**, elige
    **Claude Agent Teams**. Si no aparece, ponlo en **Enabled** en **Settings > Agents**.
@@ -36,7 +36,7 @@ un primer commit grande y dé un pull request por terminado solo cuando se merge
 
 Un proyecto tiene un solo líder. Cuando ya lo tiene, **+** muestra un grupo **Team** en lugar de una
 segunda entrada **Claude Agent Teams**: **Go to lead** y **Add member…** mientras el líder corre,
-**Reopen team** y **Start fresh lead…** después de cerrarlo. `/orca-game:lead fresh`
+**Reopen team**, **Start a new lead…** y **Retire saved lead…** después de cerrarlo. `/orca-game:lead fresh`
 (`orca game lead --fresh`) inicia una conversación de líder nueva en lugar de reabrir la anterior,
 y sus miembros siguen reportando al líder nuevo.
 

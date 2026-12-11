@@ -3,6 +3,7 @@ import { expandNode, findDropdownMenuItemByText } from './tab-bar-dropdown-menu-
 import {
   stubBrowserTab,
   stubDropdownMenu,
+  stubTooltip,
   stubEditorFileTab,
   stubEditorLabels,
   stubFocusTerminalTabSurface,
@@ -42,6 +43,7 @@ vi.mock('./NewTabMenuSections', () => stubNewTabMenuSections())
 vi.mock('./shell-icons', () => stubShellIcons())
 vi.mock('@/lib/focus-terminal-tab-surface', () => stubFocusTerminalTabSurface())
 vi.mock('@/components/ui/dropdown-menu', () => stubDropdownMenu())
+vi.mock('@/components/ui/tooltip', () => stubTooltip())
 
 describe('TabBar PowerShell launch wiring', () => {
   beforeEach(() => {

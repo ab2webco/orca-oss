@@ -18066,9 +18066,8 @@
       "codexAccounts": "Codex accounts",
       "manage": "Manage accounts…"
     },
-    "group": {
-      "terminal": "Terminal",
-      "agents": "Agents"
+    "createRow": {
+      "shortcuts": "Edit shortcuts…"
     },
     "team": {
       "group": "Team",
@@ -18078,9 +18077,10 @@
       "memberAccount": "Member account",
       "todoEmpty": "To Do is empty",
       "reopen": "Reopen team",
-      "startFresh": "Start fresh lead…",
+      "reopenOn": "Reopens on {{value}}",
+      "startFresh": "Start a new lead…",
       "chooseLead": "Choose the lead's account",
-      "startFreshConfirm": "Start a fresh lead?",
+      "startFreshConfirm": "Start a new lead?",
       "start": "Start",
       "cancel": "Cancel",
       "leadFallback": "the lead",
@@ -18092,10 +18092,10 @@
       "reopenNotStarted": "Could not reopen the team: Claude did not start{{on}} before Orca stopped waiting. Try Reopen team again; if it still does not start, start a fresh lead from the + menu.",
       "reopenExitedSaid": "Could not reopen the team: Claude closed{{on}} instead of reopening the conversation. Claude said: “{{said}}”. Try Reopen team again, or start a fresh lead from the + menu.",
       "reopenExitedSilent": "Could not reopen the team: Claude closed{{on}} right after it started, without saying why. Open a new Claude tab on the same account to see what it asks for, then try Reopen team again.",
-      "retireConfirm": "Retire the kept lead? Orca forgets its conversation.",
+      "retireConfirm": "Retire the saved lead? Orca forgets its conversation.",
       "retire": "Retire",
-      "retireKept": "Retire kept lead…",
-      "retired": "Kept lead retired"
+      "retireKept": "Retire saved lead…",
+      "retired": "Saved lead retired"
     }
   },
   "ssh": {

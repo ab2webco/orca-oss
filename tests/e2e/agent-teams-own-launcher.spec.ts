@@ -142,7 +142,7 @@ test.describe('Claude Agent Teams on a Mac with no orca on PATH', () => {
         await expect(orcaPage.getByRole('menu')).toHaveCount(0)
         const menu = orcaPage.getByRole('menu').first()
         await expect(async () => {
-          if (!(await menu.getByText('Agents', { exact: true }).isVisible())) {
+          if (!(await menu.getByRole('menuitem', { name: 'Agent settings…' }).isVisible())) {
             await orcaPage.getByRole('button', { name: 'New tab' }).first().click()
           }
           await expect(menu.getByRole('menuitem', { name: TEAMS_LABEL })).toBeVisible({

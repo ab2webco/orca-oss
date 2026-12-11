@@ -17173,9 +17173,8 @@
       "codexAccounts": "Cuentas de Codex",
       "manage": "Administrar cuentas…"
     },
-    "group": {
-      "terminal": "Terminal",
-      "agents": "Agentes"
+    "createRow": {
+      "shortcuts": "Editar atajos…"
     },
     "team": {
       "group": "Equipo",
@@ -17185,6 +17184,7 @@
       "memberAccount": "Cuenta del miembro",
       "todoEmpty": "To Do está vacío",
       "reopen": "Reabrir el equipo",
+      "reopenOn": "Se reabre en {{value}}",
       "startFresh": "Empezar un lead nuevo…",
       "chooseLead": "Elegir la cuenta del lead",
       "startFreshConfirm": "¿Empezar un lead nuevo?",
@@ -17199,10 +17199,10 @@
       "reopenNotStarted": "No se pudo reabrir el equipo: Claude no arrancó{{on}} antes de que Orca dejara de esperar. Vuelve a probar con Reabrir el equipo; si sigue sin arrancar, empieza un lead nuevo desde el menú +.",
       "reopenExitedSaid": "No se pudo reabrir el equipo: Claude se cerró{{on}} en vez de reabrir la conversación. Claude dijo: “{{said}}”. Vuelve a probar con Reabrir el equipo o empieza un lead nuevo desde el menú +.",
       "reopenExitedSilent": "No se pudo reabrir el equipo: Claude se cerró{{on}} justo al arrancar, sin decir por qué. Abre una pestaña nueva de Claude con la misma cuenta para ver qué pide y vuelve a probar con Reabrir el equipo.",
-      "retireConfirm": "¿Retirar el líder guardado? Orca olvida su conversación.",
+      "retireConfirm": "¿Retirar el lead guardado? Orca olvida su conversación.",
       "retire": "Retirar",
-      "retireKept": "Retirar líder guardado…",
-      "retired": "Líder guardado retirado"
+      "retireKept": "Retirar el lead guardado…",
+      "retired": "Lead guardado retirado"
     }
   },
   "ssh": {
