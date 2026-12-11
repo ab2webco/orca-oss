@@ -1,16 +1,10 @@
-import { join } from 'node:path'
-import { app, ipcMain } from 'electron'
-import { OrcaMcpServersStore } from '../orca-mcp-servers-store'
+import { ipcMain } from 'electron'
+import { orcaMcpServersStore } from '../orca-mcp-servers-store'
 import {
   maskOrcaMcpServer,
   type OrcaMcpServer,
   type OrcaMcpServerSaveResult
 } from '../../shared/orca-mcp-servers'
-
-let store: OrcaMcpServersStore | null = null
-
-export const orcaMcpServersStore = (): OrcaMcpServersStore =>
-  (store ??= new OrcaMcpServersStore(join(app.getPath('userData'), 'mcp-servers.json')))
 
 /** "Yours" in Settings > MCP servers. Why masked: a saved token never reaches the renderer. */
 export function registerOrcaMcpServersHandlers(): void {

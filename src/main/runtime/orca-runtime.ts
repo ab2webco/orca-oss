@@ -767,6 +767,7 @@ import {
   memberClaudeConfigOf,
   writeMemberMcpGrantFile
 } from '../claude-accounts/member-mcp-grant-file'
+import { listOrcaMcpServers } from '../orca-mcp-servers-store'
 import { claudeMcpGrantArgsOf } from '../../shared/orchestrator-game-member-mcp-grant'
 import { buildOrchestratorGameState } from './orchestrator-game-state-builder'
 import { orcaGameAppearanceOf } from './orchestrator-game-appearance'
@@ -34698,7 +34699,8 @@ export class OrcaRuntimeService {
       dir: join(app.getPath('userData'), 'orchestrator-game-member-mcp'),
       config: memberClaudeConfigOf(accountId, (id) => this.getClaudeManagedAuthPath(id)),
       repoPath: scope.path,
-      grant: scope.mcpGrant
+      grant: scope.mcpGrant,
+      orcaServers: await listOrcaMcpServers()
     })
     return { game: { ...game, args: [...game.args, ...claudeMcpGrantArgsOf(file)] }, shell }
   }

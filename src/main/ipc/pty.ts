@@ -303,6 +303,11 @@ import type { PtyListedSession } from '../../shared/pty-listed-session'
 import type { OrchestratorGameLaunch } from '../claude/orchestrator-game-launch'
 import { withAgentTeamsGameCommand, withDevOrcaCli } from './pty-agent-teams-game-launch'
 import { orchestratorGamePaneShell } from '../claude/orchestrator-game-pane-shell'
+import {
+  isOrcaMcpServersAgentCommand,
+  withOrcaMcpServersCommand
+} from './pty-orca-mcp-servers-launch'
+import { listOrcaMcpServers } from '../orca-mcp-servers-store'
 
 // ─── Provider Registry ──────────────────────────────────────────────
 // Routes PTY operations by connectionId (null = local provider).
@@ -5572,8 +5577,22 @@ export function registerPtyHandlers(
       }
       deleteRequestedEnvKeys(env, spawnOptions.envToDelete)
       promoteAgentTeamsShimPath(env, requestedAgentTeamsPath)
-      if (launchCommand !== undefined) {
-        spawnOptions.command = launchCommand
+      // Why here: every runtime launch, local or SSH, passes this point with its final command.
+      // Why the guard: a plain terminal must not wait on the store, even for a tick.
+      const mcp = withOrcaMcpServersCommand({
+        command: launchCommand,
+        servers: isOrcaMcpServersAgentCommand(launchCommand) ? await listOrcaMcpServers() : [],
+        shell: args.connectionId
+          ? 'posix'
+          : orchestratorGamePaneShell({
+              platform: process.platform,
+              shellOverride: terminalRuntimeOptions.shellOverride,
+              wslDistro: null
+            })
+      })
+      if (mcp.command !== undefined) {
+        spawnOptions.command = mcp.command
+        spawnOptions.env = { ...spawnOptions.env, ...mcp.env }
       }
       if (args.commandDelivery !== undefined) {
         spawnOptions.commandDelivery = args.commandDelivery
@@ -7533,6 +7552,12 @@ export function registerPtyHandlers(
         }
         deleteRequestedEnvKeys(spawnEnv, combinedEnvToDelete)
         promoteAgentTeamsShimPath(spawnEnv, requestedAgentTeamsPath)
+        // Why here: every renderer launch, local or SSH, passes this point with its final command.
+        const mcp = withOrcaMcpServersCommand({
+          command: launchCommand,
+          servers: isOrcaMcpServersAgentCommand(launchCommand) ? await listOrcaMcpServers() : [],
+          shell: args.connectionId ? 'posix' : agentTeamsGameShell
+        })
         const spawnOptions: PtySpawnOptions = {
           cols: args.cols,
           rows: args.rows,
@@ -7555,8 +7580,9 @@ export function registerPtyHandlers(
         if (combinedEnvToDelete) {
           spawnOptions.envToDelete = combinedEnvToDelete
         }
-        if (launchCommand !== undefined) {
-          spawnOptions.command = launchCommand
+        if (mcp.command !== undefined) {
+          spawnOptions.command = mcp.command
+          spawnOptions.env = { ...spawnOptions.env, ...mcp.env }
         }
         if (args.commandDelivery !== undefined) {
           spawnOptions.commandDelivery = args.commandDelivery
