@@ -15,6 +15,7 @@ import { TeamHostsSummary } from './TeamHostsSummary'
 import type { TeamMemberRow } from './team-drawer-model'
 import { teamSectionNote } from './team-section-note'
 import type { TeamSheetWork } from './team-sheet-work'
+import { teamHostDotRoleOf } from './team-host-dot'
 import { TEAM_STATUS_ROLE, useTeamTones } from './team-status-tone'
 import type { TeamWorkWords } from './team-work-words'
 
@@ -178,6 +179,7 @@ function MachineCard({
   const tones = useTeamTones()
   const shown = warnings.length && machine.status !== 'attention' ? 'risk' : machine.status
   const tone = tones[TEAM_STATUS_ROLE[shown]]
+  const dot = tones[teamHostDotRoleOf(machine, warnings)]
   const note = machine.reading.kind === 'unreachable' ? null : launchNote(machine.launch, words)
   const toggle = () => {
     openChoices.set(id, !open)
@@ -199,7 +201,7 @@ function MachineCard({
         <Text style={styles.machineName} numberOfLines={1}>
           {name ?? ''}
         </Text>
-        <View style={[styles.dot, { backgroundColor: tone }]} />
+        <View style={[styles.dot, { backgroundColor: dot }]} />
         {/* Why no line limit: the status and the note below say what to do. */}
         <Text style={[styles.side, styles.status, shown !== 'idle' && { color: tone }]}>
           {statusWord(machine, warnings, words)}
