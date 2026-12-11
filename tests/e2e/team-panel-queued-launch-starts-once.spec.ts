@@ -118,12 +118,14 @@ test('a queued launch that starts is one card, and its paused card removes only 
         })
       ).result
 
-    // The Team tab's cards are the lead Home's member rows (ORCA-1652).
+    // A queued or paused launch is a row in the left Team view; the lead Home's Team now lists only
+    // members at work (ORCA-1652).
     const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
     const cards = homeMembers(orcaPage)
-    await expect(panel.locator(`[data-agent-home-member="queued:${TICKET}"]`)).toBeVisible({
-      timeout: 90_000
-    })
+    const teamRows = orcaPage.locator('[data-team-sidebar] [data-team-sidebar-agent]')
+    const teamRow = (key: string) =>
+      orcaPage.locator(`[data-team-sidebar] [data-team-sidebar-agent="${key}"]`)
+    await expect(teamRow(`queued:${TICKET}`)).toBeVisible({ timeout: 90_000 })
 
     // The slot frees: the queued start runs, and its agent reports from its own pane.
     await client.call('game.stopSwitch', { terminalHandle: lead, set: false })
@@ -153,9 +155,7 @@ test('a queued launch that starts is one card, and its paused card removes only 
     // Why again: a member's new terminal may take the active workspace, which lets the lead Home go.
     await openLeadHome(orcaPage)
     // CI's order: the panel draws the record paused before the agent's first hook (ORCA-1172 run 46335337256).
-    await expect(panel.locator(`[data-agent-home-member="paused:${TICKET}"]`)).toBeVisible({
-      timeout: 60_000
-    })
+    await expect(teamRow(`paused:${TICKET}`)).toBeVisible({ timeout: 60_000 })
     await expect
       .poll(
         async () => {
@@ -189,9 +189,10 @@ test('a queued launch that starts is one card, and its paused card removes only 
     // Its terminal closes: the saved record reads paused, and its card is the only one left.
     await client.call('terminal.close', { terminal: running.handle })
     await openLeadHome(orcaPage)
-    const paused = panel.locator(`[data-agent-home-member="paused:${TICKET}"]`)
+    const paused = teamRow(`paused:${TICKET}`)
     await expect(paused).toBeVisible({ timeout: 60_000 })
-    await expect(cards).toHaveCount(1)
+    // Why 30 s: right after the close game.state still lists it working, until the next 20 s reread.
+    await expect(teamRows.filter({ hasText: TICKET })).toHaveCount(1, { timeout: 30_000 })
     // The card's Remove is the member Home's Stop and remove, which asks in a popover.
     await paused.click()
     await expect(panel).toHaveAttribute('data-agent-home-role', 'member')

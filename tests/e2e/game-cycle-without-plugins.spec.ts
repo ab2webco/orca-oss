@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { test, expect } from './helpers/orca-app'
-import { advisorMark, homeMembers, hoverAdvisor, openLeadHome } from './helpers/agent-home'
+import { advisorMark, hoverAdvisor, openLeadHome } from './helpers/agent-home'
 import {
   copyInstalledPlugin,
   enablePluginSystem,
@@ -154,10 +154,15 @@ for (const [index, one] of CASES.entries()) {
         expect(actions.filter((one) => one.off === null).map((one) => one.orca)).toEqual(
           expect.arrayContaining(['status', 'stop'])
         )
-        // The Team tab's cards are the lead's Home and its member rows (ORCA-1652).
+        // The lead's Home opens; a member that reported is a row in the left Team view, since the
+        // Home's Team now lists only members at work (ORCA-1652).
         const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
         await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
-        await expect(homeMembers(orcaPage, ticket(2))).toHaveCount(1, { timeout: 60_000 })
+        await expect(
+          orcaPage.locator('[data-team-sidebar] [data-team-sidebar-agent]').filter({
+            hasText: ticket(2)
+          })
+        ).toHaveCount(1, { timeout: 60_000 })
         // Why the row is absent: with no Jev report there is nothing to show, and nothing breaks.
         await expect(advisorMark(orcaPage)).toHaveCount(0)
         await orcaPage.screenshot({ path: testInfo.outputPath('team-no-report.png') })

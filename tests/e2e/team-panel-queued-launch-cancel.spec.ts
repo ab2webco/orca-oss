@@ -104,10 +104,10 @@ test('a queued launch card names what holds it and cancels it, so it never start
       .poll(async () => (await gameState()).queuedMembers ?? [], { timeout: 30_000 })
       .toEqual([{ ticket: TICKET, name: `Ginebra · ${TICKET}`, position: 1, waitingOn: STOP_HOLD }])
 
-    // The queued card is a lead Home member row; its Cancel launch is on the member's Home (ORCA-1652).
+    // The queued launch is a row in the left Team view; its Cancel launch is on the member's Home (ORCA-1652).
     const home = await openLeadHome(orcaPage, { timeout: 90_000 })
-    const row = home.locator(`[data-agent-home-member="queued:${TICKET}"]`)
-    await expect(row).toContainText(`Queued #1 · waiting on ${STOP_HOLD}`, { timeout: 90_000 })
+    const row = orcaPage.locator(`[data-team-sidebar] [data-team-sidebar-agent="queued:${TICKET}"]`)
+    await expect(row).toBeVisible({ timeout: 90_000 })
     await row.click()
     const card = home
     const panel = card

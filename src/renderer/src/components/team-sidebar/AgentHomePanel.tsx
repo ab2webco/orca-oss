@@ -20,6 +20,8 @@ import {
 import type { TeamLeadCard, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { AgentHomeHeader, AgentHomeNote } from './agent-home-parts'
 import { AgentHomeNow } from './agent-home-now'
+import { AgentHomeAdvisorMark } from './agent-home-advisor-mark'
+import { AgentHomeLeadDetail } from './agent-home-lead-detail'
 import { AGENT_HOME_SCENE_HEIGHT, AgentHomeBandBar } from './agent-home-band-bar'
 import { TeamDisplayCarousel } from '@/components/team-panel/TeamDisplayCarousel'
 import { MemberHome } from './agent-home-member'
@@ -82,12 +84,14 @@ function LeadHome({
         meta={[lead.account?.email ?? null]}
         actions={
           <>
+            <AgentHomeAdvisorMark advisor={team.advisor} />
             <TeamOpenTerminalButton session={lead} name={lead.name} />
             {/* Why a slot: the actions' run line sits under the header, their menu in it. */}
             <span ref={setMenuSlot} data-agent-home-menu-slot="" className="contents" />
           </>
         }
       />
+      <AgentHomeLeadDetail lead={lead} now={now} />
       {/* Why here and not in the menu: with no lead pane the menu is gone, and Retire is the way out. */}
       <TeamLeadRetireAction lead={lead} />
       <AgentHomeLeadActions team={team} menuSlot={menuSlot} leadItems={leadItems} />
