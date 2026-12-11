@@ -157,6 +157,7 @@
     "tests/e2e/multi-client-navigation-isolation.spec.ts": 0,
     "tests/e2e/native-chat-ask-user-question-card.spec.ts": 21,
     "tests/e2e/native-chat-first-flush-race.spec.ts": 6,
+    "tests/e2e/native-chat-pane-actions-top.spec.ts": 15,
     "tests/e2e/nested-runtime-ssh-lifecycle.spec.ts": 0,
     "tests/e2e/nested-runtime-ssh-routing.spec.ts": 0,
     "tests/e2e/new-tab-agent-after-host-hydration.spec.ts": 18,
