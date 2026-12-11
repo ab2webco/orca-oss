@@ -77,6 +77,16 @@ export function drawTeamSceneHighlight(
 export const TEAM_ROW_LIT_CLASS =
   'bg-status-info/15 hover:bg-status-info/15 shadow-[inset_3px_0_0_var(--status-info)]'
 
+/** Whether `el`'s nearest scrolling box also holds a team scene, so scrolling it would move the scene. */
+function scrollsWithScene(el: HTMLElement): boolean {
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) {
+      return box.querySelector('[data-team-scene]') !== null
+    }
+  }
+  return false
+}
+
 /** A Team row's half of the link: lit while its figure is pointed at, and lighting it on hover. */
 export function useTeamSceneHoverRow<T extends HTMLElement = HTMLElement>(key: string) {
   const lit = useTeamSceneHover((s) => s.key === key)
@@ -95,9 +105,11 @@ export function useTeamSceneHoverRow<T extends HTMLElement = HTMLElement>(key: s
     [key, set]
   )
   // Why: with seven rows the lit one sat below the fold, so a figure lit a row nobody saw (ORCA-1358).
+  // Why not when the scene scrolls with it: on a Home that moved the scene out from under the pointer (ORCA-1652).
   useEffect(() => {
-    if (litByScene) {
-      row.current?.scrollIntoView?.({ block: 'nearest' })
+    const el = row.current
+    if (litByScene && el && !scrollsWithScene(el)) {
+      el.scrollIntoView?.({ block: 'nearest' })
     }
   }, [litByScene])
   return {

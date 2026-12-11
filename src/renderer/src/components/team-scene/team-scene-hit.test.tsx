@@ -219,6 +219,21 @@ describe('a Team row lit from the scene', () => {
     expect(scrolled).toEqual(['b'])
     unlink()
   })
+
+  // ORCA-1652: on a Home the scene and the Now rows scroll together, so scrolling the lit row moved
+  // the scene out from under the pointer and the hover jumped to whatever slid beneath it.
+  it('stays put when it scrolls in one box with the scene', () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    onTestFinished(() => scroll.mockRestore())
+    render(
+      <div style={{ overflowY: 'auto' }}>
+        <div data-team-scene="figures" />
+        <Row id="c" />
+      </div>
+    )
+    act(() => useTeamSceneHover.getState().set('c', 'scene'))
+    expect(scroll).not.toHaveBeenCalled()
+  })
 })
 
 describe('the building height', () => {
