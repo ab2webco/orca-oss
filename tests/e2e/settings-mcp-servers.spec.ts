@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect } from './helpers/orca-app'
 import { waitForSessionReady } from './helpers/store'
@@ -70,40 +70,65 @@ test('lists the servers found in Claude and Codex, with the project a server is 
   }
 })
 
-test('Yours lists the servers Orca keeps, masks their tokens and reads the store again on Refresh', async ({
+test('Yours: adds, edits and removes a server, keeps the token out of the page and the file private', async ({
   electronApp,
   orcaPage
-}) => {
+}, testInfo) => {
   await waitForSessionReady(orcaPage)
   const store = await electronApp.evaluate(
     ({ app }) => `${app.getPath('userData')}/mcp-servers.json`
   )
-  const entry = (name: string) => ({
-    id: name,
-    name,
-    transport: 'stdio',
-    command: 'npx',
-    args: ['-y', `${name}-mcp`],
-    url: '',
-    env: { PLANE_API_KEY: 'sk-secret-token-0123456789' },
-    headers: {}
-  })
-  writeFileSync(store, JSON.stringify({ servers: [entry('plane-yours')] }))
   await orcaPage.evaluate(() => {
     const state = window.__store!.getState()
     state.openSettingsTarget({ pane: 'mcp-servers', repoId: null })
     state.openSettingsPage()
   })
+  const add = orcaPage.getByRole('button', { name: 'Add a server' })
+  await expect(add).toBeVisible({ timeout: 15_000 })
   const yours = orcaPage
     .locator('section')
     .filter({ has: orcaPage.getByRole('heading', { name: 'Yours' }) })
-  await expect(yours.getByText('plane-yours', { exact: true })).toBeVisible({ timeout: 15_000 })
-  await expect(yours.getByText('npx -y plane-yours-mcp')).toBeVisible()
-  await expect(orcaPage.getByText('sk-secret-token-0123456789')).toHaveCount(0)
+  await expect(yours.getByRole('button', { name: 'Refresh' })).toBeVisible()
 
-  // Why a file write: it stands for the store changing while the page is open.
-  writeFileSync(store, JSON.stringify({ servers: [entry('docs-yours')] }))
-  await yours.getByRole('button', { name: 'Refresh' }).click()
-  await expect(yours.getByText('docs-yours', { exact: true })).toBeVisible()
-  await expect(yours.getByText('plane-yours', { exact: true })).toHaveCount(0)
+  await add.click()
+  const dialog = orcaPage.getByRole('dialog')
+  await dialog.getByLabel('Name').fill('plane-yours')
+  await dialog.getByLabel('Command', { exact: true }).fill('npx')
+  await dialog.getByLabel('Arguments (one per line)').fill('-y\nplane-mcp')
+  await dialog
+    .getByLabel('Environment (KEY=value, one per line)')
+    .fill('PLANE_API_KEY=sk-secret-token-0123456789')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(orcaPage.getByText('plane-yours', { exact: true })).toBeVisible()
+  await expect(orcaPage.getByText('npx -y plane-mcp')).toBeVisible()
+  expect(readFileSync(store, 'utf8')).toContain('sk-secret-token-0123456789')
+  if (process.platform !== 'win32') {
+    expect(statSync(store).mode & 0o777).toBe(0o600)
+  }
+  await orcaPage.screenshot({ path: testInfo.outputPath('mcp-yours-list.png') })
+
+  await orcaPage.getByRole('button', { name: 'Actions for plane-yours' }).click()
+  await orcaPage.getByRole('menuitem', { name: 'Edit' }).click()
+  await expect(dialog.getByLabel('Environment (KEY=value, one per line)')).toHaveValue(
+    'PLANE_API_KEY=••••••6789'
+  )
+  await expect(orcaPage.getByText('sk-secret-token-0123456789')).toHaveCount(0)
+  await dialog.getByLabel('Name').fill('plane-renamed')
+  // Why allSettled: a cancelled animation rejects `finished` with AbortError, which is also settled.
+  // Why: the capture must show the settled dialog, not its fade over the closing menu.
+  await expect(orcaPage.getByRole('menu')).toHaveCount(0)
+  await dialog.evaluate((node) =>
+    Promise.allSettled(node.getAnimations({ subtree: true }).map((one) => one.finished))
+  )
+  await orcaPage.screenshot({ path: testInfo.outputPath('mcp-yours-edit.png') })
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(orcaPage.getByText('plane-renamed', { exact: true })).toBeVisible()
+  // Why: the form showed the mask, so an unchanged edit must keep the real token on disk.
+  expect(readFileSync(store, 'utf8')).toContain('sk-secret-token-0123456789')
+
+  await orcaPage.getByRole('button', { name: 'Actions for plane-renamed' }).click()
+  await orcaPage.getByRole('menuitem', { name: 'Remove' }).click()
+  await orcaPage.getByRole('button', { name: 'Remove' }).last().click()
+  await expect(orcaPage.getByText('plane-renamed', { exact: true })).toHaveCount(0)
+  expect(JSON.parse(readFileSync(store, 'utf8')).servers).toEqual([])
 })
