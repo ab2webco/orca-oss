@@ -16969,7 +16969,18 @@
       "approval": {
         "title": "Allow {{value0}}?",
         "allow": "Allow",
-        "deny": "Deny"
+        "deny": "Deny",
+        "planTitle": "Approve this plan?",
+        "approvePlan": "Approve plan",
+        "keepPlanning": "Keep planning",
+        "requestChanges": "Request changes",
+        "approveClearAccept": "Approve, clear context and accept edits",
+        "approveAuto": "Approve and use auto mode",
+        "approveManual": "Approve, then review each edit",
+        "approveAccept": "Approve and accept edits",
+        "feedbackPlaceholder": "What should change in the plan?",
+        "sendFeedback": "Send feedback",
+        "back": "Back"
       },
       "launchPromptNotDelivered": "Not delivered — check the terminal",
       "permissionMode": {

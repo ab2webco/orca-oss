@@ -228,6 +228,46 @@ describe('shared agent-hook-listener', () => {
     )
   })
 
+  // Why (ORCA-1687, S1): the plan is the whole point of a plan approval, and the 200-character summary cut it off.
+  it('carries the whole plan in the approval envelope of an ExitPlanMode PermissionRequest', () => {
+    const plan = `## Plan\n\n1. Edit README.md\n2. Run the tests\n${'detail '.repeat(100)}`
+    const event = normalizeHookPayload(
+      state,
+      'claude',
+      {
+        paneKey: PANE_KEY,
+        payload: {
+          hook_event_name: 'PermissionRequest',
+          tool_name: 'ExitPlanMode',
+          tool_input: { plan }
+        }
+      },
+      'production'
+    )
+    const envelope = JSON.parse(event?.payload.interactivePrompt ?? '{}')
+    expect(envelope.approval.tool).toBe('ExitPlanMode')
+    expect(envelope.approval.plan).toBe(plan)
+  })
+
+  it('cuts a very long plan so the envelope stays valid JSON under the prompt cap', () => {
+    const event = normalizeHookPayload(
+      state,
+      'claude',
+      {
+        paneKey: PANE_KEY,
+        payload: {
+          hook_event_name: 'PermissionRequest',
+          tool_name: 'ExitPlanMode',
+          tool_input: { plan: 'x'.repeat(40_000) }
+        }
+      },
+      'production'
+    )
+    const envelope = JSON.parse(event?.payload.interactivePrompt ?? '')
+    expect(envelope.approval.plan.length).toBeLessThanOrEqual(6001)
+    expect(envelope.approval.plan.endsWith('…')).toBe(true)
+  })
+
   it('captures an approval envelope for a Codex PermissionRequest', () => {
     const event = normalizeHookPayload(
       state,

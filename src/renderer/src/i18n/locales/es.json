@@ -16096,7 +16096,18 @@
       "approval": {
         "title": "¿Permitir {{value0}}?",
         "allow": "Permitir",
-        "deny": "Denegar"
+        "deny": "Denegar",
+        "planTitle": "¿Aprobar este plan?",
+        "approvePlan": "Aprobar plan",
+        "keepPlanning": "Seguir planificando",
+        "requestChanges": "Pedir cambios",
+        "approveClearAccept": "Aprobar, limpiar el contexto y aceptar ediciones",
+        "approveAuto": "Aprobar y usar el modo automático",
+        "approveManual": "Aprobar y revisar cada edición",
+        "approveAccept": "Aprobar y aceptar ediciones",
+        "feedbackPlaceholder": "¿Qué debería cambiar en el plan?",
+        "sendFeedback": "Enviar comentarios",
+        "back": "Volver"
       },
       "launchPromptNotDelivered": "No entregado — revisa la terminal",
       "permissionMode": {

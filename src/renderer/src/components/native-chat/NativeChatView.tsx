@@ -426,6 +426,7 @@ function NativeChatResolvedView({
         transcriptSettled={session.readPhase === 'ready'}
         onShowingQuestionChange={setQuestionActive}
         answerInputRef={questionAnswerInputRef}
+        readTerminalScreen={readTerminalScreen}
       />
       {/* canSend reflects the mobile presence-lock: when a mobile client holds
           the pty, the composer shows its guarded state instead of racing the
