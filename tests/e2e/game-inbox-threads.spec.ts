@@ -5,6 +5,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { expectPlaceholdersFit } from './helpers/placeholder-fit'
 import { openTeamInbox, postLeadAgentRow } from './helpers/team-panel-inbox'
+import { openTeamInbox as openBandeja, teamInbox } from './helpers/agent-home'
 import { waitForRuntimeWorktree } from './helpers/game-cycle-contract'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
@@ -167,7 +168,7 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     const renameAsk = ask('May I rename the Inbox tab to Mail?')
     const renameQuestion = await pendingQuestion('rename the Inbox')
 
-    // Since ORCA-1652 the Inbox is the lead Home's Needs you; it finds the lead through its agent row.
+    // Since ORCA-1652 the Inbox is Bandeja, the lead's tab; it finds the lead through its agent row.
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
     const { home, needsYou: inbox, count } = await openTeamInbox(orcaPage)
     // The team's mail lands, but nothing is for the person, so no count.
@@ -179,7 +180,8 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
         await orcaPage.setViewportSize({ width, height: 900 })
         for (const theme of ['dark', 'light'] as const) {
           await setTheme(orcaPage, theme)
-          await expectPlaceholdersFit(inbox, `in ${name} at ${width}px ${theme}`)
+          // Why all of Bandeja: the part on screen changes as the spec walks its tabs.
+          await expectPlaceholdersFit(teamInbox(orcaPage), `in ${name} at ${width}px ${theme}`)
           await orcaPage.screenshot({
             animations: 'disabled',
             path: testInfo.outputPath(`${name}-${width}-${theme}.png`)
@@ -192,14 +194,13 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     await expect(waiting).toHaveCount(2)
     await captureEveryWidth('waiting')
 
-    const answeredList = home.locator('[data-agent-home-answered]')
-    await answeredList.locator('> button').click()
-    await expect(answeredList).toHaveAttribute('data-state', 'open')
+    await openBandeja(orcaPage, 'answered')
     const answered = home.locator('[data-testid^="team-inbox-answered-"]')
     await expect(answered).toHaveCount(1)
     await expect(answered).toContainText('8080')
 
-    // The Inbox's Threads are the lead Home's Messages; a team member's would be on its own Home.
+    // The lead's threads with its members are Bandeja's Messages.
+    await openBandeja(orcaPage, 'messages')
     const thread = home
       .locator('[data-agent-home-section="messages"]')
       .getByTestId('game-inbox-thread-ORCA-12')
@@ -222,8 +223,9 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     await thread.click()
     await expect(messages).toHaveCount(0)
     await captureEveryWidth('threads')
-    await expect(answeredList).toHaveAttribute('data-state', 'open')
+    await openBandeja(orcaPage, 'answered')
     await captureEveryWidth('answered')
+    await openBandeja(orcaPage, 'pending')
 
     // The person answers a member for the lead: the member's blocked ask returns their words.
     const leadMail = async () =>
@@ -244,7 +246,7 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     await expect.poll(leadMail).toContainEqual(expect.stringContaining('Owner answered ORCA-14'))
 
     // And overrides an answer the lead gave: the member hears it on that question's thread.
-    await expect(answeredList).toHaveAttribute('data-state', 'open')
+    await openBandeja(orcaPage, 'answered')
     const portRow = home.getByTestId(`team-inbox-answered-${portQuestion}`)
     await portRow.getByRole('button', { name: 'Override' }).click()
     await portRow.getByRole('textbox', { name: 'Your answer to ORCA-14' }).fill('Use 3000')

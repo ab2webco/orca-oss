@@ -5,6 +5,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { openTeamInbox, postLeadAgentRow } from './helpers/team-panel-inbox'
+import { openTeamInbox as openBandeja } from './helpers/agent-home'
 import { runOrcaCli } from './helpers/orca-cli-process'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
@@ -167,9 +168,11 @@ test('two adopted agents that share a worktree name get their own names and thre
     writeFileSync(testInfo.outputPath('threads.json'), JSON.stringify(threads, null, 2))
 
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
-    // The Inbox's Threads are the lead Home's Messages now (ORCA-1652).
-    const { home } = await openTeamInbox(orcaPage)
-    const messages = home.locator('[data-agent-home-section="messages"]')
+    // The Inbox's Threads are Bandeja's Messages now (ORCA-1652).
+    await openTeamInbox(orcaPage)
+    const messages = (await openBandeja(orcaPage, 'messages')).locator(
+      '[data-agent-home-section="messages"]'
+    )
     await expect(messages.getByTestId('game-inbox-thread-e2e-secondary')).toContainText('1 message')
     await expect(messages.getByTestId('game-inbox-thread-e2e-secondary 2')).toContainText(
       '1 message'

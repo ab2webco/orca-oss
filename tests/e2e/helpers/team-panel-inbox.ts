@@ -1,8 +1,8 @@
 import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
 import { emitCodexHookStatus, readHookEndpoint } from './agent-hook-endpoint'
-import { openLeadNeedsYou, teamRailBadge } from './agent-home'
+import { openLeadNeedsYou, rightSidebar, teamRailBadge } from './agent-home'
 
-/** The lead's Home, its Needs you section and the Team rail's count: the Inbox tab's three parts. */
+/** The right sidebar holding Bandeja, its Pending part and the Team rail's count (ORCA-1652). */
 export type TeamInbox = { home: Locator; needsYou: Locator; count: Locator }
 
 /**
@@ -17,8 +17,9 @@ export async function postLeadAgentRow(
   await emitCodexHookStatus(endpoint, { ...lead, state: 'working', prompt: 'Lead the team' })
 }
 
-/** Opens the lead's Home on its Needs you, where every question for the person lives (ORCA-1652). */
+/** Opens the lead's Bandeja on Pending, where every question for the person lives (ORCA-1652). */
 export async function openTeamInbox(page: Page): Promise<TeamInbox> {
-  const { home, needsYou } = await openLeadNeedsYou(page)
-  return { home, needsYou, count: teamRailBadge(page) }
+  const { needsYou } = await openLeadNeedsYou(page)
+  // Why the whole sidebar: Bandeja's parts and threads live in its tab, not on the Home it hides.
+  return { home: rightSidebar(page), needsYou, count: teamRailBadge(page) }
 }

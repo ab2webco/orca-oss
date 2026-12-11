@@ -11,7 +11,16 @@ import { test, expect } from './helpers/orca-app'
 import { readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { needsYou, needsYouCount, openLeadHome, showTeamView, teamView } from './helpers/agent-home'
+import {
+  needsYou,
+  needsYouCount,
+  openLeadHome,
+  openTeamInbox,
+  scrollBoxOverflow,
+  showTeamView,
+  teamInbox,
+  teamView
+} from './helpers/agent-home'
 import {
   waitForActivePaneHookDescriptor,
   waitForActivePanePtyId,
@@ -23,8 +32,11 @@ import { RuntimeClient } from '../../src/cli/runtime-client'
 const CAPTURE = process.env.ORCA_E2E_CAPTURE === '1'
 const WIDTHS = CAPTURE ? [1440, 768, 390, 320] : [320]
 const THEMES = CAPTURE ? (['dark', 'light'] as const) : (['dark'] as const)
-// Why Needs you: the Inbox tab is gone (ORCA-1652); its questions sit under this heading.
+// Why these headings: with a lead the questions sit in Bandeja's Pending tab; with none, under the
+// left Team view's Needs you (ORCA-1652).
 const NEEDS_YOU = { en: 'Needs you', es: 'Te necesita' } as const
+const PENDING = { en: 'Pending', es: 'Pendientes' } as const
+type Language = 'en' | 'es'
 const QUESTION = 'Merge #923 now or wait for #915 first?'
 const OPTIONS = ['Merge now', 'Wait for #915']
 
@@ -146,19 +158,20 @@ async function openInbox(page: Page): Promise<{ panel: Locator; inboxTab: Locato
 async function captureCard(
   page: Page,
   panel: Locator,
+  heading: (language: Language) => Locator,
   name: string,
   testInfo: { outputPath: (n: string) => string }
 ) {
   for (const language of ['en', 'es'] as const) {
     await writeSettings(page, { uiLanguage: language })
-    await expect(panel.locator('h3').filter({ hasText: NEEDS_YOU[language] })).toBeVisible()
+    await expect(heading(language)).toBeVisible()
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 })
       for (const theme of THEMES) {
         await setTheme(page, theme)
         const card = panel.locator('[data-team-inbox-agent]')
         await expect(card).toBeVisible()
-        const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
+        const { x: overflow } = await scrollBoxOverflow(card)
         expect(overflow, `${name} overflows at ${width}px ${theme} ${language}`).toBe(0)
         const cut = await card.evaluate((node) =>
           [...node.querySelectorAll('button')].some((b) => b.scrollWidth > b.clientWidth + 1)
@@ -224,17 +237,16 @@ const ANSWERED = {
 // ORCA-1329 P9: the question answered from For you is listed under Answered with the option picked.
 async function expectAnsweredAgentRow(
   page: Page,
-  panel: Locator,
   picked: string,
   name: string,
   testInfo: { outputPath: (n: string) => string }
 ) {
-  // The Inbox's Answered is a folded list on the lead Home now (ORCA-1652).
-  const inbox = panel.locator('[data-agent-home-answered]')
-  const trigger = inbox.locator('> button')
+  // The Inbox's Answered is Bandeja's Answered tab now (ORCA-1652).
+  const panel = teamInbox(page)
+  const trigger = panel.locator('[data-team-inbox-tab="answered"]')
   await page.setViewportSize({ width: 1440, height: 900 })
-  await trigger.click()
-  await expect(inbox).toHaveAttribute('data-state', 'open')
+  const inbox = await openTeamInbox(page, 'answered')
+  await expect(trigger).toHaveAttribute('aria-selected', 'true')
   for (const language of ['en', 'es'] as const) {
     await writeSettings(page, { uiLanguage: language })
     const row = inbox.getByTestId('team-inbox-answered-agent')
@@ -247,7 +259,7 @@ async function expectAnsweredAgentRow(
       await page.setViewportSize({ width, height: 900 })
       for (const theme of THEMES) {
         await setTheme(page, theme)
-        const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
+        const { x: overflow } = await scrollBoxOverflow(row)
         expect(overflow, `${name} overflows at ${width}px ${theme} ${language}`).toBe(0)
         if (CAPTURE) {
           await panel.screenshot({
@@ -306,6 +318,8 @@ for (const plugins of [false, true]) {
       }
 
       // D4: game.state carries no AskUserQuestion; For you shows it within one model poll.
+      // Why Bandeja: the lead's Pending is the one home of the person's questions (ORCA-1652).
+      await openTeamInbox(orcaPage, 'pending')
       const inbox = needsYou(orcaPage)
       const card = inbox.locator(`[data-team-inbox-agent="${pane.paneKey}"]`)
       await expect(card).toContainText(QUESTION, { timeout: TEAM_POLL_MS - (Date.now() - asked) })
@@ -316,7 +330,16 @@ for (const plugins of [false, true]) {
       await expect(inbox.locator('[data-team-inbox-agent]')).toHaveCount(1)
       await expect(inboxTab).toHaveText('1')
       if (!plugins) {
-        await captureCard(orcaPage, panel, 'team-inbox-lead-question', testInfo)
+        await captureCard(
+          orcaPage,
+          teamInbox(orcaPage),
+          (language) =>
+            teamInbox(orcaPage)
+              .locator('[data-team-inbox-tab="pending"]')
+              .filter({ hasText: PENDING[language] }),
+          'team-inbox-lead-question',
+          testInfo
+        )
       }
 
       // D4: another project with no team never shows this lead's question.
@@ -345,8 +368,9 @@ for (const plugins of [false, true]) {
 
       // D5: back in its own project, an option button types the answer into the lead's pane.
       await orcaPage.evaluate((id) => window.__store!.getState().setActiveWorktree(id), worktreeId)
-      // Why open the lead Home again: the agent view lets go once another workspace opens.
+      // Why open the lead again: the agent view lets go once another workspace opens.
       await openLeadHome(orcaPage)
+      await openTeamInbox(orcaPage, 'pending')
       await expect(card).toBeVisible({ timeout: 90_000 })
       await expect(inboxTab).toHaveText('1')
       await card.getByRole('button', { name: 'Wait for #915' }).click()
@@ -354,7 +378,6 @@ for (const plugins of [false, true]) {
       await expect.poll(agent.keys, { timeout: 15_000 }).toBe('2')
       await expectAnsweredAgentRow(
         orcaPage,
-        panel,
         'Wait for #915',
         `team-answered-${plugins ? 'plugins' : 'plain'}`,
         testInfo
@@ -422,13 +445,23 @@ test('a no-team question is answered from the Inbox, and its notification opens 
     await expect(inboxTab).toHaveText('1')
     const card = panel.locator(`[data-team-inbox-agent="${pane.paneKey}"]`)
     await expect(card).toContainText(QUESTION)
-    await captureCard(orcaPage, panel, 'solo-inbox-question', testInfo)
+    await captureCard(
+      orcaPage,
+      panel,
+      (language) =>
+        panel
+          .locator('[data-team-sidebar-section="needs-you"] h3')
+          .filter({ hasText: NEEDS_YOU[language] }),
+      'solo-inbox-question',
+      testInfo
+    )
 
     // D5: the first option types '1' into the agent's real PTY, once.
     await card.getByRole('button', { name: 'Merge now' }).click()
     await expect.poll(agent.keys, { timeout: 15_000 }).toBe('1')
     await expect(card.getByRole('button', { name: 'Wait for #915' })).toBeDisabled()
-    await expectAnsweredAgentRow(orcaPage, panel, 'Merge now', 'solo-answered', testInfo)
+    // No Answered check here: with no lead there is no Bandeja, and Answered left the left Team
+    // view by decision (850d10ad9cb, ORCA-1652).
   } finally {
     agent.dispose()
   }

@@ -190,9 +190,11 @@ test('another project’s question is announced, counted, answered and opens the
     expect(
       answered.result.questions.find((one) => one.id === other.result.question.id)?.answer?.text
     ).toBe('Wait for Monday')
-    // This project has nothing left; the OS badge still counts the first project's question.
+    // This project has nothing left to answer; with no lead its answer is held there, said once
+    // (3c5e65712d2, ORCA-1652). The OS badge still counts the first project's question.
     await expect(left).toBeVisible()
-    await expect(needsYou).toHaveCount(0)
+    await expect(needsYou.locator('[data-game-owner-question]')).toHaveCount(0)
+    await expect(needsYou.getByRole('status')).toContainText('Rotate the billing API key tonight?')
     await expect.poll(async () => (await recorded()).badge.at(-1)).toBe(1)
   } finally {
     rmSync(otherRepo, { recursive: true, force: true })

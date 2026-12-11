@@ -33,6 +33,22 @@ export async function openTeamInbox(
   await expect(shown).toBeVisible()
   return shown
 }
+/**
+ * How far the box that scrolls `inside` overflows, across and down: Bandeja scrolls its list in its
+ * own box under the tabs, so the sidebar root never does.
+ */
+export async function scrollBoxOverflow(inside: Locator): Promise<{ x: number; y: number }> {
+  return inside.evaluate((node) => {
+    let box: HTMLElement | null = node instanceof HTMLElement ? node : null
+    while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) {
+      box = box.parentElement
+    }
+    if (!box) {
+      throw new Error('nothing scrolls around this element')
+    }
+    return { x: box.scrollWidth - box.clientWidth, y: box.scrollHeight - box.clientHeight }
+  })
+}
 /** Bandeja's Answered, opened. */
 export async function openAnswered(page: Page): Promise<Locator> {
   return openTeamInbox(page, 'answered')
@@ -152,14 +168,25 @@ export async function openLeadNeedsYou(
  * The lead Home's scene at its full height: the band starts as a compact strip, so anything that
  * reads the scene's floors or seats opens it first.
  */
-export async function expandHomeScene(page: Page): Promise<Locator> {
-  const toggle = agentHome(page).locator('[data-agent-home-scene-toggle]')
-  await expect(toggle).toBeVisible({ timeout: 60_000 })
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click()
+export async function expandHomeScene(
+  page: Page,
+  // Why the caller says: a team's scene draws a single stage until its machines arrive, then a
+  // building with a grip; only the caller knows which one it waits for.
+  options: { floors?: boolean } = {}
+): Promise<Locator> {
+  const scene = agentHome(page).locator('[data-team-scene]')
+  await expect(scene).toBeVisible({ timeout: 60_000 })
+  // Why End on the grip: the Home's scene is sized by dragging its bottom edge (owner, 2026-12-10);
+  // a single stage has no grip and already draws whole.
+  const grip = agentHome(page).locator('[data-team-building-resize]')
+  if (options.floors) {
+    await expect(grip).toBeVisible({ timeout: 90_000 })
   }
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  return agentHome(page).locator('[data-team-scene]')
+  if ((await grip.count()) > 0) {
+    await grip.press('End')
+    await expect(grip).toHaveAttribute('aria-valuenow', (await grip.getAttribute('aria-valuemax'))!)
+  }
+  return scene
 }
 
 /** Opens Settings › Orchestration › Team hosts, where the Machines board now lives. */

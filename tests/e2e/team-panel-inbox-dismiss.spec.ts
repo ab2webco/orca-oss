@@ -3,7 +3,7 @@ import { test, expect } from './helpers/orca-app'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { expectPlaceholdersFit } from './helpers/placeholder-fit'
-import { openLeadNeedsYou } from './helpers/agent-home'
+import { openLeadHome, openLeadNeedsYou, scrollBoxOverflow, teamInbox } from './helpers/agent-home'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
@@ -66,8 +66,9 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
     })
     .toBeTruthy()
 
-  // The Inbox's Waiting is on the lead Home, under Needs you (ORCA-1652).
-  const { home: panel, needsYou: inbox } = await openLeadNeedsYou(orcaPage)
+  // The Inbox's Waiting is Bandeja's Pending, the lead's tab (ORCA-1652).
+  const { needsYou: inbox } = await openLeadNeedsYou(orcaPage)
+  const bandeja = teamInbox(orcaPage)
   await expect(inbox.locator('[data-agent-home-waiting]')).toBeVisible({ timeout: 60_000 })
   const row = inbox.getByTestId(`team-inbox-waiting-${stuckId}`)
   await expect(row).toBeVisible({ timeout: 60_000 })
@@ -75,7 +76,12 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
   await expect(row).toContainText('No reply can reach it')
 
   const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
-  const capture = async (step: string, scroller: Locator, shown: Locator): Promise<void> => {
+  const capture = async (
+    step: string,
+    panel: Locator,
+    scroller: Locator,
+    shown: Locator
+  ): Promise<void> => {
     for (const [name, width] of [
       ['min', MIN_WIDTH],
       ['default', defaultWidth],
@@ -87,7 +93,7 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
         width
       )
       await expect(shown).toBeVisible()
-      const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
+      const { x: overflow } = await scrollBoxOverflow(shown)
       expect(overflow, `${step} overflows the panel at its ${name} width`).toBe(0)
       await expectPlaceholdersFit(scroller, `in ${step} at the ${name} width`)
       await panel.screenshot({
@@ -101,7 +107,7 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
     )
   }
 
-  await capture('closed', inbox, row)
+  await capture('closed', bandeja, inbox, row)
   // Confirm first: the first Dismiss only asks why.
   await row.getByRole('button', { name: 'Dismiss' }).click()
   const confirm = row.getByRole('button', { name: 'Dismiss' })
@@ -109,7 +115,7 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
   await row
     .getByRole('textbox', { name: 'Why you dismiss it' })
     .fill('Sender is gone; noted on ORCA-1482')
-  await capture('confirm', inbox, row)
+  await capture('confirm', bandeja, inbox, row)
   await confirm.click()
 
   await expect(row).toHaveCount(0, { timeout: 30_000 })
@@ -125,7 +131,11 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
   expect((await leadInbox()).messages.map((one) => one.body)).toContainEqual(
     `Settled ${stuckId} without a reply (inbox): Sender is gone; noted on ORCA-1482`
   )
-  // Why the Home: with nothing left, Needs you folds away and the lead Home stays.
-  await expect(inbox).toBeEmpty()
-  await capture('settled', panel, panel.locator('[data-agent-home-title]'))
+  // With nothing left Pending says so, and the lead Home's needs-you line folds away.
+  await expect(inbox.locator('[data-team-inbox-empty]')).toBeVisible()
+  await expect(inbox.locator('[data-agent-home-waiting]')).toHaveCount(0)
+  await capture('settled', bandeja, inbox, inbox.locator('[data-team-inbox-empty]'))
+  const home = await openLeadHome(orcaPage)
+  await expect(home.locator('[data-agent-home-needs-you-line]')).toHaveCount(0)
+  await capture('settled-home', home, home, home.locator('[data-agent-home-title]'))
 })

@@ -6,6 +6,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { openTeamInbox, postLeadAgentRow } from './helpers/team-panel-inbox'
+import { openTeamInbox as openBandeja } from './helpers/agent-home'
 import { runOrcaCli } from './helpers/orca-cli-process'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
@@ -235,13 +236,14 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
 
-    // The Inbox's sub-tabs are sections of the lead Home now (ORCA-1652).
+    // Bandeja's Pending holds what the member asks the lead (ORCA-1652).
     await expect(inbox.locator('[data-agent-home-waiting]')).toBeVisible()
     const row = inbox.getByTestId(`team-inbox-waiting-${questionId}`)
     await expect(row).toContainText(`${name}: Which scene should I polish first?`)
     await expect(row).not.toContainText('ctx_')
     await captureEveryWidth('adopted-waiting')
 
+    await openBandeja(orcaPage, 'messages')
     const thread = home
       .locator('[data-agent-home-section="messages"]')
       .getByTestId(`game-inbox-thread-${name}`)
@@ -254,12 +256,13 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
     await expect(home.getByTestId('game-inbox-thread-messages')).toHaveCount(0)
 
     // The person answers it: the member's ask returns their words, and Answered says so.
+    await openBandeja(orcaPage, 'pending')
     await row.getByRole('button', { name: 'Answer' }).click()
     const box = row.getByRole('textbox')
     await box.fill('The harbor first')
     await box.press('Enter')
     expect(JSON.stringify(await ask)).toContain('The harbor first')
-    await home.locator('[data-agent-home-answered] > button').click()
+    await openBandeja(orcaPage, 'answered')
     const answered = home.getByTestId(`team-inbox-answered-${questionId}`)
     await expect(answered).toContainText('You answered: The harbor first')
     await expect(answered).not.toContainText('The lead answered')

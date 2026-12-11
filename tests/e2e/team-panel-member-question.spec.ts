@@ -11,7 +11,16 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { writeSettings } from './helpers/settings-write'
-import { needsYou, needsYouCount, openAnswered, openLeadHome, teamView } from './helpers/agent-home'
+import {
+  needsYou,
+  needsYouCount,
+  openAnswered,
+  openLeadHome,
+  openTeamInbox,
+  scrollBoxOverflow,
+  teamInbox,
+  teamView
+} from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 
 const QUESTION = 'Rebase on #1077 before the PR?'
@@ -32,7 +41,14 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
 }
 
 /** The Team panel in Spanish at each width and theme, to sit beside V28's inbox-foryou. */
-async function capturePanel(page: Page, panel: Locator, name: string, testInfo: TestInfo) {
+async function capturePanel(
+  page: Page,
+  panel: Locator,
+  name: string,
+  testInfo: TestInfo,
+  // Why apart: Bandeja scrolls its part in a box under its tabs, not at its root.
+  inside: Locator = panel
+) {
   if (!CAPTURE) {
     return
   }
@@ -41,7 +57,7 @@ async function capturePanel(page: Page, panel: Locator, name: string, testInfo: 
     await page.setViewportSize({ width, height: 900 })
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(page, theme)
-      const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
+      const { x: overflow } = await scrollBoxOverflow(inside)
       expect(overflow, `${name} overflows at ${width}px ${theme}`).toBe(0)
       await panel.screenshot({
         animations: 'disabled',
@@ -194,6 +210,9 @@ for (const plugins of [false, true]) {
       const panel = await openLeadHome(orcaPage)
       const card = teamView(orcaPage).locator(`[data-team-sidebar-agent="${memberPaneKey}"]`)
       await expect(card).toBeVisible({ timeout: 90_000 })
+      // Why Bandeja before the ask: the lead's Pending is the one home of the person's questions
+      // (ORCA-1652), and the poll budget below must not pay for opening it.
+      await openTeamInbox(orcaPage, 'pending')
 
       await postHook({
         hook_event_name: 'PermissionRequest',
@@ -231,16 +250,21 @@ for (const plugins of [false, true]) {
       // Why two polls: the member Home's cue comes from game.state on the Team poll, not agent status.
       await card.click()
       await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
-      const answerInInbox = panel.getByRole('button', { name: 'Answer in Needs you' })
+      const answerInInbox = panel.getByRole('button', { name: 'Answer in Inbox' })
       await expect(answerInInbox).toBeVisible({ timeout: 2 * TEAM_POLL_MS + 5_000 })
       if (!plugins) {
         await capturePanel(orcaPage, panel, 'member-card-cue', testInfo)
       }
       await answerInInbox.click()
-      await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
+      // The cue lands on the lead's Bandeja, on Pending, where the question waits.
+      await expect(teamInbox(orcaPage)).toBeVisible()
+      await expect(teamInbox(orcaPage).locator('[data-team-inbox-tab="pending"]')).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
       await expect(question).toContainText(QUESTION)
       if (!plugins) {
-        await capturePanel(orcaPage, panel, 'member-inbox-foryou', testInfo)
+        await capturePanel(orcaPage, teamInbox(orcaPage), 'member-inbox-foryou', testInfo, inbox)
       }
 
       // Why (ORCA-1141): a member in the lead's worktree had its Open terminal button disabled.
@@ -265,16 +289,23 @@ for (const plugins of [false, true]) {
       await postHook({ hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion' })
       await expect(question).toHaveCount(0, { timeout: TEAM_POLL_MS })
       // Why (review L1): Needs you itself must empty, so a card left behind after the answer fails.
-      await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
-      await expect(inbox).toBeEmpty()
+      await expect(inbox.locator('[data-team-inbox-empty]')).toBeVisible()
+      await expect(inbox.locator('[data-team-inbox-agent]')).toHaveCount(0)
       // Why not empty (ORCA-1329 P9): the answered question is kept under Answered for the session.
-      const answered = (await openAnswered(orcaPage)).getByTestId('team-inbox-answered-agent')
+      const answeredPart = await openAnswered(orcaPage)
+      const answered = answeredPart.getByTestId('team-inbox-answered-agent')
       await expect(answered).toHaveCount(1)
       await expect(answered).toContainText(QUESTION)
       await expect(answered).toContainText(OPTIONS[1])
       await expect(inboxTab).toHaveCount(0)
       if (!plugins) {
-        await capturePanel(orcaPage, panel, 'member-after-answer', testInfo)
+        await capturePanel(
+          orcaPage,
+          teamInbox(orcaPage),
+          'member-after-answer',
+          testInfo,
+          answeredPart
+        )
       }
     } finally {
       agent.dispose()

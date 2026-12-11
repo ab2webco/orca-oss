@@ -4,6 +4,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { expectPlaceholdersFit } from './helpers/placeholder-fit'
 import { openTeamInbox, postLeadAgentRow } from './helpers/team-panel-inbox'
+import { scrollBoxOverflow } from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameOwnerQuestion } from '../../src/shared/orchestrator-game-owner-questions'
 import { writeSettings } from './helpers/settings-write'
@@ -66,7 +67,7 @@ test('the Inbox lists every open question for the person and sends the answer th
       })
     ).result.questions.find((one) => one.id === id)?.answer?.text ?? null
 
-  const { home, needsYou: inbox, count } = await openTeamInbox(orcaPage)
+  const { needsYou: inbox, count } = await openTeamInbox(orcaPage)
   await expect(count).toHaveCount(0)
 
   const byOption = await ask({
@@ -103,7 +104,7 @@ test('the Inbox lists every open question for the person and sends the answer th
   }
   await expect(inbox.getByRole('textbox')).toHaveCount(6)
   // A screenshot of a list that does not scroll proves nothing about the rows below the fold.
-  expect(await home.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
+  expect((await scrollBoxOverflow(inbox)).y).toBeGreaterThan(0)
 
   for (const width of [1440, 768, 390, 320]) {
     await orcaPage.setViewportSize({ width, height: 900 })
@@ -117,7 +118,7 @@ test('the Inbox lists every open question for the person and sends the answer th
     }
   }
 
-  // Six questions wait, and the rail keeps no Inbox entry: they live in the lead Home's Needs you.
+  // Six questions wait, and the rail keeps no Inbox entry: they live in the lead's Bandeja.
   const nav = orcaPage.locator('[data-team-sidebar-rail]')
   for (const width of [1440, 768, 390, 320]) {
     await orcaPage.setViewportSize({ width, height: 900 })
