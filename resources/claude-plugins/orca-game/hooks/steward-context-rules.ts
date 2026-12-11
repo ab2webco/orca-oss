@@ -123,7 +123,7 @@ export type ContextOutcome =
   | { kind: 'measured'; before: number }
   | { kind: 'failed'; before: number; reason: string }
 
-/** The status line, as Jev's steward drew it: "context 140k → 12k (task closed)". */
+/** The status line, as the advisor's context steward drew it: "context 140k → 12k (task closed)". */
 export function contextStatusOf(
   outcome: ContextOutcome,
   why: 'task-closed' | 'hard-limit',

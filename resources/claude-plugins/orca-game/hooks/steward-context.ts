@@ -19,7 +19,7 @@ import { isMember } from './steward-runtime'
 
 export const CONTEXT_STORE_KEY = 'contextSteward'
 const LOG_MAX = 50
-// Why a wait: `$.session.compact` rejects while the turn that just ended still runs, and a Jev
+// Why a wait: `$.session.compact` rejects while the turn that just ended still runs, and another
 // steward compacting at the same boundary lands first, which the re-read below then sees.
 const COMPACT_AFTER_MS = 1500
 
@@ -88,7 +88,7 @@ async function compactNow(
   const boundary = state.boundary
   const usage = await $.session.usage().catch(() => null)
   const tokens = usage?.context.tokens ?? before
-  // Why: another steward (Jev's) or the person compacted in the meantime.
+  // Why: another plugin's steward or the person compacted in the meantime.
   if (contextMoveOf({ config: state.config, tokens, window, boundary }).act !== 'compact') {
     return
   }
@@ -170,7 +170,7 @@ export function noteContextTurnEnd(
   }
 }
 
-/** Any compaction of the main conversation, Claude's, Jev's or the person's, starts over. */
+/** Any compaction of the main conversation, Claude's, another plugin's or the person's, starts over. */
 export function noteContextCompacted(): void {
   state.boundary = null
   state.isHardSpent = false
