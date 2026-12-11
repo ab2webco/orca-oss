@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { advisorMark, agentHome } from './helpers/agent-home'
+import { agentHome, expandHomeScene } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -23,6 +23,9 @@ const fourMachines: SeededMember[] = [
 ]
 
 test.use({ orcaAppExtraEnv: { ORCA_E2E_SHOW_INACTIVE: '1' } })
+
+// The lead Home's scene strip, AGENT_HOME_SCENE_HEIGHT.initial in agent-home-band-bar.tsx.
+const HOME_SCENE_OPENS_AT = 120
 
 const office = (quality: 'high' | 'low') => ({
   pluginSystemEnabled: true,
@@ -97,22 +100,26 @@ test('Illustrated draws the Office in 3D at every container width; Low resources
       await expect(canvas).toHaveAttribute('data-office3d-camera', 'lead')
       await orcaPage.waitForTimeout(2500)
       await canvas.screenshot({ path: testInfo.outputPath('camera-follow.png') })
-      // The owner: it opens at the 2D Office's height, three floors' strips, and grows by dragging.
+      // On the lead Home the 3D Office is the Home's scene: it opens at the Home's strip, grows by
+      // dragging its edge, and keeps that height under the Home's key (8979d075ffa, ORCA-1652).
       const tall = async () => Math.round((await canvas.boundingBox())!.height)
-      expect(await tall()).toBe(336)
       const edge = panel.locator('[data-team-scene-office3d] [data-team-building-resize]')
+      await edge.dblclick()
+      await expect.poll(tall).toBe(HOME_SCENE_OPENS_AT)
       const grip = (await edge.boundingBox())!
       await orcaPage.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
       await orcaPage.mouse.down()
       await orcaPage.mouse.move(grip.x + grip.width / 2, grip.y + 120, { steps: 6 })
       await orcaPage.mouse.up()
-      await expect.poll(tall).toBeGreaterThan(400)
-      const kept = await orcaPage.evaluate(() => localStorage.getItem('orca.teamOffice3d.height'))
+      // Why 64: the old check let a 120 px drag grow the Office by more than 64 px (336 to > 400).
+      await expect.poll(tall).toBeGreaterThan(HOME_SCENE_OPENS_AT + 64)
+      const kept = await orcaPage.evaluate(() => localStorage.getItem('orca.agentHome.sceneHeight'))
       expect(Number(kept)).toBe(await tall())
       await orcaPage.waitForTimeout(1500)
       await canvas.screenshot({ path: testInfo.outputPath('dragged.png') })
       await edge.dblclick()
-      await expect.poll(tall).toBe(336)
+      await expect.poll(tall).toBe(HOME_SCENE_OPENS_AT)
+      await expandHomeScene(orcaPage)
     }
     // Why a wide window first: the sidebar is clamped to the room the window leaves it.
     await setWindowWidth(electronApp, orcaPage, 1440)
@@ -214,9 +221,9 @@ test('hovering a Team row or a figure lights the other in the Office, and leavin
     const panel = agentHome(orcaPage)
     const scene = panel.locator('[data-team-scene-webgl]')
     const canvas = panel.locator('[data-team-scene-office3d] canvas')
-    const bo = panel.locator('[data-agent-home-member]').filter({ hasText: 'ORCA-402' })
+    // Why by key: a member row never prints its raw ticket id (owner rule); Bo is the second seed.
+    const bo = panel.locator('[data-agent-home-member="office:1"]')
     const lead = panel.locator('[data-agent-home-header]')
-    const advisor = advisorMark(orcaPage)
     for (const theme of THEMES) {
       await writeSettings(orcaPage, office('high'))
       await setTheme(orcaPage, theme)
@@ -227,12 +234,10 @@ test('hovering a Team row or a figure lights the other in the Office, and leavin
 
       if (webgl !== 'off') {
         await expect(canvas).toHaveAttribute('data-office3d-floors', '3', { timeout: 30_000 })
-        // Jev sits in 3D only on a floor whose advisor has spoken.
-        const advisors = await canvas.getAttribute('data-office3d-advisors')
+        // The advisor's header mark, its row on the Home, left the Home in 3da83296bfd (ORCA-1652).
         const rows = [
           [bo, boKey],
-          [lead, 'lead'],
-          ...(advisors !== '0' ? [[advisor, 'advisor'] as const] : [])
+          [lead, 'lead']
         ] as const
         for (const [row, key] of rows) {
           await row.hover()
@@ -270,7 +275,7 @@ test('hovering a Team row or a figure lights the other in the Office, and leavin
         await orcaPage.mouse.move(1, 1)
         await expect(panel.locator('[data-scene-who]')).toHaveCount(0)
         await expect(bo).not.toHaveAttribute('data-team-card-lit')
-        for (const row of [lead, advisor]) {
+        for (const row of [lead]) {
           await row.hover()
           await expect(row).toHaveAttribute('data-team-card-lit', '')
           await orcaPage.mouse.move(1, 1)

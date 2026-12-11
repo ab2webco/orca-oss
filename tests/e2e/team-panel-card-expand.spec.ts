@@ -177,20 +177,23 @@ test('a Team row click opens its Home, and its terminal icon opens the session',
     await panel.locator('[data-agent-home-back]').click()
     await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
     const leadHeader = panel.locator('[data-agent-home-header]')
-    await expect(leadHeader.locator('[data-agent-home-line]')).toHaveText(
-      'Waiting for you · Question on ORCA-1142'
-    )
-    const question = needsYou(orcaPage)
-      .locator('[data-game-owner-question]')
-      .filter({ hasText: 'ORCA-1142' })
-    await expect(question).toHaveCount(1)
+    // Why no ticket: the lead's line is one plain word by decision; the question's ticket is in
+    // Bandeja (agent-home-lead-status.test.ts, ORCA-1652).
+    await expect(leadHeader.locator('[data-agent-home-line]')).toHaveText('Waiting for you')
+    await expect(panel.locator('[data-agent-home-needs-you-line]')).toHaveText('1 needs you')
     await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).toHaveText(
       'Opus 5.5 · high'
     )
     await expect(leadHeader.locator('p').last()).not.toBeEmpty()
     await expect(panel.locator('[data-agent-home-meta]')).not.toContainText('refs/heads/')
-    await expect(question.getByRole('button', { name: 'Answer' })).toBeVisible()
     await capture('lead-expanded')
+    await panel.locator('[data-agent-home-needs-you-line]').click()
+    const question = needsYou(orcaPage)
+      .locator('[data-game-owner-question]')
+      .filter({ hasText: 'ORCA-1142' })
+    await expect(question).toHaveCount(1)
+    await expect(question.getByRole('button', { name: 'Answer' })).toBeVisible()
+    await openLeadHome(orcaPage)
 
     await knight.click()
     await expect(panel).toHaveAttribute('data-agent-home-role', 'member')

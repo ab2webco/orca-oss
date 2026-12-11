@@ -225,13 +225,14 @@ async function launchOfficeTeam(
     state.setRightSidebarWidth(640)
   })
   await openLeadHome(orcaPage)
-  // Why expanded: the Office specs read every floor, and the lead Home starts the band compact.
-  await expandHomeScene(orcaPage)
   const scene = agentHome(orcaPage).locator('[data-team-scene="office"]')
   // Why the first: a team on several machines draws one stage per floor.
   await expect(scene.getByRole('img', { name: 'Live team scene' }).first()).toBeVisible({
     timeout: 90_000
   })
+  // Why expanded: the Office specs read every floor, and the lead Home starts the band compact; a
+  // team on several machines is a building, whose grip comes with its floors.
+  await expandHomeScene(orcaPage, { floors: team.members.some((one) => one.host) })
   return scene
 }
 

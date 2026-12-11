@@ -204,13 +204,15 @@ test('a member on a paired host gets its card, character, face and host name', a
 
     // The Team tab's card is the lead Home's member row, and its detail the member's Home (ORCA-1652).
     await openLeadHome(orcaPage, { timeout: 90_000 })
-    const row = homeMembers(orcaPage, 'ORCA-21')
+    // Why by name: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+    const row = homeMembers(orcaPage, 'Herrero')
     await expect(row).toHaveCount(1, { timeout: 90_000 })
     await expect(row).toContainText('Herrero')
     await expect(row).not.toContainText('Remote look')
     await expect(row.locator('canvas[data-team-face]')).toHaveCount(1)
-    const card = await openMemberHome(orcaPage, { text: 'ORCA-21' })
+    const card = await openMemberHome(orcaPage, { text: 'Herrero' })
     const panel = card
+    await expect(card.locator('[data-agent-home-ticket]')).toHaveText('ORCA-21')
     await expect(card.locator('[data-agent-home-header]')).toContainText('imac')
     await expect(card.locator('[data-agent-home-meta] [data-team-model]')).toHaveText(
       'Opus 5.5 · high',

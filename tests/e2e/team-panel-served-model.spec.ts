@@ -225,16 +225,17 @@ test('Team cards show the served model and who chose it', async ({
     const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
     const cards = homeMembers(orcaPage)
     await expect(cards).toHaveCount(3, { timeout: 90_000 })
-    const openCard = async (ticket: string) => {
+    // Why by key: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+    const openCard = async (one: { paneKey: string }) => {
       await openLeadHome(orcaPage)
-      return openMemberHome(orcaPage, { text: ticket })
+      return openMemberHome(orcaPage, { paneKey: one.paneKey })
     }
     const model = panel.locator('[data-agent-home-meta] [data-team-model]')
-    await openCard('ORCA-9003')
+    await openCard(chosen)
     await expect(model).toHaveText('Opus 5.5 · high')
-    await openCard('ORCA-9001')
+    await openCard(solo)
     await expect(model).toHaveText('Opus 5.5 · high')
-    await openCard('ORCA-9002')
+    await openCard(routed)
     await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
     await openLeadHome(orcaPage)
 
@@ -262,10 +263,10 @@ test('Team cards show the served model and who chose it', async ({
 
     // The detail says who chose the model: Jev for the routed member, nobody for the solo one.
     // Why this order: the list opens one card at a time, and the captures show the routed one.
-    const soloCard = await openCard('ORCA-9001')
+    const soloCard = await openCard(solo)
     await expect(soloCard).toContainText('src/a.ts')
     await expect(soloCard).not.toContainText('Jev')
-    const routedCard = await openCard('ORCA-9002')
+    const routedCard = await openCard(routed)
     await expect(routedCard).toContainText('code floor (Jev: code)')
     // Opening the card opens the member's terminal, whose header says the same.
     await routedCard.locator('[data-agent-home-header] [data-team-open-terminal]').click()
@@ -298,7 +299,7 @@ test('Team cards show the served model and who chose it', async ({
     }
 
     // A member without Jev on the lead's ticket-kind pick says so.
-    const chosenCard = await openCard('ORCA-9003')
+    const chosenCard = await openCard(chosen)
     await expect(chosenCard).toContainText('Chosen by the lead: implementation')
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 900 })

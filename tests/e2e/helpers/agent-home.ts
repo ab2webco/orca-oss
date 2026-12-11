@@ -49,6 +49,13 @@ export async function scrollBoxOverflow(inside: Locator): Promise<{ x: number; y
     return { x: box.scrollWidth - box.clientWidth, y: box.scrollHeight - box.clientHeight }
   })
 }
+/** Opens the PRs tab, the team's one home of its pull requests and merge queue (ORCA-1652). */
+export async function openTeamPrs(page: Page): Promise<Locator> {
+  await rightSidebar(page).locator('[data-right-sidebar-tab="agent-prs"]').click()
+  const prs = rightSidebar(page).locator('[data-team-prs]')
+  await expect(prs).toBeVisible()
+  return prs
+}
 /** Bandeja's Answered, opened. */
 export async function openAnswered(page: Page): Promise<Locator> {
   return openTeamInbox(page, 'answered')
@@ -83,6 +90,26 @@ async function shownHomeRole(page: Page): Promise<string | null> {
 }
 
 /**
+ * The role of the Home on screen, after going back to the right sidebar's Home tab when Bandeja or
+ * PRs hides it. Why: with the left sidebar collapsed that tab is the person's only way back.
+ */
+async function homeRoleViaTab(page: Page): Promise<string | null> {
+  const role = await shownHomeRole(page)
+  const tab = rightSidebar(page).locator('[data-right-sidebar-tab="agent"]')
+  if (role !== null || !(await tab.isVisible())) {
+    return role
+  }
+  await tab.click()
+  // Why tolerant: with nobody selected the tab shows a note, not a Home; the left is then the way in.
+  return expect(agentHome(page))
+    .toHaveAttribute('data-agent-home-role', /lead|member/, { timeout: 10_000 })
+    .then(
+      () => shownHomeRole(page),
+      () => null
+    )
+}
+
+/**
  * Opens the lead's Home: from a member's Home by its Back, else from its row on the left. With
  * several leads the left lists them first and marks this project's as current; with one, the lead
  * is the team's first row. Why Back first: a narrow window lays the right sidebar over the left.
@@ -92,7 +119,7 @@ export async function openLeadHome(
   options: { timeout?: number } = {}
 ): Promise<Locator> {
   const timeout = options.timeout ?? 90_000
-  const role = await shownHomeRole(page)
+  const role = await homeRoleViaTab(page)
   if (role === 'member') {
     await agentHome(page).locator('[data-agent-home-back]').click()
     await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'lead', { timeout })
@@ -129,7 +156,7 @@ export async function openMemberHome(
   options: { timeout?: number } = {}
 ): Promise<Locator> {
   const timeout = options.timeout ?? 90_000
-  if ((await shownHomeRole(page)) === 'lead') {
+  if ((await homeRoleViaTab(page)) === 'lead') {
     const inHome =
       'paneKey' in member
         ? agentHome(page).locator(`[data-agent-home-member="${member.paneKey}"]`)

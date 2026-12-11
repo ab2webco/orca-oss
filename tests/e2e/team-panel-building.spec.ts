@@ -189,7 +189,7 @@ test('the Team panel draws a team on five machines as a building in Office', asy
 
     // The office band is the lead Home's; the whole office shows once the band is opened (ORCA-1652).
     const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
-    await expandHomeScene(orcaPage)
+    await expandHomeScene(orcaPage, { floors: true })
     const building = panel.locator('[data-team-building]')
     const floors = building.locator('[data-team-floor]')
     await expect(building).toBeVisible({ timeout: 90_000 })
