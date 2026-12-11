@@ -12,7 +12,8 @@ import type {
   AgentAwakeApi,
   AgentMcpServersApi,
   AgentStatusApi,
-  AgentTrustApi
+  AgentTrustApi,
+  OrcaMcpServersApi
 } from './api/agent-status-api'
 import type {
   ClaudeUsageApi,
@@ -119,6 +120,7 @@ export type PreloadApi = {
   preflight: PreflightApi
   notifications: NotificationsApi
   onboarding: OnboardingApi
+  orcaMcpServers: OrcaMcpServersApi
   dashboard: DashboardApi
   terminalPreview: TerminalPreviewApi
   macosTccPrompts: MacosTccPromptsApi

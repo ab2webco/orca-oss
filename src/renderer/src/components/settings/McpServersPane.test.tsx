@@ -16,6 +16,8 @@ vi.mock('@/i18n/i18n', () => ({
     fallback.replace(/\{\{(\w+)\}\}/g, (token, name: string) => options?.[name] ?? token)
 }))
 
+vi.mock('./OrcaMcpServersSection', () => ({ OrcaMcpServersSection: () => null }))
+
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({

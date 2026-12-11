@@ -11912,7 +11912,9 @@
           "agentOnlyIn": "{{value0}} · Only in {{value1}}",
           "title": "MCP servers",
           "description": "Servers your agents can use. Changes apply to new sessions.",
-          "searchDescription": "MCP servers found in the config of Claude and Codex, on this computer or an SSH host."
+          "searchDescription": "MCP servers found in the config of Claude and Codex, on this computer or an SSH host.",
+          "yours": "Yours",
+          "refresh": "Refresh"
         }
       },
       "right": {
