@@ -1183,7 +1183,9 @@
         "artifactsDescription": "Share HTML and Markdown files with your team and manage their public links.",
         "automationsTitle": "Automations",
         "automationsDescription": "Schedule agent work and choose whether Automations appears in the sidebar.",
-        "floatingWorkspaceWebDescription": "Global terminal and markdown tabs."
+        "floatingWorkspaceWebDescription": "Global terminal and markdown tabs.",
+        "mcpServersTitle": "MCP servers",
+        "mcpServersDescription": "Servers your agents can use. Changes apply to new sessions."
       },
       "useAppMenuPaste": {
         "pasteTooLarge": "Paste is too large."
@@ -11899,6 +11901,18 @@
           "description": "New workspaces open on this host when their project is set up there. A sidebar narrowed to one host still wins.",
           "automatic": "Automatic",
           "missingHost": "{{host}} (not available)"
+        },
+        "mcpServers": {
+          "host": "Host",
+          "inYourAgents": "In your agents",
+          "loading": "Reading your agents’ configs…",
+          "found": "Servers found in {{value0}}",
+          "none": "No servers found in your agents.",
+          "unreadable": "config could not be read:",
+          "agentOnlyIn": "{{value0}} · Only in {{value1}}",
+          "title": "MCP servers",
+          "description": "Servers your agents can use. Changes apply to new sessions.",
+          "searchDescription": "MCP servers found in the config of Claude and Codex, on this computer or an SSH host."
         }
       },
       "right": {

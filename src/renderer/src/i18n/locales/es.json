@@ -1083,7 +1083,9 @@
         "planeTitle": "Plane",
         "planeDescription": "Da a los agentes la habilidad para leer y actualizar tus elementos de trabajo de Plane.",
         "accountSwitchTitle": "Cambio de cuenta",
-        "accountSwitchDescription": "Permite que los agentes cambien esta terminal a otra cuenta de Claude sin perder la conversación."
+        "accountSwitchDescription": "Permite que los agentes cambien esta terminal a otra cuenta de Claude sin perder la conversación.",
+        "mcpServersTitle": "Servidores MCP",
+        "mcpServersDescription": "Servidores que tus agentes pueden usar. Los cambios se aplican a las sesiones nuevas."
       },
       "useAppMenuPaste": {
         "pasteTooLarge": "El contenido pegado es demasiado grande."
@@ -11342,6 +11344,18 @@
           "description": "Los nuevos espacios de trabajo se abren en este host cuando su proyecto está configurado ahí. Si la barra lateral muestra un solo host, ese host manda.",
           "automatic": "Automático",
           "missingHost": "{{host}} (no disponible)"
+        },
+        "mcpServers": {
+          "host": "Host",
+          "inYourAgents": "En tus agentes",
+          "loading": "Leyendo la configuración de tus agentes…",
+          "found": "Servidores encontrados en {{value0}}",
+          "none": "No se encontraron servidores en tus agentes.",
+          "unreadable": "no se pudo leer la configuración:",
+          "agentOnlyIn": "{{value0}} · Solo en {{value1}}",
+          "title": "Servidores MCP",
+          "description": "Servidores que tus agentes pueden usar. Los cambios se aplican a las sesiones nuevas.",
+          "searchDescription": "Servidores MCP que figuran en la configuración de Claude y Codex, en este equipo o en un host SSH."
         }
       },
       "right": {
