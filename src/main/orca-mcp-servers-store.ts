@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
+import { app } from 'electron'
 import {
   orcaMcpServersOf,
   resolveOrcaMcpServerInput,
@@ -66,5 +67,20 @@ export class OrcaMcpServersStore {
     await writeFile(temp, `${JSON.stringify({ servers }, null, 2)}\n`, { mode: 0o600 })
     await rename(temp, this.filePath)
     await chmod(this.filePath, 0o600)
+  }
+}
+
+let store: OrcaMcpServersStore | null = null
+
+/** This Orca's store, under its own userData. */
+export const orcaMcpServersStore = (): OrcaMcpServersStore =>
+  (store ??= new OrcaMcpServersStore(join(app.getPath('userData'), 'mcp-servers.json')))
+
+/** The saved servers, or none when the store cannot be read: a launch must never fail on it. */
+export async function listOrcaMcpServers(): Promise<OrcaMcpServer[]> {
+  try {
+    return await orcaMcpServersStore().list()
+  } catch {
+    return []
   }
 }

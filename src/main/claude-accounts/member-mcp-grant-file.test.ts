@@ -54,6 +54,33 @@ describe('writeMemberMcpGrantFile', () => {
     return { configDir, repo }
   }
 
+  it("lets a grant name one of Orca's own servers, while the account's own server wins a name clash (ORCA-1698)", async () => {
+    const { configDir, repo } = await vaultWithEverySource()
+    const orca = (name: string, command: string) => ({
+      id: name,
+      name,
+      transport: 'stdio' as const,
+      command,
+      args: [],
+      url: '',
+      env: { KEY: 'v' },
+      headers: {}
+    })
+
+    const file = await writeMemberMcpGrantFile({
+      dir: join(root, 'grants'),
+      config: { configDir, configFile: join(configDir, '.claude.json') },
+      repoPath: repo,
+      grant: ['mine', 'tambora'],
+      orcaServers: [orca('mine', 'my-mcp'), orca('tambora', 'shadowed')]
+    })
+
+    expect(JSON.parse(await readFile(file, 'utf8')).mcpServers).toEqual({
+      mine: { command: 'my-mcp', args: [], env: { KEY: 'v' } },
+      tambora: { command: 'uvx', env: { TOKEN: 'secret' } }
+    })
+  })
+
   it('writes only the granted servers, private to this user, with plugin paths resolved', async () => {
     const { configDir, repo } = await vaultWithEverySource()
     const dir = join(root, 'userData', 'grants')

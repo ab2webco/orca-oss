@@ -3,6 +3,8 @@ import { chmod, mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { grantedMcpServersOf } from '../../shared/orchestrator-game-member-mcp-grant'
+import type { OrcaMcpServer } from '../../shared/orca-mcp-servers'
+import { claudeOrcaMcpServerDefinitionsOf } from '../../shared/orca-mcp-servers-launch'
 import { claudeConfigFilePathOf } from './claude-folder-trust'
 import { readClaudeMemberMcpDefinitions } from './member-mcp-inventory'
 
@@ -33,6 +35,8 @@ export async function writeMemberMcpGrantFile(args: {
   config: MemberClaudeConfig | null
   repoPath: string | null
   grant: readonly string[]
+  /** Orca's own servers ("Yours"), which a grant may name too; the account's own win a name clash. */
+  orcaServers?: readonly OrcaMcpServer[]
 }): Promise<string> {
   if (args.config === null) {
     throw new Error("This member's account keeps its Claude config where Orca cannot read it.")
@@ -41,7 +45,10 @@ export async function writeMemberMcpGrantFile(args: {
     ...args.config,
     repoPath: args.repoPath
   })
-  const { servers, missing } = grantedMcpServersOf(args.grant, read.servers)
+  const { servers, missing } = grantedMcpServersOf(args.grant, {
+    ...claudeOrcaMcpServerDefinitionsOf(args.orcaServers ?? []),
+    ...read.servers
+  })
   if (missing.length > 0) {
     throw new Error(
       `MCP grant names ${missing.join(', ')}, which this member's Claude config does not have.`
