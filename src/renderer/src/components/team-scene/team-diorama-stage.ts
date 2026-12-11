@@ -135,7 +135,13 @@ export function dioramaStage(
   ])
   const figures = new Map([...bodies].map(([key, f]) => [key, f.g] as const))
   const steward = args.steward
-    ? dioramaSteward(kit, world, { layout, visits: args.steward, cast: cast.figures, lite })
+    ? dioramaSteward(kit, world, {
+        layout,
+        visits: args.steward,
+        cast: cast.figures,
+        lead: lead.figure.g,
+        lite
+      })
     : null
   ticks.push(...(steward ? [steward.tick] : []))
   const mark = scene3dHoverMark(world, args.status.working)
@@ -274,6 +280,7 @@ function dioramaSteward(
     layout: DioramaLayout
     visits: Scene3dStewardVisits
     cast: ReadonlyMap<string, DioramaFigure>
+    lead: THREE.Object3D
     lite: boolean
   }
 ): ReturnType<typeof scene3dStewardActor> {
@@ -283,6 +290,8 @@ function dioramaSteward(
   const walk = dioramaWalkGrid(layout)
   const home = layout.islands.find((isl) => isl.home)
   const post = home ? walk.spot(STEWARD_POST) : null
+  // Why where the lead stood at this read: a lead walking past mid-visit must not flip its side.
+  const leadAt = args.lead.position.clone()
   return scene3dStewardActor(
     figure,
     args.visits,
@@ -292,7 +301,11 @@ function dioramaSteward(
         return null
       }
       const { x, z } = member.position
-      const shoulder = [x + VIEW.y * ASIDE, z - VIEW.x * ASIDE] as const
+      // Why the lead's side: the camera keeps the lead in frame, and on the far side, by a member at
+      // the 219 px frame's edge, the steward's line found no room (ORCA-1692).
+      const toLead = (leadAt.x - x) * VIEW.y - (leadAt.z - z) * VIEW.x
+      const side = toLead < 0 ? -1 : 1
+      const shoulder = [x + side * VIEW.y * ASIDE, z - side * VIEW.x * ASIDE] as const
       const onHome = home?.plots.some((plot) => plot.key === key)
       const path = post && onHome ? walk.path(post, [shoulder[0], shoulder[1]]) : []
       if (path.length >= 2) {

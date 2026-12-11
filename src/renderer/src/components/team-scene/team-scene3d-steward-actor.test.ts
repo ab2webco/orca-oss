@@ -17,6 +17,9 @@ import type {
   TeamSceneMemberInput,
   TeamSceneStewardMove
 } from '../../../../shared/team-scene/team-scene-types'
+import { teamDioramaLayoutOf } from '../../../../shared/team-scene/team-diorama-layout'
+import { dioramaCuesAfter, dioramaMoments, dioramaViewsOf } from './team-diorama-read'
+import { dioramaStage } from './team-diorama-stage'
 import { office3dSteward } from './team-office3d-cast'
 import { office3dDev } from './team-office3d-dev'
 import { office3dStage } from './team-office3d-stage'
@@ -355,6 +358,47 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
         ).toBe(true)
         expect(said!.top, at).toBeGreaterThanOrEqual(72)
       }
+    }
+  })
+
+  // ORCA-1692, measured at the 219 px panel: by a member right of the lead it stood on the far side,
+  // its line at x 207, past where a bubble's tail can reach.
+  it("in Figures, stands by each member on the lead's side, its line inside the 220 px frame", () => {
+    const keys = ['mario', 'luigi', 'peach', 'yoshi']
+    const layout = teamDioramaLayoutOf([
+      { key: '', name: '', home: true, reachable: true, members: keys, cap: null, taken: 0 }
+    ])
+    const fake = {
+      shadowMap: { enabled: false },
+      setPixelRatio: vi.fn(),
+      clearDepth: vi.fn(),
+      setClearColor: vi.fn(),
+      setSize: vi.fn(),
+      render: (_s: unknown, camera: THREE.Camera) => camera.updateMatrixWorld()
+    } as unknown as THREE.WebGLRenderer
+    for (const key of keys) {
+      const input = {
+        ...team(...keys.map((k) => member(k, k === key ? move('lower') : undefined))),
+        steward: true as const
+      }
+      const stage = dioramaStage(fake, {
+        width: 220,
+        dark: true,
+        status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+        input,
+        layout,
+        views: dioramaViewsOf(input),
+        cues: dioramaCuesAfter(dioramaMoments(), input, layout, 10, false, 'normal'),
+        lite: true,
+        pace: 'normal',
+        view: dioramaView(),
+        steward: visitsFor(keys, key, 'lower')
+      })
+      stage.draw(TELL_AT)
+      const said = stage.steward()
+      expect(said, key).not.toBeNull()
+      expect(said!.x, key).toBeGreaterThanOrEqual(16)
+      expect(said!.x, key).toBeLessThanOrEqual(220 - 16)
     }
   })
 })

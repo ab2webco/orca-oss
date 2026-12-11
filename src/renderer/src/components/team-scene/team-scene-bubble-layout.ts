@@ -142,8 +142,11 @@ function candidatesOf(
   ]
   // Why less inset by an edge: a bubble keeps EDGE inside the stage, so a speaker nearer the edge than
   // EDGE + TAIL_INSET found no spot at all, as the steward by a member at Figures' edge (ORCA-1692).
-  const insetLeft = Math.max(0, Math.min(TAIL_INSET, r.anchor.x - EDGE))
-  const insetRight = Math.max(0, Math.min(TAIL_INSET, scene.width - EDGE - r.anchor.x))
+  // Why the anchor kept inside too: a speaker half past the edge still gets its line, its tail at
+  // the bubble's end.
+  const x = Math.max(EDGE, Math.min(scene.width - EDGE, r.anchor.x))
+  const insetLeft = Math.max(0, Math.min(TAIL_INSET, x - EDGE))
+  const insetRight = Math.max(0, Math.min(TAIL_INSET, scene.width - EDGE - x))
   // Why climbing first: a bubble stepped aside stays low and can block the next one's tail.
   return lefts
     .flatMap((at) =>
@@ -155,7 +158,7 @@ function candidatesOf(
             top,
             width: r.width,
             height: r.height,
-            tailX: r.anchor.x - at
+            tailX: x - at
           },
           anchorTop: r.anchor.top
         })
