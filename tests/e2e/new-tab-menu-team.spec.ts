@@ -120,16 +120,17 @@ async function expectTeamSubmenusStay(page: Page, width: number): Promise<void> 
     expect(box!.x + box!.width, `${width}px: ${name} leaves the window`).toBeLessThanOrEqual(width)
   }
   const moveTo = async (target: ReturnType<Page['getByRole']>): Promise<void> => {
-    // Why a settled box: the emulator intro can land above the Team rows after the menu opens.
-    let box = await target.boundingBox()
-    await expect
-      .poll(async () => {
-        const last = box
-        box = await target.boundingBox()
-        return box !== null && last !== null && box.y === last.y && box.x === last.x
-      })
-      .toBe(true)
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2, { steps: 12 })
+    // Why re-aim: the emulator intro can land above the Team rows after the menu opens, so the
+    // pointer must sit on the target once its box stops moving, not where it first was.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const box = (await target.boundingBox())!
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 })
+      await page.waitForTimeout(250)
+      const after = (await target.boundingBox())!
+      if (after.x === box.x && after.y === box.y) {
+        return
+      }
+    }
   }
   const menu = await openMenu(page)
   await moveTo(menu.getByRole('menuitem', { name: 'Add member…' }))
