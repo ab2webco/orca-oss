@@ -27,7 +27,8 @@ import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
 import { AgentFacePainter } from './agent-face-painter'
 import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
-import type { TeamSidebarLeadRow } from './team-sidebar-leads'
+import { teamSidebarProjectLead, type TeamSidebarLeadRow } from './team-sidebar-leads'
+import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import {
   TeamSidebarAgents,
   TeamSidebarNeedsYou,
@@ -173,7 +174,6 @@ export function TeamSidebarBody(): React.JSX.Element {
   const source = useTeamPanelModel({ background: true })
   const repos = useAppStore((s) => s.repos)
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
-  const openTaskPage = useAppStore((s) => s.openTaskPage)
   const startTeam = useStartTeam()
   const selection = useTeamSidebarStore((s) => s.selection)
   const hostLabelOf = useTeamSidebarHostLabel()
@@ -194,6 +194,8 @@ export function TeamSidebarBody(): React.JSX.Element {
   }, [hostLabelOf, repos, worktreesByRepo])
   const { section } = source
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
+  // Why: the workspace's host may run no team while the project's lead runs on another (ORCA-1652).
+  const projectLead = team ? null : teamSidebarProjectLead(leads)
 
   let body: React.JSX.Element
   if (team) {
@@ -221,25 +223,11 @@ export function TeamSidebarBody(): React.JSX.Element {
     body = (
       <>
         {solo ? <TeamSidebarSolo model={solo} /> : null}
-        <Notice
-          title={translate('teamSidebar.empty.title', 'No lead in this project')}
-          actions={[
-            {
-              label: translate('teamPanel.firstRun.startLead', 'Start the lead'),
-              run: () => startTeam?.('lead'),
-              primary: true,
-              disabled: !startTeam
-            },
-            {
-              label: translate('teamPanel.firstRun.setUp', 'Set up the project'),
-              run: () => startTeam?.('setup'),
-              disabled: !startTeam
-            },
-            {
-              label: translate('teamSidebar.add.fromTicket', 'Start from a ticket'),
-              run: () => openTaskPage()
-            }
-          ]}
+        <TeamSidebarNoLeadConnected
+          projectLead={projectLead}
+          onStart={startTeam ? () => startTeam('lead') : null}
+          onSetUp={startTeam ? () => startTeam('setup') : null}
+          onSelectLead={selectTeamSidebarLead}
         />
       </>
     )
@@ -259,17 +247,19 @@ export function TeamSidebarBody(): React.JSX.Element {
         <TeamSidebarAddMenu leadWorktreeId={team?.lead.worktreeId ?? null} />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
+        {/* Why first: the open project's own lead, on another host, leads the view as its team would. */}
+        {projectLead ? body : null}
         {/* Why: a project with no lead still lists the other projects' leads, so it is no dead end. */}
         {team ? null : (
           <TeamSidebarLeads
-            rows={leads}
+            rows={projectLead ? leads.filter((row) => row.key !== projectLead.key) : leads}
             openTeamStatus={null}
             openLeadName={null}
             now={now}
             onSelect={selectTeamSidebarLead}
           />
         )}
-        {body}
+        {projectLead ? null : body}
         <TeamSidebarProjects
           projects={projects}
           selectedRepoId={selection?.kind === 'project' ? selection.repoId : null}

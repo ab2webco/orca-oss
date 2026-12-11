@@ -17340,6 +17340,15 @@
       "noMember": "Sin miembro",
       "queued": "Cola #{{position}}",
       "unavailable": "Este proyecto no tiene PRs que mostrar."
+    },
+    "noLead": {
+      "unnamed": "El lead",
+      "leadOn": "{{name}} · en {{host}}",
+      "title": "Sin lead en {{project}}",
+      "line": "Un lead dirige al equipo y te reporta.",
+      "start": "Iniciar lead",
+      "setUp": "Configurar proyecto",
+      "projectLead": "Lead del proyecto"
     }
   },
   "rightSidebar": {

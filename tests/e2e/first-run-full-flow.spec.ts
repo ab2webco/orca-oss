@@ -467,7 +467,7 @@ test('a first run reaches every new view with no old screen, dead end or console
       .toBe('second-app')
     // The team follows the open project: second-app has no lead yet, so it says how to start one,
     // and the other project's lead stays one click away.
-    await expect(body).toContainText('No lead in this project')
+    await expect(body).toContainText('No lead in second-app')
     const leadRows = body.locator('[data-team-sidebar-section="leads"] [data-team-sidebar-lead]')
     await expect(leadRows).toHaveCount(1, { timeout: 45_000 })
     await expect(leadRows.first()).toContainText('demo-app')

@@ -103,3 +103,10 @@ export function teamSidebarLeadStatus(
       return null
   }
 }
+
+/** The open project's lead, on this computer or a paired host; null when no host runs one. */
+export function teamSidebarProjectLead(
+  rows: readonly TeamSidebarLeadRow[]
+): TeamSidebarLeadRow | null {
+  return rows.find((row) => row.current) ?? null
+}

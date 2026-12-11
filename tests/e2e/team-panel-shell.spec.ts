@@ -20,15 +20,15 @@ async function setLanguage(page: Page, uiLanguage: 'en' | 'es'): Promise<void> {
 
 const COPY = {
   en: {
-    firstRun: 'No lead in this project',
-    startLead: 'Start the lead',
-    setUp: 'Set up the project',
+    firstRun: 'No lead in ',
+    startLead: 'Start lead',
+    setUp: 'Set up project',
     gear: 'Project settings'
   },
   es: {
-    firstRun: 'No hay lead en este proyecto',
-    startLead: 'Inicia el lead',
-    setUp: 'Configura el proyecto',
+    firstRun: 'Sin lead en ',
+    startLead: 'Iniciar lead',
+    setUp: 'Configurar proyecto',
     gear: 'Ajustes del proyecto'
   }
 } as const
@@ -105,7 +105,7 @@ test('Start the lead opens a Claude Agent Teams tab', async ({ orcaPage }) => {
       )
     const before = await tabCount()
     const firstRun = teamView(orcaPage).locator('[data-team-sidebar-notice]')
-    await firstRun.getByRole('button', { name: 'Start the lead' }).click()
+    await firstRun.getByRole('button', { name: 'Start lead' }).click()
     await expect.poll(tabCount, { message: 'no new tab opened' }).toBe(before + 1)
     // The Claude Agent Teams command started in that tab. Why not its prompt: the lead skill is
     // pasted once the real `claude` process is in front, which this fake agent is not.

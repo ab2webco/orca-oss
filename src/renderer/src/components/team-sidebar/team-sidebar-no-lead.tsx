@@ -1,0 +1,145 @@
+import React from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { useAppStore } from '@/store'
+import { useProjectSettingLayers } from '@/components/team-panel/team-panel-setting-layers'
+import { ChevronRight, Crown } from 'lucide-react'
+import { translate } from '@/i18n/i18n'
+import { Button } from '@/components/ui/button'
+import type { TeamSidebarLeadRow } from './team-sidebar-leads'
+import { TeamSidebarSectionLabel } from './team-sidebar-sections'
+
+/**
+ * The Team view when this workspace's host runs no team: the project's lead on another host, which a
+ * click opens, or one contained empty state with a single Start (ORCA-1652).
+ */
+export function TeamSidebarNoLead({
+  projectName,
+  projectLead,
+  configured,
+  onStart,
+  onSetUp,
+  onSelectLead
+}: {
+  projectName: string | null
+  /** The project's lead on any host; with one, Start is never offered. */
+  projectLead: TeamSidebarLeadRow | null
+  /** The project already has a game setup (orca.yaml or this machine), so Set up is not offered. */
+  configured: boolean
+  onStart: (() => void) | null
+  onSetUp: (() => void) | null
+  onSelectLead: (row: TeamSidebarLeadRow) => void
+}): React.JSX.Element {
+  if (projectLead) {
+    const name = projectLead.label ?? translate('teamSidebar.noLead.unnamed', 'The lead')
+    const host =
+      projectLead.hostLabel ?? translate('components.executionHost.thisComputer', 'This computer')
+    return (
+      <section data-team-sidebar-section="project-lead">
+        <TeamSidebarSectionLabel
+          title={translate('teamSidebar.noLead.projectLead', 'Project lead')}
+        />
+        <div className="px-1">
+          <button
+            type="button"
+            data-team-sidebar-project-lead={projectLead.key}
+            className="flex h-7 w-full min-w-0 items-center gap-[7px] rounded-md px-2 text-left text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            onClick={() => onSelectLead(projectLead)}
+          >
+            <Crown className="size-3 shrink-0 text-foreground" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">
+              {translate('teamSidebar.noLead.leadOn', '{{name}} · on {{host}}', { name, host })}
+            </span>
+            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+    )
+  }
+  return (
+    <div className="px-3 py-2">
+      <div
+        data-team-sidebar-no-lead=""
+        data-team-sidebar-notice=""
+        className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <Crown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
+            {projectName
+              ? translate('teamSidebar.noLead.title', 'No lead in {{project}}', {
+                  project: projectName
+                })
+              : translate('teamSidebar.empty.title', 'No lead in this project')}
+          </p>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {translate('teamSidebar.noLead.line', 'A lead runs the team and reports to you.')}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Button type="button" size="xs" disabled={!onStart} onClick={() => onStart?.()}>
+            {translate('teamSidebar.noLead.start', 'Start lead')}
+          </Button>
+          {configured ? null : (
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              className="h-auto px-0 text-muted-foreground"
+              disabled={!onSetUp}
+              onClick={() => onSetUp?.()}
+            >
+              {translate('teamSidebar.noLead.setUp', 'Set up project')}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const hasKeys = (layer: object | undefined): boolean =>
+  layer !== undefined && Object.keys(layer).length > 0
+
+/** The active workspace's project: its repo and name, as the Team view's empty state names it. */
+function useActiveProject(): { repoId: string | null; name: string | null } {
+  return useAppStore(
+    useShallow((s) => {
+      const id = s.activeWorktreeId
+      const worktree = id
+        ? Object.values(s.worktreesByRepo)
+            .flat()
+            .find((one) => one.id === id)
+        : undefined
+      const repo = worktree ? s.repos.find((one) => one.id === worktree.repoId) : undefined
+      return { repoId: repo?.id ?? null, name: repo?.displayName ?? null }
+    })
+  )
+}
+
+/** The empty state wired to the active project, its setup and the leads every host reports. */
+export function TeamSidebarNoLeadConnected({
+  projectLead,
+  onStart,
+  onSetUp,
+  onSelectLead
+}: {
+  projectLead: TeamSidebarLeadRow | null
+  onStart: (() => void) | null
+  onSetUp: (() => void) | null
+  onSelectLead: (row: TeamSidebarLeadRow) => void
+}): React.JSX.Element {
+  const project = useActiveProject()
+  const { layers, read } = useProjectSettingLayers(project.repoId, { background: true })
+  // Why unread counts as set up: offering Set up for a beat, then hiding it, reads as a glitch.
+  const configured = !read || hasKeys(layers.project) || hasKeys(layers.local)
+  return (
+    <TeamSidebarNoLead
+      projectName={project.name}
+      projectLead={projectLead}
+      configured={configured}
+      onStart={onStart}
+      onSetUp={onSetUp}
+      onSelectLead={onSelectLead}
+    />
+  )
+}

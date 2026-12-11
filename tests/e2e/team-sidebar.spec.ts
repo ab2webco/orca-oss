@@ -90,7 +90,7 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
 
     // No lead yet: the empty state offers a way to start one, and Projects still lists the repo.
     const notice = body.locator('[data-team-sidebar-notice]')
-    await expect(notice).toContainText('No lead in this project')
+    await expect(notice).toContainText('No lead in ')
     await expect(body.locator('[data-team-sidebar-project]')).toHaveCount(1)
     await capturePanel(orcaPage, 'empty', testInfo)
 

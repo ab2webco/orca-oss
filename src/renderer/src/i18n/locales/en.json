@@ -18233,6 +18233,15 @@
       "noMember": "No member",
       "queued": "Queue #{{position}}",
       "unavailable": "This project has no PRs to show."
+    },
+    "noLead": {
+      "unnamed": "The lead",
+      "leadOn": "{{name}} · on {{host}}",
+      "title": "No lead in {{project}}",
+      "line": "A lead runs the team and reports to you.",
+      "start": "Start lead",
+      "setUp": "Set up project",
+      "projectLead": "Project lead"
     }
   },
   "rightSidebar": {
