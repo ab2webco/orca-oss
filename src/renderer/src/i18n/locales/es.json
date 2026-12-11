@@ -17231,5 +17231,11 @@
       "accept": "Confiar y conectar",
       "answerFailed": "No se pudo responder a la solicitud de clave de host"
     }
+  },
+  "statusBar": {
+    "usage": {
+      "noReadingYet": "Sin lectura aún",
+      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno."
+    }
   }
 }

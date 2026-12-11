@@ -18124,5 +18124,11 @@
       "accept": "Trust and connect",
       "answerFailed": "Failed to answer the host key prompt"
     }
+  },
+  "statusBar": {
+    "usage": {
+      "noReadingYet": "No reading yet",
+      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn."
+    }
   }
 }

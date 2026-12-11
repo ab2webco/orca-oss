@@ -140,4 +140,28 @@ describe('InlineUsageBars', () => {
     expect(markup).toContain('width:58%')
     expect(markup).not.toContain('width:32%')
   })
+
+  // Why: a long-lived token cannot read the usage endpoint, so an empty read is not a signed-out account (ORCA-1713).
+  it('says "No reading yet", never "Sign in", for a token account with no session reading', async () => {
+    const { InlineUsageBars, ProviderSegment } = await import('./StatusBar')
+    const awaiting: ProviderRateLimits = {
+      provider: 'claude',
+      session: null,
+      weekly: null,
+      updatedAt: Date.now(),
+      error: 'No reading yet',
+      status: 'error',
+      usageMetadata: { awaitingLiveReading: true }
+    }
+
+    const row = renderToStaticMarkup(<InlineUsageBars limits={awaiting} isFetching={false} />)
+    const chip = renderToStaticMarkup(
+      <ProviderSegment p={awaiting} compact={false} display="used" />
+    )
+
+    expect(row).toContain('No reading yet')
+    expect(row).not.toContain('Sign in')
+    expect(chip).toContain('No reading yet')
+    expect(chip).not.toContain('Limited')
+  })
 })
