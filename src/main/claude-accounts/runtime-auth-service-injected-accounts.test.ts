@@ -281,6 +281,36 @@ describe('ClaudeRuntimeAuthService injected accounts', () => {
     })
   })
 
+  // ORCA-1687 S3a: the folder trust the user gave in their own Claude came back as a dialog in a
+  // pinned account's chat, where the terminal that shows it is hidden.
+  it("carries the user's own first-run answers into the vault before a pinned launch", async () => {
+    const pinnedAuthPath = createManagedClaudeAuth(
+      testState.userDataDir,
+      'pinned-host-account',
+      createClaudeCredentialsJson('pinned@example.com', 'pinned-token')
+    )
+    writeFileSync(
+      join(testState.fakeHomeDir, '.claude.json'),
+      JSON.stringify({ projects: { '/work/demo': { hasTrustDialogAccepted: true } } })
+    )
+    const store = createStore(
+      createSettings({
+        claudeManagedAccounts: [createClaudeAccount('pinned-host-account', pinnedAuthPath)]
+      })
+    )
+    const { ClaudeRuntimeAuthService } = await import('./runtime-auth-service')
+    const service = new ClaudeRuntimeAuthService(store as never)
+
+    await service.prepareForClaudeLaunch({
+      runtime: 'host',
+      overrideAccountId: 'pinned-host-account'
+    })
+
+    const vault = JSON.parse(readFileSync(join(pinnedAuthPath, '.claude.json'), 'utf-8'))
+    expect(vault.hasCompletedOnboarding).toBe(true)
+    expect(vault.projects['/work/demo'].hasTrustDialogAccepted).toBe(true)
+  })
+
   // ORCA-189: a pinned launch never reads ~/.claude/settings.json, so the user's
   // no-AI-attribution rule silently stopped applying in every managed session.
   it('inherits the user home settings into the vault before a pinned launch', async () => {

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { getLinkedWorktreeMainRepoRoot } from '../git/repo'
 
 // Why: Claude's own default project entry (2.1.310); a bare `{ hasTrustDialogAccepted }` entry leaves fields it reads undefined.
-const DEFAULT_CLAUDE_PROJECT_CONFIG = {
+export const DEFAULT_CLAUDE_PROJECT_CONFIG = {
   allowedTools: [],
   mcpContextUris: [],
   mcpServers: {},
@@ -97,23 +97,33 @@ export async function markClaudeFolderTrusted(args: {
   // Why: Claude compares against its realpath'd cwd; an Orca path under a symlinked parent would miss.
   const resolved = await realpath(args.folderPath).catch(() => args.folderPath)
   const keys = [...new Set([args.folderPath, resolved].map((path) => claudeProjectKeyOf(path)))]
+  await rewriteClaudeConfigFile(args.configFilePath, (existing) =>
+    withClaudeFolderTrust(existing, keys)
+  )
+}
+
+/** Rewrites Claude's config file through `transform` (null or the same text: leave it), atomically. */
+export async function rewriteClaudeConfigFile(
+  configFilePath: string,
+  transform: (existing: string) => string | null
+): Promise<void> {
   // Why: a running Claude rewrites this file too; re-read before publishing so its save is not clobbered.
   for (let attempt = 0; attempt < 3; attempt++) {
-    const existing = await readConfigText(args.configFilePath)
-    const next = withClaudeFolderTrust(existing ?? '', keys)
-    if (next === null || next === existing) {
+    const existing = await readConfigText(configFilePath)
+    const next = transform(existing ?? '')
+    if (next === null || next === (existing ?? '')) {
       return
     }
-    const mode = await stat(args.configFilePath).then(
+    const mode = await stat(configFilePath).then(
       (info) => info.mode & 0o777,
       () => 0o600
     )
-    await mkdir(dirname(args.configFilePath), { recursive: true })
-    const tmpPath = `${args.configFilePath}.${process.pid}.${randomUUID()}.tmp`
+    await mkdir(dirname(configFilePath), { recursive: true })
+    const tmpPath = `${configFilePath}.${process.pid}.${randomUUID()}.tmp`
     try {
       await writeFile(tmpPath, next, { encoding: 'utf8', mode })
-      if ((await readConfigText(args.configFilePath)) === existing) {
-        await rename(tmpPath, args.configFilePath)
+      if ((await readConfigText(configFilePath)) === existing) {
+        await rename(tmpPath, configFilePath)
         return
       }
     } finally {
