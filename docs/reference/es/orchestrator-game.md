@@ -1510,7 +1510,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: 5bae138f3dd134bb -->
+<!-- sourceHash: eea0a15c4e1b104c -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1626,7 +1626,9 @@ fijan el criterio:
   de una ráfaga): una fila de usuario oculta con las líneas (`$.session.append`, guardada `isMeta`,
   que el modelo lee y que ni la terminal ni el chat de Orca dibujan) y luego un prompt que solo las
   cuenta (`$.prompt.submit`, `Equipo Orca: 2 informes, 1 aviso`, en el idioma de la persona), así
-  que cada entrega ocupa dos líneas en la terminal del líder (ORCA-1696). Si un plugin rechaza la
+  que cada entrega es una fila en la terminal del líder: el mod dibuja la línea de cuenta él mismo,
+  una línea tenue `▸` como la de una llamada a herramienta, sin el encabezado "Prompt from the
+  plugin" (ctrl+o muestra la fila del motor; ORCA-1696, ORCA-1700). Si un plugin rechaza la
   fila, las líneas van en el prompt, como antes; un prompt que el motor descarta se vuelve a enviar
   solo con el conteo, así que el modelo nunca lee las líneas dos veces. Solo la primera fila de la
   sesión, y la primera tras una compactación, abre con el preámbulo de tres líneas (el mod corre la
