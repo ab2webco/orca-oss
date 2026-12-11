@@ -16953,7 +16953,33 @@
       "approval": {
         "title": "Allow {{value0}}?",
         "allow": "Allow",
-        "deny": "Deny"
+        "deny": "Deny",
+        "planTitle": "Approve this plan?",
+        "approvePlan": "Approve plan",
+        "keepPlanning": "Keep planning",
+        "requestChanges": "Request changes",
+        "approveClearAccept": "Approve, clear context and accept edits",
+        "approveAuto": "Approve and use auto mode",
+        "approveManual": "Approve, then review each edit",
+        "approveAccept": "Approve and accept edits",
+        "feedbackPlaceholder": "What should change in the plan?",
+        "sendFeedback": "Send feedback",
+        "back": "Back"
+      },
+      "permissionMode": {
+        "ask": "Ask",
+        "acceptEdits": "Accept edits",
+        "plan": "Plan",
+        "auto": "Auto",
+        "bypass": "Bypass",
+        "askHint": "Asks before edits and commands",
+        "acceptEditsHint": "Edits files without asking",
+        "planHint": "Plans first, changes nothing",
+        "autoHint": "Decides which actions need approval",
+        "bypassHint": "Skips every permission prompt",
+        "label": "Permission mode: {{value0}}",
+        "unavailable": "This session can't switch to that mode.",
+        "unreadable": "Answer the open prompt first, then change the mode."
       },
       "launchPromptNotDelivered": "Not delivered — check the terminal"
     },
