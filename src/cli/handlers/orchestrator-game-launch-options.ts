@@ -5,6 +5,10 @@ import { isAllowedGameAccount } from '../../shared/orchestrator-game-account-usa
 import { isTuiAgent, TUI_AGENT_CONFIG } from '../../shared/tui-agent-config'
 import { GAME_TICKET_KINDS, type GameTicketKind } from '../../shared/orchestrator-game-ticket-kind'
 import {
+  GAME_MCP_GRANT_MAX,
+  parseGameMcpGrant
+} from '../../shared/orchestrator-game-member-mcp-grant'
+import {
   GAME_PLAYBOOKS,
   parseGameLaunchKind,
   type GamePlaybook
@@ -40,6 +44,8 @@ export type GameLaunchFlags = {
   kind?: GameTicketKind
   /** The playbook `--kind bug-fix|feature|review|live-check` named, linked from the brief (ORCA-1425). */
   playbook?: GamePlaybook
+  /** `--mcp`: the only MCP servers the member loads; `[]` for `none` (ORCA-1669). */
+  mcpGrant?: string[]
 }
 
 /** What one member runs on: the flags over the project lead config. */
@@ -97,12 +103,21 @@ export function parseGameLaunchFlags(flags: Map<string, string | boolean>): Game
       `--kind must be ${kinds.slice(0, -1).join(', ')} or ${kinds.at(-1)}.`
     )
   }
+  const mcpText = flagText(flags, 'mcp')
+  const mcpGrant = mcpText === undefined ? undefined : parseGameMcpGrant(mcpText)
+  if (mcpGrant === null) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `--mcp must be none or up to ${GAME_MCP_GRANT_MAX} MCP server names separated by commas.`
+    )
+  }
   return {
     ...(agent === undefined ? {} : { agent }),
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
     ...(account === undefined ? {} : { account }),
-    ...kind
+    ...kind,
+    ...(mcpGrant === undefined ? {} : { mcpGrant })
   }
 }
 

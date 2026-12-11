@@ -5,6 +5,7 @@ import {
 } from './orchestrator-game-launch-account'
 import { formatSetupQueue, type GameSetupQueue } from './orchestrator-game-setup-queue'
 import { RuntimeClientError } from '../runtime-client'
+import type { GameMemberMcpGrantReceipt } from './orchestrator-game-launch-mcp'
 
 export type GameLaunchResult = GameGlobalLoginLaunch & {
   ticket: string
@@ -29,6 +30,8 @@ export type GameLaunchResult = GameGlobalLoginLaunch & {
   server?: { name?: string }
   /** The lead's folder the member runs in, which has no git for a worktree of its own. */
   folder?: string
+  /** What `--mcp` granted and what the member's config has that it left out (ORCA-1669). */
+  mcp?: GameMemberMcpGrantReceipt
 }
 
 export const formatGameLaunch = (launched: GameLaunchResult): string => {
@@ -41,8 +44,13 @@ export const formatGameLaunch = (launched: GameLaunchResult): string => {
   const what = launched.setupQueue
     ? formatSetupQueue(launched.setupQueue, who)
     : `member ${launched.dispatchId} [${launched.state}] ${who}`
-  return `${launched.ticket}${launched.name ? ` (${launched.name})` : ''}: ${what}${launched.accountWhy ? `\n${launched.accountWhy}` : ''}${launched.globalLogin ? `\n${gameGlobalLoginNoteOf(launched)}` : ''}${launched.lastError ? `\n${launched.lastError}` : ''}${unnestedNoteOf(launched)}${deadHookNotesOf(launched)}${folderNoteOf(launched)}`
+  return `${launched.ticket}${launched.name ? ` (${launched.name})` : ''}: ${what}${launched.accountWhy ? `\n${launched.accountWhy}` : ''}${launched.globalLogin ? `\n${gameGlobalLoginNoteOf(launched)}` : ''}${launched.lastError ? `\n${launched.lastError}` : ''}${unnestedNoteOf(launched)}${deadHookNotesOf(launched)}${folderNoteOf(launched)}${mcpNoteOf(launched)}`
 }
+
+const mcpNoteOf = ({ mcp }: GameLaunchResult): string =>
+  mcp
+    ? `\nMCP servers: ${mcp.granted.join(', ') || 'none'}${mcp.leftOut.length ? ` (left out: ${mcp.leftOut.join(', ')})` : ''}.`
+    : ''
 
 const folderNoteOf = (launched: GameLaunchResult): string =>
   launched.folder

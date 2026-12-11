@@ -5,8 +5,10 @@ import {
   missingGameMcpServersOf,
   type GameMemberMcpInventory
 } from '../../shared/orchestrator-game-member-mcp'
+import { gameMcpGrantRefusalOf } from '../../shared/orchestrator-game-member-mcp-grant'
 import type { OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import {
+  GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY
 } from '../../shared/protocol-version'
@@ -17,6 +19,14 @@ import { runtimeCapabilitiesOf } from './orchestrator-game-setup-queue'
 type Client = Parameters<CommandHandler>[0]['client']
 
 export const GAME_MCP_SERVERS_MISSING = 'mcp_servers_missing'
+export const GAME_MCP_GRANT_REFUSED = 'mcp_grant_refused'
+
+/** What `--mcp` gave the member, and the servers its host and account have that it left out. */
+export type GameMemberMcpGrantReceipt = { granted: string[]; leftOut: string[] }
+
+// Why refused, never warned: a member that silently loads every server defeats the grant.
+const grantRefusal = (ticket: string, why: string): RuntimeClientError =>
+  new RuntimeClientError(GAME_MCP_GRANT_REFUSED, `${ticket}: --mcp ${why}; launch without --mcp.`)
 
 // Why bounded: a paired host's status read and its account pick can stall behind a dead relay.
 const MCP_CHECK_TIMEOUT_MS = 45_000
@@ -47,7 +57,8 @@ async function homeAccountInputsGapOf(
 
 /**
  * Refuses, before any effect, a member whose host and account lack an MCP server the project lists
- * in `orchestrator.mcpServers`; warns and goes on when the host cannot tell.
+ * in `orchestrator.mcpServers` or `--mcp` grants; warns and goes on when the host cannot tell, unless
+ * there is a grant, which it then refuses. Returns what the grant gave and left out.
  */
 export async function checkGameMemberMcpServers(args: {
   client: Client
@@ -63,11 +74,21 @@ export async function checkGameMemberMcpServers(args: {
   account?: { id: string; email: string } | null
   /** Emails a paired host's pick must skip, as the start sends them: a reviewer's author (ORCA-1524). */
   excluded?: readonly string[]
-}): Promise<void> {
+  /** `--mcp`: the only servers the member may load; `[]` for none. */
+  grant?: readonly string[]
+}): Promise<GameMemberMcpGrantReceipt | undefined> {
   const { agent, remoteAccount } = args.choice
-  const required = args.required ?? []
-  if (args.skip || required.length === 0) {
-    return
+  const required = args.skip ? [] : (args.required ?? [])
+  const grant = args.grant
+  if (grant === undefined && required.length === 0) {
+    return undefined
+  }
+  if (grant && agent !== 'claude') {
+    throw grantRefusal(args.ticket, `narrows only a Claude member's servers, not a ${agent} one's`)
+  }
+  const capabilities = grant ? await runtimeCapabilitiesOf(args.client) : []
+  if (grant && !capabilities.includes(GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY)) {
+    throw grantRefusal(args.ticket, 'needs a newer Orca app here; update or restart Orca')
   }
   const lead = args.state.worktree?.id
   const repo =
@@ -90,10 +111,14 @@ export async function checkGameMemberMcpServers(args: {
         ? { claudeAccountId: args.account.id }
         : {})
   }
-  const warn = (reason: string): void =>
+  const warn = (reason: string): void => {
+    if (grant !== undefined) {
+      throw grantRefusal(args.ticket, `cannot be applied (${reason})`)
+    }
     console.error(
       `Warning: ${args.ticket}: could not check MCP servers ${required.join(', ')} (${reason}); launching anyway.`
     )
+  }
   let inventory: GameMemberMcpInventory
   try {
     // Why: an older Orca here strips these, so the paired host's auto would name another account.
@@ -117,14 +142,27 @@ export async function checkGameMemberMcpServers(args: {
   }
   if (!inventory.checked) {
     warn(inventory.reason)
-    return
-  }
-  const missing = missingGameMcpServersOf(required, inventory)
-  if (missing.length === 0) {
-    return
+    return undefined
   }
   const account = inventory.account ?? args.account?.email ?? (args.remote ? remoteAccount : null)
   const where = `${args.remote ? args.remote.on : 'this host'} · ${account ?? 'its default Claude login'}`
+  const refusal = grant && gameMcpGrantRefusalOf({ ticket: args.ticket, grant, where, inventory })
+  if (refusal) {
+    throw new RuntimeClientError(GAME_MCP_GRANT_REFUSED, refusal)
+  }
+  const outside = grant ? missingGameMcpServersOf(required, { servers: grant, connectors: [] }) : []
+  if (outside.length > 0) {
+    console.error(
+      `Warning: ${args.ticket}: --mcp leaves out ${outside.join(', ')} from orchestrator.mcpServers; this member will not load ${outside.length > 1 ? 'them' : 'it'}.`
+    )
+  }
+  const missing = missingGameMcpServersOf(required, inventory)
+  if (missing.length === 0) {
+    const given = { servers: grant ?? [], connectors: [] }
+    return (
+      grant && { granted: [...grant], leftOut: missingGameMcpServersOf(inventory.servers, given) }
+    )
+  }
   throw new RuntimeClientError(
     GAME_MCP_SERVERS_MISSING,
     gameMcpServersMissingText({ ticket: args.ticket, missing, where, inventory })
