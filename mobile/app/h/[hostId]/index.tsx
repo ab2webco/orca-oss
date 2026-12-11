@@ -105,6 +105,7 @@ import { GameInboxList } from '../../../src/game-inbox/GameInboxList'
 import { hostAskCountOf, hostNeedsYouOf } from '../../../src/host-team/host-team-model'
 import { HostNeedsYouSection } from '../../../src/host-team/HostNeedsYouSection'
 import { HostViewSegments } from '../../../src/host-team/HostViewSegments'
+import { HostHeaderActions } from '../../../src/host-team/HostHeaderActions'
 import { useGameOwnerQuestions } from '../../../src/game-inbox/use-game-owner-questions'
 import { useHostScreenShown } from '../../../src/host-team/use-host-screen-shown'
 import { useHostLeads } from '../../../src/host-team/use-host-leads'
@@ -700,6 +701,7 @@ export function HostScreen({
     active: connected && screenShown,
     projects
   })
+  const firstLead = leads.entries[0] ?? null
   const needsYou = useMemo(() => hostNeedsYouOf(projects), [projects])
   const pairedHosts = usePairedHostsByFingerprint()
   const waiter = leads.entries.find((entry) => entry.waiting.length > 0)
@@ -898,24 +900,26 @@ export function HostScreen({
               </>
             )
           })()}
-          {!embedded && floatingWorkspaceEnabled ? (
-            <Pressable
-              style={[
-                styles.floatingWorkspaceHeaderButton,
-                connState !== 'connected' && styles.toolbarIconDisabled
-              ]}
-              onPress={openFloatingWorkspace}
-              disabled={connState !== 'connected'}
-              accessibilityRole="button"
-              accessibilityLabel="Floating Workspace"
-              hitSlop={8}
-            >
-              <SquareTerminal
-                size={18}
-                color={connState === 'connected' ? colors.textPrimary : colors.textMuted}
-              />
-            </Pressable>
-          ) : null}
+          {embedded ? null : (
+            <HostHeaderActions
+              connected={connState === 'connected'}
+              onOpenFloating={floatingWorkspaceEnabled ? openFloatingWorkspace : null}
+              team={
+                hostView === 'team'
+                  ? {
+                      onAddMember: firstLead
+                        ? () => router.push(hostLeadSessionPath(hostId, firstLead, 'add'))
+                        : null,
+                      onStartFreshLead: () => setHostView('workspaces'),
+                      onNewWorkspace: openNewWorktreeModal,
+                      onOpenPlugins: () => navigateFromHostList(`/h/${hostId}/plugins`),
+                      onOpenTasks: () => navigateFromHostList(`/h/${hostId}/tasks`),
+                      onOpenAccounts: () => navigateFromHostList(`/h/${hostId}/accounts`)
+                    }
+                  : null
+              }
+            />
+          )}
           {embedded && onHideSidebar ? (
             <Pressable
               style={styles.sidebarCollapseButton}
@@ -1594,13 +1598,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textSecondary
   },
-  floatingWorkspaceHeaderButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: spacing.xs
-  },
+
   embeddedToolbarIconButton: {
     flex: 1,
     height: 28,

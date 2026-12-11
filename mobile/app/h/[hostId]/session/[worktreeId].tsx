@@ -2976,8 +2976,13 @@ export default function SessionScreen() {
   const teamReady = team.view !== null
   // Why wait for the view: an owner-question tap lands here before the lead's tab and state load.
   useEffect(() => {
-    if (routeTeam === 'open' && teamReady) {
-      setTeamOpen(true)
+    if ((routeTeam === 'open' || routeTeam === 'add') && teamReady) {
+      // Why add: the host Team view's + › Add member lands on this lead's + sheet, whose Team section adds one.
+      if (routeTeam === 'add') {
+        setShowCreateTabDrawer(true)
+      } else {
+        setTeamOpen(true)
+      }
       router.setParams({ team: undefined })
     }
   }, [routeTeam, router, teamReady])

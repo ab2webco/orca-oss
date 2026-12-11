@@ -20,6 +20,12 @@ describe('hostLeadSessionPath', () => {
       '/h/h1/session/repo-1%3A%3A%2FUsers%2Fdev%2Fweb?terminal=term%201&team=open'
     )
   })
+
+  it("opens the lead's + sheet instead for Add member", () => {
+    expect(hostLeadSessionPath('h1', entry(null), 'add')).toBe(
+      '/h/h1/session/repo-1%3A%3A%2FUsers%2Fdev%2Fweb?terminal=term%201&team=add'
+    )
+  })
 })
 
 describe('hostMemberTerminalPath', () => {

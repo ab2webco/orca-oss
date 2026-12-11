@@ -2,12 +2,16 @@ import type { TerminalOpenTarget } from '../session/host-terminal-open'
 import type { HostLeadEntry } from './host-team-model'
 
 /** The lead's own terminal tab with its Team sheet open, the same target an owner-question banner opens. */
-export function hostLeadSessionPath(hostId: string, entry: HostLeadEntry): string {
+export function hostLeadSessionPath(
+  hostId: string,
+  entry: HostLeadEntry,
+  team: 'open' | 'add' = 'open'
+): string {
   const { worktreeId, terminalHandle } = entry.caller
   const query = [
     entry.project ? `name=${encodeURIComponent(entry.project)}` : null,
     `terminal=${encodeURIComponent(terminalHandle)}`,
-    'team=open'
+    `team=${team}`
   ]
     .filter(Boolean)
     .join('&')
