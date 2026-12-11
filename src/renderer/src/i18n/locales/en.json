@@ -16900,6 +16900,13 @@
         "showTerminal": "Show terminal",
         "showChat": "Show chat view"
       },
+      "relay": {
+        "dispatchBrief": "Task from the lead",
+        "backgroundTask": "Background task",
+        "namedPlugin": "{{value0}} plugin",
+        "plugin": "Plugin",
+        "system": "System"
+      },
       "state": {
         "loading": {
           "title": "Loading conversation…",

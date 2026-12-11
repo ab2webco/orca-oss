@@ -16027,6 +16027,13 @@
         "showTerminal": "Mostrar terminal",
         "showChat": "Mostrar vista de chat"
       },
+      "relay": {
+        "dispatchBrief": "Tarea del líder",
+        "backgroundTask": "Tarea en segundo plano",
+        "namedPlugin": "Plugin {{value0}}",
+        "plugin": "Plugin",
+        "system": "Sistema"
+      },
       "state": {
         "loading": {
           "title": "Cargando conversación…",

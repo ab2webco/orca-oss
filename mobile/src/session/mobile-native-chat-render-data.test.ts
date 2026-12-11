@@ -64,6 +64,21 @@ function build(
   }).data
 }
 
+describe('foldMobileNativeChatMessages', () => {
+  it("keeps a background task's notice as a relay turn and drops harness noise (ORCA-1687)", () => {
+    const notice = user(
+      'task',
+      '<task-notification>\n<summary>Background command "Wait for CI" completed</summary>\n</task-notification>'
+    )
+    const noise = user('noise', '<system-reminder>context</system-reminder>')
+    expect(
+      foldMobileNativeChatMessages([noise, notice, assistant('a', 'CI is green.')]).map(
+        (message) => message.id
+      )
+    ).toEqual(['task', 'a'])
+  })
+})
+
 describe('buildMobileNativeChatTransientData', () => {
   it('appends pending optimistic messages at the tail as user turns', () => {
     const data = build([assistant('a1', 'hello')], null, [{ id: 'p1', text: 'queued' }])

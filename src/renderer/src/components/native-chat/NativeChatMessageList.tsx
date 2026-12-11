@@ -13,12 +13,16 @@ import {
 } from '../../../../shared/native-chat-types'
 import type { NativeChatLiveSession } from './use-native-chat-live-session'
 import { orderNativeChatMessages } from './native-chat-message-grouping'
-import { stripNoiseMessages } from './native-chat-noise'
+import {
+  nativeChatRelayTurnOf,
+  visibleNativeChatMessages
+} from '../../../../shared/native-chat-relay-turns'
 import { foldToolMessages, splitNativeChatBlocks } from './native-chat-tool-fold'
 import { isNearBottom, shouldShowJumpToLatest, type ScrollGeometry } from './native-chat-autoscroll'
 import { isNativeChatPastedImagePath } from './native-chat-image-paste'
 import { NativeChatToolRun } from './NativeChatToolRun'
 import { NativeChatCopyButton } from './NativeChatCopyButton'
+import { NativeChatRelayRow } from './NativeChatRelayRow'
 import { NATIVE_CHAT_STREAMING_ID } from '../../../../shared/native-chat-streaming'
 
 function geometryOf(el: HTMLElement): ScrollGeometry {
@@ -140,6 +144,7 @@ function MessageRow({
 }): React.JSX.Element | null {
   const rowRef = useRef<HTMLDivElement | null>(null)
   const { prose, tools } = useMemo(() => splitNativeChatBlocks(message.blocks), [message.blocks])
+  const relay = useMemo(() => nativeChatRelayTurnOf(message), [message])
   const markdown = proseToMarkdown(prose)
   const hasImages = prose.some((block) => block.type === 'image-ref')
   const isUser = message.role === 'user'
@@ -157,6 +162,10 @@ function MessageRow({
   // After all hooks, so hook order stays unconditional.
   if (markdown.length === 0 && !hasImages && tools.length === 0) {
     return null
+  }
+
+  if (relay) {
+    return <NativeChatRelayRow relay={relay} />
   }
 
   if (isUser) {
@@ -265,13 +274,12 @@ export function NativeChatMessageList({
 
   const { hasMore, loadingEarlier, loadEarlier } = session
 
-  // Strip harness noise (task-notifications, system reminders, slash-command
-  // envelopes) before folding so they don't render as the user's own bubbles —
-  // matching the mobile chat. Then fold each turn's tool activity into the
-  // assistant message it belongs to, ordered stably, so a turn's tools collapse
-  // under one run.
+  // Strip harness noise (system reminders, slash-command envelopes) before folding so it doesn't
+  // render as the user's own bubbles, keeping Orca's and plugins' turns as collapsed rows (matching
+  // the mobile chat). Then fold each turn's tool activity into the assistant message it belongs to,
+  // ordered stably, so a turn's tools collapse under one run.
   const messages = useMemo(
-    () => foldToolMessages(orderNativeChatMessages(stripNoiseMessages(session.messages))),
+    () => foldToolMessages(orderNativeChatMessages(visibleNativeChatMessages(session.messages))),
     [session.messages]
   )
   const showTypingIndicator =
