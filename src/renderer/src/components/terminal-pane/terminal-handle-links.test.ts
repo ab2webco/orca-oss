@@ -236,6 +236,33 @@ describe('focusRendererTerminalHandle', () => {
     vi.unstubAllGlobals()
   })
 
+  // Why (ORCA-1694): activated with no host, the paired worktree's Team panel read this computer.
+  it("activates a paired host's terminal on that host", () => {
+    mocks.storeState.tabsByWorktree = {
+      'wt-remote': [
+        {
+          id: 'tab-remote',
+          worktreeId: 'wt-remote',
+          ptyId: 'remote:env-1@@term_lead',
+          title: 'Lead',
+          customTitle: null,
+          color: null,
+          sortOrder: 0,
+          createdAt: 1
+        }
+      ]
+    }
+    mocks.storeState.ptyIdsByTabId = { 'tab-remote': ['remote:env-1@@term_lead'] }
+    mocks.storeState.terminalLayoutsByTabId = {
+      'tab-remote': { root: null, activeLeafId: null, expandedLeafId: null }
+    }
+
+    expect(focusRendererTerminalHandle('term_lead', 'env-1')).toBe(true)
+
+    expect(mocks.storeState.setActiveWorktree).toHaveBeenCalledWith('wt-remote', 'runtime:env-1')
+    expect(mocks.storeState.setActiveTab).toHaveBeenCalledWith('tab-remote')
+  })
+
   it('activates a local renderer target without runtime lookup', () => {
     expect(focusRendererTerminalHandle('term_direct')).toBe(true)
 
@@ -521,7 +548,7 @@ describe('createTerminalHandleLinkProvider', () => {
       params: { task: 'task_remote' },
       timeoutMs: undefined
     })
-    expect(mocks.storeState.setActiveWorktree).toHaveBeenCalledWith('wt-remote')
+    expect(mocks.storeState.setActiveWorktree).toHaveBeenCalledWith('wt-remote', 'runtime:env-1')
     expect(mocks.storeState.setActiveTab).toHaveBeenCalledWith('tab-remote')
   })
 
