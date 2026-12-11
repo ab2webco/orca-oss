@@ -224,7 +224,7 @@ export function TeamSidebarBody(): React.JSX.Element {
         {solo ? <TeamSidebarSolo model={solo} /> : null}
         <TeamSidebarNoLeadConnected
           projectLead={projectLead}
-          onStart={startTeam ? () => startTeam('lead') : null}
+          onStart={startTeam ? (accountId) => startTeam('lead', accountId) : null}
           onSetUp={startTeam ? () => startTeam('setup') : null}
           onSelectLead={selectTeamSidebarLead}
         />

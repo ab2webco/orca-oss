@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Crown, FolderPlus, ListTodo, Plus } from 'lucide-react'
+import { FolderPlus, ListTodo, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import { useNewTabTeamMenu } from '@/components/tab-bar/use-new-tab-team-menu'
 import { openWorkspaceCreationComposerWithTourHandoff } from '@/components/contextual-tours/workspace-creation-tour-handoff'
 import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { useTeamSidebarStore } from './team-sidebar-store'
+import { TeamStartLeadMenuItem } from './team-start-lead'
 
 const ROW = 'gap-2 rounded-[7px] px-2 py-1.5 text-[12px] leading-5 font-medium'
 const ICON = 'size-4 shrink-0 text-muted-foreground'
@@ -105,15 +106,11 @@ export function TeamSidebarAddMenu({
           <TeamGroup worktreeId={leadWorktreeId} groupId={groupId} />
         ) : null}
         {!project && !leadWorktreeId ? (
-          <DropdownMenuItem
+          <TeamStartLeadMenuItem
             className={ROW}
-            data-team-sidebar-start-lead=""
-            disabled={!startTeam}
-            onSelect={() => startTeam?.('lead')}
-          >
-            <Crown className={ICON} />
-            {translate('teamPanel.firstRun.startLead', 'Start the lead')}
-          </DropdownMenuItem>
+            iconClassName={ICON}
+            onStart={startTeam ? (accountId) => startTeam('lead', accountId) : null}
+          />
         ) : null}
         {project ? null : (
           <DropdownMenuItem className={ROW} onSelect={() => openTaskPage()}>

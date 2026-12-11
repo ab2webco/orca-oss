@@ -20,6 +20,9 @@ export type NewTabAccountRow = {
   otherModel: boolean
   /** The highest live window's use; null with no reading. */
   usedPercent: number | null
+  /** The 5-hour and 7-day windows apart; null with no reading for that window. */
+  sessionPercent: number | null
+  weeklyPercent: number | null
 }
 
 export type NewTabAccountChoice =
@@ -47,7 +50,9 @@ export function newTabAccountChoiceOf(
       disabled: disabledOf(option, now),
       inUseBy: option.usage.members,
       otherModel: option.customEndpoint,
-      usedPercent: gameAccountStandingOf(option.usage, now).usedPercent
+      usedPercent: gameAccountStandingOf(option.usage, now).usedPercent,
+      sessionPercent: option.usage.session?.usedPercent ?? null,
+      weeklyPercent: option.usage.weekly?.usedPercent ?? null
     }))
   }
 }

@@ -17360,6 +17360,10 @@
       "start": "Iniciar lead",
       "setUp": "Configurar proyecto",
       "projectLead": "Lead del proyecto"
+    },
+    "startLead": {
+      "pickTitle": "Iniciar el lead con",
+      "quota": "5h {{session}} · 7d {{weekly}}"
     }
   },
   "rightSidebar": {

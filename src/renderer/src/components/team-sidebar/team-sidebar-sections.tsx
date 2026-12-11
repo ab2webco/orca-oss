@@ -134,7 +134,11 @@ function AgentRowButton({
         now={now}
         since={since}
         child={child}
-        lines={{ activity: sidebarTeamRowActivity(row), extra: null }}
+        lines={{
+          activity: sidebarTeamRowActivity(row),
+          // Why the lead's account: with several Claude accounts the owner must see which one it runs on.
+          extra: row.role === 'lead' ? (row.card.account?.email ?? null) : null
+        }}
         actionSlot={actions ? (current ? 'always' : 'hover') : null}
       />
     </button>

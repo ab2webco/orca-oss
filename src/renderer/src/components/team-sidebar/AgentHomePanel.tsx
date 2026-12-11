@@ -77,6 +77,7 @@ function LeadHome({
         repoId={project?.repoId ?? null}
         project={project?.name ?? null}
         model={teamModelText(lead.model)}
+        meta={[lead.account?.email ?? null]}
         actions={
           <>
             <TeamOpenTerminalButton session={lead} name={lead.name} />

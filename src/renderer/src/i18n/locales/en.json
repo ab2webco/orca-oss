@@ -18253,6 +18253,10 @@
       "start": "Start lead",
       "setUp": "Set up project",
       "projectLead": "Project lead"
+    },
+    "startLead": {
+      "pickTitle": "Start the lead on",
+      "quota": "5h {{session}} · 7d {{weekly}}"
     }
   },
   "rightSidebar": {

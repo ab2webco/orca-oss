@@ -12,14 +12,19 @@ const PROMPT: Record<TeamStartStep, string> = {
   setup: '/orca-game:setup'
 }
 
-/** Starts the lead, or the project's game setup, in a new Claude tab of the active workspace; null with no workspace open. */
-export function useStartTeam(): ((step: TeamStartStep) => void) | null {
+export type StartTeam = (step: TeamStartStep, claudeAccountId?: string | null) => void
+
+/**
+ * Starts the lead, or the project's game setup, in a new Claude tab of the active workspace, on the
+ * given managed account or the system login; null with no workspace open.
+ */
+export function useStartTeam(): StartTeam | null {
   const worktreeId = useAppStore((s) => s.activeWorktreeId)
   const groupId = useAppStore((s) =>
     s.activeWorktreeId ? (s.activeGroupIdByWorktree[s.activeWorktreeId] ?? null) : null
   )
   const start = useCallback(
-    (step: TeamStartStep) => {
+    (step: TeamStartStep, claudeAccountId: string | null = null) => {
       if (!worktreeId || !groupId) {
         return
       }
@@ -27,7 +32,8 @@ export function useStartTeam(): ((step: TeamStartStep) => void) | null {
         agent: 'claude-agent-teams',
         worktreeId,
         groupId,
-        prompt: PROMPT[step]
+        prompt: PROMPT[step],
+        ...(claudeAccountId ? { claudeAccountId } : {})
       })
       if (!result) {
         toast.error(

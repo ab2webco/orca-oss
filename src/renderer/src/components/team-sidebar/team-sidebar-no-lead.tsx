@@ -7,6 +7,7 @@ import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import { TeamSidebarSectionLabel } from './team-sidebar-sections'
+import { TeamStartLeadButton, type StartLead } from './team-start-lead'
 
 /**
  * The Team view when this workspace's host runs no team: the project's lead on another host, which a
@@ -17,6 +18,7 @@ export function TeamSidebarNoLead({
   projectLead,
   configured,
   onStart,
+  startControl = null,
   onSetUp,
   onSelectLead
 }: {
@@ -26,6 +28,8 @@ export function TeamSidebarNoLead({
   /** The project already has a game setup (orca.yaml or this machine), so Set up is not offered. */
   configured: boolean
   onStart: (() => void) | null
+  /** Replaces the plain Start with one that picks the account (ORCA-1652). */
+  startControl?: React.ReactNode
   onSetUp: (() => void) | null
   onSelectLead: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element {
@@ -77,9 +81,11 @@ export function TeamSidebarNoLead({
           {translate('teamSidebar.noLead.line', 'A lead runs the team and reports to you.')}
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Button type="button" size="xs" disabled={!onStart} onClick={() => onStart?.()}>
-            {translate('teamSidebar.noLead.start', 'Start lead')}
-          </Button>
+          {startControl ?? (
+            <Button type="button" size="xs" disabled={!onStart} onClick={() => onStart?.()}>
+              {translate('teamSidebar.noLead.start', 'Start lead')}
+            </Button>
+          )}
           {configured ? null : (
             <Button
               type="button"
@@ -125,7 +131,7 @@ export function TeamSidebarNoLeadConnected({
   onSelectLead
 }: {
   projectLead: TeamSidebarLeadRow | null
-  onStart: (() => void) | null
+  onStart: StartLead | null
   onSetUp: (() => void) | null
   onSelectLead: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element {
@@ -138,7 +144,8 @@ export function TeamSidebarNoLeadConnected({
       projectName={project.name}
       projectLead={projectLead}
       configured={configured}
-      onStart={onStart}
+      onStart={onStart ? () => onStart(null) : null}
+      startControl={projectLead ? null : <TeamStartLeadButton onStart={onStart} />}
       onSetUp={onSetUp}
       onSelectLead={onSelectLead}
     />

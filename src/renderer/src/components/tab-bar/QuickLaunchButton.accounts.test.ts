@@ -117,7 +117,9 @@ const pinRow = {
   disabled: null,
   inUseBy: ['NETSA-121'],
   otherModel: false,
-  usedPercent: 40
+  usedPercent: 40,
+  sessionPercent: 40,
+  weeklyPercent: null
 }
 const glmRow = { ...pinRow, id: 'acct-glm', inUseBy: [], otherModel: true, usedPercent: null }
 

@@ -12,7 +12,9 @@ const picker: NewTabAccountChoice = {
       disabled: null,
       inUseBy: [],
       otherModel: false,
-      usedPercent: 40
+      usedPercent: 40,
+      sessionPercent: 40,
+      weeklyPercent: null
     }
   ]
 }
