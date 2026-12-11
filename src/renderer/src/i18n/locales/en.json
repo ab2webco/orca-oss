@@ -17786,7 +17786,9 @@
       "resumeFailed": "Could not clear the STOP",
       "launchesPaused": "Launches paused",
       "holds": "New launches, waves and pushes wait until you resume",
-      "holdsBy": "New launches, waves and pushes wait until you resume · set by {{by}}"
+      "holdsBy": "New launches, waves and pushes wait until you resume · set by {{by}}",
+      "pausedBy": "{{paused}} · by {{by}}",
+      "pausedByAt": "{{paused}} · by {{by}}, {{time}}"
     },
     "dropped": {
       "title": "Dropped · {{count}}",

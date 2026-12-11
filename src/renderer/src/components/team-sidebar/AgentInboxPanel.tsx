@@ -19,7 +19,7 @@ function TabLabel({ label, count }: { label: string; count: number }): React.JSX
     <>
       {label}
       {count > 0 ? (
-        <span className="tabular-nums text-[11px] text-muted-foreground">{count}</span>
+        <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">{count}</span>
       ) : null}
     </>
   )
@@ -37,23 +37,36 @@ function TeamInbox({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
       onValueChange={(value) => isTeamInboxTab(value) && show(value)}
       className="min-h-0 flex-1 gap-0"
     >
+      {/* Why scroll, not truncate: below the labels' width the tabs slide instead of losing words. */}
       <TabsList
         variant="line"
-        className="h-9 w-full shrink-0 justify-start gap-1 border-b border-border px-2"
+        className="h-9 w-full shrink-0 justify-start gap-0 overflow-x-auto border-b border-border px-1.5 [scrollbar-width:none]"
       >
-        <TabsTrigger value="pending" data-team-inbox-tab="pending" className="flex-none text-xs">
+        <TabsTrigger
+          value="pending"
+          data-team-inbox-tab="pending"
+          className="flex-none gap-1 px-1.5 text-xs"
+        >
           <TabLabel
             label={translate('teamSidebar.inbox.pending', 'Pending')}
             count={inbox.needsCount}
           />
         </TabsTrigger>
-        <TabsTrigger value="messages" data-team-inbox-tab="messages" className="flex-none text-xs">
+        <TabsTrigger
+          value="messages"
+          data-team-inbox-tab="messages"
+          className="flex-none gap-1 px-1.5 text-xs"
+        >
           <TabLabel
             label={translate('teamSidebar.agent.messages', 'Messages')}
             count={inbox.threads.threads.length}
           />
         </TabsTrigger>
-        <TabsTrigger value="answered" data-team-inbox-tab="answered" className="flex-none text-xs">
+        <TabsTrigger
+          value="answered"
+          data-team-inbox-tab="answered"
+          className="flex-none gap-1 px-1.5 text-xs"
+        >
           <TabLabel
             label={translate('teamPanel.inbox.answered', 'Answered')}
             count={answeredCount}

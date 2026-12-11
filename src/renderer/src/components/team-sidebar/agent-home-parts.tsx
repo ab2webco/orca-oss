@@ -57,14 +57,11 @@ export function AgentHomeHeader({
   // Why: the header is this agent's row on its Home; pointing at it rings its figure, and back.
   const { lit, rowProps } = useTeamSceneHoverRow(role === 'lead' ? 'lead' : facts.paneKey)
   return (
-    // Why wrap: at the panel's narrowest the actions take their own row instead of squeezing the name.
+    // Why the actions on the name's row: the facts line keeps the full width at the panel's narrowest.
     <header
       data-agent-home-header=""
       {...rowProps}
-      className={cn(
-        'flex flex-wrap items-start gap-x-2.5 gap-y-1 px-3 pb-2 pt-3',
-        lit && TEAM_ROW_LIT_CLASS
-      )}
+      className={cn('flex items-start gap-2.5 px-3 pb-2 pt-3', lit && TEAM_ROW_LIT_CLASS)}
     >
       <AgentAvatar
         who={{
@@ -76,11 +73,11 @@ export function AgentHomeHeader({
         status={tone}
         size={40}
       />
-      <div className="flex min-w-[7.5rem] flex-1 basis-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-start gap-1.5">
           <h2
             data-agent-home-title=""
-            className="line-clamp-2 break-words text-[13px] font-semibold text-foreground"
+            className="min-w-0 line-clamp-2 break-words text-[13px] font-semibold text-foreground"
           >
             <span data-agent-home-name="">{title}</span>
             {ticket ? (
@@ -92,6 +89,27 @@ export function AgentHomeHeader({
               </span>
             ) : null}
           </h2>
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            {actions}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  data-agent-home-settings=""
+                  aria-label={settingsLabel}
+                  className="text-muted-foreground hover:text-foreground"
+                  onClick={() =>
+                    openGamePanelSettings({ openSettingsTarget, openSettingsPage }, repoId)
+                  }
+                >
+                  <Settings2 className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{settingsLabel}</TooltipContent>
+            </Tooltip>
+          </div>
         </div>
         <p
           data-agent-home-line=""
@@ -119,27 +137,6 @@ export function AgentHomeHeader({
             .map((part) => ` · ${part}`)
             .join('')}
         </p>
-      </div>
-      <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        {actions}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              data-agent-home-settings=""
-              aria-label={settingsLabel}
-              className="text-muted-foreground hover:text-foreground"
-              onClick={() =>
-                openGamePanelSettings({ openSettingsTarget, openSettingsPage }, repoId)
-              }
-            >
-              <Settings2 className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{settingsLabel}</TooltipContent>
-        </Tooltip>
       </div>
     </header>
   )

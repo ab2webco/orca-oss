@@ -16893,7 +16893,9 @@
       "resumeFailed": "No se pudo quitar el STOP",
       "launchesPaused": "Lanzamientos en pausa",
       "holds": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes",
-      "holdsBy": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes · activado por {{by}}"
+      "holdsBy": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes · activado por {{by}}",
+      "pausedBy": "{{paused}} · por {{by}}",
+      "pausedByAt": "{{paused}} · por {{by}}, {{time}}"
     },
     "dropped": {
       "title": "Descartados · {{count}}",

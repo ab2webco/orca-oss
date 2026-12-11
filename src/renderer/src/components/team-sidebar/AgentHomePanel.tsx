@@ -42,7 +42,7 @@ function LeadHome({
 }): React.JSX.Element {
   const now = useNow(30_000)
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null)
-  const status = leadHomeStatusOf(lead, Boolean(team.stopped))
+  const status = leadHomeStatusOf(lead, team.stopped, lead.name)
   const onResume = useTeamStopResume(team)
   const sendToLead = useTeamLeadPrompt()
   const leadItems = useMemo(() => {
