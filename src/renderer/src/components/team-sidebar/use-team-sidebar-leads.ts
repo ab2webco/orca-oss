@@ -66,7 +66,7 @@ export function useTeamSidebarLeads(): TeamSidebarLeadRow[] {
   const repos = useAppStore((s) => s.repos)
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  return useMemo(() => {
+  const rows = useMemo(() => {
     const nameOfRepo = new Map(repos.map((repo) => [repo.id, repo.displayName]))
     const projectOfWorktree = (worktreeId: string): string | null => {
       for (const [repoId, worktrees] of Object.entries(worktreesByRepo)) {
@@ -85,4 +85,14 @@ export function useTeamSidebarLeads(): TeamSidebarLeadRow[] {
     const openProject = activeWorktreeId ? projectOfWorktree(activeWorktreeId) : null
     return teamSidebarLeads(hosts, projectOfWorktree, openProject)
   }, [activeWorktreeId, byHost, hostIds, hostLabelOf, repos, worktreesByRepo])
+  // Why published: Go to lead runs outside React and must cycle the same list the Leads block shows.
+  useEffect(() => {
+    useTeamSidebarLeadRowsStore.setState({ rows })
+  }, [rows])
+  return rows
 }
+
+/** The last Leads list a view drew, for the Go to lead shortcut. */
+export const useTeamSidebarLeadRowsStore = create<{ rows: TeamSidebarLeadRow[] }>(() => ({
+  rows: []
+}))

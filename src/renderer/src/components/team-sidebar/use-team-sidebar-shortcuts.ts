@@ -10,6 +10,9 @@ import { nextMemberNeedingYou } from './team-sidebar-model'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { openLeadInbox } from './team-sidebar-lead-home'
 import { useTeamSidebarStore, type TeamSidebarView } from './team-sidebar-store'
+import { goToLeadTarget } from './team-sidebar-go-to-lead'
+import { teamSidebarLeadStatus } from './team-sidebar-leads'
+import { useTeamSidebarLeadRowsStore } from './use-team-sidebar-leads'
 
 function showView(view: TeamSidebarView): void {
   const app = useAppStore.getState()
@@ -42,10 +45,37 @@ const RUN: Partial<Record<KeybindingActionId, () => void>> = {
   'team.showTeam': () => showView('team'),
   'team.showWorkspaces': () => showView('workspaces'),
   'team.goToLead': () => {
-    showView('team')
-    const lead = useSidebarTeamRosterStore.getState().model?.lead
-    if (lead) {
-      selectTeamSidebarRow({ kind: 'lead', paneKey: lead.paneKey, worktreeId: lead.worktreeId })
+    const rows = useTeamSidebarLeadRowsStore.getState().rows
+    const selection = useTeamSidebarStore.getState().selection
+    const openLead = useSidebarTeamRosterStore.getState().model?.lead ?? null
+    const panes = useAppStore.getState().agentStatusByPaneKey
+    const target = goToLeadTarget(
+      rows,
+      selection?.kind === 'lead' ? selection.paneKey : null,
+      (row) =>
+        teamSidebarLeadStatus(
+          row,
+          row.paneKey ? (panes[row.paneKey]?.state ?? null) : null,
+          row.current ? (openLead?.status ?? null) : null
+        ) === 'attention'
+    )
+    if (target) {
+      showView('team')
+      selectTeamSidebarRow({
+        kind: 'lead',
+        paneKey: target.paneKey ?? '',
+        worktreeId: target.worktreeId
+      })
+    } else if (openLead) {
+      // Why: a closed sidebar never drew the Leads list, but the open project's lead is known.
+      showView('team')
+      selectTeamSidebarRow({
+        kind: 'lead',
+        paneKey: openLead.paneKey,
+        worktreeId: openLead.worktreeId
+      })
+    } else {
+      toast(translate('teamSidebar.shortcut.noLead', 'No lead is running'))
     }
   },
   'team.answerNeedsYou': () => {

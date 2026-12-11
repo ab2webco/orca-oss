@@ -15,7 +15,7 @@ import {
 import {
   ROW_BUTTON,
   ROW_CURRENT,
-  TeamLeadShortcutTooltip,
+  useGoToLeadShortcut,
   TeamSidebarSectionLabel
 } from './team-sidebar-sections'
 import { useNow } from '@/components/dashboard/useNow'
@@ -82,7 +82,7 @@ function LeadRow({
       ) : null}
     </button>
   )
-  return row.current ? <TeamLeadShortcutTooltip>{button}</TeamLeadShortcutTooltip> : button
+  return button
 }
 
 /** Every project's lead, above everything else, as upstream lists its Bots first (ORCA-1652). */
@@ -100,6 +100,7 @@ export function TeamSidebarLeads({
   now: number
   onSelect: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element | null {
+  const goToLead = useGoToLeadShortcut()
   if (rows.length === 0) {
     return null
   }
@@ -108,6 +109,7 @@ export function TeamSidebarLeads({
       <TeamSidebarSectionLabel
         title={translate('teamSidebar.leads.title', 'Leads')}
         count={rows.length}
+        shortcuts={goToLead}
       />
       <div className="flex flex-col px-1">
         {rows.map((row) => (

@@ -75,25 +75,10 @@ export function TeamSidebarSectionLabel({
   )
 }
 
-/** Names "go to the lead" and its keys on the lead's own row, not on a section header. */
-export function TeamLeadShortcutTooltip({
-  children
-}: {
-  children: React.ReactElement
-}): React.JSX.Element {
+/** Go to lead's keys for a section heading: the shortcut cycles every lead, so no one row owns it. */
+export function useGoToLeadShortcut(): readonly SectionShortcut[] {
   const [leadKeys] = useShortcutKeyComboDetails('team.goToLead')
-  if (!leadKeys) {
-    return children
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4} className="flex items-center gap-3">
-        {translate('teamSidebar.shortcut.lead', 'Go to the lead')}
-        <ShortcutKeys combo={leadKeys} />
-      </TooltipContent>
-    </Tooltip>
-  )
+  return [{ combo: leadKeys, title: translate('teamSidebar.shortcut.lead', 'Go to the lead') }]
 }
 
 function AgentRowButton({
@@ -145,7 +130,7 @@ function AgentRowButton({
   )
   return (
     <div {...rowProps} className="group/row relative">
-      {row.role === 'lead' ? <TeamLeadShortcutTooltip>{button}</TeamLeadShortcutTooltip> : button}
+      {button}
       {actions ? (
         <div
           className={cn(
@@ -184,12 +169,14 @@ export function TeamSidebarAgents({
   onSelectMember: (paneKey: string, worktreeId: string | null) => void
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
+  const goToLead = useGoToLeadShortcut()
   const homePaneKey = useAgentHomePaneKey()
   return (
     <section data-team-sidebar-section="team">
       <TeamSidebarSectionLabel
         title={translate('teamSidebar.rail.team', 'Team')}
         count={memberCount}
+        shortcuts={showLead ? goToLead : NO_SHORTCUTS}
       />
       <div className="flex flex-col px-1">
         {showLead ? (
