@@ -131,6 +131,31 @@ describe('NativeChatTuiPanelCard in the chat (ORCA-1687, S2)', () => {
     expect(keys).toEqual(['re', '\u007f'])
   })
 
+  it('shows the rows the TUI scrolled out of view: down to the last row, then down past it', async () => {
+    const keys: string[] = []
+    let selected = 0
+    const tools = ['alpha', 'beta', 'gamma', 'delta']
+    const read = (): string =>
+      [
+        '\u2594'.repeat(60),
+        '  Tools for tracker',
+        '  6 tools',
+        ...tools.map((tool, index) => `  ${index === selected ? '❯ ' : '  '}${tool}`),
+        '    ↓ 2 more',
+        '  ↑/↓ to navigate · enter to view · esc to go back'
+      ].join('\r\n')
+    renderWith({
+      read,
+      send: (raw) => {
+        keys.push(raw)
+        selected = Math.min(selected + 1, tools.length - 1)
+      }
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 2 more' }))
+    await waitFor(() => expect(keys).toHaveLength(5), { timeout: 3000 })
+    expect(new Set(keys)).toEqual(new Set([ARROW_DOWN]))
+  })
+
   it('shows nothing while another device holds the pane', async () => {
     renderWith(fakeMcpTui(), { canSend: false })
     await new Promise((resolve) => setTimeout(resolve, 50))

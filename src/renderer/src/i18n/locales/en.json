@@ -17028,7 +17028,8 @@
           "connected": "Connected",
           "disabled": "Disabled",
           "failed": "Failed"
-        }
+        },
+        "showMore": "Show {{count}} more"
       }
     },
     "tab": {
