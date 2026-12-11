@@ -497,37 +497,23 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   effort", and hide it while the steward stands down. `orca game steward-log` prints it per
   decision, with the turns each phase it left really took.
 
-**The context steward (ORCA-1714).** Claude compacts a conversation only near the end of its window,
-so a member with a 1M window re-reads hundreds of thousands of tokens on every request after the task that
-read them closed (measured on one host over a week: 10 compactions in 124 member sessions, all
-automatic, at a mean of 334k tokens; 57 % of requests ran over 120k). In a member's pane the mod
-compacts the main conversation itself, with the engine's `$.session.compact`, 1.5 s after a turn ends:
+**The context steward (ORCA-1714).** Claude compacts only near the end of the window, so members
+re-read hundreds of thousands of tokens long after the task that read them closed (one host, one
+week: 10 compactions in 124 member sessions, all automatic, at a mean 334k). In a member's pane the
+mod compacts the main conversation with the engine's `$.session.compact`, 1.5 s after a turn ends,
+when the turn closed a task (a successful `orca orchestration send --type worker_done` or
+`merge_ready`, or `gh pr create`) past the account's threshold (120k by default), or at any turn end
+past 80 % of the window. Never mid-task below that, an interrupted turn, a subagent, the lead (see
+`compactionLimit`) or a nested `claude`. The summary keeps the ticket, the brief's path, ids and
+`orca orchestration` commands, the branch, commits, PRs with the report sent for each, decisions and
+what is left. It re-reads the context first and steps back when another steward or the person
+compacted already. The status line says `context 140k → 12k (task closed)`; the last 50 moves are
+in the mod's store key `contextSteward` (the transcript writes them as `trigger` `manual`). A
+headless member (`claude -p`, SDK) cannot compact from a mod yet: it logs `failed` with the reason.
 
-- when the turn closed a task (a successful `orca orchestration send --type worker_done` or
-  `merge_ready`, or `gh pr create`) and the context is past the account's threshold (120k by
-  default), or
-- at any turn end once the context is past 80 % of the window.
-
-It never compacts mid-task below that limit, an interrupted turn, a subagent, the lead (its own
-compactions go through `compactionLimit` and `game rotate-lead`) or a `claude` started inside the
-pane. The summary is told to keep the ticket, the brief's path, ids and `orca orchestration`
-commands, the branch, every commit and PR with the report already sent for it, the decisions and
-what is left. Right before it compacts it reads the context again and steps back when Jev's steward
-or the person compacted first, so the two stewards never compact twice. Each one shows in the
-plugin's status line as `context 140k → 12k (task closed)` and is logged (the last 50) under the
-mod's store key `contextSteward`, with its mode, cause, boundary and sizes. The transcript records
-it as a `compact_boundary` with `trigger` `manual` (Claude Code 2.1.325 writes a mod's compaction as
-`/compact`'s), so a count of the steward's own compactions reads that store, not the trigger. A
-headless member (`claude -p`, an SDK host) cannot compact from a mod yet: there the steward logs
-`failed` with Claude's reason and Claude's own auto-compact still applies.
-
-It is on (`active`) by default, since a steward that only measures saves nothing (Jev's defaults to
-measure, which is why members ran to 100 %). In `measure` mode it logs what it would do and says so
-in the status line (`context 140k (task closed; measure mode: would compact)`) without compacting.
-The mode and the threshold are the mod's options (`/config`, or `pluginConfigs` in the account's
-Claude `settings.json`), and Orca gives each account its own Claude config directory, so each account
-chooses its own: `contextSteward` (`active`, `measure` or `off`) and `contextThresholdK` (40 to 900,
-in thousands of tokens).
+The mod's options, kept per account in its Claude settings (`/config` or `pluginConfigs`), choose
+`contextSteward` (`active` by default, `measure` to only log and say what it would do, or `off`) and
+`contextThresholdK` (40 to 900, thousands of tokens).
 
 `rewardWeights` merges key by key like `orchestrator`: the project can lower one reward in
 `orca.yaml` while a dev turns another off in the project's Settings JSON. Like the lists below it
