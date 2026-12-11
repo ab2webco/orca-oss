@@ -83,7 +83,7 @@ type Props = {
   onAnswer: () => void
   onOpenLink: (url: string) => void
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
-  /** On the host's Team view: a tap only expands; model, report and quota wait for it; Terminal is its own button. */
+  /** On the host's Team view: a tap only expands, or goes to its question in Needs you; Terminal is its own button. */
   inHostGroup?: boolean
   /** Opens a paired-host member's terminal through the phone's own pairing with that host; null when unpaired. */
   onOpenRemote?: (() => void) | null
@@ -123,6 +123,8 @@ export function TeamMemberCard({
   const gate = pr?.gate ? words.reviewGate[pr.gate] : null
   const terminal = member.terminal
   const inPane = member.needsYou && member.ask?.kind === 'permission'
+  // Why: on the host's Team view the question is answered in place, in Needs you above.
+  const answersAbove = inHostGroup && member.needsYou && !inPane && member.ask !== null
   // Why one: the card's single action here; an unpaired host offers pairing instead of a dead Terminal.
   const hostAction = terminal
     ? { run: () => onOpenTerminal(terminal), short: words.terminal, label: words.openTerminal }
@@ -135,7 +137,7 @@ export function TeamMemberCard({
     <View style={styles.card}>
       <Pressable
         style={styles.head}
-        onPress={onToggle}
+        onPress={answersAbove ? onAnswer : onToggle}
         accessibilityRole="button"
         accessibilityLabel={`${member.name}, ${status.text}`}
         aria-expanded={expanded}
@@ -187,9 +189,11 @@ export function TeamMemberCard({
           style={[styles.action, styles.answer]}
           onPress={onAnswer}
           accessibilityRole="button"
-          accessibilityLabel={words.answerInInbox}
+          accessibilityLabel={
+            answersAbove ? `${words.answer}, ${member.name}` : words.answerInInbox
+          }
         >
-          <Text style={styles.answerText}>{words.answerInInbox}</Text>
+          <Text style={styles.answerText}>{answersAbove ? words.answer : words.answerInInbox}</Text>
         </Pressable>
       ) : null}
       {expanded && member.title ? <Text style={styles.title}>{member.title}</Text> : null}

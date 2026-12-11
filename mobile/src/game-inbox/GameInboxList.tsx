@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -28,6 +28,7 @@ export type GameInboxListProps = {
   listed?: boolean
   /** Shown under the questions in every state, e.g. the host's leads. */
   children?: ReactNode
+  scrollRef?: RefObject<ScrollView | null>
 }
 
 /** A centred line, a spinner while busy, and at most one action; the Team view's states use it too. */
@@ -119,6 +120,7 @@ export function GameInboxList(props: GameInboxListProps) {
 
   return (
     <ScrollView
+      ref={props.scrollRef}
       contentContainerStyle={[styles.scroll, { paddingBottom: props.bottomInset + spacing.xl }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={

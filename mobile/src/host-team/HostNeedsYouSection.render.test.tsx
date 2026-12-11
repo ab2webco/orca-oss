@@ -52,7 +52,7 @@ describe('HostNeedsYouSection', () => {
     container.remove()
   })
 
-  const show = (ids: string[], waiting: string[] = []) =>
+  const show = (ids: string[], waiting: string[] = [], focusedId: string | null = null) =>
     act(() =>
       root.render(
         <HostNeedsYouSection
@@ -62,6 +62,7 @@ describe('HostNeedsYouSection', () => {
           onAnswer={onAnswer}
           onOpenInbox={onOpenInbox}
           onOpenLink={vi.fn()}
+          focus={{ focusedId, shownId: focusedId, onSectionLayout: vi.fn(), onCardLayout: vi.fn() }}
         />
       )
     )
@@ -89,6 +90,20 @@ describe('HostNeedsYouSection', () => {
     act(() => button('1 more waiting in the Inbox').click())
     act(() => button('Inbox').click())
     expect(onOpenInbox).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops the Inbox link while every question shows here', () => {
+    show(['a', 'b'])
+
+    expect(document.body.querySelector('[aria-label="Inbox"]')).toBeNull()
+  })
+
+  it("shows and marks the question a member's row points to, even past the first two", () => {
+    show(['a', 'b', 'c'], [], 'c')
+
+    expect(texts()).toEqual(expect.arrayContaining(['Question a?', 'Question b?', 'Question c?']))
+    const marked = [...document.body.querySelectorAll('[aria-selected="true"]')]
+    expect(marked.map((one) => one.textContent)).toEqual([expect.stringContaining('Question c?')])
   })
 
   it('draws nothing while nothing waits on you', () => {

@@ -72,6 +72,18 @@ export function hostNeedsYouOf(projects: readonly GameOwnerQuestionProject[]): H
     .sort((a, b) => a.question.askedAt.localeCompare(b.question.askedAt))
 }
 
+/** The open question a waiting member asked, by its ticket; null when it asked none here. */
+export function hostQuestionIdOfMember(
+  items: readonly HostNeedsYouItem[],
+  member: { ticket: string | null }
+): string | null {
+  const ticket = member.ticket
+  const asked = ticket
+    ? items.find((one) => one.question.ticket === ticket || one.question.tickets?.includes(ticket))
+    : undefined
+  return asked?.question.id ?? null
+}
+
 /** Every ask on the host: each open question once, plus each waiting member without one. */
 export function hostAskCountOf(
   entries: readonly HostLeadEntry[],

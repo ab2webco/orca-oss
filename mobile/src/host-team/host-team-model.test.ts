@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { GameOwnerQuestionProject } from '../../../src/shared/orchestrator-game-owner-questions'
 import { leader, member, NOW } from '../team-drawer/team-sheet-render-fixtures'
-import { hostAskCountOf, hostLeadEntriesOf, hostNeedsYouOf } from './host-team-model'
+import {
+  hostAskCountOf,
+  hostLeadEntriesOf,
+  hostNeedsYouOf,
+  hostQuestionIdOfMember
+} from './host-team-model'
 
 const leadState = (name: string, worktreeId: string, agents: unknown[]) => ({
   role: 'lead',
@@ -207,5 +212,18 @@ describe('hostAskCountOf', () => {
     const needsYou = [{ question: question('q1', 'ORCA-1', 'x') }] as never
 
     expect(hostAskCountOf(entries, needsYou)).toBe(4)
+  })
+})
+
+describe('hostQuestionIdOfMember', () => {
+  const items = [
+    { question: question('q1', 'ORCA-1', 'x'), repoName: 'web', worktreeId: 'web::/a' },
+    { question: question('q2', 'ORCA-2', 'y'), repoName: 'web', worktreeId: 'web::/a' }
+  ]
+
+  it('finds the open question a waiting member asked, by its ticket, and none for a member who asked none', () => {
+    expect(hostQuestionIdOfMember(items, { ticket: 'ORCA-2' })).toBe('q2')
+    expect(hostQuestionIdOfMember(items, { ticket: 'ORCA-3' })).toBeNull()
+    expect(hostQuestionIdOfMember(items, { ticket: null })).toBeNull()
   })
 })

@@ -204,4 +204,37 @@ describe('HostTeamMembers', () => {
     expect(document.body.querySelector('[aria-label="Pair, Old"]')).toBeNull()
     expect(document.body.querySelector('[aria-label="Open terminal, Old"]')).toBeNull()
   })
+
+  it("answers a waiting member's question in place: its row and its Answer button point there, never the Inbox", () => {
+    const onAnswer = vi.fn()
+    const nova = row('Nova', null, {
+      ticket: 'ORCA-9',
+      state: 'waiting',
+      needsYou: true,
+      ask: { kind: 'inbox' }
+    })
+    act(() =>
+      root.render(
+        <HostTeamMembers
+          groups={[{ host: null, members: [nova], offline: null }]}
+          hostName="m1"
+          now={NOW}
+          locale="en"
+          onAnswer={onAnswer}
+          onOpenLink={vi.fn()}
+          onOpenTerminal={onOpenTerminal}
+          pairedHosts={PAIRED}
+          onOpenPaired={onOpenPaired}
+          onPair={onPair}
+        />
+      )
+    )
+
+    expect(document.body.querySelector('[aria-label="Answer in Inbox"]')).toBeNull()
+    act(() => button('Answer, Nova').click())
+    act(() => button('Nova, Waiting for your answer').click())
+    expect(onAnswer).toHaveBeenCalledTimes(2)
+    expect(onAnswer).toHaveBeenCalledWith(nova)
+    expect(button('Nova, Waiting for your answer').getAttribute('aria-expanded')).toBe('false')
+  })
 })

@@ -17,7 +17,8 @@ type Props = {
   hostName: string
   now: number
   locale: SupportedUiLocale
-  onAnswer: () => void
+  /** A waiting member's row and Answer button: its question in Needs you, else the Inbox. */
+  onAnswer: (member: TeamMemberRow) => void
   onOpenLink: (url: string) => void
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
   /** The phone's own paired hosts, by key fingerprint. */
@@ -43,7 +44,8 @@ function pairedOpenOf(
 
 /** Every lead's members by the machine they run on, as the desktop's Team view groups them. */
 export function HostTeamMembers(allProps: Props) {
-  const { groups, hostName, now, locale, pairedHosts, onOpenPaired, onPair, ...props } = allProps
+  const { groups, hostName, now, locale, pairedHosts, onOpenPaired, onPair, onAnswer, ...props } =
+    allProps
   const [expanded, setExpanded] = useState<string | null>(null)
   const words = teamCardWordsOf(locale)
   return (
@@ -71,6 +73,7 @@ export function HostTeamMembers(allProps: Props) {
                 onOpenRemote={pairedOpenOf(member, pairedHosts, onOpenPaired)}
                 onPair={member.host ? () => onPair(member.host as string) : null}
                 onToggle={() => setExpanded(expanded === member.key ? null : member.key)}
+                onAnswer={() => onAnswer(member)}
                 {...props}
               />
             ))}

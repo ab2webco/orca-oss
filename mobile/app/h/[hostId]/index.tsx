@@ -102,8 +102,8 @@ import { DEFAULT_MOBILE_WORKSPACE_STATUSES } from '../../../src/worktree/mobile-
 import { HostPluginPanelsRow } from '../../../src/plugin-panels/HostPluginPanelsRow'
 import { HostRemoteUpdateRow } from '../../../src/remote-update/HostRemoteUpdateRow'
 import { GameInboxList } from '../../../src/game-inbox/GameInboxList'
-import { hostAskCountOf, hostNeedsYouOf } from '../../../src/host-team/host-team-model'
-import { HostNeedsYouSection } from '../../../src/host-team/HostNeedsYouSection'
+import { hostAskCountOf } from '../../../src/host-team/host-team-model'
+import { HostNeedsYouSection, useNeedsYouFocus } from '../../../src/host-team/HostNeedsYouSection'
 import { HostViewSegments } from '../../../src/host-team/HostViewSegments'
 import { HostHeaderActions } from '../../../src/host-team/HostHeaderActions'
 import { useGameOwnerQuestions } from '../../../src/game-inbox/use-game-owner-questions'
@@ -702,7 +702,8 @@ export function HostScreen({
     projects
   })
   const firstLead = leads.entries[0] ?? null
-  const needsYou = useMemo(() => hostNeedsYouOf(projects), [projects])
+  const openInbox = () => navigateFromHostList(`/h/${hostId}/inbox`)
+  const { items: needsYou, ...needsYouFocus } = useNeedsYouFocus(projects, openInbox)
   const pairedHosts = usePairedHostsByFingerprint()
   const waiter = leads.entries.find((entry) => entry.waiting.length > 0)
 
@@ -1121,6 +1122,7 @@ export function HostScreen({
           onAnswer={questions.answer}
           onOpenLink={openMobilePrUrl}
           listed={false}
+          scrollRef={needsYouFocus.scrollRef}
         >
           <HostNeedsYouSection
             items={needsYou}
@@ -1135,8 +1137,9 @@ export function HostScreen({
             }
             now={now}
             onAnswer={questions.answer}
-            onOpenInbox={() => navigateFromHostList(`/h/${hostId}/inbox`)}
+            onOpenInbox={openInbox}
             onOpenLink={openMobilePrUrl}
+            focus={needsYouFocus.focus}
           />
           <HostTeamLeads
             leads={leads}
@@ -1153,7 +1156,7 @@ export function HostScreen({
               hostName={hostName}
               now={now}
               locale={leads.entries[0].view.locale}
-              onAnswer={() => navigateFromHostList(`/h/${hostId}/inbox`)}
+              onAnswer={needsYouFocus.answer}
               onOpenLink={openMobilePrUrl}
               onOpenTerminal={(target) =>
                 hostId && navigateFromHostList(hostMemberTerminalPath(hostId, target))
