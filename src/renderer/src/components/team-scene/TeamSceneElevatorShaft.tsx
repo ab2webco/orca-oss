@@ -28,6 +28,7 @@ export function TeamSceneElevatorShaft({
   return (
     <div
       aria-hidden="true"
+      data-team-elevator-shaft=""
       className="relative w-4 flex-none overflow-hidden bg-muted"
       style={{ height: rows.length * rowHeight }}
     >

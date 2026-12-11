@@ -154,6 +154,13 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     // Sized by dragging its bottom edge, not by a toggle (owner, 2026-12-10).
     await expect(home(orcaPage).locator('[data-agent-home-scene-toggle]')).toHaveCount(0)
     await expect(home(orcaPage).locator('[data-team-building-resize]')).toBeVisible()
+    // A strip shorter than one floor shows no elevator: cropped, it read as a black bar (ORCA-1652).
+    const shaft = home(orcaPage).locator('[data-team-elevator-shaft]')
+    await expect(shaft).toHaveCount(0)
+    await home(orcaPage).locator('[data-team-building-resize]').press('End')
+    await expect(shaft).toBeVisible()
+    await home(orcaPage).locator('[data-team-building-resize]').press('Home')
+    await expect(shaft).toHaveCount(0)
 
     // The Home keeps one queue line; the queue's PRs live in the PRs tab (ORCA-1652).
     await expect(home(orcaPage).locator('[data-agent-home-queue-line]')).toContainText('2')

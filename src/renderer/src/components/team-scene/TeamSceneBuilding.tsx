@@ -353,14 +353,17 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
             />
           ))}
         </div>
-        <TeamSceneElevatorShaft
-          rows={shown.map((floor) => floor.key)}
-          rowHeight={row}
-          carAt={car.at}
-          rider={leadCar.rider ? 'lead' : advisorCar.rider ? 'advisor' : null}
-          envelope={envelope}
-          leadFloor={leadFloor}
-        />
+        {/* Why a floor tall: a strip shorter than one floor crops the shaft into a dark bar (ORCA-1652). */}
+        {zoomed || viewHeight >= row ? (
+          <TeamSceneElevatorShaft
+            rows={shown.map((floor) => floor.key)}
+            rowHeight={row}
+            carAt={car.at}
+            rider={leadCar.rider ? 'lead' : advisorCar.rider ? 'advisor' : null}
+            envelope={envelope}
+            leadFloor={leadFloor}
+          />
+        ) : null}
       </div>
       {!zoomed && bounds.max > bounds.min ? (
         <TeamBuildingResizeHandle
