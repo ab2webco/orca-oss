@@ -59,7 +59,7 @@ type Words = {
 const WORDS: Record<SupportedUiLocale, Words> = {
   en: {
     prs: 'PRs',
-    hosts: 'Hosts',
+    hosts: 'Machines',
     mergeQueue: 'Merge queue',
     openPrs: 'Open PRs',
     viewAll: (count) => `View all ${count}`,
@@ -125,7 +125,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
   },
   es: {
     prs: 'PRs',
-    hosts: 'Hosts',
+    hosts: 'Máquinas',
     mergeQueue: 'Cola de merge',
     openPrs: 'PRs abiertos',
     viewAll: (count) => `Ver los ${count}`,

@@ -22,7 +22,8 @@ export function useOpenNotificationRoute(): (target: NotificationNavigationTarge
         openHostStackRoute(target.hostId, target.routeTarget)
         return
       }
-      router.push(hostStackHostRoute(target.hostId))
+      const host = hostStackHostRoute(target.hostId)
+      router.push(target.hostView ? `${host}?view=${target.hostView}` : host)
     },
     [openHostStackRoute, router]
   )

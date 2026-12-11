@@ -47,7 +47,7 @@ describe('notification routing', () => {
     })
   })
 
-  it('routes an owner question to the host Inbox, which it carries no worktree for', () => {
+  it("routes an owner question to the host's Team view, whose Needs you answers it", () => {
     expect(
       getNotificationNavigationTarget({
         source: 'game-owner-question',
@@ -56,11 +56,12 @@ describe('notification routing', () => {
       })
     ).toEqual({
       hostId: 'host-1',
-      routeTarget: { name: '[hostId]/inbox', params: { hostId: 'host-1' } }
+      routeTarget: null,
+      hostView: 'team'
     })
   })
 
-  it("opens the lead's terminal with the Team drawer when the host names the lead", () => {
+  it('opens the Team view even when the host names the lead, so every ask is answered in one place', () => {
     expect(
       getNotificationNavigationTarget({
         source: 'game-owner-question',
@@ -69,13 +70,7 @@ describe('notification routing', () => {
         terminal: 'term_lead',
         notificationId: 'game-owner-question:q1'
       })
-    ).toEqual({
-      hostId: 'host-1',
-      routeTarget: {
-        name: '[hostId]/session/[worktreeId]',
-        params: { hostId: 'host-1', worktreeId: 'repo::/lead', terminal: 'term_lead', team: 'open' }
-      }
-    })
+    ).toEqual({ hostId: 'host-1', routeTarget: null, hostView: 'team' })
   })
 
   it('keeps the lead terminal in locally scheduled notification data', () => {
