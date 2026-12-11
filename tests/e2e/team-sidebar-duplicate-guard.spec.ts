@@ -5,7 +5,7 @@
  * shell text. One run walks every screen and lists every finding.
  */
 import { writeFileSync } from 'node:fs'
-import type { ElectronApplication, Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { writeSettings } from './helpers/settings-write'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -27,10 +27,20 @@ import {
   openActionsMenu,
   openLeadHome,
   openMemberHome,
+  openTeamInbox,
+  rightSidebar,
   showTeamView,
+  teamInbox,
   teamRows,
   teamView
 } from './helpers/agent-home'
+
+/** How many of `locator`'s matches a person can see now. */
+async function visibleCount(locator: Locator): Promise<number> {
+  return locator.evaluateAll(
+    (nodes) => nodes.filter((node) => (node as HTMLElement).checkVisibility()).length
+  )
+}
 import { scanScreen, type DuplicateFinding, type ScreenRoots } from './helpers/duplicate-guard'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
@@ -296,7 +306,9 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
         async () => {
           await expect.poll(() => teamRows(orcaPage).count(), { timeout: 120_000 }).toBe(1)
           await openLeadHome(orcaPage)
-          await expect(agentHome(orcaPage).getByText(QUESTION).first()).toBeVisible()
+          await expect(
+            agentHome(orcaPage).locator('[data-agent-home-needs-you-line]')
+          ).toBeVisible()
         },
         'right'
       )
@@ -317,8 +329,51 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
             )
             .toBe(6)
           await openLeadHome(orcaPage)
-          await expect(agentHome(orcaPage).getByText(QUESTION).first()).toBeVisible()
-          await expect(agentHome(orcaPage).getByText('Launch E2E waits')).toBeVisible()
+          await expect(
+            agentHome(orcaPage).locator('[data-agent-home-needs-you-line]')
+          ).toBeVisible()
+          await expect(agentHome(orcaPage).locator('[data-agent-home-queue-line]')).toBeVisible()
+        },
+        'right'
+      )
+      await visit(
+        'lead Home, a Team now card open',
+        async () => {
+          await openLeadHome(orcaPage)
+          const card = agentHome(orcaPage).locator('[data-agent-home-member="seed:1141"]')
+          await card.locator('[data-agent-home-row-toggle]').click()
+          await expect(card.locator('[data-agent-home-row-detail]')).toBeVisible()
+        },
+        'right'
+      )
+      for (const part of ['pending', 'messages', 'answered'] as const) {
+        await visit(
+          `Bandeja, ${part}`,
+          async () => {
+            await openLeadHome(orcaPage)
+            await openTeamInbox(orcaPage, part)
+            if (part === 'pending') {
+              await expect(teamInbox(orcaPage).getByText(QUESTION).first()).toBeVisible()
+              // Why: the question's one full card is Bandeja's while it is open.
+              expect(await visibleCount(orcaPage.getByText(QUESTION))).toBe(1)
+            }
+            if (part === 'messages') {
+              const subject = orcaPage.getByText('Started the duplicate guard')
+              await expect(subject.first()).toBeVisible({ timeout: 60_000 })
+              expect(await visibleCount(subject), 'a message shows in one place').toBe(1)
+            }
+          },
+          'right'
+        )
+      }
+      await visit(
+        'PRs tab',
+        async () => {
+          await openLeadHome(orcaPage)
+          await rightSidebar(orcaPage).locator('[data-right-sidebar-tab="agent-prs"]').click()
+          const queued = orcaPage.getByText('Launch E2E waits')
+          await expect(queued.first()).toBeVisible()
+          expect(await visibleCount(queued), 'a PR shows in one place').toBe(1)
         },
         'right'
       )
@@ -351,7 +406,7 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
             if (screen.includes('mail')) {
               // Why wait: the member's thread reads from the lead's board after the Home mounts.
               await expect(
-                agentHome(orcaPage).locator('[data-agent-home-section="messages"]')
+                agentHome(orcaPage).locator('[data-agent-home-messages-link]')
               ).toBeVisible({ timeout: 60_000 })
             }
           },

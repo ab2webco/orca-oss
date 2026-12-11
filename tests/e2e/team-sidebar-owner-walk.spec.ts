@@ -9,7 +9,7 @@ import type { Locator, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { writeSettings } from './helpers/settings-write'
 import { waitForSessionReady } from './helpers/store'
-import { QUESTION, startLead } from './helpers/team-sidebar-lead'
+import { startLead } from './helpers/team-sidebar-lead'
 import {
   CAPTURE,
   QUEUE,
@@ -76,20 +76,19 @@ async function walk(page: Page, round: string, testInfo: TestInfo): Promise<void
     .poll(() => agents.count(), { timeout: 120_000, message: `${round}: the team never drew` })
     .toBe(4)
 
-  // (1) The lead: its Home, with its question, its members by host with PR and CI, the queue.
+  // (1) The lead: its Home, with a line for what waits, Team now with PR and CI, a queue line.
   await agents.first().click()
   await expectRightTab(page, 'agent', `${round}: lead Home`)
   const home = rightSidebar(page).locator('[data-agent-home]')
-  for (const text of [
-    QUESTION,
-    // Why Now: the Home adds what each member is doing; the by-host list stays on the left (ORCA-1652).
-    'Now',
-    'Biscuit',
-    'Nibbles',
-    'Pebble',
-    '#923',
-    'Launch E2E waits'
-  ]) {
+  await expect(
+    home.locator('[data-agent-home-needs-you-line]'),
+    `${round}: lead Home lacks the line to Bandeja`
+  ).toBeVisible()
+  await expect(
+    home.locator('[data-agent-home-queue-line]'),
+    `${round}: lead Home lacks the queue line`
+  ).toBeVisible()
+  for (const text of ['Team now', 'Biscuit', 'Nibbles', 'Pebble', '#923']) {
     await expect(
       home.getByText(text, { exact: false }).first(),
       `${round}: lead Home lacks ${text}`

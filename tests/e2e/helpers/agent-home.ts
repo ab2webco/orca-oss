@@ -11,20 +11,31 @@ export const teamView = (page: Page): Locator => page.locator('[data-team-sideba
 export const agentHome = (page: Page): Locator => rightSidebar(page).locator('[data-agent-home]')
 export const homeSection = (page: Page, id: string): Locator =>
   agentHome(page).locator(`[data-agent-home-section="${id}"]`)
-export const needsYou = (page: Page): Locator => homeSection(page, 'needs-you')
-/** The Needs you heading's count: the person's questions plus the members waiting on them. */
-export const needsYouCount = (page: Page): Locator => needsYou(page).locator('h3 .tabular-nums')
+/** Bandeja, the right-sidebar tab that is the one home of questions and messages (ORCA-1652). */
+export const teamInbox = (page: Page): Locator => rightSidebar(page).locator('[data-team-inbox]')
+/** Bandeja's Pending: every question for the person and every member waiting on an answer. */
+export const needsYou = (page: Page): Locator =>
+  teamInbox(page).locator('[data-team-inbox-part="pending"]')
+/** Pending's count on its sub-tab: the person's questions plus the members waiting on them. */
+export const needsYouCount = (page: Page): Locator =>
+  teamInbox(page).locator('[data-team-inbox-tab="pending"] .tabular-nums')
 /** The Team rail entry's badge: this project's questions for the person, as the Inbox tab counted. */
 export const teamRailBadge = (page: Page): Locator =>
   page.locator('[data-team-sidebar-rail] [data-team-rail="team"] [data-team-rail-badge]')
-/** The lead Home's Answered list, opened: it starts folded. */
+/** Opens Bandeja on one of its parts and returns that part. */
+export async function openTeamInbox(
+  page: Page,
+  part: 'pending' | 'messages' | 'answered' = 'pending'
+): Promise<Locator> {
+  await rightSidebar(page).locator('[data-right-sidebar-tab="agent-inbox"]').click()
+  await teamInbox(page).locator(`[data-team-inbox-tab="${part}"]`).click()
+  const shown = teamInbox(page).locator(`[data-team-inbox-part="${part}"]`)
+  await expect(shown).toBeVisible()
+  return shown
+}
+/** Bandeja's Answered, opened. */
 export async function openAnswered(page: Page): Promise<Locator> {
-  const list = agentHome(page).locator('[data-agent-home-answered]')
-  if ((await list.getAttribute('data-state')) !== 'open') {
-    await list.locator('> button').click()
-  }
-  await expect(list).toHaveAttribute('data-state', 'open')
-  return list
+  return openTeamInbox(page, 'answered')
 }
 /** Every agent row on the left, lead and members, optionally narrowed to the ones with `text`. */
 export const teamRows = (page: Page, text?: string | RegExp): Locator => {
@@ -108,7 +119,11 @@ export async function openMemberHome(
         ? agentHome(page).locator(`[data-agent-home-member="${member.paneKey}"]`)
         : homeMembers(page, member.text)
     if ((await inHome.count()) === 1) {
-      await inHome.click()
+      // Why the icon: a Team now card only expands on click; its Home opens from its icon.
+      if ((await inHome.getAttribute('data-expanded')) !== 'true') {
+        await inHome.locator('[data-agent-home-row-toggle]').click()
+      }
+      await inHome.locator('[data-agent-home-open-home]').click()
       await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'member', { timeout })
       return agentHome(page)
     }
@@ -124,13 +139,13 @@ export async function openMemberHome(
   return agentHome(page)
 }
 
-/** Opens the lead's Home and returns its Needs you section, where every question for the person lives. */
+/** Opens the lead and its Bandeja's Pending, where every question for the person lives. */
 export async function openLeadNeedsYou(
   page: Page,
   options: { timeout?: number } = {}
 ): Promise<{ home: Locator; needsYou: Locator }> {
   const home = await openLeadHome(page, options)
-  return { home, needsYou: needsYou(page) }
+  return { home, needsYou: await openTeamInbox(page, 'pending') }
 }
 
 /**

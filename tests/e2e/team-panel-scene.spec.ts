@@ -767,7 +767,7 @@ test('the Team panel draws the live scene beside a member opened under its heade
     const asker = await openMemberHome(orcaPage, { text: 'ORCA-14' })
     await asker
       .locator('[data-agent-home-header]')
-      .getByRole('button', { name: 'Open terminal' })
+      .getByRole('button', { name: /^Open (.+'s )?terminal$/ })
       .click()
     await asker.locator('[data-agent-home-back]').click()
     await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')

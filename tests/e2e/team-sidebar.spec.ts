@@ -239,8 +239,9 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     // The strip leads with the member's own tabs, then the other built-ins.
     const tabs = orcaPage.locator('[data-right-sidebar-tab]')
     await expect(tabs.first()).toHaveAttribute('data-right-sidebar-tab', 'agent')
-    // Why vault: Connectors stays hidden until per-member grants land (ORCA-1669).
-    await expect(tabs.nth(1)).toHaveAttribute('data-right-sidebar-tab', 'vault')
+    // Bandeja and PRs follow Home; Connectors stays hidden until per-member grants land (ORCA-1669).
+    await expect(tabs.nth(1)).toHaveAttribute('data-right-sidebar-tab', 'agent-inbox')
+    await expect(tabs.nth(2)).toHaveAttribute('data-right-sidebar-tab', 'agent-prs')
     await expect(orcaPage.locator('[data-right-sidebar-tab="agent-connectors"]')).toHaveCount(0)
     await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveAttribute(
       'aria-current',
@@ -278,11 +279,17 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
       home.locator('[data-agent-home-section="now"] [data-agent-home-member]')
     ).toHaveCount(4)
     await expect(home.locator('[data-agent-home-host]')).toHaveCount(0)
-    await expect(home.locator('[data-agent-home-section="needs-you"]')).toContainText(
-      'Ship the Team sidebar to the lab build?'
-    )
+    // One line says something waits; the question itself is in Bandeja, its one home.
+    await expect(home.locator('[data-agent-home-needs-you-line]')).toBeVisible()
     await expect(home.locator('[data-agent-home-section="project"]')).toHaveCount(0)
     await captureRightPanel(orcaPage, 'lead-home', testInfo)
+    await home.locator('[data-agent-home-needs-you-line]').click()
+    await expect(
+      orcaPage.locator('[data-team-inbox] [data-team-inbox-part="pending"]')
+    ).toContainText('Ship the Team sidebar to the lab build?')
+    await captureRightPanel(orcaPage, 'bandeja-pending', testInfo)
+    await orcaPage.locator('[data-right-sidebar-tab="agent"]').click()
+    await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
     // Opening another workspace lets the agent go: the strip is the normal one again.
     await orcaPage.evaluate(
       (id) => window.__store!.getState().setActiveWorktree(id),

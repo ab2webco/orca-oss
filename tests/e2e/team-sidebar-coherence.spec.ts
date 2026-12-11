@@ -37,6 +37,15 @@ async function sceneStripHeight(page: Page): Promise<number> {
   return stage.evaluate((node) => Math.round(node.getBoundingClientRect().height))
 }
 
+/** A Team now card opens its member's Home from its icon; a click on the row only expands it. */
+async function openFromTeamNow(page: Page, key: string): Promise<void> {
+  const row = home(page).locator(`[data-agent-home-member="${key}"]`)
+  if ((await row.getAttribute('data-expanded')) !== 'true') {
+    await row.locator('[data-agent-home-row-toggle]').click()
+  }
+  await row.locator('[data-agent-home-open-home]').click()
+}
+
 async function visibleCount(locator: Locator): Promise<number> {
   return locator.evaluateAll(
     (nodes) => nodes.filter((node) => (node as HTMLElement).checkVisibility()).length
@@ -72,23 +81,20 @@ test.describe('Team data has one home (ORCA-1652)', () => {
   }) => {
     await openTeam(electronApp, orcaPage)
     const question = orcaPage.getByText(QUESTION, { exact: false })
-    // Lead Home open: the card is there, the left only points at it.
-    await expect(home(orcaPage).getByText(QUESTION).first()).toBeVisible()
+    const inbox = right(orcaPage).locator('[data-team-inbox]')
+    // Lead Home open: one line says something waits; the full card is on the left, once.
+    await expect(home(orcaPage).locator('[data-agent-home-needs-you-line]')).toBeVisible()
+    await expect(home(orcaPage).getByText(QUESTION)).toHaveCount(0)
+    await expect.poll(() => visibleCount(question), { message: 'the question shows twice' }).toBe(1)
+    // The line opens Bandeja on Pending; with Bandeja open the left only points at it.
+    await home(orcaPage).locator('[data-agent-home-needs-you-line]').click()
+    await expect(inbox.locator('[data-team-inbox-part="pending"]')).toBeVisible()
+    await expect(inbox.getByText(QUESTION).first()).toBeVisible()
     await expect.poll(() => visibleCount(question), { message: 'the question shows twice' }).toBe(1)
     const link = left(orcaPage).locator('[data-team-sidebar-needs-you-link]')
     await expect(link).toBeVisible()
     await link.click()
-    await expect
-      .poll(() =>
-        orcaPage.evaluate(() =>
-          Boolean(
-            document.activeElement?.closest(
-              '[data-agent-home] [data-agent-home-section="needs-you"]'
-            )
-          )
-        )
-      )
-      .toBe(true)
+    await expect(inbox.locator('[data-team-inbox-part="pending"]')).toBeVisible()
 
     // Right sidebar closed: the left holds the full card.
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
@@ -111,7 +117,11 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     const shell = /\$ORCA_GAME_CLI|worktree rm|Bash ·/
     const biscuitLeft = leftAgent(orcaPage, 'seed:1142')
     await expect(biscuitLeft).toContainText('Running a command')
-    await expect(home(orcaPage).locator('[data-agent-home-member="seed:1142"]')).toContainText(
+    // Team now reads the plain status; what it is doing shows once its card is opened.
+    const biscuitHome = home(orcaPage).locator('[data-agent-home-member="seed:1142"]')
+    await expect(biscuitHome).toContainText('Working')
+    await biscuitHome.locator('[data-agent-home-row-toggle]').click()
+    await expect(biscuitHome.locator('[data-agent-home-row-detail]')).toContainText(
       'Running a command'
     )
     await expect(left(orcaPage)).not.toContainText(shell)
@@ -144,18 +154,19 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await expect(home(orcaPage).locator('[data-agent-home-scene-toggle]')).toHaveCount(0)
     await expect(home(orcaPage).locator('[data-team-building-resize]')).toBeVisible()
 
-    await expect.poll(() => visibleCount(orcaPage.getByText('Launch E2E waits'))).toBe(1)
-    await expect(home(orcaPage).getByText('Launch E2E waits')).toBeVisible()
+    // The Home keeps one queue line; the queue's PRs live in the PRs tab (ORCA-1652).
+    await expect(home(orcaPage).locator('[data-agent-home-queue-line]')).toContainText('2')
+    await expect(home(orcaPage).getByText('Launch E2E waits')).toHaveCount(0)
     await expect(left(orcaPage).locator('[data-team-sidebar-section="queue"]')).toHaveCount(0)
     await expect(left(orcaPage).locator('[data-team-sidebar-queue-link]')).toBeVisible()
 
     await leftAgent(orcaPage, 'seed:1142').click()
     await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'member')
     await expect(home(orcaPage).locator('[data-team-scene]')).toHaveCount(0)
-    // The queue line points at the lead Home, where the queue lives.
+    // The left's queue line opens the PRs tab, where the queue's order is.
     await left(orcaPage).locator('[data-team-sidebar-queue-link]').click()
-    await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'lead')
-    await expect(home(orcaPage).getByText('Launch E2E waits')).toBeVisible()
+    await expect(right(orcaPage).locator('[data-team-prs]')).toBeVisible()
+    await expect.poll(() => visibleCount(orcaPage.getByText('Launch E2E waits'))).toBe(1)
   })
 
   test('the lead Home adds what the left cannot show and keeps its actions in the header menu', async ({
@@ -182,6 +193,39 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     }
     // Model and branch read as one muted line in the UI font, never the mono crumb.
     await expect(header.locator('[data-agent-home-meta]')).not.toHaveCSS('font-family', /mono/i)
+  })
+
+  // Owner, 2026-12-10: a row click selects or expands, never opens a terminal; only the icon does.
+  test('a Team now row shows its machine and expands in place on click, never opening a terminal', async ({
+    electronApp,
+    orcaPage
+  }) => {
+    await openTeam(electronApp, orcaPage)
+    const nowSection = home(orcaPage).locator('[data-agent-home-section="now"]')
+    const row = nowSection.locator('[data-agent-home-member]').filter({ hasText: 'Nibbles' })
+    await expect(row.locator('[data-agent-home-machine]')).toHaveText('imac')
+    await expect(row).toHaveAttribute('data-expanded', 'false')
+    const where = () =>
+      orcaPage.evaluate(() => {
+        const state = window.__store!.getState()
+        return { tab: state.activeTabId, worktree: state.activeWorktreeId, view: state.activeView }
+      })
+    const before = await where()
+    await row.locator('[data-agent-home-row-toggle]').click()
+    await expect(row).toHaveAttribute('data-expanded', 'true')
+    const detail = row.locator('[data-agent-home-row-detail]')
+    await expect(detail).toContainText('imac')
+    await expect(detail.locator('[data-team-open-terminal]')).toHaveCount(1)
+    await expect(detail.locator('[data-agent-home-open-home]')).toHaveCount(1)
+    // The click changed nothing else: same tab, same workspace, still the lead's Home.
+    expect(await where()).toEqual(before)
+    await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'lead')
+    await row.locator('[data-agent-home-row-toggle]').click()
+    await expect(row).toHaveAttribute('data-expanded', 'false')
+    // Its Home opens from the icon, not the row.
+    await row.locator('[data-agent-home-row-toggle]').click()
+    await detail.locator('[data-agent-home-open-home]').click()
+    await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'member')
   })
 
   test('the lead Home scene grows by dragging its bottom edge and keeps that height after a reload', async ({
@@ -213,7 +257,7 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await expect.poll(heightOf, { timeout: 30_000 }).toBe(dragged)
   })
 
-  test('the old Team tab and its Inbox, PRs and Machines are gone', async ({
+  test('the old Team tab and Machines are gone, and Bandeja and PRs are agent tabs', async ({
     electronApp,
     orcaPage
   }) => {
@@ -222,13 +266,12 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     const ids = await strip.evaluateAll((tabs) =>
       tabs.map((tab) => (tab as HTMLElement).dataset.rightSidebarTab ?? '')
     )
-    // Connectors is hidden until a member's servers can be switched (ORCA-1669 part 2).
-    expect(ids.slice(0, 3)).toEqual(['agent', 'vault', 'explorer'])
+    // Bandeja and PRs follow Home, each the one home of its kind; Connectors stays hidden until a
+    // member's servers can be switched (ORCA-1669 part 2); Machines is a rail page.
+    expect(ids.slice(0, 5)).toEqual(['agent', 'agent-inbox', 'agent-prs', 'vault', 'explorer'])
     expect(ids).not.toContain('agent-connectors')
     expect(ids).not.toContain('team')
-    for (const name of ['Inbox', 'PRs', 'Machines']) {
-      await expect(right(orcaPage).getByRole('tab', { name, exact: true })).toHaveCount(0)
-    }
+    await expect(right(orcaPage).getByRole('tab', { name: 'Machines', exact: true })).toHaveCount(0)
     // A saved 'team' tab from an older build lands on the lead Home.
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
     await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'lead')
@@ -245,7 +288,7 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await expect(crumbs).toHaveCount(0)
 
     // Lead Home → a member from its members list.
-    await home(orcaPage).locator('[data-agent-home-member="seed:1142"]').click()
+    await openFromTeamNow(orcaPage, 'seed:1142')
     await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'member')
     await expect(crumbs).toContainText(leadName)
     await expect(crumbs.locator('[aria-current="page"]')).toHaveText('Biscuit')
@@ -257,7 +300,7 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await expect(leftAgent(orcaPage, lead)).toHaveAttribute('data-current', 'true')
 
     // Esc inside the right sidebar goes back one level.
-    await home(orcaPage).locator('[data-agent-home-member="seed:1142"]').click()
+    await openFromTeamNow(orcaPage, 'seed:1142')
     await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'member')
     await home(orcaPage).locator('[data-agent-home-header]').click()
     await orcaPage.keyboard.press('Escape')

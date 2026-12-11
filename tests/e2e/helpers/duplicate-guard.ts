@@ -122,7 +122,9 @@ export async function scanScreen(
       }
       // Why: two controls that open the same terminal are one action, whatever each is labelled.
       const actionOf = (el: Element): string =>
-        el.hasAttribute('data-team-open-terminal') ? 'open its terminal' : nameOf(el)
+        el.hasAttribute('data-team-open-terminal')
+          ? `open the terminal of ${el.getAttribute('data-team-open-terminal')}`
+          : nameOf(el)
       const disabled = (el: Element): boolean =>
         (el as HTMLButtonElement).disabled === true ||
         el.getAttribute('aria-disabled') === 'true' ||

@@ -196,10 +196,10 @@ test('a Team row click opens its Home, and its terminal icon opens the session',
     await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
     const icon = panel
       .locator('[data-agent-home-header]')
-      .getByRole('button', { name: 'Open terminal' })
+      .getByRole('button', { name: /^Open (.+'s )?terminal$/ })
     await icon.hover()
     // Why by name: the sidebar's first-run board hint is a second tooltip for its first 12 s.
-    await expect(orcaPage.getByRole('tooltip', { name: 'Open terminal' })).toBeVisible()
+    await expect(orcaPage.getByRole('tooltip', { name: /^Open (.+'s )?terminal$/ })).toBeVisible()
     await panel.screenshot({ path: testInfo.outputPath('terminal-icon-tooltip.png') })
     await icon.click()
     await expect.poll(() => activeTab(orcaPage)).toBe(memberTab)
