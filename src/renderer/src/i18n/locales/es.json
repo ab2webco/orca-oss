@@ -17343,7 +17343,7 @@
     },
     "noLead": {
       "unnamed": "El lead",
-      "leadOn": "{{name}} · en {{host}}",
+      "leadOn": "{{name}} · {{host}}",
       "title": "Sin lead en {{project}}",
       "line": "Un lead dirige al equipo y te reporta.",
       "start": "Iniciar lead",

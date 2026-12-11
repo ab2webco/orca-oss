@@ -47,7 +47,7 @@ export function TeamSidebarNoLead({
           >
             <Crown className="size-3 shrink-0 text-foreground" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate">
-              {translate('teamSidebar.noLead.leadOn', '{{name}} · on {{host}}', { name, host })}
+              {translate('teamSidebar.noLead.leadOn', '{{name}} · {{host}}', { name, host })}
             </span>
             <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
@@ -62,9 +62,10 @@ export function TeamSidebarNoLead({
         data-team-sidebar-notice=""
         className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3"
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <Crown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
+        {/* Why wrap: a long repo name must read whole, never cut at its end. */}
+        <div className="flex min-w-0 items-start gap-2">
+          <Crown className="mt-px size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <p className="min-w-0 text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">
             {projectName
               ? translate('teamSidebar.noLead.title', 'No lead in {{project}}', {
                   project: projectName

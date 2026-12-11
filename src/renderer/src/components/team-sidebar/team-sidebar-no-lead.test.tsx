@@ -46,9 +46,11 @@ describe('TeamSidebarNoLead', () => {
       />
     )
 
-    fireEvent.click(view.getByRole('button', { name: /Alfred · on iMac/ }))
+    fireEvent.click(view.getByRole('button', { name: 'Alfred · iMac' }))
 
     expect(onSelectLead).toHaveBeenCalledWith(row())
+    // Why no 'on': the machine reads as its host label does everywhere else.
+    expect(view.queryByText(/ on |· en /)).toBeNull()
     expect(view.queryByRole('button', { name: /Start/ })).toBeNull()
     expect(view.queryByText(/No lead/)).toBeNull()
   })
