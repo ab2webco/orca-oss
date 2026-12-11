@@ -54,7 +54,7 @@ export function TeamStewardFold({
       </button>
       {open ? (
         <div className="mt-1 pl-4">
-          <TeamStewardSteps row={row} explainer={false} limit={LATEST} />
+          <TeamStewardSteps row={row} limit={LATEST} />
         </div>
       ) : null}
     </div>

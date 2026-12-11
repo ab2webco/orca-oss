@@ -138,12 +138,6 @@ export function teamStewardStampOf(at: number, now: number, locale: string): str
   ).format(date)
 }
 
-export const teamStewardTimingText = (): string =>
-  translate(
-    'teamPanel.steward.timing',
-    'A new model applies from the next step, a new effort from the next turn.'
-  )
-
 function cacheWhyText(why: string): string {
   switch (why) {
     case 'effort-only':

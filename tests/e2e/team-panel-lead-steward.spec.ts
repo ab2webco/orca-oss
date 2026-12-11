@@ -179,12 +179,13 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   await panel.screenshot({ animations: 'disabled', path: testInfo.outputPath('expanded-es.png') })
   await writeSettings(orcaPage, { uiLanguage: 'en' })
 
-  // The lead's name opens its own page, which keeps the whole log and when changes apply.
+  // The lead's name opens its own page, which keeps the whole log.
   await card.locator('[data-agent-home-open]').first().click()
   const leadPage = orcaPage.locator('[data-agent-home-lead-page]')
   await expect(leadPage).toBeVisible()
   await expect(leadPage.locator('[data-team-steward-step]')).toHaveCount(4)
-  await expect(leadPage).toContainText('next turn')
+  // No explainer copy anywhere (owner rule).
+  await expect(leadPage).not.toContainText('next turn')
   for (const theme of ['dark', 'light'] as const) {
     await setTheme(orcaPage, theme)
     await panel.screenshot({

@@ -17077,7 +17077,6 @@
       "followingDefault": "Sigue el plan por defecto · {{phase}}",
       "deviatedLead": "Fuera del plan del lead · {{phase}}",
       "deviatedDefault": "Fuera del plan por defecto · {{phase}}",
-      "timing": "Un modelo nuevo aplica desde el siguiente paso, un esfuerzo nuevo desde el siguiente turno.",
       "notApplied": "no aplicado",
       "notServed": "eligió {{model}}, no se sirve: otro plugin puede saltarse sus hooks ({{steward}})",
       "raised": "Sube a {{to}}: {{reason}}",

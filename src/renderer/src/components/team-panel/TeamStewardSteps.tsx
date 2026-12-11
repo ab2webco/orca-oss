@@ -4,19 +4,15 @@ import {
   teamStewardCacheText,
   teamStewardMomentText,
   teamStewardPlanText,
-  teamStewardStampOf,
-  teamStewardTimingText
+  teamStewardStampOf
 } from './team-steward-text'
 
 /** The steward's plan line and its latest moves, oldest first, in the open member card (ORCA-1242). */
 export function TeamStewardSteps({
   row,
-  explainer = true,
   limit
 }: {
   row: TeamSteward
-  /** When a new model or effort applies; the Home's folded log leaves it out (ORCA-1652). */
-  explainer?: boolean
   /** Only the latest moves; all of them when unset. */
   limit?: number
 }): React.JSX.Element {
@@ -47,7 +43,6 @@ export function TeamStewardSteps({
           ))}
         </ol>
       ) : null}
-      {explainer ? <span className="text-muted-foreground">{teamStewardTimingText()}</span> : null}
     </div>
   )
 }
