@@ -11,9 +11,9 @@
     "contextSteward": {
       "type": "string",
       "title": "Context steward",
-      "description": "Compacts a member's conversation when a turn closes a task past the threshold, or past 80% of the window: measure logs only, active compacts, off does nothing. Set per account.",
-      "options": ["measure", "active", "off"],
-      "default": "measure"
+      "description": "Compacts a member's conversation when a turn closes a task past the threshold, or past 80% of the window: active compacts, measure only logs what it would do, off does nothing. Set per account.",
+      "options": ["active", "measure", "off"],
+      "default": "active"
     },
     "contextThresholdK": {
       "type": "number",

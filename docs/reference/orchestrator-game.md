@@ -521,11 +521,12 @@ it as a `compact_boundary` with `trigger` `manual` (Claude Code 2.1.325 writes a
 headless member (`claude -p`, an SDK host) cannot compact from a mod yet: there the steward logs
 `failed` with Claude's reason and Claude's own auto-compact still applies.
 
-It starts in `measure` mode: it logs what it would do and says so in the status line
-(`context 140k (task closed; measure mode: would compact)`) without compacting. The mode and the
-threshold are the mod's options (`/config`, or `pluginConfigs` in the account's Claude
-`settings.json`), and Orca gives each account its own Claude config directory, so each account
-chooses its own: `contextSteward` (`measure`, `active` or `off`) and `contextThresholdK` (40 to 900,
+It is on (`active`) by default, since a steward that only measures saves nothing (Jev's defaults to
+measure, which is why members ran to 100 %). In `measure` mode it logs what it would do and says so
+in the status line (`context 140k (task closed; measure mode: would compact)`) without compacting.
+The mode and the threshold are the mod's options (`/config`, or `pluginConfigs` in the account's
+Claude `settings.json`), and Orca gives each account its own Claude config directory, so each account
+chooses its own: `contextSteward` (`active`, `measure` or `off`) and `contextThresholdK` (40 to 900,
 in thousands of tokens).
 
 `rewardWeights` merges key by key like `orchestrator`: the project can lower one reward in

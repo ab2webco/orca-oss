@@ -11,7 +11,7 @@ export type ContextStewardConfig = {
 }
 
 export const CONTEXT_STEWARD_DEFAULT: ContextStewardConfig = {
-  mode: 'measure',
+  mode: 'active',
   thresholdTokens: 120_000
 }
 /** The share of the window past which a turn's end compacts even mid-task. */

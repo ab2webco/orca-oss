@@ -135,12 +135,13 @@ const turnEnd = async (
   await clock.advance(2000)
 }
 
+const MEASURE = { options: { contextSteward: 'measure' } }
 const ACTIVE = {
   options: { contextSteward: 'active', contextThresholdK: 120 }
 }
 
 describe('the context steward', () => {
-  test('compacts a member whose turn closed its task past the threshold', ACTIVE, async ($, on) => {
+  test('by default compacts a member whose turn closed its task past 120k', async ($, on) => {
     const world = worldOf([200_000])
     const clock = await start($, on, world)
     await bash($, WORKER_DONE)
@@ -193,7 +194,7 @@ describe('the context steward', () => {
     expect(world.compacts).toEqual([])
   })
 
-  test('in measure mode, by default, only logs and says what it would do', async ($, on) => {
+  test('in measure mode only logs and says what it would do', MEASURE, async ($, on) => {
     const world = worldOf([200_000])
     const clock = await start($, on, world)
     await bash($, WORKER_DONE)

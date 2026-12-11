@@ -49,7 +49,7 @@ describe('contextMoveOf', () => {
 
   it('measures instead in measure mode, and does nothing off or with no reading', () => {
     const input = { tokens: 300_000, window: 1_000_000, boundary: 'pr-opened' } as const
-    expect(contextMoveOf({ ...input, config: CONTEXT_STEWARD_DEFAULT }).act).toBe('measure')
+    expect(contextMoveOf({ ...input, config: { ...ACTIVE, mode: 'measure' } }).act).toBe('measure')
     expect(contextMoveOf({ ...input, config: { ...ACTIVE, mode: 'off' } }).act).toBe('none')
     expect(contextMoveOf({ ...input, tokens: null, config: ACTIVE }).act).toBe('none')
   })
@@ -61,7 +61,7 @@ describe('contextStewardConfigOf', () => {
       mode: 'active',
       thresholdTokens: 150_000
     })
-    expect(contextStewardConfigOf({})).toEqual(CONTEXT_STEWARD_DEFAULT)
+    expect(contextStewardConfigOf({})).toEqual({ mode: 'active', thresholdTokens: 120_000 })
     expect(contextStewardConfigOf({ contextSteward: 'on', contextThresholdK: 5 })).toEqual(
       CONTEXT_STEWARD_DEFAULT
     )
