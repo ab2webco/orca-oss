@@ -159,7 +159,7 @@ function openQuestionCount(): number {
 // The lead's own row: the host sends no account, launch or isMember on it (leadAccount has the account).
 const LEAD_AGENT: GameAgent = {
   paneKey: LEAD_PANE_KEY,
-  displayName: 'Castillo',
+  displayName: 'Lead',
   agentType: 'claude',
   state: 'working',
   toolName: 'Bash',
@@ -204,7 +204,7 @@ function leadState(worktreeId: unknown): Partial<OrchestratorGameState> {
       autostart: false,
       cap: process.env.MOCK_DOCK ? 9 : 5,
       agent: 'claude',
-      label: isShowcaseScenario ? SHOWCASE_LEAD_LABEL : 'Lead'
+      label: isShowcaseScenario ? SHOWCASE_LEAD_LABEL : 'Castillo'
     },
     agents: isShowcaseScenario ? showcaseAgentsNow() : leadAgents(String(worktreeId)),
     worktree: isShowcaseScenario
