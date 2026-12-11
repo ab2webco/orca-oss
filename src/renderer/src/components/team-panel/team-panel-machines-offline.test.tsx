@@ -17,13 +17,17 @@ vi.mock('@/i18n/i18n', () => ({
 
 const NOW = 10_000_000
 const retryConnectionsNow = vi.fn(async () => {})
+const connect = vi.fn(async () => ({ ok: true, result: {} }))
 let root: Root | null = null
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   retryConnectionsNow.mockClear()
-  ;(window as unknown as { api: unknown }).api = { runtimeEnvironments: { retryConnectionsNow } }
+  connect.mockClear()
+  ;(window as unknown as { api: unknown }).api = {
+    runtimeEnvironments: { retryConnectionsNow, connect }
+  }
 })
 
 afterEach(() => {
@@ -68,7 +72,17 @@ describe('Machines: an offline host', () => {
       'Last signal 4 min ago'
     )
     act(() => row.querySelector<HTMLButtonElement>('[data-team-machine-reconnect]')!.click())
+    // Why this host only: a card's Reconnect must not redial every paired host (ORCA-1652).
+    expect(connect).toHaveBeenCalledWith(expect.objectContaining({ selector: 'env_m1' }))
+    expect(retryConnectionsNow).not.toHaveBeenCalled()
+  })
+
+  it('redials every host when the card does not know its environment', () => {
+    const row = rowOf(offline('nas', null, null))
+
+    act(() => row.querySelector<HTMLButtonElement>('[data-team-machine-reconnect]')!.click())
     expect(retryConnectionsNow).toHaveBeenCalledTimes(1)
+    expect(connect).not.toHaveBeenCalled()
   })
 
   it('counts hours past the first hour', () => {

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import type { TeamMachine } from '../../../../shared/team-panel-model-types'
+import { connectRuntimeEnvironmentAndRecordStatus } from '@/components/status-bar/runtime-environment-explicit-connect'
 
 const MINUTE_MS = 60_000
+const CONNECT_TIMEOUT_MS = 15_000
 
 function lastSignalText(lastSeenAt: number): string {
   const minutes = Math.max(1, Math.round((Date.now() - lastSeenAt) / MINUTE_MS))
@@ -35,9 +37,14 @@ export function TeamMachineOffline({
   if (lastSeenAt === null && !reconnectable) {
     return null
   }
+  const environmentId = machine.host.kind === 'remote' ? machine.host.environmentId : null
   const reconnect = (): void => {
     setBusy(true)
-    void Promise.resolve(window.api?.runtimeEnvironments?.retryConnectionsNow?.())
+    // Why this host when known: redialing every paired host would interrupt the ones that answer.
+    const dial = environmentId
+      ? connectRuntimeEnvironmentAndRecordStatus(environmentId, CONNECT_TIMEOUT_MS)
+      : window.api?.runtimeEnvironments?.retryConnectionsNow?.()
+    void Promise.resolve(dial)
       .catch(() => undefined)
       .finally(() => setBusy(false))
   }
