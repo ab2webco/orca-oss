@@ -1,9 +1,6 @@
 import type { Page } from '@stablyai/playwright-test'
 import { expect } from './orca-app'
 
-/** The guided first run's heading while any requirement is open (ORCA-1652). */
-export const GUIDED_ONBOARDING_HEADING = /Get your team running/i
-
 export async function expectGuidedOnboarding(page: Page, timeout = 15_000): Promise<void> {
   await expect(page.locator('[data-onboarding-guided]')).toBeVisible({ timeout })
 }

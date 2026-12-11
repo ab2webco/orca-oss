@@ -17396,32 +17396,43 @@
       "open": "Abrir un espacio de trabajo",
       "add": "Añadir un proyecto",
       "label": "Proyecto",
-      "ok": "Espacio de trabajo abierto"
+      "ok": "Espacio de trabajo abierto",
+      "another": "Añadir otro"
     },
     "account": {
       "ok": "Lista; elige la cuenta al iniciar el lead",
       "label": "Cuenta del agente",
-      "fix": "Abrir cuentas"
+      "fix": "Abrir cuentas",
+      "remote": "Este proyecto corre en otra máquina; su lead usa el login de Claude de esa máquina.",
+      "systemOnly": "El login de Claude de este equipo. Añade cuentas para repartir el trabajo según la cuota.",
+      "add": "Añadir cuenta",
+      "remoteName": "La máquina de este proyecto"
     },
     "tracker": {
       "connected": "{{name}} conectado",
       "none": "Sin tracker; el lead trabaja con lo que le pidas",
       "label": "Tracker",
-      "fix": "Conectar"
+      "fix": "Conectar",
+      "noneName": "Sin tracker",
+      "add": "Conectar uno"
     },
     "guided": {
       "eyebrow": "Te damos la bienvenida a Orca Lab",
       "readyTitle": "Todo listo",
-      "title": "Pon a tu equipo en marcha",
       "readySubtitle": "Todo comprobado. Tu lead está en marcha y listo para trabajar.",
-      "subtitle": "Orca comprueba cada paso mientras avanzas. Corrige lo que esté en rojo y luego inicia el lead.",
       "customize": "Personalizar",
       "later": "Terminar después",
-      "done": "Empezar"
+      "done": "Empezar",
+      "counter": "{{current}} de {{total}}",
+      "counterDone": "Listo",
+      "back": "Atrás",
+      "next": "Siguiente"
     },
     "lead": {
       "label": "Lead",
-      "ok": "En marcha"
+      "ok": "En marcha",
+      "on": "Con {{account}}",
+      "start": "Iniciar lead"
     },
     "customize": {
       "finish": "Listo",
@@ -17440,6 +17451,42 @@
       "back": "Volver a la configuración",
       "model": "Modelo del lead",
       "modelText": "El modelo con el que arranca el lead. Vacío usa el del agente."
+    },
+    "step": {
+      "project": {
+        "title": "¿En qué proyecto trabajará el equipo?",
+        "text": "Cada miembro trabaja en su propio workspace de este proyecto, uno por tarea."
+      },
+      "account": {
+        "title": "¿Qué cuenta usará el lead?",
+        "text": "El lead habla contigo y lanza a los miembros. Elige la cuenta con más margen."
+      },
+      "tracker": {
+        "title": "¿De dónde sale el trabajo?",
+        "text": "Con un tracker, el lead toma los tickets de su tablero. Es opcional."
+      },
+      "lead": {
+        "title": "Inicia tu lead",
+        "text": "Se abre en el panel Equipo y espera lo que quieras hacer."
+      }
+    },
+    "preview": {
+      "project": "Tu proyecto",
+      "projectEmpty": "Aquí aparecen los archivos de tu proyecto.",
+      "noReading": "Sin lectura",
+      "used": "{{value}}% usado",
+      "account": "Cuenta del lead",
+      "session": "Ventana de 5 horas",
+      "weekly": "Ventana de 7 días",
+      "tracker": "Tracker",
+      "trackerNone": "Sin tracker: le dices al lead qué hacer y abre un miembro por tarea.",
+      "trackerLinked": "El lead toma su trabajo de {{name}} y mueve cada ticket cuando un miembro termina.",
+      "leadRunning": "En marcha",
+      "leadStarting": "Arrancando…",
+      "leadStopped": "No arrancó",
+      "leadIdle": "Sin iniciar",
+      "team": "Equipo",
+      "members": "Los miembros aparecen aquí a medida que el lead los lanza, uno por tarea."
     }
   }
 }

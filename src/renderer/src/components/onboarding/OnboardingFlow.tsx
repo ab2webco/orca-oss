@@ -120,6 +120,8 @@ export default function OnboardingFlow({
   const flow = useOnboardingFlow(onboarding, onOnboardingChange)
   // Why guided first: the first run asks only what a team needs; the old steps are its extras (ORCA-1652).
   const [mode, setMode] = useState<OnboardingMode>(initialMode)
+  // Why here: the guided run unmounts while a fix's dialog is open, and must come back on its step.
+  const [guidedStep, setGuidedStep] = useState<number | null>(null)
   // Why hidden, not closed: Add a project and Settings open under this modal, and the run resumes after.
   const hidden = useAppStore((s) => s.activeModal === 'add-repo' || s.activeView === 'settings')
   const guidedStartRef = useRef(Date.now())
@@ -244,6 +246,8 @@ export default function OnboardingFlow({
             {mode === 'guided' ? (
               <div className="mt-10 flex min-h-0 flex-1 flex-col">
                 <OnboardingGuidedSetup
+                  step={guidedStep}
+                  onStepChange={setGuidedStep}
                   onCustomize={() => setMode('extras')}
                   onDone={() => void closeGuided('completed', ONBOARDING_FINAL_STEP)}
                   onLater={() => requestSkipConfirmation('button')}

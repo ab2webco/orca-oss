@@ -18289,32 +18289,43 @@
       "open": "Open a workspace",
       "add": "Add a project",
       "label": "Project",
-      "ok": "Workspace open"
+      "ok": "Workspace open",
+      "another": "Add another"
     },
     "account": {
       "ok": "Ready; pick the account when the lead starts",
       "label": "Agent account",
-      "fix": "Open accounts"
+      "fix": "Open accounts",
+      "remote": "This project runs on another machine; its lead uses that machine’s Claude login.",
+      "systemOnly": "The Claude login on this computer. Add accounts to spread the work by quota.",
+      "add": "Add account",
+      "remoteName": "This project’s machine"
     },
     "tracker": {
       "connected": "{{name}} connected",
       "none": "None set; the lead works from what you ask it",
       "label": "Tracker",
-      "fix": "Connect"
+      "fix": "Connect",
+      "noneName": "No tracker",
+      "add": "Connect one"
     },
     "guided": {
       "eyebrow": "Welcome to Orca Lab",
       "readyTitle": "All set",
-      "title": "Get your team running",
       "readySubtitle": "Every step checked. Your lead is running and ready for work.",
-      "subtitle": "Orca checks each step as you go. Fix what is red, then start the lead.",
       "customize": "Customize",
       "later": "Finish later",
-      "done": "Start working"
+      "done": "Start working",
+      "counter": "{{current}} of {{total}}",
+      "counterDone": "Done",
+      "back": "Back",
+      "next": "Next"
     },
     "lead": {
       "label": "Lead",
-      "ok": "Running"
+      "ok": "Running",
+      "on": "On {{account}}",
+      "start": "Start lead"
     },
     "customize": {
       "finish": "Done",
@@ -18333,6 +18344,42 @@
       "back": "Back to setup",
       "model": "Lead model",
       "modelText": "The model the lead starts with. Empty uses the agent's own default."
+    },
+    "step": {
+      "project": {
+        "title": "Which project will the team work on?",
+        "text": "Members work in their own workspace of this project, one per task."
+      },
+      "account": {
+        "title": "Which account runs the lead?",
+        "text": "The lead talks with you and launches members. Pick the account with the most room."
+      },
+      "tracker": {
+        "title": "Where does the work come from?",
+        "text": "With a tracker the lead takes tickets from its board. It is optional."
+      },
+      "lead": {
+        "title": "Start your lead",
+        "text": "It opens in the Team panel and waits for what you want done."
+      }
+    },
+    "preview": {
+      "project": "Your project",
+      "projectEmpty": "Your project’s files show here.",
+      "noReading": "No reading",
+      "used": "{{value}}% used",
+      "account": "Lead account",
+      "session": "5-hour window",
+      "weekly": "7-day window",
+      "tracker": "Tracker",
+      "trackerNone": "No tracker: you tell the lead what to work on, and it opens one member per task.",
+      "trackerLinked": "The lead reads its work from {{name}} and moves each ticket as members finish.",
+      "leadRunning": "Running",
+      "leadStarting": "Starting…",
+      "leadStopped": "Did not start",
+      "leadIdle": "Not started",
+      "team": "Team",
+      "members": "Members show here as the lead launches them, one per task."
     }
   }
 }

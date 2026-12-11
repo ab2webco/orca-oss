@@ -1,6 +1,7 @@
 /**
- * ORCA-1652: the guided first run. Each requirement is a live check row; a red one offers its fix
- * and Retry, a read that cannot be made says so, and All set appears only once the lead runs.
+ * ORCA-1652: the guided first run, one question per screen with a live preview. Each step's check
+ * row is live; a red one offers its fix and Retry, a red required one keeps Next shut, a read that
+ * cannot be made says so, and All set appears only once the lead runs.
  * Reopened from the gear with the lead running, it reads green with no second Start lead.
  */
 import type { Page, TestInfo } from '@stablyai/playwright-test'
@@ -59,16 +60,37 @@ test.describe('Guided first run', () => {
       worktreeId
     )
 
-    // A seeded project with a workspace open, no tracker and no lead yet.
-    await expectState(orcaPage, 'project', 'ok')
-    await expectState(orcaPage, 'tracker', 'ok')
-    await expectState(orcaPage, 'lead', 'todo')
-    await expect(row(orcaPage, 'lead').locator('[data-team-start-lead]')).toBeVisible()
-    await expect(orcaPage.locator('[data-onboarding-done]')).toBeDisabled()
-    await expect(orcaPage.locator('[data-onboarding-summary]')).toHaveCount(0)
-    await capture(orcaPage, testInfo, 'guided-start')
+    const step = orcaPage.locator('[data-onboarding-guided]')
+    const next = orcaPage.locator('[data-onboarding-next]')
+    const goTo = async (id: string, counter: string): Promise<void> => {
+      await next.click()
+      await expect(step).toHaveAttribute('data-onboarding-step', id)
+      await expect(orcaPage.locator('[data-onboarding-counter]')).toHaveText(counter)
+    }
 
-    // A tracker this machine is not signed in to reads red, with its fix and Retry.
+    // Step 1: the seeded project, green, with its real top-level files on the right.
+    await expect(step).toHaveAttribute('data-onboarding-step', 'project')
+    await expect(orcaPage.locator('[data-onboarding-counter]')).toHaveText('1 of 4')
+    await expectState(orcaPage, 'project', 'ok')
+    await expect(row(orcaPage, 'lead')).toHaveCount(0)
+    const tree = orcaPage.locator('[data-onboarding-preview="project"] li')
+    await expect(tree.first()).toBeVisible({ timeout: 30_000 })
+    await expect(next).toBeEnabled()
+    await capture(orcaPage, testInfo, 'step-project')
+
+    // Step 2: the account the lead starts on, with its quota preview.
+    await goTo('account', '2 of 4')
+    await expect(orcaPage.locator('[data-onboarding-preview="account"]')).toBeVisible()
+    await expect(row(orcaPage, 'account')).not.toHaveAttribute(
+      'data-onboarding-check-state',
+      'fail'
+    )
+    await capture(orcaPage, testInfo, 'step-account')
+
+    // Step 3: no tracker is a pass; a signed-out one is red with its fix and Retry, yet optional.
+    await goTo('tracker', '3 of 4')
+    await expectState(orcaPage, 'tracker', 'ok')
+    await capture(orcaPage, testInfo, 'step-tracker')
     await writeSettings(orcaPage, {
       orchestratorGameProjects: { [repoId]: { todo: { provider: 'plane' } } }
     })
@@ -78,8 +100,9 @@ test.describe('Guided first run', () => {
       'Connect'
     )
     await expect(row(orcaPage, 'tracker').locator('[data-onboarding-check-retry]')).toBeVisible()
-    await capture(orcaPage, testInfo, 'guided-tracker-red')
-    // Its fix opens Settings over the run, which waits behind it and comes back.
+    await expect(next).toBeEnabled()
+    await capture(orcaPage, testInfo, 'step-tracker-red')
+    // Its fix opens Settings over the run, which comes back on the same step.
     await row(orcaPage, 'tracker').locator('[data-onboarding-check-fix]').click()
     await expect(orcaPage.locator('[data-onboarding-modal]')).toHaveCount(0)
     await expect
@@ -87,6 +110,7 @@ test.describe('Guided first run', () => {
       .toBe('settings')
     await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())
     await expectGuidedOnboarding(orcaPage)
+    await expect(step).toHaveAttribute('data-onboarding-step', 'tracker')
 
     // A tool whose status this machine never reported is a read it could not make: never green.
     await writeSettings(orcaPage, {
@@ -106,15 +130,37 @@ test.describe('Guided first run', () => {
     await expectState(orcaPage, 'tracker', 'unknown')
     await expect(row(orcaPage, 'tracker')).toContainText("Couldn't check")
     await expect(row(orcaPage, 'tracker').locator('[data-onboarding-check-fix]')).toHaveCount(0)
-    await capture(orcaPage, testInfo, 'guided-tracker-unknown')
-
-    // With no tracker and a live lead, every row is green and All set offers Start working.
+    await capture(orcaPage, testInfo, 'step-tracker-unknown')
     await writeSettings(orcaPage, { orchestratorGameProjects: { [repoId]: {} } })
+
+    // Step 4: Next stays shut until the lead runs; the Team preview follows it live.
+    await goTo('lead', '4 of 4')
+    await expectState(orcaPage, 'lead', 'todo')
+    await expect(orcaPage.locator('[data-onboarding-start-lead]')).toBeVisible()
+    await expect(next).toBeDisabled()
+    await expect(orcaPage.locator('[data-onboarding-preview-lead]')).toHaveAttribute(
+      'data-onboarding-preview-lead',
+      'todo'
+    )
+    await capture(orcaPage, testInfo, 'step-lead')
     await startLead(electronApp, orcaPage)
     await expectState(orcaPage, 'lead', 'ok')
-    await expectState(orcaPage, 'tracker', 'ok')
-    await expect(orcaPage.locator('[data-onboarding-summary]')).toBeVisible({ timeout: 30_000 })
+    await expect(orcaPage.locator('[data-onboarding-preview-lead]')).toHaveAttribute(
+      'data-onboarding-preview-lead',
+      'ok'
+    )
+    await expect(next).toBeEnabled()
+    await capture(orcaPage, testInfo, 'step-lead-running')
+
+    // All set keeps the four rows, green, and offers Start working.
+    await next.click()
+    await expect(orcaPage.locator('[data-onboarding-summary]')).toBeVisible()
     await expect(orcaPage.getByRole('heading', { name: 'All set' })).toBeVisible()
+    for (const id of ['project', 'account', 'tracker', 'lead']) {
+      await expect(row(orcaPage, id)).toBeVisible()
+    }
+    await expectState(orcaPage, 'lead', 'ok')
+    await expectState(orcaPage, 'tracker', 'ok')
     await expect(orcaPage.locator('[data-onboarding-done]')).toBeEnabled()
     await capture(orcaPage, testInfo, 'guided-all-set')
 

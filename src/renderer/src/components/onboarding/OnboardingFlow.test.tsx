@@ -31,7 +31,7 @@ describe('OnboardingFlow', () => {
     vi.unstubAllGlobals()
   })
 
-  it('opens on the guided first run, with the original steps behind Customize', () => {
+  it('opens on the guided first run at step 1 of 4, one question with its live preview', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <OnboardingFlow onboarding={getDefaultOnboardingState()} onOnboardingChange={vi.fn()} />
@@ -39,8 +39,14 @@ describe('OnboardingFlow', () => {
     )
 
     expect(html).toContain('data-onboarding-guided')
+    expect(html).toContain('data-onboarding-step="project"')
+    expect(html).toContain('1 of 4')
     expect(html).toContain('data-onboarding-check="project"')
-    expect(html).toContain('data-onboarding-check="lead"')
+    expect(html).toContain('data-onboarding-preview="project"')
+    // One question per screen: the later steps wait behind Next.
+    expect(html).not.toContain('data-onboarding-check="lead"')
+    // No project yet is a red required check, so Next stays shut.
+    expect(html).toMatch(/<button[^>]*data-onboarding-next=""[^>]*disabled=""/)
     expect(html).toContain('data-onboarding-customize')
     expect(html).not.toContain('Pick your default agent')
   })

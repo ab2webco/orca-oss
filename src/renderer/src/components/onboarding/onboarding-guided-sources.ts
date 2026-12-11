@@ -10,6 +10,9 @@ import {
 import { refreshGameLeadHandles } from '@/components/team-panel/game-lead-handles'
 import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { useLeadStart } from '@/components/team-sidebar/team-start-lead'
+import { rememberLeadAccount } from '@/components/team-sidebar/team-lead-account-memory'
+import type { LeadAccountStart } from '@/components/team-sidebar/team-lead-account-start'
+import type { NewTabAccountRow } from '../../../../shared/new-tab-account-choice'
 import { resolveOrchestratorGameIntegrations } from '../../../../shared/orchestrator-game-config'
 import {
   accountCheckOf,
@@ -50,7 +53,24 @@ export type GuidedAccount = {
   check: OnboardingCheck
   /** Who the lead starts as, when known. */
   label: string | null
+  /** Orca's accounts with their quota; empty when only the system login exists. */
+  rows: readonly NewTabAccountRow[]
+  /** The account the lead will start on; null is the system login. */
+  selectedId: string | null
+  select: (accountId: string) => void
+  local: boolean
+  labelOf: (accountId: string | null) => string
   fix: () => void
+}
+
+function preselectedOf(start: LeadAccountStart): string | null {
+  switch (start.kind) {
+    case 'direct':
+    case 'blocked':
+      return start.accountId
+    case 'pick':
+      return start.preselectedId
+  }
 }
 
 /**
@@ -59,16 +79,42 @@ export type GuidedAccount = {
  */
 export function useGuidedAccount(leadRuns: boolean): GuidedAccount {
   const lead = useLeadStart(null)
+  const repoId = useAppStore((s) =>
+    s.activeWorktreeId ? (s.getKnownWorktreeById(s.activeWorktreeId)?.repoId ?? null) : null
+  )
+  const [picked, setPicked] = useState<string | null>(null)
+  const preselected = preselectedOf(lead.start)
+  const selectedId =
+    picked && lead.rows.some((row) => row.id === picked && !row.disabled) ? picked : preselected
   const check: OnboardingCheck = lead.local
-    ? accountCheckOf(lead.start)
+    ? accountCheckOf(
+        picked && selectedId === picked
+          ? { kind: 'direct', accountId: picked, known: true }
+          : lead.start
+      )
     : leadRuns
       ? { kind: 'ok', detail: null }
       : { kind: 'unknown' }
-  const label =
-    check.kind === 'ok' && lead.local && lead.start.kind !== 'pick'
-      ? lead.labelOf(lead.start.kind === 'direct' ? lead.start.accountId : null)
-      : null
-  return { check, label, fix: () => openSettingsPane('accounts') }
+  const label = check.kind === 'ok' && lead.local ? lead.labelOf(selectedId) : null
+  const select = useCallback(
+    (accountId: string) => {
+      setPicked(accountId)
+      if (repoId) {
+        rememberLeadAccount(repoId, accountId)
+      }
+    },
+    [repoId]
+  )
+  return {
+    check,
+    label,
+    rows: lead.rows,
+    selectedId,
+    select,
+    local: lead.local,
+    labelOf: lead.labelOf,
+    fix: () => openSettingsPane('accounts')
+  }
 }
 
 function trackerConnectionOf(provider: string | null): {
@@ -117,6 +163,8 @@ function trackerConnectionOf(provider: string | null): {
 export type GuidedTracker = {
   check: OnboardingCheck
   provider: string | null
+  /** The tracker project orca.yaml names, when it names one. */
+  project: string | null
   fix: () => void
   retry: () => void
 }
@@ -129,6 +177,8 @@ export function useGuidedTracker(): GuidedTracker {
   const { layers } = useProjectSettingLayers(repoId)
   const todo = useMemo(() => resolveOrchestratorGameIntegrations(layers).todo, [layers])
   const provider = todo && todo !== 'off' ? todo.provider : null
+  const named = todo && todo !== 'off' ? todo.project : undefined
+  const project = typeof named === 'string' ? named : (named?.[0] ?? null)
   // Why read these: the store re-renders this hook when a connection read lands.
   useAppStore(
     useShallow((s) => [
@@ -153,6 +203,7 @@ export function useGuidedTracker(): GuidedTracker {
   return {
     check: trackerCheckOf({ provider, connection }),
     provider,
+    project,
     fix: () => openSettingsPane('integrations'),
     retry: () => void retry?.()
   }

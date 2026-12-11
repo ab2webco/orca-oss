@@ -29,6 +29,8 @@ export type LeadStartContext = {
   /** False for a paired or SSH host, whose own login this Mac cannot read. */
   local: boolean
   labelOf: (accountId: string | null) => string
+  /** Every Orca account the picker offers, with its quota; empty on the system login alone. */
+  rows: readonly NewTabAccountRow[]
   /** Starts the lead and keeps the account for this project. */
   launch: (accountId: string | null) => void
 }
@@ -72,6 +74,7 @@ export function useLeadStart(onStart: StartLead | null): LeadStartContext {
     return {
       start,
       local: accounts.local,
+      rows: provider?.choice.kind === 'picker' ? provider.choice.rows : [],
       labelOf: (accountId) => accounts.labelOf('claude', accountId),
       launch: (accountId) => {
         if (!onStart) {
