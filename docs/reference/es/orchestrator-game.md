@@ -400,7 +400,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 088f7fc90637a3a0 -->
+<!-- sourceHash: 2965b028fcbaa019 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -539,6 +539,39 @@ Por eso:
   mantuvo el modelo y solo movió el esfuerzo", y la ocultan mientras el steward se hace a un lado.
   `orca game steward-log` la imprime por decisión, con los turnos que de verdad tomó cada fase que
   dejó.
+
+**El steward de contexto (ORCA-1714).** Claude compacta una conversación solo cerca del final de su
+ventana, así que un miembro con una ventana de 1M relee cientos de miles de tokens en cada petición
+después de que se cerró la tarea que los leyó (medido en un host durante una semana: 10
+compactaciones en 124 sesiones de miembros, todas automáticas, con una media de 334k tokens; el 57 %
+de las peticiones pasó de 120k). En el pane de un miembro el mod compacta la conversación principal
+él mismo, con `$.session.compact` del motor, 1,5 s después de que termina un turno:
+
+- cuando el turno cerró una tarea (un `orca orchestration send --type worker_done` o `merge_ready`
+  que salió bien, o `gh pr create`) y el contexto pasa el umbral de la cuenta (120k por defecto), o
+- al final de cualquier turno cuando el contexto pasa el 80 % de la ventana.
+
+Nunca compacta a mitad de una tarea por debajo de ese límite, un turno interrumpido, un subagente, al
+líder (sus compactaciones pasan por `compactionLimit` y `game rotate-lead`) ni un `claude` arrancado
+dentro del pane. Al resumen se le pide conservar el ticket, la ruta del brief, los ids y los comandos
+`orca orchestration`, la rama, cada commit y PR con el reporte ya enviado, las decisiones y lo que
+falta. Justo antes de compactar vuelve a leer el contexto y se aparta si el steward de Jev o la
+persona compactaron primero, así los dos stewards nunca compactan dos veces. Cada una se muestra en
+la línea de estado del plugin como `context 140k → 12k (task closed)` y queda registrada (las
+últimas 50) bajo la clave `contextSteward` del store del mod, con su modo, causa, límite y tamaños.
+El transcript la registra como un `compact_boundary` con `trigger` `manual` (Claude Code 2.1.325
+escribe la compactación de un mod como la de `/compact`), así que para contar las del steward se lee
+ese store, no el trigger. Un miembro headless (`claude -p`, un host SDK) todavía no puede compactar
+desde un mod: ahí el steward registra `failed` con el motivo de Claude y sigue aplicando el
+auto-compact propio de Claude.
+
+Está activo (`active`) por defecto, porque un steward que solo mide no ahorra nada (el de Jev usa
+`measure` por defecto, y por eso los miembros llegaban al 100 %). En modo `measure` registra lo que
+haría y lo dice en la línea de estado (`context 140k (task closed; measure mode: would compact)`) sin
+compactar. El modo y el umbral son opciones del mod (`/config`, o `pluginConfigs` en el
+`settings.json` de Claude de la cuenta), y Orca da a cada cuenta su propio directorio de
+configuración de Claude, así que cada cuenta elige los suyos: `contextSteward` (`active`, `measure`
+u `off`) y `contextThresholdK` (de 40 a 900, en miles de tokens).
 
 `rewardWeights` se fusiona clave por clave como `orchestrator`: el proyecto puede bajar una recompensa
 en `orca.yaml` mientras un dev desactiva otra en el JSON de Settings del proyecto. Igual que las listas
