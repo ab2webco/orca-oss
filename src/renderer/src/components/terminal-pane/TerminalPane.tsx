@@ -66,7 +66,10 @@ import { stripSshReconnectOwnedErrorLines, TerminalErrorToast } from './Terminal
 import { TerminalSessionStateSaveFailureDialog } from './TerminalSessionStateSaveFailureDialog'
 import TerminalContextMenu from './TerminalContextMenu'
 import TerminalPaneHeaderOverlay, { type PaneTitleOverlayRect } from './TerminalPaneHeaderOverlay'
-import { resolveTerminalPaneActionsPosition } from '../../../../shared/terminal-pane-actions-position'
+import {
+  resolveTerminalPaneActionsPosition,
+  terminalPaneActionsPositionForView
+} from '../../../../shared/terminal-pane-actions-position'
 import {
   arePaneTitleOverlayRectsEqual,
   clearPaneTitleOverlayRects
@@ -3505,7 +3508,10 @@ function TerminalPane(
         panes={managedPanes}
         paneTitles={paneTitles}
         paneTitleOverlayRects={paneTitleOverlayRects}
-        actionsPosition={paneActionsPosition}
+        actionsPosition={terminalPaneActionsPositionForView(
+          paneActionsPosition,
+          effectiveChatViewMode
+        )}
         renamingPaneId={renamingPaneId}
         renameValue={renameValue}
         renameInputRef={renameInputRef}
