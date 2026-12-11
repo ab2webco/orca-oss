@@ -71,6 +71,7 @@ import { getBrowserPaneCombinedSearchEntries } from '@/components/settings/brows
 import { getNotificationsPaneSearchEntries } from '@/components/settings/notifications-search'
 import { getOrchestrationPaneSearchEntries } from '@/components/settings/orchestration-search'
 import { getArtifactsSettingsSearchEntries } from '@/components/settings/artifacts-settings-search'
+import { getMcpServersSearchEntries } from '@/components/settings/mcp-servers-search'
 import { getAutomationsSettingsSearchEntries } from '@/components/settings/automations-settings-search'
 import { getOrcaAccountSettingsSearchEntries } from '@/components/settings/orca-account-settings-search'
 import { getLinearAgentSkillPaneSearchEntries } from '@/components/settings/linear-agent-skill-search'
@@ -201,6 +202,25 @@ export function buildSettingsNavigationMetadata({
       }),
       group: 'capabilities'
     },
+    // Why desktop only: the page reads agent configs through the desktop app's IPC, which a web client lacks.
+    ...(!isWebClient
+      ? [
+          {
+            id: 'mcp-servers' as const,
+            title: translate(
+              'auto.hooks.useSettingsNavigationMetadata.mcpServersTitle',
+              'MCP servers'
+            ),
+            description: translate(
+              'auto.hooks.useSettingsNavigationMetadata.mcpServersDescription',
+              'Servers your agents can use. Changes apply to new sessions.'
+            ),
+            icon: Server,
+            searchEntries: getMcpServersSearchEntries(),
+            group: 'capabilities' as const
+          }
+        ]
+      : []),
     {
       id: 'accounts',
       title: translate(
