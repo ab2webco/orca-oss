@@ -11355,7 +11355,9 @@
           "agentOnlyIn": "{{value0}} · Solo en {{value1}}",
           "title": "Servidores MCP",
           "description": "Servidores que tus agentes pueden usar. Los cambios se aplican a las sesiones nuevas.",
-          "searchDescription": "Servidores MCP que figuran en la configuración de Claude y Codex, en este equipo o en un host SSH."
+          "searchDescription": "Servidores MCP que figuran en la configuración de Claude y Codex, en este equipo o en un host SSH.",
+          "yours": "Tuyos",
+          "refresh": "Actualizar"
         }
       },
       "right": {

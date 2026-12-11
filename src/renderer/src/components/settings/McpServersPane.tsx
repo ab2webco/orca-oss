@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { OrcaMcpServersSection } from './OrcaMcpServersSection'
 import {
   MCP_AGENT_LABELS,
   agentMcpServerCountsOf,
@@ -155,6 +156,8 @@ export function McpServersPane(): React.JSX.Element {
           ))}
         </ul>
       </section>
+
+      <OrcaMcpServersSection />
     </div>
   )
 }

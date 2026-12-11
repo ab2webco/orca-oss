@@ -69,3 +69,41 @@ test('lists the servers found in Claude and Codex, with the project a server is 
     }
   }
 })
+
+test('Yours lists the servers Orca keeps, masks their tokens and reads the store again on Refresh', async ({
+  electronApp,
+  orcaPage
+}) => {
+  await waitForSessionReady(orcaPage)
+  const store = await electronApp.evaluate(
+    ({ app }) => `${app.getPath('userData')}/mcp-servers.json`
+  )
+  const entry = (name: string) => ({
+    id: name,
+    name,
+    transport: 'stdio',
+    command: 'npx',
+    args: ['-y', `${name}-mcp`],
+    url: '',
+    env: { PLANE_API_KEY: 'sk-secret-token-0123456789' },
+    headers: {}
+  })
+  writeFileSync(store, JSON.stringify({ servers: [entry('plane-yours')] }))
+  await orcaPage.evaluate(() => {
+    const state = window.__store!.getState()
+    state.openSettingsTarget({ pane: 'mcp-servers', repoId: null })
+    state.openSettingsPage()
+  })
+  const yours = orcaPage
+    .locator('section')
+    .filter({ has: orcaPage.getByRole('heading', { name: 'Yours' }) })
+  await expect(yours.getByText('plane-yours', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(yours.getByText('npx -y plane-yours-mcp')).toBeVisible()
+  await expect(orcaPage.getByText('sk-secret-token-0123456789')).toHaveCount(0)
+
+  // Why a file write: it stands for the store changing while the page is open.
+  writeFileSync(store, JSON.stringify({ servers: [entry('docs-yours')] }))
+  await yours.getByRole('button', { name: 'Refresh' }).click()
+  await expect(yours.getByText('docs-yours', { exact: true })).toBeVisible()
+  await expect(yours.getByText('plane-yours', { exact: true })).toHaveCount(0)
+})
