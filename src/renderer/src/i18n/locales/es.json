@@ -16034,6 +16034,8 @@
       "relay": {
         "dispatchBrief": "Tarea del líder",
         "backgroundTask": "Tarea en segundo plano",
+        "backgroundTaskFailed": "Tarea en segundo plano fallida",
+        "backgroundTaskKilled": "Tarea en segundo plano detenida",
         "namedPlugin": "Plugin {{value0}}",
         "plugin": "Plugin",
         "system": "Sistema"

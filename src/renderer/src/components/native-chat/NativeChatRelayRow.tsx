@@ -9,6 +9,18 @@ function relayLabel(relay: NativeChatRelayTurn): string {
     case 'dispatch-brief':
       return translate('components.native-chat.relay.dispatchBrief', 'Task from the lead')
     case 'background-task':
+      if (relay.taskStatus === 'failed') {
+        return translate(
+          'components.native-chat.relay.backgroundTaskFailed',
+          'Background task failed'
+        )
+      }
+      if (relay.taskStatus === 'killed') {
+        return translate(
+          'components.native-chat.relay.backgroundTaskKilled',
+          'Background task stopped'
+        )
+      }
       return translate('components.native-chat.relay.backgroundTask', 'Background task')
     case 'plugin':
       return relay.source
@@ -33,7 +45,14 @@ export function NativeChatRelayRow({ relay }: { relay: NativeChatRelayTurn }): R
         aria-expanded={open}
         className="group flex w-full items-center gap-1.5 py-0.5 text-left"
       >
-        <span className="shrink-0 font-mono text-[11px] font-bold text-muted-foreground transition-colors group-hover:text-foreground/80">
+        <span
+          className={cn(
+            'shrink-0 font-mono text-[11px] font-bold transition-colors',
+            relay.taskStatus === 'failed'
+              ? 'text-destructive/80 group-hover:text-destructive'
+              : 'text-muted-foreground group-hover:text-foreground/80'
+          )}
+        >
           {relayLabel(relay)}
         </span>
         <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground transition-colors group-hover:text-foreground/80">

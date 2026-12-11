@@ -11,7 +11,11 @@ function relayLabel(relay: NativeChatRelayTurn): string {
     case 'dispatch-brief':
       return 'Task from the lead'
     case 'background-task':
-      return 'Background task'
+      return relay.taskStatus === 'failed'
+        ? 'Background task failed'
+        : relay.taskStatus === 'killed'
+          ? 'Background task stopped'
+          : 'Background task'
     case 'plugin':
       return relay.source ? `${relay.source} plugin` : 'Plugin'
     case 'system':

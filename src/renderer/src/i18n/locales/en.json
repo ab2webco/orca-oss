@@ -16907,6 +16907,8 @@
       "relay": {
         "dispatchBrief": "Task from the lead",
         "backgroundTask": "Background task",
+        "backgroundTaskFailed": "Background task failed",
+        "backgroundTaskKilled": "Background task stopped",
         "namedPlugin": "{{value0}} plugin",
         "plugin": "Plugin",
         "system": "System"

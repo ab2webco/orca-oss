@@ -14,13 +14,18 @@ export type NativeChatRelayTurn = {
   summary: string
   /** The turn's text, shown when the row is opened. */
   body: string
+  /** How a `background-task` ended, from its `<status>`; null when the notice names none. */
+  taskStatus?: NativeChatTaskStatus | null
 }
+
+export type NativeChatTaskStatus = 'completed' | 'failed' | 'killed'
 
 // Why exact shapes: Claude Code wraps a plugin's prompt this way; anything looser could fold a person's message.
 const PLUGIN_WRAPPER = /^The ([\w.@/-]{1,80}) plugin sent a message:\r?\n/
 const PLUGIN_WRAPPER_TAIL =
   /\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns\b[\s\S]*$/
 const TASK_NOTIFICATION_OPEN = '<task-notification>'
+const TASK_STATUS = /<status>\s*(completed|failed|killed)\s*<\/status>/
 const TASK_SUMMARY = /<summary>([\s\S]{0,400}?)<\/summary>/
 // Why: the lead watch hands its `alert`/`report` lines after a preamble; they are what the row should name.
 const WATCH_LINE = /^(?:alert|report) /
@@ -69,7 +74,8 @@ function backgroundTaskTurn(text: string): NativeChatRelayTurn {
     kind: 'background-task',
     source: null,
     summary: summary ? oneLine(summary) : firstLine(text),
-    body: text
+    body: text,
+    taskStatus: (TASK_STATUS.exec(text)?.[1] as NativeChatTaskStatus | undefined) ?? null
   }
 }
 
