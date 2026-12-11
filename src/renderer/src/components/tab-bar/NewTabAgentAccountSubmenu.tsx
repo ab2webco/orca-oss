@@ -18,12 +18,26 @@ import { useSubmenuOffsetsInWindow } from './use-submenu-offsets-in-window'
 
 // Why: the list's widest, max-w 22rem; reserving it keeps any narrower list inside the window too.
 const ACCOUNT_LIST_MAX_WIDTH_PX = 352
+const TRIGGER_CLASS = {
+  name: 'min-w-0 max-w-[55%] gap-1 px-1.5 font-normal text-muted-foreground',
+  chevron: 'shrink-0 px-1.5 text-muted-foreground',
+  row: 'min-w-0 flex-1 gap-2 rounded-[7px] px-2 py-1.5 text-[12px] leading-5 font-medium'
+} as const
 
 export type NewTabAgentAccountSubmenuProps = {
   provider: 'claude' | 'codex'
-  ariaLabel: string
-  /** The account the row launches on today; shown beside the agent. */
+  /** The trigger's name; a `row` trigger is named by its own text instead. */
+  ariaLabel?: string
+  /** The account the row launches on today; its name, or the tooltip of a chevron trigger. */
   triggerLabel: string
+  /**
+   * `name`: the account's short name beside a row. `chevron`: only a chevron, so a plain agent
+   * list carries no account text (ORCA-1701). `row`: the whole row is the trigger, `children` its text.
+   */
+  trigger?: 'name' | 'chevron' | 'row'
+  children?: React.ReactNode
+  /** The list's heading; the provider's accounts by default. */
+  heading?: string
   rows: readonly NewTabAccountRow[]
   checkedId: string | null
   labelOf: (row: NewTabAccountRow) => string
@@ -41,7 +55,10 @@ export function NewTabAgentAccountSubmenu({
   checkedId,
   labelOf,
   onPick,
-  keepOpen = false
+  keepOpen = false,
+  trigger = 'name',
+  children,
+  heading
 }: NewTabAgentAccountSubmenuProps): React.JSX.Element {
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
@@ -53,11 +70,12 @@ export function NewTabAgentAccountSubmenu({
     <DropdownMenuSub onOpenChange={listFit.onOpenChange}>
       <DropdownMenuSubTrigger
         ref={listFit.triggerRef}
-        aria-label={ariaLabel}
-        title={triggerLabel}
-        className="min-w-0 max-w-[55%] gap-1 px-1.5 font-normal text-muted-foreground"
+        aria-label={trigger === 'row' ? undefined : ariaLabel}
+        title={trigger === 'row' ? undefined : triggerLabel}
+        className={TRIGGER_CLASS[trigger]}
       >
-        <span className="truncate">{shortLabel}</span>
+        {trigger === 'row' ? children : null}
+        {trigger === 'name' ? <span className="truncate">{shortLabel}</span> : null}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent
         {...listFit.offsets}
@@ -65,9 +83,10 @@ export function NewTabAgentAccountSubmenu({
         className="w-max min-w-64 max-w-[min(22rem,calc(100vw-16px))]"
       >
         <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground">
-          {provider === 'claude'
-            ? translate('newTabMenu.account.claudeAccounts', 'Claude accounts')
-            : translate('newTabMenu.account.codexAccounts', 'Codex accounts')}
+          {heading ??
+            (provider === 'claude'
+              ? translate('newTabMenu.account.claudeAccounts', 'Claude accounts')
+              : translate('newTabMenu.account.codexAccounts', 'Codex accounts'))}
         </DropdownMenuLabel>
         {rows.map((row) => {
           const text = newTabAccountRowTextOf(row)

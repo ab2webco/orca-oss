@@ -97,7 +97,8 @@ async function openMenu(page: Page): Promise<ReturnType<Page['getByRole']>> {
   // Why: Escape only starts the open menu's exit; a check before it leaves reads the closing menu.
   await expect(page.getByRole('menu')).toHaveCount(0)
   const menu = page.getByRole('menu').first()
-  const heading = menu.getByText('Agents', { exact: true })
+  // Why the last row: the menu draws no headings now, and Agent settings closes every layout.
+  const heading = menu.getByRole('menuitem', { name: 'Agent settings…' })
   await expectPlusReachable(page)
   // Why a retry: a theme write re-renders the tab bar, and a click in that frame can miss.
   await expect(async () => {
@@ -119,8 +120,16 @@ async function expectTeamSubmenusStay(page: Page, width: number): Promise<void> 
     expect(box!.x + box!.width, `${width}px: ${name} leaves the window`).toBeLessThanOrEqual(width)
   }
   const moveTo = async (target: ReturnType<Page['getByRole']>): Promise<void> => {
-    const box = (await target.boundingBox())!
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 })
+    // Why a settled box: the emulator intro can land above the Team rows after the menu opens.
+    let box = await target.boundingBox()
+    await expect
+      .poll(async () => {
+        const last = box
+        box = await target.boundingBox()
+        return box !== null && last !== null && box.y === last.y && box.x === last.x
+      })
+      .toBe(true)
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2, { steps: 12 })
   }
   const menu = await openMenu(page)
   await moveTo(menu.getByRole('menuitem', { name: 'Add member…' }))
@@ -230,11 +239,28 @@ test("the + menu offers the project's lead instead of a second team", async ({
     ipcMain.handle('claudeAccounts:list', async () => fixture)
   }, ACCOUNTS)
 
-  // No team: today's entries under Terminal and Agents, no Team group.
+  // No team: the icon row and one plain agent list, as upstream 1.4.304 draws them (ORCA-1701).
   await captureEach(orcaPage, 'no-team', shotPath, async (menu) => {
-    await expect(menu.getByText('Terminal', { exact: true })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'New Terminal' })).toBeVisible()
+    await expect(menu.getByText('Terminal', { exact: true })).toHaveCount(0)
     await expect(menu.getByText('Team', { exact: true })).toHaveCount(0)
+    // Why: an account name or login beside an agent was the noise the owner flagged.
+    for (const noise of ['Own login', 'Host login', 'example.test', 'claude-one']) {
+      await expect(menu.getByText(noise)).toHaveCount(0)
+    }
   })
+  // ORCA-1701: shortcuts moved from the rows into each icon's tooltip.
+  await orcaPage.setViewportSize({ width: 1440, height: 900 })
+  for (const theme of ['dark', 'light'] as const) {
+    await writeSettings(orcaPage, { theme })
+    const menu = await openMenu(orcaPage)
+    await menu.getByRole('menuitem', { name: 'New Terminal' }).hover()
+    await expect(orcaPage.getByRole('tooltip').filter({ hasText: 'New Terminal' })).toBeVisible()
+    await orcaPage.screenshot({
+      animations: 'disabled',
+      path: shotPath(`new-tab-icon-tooltip-1440-${theme}.png`)
+    })
+  }
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
   await writeSettings(orcaPage, { theme: 'dark' })
   const plain = await openMenu(orcaPage)
@@ -269,16 +295,49 @@ test("the + menu offers the project's lead instead of a second team", async ({
   await captureEach(orcaPage, 'lead-closed', shotPath, async (menu) => {
     await expect(menu.getByRole('menuitem', { name: /Reopen team/ })).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'Claude Agent Teams' })).toHaveCount(0)
+    // ORCA-1701: no account email on a line of its own under the Team rows.
+    await expect(menu.getByText('example.test')).toHaveCount(0)
   })
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
   await writeSettings(orcaPage, { theme: 'dark' })
   const closed = await openMenu(orcaPage)
-  await closed.getByRole('menuitem', { name: 'Start fresh lead…' }).click()
-  await expect(orcaPage.getByText('Start a fresh lead?')).toBeVisible()
+  // ORCA-1701: the lead's account is picked in the row's submenu, then the menu asks to confirm.
+  await closed.getByRole('menuitem', { name: 'Start a new lead…' }).click()
+  await orcaPage
+    .getByRole('menu')
+    .filter({ hasText: "Choose the lead's account" })
+    .getByRole('menuitem', { name: /claude-two@example\.test/ })
+    .click()
+  await expect(orcaPage.getByText('Start a new lead?')).toBeVisible()
   await orcaPage.screenshot({
     animations: 'disabled',
     path: shotPath('new-tab-start-fresh-confirm-1440-dark.png')
   })
+  // ORCA-1701: the Spanish menu says lead, never líder, in light and dark.
+  await writeSettings(orcaPage, { uiLanguage: 'es' })
+  for (const theme of ['dark', 'light'] as const) {
+    await orcaPage.keyboard.press('Escape')
+    await expect(orcaPage.getByRole('menu')).toHaveCount(0)
+    await writeSettings(orcaPage, { theme })
+    const spanish = orcaPage.getByRole('menu').first()
+    await expect(async () => {
+      if (!(await spanish.getByRole('menuitem', { name: 'Ajustes de agentes…' }).isVisible())) {
+        await orcaPage
+          .getByRole('button', { name: /Nueva pestaña|New tab/ })
+          .first()
+          .click()
+      }
+      await expect(
+        spanish.getByRole('menuitem', { name: 'Retirar el lead guardado…' })
+      ).toBeVisible({ timeout: 2_000 })
+    }).toPass({ timeout: 30_000 })
+    await expect(spanish.getByText(/líder/)).toHaveCount(0)
+    await orcaPage.screenshot({
+      animations: 'disabled',
+      path: shotPath(`new-tab-lead-closed-es-1440-${theme}.png`)
+    })
+  }
+  await writeSettings(orcaPage, { uiLanguage: 'en', theme: 'dark' })
 
   // Lead live: this pane leads the project, so Go to lead and Add member.
   const client = new RuntimeClient(userDataDir, 30_000, null, null)

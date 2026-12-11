@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Archive, Crown, Plus, RotateCcw, UserPlus } from 'lucide-react'
 import {
   DropdownMenuItem,
@@ -26,7 +26,7 @@ export type NewTabTeamMenuItemsProps = {
   onGoToLead: () => void
   onAddMember: (ticket: TeamTodoTicket, accountId: string | null) => void
   onReopen: () => void
-  /** Discards the kept lead instead of reopening it (ORCA-1479). */
+  /** Discards the saved lead instead of reopening it (ORCA-1479). */
   onRetire: () => void
   onStartFresh: (accountId: string | null) => void
 }
@@ -37,12 +37,24 @@ const ICON = 'size-4 shrink-0 text-muted-foreground'
 const ADD_MEMBER_WIDTH_PX = 288
 const LABEL = 'px-2 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground'
 
+// Why: the name part of an email reads as the account; the whole one waits in the submenu.
+function shortAccount(label: string): string {
+  const at = label.indexOf('@')
+  return at > 0 ? label.slice(0, at) : label
+}
+
 /** The + menu's Team group: the project's live or kept lead, never a second team (ORCA-717). */
 export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.Element {
   const { state, account } = props
   const [picked, setPicked] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<'fresh' | 'retire' | null>(null)
   const addMemberFit = useSubmenuOffsetsInWindow(ADD_MEMBER_WIDTH_PX, 0)
+  // Why: a pick in the lead's account list unmounts the row that held focus; the confirm takes it.
+  useEffect(() => {
+    if (confirming) {
+      document.querySelector<HTMLElement>(`[data-new-tab-team-confirm="${confirming}"]`)?.focus()
+    }
+  }, [confirming])
   const accountId = account.kind === 'picker' ? (picked ?? account.checkedId) : null
   // Why: a lead named after its role would read "Go to lead · Lead"; the role already says it.
   const leadName = state.kind === 'lead-live' ? state.leadName : null
@@ -78,6 +90,14 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
     state.kind === 'lead-live'
       ? accountBeside(translate('newTabMenu.team.chooseMember', "Choose the member's account"))
       : null
+  const startFreshText = (
+    <>
+      <Plus aria-hidden className={ICON} />
+      <span className="truncate">
+        {translate('newTabMenu.team.startFresh', 'Start a new lead…')}
+      </span>
+    </>
+  )
 
   return (
     <>
@@ -140,14 +160,16 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
         </>
       ) : (
         <>
-          <DropdownMenuItem className={ROW} onSelect={props.onReopen}>
+          <DropdownMenuItem
+            className={ROW}
+            onSelect={props.onReopen}
+            // Why a hover hint: the kept lead's account is not a choice here, so no line of its own.
+            title={translate('newTabMenu.team.reopenOn', 'Reopens on {{value}}', {
+              value: props.labelOf('claude', state.accountId)
+            })}
+          >
             <RotateCcw aria-hidden className={ICON} />
-            <span className="flex-1 truncate">
-              {translate('newTabMenu.team.reopen', 'Reopen team')}
-            </span>
-            <span className="truncate text-[11px] font-normal text-muted-foreground">
-              {props.labelOf('claude', state.accountId)}
-            </span>
+            <span className="truncate">{translate('newTabMenu.team.reopen', 'Reopen team')}</span>
           </DropdownMenuItem>
           {confirming ? (
             <>
@@ -155,21 +177,29 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
                 {confirming === 'retire'
                   ? translate(
                       'newTabMenu.team.retireConfirm',
-                      'Retire the kept lead? Orca forgets its conversation.'
+                      'Retire the saved lead? Orca forgets its conversation.'
                     )
-                  : translate('newTabMenu.team.startFreshConfirm', 'Start a fresh lead?')}
+                  : translate('newTabMenu.team.startFreshConfirm', 'Start a new lead?')}
               </DropdownMenuLabel>
               <div className="flex items-center gap-1">
                 <DropdownMenuItem
                   data-new-tab-team-confirm={confirming}
-                  className={`flex-1 ${ROW}`}
+                  className={`min-w-0 flex-1 ${ROW}`}
                   onSelect={() =>
                     confirming === 'retire' ? props.onRetire() : props.onStartFresh(accountId)
                   }
                 >
-                  {confirming === 'retire'
-                    ? translate('newTabMenu.team.retire', 'Retire')
-                    : translate('newTabMenu.team.start', 'Start')}
+                  <span className="shrink-0">
+                    {confirming === 'retire'
+                      ? translate('newTabMenu.team.retire', 'Retire')
+                      : translate('newTabMenu.team.start', 'Start')}
+                  </span>
+                  {/* Why here: the account a new lead runs on matters at the moment it starts. */}
+                  {confirming === 'fresh' && accountId ? (
+                    <span className="truncate font-normal text-muted-foreground">
+                      {shortAccount(props.labelOf('claude', accountId))}
+                    </span>
+                  ) : null}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className={`flex-1 ${ROW} text-muted-foreground`}
@@ -183,38 +213,52 @@ export function NewTabTeamMenuItems(props: NewTabTeamMenuItemsProps): React.JSX.
               </div>
             </>
           ) : (
-            <div className="flex items-center">
+            <>
+              {account.kind === 'picker' ? (
+                // Why a submenu: the account is picked inside it, never shown as a line in the menu.
+                <NewTabAgentAccountSubmenu
+                  provider={account.provider}
+                  trigger="row"
+                  heading={translate('newTabMenu.team.chooseLead', "Choose the lead's account")}
+                  triggerLabel={props.labelOf(account.provider, accountId)}
+                  rows={account.rows}
+                  checkedId={accountId}
+                  labelOf={(row) => props.labelOf(account.provider, row.id)}
+                  onPick={(id) => {
+                    setPicked(id)
+                    setConfirming('fresh')
+                  }}
+                  keepOpen
+                >
+                  {startFreshText}
+                </NewTabAgentAccountSubmenu>
+              ) : (
+                <DropdownMenuItem
+                  className={ROW}
+                  onSelect={(event) => {
+                    // Why in the menu: starting fresh retires the kept lead, so it asks first, no dialog.
+                    event.preventDefault()
+                    setConfirming('fresh')
+                  }}
+                >
+                  {startFreshText}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
-                className={`min-w-0 flex-1 ${ROW}`}
+                data-new-tab-team-retire=""
+                className={ROW}
                 onSelect={(event) => {
-                  // Why in the menu: starting fresh retires the kept lead, so it asks first, no dialog.
+                  // Why asks first: retiring discards the conversation Reopen team would resume.
                   event.preventDefault()
-                  setConfirming('fresh')
+                  setConfirming('retire')
                 }}
               >
-                <Plus aria-hidden className={ICON} />
+                <Archive aria-hidden className={ICON} />
                 <span className="truncate">
-                  {translate('newTabMenu.team.startFresh', 'Start fresh lead…')}
+                  {translate('newTabMenu.team.retireKept', 'Retire saved lead…')}
                 </span>
               </DropdownMenuItem>
-              {accountBeside(translate('newTabMenu.team.chooseLead', "Choose the lead's account"))}
-            </div>
-          )}
-          {confirming ? null : (
-            <DropdownMenuItem
-              data-new-tab-team-retire=""
-              className={ROW}
-              onSelect={(event) => {
-                // Why asks first: retiring discards the conversation Reopen team would resume.
-                event.preventDefault()
-                setConfirming('retire')
-              }}
-            >
-              <Archive aria-hidden className={ICON} />
-              <span className="truncate">
-                {translate('newTabMenu.team.retireKept', 'Retire kept lead…')}
-              </span>
-            </DropdownMenuItem>
+            </>
           )}
         </>
       )}
