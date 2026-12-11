@@ -273,16 +273,17 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
     const cards = homeMembers(orcaPage)
     await expect(cards).toHaveCount(3, { timeout: 90_000 })
-    const openCard = async (ticket: string) => {
+    // Why by key: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+    const openCard = async (one: { paneKey: string }) => {
       await openLeadHome(orcaPage)
-      return openMemberHome(orcaPage, { text: ticket })
+      return openMemberHome(orcaPage, { paneKey: one.paneKey })
     }
     const model = panel.locator('[data-agent-home-meta] [data-team-model]')
-    await openCard('ORCA-9101')
+    await openCard(raised)
     await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
-    await openCard('ORCA-9102')
+    await openCard(routed)
     await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
-    await openCard('ORCA-9103')
+    await openCard(pinned)
     await expect(model).toHaveText('Sonnet 5.5 · medium')
     await openLeadHome(orcaPage)
 
@@ -315,15 +316,15 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     await capture('list', 720)
 
     // The detail says why: the steward's reason, its plan line, its moves and when they apply.
-    const pinnedCard = await openCard('ORCA-9103')
+    const pinnedCard = await openCard(pinned)
     await expect(pinnedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'kept the model pinned at launch (Orca steward)'
     )
-    const routedCard = await openCard('ORCA-9102')
+    const routedCard = await openCard(routed)
     await expect(routedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'code floor (Jev: code)'
     )
-    const raisedCard = await openCard('ORCA-9101')
+    const raisedCard = await openCard(raised)
     const detail = raisedCard.locator('[data-team-detail="steward"] dd')
     await expect(raisedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'editing code (Orca steward)'

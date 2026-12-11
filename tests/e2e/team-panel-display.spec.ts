@@ -13,9 +13,11 @@ const GB = 1024 ** 3
 // Why: every page, width, theme and language outruns the CI budget; ORCA_CAPTURE_EVIDENCE=1 runs it.
 const CAPTURE_EVIDENCE = process.env.ORCA_CAPTURE_EVIDENCE === '1'
 const LANGUAGES = ['en', 'es'] as const
+// Why no Quality: the carousel leaves out a page with no data (3da83296bfd, ORCA-1652), and these
+// metrics carry no CI figures.
 const PAGES = {
-  en: ['Summary', 'Delivery', 'Quality', 'Machines', 'Usage'],
-  es: ['Resumen', 'Entrega', 'Calidad', 'Máquinas', 'Uso']
+  en: ['Summary', 'Delivery', 'Machines', 'Usage'],
+  es: ['Resumen', 'Entrega', 'Máquinas', 'Uso']
 } as const
 const NEXT = { en: 'Next metric', es: 'Métrica siguiente' } as const
 const PAUSE = { en: 'Pause the carousel', es: 'Pausar el carrusel' } as const
@@ -233,6 +235,7 @@ test('the Display look draws a metrics carousel from real game.state metrics', a
     }
     await expect(carousel).toBeVisible({ timeout: 10_000 })
 
+    await expect(carousel.getByRole('button', { name: 'Quality' })).toHaveCount(0)
     // It turns by itself when nothing holds it.
     await orcaPage.mouse.move(0, 0)
     await expect(title).toHaveText('Summary')
@@ -281,14 +284,18 @@ test('the Display look draws a metrics carousel from real game.state metrics', a
         .click()
     }
 
-    // A host that publishes no metrics: every page says what it lacks.
+    // A host that publishes no metrics of its own: the pages without data leave (3da83296bfd,
+    // ORCA-1652); what this machine still reads says what it lacks.
     await writeSettings(orcaPage, { uiLanguage: 'en' })
     await setOverlay(electronApp, {})
     await rereadPanel(orcaPage)
     await carousel.getByRole('button', { name: PAUSE.en }).click()
     await carousel.getByRole('button', { name: 'Delivery' }).click()
     await expect(carousel).toContainText('No lead time yet', { timeout: 30_000 })
-    for (const name of PAGES.en) {
+    for (const gone of ['Quality', 'Usage']) {
+      await expect(carousel.getByRole('button', { name: gone })).toHaveCount(0)
+    }
+    for (const name of ['Summary', 'Delivery', 'Machines']) {
       await carousel.getByRole('button', { name }).click()
       await orcaPage.mouse.move(0, 0)
       if (CAPTURE_EVIDENCE) {

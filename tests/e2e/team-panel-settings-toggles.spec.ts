@@ -165,15 +165,16 @@ test('each panel setting changes the lead Home: the merge queue stays and the Ad
       // Why plugins on: the panel draws no Jev row with the plugin system off.
       state.updateSettings({ uiLanguage: 'en', pluginSystemEnabled: true })
     })
-    // The merge queue and the Advisor row sit on the lead's Home since ORCA-1652.
+    // The merge queue is one line on the lead's Home, its order the PRs tab's, and the Advisor row
+    // sits on that Home since ORCA-1652.
     const panel = await openLeadHome(orcaPage, { timeout: 30_000 })
-    const queue = panel.locator('[data-agent-home-section="queue"]')
+    const queue = panel.locator('[data-agent-home-queue-line]')
 
     // Soft, so one run names every setting that changes nothing and still captures each value.
     for (const one of CASES) {
       await setPanel(orcaPage, { look: 'plain', ...one.panel })
       await expect
-        .soft(queue.locator('[data-team-queue-title]'), `${one.name}: queue`)
+        .soft(queue, `${one.name}: queue`)
         .toHaveCount(one.queue ? 1 : 0, { timeout: SETTLE_MS })
       await expect
         .soft(advisorMark(orcaPage), `${one.name}: advisor`)

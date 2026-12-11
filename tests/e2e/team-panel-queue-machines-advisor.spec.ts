@@ -3,7 +3,13 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from './helpers/orca-app'
-import { advisorMark, hoverAdvisor, openLeadHome, openTeamHosts } from './helpers/agent-home'
+import {
+  advisorMark,
+  hoverAdvisor,
+  openLeadHome,
+  openTeamHosts,
+  rightSidebar
+} from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { setTheme, THEMES, WIDTHS } from './helpers/settings-window'
@@ -140,10 +146,14 @@ test('PRs opens with the GitHub merge queue, Machines lists this machine alone, 
       const state = window.__store!.getState()
       state.updateSettings({ uiLanguage: 'en' })
     })
-    // The PRs tab's merge queue is on the lead Home, its Machines tab in Settings > Team hosts (ORCA-1652).
+    // The merge queue is the PRs tab's, the lead Home keeps one line that opens it, and the
+    // Machines tab is the Team hosts board (ORCA-1652).
     const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
     await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
-    const queue = panel.locator('[data-agent-home-section="queue"]')
+    const queueLine = panel.locator('[data-agent-home-queue-line]')
+    await expect(queueLine).toHaveText('Queued: 2 · next #951', { timeout: 60_000 })
+    await queueLine.click()
+    const queue = rightSidebar(orcaPage).locator('[data-team-prs]')
     await expect(queue.locator('[data-team-queue-title]')).toHaveText('Merge queue · 2', {
       timeout: 60_000
     })

@@ -13,6 +13,7 @@ import {
   openActionsMenu,
   openLeadHome,
   openTeamHosts,
+  openTeamPrs,
   showTeamView
 } from './helpers/agent-home'
 import { closeSettingsPage } from './helpers/ssh-config-host-picker'
@@ -388,11 +389,17 @@ test('the merge queue, the Team hosts board, To Do and Actions draw every state 
       for (const name of ['full', 'empty', 'error', 'limited', 'unavailable'] as const) {
         await setScene(electronApp, all[name])
         await orcaPage.setViewportSize({ width: 1440, height: 900 })
-        const home = await rereadHome(orcaPage)
-        const queueTitle = home.locator('[data-team-queue-title]')
+        let home = await rereadHome(orcaPage)
+        // The merge queue is the PRs tab's; the lead Home keeps one line that opens it (ORCA-1652).
+        const queueLine = home.locator('[data-agent-home-queue-line]')
+        await (name === 'full'
+          ? expect(queueLine).toBeVisible({ timeout: 30_000 })
+          : expect(queueLine).toHaveCount(0, { timeout: 30_000 }))
+        const queueTitle = (await openTeamPrs(orcaPage)).locator('[data-team-queue-title]')
         await (name === 'full'
           ? expect(queueTitle).toHaveText(COPY[language].queueTitle, { timeout: 30_000 })
           : expect(queueTitle).toHaveCount(0, { timeout: 30_000 }))
+        home = await openLeadHome(orcaPage)
         if (name === 'full') {
           await expectHosts(language)
           await rereadHome(orcaPage)
