@@ -78,6 +78,13 @@ describe('resolveNativeChatSession', () => {
     ).toEqual({ agent: 'claude', sessionId: null, transcriptPath: null, ptyId: 'pty-1', paneKey })
   })
 
+  it('resolves an Agent Teams lead before its first hook as a Claude chat (ORCA-1687)', () => {
+    const paneKey = 'tab-1:11111111-1111-4111-8111-111111111111'
+    expect(
+      resolveNativeChatSession({ paneKey, launchAgent: 'claude-agent-teams', ptyId: 'pty-1' })
+    ).toEqual({ agent: 'claude', sessionId: null, transcriptPath: null, ptyId: 'pty-1', paneKey })
+  })
+
   it('resolves two split leaves independently to their own values', () => {
     const leftKey = 'tab-1:11111111-1111-4111-8111-111111111111'
     const rightKey = 'tab-1:22222222-2222-4222-8222-222222222222'
