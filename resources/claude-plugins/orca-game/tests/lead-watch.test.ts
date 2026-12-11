@@ -3,6 +3,7 @@ import { describe, expect, mock } from 'claude-code/testing'
 import { test } from './test-budget'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
+import { LEAD_WATCH_HIDDEN_HEAD } from '../hooks/lead-watch-lines'
 
 const STATE = {
   config: { mode: 'on', scene: 'quest', hud: true, rewards: true, render: 'classic' },
@@ -26,11 +27,19 @@ type World = {
   draft: string
   /** The lead watch ends at once, as a CLI without `--lead` does. */
   isWatchBroken?: boolean
+  /** A plugin above refuses the mod's hidden rows. */
+  isAppendDenied?: boolean
+  /** How many of the mod's next prompts the engine drops. */
+  drops?: number
 }
 
 const start = async ($: Engine, on: On, world: World) => {
   const clock = mock.clock(on)
+  /** What the lead's model reads with each prompt: the hidden rows appended ahead of it, else its text. */
   const prompts: string[] = []
+  /** What the lead's transcript shows of each prompt. */
+  const shown: string[] = []
+  let rows: string[] = []
   const spawned: string[][] = []
   const ran: string[] = []
   const lines: string[] = []
@@ -54,9 +63,25 @@ const start = async ($: Engine, on: On, world: World) => {
   on('turn.complete', () => ({ text: '' }))
   on('classic.SessionStart', () => ({}))
   on('prompt.read', () => ({ value: { text: world.draft, cursor: world.draft.length } }))
+  const appended: string[] = []
   on('prompt.submit', ($s, e) => {
-    prompts.push(e.text)
+    if ((world.drops ?? 0) > 0) {
+      world.drops = (world.drops ?? 0) - 1
+      return { drop: 'busy' }
+    }
+    prompts.push(rows.length === 0 ? e.text : rows.join('\n'))
+    rows = []
+    shown.push(e.text)
     return { text: e.text }
+  })
+  on('session.append', ($s, e, next) => {
+    if (world.isAppendDenied === true) {
+      return { deny: 'no rows' }
+    }
+    const row = e.message.content.map((block) => Reflect.get(block, 'text')).join('')
+    rows.push(row)
+    appended.push(row)
+    return next(e)
   })
   on('tool.call', ($s, e) => {
     ran.push(String(Reflect.get(e, 'command')))
@@ -101,7 +126,7 @@ const start = async ($: Engine, on: On, world: World) => {
     await clock.settle()
   }
   const leadWatches = () => spawned.filter((argv) => argv.includes('--lead'))
-  return { clock, prompts, ran, print, leadWatches }
+  return { clock, prompts, shown, appended, ran, print, leadWatches }
 }
 
 const TURN_END = { turnId: 't1', answer: 'Done.', reason: 'completed', isAborted: false } as never
@@ -121,6 +146,49 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts[0]).not.toContain('not a line for the lead')
   })
 
+  test("shows the person one line per delivery and hands the lines to the lead's model as context (ORCA-1696)", async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
+
+    await lead.print(`${REPORT}\n${ALERT}\n${ALERT.replace('ORCA-9', 'ORCA-10')}\n`)
+    await lead.clock.advance(2000)
+    await lead.clock.settle()
+
+    expect(lead.shown).toEqual(['Orca team: 1 report, 2 alerts'])
+    expect(lead.prompts[0]).toMatch(/^Orca: the orca-game mod runs your lead watch/)
+    expect(lead.prompts[0]).toContain(REPORT)
+    expect(lead.prompts[0]).toContain(ALERT)
+  })
+
+  test('shows the lines whole when a plugin refuses the hidden row (ORCA-1696)', async ($, on) => {
+    const lead = await start($, on, {
+      state: STATE,
+      isStarted: true,
+      draft: '',
+      isAppendDenied: true
+    })
+
+    await lead.print(`${REPORT}\n`)
+    await lead.clock.advance(2000)
+    await lead.clock.settle()
+
+    expect(lead.shown).toHaveLength(1)
+    expect(lead.shown[0]).toContain(REPORT)
+  })
+
+  test('submits only the count again when its prompt is dropped, never the hidden lines twice (ORCA-1696)', async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '', drops: 1 })
+
+    await lead.print(`${REPORT}\n`)
+    await lead.clock.advance(2000)
+    await lead.clock.settle()
+    expect(lead.shown).toEqual([])
+
+    await lead.clock.advance(30_000)
+    await lead.clock.settle()
+    expect(lead.shown).toEqual(['Orca team: 1 report'])
+    expect(lead.appended.filter((row) => row.includes(REPORT))).toHaveLength(1)
+  })
+
   test('opens only the first prompt, and the first after a compaction, with the preamble (ORCA-1664)', async ($, on) => {
     const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
     const deliver = async (line: string) => {
@@ -138,7 +206,7 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts).toHaveLength(3)
     expect(lead.prompts[0]).toMatch(/^Orca: the orca-game mod runs your lead watch/)
     expect(lead.prompts[0]?.split('\n').at(-1)).toBe(ALERT)
-    expect(lead.prompts[1]).toBe(REPORT)
+    expect(lead.prompts[1]).toBe(`${LEAD_WATCH_HIDDEN_HEAD}\n${REPORT}`)
     expect(lead.prompts[2]).toMatch(/^Orca: the orca-game mod runs your lead watch/)
   })
 

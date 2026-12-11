@@ -1490,7 +1490,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: c115c1b496fb7f9a -->
+<!-- sourceHash: 985663af8187e4b2 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1593,10 +1593,16 @@ fijan el criterio:
   `game watch --lead` por su cuenta durante toda la sesión
   ([`lead-watch-delivery.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
   y la reinicia 5 s después de que termina, así que ningún Monitor que expira deja ciego al líder.
-  Entrega las líneas `alert` y `report` al líder como un solo prompt (`$.prompt.submit`, hasta 40
-  líneas, 2 s después de una ráfaga). Solo el primer prompt de la sesión, y el primero tras una
-  compactación, abre con el preámbulo de tres líneas (el mod corre la vigilancia, actuar sobre cada
-  línea, cómo leer un reporte entero); los demás llevan solo las líneas (ORCA-1664). Las entrega solo mientras el líder está ocioso en su prompt: nunca
+  Entrega las líneas `alert` y `report` al líder en una sola entrega (hasta 40 líneas, 2 s después
+  de una ráfaga): una fila de usuario oculta con las líneas (`$.session.append`, guardada `isMeta`,
+  que el modelo lee y que ni la terminal ni el chat de Orca dibujan) y luego un prompt que solo las
+  cuenta (`$.prompt.submit`, `Equipo Orca: 2 informes, 1 aviso`, en el idioma de la persona), así
+  que cada entrega ocupa dos líneas en la terminal del líder (ORCA-1696). Si un plugin rechaza la
+  fila, las líneas van en el prompt, como antes; un prompt que el motor descarta se vuelve a enviar
+  solo con el conteo, así que el modelo nunca lee las líneas dos veces. Solo la primera fila de la
+  sesión, y la primera tras una compactación, abre con el preámbulo de tres líneas (el mod corre la
+  vigilancia, actuar sobre cada línea, cómo leer un reporte entero); las demás abren con una línea
+  de entrada (ORCA-1664). Las entrega solo mientras el líder está ocioso en su prompt: nunca
   durante un turno o una pregunta abierta, y nunca mientras la persona tiene texto escrito en la
   caja del prompt (vuelve a mirar cada 15 s). Mientras corre, una llamada Bash o Monitor que inicia
   `game watch --lead` se rechaza con el motivo, porque dos vigilancias se reparten los reportes del

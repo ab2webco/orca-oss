@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
+import { stringsOf } from '../hooks/game-strings'
 import {
   deliveryTextOf,
   isLeadWatchCommand,
+  LEAD_WATCH_HIDDEN_HEAD,
   LEAD_WATCH_PREAMBLE,
+  leadWatchDeliveryOf,
   watchLinesOf
 } from '../hooks/lead-watch-lines'
 
@@ -45,5 +48,28 @@ describe('the preamble (ORCA-1664)', () => {
     expect(deliveryTextOf(lines, undefined)).toBe([LEAD_WATCH_PREAMBLE, '', ...lines].join('\n'))
     expect(deliveryTextOf(lines, undefined, false)).toBe(lines.join('\n'))
     expect(LEAD_WATCH_PREAMBLE).toContain('orchestration inbox --id <id>')
+  })
+})
+
+describe('leadWatchDeliveryOf (ORCA-1696)', () => {
+  const lines = [
+    'report worker_done ORCA-12 PR #12@1a2b3c4d5e success "PR #12 ready" read: msg_1',
+    'report question ORCA-9 "Which host?" read: msg_3',
+    'alert Merlin (ORCA-9) is idle with no PR'
+  ]
+
+  it('shows the person one count line and keeps every line for the model', () => {
+    const first = leadWatchDeliveryOf(lines, true, stringsOf('en').text.leadWatchNotices)
+    expect(first.text).toBe('Orca team: 2 reports, 1 alert')
+    expect(first.hidden).toBe([LEAD_WATCH_PREAMBLE, '', ...lines].join('\n'))
+    const later = leadWatchDeliveryOf(lines.slice(2), false, stringsOf('en').text.leadWatchNotices)
+    expect(later.text).toBe('Orca team: 1 alert')
+    expect(later.hidden).toBe([LEAD_WATCH_HIDDEN_HEAD, lines[2]].join('\n'))
+  })
+
+  it("counts in the person's language", () => {
+    const words = stringsOf('es').text.leadWatchNotices
+    expect(leadWatchDeliveryOf(lines, false, words).text).toBe('Equipo Orca: 2 informes, 1 aviso')
+    expect(leadWatchDeliveryOf(lines.slice(0, 1), false, words).text).toBe('Equipo Orca: 1 informe')
   })
 })
