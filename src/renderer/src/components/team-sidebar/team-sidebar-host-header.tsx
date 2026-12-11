@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
+import { StatusDot } from '@/components/StatusDot'
 import { Gauge, slotsFreeText } from '@/components/team-panel/team-panel-machine-gauges'
 import { TeamMachineAdvisor } from '@/components/team-panel/team-panel-machine-advisor'
 import { TeamMachineOffline } from '@/components/team-panel/team-panel-machine-offline'
@@ -28,6 +28,21 @@ export function teamMachineOfGroup(
       host.kind === 'local' ? key === 'local' : key === `remote:${host.environmentId ?? host.name}`
     ) ?? null
   )
+}
+
+type HostMark = 'online' | 'loaded' | 'offline'
+
+const HOST_TONE = { online: 'success', loaded: 'warning', offline: 'idle' } as const
+
+/**
+ * A host heading's mark: online, loaded or offline, never the members' working spinner, which on a
+ * heading read as the host loading while every member idled (ORCA-1652).
+ */
+function hostMarkOf(group: TeamSidebarHostGroup, machine: TeamMachine | null): HostMark {
+  if (!group.reachable || machine?.reading.kind === 'unreachable') {
+    return 'offline'
+  }
+  return machine && teamMachineWarningsOf(machine).length > 0 ? 'loaded' : 'online'
 }
 
 function HostLoad({ machine }: { machine: TeamMachine }): React.JSX.Element {
@@ -85,9 +100,16 @@ export function TeamSidebarHostHeader({
       .finally(() => setBusy(false))
   }
   const menuLabel = translate('teamSidebar.host.menu', 'Host options')
+  const hostMark = hostMarkOf(group, machine)
   const heading = (
     <span className="flex min-w-0 flex-1 items-center gap-1.5">
-      <TeamStatusMark status={machine?.status ?? (group.reachable ? 'idle' : 'risk')} />
+      <span
+        data-team-sidebar-host-mark={hostMark}
+        data-status-tone={HOST_TONE[hostMark]}
+        className="inline-flex shrink-0"
+      >
+        <StatusDot tone={HOST_TONE[hostMark]} />
+      </span>
       <span className="truncate">{group.label}</span>
       {group.reachable ? null : <span>{translate('teamSidebar.host.offline', 'Offline')}</span>}
     </span>
