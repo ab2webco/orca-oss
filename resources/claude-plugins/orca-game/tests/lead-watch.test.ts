@@ -20,6 +20,8 @@ const STATE = {
 const REPORT =
   'report worker_done ORCA-12 PR #12@1a2b3c4d5e success, claims 1 unit "PR #12 ready" read: msg_1'
 const ALERT = 'alert Merlin (ORCA-9) is idle with no PR'
+// Ends the fake watch, as Orca ends the CLI once the mod lets go of it.
+const EXIT = Symbol('exit')
 
 type World = {
   state: Record<string, unknown>
@@ -42,8 +44,10 @@ const start = async ($: Engine, on: On, world: World) => {
   let rows: string[] = []
   const spawned: string[][] = []
   const ran: string[] = []
-  const lines: string[] = []
+  const lines: (string | typeof EXIT)[] = []
   let wake: (() => void) | null = null
+  const fleetLines: string[] = []
+  let fleetWake: (() => void) | null = null
   const store = new Map<string, unknown>(world.isStarted ? [['lead-started-sessions', ['s1']]] : [])
   mock.env(on, { ORCA_GAME_CLI: '/opt/orca/bin/orca', ORCA_GAME_LOCALE: 'en' })
   on('session.start', ($s, e) => ({ cwd: e.cwd }))
@@ -99,9 +103,17 @@ const start = async ($: Engine, on: On, world: World) => {
   on('process.spawn', async function* (_$, e) {
     spawned.push([...e.argv])
     if (!e.argv.includes('--lead')) {
-      // The fleet watch: quiet for the whole test.
-      await new Promise<void>(() => undefined)
-      return { value: { code: 0, signal: null } }
+      // The fleet watch: quiet until the test pushes a change.
+      for (;;) {
+        const line = fleetLines.shift()
+        if (line !== undefined) {
+          yield { stream: 'stdout' as const, text: line }
+          continue
+        }
+        await new Promise<void>((resolve) => {
+          fleetWake = resolve
+        })
+      }
     }
     if (world.isWatchBroken === true) {
       yield { stream: 'stderr' as const, text: 'Unknown flag: --lead\n' }
@@ -109,6 +121,9 @@ const start = async ($: Engine, on: On, world: World) => {
     }
     for (;;) {
       const line = lines.shift()
+      if (line === EXIT) {
+        return { value: { code: 0, signal: null } }
+      }
       if (line !== undefined) {
         yield { stream: 'stdout' as const, text: line }
         continue
@@ -125,8 +140,21 @@ const start = async ($: Engine, on: On, world: World) => {
     wake?.()
     await clock.settle()
   }
+  /** Orca pushes a fleet change, as it does when another pane takes the lead or gives it back. */
+  const push = async () => {
+    fleetLines.push('fleet changed\n')
+    fleetWake?.()
+    await clock.advance(1000)
+    await clock.settle()
+  }
+  // Why: a hook never sees its abort signal, so a fake watch the mod let go would run on.
+  const exit = async () => {
+    lines.push(EXIT)
+    wake?.()
+    await clock.settle()
+  }
   const leadWatches = () => spawned.filter((argv) => argv.includes('--lead'))
-  return { clock, prompts, shown, appended, ran, print, leadWatches }
+  return { clock, prompts, shown, appended, ran, print, push, exit, leadWatches }
 }
 
 const TURN_END = { turnId: 't1', answer: 'Done.', reason: 'completed', isAborted: false } as never
@@ -241,6 +269,8 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts).toHaveLength(1)
   })
 
+  // Why by push, not by the poll: the fake watches idle on the engine's real-time hook budget, which
+  // two 65 s polls on the mock clock outran on the Windows runner, so a cut watch restarted (ORCA-1700).
   test('keeps a report across a stop when the state flaps, and hands it over once after the restart', async ($, on) => {
     const world: World = { state: STATE, isStarted: true, draft: '' }
     const lead = await start($, on, world)
@@ -248,15 +278,16 @@ describe("the lead's watch, run by the mod", () => {
     await lead.print(`${REPORT}\n`)
 
     world.state = { ...STATE, leadElsewhere: { handle: 'term_a' } }
-    await lead.clock.advance(65_000)
-    await lead.clock.settle()
+    await lead.push()
+    await lead.exit()
     await $.turn.complete(TURN_END)
     await lead.clock.advance(5000)
     await lead.clock.settle()
     expect(lead.prompts).toEqual([])
 
     world.state = STATE
-    await lead.clock.advance(65_000)
+    await lead.push()
+    await lead.clock.advance(5000)
     await lead.clock.settle()
     expect(lead.leadWatches()).toHaveLength(2)
     expect(lead.prompts.filter((one) => one.includes(REPORT))).toHaveLength(1)
