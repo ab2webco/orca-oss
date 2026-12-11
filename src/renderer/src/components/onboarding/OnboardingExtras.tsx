@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { GamePanelSetting } from '@/components/settings/OrchestratorGamePanelSetting'
 import { NativeChatExperimentalSetting } from '@/components/settings/NativeChatExperimentalSetting'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import { OnboardingLeadModel } from './OnboardingLeadModel'
 
 function Section({
   id,
@@ -42,6 +43,9 @@ export function OnboardingExtras({
   onMoreSteps: () => void
 }): React.JSX.Element {
   const update = (updates: Partial<GlobalSettings>): void => void updateSettings(updates)
+  const repoId = useAppStore((s) =>
+    s.activeWorktreeId ? (s.getKnownWorktreeById(s.activeWorktreeId)?.repoId ?? null) : null
+  )
   return (
     <div data-onboarding-extras="" className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0">
@@ -66,6 +70,11 @@ export function OnboardingExtras({
             <Section id="view" title={translate('onboarding.extras.view', 'Agent view')}>
               <NativeChatExperimentalSetting settings={settings} updateSettings={update} />
             </Section>
+            {repoId ? (
+              <Section id="model" title={translate('onboarding.extras.model', 'Lead model')}>
+                <OnboardingLeadModel repoId={repoId} settings={settings} updateSettings={update} />
+              </Section>
+            ) : null}
           </>
         ) : null}
         <Section id="machines" title={translate('onboarding.extras.machines', 'Machines')}>

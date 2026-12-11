@@ -17437,7 +17437,9 @@
       "pair": "Emparejar una máquina",
       "more": "Más",
       "steps": "Agente predeterminado, tema, fuentes de tareas y notificaciones",
-      "back": "Volver a la configuración"
+      "back": "Volver a la configuración",
+      "model": "Modelo del lead",
+      "modelText": "El modelo con el que arranca el lead. Vacío usa el del agente."
     }
   }
 }

@@ -18330,7 +18330,9 @@
       "pair": "Pair a machine",
       "more": "More",
       "steps": "Default agent, theme, task sources and notifications",
-      "back": "Back to setup"
+      "back": "Back to setup",
+      "model": "Lead model",
+      "modelText": "The model the lead starts with. Empty uses the agent's own default."
     }
   }
 }

@@ -120,10 +120,25 @@ test.describe('Guided first run', () => {
 
     // Customize holds the optional extras, each the editor Settings shows.
     await orcaPage.locator('[data-onboarding-customize]').click()
-    for (const id of ['scene', 'view', 'machines', 'more']) {
+    for (const id of ['scene', 'view', 'model', 'machines', 'more']) {
       await expect(orcaPage.locator(`[data-onboarding-extra="${id}"]`)).toBeVisible()
     }
     await capture(orcaPage, testInfo, 'guided-customize')
+
+    // The lead's model is the project override Settings edits, so it is saved for the next start.
+    const model = orcaPage.locator('[data-onboarding-extra="model"] input')
+    await model.scrollIntoViewIfNeeded()
+    await model.fill('opus')
+    await model.blur()
+    await expect
+      .poll(() =>
+        orcaPage.evaluate(async () => {
+          const projects = (await window.api.settings.get()).orchestratorGameProjects ?? {}
+          return Object.values(projects).map((layer) => layer.orchestrator?.model ?? null)
+        })
+      )
+      .toEqual(['opus'])
+    await capture(orcaPage, testInfo, 'guided-customize-model')
     await orcaPage.locator('[data-onboarding-extras-back]').click()
     await expectGuidedOnboarding(orcaPage)
 
