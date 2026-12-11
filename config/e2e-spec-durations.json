@@ -334,6 +334,7 @@
     "tests/e2e/tasks-project-tracker-scope.spec.ts": 15,
     "tests/e2e/team-card-closed-session.spec.ts": 22,
     "tests/e2e/team-dropped-agents.spec.ts": 15,
+    "tests/e2e/team-lead-chat-stays.spec.ts": 30,
     "tests/e2e/team-lead-notice.spec.ts": 30,
     "tests/e2e/team-lead-retire.spec.ts": 6,
     "tests/e2e/team-member-move.spec.ts": 10,
