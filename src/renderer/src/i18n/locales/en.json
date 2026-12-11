@@ -4926,7 +4926,6 @@
           "b7e4d2a19c": "Onboarding"
         },
         "SidebarToolbar": {
-          "87d0064026": "Workspace board moved to the bottom bar",
           "a30e34eb5c": "Close workspace board",
           "49f62c5665": "Workspace board",
           "19e32d0e5f": "Open folder picker to add a project",
@@ -18200,15 +18199,11 @@
       "back": "Back to {{name}}",
       "bandMenu": "Scene options",
       "breadcrumb": "Breadcrumb",
-      "level": "Lv {{level}}",
-      "levelProgress": "{{into}} of {{need}} XP to the next level",
       "lookDisplay": "Display",
       "lookScene": "Scene",
       "messages": "Messages",
       "advisorMark": "{{name}}, advisor ({{source}})",
       "now": "Now",
-      "levelBar": "Progress to the next level",
-      "levelNext": "{{left}} XP to Lv {{next}}",
       "teamNow": "Team now",
       "needsYouOne": "1 needs you",
       "needsYouMany": "{{count}} need you",

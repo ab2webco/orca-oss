@@ -4705,7 +4705,6 @@
         "SidebarToolbar": {
           "19e32d0e5f": "Abrir el selector de carpetas para agregar un proyecto",
           "abc62b6328": "Agregar proyecto",
-          "87d0064026": "El tablero de espacios de trabajo se movió a la barra inferior",
           "a30e34eb5c": "Cerrar tablero de espacios de trabajo",
           "49f62c5665": "Tablero de espacios de trabajo"
         },
@@ -17307,15 +17306,11 @@
       "back": "Volver a {{name}}",
       "bandMenu": "Opciones de la escena",
       "breadcrumb": "Ruta",
-      "level": "Nv {{level}}",
-      "levelProgress": "{{into}} de {{need}} XP para el siguiente nivel",
       "lookDisplay": "Display",
       "lookScene": "Escena",
       "messages": "Mensajes",
       "advisorMark": "{{name}}, advisor ({{source}})",
       "now": "Ahora",
-      "levelBar": "Progreso al siguiente nivel",
-      "levelNext": "{{left}} XP para Nv {{next}}",
       "teamNow": "Equipo ahora",
       "needsYouOne": "1 te necesita",
       "needsYouMany": "{{count}} te necesitan",
