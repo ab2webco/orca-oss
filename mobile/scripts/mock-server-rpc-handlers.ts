@@ -154,6 +154,13 @@ export function handleRequest(
     deliver()
   }
 
+  // MOCK_RPC_ERROR_<METHOD>=<message> refuses that method, e.g. MOCK_RPC_ERROR_GAME_LEADS for the Team's error state.
+  const refusal = process.env[`MOCK_RPC_ERROR_${request.method.replace(/\W/g, '_').toUpperCase()}`]
+  if (refusal) {
+    respond(error(request.id, 'runtime_busy', refusal))
+    return
+  }
+
   // Each returns false for methods it does not own; first owner wins.
   if (
     handleMockGitRequest(request, respond, success) ||

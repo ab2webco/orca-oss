@@ -1,6 +1,7 @@
 import type { GameLeadEntry, GameLeadDirectory } from './orchestrator-game-lead-directory'
 import { panesOfLeadConversation } from './orchestrator-game-lead-conversation'
 import type { GameLeadRecords } from './orchestrator-game-lead-records'
+import { resumeFailureOfError } from './orchestrator-game-lead-sessions'
 import type {
   GameLeadRegistration,
   GameLeadSession,
@@ -40,6 +41,7 @@ export async function resumeStoredLead(
     return { registered: false, resumed: { handle } }
   } catch (error) {
     const resumeError = error instanceof Error ? error.message : String(error)
-    return { registered: false, resumeError }
+    const resumeFailure = resumeFailureOfError(error)
+    return { registered: false, resumeError, ...(resumeFailure ? { resumeFailure } : {}) }
   }
 }

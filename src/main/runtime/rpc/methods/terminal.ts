@@ -353,7 +353,7 @@ async function sendTerminalStreamInput(
   const outcome = await writeTerminalStreamInput(runtime, args)
   if (outcome === 'delivered') {
     // Why: a paired client's or phone's keystrokes reach the host here, not through pty:write.
-    runtime.notePersonTerminalInput(args.ptyId, args.text)
+    runtime.notePersonTerminalInput(args.ptyId, args.text, 'remote-client')
   }
   return outcome
 }
@@ -372,10 +372,11 @@ async function writeTerminalStreamInput(
   const floorClaim: MobileInputFloorClaimHolder = { current: null }
   try {
     if (!clientId) {
-      const result = await runtime.sendTerminal(args.terminal, action)
+      const result = await runtime.sendTerminal(args.terminal, action, { submitSource: null })
       return result.accepted ? 'delivered' : 'rejected'
     }
     const result = await runtime.sendTerminal(args.terminal, action, {
+      submitSource: null,
       reserveWrite: (writePtyId) => {
         const claim = runtime.beginMobileInputFloor(writePtyId, clientId)
         if (!claim) {

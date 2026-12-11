@@ -8964,7 +8964,9 @@
             "4880297fec": "z.ai",
             "71bf3d35f5": "glm",
             "externalWorktrees": "Worktrees externos",
-            "externalWorktreesDescription": "Elige si los worktrees creados fuera de Orca Lab aparecen de forma predeterminada."
+            "externalWorktreesDescription": "Elige si los worktrees creados fuera de Orca Lab aparecen de forma predeterminada.",
+            "defaultWorkspaceHost": "Host predeterminado para nuevos espacios de trabajo",
+            "defaultWorkspaceHostDescription": "Elige este equipo, un servidor de Orca emparejado o un host SSH para los nuevos espacios de trabajo."
           }
         },
         "git": {
@@ -11214,6 +11216,17 @@
           "howToUse": "Cómo usarla",
           "howToUseDescription": "Pide a un agente en una terminal una escena, un nuevo aspecto para la que ya tienes o por qué la tuya dibuja Quest."
         },
+        "OrchestratorGameSceneThemeRow": {
+          "label": "Tema",
+          "description": "Los colores de la escena cada día. La rotación diaria alterna sus temas y su aspecto simple, uno por día.",
+          "rotation": "Rotación diaria",
+          "rotationDefault": "Rotación diaria (predeterminada)",
+          "rotationOff": "La rotación diaria está desactivada porque orca.yaml fija {{value0}} para todo el proyecto; los Ajustes no pueden guardar la rotación por encima.",
+          "plain": "Simple (sin tema)",
+          "unknown": "Esta escena no tiene un tema llamado {{value0}}, así que la rotación diaria elige uno.",
+          "unknownItem": "{{value0}} (no está en esta escena)",
+          "unread": "Los Ajustes no pueden leer los temas de esta escena ahora, así que no pueden comprobar {{value0}}."
+        },
         "MemoryPressureWarningSection": {
           "title": "Memoria baja",
           "description": "Orca avisa solo mientras un agente corre en una terminal local: cuando el sistema informa presión de memoria durante dos minutos, o cuando la memoria se agotará en menos de diez minutos al ritmo actual. Orca nunca cierra una terminal por su cuenta. Desactivado por defecto.",
@@ -11322,6 +11335,13 @@
         },
         "GameStatusColorsRow": {
           "change": "Cambiar colores de estado"
+        },
+        "DefaultWorkspaceHostSetting": {
+          "title": "Host predeterminado para nuevos espacios de trabajo",
+          "searchDescription": "Elige este equipo, un servidor de Orca emparejado o un host SSH para los nuevos espacios de trabajo.",
+          "description": "Los nuevos espacios de trabajo se abren en este host cuando su proyecto está configurado ahí. Si la barra lateral muestra un solo host, ese host manda.",
+          "automatic": "Automático",
+          "missingHost": "{{host}} (no disponible)"
         }
       },
       "right": {
@@ -17166,6 +17186,11 @@
       "reopenFailed": "No se pudo reabrir el equipo: {{value}}",
       "reopenNothingKept": "No hay un lead guardado para reabrir",
       "reopenUnsupported": "Este host no puede reabrir el equipo",
+      "reopenOnAccount": " en la cuenta {{account}}",
+      "reopenMissing": "No se pudo reabrir el equipo: Orca no encontró la conversación del lead en ninguna cuenta de Claude. Empieza un lead nuevo desde el menú +.",
+      "reopenNotStarted": "No se pudo reabrir el equipo: Claude no arrancó{{on}} antes de que Orca dejara de esperar. Vuelve a probar con Reabrir el equipo; si sigue sin arrancar, empieza un lead nuevo desde el menú +.",
+      "reopenExitedSaid": "No se pudo reabrir el equipo: Claude se cerró{{on}} en vez de reabrir la conversación. Claude dijo: “{{said}}”. Vuelve a probar con Reabrir el equipo o empieza un lead nuevo desde el menú +.",
+      "reopenExitedSilent": "No se pudo reabrir el equipo: Claude se cerró{{on}} justo al arrancar, sin decir por qué. Abre una pestaña nueva de Claude con la misma cuenta para ver qué pide y vuelve a probar con Reabrir el equipo.",
       "retireConfirm": "¿Retirar el líder guardado? Orca olvida su conversación.",
       "retire": "Retirar",
       "retireKept": "Retirar líder guardado…",

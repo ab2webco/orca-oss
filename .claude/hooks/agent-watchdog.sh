@@ -12,15 +12,21 @@
 #   ORCA_WATCHDOG_PROBE      command run in the worktree; its stdout is the progress
 #                            fingerprint (default: HEAD sha + a hash of the working diff)
 #   ORCA_WATCHDOG_ASK        message sent to a stalled worktree's terminal (default: none)
+#   ORCA_WATCHDOG_HEARTBEAT  seconds after which the loop repeats an unchanged report
+#                            (default 21600): between them it prints only what changed
 set -uo pipefail
 # shellcheck source=orca-cli.sh
 source "$(dirname "${BASH_SOURCE[0]}")/orca-cli.sh"
+# shellcheck source=print-on-change.sh
+source "$(dirname "${BASH_SOURCE[0]}")/print-on-change.sh"
 
 ROOT="${ORCA_WATCHDOG_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 INTERVAL="${ORCA_WATCHDOG_INTERVAL:-1800}"
 STALL="${ORCA_WATCHDOG_STALL:-2}"
 ASK="${ORCA_WATCHDOG_ASK:-}"
-STATE="$ROOT/.git/orca-watchdog-state"
+HEARTBEAT="${ORCA_WATCHDOG_HEARTBEAT:-21600}"
+# Why rev-parse: in a linked worktree `.git` is a file, so the state under it was never written.
+STATE="$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null || echo "$ROOT/.git")/orca-watchdog-state"
 
 # Both halves matter: commits alone miss an agent editing without committing, and the diff
 # alone misses one that commits and then idles. It hashes the diff rather than counting
@@ -175,7 +181,10 @@ if [ "${1:-}" = "--once" ]; then
   exit 0
 fi
 
+# Why: each printed line wakes the lead, and an idle fleet reported "todos avanzando" every tick.
+report=$(mktemp "${TMPDIR:-/tmp}/orca-watchdog.XXXXXX") || exit 1
+trap 'rm -f "$report"' EXIT
 while true; do
-  tick
+  print_on_change "$report" "$HEARTBEAT" "$(tick)"
   sleep "$INTERVAL"
 done

@@ -5,6 +5,7 @@ import { isSubmoduleWorktreeRemovalRefusal } from '../shared/worktree/submodule-
 import { deleteAlreadyMergedRelayBranchAfterSafeDeleteFailure } from './git-handler-branch-cleanup'
 import type { GitExec } from './git-handler-ops'
 import type { GitCapabilityCache } from '../shared/git-capability-cache'
+import { isProtectedCleanupBranch } from '../shared/git-protected-branch'
 import { readRelayWorktreeList } from './git-handler-worktree-list'
 
 function getErrorText(error: unknown): string {
@@ -179,6 +180,16 @@ export async function removeWorktreeOp(
     return {}
   }
   if (!deleteBranch) {
+    return {}
+  }
+  // Why: mirror local removal; `branch -d` accepts a default or base branch that its upstream contains.
+  if (
+    !forceBranchDelete &&
+    (await isProtectedCleanupBranch((args) => git(args, repoPath), branchName))
+  ) {
+    console.warn(
+      `relay removeWorktree: kept local branch "${branchName}" after removing worktree (default or base)`
+    )
     return {}
   }
 

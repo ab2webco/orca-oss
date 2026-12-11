@@ -100,7 +100,12 @@ import type { WorkspaceStatusDefinition } from '../../../../src/shared/worktree/
 import { DEFAULT_MOBILE_WORKSPACE_STATUSES } from '../../../src/worktree/mobile-workspace-statuses'
 import { HostPluginPanelsRow } from '../../../src/plugin-panels/HostPluginPanelsRow'
 import { HostRemoteUpdateRow } from '../../../src/remote-update/HostRemoteUpdateRow'
-import { HostGameInboxRow } from '../../../src/game-inbox/HostGameInboxRow'
+import { GameInboxList } from '../../../src/game-inbox/GameInboxList'
+import { openOwnerQuestionCount } from '../../../src/game-inbox/game-owner-questions-rpc'
+import { HostViewSegments } from '../../../src/host-team/HostViewSegments'
+import { useHostQuestions } from '../../../src/host-team/use-host-questions'
+import { useHostView } from '../../../src/host-team/use-host-view'
+import { openMobilePrUrl } from '../../../src/components/mobile-pr-url'
 
 function isErrorVerdict(v: ConnectionVerdict): boolean {
   return v.kind === 'warning' || v.kind === 'unreachable' || v.kind === 'auth-failed'
@@ -123,7 +128,12 @@ export function HostScreen({
   action: actionProp,
   onHideSidebar
 }: HostScreenProps = {}) {
-  const params = useLocalSearchParams<{ hostId: string; action?: string; notice?: string }>()
+  const params = useLocalSearchParams<{
+    hostId: string
+    action?: string
+    notice?: string
+    view?: string
+  }>()
   const hostId = hostIdProp ?? params.hostId
   const action = actionProp ?? params.action
   const [dismissedNotice, setDismissedNotice] = useState<string | null>(null)
@@ -664,6 +674,10 @@ export function HostScreen({
     [embedded, hostId, pathname, router]
   )
   const pluginsRow = { hostId, client, connState, open: navigateFromHostList }
+  const [hostView, setHostView] = useHostView(hostId, params.view)
+  const questions = useHostQuestions(client, connState === 'connected', embedded)
+  const questionCount =
+    questions.state.kind === 'ready' ? openOwnerQuestionCount(questions.state.projects) : 0
 
   const openWorktreeSession = useCallback(
     (item: Worktree) => {
@@ -890,8 +904,10 @@ export function HostScreen({
           ) : null}
         </View>
 
+        <HostViewSegments active={hostView} needsYou={questionCount} onSelect={setHostView} />
+
         {/* Filter/sort/group toolbar */}
-        {embedded ? (
+        {hostView === 'team' ? null : embedded ? (
           <View style={styles.embeddedToolbar}>
             <View style={styles.embeddedToolbarRow}>
               <Pressable
@@ -1060,8 +1076,22 @@ export function HostScreen({
         />
       )}
 
+      {hostView === 'team' ? (
+        <GameInboxList
+          connecting={connState !== 'connected'}
+          state={questions.state}
+          refreshing={questions.refreshing}
+          refreshError={questions.refreshError}
+          now={now}
+          bottomInset={insets.bottom}
+          onRefresh={() => void questions.reload()}
+          onAnswer={questions.answer}
+          onOpenLink={openMobilePrUrl}
+        />
+      ) : null}
+
       {/* Search bar */}
-      {showSearch && (
+      {hostView === 'workspaces' && showSearch && (
         <View style={styles.searchBar}>
           <MobileSearchField
             value={search}
@@ -1075,21 +1105,22 @@ export function HostScreen({
         </View>
       )}
 
-      <HostPluginPanelsRow {...pluginsRow} />
-      <HostGameInboxRow {...pluginsRow} />
+      {hostView === 'workspaces' ? <HostPluginPanelsRow {...pluginsRow} /> : null}
       <HostRemoteUpdateRow client={client} connState={connState} />
 
-      <HostWorkspaceListStates
-        connState={connState}
-        worktreesLoaded={worktreesLoaded}
-        displayCount={displayWorktrees.length}
-        sectionCount={sections.length}
-        catalogError={catalogError}
-        search={search}
-        activeFilterCount={activeFilterCount}
-      />
+      {hostView === 'workspaces' && (
+        <HostWorkspaceListStates
+          connState={connState}
+          worktreesLoaded={worktreesLoaded}
+          displayCount={displayWorktrees.length}
+          sectionCount={sections.length}
+          catalogError={catalogError}
+          search={search}
+          activeFilterCount={activeFilterCount}
+        />
+      )}
 
-      {sections.length > 0 && (
+      {hostView === 'workspaces' && sections.length > 0 && (
         <SectionList
           ref={sectionListRef}
           sections={sections}
@@ -1160,7 +1191,7 @@ export function HostScreen({
       )}
 
       {/* Floating "new workspace" button — phone only; embedded sidebars keep the toolbar +. */}
-      {!embedded && (
+      {!embedded && hostView === 'workspaces' && (
         <NewWorkspaceFab onPress={openNewWorktreeModal} disabled={connState !== 'connected'} />
       )}
 

@@ -133,8 +133,7 @@ describe('orca game watch --lead: a member the lead stopped (ORCA-1620)', () => 
     ])
 
     expect(alerts).toEqual([
-      expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),
-      expect.stringMatching(/^alert ORCA-1600 leftover on imac: no lead runs it/)
+      expect.stringMatching(/^alert ORCA-1600 leftover on imac \(idle, no lead\)/)
     ])
   })
 
@@ -147,8 +146,7 @@ describe('orca game watch --lead: a member the lead stopped (ORCA-1620)', () => 
     ])
 
     expect(alerts).toEqual([
-      expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),
-      expect.stringMatching(/^alert ORCA-1600 leftover on imac: no lead runs it/)
+      expect.stringMatching(/^alert ORCA-1600 leftover on imac \(idle, no lead\)/)
     ])
   })
 
@@ -174,8 +172,7 @@ describe('orca game watch --lead: a member the lead stopped (ORCA-1620)', () => 
 
     expect(quietAtOneMinute).toEqual([])
     expect(pastTwoMinutes).toEqual([
-      expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),
-      expect.stringMatching(/^alert ORCA-1600 leftover on imac: no lead runs it/)
+      expect.stringMatching(/^alert ORCA-1600 leftover on imac \(idle, no lead\)/)
     ])
   })
 
@@ -186,8 +183,7 @@ describe('orca game watch --lead: a member the lead stopped (ORCA-1620)', () => 
     )
 
     expect(alerts).toEqual([
-      expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),
-      expect.stringMatching(/^alert ORCA-1600 leftover on imac: no lead runs it/)
+      expect.stringMatching(/^alert ORCA-1600 leftover on imac \(idle, no lead\)/)
     ])
   })
 
@@ -209,8 +205,7 @@ describe('orca game watch --lead: a member the lead stopped (ORCA-1620)', () => 
 
     expect([before, atRestart]).toEqual([[], []])
     expect(after).toEqual([
-      expect.stringMatching(/^alert ORCA-1600 idle with no PR .*leftover on imac/),
-      expect.stringMatching(/^alert ORCA-1600 leftover on imac: no lead runs it/)
+      expect.stringMatching(/^alert ORCA-1600 leftover on imac \(idle, no lead\)/)
     ])
   })
 
@@ -218,8 +213,42 @@ describe('orca game watch --lead: a member the lead stopped (ORCA-1620)', () => 
     const alerts = await alertsOver([{ agents: [launched] }, { agents: [foundOf('ORCA-1601')] }])
 
     expect(alerts).toEqual([
-      expect.stringMatching(/^alert ORCA-1601 idle with no PR .*leftover on imac/),
-      'alert ORCA-1601 leftover on imac: no lead runs it; agent idle: free it with orca game sweep --close.'
+      expect.stringMatching(/^alert ORCA-1601 leftover on imac \(idle, no lead\)/)
     ])
+  })
+})
+
+describe('orca game watch --lead: one alert per found member (ORCA-1664)', () => {
+  beforeEach(() => {
+    vi.stubEnv('ORCA_TERMINAL_HANDLE', 'term_lead')
+    vi.stubEnv('ORCA_PANE_KEY', 'pane-lead')
+    vi.spyOn(process, 'exit').mockImplementation((() => {}) as never)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  const silent = (agent: ReturnType<typeof foundOf>) => ({
+    ...agent,
+    state: 'unknown',
+    remote: { ...remote, stateKnown: false }
+  })
+
+  it('alerts a leftover with one line, not one per condition it meets', async () => {
+    const alerts = await alertsOver([{ agents: [] }, { agents: [foundOf('ORCA-715')] }])
+
+    expect(alerts).toEqual([expect.stringMatching(/^alert ORCA-715 leftover on imac/)])
+  })
+
+  it('does not alert a leftover again after its host stops answering and comes back', async () => {
+    const alerts = await alertsOver([
+      { agents: [] },
+      { agents: [foundOf('ORCA-715')] },
+      { agents: [silent(foundOf('ORCA-715'))] },
+      { agents: [foundOf('ORCA-715')] }
+    ])
+
+    expect(alerts).toEqual([expect.stringMatching(/^alert ORCA-715 leftover on imac/)])
   })
 })

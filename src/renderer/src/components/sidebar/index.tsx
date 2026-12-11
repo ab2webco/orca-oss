@@ -8,6 +8,7 @@ import WorktreeList from './WorktreeList'
 import SidebarToolbar from './SidebarToolbar'
 import WorkspaceKanbanDrawer from './WorkspaceKanbanDrawer'
 import { SidebarTeamRosterSync } from './SidebarTeamRosterSync'
+import { TeamChatViewModeSync } from '@/components/team-panel/team-chat-view-sync'
 import type { VirtualizedScrollAnchor } from '@/hooks/useVirtualizedScrollAnchor'
 import { cn } from '@/lib/utils'
 import { FolderPlus, Loader2 } from 'lucide-react'
@@ -127,6 +128,7 @@ function Sidebar({
         {sidebarOpen && (
           <>
             <SidebarTeamRosterSync />
+            <TeamChatViewModeSync />
             {showTeamBody ? (
               <>
                 <TeamSidebarBody />

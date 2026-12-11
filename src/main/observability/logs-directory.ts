@@ -38,6 +38,11 @@ export function getMemoryPressureWarningLogPath(): string {
   return join(getLogsDirectory(), 'memory-pressure-warnings.ndjson')
 }
 
+/** NDJSON line per write that carries a submit byte into an agent pane, without its text (ORCA-1663). */
+export function getTerminalSubmitWriteLogPath(): string {
+  return join(getLogsDirectory(), 'terminal-submit-writes.ndjson')
+}
+
 /** NDJSON lifecycle log written by the detached daemon process. Shared here so
  *  the daemon fork (which passes it as `--log-file`) and the bundle collector
  *  (which reads it) agree on one path. */

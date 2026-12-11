@@ -111,12 +111,12 @@ orca plane unlink [--json]
 orca plane issue [<id>] [--current] [--comments] [--children] [--project <id>] [--workspace <id>] [--json]
 orca plane list [--filter everything|assigned|created|all|done] [--state <name>] [--priority none|low|medium|high|urgent] [--project <id>] [--limit <n>] [--workspace <id>|all] [--json]
 orca plane search <query> [--project <id>] [--workspace <id>|all] [--json]
-orca plane status set [<id>] [--current] --to <state-name-or-id> [--project <id>] [--workspace <id>] [--json]
+orca plane status set [<id>] [--current] --to <state-name-or-id> [--force --reason <why>] [--project <id>] [--workspace <id>] [--json]
 orca plane assignee set [<id>] [--current] (--me | --to-id <userId>) [--project <id>] [--workspace <id>] [--json]
 orca plane assignee clear [<id>] [--current] [--project <id>] [--workspace <id>] [--json]
 orca plane priority set [<id>] [--current] --to none|low|medium|high|urgent [--project <id>] [--workspace <id>] [--json]
 orca plane priority clear [<id>] [--current] [--project <id>] [--workspace <id>] [--json]
-orca plane save-issue [<id>] [--current] [--project <id>] [--title <title>] [--body <text> | --body-file <path|->] [--state <state>] [--assignee me|<userId>|null] [--priority none|low|medium|high|urgent] [--label <labelId>]... [--parent <id>|null] [--start-date <YYYY-MM-DD>] [--target-date <YYYY-MM-DD>] [--workspace <id>] [--json]
+orca plane save-issue [<id>] [--current] [--project <id>] [--title <title>] [--body <text> | --body-file <path|->] [--state <state>] [--assignee me|<userId>|null] [--priority none|low|medium|high|urgent] [--label <labelId>]... [--parent <id>|null] [--start-date <YYYY-MM-DD>] [--target-date <YYYY-MM-DD>] [--force --reason <why>] [--workspace <id>] [--json]
 orca plane delete <id> --project <id> [--workspace <id>] [--json]
 orca plane comment add [<id>] [--current] (--body <text> | --body-file <path|->) [--project <id>] [--workspace <id>] [--json]
 orca plane comment list <id> --project <id> [--workspace <id>] [--json]
@@ -160,6 +160,8 @@ orca plane states list --project <projectId> --json
 orca plane labels list --project <projectId> --json
 orca plane members list --project <projectId> --json
 ```
+
+A move into a Done or Cancelled state (`status set`, or `save-issue --state`) is refused while the ticket has an open PR, a live member or a pending wait, and the refusal names each one. Finish or free that work first; `--force --reason "<why>"` closes it anyway and writes the reason to the team's decision log.
 
 Prefer ids for automation. `status set --to` accepts a state name only when it matches exactly one state in the project (case-insensitive); otherwise pass a state id from `states list`. `save-issue --label` sets the complete label set from the label ids you pass (from `labels list`); `save-issue --assignee null` clears the assignee, and `--assignee me` resolves the connected Plane user.
 

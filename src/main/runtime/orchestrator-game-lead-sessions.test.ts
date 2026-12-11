@@ -7,7 +7,10 @@ import {
   awaitResumedLead,
   leadPaneStateOf,
   leadResumeArgsOf,
-  resumeExitErrorOf,
+  resumeFailureMessageOf,
+  resumeFailureOf,
+  resumeFailureOfError,
+  ClaudeResumeFailedError,
   resumedPaneStateOf
 } from './orchestrator-game-lead-sessions'
 
@@ -173,42 +176,88 @@ describe('awaitResumedLead', () => {
     await expect(run(['shell', 'running', 'starting'])).resolves.toBe('resumed')
   })
 
-  it('fails a pane that never left its shell by the deadline', async () => {
-    await expect(run(['shell'])).resolves.toBe('exited')
+  // Why apart from exited (ORCA-1686): no Claude ran, so the pane holds no refusal to quote.
+  it('says Claude never started in a pane that never left its shell by the deadline', async () => {
+    await expect(run(['shell'])).resolves.toBe('not-started')
+    await expect(run(['starting'])).resolves.toBe('not-started')
   })
 })
 
-describe('resumeExitErrorOf', () => {
+describe('resumeFailureOf', () => {
   it("names the account and Claude's own reason for refusing the conversation", () => {
-    expect(
-      resumeExitErrorOf({
-        output: [
-          "fabolivar@mac orca-oss % claude --resume 'sess-1'",
-          'No conversation found with session ID: sess-1',
-          'fabolivar@mac orca-oss % '
-        ],
-        account: 'lead@example.com'
-      })
-    ).toBe(
+    const failure = resumeFailureOf({
+      outcome: 'exited',
+      output: [
+        "fabolivar@mac orca-oss % claude --resume 'sess-1'",
+        'No conversation found with session ID: sess-1',
+        'fabolivar@mac orca-oss % '
+      ],
+      account: 'lead@example.com'
+    })
+
+    expect(failure).toEqual({
+      kind: 'exited',
+      account: 'lead@example.com',
+      said: 'No conversation found with session ID: sess-1'
+    })
+    expect(resumeFailureMessageOf(failure)).toBe(
       'Claude exited instead of reopening the conversation on account lead@example.com: No conversation found with session ID: sess-1'
     )
   })
 
   it('quotes the last lines the pane printed when Claude gave another reason', () => {
     expect(
-      resumeExitErrorOf({
+      resumeFailureOf({
+        outcome: 'exited',
         output: ['', 'Invalid API key · Please run /login', '% ', ''],
         account: null
-      })
-    ).toBe(
-      'Claude exited instead of reopening the conversation: Invalid API key · Please run /login | %'
+      }).said
+    ).toBe('Invalid API key · Please run /login | %')
+  })
+
+  it('quotes nothing when Claude left an empty pane, as it does from its full-screen view', () => {
+    const failure = resumeFailureOf({ outcome: 'exited', output: [' ', ''], account: null })
+
+    expect(failure).toEqual({ kind: 'exited', account: null, said: null })
+    expect(resumeFailureMessageOf(failure)).toBe(
+      'Claude exited instead of reopening the conversation: it closed without printing why'
     )
   })
 
-  it('says the pane printed nothing when its output is empty', () => {
-    expect(resumeExitErrorOf({ output: [' ', ''], account: null })).toBe(
-      'Claude exited instead of reopening the conversation: the pane printed nothing'
+  // Why (ORCA-1686): this route read "the pane printed nothing", as if Claude had refused.
+  it("says Claude did not start, quoting none of the shell's own lines", () => {
+    const failure = resumeFailureOf({
+      outcome: 'not-started',
+      output: ['fabolivar@mac orca-oss % '],
+      account: 'lead@example.com'
+    })
+
+    expect(failure).toEqual({ kind: 'not-started', account: 'lead@example.com', said: null })
+    expect(resumeFailureMessageOf(failure)).toBe(
+      'Claude did not start in the reopened pane on account lead@example.com before Orca stopped waiting'
     )
+  })
+})
+
+describe('resumeFailureOfError', () => {
+  it('reads the typed failure a failed reopen throws', () => {
+    const failure = { kind: 'not-started', account: null, said: null } as const
+
+    expect(resumeFailureOfError(new ClaudeResumeFailedError(failure))).toEqual(failure)
+  })
+
+  it('names a conversation no account holds, which the spawn refuses before Claude runs', () => {
+    expect(
+      resumeFailureOfError(
+        new Error(
+          'Orca could not find this Claude conversation in its transcript store or in any Claude account, so no account can resume it.'
+        )
+      )
+    ).toEqual({ kind: 'missing', account: null, said: null })
+  })
+
+  it('has no typed reason for any other error', () => {
+    expect(resumeFailureOfError(new Error('terminal_create_failed'))).toBeNull()
   })
 })
 

@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # What the coordinator must not forget: PRs green and unmerged, PRs red and unowned,
-# worktrees left behind. --once emits SessionStart JSON; no flag loops for the Monitor.
-# Silence would be indistinguishable from a dead monitor, so it always prints a line.
+# worktrees left behind. --once emits SessionStart JSON, --tick prints one line, and no flag loops
+# for the Monitor: each line wakes the lead, so the loop prints a line only when it changed, plus a
+# heartbeat every ORCA_SWEEP_HEARTBEAT seconds so a dead monitor still shows (ORCA-1660).
 set -uo pipefail
 # shellcheck source=orca-cli.sh
 source "$(dirname "${BASH_SOURCE[0]}")/orca-cli.sh"
+# shellcheck source=print-on-change.sh
+source "$(dirname "${BASH_SOURCE[0]}")/print-on-change.sh"
 
 REPO="${ORCA_SWEEP_REPO:-ab2webco/orca-oss}"
 ROOT="${ORCA_SWEEP_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 PROJECT="${ORCA_SWEEP_PLANE_PROJECT:-e665c0d5-22e7-495e-9ecf-3effee3ae370}"
 INTERVAL="${ORCA_SWEEP_INTERVAL:-1800}"
+HEARTBEAT="${ORCA_SWEEP_HEARTBEAT:-21600}"
 
 sweep_line() {
   cd "$ROOT" 2>/dev/null || { echo "SWEEP: repo missing at $ROOT"; return; }
@@ -87,6 +91,30 @@ sweep_line() {
   done < <(git worktree list --porcelain 2>/dev/null |
     awk '/^worktree /{p=$2} /^branch /{sub("refs/heads/","",$2); print p, $2}')
 
+  # Members also run on paired hosts, which `git worktree list` here never sees (ORCA-1658). There
+  # only a merged PR with no open one counts, and a host whose list was not read prints `?`.
+  local hosts host rows
+  hosts=$(orca environment list --json 2>/dev/null |
+    jq -er 'if .ok then [.result|objects|.environments[]?|.name|strings]|join("\n") else error end' 2>/dev/null) ||
+    stale="$stale hosts:?"
+  while read -r host; do
+    [ -n "$host" ] || continue
+    if ! rows=$(orca worktree list --environment "$host" --json 2>/dev/null |
+      jq -er 'if .ok then [.result.worktrees[]|select(.isMainWorktree|not)|.branch|strings|sub("^refs/heads/";"")]|join("\n") else error end' 2>/dev/null); then
+      stale="$stale $host:?"
+      continue
+    fi
+    while read -r branch; do
+      [ -z "$branch" ] || [ "$branch" = "main" ] && continue
+      [ -n "$(gh pr list -R "$REPO" --head "$branch" --state open --json number --jq '.[].number' 2>/dev/null)" ] && continue
+      [ -n "$(gh pr list -R "$REPO" --head "$branch" --state merged --json number --jq '.[].number' 2>/dev/null)" ] || continue
+      based=$(jq -r --arg b "$branch" '[.[]|select(.baseRefName==$b)|"#\(.number)"]|join(",")' <<<"$prs" 2>/dev/null)
+      tag=""
+      [ -n "$based" ] && tag="(base-de-$based)"
+      stale="$stale $host:${branch##*/}$tag"
+    done <<<"$rows"
+  done <<<"$hosts"
+
   # A conflicted PR has no failing check and no passing one, so every bucket above misses it
   # — it reads as "nothing to do" while being unmergeable.
   dirty=$(jq -r '[.[]|select(.mergeStateStatus=="DIRTY")|"#\(.number)"]|join(" ")' <<<"$prs" 2>/dev/null)
@@ -128,7 +156,7 @@ if [ "${1:-}" = "--once" ]; then
     hookSpecificOutput: {
       hookEventName: "SessionStart",
       additionalContext: ("Estado de coordinación al iniciar:\n" + $line +
-        "\n\nArma el monitor de barrido con la herramienta Monitor: comando `bash .claude/hooks/coordinator-sweep.sh`, persistent, para que reporte cada 30 minutos. Al PR que verificaste, actívale `gh pr merge <n> --auto --squash`: GitHub lo integra cuando el check requerido `verify` esté verde. Un PR en review: espera su revisión, sus hallazgos o al dueño; no lo integres. No le pidas el merge al dueño. Retoma lo rojo, abre el PR de lo unshipped y borra worktrees y ramas sobrantes.")
+        "\n\nArma el monitor de barrido con la herramienta Monitor: comando `bash .claude/hooks/coordinator-sweep.sh`, persistent: barre cada 30 minutos y reporta sólo cuando la línea cambia, y cada 6 h aunque no cambie. Al PR que verificaste, actívale `gh pr merge <n> --auto --squash`: GitHub lo integra cuando el check requerido `verify` esté verde. Un PR en review: espera su revisión, sus hallazgos o al dueño; no lo integres. No le pidas el merge al dueño. Retoma lo rojo, abre el PR de lo unshipped y borra worktrees y ramas sobrantes.")
     }
   }'
   exit 0
@@ -139,10 +167,19 @@ if [ "${1:-}" = "--tick" ]; then
   exit 0
 fi
 
+# Why the loop's own state file: a monitor armed again must print its first tick, not stay
+# silent because an earlier monitor already printed the same line.
+if [ "${1:-}" = "--tick-if-changed" ]; then
+  print_on_change "$2" "$HEARTBEAT" "$(sweep_line)"
+  exit 0
+fi
+
 # Why a child per tick instead of calling sweep_line directly: bash parses the script once
 # at start, so a long-lived loop keeps running the version it was launched with. Editing
 # this file then silently changed nothing until someone restarted the monitor — twice.
+state=$(mktemp "${TMPDIR:-/tmp}/orca-sweep.XXXXXX") || exit 1
+trap 'rm -f "$state"' EXIT
 while true; do
-  bash "${BASH_SOURCE[0]}" --tick
+  bash "${BASH_SOURCE[0]}" --tick-if-changed "$state"
   sleep "$INTERVAL"
 done

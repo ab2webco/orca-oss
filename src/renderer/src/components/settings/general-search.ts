@@ -26,6 +26,22 @@ export const getGeneralWorkspaceSearchEntries = createLocalizedCatalog(() => [
   },
   {
     title: translate(
+      'auto.components.settings.general.search.defaultWorkspaceHost',
+      'Default Host for New Workspaces'
+    ),
+    description: translate(
+      'auto.components.settings.general.search.defaultWorkspaceHostDescription',
+      'Choose this computer, a paired Orca server or an SSH host for new workspaces.'
+    ),
+    keywords: [
+      ...translateSearchKeyword('auto.components.settings.general.search.hostKeyword', 'host'),
+      ...translateSearchKeyword('auto.components.settings.general.search.sshKeyword', 'SSH'),
+      ...translateSearchKeyword('auto.components.settings.general.search.serverKeyword', 'server'),
+      ...translateSearchKeyword('auto.components.settings.general.search.df10666259', 'worktree')
+    ]
+  },
+  {
+    title: translate(
       'auto.components.settings.general.search.externalWorktrees',
       'External worktrees'
     ),

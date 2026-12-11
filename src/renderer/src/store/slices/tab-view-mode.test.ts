@@ -61,6 +61,19 @@ describe('tab view mode', () => {
     expect(findTab(store, 'left-tab')?.viewMode).toBe('terminal')
   })
 
+  it("remembers only the user's toggle back to terminal (ORCA-1687)", () => {
+    store.getState().toggleTabViewMode('left-tab')
+    expect(findTab(store, 'left-tab')?.keepTerminalView).toBeUndefined()
+    store.getState().toggleTabViewMode('left-tab')
+    expect(findTab(store, 'left-tab')?.keepTerminalView).toBe(true)
+    store.getState().toggleTabViewMode('left-tab')
+    expect(findTab(store, 'left-tab')?.keepTerminalView).toBeUndefined()
+
+    store.getState().setTabViewMode('right-tab', 'chat')
+    store.getState().setTabViewMode('right-tab', 'terminal')
+    expect(findTab(store, 'right-tab')?.keepTerminalView).toBeUndefined()
+  })
+
   it('setTabViewMode sets an explicit mode', () => {
     store.getState().setTabViewMode('left-tab', 'chat')
     expect(findTab(store, 'left-tab')?.viewMode).toBe('chat')

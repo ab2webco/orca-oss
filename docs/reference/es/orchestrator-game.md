@@ -99,7 +99,7 @@ siempre. Un `orchestration dispatch` posterior a un miembro que ya está en marc
 el preámbulo completo.
 
 ### Texto citado: quién da órdenes
-<!-- sourceHash: 4c99659967db70e0 -->
+<!-- sourceHash: 989d95d3a8c42555 -->
 
 Un brief o prompt que escribe Orca cita texto que Orca no escribió (el título de un ticket, el reporte
 de un miembro), y un agente lee más (descripciones y comentarios de tickets, comentarios de PR y de
@@ -120,10 +120,10 @@ bots, logs de CI). Una línea de ese texto que suena a orden no debe pasar por u
   que una línea de cierre falsa dentro no cierra el bloque. Los saltos de línea se mantienen; los
   caracteres de control, separadores de línea y bidi pasan a espacios. Las lecciones del proyecto con
   las que termina el brief de un miembro, que citan reportes de miembros anteriores, van en un bloque
-  `project lessons`. Cada línea `report` de la vigilancia del líder cerca su extracto del cuerpo en
-  un bloque con etiqueta `body`
+  `project lessons`. Cada línea `report` de la vigilancia del líder no lleva el cuerpo, solo el
+  asunto como un string JSON entre comillas
   ([`orchestrator-game-lead-report-line.ts`](../../../src/cli/handlers/orchestrator-game-lead-report-line.ts)),
-  así que el prompt que envía el mod orca-game lo muestra como datos; las líneas `alert` que escribe
+  así que el texto de un miembro no puede pasar por una línea propia; las líneas `alert` que escribe
   Orca van sin cercar.
 - **Los valores en línea son una sola línea.** El título de un ticket que se rellena en el prompt de
   lanzamiento o en el prompt **work on** se pliega a una línea (`oneLineQuotedText`): sin saltos, sin
@@ -702,7 +702,7 @@ todavía lee una vez por proyecto las secciones que guardó en `$.store` bajo `p
 PRs oculto ahí sigue oculto en la pestaña PRs del panel Team.
 
 ## My PRs y To Do
-<!-- sourceHash: 3548dbc1272e3d67 -->
+<!-- sourceHash: a9da9377ba381000 -->
 
 Dos listas de todo el proyecto van en `game state` como `project` (el estado de un miembro no tiene
 ninguna), para que un líder en `main` sin PR propio siga sabiendo el trabajo abierto del equipo.
@@ -750,6 +750,11 @@ De dónde sale el To Do, gana la primera coincidencia:
 4. Los issues asignados a mí en el GitHub o GitLab del repo.
 
 Un proveedor que falla solo cuesta su propia lista.
+
+La misma fuente acota la página Tasks abierta con el proyecto activo (ORCA-1688): Tasks empieza en
+ese proveedor y, en Plane, en ese workspace y proyecto, antes que el proyecto elegido antes en la
+sesión o el predeterminado de Settings. **All projects** sigue siendo una opción del selector.
+Lanzar un ticket de ese proyecto lo preselecciona.
 
 ## Acciones: botones y comandos slash
 <!-- sourceHash: 3cb473a3e54a6b09 -->
@@ -1485,7 +1490,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: d56e48699d54384b -->
+<!-- sourceHash: c115c1b496fb7f9a -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1521,7 +1526,10 @@ fijan el criterio:
   un miembro que desapareció de su host, limitado, que te necesita, huérfano, inactivo sin PR, con CI
   rojo, con su PR mergeado, en pausa, o con un lanzamiento en cola 20+ min; un miembro que
   `game sweep` liberaría; una entrada de la merge queue que falló, salió, se mergeó, esperó 3 h o
-  lleva 1 h en checks. Cada línea nombra su evidencia.
+  lleva 1 h en checks. Cada línea nombra su evidencia. Una sesión encontrada que quedó en un host
+  (sobrante, o cuyo host deja de responder) es una sola alerta con una sola clave sea cual sea el
+  estado que muestre, y el sweep no la alerta otra vez, así que un host que se cae y vuelve no la
+  repite (ORCA-1664).
   El CI rojo solo alerta mientras el PR está fuera de la merge queue y el merge state de GitHub no es
   `clean` ni `unstable` (ambos significan que solo están en rojo checks que ninguna regla exige);
   inactivo sin PR se omite mientras un PR abierto o en cola nombra el ticket; una respuesta del owner
@@ -1545,10 +1553,12 @@ fijan el criterio:
   [`orchestrator-game-lead-report-line.ts`](../../../src/cli/handlers/orchestrator-game-lead-report-line.ts)):
   su tipo, el ticket que nombra su texto (el handle del remitente si no nombra ninguno), el PR y el
   head que nombra, en un worker_done el estado del sobre con sus claims contados por nivel y cuántos
-  artefactos más lista, el asunto, el cuerpo cortado a 90 caracteres en un bloque cercado
-  (ORCA-1611, ver **Texto citado**) y `read in full: orca orchestration inbox --id <msg_id>`. Un
-  worker_done queda por debajo de ~400 caracteres; el líder abre el mensaje entero, sobre incluido,
-  solo cuando actúa sobre él. Cada pregunta con ack sin respuesta conserva su propia línea con su
+  artefactos más lista, el asunto citado como un solo string JSON y cortado a 80 caracteres (cuando
+  el asunto solo nombra el tipo, como el `Question` de un ask, el inicio y el final del cuerpo, así
+  las preguntas que comparten un comienzo se distinguen) y
+  `read: <msg_id>`. La línea no lleva extracto del cuerpo ni la ruta del CLI (ORCA-1664): un
+  worker_done ocupa ~150 caracteres, y el líder lee el mensaje entero, sobre incluido, con
+  `orca orchestration inbox --id <msg_id>` (sus reglas nombran el comando) solo cuando actúa sobre él. Cada pregunta con ack sin respuesta conserva su propia línea con su
   comando de respuesta, y también un aviso de correo retirado. La siguiente espera le
   hace ack a la entrega, enviada después de vaciar la línea, así que el líder nunca hace ack a mano y un reporte
   atendido no vuelve; solo una vigilancia matada entre imprimir y esa siguiente espera repite su
@@ -1584,7 +1594,9 @@ fijan el criterio:
   ([`lead-watch-delivery.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
   y la reinicia 5 s después de que termina, así que ningún Monitor que expira deja ciego al líder.
   Entrega las líneas `alert` y `report` al líder como un solo prompt (`$.prompt.submit`, hasta 40
-  líneas, 2 s después de una ráfaga), y solo mientras el líder está ocioso en su prompt: nunca
+  líneas, 2 s después de una ráfaga). Solo el primer prompt de la sesión, y el primero tras una
+  compactación, abre con el preámbulo de tres líneas (el mod corre la vigilancia, actuar sobre cada
+  línea, cómo leer un reporte entero); los demás llevan solo las líneas (ORCA-1664). Las entrega solo mientras el líder está ocioso en su prompt: nunca
   durante un turno o una pregunta abierta, y nunca mientras la persona tiene texto escrito en la
   caja del prompt (vuelve a mirar cada 15 s). Mientras corre, una llamada Bash o Monitor que inicia
   `game watch --lead` se rechaza con el motivo, porque dos vigilancias se reparten los reportes del
@@ -1609,16 +1621,23 @@ fijan el criterio:
   atascada, y tras cada merge pasa el ticket a terminado, elimina su worktree y su rama, y libera al
   miembro. Cierra él mismo cada línea del sweep (worktrees sobrantes, tablero desfasado, PRs sin
   verificar).
+- **La barrera de cierre.** `orca plane status set` y `plane save-issue --state` rechazan pasar a
+  Done o Cancelled un ticket que aún tiene un PR abierto (de un miembro, de la lista de PRs abiertos
+  del proyecto o de su merge queue), un miembro vivo o en cola, o una espera pendiente (la pregunta de
+  un miembro al líder, una pregunta a la persona sin responder). Un miembro con merge no retiene su
+  ticket. `--force --reason` lo cierra igual y escribe el motivo en el registro de decisiones
+  ([`ticket-close-gate.ts`](../../../src/shared/ticket-close-gate.ts), ORCA-1667).
 - **Carriles y ubicación.** Antes de carriles paralelos el líder lista los archivos que toca cada uno,
   docs y locales incluidos, y serializa los que se solapan; pide al miembro un plan de división cuando
   un ticket parece pasar de 400 líneas. Lanza en un host emparejado libre cuando este está ocupado, y
   avisa a la persona una vez cuando todos los `--on` se rechazan. Comprueba dónde se lee la config (un
   `orca.yaml` local sin seguimiento, el registro de hosts) antes de decir que hace falta un arreglo.
 - **Los miembros** reciben las mismas lecciones con su ticket (`GAME_MEMBER_REPORT_RULES` en
-  [`orchestrator-game-lead.ts`](../../../src/shared/orchestrator-game-lead.ts)): un plan de división
-  antes de un primer commit de más de unas 400 líneas, worker_done enviado una vez tras el último PR,
-  y un CI rojo ajeno a su cambio nombrado (job, id de corrida, causa, quién lo arregla) en vez de
-  quedarse inactivo.
+  [`orchestrator-game-member-notes.ts`](../../../src/shared/orchestrator-game-member-notes.ts)): un
+  plan de división antes de un primer commit de más de unas 400 líneas, worker_done enviado una vez
+  tras el último PR, un CI rojo ajeno a su cambio nombrado (job, id de corrida, causa, quién lo
+  arregla) en vez de quedarse inactivo, y esperas con un solo comando bloqueante o un turno
+  terminado en vez de un `sleep` o una lectura de estado repetidos turno tras turno (ORCA-1661).
 - **Las reglas del proyecto ganan.** `orchestrator.rules` se imprimen después, sin cambios, bajo
   `## Project rules`, con una línea que dice que ganan donde difieren.
 

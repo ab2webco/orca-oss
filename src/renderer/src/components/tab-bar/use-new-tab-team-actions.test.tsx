@@ -103,6 +103,37 @@ describe('useNewTabTeamActions', () => {
     expect(launchAgentInNewTab).not.toHaveBeenCalled()
   })
 
+  // Why (ORCA-1686): the menu closes on click, and a second click queued a second identical failure.
+  it('runs one reopen at a time, so a second click toasts nothing more', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    reopenTeamLead.mockReturnValue(new Promise((done) => (answer = done)))
+    const actions = actionsFor(CLOSED)
+
+    const first = actions.onReopen()
+    await expect(actions.onReopen()).resolves.toBe(false)
+    answer({ kind: 'failed', reason: 'boom' })
+    await expect(first).resolves.toBe(false)
+
+    expect(reopenTeamLead).toHaveBeenCalledTimes(1)
+    expect(toastError).toHaveBeenCalledTimes(1)
+    reopenTeamLead.mockResolvedValue({ kind: 'lead', handle: 'term_r' })
+    await expect(actions.onReopen()).resolves.toBe(true)
+  })
+
+  it('words the typed reason with its next step instead of the English one', async () => {
+    reopenTeamLead.mockResolvedValue({
+      kind: 'failed',
+      reason: 'Claude did not start in the reopened pane before Orca stopped waiting',
+      failure: { kind: 'not-started', account: 'lead@example.com', said: null }
+    })
+
+    await actionsFor(CLOSED).onReopen()
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Could not reopen the team: Claude did not start on account lead@example.com before Orca stopped waiting. Try Reopen team again; if it still does not start, start a fresh lead from the + menu.'
+    )
+  })
+
   it('starts a fresh lead in a new Agent Teams pane on the picked account and focuses it', () => {
     const onFocusTerminal = vi.fn()
 

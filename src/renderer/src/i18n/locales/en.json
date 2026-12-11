@@ -9338,7 +9338,9 @@
             "4880297fec": "z.ai",
             "71bf3d35f5": "glm",
             "externalWorktrees": "External worktrees",
-            "externalWorktreesDescription": "Choose whether worktrees created outside Orca Lab appear by default."
+            "externalWorktreesDescription": "Choose whether worktrees created outside Orca Lab appear by default.",
+            "defaultWorkspaceHost": "Default Host for New Workspaces",
+            "defaultWorkspaceHostDescription": "Choose this computer, a paired Orca server or an SSH host for new workspaces."
           }
         },
         "git": {
@@ -11766,6 +11768,17 @@
           "howToUse": "How to use it",
           "howToUseDescription": "Ask an agent in a terminal for a scene, a new look for the one you have, or why yours draws Quest."
         },
+        "OrchestratorGameSceneThemeRow": {
+          "label": "Theme",
+          "description": "The scene's colors every day. The day rotation takes its themes and plain look in turn, one a day.",
+          "rotation": "Day rotation",
+          "rotationDefault": "Day rotation (default)",
+          "rotationOff": "Day rotation is off because orca.yaml commits {{value0}} for everyone on this project; Settings can't store the rotation over it.",
+          "plain": "Plain (no theme)",
+          "unknown": "This scene has no theme called {{value0}}, so the day rotation picks one.",
+          "unknownItem": "{{value0}} (not in this scene)",
+          "unread": "Settings can't read this scene's themes right now, so it can't check {{value0}}."
+        },
         "MemoryPressureWarningSection": {
           "title": "Low Memory",
           "description": "Orca warns only while an agent runs in a local terminal: when the system reports memory pressure for two minutes, or when memory will run out within ten minutes at its current rate. Orca never closes a terminal on its own. Off by default.",
@@ -11879,6 +11892,13 @@
         },
         "GameStatusColorsRow": {
           "change": "Change status colors"
+        },
+        "DefaultWorkspaceHostSetting": {
+          "title": "Default Host for New Workspaces",
+          "searchDescription": "Choose this computer, a paired Orca server or an SSH host for new workspaces.",
+          "description": "New workspaces open on this host when their project is set up there. A sidebar narrowed to one host still wins.",
+          "automatic": "Automatic",
+          "missingHost": "{{host}} (not available)"
         }
       },
       "right": {
@@ -18059,6 +18079,11 @@
       "reopenFailed": "Could not reopen the team: {{value}}",
       "reopenNothingKept": "No kept lead to reopen",
       "reopenUnsupported": "This host cannot reopen the team",
+      "reopenOnAccount": " on account {{account}}",
+      "reopenMissing": "Could not reopen the team: Orca found its lead's conversation in no Claude account. Start a fresh lead from the + menu.",
+      "reopenNotStarted": "Could not reopen the team: Claude did not start{{on}} before Orca stopped waiting. Try Reopen team again; if it still does not start, start a fresh lead from the + menu.",
+      "reopenExitedSaid": "Could not reopen the team: Claude closed{{on}} instead of reopening the conversation. Claude said: “{{said}}”. Try Reopen team again, or start a fresh lead from the + menu.",
+      "reopenExitedSilent": "Could not reopen the team: Claude closed{{on}} right after it started, without saying why. Open a new Claude tab on the same account to see what it asks for, then try Reopen team again.",
       "retireConfirm": "Retire the kept lead? Orca forgets its conversation.",
       "retire": "Retire",
       "retireKept": "Retire kept lead…",

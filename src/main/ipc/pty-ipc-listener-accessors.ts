@@ -19,6 +19,16 @@ export function createPtyIpcListenerAccessors(ctx: {
     }
     return writeCall[1] as (event: unknown, args: { id: string; data: string }) => void
   }
+  function getPtyNoteInputSourceListener(): (
+    event: unknown,
+    args: { id: string; source: string }
+  ) => void {
+    const call = onMock.mock.calls.find((c: unknown[]) => c[0] === 'pty:noteInputSource')
+    if (!call) {
+      throw new Error('missing pty:noteInputSource listener')
+    }
+    return call[1] as (event: unknown, args: { id: string; source: string }) => void
+  }
   function getPtyAckDataListener(): (
     event: unknown,
     args: { id: string; charCount?: number; processedChars?: number }
@@ -180,6 +190,7 @@ export function createPtyIpcListenerAccessors(ctx: {
 
   return {
     getPtyWriteListener,
+    getPtyNoteInputSourceListener,
     getPtyAckDataListener,
     getPtySetActiveRendererPtyListener,
     getPtySetRendererPtyVisibleListener,

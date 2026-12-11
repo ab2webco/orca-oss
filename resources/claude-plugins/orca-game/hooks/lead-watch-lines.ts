@@ -18,14 +18,16 @@ export const watchLinesOf = (rest: string, text: string): WatchLines => {
 // Why a cap: one prompt per batch keeps a burst after a reconnect from flooding a single turn.
 export const LINES_PER_PROMPT = 40
 
+/** What the lead reads once a session, ahead of its first lines: later prompts carry the lines alone (ORCA-1664). */
+export const LEAD_WATCH_PREAMBLE = [
+  'Orca: the orca-game mod runs your lead watch (`game watch --lead`) and restarts it when it ends: do not arm another.',
+  'It hands you its lines as prompts like this one; later ones carry the lines alone. Act on each as your lead rules say.',
+  'Before you act on a `report` line, read its message whole: `"$ORCA_GAME_CLI" orchestration inbox --id <id>` with its `read:` id.'
+].join('\n')
+
 /** The prompt that hands the lead what its watch printed since it last delivered. */
-export const leadWatchPromptOf = (lines: readonly string[]): string =>
-  [
-    'Orca: your lead watch (`game watch --lead`, which the orca-game mod runs for you and restarts when it ends) printed these lines. Act on each as your lead rules say; do not arm another watch.',
-    'A `report` line is a notice: run its `read in full` command before you act on that message.',
-    '',
-    ...lines
-  ].join('\n')
+export const leadWatchPromptOf = (lines: readonly string[], hasPreamble = true): string =>
+  (hasPreamble ? [LEAD_WATCH_PREAMBLE, '', ...lines] : lines).join('\n')
 
 /** What the lead reads when the mod cannot run its watch, so it arms one itself. */
 export const leadWatchFailedPromptOf = (cli: string, why: string): string =>
@@ -35,9 +37,13 @@ export const leadWatchFailedPromptOf = (cli: string, why: string): string =>
   ].join('\n')
 
 /** One delivery: the watch's lines, or the mod's failure with any lines the watch printed first. */
-export const deliveryTextOf = (lines: readonly string[], failure: string | undefined): string =>
+export const deliveryTextOf = (
+  lines: readonly string[],
+  failure: string | undefined,
+  hasPreamble = true
+): string =>
   failure === undefined
-    ? leadWatchPromptOf(lines)
+    ? leadWatchPromptOf(lines, hasPreamble)
     : [failure, ...(lines.length > 0 ? ['', 'It printed these lines first:', ...lines] : [])].join(
         '\n'
       )

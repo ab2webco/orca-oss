@@ -41,6 +41,7 @@ import { resolveViewerId } from '../plane-save-issue-request'
 import { runPlaneCreate } from './plane-create'
 import { runPlaneLink, runPlaneUnlink } from './plane-link'
 import { runPlaneSaveIssue } from './plane-save-issue'
+import { closeGateReasonOf, guardPlaneClose } from './plane-close-gate'
 
 const PLANE_WRITE_TIMEOUT_MS = 75_000
 
@@ -112,12 +113,17 @@ export const PLANE_HANDLERS: Record<string, CommandHandler> = {
   },
   'plane status set': async (ctx) => {
     const { flags, client } = ctx
+    const reason = closeGateReasonOf(flags)
     const target = await planeWriteTarget(ctx)
     const states = await client.call<PlaneState[]>('plane.listStates', {
       projectId: target.projectId,
       workspaceId: target.workspaceId
     })
     const stateId = resolvePlaneStateId(states.result, getRequiredStringFlag(flags, 'to'))
+    const state = states.result.find((one) => one.id === stateId)
+    if (state) {
+      await guardPlaneClose(client, target.identifier, state, reason)
+    }
     await runPlaneUpdate(ctx, target, { stateId }, `Set ${target.workItemId} state.`)
   },
   'plane assignee set': async (ctx) => {

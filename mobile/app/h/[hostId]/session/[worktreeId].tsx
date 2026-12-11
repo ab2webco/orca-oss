@@ -24,7 +24,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
   AlertTriangle,
-  ArrowUp,
   Bot,
   ChevronLeft,
   Copy,
@@ -134,10 +133,7 @@ import {
   buildTerminalSendParams,
   TERMINAL_INPUT_SEND_OPTIONS
 } from '../../../../src/terminal/terminal-send-request'
-import {
-  getTerminalCommandKeyboardType,
-  getTerminalLiveInputKeyboardType
-} from '../../../../src/terminal/terminal-keyboard-type'
+import { getTerminalLiveInputKeyboardType } from '../../../../src/terminal/terminal-keyboard-type'
 import { normalizeTerminalTextInput } from '../../../../src/terminal/terminal-text-input-normalization'
 import {
   appendBufferedDictation,
@@ -195,6 +191,7 @@ import { useMobileAttachmentInputLeaseGate } from '../../../../src/session/use-m
 import { useMobileTerminalPaste } from '../../../../src/session/use-mobile-terminal-paste'
 import { useTerminalLiveInputModePreference } from '../../../../src/session/use-terminal-live-input-mode-preference'
 import { MobileTerminalLiveInputStatus } from '../../../../src/session/MobileTerminalLiveInputStatus'
+import { MobileTerminalCommandInputBar } from '../../../../src/session/MobileTerminalCommandInputBar'
 import { MobileTerminalInputActions } from '../../../../src/session/MobileTerminalInputActions'
 import { resolveMobileFileTabDoc } from '../../../../src/files/mobile-file-tab-doc'
 import { captureMobileFileMutationOwnership } from '../../../../src/files/mobile-file-mutation-ownership'
@@ -4900,38 +4897,15 @@ export default function SessionScreen() {
                     />
                   </View>
                 ) : (
-                  <View style={styles.inputBar}>
-                    <TextInput
-                      ref={commandInputRef}
-                      // Why: Android caches IME inputType at mount, so toggling autocomplete must remount there; iOS updates in place.
-                      key={
-                        Platform.OS === 'android'
-                          ? autocompleteEnabled
-                            ? 'cmd-input-ac-on'
-                            : 'cmd-input-ac-off'
-                          : 'cmd-input'
-                      }
-                      style={styles.textInput}
-                      value={input}
-                      // Why: iOS kills active dictation/IME if JS writes a value differing from native text; store raw, normalize at send.
-                      onChangeText={setInput}
-                      placeholder="Type a command…"
-                      placeholderTextColor={colors.textMuted}
-                      autoCapitalize="none"
-                      autoCorrect={autocompleteEnabled}
-                      spellCheck={autocompleteEnabled}
-                      smartInsertDelete={false}
-                      // Why: not autofill content, but keyboard must stay default so non-Latin IMEs remain selectable.
-                      autoComplete="off"
-                      keyboardType={getTerminalCommandKeyboardType(
-                        Platform.OS,
-                        autocompleteEnabled
-                      )}
-                      returnKeyType="send"
-                      // Why: composing is local — an outage must not lock the field or discard typed text (#6713).
-                      editable={canCompose}
-                      onSubmitEditing={() => void handleSend()}
-                    />
+                  <MobileTerminalCommandInputBar
+                    inputRef={commandInputRef}
+                    value={input}
+                    onChangeText={setInput}
+                    canCompose={canCompose}
+                    canSend={canSend}
+                    autocompleteEnabled={autocompleteEnabled}
+                    onSend={() => void handleSend()}
+                  >
                     <MobileTerminalInputActions
                       canSend={canSend}
                       isAttaching={isAttaching}
@@ -4947,15 +4921,7 @@ export default function SessionScreen() {
                       onDictationPressOut={handleDictationPressOut}
                       onDictationCancel={cancelDictation}
                     />
-                    <Pressable
-                      style={[styles.sendButton, !canSend && styles.sendButtonDisabled]}
-                      disabled={!canSend}
-                      onPress={() => void handleSend()}
-                      accessibilityLabel="Send command"
-                    >
-                      <ArrowUp size={18} color={colors.textSecondary} strokeWidth={2.5} />
-                    </Pressable>
-                  </View>
+                  </MobileTerminalCommandInputBar>
                 )}
               </View>
             )}

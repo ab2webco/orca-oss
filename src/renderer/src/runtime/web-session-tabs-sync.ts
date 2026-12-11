@@ -1338,7 +1338,9 @@ function buildTerminalUnifiedTab(
   tab: TerminalTab,
   groupId: string,
   // Why: viewMode is host-tracked but the client's optimistic toggle must win during the echo window; callers pass the reconciled value.
-  viewMode?: Tab['viewMode']
+  viewMode?: Tab['viewMode'],
+  // Why: the user's toggle back to terminal is this window's choice; the host snapshot never carries it.
+  keepTerminalView?: boolean
 ): Tab {
   return {
     id: tab.id,
@@ -1356,7 +1358,8 @@ function buildTerminalUnifiedTab(
     createdAt: tab.createdAt,
     isPreview: false,
     isPinned: tab.isPinned === true,
-    ...(viewMode ? { viewMode } : {})
+    ...(viewMode ? { viewMode } : {}),
+    ...(keepTerminalView ? { keepTerminalView } : {})
   }
 }
 
@@ -2589,11 +2592,15 @@ function applyWebSessionTabsSnapshotWithContext(
       .filter((tab) => tab.contentType === 'terminal' && tab.viewMode)
       .map((tab) => [tab.id, tab.viewMode] as const)
   )
+  const keptTerminalTabIds = new Set(
+    currentUnifiedTabs.filter((tab) => tab.keepTerminalView === true).map((tab) => tab.id)
+  )
   const mirroredTerminalUnifiedTabs = mirroredTerminalTabs.map((entry) =>
     buildTerminalUnifiedTab(
       entry.tab,
       hostGroupIdByTabId.get(entry.hostTabId) ?? targetGroupId,
-      entry.tab.viewMode ?? existingViewModeByTabId.get(entry.tab.id)
+      entry.tab.viewMode ?? existingViewModeByTabId.get(entry.tab.id),
+      keptTerminalTabIds.has(entry.tab.id)
     )
   )
   const mirroredBrowserUnifiedTabs = mirroredBrowserTabs.map((entry) => entry.unifiedTab)

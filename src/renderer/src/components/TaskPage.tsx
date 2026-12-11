@@ -232,10 +232,14 @@ import {
 } from '@/components/task-page-plane-load-state'
 import {
   getPlaneProjectIdForFetch,
-  isPlaneProjectSwitcherEnabled,
-  resolveInitialPlaneProjectId,
-  resolvePlaneWorkspaceIdForSlug
+  isPlaneProjectSwitcherEnabled
 } from '@/components/task-page-plane-scope'
+import {
+  launchRepoIdForPlaneProject,
+  projectTrackerOf,
+  resolveTaskPagePlaneSeed
+} from '@/components/task-page-project-tracker'
+import { useProjectSettingLayers } from '@/components/team-panel/team-panel-setting-layers'
 import {
   sortPlaneWorkItems,
   type PlaneWorkItemSortColumn,
@@ -3319,7 +3323,26 @@ export default function TaskPage(): React.JSX.Element {
   const defaultTaskViewPreset = normalizeGitHubTaskPreset(settings?.defaultTaskViewPreset ?? 'all')
   const initialTaskQuery = getTaskPresetQuery(defaultTaskViewPreset)
 
-  const preferredTaskSource = pageData.taskSource ?? defaultTaskSource
+  // Why: Tasks opened from a project starts on that project's tracker, not every project (ORCA-1688).
+  const activeRepoId = useAppStore((s) =>
+    s.activeWorktreeId ? (s.getKnownWorktreeById(s.activeWorktreeId)?.repoId ?? null) : null
+  )
+  const trackerRepoId = pageData.preselectedRepoId ?? activeRepoId
+  const trackerLayers = useProjectSettingLayers(trackerRepoId)
+  const projectTracker = useMemo(
+    () =>
+      projectTrackerOf({
+        repoId: trackerRepoId,
+        layers: trackerLayers.layers,
+        planeProjectRepoLinks: settings?.planeProjectRepoLinks
+      }),
+    [settings?.planeProjectRepoLinks, trackerLayers.layers, trackerRepoId]
+  )
+  const trackerTaskSource =
+    projectTracker && visibleTaskProviders.includes(projectTracker.provider)
+      ? projectTracker.provider
+      : null
+  const preferredTaskSource = pageData.taskSource ?? trackerTaskSource ?? defaultTaskSource
   const [taskSource, setTaskSource] = useState<TaskProvider>(
     resolveVisibleTaskProvider(preferredTaskSource, visibleTaskProviders)
   )
@@ -4980,12 +5003,7 @@ export default function TaskPage(): React.JSX.Element {
       return
     }
 
-    setTaskSource(
-      resolveVisibleTaskProvider(
-        pageData.taskSource ?? settings.defaultTaskSource,
-        visibleTaskProviders
-      )
-    )
+    setTaskSource(resolveVisibleTaskProvider(preferredTaskSource, visibleTaskProviders))
     setRepoSelection(resolvedInitialSelection)
 
     const nextGithubMode = taskResumeState?.githubMode ?? 'items'
@@ -5036,50 +5054,52 @@ export default function TaskPage(): React.JSX.Element {
   }, [
     persistedUIReady,
     settings,
-    pageData.taskSource,
+    preferredTaskSource,
     resolvedInitialSelection,
     taskResumeState,
     visibleTaskProviders
   ])
 
-  // Why: settings.defaultPlaneSelection is only the *starting* scope for a
-  // fresh Tasks session (mem #2205) — seed it once real workspaces are known,
-  // preferring a resumed project id (an in-session switch survives reopen)
-  // over the persisted default.
+  // Why: seeded once real workspaces are known and the project's tracker is read: the project's
+  // own Plane project first (ORCA-1688), then an in-session switch, then Settings' default (mem #2205).
   const planeScopeSeededRef = useRef(false)
+  // Why a state too: the list waits for it, else it first fetches every project (ORCA-1688).
+  const [planeScopeSeeded, setPlaneScopeSeeded] = useState(false)
   useEffect(() => {
-    if (planeScopeSeededRef.current || !taskResumeApplied || !planeStatusReady) {
+    if (
+      planeScopeSeededRef.current ||
+      !taskResumeApplied ||
+      !planeStatusReady ||
+      !trackerLayers.read
+    ) {
       return
     }
     planeScopeSeededRef.current = true
-    const resumeProjectId = taskResumeState?.planeProjectId ?? null
-    if (resumeProjectId) {
-      setSelectedPlaneProjectId(resumeProjectId)
+    const seed = resolveTaskPagePlaneSeed({
+      tracker: projectTracker,
+      resumeProjectId: taskResumeState?.planeProjectId ?? null,
+      defaultSelection: settings?.defaultPlaneSelection ?? null,
+      workspaces: planeWorkspaces,
+      selectedWorkspaceId: selectedPlaneWorkspaceId
+    })
+    setSelectedPlaneProjectId(seed.projectId)
+    if (seed.workspaceId && seed.workspaceId !== selectedPlaneWorkspaceId) {
+      void selectPlaneWorkspace(seed.workspaceId)
+        .catch(() => {})
+        .finally(() => setPlaneScopeSeeded(true))
       return
     }
-    const defaultSelection = settings?.defaultPlaneSelection ?? null
-    const targetWorkspaceId = resolvePlaneWorkspaceIdForSlug(
-      planeWorkspaces,
-      defaultSelection?.workspaceSlug
-    )
-    if (targetWorkspaceId && targetWorkspaceId !== selectedPlaneWorkspaceId) {
-      void selectPlaneWorkspace(targetWorkspaceId).catch(() => {})
-    }
-    setSelectedPlaneProjectId(
-      resolveInitialPlaneProjectId(
-        planeWorkspaces,
-        targetWorkspaceId ?? selectedPlaneWorkspaceId,
-        defaultSelection
-      )
-    )
+    setPlaneScopeSeeded(true)
   }, [
     planeStatusReady,
     planeWorkspaces,
+    projectTracker,
     selectedPlaneWorkspaceId,
     selectPlaneWorkspace,
     settings?.defaultPlaneSelection,
     taskResumeApplied,
-    taskResumeState?.planeProjectId
+    taskResumeState?.planeProjectId,
+    trackerLayers.read
   ])
 
   useEffect(() => {
@@ -9265,7 +9285,7 @@ export default function TaskPage(): React.JSX.Element {
   }, [selectedPlaneProjectId, selectedPlaneWorkspaceId, invalidatePlaneWorkItemLists])
 
   useEffect(() => {
-    if (!taskResumeApplied) {
+    if (!taskResumeApplied || !planeScopeSeeded) {
       return
     }
     if (taskSource !== 'plane') {
@@ -9356,6 +9376,7 @@ export default function TaskPage(): React.JSX.Element {
     selectedPlaneProjectId,
     activePlanePreset,
     planeRefreshNonce,
+    planeScopeSeeded,
     taskResumeApplied,
     listPlaneWorkItems
   ])
@@ -9545,8 +9566,13 @@ export default function TaskPage(): React.JSX.Element {
         // Why: threads the Plane workspace id so the persisted worktree link can scope `--current` retrieval.
         ...(item.workspaceId ? { planeWorkspaceId: item.workspaceId } : {})
       }
-      // Why: pre-select the repo this Plane project last launched into (user can still adjust).
-      const preselectedRepoId = settings?.planeProjectRepoLinks?.[item.project.id]
+      // Why: pre-select the repo this Plane project last launched into, else the project whose tracker it is.
+      const preselectedRepoId = launchRepoIdForPlaneProject({
+        planeProjectId: item.project.id,
+        planeProjectRepoLinks: settings?.planeProjectRepoLinks,
+        tracker: projectTracker,
+        trackerRepoId
+      })
       openModal('new-workspace-composer', {
         linkedWorkItem,
         taskSourceContext: planeTaskSourceContext,
@@ -9555,7 +9581,13 @@ export default function TaskPage(): React.JSX.Element {
         telemetrySource: 'sidebar'
       })
     },
-    [planeTaskSourceContext, openModal, settings?.planeProjectRepoLinks]
+    [
+      planeTaskSourceContext,
+      openModal,
+      projectTracker,
+      settings?.planeProjectRepoLinks,
+      trackerRepoId
+    ]
   )
 
   const handleUsePlaneItem = useCallback(

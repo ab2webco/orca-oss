@@ -74,6 +74,20 @@ describe('installTerminalImeCompositionRoute', () => {
     }
   )
 
+  it('names itself to main before a commit that carries a submit byte (ORCA-1663)', () => {
+    const noteInputSource = vi.fn()
+    vi.stubGlobal('window', Object.assign(window, { api: { pty: { noteInputSource } } }))
+    const harness = createHarness()
+    harness.start(1)
+    harness.end(1, '한')
+    harness.start(2)
+    harness.end(2, '글\n')
+
+    expect(noteInputSource.mock.calls).toEqual([['pty-original', 'ime-composition']])
+    expect(harness.input).toHaveBeenLastCalledWith('글\n')
+    vi.unstubAllGlobals()
+  })
+
   it('never routes a switched composition to an unrelated transport', () => {
     const harness = createHarness()
     harness.start(1)

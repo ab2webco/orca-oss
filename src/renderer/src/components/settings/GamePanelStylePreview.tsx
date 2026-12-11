@@ -22,7 +22,7 @@ export function GamePanelStylePreview({
   /** Low resources: the diorama flat, and the Office in 2D as before. */
   lite?: boolean
   /** The chosen scene; a custom file carries its definition so the panel draws its own cast. */
-  scene: { id: string; extensions: OrchestratorGameSceneExtension[] }
+  scene: { id: string; extensions: OrchestratorGameSceneExtension[]; theme?: string }
 }): React.JSX.Element {
   const { drawn, painter } = useTeamScenePainter({ style, scene, timezone: 'local' })
   const leadName = translate('auto.components.settings.GamePanelStylePreview.lead', 'Lead')

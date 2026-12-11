@@ -274,3 +274,8 @@ resources/claude-plugins/orca-game/tests/hd-sprite.spec.ts # isHdHaloAt and ring
 # ORCA-1626: an action's key is retired, since no surface binds it since ORCA-1048. Orca reads an
 # old orca.yaml that sets it with no warning, which src/shared/orca-yaml-orchestrator-game.test.ts covers.
 src/renderer/src/components/settings/orchestrator-game-action-drafts.test.ts # the Settings draft's Panel key and its Panel-reserved and duplicate refusals
+
+# ORCA-1673: the host screen's Inbox row is gone. Its count moved to the Team segment
+# (mobile/src/host-team/HostViewSegments.render.test.tsx) and its list into the Team view, which is
+# GameInboxList and keeps that list's own tests; the Inbox route stays for notifications.
+mobile/src/game-inbox/HostGameInboxRow.test.tsx # the host Inbox row's read on focus, count badge, label and link

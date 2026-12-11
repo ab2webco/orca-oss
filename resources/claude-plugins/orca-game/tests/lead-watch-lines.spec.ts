@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { deliveryTextOf, isLeadWatchCommand, watchLinesOf } from '../hooks/lead-watch-lines'
+import {
+  deliveryTextOf,
+  isLeadWatchCommand,
+  LEAD_WATCH_PREAMBLE,
+  watchLinesOf
+} from '../hooks/lead-watch-lines'
 
 describe('watchLinesOf', () => {
   it('keeps a line cut across two pieces whole, and only alert and report lines', () => {
@@ -28,5 +33,17 @@ describe('deliveryTextOf', () => {
     expect(text.split('\n')[0]).toBe('Orca: the mod could not run it.')
     expect(text).toContain('alert Merlin is idle')
     expect(text).not.toContain('do not arm another watch')
+  })
+})
+
+describe('the preamble (ORCA-1664)', () => {
+  it('opens the first delivery and leaves the later ones as the lines alone', () => {
+    const lines = [
+      'alert ORCA-9 needs you: answer it',
+      'report question ORCA-9 "Which host?" read: msg_3'
+    ]
+    expect(deliveryTextOf(lines, undefined)).toBe([LEAD_WATCH_PREAMBLE, '', ...lines].join('\n'))
+    expect(deliveryTextOf(lines, undefined, false)).toBe(lines.join('\n'))
+    expect(LEAD_WATCH_PREAMBLE).toContain('orchestration inbox --id <id>')
   })
 })

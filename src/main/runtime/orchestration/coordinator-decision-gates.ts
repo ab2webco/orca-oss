@@ -1,5 +1,6 @@
 /** Decision-gate handling: opening a gate from a worker message and keeping gated tasks blocked. */
 import type { OrchestrationDb } from './db'
+import { parseObjectPayload } from './message-object-payload'
 import type { MessageRow } from './types'
 
 export function openDecisionGateFromMessage(
@@ -9,27 +10,47 @@ export function openDecisionGateFromMessage(
 ): void {
   onLog(`Decision gate from ${msg.from_handle}: ${msg.subject}`)
 
-  let payload: { taskId?: string; question?: string; options?: string[] } = {}
-  if (msg.payload) {
-    try {
-      payload = JSON.parse(msg.payload)
-    } catch {
-      return
-    }
+  const { taskId, dispatchId, question, options } = parseObjectPayload(msg)
+  if (
+    typeof taskId !== 'string' ||
+    !taskId ||
+    typeof question !== 'string' ||
+    !question ||
+    (dispatchId !== undefined && typeof dispatchId !== 'string')
+  ) {
+    onLog('Warning: decision_gate payload needs string taskId and question (and dispatchId if set)')
+    return
   }
-
-  if (!payload.taskId || !payload.question) {
-    onLog(`Warning: decision_gate missing taskId or question`)
+  if (!db.getTask(taskId)) {
+    onLog(`Rejected decision gate from ${msg.from_handle}: Task ${taskId} does not exist`)
     return
   }
 
   db.createGate({
-    taskId: payload.taskId,
-    question: payload.question,
-    options: payload.options
+    taskId,
+    question,
+    options: gateOptionLabels(options, () =>
+      onLog(
+        `Warning: decision_gate from ${msg.from_handle} sent options that are not a string array; stored them as text labels`
+      )
+    )
   })
 
-  onLog(`Task ${payload.taskId} blocked on decision gate`)
+  onLog(`Task ${taskId} blocked on decision gate`)
+}
+
+// Options are display-only labels, so keep every worker-sent choice visible as text.
+function gateOptionLabels(value: unknown, onCoerced: () => void): string[] | undefined {
+  if (value === undefined || value === null || value === '') {
+    return undefined
+  }
+  if (Array.isArray(value) && value.every((option) => typeof option === 'string')) {
+    return value
+  }
+  onCoerced()
+  return (Array.isArray(value) ? value : [value]).map((option: unknown) =>
+    typeof option === 'string' ? option : JSON.stringify(option)
+  )
 }
 
 export function reblockTasksWithPendingGates(db: OrchestrationDb): void {

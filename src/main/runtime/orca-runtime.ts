@@ -571,6 +571,8 @@ import {
 import { isClaudePromptHeldByDialog } from './claude-prompt-held-dialog'
 import { TerminalUnsubmittedInputTracker } from './terminal-unsubmitted-input-tracker'
 import { TerminalPersonDraftTracker } from './terminal-person-draft-tracker'
+import type { TerminalSubmitWriteLog } from './terminal-submit-write-log'
+import { submitByteFormOf, type TerminalSubmitWriteSource } from '../../shared/terminal-submit-byte'
 import { detectInstalledAgentsWithShellPathHydration, detectRemoteAgents } from '../ipc/preflight'
 import {
   markCodexProjectTrusted,
@@ -1010,7 +1012,8 @@ import {
   awaitResumedLead,
   leadPaneStateOf,
   leadResumeArgsOf,
-  resumeExitErrorOf,
+  resumeFailureOf,
+  ClaudeResumeFailedError,
   resumedPaneStateOf
 } from './orchestrator-game-lead-sessions'
 import { GameStopSwitch } from './orchestrator-game-stop-switch'
@@ -3674,6 +3677,8 @@ export class OrcaRuntimeService {
   // "may I write yet", this answers "did what I wrote ever land" (ORCA-457).
   private unsubmittedInput = new TerminalUnsubmittedInputTracker()
   private personDrafts = new TerminalPersonDraftTracker()
+  private submitWriteLog: TerminalSubmitWriteLog | null = null
+  private lastPersonInputAtByPtyId = new Map<string, number>()
   private setupCompletionTokenByPtyId = new Map<string, string>()
   // Why: mobile clients need to know when the desktop restores a terminal
   // from mobile-fit so they can update their UI. These listeners are
@@ -12936,7 +12941,7 @@ export class OrcaRuntimeService {
           }
         }
       })
-      this.notePersonTerminalInput(ptyId, data)
+      this.notePersonTerminalInput(ptyId, data, 'preview')
       return true
     } catch {
       return false
@@ -15914,6 +15919,7 @@ export class OrcaRuntimeService {
     this.composerReadiness.forget(ptyId)
     this.unsubmittedInput.forget(ptyId)
     this.personDrafts.forget(ptyId)
+    this.lastPersonInputAtByPtyId.delete(ptyId)
     this.setupCompletionTokenByPtyId.delete(ptyId)
     this.clearWaitBlockedCheckState(ptyId)
     this.recentPtyPathCandidatesById.delete(ptyId)
@@ -19364,6 +19370,8 @@ export class OrcaRuntimeService {
       reserveWrite?: (ptyId: string) => void
       afterWrite?: (ptyId: string) => void | Promise<void>
       suffixFailureError?: string
+      /** null when the caller records the write itself, as a paired client's keystrokes are. */
+      submitSource?: TerminalSubmitWriteSource | null
     } = {}
   ): Promise<RuntimeTerminalSend> {
     const pty = this.getLivePtyForHandle(handle)
@@ -20144,14 +20152,22 @@ export class OrcaRuntimeService {
       reserveWrite?: (ptyId: string) => void
       afterWrite?: (ptyId: string) => void | Promise<void>
       suffixFailureError?: string
+      submitSource?: TerminalSubmitWriteSource | null
     } = {}
   ): Promise<void> {
+    const submitSource = options.submitSource === undefined ? 'terminal-send' : options.submitSource
+    const noteSubmit = (data: string): void => {
+      if (submitSource !== null) {
+        this.noteTerminalSubmitWrite(ptyId, submitSource, data)
+      }
+    }
     // Why: direct terminal.send can carry paste-sized text from RPC/mobile
     // clients; chunk text before PTY/ConPTY while preserving suffix separation.
     const hasText = typeof action.text === 'string' && action.text.length > 0
     const hasSuffix = action.enter || action.interrupt
     if (hasText) {
       await this.writeTerminalInputChunks(ptyId, action.text!, options)
+      noteSubmit(action.text!)
     }
     if (hasSuffix) {
       const suffix = (action.enter ? '\r' : '') + (action.interrupt ? '\x03' : '')
@@ -20171,6 +20187,7 @@ export class OrcaRuntimeService {
       if (!suffixWrote) {
         throw new Error(options.suffixFailureError ?? 'terminal_not_writable')
       }
+      noteSubmit(suffix)
       // Why `action.enter` and not `hasSuffix`: an interrupt cancels a turn, it
       // does not submit one, so it leaves any composer text exactly where it was.
       this.unsubmittedInput.recordWrite(ptyId, {
@@ -20193,6 +20210,7 @@ export class OrcaRuntimeService {
     if (!wrote) {
       throw new Error('terminal_not_writable')
     }
+    noteSubmit(payload)
     await options.afterWrite?.(ptyId)
   }
 
@@ -20285,6 +20303,7 @@ export class OrcaRuntimeService {
     if (!suffixWrote) {
       throw new Error(options.suffixFailureError ?? 'terminal_not_writable')
     }
+    this.noteTerminalSubmitWrite(ptyId, 'agent-prompt', AGENT_PROMPT_SUBMIT)
     this.unsubmittedInput.recordWrite(ptyId, {
       hasText: true,
       submitted: true,
@@ -30899,6 +30918,7 @@ export class OrcaRuntimeService {
     if (this.ptyController?.write(pty.ptyId, command)) {
       // Why: Enter rides its own write so a long command cannot swallow it.
       this.ptyController.write(pty.ptyId, '\r')
+      this.noteTerminalSubmitWrite(pty.ptyId, 'startup-command', '\r')
       this.noteTerminalSpawnCommand(pty.ptyId, command)
     }
   }
@@ -32103,7 +32123,18 @@ export class OrcaRuntimeService {
         ? await sceneThemeRefusalOf(
             args.theme,
             resolved,
-            worktree ? { path: worktree.path, connectionId } : null
+            worktree ? { path: worktree.path, connectionId } : null,
+            async () => {
+              const paneKey = args.terminalHandle
+                ? this.getPaneKeyForTerminalHandle(args.terminalHandle)
+                : null
+              const parent = paneKey
+                ? (await this.getWorktreePs()).worktrees
+                    .flatMap((one) => one.agents)
+                    .find((row) => row.paneKey === paneKey)?.parentPaneKey
+                : null
+              return this.readGameCarriedScene(worktree?.id, parent)
+            }
           )
         : null
     if (refusal !== null) {
@@ -32880,6 +32911,7 @@ export class OrcaRuntimeService {
         }
       )
     ).terminal
+    const startedAt = Date.now()
     const outcome = await awaitResumedLead({
       read: async () => {
         if (
@@ -32895,15 +32927,22 @@ export class OrcaRuntimeService {
       settleMs: 5_000,
       intervalMs: 500
     })
-    if (outcome === 'exited') {
+    if (outcome !== 'resumed') {
       // Why read before closing: the pane's output is the only record of why Claude refused.
       const output = await this.readTerminal(handle, { limit: 40 })
         .then((read) => read.tail)
         .catch(() => [])
       await this.closeTerminal(handle).catch(() => undefined)
-      throw new Error(
-        resumeExitErrorOf({ output, account: this.claudeAccountLabelOf(args.accountId) })
+      const failure = resumeFailureOf({
+        outcome,
+        output,
+        account: this.claudeAccountLabelOf(args.accountId)
+      })
+      // Why logged: the next report of a failed reopen needs the route, not only the toast.
+      console.warn(
+        `[game-lead] reopen of ${args.sessionId} failed after ${Date.now() - startedAt} ms: ${failure.kind}, ${output.length} pane lines`
       )
+      throw new ClaudeResumeFailedError(failure)
     }
     return handle
   }
@@ -33562,6 +33601,16 @@ export class OrcaRuntimeService {
     })
   }
 
+  /** The scene sent with a member's worktree, else the one its lead's pane draws. */
+  private async readGameCarriedScene(
+    worktreeId: string | undefined,
+    parentPaneKey: string | null | undefined
+  ): Promise<CarriedGameScene | null> {
+    const sent = worktreeId ? this._orchestrationDb?.getGameSceneForWorktree(worktreeId) : null
+    const lead = parentPaneKey ? this.getTerminalHandleForPaneKey(parentPaneKey) : null
+    return sent ?? (lead ? this.readCallerGameScene(lead) : null)
+  }
+
   /** The scene file a lead pane draws, sent with its remote game members (ORCA-794). */
   async readCallerGameScene(handle: string): Promise<CarriedGameScene | null> {
     const worktreeId = (await this.showTerminal(handle).catch(() => null))?.worktreeId
@@ -33776,13 +33825,7 @@ export class OrcaRuntimeService {
       activityMemory: this.gameActivityMemory,
       readScenes: () => readPluginGameSceneSources(),
       // Why the lead's pane too: a scene file its checkout leaves untracked is not in a member's worktree.
-      readCarriedScene: async () => {
-        const sent = worktree ? this._orchestrationDb?.getGameSceneForWorktree(worktree.id) : null
-        const lead = callerParentPaneKey
-          ? this.getTerminalHandleForPaneKey(callerParentPaneKey)
-          : null
-        return sent ?? (lead ? this.readCallerGameScene(lead) : null)
-      },
+      readCarriedScene: () => this.readGameCarriedScene(worktree?.id, callerParentPaneKey),
       // Why worktreeId: the map can miss a worktree it has not scanned yet; the board keys by the id's repo.
       readInboxes: () =>
         this.gameBoard.inboxSummary({
@@ -37158,6 +37201,7 @@ export class OrcaRuntimeService {
     this.composerReadiness.forget(ptyId)
     this.unsubmittedInput.forget(ptyId)
     this.personDrafts.forget(ptyId)
+    this.lastPersonInputAtByPtyId.delete(ptyId)
     this.setupCompletionTokenByPtyId.delete(ptyId)
     this.clearWaitBlockedCheckState(ptyId)
     this.recentPtyPathCandidatesById.delete(ptyId)
@@ -40104,7 +40148,13 @@ export class OrcaRuntimeService {
   }
 
   /** Keystrokes a person sent to a PTY from any surface: desktop, SSH, paired client or phone. */
-  notePersonTerminalInput(ptyId: string, data: string): void {
+  notePersonTerminalInput(
+    ptyId: string,
+    data: string,
+    source: TerminalSubmitWriteSource = 'keystroke'
+  ): void {
+    this.noteTerminalSubmitWrite(ptyId, source, data)
+    this.lastPersonInputAtByPtyId.set(ptyId, Date.now())
     if (!this.personDrafts.observe(ptyId, data)) {
       return
     }
@@ -40119,6 +40169,41 @@ export class OrcaRuntimeService {
         this.mailPointerRepointScheduler.schedule(`run:${run.id}`)
       }
     }
+  }
+
+  setTerminalSubmitWriteLog(log: TerminalSubmitWriteLog | null): void {
+    this.submitWriteLog = log
+  }
+
+  /** Records a write that carries a submit byte into an agent pane, never its text (ORCA-1663). */
+  noteTerminalSubmitWrite(ptyId: string, source: TerminalSubmitWriteSource, data: string): void {
+    if (!this.submitWriteLog) {
+      return
+    }
+    const form = submitByteFormOf(data)
+    if (form === null) {
+      return
+    }
+    const pty = this.ptysById.get(ptyId)
+    const leaf = this.getLeavesForPty(ptyId)[0]
+    const status = pty?.lastAgentStatus ?? leaf?.lastAgentStatus ?? null
+    const isAgentPane =
+      status !== null || Boolean(pty?.launchAgent) || Boolean(pty?.foregroundAgent)
+    if (!isAgentPane) {
+      return
+    }
+    const lastKeystrokeAt = this.lastPersonInputAtByPtyId.get(ptyId)
+    this.submitWriteLog.push({
+      at: new Date().toISOString(),
+      source,
+      handle: leaf
+        ? (this.handleByLeafKey.get(this.getLeafKey(leaf.tabId, leaf.leafId)) ?? null)
+        : null,
+      form,
+      length: data.length,
+      msSinceKeystroke: lastKeystrokeAt === undefined ? null : Date.now() - lastKeystrokeAt,
+      agentBusy: status === null ? null : status !== 'idle'
+    })
   }
 
   // Why: a dead session's Enter or watermark must not affect a same-id cold restore.
@@ -40343,6 +40428,7 @@ export class OrcaRuntimeService {
       if (!wrote) {
         return
       }
+      this.noteTerminalSubmitWrite(deliveryPtyId, 'mail-pointer', payload)
       const personEditSeqAtWrite = this.personDrafts.editSeq(deliveryPtyId)
       this.lastPointedMessageSequenceByHandle.set(
         mailboxHandle,
@@ -40378,7 +40464,9 @@ export class OrcaRuntimeService {
           if (this.personDrafts.editSeq(deliveryPtyId) !== personEditSeqAtWrite) {
             return
           }
-          this.ptyController?.write(deliveryPtyId, '\r')
+          if (this.ptyController?.write(deliveryPtyId, '\r')) {
+            this.noteTerminalSubmitWrite(deliveryPtyId, 'mail-pointer', '\r')
+          }
         } catch {
           // Terminal may have closed during the delay; mail remains queued for check.
         } finally {

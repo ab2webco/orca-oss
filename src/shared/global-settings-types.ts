@@ -61,6 +61,8 @@ export type GlobalSettings = SplitOutSettings & {
    *  host-varying setting is `host override ?? client default`. */
   hostSettingOverrides?: Partial<Record<ExecutionHostId, HostSettingOverrides>>
   nestWorkspaces: boolean
+  /** Host a new workspace opens on when the sidebar shows every host; unset follows the active project. */
+  defaultWorkspaceHostId?: ExecutionHostId | null
   workspaceDirHistory?: OrcaWorkspaceLayout[]
   refreshLocalBaseRefOnWorktreeCreate: boolean
   /** Set once the user dismisses the "local main is behind" suggestion toast, so
@@ -231,8 +233,6 @@ export type GlobalSettings = SplitOutSettings & {
   showTasksButton: boolean
   /** Only toggles the sidebar shortcut; Automations stay reachable from Settings/View menu. */
   showAutomationsButton?: boolean
-  /** Left-rail entries removed by the person, and extras (dashboard, plugin pages) pinned from More (ORCA-1652). */
-  railEntries?: { hidden?: string[]; pinned?: string[] }
   /** Deprecated: Artifacts are always available. Use showArtifactsButton for sidebar visibility. */
   artifactsEnabled?: boolean
   /** Capability gate for agent-driven publishing; off until granted, enforced in main, not just the UI. */
