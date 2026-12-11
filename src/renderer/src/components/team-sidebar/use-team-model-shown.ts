@@ -6,7 +6,8 @@ import { useTeamSidebarView } from './team-sidebar-store'
 export function useTeamModelShown(): boolean {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const view = useTeamSidebarView()
-  const leftTeam = sidebarOpen && view === 'team'
+  // Why Machines too: its cards are the team model's hosts and members.
+  const leftTeam = sidebarOpen && (view === 'team' || view === 'machines')
   const agentTab = useAppStore(
     (s) => s.rightSidebarOpen && isAgentRightSidebarTab(s.rightSidebarTab)
   )

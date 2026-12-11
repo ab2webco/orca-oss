@@ -11,6 +11,7 @@ import {
   type TeamMachineWarning
 } from '../../../../shared/team-machine-board'
 import type { TeamMachine, TeamPanelModel } from '../../../../shared/team-panel-model-types'
+import { teamMachineKeyOf } from '../../../../shared/team-machines-page'
 import { teamStatusTone } from './team-card-text'
 import { TeamHostName } from './TeamHostName'
 import { Gauge, gbText, Readout, slotsFreeText } from './team-panel-machine-gauges'
@@ -102,6 +103,13 @@ function statusWord(machine: TeamMachine, warnings: TeamMachineWarning[]): strin
 const machineId = (host: TeamMachine['host']): string =>
   host.kind === 'local' ? 'local' : host.name
 
+/** What the Machines page adds to a row: the host's system, its ⋯ menu and its members (ORCA-1652). */
+export type TeamMachineExtras = {
+  platform: string | null
+  menu: React.ReactNode
+  members: React.ReactNode
+}
+
 // Why module-wide: a tab switch unmounts the rows, and the user's choice must outlive it.
 const openChoices = new Map<string, boolean>()
 
@@ -182,10 +190,12 @@ function MachineCard({
 
 function MachineRow({
   machine,
-  model
+  model,
+  extras = null
 }: {
   machine: TeamMachine
   model: TeamPanelModel
+  extras?: TeamMachineExtras | null
 }): React.JSX.Element {
   const id = machineId(machine.host)
   const warnings = teamMachineWarningsOf(machine)
@@ -198,42 +208,58 @@ function MachineRow({
     openChoices.set(id, next)
     setOpen(next)
   }
+  const trigger = (
+    <CollapsibleTrigger
+      disabled={!gauges}
+      className="-mx-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 enabled:hover:bg-accent"
+    >
+      <ChevronRight
+        className={cn('size-3.5 flex-none text-muted-foreground transition-transform', {
+          'rotate-90': open && gauges,
+          invisible: !gauges
+        })}
+      />
+      {/* Why wrap, not shrink: a long status pushed to its own line keeps the host's name whole. */}
+      <b
+        data-team-machine-name
+        className="min-w-0 max-w-[calc(100%-1.25rem)] truncate text-[13px] font-medium"
+      >
+        <TeamHostName host={machine.host} />
+      </b>
+      {extras?.platform ? (
+        <span data-team-machine-platform className="text-[12px] text-muted-foreground">
+          {extras.platform}
+        </span>
+      ) : null}
+      <span
+        data-team-machine-status
+        className={cn('ml-auto inline-flex min-w-0 max-w-full items-center gap-1.5 text-[12px]', {
+          [statusToneTextClass(tone)]: shown !== 'idle',
+          'text-muted-foreground': shown === 'idle'
+        })}
+      >
+        <TeamStatusMark status={shown} />
+        {/* Why wrap, never cut: the status and the note below say what to do. */}
+        <span className="min-w-0 break-words">{statusWord(machine, warnings)}</span>
+      </span>
+    </CollapsibleTrigger>
+  )
   return (
     <Collapsible
       open={gauges ? open : false}
       onOpenChange={toggle}
       data-team-machine={id}
+      data-team-machine-key={teamMachineKeyOf(machine.host)}
       className="@container flex flex-col gap-2 border-b border-border px-3 py-2.5 last:border-b-0 data-[state=open]:bg-muted/30"
     >
-      <CollapsibleTrigger
-        disabled={!gauges}
-        className="-mx-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 enabled:hover:bg-accent"
-      >
-        <ChevronRight
-          className={cn('size-3.5 flex-none text-muted-foreground transition-transform', {
-            'rotate-90': open && gauges,
-            invisible: !gauges
-          })}
-        />
-        {/* Why wrap, not shrink: a long status pushed to its own line keeps the host's name whole. */}
-        <b
-          data-team-machine-name
-          className="min-w-0 max-w-[calc(100%-1.25rem)] truncate text-[13px] font-medium"
-        >
-          <TeamHostName host={machine.host} />
-        </b>
-        <span
-          data-team-machine-status
-          className={cn('ml-auto inline-flex min-w-0 max-w-full items-center gap-1.5 text-[12px]', {
-            [statusToneTextClass(tone)]: shown !== 'idle',
-            'text-muted-foreground': shown === 'idle'
-          })}
-        >
-          <TeamStatusMark status={shown} />
-          {/* Why wrap, never cut: the status and the note below say what to do. */}
-          <span className="min-w-0 break-words">{statusWord(machine, warnings)}</span>
-        </span>
-      </CollapsibleTrigger>
+      {extras?.menu ? (
+        <div className="flex min-w-0 items-start gap-1">
+          <div className="min-w-0 flex-1">{trigger}</div>
+          {extras.menu}
+        </div>
+      ) : (
+        trigger
+      )}
       {note ? (
         <small
           data-team-machine-launch={machine.launch.kind}
@@ -266,6 +292,7 @@ function MachineRow({
           />
         </div>
       ) : null}
+      {extras?.members ?? null}
       <CollapsibleContent>
         <MachineCard
           machine={machine}
@@ -288,16 +315,28 @@ export const teamMachinesAloneCopy = (): { title: string; text: string } => ({
 
 export function TeamPanelMachinesTab({
   value,
-  model
-}: TeamPanelTabBodyProps<TeamMachine[]>): React.JSX.Element {
+  model,
+  extrasOf,
+  aloneNote
+}: TeamPanelTabBodyProps<TeamMachine[]> & {
+  /** The Machines page's additions per row; the Settings board has none. */
+  extrasOf?: (machine: TeamMachine) => TeamMachineExtras
+  /** Replaces the plain "Only this machine" note, e.g. with a way to pair one. */
+  aloneNote?: React.ReactNode
+}): React.JSX.Element {
   const alone = value.every((machine) => machine.host.kind === 'local')
   return (
     <div className={cn('@container flex flex-col pt-1.5', { 'pb-3': !alone })}>
       {value.length > 1 ? <TeamMachinesSummary machines={value} /> : null}
       {value.map((machine) => (
-        <MachineRow key={machineId(machine.host)} machine={machine} model={model} />
+        <MachineRow
+          key={machineId(machine.host)}
+          machine={machine}
+          model={model}
+          extras={extrasOf?.(machine) ?? null}
+        />
       ))}
-      {alone ? <TeamPanelMessageState {...teamMachinesAloneCopy()} /> : null}
+      {alone ? (aloneNote ?? <TeamPanelMessageState {...teamMachinesAloneCopy()} />) : null}
     </div>
   )
 }

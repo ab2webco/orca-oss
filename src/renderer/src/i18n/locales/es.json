@@ -17242,14 +17242,16 @@
       "more": "Más",
       "activity": "Actividad",
       "customize": "En el riel",
-      "offRail": "Abrir"
+      "offRail": "Abrir",
+      "machines": "Máquinas"
     },
     "needsYou": {
       "placeholder": "Responder"
     },
     "host": {
       "offline": "Sin conexión",
-      "menu": "Opciones del host"
+      "menu": "Opciones del host",
+      "openMachine": "Abrir {{name}} en Máquinas"
     },
     "projects": {
       "title": "Proyectos"
@@ -17268,7 +17270,8 @@
       "next": "Siguiente miembro que te necesita",
       "lead": "Ir al lead",
       "noQuestion": "Nada te necesita ahora",
-      "noMember": "Ningún miembro te necesita ahora"
+      "noMember": "Ningún miembro te necesita ahora",
+      "noLead": "No hay ningún lead en marcha"
     },
     "agent": {
       "home": "Inicio",
@@ -17330,10 +17333,7 @@
       "account": "Cuenta de Orca"
     },
     "hosts": {
-      "description": "Carga, disco y espacios libres de cada máquina donde {{project}} corre miembros.",
-      "open": "Hosts del equipo…",
-      "title": "Hosts del equipo",
-      "unread": "Los hosts aún no respondieron."
+      "open": "Máquinas…"
     },
     "queue": {
       "title": "Cola de merge"
@@ -17364,6 +17364,13 @@
     "startLead": {
       "pickTitle": "Iniciar el lead con",
       "quota": "5h {{session}} · 7d {{weekly}}"
+    },
+    "machines": {
+      "menu": "Acciones de {{name}}",
+      "settings": "Ajustes del host…",
+      "forget": "Olvidar esta máquina…",
+      "pair": "Emparejar una máquina",
+      "loading": "Leyendo las máquinas"
     }
   },
   "rightSidebar": {

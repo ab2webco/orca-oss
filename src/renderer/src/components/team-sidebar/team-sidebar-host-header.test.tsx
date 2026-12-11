@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TeamMachine, TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { TeamSidebarHostHeader } from './team-sidebar-host-header'
+
+const openTeamMachines = vi.fn()
+vi.mock('./team-machines-open', () => ({
+  openTeamMachines: (key: string | null) => openTeamMachines(key)
+}))
 import type { TeamSidebarHostGroup } from './team-sidebar-model'
 
 const GB = 1024 ** 3
@@ -70,5 +75,24 @@ describe('TeamSidebarHostHeader', () => {
     )
     expect(mark(gone)?.getAttribute('data-team-sidebar-host-mark')).toBe('offline')
     expect(mark(gone)?.getAttribute('data-status-tone')).toBe('idle')
+  })
+
+  it("opens its machine's card on the Machines page, and holds no gauges of its own", () => {
+    openTeamMachines.mockClear()
+    const view = render(<TeamSidebarHostHeader group={group('idle')} machine={machine()} />)
+
+    fireEvent.click(view.container.querySelector('[data-team-sidebar-host-open]')!)
+
+    expect(openTeamMachines).toHaveBeenCalledWith('remote:iMac')
+    expect(view.container.querySelector('[data-team-sidebar-host-card]')).toBeNull()
+  })
+
+  it('offers no menu on this machine, which has nothing to reconnect', () => {
+    const local = { ...group('idle'), key: 'local', label: 'This Mac' }
+    const view = render(
+      <TeamSidebarHostHeader group={local} machine={machine({ host: { kind: 'local' } })} />
+    )
+
+    expect(view.container.querySelector('[data-team-sidebar-host-menu]')).toBeNull()
   })
 })

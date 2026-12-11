@@ -535,7 +535,7 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
           w.webContents.send('runtime:gameAdvisorChanged')
         )
       )
-      // The Machines tab is Settings > Orchestration > Team hosts since ORCA-1652.
+      // The Machines tab is the Machines rail page since ORCA-1652.
       const hosts = await openTeamHosts(page)
       const host = (name: string) => hosts.locator(`[data-team-machine="${name}"]`)
       const figure = (name: string) => hosts.locator(`[data-team-machines-figure="${name}"]`)
@@ -552,7 +552,7 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
       // Why 1000: under the scene banner, five hosts run past an 800px window.
       await setWindowSize(electronApp, page, { width: 1280, height: 1000 })
       await page.mouse.move(0, 0)
-      // Why polled together: the board sits in Settings now, whose width the sidebar does not set.
+      // Why polled together: the strip's layout follows the left panel's width.
       const top = async (name: string) => (await figure(name).boundingBox())!.y
       await expect
         .poll(
@@ -564,7 +564,7 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
         )
         .toBe(true)
       await captureBothThemes(page, testInfo, 'machines', async () => {
-        // Why to the top: in Settings the section sits under the page's own header and sections.
+        // Why to the top: the page scrolls under its own header.
         await hosts.evaluate((node) => node.scrollIntoView({ block: 'start' }))
         const box = (await hosts.boundingBox())!
         const end = (await host('nas-02').boundingBox())!

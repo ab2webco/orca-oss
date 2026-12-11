@@ -24,10 +24,10 @@ import {
   openLeadHome,
   openLeadNeedsYou,
   openMemberHome,
+  closeTeamHosts,
   openTeamHosts,
   openTeamPrs
 } from './helpers/agent-home'
-import { closeSettingsPage } from './helpers/ssh-config-host-picker'
 import {
   execInTerminal,
   sendToTerminal,
@@ -687,7 +687,7 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
     }
 
     // The open owner question in the lead Home's Needs you, Kai's merge queue entry on the lead Home,
-    // and the Team hosts board in Settings: each recorded dark from the lead Home, then its stills
+    // and the Machines page: each recorded dark from the lead Home, then its stills
     // in both themes. The clip names stay, as the site points at them.
     await stepDemo(electronApp, demoOf(2))
     await client.call('game.ownerAsk', {
@@ -727,7 +727,7 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
         })
       }
       if (tab === 'Machines') {
-        await closeSettingsPage(orcaPage)
+        await closeTeamHosts(orcaPage)
       }
     }
   } finally {

@@ -12,11 +12,11 @@ import {
   agentHome,
   openActionsMenu,
   openLeadHome,
+  closeTeamHosts,
   openTeamHosts,
   openTeamPrs,
   showTeamView
 } from './helpers/agent-home'
-import { closeSettingsPage } from './helpers/ssh-config-host-picker'
 
 const GB = 1024 ** 3
 const HOUR_MS = 3_600_000
@@ -351,7 +351,7 @@ test('the merge queue, the Team hosts board, To Do and Actions draw every state 
     }
     await electronApp.evaluate(() => (globalThis as RigGlobal).__teamOpenGate?.())
 
-    // The Machines tab's board lives in Settings › Team hosts (ORCA-1652).
+    // The Machines tab's board lives on the Machines rail page (ORCA-1652).
     const expectHosts = async (language: Language): Promise<void> => {
       const words = COPY[language]
       const hosts = await openTeamHosts(orcaPage)
@@ -381,7 +381,7 @@ test('the merge queue, the Team hosts board, To Do and Actions draw every state 
         }
       }
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
-      await closeSettingsPage(orcaPage)
+      await closeTeamHosts(orcaPage)
     }
 
     for (const language of LANGUAGES) {

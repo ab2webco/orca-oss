@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { useHasGameLeadHandle } from '@/components/team-panel/game-lead-handles'
 import type { TeamSidebarSelection } from './team-sidebar-model'
 
-export type TeamSidebarView = 'team' | 'workspaces'
+export type TeamSidebarView = 'team' | 'workspaces' | 'machines'
 
 type TeamSidebarState = {
   /** The left-panel body the person picked on the rail; null until they pick one. */

@@ -1,6 +1,6 @@
 /**
  * The homes the right sidebar's Team tab left behind (ORCA-1652): the left Team view, the lead's
- * and a member's Home in the right sidebar, and Settings › Orchestration › Team hosts.
+ * and a member's Home in the right sidebar, and the Machines rail page.
  */
 
 import type { Locator, Page } from '@stablyai/playwright-test'
@@ -218,16 +218,21 @@ export async function expandHomeScene(
   return scene
 }
 
-/** Opens Settings › Orchestration › Team hosts, where the Machines board now lives. */
+const MACHINES_RAIL = '[data-team-sidebar-rail] [data-team-rail="machines"]'
+
+/** Opens the Machines rail page, the one home of the hosts board (ORCA-1652). */
 export async function openTeamHosts(page: Page): Promise<Locator> {
-  await page.evaluate(() => {
-    const state = window.__store!.getState()
-    state.openSettingsTarget({ pane: 'orchestration', repoId: null, sectionId: 'team-hosts' })
-    state.openSettingsPage()
-  })
-  const section = page.locator('[data-settings-section="team-hosts"]')
-  await expect(section).toBeVisible({ timeout: 60_000 })
-  return section
+  await page.evaluate(() => window.__store!.getState().setSidebarOpen(true))
+  await page.locator(MACHINES_RAIL).click()
+  const machines = page.locator('[data-team-machines-page]')
+  await expect(machines).toBeVisible({ timeout: 60_000 })
+  return machines
+}
+
+/** Leaves the Machines page for the Team view, so the next open draws the board afresh. */
+export async function closeTeamHosts(page: Page): Promise<void> {
+  await page.locator(TEAM_RAIL).click()
+  await expect(page.locator('[data-team-machines-page]')).toHaveCount(0)
 }
 
 /** The advisor's mark in the lead Home's header; its line reads in the mark's tooltip (ORCA-1652). */

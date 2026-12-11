@@ -18135,14 +18135,16 @@
       "more": "More",
       "activity": "Activity",
       "customize": "On the rail",
-      "offRail": "Open"
+      "offRail": "Open",
+      "machines": "Machines"
     },
     "needsYou": {
       "placeholder": "Answer"
     },
     "host": {
       "offline": "Offline",
-      "menu": "Host options"
+      "menu": "Host options",
+      "openMachine": "Open {{name}} in Machines"
     },
     "projects": {
       "title": "Projects"
@@ -18161,7 +18163,8 @@
       "next": "Next member needing you",
       "lead": "Go to the lead",
       "noQuestion": "Nothing needs you right now",
-      "noMember": "No member needs you right now"
+      "noMember": "No member needs you right now",
+      "noLead": "No lead is running"
     },
     "agent": {
       "home": "Home",
@@ -18223,10 +18226,7 @@
       "account": "Orca account"
     },
     "hosts": {
-      "description": "Load, disk and free slots on each machine {{project}} runs members on.",
-      "open": "Team hosts…",
-      "title": "Team hosts",
-      "unread": "The hosts have not answered yet."
+      "open": "Machines…"
     },
     "queue": {
       "title": "Merge queue"
@@ -18257,6 +18257,13 @@
     "startLead": {
       "pickTitle": "Start the lead on",
       "quota": "5h {{session}} · 7d {{weekly}}"
+    },
+    "machines": {
+      "menu": "Actions for {{name}}",
+      "settings": "Host settings…",
+      "forget": "Forget this machine…",
+      "pair": "Pair a machine",
+      "loading": "Reading the machines"
     }
   },
   "rightSidebar": {

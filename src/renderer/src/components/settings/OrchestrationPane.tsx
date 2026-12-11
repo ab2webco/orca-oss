@@ -30,7 +30,6 @@ import { OrchestrationSkillAgentCoverage } from './OrchestrationSkillAgentCovera
 import { SkillUsageExamplesSection } from './SkillUsageExamplesSection'
 import { OrchestrationSkillPromptDialog } from './OrchestrationSkillPromptDialog'
 import { translate } from '@/i18n/i18n'
-import { TeamHostsSection } from './TeamHostsSection'
 
 const EXAMPLE_ICONS = {
   handoff: ArrowRightLeft,
@@ -182,8 +181,6 @@ export function OrchestrationPane(): React.JSX.Element {
         resolveIcon={resolveOrchestrationExampleIcon}
         slashCommand={`/${ORCHESTRATION_SKILL_NAME}`}
       />
-
-      <TeamHostsSection />
     </SearchableSetting>
   )
 }

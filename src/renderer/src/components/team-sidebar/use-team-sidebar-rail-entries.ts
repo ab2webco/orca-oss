@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   ListTodo,
   Search,
+  Server,
   Smartphone,
   Users
 } from 'lucide-react'
@@ -86,6 +87,13 @@ export function useTeamSidebarRailEntries(): {
       FolderTree,
       onTerminal && view === 'workspaces',
       () => showBody('workspaces')
+    ),
+    entry(
+      'machines',
+      translate('teamSidebar.rail.machines', 'Machines'),
+      Server,
+      onTerminal && view === 'machines',
+      () => showBody('machines')
     ),
     entry(
       'search',

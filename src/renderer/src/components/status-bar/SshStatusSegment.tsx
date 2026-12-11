@@ -26,7 +26,7 @@ import {
 import { SshTargetStatusRow } from './SshTargetStatusRow'
 import { connectRuntimeEnvironmentAndRecordStatus } from './runtime-environment-explicit-connect'
 import { useTeamPanelKind } from '@/components/team-panel/use-team-panel-model'
-import { openTeamHostsSettings } from '@/components/settings/team-hosts-link'
+import { openTeamMachines } from '@/components/team-sidebar/team-machines-open'
 import {
   overallDotColor,
   overallStatus,
@@ -297,8 +297,8 @@ export function SshStatusSegment({
         ))}
         <DropdownMenuSeparator />
         {hasTeam ? (
-          <DropdownMenuItem data-status-team-hosts="" onSelect={openTeamHostsSettings}>
-            {translate('teamSidebar.hosts.open', 'Team hosts…')}
+          <DropdownMenuItem data-status-team-hosts="" onSelect={() => openTeamMachines()}>
+            {translate('teamSidebar.hosts.open', 'Machines…')}
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem

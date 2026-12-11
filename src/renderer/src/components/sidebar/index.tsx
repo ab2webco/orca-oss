@@ -20,6 +20,7 @@ import { lazyWithRetry } from '@/lib/lazy-with-retry'
 import { TeamSidebarRail } from '@/components/team-sidebar/TeamSidebarRail'
 import { WorkspacesLeads } from '@/components/team-sidebar/TeamSidebarLeads'
 import { useTeamSidebarShortcuts } from '@/components/team-sidebar/use-team-sidebar-shortcuts'
+import { TeamMachinesPage } from '@/components/team-sidebar/TeamMachinesPage'
 import { TeamSidebarBody } from '@/components/team-sidebar/TeamSidebarBody'
 import { useTeamSidebarView } from '@/components/team-sidebar/team-sidebar-store'
 import { useTeamSidebarPanelWidthPx } from '@/components/team-sidebar/team-sidebar-rail-width'
@@ -58,7 +59,8 @@ function Sidebar({
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
   const activeModal = useAppStore((s) => s.activeModal)
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
-  const showTeamBody = useTeamSidebarView() === 'team'
+  const sidebarView = useTeamSidebarView()
+  const showTeamBody = sidebarView === 'team'
   const systemPrefersDark = useSystemPrefersDark()
   const leftSidebarStyle = useMemo(
     () => resolveLeftSidebarStyleVariables(settings, systemPrefersDark),
@@ -129,7 +131,9 @@ function Sidebar({
           <>
             <SidebarTeamRosterSync />
             <TeamChatViewModeSync />
-            {showTeamBody ? (
+            {sidebarView === 'machines' ? (
+              <TeamMachinesPage />
+            ) : showTeamBody ? (
               <>
                 <TeamSidebarBody />
                 {/* Why the toolbar here too: the Workspace board must open from the Team view. */}

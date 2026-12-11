@@ -12,7 +12,7 @@ import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { ExecutionHostId } from '../../src/shared/execution-host'
 import { GAME_MEMBER_ADVISOR_VERSION } from '../../src/shared/orchestrator-game-member-advisor'
-import { openTeamHosts, showTeamView, teamView } from './helpers/agent-home'
+import { closeTeamHosts, openTeamHosts, showTeamView, teamView } from './helpers/agent-home'
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -183,7 +183,7 @@ const releaseMachineReads = (app: ElectronApplication): Promise<void> =>
 
 /** Why: a read gives up after 15 s and lists the hosts, and a slow runner outlasts that. */
 async function reopenTeamHosts(page: Page, hosts: Locator): Promise<void> {
-  await page.evaluate(() => window.__store!.getState().closeSettingsPage())
+  await closeTeamHosts(page)
   await expect(hosts).toHaveCount(0)
   await openTeamHosts(page)
 }
@@ -220,7 +220,7 @@ async function seedSessionOn(
   }, session)
 }
 
-// ORCA-1074: with no game team, the left Team view and Settings > Team hosts carry the no-team panel.
+// ORCA-1074: with no game team, the left Team view and the Machines page carry the no-team panel.
 test('with no team, Needs you holds the agent question, the rows stay live, and Team hosts reads the hosts', async ({
   orcaPage,
   electronApp
@@ -246,7 +246,7 @@ test('with no team, Needs you holds the agent question, the rows stay live, and 
     }
   })
   // With no team, the no-team panel's Inbox is the left Team view's Needs you; its Activity tab was
-  // removed by decision and its Machines tab is Settings > Team hosts (ORCA-1652).
+  // removed by decision and its Machines tab is the Machines rail page (ORCA-1652).
   await showTeamView(orcaPage)
   const left = teamView(orcaPage)
   const forYou = left.locator('[data-team-sidebar-solo] [data-team-sidebar-section="needs-you"]')
@@ -368,7 +368,7 @@ test('with no team, Needs you holds the agent question, the rows stay live, and 
     state.setRightSidebarOpen(true)
   })
 
-  // The hosts board, here with an SSH target that has no Orca to read, is in Settings > Team hosts.
+  // The hosts board, here with an SSH target that has no Orca to read, is on the Machines page.
   await holdMachineReads(electronApp)
   await orcaPage.evaluate(() =>
     window.__store!.setState({ sshTargetLabels: new Map([['box-id', 'box']]) })

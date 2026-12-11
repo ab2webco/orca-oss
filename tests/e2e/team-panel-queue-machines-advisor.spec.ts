@@ -7,6 +7,7 @@ import {
   advisorMark,
   hoverAdvisor,
   openLeadHome,
+  closeTeamHosts,
   openTeamHosts,
   rightSidebar
 } from './helpers/agent-home'
@@ -183,7 +184,7 @@ test('PRs opens with the GitHub merge queue, Machines lists this machine alone, 
     await expect(hosts).toContainText('Pair another machine to spread agents across hosts.')
     await expect(hosts).not.toContainText('Could not read the machines')
     await expect(hosts).not.toContainText('does not publish it yet')
-    await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())
+    await closeTeamHosts(orcaPage)
 
     // The advisor is a mark in the lead's header now; its line is the mark's tooltip (ORCA-1652).
     const advisor = advisorMark(orcaPage)
@@ -210,7 +211,7 @@ test('PRs opens with the GitHub merge queue, Machines lists this machine alone, 
           }
         }
       }
-      await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())
+      await closeTeamHosts(orcaPage)
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
 
