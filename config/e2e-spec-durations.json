@@ -414,6 +414,7 @@
     "tests/e2e/terminal-cursor-inactive-style.spec.ts": 15,
     "tests/e2e/terminal-document-visibility-webgl-recovery.spec.ts": 19,
     "tests/e2e/terminal-duplicate-pty-renderer-reveal.spec.ts": 21,
+    "tests/e2e/terminal-file-link-printed-line.spec.ts": 16,
     "tests/e2e/terminal-foreground-redraw-freeze.spec.ts": 56,
     "tests/e2e/terminal-hidden-tui-visual-restore.spec.ts": 67,
     "tests/e2e/terminal-hidden-view-parking.spec.ts": 52,
