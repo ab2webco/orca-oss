@@ -8,7 +8,12 @@ import type {
 } from './api/agent-account-api'
 import type { AgentHooksApi, HooksApi } from './api/agent-hook-api'
 import type { SkillsApi } from './api/agent-skill-api'
-import type { AgentAwakeApi, AgentStatusApi, AgentTrustApi } from './api/agent-status-api'
+import type {
+  AgentAwakeApi,
+  AgentStatusApi,
+  AgentTrustApi,
+  OrcaMcpServersApi
+} from './api/agent-status-api'
 import type {
   ClaudeUsageApi,
   CodexUsageApi,
@@ -113,6 +118,7 @@ export type PreloadApi = {
   preflight: PreflightApi
   notifications: NotificationsApi
   onboarding: OnboardingApi
+  orcaMcpServers: OrcaMcpServersApi
   dashboard: DashboardApi
   terminalPreview: TerminalPreviewApi
   macosTccPrompts: MacosTccPromptsApi

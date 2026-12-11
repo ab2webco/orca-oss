@@ -35,6 +35,7 @@ const {
   registerAgentHookHandlersMock,
   registerAgentSessionLogPaneHandlersMock,
   registerAgentTrustHandlersMock,
+  registerOrcaMcpServersHandlersMock,
   registerClaudeAccountHandlersMock,
   registerMiniMaxCredentialsHandlersMock,
   registerGrokAccountHandlersMock,
@@ -104,6 +105,7 @@ const {
   registerAgentHookHandlersMock: vi.fn(),
   registerAgentSessionLogPaneHandlersMock: vi.fn(),
   registerAgentTrustHandlersMock: vi.fn(),
+  registerOrcaMcpServersHandlersMock: vi.fn(),
   registerClaudeAccountHandlersMock: vi.fn(),
   registerMiniMaxCredentialsHandlersMock: vi.fn(),
   registerGrokAccountHandlersMock: vi.fn(),
@@ -334,6 +336,10 @@ vi.mock('./agent-session-log-panes', () => ({
 
 vi.mock('./agent-trust', () => ({
   registerAgentTrustHandlers: registerAgentTrustHandlersMock
+}))
+
+vi.mock('./orca-mcp-servers', () => ({
+  registerOrcaMcpServersHandlers: registerOrcaMcpServersHandlersMock
 }))
 
 vi.mock('./claude-accounts', () => ({

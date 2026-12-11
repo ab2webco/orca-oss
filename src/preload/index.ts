@@ -2532,6 +2532,12 @@ const api = {
     }): Promise<void> => ipcRenderer.invoke('agentTrust:markTrusted', args)
   },
 
+  orcaMcpServers: {
+    list: () => ipcRenderer.invoke('orcaMcpServers:list'),
+    save: (input: unknown) => ipcRenderer.invoke('orcaMcpServers:save', input),
+    remove: (id: string) => ipcRenderer.invoke('orcaMcpServers:remove', id)
+  },
+
   preflight: {
     check: (args?: {
       force?: boolean

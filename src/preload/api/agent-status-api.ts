@@ -1,4 +1,9 @@
 import type {
+  OrcaMcpServer,
+  OrcaMcpServerInput,
+  OrcaMcpServerSaveResult
+} from '../../shared/orca-mcp-servers'
+import type {
   AgentStatusClearIpcPayload,
   AgentStatusIpcPayload,
   MigrationUnsupportedPtyEntry
@@ -44,6 +49,12 @@ export type AgentTrustApi = {
     workspacePath: string
     connectionId?: string
   }) => Promise<void>
+}
+
+export type OrcaMcpServersApi = {
+  list: () => Promise<OrcaMcpServer[]>
+  save: (input: OrcaMcpServerInput) => Promise<OrcaMcpServerSaveResult>
+  remove: (id: string) => Promise<boolean>
 }
 
 export type AgentAwakeApi = {
