@@ -5,7 +5,6 @@ import { test, expect } from './helpers/orca-app'
 import {
   agentHome,
   expandHomeScene,
-  homeMembers,
   hoverAdvisor,
   openLeadHome,
   openMemberHome
@@ -410,7 +409,10 @@ test('the Team panel draws the live scene beside a member opened under its heade
     await expect(askerTag).toHaveText(/\S/)
     const askerName = (await askerTag.textContent())!.trim()
     expect(askerName).not.toContain('ORCA-14')
-    await expect(homeMembers(orcaPage, 'ORCA-14')).toContainText(askerName)
+    // Why by key: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+    await expect(panel.locator(`[data-agent-home-member="${members[1]!.paneKey}"]`)).toContainText(
+      askerName
+    )
 
     for (const language of ['en', 'es'] as const) {
       await writeSettings(orcaPage, { uiLanguage: language })

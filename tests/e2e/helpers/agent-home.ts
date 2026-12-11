@@ -96,7 +96,9 @@ async function shownHomeRole(page: Page): Promise<string | null> {
 async function homeRoleViaTab(page: Page): Promise<string | null> {
   const role = await shownHomeRole(page)
   const tab = rightSidebar(page).locator('[data-right-sidebar-tab="agent"]')
-  if (role !== null || !(await tab.isVisible())) {
+  // Why the store: a closed right sidebar keeps its tab strip mounted under the title bar.
+  const open = await page.evaluate(() => window.__store!.getState().rightSidebarOpen)
+  if (role !== null || !open || !(await tab.isVisible())) {
     return role
   }
   await tab.click()

@@ -12,7 +12,7 @@ import { test as base, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { seededReview, seedRendererGameState } from './helpers/game-state-renderer-seed'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
-import { needsYou, openLeadHome, teamView } from './helpers/agent-home'
+import { needsYou, openLeadHome, openTeamInbox, teamInbox, teamView } from './helpers/agent-home'
 import { writeSettings } from './helpers/settings-write'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -303,13 +303,21 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
   await expect(leadLine).not.toContainText('Done')
   await capture(electronApp, orcaPage, panel, 'team-card-permission-prompt', testInfo)
 
-  // The lead Home's Needs you holds no question for it.
-  await expect(needsYou(orcaPage)).toBeEmpty()
-  await capture(electronApp, orcaPage, panel, 'inbox-with-permission-prompt', testInfo)
+  // Bandeja's Pending holds no question for it, and the lead Home no line pointing there.
+  await expect(panel.locator('[data-agent-home-needs-you-line]')).toHaveCount(0)
+  await openTeamInbox(orcaPage, 'pending')
+  await expect(needsYou(orcaPage).locator('[data-team-inbox-empty]')).toBeVisible()
+  await capture(
+    electronApp,
+    orcaPage,
+    teamInbox(orcaPage),
+    'inbox-with-permission-prompt',
+    testInfo
+  )
 
   await card.click()
   await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
-  await expect(panel.getByRole('button', { name: 'Answer in Needs you' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Answer in Inbox' })).toHaveCount(0)
   await openLeadHome(orcaPage)
 
   for (const style of ['office', 'pixel'] as const) {
