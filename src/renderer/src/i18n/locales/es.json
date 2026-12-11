@@ -17423,13 +17423,21 @@
       "label": "Lead",
       "ok": "En marcha"
     },
-    "summary": {
-      "noTracker": "Sin tracker",
-      "lead": "Lead en marcha"
-    },
     "customize": {
       "finish": "Listo",
       "continue": "Continuar"
+    },
+    "extras": {
+      "title": "Personalizar",
+      "subtitle": "Todo es opcional. Ajustes guarda las mismas opciones para cuando quieras cambiarlas.",
+      "scene": "Escena del equipo",
+      "view": "Vista del agente",
+      "machines": "Máquinas",
+      "machinesText": "Empareja otro equipo para que también ejecute miembros.",
+      "pair": "Emparejar una máquina",
+      "more": "Más",
+      "steps": "Agente predeterminado, tema, fuentes de tareas y notificaciones",
+      "back": "Volver a la configuración"
     }
   }
 }

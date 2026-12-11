@@ -18316,13 +18316,21 @@
       "label": "Lead",
       "ok": "Running"
     },
-    "summary": {
-      "noTracker": "No tracker",
-      "lead": "Lead running"
-    },
     "customize": {
       "finish": "Done",
       "continue": "Continue"
+    },
+    "extras": {
+      "title": "Customize",
+      "subtitle": "All optional. Settings holds the same choices whenever you want to change them.",
+      "scene": "Team scene",
+      "view": "Agent view",
+      "machines": "Machines",
+      "machinesText": "Pair another computer to run members there too.",
+      "pair": "Pair a machine",
+      "more": "More",
+      "steps": "Default agent, theme, task sources and notifications",
+      "back": "Back to setup"
     }
   }
 }

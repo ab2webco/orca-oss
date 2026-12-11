@@ -1,5 +1,4 @@
 import React from 'react'
-import { Check } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
@@ -72,7 +71,7 @@ export function OnboardingGuidedSetup({
 
   return (
     <div data-onboarding-guided="" className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0">
+      <div data-onboarding-summary={ready ? '' : undefined} className="shrink-0">
         <div className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
           {translate('onboarding.guided.eyebrow', 'Welcome to Orca Lab')}
         </div>
@@ -134,27 +133,6 @@ export function OnboardingGuidedSetup({
             onRetry={lead.retry}
           />
         </div>
-
-        {ready ? (
-          <div
-            data-onboarding-summary=""
-            className="mt-6 flex max-w-2xl flex-col gap-1.5 rounded-md border border-border bg-muted/30 px-4 py-3 text-sm"
-          >
-            {[
-              projectName,
-              account.label,
-              providerName ?? translate('onboarding.summary.noTracker', 'No tracker'),
-              translate('onboarding.summary.lead', 'Lead running')
-            ]
-              .filter((line): line is string => Boolean(line))
-              .map((line) => (
-                <span key={line} className="flex items-center gap-2">
-                  <Check className="size-3.5 shrink-0 text-status-success" aria-hidden />
-                  <span className="truncate">{line}</span>
-                </span>
-              ))}
-          </div>
-        ) : null}
       </div>
 
       <div className="mt-6 flex shrink-0 items-center gap-2">

@@ -8,11 +8,24 @@ export async function expectGuidedOnboarding(page: Page, timeout = 15_000): Prom
   await expect(page.locator('[data-onboarding-guided]')).toBeVisible({ timeout })
 }
 
-/** Opens Customize, where the original steps live, from the guided first run. */
+/** Opens the original steps, which sit under Customize's extras, from the guided first run. */
 export async function openOnboardingCustomize(page: Page): Promise<void> {
   await expectGuidedOnboarding(page)
   await page.locator('[data-onboarding-customize]').click()
+  await expect(page.locator('[data-onboarding-extras]')).toBeVisible()
+  await page.locator('[data-onboarding-extra-steps]').click()
   await expect(page.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible()
+}
+
+/** From the first original step, back through Customize's extras to the guided first run. */
+export async function backToGuidedOnboarding(page: Page): Promise<void> {
+  await page
+    .locator('[data-onboarding-modal] footer')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click()
+  await expect(page.locator('[data-onboarding-extras]')).toBeVisible()
+  await page.locator('[data-onboarding-extras-back]').click()
+  await expectGuidedOnboarding(page)
 }
 
 /** Picks a default agent in Customize, saves it with Continue and returns to the guided run. */
@@ -27,8 +40,7 @@ export async function chooseOnboardingAgent(page: Page, name: RegExp = /^Codex\s
   await footer.getByRole('button', { name: /^Continue\b/ }).click()
   await expect(page.getByRole('heading', { name: /Make it feel like home/i })).toBeVisible()
   await footer.getByRole('button', { name: 'Back', exact: true }).click()
-  await footer.getByRole('button', { name: 'Back', exact: true }).click()
-  await expectGuidedOnboarding(page)
+  await backToGuidedOnboarding(page)
 }
 
 /** The project row's fix: Add a project opens over the guided run, which waits behind it. */

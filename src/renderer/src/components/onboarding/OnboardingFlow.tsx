@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { ONBOARDING_FINAL_STEP } from '../../../../shared/constants'
 import { OnboardingGuidedSetup } from './OnboardingGuidedSetup'
+import { OnboardingExtras } from './OnboardingExtras'
 import { useCloseWith } from './use-onboarding-flow-persistence'
 
 const stepCopy = {
@@ -102,11 +103,13 @@ const stepTooltipLabels = {
   integrations: 'Integrations'
 } as const
 
+type OnboardingMode = 'guided' | 'extras' | 'customize'
+
 type OnboardingFlowProps = {
   onboarding: OnboardingState
   onOnboardingChange: (state: OnboardingState) => void
   /** Tests open the original steps directly; the app always starts guided. */
-  initialMode?: 'guided' | 'customize'
+  initialMode?: OnboardingMode
 }
 
 export default function OnboardingFlow({
@@ -116,7 +119,7 @@ export default function OnboardingFlow({
 }: OnboardingFlowProps): React.JSX.Element | null {
   const flow = useOnboardingFlow(onboarding, onOnboardingChange)
   // Why guided first: the first run asks only what a team needs; the old steps are its extras (ORCA-1652).
-  const [mode, setMode] = useState<'guided' | 'customize'>(initialMode)
+  const [mode, setMode] = useState<OnboardingMode>(initialMode)
   // Why hidden, not closed: Add a project and Settings open under this modal, and the run resumes after.
   const hidden = useAppStore((s) => s.activeModal === 'add-repo' || s.activeView === 'settings')
   const guidedStartRef = useRef(Date.now())
@@ -241,9 +244,18 @@ export default function OnboardingFlow({
             {mode === 'guided' ? (
               <div className="mt-10 flex min-h-0 flex-1 flex-col">
                 <OnboardingGuidedSetup
-                  onCustomize={() => setMode('customize')}
+                  onCustomize={() => setMode('extras')}
                   onDone={() => void closeGuided('completed', ONBOARDING_FINAL_STEP)}
                   onLater={() => requestSkipConfirmation('button')}
+                />
+              </div>
+            ) : mode === 'extras' ? (
+              <div className="mt-10 flex min-h-0 flex-1 flex-col">
+                <OnboardingExtras
+                  settings={flow.settings}
+                  updateSettings={flow.updateSettings}
+                  onBack={() => setMode('guided')}
+                  onMoreSteps={() => setMode('customize')}
                 />
               </div>
             ) : (
@@ -357,7 +369,7 @@ export default function OnboardingFlow({
                   onSkipToRepo={() => void flow.skipToRepo()}
                   stepIndex={stepIndex}
                   backOnFirstStep
-                  onBack={stepIndex === 0 ? () => setMode('guided') : flow.back}
+                  onBack={stepIndex === 0 ? () => setMode('extras') : flow.back}
                   showPrimary
                   primaryBusy={shouldShowFooterBusy}
                   primaryLabel={footerPrimaryLabel}

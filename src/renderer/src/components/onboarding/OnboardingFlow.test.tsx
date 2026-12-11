@@ -45,6 +45,26 @@ describe('OnboardingFlow', () => {
     expect(html).not.toContain('Pick your default agent')
   })
 
+  it('shows Customize as the optional extras, with the original steps one level further', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <OnboardingFlow
+          initialMode="extras"
+          onboarding={getDefaultOnboardingState()}
+          onOnboardingChange={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+
+    // Why not scene and view: their editors wait for the hydrated settings, which e2e covers.
+    for (const id of ['machines', 'more']) {
+      expect(html).toContain(`data-onboarding-extra="${id}"`)
+    }
+    expect(html).toContain('data-onboarding-extras')
+    expect(html).toContain('data-onboarding-extra-steps')
+    expect(html).not.toContain('Pick your default agent')
+  })
+
   it('does not render the removed agent setup or tour steps', () => {
     const html = renderOnboardingFlow({
       onboarding: {

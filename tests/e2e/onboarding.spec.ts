@@ -16,7 +16,7 @@ import { ONBOARDING_FINAL_STEP } from '../../src/shared/constants'
 import { encodePairingOffer, PAIRING_OFFER_VERSION } from '../../src/shared/pairing'
 import {
   addProjectFromOnboarding,
-  expectGuidedOnboarding,
+  backToGuidedOnboarding,
   openOnboardingCustomize
 } from './helpers/onboarding-guided'
 
@@ -177,9 +177,8 @@ test.describe('Onboarding flow', () => {
     await expect(onboardingFooterButton(orcaPage, /^Continue\b/)).toBeVisible()
     // Why: Customize adds a project from the guided run's project row, not from its own footer.
     await expect(onboardingFooterButton(orcaPage, SKIP_TO_PROJECT_SETUP_BUTTON)).toHaveCount(0)
-    // Back on the first step returns to the guided first run.
-    await onboardingFooterButton(orcaPage, /^Back$/).click()
-    await expectGuidedOnboarding(orcaPage)
+    // Back on the first step returns through Customize's extras to the guided first run.
+    await backToGuidedOnboarding(orcaPage)
     await openOnboardingCustomize(orcaPage)
     // Footer hint shows the platform-correct continue shortcut (⌘ on Mac,
     // Ctrl elsewhere). Match either form so the test runs cross-platform.
@@ -366,7 +365,7 @@ test.describe('Onboarding flow', () => {
         }
       )
       // The guided run's project row opens the Add Project dialog.
-      await onboardingFooterButton(orcaPage, /^Back$/).click()
+      await backToGuidedOnboarding(orcaPage)
       await addProjectFromOnboarding(orcaPage)
       await orcaPage.getByRole('button', { name: /Clone from URL/i }).click()
 
@@ -406,8 +405,7 @@ test.describe('Onboarding flow', () => {
       await codexButton.click()
       await continueOnboarding(orcaPage)
       await onboardingFooterButton(orcaPage, /^Back$/).click()
-      await onboardingFooterButton(orcaPage, /^Back$/).click()
-      await expectGuidedOnboarding(orcaPage)
+      await backToGuidedOnboarding(orcaPage)
 
       await addProjectFromOnboarding(orcaPage)
 
@@ -482,7 +480,7 @@ test.describe('Onboarding flow', () => {
         })
         .toBe(environmentId)
 
-      await onboardingFooterButton(orcaPage, /^Back$/).click()
+      await backToGuidedOnboarding(orcaPage)
       await addProjectFromOnboarding(orcaPage)
       // The runtime env is selected as the Add Project host and the browse action
       // is host-scoped, proving the server project-setup UI is preserved from the guided run.
