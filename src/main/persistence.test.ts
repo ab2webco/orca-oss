@@ -1337,14 +1337,15 @@ describe('Store', () => {
     expect(persisted.ui.setupGuideSidebarDismissed).toBe(true)
   })
 
+  // ORCA-1652: the guided flow's steps mean something else, so unfinished older progress starts over.
   it.each([
-    [3, 2],
-    [4, 2],
-    [5, 3],
-    [6, 3],
-    [9, 3]
+    [3, -1],
+    [4, -1],
+    [5, -1],
+    [6, -1],
+    [9, -1]
   ])(
-    'migrates unversioned seven-step onboarding progress %i before applying the current step bound',
+    'starts unversioned seven-step onboarding progress %i over on the guided flow',
     async (legacyStep, expectedStep) => {
       writeDataFile({
         onboarding: {
@@ -1366,12 +1367,12 @@ describe('Store', () => {
   )
 
   it.each([
-    [3, 2],
-    [4, 3],
-    [5, 3],
-    [9, 3]
+    [3, -1],
+    [4, -1],
+    [5, -1],
+    [9, -1]
   ])(
-    'migrates versioned five-step onboarding progress %i before applying the current step bound',
+    'starts versioned five-step onboarding progress %i over on the guided flow',
     async (legacyStep, expectedStep) => {
       writeDataFile({
         onboarding: {
@@ -1394,11 +1395,11 @@ describe('Store', () => {
   )
 
   it.each([
-    [3, 3],
-    [4, 4],
-    [9, 4]
+    [3, -1],
+    [4, -1],
+    [9, -1]
   ])(
-    'migrates versioned four-step onboarding progress %i around the inserted Windows step',
+    'starts versioned four-step onboarding progress %i over on the guided flow',
     async (legacyStep, expectedStep) => {
       writeDataFile({
         onboarding: {
@@ -1417,6 +1418,48 @@ describe('Store', () => {
       expect(onboarding.lastCompletedStep).toBe(expectedStep)
       expect(onboarding.closedAt).toBeNull()
       expect(onboarding.outcome).toBeNull()
+    }
+  )
+
+  it.each([2, 4])(
+    'starts the agent-and-theme flow (v4) progress %i over on the guided flow',
+    async (legacyStep) => {
+      writeDataFile({
+        onboarding: {
+          flowVersion: 4,
+          closedAt: null,
+          outcome: null,
+          lastCompletedStep: legacyStep,
+          checklist: {}
+        }
+      })
+
+      const onboarding = (await createStore()).getOnboarding()
+
+      expect(onboarding.flowVersion).toBe(ONBOARDING_FLOW_VERSION)
+      expect(onboarding.lastCompletedStep).toBe(-1)
+      expect(onboarding.closedAt).toBeNull()
+    }
+  )
+
+  // Why: a new flow version must never pop the wizard over a profile that already closed it.
+  it.each(['completed', 'dismissed'] as const)(
+    'keeps a %s v4 onboarding closed on the guided flow',
+    async (outcome) => {
+      writeDataFile({
+        onboarding: {
+          flowVersion: 4,
+          closedAt: 42,
+          outcome,
+          lastCompletedStep: 2,
+          checklist: {}
+        }
+      })
+
+      const onboarding = (await createStore()).getOnboarding()
+
+      expect(onboarding.closedAt).toBe(42)
+      expect(onboarding.outcome).toBe(outcome)
     }
   )
 
@@ -1458,7 +1501,8 @@ describe('Store', () => {
 
   it.each([
     [{ outcome: 'completed', lastCompletedStep: 7 }, 'completed', ONBOARDING_FINAL_STEP],
-    [{ closedAt: null, outcome: 'dismissed', lastCompletedStep: 2 }, 'dismissed', 2],
+    // A dismissed older flow stays closed; its progress starts over on the guided flow (ORCA-1652).
+    [{ closedAt: null, outcome: 'dismissed', lastCompletedStep: 2 }, 'dismissed', -1],
     [
       { closedAt: 'invalid', outcome: 'completed', lastCompletedStep: 7 },
       'completed',
