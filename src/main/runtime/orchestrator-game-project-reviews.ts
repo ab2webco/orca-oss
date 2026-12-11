@@ -74,6 +74,9 @@ export async function readGitHubReviews(
       }
     })
   )
+  const headShas = Object.fromEntries(
+    prs.flatMap((pr) => (pr.headSha ? [[pr.url, pr.headSha]] : []))
+  )
   const heads = prs.flatMap((pr) => (pr.branchName ? [pr.branchName] : []))
   return {
     ...gameProjectListOf(
@@ -82,7 +85,8 @@ export async function readGitHubReviews(
       reviewsListUrlOf({ provider: 'github', repo, repos: found.repos }),
       prs.length
     ),
-    ...(heads.length > 0 ? { heads } : {})
+    ...(heads.length > 0 ? { heads } : {}),
+    ...(Object.keys(headShas).length > 0 ? { headShas } : {})
   }
 }
 

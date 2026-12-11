@@ -18,6 +18,7 @@ import {
   ciRedLineOf,
   hasPrNamingTicket,
   hasPrOnBranch,
+  isStaleHead,
   noPrEvidenceOf
 } from './orchestrator-game-member-pr-alerts'
 import {
@@ -78,6 +79,9 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
   const waitingOnLead = new Set(
     state.inboxes?.find((inbox) => inbox.key === 'lead')?.waiting.map((one) => one.from)
   )
+  const reviewOf = new Map(
+    state.agents.flatMap((one) => (one.review ? [[one.review.url, one.review] as const] : []))
+  )
   const alerts: GameLeadAlert[] = []
   const add = (who: string, kind: string, line: string): void => {
     alerts.push({ key: `${kind}:${who}`, line: `${who} ${line}` })
@@ -116,7 +120,7 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
       add(who, 'idle-no-pr', `idle with no PR (${noPrEvidenceOf(state, row)}): ${row.next}`)
     }
     const ciRed = ciRedLineOf(row, queued)
-    if (ciRed) {
+    if (ciRed && !isStaleHead(state, reviewOf.get(row.reviewUrl ?? ''))) {
       add(who, `ci-red:${review}`, ciRed)
     }
     if (isStoppedLeftover(row, memory.members.stopped, now)) {

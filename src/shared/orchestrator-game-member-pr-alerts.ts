@@ -38,6 +38,15 @@ export function hasPrOnBranch(state: GameLeadAlertInput, branch: string | null):
   return !!name && (state.project?.reviews?.heads ?? []).includes(name)
 }
 
+// Why (ORCA-1700): the member's review read is cached apart from the PR list; after a push it still names the old head.
+export function isStaleHead(
+  state: GameLeadAlertInput,
+  review: { url: string; headSha?: string } | null | undefined
+): boolean {
+  const current = review ? state.project?.reviews?.headShas?.[review.url] : undefined
+  return !!review?.headSha && !!current && current !== review.headSha
+}
+
 /** What the idle-with-no-PR line read, so the lead can tell a missing PR from a missed one. */
 export function noPrEvidenceOf(state: GameLeadAlertInput, row: GameFleetRow): string {
   const branch = row.branch ? `none for ${row.branch}` : 'no branch read'

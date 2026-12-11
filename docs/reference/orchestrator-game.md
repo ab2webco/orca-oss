@@ -1420,7 +1420,9 @@ state the bar:
   idle with no PR is skipped while an open or queued PR names the ticket, while an open PR heads the
   branch the member has checked out (a member that switches branches per fix, ORCA-1700), and while
   the member's own message waits on the lead (its report line brought it; past the reply budget it
-  alerts as waiting on you). A steward that leaves a member's plan is no alert: the steward acts on
+  alerts as waiting on you). Red CI and ready-to-merge lines wait while the project's PR list names
+  another head than the member's review read, so a push in between alerts once at the new head
+  (ORCA-1700). A steward that leaves a member's plan is no alert: the steward acts on
   it itself, and `game steward-log` and the member card record it. An owner answer stops once
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
   except a ready-to-merge line for a PR the watch saw queued at that head (ORCA-1616): its keys stay
