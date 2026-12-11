@@ -24,6 +24,8 @@ export type Scene3dStewardPlace = {
 /** Where it stands between visits, facing `face`, while the team has a steward (ORCA-1692). */
 export type Scene3dStewardPost = { at: Point; face: Point; y: number; scale: number }
 
+export type Scene3dStewardWhere = 'post' | 'visit' | ''
+
 /** What the steward says while it stands by a member: its head (`top`) and feet in canvas px. */
 export type Scene3dStewardSays = {
   move: TeamSceneStewardMove
@@ -58,6 +60,8 @@ export function scene3dStewardActor(
   tick: (t: number) => void
   says: (camera: THREE.Camera, size: { width: number; height: number }) => Scene3dStewardSays | null
   focus: () => THREE.Vector3 | null
+  /** Where it is, for specs: at its post, on a visit, or off the stage. */
+  where: () => Scene3dStewardWhere
 } {
   const baseScale = figure.g.scale.x
   figure.g.visible = false
@@ -123,5 +127,10 @@ export function scene3dStewardActor(
       ? null
       : { move: told, x: Math.round(((p.x + 1) / 2) * size.width), top: yOf(p.y), feet: yOf(f.y) }
   }
-  return { tick, says, focus: () => (visiting ? figure.g.position : null) }
+  return {
+    tick,
+    says,
+    focus: () => (visiting ? figure.g.position : null),
+    where: () => (visiting ? 'visit' : figure.g.visible ? 'post' : '')
+  }
 }

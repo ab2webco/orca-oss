@@ -127,14 +127,17 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     const scale = figure.g.scale.x
     actor.tick(9)
     expect(figure.g.visible, 'no steward in the team').toBe(false)
+    expect(actor.where()).toBe('')
     visits.last = { ...visits.last!, steward: true }
     actor.tick(9)
     expect(figure.g.visible).toBe(true)
     expect([figure.g.position.x, figure.g.position.z, figure.baseY]).toEqual([-1, 5, 9])
     expect(figure.g.rotation.y).toBeCloseTo(Math.atan2(1, -5))
     expect(actor.focus(), 'a camera follows its visits only').toBeNull()
+    expect(actor.where()).toBe('post')
     actor.tick(10.2)
     expect(actor.focus()).not.toBeNull()
+    expect(actor.where()).toBe('visit')
     expect(figure.g.scale.x, 'walks off its post at full size').toBeCloseTo(scale)
     actor.tick(TELL_AT)
     expect([figure.g.position.x, figure.g.position.z]).toEqual([2, 3])

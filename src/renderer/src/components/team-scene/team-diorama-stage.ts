@@ -28,7 +28,11 @@ import { FIGURES_STEWARD_LOOK } from '../../../../shared/team-scene/team-scene-m
 import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
 import { dioramaFigure, type DioramaFigure } from './team-diorama-figures'
 import type { DioramaKit } from './team-diorama-kit'
-import { scene3dStewardActor, type Scene3dStewardSays } from './team-scene3d-steward-actor'
+import {
+  scene3dStewardActor,
+  type Scene3dStewardSays,
+  type Scene3dStewardWhere
+} from './team-scene3d-steward-actor'
 
 export type DioramaStage = {
   height: number
@@ -42,6 +46,7 @@ export type DioramaStage = {
   light: (key: string | null) => void
   /** The steward's line and where its head is, while it stands by a member. */
   steward: () => Scene3dStewardSays | null
+  stewardWhere: () => Scene3dStewardWhere
 }
 
 /** The canvas's WebGL renderer, or null where WebGL does not open (hardware acceleration off). */
@@ -240,6 +245,7 @@ export function dioramaStage(
       }
     },
     steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
+    stewardWhere: () => steward?.where() ?? '',
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {
       kit.dispose(world)
