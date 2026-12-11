@@ -1490,7 +1490,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: 985663af8187e4b2 -->
+<!-- sourceHash: 2ee8e1aa98227669 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1532,8 +1532,12 @@ fijan el criterio:
   repite (ORCA-1664).
   El CI rojo solo alerta mientras el PR está fuera de la merge queue y el merge state de GitHub no es
   `clean` ni `unstable` (ambos significan que solo están en rojo checks que ninguna regla exige);
-  inactivo sin PR se omite mientras un PR abierto o en cola nombra el ticket; una respuesta del owner
-  deja de alertar cuando el líder hace ack de su entrega o le responde. Una alerta que se resuelve y
+  inactivo sin PR se omite mientras un PR abierto o en cola nombra el ticket, mientras un PR abierto
+  tiene como head la rama que el miembro tiene checkeada (un miembro que cambia de rama en cada fix,
+  ORCA-1700), y mientras un mensaje del propio miembro espera al líder (ya llegó como línea de
+  reporte; pasado el plazo de respuesta alerta como esperándote). Que el steward saque a un miembro de
+  su plan no es una alerta: el steward actúa por sí mismo, y `game steward-log` y la tarjeta del
+  miembro lo registran. Una respuesta del owner deja de alertar cuando el líder hace ack de su entrega o le responde. Una alerta que se resuelve y
   vuelve se imprime otra vez, salvo la de listo para mergear de un PR que la vigilancia vio en cola
   en ese head (ORCA-1616): sus claves siguen retenidas, en silencio, en el cursor, así que una
   lectura que no ve la cola no lo vuelve noticia; un push sí. Una sesión encontrada cuyo ticket tuvo

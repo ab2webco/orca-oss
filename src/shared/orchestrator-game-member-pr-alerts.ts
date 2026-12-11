@@ -32,6 +32,12 @@ export function hasPrNamingTicket(state: GameLeadAlertInput, ticket: string | nu
   return [...queued, ...open].some((one) => named.test(one.title))
 }
 
+// Why (ORCA-1700): the member's own read keeps a fresh branch's "no PR" for 15 min after its PR opens.
+export function hasPrOnBranch(state: GameLeadAlertInput, branch: string | null): boolean {
+  const name = branch?.replace(/^refs\/heads\//, '')
+  return !!name && (state.project?.reviews?.heads ?? []).includes(name)
+}
+
 /** What the idle-with-no-PR line read, so the lead can tell a missing PR from a missed one. */
 export function noPrEvidenceOf(state: GameLeadAlertInput, row: GameFleetRow): string {
   const branch = row.branch ? `none for ${row.branch}` : 'no branch read'
