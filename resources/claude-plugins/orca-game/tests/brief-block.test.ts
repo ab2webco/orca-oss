@@ -79,3 +79,34 @@ describe('brief block', () => {
     await row.unmount()
   })
 })
+
+describe('lead watch delivery row (ORCA-1700)', () => {
+  const delivery = ($: Engine, text: string, name = 'orca-game', isExpanded = false) =>
+    $.ui.mount({
+      plugin: 'orca-game',
+      surface: 'terminal',
+      component: 'UserMessage',
+      viewport: VIEWPORT,
+      props: { text, origin: { kind: 'plugin', name }, isExpanded } as never
+    })
+
+  test('draws the count line as one dim row, with no plugin header', async ($, on) => {
+    await start($, on)
+    const row = await delivery($, 'Orca team: 2 reports, 1 alert')
+    expect(await row.find({ type: 'Text', text: /▸ Orca team: 2 reports, 1 alert/ })).toBeDefined()
+    expect(await row.find({ type: 'Text', text: /Prompt from/ })).toBeUndefined()
+    await row.unmount()
+  })
+
+  test('control: another plugin, or ctrl+o, keeps the engine row', async ($, on) => {
+    await start($, on)
+    for (const [name, expanded] of [
+      ['other', false],
+      ['orca-game', true]
+    ] as const) {
+      const row = await delivery($, 'Orca team: 2 reports', name, expanded)
+      expect(await row.find({ type: 'Text', text: /▸ Orca team/ })).toBeUndefined()
+      await row.unmount()
+    }
+  })
+})

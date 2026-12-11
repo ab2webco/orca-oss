@@ -48,6 +48,12 @@ export const leadWatchDeliveryOf = (
   hidden: hasPreamble ? leadWatchPromptOf(lines) : [LEAD_WATCH_HIDDEN_HEAD, ...lines].join('\n')
 })
 
+// Why the prefixes: the engine gives a row only its text, and the count line is the one delivery text of this shape (ORCA-1700).
+const COUNT_LINE = /^(Orca team|Equipo Orca): \S[^\n]*$/
+
+/** Whether a prompt the mod submitted is a delivery's count line, which the terminal folds into one dim line. */
+export const isLeadWatchCountLine = (text: string): boolean => COUNT_LINE.test(text)
+
 /** What the lead reads when the mod cannot run its watch, so it arms one itself. */
 export const leadWatchFailedPromptOf = (cli: string, why: string): string =>
   [

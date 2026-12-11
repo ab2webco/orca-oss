@@ -4,6 +4,7 @@ import { stringsOf } from '../hooks/game-strings'
 import {
   deliveryTextOf,
   isLeadWatchCommand,
+  isLeadWatchCountLine,
   LEAD_WATCH_HIDDEN_HEAD,
   LEAD_WATCH_PREAMBLE,
   leadWatchDeliveryOf,
@@ -71,5 +72,26 @@ describe('leadWatchDeliveryOf (ORCA-1696)', () => {
     const words = stringsOf('es').text.leadWatchNotices
     expect(leadWatchDeliveryOf(lines, false, words).text).toBe('Equipo Orca: 2 informes, 1 aviso')
     expect(leadWatchDeliveryOf(lines.slice(0, 1), false, words).text).toBe('Equipo Orca: 1 informe')
+  })
+})
+
+describe('isLeadWatchCountLine (ORCA-1700)', () => {
+  it('knows the count line in each language the mod speaks, built by the mod itself', () => {
+    for (const locale of ['en', 'es'] as const) {
+      const delivery = leadWatchDeliveryOf(
+        ['report worker_done ORCA-1', 'alert ORCA-2 idle'],
+        false,
+        stringsOf(locale).text.leadWatchNotices
+      )
+      expect(isLeadWatchCountLine(delivery.text)).toBe(true)
+    }
+  })
+
+  it('leaves every other prompt to the engine', () => {
+    expect(isLeadWatchCountLine('Orca team: 2 reports\nalert ORCA-2 idle')).toBe(false)
+    expect(isLeadWatchCountLine('Orca: the orca-game mod could not run your lead watch')).toBe(
+      false
+    )
+    expect(isLeadWatchCountLine('fix the CI on #1849')).toBe(false)
   })
 })

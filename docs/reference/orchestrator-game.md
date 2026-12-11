@@ -1504,7 +1504,9 @@ state the bar:
   hidden user row with the lines (`$.session.append`, stored `isMeta`, which the model reads and
   neither the terminal nor Orca's chat draws), then one prompt that only counts them
   (`$.prompt.submit`, `Orca team: 2 reports, 1 alert`, in the person's language), so each delivery
-  is two lines in the lead's terminal (ORCA-1696). A plugin that refuses the row gets the lines in
+  is one row in the lead's terminal: the mod draws the count line itself, one dim `▸` line like a
+  tool call's, with no "Prompt from the plugin" header (ctrl+o shows the engine's row; ORCA-1696,
+  ORCA-1700). A plugin that refuses the row gets the lines in
   the prompt, as before; a prompt the engine drops is submitted again as the count alone, so the
   model never reads the lines twice. Only the session's first row, and the first after a compaction,
   opens with the three-line preamble (the mod runs the watch, act on each line, how to read a report
