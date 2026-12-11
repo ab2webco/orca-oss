@@ -16124,6 +16124,18 @@
         "label": "Modo de permisos: {{value0}}",
         "unavailable": "Esta sesión no puede cambiar a ese modo.",
         "unreadable": "Responde primero a la solicitud abierta y luego cambia el modo."
+      },
+      "tuiPanel": {
+        "back": "Atrás",
+        "close": "Cerrar",
+        "search": "Buscar sesiones",
+        "unreachable": "Esa fila no se puede elegir desde el chat. Abre la terminal para elegirla.",
+        "status": {
+          "attention": "Requiere atención",
+          "connected": "Conectado",
+          "disabled": "Desactivado",
+          "failed": "Con error"
+        }
       }
     },
     "tab": {
