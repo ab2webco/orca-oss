@@ -217,8 +217,10 @@ test('a Team row click opens its Home, and its terminal icon opens the session',
         path: testInfo.outputPath(`member-pane-header-${theme}.png`)
       })
     }
-    // Why last: the card's tool detail has no home on the member Home yet (ORCA-1652 report, G24).
-    await expect(panel.locator('[data-team-detail="tool"]')).toContainText('team-panel')
+    // A Bash step is never a detail: the member Home shows a file tool's path, never a shell command.
+    await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+    await expect(panel.locator('[data-team-detail="tool"]')).toHaveCount(0)
+    await expect(panel).not.toContainText('npx vitest run team-panel')
   } finally {
     agent.dispose()
   }
