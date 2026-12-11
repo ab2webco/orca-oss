@@ -1,7 +1,8 @@
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { findWorktreeById } from '@/store/slices/worktree-helpers'
-import { getExecutionHostLabel, getRepoExecutionHostId } from '../../../../shared/execution-host'
+import { getRepoExecutionHostId } from '../../../../shared/execution-host'
+import { hostDisplayLabel } from '@/lib/local-host-display-label'
 import { nativeChatComposerFooterParts } from './native-chat-composer-footer'
 import { useNativeChatPaneStatusLine } from './native-chat-pane-status-line-store'
 
@@ -17,7 +18,7 @@ function useTabHostAndFolder(terminalTabId: string): HostAndFolder {
         const worktree = findWorktreeById(s.worktreesByRepo, worktreeId)
         const repo = worktree ? s.repos.find((entry) => entry.id === worktree.repoId) : undefined
         return {
-          hostLabel: repo ? getExecutionHostLabel(getRepoExecutionHostId(repo)) : null,
+          hostLabel: repo ? hostDisplayLabel(getRepoExecutionHostId(repo)) : null,
           folderPath: worktree?.path ?? null
         }
       }

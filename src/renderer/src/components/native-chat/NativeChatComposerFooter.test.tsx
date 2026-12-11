@@ -66,6 +66,15 @@ describe('NativeChatComposerFooter', () => {
     expect(screen.getByText(/ctx 61%/)).toBeInTheDocument()
   })
 
+  it('names the local machine the way the rest of the desktop does', () => {
+    storeState.repos = [{ id: 'repo-1', connectionId: undefined } as never]
+    render(<NativeChatComposerFooter terminalTabId="tab-1" paneKey="tab-1:leaf-1" />)
+    expect(document.querySelector('[data-native-chat-composer-footer]')).toHaveTextContent(
+      'This computer · orca-1687'
+    )
+    storeState.repos = [{ id: 'repo-1', connectionId: 'devbox' }]
+  })
+
   it("ignores another pane's report", () => {
     render(<NativeChatComposerFooter terminalTabId="tab-1" paneKey="tab-1:leaf-1" />)
     act(() => push?.({ ...line(35), paneKey: 'tab-2:leaf-1' }))
