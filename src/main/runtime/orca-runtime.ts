@@ -6995,6 +6995,8 @@ export class OrcaRuntimeService {
   // clients need an explicit catalog invalidation; the local renderer already
   // got its own repos:changed and must not be re-notified (#11994).
   notifyReposChangedForRemoteClients(): void {
+    // Why: a list cached before the add would hide the new repo's worktrees from CLI selectors for a second.
+    this.invalidateResolvedWorktreeCache()
     this.emitClientEvent({ type: 'reposChanged' })
   }
 

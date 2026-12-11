@@ -117,6 +117,8 @@ export const awaitResumedLead = async (args: {
 }
 
 const MISSING_CONVERSATION = /no conversation found/i
+// Why: the shell's own startup chatter (nvm announcing a .nvmrc) is no word of Claude's.
+const SHELL_NOISE = /^(?:Found '.*\.nvmrc'|Now using node |Using node |Resolving node |nvm )/i
 
 /** A reopen that did not take, carrying why, so the RPC can hand a client the typed reason. */
 export class ClaudeResumeFailedError extends Error {
@@ -136,7 +138,9 @@ export const resumeFailureOf = (args: {
   if (args.outcome === 'not-started') {
     return { kind: 'not-started', account: args.account, said: null }
   }
-  const lines = args.output.map((line) => line.trim()).filter((line) => line !== '')
+  const lines = args.output
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !SHELL_NOISE.test(line))
   const said =
     lines.find((line) => MISSING_CONVERSATION.test(line)) ?? (lines.slice(-2).join(' | ') || null)
   return { kind: 'exited', account: args.account, said }
