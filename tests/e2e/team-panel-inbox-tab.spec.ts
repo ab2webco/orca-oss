@@ -10,7 +10,14 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { expectPlaceholdersFit } from './helpers/placeholder-fit'
 import { writeSettings } from './helpers/settings-write'
-import { needsYou, openAnswered, openLeadHome, teamRailBadge } from './helpers/agent-home'
+import {
+  needsYou,
+  openAnswered,
+  openLeadHome,
+  openTeamInbox,
+  rightSidebar,
+  teamRailBadge
+} from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
 
@@ -18,8 +25,8 @@ import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-
 const CAPTURE = process.env.ORCA_E2E_CAPTURE === '1'
 const WIDTHS = CAPTURE ? [1440, 768, 390, 320] : [320]
 const THEMES = CAPTURE ? (['dark', 'light'] as const) : (['dark'] as const)
-// Why the Members heading: with the Inbox tab gone (ORCA-1652), it is the lead Home's own words to wait on.
-const NOW = { en: 'Now', es: 'Ahora' } as const
+// Why Pending's tab: Bandeja's own words, so a capture waits for the language it names (ORCA-1652).
+const PENDING = { en: 'Pending', es: 'Pendientes' } as const
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -95,16 +102,18 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
       prompt: 'Lead the team'
     })
 
-    // The Inbox is the lead Home's Needs you; its count is the Team rail's badge (ORCA-1652).
-    const panel = await openLeadHome(orcaPage)
+    // The Inbox is Bandeja, a right-sidebar tab; its count is the Team rail's badge (ORCA-1652).
+    await openLeadHome(orcaPage)
+    await openTeamInbox(orcaPage, 'pending')
+    const panel = rightSidebar(orcaPage)
     const inboxTab = teamRailBadge(orcaPage)
     const forYou = needsYou(orcaPage)
 
     const capture = async (name: string, scroller: Locator | null): Promise<void> => {
       for (const language of ['en', 'es'] as const) {
         await writeSettings(orcaPage, { uiLanguage: language })
-        await expect(panel.locator('[data-agent-home-section="now"] h3')).toContainText(
-          NOW[language]
+        await expect(panel.locator('[data-team-inbox-tab="pending"]')).toContainText(
+          PENDING[language]
         )
         for (const width of WIDTHS) {
           await orcaPage.setViewportSize({ width, height: 900 })
@@ -131,8 +140,7 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     }
 
     // Empty: a lead with no question, no member mail and no other project asking.
-    await expect(panel.locator('[data-agent-home-title]')).toBeVisible({ timeout: 60_000 })
-    await expect(forYou).toBeEmpty()
+    await expect(forYou.locator('[data-team-inbox-empty]')).toBeVisible({ timeout: 60_000 })
     await capture('empty', null)
 
     const run = await client.call<{ run: { id: string } }>('orchestration.runCreate', {
@@ -199,7 +207,12 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     void client
       .call(
         'orchestration.ask',
-        { from: member!, question: 'Rebase #917 now or wait for #913?', timeoutMs: 240_000 },
+        {
+          from: member!,
+          question: 'Rebase #917 now or wait for #913?',
+          options: 'Rebase now, Wait for #913',
+          timeoutMs: 240_000
+        },
         { orchestrationCapability: capability! }
       )
       .catch(() => {})
@@ -247,6 +260,11 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     const waitingRows = forYou.locator('[data-agent-home-waiting]')
     await expect(inbox.getByText(/Rebase #917 now or wait for #913\?/)).toHaveCount(1)
     await expect(waitingRows.getByText(/Rebase #917 now or wait for #913\?/)).toHaveCount(1)
+    // The owner saw only Answer on a member's question that came with choices (ORCA-1652).
+    const rebaseRow = waitingRows.locator('li', { hasText: 'Rebase #917' })
+    await expect(rebaseRow.getByRole('button', { name: 'Rebase now' })).toBeVisible()
+    await expect(rebaseRow.getByRole('button', { name: 'Wait for #913' })).toBeVisible()
+    await expect(rebaseRow.getByRole('button', { name: 'Answer' })).toBeVisible()
     // ORCA-1095 criterion 1: V28's closed card is the question and its options; typing waits behind Answer.
     const forYouList = inbox.locator('[data-game-owner-question]')
     await expect(forYouList.getByRole('textbox')).toHaveCount(0)
@@ -268,7 +286,8 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     await waitingRows.getByRole('button', { name: 'Answer' }).click()
     await capture('waiting', forYou)
 
-    // The Inbox's Threads are the lead Home's Messages; a team member's would be on its own Home.
+    // The lead's mail with its members is Bandeja's Messages.
+    await openTeamInbox(orcaPage, 'messages')
     const threads = panel.locator('[data-agent-home-section="messages"]')
     await expect(threads.getByTestId('game-inbox-thread-ORCA-12')).toBeVisible()
     await capture('threads', threads)
@@ -280,6 +299,7 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     await capture('answered', answeredList)
 
     // Answering another project's question from here removes it and its heading; the rail never counted it.
+    await openTeamInbox(orcaPage, 'pending')
     if ((await others.getAttribute('aria-expanded')) !== 'true') {
       await others.click()
     }
@@ -334,6 +354,7 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     await expect(inbox.getByText('You answered: Merge now')).toBeVisible({ timeout: 60_000 })
     await expect(inbox.getByText('The lead answered: Use 8080')).toBeVisible()
     await capture('answered-yours', inbox)
+    await openTeamInbox(orcaPage, 'pending')
 
     // Nothing here but a question elsewhere: the empty line, then the folded heading; no rail count.
     await client.call('game.ownerAsk', {
@@ -345,7 +366,7 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     await orcaPage.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(others).toHaveText('Other projects1', { timeout: 60_000 })
     await expect(others).toHaveAttribute('aria-expanded', 'false')
-    await expect(forYou).toBeEmpty()
+    await expect(forYou.locator('[data-needs-you="true"]')).toHaveCount(0)
     await expect(inboxTab).toHaveCount(0)
     await capture('for-you-elsewhere', inbox)
   } finally {

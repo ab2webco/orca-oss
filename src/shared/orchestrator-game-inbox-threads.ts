@@ -10,6 +10,13 @@ import {
   type GameStuckReason
 } from './orchestrator-game-inbox'
 
+const optionsOf = (payload: string | null): string[] => {
+  const options = payloadOf(payload).options
+  return Array.isArray(options)
+    ? options.filter((one): one is string => typeof one === 'string' && one.trim() !== '')
+    : []
+}
+
 export type GameMessageFailure = { kind: 'rejected' | 'failed'; reason: string | null }
 
 export type GameThreadMessage = {
@@ -44,6 +51,8 @@ export type GameWaitingItem = {
   answerer: string
   /** Set only when no reply can settle it, so the Inbox offers Dismiss instead (ORCA-1482). */
   stuck?: GameStuckReason
+  /** The choices the member asked with (`ask --options`, a decision gate's labels). */
+  options?: string[]
 }
 
 export type GameAnsweredItem = {
@@ -164,6 +173,7 @@ export function gameInboxThreadsOf(source: GameInboxSource): GameInboxThreads {
   const stuck = stuckReasonOf(source)
   const waiting = waitingRows.map((row): GameWaitingItem => {
     const reason = stuck(row)
+    const options = optionsOf(row.payload)
     return {
       id: row.id,
       ticket: askerOf(row),
@@ -172,7 +182,8 @@ export function gameInboxThreadsOf(source: GameInboxSource): GameInboxThreads {
       body: row.body,
       at: row.created_at,
       answerer: label(row.to_handle),
-      ...(reason ? { stuck: reason } : {})
+      ...(reason ? { stuck: reason } : {}),
+      ...(options.length > 0 ? { options } : {})
     }
   })
 

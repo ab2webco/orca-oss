@@ -18,11 +18,11 @@ import {
   TeamInboxWaitingRows
 } from '@/components/team-panel/team-panel-inbox-items'
 import { TeamInboxOtherProjects } from '@/components/team-panel/team-panel-inbox-other-projects'
-import { TeamInboxDismiss } from '@/components/team-panel/team-panel-inbox-dismiss'
 import { useTeamInboxAgentAnswersHere } from '@/components/team-panel/team-panel-inbox-agent-answers'
 import { answerTeamInboxAgentOf } from '@/components/team-panel/team-panel-inbox-tab'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { AgentHomeThreads } from './agent-home-messages'
+import { TeamInboxWaitingReply } from './team-inbox-waiting-reply'
 import { useLeadInboxScope } from './use-lead-inbox-scope'
 import { TeamDroppedSection } from '@/components/team-panel/TeamDroppedSection'
 
@@ -130,24 +130,14 @@ export function TeamInboxPending({
             items={threads.waiting}
             memberNames={memberNames}
             now={Date.now()}
-            renderActions={(item) =>
-              // Why no Answer on a stuck row: the reply would be refused or reach nobody (ORCA-1482).
-              item.stuck ? (
-                <TeamInboxDismiss
-                  id={item.id}
-                  reason={item.stuck}
-                  onDismiss={(note) => threads.dismiss({ id: item.id, note })}
-                />
-              ) : (
-                <GameMemberOverride
-                  id={item.id}
-                  ticket={item.ticket}
-                  placeholder={yourAnswer}
-                  label={translate('teamPanel.inbox.answer', 'Answer')}
-                  onReply={replyTo(item)}
-                />
-              )
-            }
+            renderActions={(item) => (
+              <TeamInboxWaitingReply
+                item={item}
+                placeholder={yourAnswer}
+                onReply={replyTo(item)}
+                onDismiss={(note) => threads.dismiss({ id: item.id, note })}
+              />
+            )}
           />
         </div>
       ) : null}
