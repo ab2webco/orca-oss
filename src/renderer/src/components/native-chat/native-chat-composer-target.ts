@@ -22,7 +22,10 @@ export function nativeChatComposerPlaceholder(hasPty: boolean, canSend: boolean)
   if (!canSend) {
     return translate('components.native-chat.composer.locked', 'Input is held by another device.')
   }
-  return translate('components.native-chat.composer.placeholder', 'Send a message…')
+  return translate(
+    'components.native-chat.composer.placeholder',
+    'Ask anything, @ to reference files, / for commands'
+  )
 }
 
 export function nativeChatComposerTargetIsRemote(ptyId: string | null): boolean {

@@ -417,7 +417,7 @@ function NativeChatResolvedView({
       </div>
       {/* Live interactive prompt (question / approval) is the bottom input region
           (mobile parity). A question card supplies its own answer input, so it
-          fully replaces the composer while active — no stray "Send a message". */}
+          fully replaces the composer while active — no stray composer placeholder. */}
       <NativeChatInteractiveCard
         paneKey={paneKey}
         send={interactiveSend}
