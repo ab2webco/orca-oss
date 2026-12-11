@@ -45,6 +45,8 @@ export type UsageRateLimitMetadata = {
   lastSuccessfulSource?: UsageRateLimitSource
   /** Unix ms timestamp before which usage refetches should not be attempted (from HTTP Retry-After). */
   retryAtMs?: number
+  /** A long-lived-token account none of whose sessions has reported usage yet (ORCA-1713). */
+  awaitingLiveReading?: boolean
 }
 
 export type ProviderRateLimits = {
