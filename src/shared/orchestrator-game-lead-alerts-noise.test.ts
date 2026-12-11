@@ -177,3 +177,44 @@ describe('a PR that moved past the head the member read (ORCA-1700)', () => {
     expect(linesOf(withReview(pr('new', 'success'), 'new'))).toHaveLength(1)
   })
 })
+
+describe('the merged line follows the ticket after the merge (ORCA-1700)', () => {
+  const merged = (status: string, group: 'review' | 'in_progress' | 'done') =>
+    stateOf([
+      member('ORCA-9', {
+        state: 'done',
+        review: {
+          provider: 'github',
+          number: 7,
+          title: 'x',
+          url: 'https://github.com/o/r/pull/7',
+          state: 'merged',
+          ci: 'success'
+        },
+        workItem: {
+          provider: 'plane',
+          identifier: 'ORCA-9',
+          title: 't',
+          url: 'u',
+          status,
+          statusGroup: group
+        }
+      })
+    ])
+
+  it('keeps a member whose merged ticket waits in a QA state, and says so', () => {
+    const [line] = linesOf(merged('Pending for Deployment', 'review'))
+    expect(line).toContain('ticket is Pending for Deployment, a step after the merge')
+    expect(line).not.toContain('ticket to done')
+  })
+
+  it('still asks for the done move while the ticket is in progress', () => {
+    expect(linesOf(merged('In Progress', 'in_progress'))[0]).toContain(
+      'ticket to done with a comment'
+    )
+  })
+
+  it('does not ask for a done move that is already made', () => {
+    expect(linesOf(merged('Done', 'done'))[0]).toContain('ticket already done')
+  })
+})

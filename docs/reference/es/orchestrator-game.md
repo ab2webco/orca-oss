@@ -1510,7 +1510,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: e50e822c18fff2dd -->
+<!-- sourceHash: 5bae138f3dd134bb -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1557,7 +1557,10 @@ fijan el criterio:
   ORCA-1700), y mientras un mensaje del propio miembro espera al líder (ya llegó como línea de
   reporte; pasado el plazo de respuesta alerta como esperándote). Las líneas de CI rojo y de listo
   para mergear esperan mientras la lista de PRs del proyecto nombre otro head que el de la revisión
-  del miembro: un push intermedio alerta una vez, con el head nuevo (ORCA-1700). Que el steward saque a un miembro de
+  del miembro: un push intermedio alerta una vez, con el head nuevo (ORCA-1700). La línea de merge
+  sigue al ticket del miembro: en un estado del grupo review (Pending for Deployment, QA) dice que el
+  ticket tiene un paso tras el merge y conserva al miembro; si ya está done, no pide el movimiento
+  (ORCA-1700). Que el steward saque a un miembro de
   su plan no es una alerta: el steward actúa por sí mismo, y `game steward-log` y la tarjeta del
   miembro lo registran. Una respuesta del owner deja de alertar cuando el líder hace ack de su entrega o le responde. Una alerta que se resuelve y
   vuelve se imprime otra vez, salvo la de listo para mergear de un PR que la vigilancia vio en cola
