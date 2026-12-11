@@ -16900,6 +16900,10 @@
         "showTerminal": "Show terminal",
         "showChat": "Show chat view"
       },
+      "exitNotice": {
+        "agentExited": "The agent exited, so this tab shows its terminal.",
+        "noChatAgent": "This pane runs no agent the chat can show, so the tab shows its terminal."
+      },
       "state": {
         "loading": {
           "title": "Loading conversation…",

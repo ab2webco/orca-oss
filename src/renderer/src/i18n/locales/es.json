@@ -16027,6 +16027,10 @@
         "showTerminal": "Mostrar terminal",
         "showChat": "Mostrar vista de chat"
       },
+      "exitNotice": {
+        "agentExited": "El agente terminó, así que esta pestaña muestra su terminal.",
+        "noChatAgent": "Este panel no ejecuta un agente que el chat pueda mostrar, así que la pestaña muestra su terminal."
+      },
       "state": {
         "loading": {
           "title": "Cargando conversación…",
