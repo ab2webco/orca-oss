@@ -45,25 +45,27 @@ function LeadHome({
   const status = leadHomeStatusOf(lead, team.stopped, lead.name)
   const onResume = useTeamStopResume(team)
   const sendToLead = useTeamLeadPrompt()
+  // Why outside the memo: a language switch must rebuild the menu labels.
+  const resumeLabel = translate('teamPanel.stopped.resume', 'Resume')
+  const nameLabel = translate('teamPanel.lead.nameSetup', 'Name your lead')
   const leadItems = useMemo(() => {
     const items: TeamLeadMenuItem[] = []
     if (team.stopped && onResume) {
       items.push({
         id: 'resume',
-        label: translate('teamPanel.stopped.resume', 'Resume'),
+        label: resumeLabel,
         onSelect: () => void onResume()
       })
     }
     if (lead.isNameDefault && sendToLead) {
-      const label = translate('teamPanel.lead.nameSetup', 'Name your lead')
       items.push({
         id: 'name',
-        label,
-        onSelect: () => void sendToLead('setup', '/orca-game:setup', label)
+        label: nameLabel,
+        onSelect: () => void sendToLead('setup', '/orca-game:setup', nameLabel)
       })
     }
     return items
-  }, [team.stopped, onResume, lead.isNameDefault, sendToLead])
+  }, [team.stopped, onResume, lead.isNameDefault, sendToLead, resumeLabel, nameLabel])
   return (
     <>
       <AgentHomeHeader

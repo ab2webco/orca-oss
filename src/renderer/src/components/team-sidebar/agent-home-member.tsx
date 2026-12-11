@@ -56,7 +56,7 @@ export function MemberHome({
     ) : member.condition === 'queued' ? (
       <TeamMemberCancelLaunchAction card={member} />
     ) : null)
-  const { helpers } = useTeamHelpers(member)
+  const { running } = useTeamHelpers(member)
   const hostWorktreeMissing = useAppStore((state) =>
     teamHostWorktreeMissing(member, state.getKnownWorktreeById)
   )
@@ -92,9 +92,9 @@ export function MemberHome({
         id="work"
         title={translate('teamSidebar.agent.work', 'Work')}
         aside={
-          helpers.length > 0 ? (
+          running > 0 ? (
             <span data-team-helpers="" className="tabular-nums">
-              {teamHelpersCountText(helpers.length)}
+              {teamHelpersCountText(running)}
             </span>
           ) : null
         }

@@ -33,10 +33,12 @@ import {
 import {
   agentHome,
   homeMembers,
-  needsYou,
+  needsYouCount,
   openLeadHome,
   openMemberHome,
-  openTeamHosts
+  openTeamHosts,
+  openTeamInbox,
+  teamInbox
 } from './helpers/agent-home'
 
 const ONBOARDING_ADVANCE = /^Continue\b|^Add your first project\b/
@@ -517,13 +519,13 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
         options: ['Ship in 2.3', 'Wait for 2.4'],
         context: 'PR #42 has both builds.'
       })
-      // The Inbox is the lead Home's Needs you, which carries its count beside its heading.
-      const asked = needsYou(page)
+      // The question lives in Bandeja's Pending since ORCA-1652; the lead Home keeps one line to it.
+      const asked = await openTeamInbox(page, 'pending')
       await expect(asked.getByText(/Ship it in 2\.3/)).toBeVisible({ timeout: 15_000 })
-      await expect.soft(asked.locator('h3')).toHaveText(/^Needs you\s*1$/)
+      await expect.soft(needsYouCount(page)).toHaveText('1')
       await expect.soft(asked.getByRole('button', { name: 'Ship in 2.3' })).toBeVisible()
       await captureBothThemes(page, testInfo, 'inbox', async () => {
-        const box = await panelBox()
+        const box = (await teamInbox(page).boundingBox())!
         const end = (await asked.boundingBox())!
         return { x: box.x, y: box.y, width: box.width, height: end.y + end.height + 12 - box.y }
       })
@@ -551,6 +553,8 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
       await expect.soft(figure('warned')).toContainText('buildbox')
       // Why 1000: under the scene banner, five hosts run past an 800px window.
       await setWindowSize(electronApp, page, { width: 1280, height: 1000 })
+      // Why 420: the Machines page sits in the left sidebar, whose default width stacks the strip.
+      await page.evaluate(() => window.__store!.getState().setSidebarWidth(420))
       await page.mouse.move(0, 0)
       // Why polled together: the strip's layout follows the left panel's width.
       const top = async (name: string) => (await figure(name).boundingBox())!.y

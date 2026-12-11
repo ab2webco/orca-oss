@@ -7,6 +7,7 @@ import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { AgentHomeNote } from './agent-home-parts'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
 import { isTeamInboxTab, useTeamInboxStore } from './team-inbox-store'
+import { useTeamInboxAgentAnswersHere } from '@/components/team-panel/team-panel-inbox-agent-answers'
 import {
   TeamInboxAnswered,
   TeamInboxMessages,
@@ -30,7 +31,8 @@ function TeamInbox({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
   const tab = useTeamInboxStore((s) => s.tab)
   const thread = useTeamInboxStore((s) => s.thread)
   const show = useTeamInboxStore((s) => s.show)
-  const answeredCount = inbox.answered.length + inbox.threads.answered.length
+  const agentAnswers = useTeamInboxAgentAnswersHere()
+  const answeredCount = inbox.answered.length + inbox.threads.answered.length + agentAnswers.length
   return (
     <Tabs
       value={tab}

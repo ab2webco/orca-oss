@@ -101,12 +101,12 @@ export function AgentHomeNowRow({
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
-            <span className="min-w-0 truncate text-[12.5px] font-medium text-foreground">
+            <span className="max-w-full shrink-0 truncate text-[12.5px] font-medium text-foreground">
               {card.name}
             </span>
             <span
               data-agent-home-machine=""
-              className="shrink-0 truncate text-[11px] text-muted-foreground"
+              className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground"
             >
               {machine}
             </span>
@@ -117,7 +117,8 @@ export function AgentHomeNowRow({
               status.asks ? 'text-agent-question-text' : 'text-muted-foreground'
             )}
           >
-            {status.label}
+            {/* Why the line when it asks: what the member waits on (a permission prompt, an answer) is what the person acts on. */}
+            {status.asks && status.line ? status.line : status.label}
           </span>
         </span>
         <PrChip card={card} />

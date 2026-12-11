@@ -7,16 +7,8 @@ export function teamMachineKeyOf(host: TeamHost): string {
 
 /** A host's system as people name it; null for an unknown or unreported one, never a guess. */
 export function teamPlatformText(platform: string | null): string | null {
-  switch (platform) {
-    case 'darwin':
-      return 'macOS'
-    case 'linux':
-      return 'Linux'
-    case 'win32':
-      return 'Windows'
-    default:
-      return null
-  }
+  const names: Record<string, string> = { darwin: 'macOS', linux: 'Linux', win32: 'Windows' }
+  return platform !== null && Object.hasOwn(names, platform) ? names[platform] : null
 }
 
 /** One card on the Machines page: the machine, its system and the members running there. */
