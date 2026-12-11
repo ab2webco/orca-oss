@@ -246,10 +246,6 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
       )
     ).toEqual([leadWorktreeId, leadWorktreeId])
 
-    // Why: another feature's first-run hint would sit on the narrow captures.
-    await expect(orcaPage.getByText('se movió a la barra inferior').first()).toBeHidden({
-      timeout: 15_000
-    })
     const teamBody = orcaPage.locator('[data-team-sidebar]')
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 720 })

@@ -29,9 +29,6 @@ for (const theme of THEMES) {
     await waitForSessionReady(orcaPage)
     const worktreeId = await waitForActiveWorktree(orcaPage)
     await setTheme(orcaPage, theme)
-    await orcaPage.evaluate(() =>
-      window.localStorage.setItem('orca.workspaceBoardMovedHintSeen.v1', 'true')
-    )
 
     for (const width of WIDTHS) {
       await setWindowWidth(electronApp, orcaPage, width)

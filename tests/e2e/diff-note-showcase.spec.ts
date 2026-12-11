@@ -110,9 +110,6 @@ test('a reviewer adds a note for the agent on a line of its diff', async ({
   await ensureTerminalVisible(orcaPage)
   await sizeWindow(electronApp, 1440, 900)
   await setTheme(orcaPage, 'dark')
-  await expect(orcaPage.getByText('Workspace board moved to the bottom bar')).toHaveCount(0, {
-    timeout: 15_000
-  })
 
   await orcaPage.evaluate(
     async ({ wId, content }) => {

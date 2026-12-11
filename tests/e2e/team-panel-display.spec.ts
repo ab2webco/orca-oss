@@ -188,9 +188,6 @@ test('the Display look draws a metrics carousel from real game.state metrics', a
       state: 'working',
       prompt: 'Lead the team'
     })
-    await expect(orcaPage.getByText('Workspace board moved to the bottom bar').first()).toBeHidden({
-      timeout: 15_000
-    })
 
     await overlayGameState(electronApp)
     await setOverlay(electronApp, { ...WORK, metrics: METRICS })

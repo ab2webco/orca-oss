@@ -85,8 +85,8 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await rail.locator('[data-team-rail="team"]').click()
     await expect(body).toBeVisible()
     await expect(workspaces).toHaveCount(0)
-    // Why: the Workspace board must open from the Team view too, and Reveal belongs to the list.
-    await expect(orcaPage.locator('[data-workspace-board-trigger]')).toBeVisible()
+    // Why: the Workspace board has one home, the Workspaces header (ORCA-1652).
+    await expect(orcaPage.locator('[data-workspace-board-trigger]')).toHaveCount(0)
 
     // No lead yet: the empty state offers a way to start one, and Projects still lists the repo.
     const notice = body.locator('[data-team-sidebar-notice]')

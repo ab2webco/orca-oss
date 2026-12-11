@@ -7,7 +7,6 @@ import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import { worktreeRow } from './worktree-row-locators'
 
 const WIDTHS = [1440, 768, 390, 320]
@@ -130,7 +129,6 @@ test('every row shows its age, and idle projects sit in a collapsible En reposo 
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
   await setTheme(orcaPage, 'dark')
   const seeded = await seedProjects(orcaPage)
-  await dismissWorkspaceBoardMovedHint(orcaPage)
   const sidebar = orcaPage.locator('[data-worktree-sidebar]')
   const group = sidebar.locator('[data-idle-projects-group]')
 

@@ -12,7 +12,6 @@ import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
 import { worktreeRow } from './worktree-row-locators'
@@ -341,7 +340,6 @@ test('freed members stay under their lead as Entregados, by ticket, PR and state
       await expect(deliveredRow(ticket)).toBeHidden()
     }
 
-    await dismissWorkspaceBoardMovedHint(orcaPage)
     await orcaPage.mouse.move(0, 0)
     const capture = async (state: string): Promise<void> => {
       for (const width of WIDTHS) {

@@ -9,7 +9,6 @@ import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import { worktreeRow } from './worktree-row-locators'
 
 const PREFIX = 'e2e-hidden-by-filters-'
@@ -184,7 +183,6 @@ test.describe('Sidebar hidden-by-filters line', () => {
   }, testInfo) => {
     await orcaPage.setViewportSize({ width: 1440, height: 760 })
     await seedWorktrees(orcaPage)
-    await dismissWorkspaceBoardMovedHint(orcaPage)
     const line = orcaPage.locator('[data-sidebar-hidden-by-filters]')
 
     await setFilters(orcaPage, false)

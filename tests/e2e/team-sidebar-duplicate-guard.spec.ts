@@ -59,6 +59,7 @@ type Allowed = {
 const PIN_ROWS = [
   'team',
   'workspaces',
+  'machines',
   'search',
   'tasks',
   'automations',
@@ -296,6 +297,10 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
         async () => {
           await showTeamView(orcaPage)
           await expect(teamRows(orcaPage)).toHaveCount(0)
+          // Why none: the Workspace board's one home is the Workspaces header (ORCA-1652).
+          await expect(
+            orcaPage.locator('[data-worktree-sidebar-root] [data-workspace-board-trigger]')
+          ).toHaveCount(0)
         },
         'left'
       )
@@ -436,6 +441,11 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
             ),
             'the open lead shows twice in Workspaces'
           ).toHaveCount(0)
+          // The Workspace board's one home is the Workspaces header; no footer strip keeps a twin.
+          await expect(
+            orcaPage.locator('[data-worktree-sidebar-root] [data-workspace-board-trigger]'),
+            'the Workspace board is offered more than once'
+          ).toHaveCount(1)
         },
         'left'
       )
@@ -451,7 +461,8 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
       for (const id of railIds) {
         const button = orcaPage.locator(`[data-team-sidebar-rail] [data-team-rail="${id}"]`)
         const opensOverlay = ['search', 'more', 'settings'].includes(id)
-        const isBody = ['team', 'workspaces'].includes(id)
+        // Why machines too: it is a left-panel page, so the work area stays on the terminal.
+        const isBody = ['team', 'workspaces', 'machines'].includes(id)
         await visit(
           `rail: ${id}${id === 'settings' ? ' (gear menu)' : ''}`,
           async () => {

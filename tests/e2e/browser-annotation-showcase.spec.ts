@@ -60,9 +60,6 @@ test('a reviewer annotates an element of the page for the agent', async ({
     await ensureTerminalVisible(orcaPage)
     await sizeWindow(electronApp, 1440, 900)
     await setTheme(orcaPage, 'dark')
-    await expect(orcaPage.getByText('Workspace board moved to the bottom bar')).toHaveCount(0, {
-      timeout: 15_000
-    })
     await orcaPage.evaluate(
       ({ wId, url }) => {
         // Why: a closed right sidebar gives the page the room a reviewer would give it.

@@ -193,9 +193,6 @@ test('agent grid groups live agents into buckets and filters them', async ({
     }
     await openAgentGrid(page)
     await expect.poll(() => gridCells(page).count(), { timeout: 30_000 }).toBe(4)
-    await expect(page.getByText('Workspace board moved to the bottom bar')).toHaveCount(0, {
-      timeout: 15_000
-    })
     // Why the redraw: a pane printed before the grid wraps at its old width.
     await page.waitForTimeout(800)
     if (live) {

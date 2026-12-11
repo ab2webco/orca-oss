@@ -524,10 +524,6 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
     await expect(panel).toContainText('Atlas')
     await expect(panel.locator('[data-agent-home-xp]')).toBeVisible()
     await expect(panel).not.toContainText(/orca-e2e|ORCA-\d/)
-    // Why: the sidebar's one-time 'Workspace board moved' tip would sit in every frame for 12 s.
-    await expect(orcaPage.getByText('Workspace board moved to the bottom bar')).toBeHidden({
-      timeout: 20_000
-    })
     if (threeD) {
       await expect(office3d).toHaveAttribute('data-office3d-floors', String(HOSTS.length), {
         timeout: 30_000

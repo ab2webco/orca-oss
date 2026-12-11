@@ -324,11 +324,6 @@ test('the merge queue, the Team hosts board, To Do and Actions draw every state 
       prompt: 'Lead the team'
     })
 
-    // Why: waited before opening, whose gated read's 15 s timeout would end loading; another feature's first-run hint would sit on the first captures at narrow widths.
-    await expect(orcaPage.getByText('Workspace board moved to the bottom bar').first()).toBeHidden({
-      timeout: 15_000
-    })
-
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(true))
 
     // Loading holds the read; it has no words, so one language says all of it.

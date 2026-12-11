@@ -6,16 +6,24 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import SidebarWorkspaceOptionsMenu from './SidebarWorkspaceOptionsMenu'
 import SidebarProjectOrderMenu from './SidebarProjectOrderMenu'
+import { ScrollToCurrentWorkspaceToolbarButton } from './ScrollToCurrentWorkspaceToolbarButton'
+import { WorkspaceBoardButton } from './WorkspaceBoardButton'
 import { useShortcutLabel } from '@/hooks/useShortcutLabel'
 import { openWorkspaceCreationComposerWithTourHandoff } from '../contextual-tours/workspace-creation-tour-handoff'
 import { translate } from '@/i18n/i18n'
 
 type SidebarHeaderProps = {
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
+  workspaceBoardOpen: boolean
+  workspaceBoardDragPreviewOpen: boolean
+  onWorkspaceBoardToggle: () => void
 }
 
 const SidebarHeader = React.memo(function SidebarHeader({
-  onWorkspaceBoardMenuOpenChange
+  onWorkspaceBoardMenuOpenChange,
+  workspaceBoardOpen,
+  workspaceBoardDragPreviewOpen,
+  onWorkspaceBoardToggle
 }: SidebarHeaderProps) {
   // Why: this memo boundary needs its own language subscription to retitle the list (ORCA-1131).
   useTranslation()
@@ -46,8 +54,12 @@ const SidebarHeader = React.memo(function SidebarHeader({
   )
 
   return (
-    <div className="mt-2 flex h-8 items-center justify-between px-2 gap-2">
-      <div className="flex min-w-0 items-center gap-1">
+    // Why wrap: at the panel's narrowest the six controls drop under the title instead of covering it.
+    <div
+      data-sidebar-list-header=""
+      className="mt-2 flex min-h-8 flex-wrap items-center justify-between gap-x-2 px-2"
+    >
+      <div className="flex shrink-0 items-center gap-1">
         <span
           className="pl-2 pr-0.5 text-xs font-semibold text-muted-foreground/80 select-none"
           data-sidebar-section-title={groupBy === 'repo' ? 'projects' : 'workspaces'}
@@ -55,12 +67,19 @@ const SidebarHeader = React.memo(function SidebarHeader({
           {sidebarTitle}
         </span>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="ml-auto flex h-8 shrink-0 items-center gap-1.5">
         {/* Why gated: project order only has a visible effect when grouping by project. */}
         {groupBy === 'repo' && <SidebarProjectOrderMenu onMenuOpenChange={onOrderMenuOpenChange} />}
         <SidebarWorkspaceOptionsMenu
           preserveWorkspaceBoardOpen
           onMenuOpenChange={onOptionsMenuOpenChange}
+        />
+        {/* Why here: the list's own controls live in its header; the old footer strip is gone (ORCA-1652). */}
+        <ScrollToCurrentWorkspaceToolbarButton />
+        <WorkspaceBoardButton
+          open={workspaceBoardOpen}
+          preview={workspaceBoardDragPreviewOpen}
+          onToggle={onWorkspaceBoardToggle}
         />
 
         <Tooltip>

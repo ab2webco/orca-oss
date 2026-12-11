@@ -11,7 +11,6 @@ import type { AgentStatusEntry } from '../../src/shared/agent-status-types'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 
 declare global {
   // oxlint-disable-next-line typescript-eslint/consistent-type-definitions -- declaration merging requires interface
@@ -310,7 +309,6 @@ test('active projects sort Needs you first, frozen inside a tier, with the reaso
   await setTheme(orcaPage, 'dark')
   await seedSidebar(orcaPage)
   await seedSignals(orcaPage)
-  await dismissWorkspaceBoardMovedHint(orcaPage)
 
   // 08:00 — tiers in order; the seeded repo's own project is Rest, last by its activity.
   await expect

@@ -492,7 +492,6 @@
     "tests/e2e/windows-project-runtime-smoke.spec.ts": 14,
     "tests/e2e/windows-terminal-env-icons.spec.ts": 30,
     "tests/e2e/workspace-back-forward-navigation.spec.ts": 104,
-    "tests/e2e/workspace-board-hint-fit.spec.ts": 24,
     "tests/e2e/workspace-board-lane-virtualization.spec.ts": 81,
     "tests/e2e/workspace-board-opaque.spec.ts": 30,
     "tests/e2e/workspace-emoji-picker.spec.ts": 29,

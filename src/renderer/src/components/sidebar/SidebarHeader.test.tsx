@@ -15,6 +15,10 @@ vi.mock('@/store', () => ({
 vi.mock('@/hooks/useShortcutLabel', () => ({ useShortcutLabel: () => '' }))
 vi.mock('./SidebarWorkspaceOptionsMenu', () => ({ default: () => null }))
 vi.mock('./SidebarProjectOrderMenu', () => ({ default: () => <i data-sort-menu-stub /> }))
+vi.mock('./WorkspaceBoardButton', () => ({ WorkspaceBoardButton: () => <i data-board-stub /> }))
+vi.mock('./ScrollToCurrentWorkspaceToolbarButton', () => ({
+  ScrollToCurrentWorkspaceToolbarButton: () => <i data-reveal-stub />
+}))
 vi.mock('@/components/ui/tooltip', () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   TooltipContent: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -24,8 +28,15 @@ vi.mock('@/components/ui/tooltip', () => ({
 import { i18n } from '../../i18n/i18n'
 import SidebarHeader from './SidebarHeader'
 
+const HEADER_PROPS = {
+  onWorkspaceBoardMenuOpenChange: vi.fn(),
+  workspaceBoardOpen: false,
+  workspaceBoardDragPreviewOpen: false,
+  onWorkspaceBoardToggle: vi.fn()
+}
+
 function sectionTitle(): string | undefined {
-  const markup = renderToStaticMarkup(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
+  const markup = renderToStaticMarkup(<SidebarHeader {...HEADER_PROPS} />)
   return /data-sidebar-section-title="[^"]+">([^<]+)</.exec(markup)?.[1]
 }
 
@@ -47,7 +58,7 @@ describe('SidebarHeader section title', () => {
     document.body.appendChild(container)
     const root = createRoot(container)
     await act(async () => {
-      root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
+      root.render(<SidebarHeader {...HEADER_PROPS} />)
     })
     const title = (): string | null | undefined =>
       container.querySelector('[data-sidebar-section-title]')?.textContent
@@ -73,12 +84,19 @@ describe('SidebarHeader sort button (ORCA-1216 §5)', () => {
     mocks.groupBy = 'repo'
   })
 
-  const markup = (): string =>
-    renderToStaticMarkup(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
+  const markup = (): string => renderToStaticMarkup(<SidebarHeader {...HEADER_PROPS} />)
 
   it('offers the project order only while the list is grouped by project', () => {
     expect(markup()).toContain('data-sort-menu-stub')
     mocks.groupBy = 'none'
     expect(markup()).not.toContain('data-sort-menu-stub')
+  })
+})
+
+describe('SidebarHeader list controls', () => {
+  it('holds the Workspace board and Reveal, once each, beside the list title', () => {
+    const markup = renderToStaticMarkup(<SidebarHeader {...HEADER_PROPS} />)
+    expect(markup.match(/data-board-stub/g)).toHaveLength(1)
+    expect(markup.match(/data-reveal-stub/g)).toHaveLength(1)
   })
 })

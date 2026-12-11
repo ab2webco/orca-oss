@@ -9,7 +9,6 @@ import type { ProjectOrderBy } from '../../src/shared/ui-chrome-types'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 
 const PREFIX = 'e2e-sort-'
 const WIDTHS = [1440, 768, 390, 320]
@@ -205,7 +204,6 @@ test('the sort menu orders the active projects, marks a non-default order, and l
   await setTheme(orcaPage, 'dark')
   await seedSidebar(orcaPage)
   await seedSignals(orcaPage)
-  await dismissWorkspaceBoardMovedHint(orcaPage)
 
   const trigger = orcaPage.locator('[data-project-order-trigger]')
   const dot = trigger.locator('[data-project-order-dot]')

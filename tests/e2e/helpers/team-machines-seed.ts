@@ -147,8 +147,5 @@ export async function openHostsBoard(
     state: 'working',
     prompt: 'Lead the team'
   })
-  await expect(orcaPage.getByText('Workspace board moved to the bottom bar').first()).toBeHidden({
-    timeout: 15_000
-  })
   return openTeamHosts(orcaPage)
 }

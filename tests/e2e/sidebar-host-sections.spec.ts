@@ -9,7 +9,6 @@ import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import {
   seedPairedHostSidebar,
   setSeededHostConnection,
@@ -240,7 +239,6 @@ test.describe('host sections without a host filter (ORCA-1181)', () => {
     await toggleOrcaOssUnderLocal()
     await expect(rowsOf(LOCAL_ORCA_OSS)).toHaveCount(2)
 
-    await dismissWorkspaceBoardMovedHint(orcaPage)
     await orcaPage.mouse.move(0, 0)
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width: width.viewport, height: 1500 })

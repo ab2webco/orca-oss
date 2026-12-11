@@ -9,7 +9,6 @@ import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 
 // Why: MIN_WIDTH and MAX_WIDTH in components/sidebar/index.tsx, and the store default.
 const NARROWEST = 220
@@ -86,7 +85,6 @@ test.describe('sidebar meets the center panel (ORCA-1244)', () => {
   test.beforeEach(async ({ orcaPage }) => {
     await waitForSessionReady(orcaPage)
     await waitForActiveWorktree(orcaPage)
-    await dismissWorkspaceBoardMovedHint(orcaPage)
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
   })
 

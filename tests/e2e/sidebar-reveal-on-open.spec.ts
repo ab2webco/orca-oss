@@ -11,7 +11,6 @@ import { test, expect } from './helpers/orca-app'
 import { TEST_REPO_PATH_FILE } from './global-setup'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import { attachRepoAndOpenTerminal, createRestartSession } from './helpers/orca-restart'
 import type {
   TerminalAgentQuickCommand,
@@ -266,7 +265,6 @@ test('opening a terminal brings its row into view without taking focus (ORCA-119
   await setTheme(orcaPage, 'dark')
   const { realRepoId } = await seedManyProjects(orcaPage)
   await ensureTerminalVisible(orcaPage)
-  await dismissWorkspaceBoardMovedHint(orcaPage)
 
   const targetGroups = [
     `[data-repo-header-id="${TARGET_REPO}"]`,
@@ -399,7 +397,6 @@ test('an agent or quick command launch brings its row into view (ORCA-1192)', as
   await setTheme(orcaPage, 'dark')
   const { realRepoId } = await seedManyProjects(orcaPage)
   await ensureTerminalVisible(orcaPage)
-  await dismissWorkspaceBoardMovedHint(orcaPage)
   const realHeader = `[data-repo-header-id="${realRepoId}"]`
   const isCollapsed = (key: string): Promise<boolean> =>
     orcaPage.evaluate((k) => window.__store!.getState().collapsedGroups.has(k), key)
@@ -568,7 +565,6 @@ test('a restore reveals the active workspace in the list', async ({
     expect(
       await page.evaluate((key) => window.__store!.getState().collapsedGroups.has(key), repoKey)
     ).toBe(false)
-    await dismissWorkspaceBoardMovedHint(page)
 
     for (const width of WIDTHS) {
       await setWidth(page, width)

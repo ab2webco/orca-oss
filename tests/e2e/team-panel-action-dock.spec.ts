@@ -69,18 +69,6 @@ async function clickPastAppCards(page: Page, target: Locator): Promise<void> {
   await target.click()
 }
 
-// Why: the board hint reopens on each toolbar mount once its seen flag is cleared (as in
-// workspace-board-hint-fit.spec.ts), so every width meets it fresh instead of racing its 12 s close.
-async function reopenBoardHint(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.localStorage.removeItem('orca.workspaceBoardMovedHintSeen.v1')
-    window.__store!.getState().setSidebarOpen(false)
-  })
-  await expect(page.locator('[data-workspace-board-trigger]')).toHaveCount(0)
-  await page.evaluate(() => window.__store!.getState().setSidebarOpen(true))
-  await expect(page.locator('[data-workspace-board-trigger]')).toHaveCount(1)
-}
-
 /** Each shown dock control is on top at its corners, edges and centre: nothing is drawn over it. */
 async function dockCoverings(dock: Locator): Promise<string[]> {
   return dock.evaluate((node) => {
@@ -296,7 +284,6 @@ test("the lead header's actions menu shows what applies now, runs it on the lead
       await closeActionsMenu(orcaPage)
       for (const width of WIDTHS) {
         await orcaPage.setViewportSize({ width, height: 900 })
-        await reopenBoardHint(orcaPage)
         await expectDockUncovered(orcaPage, slot, `${width}px ${language}`)
         if (CAPTURE_EVIDENCE) {
           await clearForCapture(orcaPage)
@@ -379,17 +366,8 @@ test("the lead header's actions menu shows what applies now, runs it on the lead
     }
     await menu.getByPlaceholder('Buscar acción').fill('dep')
     await expect(menu.getByRole('menuitem')).toHaveText([/^Deploy staging/])
-    // The board hint stays closed over an open menu, so it never takes the menu's Escape (ORCA-1256).
-    await reopenBoardHint(orcaPage)
-    // Why the wait: the hint re-reads its cover every 250 ms; two reads prove it stayed closed.
-    await orcaPage.waitForTimeout(600)
-    const boardHint = orcaPage.getByRole('tooltip', {
-      name: /tablero|Workspace board moved/
-    })
-    await expect(boardHint).toHaveCount(0)
     await orcaPage.keyboard.press('Escape')
     await expect(menu).toBeHidden()
-    await expect(boardHint, 'the hint was never eligible').toBeVisible()
 
     // Stop asks inline, under the header, and sends nothing on Cancel.
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
@@ -402,7 +380,6 @@ test("the lead header's actions menu shows what applies now, runs it on the lead
       await setTheme(orcaPage, theme)
       for (const width of WIDTHS) {
         await orcaPage.setViewportSize({ width, height: 900 })
-        await reopenBoardHint(orcaPage)
         await expectDockUncovered(orcaPage, dock, `${width}px, Stop's question`)
         if (CAPTURE_EVIDENCE) {
           await clearForCapture(orcaPage)
@@ -459,7 +436,6 @@ test("the lead header's actions menu shows what applies now, runs it on the lead
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 900 })
       await expect(receipt).toBeVisible()
-      await reopenBoardHint(orcaPage)
       await expectDockUncovered(orcaPage, dock, `${width}px, the reply`)
       for (const theme of CAPTURE_EVIDENCE ? (['dark', 'light'] as const) : []) {
         await setTheme(orcaPage, theme)

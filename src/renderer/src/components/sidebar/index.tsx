@@ -5,7 +5,6 @@ import { useSidebarResize } from '@/hooks/useSidebarResize'
 import SidebarHeader from './SidebarHeader'
 import SetupScriptPromptCard from './SetupScriptPromptCard'
 import WorktreeList from './WorktreeList'
-import SidebarToolbar from './SidebarToolbar'
 import WorkspaceKanbanDrawer from './WorkspaceKanbanDrawer'
 import { SidebarTeamRosterSync } from './SidebarTeamRosterSync'
 import { TeamChatViewModeSync } from '@/components/team-panel/team-chat-view-sync'
@@ -134,19 +133,15 @@ function Sidebar({
             {sidebarView === 'machines' ? (
               <TeamMachinesPage />
             ) : showTeamBody ? (
+              <TeamSidebarBody />
+            ) : (
               <>
-                <TeamSidebarBody />
-                {/* Why the toolbar here too: the Workspace board must open from the Team view. */}
-                <SidebarToolbar
+                <SidebarHeader
+                  onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
                   workspaceBoardOpen={workspaceBoardOpen}
                   workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
                   onWorkspaceBoardToggle={toggleWorkspaceBoard}
-                  showRevealButton={false}
                 />
-              </>
-            ) : (
-              <>
-                <SidebarHeader onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen} />
                 <WorkspacesLeads />
 
                 <WorktreeList
@@ -158,15 +153,8 @@ function Sidebar({
                   onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
                 />
 
-                <div className="relative shrink-0">
+                <div className="relative mt-auto shrink-0">
                   <SetupScriptPromptCard />
-
-                  {/* Fixed bottom toolbar */}
-                  <SidebarToolbar
-                    workspaceBoardOpen={workspaceBoardOpen}
-                    workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                    onWorkspaceBoardToggle={toggleWorkspaceBoard}
-                  />
                 </div>
               </>
             )}

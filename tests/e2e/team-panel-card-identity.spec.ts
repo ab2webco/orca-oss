@@ -297,10 +297,6 @@ test('Team cards carry names, live detail and V28 status marks', async ({
     })
     // Why the full scene: the Home is shorter than the old list, so only a tall band makes it scroll.
     await expandHomeScene(orcaPage)
-    // Why: another feature's first-run hint would sit on the narrow captures.
-    await expect(orcaPage.getByText('se movió a la barra inferior').first()).toBeHidden({
-      timeout: 15_000
-    })
     for (const [style, width] of STYLES.flatMap((one) => WIDTHS.map((w) => [one, w] as const))) {
       await setStyle(style)
       await orcaPage.setViewportSize({ width, height: 640 })

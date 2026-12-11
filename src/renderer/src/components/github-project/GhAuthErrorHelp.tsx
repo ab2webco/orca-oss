@@ -91,8 +91,7 @@ function unsetEnvVarCommand(varName: string): { label: string; command: string }
 
 function openExternal(url: string): void {
   // In Electron renderers, raw `window.open` doesn't reliably route to the
-  // user's default browser. Use the same shell IPC the rest of the app
-  // uses (see SidebarToolbar.openExternalUrl).
+  // user's default browser. Use the same shell IPC the rest of the app uses.
   void window.api.shell.openUrl(url)
 }
 

@@ -156,9 +156,6 @@ test('each panel setting changes the lead Home: the merge queue stays and the Ad
       state: 'working',
       prompt: 'Lead the team'
     })
-    await expect(orcaPage.getByText('Workspace board moved to the bottom bar').first()).toBeHidden({
-      timeout: 15_000
-    })
 
     await orcaPage.evaluate(() => {
       const state = window.__store!.getState()
