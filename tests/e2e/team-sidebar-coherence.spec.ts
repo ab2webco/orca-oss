@@ -82,25 +82,26 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await openTeam(electronApp, orcaPage)
     const question = orcaPage.getByText(QUESTION, { exact: false })
     const inbox = right(orcaPage).locator('[data-team-inbox]')
-    // Lead Home open: one line says something waits; the full card is on the left, once.
+    // Lead Home open: the full card lives only in Bandeja; the left says it in one line, once.
+    const cards = orcaPage.locator('[data-game-owner-question]')
+    const line = left(orcaPage).locator('[data-team-sidebar-needs-you-line]')
     await expect(home(orcaPage).locator('[data-agent-home-needs-you-line]')).toBeVisible()
     await expect(home(orcaPage).getByText(QUESTION)).toHaveCount(0)
+    await expect(line).toContainText(QUESTION)
+    await expect(cards).toHaveCount(0)
     await expect.poll(() => visibleCount(question), { message: 'the question shows twice' }).toBe(1)
-    // The line opens Bandeja on Pending; with Bandeja open the left only points at it.
-    await home(orcaPage).locator('[data-agent-home-needs-you-line]').click()
+    // The left line opens Bandeja on Pending, the one full card; with Bandeja open the line goes.
+    await line.click()
     await expect(inbox.locator('[data-team-inbox-part="pending"]')).toBeVisible()
     await expect(inbox.getByText(QUESTION).first()).toBeVisible()
+    await expect(line).toHaveCount(0)
     await expect.poll(() => visibleCount(question), { message: 'the question shows twice' }).toBe(1)
-    const link = left(orcaPage).locator('[data-team-sidebar-needs-you-link]')
-    await expect(link).toBeVisible()
-    await link.click()
-    await expect(inbox.locator('[data-team-inbox-part="pending"]')).toBeVisible()
 
-    // Right sidebar closed: the left holds the full card.
+    // Right sidebar closed: the left line is back, and no card is shown anywhere.
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
-    await expect(left(orcaPage).getByText(QUESTION).first()).toBeVisible()
+    await expect(line).toContainText(QUESTION)
+    await expect(cards).toHaveCount(0)
     await expect.poll(() => visibleCount(question)).toBe(1)
-    await expect(left(orcaPage).locator('[data-team-sidebar-needs-you-link]')).toHaveCount(0)
   })
 
   test('an agent reads one status on the left and on Home, in words, never a shell command', async ({

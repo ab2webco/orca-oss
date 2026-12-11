@@ -34,27 +34,41 @@ function HomeLink({
   )
 }
 
-/** While the lead's Home shows the questions, the left points at them instead of repeating them. */
-export function TeamSidebarNeedsYouLink({
-  count,
+/**
+ * The person's questions on the left as one line, `1 needs you · <first question>`, that opens Bandeja,
+ * their one home; Bandeja open, the line goes (ORCA-1652).
+ */
+export function TeamSidebarNeedsYouLine({
+  questions,
   onOpen
 }: {
-  count: number
+  questions: readonly { question: string }[]
   onOpen: () => void
 }): React.JSX.Element | null {
-  if (count === 0) {
+  if (questions.length === 0) {
     return null
   }
+  const count =
+    questions.length === 1
+      ? translate('teamSidebar.agent.needsYouOne', '1 needs you')
+      : translate('teamSidebar.agent.needsYouMany', '{{count}} need you', {
+          count: questions.length
+        })
   return (
-    <div className="pt-2">
-      <HomeLink
-        data-team-sidebar-needs-you-link=""
-        icon={<CircleHelp className="size-3.5 shrink-0 text-destructive" />}
-        title={translate('auto.components.game-inbox.GameOwnerQuestionCard.needsYou', 'Needs you')}
-        count={count}
-        attention
-        onOpen={onOpen}
-      />
+    <div className="px-2 pt-2">
+      {/* Why w-full: a button sizes to its text, and the question must truncate inside the panel. */}
+      <button
+        type="button"
+        data-team-sidebar-needs-you-line=""
+        onClick={onOpen}
+        title={questions[0].question}
+        className={cn(LINK, 'mx-0 w-full')}
+      >
+        <CircleHelp className="size-3.5 shrink-0 text-destructive" />
+        <span className="shrink-0 font-medium text-destructive">{count}</span>
+        <span className="min-w-0 truncate text-muted-foreground">· {questions[0].question}</span>
+        <ChevronRight className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+      </button>
     </div>
   )
 }

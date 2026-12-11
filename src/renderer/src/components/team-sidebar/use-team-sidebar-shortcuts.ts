@@ -8,6 +8,7 @@ import { useSidebarTeamRosterStore } from '@/components/sidebar/sidebar-team-ros
 import { keybindingMatchesAction, type KeybindingActionId } from '../../../../shared/keybindings'
 import { nextMemberNeedingYou } from './team-sidebar-model'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { openLeadInbox } from './team-sidebar-lead-home'
 import { useTeamSidebarStore, type TeamSidebarView } from './team-sidebar-store'
 
 function showView(view: TeamSidebarView): void {
@@ -17,6 +18,24 @@ function showView(view: TeamSidebarView): void {
   if (app.activeView !== 'terminal') {
     app.setActiveView('terminal')
   }
+}
+
+// Why several frames: Bandeja mounts its tab and then reads the questions on this same key press.
+const FOCUS_TRIES = 30
+
+function focusFirstQuestion(tries: number): void {
+  requestAnimationFrame(() => {
+    const first = document.querySelector<HTMLElement>(
+      '[data-team-inbox-part="pending"] [data-needs-you="true"] button'
+    )
+    if (first) {
+      first.focus()
+    } else if (tries > 0) {
+      focusFirstQuestion(tries - 1)
+    } else {
+      toast(translate('teamSidebar.shortcut.noQuestion', 'Nothing needs you right now'))
+    }
+  })
 }
 
 const RUN: Partial<Record<KeybindingActionId, () => void>> = {
@@ -30,18 +49,15 @@ const RUN: Partial<Record<KeybindingActionId, () => void>> = {
     }
   },
   'team.answerNeedsYou': () => {
+    // Why Bandeja: it is the questions' one home, where the first question's first option waits.
+    const lead = useSidebarTeamRosterStore.getState().model?.lead
+    if (!lead) {
+      toast(translate('teamSidebar.shortcut.noQuestion', 'Nothing needs you right now'))
+      return
+    }
     showView('team')
-    // Why a frame: the Team view mounts on this same key press when Workspaces was showing.
-    requestAnimationFrame(() => {
-      const first = document.querySelector<HTMLElement>(
-        '[data-team-sidebar-section="needs-you"] button'
-      )
-      if (first) {
-        first.focus()
-      } else {
-        toast(translate('teamSidebar.shortcut.noQuestion', 'Nothing needs you right now'))
-      }
-    })
+    openLeadInbox({ paneKey: lead.paneKey, worktreeId: lead.worktreeId }, 'pending')
+    focusFirstQuestion(FOCUS_TRIES)
   },
   'team.nextNeedsYou': () => {
     showView('team')

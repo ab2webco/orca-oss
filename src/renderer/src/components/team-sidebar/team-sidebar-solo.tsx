@@ -19,18 +19,13 @@ import { useTeamPanelSettings } from '@/components/team-panel/use-team-panel-loo
 import type { TeamPanelSoloModel } from '../../../../shared/team-panel-model-types'
 import { TeamSidebarSectionLabel } from './team-sidebar-sections'
 import { teamSidebarOpenQuestions } from './team-sidebar-model'
-import { TeamSidebarAnswered } from './team-sidebar-answered'
 import { GameInboxUndelivered } from '@/components/game-inbox/GameInboxUndelivered'
 import { useOtherGameInboxGroups } from '@/components/game-inbox/use-other-game-inbox-groups'
 import { TeamInboxOtherProjects } from '@/components/team-panel/team-panel-inbox-other-projects'
-import { useTeamInboxAgentAnswersHere } from '@/components/team-panel/team-panel-inbox-agent-answers'
-
-// Why empty: with no lead nothing was answered by a lead.
-const NO_LEAD_ANSWERS: [] = []
 
 /**
  * With no lead there is no lead Home, so the left holds what the Inbox did for solo sessions: the
- * questions they ask and the advisor's line (ORCA-1652).
+ * questions they ask and the advisor's line; what was answered lives in Bandeja only (ORCA-1652).
  */
 export function TeamSidebarSolo({ model }: { model: TeamPanelSoloModel }): React.JSX.Element {
   const worktreeId = useAppStore((s) => s.activeWorktreeId)
@@ -41,11 +36,6 @@ export function TeamSidebarSolo({ model }: { model: TeamPanelSoloModel }): React
   )
   const read = useGameOwnerQuestions(scope, { all: true })
   const open = useMemo(() => teamSidebarOpenQuestions(read.questions), [read.questions])
-  const answered = useMemo(() => {
-    const done = read.questions.filter((one) => one.answer)
-    return done.sort((a, b) => (b.answer?.at ?? '').localeCompare(a.answer?.at ?? ''))
-  }, [read.questions])
-  const agentAnswers = useTeamInboxAgentAnswersHere()
   const otherGroups = useOtherGameInboxGroups()
   const liveState = useAppStore(
     useShallow((s) => ({
@@ -106,13 +96,6 @@ export function TeamSidebarSolo({ model }: { model: TeamPanelSoloModel }): React
           placeholder={translate('teamSidebar.needsYou.placeholder', 'Answer')}
         />
       </div>
-      <TeamSidebarAnswered
-        agents={agentAnswers}
-        yours={answered}
-        lead={NO_LEAD_ANSWERS}
-        now={Date.now()}
-        renderOverride={() => null}
-      />
       {advisor ? (
         <div data-team-sidebar-advisor="" className="pt-2">
           <AdvisorCardRow advisor={advisor} showName={false} />

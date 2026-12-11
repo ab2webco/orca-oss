@@ -210,8 +210,14 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
       )
       .toBe(5)
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
-    const needsYou = body.locator('[data-team-sidebar-section="needs-you"]')
+    const needsYou = body.locator('[data-team-sidebar-needs-you-line]')
     await expect(needsYou).toContainText('Ship the Team sidebar to the lab build?')
+    // Why measured: a button sizes to its text, and the owner's question ran out of the panel.
+    const spill = await needsYou.evaluate((node) => {
+      const panel = node.closest('[data-team-sidebar]')!.getBoundingClientRect()
+      return node.getBoundingClientRect().right - panel.right
+    })
+    expect(spill, 'the Needs you line runs out of the panel').toBeLessThanOrEqual(0)
     // This machine first, then imac, then m1, which reads offline.
     await expect(body.locator('[data-team-sidebar-host]')).toHaveCount(3)
     await expect(body.locator('[data-team-sidebar-host]').nth(2)).toContainText('Offline')

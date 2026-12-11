@@ -280,15 +280,17 @@ test('a first run reaches every new view with no old screen, dead end or console
       question: 'Merge ORCA-1700 now?',
       options: ['Yes', 'Not yet']
     })
-    const needsYou = body.locator('[data-team-sidebar-section="needs-you"]')
+    const needsYou = body.locator('[data-team-sidebar-needs-you-line]')
     await expect(needsYou).toContainText('Merge ORCA-1700 now?', { timeout: 30_000 })
     await expect(rail.locator('[data-team-rail="team"] [data-team-rail-badge]')).toHaveText('1')
     await capturePanel(orcaPage, 'flow-4-owner-question', testInfo)
-    // The answer shortcut only moves focus to the first answer; Enter sends it.
+    // The answer shortcut opens Bandeja and only moves focus to the first answer; Enter sends it.
     await orcaPage.keyboard.press(`${MOD}+Shift+Y`)
-    await expect(needsYou.getByRole('button', { name: 'Yes', exact: true })).toBeFocused()
+    const pending = orcaPage.locator('[data-team-inbox-part="pending"]')
+    await expect(pending.getByRole('button', { name: 'Yes', exact: true })).toBeFocused()
     await orcaPage.keyboard.press('Enter')
-    await expect(needsYou).toHaveCount(0, { timeout: 30_000 })
+    await expect(pending.getByText('Merge ORCA-1700 now?')).toHaveCount(0, { timeout: 30_000 })
+    await expect(needsYou).toHaveCount(0)
     await expect(rail.locator('[data-team-rail="team"] [data-team-rail-badge]')).toHaveCount(0)
 
     // 5. The member's PR, from green CI to merged; its row opens its card in the right sidebar.

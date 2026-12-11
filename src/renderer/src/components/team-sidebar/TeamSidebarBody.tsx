@@ -19,8 +19,13 @@ import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
 import { selectTeamSidebarLead, TeamSidebarLeads } from './TeamSidebarLeads'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
-import { openLeadTab, useLeadHomeVisible, useTeamInboxVisible } from './team-sidebar-lead-home'
-import { TeamSidebarNeedsYouLink, TeamSidebarQueueLink } from './team-sidebar-home-links'
+import {
+  openLeadInbox,
+  openLeadTab,
+  useLeadHomeVisible,
+  useTeamInboxVisible
+} from './team-sidebar-lead-home'
+import { TeamSidebarNeedsYouLine, TeamSidebarQueueLink } from './team-sidebar-home-links'
 import { TeamSkeletonRows } from './team-sidebar-skeleton'
 import { TeamSidebarSolo } from './team-sidebar-solo'
 import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
@@ -29,11 +34,7 @@ import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
 import { teamSidebarProjectLead, type TeamSidebarLeadRow } from './team-sidebar-leads'
 import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
-import {
-  TeamSidebarAgents,
-  TeamSidebarNeedsYou,
-  TeamSidebarProjects
-} from './team-sidebar-sections'
+import { TeamSidebarAgents, TeamSidebarProjects } from './team-sidebar-sections'
 
 /** The rows' faces draw with the scene's painter in the Game look, as the lead's Home draws them. */
 function TeamViewFaces({
@@ -82,14 +83,12 @@ function TeamView({
     <TeamViewFaces team={team} game={look === 'game'}>
       {/* Why the same notice as the lead's Home: a failed read reads alike in both (ORCA-1652). */}
       {homeVisible ? null : <TeamReadNoticeConnected />}
-      {/* Why: one full question card on screen; while Bandeja shows it, the left points there. */}
-      {inboxVisible ? (
-        <TeamSidebarNeedsYouLink
-          count={questions.length}
-          onOpen={() => openLeadTab(leadRef, 'agent-inbox')}
+      {/* Why one line: Bandeja is the questions' one home; while it shows them, the left says nothing. */}
+      {inboxVisible ? null : (
+        <TeamSidebarNeedsYouLine
+          questions={questions}
+          onOpen={() => openLeadInbox(leadRef, 'pending')}
         />
-      ) : (
-        <TeamSidebarNeedsYou questions={questions} onAnswer={read.answer} />
       )}
       {/* Why two or more: with one lead the Team section already opens on it. */}
       {leads.length > 1 ? (

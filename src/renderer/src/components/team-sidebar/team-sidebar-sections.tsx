@@ -7,7 +7,6 @@ import { translate } from '@/i18n/i18n'
 import { useShortcutKeyComboDetails, type ShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { GameOwnerQuestionCard } from '@/components/game-inbox/GameOwnerQuestionCard'
 import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
 import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
 import {
@@ -15,10 +14,6 @@ import {
   type SidebarTeamRow
 } from '@/components/sidebar/sidebar-team-roster'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
-import type {
-  GameOwnerQuestion,
-  GameOwnerReply
-} from '../../../../shared/orchestrator-game-owner-questions'
 import type { TeamLeadCard, TeamMachine } from '../../../../shared/team-panel-model-types'
 import type { TeamSidebarHostGroup, TeamSidebarProject } from './team-sidebar-model'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
@@ -98,49 +93,6 @@ export function TeamLeadShortcutTooltip({
         <ShortcutKeys combo={leadKeys} />
       </TooltipContent>
     </Tooltip>
-  )
-}
-
-export function TeamSidebarNeedsYou({
-  questions,
-  onAnswer
-}: {
-  questions: readonly GameOwnerQuestion[]
-  onAnswer: (id: string, reply: GameOwnerReply) => Promise<void>
-}): React.JSX.Element | null {
-  const [answerKeys] = useShortcutKeyComboDetails('team.answerNeedsYou')
-  const [nextKeys] = useShortcutKeyComboDetails('team.nextNeedsYou')
-  if (questions.length === 0) {
-    return null
-  }
-  return (
-    <section data-team-sidebar-section="needs-you">
-      <TeamSidebarSectionLabel
-        title={translate('auto.components.game-inbox.GameOwnerQuestionCard.needsYou', 'Needs you')}
-        count={questions.length}
-        shortcuts={[
-          {
-            combo: answerKeys,
-            title: translate('teamSidebar.shortcut.answer', 'Answer the first question')
-          },
-          {
-            combo: nextKeys,
-            title: translate('teamSidebar.shortcut.next', 'Next member needing you')
-          }
-        ]}
-      />
-      <div className="flex flex-col gap-2 px-2">
-        {questions.map((question) => (
-          <GameOwnerQuestionCard
-            key={question.id}
-            question={question}
-            placeholder={translate('teamSidebar.needsYou.placeholder', 'Answer')}
-            needsYou
-            onAnswer={(reply) => onAnswer(question.id, reply)}
-          />
-        ))}
-      </div>
-    </section>
   )
 }
 
