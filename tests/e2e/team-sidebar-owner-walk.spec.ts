@@ -82,7 +82,8 @@ async function walk(page: Page, round: string, testInfo: TestInfo): Promise<void
   const home = rightSidebar(page).locator('[data-agent-home]')
   for (const text of [
     QUESTION,
-    'Members',
+    // Why Now: the Home adds what each member is doing; the by-host list stays on the left (ORCA-1652).
+    'Now',
     'Biscuit',
     'Nibbles',
     'Pebble',

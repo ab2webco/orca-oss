@@ -2431,7 +2431,7 @@ function App(): React.JSX.Element {
                               </div>
                             </div>
                           )}
-                        <div className="flex flex-1 min-w-0 min-h-0 flex-col">
+                        <div data-orca-main="" className="flex flex-1 min-w-0 min-h-0 flex-col">
                           {shouldMountTerminalWorkbench ? (
                             <div
                               className={

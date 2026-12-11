@@ -15,6 +15,7 @@ import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endp
 import { waitForRuntimeWorktree } from './helpers/game-cycle-contract'
 import { QUESTION, startLead } from './helpers/team-sidebar-lead'
 import {
+  CAPTURE,
   QUEUE,
   SMALL_TEAM,
   installTeamSidebarSeed,
@@ -249,6 +250,18 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
         if (!scan.controlsByPart[part]) {
           empty.push(`${screen} (no control in its ${part})`)
         }
+        if (CAPTURE) {
+          const slug = screen
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')
+          await orcaPage.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath(
+              `screen-${String(Object.keys(inspected).length).padStart(2, '0')}-${slug}.png`
+            )
+          })
+        }
       } catch (error) {
         unreached.push({ screen, reason: plain(error) })
       }
@@ -375,6 +388,10 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
               await expect(orcaPage.locator('[role="menu"], [role="dialog"]').first()).toBeVisible()
             } else if (!isBody && id !== 'dashboard') {
               await expect.poll(() => activeView(orcaPage)).not.toBe('terminal')
+              // Why: the page loads lazily behind an empty fallback; its own controls mean it drew.
+              await expect(
+                orcaPage.locator('[data-orca-main] button:visible').first()
+              ).toBeVisible()
             }
             // Why poll the count: lazy pages fill in after their first paint.
             let last = -1
@@ -387,7 +404,8 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
               })
               .toBe(true)
           },
-          id === 'search' ? 'dialog' : opensOverlay ? 'menu' : isBody ? 'left' : 'window',
+          // Why 'page': a lazy page is blank until it loads, and the status bar's buttons read as 'window'.
+          id === 'search' ? 'dialog' : opensOverlay ? 'menu' : isBody ? 'left' : 'page',
           opensOverlay || isBody ? 'panels' : 'window'
         )
         if (id === 'dashboard') {

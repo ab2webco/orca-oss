@@ -97,7 +97,10 @@ export function seededMember(
 export const ONE_MEMBER = [seededMember('1142', 'Biscuit · ORCA-1142')]
 
 export const SMALL_TEAM = [
-  seededMember('1142', 'Biscuit · ORCA-1142', { review: seededReview(923, 'open', 'success') }),
+  seededMember('1142', 'Biscuit · ORCA-1142', {
+    // Why a real title: the seeded "PR 923" read beside "#923" as the number twice.
+    review: { ...seededReview(923, 'open', 'success'), title: 'Guard the sidebar against repeats' }
+  }),
   seededMember('1141', 'Nibbles · ORCA-1141', { ...remote('imac'), state: 'waiting' }),
   seededMember('1600', 'Pebble · ORCA-1600', { ...remote('m1', false), state: 'done' })
 ]

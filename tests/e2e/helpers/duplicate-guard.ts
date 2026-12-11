@@ -17,7 +17,7 @@ export type ScreenScan = {
   findings: DuplicateFinding[]
   /** Visible controls read; zero means the screen's roots matched nothing, not a clean screen. */
   controls: number
-  /** The same count per part of the screen (rail, left, right, menu, dialog, popover, tab strip, window). */
+  /** The same count per part of the screen (rail, left, right, menu, dialog, popover, tab strip, page, window). */
   controlsByPart: Record<string, number>
   /** Visible controls with no name at all: they cannot be compared, so they are listed. */
   unnamed: string[]
@@ -42,7 +42,10 @@ export async function scanScreen(
   screen: string,
   roots: ScreenRoots = 'panels'
 ): Promise<ScreenScan> {
-  await page.mouse.move(2, 2)
+  // Why the middle of the window: the corner is the title bar's drag region, where Electron sends
+  // the page no pointer events, so the row under the pointer never left and stayed lit.
+  const size = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }))
+  await page.mouse.move(Math.round(size.w / 2), Math.round(size.h / 2), { steps: 2 })
   // Why: a menu fades in, and a control still at opacity 0 reads as absent.
   await page.waitForFunction(() =>
     document
@@ -117,6 +120,9 @@ export async function scanScreen(
             ''
         )
       }
+      // Why: two controls that open the same terminal are one action, whatever each is labelled.
+      const actionOf = (el: Element): string =>
+        el.hasAttribute('data-team-open-terminal') ? 'open its terminal' : nameOf(el)
       const disabled = (el: Element): boolean =>
         (el as HTMLButtonElement).disabled === true ||
         el.getAttribute('aria-disabled') === 'true' ||
@@ -128,7 +134,9 @@ export async function scanScreen(
         ['[role="menu"]', 'menu'],
         ['[role="dialog"], [role="alertdialog"]', 'dialog'],
         ['[data-native-file-drop-target="editor"]', 'tab strip'],
-        ['[data-radix-popper-content-wrapper]', 'popover']
+        ['[data-radix-popper-content-wrapper]', 'popover'],
+        // Why last: the main column holds the tab strip too; what is left in it is a rail page.
+        ['[data-orca-main]', 'page']
       ]
       const rootLabel = (el: Element): string => {
         return ROOT_LABELS.find(([selector]) => el.closest(selector))?.[1] ?? 'window'
@@ -189,6 +197,10 @@ export async function scanScreen(
         }
       }
       const controls = [...controlSet].filter((el) => {
+        // Why: inside role="img" a button is a picture of one (the Mobile page's phone), never an action.
+        if (el.closest('[role="img"]')) {
+          return false
+        }
         const name = nameOf(el)
         if (!name) {
           unnamed.push(describe(el))
@@ -210,7 +222,7 @@ export async function scanScreen(
         const scope = scopeOf(el)
         const names = byScope.get(scope) ?? new Map<string, Element[]>()
         byScope.set(scope, names)
-        const name = nameOf(el)
+        const name = actionOf(el)
         names.set(name, [...(names.get(name) ?? []), el])
       }
       for (const [scope, names] of byScope) {
@@ -226,9 +238,9 @@ export async function scanScreen(
       }
 
       for (const el of controls.filter(disabled)) {
-        const name = nameOf(el)
+        const name = actionOf(el)
         const twin = controls.find(
-          (other) => other !== el && !disabled(other) && nameOf(other) === name
+          (other) => other !== el && !disabled(other) && actionOf(other) === name
         )
         if (twin) {
           findings.push({

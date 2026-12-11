@@ -239,7 +239,9 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     // The strip leads with the member's own tabs, then the other built-ins.
     const tabs = orcaPage.locator('[data-right-sidebar-tab]')
     await expect(tabs.first()).toHaveAttribute('data-right-sidebar-tab', 'agent')
-    await expect(tabs.nth(1)).toHaveAttribute('data-right-sidebar-tab', 'agent-connectors')
+    // Why vault: Connectors stays hidden until per-member grants land (ORCA-1669).
+    await expect(tabs.nth(1)).toHaveAttribute('data-right-sidebar-tab', 'vault')
+    await expect(orcaPage.locator('[data-right-sidebar-tab="agent-connectors"]')).toHaveCount(0)
     await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveAttribute(
       'aria-current',
       'page'
@@ -250,15 +252,7 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await captureWindow(orcaPage, 'window-member-selected', testInfo)
     await captureRightPanel(orcaPage, 'member-home', testInfo)
 
-    // Connectors lists what the member would load where it runs.
-    await orcaPage.locator('[data-right-sidebar-tab="agent-connectors"]').click()
-    const connectors = orcaPage.locator('[data-agent-connectors]')
-    await expect(connectors).toHaveAttribute('data-agent-connectors-state', /^(listed|unread)$/, {
-      timeout: 40_000
-    })
-    // A ticket id or a note about what the product cannot do never shows in it.
-    await expect(connectors).not.toContainText(/ORCA-\d+|[Rr]ead-only/)
-    await captureRightPanel(orcaPage, 'member-connectors', testInfo)
+    // Connectors is hidden until ORCA-1669 part 2; its pane keeps its own unit tests.
     // Chats and Files say whose workspace they read.
     await orcaPage.locator('[data-right-sidebar-tab="vault"]').click()
     await expect(orcaPage.locator('[data-agent-scope="vault"]')).toContainText('Clover')
@@ -276,15 +270,18 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('agent'))
     await captureRightPanel(orcaPage, 'remote-member-home', testInfo)
 
-    // The lead's Home: its questions, its members by host with PR and CI, the queue, its project.
+    // The lead's Home: its questions and what each member is doing now; the by-host list and the
+    // project stay on the left, so the Home never repeats them (ORCA-1652).
     await body.locator('[data-team-sidebar-agent]').first().click()
     await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
-    await expect(home.locator('[data-agent-home-member]')).toHaveCount(4)
-    await expect(home.locator('[data-agent-home-host]')).toHaveCount(3)
+    await expect(
+      home.locator('[data-agent-home-section="now"] [data-agent-home-member]')
+    ).toHaveCount(4)
+    await expect(home.locator('[data-agent-home-host]')).toHaveCount(0)
     await expect(home.locator('[data-agent-home-section="needs-you"]')).toContainText(
       'Ship the Team sidebar to the lab build?'
     )
-    await expect(home.locator('[data-agent-home-section="project"]')).toBeVisible()
+    await expect(home.locator('[data-agent-home-section="project"]')).toHaveCount(0)
     await captureRightPanel(orcaPage, 'lead-home', testInfo)
     // Opening another workspace lets the agent go: the strip is the normal one again.
     await orcaPage.evaluate(
