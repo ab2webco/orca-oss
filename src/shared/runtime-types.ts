@@ -654,6 +654,8 @@ export type RuntimeTerminalRead = {
   nextCursor: string | null
   latestCursor?: string
   returnedLineCount?: number
+  /** The live screen's non-blank rows, sent only when the read asked for `screen`. */
+  screen?: string[]
 }
 
 export type RuntimeTerminalRename = {

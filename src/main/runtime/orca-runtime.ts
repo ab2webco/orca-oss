@@ -19364,14 +19364,15 @@ export class OrcaRuntimeService {
 
   async readTerminal(
     handle: string,
-    opts: { cursor?: number; limit?: number } = {}
+    opts: { cursor?: number; limit?: number; screen?: boolean } = {}
   ): Promise<RuntimeTerminalRead> {
     const pty = this.getLivePtyForHandle(handle)
     if (pty) {
       const read = this.readPtyTerminal(handle, pty.pty, opts)
       const visibleRead = await this.withVisibleSnapshotFallback(pty.pty.ptyId, read, opts)
+      const withScreen = await this.withTerminalScreen(pty.pty.ptyId, visibleRead, opts)
       this.assertLiveTerminalHandleTargetsPty(handle, pty.pty.ptyId)
-      return visibleRead
+      return withScreen
     }
 
     const { leaf } = this.getLiveLeafForHandle(handle)
@@ -19390,8 +19391,23 @@ export class OrcaRuntimeService {
       return read
     }
     const visibleRead = await this.withVisibleSnapshotFallback(leaf.ptyId, read, opts)
+    const withScreen = await this.withTerminalScreen(leaf.ptyId, visibleRead, opts)
     this.assertLiveTerminalHandleTargetsPty(handle, leaf.ptyId)
-    return visibleRead
+    return withScreen
+  }
+
+  // Why the emulator's screen and not the tail: a TUI menu redraws its rows in place, and the
+  // tail can keep a stale copy of the row the cursor left (the phone's Claude /model picker).
+  private async withTerminalScreen(
+    ptyId: string,
+    read: RuntimeTerminalRead,
+    opts: { screen?: boolean }
+  ): Promise<RuntimeTerminalRead> {
+    if (!opts.screen) {
+      return read
+    }
+    const screen = await this.readTerminalVisibleLines(ptyId, TERMINAL_SCREEN_READ_ROWS)
+    return screen ? { ...read, screen } : read
   }
 
   // Why a cache: leaf-branch sends may arrive per keystroke; one proven-absent
@@ -44054,6 +44070,7 @@ const MAX_TAIL_CHARS = 256 * 1024
 const MAX_TAIL_PARTIAL_CHARS = 4000
 const MAX_TAIL_PENDING_ANSI_CHARS = 4096
 const DEFAULT_TERMINAL_READ_LIMIT = 120
+const TERMINAL_SCREEN_READ_ROWS = 500
 const MAX_TERMINAL_READ_LIMIT = 2000
 const MAX_TERMINAL_PREVIEW_CHARS = 32 * 1024
 export const AUTHORITATIVE_TERMINAL_SNAPSHOT_TIMEOUT_MS = 8_000

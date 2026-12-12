@@ -33,13 +33,18 @@ export type MobileNativeChatSessionOptionPickersProps = {
    *  window would be submitted as part of the user's prompt. The composer blocks
    *  the reverse direction on `pendingId`; this is the same guard mirrored. */
   sendInFlight?: boolean
+  /** Why the last pick did not apply; shown on the sheet until it closes or the next pick. */
+  failure?: string | null
+  onDismissFailure?: () => void
 }
 
 /** Combined model/session-option trigger and its mobile bottom drawer. */
 export function MobileNativeChatSessionOptionPickers({
   controller,
   isWorking,
-  sendInFlight = false
+  sendInFlight = false,
+  failure = null,
+  onDismissFailure
 }: MobileNativeChatSessionOptionPickersProps): React.JSX.Element | null {
   const [openDescriptorId, setOpenDescriptorId] = useState<string | null>(null)
   const { snapshot, pendingId } = controller
@@ -56,7 +61,10 @@ export function MobileNativeChatSessionOptionPickers({
   const pillLabel = optionsLabel ? `${modelLabel} ${optionsLabel}` : modelLabel
   const reason = mobileSessionOptionDisabledReason(activeDescriptor?.disabledReason)
 
-  const closePicker = (): void => setOpenDescriptorId(null)
+  const closePicker = (): void => {
+    setOpenDescriptorId(null)
+    onDismissFailure?.()
+  }
   const openPicker = (): void => {
     Keyboard.dismiss()
     setOpenDescriptorId(model.id)
@@ -124,6 +132,11 @@ export function MobileNativeChatSessionOptionPickers({
               <SessionOptionCaption>Sent to the agent — not confirmed</SessionOptionCaption>
             ) : null}
             {reason ? <SessionOptionCaption>{reason}</SessionOptionCaption> : null}
+            {failure ? (
+              <Text accessibilityRole="alert" style={styles.failure}>
+                {failure}
+              </Text>
+            ) : null}
             <View style={styles.choiceGroup}>
               <DescriptorRows
                 descriptor={activeDescriptor}
@@ -155,6 +168,12 @@ export function MobileNativeChatSessionOptionPickers({
 }
 
 const styles = StyleSheet.create({
+  failure: {
+    color: colors.statusRed,
+    fontSize: typography.metaSize,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs
+  },
   sheet: {
     paddingBottom: spacing.xs
   },
