@@ -156,3 +156,18 @@ describe('React Doctor gate and upstream copies', () => {
     })
   })
 })
+
+describe('pre-commit hook and upstream copies', () => {
+  it('leaves listed copies out of lint and format and keeps every other staged file', async () => {
+    const { withoutVerbatimCopies } = await import('../lint-staged.config.mjs')
+    const ours = newRepo()
+    writeFile(ours, VERBATIM_MANIFEST_PATH, '# copies\nsrc/copied.ts\n')
+
+    const kept = withoutVerbatimCopies(
+      [path.join(ours, 'src/copied.ts'), path.join(ours, 'src/ours.ts')],
+      ours
+    )
+
+    expect(kept).toEqual([path.join(ours, 'src/ours.ts')])
+  })
+})
