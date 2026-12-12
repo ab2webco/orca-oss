@@ -7,11 +7,11 @@ import {
   ENTER,
   ESC,
   moveTuiPanelSelection,
-  readTuiPanelFromScreen,
   tuiPanelSearchEdit,
   type ChatTuiPanel,
   type ChatTuiPanelRow
 } from './native-chat-tui-panel'
+import { readTuiScreen } from './native-chat-tui-dialog'
 
 const OPEN_POLL_MS = 300
 const IDLE_EVERY = 3
@@ -54,7 +54,7 @@ export function useNativeChatTuiPanel(args: {
   const beforeKeyRef = useRef<string | null>(null)
 
   const read = useCallback(
-    (): ChatTuiPanel | null => readTuiPanelFromScreen(readTerminalScreen?.() ?? null),
+    (): ChatTuiPanel | null => readTuiScreen(readTerminalScreen?.() ?? null),
     [readTerminalScreen]
   )
   const refresh = useCallback((): ChatTuiPanel | null => {

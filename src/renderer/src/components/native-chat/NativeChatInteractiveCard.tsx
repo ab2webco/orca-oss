@@ -11,6 +11,8 @@ import { useNativeChatPlanMenu } from './use-native-chat-plan-menu'
 import type { NativeChatInteractiveSend } from './use-native-chat-interactive-send'
 import { useNativeChatTuiPanel } from './use-native-chat-tui-panel'
 import { NativeChatTuiPanelCard } from './NativeChatTuiPanelCard'
+import { NativeChatTuiDialogCard } from './NativeChatTuiDialogCard'
+import { isTuiDialogKind } from './native-chat-tui-dialog'
 
 /**
  * Render the live interactive card for the pane while the agent's
@@ -128,7 +130,14 @@ export function NativeChatInteractiveCard({
   }, [replacesComposer, onShowingQuestionChange])
 
   if (!card || !canSend || cardKey === dismissedKey) {
-    return tuiPanel ? <NativeChatTuiPanelCard control={tuiPanel} /> : null
+    if (!tuiPanel) {
+      return null
+    }
+    return isTuiDialogKind(tuiPanel.panel.kind) ? (
+      <NativeChatTuiDialogCard control={tuiPanel} />
+    ) : (
+      <NativeChatTuiPanelCard control={tuiPanel} />
+    )
   }
   if (card.kind === 'question') {
     return (
