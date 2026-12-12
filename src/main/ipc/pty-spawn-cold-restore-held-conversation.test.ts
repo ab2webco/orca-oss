@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { getAgentStatusSnapshotMock } from './pty-ipc-mock-registry'
 import { setupPtyIpcSuite } from './pty-ipc-test-harness'
 import type { AgentSessionOwnerBinding } from '../../shared/agent-session-host-authority'
+import type * as OrcaMcpServersStoreModule from '../orca-mcp-servers-store'
 import {
   clearProviderPtyState,
   registerPtyHandlers,
@@ -53,6 +54,14 @@ vi.mock('../codex/codex-pane-account-registry', () =>
 vi.mock('../codex/codex-state-db-backfill-recovery', () =>
   import('./pty-ipc-mock-registry').then((m) => m.codexBackfillRecoveryModuleMock())
 )
+const { listOrcaMcpServersMock } = vi.hoisted(() => ({
+  listOrcaMcpServersMock: vi.fn(async (): Promise<never[]> => [])
+}))
+// Why (ORCA-1716): the real store reads disk, and two reads in flight finish in either order.
+vi.mock('../orca-mcp-servers-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof OrcaMcpServersStoreModule>()),
+  listOrcaMcpServers: listOrcaMcpServersMock
+}))
 
 const SESSION = { key: 'session_id' as const, id: 'sess-lead' }
 const RESUME = `claude --teammate-mode auto --resume 'sess-lead'`
@@ -79,6 +88,7 @@ const statusOf = (paneKey: string, id: string, connectionId: string | null = nul
 })
 
 type Controller = { spawn: (args: Record<string, unknown>) => Promise<unknown> }
+type Ensure = { surface: AgentSessionOwnerBinding['surface'] }
 
 // Why (ORCA-1283): a former tab's cold restore resumed the lead's conversation beside the live lead.
 describe('a cold restore of a conversation another live pane runs', () => {
@@ -417,85 +427,104 @@ describe('a cold restore of a conversation another live pane runs', () => {
   })
 
   // Why (ORCA-1292): a client retry found the first request's pending claim and opened a stray shell.
-  it('sends a second ensure request for one session to the pane the first one opened', async () => {
-    getAgentStatusSnapshotMock.mockReturnValue([])
-    const claim = { ...recoveredAgentClaim, agent: 'claude' as const }
-    const sessions: {
-      id: string
-      incarnationId: string
-      cwd: string
-      title: string
-      agentSessionOwners: AgentSessionOwnerBinding[]
-    }[] = []
-    const spawn = vi.fn(async (options: { command?: string; agentSessionEnsure?: unknown }) => {
-      if (!options.agentSessionEnsure) {
-        return { id: 'pty-stray-shell' }
-      }
-      const owner: AgentSessionOwnerBinding = {
-        claim,
-        generation: 'generation-restored',
-        phase: 'live',
-        ptyId: 'pty-restored',
-        surface: recoveredAgentSurface
-      }
-      const incarnationId = 'inc-restored'
-      sessions.push({
-        id: owner.ptyId,
-        incarnationId,
-        cwd: '/tmp',
-        title: 'Claude',
-        agentSessionOwners: [owner]
+  it.each([0, 1])(
+    'sends a second ensure request for one session to the pane the first one opened (request %i reaches the owners first)',
+    async (winner) => {
+      getAgentStatusSnapshotMock.mockReturnValue([])
+      const tabIds = [recoveredAgentSurface.tabId, '33333333-3333-4333-8333-333333333333']
+      // Why: the other request's launch stays in the MCP store read until this one has spawned.
+      let releaseLoser!: () => void
+      const loserHeld = new Promise<void>((resolve) => {
+        releaseLoser = resolve
       })
-      return {
-        id: owner.ptyId,
-        incarnationId,
-        agentSessionEnsure: { disposition: 'created' as const, owner }
-      }
-    })
-    const provider = createAgentClaimProvider({ sessions, spawn })
-    provider.getForegroundProcess.mockResolvedValue('claude')
-    setLocalPtyProvider(provider as never)
-    let controller: Controller | undefined
-    registerPtyHandlers(
-      mainWindow as never,
-      {
-        setPtyController: vi.fn((next: Controller) => {
-          controller = next
-        }),
-        createPreAllocatedTerminalHandle: vi.fn(() => 'term_restored'),
-        registerPreAllocatedHandleForPty: vi.fn(),
-        registerPty: vi.fn()
-      } as never,
-      undefined,
-      undefined,
-      undefined,
-      STORE as never
-    )
-    const ensure = (tabId: string) =>
-      controller!.spawn({
-        cols: 80,
-        rows: 24,
-        cwd: '/tmp',
-        command: RESUME,
-        launchAgent: 'claude',
-        resumeProviderSession: SESSION,
-        claudeAccountId: null,
-        tabId,
-        leafId: recoveredAgentSurface.leafId,
-        agentSessionEnsure: { claim, surface: { ...recoveredAgentSurface, tabId } }
+      let reads = 0
+      listOrcaMcpServersMock.mockImplementation(async () => {
+        if (reads++ === 1 - winner) {
+          await loserHeld
+        }
+        return []
       })
+      const claim = { ...recoveredAgentClaim, agent: 'claude' as const }
+      const sessions: {
+        id: string
+        incarnationId: string
+        cwd: string
+        title: string
+        agentSessionOwners: AgentSessionOwnerBinding[]
+      }[] = []
+      const spawn = vi.fn(async (options: { command?: string; agentSessionEnsure?: Ensure }) => {
+        releaseLoser()
+        if (!options.agentSessionEnsure) {
+          return { id: 'pty-stray-shell' }
+        }
+        // Why (ORCA-1716): like the daemon, a new owner sits on its own request's surface; either request may arrive first.
+        const owner: AgentSessionOwnerBinding = {
+          claim,
+          generation: 'generation-restored',
+          phase: 'live',
+          ptyId: 'pty-restored',
+          surface: options.agentSessionEnsure.surface
+        }
+        const incarnationId = 'inc-restored'
+        sessions.push({
+          id: owner.ptyId,
+          incarnationId,
+          cwd: '/tmp',
+          title: 'Claude',
+          agentSessionOwners: [owner]
+        })
+        return {
+          id: owner.ptyId,
+          incarnationId,
+          agentSessionEnsure: { disposition: 'created' as const, owner }
+        }
+      })
+      const provider = createAgentClaimProvider({ sessions, spawn })
+      provider.getForegroundProcess.mockResolvedValue('claude')
+      setLocalPtyProvider(provider as never)
+      let controller: Controller | undefined
+      registerPtyHandlers(
+        mainWindow as never,
+        {
+          setPtyController: vi.fn((next: Controller) => {
+            controller = next
+          }),
+          createPreAllocatedTerminalHandle: vi.fn(() => 'term_restored'),
+          registerPreAllocatedHandleForPty: vi.fn(),
+          registerPty: vi.fn()
+        } as never,
+        undefined,
+        undefined,
+        undefined,
+        STORE as never
+      )
+      const ensure = (tabId: string) =>
+        controller!.spawn({
+          cols: 80,
+          rows: 24,
+          cwd: '/tmp',
+          command: RESUME,
+          launchAgent: 'claude',
+          resumeProviderSession: SESSION,
+          claudeAccountId: null,
+          tabId,
+          leafId: recoveredAgentSurface.leafId,
+          agentSessionEnsure: { claim, surface: { ...recoveredAgentSurface, tabId } }
+        })
 
-    try {
-      const replies = await Promise.all([
-        ensure(recoveredAgentSurface.tabId),
-        ensure('33333333-3333-4333-8333-333333333333')
-      ])
+      try {
+        const replies = await Promise.all(tabIds.map(ensure))
 
-      expect(replies).toMatchObject([{ id: 'pty-restored' }, { id: 'pty-restored' }])
-      expect(spawn).toHaveBeenCalledOnce()
-      expect(spawn.mock.calls[0][0].command).toContain('sess-lead')
-    } finally {
-      clearProviderPtyState('pty-restored')
+        expect(replies).toMatchObject([{ id: 'pty-restored' }, { id: 'pty-restored' }])
+        expect(spawn).toHaveBeenCalledOnce()
+        expect(spawn.mock.calls[0][0].command).toContain('sess-lead')
+        expect(spawn.mock.calls[0][0].agentSessionEnsure?.surface.tabId).toBe(tabIds[winner])
+        // A retry from the pane that adopted must not wait on that request's pane reservation.
+        await expect(ensure(tabIds[1 - winner])).resolves.toMatchObject({ id: 'pty-restored' })
+      } finally {
+        listOrcaMcpServersMock.mockReset()
+        clearProviderPtyState('pty-restored')
+      }
     }
-  })
+  )
 })
