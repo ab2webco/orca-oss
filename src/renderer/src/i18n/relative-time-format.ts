@@ -37,3 +37,21 @@ export function formatUiRelativeTimeFromDate(input: string, fallback = 'recently
   }
   return formatUiRelativeTime(date.getTime() - Date.now())
 }
+
+type NarrowTimeUnit = 'second' | 'minute' | 'hour' | 'day'
+const narrowDurationCache = new Map<string, Intl.NumberFormat>()
+
+/** Compact duration ("5m", "3h") in the UI language. */
+export function formatUiNarrowDuration(
+  value: number,
+  unit: NarrowTimeUnit,
+  intlLocale: string = getIntlLocale()
+): string {
+  const key = `${intlLocale}\0${unit}`
+  let formatter = narrowDurationCache.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(intlLocale, { style: 'unit', unit, unitDisplay: 'narrow' })
+    narrowDurationCache.set(key, formatter)
+  }
+  return formatter.format(value)
+}

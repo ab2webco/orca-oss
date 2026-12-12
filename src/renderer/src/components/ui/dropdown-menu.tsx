@@ -4,8 +4,41 @@ import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 
 import { cn } from '@/lib/utils'
 
-function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+const DropdownMenuCloseContext = React.createContext<() => void>(() => {})
+
+/** Closes the enclosing menu; upstream's ported chat calls it from items that act asynchronously. */
+function useDropdownMenuClose(): () => void {
+  return React.useContext(DropdownMenuCloseContext)
+}
+
+function DropdownMenu({
+  open: controlledOpen,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false)
+  const open = controlledOpen ?? uncontrolledOpen
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      if (controlledOpen === undefined) {
+        setUncontrolledOpen(next)
+      }
+      onOpenChange?.(next)
+    },
+    [controlledOpen, onOpenChange]
+  )
+  const close = React.useCallback(() => setOpen(false), [setOpen])
+  return (
+    <DropdownMenuCloseContext.Provider value={close}>
+      <DropdownMenuPrimitive.Root
+        data-slot="dropdown-menu"
+        {...props}
+        open={open}
+        onOpenChange={setOpen}
+      />
+    </DropdownMenuCloseContext.Provider>
+  )
 }
 
 function DropdownMenuPortal({
@@ -226,6 +259,7 @@ function DropdownMenuSubContent({
 
 export {
   DropdownMenu,
+  useDropdownMenuClose,
   DropdownMenuPortal,
   DropdownMenuTrigger,
   DropdownMenuContent,

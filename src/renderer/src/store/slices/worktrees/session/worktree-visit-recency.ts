@@ -1,6 +1,8 @@
 import type { WorktreeSlice } from '../../worktree-helpers'
 import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
 import { getRepoIdFromWorktreeId } from '../../worktree-helpers'
+import type { AppState } from '../../../types'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 
 export function createMarkWorktreeVisited(
   set: WorktreeSliceSet,
@@ -23,6 +25,20 @@ export function createMarkWorktreeVisited(
       }
     })
   }
+}
+
+/** Upstream's visit stamp for the ported chat; our visits are keyed by worktree id alone. */
+export function stampWorktreeVisit(
+  s: Pick<AppState, 'lastVisitedAtByWorktreeId'>,
+  worktreeId: string,
+  visitedAt?: number,
+  _executionHostId?: ExecutionHostId
+): AppState['lastVisitedAtByWorktreeId'] {
+  const now = visitedAt ?? Date.now()
+  const prev = s.lastVisitedAtByWorktreeId[worktreeId] ?? 0
+  return now > prev
+    ? { ...s.lastVisitedAtByWorktreeId, [worktreeId]: now }
+    : s.lastVisitedAtByWorktreeId
 }
 
 export function createPruneLastVisitedTimestamps(

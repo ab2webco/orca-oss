@@ -14,6 +14,9 @@ import { useAppStore } from '@/store'
 
 const LOCAL_RUNTIME = { kind: 'local' } as const
 
+/** A request with a notice the sharer confirms before it is published (upstream's ported chat). */
+export type PreparedArtifactRequest = { request: ArtifactWriteRequest; notice: string }
+
 export type ArtifactPublishPreparationErrorCode =
   | 'empty'
   | 'too-large'

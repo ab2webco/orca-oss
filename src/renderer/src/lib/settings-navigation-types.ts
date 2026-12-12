@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { LucideProps } from 'lucide-react'
 import type { SettingsSearchEntry } from '@/components/settings/settings-search'
 import { parseExecutionHostId, type ExecutionHostId } from '../../../shared/execution-host'
+import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type SettingsNavIcon = ComponentType<LucideProps>
 export type SettingsNavInstallStatus =
@@ -70,6 +71,9 @@ export type SettingsNavigationTarget = {
   hostId?: ExecutionHostId
   sectionId?: string
   intent?: (typeof SETTINGS_NAV_INTENTS)[number]
+  // Why: upstream's ported chat names a host and a focus wish; our settings are this computer's.
+  hostScope?: RuntimeClientTarget
+  focusFirstControl?: boolean
 }
 
 export function isSettingsNavigationTarget(value: unknown): value is SettingsNavigationTarget {
