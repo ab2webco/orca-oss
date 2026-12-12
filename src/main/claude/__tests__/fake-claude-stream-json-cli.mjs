@@ -15,6 +15,7 @@ const textOf = (content) =>
     ? content
     : (content ?? []).map((block) => (block.type === 'text' ? block.text : '')).join('')
 
+let turns = 0
 createInterface({ input: process.stdin }).on('line', (line) => {
   let frame
   try {
@@ -39,6 +40,30 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   }
   if (frame.type !== 'user') {
     return
+  }
+  // FAKE_CLAUDE_ASSISTANT: answer like a real session, an init frame once, then an assistant message.
+  if (process.env.FAKE_CLAUDE_ASSISTANT) {
+    turns += 1
+    if (turns === 1) {
+      emit({
+        type: 'system',
+        subtype: 'init',
+        session_id: sessionId,
+        slash_commands: ['compact', 'review'],
+        uuid: '00000000-0000-4000-8000-000000000003'
+      })
+    }
+    emit({
+      type: 'assistant',
+      message: {
+        id: `msg_${turns}`,
+        role: 'assistant',
+        content: [{ type: 'text', text: `answer:${textOf(frame.message?.content)}` }]
+      },
+      parent_tool_use_id: null,
+      session_id: sessionId,
+      uuid: `00000000-0000-4000-8000-00000000010${turns}`
+    })
   }
   const report = {
     argv: process.argv.slice(2),
