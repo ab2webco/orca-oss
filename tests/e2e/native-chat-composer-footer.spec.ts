@@ -24,6 +24,7 @@ const REPORTER = `
 const env = process.env
 const percent = Number(process.argv[2])
 const payload = JSON.stringify({
+  model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' },
   context_window: { used_percentage: percent },
   rate_limits: {
     five_hour: { used_percentage: 42, resets_at: 4102444800 },
@@ -130,6 +131,9 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
       await expect(
         footer.getByLabel('5-hour limit: 42% used · 7-day limit: 10% used')
       ).toBeVisible()
+      // C3: the composer's model pill names the model the pane reported, not a generic "Model".
+      const pill = orcaPage.locator('[data-native-chat-root="true"]:visible')
+      await expect(pill.getByText('Opus 5.5', { exact: true })).toBeVisible({ timeout: 15_000 })
 
       await execInTerminal(orcaPage, ptyId, `node ${JSON.stringify(script)} 61`)
       await expect(footer).toContainText('61%', { timeout: 15_000 })
