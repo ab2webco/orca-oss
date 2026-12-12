@@ -19,6 +19,7 @@ const makeSession: MakeClaudeStructuredSession = (sessionId, worktree) =>
 /** The live structured Claude chats in this process, by Orca session id. */
 export class ClaudeStructuredSessionRegistry {
   private readonly sessions = new Map<string, ClaudeStructuredSession>()
+  private readonly heldListeners = new Set<(held: boolean) => void>()
 
   constructor(private readonly make: MakeClaudeStructuredSession = makeSession) {}
 
@@ -33,7 +34,27 @@ export class ClaudeStructuredSessionRegistry {
     }
     const session = this.make(sessionId, worktree)
     this.sessions.set(sessionId, session)
+    if (this.sessions.size === 1) {
+      this.notifyHeld()
+    }
     return { session, created: true }
+  }
+
+  /** Whether this process holds a structured chat; only live ones until chats are saved. */
+  holdsSessions(): boolean {
+    return this.sessions.size > 0
+  }
+
+  onHeldChanged(listener: (held: boolean) => void): () => void {
+    this.heldListeners.add(listener)
+    return () => this.heldListeners.delete(listener)
+  }
+
+  private notifyHeld(): void {
+    const held = this.holdsSessions()
+    for (const listener of this.heldListeners) {
+      listener(held)
+    }
   }
 
   get(sessionId: string): ClaudeStructuredSession | undefined {
@@ -46,6 +67,9 @@ export class ClaudeStructuredSessionRegistry {
       return false
     }
     this.sessions.delete(sessionId)
+    if (this.sessions.size === 0) {
+      this.notifyHeld()
+    }
     await session.close()
     return true
   }

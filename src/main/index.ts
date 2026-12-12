@@ -1,5 +1,7 @@
 /* eslint-disable max-lines -- main-process entry point; owns app lifecycle, service wiring, window creation, and hook/daemon startup with no cleaner split seam. */
 import { existsSync, statSync } from 'node:fs'
+import { setAppEnvironment } from '../shared/app-lifecycle/app-environment'
+import { ElectronAppEnvironment } from './host/electron-app-environment'
 import { basename, isAbsolute, join } from 'node:path'
 import os from 'node:os'
 import { getManagedClaudeProjectsPathsForSessionDiscovery } from './claude-accounts/managed-projects-session-discovery'
@@ -857,6 +859,8 @@ configurePackagedLinuxUserDataPath()
 // mueve ~/Library/Application Support/Orca en el primero que mergee.
 configurePackagedMacosUserDataPath()
 configureOrcaUserDataPathEnv()
+// Why right after userData is chosen: upstream v1.4.304's copied main code resolves paths through it.
+setAppEnvironment(new ElectronAppEnvironment())
 dropInheritedPaneCliEnv()
 installServeSupervisorDisconnectQuit(isServeMode)
 

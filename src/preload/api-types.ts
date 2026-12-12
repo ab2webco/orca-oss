@@ -70,6 +70,11 @@ import type { WorkspaceCleanupApi, WorkspaceSpaceApi } from './api/workspace-cle
 import type { LocalhostWorktreeLabelsApi, WorkspacePortsApi } from './api/workspace-port-api'
 import type { WorkspaceSessionApi } from './api/workspace-session-api'
 import type { FolderWorkspacesApi, SparsePresetsApi, WorktreeApi } from './api/worktree-api'
+import type { LinkPreviewApi } from './api/link-preview/link-preview-api'
+import type { SharedBotHostsApi } from './api/shared-bot-hosts-api'
+import type { WslDriveProjectApi } from './api/wsl/wsl-drive-project-bridge'
+import type { WslMoveApi } from './api/wsl/wsl-move-bridge'
+import type { OauthLoopbackApi } from '../shared/oauth-loopback-ipc'
 
 // Flattens contracts that share one PreloadApi key: an intersection is not type-identical to the flat shape.
 type Merged<T> = { [K in keyof T]: T[K] }
@@ -164,6 +169,12 @@ export type PreloadApi = {
   speech: SpeechApi
   agentTerminalTail: AgentTerminalTailApi
   agentSessionLog: AgentSessionLogApi
+  linkPreview: LinkPreviewApi
+  /** Optional upstream too: remote MCP sign-in is absent here. */
+  oauthLoopback?: OauthLoopbackApi
+  sharedBotHosts: SharedBotHostsApi
+  wslMove: WslMoveApi
+  wslDriveProject: WslDriveProjectApi
 }
 
 export type { ClaudeUsageApi, CodexUsageApi, OpenCodeUsageApi } from './api/agent-usage-api'

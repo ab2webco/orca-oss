@@ -187,6 +187,15 @@ vi.mock('./speech', () => ({
   registerSpeechHandlers: registerSpeechHandlersMock
 }))
 
+vi.mock('./chat-surface-app-handlers', () => ({
+  registerChatSurfaceAppHandlers: vi.fn(),
+  setStructuredSessionsHeldRecipient: vi.fn()
+}))
+
+vi.mock('../window/clipboard/chat-paste-ipc-handlers', () => ({
+  registerChatPasteHandlers: vi.fn()
+}))
+
 vi.mock('./cli', () => ({
   registerCliHandlers: registerCliHandlersMock
 }))

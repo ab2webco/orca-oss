@@ -1,3 +1,4 @@
+import type { TerminalInputKind } from '../../shared/terminal/input/terminal-input-kind'
 import type {
   AgentProviderSessionMetadata,
   SleepingAgentLaunchConfig
@@ -72,6 +73,14 @@ export type PtyApi = {
   /** Names the renderer source of the next write that carries a submit byte (ORCA-1663). */
   noteInputSource: (id: string, source: 'ime-native-text' | 'ime-composition' | 'shortcut') => void
   writeAccepted: (id: string, data: string) => Promise<boolean>
+  /** Upstream's optional members; absent here, which the copied chat code already handles. */
+  noteUserInput?: () => void
+  evaluateDraftHook?: (
+    id: string,
+    data: string,
+    inputKind: TerminalInputKind,
+    enter: boolean
+  ) => Promise<{ allowed: true; text: string; enter: boolean } | { allowed: false }>
   beginClaudeAccountSwitch: (args: {
     ptyId: string
     sourceAccountId: string

@@ -210,4 +210,8 @@ export function registerSpeechHandlers(store: Store): void {
   ipcMain.handle('speech:stopDictation', async (_event, sessionId = 'desktop') => {
     await getSpeechSttService(store).stopDictation(getDesktopOwner(_event.sender.id, sessionId))
   })
+
+  ipcMain.handle('speech:cancelDictation', async (_event, sessionId = 'desktop') => {
+    await getSpeechSttService(store).cancelDictation(getDesktopOwner(_event.sender.id, sessionId))
+  })
 }

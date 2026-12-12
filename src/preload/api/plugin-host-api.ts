@@ -1,3 +1,4 @@
+import type { PluginsApi as UpstreamPluginsApi } from './plugins/plugin-host-api'
 import type {
   PluginPanelActionOutcome,
   PluginPanelEntry
@@ -183,7 +184,14 @@ export type PluginMarketplaceHostInstallPreview = {
   blockedByKillList?: { reason: string; advisoryUrl?: string }
 }
 
-export type PluginsApi = {
+// Why: the copied plugin stores read these; this build has no automatic plugin updates or icon themes.
+type UpstreamPluginAutoUpdateApi = Pick<
+  UpstreamPluginsApi,
+  'getAutoUpdateState' | 'takeUpdateReviewNotices' | 'onAutoUpdateChanged' | 'loadIconTheme'
+> &
+  Partial<Pick<UpstreamPluginsApi, 'takeRequiredPluginFailures'>>
+
+export type PluginsApi = UpstreamPluginAutoUpdateApi & {
   /** Persists one manifest-declared setting; secrets go to the plugin vault,
    *  everything else to the same settings.json `settings:own` reads. */
   setSetting: (args: {

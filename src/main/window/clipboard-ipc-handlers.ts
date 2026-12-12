@@ -243,7 +243,7 @@ function makeClipboardFileDeps(
   }
 }
 
-function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
+export function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
   if (!isTrustedClipboardRenderer(event.sender)) {
     throw new Error('Unauthorized clipboard IPC sender')
   }

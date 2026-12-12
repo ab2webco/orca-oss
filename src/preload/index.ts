@@ -1,6 +1,19 @@
 /* eslint-disable max-lines -- Why: preload is the audited renderer/Electron IPC contract; co-locating the surface eases security and type-drift review. */
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import {
+  chatSurfaceAppBridge,
+  chatSurfaceSpeechBridge,
+  chatSurfaceUiBridge,
+  linkPreviewBridge
+} from './api/chat-surface-bridges'
+import {
+  pluginAutoUpdatesUnavailable,
+  sharedBotHostsUnavailable,
+  skillDeletionUnavailable,
+  wslDriveProjectUnavailable,
+  wslMoveUnavailable
+} from './api/unavailable-feature-bridges'
 import { preloadE2EConfig } from './e2e-config'
 import { glApi } from './gitlab'
 import type { AppIdentity } from '../shared/app-identity'
@@ -527,6 +540,7 @@ ipcRenderer.on('ui:findInBrowserPage', (_event, source: unknown) => {
 // Custom APIs for renderer
 const api = {
   app: {
+    ...chatSurfaceAppBridge,
     getIdentity: (): Promise<AppIdentity> => ipcRenderer.invoke('app:getIdentity'),
     getFeatureWallAssetBaseUrl: (): Promise<string> =>
       ipcRenderer.invoke('app:getFeatureWallAssetBaseUrl'),
@@ -631,6 +645,7 @@ const api = {
   },
 
   plugins: {
+    ...pluginAutoUpdatesUnavailable,
     list: (): Promise<PluginHostListEntry[]> => ipcRenderer.invoke('plugins:list'),
     listLanguagePacks: () => ipcRenderer.invoke('plugins:listLanguagePacks'),
     consent: (args: PluginConsentRequest): Promise<PluginHostListEntry[]> =>
@@ -2868,6 +2883,7 @@ const api = {
   },
 
   skills: {
+    ...skillDeletionUnavailable,
     discover: (target?: SkillDiscoveryTarget): Promise<SkillDiscoveryResult> =>
       ipcRenderer.invoke('skills:discover', target),
     freshnessInventory: (): Promise<SkillFreshnessInventory> =>
@@ -3904,6 +3920,7 @@ const api = {
   },
 
   ui: {
+    ...chatSurfaceUiBridge,
     get: () => ipcRenderer.invoke('ui:get'),
     set: (args) => ipcRenderer.invoke('ui:set', args),
     recordFeatureInteraction: (id) => ipcRenderer.invoke('ui:recordFeatureInteraction', id),
@@ -5329,6 +5346,7 @@ const api = {
   },
 
   speech: {
+    ...chatSurfaceSpeechBridge,
     getCatalog: (): Promise<SpeechModelManifest[]> => ipcRenderer.invoke('speech:getCatalog'),
     getModelStates: (): Promise<SpeechModelState[]> => ipcRenderer.invoke('speech:getModelStates'),
     getOpenAiApiKeyStatus: (): Promise<{ configured: boolean }> =>
@@ -5399,7 +5417,11 @@ const api = {
       ipcRenderer.on('speech:error', listener)
       return () => ipcRenderer.removeListener('speech:error', listener)
     }
-  }
+  },
+  linkPreview: linkPreviewBridge,
+  sharedBotHosts: sharedBotHostsUnavailable,
+  wslMove: wslMoveUnavailable,
+  wslDriveProject: wslDriveProjectUnavailable
 }
 
 // Expose Electron APIs via contextBridge when context-isolated, otherwise attach to the DOM global.

@@ -72,6 +72,11 @@ import {
   registerClipboardHandlers,
   setTrustedClipboardRendererWebContentsId
 } from '../window/clipboard-ipc-handlers'
+import { registerChatPasteHandlers } from '../window/clipboard/chat-paste-ipc-handlers'
+import {
+  registerChatSurfaceAppHandlers,
+  setStructuredSessionsHeldRecipient
+} from './chat-surface-app-handlers'
 import { isDashboardPopoutRenderer } from '../window/dashboard-popout-window'
 import type { ClaudeUsageStore } from '../claude-usage/store'
 import type { CodexUsageStore } from '../codex-usage/store'
@@ -135,6 +140,7 @@ export function registerCoreHandlers(
   // just update the per-window web-contents ID on subsequent calls.
   setTrustedBrowserRendererWebContentsId(mainWindowWebContentsId)
   setTrustedClipboardRendererWebContentsId(mainWindowWebContentsId)
+  setStructuredSessionsHeldRecipient(mainWindowWebContentsId)
   setTrustedUIRendererWebContentsId(mainWindowWebContentsId)
   setAgentBrowserBridgeRef(runtime.getAgentBrowserBridge())
   if (registered) {
@@ -238,6 +244,8 @@ export function registerCoreHandlers(
   })
   registerNativeChatHandlers()
   registerClipboardHandlers(store)
+  registerChatPasteHandlers()
+  registerChatSurfaceAppHandlers()
   registerUpdaterHandlers(store)
   registerSpeechHandlers(store)
 }

@@ -6,6 +6,11 @@ import type {
   SkillUpdateRun,
   SkillUpdateStartResult
 } from '../../shared/skill-freshness'
+import type {
+  SkillDeletePlan,
+  SkillDeleteRequest,
+  SkillDeleteResult
+} from '../../shared/skills/deletion/skill-delete-contract'
 
 export type SkillsApi = {
   previewRepair: (placementId: string) => Promise<SkillRepairPreview>
@@ -20,4 +25,8 @@ export type SkillsApi = {
   acknowledgeUpdateRun: () => Promise<void>
   getUpdateRun: () => Promise<SkillUpdateRun>
   onUpdateRun: (callback: (run: SkillUpdateRun) => void) => () => void
+  /** False here: skill deletion is not in this build, so the copied UI hides it. */
+  deleteSupported: () => Promise<boolean>
+  previewDelete: (request: SkillDeleteRequest) => Promise<SkillDeletePlan>
+  delete: (request: SkillDeleteRequest) => Promise<SkillDeleteResult>
 }

@@ -310,6 +310,19 @@ export class SttService {
     this.worker?.postMessage({ type: 'feed', samples, sampleRate }, [samples.buffer as ArrayBuffer])
   }
 
+  /** Stops like stopDictation but drops the text the session has not returned yet. */
+  async cancelDictation(owner = 'desktop'): Promise<void> {
+    const sink = this.eventSink
+    if (sink && (this.activeOwner ?? this.startingOwner) === owner) {
+      this.eventSink = (event) => {
+        if (event.type !== 'partial' && event.type !== 'final') {
+          sink(event)
+        }
+      }
+    }
+    await this.stopDictation(owner)
+  }
+
   async stopDictation(
     owner = 'desktop',
     options: { cancelStarting?: boolean } = { cancelStarting: true }

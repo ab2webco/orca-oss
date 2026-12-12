@@ -41,3 +41,5 @@ export type RichMarkdownContextMenuTableTarget = {
 
 export const richMarkdownContextMenuCommandChannel = 'rich-markdown:context-command'
 export const richMarkdownContextMenuTargetChannel = 'rich-markdown:context-target'
+// Same channel as upstream v1.4.304: a chat composer asks for the plain edit menu, not the markdown one.
+export const plainTextContextMenuTargetChannel = 'editable-context-menu:plain-text-target'

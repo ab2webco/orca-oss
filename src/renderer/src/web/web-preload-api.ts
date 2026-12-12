@@ -165,6 +165,11 @@ import {
   parseRuntimeNativeChatTurnLifecycle
 } from '@/components/native-chat/native-chat-runtime-contract'
 import { createWebFileMutationMethods } from './web-file-mutation-methods'
+import {
+  webChatSurfaceAppApi,
+  webChatSurfaceUiApi,
+  webSkillDeletionApi
+} from './web-preload-chat-surface'
 
 const SETTINGS_STORAGE_KEY = 'orca.web.settings.v1'
 const UI_STORAGE_KEY = 'orca.web.ui.v1'
@@ -557,6 +562,7 @@ function createWebPreloadApi(): Partial<PreloadApi> {
 
   return {
     app: {
+      ...webChatSurfaceAppApi,
       getIdentity: () =>
         Promise.resolve({
           name: 'Orca',
@@ -2752,6 +2758,7 @@ function createHooksApi(): NonNullable<Partial<PreloadApi>['hooks']> {
 function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
   let zoomLevel = readLocalWebUIState().uiZoomLevel
   return {
+    ...webChatSurfaceUiApi,
     get: async () => {
       try {
         const result = await callRuntimeResult<{ ui: PersistedUIState }>(
@@ -3200,6 +3207,7 @@ function createComputerUsePermissionsApi(): NonNullable<
 
 function createSkillsApi(): NonNullable<Partial<PreloadApi>['skills']> {
   return {
+    ...webSkillDeletionApi,
     discover: (target) =>
       callRuntimeResult<SkillDiscoveryResult>('skills.discover', target, 15_000),
     // Why: browser clients have no local skill homes; remote-host freshness stays off until its update rail covers it.
