@@ -843,7 +843,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 6893b02d8ead5323 -->
+<!-- sourceHash: d1bb418e930df6b7 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -882,6 +882,7 @@ orchestratorGame:
     memberGame: false # optional: launch members as plain Claude, without the game (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
+    memberMcp: { default: [plane], roles: { review: [sonar], audit: none } } # optional: the only MCP servers a Claude member loads, by its ticket kind
     memberRepos: [github.com/koombea/cineco-frontend] # optional: other repos members may work in
     playbooks: docs/playbooks # optional: a repo folder with one playbook per task kind, linked from each brief
     mergePolicy: # optional: who approves a member's PR after an independent review (unset: the brief states no policy)
@@ -1016,6 +1017,21 @@ saberlo: un miembro Codex, un repo por SSH, un vault de WSL o un host emparejado
 a `game.member-mcp-servers.v1`, con una lista `accounts`, a `game.member-mcp-servers-allowed.v1` o,
 para un revisor, a `game.member-mcp-servers-account-inputs.v1`.
 `--skip-mcp-check` lanza sin leer nada.
+
+Un miembro Claude carga solo los servidores MCP que se le conceden (ORCA-1669): `game launch --mcp plane,tambora`
+los nombra y `--mcp none` no le da ninguno. Arranca con `--mcp-config <archivo> --strict-mcp-config`, así
+que ninguna otra fuente (la cuenta, un plugin, el `.mcp.json` del repo) añade un servidor. Sin `--mcp`,
+`memberMcp` en `orca.yaml` da la concesión: `roles` se indexa por el tipo de ticket que deduce el
+lanzamiento (`audit`, `implement`, `review` o `captures`, por `--kind` o por el título del ticket; un
+lanzamiento de revisor es `review`) y `default` cubre un tipo sin rol. Una entrada es una lista de nombres,
+o `none` (o `[]`) para ningún servidor. El orden es `--mcp`, luego el rol, luego `default`, luego todos los
+servidores, como antes. Un nombre que el host y la cuenta del miembro no tienen se rechaza al lanzar,
+nombrando la clave `memberMcp` (`mcp_grant_refused`), nunca se lanza con todos los servidores. `memberMcp` falla cerrado: un valor que
+`orca.yaml` no puede leer (una clave mal escrita, un rol desconocido, un tipo incorrecto) rechaza el
+lanzamiento con `mcp_grant_refused`, nombrando la clave, y nunca lanza al miembro con todos los
+servidores; un `--mcp` explícito sigue eligiendo. Un miembro Codex no se restringe. La concesión se guarda en
+el registro del miembro, así que un relanzamiento o una reanudación la aplican otra vez;
+`game.memberMcpGrant` la lee y la cambia.
 
 Un líder lanza miembros solo en su propio proyecto (ORCA-1156): su propio repo, o un repo cuyo remoto
 git lista `memberRepos` (una URL o `host/org/repo`). `game launch --repo`, `game wave --repo` y un

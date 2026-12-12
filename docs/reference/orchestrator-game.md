@@ -823,6 +823,7 @@ orchestratorGame:
     memberGame: false # optional: launch members as plain Claude, without the game (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
+    memberMcp: { default: [plane], roles: { review: [sonar], audit: none } } # optional: the only MCP servers a Claude member loads, by its ticket kind
     memberRepos: [github.com/koombea/cineco-frontend] # optional: other repos members may work in
     playbooks: docs/playbooks # optional: a repo folder with one playbook per task kind, linked from each brief
     mergePolicy: # optional: who approves a member's PR after an independent review (unset: the brief states no policy)
@@ -951,6 +952,20 @@ when the host cannot tell: a Codex member, an SSH repo, a WSL vault, or a paired
 predates `game.member-mcp-servers.v1`, or, with an `accounts` list, `game.member-mcp-servers-allowed.v1`,
 or, for a reviewer, `game.member-mcp-servers-account-inputs.v1`.
 `--skip-mcp-check` launches without reading anything.
+
+A Claude member loads only the MCP servers it is granted (ORCA-1669): `game launch --mcp plane,tambora`
+names them and `--mcp none` gives it none. It starts with `--mcp-config <file> --strict-mcp-config`, so
+no other source (the account, a plugin, the repo's `.mcp.json`) adds a server. Without `--mcp`,
+`memberMcp` in `orca.yaml` gives the grant: `roles` is keyed by the ticket kind the launch derives
+(`audit`, `implement`, `review` or `captures`, from `--kind` or the ticket title; a reviewer launch is
+`review`), and `default` covers a kind with no role. An entry is a list of names, or `none` (or `[]`)
+for no server. The order is `--mcp`, then the role, then `default`, then every server, as before.
+A name the member's host and account lack is refused at launch, naming the `memberMcp` key
+(`mcp_grant_refused`), never launched on every server. `memberMcp` fails closed: a value `orca.yaml` cannot
+read (a misspelled key, an unknown role, a wrong type) refuses the launch with `mcp_grant_refused`,
+naming the key, and never launches the member on every server; an explicit `--mcp` still chooses. A Codex
+member is not narrowed. The grant is saved on the member's record, so a relaunch or a resume applies it
+again; `game.memberMcpGrant` reads and sets it.
 
 A lead launches members only into its own project (ORCA-1156): its own repo, or a repo whose git
 remote `memberRepos` lists (a URL or `host/org/repo`). `game launch --repo`, `game wave --repo` and a

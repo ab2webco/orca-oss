@@ -22,6 +22,8 @@ export function gameMcpGrantRefusalOf(args: {
   grant: readonly string[]
   where: string
   inventory: { servers: readonly string[]; connectors: readonly string[] }
+  /** What named the grant: `--mcp`, or the orca.yaml key that gave it. */
+  source?: string
 }): string | null {
   const present = new Set(args.inventory.servers.map(keyOf))
   const missing = args.grant.filter((name) => !present.has(keyOf(name)))
@@ -33,7 +35,7 @@ export function gameMcpGrantRefusalOf(args: {
   const connectors = args.inventory.connectors.length
     ? ` claude.ai connectors (${args.inventory.connectors.join(', ')}) cannot be granted one by one.`
     : ''
-  return `${args.ticket}: --mcp names ${missing.join(', ')}, which ${args.where} does not have (it has ${has}).${connectors} Name servers it has, or --mcp none.`
+  return `${args.ticket}: ${args.source ?? '--mcp'} names ${missing.join(', ')}, which ${args.where} does not have (it has ${has}).${connectors} Name servers it has, or --mcp none.`
 }
 
 /** The granted servers' definitions under their own names, and the granted names none matched. */
