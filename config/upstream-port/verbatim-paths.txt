@@ -61,6 +61,9 @@ src/renderer/src/attention/notification-subject-owner.ts
 src/renderer/src/attention/notification-workspace-labels.ts
 src/renderer/src/attention/orca-window-foreground-focus.ts
 src/renderer/src/attention/worktree-notification-mute.ts
+src/renderer/src/component-fixtures/awaited-question-stubs.ts
+src/renderer/src/component-fixtures/component-fixture.ts
+src/renderer/src/component-fixtures/fixture-bots.ts
 src/renderer/src/components/ConnectorAvatar.tsx
 src/renderer/src/components/agent-cli-update/AgentCliUpdateFailedChip.tsx
 src/renderer/src/components/agent-cli-update/agent-cli-product-name.ts
@@ -141,6 +144,7 @@ src/renderer/src/components/bots/bot-background-sessions.ts
 src/renderer/src/components/bots/bot-connector-descriptions.ts
 src/renderer/src/components/bots/bot-host-capability.ts
 src/renderer/src/components/bots/bot-host-copy.ts
+src/renderer/src/components/bots/bot-host-twins.test-fixture.ts
 src/renderer/src/components/bots/bot-workspace.ts
 src/renderer/src/components/bots/google/GoogleSignInTrouble.tsx
 src/renderer/src/components/bots/google/GoogleUseAnotherAccountMenu.tsx
@@ -153,9 +157,11 @@ src/renderer/src/components/bots/orca-cloud-signed-out.ts
 src/renderer/src/components/bots/paired-server-host-match.ts
 src/renderer/src/components/bots/use-bot-host-label.ts
 src/renderer/src/components/bots/webhooks/WebhookCopyUrlButton.tsx
+src/renderer/src/components/bots/webhooks/automation-webhook-url.ts
 src/renderer/src/components/bots/webhooks/use-webhook-actions.ts
 src/renderer/src/components/bots/webhooks/webhook-host-client.ts
 src/renderer/src/components/bots/webhooks/webhook-key-fields.tsx
+src/renderer/src/components/bots/webhooks/webhook-summary.test-fixture.ts
 src/renderer/src/components/browser-pane/agent-cursor/browser-agent-activity-state.ts
 src/renderer/src/components/browser-pane/annotate/delivery/prevent-agent-send-target-outside-dismiss.ts
 src/renderer/src/components/browser-pane/describe-page/browser-favicon.tsx
@@ -274,7 +280,6 @@ src/renderer/src/components/native-chat/NativeChatClientAskRequestCard.tsx
 src/renderer/src/components/native-chat/NativeChatComposerRoomProvider.tsx
 src/renderer/src/components/native-chat/NativeChatConnectorAskerTag.tsx
 src/renderer/src/components/native-chat/NativeChatConnectorNoAccessNote.tsx
-src/renderer/src/components/native-chat/NativeChatConnectorOfferCard.fixture.tsx
 src/renderer/src/components/native-chat/NativeChatConnectorOfferCard.tsx
 src/renderer/src/components/native-chat/NativeChatDividerRow.tsx
 src/renderer/src/components/native-chat/NativeChatGoogleOfferCard.tsx
@@ -311,7 +316,6 @@ src/renderer/src/components/native-chat/antigravity-auth/NativeChatAntigravitySi
 src/renderer/src/components/native-chat/antigravity-auth/antigravity-auth-words.ts
 src/renderer/src/components/native-chat/antigravity-auth/antigravity-chat-auth-choices.ts
 src/renderer/src/components/native-chat/antigravity-auth/native-chat-antigravity-auth.tsx
-src/renderer/src/components/native-chat/appearance/NativeChatBackdrop.fixture.tsx
 src/renderer/src/components/native-chat/appearance/NativeChatSettingsButton.fixture.tsx
 src/renderer/src/components/native-chat/appearance/NativeChatSettingsButton.tsx
 src/renderer/src/components/native-chat/appearance/native-chat-appearance-style.ts
@@ -358,10 +362,8 @@ src/renderer/src/components/native-chat/automation-run/NativeChatAutomationRunBo
 src/renderer/src/components/native-chat/automation-run/NativeChatAutomationRunInstructions.tsx
 src/renderer/src/components/native-chat/automation-run/NativeChatAutomationRunRow.fixture.tsx
 src/renderer/src/components/native-chat/automation-run/NativeChatAutomationRunRow.tsx
-src/renderer/src/components/native-chat/automation-run/NativeChatAutomationSavedRow.fixture.tsx
 src/renderer/src/components/native-chat/automation-run/NativeChatAutomationSavedRow.tsx
 src/renderer/src/components/native-chat/automation-run/NativeChatWaitRow.tsx
-src/renderer/src/components/native-chat/automation-run/NativeChatWebhookSetupCard.fixture.tsx
 src/renderer/src/components/native-chat/automation-run/NativeChatWebhookSetupCard.test.tsx
 src/renderer/src/components/native-chat/automation-run/NativeChatWebhookSetupCard.tsx
 src/renderer/src/components/native-chat/automation-run/automation-run-link-button.ts
@@ -386,7 +388,6 @@ src/renderer/src/components/native-chat/composer/controls/NativeChatActionButton
 src/renderer/src/components/native-chat/composer/controls/NativeChatAttachButton.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerActions.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerBranchPicker.tsx
-src/renderer/src/components/native-chat/composer/controls/NativeChatComposerDetails.fixture.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerDetails.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerGoalChip.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerModeChip.tsx
@@ -458,7 +459,6 @@ src/renderer/src/components/native-chat/composer/editor/native-chat-unkerned-run
 src/renderer/src/components/native-chat/composer/editor/native-chat-unkerned-runs.ts
 src/renderer/src/components/native-chat/composer/editor/use-native-chat-composer-caret.ts
 src/renderer/src/components/native-chat/composer/editor/use-native-chat-composer-handle.ts
-src/renderer/src/components/native-chat/composer/editor/use-native-chat-composer-keydown.board-hint.test.tsx
 src/renderer/src/components/native-chat/composer/editor/use-native-chat-composer-keydown.ts
 src/renderer/src/components/native-chat/composer/editor/use-native-chat-dictation.ts
 src/renderer/src/components/native-chat/composer/editor/use-native-chat-draft-events.ts
@@ -478,7 +478,6 @@ src/renderer/src/components/native-chat/composer/pickers/NativeChatAutocompleteM
 src/renderer/src/components/native-chat/composer/pickers/NativeChatAutocompleteMenus.tsx
 src/renderer/src/components/native-chat/composer/pickers/NativeChatComposerMenus.tsx
 src/renderer/src/components/native-chat/composer/pickers/NativeChatMentionChatList.tsx
-src/renderer/src/components/native-chat/composer/pickers/NativeChatMentionChats.fixture.tsx
 src/renderer/src/components/native-chat/composer/pickers/NativeChatMentionMenu.fixture.tsx
 src/renderer/src/components/native-chat/composer/pickers/NativeChatPickerParts.tsx
 src/renderer/src/components/native-chat/composer/pickers/agent-session-command-menu.test-fixture.tsx
@@ -737,10 +736,8 @@ src/renderer/src/components/native-chat/media/images/NativeChatImageActionsMenu.
 src/renderer/src/components/native-chat/media/images/NativeChatImageAttachments.tsx
 src/renderer/src/components/native-chat/media/images/NativeChatImageTile.tsx
 src/renderer/src/components/native-chat/media/images/NativeChatMarkdownImage.tsx
-src/renderer/src/components/native-chat/media/images/NativeChatRemoteImageGate.test.tsx
 src/renderer/src/components/native-chat/media/images/NativeChatRemoteImageGate.tsx
 src/renderer/src/components/native-chat/media/images/gallery/NativeChatImageGallery.fixture.tsx
-src/renderer/src/components/native-chat/media/images/gallery/NativeChatImageGallery.test.tsx
 src/renderer/src/components/native-chat/media/images/gallery/NativeChatImageGallery.tsx
 src/renderer/src/components/native-chat/media/images/gallery/NativeChatImageGalleryDialog.tsx
 src/renderer/src/components/native-chat/media/images/gallery/native-chat-image-gallery-capture.ts
@@ -913,7 +910,6 @@ src/renderer/src/components/native-chat/messages/rows/NativeChatUserBubble.tsx
 src/renderer/src/components/native-chat/messages/rows/NativeChatUserMessageBody.tsx
 src/renderer/src/components/native-chat/messages/rows/NativeChatUserMessageFold.tsx
 src/renderer/src/components/native-chat/messages/rows/NativeChatUserMessageRow.tsx
-src/renderer/src/components/native-chat/messages/rows/WorkerActivityBadge.test.tsx
 src/renderer/src/components/native-chat/messages/rows/agent-message-row-lead.ts
 src/renderer/src/components/native-chat/messages/rows/native-chat-bot-answer-context.ts
 src/renderer/src/components/native-chat/messages/rows/native-chat-bot-update-line.ts
@@ -1147,7 +1143,6 @@ src/renderer/src/components/native-chat/session/options/catalog/use-host-model-c
 src/renderer/src/components/native-chat/session/options/controls/HarnessPendingSwitchNotice.tsx
 src/renderer/src/components/native-chat/session/options/controls/NativeChatEffortControl.test.tsx
 src/renderer/src/components/native-chat/session/options/controls/NativeChatEffortControl.tsx
-src/renderer/src/components/native-chat/session/options/controls/NativeChatEffortOrder.fixture.tsx
 src/renderer/src/components/native-chat/session/options/controls/NativeChatEffortSlider.test.tsx
 src/renderer/src/components/native-chat/session/options/controls/NativeChatEffortSlider.tsx
 src/renderer/src/components/native-chat/session/options/controls/NativeChatHarnessSwitcher.fixture.tsx
@@ -1206,7 +1201,6 @@ src/renderer/src/components/native-chat/session/status/structured-agent-session-
 src/renderer/src/components/native-chat/session/status/structured-agent-session-status-projection.ts
 src/renderer/src/components/native-chat/session/status/structured-agent-session-tab-owner-cache.ts
 src/renderer/src/components/native-chat/session/status/structured-agent-session-tabs.ts
-src/renderer/src/components/native-chat/session/status/structured-chat-representative.test.ts
 src/renderer/src/components/native-chat/session/status/use-native-chat-hook-status.ts
 src/renderer/src/components/native-chat/session/status/use-native-chat-status-entry.ts
 src/renderer/src/components/native-chat/session/structured/delivery/SharedBotHeldMessages.fixture.tsx
@@ -1386,12 +1380,10 @@ src/renderer/src/components/native-chat/tools/tasks/background-task-roster.ts
 src/renderer/src/components/native-chat/tools/tasks/background-task-words-text.ts
 src/renderer/src/components/native-chat/tools/tasks/dock/DockAlignment.fixture.tsx
 src/renderer/src/components/native-chat/tools/tasks/dock/NativeChatWorkerChipColumn.tsx
-src/renderer/src/components/native-chat/tools/tasks/dock/NativeChatWorkerDock.fixture.tsx
 src/renderer/src/components/native-chat/tools/tasks/dock/NativeChatWorkerDockFrame.tsx
 src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockCommandBlock.tsx
 src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockCommandDialog.fixture.tsx
 src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockCommandGroup.fixture.tsx
-src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockCompletion.fixture.tsx
 src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockElsewhere.fixture.tsx
 src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockElsewhereRows.tsx
 src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockFailureStrip.tsx
@@ -1584,6 +1576,7 @@ src/renderer/src/components/settings/chat/native-chat-ci-result-lines-setting-ta
 src/renderer/src/components/settings/chat/native-chat-opened-pull-requests-setting-target.ts
 src/renderer/src/components/settings/chat/native-chat-turn-diff-setting-target.ts
 src/renderer/src/components/settings/chat/native-chat-usage-limit-continue-setting-target.ts
+src/renderer/src/components/settings/host-scope/settings-host-scope.ts
 src/renderer/src/components/settings/mcp-servers/use-mcp-servers.ts
 src/renderer/src/components/settings/navigation/open-agent-settings.ts
 src/renderer/src/components/settings/navigation/open-mcp-servers-settings.ts
@@ -1657,6 +1650,7 @@ src/renderer/src/components/ui/security-surface.tsx
 src/renderer/src/components/ui/shared-animation-clock.ts
 src/renderer/src/components/ui/toast-height-change.ts
 src/renderer/src/components/ui/virtualized-list.tsx
+src/renderer/src/components/worktree-creation/pending-native-chat-held-message.ts
 src/renderer/src/components/worktree-jump/rows/worktree-jump-palette-row-content.tsx
 src/renderer/src/components/wsl-host-mark/WslHostMark.tsx
 src/renderer/src/components/wsl-move/wsl-mapped-drive-share-store.ts
@@ -1857,7 +1851,7 @@ src/renderer/src/lib/bot-avatar-rpc.ts
 src/renderer/src/lib/bot-catalog-host-entry.ts
 src/renderer/src/lib/bot-catalog-snapshot.ts
 src/renderer/src/lib/bot-catalog.ts
-src/renderer/src/lib/bot-connector-host-calls.ts
+src/renderer/src/lib/bot-connector-host-calls.test-fixture.ts
 src/renderer/src/lib/bot-github-state.ts
 src/renderer/src/lib/bot-group-catalog-snapshot.ts
 src/renderer/src/lib/bot-group-catalog.ts
@@ -2295,6 +2289,8 @@ src/renderer/src/runtime/rpc/subscriptions/runtime-rpc-subscribe.ts
 src/renderer/src/runtime/rpc/targets/paired-host-client-capabilities.ts
 src/renderer/src/runtime/rpc/targets/runtime-client-target.ts
 src/renderer/src/runtime/rpc/targets/runtime-worktree-selector.ts
+src/renderer/src/runtime/rpc/testing/paired-runtime-environment-test-fixture.ts
+src/renderer/src/runtime/rpc/testing/runtime-compatibility-test-fixture.ts
 src/renderer/src/runtime/skills/configuration/runtime-skills-client.ts
 src/renderer/src/runtime/source-control/git/antigravity-generation-compatibility.ts
 src/renderer/src/runtime/source-control/git/runtime-git-client-context.ts
@@ -2335,8 +2331,10 @@ src/renderer/src/runtime/workspace-layout/server/empty-group-holders.ts
 src/renderer/src/runtime/workspace-layout/server/server-layout-apply-routes.ts
 src/renderer/src/runtime/workspace-layout/server/server-layout-apply.ts
 src/renderer/src/runtime/workspace-layout/server/server-layout-editor-ids.ts
+src/renderer/src/runtime/workspace-layout/testing/renderer-memo-oracles.ts
 src/renderer/src/store/folder-workspaces/folder-workspace-host-read.ts
 src/renderer/src/store/folder-workspaces/folder-workspace-record-index.ts
+src/renderer/src/store/folder-workspaces/folder-workspace.test-fixture.ts
 src/renderer/src/store/github/cache/cache-identity.ts
 src/renderer/src/store/github/cache/cache-model.ts
 src/renderer/src/store/keyed-subscriptions/keyed-entity-store.ts
@@ -2475,6 +2473,7 @@ src/renderer/src/store/slices/tabs/recently-closed-tab-position.ts
 src/renderer/src/store/slices/tabs/split-landing-groups.ts
 src/renderer/src/store/slices/tabs/tab-group-reference-repair.ts
 src/renderer/src/store/slices/tabs/tab-group-state.ts
+src/renderer/src/store/slices/tabs/tab-group.test-fixture.ts
 src/renderer/src/store/slices/tabs/tab-hydration-records.ts
 src/renderer/src/store/slices/tabs/tab-preview-flag.ts
 src/renderer/src/store/slices/tabs/tab-selection-history.ts
@@ -2501,6 +2500,7 @@ src/renderer/src/store/slices/worktrees/metadata/folder-ancestors-by-identity.ts
 src/renderer/src/store/slices/worktrees/session/workspace-activity-stamps.ts
 src/renderer/src/store/slices/worktrees/session/worktree-agent-activity.ts
 src/renderer/src/store/slices/worktrees/session/worktree-selection-contract.ts
+src/renderer/src/store/slices/worktrees/worktree.test-fixture.ts
 src/renderer/src/store/status-transaction/status-transaction.ts
 src/renderer/src/store/terminals/hydration/terminal-session-row-hydration.ts
 src/renderer/src/store/terminals/hydration/terminal-transient-state.ts
@@ -2528,6 +2528,7 @@ src/renderer/src/store/terminals/tabs/presentation/terminal-tab-title-stage.ts
 src/renderer/src/store/terminals/terminal-actions.ts
 src/renderer/src/store/terminals/terminal-contracts.ts
 src/renderer/src/store/terminals/terminal-state.ts
+src/renderer/src/store/terminals/testing/terminal-tab.test-fixture.ts
 src/renderer/src/store/workspace-layout/frames/desktop-created-server-tabs.ts
 src/renderer/src/store/workspace-layout/frames/frame-drawn-chat-tab-placement.ts
 src/renderer/src/store/workspace-layout/frames/frame-drawn-desktop-created-tabs.ts

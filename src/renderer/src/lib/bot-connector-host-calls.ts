@@ -1,3 +1,5 @@
+// ORCA-1718 stand-in: upstream's file, with the redeem type its cloud connector package defines
+// written here, since our repo has no cloud packages.
 // A host's Slack, Linear and GitHub setup (`bots.slack/linear/github/links/connect.*`), run on that host as
 // its own Orca account: this app's runtime for its own bots, a paired server's for the server's.
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -39,9 +41,16 @@ import type {
   ConnectorLinksResponse
 } from '../../../shared/connectors/connector-links-contract'
 import { BOT_SLACK_SET_UP_APP_FOR_ACCOUNT_METHOD } from '../../../shared/rpc-contract/bots-connector-setup-params'
-import type { ConnectorConnectRedeem } from '../../../../cloud/packages/connector-contract/src/connect-messages'
 import { botHostTarget } from './bot-hosts'
 import { BOTS_SLACK_SCOPED_REMOVE_RUNTIME_CAPABILITY } from '../../../shared/bot-runtime-capabilities'
+
+/** What upstream's connector service answers when a sign-in trip is redeemed. */
+type ConnectorConnectRedeem = {
+  identity: { userId: string; name: string; handle: string; email?: string }
+  workspace?: { id: string; name: string; urlKey: string }
+  install: 'installed' | 'needs_admin' | 'requested' | 'none'
+  sealedLogin?: string
+}
 
 /** A trip's end: the linked account, or null when it ends at "Open Orca" and its deep link redeems. */
 export type ConnectorTripResult = BotSlackResult<ConnectorConnectRedeem | null>
@@ -105,14 +114,16 @@ export function botSlackCalls(hostId: ExecutionHostId) {
         botHostTarget(hostId),
         BOT_SLACK_SET_UP_APP_FOR_ACCOUNT_METHOD,
         args
-      ).catch((error: unknown): BotSlackResult<ConnectorBotSlackAppResponse> => ({
-        ok: false,
-        error:
-          error instanceof RuntimeRpcCallError &&
-          (error.code === CONNECT_ACCOUNT_CHANGED || error.code === 'method_not_found')
-            ? CONNECT_ACCOUNT_CHANGED
-            : BOT_SLACK_DESKTOP_ERRORS.failed
-      })),
+      ).catch(
+        (error: unknown): BotSlackResult<ConnectorBotSlackAppResponse> => ({
+          ok: false,
+          error:
+            error instanceof RuntimeRpcCallError &&
+            (error.code === CONNECT_ACCOUNT_CHANGED || error.code === 'method_not_found')
+              ? CONNECT_ACCOUNT_CHANGED
+              : BOT_SLACK_DESKTOP_ERRORS.failed
+        })
+      ),
     /** A one-time code this desktop's own Orca account redeems to create the bot's app. */
     handOff: (args: { botId: string; teamId: string }) =>
       call<ConnectorBotSlackHandOffResponse>(hostId, 'bots.slack.handOff', args),
