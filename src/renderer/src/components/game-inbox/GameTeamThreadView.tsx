@@ -240,6 +240,49 @@ export function GameTeamThreadView({
       virtualizer.scrollToIndex(count - 1, { align: 'end' })
     }
   }, [count, virtualizer])
+  const hasPosts = count > 0
+  // Why: a narrower or wider panel rewraps every post; a thread read at its end stays at its end.
+  React.useEffect(() => {
+    const node = scrollRef.current
+    if (!node || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    let atEnd = true
+    let gestureAt = 0
+    // Why only after a gesture: the virtualizer moves scrollTop itself as rows re-measure.
+    // Why not keys or clicks in a post: typing an answer there is no scroll.
+    const onGesture = (event: Event): void => {
+      if (event.type !== 'keydown' || event.target === node) {
+        gestureAt = Date.now()
+      }
+    }
+    const onScroll = (): void => {
+      if (Date.now() - gestureAt < 600) {
+        atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 8
+      }
+    }
+    const observer = new ResizeObserver(() => {
+      if (atEnd) {
+        node.scrollTop = node.scrollHeight
+      }
+    })
+    node.addEventListener('scroll', onScroll, { passive: true })
+    node.addEventListener('wheel', onGesture, { passive: true })
+    node.addEventListener('touchmove', onGesture, { passive: true })
+    node.addEventListener('keydown', onGesture)
+    observer.observe(node)
+    // Why the content too: rows re-measure after the width change and grow the thread below the fold.
+    if (node.firstElementChild) {
+      observer.observe(node.firstElementChild)
+    }
+    return () => {
+      node.removeEventListener('scroll', onScroll)
+      node.removeEventListener('wheel', onGesture)
+      node.removeEventListener('touchmove', onGesture)
+      node.removeEventListener('keydown', onGesture)
+      observer.disconnect()
+    }
+  }, [hasPosts])
   if (count === 0) {
     return (
       <p className="px-4 py-8 text-center text-sm text-muted-foreground">

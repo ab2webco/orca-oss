@@ -1040,6 +1040,7 @@ import type { GameHistoryAdoption } from '../../shared/orchestrator-game-log-ado
 import { gameInboxSourceOf } from './orchestrator-game-inbox-source'
 import { tellGameLead } from './orchestrator-game-lead-note'
 import { GameInboxSettler, settleLeadInboxRow } from './orchestrator-game-inbox-settle'
+import { GameOwnerPoster } from './orchestrator-game-owner-post'
 import { ticketInText } from '../../shared/orchestrator-game-fleet-verbs'
 import { filterGameHistory, type GameHistoryRecord } from '../../shared/orchestrator-game-history'
 import type { GameCharacter } from '../../shared/orchestrator-game-characters'
@@ -4441,6 +4442,16 @@ export class OrcaRuntimeService {
       this.gameInboxChange.mailArrived('status')
       return noteId
     }
+  })
+  private readonly gameOwnerPoster = new GameOwnerPoster({
+    projectOf: (caller) => this.gameBoardLeadProjectOf(caller),
+    tellLead: (lead, note) =>
+      tellGameLead(
+        this.getOrchestrationDb(),
+        (handle, type) => this.notifyMessageArrived(handle, type),
+        lead,
+        note
+      )
   })
   private readonly gameInboxChange = new GameInboxChangeSignal(() => {
     this.notifier?.gameInboxChanged?.()
@@ -32342,6 +32353,10 @@ export class OrcaRuntimeService {
 
   getGameInboxSettler(): GameInboxSettler {
     return this.gameInboxSettler
+  }
+
+  getGameOwnerPoster(): GameOwnerPoster {
+    return this.gameOwnerPoster
   }
 
   // Why one place: the board and the settler must find the same lead for a caller.

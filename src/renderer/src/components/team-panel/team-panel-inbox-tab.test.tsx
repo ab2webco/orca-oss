@@ -142,6 +142,7 @@ function renderInbox(
       answerAgentOf={() => null}
       memberNames={new Map([['ORCA-1033', 'Sabio']])}
       people={{ lead: null, byTicket: new Map() }}
+      onPost={vi.fn(async () => {})}
       {...over}
     />
   )
