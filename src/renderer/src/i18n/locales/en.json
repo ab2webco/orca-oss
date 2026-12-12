@@ -248,6 +248,16 @@
         "decrease": "Decrease font size",
         "increase": "Increase font size"
       }
+    },
+    "chat": {
+      "turnDiffSummary": {
+        "title": "Chat file changes summary",
+        "description": "Show the files a chat changed after each turn."
+      },
+      "openedPullRequests": {
+        "title": "Chat opened pull requests",
+        "description": "Show a card when a chat opens a pull request."
+      }
     }
   },
   "menu": {
@@ -19853,6 +19863,9 @@
         "copySessionId": "Copy Session ID",
         "copySessionIdError": "Unable to copy session ID",
         "copySessionIdSuccess": "Session ID copied"
+      },
+      "quickCommands": {
+        "agentNotSupported": "This agent cannot run quick commands from a chat, so the command was not saved."
       }
     },
     "toastFallbacks": {

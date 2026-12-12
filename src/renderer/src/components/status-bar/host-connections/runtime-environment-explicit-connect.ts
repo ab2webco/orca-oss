@@ -1,8 +1,12 @@
-// ORCA-1718 stand-in: only a chat on a remote runtime host offers Reconnect, and our build opens
-// those as terminal chats, so no structured chat reaches this.
+// ORCA-1718 stand-in: upstream's Reconnect reconnects the host and reloads its projects; ours
+// connects the environment and records its status, which is what our status bar shows.
+import { connectRuntimeEnvironmentAndRecordStatus } from '../runtime-environment-explicit-connect'
+
+const RECONNECT_TIMEOUT_MS = 15_000
+
 export async function connectRuntimeHostAndReloadProjects(
-  _environmentId: string,
+  environmentId: string,
   _failureMessage?: string | null
 ): Promise<boolean> {
-  return false
+  return connectRuntimeEnvironmentAndRecordStatus(environmentId, RECONNECT_TIMEOUT_MS)
 }

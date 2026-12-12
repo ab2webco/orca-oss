@@ -811,7 +811,11 @@ export type UISlice = {
   openSettingsPage: () => void
   closeSettingsPage: () => void
   settingsNavigationTarget: SettingsNavigationTarget | null
-  openSettingsTarget: (target: NonNullable<UISlice['settingsNavigationTarget']>) => void
+  openSettingsTarget: (
+    target:
+      | NonNullable<UISlice['settingsNavigationTarget']>
+      | (Omit<NonNullable<UISlice['settingsNavigationTarget']>, 'pane'> & { pane: 'chat' })
+  ) => void
   clearSettingsTarget: () => void
   /** Which host the Projects Settings pane shows per project (keyed by projectId). Ephemeral on purpose — never persisted, so reload reopens on the effective host. */
   settingsProjectHostSelection: Record<string, ExecutionHostId>
@@ -1623,7 +1627,10 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
       return { activeView: previousView }
     }),
   settingsNavigationTarget: null,
-  openSettingsTarget: (target) => {
+  openSettingsTarget: (requested) => {
+    // Why: upstream's chat links open its 'chat' pane; ours keeps those settings in Appearance.
+    const target =
+      requested.pane === 'chat' ? { ...requested, pane: 'appearance' as const } : requested
     if (!isSettingsNavigationTarget(target)) {
       if (import.meta.env.DEV) {
         throw new TypeError('openSettingsTarget received an invalid navigation target')

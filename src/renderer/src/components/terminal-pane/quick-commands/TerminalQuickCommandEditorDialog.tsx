@@ -1,4 +1,6 @@
 // ORCA-1718 stand-in: opens our own quick-command dialog, converting between our and upstream's agent unions.
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
 import { useAppStore } from '../../../store/index'
 import {
   getRepoExecutionHostId,
@@ -63,7 +65,12 @@ export function TerminalQuickCommandEditorDialog({
         if (next) {
           void onSave(next)
         } else {
-          console.warn('[quick-commands] agent not known to the chat; command not saved')
+          toast.error(
+            translate(
+              'components.terminalPane.quickCommands.agentNotSupported',
+              'This agent cannot run quick commands from a chat, so the command was not saved.'
+            )
+          )
         }
       }}
     />

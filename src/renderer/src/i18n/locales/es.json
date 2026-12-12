@@ -221,6 +221,16 @@
         "decrease": "Reducir el tamaño de fuente",
         "increase": "Aumentar el tamaño de fuente"
       }
+    },
+    "chat": {
+      "turnDiffSummary": {
+        "title": "Resumen de archivos cambiados del chat",
+        "description": "Muestra los archivos que un chat cambió tras cada turno."
+      },
+      "openedPullRequests": {
+        "title": "Pull requests abiertos por el chat",
+        "description": "Muestra una tarjeta cuando un chat abre un pull request."
+      }
     }
   },
   "menu": {
@@ -18982,6 +18992,9 @@
         "copySessionId": "Copiar ID de sesión",
         "copySessionIdError": "No se pudo copiar el ID de sesión",
         "copySessionIdSuccess": "ID de sesión copiado"
+      },
+      "quickCommands": {
+        "agentNotSupported": "Este agente no puede ejecutar comandos rápidos desde un chat, así que el comando no se guardó."
       }
     },
     "toastFallbacks": {
