@@ -241,6 +241,33 @@ describe("Inbox tab: the lead's mail", () => {
     expect(within(posts[1]!).getByRole('alert').textContent).toMatch(/Rejected: summary is empty/)
   })
 
+  it('drops a title that only names the kind, so a question reads as its badge and its text', () => {
+    const ask = {
+      id: 'k1',
+      at: AN_HOUR_AGO,
+      from: 'ORCA-14',
+      to: 'lead',
+      kind: 'question',
+      subject: 'Question',
+      body: 'Which port?',
+      failure: null
+    }
+    const view = renderSheet(
+      undefined,
+      [],
+      withTeam({
+        ...MAIL,
+        threads: [{ ticket: 'ORCA-14', last: AN_HOUR_AGO, waiting: 0, messages: [ask] }]
+      })
+    )
+    tab(view, /Thread/)
+    const post = view.getByTestId('game-team-post-k1')
+
+    // Why one: the badge says Question; no title line repeats it.
+    expect(within(post).getAllByText(/^Question$/)).toHaveLength(1)
+    expect(within(post).getByText('Which port?')).toBeTruthy()
+  })
+
   it('audits under Answered what the lead answered and when', () => {
     const view = renderSheet()
     tab(view, /Answered/)

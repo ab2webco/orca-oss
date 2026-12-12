@@ -10,7 +10,12 @@ import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
 import { writeSettings } from './helpers/settings-write'
 
-const WIDTHS = [1440, 768, 390, 320]
+// Why the sidebar, not the window: the panel's width is what varies in use; 2000 clamps to its maximum.
+const PANEL_WIDTHS = [
+  ['min', 220],
+  ['default', 280],
+  ['max', 2000]
+] as const
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -172,20 +177,24 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     const { inboxTab, inbox } = await openTeamInbox(orcaPage)
     // The team's mail lands, but nothing is for the person, so no count.
     await expect(inboxTab).toHaveText('Inbox')
-    // Every Inbox screen at each width in both themes.
+    // Every Inbox screen at the panel's minimum, default and maximum width, in both themes.
     const captureEveryWidth = async (name: string): Promise<void> => {
-      for (const width of WIDTHS) {
-        await orcaPage.setViewportSize({ width, height: 900 })
+      await orcaPage.setViewportSize({ width: 1440, height: 900 })
+      for (const [label, width] of PANEL_WIDTHS) {
+        await orcaPage.evaluate(
+          (next) => window.__store!.getState().setRightSidebarWidth(next),
+          width
+        )
         for (const theme of ['dark', 'light'] as const) {
           await setTheme(orcaPage, theme)
-          await expectPlaceholdersFit(inbox, `in ${name} at ${width}px ${theme}`)
+          await expectPlaceholdersFit(inbox, `in ${name} at the ${label} panel width ${theme}`)
           await orcaPage.screenshot({
             animations: 'disabled',
-            path: testInfo.outputPath(`${name}-${width}-${theme}.png`)
+            path: testInfo.outputPath(`${name}-panel-${label}-${theme}.png`)
           })
         }
       }
-      await orcaPage.setViewportSize({ width: 1440, height: 900 })
+      await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(280))
     }
     await expect(inbox.getByRole('tab', { name: /Waiting/ })).toContainText('2')
 

@@ -25,6 +25,17 @@ const TAG_KIND: Partial<Record<GameTeamPostKind, string>> = {
   blocked: 'escalation'
 }
 
+// Why: Orca's own subjects that only name the kind; the badge already says it (ORCA-1702 review).
+const KIND_ONLY_SUBJECTS: ReadonlySet<string> = new Set([
+  'question',
+  'decision',
+  'escalation',
+  'report',
+  'status',
+  'merge ready',
+  'handoff'
+])
+
 function authorName(author: GameTeamAuthor, people: GameTeamThreadPeople): string {
   switch (author.kind) {
     case 'lead':
@@ -115,7 +126,10 @@ function Post({
   const subject = subjectWithoutTicket(post.subject, post.ticket)
   // Why: a reply's "Re: …" subject repeats the line that quotes what it answers.
   const showSubject =
-    subject !== '' && subject !== post.body.trim() && !(answered && /^re:/i.test(subject))
+    subject !== '' &&
+    subject !== post.body.trim() &&
+    !(answered && /^re:/i.test(subject)) &&
+    !KIND_ONLY_SUBJECTS.has(subject.toLowerCase())
   return (
     <article
       data-testid={`game-team-post-${post.id}`}
