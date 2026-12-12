@@ -71,7 +71,7 @@ export type GameInboxThreads = {
 export const GAME_THREAD_MESSAGES_MAX = 200
 export const GAME_ANSWERED_MAX = 100
 
-function failureOf(row: GameInboxMail): GameMessageFailure | null {
+export function failureOf(row: GameInboxMail): GameMessageFailure | null {
   const payload = payloadOf(row.payload)
   const rejection = payload._orcaLifecycleRejection
   if (typeof rejection === 'object' && rejection !== null) {
@@ -84,8 +84,13 @@ function failureOf(row: GameInboxMail): GameMessageFailure | null {
   return { kind: 'failed', reason: typeof payload.reason === 'string' ? payload.reason : null }
 }
 
-export function gameInboxThreadsOf(source: GameInboxSource): GameInboxThreads {
-  const lead = new Set(source.leadAddresses)
+/** Who each address is: `lead`, a ticket, or a peer lead's label; shared by the Inbox and the Team thread. */
+export function gameInboxAddressesOf(source: GameInboxSource): {
+  lead: ReadonlySet<string>
+  ticketOf: ReadonlyMap<string, string>
+  label: (handle: string) => string
+  memberOf: (row: GameInboxMail) => string | undefined
+} {
   const labelOf = new Map<string, string>()
   for (const [handle, label] of Object.entries(source.peerLeads ?? {})) {
     labelOf.set(handle, `lead ${label}`)
@@ -100,20 +105,28 @@ export function gameInboxThreadsOf(source: GameInboxSource): GameInboxThreads {
   for (const address of source.leadAddresses) {
     labelOf.set(address, 'lead')
   }
-  const label = (handle: string): string => labelOf.get(handle) ?? handle
+  return {
+    lead: new Set(source.leadAddresses),
+    ticketOf,
+    label: (handle) => labelOf.get(handle) ?? handle,
+    // Why the dispatch first: a terminal can host several members over time; a dispatch is one.
+    memberOf: (row) => {
+      const dispatchId = payloadOf(row.payload).dispatchId
+      return (
+        (typeof dispatchId === 'string' ? ticketOf.get(`dispatch:${dispatchId}`) : undefined) ??
+        ticketOf.get(row.from_handle)
+      )
+    }
+  }
+}
+
+export function gameInboxThreadsOf(source: GameInboxSource): GameInboxThreads {
+  const { lead, ticketOf, label, memberOf } = gameInboxAddressesOf(source)
   const rows = [...new Map(source.mail.map((row) => [row.id, row])).values()]
     .sort((a, b) => a.sequence - b.sequence)
     // Why: a rejected heartbeat is a failure the person should see; a plain one is only liveness.
     .filter((row) => row.type !== 'heartbeat' || failureOf(row) !== null)
 
-  // Why the dispatch first: a terminal can host several members over time; a dispatch is one.
-  const memberOf = (row: GameInboxMail): string | undefined => {
-    const dispatchId = payloadOf(row.payload).dispatchId
-    return (
-      (typeof dispatchId === 'string' ? ticketOf.get(`dispatch:${dispatchId}`) : undefined) ??
-      ticketOf.get(row.from_handle)
-    )
-  }
   const askerOf = (row: GameInboxMail): string => memberOf(row) ?? label(row.from_handle)
 
   const byTicket = new Map<string, GameThreadMessage[]>()
