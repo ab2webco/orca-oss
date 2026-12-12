@@ -12,6 +12,11 @@ vi.mock('./native-chat-session-option-discovery', () => ({
   discoverNativeChatCatalogModels: () => discoverModels()
 }))
 
+let statusLine: { model: string | null; effort: string | null } | null = null
+vi.mock('./native-chat-pane-status-line-store', () => ({
+  useNativeChatPaneStatusLine: () => statusLine
+}))
+
 vi.mock('../../store', () => ({
   useAppStore: Object.assign(() => undefined, {
     getState: () => ({ settings: {}, updateSettings: async () => undefined })
@@ -43,6 +48,27 @@ describe('useNativeChatSessionOptions model reporting', () => {
     clearNativeChatModelEnrichmentForTests()
     discoverModels.mockReset()
     Object.defineProperty(window, 'api', { configurable: true, value: undefined })
+    statusLine = null
+  })
+
+  it('takes the model and effort from the status line when the startup frame is gone', async () => {
+    // Why: a lead pane runs for hours, so its frame scrolled away long before the chat opened;
+    // without the status line the picker had no current model, no check and no effort row.
+    discoverModels.mockResolvedValue(null)
+    statusLine = { model: 'Opus 5.5', effort: 'medium' }
+    const { result } = renderHook(() =>
+      useNativeChatSessionOptions({
+        agent: 'claude',
+        terminalTabId: 'tab-status',
+        targetPtyId: 'pty-status',
+        dispatchCommand: vi.fn(),
+        readTerminalScreen: () => 'conversation has scrolled past the frame',
+        paneKey: 'tab-status:leaf-1'
+      })
+    )
+    await waitFor(() => expect(modelDescriptor(result.current.snapshot).currentValue).toBe('opus'))
+    const effort = result.current.snapshot.find((descriptor) => descriptor.id === 'effort')
+    expect(effort?.kind).toMatchObject({ currentValue: 'medium' })
   })
 
   it('re-resolves the reported model against models discovered after the read', async () => {

@@ -10,7 +10,8 @@ describe('nativeChatPaneStatusLineOf', () => {
           contextPercent: 35.4,
           fiveHour: { used_percentage: 42 },
           sevenDay: { utilization: 9.6 },
-          model: 'Opus 5.5'
+          model: 'Opus 5.5',
+          effort: 'xhigh'
         },
         'acct-1',
         1000
@@ -22,6 +23,7 @@ describe('nativeChatPaneStatusLineOf', () => {
       fiveHourPercent: 42,
       sevenDayPercent: 9.6,
       model: 'Opus 5.5',
+      effort: 'xhigh',
       updatedAt: 1000
     })
   })
@@ -40,6 +42,7 @@ describe('nativeChatPaneStatusLineOf', () => {
       fiveHourPercent: null,
       sevenDayPercent: null,
       model: null,
+      effort: null,
       updatedAt: 5
     })
   })

@@ -4,6 +4,7 @@ import type {
   SessionOptionSelectChoice
 } from '../../../../shared/native-chat-session-options'
 import { useNativeChatPaneStatusLine } from './native-chat-pane-status-line-store'
+import { readClaudeSessionOptionsFromStatusLine } from './claude-terminal-session-options'
 
 function compact(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9.]/g, '')
@@ -28,6 +29,9 @@ export function withReportedNativeChatModel(
 ): SessionOptionDescriptor[] {
   const label = reported?.trim()
   const model = snapshot.find((descriptor) => descriptor.category === 'model')
+  if (label && model?.kind.type === 'select' && model.valueSource === 'reported') {
+    return withReportedRowName(snapshot, model, label)
+  }
   // Why only `unknown`: an applied, dispatched or default value is Orca's own, newer than a report.
   if (!label || !model || model.valueSource !== 'unknown' || model.kind.type !== 'select') {
     return snapshot
@@ -40,6 +44,31 @@ export function withReportedNativeChatModel(
     valueSource: 'reported'
   }
   return snapshot.map((descriptor) => (descriptor === model ? reportedModel : descriptor))
+}
+
+/** The status line already resolved to this row: name it as Claude does ("Opus 5.5", not "Opus"). */
+function withReportedRowName(
+  snapshot: SessionOptionDescriptor[],
+  model: SessionOptionDescriptor,
+  label: string
+): SessionOptionDescriptor[] {
+  if (model.kind.type !== 'select' || !model.kind.currentValue) {
+    return snapshot
+  }
+  const current = model.kind.currentValue
+  const rows = model.kind.choices.map((choice) => ({
+    id: choice.value,
+    label: choice.label,
+    options: []
+  }))
+  if (readClaudeSessionOptionsFromStatusLine({ model: label }, rows)?.model !== current) {
+    return snapshot
+  }
+  const choices = model.kind.choices.map((choice) =>
+    choice.value === current ? { ...choice, label } : choice
+  )
+  const named: SessionOptionDescriptor = { ...model, kind: { ...model.kind, choices } }
+  return snapshot.map((descriptor) => (descriptor === model ? named : descriptor))
 }
 
 export function useNativeChatReportedModelSnapshot(

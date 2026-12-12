@@ -232,7 +232,8 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
       targetPtyId,
       dispatchCommand: dispatchSessionOptionCommand,
       onAgentPicker: onSwitchToTerminal,
-      readTerminalScreen
+      readTerminalScreen,
+      paneKey
     })
     const sessionOptionsSnapshot = useNativeChatReportedModelSnapshot(paneKey, orcaSnapshot)
 
