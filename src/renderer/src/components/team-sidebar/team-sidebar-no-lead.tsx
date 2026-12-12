@@ -2,7 +2,7 @@ import React from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useProjectSettingLayers } from '@/components/team-panel/team-panel-setting-layers'
-import { ChevronRight, CircleAlert, Crown, Loader2 } from 'lucide-react'
+import { ChevronRight, CircleAlert, Crown, FolderPlus, Loader2 } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
@@ -22,6 +22,8 @@ import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 export function TeamSidebarNoLead({
   projectName,
   projectLead,
+  hasProject,
+  onAddProject,
   configured,
   onStart,
   startControl = null,
@@ -31,6 +33,9 @@ export function TeamSidebarNoLead({
   projectName: string | null
   /** The project's lead on any host; with one, Start is never offered. */
   projectLead: TeamSidebarLeadRow | null
+  /** Any project is added; with none, only Add project is offered. */
+  hasProject: boolean
+  onAddProject: () => void
   /** The project already has a game setup (orca.yaml or this machine), so Set up is not offered. */
   configured: boolean
   onStart: (() => void) | null
@@ -62,6 +67,25 @@ export function TeamSidebarNoLead({
           </button>
         </div>
       </section>
+    )
+  }
+  if (!hasProject) {
+    return (
+      <div className="px-3 py-2">
+        <div
+          data-team-sidebar-no-project=""
+          data-team-sidebar-notice=""
+          className="flex flex-col items-start gap-2 rounded-lg border border-border bg-muted/30 p-3"
+        >
+          <p className="text-[13px] font-medium text-foreground">
+            {translate('teamSidebar.noProject.title', 'No projects yet')}
+          </p>
+          <Button type="button" size="xs" onClick={onAddProject}>
+            <FolderPlus className="size-3.5" aria-hidden="true" />
+            {translate('teamSidebar.noProject.add', 'Add project')}
+          </Button>
+        </div>
+      </div>
     )
   }
   return (
@@ -141,6 +165,8 @@ export function TeamSidebarNoLeadConnected({
   onSelectLead: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element {
   const project = useActiveProject()
+  const hasProject = useAppStore((s) => s.repos.length > 0)
+  const openModal = useAppStore((s) => s.openModal)
   const { layers, read } = useProjectSettingLayers(project.repoId, { background: true })
   // Why unread counts as set up: offering Set up for a beat, then hiding it, reads as a glitch.
   const configured = !read || hasKeys(layers.project) || hasKeys(layers.local)
@@ -163,6 +189,8 @@ export function TeamSidebarNoLeadConnected({
     <TeamSidebarNoLead
       projectName={project.name}
       projectLead={projectLead}
+      hasProject={hasProject}
+      onAddProject={() => openModal('add-repo')}
       configured={configured}
       onStart={onStart ? () => onStart(null) : null}
       startControl={projectLead ? null : <TeamStartLeadButton onStart={onStart} />}

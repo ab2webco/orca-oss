@@ -232,7 +232,11 @@ export function TeamSidebarProjects({
   projects: readonly TeamSidebarProject[]
   selectedRepoId: string | null
   onSelect: (project: TeamSidebarProject) => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
+  // Why: with no project the empty state above already says so and offers Add project.
+  if (projects.length === 0) {
+    return null
+  }
   return (
     <section data-team-sidebar-section="projects">
       <TeamSidebarSectionLabel

@@ -18346,6 +18346,10 @@
       "startingLine": "Claude is opening in a new tab with the lead command.",
       "failed": "The lead did not start",
       "failedLine": "Its Claude tab opened but never registered as the lead. Check that tab, then try again."
+    },
+    "noProject": {
+      "title": "No projects yet",
+      "add": "Add project"
     }
   },
   "rightSidebar": {

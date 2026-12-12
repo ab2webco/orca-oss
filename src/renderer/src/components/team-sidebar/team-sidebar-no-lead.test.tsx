@@ -39,6 +39,8 @@ describe('TeamSidebarNoLead', () => {
       <TeamSidebarNoLead
         projectName="helpdesk_netsat"
         projectLead={row()}
+        hasProject
+        onAddProject={vi.fn()}
         configured
         onStart={null}
         onSetUp={null}
@@ -59,6 +61,8 @@ describe('TeamSidebarNoLead', () => {
     const props = {
       projectName: 'helpdesk_netsat',
       projectLead: null,
+      hasProject: true,
+      onAddProject: vi.fn(),
       onStart: vi.fn(),
       onSetUp: vi.fn(),
       onSelectLead: vi.fn()
@@ -74,5 +78,26 @@ describe('TeamSidebarNoLead', () => {
     const ready = render(<TeamSidebarNoLead {...props} configured />)
     expect(ready.getAllByRole('button').map((one) => one.textContent)).toEqual(['Start lead'])
     expect(ready.queryByText(/ticket/i)).toBeNull()
+  })
+
+  // Why: with no project at all the owner saw 'No lead in this project' and a greyed Start lead.
+  it('with no project offers only Add project, never a lead or a setup for a project that is not there', () => {
+    const onAddProject = vi.fn()
+    const view = render(
+      <TeamSidebarNoLead
+        projectName={null}
+        projectLead={null}
+        hasProject={false}
+        onAddProject={onAddProject}
+        configured={false}
+        onStart={vi.fn()}
+        onSetUp={vi.fn()}
+        onSelectLead={vi.fn()}
+      />
+    )
+    expect(view.queryByText(/No lead/)).toBeNull()
+    expect(view.getAllByRole('button').map((one) => one.textContent)).toEqual(['Add project'])
+    fireEvent.click(view.getByRole('button', { name: 'Add project' }))
+    expect(onAddProject).toHaveBeenCalledOnce()
   })
 })

@@ -196,7 +196,8 @@ export function TeamMachinesPage(): React.JSX.Element {
         <span className="text-[13px] font-semibold text-foreground">
           {translate('teamSidebar.rail.machines', 'Machines')}
         </span>
-        {ordered ? (
+        {/* Why: with no reading the page says this machine is alone; a 0 beside it contradicts that. */}
+        {ordered && ordered.length > 0 ? (
           <span className="text-xs tabular-nums text-muted-foreground">{ordered.length}</span>
         ) : null}
       </div>

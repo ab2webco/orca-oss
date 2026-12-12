@@ -396,7 +396,7 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await expect(orcaPage.locator('[data-onboarding-modal]')).toBeVisible()
   })
 
-  test('the + menu labels read whole, each account on its own line under its label', async ({
+  test('the + menu labels read whole (no account lines since ORCA-1701)', async ({
     electronApp,
     orcaPage
   }) => {
@@ -426,20 +426,14 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     const menu = orcaPage.getByRole('menu').first()
     const reopen = menu.getByRole('menuitem', { name: /Reabrir el equipo/ })
     await expect(reopen).toBeVisible({ timeout: 30_000 })
-    const cut = await menu
-      .locator('[role="menuitem"] span')
-      .evaluateAll((nodes) =>
-        nodes
-          .filter((node) => node.scrollWidth > node.clientWidth + 1)
-          .map((node) => node.textContent ?? '')
-      )
-    expect(cut, 'menu labels cut').toEqual([])
-    const [labelBox, accountBox] = await Promise.all([
-      reopen.getByText('Reabrir el equipo', { exact: true }).boundingBox(),
-      reopen.getByText('Login del sistema', { exact: true }).boundingBox()
-    ])
-    expect(accountBox!.y, 'the account sits under its label').toBeGreaterThan(
-      labelBox!.y + labelBox!.height / 2
+    const cut = await menu.locator('[role="menuitem"] span').evaluateAll((nodes) =>
+      nodes
+        // Why skip sr-only: the icon row's labels are hidden by design and read by its tooltip.
+        .filter(
+          (node) => !node.classList.contains('sr-only') && node.scrollWidth > node.clientWidth + 1
+        )
+        .map((node) => node.textContent ?? '')
     )
+    expect(cut, 'menu labels cut').toEqual([])
   })
 })

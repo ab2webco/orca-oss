@@ -17453,6 +17453,10 @@
       "startingLine": "Claude se abre en una pestaña nueva con el comando del lead.",
       "failed": "El lead no arrancó",
       "failedLine": "Su pestaña de Claude se abrió pero nunca se registró como lead. Revisa esa pestaña y vuelve a intentarlo."
+    },
+    "noProject": {
+      "title": "Aún no hay proyectos",
+      "add": "Agregar proyecto"
     }
   },
   "rightSidebar": {
