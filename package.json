@@ -255,7 +255,7 @@
     "oxlint-tsgolint": "7.0.2001",
     "pdfjs-dist": "^6.2.108",
     "pngjs": "^7.0.0",
-    "radix-ui": "^1.6.2",
+    "radix-ui": "^1.6.7",
     "react": "^19.2.7",
     "react-colorful": "^5.7.0",
     "react-dom": "^19.2.7",
