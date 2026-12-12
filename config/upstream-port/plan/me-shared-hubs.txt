@@ -1,0 +1,12 @@
+src/shared/worktree/types.ts
+src/shared/worktree/id.ts
+src/shared/worktree/lineage-types.ts
+src/shared/worktree/create-types.ts
+src/shared/worktree/meta-types.ts
+src/shared/new-workspace/gitlab-links.ts
+src/shared/linear/issue-types.ts
+src/shared/linear/links.ts
+src/shared/new-workspace/workspace-source.ts
+src/shared/linear/workspace-types.ts
+src/shared/linear/project-types.ts
+src/shared/quoted-text-fence.ts
