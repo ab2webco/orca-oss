@@ -1,0 +1,54 @@
+// A stand-in Claude CLI for SDK spawn tests: answers control requests, and answers the first user
+// message with a result whose text is a JSON report of the env and argv it was started with.
+import { createInterface } from 'node:readline'
+
+const emit = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
+const sessionId = '00000000-0000-4000-8000-000000000001'
+
+process.stderr.write(process.env.FAKE_CLAUDE_STDERR ?? '')
+
+createInterface({ input: process.stdin }).on('line', (line) => {
+  let frame
+  try {
+    frame = JSON.parse(line)
+  } catch {
+    return
+  }
+  if (frame.type === 'control_request') {
+    emit({
+      type: 'control_response',
+      response: {
+        subtype: 'success',
+        request_id: frame.request_id,
+        response: { commands: [], models: [] }
+      }
+    })
+    return
+  }
+  if (frame.type !== 'user') {
+    return
+  }
+  const report = {
+    argv: process.argv.slice(2),
+    claudeConfigDir: process.env.CLAUDE_CONFIG_DIR ?? null,
+    anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? null,
+    claudeCodeSessionId: process.env.CLAUDE_CODE_SESSION_ID ?? null,
+    entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT ?? null
+  }
+  emit({
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    duration_ms: 1,
+    duration_api_ms: 1,
+    num_turns: 1,
+    result: JSON.stringify(report),
+    session_id: sessionId,
+    total_cost_usd: 0,
+    usage: { input_tokens: 0, output_tokens: 0 },
+    modelUsage: {},
+    permission_denials: [],
+    uuid: '00000000-0000-4000-8000-000000000002'
+  })
+})
+process.stdin.on('end', () => process.exit(0))
