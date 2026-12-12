@@ -572,13 +572,9 @@ function App(): React.JSX.Element {
   // false read at boot must not be treated as the user disabling the feature. The store
   // initializes `settings` to null (not undefined) - fetchSettings replaces it atomically.
   const floatingTerminalSettingsHydrated = useAppStore((s) => s.settings != null)
-  const floatingTerminalTriggerLocation = useAppStore(
-    (s) => s.settings?.floatingTerminalTriggerLocation ?? 'floating-button'
-  )
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
-  const showFloatingTerminalButton =
-    floatingTerminalEnabled &&
-    (floatingTerminalTriggerLocation === 'floating-button' || !statusBarVisible)
+  // Why only without a status bar: the toggle lives there; floating is its one fallback (ORCA-1652).
+  const showFloatingTerminalButton = floatingTerminalEnabled && !statusBarVisible
   const [hasMountedTerminalWorkbench, setHasMountedTerminalWorkbench] = useState(false)
   const terminalWorkbenchRequested = activeWorktreeId !== null || backgroundTerminalMountRequested
   // Why state and not a ref write: the latch has to be readable in this same render (an

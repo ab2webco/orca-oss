@@ -364,24 +364,25 @@ test("the default button covers no terminal row nor a Team card's meta at any wi
   })
   await addMembers(electronApp)
   // The Team tab's cards are the lead Home's member rows, and an open card the member's Home (ORCA-1652).
-  const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
+  await openLeadHome(orcaPage, { timeout: 60_000 })
   const members = homeMembers(orcaPage)
   await expect(members).toHaveCount(6, { timeout: 60_000 })
-  // Why the row's activity line: it carries what the card's meta line did.
-  const meta = members.locator('[data-team-row-part="act"]')
-  // Why both states: on the lead Home the last row ends the list; on a member's Home its actions do.
+  // Why the whole row: its second line carries what the card's meta line did.
+  const meta = members.locator('[data-agent-home-row-toggle]')
+  // Why both states: the last row ends the list; opened, its detail does.
   const states = [
     { name: 'collapsed', targets: meta },
     {
       name: 'open',
-      targets: panel.locator('[data-agent-home-meta], [data-agent-home-header] button')
+      targets: members.last().locator('[data-agent-home-row-detail]')
     },
     { name: 'asked', targets: meta }
   ]
   for (const state of states) {
     if (state.name === 'open') {
-      await members.last().click()
-      await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+      // Why in place: a member row opens its detail under it on the lead Home (ORCA-1652).
+      await members.last().locator('[data-agent-home-row-toggle]').click()
+      await expect(members.last()).toHaveAttribute('data-expanded', 'true')
     }
     if (state.name === 'asked') {
       await openLeadHome(orcaPage)
@@ -432,37 +433,25 @@ test("the default button covers no terminal row nor a Team card's meta at any wi
   await orcaPage.evaluate(() => document.getElementById('covering-probe')?.remove())
 })
 
-test('the menu still moves the button both ways, a drag still places it, and the choice sticks', async ({
+// Why: the owner rejected floating buttons (ORCA-1652): the toggle lives in the status bar only.
+test('a saved floating button moves to the status bar on load, and the menu offers no way back', async ({
   orcaPage
 }) => {
   await waitForSessionReady(orcaPage)
-  const setting = (
-    key: 'floatingTerminalTriggerLocation' | 'floatingTerminalTriggerLocationDefaulted'
-  ) => orcaPage.evaluate((name) => window.__store!.getState().settings?.[name], key)
-  await expect.poll(() => setting('floatingTerminalTriggerLocationDefaulted')).toBe(true)
-  await expect.poll(() => setting('floatingTerminalTriggerLocation')).toBe('status-bar')
+  const setting = () =>
+    orcaPage.evaluate(() => window.__store!.getState().settings?.floatingTerminalTriggerLocation)
+  await expect.poll(setting).toBe('status-bar')
 
-  await orcaPage.locator('[data-floating-terminal-toggle]').first().click({ button: 'right' })
-  await orcaPage.getByRole('menuitem', { name: 'Move to Floating Button' }).click()
-  const floating = orcaPage.locator('button[data-floating-terminal-toggle]')
-  await expect(floating).toBeVisible()
-  await expect.poll(() => setting('floatingTerminalTriggerLocation')).toBe('floating-button')
-
-  const start = (await floating.boundingBox())!
-  await orcaPage.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
-  await orcaPage.mouse.down()
-  await orcaPage.mouse.move(start.x - 200, start.y - 200, { steps: 8 })
-  await orcaPage.mouse.up()
-  await expect.poll(async () => (await floating.boundingBox())!.x).toBeLessThan(start.x - 150)
-  // Why a reload: the one-shot runs on every mount, and it must not undo the move back.
+  await writeSettings(orcaPage, {
+    floatingTerminalTriggerLocation: 'floating-button',
+    floatingTerminalTriggerLocationDefaulted: true
+  })
   await orcaPage.reload()
   await waitForSessionReady(orcaPage)
-  await expect(floating).toBeVisible()
-  expect(await setting('floatingTerminalTriggerLocation')).toBe('floating-button')
-  expect((await floating.boundingBox())!.x).toBeLessThan(start.x - 150)
+  await expect.poll(setting).toBe('status-bar')
+  await expect(orcaPage.locator('button[data-floating-terminal-toggle]')).toHaveCount(0)
 
-  await floating.click({ button: 'right' })
-  await orcaPage.getByRole('menuitem', { name: 'Move to Status Bar' }).click()
-  await expect(floating).toHaveCount(0)
-  await expect.poll(() => setting('floatingTerminalTriggerLocation')).toBe('status-bar')
+  await orcaPage.locator('[data-floating-terminal-toggle]').first().click({ button: 'right' })
+  await expect(orcaPage.getByRole('menuitem', { name: 'Hide Floating Workspace' })).toBeVisible()
+  await expect(orcaPage.getByRole('menuitem', { name: /Move to/ })).toHaveCount(0)
 })

@@ -206,7 +206,6 @@ export function FloatingTerminalToggleButton({
 
   return (
     <FloatingTerminalIconContextMenu
-      currentLocation="floating-button"
       // Why: keep the toggle/minimize control above the z-[45] panel so it stays
       // clickable where the two overlap.
       className="fixed z-[46]"

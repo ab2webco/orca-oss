@@ -158,7 +158,7 @@ async function renderToggle(open = false, onToggle = vi.fn()): Promise<unknown> 
 }
 
 function getToggleStylePosition(element: unknown): { left: number; top: number } {
-  const container = findByProp(element, 'currentLocation')
+  const container = findByProp(element, 'style')
   const style = container.props.style as Record<string, number>
   return { left: style.left, top: style.top }
 }
