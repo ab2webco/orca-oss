@@ -62,7 +62,7 @@ function board(
           }
         }
       : {}),
-    replyToMember: () => ({ mode: 'answered', question: 'Which port?' })
+    replyToMember: async () => ({ mode: 'answered', question: 'Which port?' })
   })
   return { game, told, asked }
 }
