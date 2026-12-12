@@ -5,6 +5,8 @@ import {
   type TeamStewardCache,
   type TeamStewardCredit
 } from '../../../../shared/team-panel-steward'
+import { teamStewardLastMoveOf, teamStewardRecentOf } from '../../../../shared/team-steward-recent'
+import { TEAM_STEWARD_ARROW } from '../../../../shared/team-steward-sign'
 import type { TeamSceneStewardMove } from '../../../../shared/team-scene/team-scene-types'
 
 // The Orca steward's words on a member card (ORCA-1242); the shared model carries only ids.
@@ -201,4 +203,15 @@ export function teamStewardCacheText(cache: TeamStewardCache, time: string): str
     '{{time}} the cache was {{state}} · {{ttl}} · {{tokens}} tokens: {{why}}',
     { time, state, ttl, tokens, why }
   )
+}
+
+/**
+ * `↑ Steward` beside the model for five minutes after its last move (ORCA-1692): the row's model
+ * text already names the pick, so the mark adds only the direction and who moved it.
+ */
+export function teamStewardMarkText(row: TeamSteward | undefined, now: number): string | null {
+  const move = teamStewardLastMoveOf(row?.steps ?? [])
+  return move && teamStewardRecentOf(move, now)
+    ? `${TEAM_STEWARD_ARROW[move.lift]} ${translate('teamPanel.card.detail.steward', 'Steward')}`
+    : null
 }

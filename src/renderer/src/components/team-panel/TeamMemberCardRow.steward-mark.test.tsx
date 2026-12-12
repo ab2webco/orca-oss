@@ -112,9 +112,9 @@ describe('the steward mark on a member row', () => {
       }
     }) as unknown as TeamMemberCard
 
-  it('shows an arrow and the effort for a recent raise, and nothing once it is old', async () => {
+  it('shows the arrow and who moved it for a recent raise, and nothing once it is old', async () => {
     const recent = await render(steward(1_000), 60_000)
-    expect(recent.querySelector('[data-team-steward-mark]')?.textContent).toBe('↑ high')
+    expect(recent.querySelector('[data-team-steward-mark]')?.textContent).toBe('↑ Steward')
     const old = await render(steward(1_000), 1_000 + 5 * 60_000)
     expect(old.querySelector('[data-team-steward-mark]')).toBeNull()
   })

@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react'
-import { teamStewardLastMoveOf, teamStewardRecentOf } from '../../../../shared/team-steward-recent'
+import { teamStewardMarkText } from './team-steward-text'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
@@ -208,7 +208,7 @@ export function TeamMemberCardRow({
           </span>
           <MetaLine
             model={teamModelText(card.model)}
-            steward={teamStewardRecentOf(teamStewardLastMoveOf(card.steward?.steps ?? []), now)}
+            steward={teamStewardMarkText(card.steward, now)}
             parts={[
               card.flowPhase ? teamPhaseText(card.flowPhase) : null,
               card.since !== null ? teamAgeText(card.since, now) : null,
