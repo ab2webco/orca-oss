@@ -41,6 +41,7 @@
     "../src/main/claude/managed-hook-placement.ts",
     "../src/main/claude/managed-hook-script.ts",
     "../src/main/claude/statusline-posix-fields.ts",
+    "../src/main/claude/statusline-posix-post.ts",
     "../src/main/claude/statusline-script.ts",
     "../src/main/claude/statusline-script-windows.ts",
     "../src/main/claude/statusline-steward-lines.ts",
