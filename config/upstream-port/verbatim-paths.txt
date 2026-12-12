@@ -1,0 +1,3 @@
+# Files copied byte-identical from the upstream commit in upstream-port-pin.json (ORCA-1718).
+# One repo-relative path per line. check:upstream-verbatim proves each one against the pinned
+# upstream tree; an adaptation never edits a listed file, it goes in our own file instead.

@@ -63,6 +63,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: pnpm run check:pr-text-attribution
 
+      # Why before the quality gates: they skip an upstream copy only after this proves it unedited.
+      - name: Prove upstream copies are byte-identical
+        run: pnpm run check:upstream-verbatim
+
       - name: Enforce changed-code quality
         run: pnpm run check:code-quality:changed -- "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"
 
