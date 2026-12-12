@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/select'
 import { translate } from '@/i18n/i18n'
 import { GameTeamThreadView, type GameTeamThreadPeople } from './GameTeamThreadView'
+import type { GameMemberReply } from './game-inbox-threads-client'
 
 const ALL = '__all__'
 
@@ -26,10 +27,12 @@ export function gameTeamThreadTicketsOf(posts: readonly GameTeamPost[]): string[
 /** The Team thread with a ticket filter: All shows the lead's and the person's words too. */
 export function GameTeamThreadTab({
   team,
-  people
+  people,
+  onReply
 }: {
   team: { posts: readonly GameTeamPost[]; fromThreads: boolean }
   people: GameTeamThreadPeople
+  onReply: (reply: GameMemberReply) => Promise<void>
 }): React.JSX.Element {
   const [ticket, setTicket] = React.useState(ALL)
   const tickets = React.useMemo(() => gameTeamThreadTicketsOf(team.posts), [team.posts])
@@ -66,7 +69,12 @@ export function GameTeamThreadTab({
           </Select>
         </div>
       ) : null}
-      <GameTeamThreadView posts={shown} people={people} fromThreads={team.fromThreads} />
+      <GameTeamThreadView
+        posts={shown}
+        people={people}
+        fromThreads={team.fromThreads}
+        onReply={onReply}
+      />
     </div>
   )
 }

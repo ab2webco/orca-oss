@@ -49,6 +49,7 @@ import {
 } from './team-panel-inbox-items'
 import { TeamInboxGroupLabel, TeamInboxOtherProjects } from './team-panel-inbox-other-projects'
 import { TeamInboxDismiss } from './team-panel-inbox-dismiss'
+import { teamThreadPeopleOf } from './team-thread-people'
 import {
   recordTeamInboxAgentAnswer,
   useTeamInboxAgentAnswersHere,
@@ -85,7 +86,7 @@ export type TeamInboxViewProps = {
   answerAgentOf: (question: TeamInboxAgentQuestion) => ((optionIndex: number) => boolean) | null
   /** Each member's character name by ticket, so a waiting question says who asks. */
   memberNames: ReadonlyMap<string, string>
-  /** Names for the Team thread's posts. */
+  /** Faces and names for the Team thread's posts. */
   people: GameTeamThreadPeople
 }
 
@@ -249,7 +250,7 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
         />
       </TabsContent>
       <TabsContent value="threads" className="mt-0 flex min-h-0 flex-1 flex-col">
-        <GameTeamThreadTab team={threads.team} people={props.people} />
+        <GameTeamThreadTab team={threads.team} people={props.people} onReply={onReply} />
       </TabsContent>
       <TabsContent value="answered" className={LIST}>
         <TeamInboxAnsweredRows
@@ -344,9 +345,7 @@ export function TeamPanelInboxTab({
       ),
     [model]
   )
-  // Why no name for a default lead: the thread then says "Lead", not the setup placeholder.
-  const lead = model.kind === 'team' && !model.lead.isNameDefault ? model.lead.name : null
-  const people = React.useMemo(() => ({ lead, byTicket: memberNames }), [lead, memberNames])
+  const people = React.useMemo(() => teamThreadPeopleOf(model), [model])
   return (
     <TeamInboxView
       projectName={model.kind === 'team' ? model.projectName : projectName}

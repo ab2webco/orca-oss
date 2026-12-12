@@ -9,12 +9,16 @@ import type {
 import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
+import { TeamCardFace } from '@/components/team-panel/TeamCardFace'
+import type { TeamScenePortraitSubject } from '@/components/team-scene/team-scene-painter'
 import { GameInboxKindTag } from './GameInboxKindTag'
+import { GameMemberReplyForm } from './GameMemberReplyForm'
+import type { GameMemberReply } from './game-inbox-threads-client'
 
-/** The lead's and each ticket's member's names, so a post says who wrote it. */
+/** Who the lead and each ticket's member are, so a post shows its author's face and name. */
 export type GameTeamThreadPeople = {
-  lead: string | null
-  byTicket: ReadonlyMap<string, string>
+  lead: TeamScenePortraitSubject | null
+  byTicket: ReadonlyMap<string, TeamScenePortraitSubject>
 }
 
 // Why the mail kinds: the tag reads the same here as in the per-ticket threads.
@@ -39,9 +43,11 @@ const KIND_ONLY_SUBJECTS: ReadonlySet<string> = new Set([
 function authorName(author: GameTeamAuthor, people: GameTeamThreadPeople): string {
   switch (author.kind) {
     case 'lead':
-      return people.lead || translate('auto.components.game-inbox.GameTeamThreadView.lead', 'Lead')
+      return (
+        people.lead?.name || translate('auto.components.game-inbox.GameTeamThreadView.lead', 'Lead')
+      )
     case 'member':
-      return people.byTicket.get(author.ticket) || author.ticket
+      return people.byTicket.get(author.ticket)?.name || author.ticket
     case 'owner':
       return translate('auto.components.game-inbox.GameTeamThreadView.you', 'You')
     case 'other':
@@ -49,9 +55,21 @@ function authorName(author: GameTeamAuthor, people: GameTeamThreadPeople): strin
   }
 }
 
-function Face({ author }: { author: GameTeamAuthor }): React.JSX.Element {
+function Face({
+  author,
+  people
+}: {
+  author: GameTeamAuthor
+  people: GameTeamThreadPeople
+}): React.JSX.Element {
+  const who =
+    author.kind === 'lead'
+      ? people.lead
+      : author.kind === 'member'
+        ? (people.byTicket.get(author.ticket) ?? null)
+        : null
   const Icon = author.kind === 'owner' ? CircleUser : Users
-  return (
+  const icon = (
     <span
       aria-hidden
       className="flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-muted text-muted-foreground"
@@ -59,6 +77,7 @@ function Face({ author }: { author: GameTeamAuthor }): React.JSX.Element {
       <Icon className="size-4" />
     </span>
   )
+  return who ? <TeamCardFace who={who} size={28} fallback={icon} /> : icon
 }
 
 // Why: members prefix subjects with their ticket, which the post already names.
@@ -111,11 +130,13 @@ function QuietPost({
 function Post({
   post,
   people,
-  answered
+  answered,
+  onReply
 }: {
   post: GameTeamPost
   people: GameTeamThreadPeople
   answered: GameTeamPost | undefined
+  onReply: (reply: GameMemberReply) => Promise<void>
 }): React.JSX.Element {
   if (post.kind === 'started' || post.kind === 'system') {
     return <QuietPost post={post} people={people} />
@@ -136,7 +157,7 @@ function Post({
       data-team-post-kind={post.kind}
       className="flex gap-2.5 px-4 py-2.5"
     >
-      <Face author={post.author} />
+      <Face author={post.author} people={people} />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
           <span className="shrink-0 text-[13px] font-medium text-foreground">{name}</span>
@@ -178,21 +199,31 @@ function Post({
             {failure}
           </p>
         ) : null}
+        {post.waiting && post.author.kind === 'member' ? (
+          <GameMemberReplyForm
+            id={post.id}
+            ticket={post.author.ticket}
+            placeholder={translate('teamPanel.inbox.yourAnswer', 'Your answer')}
+            onReply={(text) => onReply({ id: post.id, text, ticket: post.ticket ?? undefined })}
+          />
+        ) : null}
       </div>
     </article>
   )
 }
 
-/** The team's mail as one chat, oldest first, following new posts. */
+/** The team's mail as one chat, oldest first, following new posts; answer a waiting question in place. */
 export function GameTeamThreadView({
   posts,
   people,
-  fromThreads
+  fromThreads,
+  onReply
 }: {
   posts: readonly GameTeamPost[]
   people: GameTeamThreadPeople
   /** The host is too old to send the whole thread: only the members' side shows. */
   fromThreads: boolean
+  onReply: (reply: GameMemberReply) => Promise<void>
 }): React.JSX.Element {
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const byId = React.useMemo(() => new Map(posts.map((post) => [post.id, post])), [posts])
@@ -252,6 +283,7 @@ export function GameTeamThreadView({
                   post={post}
                   people={people}
                   answered={post.replyTo ? byId.get(post.replyTo) : undefined}
+                  onReply={onReply}
                 />
               </div>
             ) : null
