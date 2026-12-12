@@ -20,6 +20,8 @@ import type {
   SessionOptionsSurface,
   SessionOptionValue
 } from '../../../../shared/native-chat-session-options'
+import { NativeChatModelPicker } from './NativeChatModelPicker'
+import { modelPickerLayout } from './native-chat-model-picker-model'
 import {
   nativeChatModelPillLabel,
   nativeChatOptionsPillLabel,
@@ -211,7 +213,11 @@ function NativeChatSessionOptionPickersInner({
 }: NativeChatSessionOptionPickersProps): React.JSX.Element | null {
   const [pendingId, setPendingId] = useState<string | null>(null)
   const model = snapshot.find((descriptor) => descriptor.category === 'model')
-  const options = sortNativeChatSessionOptions(snapshot)
+  // Why: model and effort move into the combined picker; any other option keeps its pill.
+  const layout = modelPickerLayout(snapshot)
+  const options = sortNativeChatSessionOptions(snapshot).filter(
+    (descriptor) => descriptor !== layout?.effort
+  )
   if (!surface || !model) {
     return null
   }
@@ -264,26 +270,30 @@ function NativeChatSessionOptionPickersInner({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      <DropdownMenu>
-        <PickerTrigger
-          label={nativeChatModelPillLabel(model)}
-          tooltipLabel={modelTooltip}
-          disabled={isWorking || pendingId !== null}
-          disabledReason={modelReason}
-          dispatched={model.valueSource === 'dispatched'}
-        />
-        <DropdownMenuContent align="start" side="top" collisionPadding={8} className="w-64">
-          {modelReason && !model.settable ? (
-            <DropdownMenuLabel className="font-normal">{modelReason}</DropdownMenuLabel>
-          ) : null}
-          <DescriptorMenuRows
-            descriptor={model}
-            pending={pendingId !== null}
-            setValue={(value) => setOption(model, value)}
-            invokeAction={() => invokeAction(model)}
+      {layout ? (
+        <NativeChatModelPicker surface={surface} layout={layout} isWorking={isWorking} />
+      ) : (
+        <DropdownMenu>
+          <PickerTrigger
+            label={nativeChatModelPillLabel(model)}
+            tooltipLabel={modelTooltip}
+            disabled={isWorking || pendingId !== null}
+            disabledReason={modelReason}
+            dispatched={model.valueSource === 'dispatched'}
           />
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <DropdownMenuContent align="start" side="top" collisionPadding={8} className="w-64">
+            {modelReason && !model.settable ? (
+              <DropdownMenuLabel className="font-normal">{modelReason}</DropdownMenuLabel>
+            ) : null}
+            <DescriptorMenuRows
+              descriptor={model}
+              pending={pendingId !== null}
+              setValue={(value) => setOption(model, value)}
+              invokeAction={() => invokeAction(model)}
+            />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   )
 }

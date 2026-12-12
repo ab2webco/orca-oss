@@ -160,6 +160,13 @@ function model(overrides: Partial<SessionOptionDescriptor> = {}): SessionOptionD
   }
 }
 
+// Why one choice: the combined picker needs a list, so these cases exercise the fallback pills.
+function soloModel(): SessionOptionDescriptor {
+  return model({
+    kind: { type: 'select', currentValue: 'opus', choices: [{ value: 'opus', label: 'Opus 4.8' }] }
+  })
+}
+
 const effort: SessionOptionDescriptor = {
   id: 'effort',
   label: 'Effort',
@@ -192,7 +199,7 @@ describe('NativeChatSessionOptionPickers', () => {
     render(
       <NativeChatSessionOptionPickers
         surface={surface}
-        snapshot={[model(), effort]}
+        snapshot={[soloModel(), effort]}
         isWorking={false}
       />
     )
@@ -209,7 +216,7 @@ describe('NativeChatSessionOptionPickers', () => {
     const { rerender } = render(
       <NativeChatSessionOptionPickers
         surface={surface}
-        snapshot={[model(), effort, fast]}
+        snapshot={[soloModel(), effort, fast]}
         isWorking={false}
       />
     )
@@ -228,9 +235,25 @@ describe('NativeChatSessionOptionPickers', () => {
     ).not.toBe(0)
 
     rerender(
-      <NativeChatSessionOptionPickers surface={surface} snapshot={[model()]} isWorking={false} />
+      <NativeChatSessionOptionPickers
+        surface={surface}
+        snapshot={[soloModel()]}
+        isWorking={false}
+      />
     )
     expect(screen.queryByRole('button', { name: /Effort/ })).toBeNull()
+  })
+
+  it('moves model and effort into the combined picker and keeps other options in their pill', () => {
+    render(
+      <NativeChatSessionOptionPickers
+        surface={surface}
+        snapshot={[model(), effort, fast]}
+        isWorking={false}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Model Opus 4.8 · High' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Fast/ }).textContent).not.toContain('High')
   })
 
   it('names a lone unknown effort control explicitly', () => {
@@ -238,7 +261,7 @@ describe('NativeChatSessionOptionPickers', () => {
       <NativeChatSessionOptionPickers
         surface={surface}
         snapshot={[
-          model(),
+          soloModel(),
           { ...effort, kind: { ...effort.kind, currentValue: undefined }, valueSource: 'unknown' }
         ]}
         isWorking={false}
@@ -250,7 +273,11 @@ describe('NativeChatSessionOptionPickers', () => {
 
   it('disables both picker triggers while the agent is working', () => {
     render(
-      <NativeChatSessionOptionPickers surface={surface} snapshot={[model(), effort]} isWorking />
+      <NativeChatSessionOptionPickers
+        surface={surface}
+        snapshot={[soloModel(), effort]}
+        isWorking
+      />
     )
     expect(
       screen
@@ -301,7 +328,7 @@ describe('NativeChatSessionOptionPickers', () => {
     render(
       <NativeChatSessionOptionPickers
         surface={surface}
-        snapshot={[model({ valueSource: 'dispatched' })]}
+        snapshot={[{ ...soloModel(), valueSource: 'dispatched' }]}
         isWorking={false}
       />
     )
