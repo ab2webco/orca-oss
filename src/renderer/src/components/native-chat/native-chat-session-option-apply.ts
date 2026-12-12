@@ -17,6 +17,7 @@ import {
   isFlipOnlyMidSession,
   type NativeChatSessionOptionRecord
 } from '../../../../shared/native-chat-session-option-state'
+import { sessionOnlyTargetOf } from './claude-model-session-switch'
 import type {
   NativeChatSessionOptionDispatchCommand,
   NativeChatSessionOptionDispatchResult
@@ -147,10 +148,18 @@ async function dispatchLiveCommand(
       : args.apply.composedIntoModel && ctx.catalog.modelApply.midSession?.kind === 'command'
         ? ctx.catalog.modelApply.midSession.detectAgentInteraction
         : undefined
+  const labelOf = (id: string): string =>
+    findCatalogModel({ ...ctx.catalog, models }, id)?.label ?? id
   const expectedChoiceLabel =
-    args.optionId === 'model' && typeof args.value === 'string'
-      ? (findCatalogModel({ ...ctx.catalog, models }, args.value)?.label ?? args.value)
-      : undefined
+    args.optionId === 'model' && typeof args.value === 'string' ? labelOf(args.value) : undefined
+  const sessionTarget = sessionOnlyTargetOf(args, labelOf)
+  if (sessionTarget) {
+    return await ctx.dispatchCommand(command, {
+      sessionTarget,
+      ...(detectAgentInteraction ? { detectAgentInteraction } : {}),
+      ...(expectedChoiceLabel ? { expectedChoiceLabel } : {})
+    })
+  }
   return detectAgentInteraction
     ? await ctx.dispatchCommand(command, {
         detectAgentInteraction,

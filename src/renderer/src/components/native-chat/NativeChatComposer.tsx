@@ -222,7 +222,8 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         disabled,
         onSlashCommand,
         resolveTarget,
-        setHistory
+        setHistory,
+        readTerminalScreen
       })
 
     const { surface: sessionOptionsSurface, snapshot: orcaSnapshot } = useNativeChatSessionOptions({

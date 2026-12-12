@@ -13,6 +13,12 @@ import {
   type ClaudeModelSwitchConfirmationObserver
 } from './claude-model-switch-confirmation'
 import type { NativeChatSessionOptionDispatchCommand } from './native-chat-session-option-command-dispatch'
+import {
+  CLAUDE_MODEL_PICKER_COMMAND,
+  claudePickerDriver,
+  sessionSwitchError,
+  switchClaudeModelForSession
+} from './claude-model-session-switch'
 
 export function useNativeChatSessionOptionCommand(args: {
   agent: AgentType
@@ -20,8 +26,9 @@ export function useNativeChatSessionOptionCommand(args: {
   onSlashCommand?: (command: string) => void
   resolveTarget: () => NativeChatResolvedTarget | null
   setHistory: Dispatch<SetStateAction<HistoryState>>
+  readTerminalScreen?: () => string | null
 }): { dispatch: NativeChatSessionOptionDispatchCommand; isDispatching: boolean } {
-  const { agent, disabled, onSlashCommand, resolveTarget, setHistory } = args
+  const { agent, disabled, onSlashCommand, resolveTarget, setHistory, readTerminalScreen } = args
   const mountedRef = useRef(true)
   const activeObserversRef = useRef(new Set<ClaudeModelSwitchConfirmationObserver>())
   const activeSendsRef = useRef(new Set<AbortController>())
@@ -70,7 +77,8 @@ export function useNativeChatSessionOptionCommand(args: {
           throw new Error('Chat UI command was canceled because the composer closed.')
         }
         const detectClaudeConfirmation =
-          options?.detectAgentInteraction === 'claude-model-switch-confirmation'
+          options?.detectAgentInteraction === 'claude-model-switch-confirmation' ||
+          (options?.sessionTarget !== undefined && Boolean(options.expectedChoiceLabel))
         if (detectClaudeConfirmation) {
           observer = createClaudeModelSwitchConfirmationObserver({
             ptyId: target.ptyId,
@@ -86,6 +94,7 @@ export function useNativeChatSessionOptionCommand(args: {
           // submit immediately so historical output cannot satisfy the match.
           observer.arm()
         }
+        const sessionTarget = options?.sessionTarget
         const accepted =
           agent === 'codex'
             ? await typeNativeChatCommand(
@@ -97,11 +106,20 @@ export function useNativeChatSessionOptionCommand(args: {
             : await sendNativeChatMessageVerified(
                 target.settings,
                 target.ptyId,
-                command,
+                sessionTarget ? CLAUDE_MODEL_PICKER_COMMAND : command,
                 sendController.signal
               )
         if (!accepted) {
           throw new Error('The terminal did not accept the command.')
+        }
+        if (sessionTarget) {
+          const switched = await switchClaudeModelForSession(
+            claudePickerDriver(target, readTerminalScreen, sendController.signal),
+            sessionTarget
+          )
+          if (switched !== 'switched') {
+            throw new Error(sessionSwitchError(switched))
+          }
         }
         // Why: start the model-switch detection clock only now that the command
         // has been accepted, so SSH/remote send latency doesn't eat the window
@@ -124,7 +142,7 @@ export function useNativeChatSessionOptionCommand(args: {
         }
       }
     },
-    [agent, disabled, onSlashCommand, resolveTarget, setHistory]
+    [agent, disabled, onSlashCommand, readTerminalScreen, resolveTarget, setHistory]
   )
 
   return { dispatch, isDispatching }

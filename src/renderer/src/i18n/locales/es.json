@@ -16167,6 +16167,11 @@
         "unavailable": "Esta sesión no puede cambiar a ese modo.",
         "unreadable": "Responde primero a la solicitud abierta y luego cambia el modo."
       },
+      "sessionSwitch": {
+        "noSessionOnlyPicker": "Este Claude Code guarda el modelo elegido como predeterminado para todas las sesiones nuevas, así que el chat no cambió. Actualiza Claude Code para cambiar solo este chat.",
+        "pickerDidNotOpen": "El menú /model de Claude no se abrió. Abre la terminal para revisar el modelo.",
+        "pickerUnreachable": "Ese modelo o esfuerzo no se puede elegir en el menú /model de Claude. Abre la terminal para elegirlo."
+      },
       "tuiPanel": {
         "back": "Atrás",
         "close": "Cerrar",

@@ -7,6 +7,7 @@ import type {
   SessionOptionsSurface
 } from '../../../../shared/native-chat-session-options'
 import type * as nativeChatAgentProfiles from '../../../../shared/native-chat-agent-profiles'
+import type * as claudeModelSessionSwitch from './claude-model-session-switch'
 import { clearNativeChatSessionOptionCacheForTests } from './native-chat-session-option-cache'
 import { clearNativeChatModelEnrichmentForTests } from './native-chat-session-option-enrichment'
 
@@ -29,6 +30,7 @@ const mocks = vi.hoisted(() => ({
     dispose: ReturnType<typeof vi.fn>
   } | null,
   createClaudeModelSwitchConfirmationObserver: vi.fn(),
+  switchClaudeModelForSession: vi.fn(),
   discoverCommitMessageModels: vi.fn(),
   draft: 'hello',
   getMainBufferSnapshot: vi.fn(),
@@ -72,6 +74,10 @@ vi.mock('./native-chat-runtime-send', () => ({
   typeNativeChatCommand: (...args: unknown[]) => mocks.typeNativeChatCommand(...args),
   sendNativeChatMessageWithImageAttachments: vi.fn(),
   submitNativeChatPrompt: vi.fn()
+}))
+vi.mock('./claude-model-session-switch', async (importOriginal) => ({
+  ...(await importOriginal<typeof claudeModelSessionSwitch>()),
+  switchClaudeModelForSession: (...args: unknown[]) => mocks.switchClaudeModelForSession(...args)
 }))
 vi.mock('./claude-model-switch-confirmation', () => ({
   createClaudeModelSwitchConfirmationObserver: (...args: unknown[]) =>
@@ -147,6 +153,7 @@ describe('NativeChatComposer', () => {
     clearNativeChatModelEnrichmentForTests()
     mocks.fieldProps = null
     mocks.modelSwitchOutcome = 'applied'
+    mocks.switchClaudeModelForSession.mockResolvedValue('switched')
     mocks.draft = 'hello'
     mocks.draftScopeKeys.length = 0
     mocks.confirmationObserver = null
@@ -526,12 +533,17 @@ describe('NativeChatComposer', () => {
       await mocks.fieldProps?.sessionOptionsSurface?.setOption('model', 'opus')
     })
 
+    // Why the picker, not `/model opus`: the typed command saves the account default (ORCA-1719).
     expect(mocks.sendNativeChatMessageVerified).toHaveBeenCalledWith(
       {},
       'pty-1',
-      '/model opus',
+      '/model',
       expect.any(AbortSignal)
     )
+    expect(mocks.switchClaudeModelForSession).toHaveBeenCalledWith(expect.any(Object), {
+      model: { id: 'opus', label: 'Opus' },
+      effort: null
+    })
     expect(onSlashCommand).toHaveBeenCalledWith('/model opus')
     expect(onOptimisticSend).not.toHaveBeenCalled()
     expect(mocks.createClaudeModelSwitchConfirmationObserver).toHaveBeenCalledWith({
@@ -562,7 +574,7 @@ describe('NativeChatComposer', () => {
     expect(mocks.sendNativeChatMessageVerified).toHaveBeenCalledWith(
       {},
       'pty-1',
-      '/model fable',
+      '/model',
       expect.any(AbortSignal)
     )
     expect(mocks.createClaudeModelSwitchConfirmationObserver).toHaveBeenCalledWith({
@@ -603,7 +615,7 @@ describe('NativeChatComposer', () => {
     expect(mocks.sendNativeChatMessageVerified).toHaveBeenCalledWith(
       {},
       'pty-1',
-      '/model fable',
+      '/model',
       expect.any(AbortSignal)
     )
     expect(onSwitchToTerminal).toHaveBeenCalledOnce()
