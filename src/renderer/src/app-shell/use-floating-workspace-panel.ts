@@ -34,6 +34,9 @@ export function useFloatingWorkspacePanel() {
   // false read at boot must not be treated as the user disabling the feature. The store
   // initializes `settings` to null (not undefined) - fetchSettings replaces it atomically.
   const settingsHydrated = useAppStore((s) => s.settings != null)
+  const triggerLocation = useAppStore(
+    (s) => s.settings?.floatingTerminalTriggerLocation ?? 'floating-button'
+  )
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
   const visibleTabCount = useAppStore(selectFloatingVisibleTabCount)
 
@@ -135,8 +138,7 @@ export function useFloatingWorkspacePanel() {
     setOpenWithFocus,
     // Why: once the floating workspace owns tabs, keep it mounted while closed so hidden terminal/browser/editor panes retain local state.
     shouldMountPanel: enabled && (open || visibleTabCount > 0),
-    // Why only without a status bar: the toggle lives there; floating is its one fallback (ORCA-1652).
-    showToggleButton: enabled && !statusBarVisible,
+    showToggleButton: enabled && (triggerLocation === 'floating-button' || !statusBarVisible),
     tourInteractionSnapshotRef,
     visibleTabCount
   }

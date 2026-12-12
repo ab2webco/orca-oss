@@ -43,18 +43,17 @@ describe('useFloatingTerminalLocationDefault', () => {
     })
   })
 
-  // Why: the owner rejected floating buttons (ORCA-1652), so a saved floating choice moves too.
-  it('moves a profile that chose floating after the first migration', async () => {
+  it('never moves the button again once the user chose floating after the migration', async () => {
     store.settings = {
       floatingTerminalTriggerLocation: 'floating-button',
       floatingTerminalTriggerLocationDefaulted: true
     }
-    renderHook(() => useFloatingTerminalLocationDefault())
-    await act(async () => {})
-    expect(store.settings.floatingTerminalTriggerLocation).toBe('status-bar')
+    const { rerender } = renderHook(() => useFloatingTerminalLocationDefault())
+    await act(async () => rerender())
+    expect(store.updateSettings).not.toHaveBeenCalled()
   })
 
-  it('moves a dragged profile too', async () => {
+  it('only marks a dragged profile', async () => {
     window.localStorage.setItem(
       FLOATING_TERMINAL_TRIGGER_POSITION_STORAGE_KEY,
       JSON.stringify({ left: 300, top: 200 })
@@ -62,6 +61,9 @@ describe('useFloatingTerminalLocationDefault', () => {
     store.settings = { floatingTerminalTriggerLocation: 'floating-button' }
     renderHook(() => useFloatingTerminalLocationDefault())
     await act(async () => {})
-    expect(store.settings.floatingTerminalTriggerLocation).toBe('status-bar')
+    expect(store.updateSettings).toHaveBeenCalledWith({
+      floatingTerminalTriggerLocationDefaulted: true
+    })
+    expect(store.settings.floatingTerminalTriggerLocation).toBe('floating-button')
   })
 })

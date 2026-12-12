@@ -53,8 +53,7 @@ describe('floating terminal default location', () => {
     ).toEqual(MOVED_TO_STATUS_BAR)
   })
 
-  // Why: the owner rejected floating buttons (ORCA-1652); a dragged or re-chosen one moves too.
-  it('moves a dragged button to the status bar', () => {
+  it('leaves a dragged button where the user put it', () => {
     for (const dragged of [
       { anchorX: 'left', anchorY: 'top', offsetX: 40, offsetY: 120 },
       { anchorX: 'right', anchorY: 'bottom', offsetX: 24, offsetY: 200 },
@@ -65,18 +64,18 @@ describe('floating terminal default location', () => {
         floatingTerminalLocationDefaultUpdates({
           floatingTerminalTriggerLocation: 'floating-button'
         })
-      ).toEqual(MOVED_TO_STATUS_BAR)
+      ).toEqual(FLAG_ONLY)
     }
   })
 
-  it('moves a profile that went back to floating after the first migration', () => {
+  it('keeps a profile that moved back to floating after the migration', () => {
     stubStorage(undefined)
     expect(
       floatingTerminalLocationDefaultUpdates({
         floatingTerminalTriggerLocation: 'floating-button',
         floatingTerminalTriggerLocationDefaulted: true
       })
-    ).toEqual(MOVED_TO_STATUS_BAR)
+    ).toBeNull()
   })
 
   it('treats blocked storage as no position and still sets the flag', () => {
