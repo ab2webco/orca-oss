@@ -35,14 +35,6 @@ function FastModeChip(props: {
         <Zap className="size-3" />
         {translate('components.native-chat.composer.optionValue.fast', 'Fast')}
       </button>
-      {known === undefined ? (
-        <span className="text-xs text-muted-foreground">
-          {translate(
-            'components.native-chat.composer.fastModeUnknown',
-            'On or off: not reported yet'
-          )}
-        </span>
-      ) : null}
     </div>
   )
 }

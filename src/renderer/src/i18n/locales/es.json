@@ -16079,7 +16079,6 @@
           "fiveHour": "Límite de 5 horas: {{percent}}% usado",
           "sevenDay": "Límite de 7 días: {{percent}}% usado"
         },
-        "fastModeUnknown": "Encendido o apagado: aún sin informar",
         "searchModels": "Buscar modelos…",
         "noModelsMatch": "Ningún modelo coincide con la búsqueda."
       },

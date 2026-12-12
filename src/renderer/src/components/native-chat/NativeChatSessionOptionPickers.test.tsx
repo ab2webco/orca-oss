@@ -413,7 +413,6 @@ describe('NativeChatSessionOptionPickers', () => {
     )
     const chip = screen.getByRole('button', { name: 'Fast' })
     expect(chip.getAttribute('aria-pressed')).toBe('false')
-    expect(screen.getByText('On or off: not reported yet')).not.toBeNull()
     expect(screen.queryByText('Toggle fast mode')).toBeNull()
     expect(screen.queryByText('On')).toBeNull()
     expect(screen.queryByText('Off')).toBeNull()
