@@ -3,7 +3,8 @@ import {
   TEAM_STEWARD_RECENT_MS,
   teamStewardCompactOf,
   teamStewardLastMoveOf,
-  teamStewardRecentOf
+  teamStewardRecentOf,
+  teamStewardSignedOf
 } from './team-steward-recent'
 
 const raise = { at: 1000, lift: 'raise' as const, from: 'Opus 5.5 · medium', to: 'Opus 5.5 · high' }
@@ -34,5 +35,11 @@ describe('the steward mark', () => {
       teamStewardLastMoveOf([step(1, 'raise'), step(2, 'same'), step(3, 'lower', false)])?.at
     ).toBe(1)
     expect(teamStewardLastMoveOf([step(1, 'same')])).toBeUndefined()
+  })
+
+  it('signs the whole pick for a card that shows it in place of the model, only while recent', () => {
+    expect(teamStewardSignedOf(lower, 2000)).toBe('↓ Haiku 5.5 · low')
+    expect(teamStewardSignedOf(lower, 1000 + TEAM_STEWARD_RECENT_MS)).toBeNull()
+    expect(teamStewardSignedOf(undefined, 2000)).toBeNull()
   })
 })

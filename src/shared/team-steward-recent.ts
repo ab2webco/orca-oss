@@ -41,3 +41,10 @@ export function teamStewardLastMoveOf(
     ? { at: step.at, lift: step.lift, from: step.from, to: step.to }
     : undefined
 }
+
+/** `↓ Haiku 5.5 · low`: the arrow and the whole pick, for a card that shows it in place of the model. */
+export const teamStewardSignedOf = (
+  move: TeamStewardMove | undefined,
+  now: number
+): string | null =>
+  move && teamStewardRecentOf(move, now) ? `${TEAM_STEWARD_ARROW[move.lift]} ${move.to}` : null

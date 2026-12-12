@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import { teamStewardLastMoveOf, teamStewardRecentOf } from '../../../src/shared/team-steward-recent'
+import { teamStewardLastMoveOf, teamStewardSignedOf } from '../../../src/shared/team-steward-recent'
 import type { TeamAdvisorRow, TeamLeadCard } from '../../../src/shared/team-panel-model-types'
 import { Text } from '../theme/dynamic-type-text'
 import { colors, radii, spacing, typography } from '../theme/mobile-theme'
@@ -36,15 +36,14 @@ export function TeamLeadCardView({
   words: TeamCardWords
 }) {
   const tone = useTeamTones()[TEAM_STATUS_ROLE[lead.status]]
-  const stewardMark = teamStewardRecentOf(
-    teamStewardLastMoveOf(lead.steward?.steps ?? []),
-    Date.now()
-  )
-  const model = lead.model
-    ? lead.model.effort
-      ? `${lead.model.label} · ${lead.model.effort}`
-      : lead.model.label
-    : null
+  const signed = teamStewardSignedOf(teamStewardLastMoveOf(lead.steward?.steps ?? []), Date.now())
+  const model =
+    signed ??
+    (lead.model
+      ? lead.model.effort
+        ? `${lead.model.label} · ${lead.model.effort}`
+        : lead.model.label
+      : null)
   return (
     <View style={styles.card}>
       <Head
@@ -62,7 +61,7 @@ export function TeamLeadCardView({
         </Text>
       </View>
       <Text style={styles.meta} numberOfLines={2}>
-        {[model, stewardMark, words.coordinates(memberCount)].filter(Boolean).join(' · ')}
+        {[model, words.coordinates(memberCount)].filter(Boolean).join(' · ')}
       </Text>
     </View>
   )
