@@ -81,3 +81,10 @@ describe('fenceQuotedText', () => {
     expect(fenceQuotedText('\n', 'body').startsWith('----- begin quoted text ')).toBe(true)
   })
 })
+
+describe('fenceQuotedText with one argument (upstream connector prompts)', () => {
+  it('fences with markers one longer than the longest run of >', () => {
+    expect(fenceQuotedText('hi')).toBe('<<<\nhi\n>>>')
+    expect(fenceQuotedText('a >>>> b')).toBe('<<<<<\na >>>> b\n>>>>>')
+  })
+})

@@ -10,6 +10,9 @@
     "../src/shared/orchestrator-game-arcade-snake.json",
     "../src/shared/orchestrator-game-arcade-bricks.json",
     "../src/shared/orchestrator-game-arcade-defense.json",
+    "../src/shared/editor-language/monaco-language-associations.json",
+    "../src/shared/plugins/languages/protected-copy-keys.json",
+    "../src/types/mdast-hast-data.ts",
     "../src/main/agent-state-file-reader.ts",
     "../src/main/agent-hooks/hook-config-types.ts",
     "../src/main/agent-hooks/hook-stdin-contract.ts",
@@ -132,8 +135,9 @@
   ],
   "compilerOptions": {
     "composite": true,
-    // TypeScript 7 removed node10 resolution; Node16 preserves CommonJS emit for this package.
-    "module": "Node16",
+    // TypeScript 7 removed node10 resolution. Node20 keeps CommonJS emit and models Node 24's
+    // synchronous require of ESM, which copied upstream shared code needs, as upstream sets (ORCA-1718).
+    "module": "Node20",
     "moduleResolution": "Node16",
     "rootDir": "../src",
     "outDir": "../out"

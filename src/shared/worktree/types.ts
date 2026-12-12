@@ -5,6 +5,38 @@ import type { TuiAgent } from '../tui-agent'
 import type { DiffComment, MobileDiffReviewState } from '../diff-comment-types'
 import type { EphemeralVmCheckoutMode } from '../orca-yaml-hook-types'
 import type { BuiltInWorktreeVisibilitySourceId } from '../repo-types'
+import type { TuiAgent as UpstreamTuiAgent } from '../agent-launch/catalog/tui-agent'
+import type { WorktreeIdentity } from './identity'
+import type { TaskSourceContext as UpstreamTaskSourceContext } from '../work-items/task-source-context'
+import type { SmartTier } from '../sidebar-list/sorting/sort-stamps'
+import type { TaskFolderMemberCheckout } from '../project/task-folder/task-folder-types'
+
+export type WorkspaceAttachmentOrigin = {
+  kind: 'observed'
+  tabId: string
+  paneKey?: string
+  hostId?: ExecutionHostId
+  label?: string
+  agent?: string
+  sessionId?: string
+}
+
+/** Upstream v1.4.304's multi-attachment record, read by the copied chat code (ORCA-1718). */
+export type WorkspaceAttachment = {
+  provider: 'github' | 'gitlab' | 'linear' | 'jira' | 'bitbucket' | 'azure-devops' | 'gitea'
+  type: 'issue' | 'pr' | 'mr'
+  number: number
+  identifier?: string
+  title?: string
+  url?: string
+  repoId?: string
+  linearIdentifier?: string
+  jiraIdentifier?: string
+  linearWorkspaceId?: string
+  linearOrganizationUrlKey?: string
+  taskSourceContext?: UpstreamTaskSourceContext
+  origins?: WorkspaceAttachmentOrigin[]
+}
 
 export type WorkspaceLinkedItem = {
   provider: 'github' | 'gitlab' | 'linear' | 'jira' | 'plane'
@@ -47,6 +79,11 @@ export type GitWorktreeInfo = {
   /** True for the repo's main working tree (the first entry from `git worktree list`).
    *  Linked worktrees created via `git worktree add` have this set to false. */
   isMainWorktree: boolean
+  /** Local delete failed after Git deregistration; list the leftover so Delete can retry. */
+  removalError?: string
+  removing?: true
+  /** The owning host durably recorded this pending deletion. Older hosts omit it. */
+  removalRecorded?: true
 }
 
 /** Head/branch snapshot read from Git metadata files without spawning Git.
@@ -73,6 +110,8 @@ export type WorkspaceStatusDefinition = {
 export type Worktree = {
   id: string // `${repoId}::${path}`
   instanceId?: string
+  /** Immutable host/instance identity, from upstream v1.4.304; our hosts do not stamp it yet. */
+  identity?: WorktreeIdentity
   repoId: string
   /** Durable project identity. Optional while legacy repo-only workspaces migrate. */
   projectId?: string
@@ -125,7 +164,8 @@ export type Worktree = {
   /** Agent selected when Orca originally created the worktree. Used only to
    *  seed a replacement terminal if the user later reopens the worktree after
    *  closing every visible surface. */
-  createdWithAgent?: TuiAgent
+  // Why the union: copied upstream folder-workspace code writes upstream's agent ids here.
+  createdWithAgent?: TuiAgent | UpstreamTuiAgent
   /** True while an auto-named workspace is waiting for the first agent message
    *  to drive the branch/title rename. */
   pendingFirstAgentMessageRename?: boolean
@@ -164,6 +204,17 @@ export type Worktree = {
   mobileDiffReview?: MobileDiffReviewState
   automationProvenance?: AutomationWorkspaceProvenance
   cliProvenance?: CliWorkspaceProvenance
+  // Why optional and unset by our hosts: upstream v1.4.304 fields the copied chat code reads (ORCA-1718).
+  displayNameMode?: 'fixed' | 'automatic'
+  suppressedGitHubPR?: number | null
+  linkedItems?: WorkspaceAttachment[]
+  smartTier?: SmartTier
+  smartAt?: number
+  lastTerminalUseAt?: number
+  botOwner?: WorkspaceBotOwner
+  taskFolderId?: string
+  taskFolderRoot?: string
+  taskFolderMembers?: TaskFolderMemberCheckout[]
 } & GitWorktreeInfo
 
 /** Sentinel for claudeFailoverOriginAccountId: origin was the shared/global selection. */
@@ -205,6 +256,23 @@ export type AutomationWorkspaceProvenance = {
   projectId: string
   repoId?: string
   hostId?: ExecutionHostId
+  /** Recorded by a host for another owner's run; the host's own run bookkeeping ignores it. */
+  origin?: 'client'
+}
+
+/** What another owner sends a host; the host stamps `createdAt` and `origin` itself. */
+export type ClientAutomationWorkspaceProvenance = Omit<
+  AutomationWorkspaceProvenance,
+  'kind' | 'createdAt' | 'origin'
+>
+
+/** Durable bot ownership stamped on the workspace record by its owning host. */
+export type WorkspaceBotOwner = {
+  installationId: string
+  botId: string
+  how: 'created' | 'handed-over'
+  /** Set when the owning bot is deleted; hides it from live placement while keeping `how: 'created'` for cleanup. */
+  released?: true
 }
 
 export type AutomationWorkspaceProvenanceRequest = {

@@ -2290,3 +2290,4 @@ src/shared/workspace/ports/port-forward-loopback-host.ts
 src/shared/worktree/creation/create-timing-vocabulary.ts
 src/shared/worktree/display-name-order.ts
 src/shared/worktree/metadata/workspace-unread-raise-capability.ts
+src/shared/worktree/identity.ts

@@ -32,9 +32,28 @@ export const quotedTextBeginLineOf = (label: string, token: string): string =>
 export const quotedTextEndLineOf = (label: string, token: string): string =>
   `----- end ${labelOf(label)} ${token} -----`
 
-/** The text between its begin and end lines; the token is a hash of exactly what sits between them. */
-export function fenceQuotedText(label: string, text: string): string {
+/** One argument: upstream v1.4.304's angle fence, kept for its copied connector prompts (ORCA-1718).
+ *  Two: the text between its begin and end lines; the token is a hash of exactly what sits between them. */
+export function fenceQuotedText(text: string): string
+export function fenceQuotedText(label: string, text: string): string
+export function fenceQuotedText(labelOrText: string, text?: string): string {
+  if (text === undefined) {
+    return angleFencedText(labelOrText)
+  }
+  const label = labelOrText
   const body = blockTextOf(text)
   const token = quotedTextTokenOf(body)
   return [quotedTextBeginLineOf(label, token), body, quotedTextEndLineOf(label, token)].join('\n')
+}
+
+/** Text between markers it cannot close: the closing marker is one longer than its longest run of '>'. */
+function angleFencedText(text: string): string {
+  let longest = 0
+  let run = 0
+  for (let index = 0; index < text.length; index += 1) {
+    run = text.charCodeAt(index) === 62 ? run + 1 : 0
+    longest = Math.max(longest, run)
+  }
+  const length = Math.max(3, longest + 1)
+  return ['<'.repeat(length), text, '>'.repeat(length)].join('\n')
 }

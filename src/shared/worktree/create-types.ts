@@ -187,3 +187,6 @@ export type RemoveWorktreeResult = {
 export type ForceDeleteWorktreeBranchResult = {
   deleted: true
 }
+
+/** Upstream v1.4.304's setup-trust prompt payload, read by the copied launch-intent types (ORCA-1718). */
+export type SetupTrustMismatch = { contentHash: string; scriptContent: string }
