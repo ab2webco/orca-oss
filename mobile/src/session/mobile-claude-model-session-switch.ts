@@ -1,3 +1,4 @@
+import { useCallback, useState, type MutableRefObject } from 'react'
 import { readClaudeModelPicker } from '../../../src/shared/claude-model-picker-screen'
 import {
   CLAUDE_MODEL_PICKER_COMMAND,
@@ -132,4 +133,46 @@ export function mobileClaudeSessionSwitchError(
     case 'no-picker':
       return "Claude's /model menu did not open. Open the terminal to check the model."
   }
+}
+
+/** The phone's session-only switch and the failure it keeps on the model sheet until dismissed. */
+export function useMobileClaudeSessionSwitch(args: {
+  client: RpcClient | null
+  enabled: boolean
+  handleRef: MutableRefObject<string | null>
+  deviceTokenRef: MutableRefObject<string | null>
+  typeCommand: (command: string) => Promise<MobileNativeChatSendOutcome>
+}): {
+  switchForSession: (target: ClaudeModelSessionTarget) => Promise<boolean>
+  failure: string | null
+  dismissFailure: () => void
+} {
+  const { client, enabled, handleRef, deviceTokenRef, typeCommand } = args
+  // Why not the composer banner: it sits under the open sheet and clears itself after 4 s.
+  const [failure, setFailure] = useState<string | null>(null)
+  const switchForSession = useCallback(
+    async (target: ClaudeModelSessionTarget): Promise<boolean> => {
+      setFailure(null)
+      const terminal = handleRef.current
+      if (!client || !terminal || !enabled) {
+        setFailure('Model not changed (disconnected)')
+        return false
+      }
+      const deviceToken = deviceTokenRef.current
+      const outcome = await switchMobileClaudeModelForSession({
+        client,
+        terminal,
+        ...(deviceToken ? { mobileClient: { id: deviceToken, type: 'mobile' as const } } : {}),
+        typeCommand,
+        target
+      })
+      if (outcome !== 'switched') {
+        setFailure(mobileClaudeSessionSwitchError(outcome))
+      }
+      return outcome === 'switched'
+    },
+    [client, deviceTokenRef, enabled, handleRef, typeCommand]
+  )
+  const dismissFailure = useCallback(() => setFailure(null), [])
+  return { switchForSession, failure, dismissFailure }
 }
