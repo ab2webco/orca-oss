@@ -4,6 +4,7 @@ import type {
   ClaudeStatusLineItems
 } from '../../../../shared/claude-statusline-items'
 import {
+  CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE,
   composeStatusLine,
   type ClaudeStatusLineVariant
 } from '../../../../shared/claude-statusline-line-model'
@@ -39,7 +40,12 @@ export function ClaudeStatusLinePreview({
   order,
   variant
 }: ClaudeStatusLinePreviewProps): React.JSX.Element {
-  const line = composeStatusLine(items, order, variant ?? detectStatusLineVariant())
+  const line = composeStatusLine(
+    items,
+    order,
+    variant ?? detectStatusLineVariant(),
+    CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE
+  )
   return (
     <div className="space-y-1">
       <div className="rounded-md border border-border/50 bg-muted/30 px-3 py-2">
