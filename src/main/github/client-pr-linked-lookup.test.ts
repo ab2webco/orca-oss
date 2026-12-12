@@ -80,7 +80,7 @@ describe('getPRForBranch', () => {
         '--repo',
         'stablyai/orca',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/repo-root' }
     )
@@ -93,7 +93,7 @@ describe('getPRForBranch', () => {
         '--repo',
         'fork/orca',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/repo-root' }
     )
@@ -132,7 +132,7 @@ describe('getPRForBranch', () => {
         '--repo',
         'acme/widgets',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/repo-root' }
     )
@@ -411,7 +411,7 @@ describe('getPRForBranch', () => {
         '--repo',
         'acme/widgets',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/repo-root' }
     )
@@ -502,7 +502,7 @@ describe('getPRForBranch', () => {
         '--repo',
         'acme/widgets',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/repo-root' }
     )
@@ -543,7 +543,7 @@ describe('getPRForBranch', () => {
         '--repo',
         'acme/widgets',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/repo-root' }
     )
@@ -579,7 +579,7 @@ describe('getPRForBranch', () => {
         'view',
         '77',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/non-github-repo' }
     )
@@ -618,13 +618,49 @@ describe('getPRForBranch', () => {
         'view',
         'feature/test',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/non-github-repo' }
     )
     expect(pr?.number).toBe(7)
     expect(pr?.state).toBe('draft')
     expect(pr?.mergeable).toBe('CONFLICTING')
+  })
+
+  it("keeps the PR's size from gh pr view, and none when GitHub sent only part of it (ORCA-1702)", async () => {
+    const view = (extra: Record<string, unknown>) => ({
+      stdout: JSON.stringify({
+        number: 7,
+        title: 'Sized lookup',
+        state: 'OPEN',
+        url: 'https://example.com/pr/7',
+        statusCheckRollup: [],
+        updatedAt: '2026-03-28T00:00:00Z',
+        isDraft: false,
+        mergeable: 'MERGEABLE',
+        baseRefName: 'main',
+        headRefName: 'feature/sized',
+        baseRefOid: 'base-oid',
+        headRefOid: 'head-oid',
+        ...extra
+      })
+    })
+    getOwnerRepoMock.mockResolvedValueOnce(null)
+    ghExecFileAsyncMock.mockResolvedValueOnce(
+      view({ additions: 12, deletions: 3, changedFiles: 4 })
+    )
+
+    const sized = await getPRForBranch('/non-github-repo', 'feature/sized')
+
+    expect(sized).toMatchObject({ additions: 12, deletions: 3, changedFiles: 4 })
+
+    getOwnerRepoMock.mockResolvedValueOnce(null)
+    ghExecFileAsyncMock.mockResolvedValueOnce(view({ additions: 12 }))
+
+    const partial = await getPRForBranch('/non-github-repo', 'feature/half')
+
+    expect(partial).not.toHaveProperty('additions')
+    expect(partial).not.toHaveProperty('changedFiles')
   })
 
   it('falls back to REST number lookup when linked PR GraphQL lookup is rate limited', async () => {
@@ -658,7 +694,7 @@ describe('getPRForBranch', () => {
         '--repo',
         'acme/widgets',
         '--json',
-        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+        'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
       ],
       { cwd: '/repo-root' }
     )

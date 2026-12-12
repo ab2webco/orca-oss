@@ -87,6 +87,10 @@ export type PRInfo = {
   prRepo?: GitHubRepositoryIdentity
   headRepo?: GitHubRepositoryIdentity
   conflictSummary?: PRConflictSummary
+  /** Lines added and removed and files changed; absent when GitHub did not return all three. */
+  additions?: number
+  deletions?: number
+  changedFiles?: number
 }
 
 export type IssueInfo = {

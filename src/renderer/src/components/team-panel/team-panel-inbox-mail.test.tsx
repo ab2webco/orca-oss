@@ -345,7 +345,7 @@ describe("Inbox tab: the lead's mail", () => {
     expect(onPost).toHaveBeenLastCalledWith({ text: 'Pause ORCA-12 until the release.' })
   })
 
-  it("shows a ready post's PR as a card linked to it, and drops the ref the card already names", () => {
+  it("shows a ready post's PR as a card with its repo and size, linked to it, and drops the ref the card names", () => {
     const url = 'https://github.com/o/r/pull/41'
     const view = renderSheet(
       undefined,
@@ -385,7 +385,9 @@ describe("Inbox tab: the lead's mail", () => {
               url,
               status: 'done',
               reason: 'ready',
-              memberKey: 'p12'
+              memberKey: 'p12',
+              diff: { additions: 12, deletions: 3, files: 4 },
+              repo: 'o/r'
             }
           ]
         ])
@@ -399,6 +401,10 @@ describe("Inbox tab: the lead's mail", () => {
     expect(card.textContent).toContain('#41')
     expect(card.textContent).toContain('The Thread shows PR cards')
     expect(card.textContent).toContain('Ready')
+    expect(card.textContent).toContain('o/r')
+    expect(card.textContent).toContain('+12')
+    expect(card.textContent).toContain('−3')
+    expect(card.textContent).toContain('4 files')
     expect(within(post).queryByText(url)).toBeNull()
     expect(within(post).getByText('notes.md')).toBeTruthy()
   })

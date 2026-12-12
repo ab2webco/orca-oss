@@ -41,7 +41,16 @@ async function giveOrca12APr(electronApp: ElectronApplication): Promise<void> {
         project?: Record<string, unknown> | null
       }
       const title = 'The Team thread shows PR cards'
-      const review = { provider: 'github', number: 41, title, url, state: 'open', ci: 'success' }
+      const review = {
+        provider: 'github',
+        number: 41,
+        title,
+        url,
+        state: 'open',
+        ci: 'success',
+        diff: { additions: 12, deletions: 3, files: 4 },
+        repo: 'o/r'
+      }
       return {
         ...response,
         result: {
@@ -344,6 +353,9 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     await expect(card).toBeVisible({ timeout: 30_000 })
     await expect(card).toHaveAttribute('href', PR_URL)
     await expect(card).toContainText('The Team thread shows PR cards')
+    await expect(card).toContainText('o/r')
+    await expect(card).toContainText('+12')
+    await expect(card).toContainText('4 files')
     await captureEveryWidth('thread-pr-card')
 
     // One ticket's posts only, from the filter.
