@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { handleMock, removeHandlerMock, fromWebContentsMock } = vi.hoisted(() => ({
-  handleMock: vi.fn(),
-  removeHandlerMock: vi.fn(),
-  fromWebContentsMock: vi.fn()
+const { handleMock, removeHandlerMock, fromWebContentsMock, registerLocalSubscriptionsMock } =
+  vi.hoisted(() => ({
+    handleMock: vi.fn(),
+    removeHandlerMock: vi.fn(),
+    fromWebContentsMock: vi.fn(),
+    registerLocalSubscriptionsMock: vi.fn()
+  }))
+
+vi.mock('./local-runtime-subscriptions', () => ({
+  registerLocalRuntimeSubscriptions: registerLocalSubscriptionsMock
 }))
 
 vi.mock('electron', () => ({
@@ -85,6 +91,14 @@ describe('registerRuntimeHandlers', () => {
       handler({ sender, senderFrame: currentMainFrame }, { tabs: [], leaves: [] })
     ).toThrow('Runtime graph sync requires a renderer generation')
     expect(runtime.syncWindowGraph).not.toHaveBeenCalled()
+  })
+
+  it("gives the window's streaming RPCs a dispatcher", () => {
+    registerRuntimeHandlers({ getRuntimeId: vi.fn() } as never)
+
+    expect(registerLocalSubscriptionsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ dispatchStreaming: expect.any(Function) })
+    )
   })
 
   it('routes generic local runtime RPC calls through the dispatcher', async () => {

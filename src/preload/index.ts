@@ -7,6 +7,7 @@ import {
   chatSurfaceUiBridge,
   linkPreviewBridge
 } from './api/chat-surface-bridges'
+import { subscribeLocalRuntime } from './api/local-runtime-subscribe-bridge'
 import {
   pluginAutoUpdatesUnavailable,
   sharedBotHostsUnavailable,
@@ -4765,6 +4766,7 @@ const api = {
   },
 
   runtime: {
+    subscribe: subscribeLocalRuntime,
     syncWindowGraph: (graph: RuntimeSyncWindowGraph): Promise<RuntimeSyncWindowGraphResult> =>
       ipcRenderer.invoke('runtime:syncWindowGraph', graph),
     getStatus: (): Promise<RuntimeStatus> => ipcRenderer.invoke('runtime:getStatus'),

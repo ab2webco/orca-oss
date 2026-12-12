@@ -1447,6 +1447,11 @@ function createRuntimeApi(): NonNullable<Partial<PreloadApi>['runtime']> {
     syncWindowGraph: async (_graph: RuntimeSyncWindowGraph) => getRemoteRuntimeStatus(),
     getStatus: () => getRemoteRuntimeStatus(),
     call: ({ method, params }) => callRuntimeEnvelope(method, params),
+    // The browser's own runtime is the paired host, so its streams ride that host's socket.
+    subscribe: ({ method, params }, callback) =>
+      getClientForEnvironment(requireActiveEnvironment()).subscribe(method, params, {
+        onResponse: callback
+      }),
     getTerminalFitOverrides: () => Promise.resolve([]),
     getTerminalDrivers: () => Promise.resolve([]),
     getBrowserDrivers: () => Promise.resolve([]),

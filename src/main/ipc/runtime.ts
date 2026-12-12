@@ -11,6 +11,7 @@ import type { RuntimeRpcResponse } from '../../shared/runtime-rpc-envelope'
 import { TERMINAL_FIT_RESTORE_DEADLINE_MS } from '../../shared/terminal-fit-restore-deadline'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import { DESKTOP_IPC_REQUEST_ID } from '../runtime/rpc/desktop-ipc-request-id'
+import { registerLocalRuntimeSubscriptions } from './local-runtime-subscriptions'
 
 function boundTerminalFitRestore(pending: Promise<boolean>): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -64,6 +65,8 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
       })) as RuntimeRpcResponse<unknown>
     }
   )
+
+  registerLocalRuntimeSubscriptions(new RpcDispatcher({ runtime }))
 
   ipcMain.removeHandler('runtime:getTerminalFitOverrides')
   ipcMain.handle(
