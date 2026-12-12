@@ -1510,7 +1510,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: eea0a15c4e1b104c -->
+<!-- sourceHash: 1bc434e0eaf818ed -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1665,13 +1665,13 @@ fijan el criterio:
   ticket. `--force --reason` lo cierra igual y escribe el motivo en el registro de decisiones
   ([`ticket-close-gate.ts`](../../../src/shared/ticket-close-gate.ts), ORCA-1667).
 - **Carriles y ubicación.** Antes de carriles paralelos el líder lista los archivos que toca cada uno,
-  docs y locales incluidos, y serializa los que se solapan; pide al miembro un plan de división cuando
-  un ticket parece pasar de 400 líneas. Lanza en un host emparejado libre cuando este está ocupado, y
-  avisa a la persona una vez cuando todos los `--on` se rechazan. Comprueba dónde se lee la config (un
+  docs y locales incluidos, y serializa los que se solapan; mantiene un tema por PR, nunca apilado
+  sobre otro PR abierto, y un PR no tiene límite de tamaño (ORCA-1725). Lanza en un host emparejado
+  libre cuando este está ocupado, y avisa a la persona una vez cuando todos los `--on` se rechazan. Comprueba dónde se lee la config (un
   `orca.yaml` local sin seguimiento, el registro de hosts) antes de decir que hace falta un arreglo.
 - **Los miembros** reciben las mismas lecciones con su ticket (`GAME_MEMBER_REPORT_RULES` en
   [`orchestrator-game-member-notes.ts`](../../../src/shared/orchestrator-game-member-notes.ts)): un
-  plan de división antes de un primer commit de más de unas 400 líneas, worker_done enviado una vez
+  tema por PR, abierto desde main y nunca apilado, sin límite de tamaño, worker_done enviado una vez
   tras el último PR, un CI rojo ajeno a su cambio nombrado (job, id de corrida, causa, quién lo
   arregla) en vez de quedarse inactivo, y esperas con un solo comando bloqueante o un turno
   terminado en vez de un `sleep` o una lectura de estado repetidos turno tras turno (ORCA-1661).

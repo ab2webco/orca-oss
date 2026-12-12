@@ -6,8 +6,7 @@ Copy each line into your todo list. Keep it, or mark it `skip: <reason>` ([how](
       _Enforced in part_: `board-state-guard.py` refuses `gh pr create` while the ticket is not In
       Progress.
 - [ ] **Run the throughput checkpoint before you fan out or commit.** Answer each of the four in
-      one line, or write `n/a: <reason>`. _Unenforced_; the lead's brief asks for a split plan only
-      past 400 lines.
+      one line, or write `n/a: <reason>`. _Unenforced._
   - Blocking first steps: what must land before anything else can start.
   - Independent workstreams: parts that touch disjoint files.
   - Shared mutable state: files, docs, locale files, published state or settings that two parts
@@ -29,8 +28,7 @@ Copy each line into your todo list. Keep it, or mark it `skip: <reason>` ([how](
 - [ ] **UI follows [`STYLEGUIDE.md`](../../STYLEGUIDE.md)**, and you check it rendered through one
       spec under `tests/e2e/` ([rendered-ui-checks.md](../rendered-ui-checks.md)). _Enforced in
       part_: the `static analysis` job runs the code-quality and brand-drift checks.
-- [ ] **Estimate the diff before the first commit**, as in [bug-fix.md](./bug-fix.md). _Enforced
-      late_: the `test vs non-test LoC` job and `oversized-pr-review-guard.py`.
+- [ ] **One topic per PR**, as in [bug-fix.md](./bug-fix.md), with no size limit. _Unenforced._
 - [ ] **Run the touched suites, typecheck and lint.** _Enforced_: `test-result-guard.py`, and the
       `tests`, `typecheck` and `static analysis` jobs.
 - [ ] **Verify each acceptance criterion**, with its level (`live`, `unit`, `none`) in the

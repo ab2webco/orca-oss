@@ -67,10 +67,6 @@
           },
           {
             "type": "command",
-            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/oversized-pr-review-guard.py"
-          },
-          {
-            "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/merged-worktree-close-hook.mjs\"",
             "timeout": 90
           }
