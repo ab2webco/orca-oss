@@ -17027,6 +17027,15 @@
           "connected": "Connected",
           "disabled": "Disabled",
           "failed": "Failed"
+        },
+        "showMore": "Show {{count}} more",
+        "login": {
+          "cancel": "Cancel",
+          "codePlaceholder": "Paste the code from the sign-in page",
+          "openPage": "Open the sign-in page",
+          "sendCode": "Sign in",
+          "signIn": "Sign in",
+          "signedOut": "Claude isn't signed in in this pane."
         }
       }
     },
@@ -18048,8 +18057,8 @@
       "deviatedDefault": "Off the default plan · {{phase}}",
       "notApplied": "not applied",
       "notServed": "picked {{model}}, not served: another plugin may skip its hooks ({{steward}})",
-      "raised": "Up to {{to}}: {{reason}}",
-      "lowered": "Down to {{to}}: {{reason}}",
+      "raised": "{{arrow}} Up to {{to}}",
+      "lowered": "{{arrow}} Down to {{to}}",
       "cache": {
         "line": "{{time}} the cache was {{state}} · {{ttl}} · {{tokens}} tokens: {{why}}",
         "unknown": "{{time}} the cache was not read yet, counted warm: {{why}}",

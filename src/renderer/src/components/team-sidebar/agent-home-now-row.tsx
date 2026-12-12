@@ -14,6 +14,7 @@ import {
   teamPrNumberText
 } from '@/components/team-panel/team-card-text'
 import { teamMemberStatusOf } from '@/components/team-panel/team-agent-status'
+import { teamStewardMarkText } from '@/components/team-panel/team-steward-text'
 import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 import { useLocalHostName } from '@/lib/use-local-host-name'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
@@ -73,6 +74,7 @@ export function AgentHomeNowRow({
   const status = teamMemberStatusOf(card)
   const machine = teamHostText(card.host, localHostName)
   const model = teamModelText(card.model)
+  const stewardMark = teamStewardMarkText(card.steward, now)
   const openHome = translate('teamSidebar.agent.openHome', 'Open its Home')
   return (
     <div
@@ -110,6 +112,14 @@ export function AgentHomeNowRow({
             >
               {machine}
             </span>
+            {stewardMark ? (
+              <span
+                data-team-steward-mark=""
+                className="shrink-0 font-mono text-[11px] text-foreground/80"
+              >
+                {stewardMark}
+              </span>
+            ) : null}
           </span>
           <span
             className={cn(

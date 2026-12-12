@@ -39,7 +39,7 @@ import {
   office3dRoomCounter,
   office3dSteward
 } from './team-office3d-cast'
-import type { Scene3dStewardSays } from './team-scene3d-steward-actor'
+import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-actor'
 import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
 import { office3dControlRoom, office3dLeadOffice } from './team-office3d-wing'
 import { office3dAcrossFloors, office3dRenderByFloor } from './team-office3d-floor-passes'
@@ -55,6 +55,7 @@ export type Office3dStage = {
   /** Rings the figure of `key` from the next frame on; null clears it. */
   light: (key: string | null) => void
   steward: () => Scene3dStewardSays | null
+  stewardWhere: () => Scene3dStewardWhere
   dispose: () => void
 }
 
@@ -312,6 +313,7 @@ export function office3dStage(
       lit = key
     },
     steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
+    stewardWhere: () => steward?.where() ?? '',
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {
       kit.dispose(world)

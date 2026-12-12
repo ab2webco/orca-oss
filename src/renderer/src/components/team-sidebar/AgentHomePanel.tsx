@@ -1,3 +1,4 @@
+import { teamStewardMarkText } from '@/components/team-panel/team-steward-text'
 import React, { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { translate } from '@/i18n/i18n'
@@ -84,6 +85,7 @@ function LeadHome({
         repoId={project?.repoId ?? null}
         project={project?.name ?? null}
         model={teamModelText(lead.model)}
+        steward={teamStewardMarkText(lead.steward, now)}
         meta={[lead.account?.email ?? null]}
         onOpen={onOpen}
         actions={

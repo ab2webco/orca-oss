@@ -1019,6 +1019,7 @@ import { gameOwnerQuestionIsOpen } from '../../shared/orchestrator-game-owner-wi
 import { GameInboxChangeSignal } from './orchestrator-game-inbox-change'
 import { GameFleetChangeSignal, type GameFleetWait } from './orchestrator-game-fleet-change'
 import { replyToMemberAsLead } from './orchestrator-game-owner-member-reply'
+import { relayFederatedControlMail } from './rpc/methods/orchestration-federated-control-mail'
 import { GameLeads, type GameLeadSession } from './orchestrator-game-leads'
 import { takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
 import { GameLeadRoster } from './orchestrator-game-lead-roster'
@@ -4423,13 +4424,20 @@ export class OrcaRuntimeService {
         // Why: a rejected link would skip every later push and dismiss until Orca restarts.
         .catch(() => {})
     },
-    replyToMember: (lead, args) =>
-      replyToMemberAsLead(
-        this.getOrchestrationDb(),
-        (handle, type) => this.notifyMessageArrived(handle, type),
+    replyToMember: (lead, args) => {
+      const db = this.getOrchestrationDb()
+      return replyToMemberAsLead(
+        db,
+        {
+          notify: (handle, type) => this.notifyMessageArrived(handle, type),
+          relayMail: (target, mail, runId) =>
+            relayFederatedControlMail(this, db, target, mail, { runId }),
+          ensureRelay: (runId) => this.ensureOrchestrationFederationRelay(runId)
+        },
         lead,
         args
       )
+    }
   })
   private readonly gameInboxSettler = new GameInboxSettler({
     projectOf: (caller) => this.gameBoardLeadProjectOf(caller),

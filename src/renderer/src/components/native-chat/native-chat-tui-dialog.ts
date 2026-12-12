@@ -1,0 +1,103 @@
+import {
+  pushTuiRow,
+  readTuiPanelFromScreen,
+  screenTextFromSerialized,
+  SELECTED,
+  tuiRowText,
+  type ChatTuiDialogKind,
+  type ChatTuiPanel,
+  type ChatTuiPanelKind,
+  type TuiLine
+} from './native-chat-tui-panel'
+import { readTuiLogin, readTuiSignedOut } from './native-chat-tui-login'
+
+const DIALOG_HINT = /^enter to confirm · esc to \w+/i
+const DIALOG_RULE = /^─{8,}$/
+const DIALOGS: readonly (readonly [RegExp, ChatTuiDialogKind])[] = [
+  [/^Accessing workspace:/, 'trustDialog'],
+  [/^New MCP servers? found/, 'mcpjsonDialog'],
+  [/^Allow external CLAUDE\.md file imports\?/, 'importsDialog'],
+  [/^WARNING: Claude Code running in Bypass Permissions mode/, 'bypassDialog']
+]
+
+export function isTuiDialogKind(kind: ChatTuiPanelKind): kind is ChatTuiDialogKind {
+  return DIALOGS.some(([, dialog]) => dialog === kind)
+}
+
+/** A Claude Code overlay or first-run dialog on the pane's screen, or null for anything else. */
+export function readTuiScreen(screen: string | null | undefined): ChatTuiPanel | null {
+  return (
+    readTuiPanelFromScreen(screen) ??
+    readTuiLogin(screen) ??
+    (screen ? readDialog(screenTextFromSerialized(screen).split('\n')) : null) ??
+    readTuiSignedOut(screen)
+  )
+}
+
+// A first-run dialog: a rule, its title and text, then its choices above `enter to confirm`.
+function readDialog(lines: string[]): ChatTuiPanel | null {
+  const rows = lines.map((line) => line.trimEnd())
+  const hint = rows.findLastIndex((line) => DIALOG_HINT.test(line.trim()))
+  const rule = rows.findLastIndex((line, index) => index < hint && DIALOG_RULE.test(line.trim()))
+  if (hint === -1 || rule === -1) {
+    return null
+  }
+  const content: TuiLine[] = rows.slice(rule + 1, hint).map((text) => ({
+    text: text.trim(),
+    indent: text.length - text.trimStart().length,
+    fills: false
+  }))
+  const titleIndex = content.findIndex((line) => line.text !== '')
+  const title = content[titleIndex]?.text ?? ''
+  const kind = DIALOGS.find(([pattern]) => pattern.test(title))?.[1]
+  const selected = content.findLastIndex((line) => SELECTED.test(line.text))
+  if (!kind || selected === -1) {
+    return null
+  }
+  // Unselected choices sit where the selected one's text starts, past its `❯ `.
+  const choiceIndent = content[selected].indent + 2
+  const isChoice = (line: TuiLine): boolean =>
+    line.text !== '' && (SELECTED.test(line.text) || line.indent === choiceIndent)
+  let first = selected
+  while (first > titleIndex + 1 && isChoice(content[first - 1])) {
+    first -= 1
+  }
+  let last = selected
+  while (last + 1 < content.length && isChoice(content[last + 1])) {
+    last += 1
+  }
+  const panel: ChatTuiPanel = {
+    kind,
+    title,
+    subtitle: null,
+    search: null,
+    rows: [],
+    fields: [],
+    body: [],
+    moreAbove: 0,
+    moreBelow: 0,
+    empty: null,
+    back: false
+  }
+  let previous: TuiLine | null = null
+  for (const line of content.slice(titleIndex + 1, first)) {
+    // A wrapped sentence continues at the same indent; a blank line or a new indent starts another.
+    if (line.text !== '' && previous && previous.text !== '' && previous.indent === line.indent) {
+      panel.body[panel.body.length - 1] += ` ${line.text}`
+    } else if (line.text !== '') {
+      panel.body.push(line.text)
+    }
+    previous = line
+  }
+  for (const line of content.slice(first, last + 1)) {
+    const { text, selected: isSelected } = tuiRowText(line)
+    pushTuiRow(panel, {
+      label: text,
+      detail: null,
+      status: null,
+      heading: null,
+      selected: isSelected
+    })
+  }
+  return panel
+}

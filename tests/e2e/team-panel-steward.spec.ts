@@ -279,12 +279,17 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
       return openMemberHome(orcaPage, { paneKey: one.paneKey })
     }
     const model = panel.locator('[data-agent-home-meta] [data-team-model]')
+    // ORCA-1692: a raise a minute ago shows beside the model as the shared mark; a hold or a kept pick does not.
+    const mark = panel.locator('[data-agent-home-meta] [data-team-steward-mark]')
     await openCard(raised)
     await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
+    await expect(mark).toHaveText('↑ Steward')
     await openCard(routed)
     await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
+    await expect(mark).toHaveCount(0)
     await openCard(pinned)
     await expect(model).toHaveText('Sonnet 5.5 · medium')
+    await expect(mark).toHaveCount(0)
     await openLeadHome(orcaPage)
 
     await orcaPage.addStyleTag({

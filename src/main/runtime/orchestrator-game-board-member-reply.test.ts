@@ -41,7 +41,7 @@ function board(project: GameBoardProject, outcome: () => OwnerMemberReply) {
       told.push({ lead, note })
       return true
     },
-    replyToMember: (lead, args) => {
+    replyToMember: async (lead, args) => {
       replies.push({ lead, args })
       return outcome()
     }

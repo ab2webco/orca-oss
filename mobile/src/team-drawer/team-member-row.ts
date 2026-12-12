@@ -1,4 +1,5 @@
 import type { GameAgent } from '../../../src/shared/orchestrator-game-state'
+import { teamStewardLastMoveOf } from '../../../src/shared/team-steward-recent'
 import { ticketInText } from '../../../src/shared/orchestrator-game-ticket-id'
 import { parseGameTicketKind } from '../../../src/shared/orchestrator-game-ticket-kind'
 import { agentToolLabelOf } from '../../../src/shared/agent-tool-label'
@@ -91,6 +92,18 @@ function remoteTicketStatusOf(
   )
 }
 
+const stewardOf = (card: TeamMemberCard | undefined): Pick<TeamMemberRow, 'steward'> => {
+  const steward = teamStewardLastMoveOf(card?.steward?.steps ?? [])
+  return steward ? { steward } : {}
+}
+
+const cardModelOf = (card: TeamMemberCard | undefined): string | null =>
+  card?.model
+    ? card.model.effort
+      ? `${card.model.label} · ${card.model.effort}`
+      : card.model.label
+    : null
+
 function modelOf(launch: unknown): string | null {
   const model = isRecord(launch) ? text(launch.model) : null
   const effort = model && isRecord(launch) ? text(launch.effort) : null
@@ -139,7 +152,9 @@ export function memberRowOf(
     idleCi: card ? teamIdleCiOf(card) : null,
     host: remote ? text(remote.host) : null,
     agent: text(raw.agentType),
-    model: modelOf(raw.launch),
+    // Why the card's model first: the launch's is the raw id ('opus'), not the name the desktop shows.
+    model: cardModelOf(card) ?? modelOf(raw.launch),
+    ...stewardOf(card),
     pr,
     ticketStatus: item
       ? (text(item.status) ?? text(item.statusGroup))

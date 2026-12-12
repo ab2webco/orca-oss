@@ -11,6 +11,9 @@ import { useNativeChatPlanMenu } from './use-native-chat-plan-menu'
 import type { NativeChatInteractiveSend } from './use-native-chat-interactive-send'
 import { useNativeChatTuiPanel } from './use-native-chat-tui-panel'
 import { NativeChatTuiPanelCard } from './NativeChatTuiPanelCard'
+import { NativeChatTuiDialogCard } from './NativeChatTuiDialogCard'
+import { NativeChatTuiLoginCard, NativeChatTuiSignedOutCard } from './NativeChatTuiLoginCard'
+import { isTuiDialogKind } from './native-chat-tui-dialog'
 
 /**
  * Render the live interactive card for the pane while the agent's
@@ -121,14 +124,29 @@ export function NativeChatInteractiveCard({
   // Tell the view when a question card is up so it can hide the composer (this
   // card supplies its own input). Reset on unmount so the composer comes back.
   const showingQuestion = card?.kind === 'question' && canSend && cardKey !== dismissedKey
-  const replacesComposer = showingQuestion || tuiPanel !== null
+  // A signed-out notice leaves the composer: /login can still be typed there.
+  const replacesComposer =
+    showingQuestion || (tuiPanel !== null && tuiPanel.panel.kind !== 'signedOut')
   useEffect(() => {
     onShowingQuestionChange?.(replacesComposer)
     return () => onShowingQuestionChange?.(false)
   }, [replacesComposer, onShowingQuestionChange])
 
   if (!card || !canSend || cardKey === dismissedKey) {
-    return tuiPanel ? <NativeChatTuiPanelCard control={tuiPanel} /> : null
+    if (!tuiPanel) {
+      return null
+    }
+    if (tuiPanel.panel.kind === 'signedOut') {
+      return <NativeChatTuiSignedOutCard control={tuiPanel} />
+    }
+    if (tuiPanel.panel.kind === 'login') {
+      return <NativeChatTuiLoginCard control={tuiPanel} />
+    }
+    return isTuiDialogKind(tuiPanel.panel.kind) ? (
+      <NativeChatTuiDialogCard control={tuiPanel} />
+    ) : (
+      <NativeChatTuiPanelCard control={tuiPanel} />
+    )
   }
   if (card.kind === 'question') {
     return (

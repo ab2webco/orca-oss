@@ -21,7 +21,7 @@ import { GameOwnerQuestionCloser } from './orchestrator-game-owner-question-clos
 import { listedGameOwnerQuestions } from '../../shared/orchestrator-game-owner-question-withdrawal'
 import {
   ownerMemberReplyNote,
-  type OwnerMemberReply,
+  type ReplyToMember,
   type OwnerMemberReplyMode
 } from './orchestrator-game-owner-member-reply'
 import {
@@ -92,7 +92,7 @@ export class GameBoard {
       /** Asked (no answer) pushes it to a paired phone; answered clears that push. */
       ownerQuestionSettled?: (projectKey: string, question: GameOwnerQuestion) => void
       /** Sends the person's words to a member through the lead's run; throws why it could not. */
-      replyToMember?: (lead: GameBoardLead, args: { id: string; text: string }) => OwnerMemberReply
+      replyToMember?: ReplyToMember
       now?: () => Date
       /** Runs a held answer's next retry; tests drive it by hand. */
       later?: (ms: number, run: () => void) => void
@@ -115,7 +115,7 @@ export class GameBoard {
       throw new Error('This project has no live lead to answer its members through.')
     }
     const recordOnTicket = await this.heldAnswers.recordsOnTicket(args)
-    const reply = this.deps.replyToMember(project.lead, { id: args.id, text: args.text })
+    const reply = await this.deps.replyToMember(project.lead, { id: args.id, text: args.text })
     // Why as written when not a ticket: a member with none is keyed by its name.
     const ticket = ticketInText(args.ticket) ?? (args.ticket?.trim() || null)
     const delivered = this.deps.tellLead(

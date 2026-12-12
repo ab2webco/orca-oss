@@ -12,6 +12,7 @@ import type { ClaudeEnvPatch } from './environment'
 import { claudeHookService } from '../claude/hook-service'
 import { ensureWslVaultCompaction } from '../claude/wsl-vault-compaction'
 import { seedVaultOnboardingCompletion } from './vault-onboarding-seed'
+import { carryFirstRunAnswersIntoVault } from './vault-first-run-answers'
 import {
   readClaudeManagedAuthFile,
   probeClaudeManagedAuthFile,
@@ -255,6 +256,7 @@ export class ClaudeRuntimeAuthService {
         // first interactive launch still opens the wizard. Idempotent — one
         // read that returns immediately once the flag is there.
         seedVaultOnboardingCompletion(injectedAccount.managedAuthPath)
+        await this.carryFirstRunAnswers(injectedAccount)
         this.ensureInjectedHostInstrumentation(injectedAccount)
         return this.getInjectedPreparation(injectedAccount, reservationId)
       }
@@ -411,6 +413,18 @@ export class ClaudeRuntimeAuthService {
     const accountId = getSelectedClaudeAccountIdForTarget(settings, target)
     const isHost = normalizeClaudeAccountSelectionTarget(target).runtime === 'host'
     return isHost && accountId === this.systemLoginFallbackAccountId ? null : accountId
+  }
+
+  // The chat view hides the terminal where Claude would ask these (ORCA-1687, S3a). Host only: a
+  // WSL vault's user config lives in the distro. Never the reason a launch fails.
+  private async carryFirstRunAnswers(account: ClaudeManagedAccount): Promise<void> {
+    if (account.managedAuthRuntime === 'wsl') {
+      return
+    }
+    await carryFirstRunAnswersIntoVault({
+      userConfigFilePath: this.pathResolver.getRuntimePaths().configPath,
+      vaultConfigFilePath: join(account.managedAuthPath, '.claude.json')
+    }).catch((error) => console.warn('[claude-accounts] First-run answers not carried:', error))
   }
 
   getRuntimeConfigDir(): string {

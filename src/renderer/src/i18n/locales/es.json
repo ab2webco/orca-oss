@@ -16154,6 +16154,15 @@
           "connected": "Conectado",
           "disabled": "Desactivado",
           "failed": "Con error"
+        },
+        "showMore": "Mostrar {{count}} más",
+        "login": {
+          "cancel": "Cancelar",
+          "codePlaceholder": "Pega el código de la página de inicio de sesión",
+          "openPage": "Abrir la página de inicio de sesión",
+          "sendCode": "Iniciar sesión",
+          "signIn": "Iniciar sesión",
+          "signedOut": "Claude no tiene sesión iniciada en este panel."
         }
       }
     },
@@ -17155,8 +17164,8 @@
       "deviatedDefault": "Fuera del plan por defecto · {{phase}}",
       "notApplied": "no aplicado",
       "notServed": "eligió {{model}}, no se sirve: otro plugin puede saltarse sus hooks ({{steward}})",
-      "raised": "Sube a {{to}}: {{reason}}",
-      "lowered": "Baja a {{to}}: {{reason}}",
+      "raised": "{{arrow}} Sube a {{to}}",
+      "lowered": "{{arrow}} Baja a {{to}}",
       "cache": {
         "line": "{{time}} la caché estaba {{state}} · {{ttl}} · {{tokens}} tokens: {{why}}",
         "unknown": "{{time}} la caché aún no se había leído, contaba como caliente: {{why}}",

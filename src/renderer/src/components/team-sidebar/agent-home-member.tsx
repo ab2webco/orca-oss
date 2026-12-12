@@ -1,3 +1,4 @@
+import { teamStewardMarkText } from '@/components/team-panel/team-steward-text'
 import React from 'react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
@@ -74,6 +75,7 @@ export function MemberHome({
         lineAsks={line.attention}
         repoId={project?.repoId ?? null}
         model={teamModelText(member.model)}
+        steward={teamStewardMarkText(member.steward, now)}
         meta={[
           member.flowPhase ? teamPhaseText(member.flowPhase, member.pr?.state) : null,
           member.since !== null ? teamAgeText(member.since, now) : null,

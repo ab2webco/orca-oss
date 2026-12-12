@@ -6,7 +6,17 @@ export const ENTER = '\r'
 export const ESC = '\u001b'
 const BACKSPACE = '\u007f'
 
-export type ChatTuiPanelKind = 'resume' | 'mcpServers' | 'mcpServer' | 'mcpTools' | 'mcpTool'
+export type ChatTuiPanelKind =
+  | 'resume'
+  | 'mcpServers'
+  | 'mcpServer'
+  | 'mcpTools'
+  | 'mcpTool'
+  | 'login'
+  | 'signedOut'
+  | ChatTuiDialogKind
+/** Claude Code's first-run dialogs (2.1.345): asked once, before the first prompt. */
+export type ChatTuiDialogKind = 'trustDialog' | 'mcpjsonDialog' | 'importsDialog' | 'bypassDialog'
 export type ChatTuiPanelStatus = 'connected' | 'disabled' | 'failed' | 'attention'
 
 export type ChatTuiPanelRow = {
@@ -34,6 +44,10 @@ export type ChatTuiPanel = {
   empty: string | null
   /** Esc goes back a level instead of closing. */
   back: boolean
+  /** A link the view asks the user to open (the sign-in page). */
+  url?: string
+  /** The label of a text field the view waits on (the sign-in code). */
+  input?: string
 }
 
 const CURSOR_FORWARD = new RegExp(`${ESC}\\[(\\d*)C`, 'g')
@@ -50,16 +64,44 @@ const OVERLAY_RIGHT_PADDING = 2
 // A key hint (`↑/↓ to navigate · enter to view · esc to close`), wrapped over lines on a narrow pane.
 const HINT = /(?:^|·\s*)(?:↑\/↓|↑|↓|enter|esc|space|tab|ctrl\+\w|shift\+\w)\s+to\s/i
 const MORE = /^([↑↓])\s+(\d+)\s+more/
-const SELECTED = /^❯\s*/
+export const SELECTED = /^❯\s*/
 const STATUS_ROW = /^([✔✓✘✗×◯○△⚠])\s+(\S+)(?:\s{2,}(.+))?$/
 const FIELD = /^([A-Z][A-Za-z ]*):\s+(\S.*)$/
 // The second line of a /resume entry: `25 minutes ago · HEAD · 355.9KB`.
 const SESSION_META = /\bago\b|·\s*\d+(?:\.\d+)?\s?[KMG]?B$/
 
 // `fills` marks a line that reaches the pane's last column, so the next one continues a word.
-type Line = { text: string; indent: number; fills: boolean }
+export type TuiLine = { text: string; indent: number; fills: boolean }
 
 export function readTuiPanelFromScreen(screen: string | null | undefined): ChatTuiPanel | null {
+  const overlay = readTuiOverlay(screen)
+  if (!overlay) {
+    return null
+  }
+  const { base, rest } = overlay
+  const title = base.title
+  if (title === 'Resume session') {
+    return readResume(base, rest)
+  }
+  if (title === 'MCP servers') {
+    return readServers(base, rest)
+  }
+  if (rest[0]?.text === 'MCP server') {
+    return readServer(base, rest.slice(1))
+  }
+  if (title.startsWith('Tools for ')) {
+    return readTools(base, rest)
+  }
+  if (rest.some((line) => line.text.startsWith('Full name:'))) {
+    return readTool(base, rest)
+  }
+  return null
+}
+
+/** Any overlay under Claude's `▔` rule: an empty panel with its title, and the lines below it. */
+export function readTuiOverlay(
+  screen: string | null | undefined
+): { base: ChatTuiPanel; rest: TuiLine[] } | null {
   if (!screen) {
     return null
   }
@@ -76,7 +118,7 @@ export function readTuiPanelFromScreen(screen: string | null | undefined): ChatT
   }
   // The rule spans the whole pane; the overlay's text stops two columns short of it (2.1.345).
   const width = lines[rule].trimEnd().length - OVERLAY_RIGHT_PADDING
-  const content: Line[] = lines
+  const content: TuiLine[] = lines
     .slice(rule + 1)
     .map((line) => line.trimEnd())
     .map((text) => ({
@@ -109,26 +151,10 @@ export function readTuiPanelFromScreen(screen: string | null | undefined): ChatT
     empty: null,
     back: /esc to go back/i.test(hint.join(' '))
   }
-  const rest = nonEmpty.slice(1)
-  if (title === 'Resume session') {
-    return readResume(base, rest)
-  }
-  if (title === 'MCP servers') {
-    return readServers(base, rest)
-  }
-  if (rest[0]?.text === 'MCP server') {
-    return readServer(base, rest.slice(1))
-  }
-  if (title.startsWith('Tools for ')) {
-    return readTools(base, rest)
-  }
-  if (rest.some((line) => line.text.startsWith('Full name:'))) {
-    return readTool(base, rest)
-  }
-  return null
+  return { base, rest: nonEmpty.slice(1) }
 }
 
-function rowText(line: Line): { text: string; selected: boolean } {
+export function tuiRowText(line: TuiLine): { text: string; selected: boolean } {
   return { text: line.text.replace(SELECTED, ''), selected: SELECTED.test(line.text) }
 }
 
@@ -145,17 +171,17 @@ function readMore(panel: ChatTuiPanel, text: string): boolean {
   return true
 }
 
-function pushRow(panel: ChatTuiPanel, row: Omit<ChatTuiPanelRow, 'key'>): void {
+export function pushTuiRow(panel: ChatTuiPanel, row: Omit<ChatTuiPanelRow, 'key'>): void {
   const base = `${row.label}\u0000${row.detail ?? ''}`
   const seen = panel.rows.filter((existing) => existing.key.startsWith(`${base}\u0000`)).length
   panel.rows.push({ ...row, key: `${base}\u0000${seen}` })
 }
 
-function readResume(panel: ChatTuiPanel, rest: Line[]): ChatTuiPanel {
+function readResume(panel: ChatTuiPanel, rest: TuiLine[]): ChatTuiPanel {
   panel.kind = 'resume'
   let heading: string | null = null
   for (let index = 0; index < rest.length; index += 1) {
-    const { text, selected } = rowText(rest[index])
+    const { text, selected } = tuiRowText(rest[index])
     if (text.startsWith('⌕')) {
       const value = text.slice(1).trim()
       panel.search = value === 'type to search' ? '' : value
@@ -170,7 +196,7 @@ function readResume(panel: ChatTuiPanel, rest: Line[]): ChatTuiPanel {
     }
     const next = rest[index + 1]?.text ?? ''
     if (SESSION_META.test(next) && !SELECTED.test(next)) {
-      pushRow(panel, { label: text, detail: next, status: null, heading, selected })
+      pushTuiRow(panel, { label: text, detail: next, status: null, heading, selected })
       index += 1
       continue
     }
@@ -192,14 +218,14 @@ function statusOf(glyph: string): ChatTuiPanelStatus {
   return 'attention'
 }
 
-function readServers(panel: ChatTuiPanel, rest: Line[]): ChatTuiPanel {
+function readServers(panel: ChatTuiPanel, rest: TuiLine[]): ChatTuiPanel {
   panel.kind = 'mcpServers'
   let heading: string | null = null
   for (const line of rest) {
-    const { text, selected } = rowText(line)
+    const { text, selected } = tuiRowText(line)
     const server = STATUS_ROW.exec(text)
     if (server) {
-      pushRow(panel, {
+      pushTuiRow(panel, {
         label: server[2],
         detail: server[3]?.trim() || null,
         status: statusOf(server[1]),
@@ -215,13 +241,13 @@ function readServers(panel: ChatTuiPanel, rest: Line[]): ChatTuiPanel {
   return panel
 }
 
-function readServer(panel: ChatTuiPanel, rest: Line[]): ChatTuiPanel {
+function readServer(panel: ChatTuiPanel, rest: TuiLine[]): ChatTuiPanel {
   panel.kind = 'mcpServer'
   panel.subtitle = 'MCP server'
   const fieldIndent = rest[0]?.indent ?? 2
   let previousFills = false
   for (const line of rest) {
-    const { text, selected } = rowText(line)
+    const { text, selected } = tuiRowText(line)
     const field = line.indent === fieldIndent && !selected ? FIELD.exec(text) : null
     const last = panel.fields.at(-1)
     if (field) {
@@ -231,27 +257,27 @@ function readServer(panel: ChatTuiPanel, rest: Line[]): ChatTuiPanel {
       // mid-word only when the line ran to the pane's edge.
       last.value += previousFills ? text : ` ${text}`
     } else {
-      pushRow(panel, { label: text, detail: null, status: null, heading: null, selected })
+      pushTuiRow(panel, { label: text, detail: null, status: null, heading: null, selected })
     }
     previousFills = line.fills
   }
   return panel
 }
 
-function readTools(panel: ChatTuiPanel, rest: Line[]): ChatTuiPanel {
+function readTools(panel: ChatTuiPanel, rest: TuiLine[]): ChatTuiPanel {
   panel.kind = 'mcpTools'
   for (const [index, line] of rest.entries()) {
-    const { text, selected } = rowText(line)
+    const { text, selected } = tuiRowText(line)
     if (index === 0 && /^\d+ tools?$/.test(text)) {
       panel.subtitle = text
     } else if (!readMore(panel, text)) {
-      pushRow(panel, { label: text, detail: null, status: null, heading: null, selected })
+      pushTuiRow(panel, { label: text, detail: null, status: null, heading: null, selected })
     }
   }
   return panel
 }
 
-function readTool(panel: ChatTuiPanel, rest: Line[]): ChatTuiPanel {
+function readTool(panel: ChatTuiPanel, rest: TuiLine[]): ChatTuiPanel {
   panel.kind = 'mcpTool'
   panel.subtitle = rest[0]?.text ?? null
   const bodyIndent = rest[0]?.indent ?? 2

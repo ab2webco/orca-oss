@@ -161,4 +161,21 @@ describe('TeamMemberCard and what it waits on', () => {
     expect(texts()).toContain('CI failing')
     expect(texts()).not.toContain('Idle')
   })
+
+  // ORCA-1692, Sprout's capture: the launch model and the steward's pick read side by side.
+  it('shows the steward pick with its arrow in place of the model while recent, and the model after', () => {
+    const steward = {
+      at: -1000,
+      lift: 'lower' as const,
+      from: 'Opus 5.5 · high',
+      to: 'Haiku 5.5 · low'
+    }
+    show(row({ model: 'Opus 5.5 · high', steward }))
+    const meta = texts().find((one) => one.includes('Haiku'))
+    expect(meta).toContain('↓ Haiku 5.5 · low')
+    expect(meta).not.toContain('Opus')
+    show(row({ model: 'Opus 5.5 · high', steward: { ...steward, at: -10 * 60_000 } }))
+    expect(texts().some((one) => one.includes('↓'))).toBe(false)
+    expect(texts().some((one) => one.startsWith('Opus 5.5 · high'))).toBe(true)
+  })
 })

@@ -76,15 +76,19 @@ function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo
     ).toBeVisible()
     // Why: a read still marked updating sets no baseline, so the next read would be the first.
     await expect(panel.getByText('Updating the team…')).toBeHidden({ timeout: 30_000 })
+    const scene = panel.locator(`[data-team-scene="${style}"]`).first()
+    // ORCA-1692: each stage says where the steward is; it waits at its post between visits.
+    const at = scene.locator('[data-scene-steward]')
+    await expect(at).toHaveAttribute('data-scene-steward', 'post', { timeout: 20_000 })
+    await scene.screenshot({ path: testInfo.outputPath(`${name}-post.png`) })
     moves += 1
     await seedOfficeTeam(electronApp, { members: team(moves) })
-    const scene = panel.locator(`[data-team-scene="${style}"]`).first()
     const bubble = scene.locator('[data-scene-bubble="steward"]')
     await expect(bubble, `no steward line: ${name}`).toBeVisible({ timeout: 20_000 })
     await expect(bubble).toHaveText(
       moves % 2 === 1
-        ? 'Up to Opus 5.5 · high: editing code'
-        : 'Down to Haiku 5.5 · low: watching the PR and CI'
+        ? 'Orca steward ↑ Up to Opus 5.5 · high editing code'
+        : 'Orca steward ↓ Down to Haiku 5.5 · low watching the PR and CI'
     )
     const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
     expect(overflow, `panel overflows: ${name}`).toBeLessThanOrEqual(0)
@@ -114,6 +118,8 @@ function stewardStage(electronApp: ElectronApplication, orcaPage: Page, testInfo
     await scene.screenshot({ path: testInfo.outputPath(`${name}.png`) })
     // Why: the next visit starts from a stage the steward has left, not mid-walk.
     await expect(bubble).toBeHidden({ timeout: 15_000 })
+    await expect(at).toHaveAttribute('data-scene-steward', 'post', { timeout: 20_000 })
+    await scene.screenshot({ path: testInfo.outputPath(`${name}-back.png`) })
     // A yielded camera row comes back once the steward has had its say.
     await expect(scene.locator('[data-scene-controls="yield"]')).toHaveCount(0)
   }

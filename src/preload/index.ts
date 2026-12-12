@@ -2526,7 +2526,9 @@ const api = {
   },
 
   agentMcpServers: {
-    list: (args?: { connectionId?: string }) => ipcRenderer.invoke('agentMcpServers:list', args)
+    list: (args?: { connectionId?: string }) => ipcRenderer.invoke('agentMcpServers:list', args),
+    move: (args: { connectionId?: string; agent: 'claude' | 'codex'; names: string[] }) =>
+      ipcRenderer.invoke('agentMcpServers:move', args)
   },
 
   agentTrust: {

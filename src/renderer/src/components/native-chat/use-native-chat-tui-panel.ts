@@ -2,14 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import {
+  ARROW_DOWN,
+  ARROW_UP,
   ENTER,
   ESC,
   moveTuiPanelSelection,
-  readTuiPanelFromScreen,
   tuiPanelSearchEdit,
   type ChatTuiPanel,
   type ChatTuiPanelRow
 } from './native-chat-tui-panel'
+import { readTuiScreen } from './native-chat-tui-dialog'
 
 const OPEN_POLL_MS = 300
 const IDLE_EVERY = 3
@@ -23,6 +25,9 @@ export type NativeChatTuiPanelControl = {
   back: () => void
   close: () => void
   setSearch: (next: string) => void
+  /** Types `text` into the view, then Enter on its own: one write with both is not submitted. */
+  submitText: (text: string) => void
+  showMore: (direction: 'above' | 'below') => void
 }
 
 function notifyUnreachable(): void {
@@ -51,7 +56,7 @@ export function useNativeChatTuiPanel(args: {
   const beforeKeyRef = useRef<string | null>(null)
 
   const read = useCallback(
-    (): ChatTuiPanel | null => readTuiPanelFromScreen(readTerminalScreen?.() ?? null),
+    (): ChatTuiPanel | null => readTuiScreen(readTerminalScreen?.() ?? null),
     [readTerminalScreen]
   )
   const refresh = useCallback((): ChatTuiPanel | null => {
@@ -184,5 +189,42 @@ export function useNativeChatTuiPanel(args: {
     [panel?.search, press]
   )
 
-  return enabled && panel ? { panel, busy, choose, back, close, setSearch } : null
+  const showMore = useCallback(
+    (direction: 'above' | 'below'): void =>
+      run(async () => {
+        const current = read()
+        const edge = direction === 'below' ? current?.rows.at(-1) : current?.rows[0]
+        if (!current || !edge) {
+          return
+        }
+        if (
+          (await moveTuiPanelSelection({ targetKey: edge.key, read, press, settle })) !== 'done'
+        ) {
+          return
+        }
+        const hidden = direction === 'below' ? current.moreBelow : current.moreAbove
+        const steps = Math.min(hidden, Math.max(1, current.rows.length - 1))
+        for (let step = 0; step < steps && aliveRef.current; step += 1) {
+          press(direction === 'below' ? ARROW_DOWN : ARROW_UP)
+          await wait(SETTLE_POLL_MS)
+        }
+        await settle()
+      }),
+    [press, read, run, settle]
+  )
+
+  const submitText = useCallback(
+    (text: string): void =>
+      run(async () => {
+        press(text)
+        await settle()
+        press(ENTER)
+        await settle()
+      }),
+    [press, run, settle]
+  )
+
+  return enabled && panel
+    ? { panel, busy, choose, back, close, setSearch, showMore, submitText }
+    : null
 }
