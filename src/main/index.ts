@@ -298,6 +298,7 @@ import { collectWorktreeTrashSweepRoots, sweepStaleWorktreeTrash } from './workt
 import { ClaudeAccountService } from './claude-accounts/service'
 import { notifyWorktreesChanged } from './ipc/worktree-remote'
 import { attachClaudeTerminalAccountSwitchServices } from './runtime/claude-terminal-account-switch-service'
+import { attachAgentSessionAdapterServices } from './agent-session-adapter/claude-structured-launch'
 import { ClaudeRuntimeAuthService } from './claude-accounts/runtime-auth-service'
 import { configureLegacyClaudeKeychainSlotWarning } from './claude-accounts/claude-legacy-keychain-slot-warning'
 import { isClaudeMachineWideSlotUnusedByOrca } from './claude-accounts/claude-legacy-keychain-slot-use'
@@ -2981,6 +2982,15 @@ void app.whenReady().then(async () => {
   // answered `runtime-unavailable` for every terminal on a server — the switch
   // was not unfinishable there, it was simply never wired. This bootstrap runs
   // in both modes, which is also where the auth service it needs already lives.
+  attachAgentSessionAdapterServices(
+    store
+      ? {
+          prepareClaudeAuth: (target) => claudeRuntimeAuth!.prepareForClaudeLaunch(target),
+          repoConnectionId: (repoId) => store!.getRepo(repoId)?.connectionId ?? null,
+          claudeCommandOverride: () => store!.getSettings().agentCmdOverrides?.claude ?? null
+        }
+      : null
+  )
   attachClaudeTerminalAccountSwitchServices(
     store
       ? {
