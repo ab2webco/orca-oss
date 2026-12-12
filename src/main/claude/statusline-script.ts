@@ -270,9 +270,10 @@ export function getManagedStatusLineScript(
     'if [ -n "$orca_statusline_line" ]; then',
     '  printf \'%s\\n\' "$orca_statusline_line"',
     'fi',
-    // Why: rate_limits appears only for Claude.ai-subscriber sessions after the first API response; skip the post (and its curl spawn) otherwise.
+    // Why: rate_limits appears only after the first API response; a model-only line still posts so a
+    // fresh or resumed pane's chat names its model before the first message (ORCA-1721).
     'case "$payload" in',
-    '  *\'"rate_limits"\'*) ;;',
+    '  *\'"rate_limits"\'*|*\'"model"\'*) ;;',
     '  *) exit 0 ;;',
     'esac',
     'if [ -n "$ORCA_AGENT_HOOK_ENDPOINT" ] && [ -r "$ORCA_AGENT_HOOK_ENDPOINT" ]; then',

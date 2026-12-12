@@ -27,7 +27,7 @@ describe('getManagedStatusLineScript (posix)', () => {
     expect(script).toBe(getManagedStatusLineScript('posix'))
     // Why anchor on the `) ;;` form: the quota extraction also matches on "rate_limits",
     // so a bare key match would find that earlier block instead of the guard.
-    const guardIndex = script.indexOf('*\'"rate_limits"\'*) ;;')
+    const guardIndex = script.indexOf('*\'"rate_limits"\'*|*\'"model"\'*) ;;')
     const endpointIndex = script.indexOf('ORCA_AGENT_HOOK_ENDPOINT')
     const curlIndex = script.indexOf('curl -sS')
     expect(guardIndex).toBeGreaterThan(-1)
@@ -63,7 +63,7 @@ describe('getManagedStatusLineScript (posix)', () => {
     const printIndex = script.indexOf(`printf '%s\\n' "$orca_statusline_line"`)
     // Why anchor on the `) ;;` form: the quota extraction also matches on "rate_limits",
     // so a bare key match would find that earlier block instead of the guard.
-    const guardIndex = script.indexOf('*\'"rate_limits"\'*) ;;')
+    const guardIndex = script.indexOf('*\'"rate_limits"\'*|*\'"model"\'*) ;;')
     const stampIndex = script.indexOf('orca-claude-statusline-last-')
     expect(printIndex).toBeGreaterThan(-1)
     expect(printIndex).toBeLessThan(guardIndex)
@@ -443,9 +443,24 @@ describe.skipIf(process.platform === 'win32')('statusline curl throttle (posix b
     expect(readFileSync(stampPathFor(dir, 'legacy-tab-b_1'), 'utf8')).toBe('1')
   })
 
-  it('never touches curl or the stamp for payloads without rate_limits', async () => {
+  it('posts a model-only payload once, so a fresh pane names its model before any reply', async () => {
+    const { scriptPath, dir, curlLog } = makeHarness()
+    await runScript(
+      scriptPath,
+      dir,
+      '{"model":{"id":"claude-fable-5"},"cost":{"total_duration_ms":1000}}'
+    )
+    await runScript(
+      scriptPath,
+      dir,
+      '{"model":{"id":"claude-fable-5"},"cost":{"total_duration_ms":2000}}'
+    )
+    expect(lineCount(curlLog)).toBe(1)
+  })
+
+  it('never touches curl or the stamp for payloads with neither rate_limits nor a model', async () => {
     const { scriptPath, dir, curlLog, dateLog } = makeHarness()
-    await runScript(scriptPath, dir, '{"model":{"id":"claude-fable-5"}}')
+    await runScript(scriptPath, dir, '{"cwd":"/tmp/model"}')
     expect(lineCount(curlLog)).toBe(0)
     expect(lineCount(dateLog)).toBe(0)
     expect(() => readFileSync(stampPathFor(dir), 'utf8')).toThrow()
@@ -455,7 +470,7 @@ describe.skipIf(process.platform === 'win32')('statusline curl throttle (posix b
     const { scriptPath, dir, curlLog } = makeHarness()
     const stdout = await runScript(scriptPath, dir, displayPayload())
     expect(stdout).toBe('Orca Lab · x · Fable · ctx ██░░░ 42%\n')
-    expect(lineCount(curlLog)).toBe(0)
+    expect(lineCount(curlLog)).toBe(1)
   })
 
   it('prints and still forwards when rate_limits are present', async () => {
