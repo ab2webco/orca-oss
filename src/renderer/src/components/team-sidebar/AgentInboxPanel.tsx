@@ -4,6 +4,9 @@ import { translate } from '@/i18n/i18n'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { gameTeamThreadTicketsOf } from '@/components/game-inbox/GameTeamThreadTab'
+import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
+import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
+import { AgentFacePainter } from './agent-face-painter'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { AgentHomeNote } from './agent-home-parts'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
@@ -96,6 +99,8 @@ export default function AgentInboxPanel(): React.JSX.Element {
   // Why: the right sidebar is a memo boundary; without its own subscription Bandeja keeps its boot language.
   useTranslation()
   const read = useTeamSidebarAgentCard()
+  const look = useTeamPanelLook()
+  const sceneStyle = useTeamSceneStyle()
   if (read.state === 'loading') {
     return (
       <div data-team-inbox="" data-team-inbox-state="loading">
@@ -114,7 +119,14 @@ export default function AgentInboxPanel(): React.JSX.Element {
   }
   return (
     <div data-team-inbox="" className="flex min-h-0 flex-1 flex-col">
-      <TeamInbox team={read.team} />
+      {/* Why the painter: the thread's posts draw each agent's own face, as the Home does (ORCA-1702). */}
+      {look === 'game' ? (
+        <AgentFacePainter team={read.team} style={sceneStyle}>
+          <TeamInbox team={read.team} />
+        </AgentFacePainter>
+      ) : (
+        <TeamInbox team={read.team} />
+      )}
     </div>
   )
 }

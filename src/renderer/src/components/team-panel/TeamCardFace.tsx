@@ -4,16 +4,17 @@ import type { TeamScenePortraitSubject } from '../team-scene/team-scene-painter'
 
 const DEFAULT_SIZE = 38
 
-/** V28's card face; nothing without a scene painter that can draw one. */
+/** V28's card face; `fallback` (or nothing) without a scene painter that can draw one. */
 export function TeamCardFace({
   who,
-  size = DEFAULT_SIZE
+  size = DEFAULT_SIZE,
+  fallback = null
 }: {
   who: TeamScenePortraitSubject
   /** Its side in px; the avatar's scale passes 20, 24 or 40. */
   size?: number
+  fallback?: React.ReactNode
 }): React.JSX.Element | null {
-  const SIZE = size
   const painter = useContext(TeamScenePainterContext)
   const ref = useRef<HTMLCanvasElement>(null)
   const { role, key, characterKey, name } = who
@@ -24,14 +25,14 @@ export function TeamCardFace({
       return
     }
     const ratio = window.devicePixelRatio || 1
-    canvas.width = SIZE * ratio
-    canvas.height = SIZE * ratio
+    canvas.width = size * ratio
+    canvas.height = size * ratio
     g.setTransform(ratio, 0, 0, ratio, 0, 0)
-    g.clearRect(0, 0, SIZE, SIZE)
-    painter.portrait(g, { role, key, characterKey, name }, SIZE)
-  }, [painter, role, key, characterKey, name, SIZE])
+    g.clearRect(0, 0, size, size)
+    painter.portrait(g, { role, key, characterKey, name }, size)
+  }, [painter, role, key, characterKey, name, size])
   if (!painter?.portrait) {
-    return null
+    return <>{fallback}</>
   }
   return (
     <canvas
@@ -39,7 +40,7 @@ export function TeamCardFace({
       data-team-face=""
       aria-hidden="true"
       className="shrink-0 rounded-[9px] bg-muted"
-      style={{ width: SIZE, height: SIZE }}
+      style={{ width: size, height: size }}
     />
   )
 }

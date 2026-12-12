@@ -4,7 +4,8 @@ import {
   teamStewardCompactOf,
   teamStewardLastMoveOf,
   teamStewardRecentOf,
-  teamStewardSignedOf
+  teamStewardSignedOf,
+  teamStewardStatusMarkText
 } from './team-steward-recent'
 
 const raise = { at: 1000, lift: 'raise' as const, from: 'Opus 5.5 · medium', to: 'Opus 5.5 · high' }
@@ -41,5 +42,14 @@ describe('the steward mark', () => {
     expect(teamStewardSignedOf(lower, 2000)).toBe('↓ Haiku 5.5 · low')
     expect(teamStewardSignedOf(lower, 1000 + TEAM_STEWARD_RECENT_MS)).toBeNull()
     expect(teamStewardSignedOf(undefined, 2000)).toBeNull()
+  })
+
+  it('words the status line mark per platform and counts its columns, not its bytes', () => {
+    const mark = { lift: 'lower' as const, shown: 'Haiku 5.5 \u00b7 low', clock: '08:20' }
+    expect(teamStewardStatusMarkText(mark, false)).toEqual({
+      text: 'St\u2193 Haiku 5.5 \u00b7 low 08:20',
+      columns: [...'St\u2193 Haiku 5.5 \u00b7 low 08:20'].length
+    })
+    expect(teamStewardStatusMarkText(mark, true).text).toBe('St- Haiku 5.5, low 08:20')
   })
 })

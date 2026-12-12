@@ -9,6 +9,7 @@ import type {
   GameInboxThreadsWithTeam,
   GameMemberReply
 } from '@/components/game-inbox/game-inbox-threads-client'
+import type { GameTeamThreadPeople } from '@/components/game-inbox/GameTeamThreadView'
 import { TeamInboxView } from './team-panel-inbox-tab'
 
 // Moved from GameInboxSheet.test.tsx when the Inbox tab replaced the Sheet (ORCA-1072).
@@ -103,7 +104,8 @@ function renderSheet(
   onReply: (reply: GameMemberReply) => Promise<void> = async () => {},
   undelivered: GameOwnerQuestion[] = [],
   threads: GameInboxThreadsWithTeam = THREADS,
-  onDismiss: (settle: { id: string; note: string }) => Promise<void> = async () => {}
+  onDismiss: (settle: { id: string; note: string }) => Promise<void> = async () => {},
+  people: GameTeamThreadPeople = { lead: null, byTicket: new Map() }
 ) {
   return render(
     <TeamInboxView
@@ -122,7 +124,7 @@ function renderSheet(
       agentAnswers={[]}
       onOpenAgent={() => {}}
       memberNames={new Map()}
-      people={{ lead: null, byTicket: new Map() }}
+      people={people}
     />
   )
 }
@@ -266,6 +268,57 @@ describe("Inbox tab: the lead's mail", () => {
     // Why one: the badge says Question; no title line repeats it.
     expect(within(post).getAllByText(/^Question$/)).toHaveLength(1)
     expect(within(post).getByText('Which port?')).toBeTruthy()
+  })
+
+  it("answers a member's waiting question in place, through the lead's run", async () => {
+    const onReply = vi.fn(async (_reply: GameMemberReply) => {})
+    const gate = {
+      id: 'g1',
+      at: AN_HOUR_AGO,
+      from: 'ORCA-14',
+      to: 'lead',
+      kind: 'decision_gate',
+      subject: 'Ship now?',
+      body: 'Ship in lab.111?',
+      failure: null
+    }
+    const view = renderSheet(
+      onReply,
+      [],
+      withTeam({
+        ...MAIL,
+        threads: [{ ticket: 'ORCA-14', last: AN_HOUR_AGO, waiting: 1, messages: [gate] }],
+        waiting: [{ ...MAIL.waiting[0]!, id: 'g1', ticket: 'ORCA-14', kind: 'decision_gate' }]
+      })
+    )
+    tab(view, /Thread/)
+
+    const post = view.getByTestId('game-team-post-g1')
+    fireEvent.change(within(post).getByRole('textbox'), { target: { value: 'Wait for lab.112' } })
+    act(() => fireEvent.click(within(post).getByRole('button', { name: 'Send' })))
+
+    await waitFor(() =>
+      expect(onReply).toHaveBeenCalledWith({
+        id: 'g1',
+        text: 'Wait for lab.112',
+        ticket: 'ORCA-14'
+      })
+    )
+  })
+
+  it("shows each author's name from the team, and a name-only post when the team is unknown", () => {
+    const view = renderSheet(undefined, [], THREADS, undefined, {
+      lead: { role: 'lead', key: 'lead', characterKey: null, name: 'Alfred' },
+      byTicket: new Map([
+        ['ORCA-12', { role: 'member', key: 'p1', characterKey: null, name: 'Sabio' }]
+      ])
+    })
+    tab(view, /Thread/)
+
+    expect(
+      within(view.getByTestId('game-team-post-m1')).getByText(/Alfred started ORCA-12/)
+    ).toBeTruthy()
+    expect(within(view.getByTestId('game-team-post-m2')).getByText('Sabio')).toBeTruthy()
   })
 
   it('audits under Answered what the lead answered and when', () => {

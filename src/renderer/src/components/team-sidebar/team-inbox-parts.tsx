@@ -7,6 +7,7 @@ import { useGameInboxThreads } from '@/components/game-inbox/useGameInboxThreads
 import { useOtherGameInboxGroups } from '@/components/game-inbox/use-other-game-inbox-groups'
 import { GameOwnerQuestionCard } from '@/components/game-inbox/GameOwnerQuestionCard'
 import { GameInboxUndelivered } from '@/components/game-inbox/GameInboxUndelivered'
+import { teamThreadPeopleOf } from '@/components/team-panel/team-thread-people'
 import { GameTeamThreadTab } from '@/components/game-inbox/GameTeamThreadTab'
 import { GameMemberOverride } from '@/components/game-inbox/GameMemberReplyForm'
 import {
@@ -159,16 +160,14 @@ export function TeamInboxMessages({
   inbox: TeamInboxRead
   focusThread: string | null
 }): React.JSX.Element {
-  const memberNames = useMemberNames(team)
-  // Why no name for a default lead: the thread then says "Lead", not the setup placeholder.
-  const lead = team.lead.isNameDefault ? null : team.lead.name
-  const people = useMemo(() => ({ lead, byTicket: memberNames }), [lead, memberNames])
+  const people = useMemo(() => teamThreadPeopleOf(team), [team])
   return (
     <div data-team-inbox-part="messages" className="flex min-h-0 flex-1 flex-col">
       <GameTeamThreadTab
         key={focusThread ?? ''}
         team={inbox.threads.team}
         people={people}
+        onReply={inbox.threads.reply}
         initialTicket={focusThread}
       />
     </div>

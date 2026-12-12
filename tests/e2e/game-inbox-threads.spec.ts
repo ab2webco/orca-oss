@@ -175,6 +175,18 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
 
     // Since ORCA-1652 the Inbox is Bandeja, the lead's tab; it finds the lead through its agent row.
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
+    // Why each member's row too: game.state lists a member, and the painter its character, only once
+    // its pane's hooks report, as a real launch's agent does; the stdin stand-in never posts.
+    for (const one of [busy, asking]) {
+      const shown = await client.call<{ terminal: { tabId: string; leafId: string } }>(
+        'terminal.show',
+        { terminal: one.handle }
+      )
+      await postLeadAgentRow(electronApp, {
+        paneKey: `${shown.result.terminal.tabId}:${shown.result.terminal.leafId}`,
+        worktreeId
+      })
+    }
     const { home, needsYou: inbox, count } = await openTeamInbox(orcaPage)
     // The team's mail lands, but nothing is for the person, so no count.
     await expect(home).toBeVisible()
@@ -220,10 +232,25 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     await expect(thread.getByText('Blocked on CI')).toBeVisible()
     await captureEveryWidth('thread')
 
+    // The person answers a member's waiting question in place: its blocked ask returns their words.
+    const renamePost = thread.getByTestId(`game-team-post-${renameQuestion}`)
+    await renamePost.scrollIntoViewIfNeeded()
+    await renamePost.getByRole('textbox', { name: 'Your answer to ORCA-14' }).fill('Keep Inbox')
+    await captureEveryWidth('thread-answer')
+    await renamePost.getByRole('textbox', { name: 'Your answer to ORCA-14' }).press('Enter')
+    await expect(renamePost.getByRole('textbox')).toHaveCount(0)
+    expect(JSON.stringify(await renameAsk)).toContain('Keep Inbox')
+    await expect(thread.getByText('Keep Inbox')).toBeVisible()
+    // The faces: each member's own character, drawn by the scene painter, not the plain icon.
+    await expect(renamePost.locator('[data-team-face]')).toBeVisible()
+    await expect(
+      thread.locator('[data-team-post-kind="blocked"]').last().locator('[data-team-face]')
+    ).toBeVisible()
+
     // One ticket's posts only, from the filter.
     await orcaPage.getByTestId('game-team-thread-filter').click()
     await orcaPage.getByRole('option', { name: 'ORCA-14' }).click()
-    await expect(thread.getByText('May I rename the Inbox tab to Mail?')).toBeVisible()
+    await expect(thread.getByText('Keep Inbox')).toBeVisible()
     await expect(thread.getByText('Blocked on CI')).toHaveCount(0)
     await captureEveryWidth('thread-ticket')
     await openBandeja(orcaPage, 'answered')
@@ -237,15 +264,8 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
           terminalHandle: lead
         })
       ).result.inbox.messages.map((one) => one.subject)
-    const renameRow = inbox.getByTestId(`team-inbox-waiting-${renameQuestion}`)
-    // Why a click first: V28 keeps answering a member behind a button; the lead answers by default.
-    await renameRow.getByRole('button', { name: 'Answer' }).click()
-    await renameRow.getByRole('textbox', { name: 'Your answer to ORCA-14' }).fill('Keep Inbox')
-    await renameRow.getByRole('textbox', { name: 'Your answer to ORCA-14' }).press('Enter')
-    await expect(renameRow).toHaveCount(0)
     // Why 2: the gate and the CI escalation still wait on the lead, as game watch --lead alerts (ORCA-1482).
     await expect(waiting).toHaveCount(2)
-    expect(JSON.stringify(await renameAsk)).toContain('Keep Inbox')
     await expect.poll(leadMail).toContainEqual(expect.stringContaining('Owner answered ORCA-14'))
 
     // And overrides an answer the lead gave: the member hears it on that question's thread.

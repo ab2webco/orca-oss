@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/select'
 import { translate } from '@/i18n/i18n'
 import { GameTeamThreadView, type GameTeamThreadPeople } from './GameTeamThreadView'
+import type { GameMemberReply } from './game-inbox-threads-client'
 
 const ALL = '__all__'
 
@@ -27,10 +28,12 @@ export function gameTeamThreadTicketsOf(posts: readonly GameTeamPost[]): string[
 export function GameTeamThreadTab({
   team,
   people,
+  onReply,
   initialTicket = null
 }: {
   team: { posts: readonly GameTeamPost[]; fromThreads: boolean }
   people: GameTeamThreadPeople
+  onReply: (reply: GameMemberReply) => Promise<void>
   /** A ticket to open filtered on, as when a member's Home opens its mail (ORCA-1652). */
   initialTicket?: string | null
 }): React.JSX.Element {
@@ -69,7 +72,12 @@ export function GameTeamThreadTab({
           </Select>
         </div>
       ) : null}
-      <GameTeamThreadView posts={shown} people={people} fromThreads={team.fromThreads} />
+      <GameTeamThreadView
+        posts={shown}
+        people={people}
+        fromThreads={team.fromThreads}
+        onReply={onReply}
+      />
     </div>
   )
 }

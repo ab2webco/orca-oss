@@ -29,6 +29,36 @@ vi.mock('@/components/ui/tooltip', () => ({
   TooltipContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>
 }))
 
+vi.mock('@/components/ui/popover', () => ({
+  Popover: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  PopoverTrigger: ({ children, disabled }: { children: React.ReactNode; disabled?: boolean }) => (
+    <div data-disabled={disabled || undefined}>{children}</div>
+  ),
+  PopoverContent: ({
+    children,
+    side,
+    collisionPadding
+  }: {
+    children: React.ReactNode
+    side?: string
+    collisionPadding?: number
+  }) => (
+    <div
+      data-testid="session-option-menu"
+      data-side={side}
+      data-collision-padding={collisionPadding}
+    >
+      {children}
+    </div>
+  )
+}))
+
+vi.mock('./NativeChatModelCombobox', () => ({
+  NativeChatModelCombobox: ({ currentValue }: { currentValue?: string }) => (
+    <div data-testid="model-combobox" data-current={currentValue} />
+  )
+}))
+
 vi.mock('@/components/ui/dropdown-menu', () => {
   const React = require('react') as typeof ReactModule
   return {
@@ -203,6 +233,17 @@ describe('NativeChatSessionOptionPickers', () => {
       expect(menu.getAttribute('data-side')).toBe('top')
       expect(menu.getAttribute('data-collision-padding')).toBe('8')
     }
+  })
+
+  it("opens upstream's searchable model list from the model pill, with the current model", () => {
+    render(
+      <NativeChatSessionOptionPickers
+        surface={surface}
+        snapshot={[model(), effort]}
+        isWorking={false}
+      />
+    )
+    expect(screen.getByTestId('model-combobox').getAttribute('data-current')).toBe('opus')
   })
 
   it('renders model and joined option labels, and hides an empty options pill', () => {
