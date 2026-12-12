@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../../store'
 import { sendRuntimePtyInput } from '@/runtime/runtime-terminal-inspection'
+import { agentTypeToIconAgent } from '@/lib/agent-status'
 import { getSettingsForAgentTabRuntimeOwner } from '@/lib/agent-paste-draft'
 import {
   sendNativeChatMessage,
@@ -439,9 +440,8 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         onDictationHoldEnd={stopHoldDictation}
         onSend={send}
         onStop={interrupt}
-        sessionOptionsSurface={sessionOptionsSurface}
-        sessionOptionsSnapshot={sessionOptionsSnapshot}
-        footer={footer}
+        {...{ sessionOptionsSurface, sessionOptionsSnapshot, footer }}
+        agent={agentTypeToIconAgent(agent)}
         modeControl={
           <NativeChatComposerLeadingControls
             {...{ agent, terminalTabId, targetPtyId, readTerminalScreen, isWorking, disabled }}
