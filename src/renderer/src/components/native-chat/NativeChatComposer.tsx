@@ -36,6 +36,7 @@ import { useNativeChatSessionOptionCommand } from './use-native-chat-session-opt
 import { useNativeChatPickerState } from './use-native-chat-picker-state'
 import { useNativeChatPickerCommandDispatch } from './use-native-chat-picker-command-dispatch'
 import { useNativeChatTypedInsertion } from './use-native-chat-typed-insertion'
+import { useNativeChatReportedModelSnapshot } from './native-chat-reported-model'
 import type {
   NativeChatComposerHandle,
   NativeChatComposerProps
@@ -224,15 +225,15 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         setHistory
       })
 
-    const { surface: sessionOptionsSurface, snapshot: sessionOptionsSnapshot } =
-      useNativeChatSessionOptions({
-        agent,
-        terminalTabId,
-        targetPtyId,
-        dispatchCommand: dispatchSessionOptionCommand,
-        onAgentPicker: onSwitchToTerminal,
-        readTerminalScreen
-      })
+    const { surface: sessionOptionsSurface, snapshot: orcaSnapshot } = useNativeChatSessionOptions({
+      agent,
+      terminalTabId,
+      targetPtyId,
+      dispatchCommand: dispatchSessionOptionCommand,
+      onAgentPicker: onSwitchToTerminal,
+      readTerminalScreen
+    })
+    const sessionOptionsSnapshot = useNativeChatReportedModelSnapshot(paneKey, orcaSnapshot)
 
     const send = useCallback(() => {
       const text = draft
