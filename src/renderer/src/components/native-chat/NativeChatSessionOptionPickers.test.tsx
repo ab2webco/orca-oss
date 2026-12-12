@@ -53,6 +53,10 @@ vi.mock('@/components/ui/popover', () => ({
   )
 }))
 
+vi.mock('@/lib/agent-catalog', () => ({
+  AgentIcon: ({ agent }: { agent: string }) => <i data-agent-icon={agent} />
+}))
+
 vi.mock('./NativeChatModelCombobox', () => ({
   NativeChatModelCombobox: ({ currentValue }: { currentValue?: string }) => (
     <div data-testid="model-combobox" data-current={currentValue} />
@@ -218,7 +222,7 @@ const fast: SessionOptionDescriptor = {
 afterEach(() => cleanup())
 
 describe('NativeChatSessionOptionPickers', () => {
-  it('prefers collision-aware upward placement for model and option menus', () => {
+  it('opens one upward, collision-aware popover for the model and its options', () => {
     render(
       <NativeChatSessionOptionPickers
         surface={surface}
@@ -228,7 +232,7 @@ describe('NativeChatSessionOptionPickers', () => {
     )
 
     const menus = screen.getAllByTestId('session-option-menu')
-    expect(menus).toHaveLength(2)
+    expect(menus).toHaveLength(1)
     for (const menu of menus) {
       expect(menu.getAttribute('data-side')).toBe('top')
       expect(menu.getAttribute('data-collision-padding')).toBe('8')
@@ -246,35 +250,32 @@ describe('NativeChatSessionOptionPickers', () => {
     expect(screen.getByTestId('model-combobox').getAttribute('data-current')).toBe('opus')
   })
 
-  it('renders model and joined option labels, and hides an empty options pill', () => {
+  it("reads 'model · options' on one trigger with the agent's icon, and no separate options pill", () => {
     const { rerender } = render(
       <NativeChatSessionOptionPickers
         surface={surface}
         snapshot={[model(), effort, fast]}
         isWorking={false}
+        agent="claude"
       />
     )
-    expect(screen.getByRole('button', { name: 'Model Opus 4.8' }).textContent).toContain('Opus 4.8')
-    expect(screen.getByRole('button', { name: 'Model Opus 4.8' }).textContent).not.toContain(
-      'Model:'
+    const trigger = screen.getByRole('button', { name: 'Model Opus 4.8 · High · Fast' })
+    expect(trigger.textContent).toContain('Opus 4.8· High · Fast')
+    expect(trigger.textContent).not.toContain('Model:')
+    expect(trigger.querySelector('[data-agent-icon]')?.getAttribute('data-agent-icon')).toBe(
+      'claude'
     )
-    expect(screen.getByRole('button', { name: 'Effort High · Fast' }).textContent).toContain(
-      'High · Fast'
-    )
-    expect(
-      screen
-        .getByRole('button', { name: 'Effort High · Fast' })
-        .compareDocumentPosition(screen.getByRole('button', { name: 'Model Opus 4.8' })) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).not.toBe(0)
+    expect(screen.queryByRole('button', { name: /^Effort/ })).toBeNull()
 
     rerender(
       <NativeChatSessionOptionPickers surface={surface} snapshot={[model()]} isWorking={false} />
     )
-    expect(screen.queryByRole('button', { name: /Effort/ })).toBeNull()
+    const bare = screen.getByRole('button', { name: 'Model Opus 4.8' })
+    expect(bare.textContent).not.toContain('·')
+    expect(bare.querySelector('[data-agent-icon]')).toBeNull()
   })
 
-  it('names a lone unknown effort control explicitly', () => {
+  it('hides an unknown effort from the trigger instead of guessing, and still lists its row', () => {
     render(
       <NativeChatSessionOptionPickers
         surface={surface}
@@ -286,23 +287,38 @@ describe('NativeChatSessionOptionPickers', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Effort' }).textContent).toContain('Effort')
+    expect(screen.getByRole('button', { name: 'Model Opus 4.8' }).textContent).not.toContain(
+      'Effort'
+    )
+    const effortRow = document.querySelector('[data-option-id="effort"]')
+    expect(effortRow?.textContent).toContain('Effort')
+    expect(effortRow?.querySelector('[aria-checked="true"]')).toBeNull()
   })
 
-  it('disables both picker triggers while the agent is working', () => {
+  it('disables the trigger while the agent is working', () => {
     render(
       <NativeChatSessionOptionPickers surface={surface} snapshot={[model(), effort]} isWorking />
     )
     expect(
       screen
-        .getByRole('button', { name: 'Model Opus 4.8' })
+        .getByRole('button', { name: 'Model Opus 4.8 · High' })
         .parentElement?.getAttribute('data-disabled')
     ).toBe('true')
-    expect(
-      screen
-        .getByRole('button', { name: 'Effort High' })
-        .parentElement?.getAttribute('data-disabled')
-    ).toBe('true')
+  })
+
+  it('sends an effort row pick through the surface and leaves the checked one alone', async () => {
+    const setOption = vi.fn().mockResolvedValue({ snapshot: [] })
+    render(
+      <NativeChatSessionOptionPickers
+        surface={{ ...surface, setOption }}
+        snapshot={[model(), effort]}
+        isWorking={false}
+      />
+    )
+    screen.getByRole('radio', { name: 'High' }).click()
+    screen.getByRole('radio', { name: 'Low' }).click()
+    await waitFor(() => expect(setOption).toHaveBeenCalledWith('effort', 'low'))
+    expect(setOption).toHaveBeenCalledTimes(1)
   })
 
   it('does not duplicate titles for unknown values or misname generic controls', () => {
@@ -321,9 +337,7 @@ describe('NativeChatSessionOptionPickers', () => {
     )
     expect(screen.getByRole('button', { name: 'Model' }).textContent).toContain('Model')
     expect(screen.getByRole('button', { name: 'Model' }).textContent).not.toContain('Model: Model')
-    expect(screen.getByRole('button', { name: 'Effort' }).textContent).not.toContain(
-      'Effort: Effort'
-    )
+    expect(screen.getByRole('button', { name: 'Model' }).textContent).not.toContain('Effort')
 
     rerender(
       <NativeChatSessionOptionPickers
@@ -332,10 +346,10 @@ describe('NativeChatSessionOptionPickers', () => {
         isWorking={false}
       />
     )
-    expect(screen.getByRole('button', { name: 'Session options Fast' }).textContent).toContain(
+    expect(screen.getByRole('button', { name: 'Model Opus 4.8 · Fast' }).textContent).toContain(
       'Fast'
     )
-    expect(screen.queryByRole('button', { name: /^Effort/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Effort|Session options)/ })).toBeNull()
   })
 
   it('shows the unconfirmed hint for dispatched values', () => {
@@ -397,10 +411,12 @@ describe('NativeChatSessionOptionPickers', () => {
         isWorking={false}
       />
     )
-    expect(screen.getByText('Toggle fast mode')).not.toBeNull()
+    const chip = screen.getByRole('button', { name: 'Fast' })
+    expect(chip.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.queryByText('Toggle fast mode')).toBeNull()
     expect(screen.queryByText('On')).toBeNull()
     expect(screen.queryByText('Off')).toBeNull()
-    screen.getByText('Toggle fast mode').click()
+    chip.click()
     await waitFor(() => expect(invokeAction).toHaveBeenCalledWith('fastMode'))
     expect(setOption).not.toHaveBeenCalled()
   })
@@ -424,13 +440,10 @@ describe('NativeChatSessionOptionPickers', () => {
       />
     )
     expect(screen.queryByText('Toggle fast mode')).toBeNull()
-    const onRadio = screen.getByRole('radio', { name: 'On' })
-    expect(onRadio.getAttribute('data-state')).toBe('checked')
-    expect(onRadio.getAttribute('aria-checked')).toBe('true')
-    const fastGroup = onRadio.parentElement
-    expect(fastGroup?.getAttribute('data-radio-value')).toBe('on')
-    expect(fastGroup?.getAttribute('data-on-value-change')).toBe('1')
-    screen.getByRole('radio', { name: 'Off' }).click()
+    const fastChip = screen.getByRole('button', { name: 'Fast' })
+    expect(fastChip.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('On or off: not reported yet')).toBeNull()
+    fastChip.click()
     await waitFor(() => expect(setOption).toHaveBeenCalledWith('fastMode', false))
 
     setOption.mockClear()
@@ -453,8 +466,9 @@ describe('NativeChatSessionOptionPickers', () => {
     )
     // Unknown composed boolean: hint + radios present, nothing pre-selected.
     expect(screen.getByText('Current value unknown — pick On or Off')).not.toBeNull()
-    const thinkingGroup = screen.getByRole('radio', { name: 'On' }).parentElement
-    expect(thinkingGroup?.getAttribute('data-radio-value')).toBe('')
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio.getAttribute('aria-checked')).toBe('false')
+    }
     screen.getByRole('radio', { name: 'Off' }).click()
     await waitFor(() => expect(setOption).toHaveBeenCalledWith('thinking', false))
   })

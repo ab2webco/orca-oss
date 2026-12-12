@@ -26,6 +26,8 @@ export type ClaudeStatusLineRateLimits = {
   model?: string | null
   /** Reasoning effort the session runs at (`effort.level`, e.g. "high"); null/absent when the CLI omitted it. */
   effort?: string | null
+  /** Whether fast mode is on (`fast_mode`); absent when the CLI omitted it. */
+  fastMode?: boolean
   /** ORCA_PANE_KEY of the reporting pane; null/absent when the script sent none. */
   paneKey?: string | null
   /** Share (0-100) of the context window the session's last request filled; absent when the CLI omitted it. */
@@ -104,6 +106,9 @@ export function parseClaudeStatusLineBody(body: unknown): ClaudeStatusLineRateLi
     sevenDay,
     model: parseModelLabel(payload),
     effort: parseEffortLevel(payload),
+    ...(typeof (payload as { fast_mode?: unknown }).fast_mode === 'boolean'
+      ? { fastMode: (payload as { fast_mode: boolean }).fast_mode }
+      : {}),
     paneKey: paneKey || null,
     ...(contextPercent !== undefined ? { contextPercent } : {})
   }

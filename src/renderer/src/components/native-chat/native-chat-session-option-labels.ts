@@ -92,10 +92,10 @@ export function nativeChatOptionsPillTitle(
     : translate('components.native-chat.composer.sessionOptions', 'Session options')
 }
 
-export function nativeChatOptionsPillLabel(
+/** The options' known values joined (e.g. "High · Fast"); empty when none is known, never a guess. */
+export function nativeChatOptionsValueLabel(
   descriptors: readonly SessionOptionDescriptor[]
 ): string {
-  const effort = descriptors.find((descriptor) => descriptor.id === 'effort')
   const labels: string[] = []
   for (const descriptor of descriptors) {
     if (descriptor.valueSource === 'unknown') {
@@ -121,9 +121,17 @@ export function nativeChatOptionsPillLabel(
       )
     }
   }
+  return labels.join(' · ')
+}
+
+export function nativeChatOptionsPillLabel(
+  descriptors: readonly SessionOptionDescriptor[]
+): string {
+  const effort = descriptors.find((descriptor) => descriptor.id === 'effort')
   // Why: value-only pill (no "Effort:" prefix) — category lives on the tooltip.
-  if (labels.length > 0) {
-    return labels.join(' · ')
+  const values = nativeChatOptionsValueLabel(descriptors)
+  if (values) {
+    return values
   }
   if (effort) {
     return nativeChatSessionOptionLabel(effort)

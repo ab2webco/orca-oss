@@ -8,6 +8,7 @@ import type {
 import { Image as ImageIcon, ImageOff, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
+import type { TuiAgent } from '../../../../shared/types'
 import { NATIVE_FILE_DROP_TARGET } from '../../../../shared/native-file-drop'
 import { basename } from '@/lib/path'
 import { isNativeChatPastedImagePath } from './native-chat-image-paste'
@@ -56,6 +57,7 @@ export type NativeChatComposerFieldProps = {
   onStop?: () => void
   sessionOptionsSurface: SessionOptionsSurface | null
   sessionOptionsSnapshot: SessionOptionDescriptor[]
+  agent?: TuiAgent | null
   footer?: ReactNode
   modeControl?: ReactNode
 }
@@ -100,6 +102,7 @@ export function NativeChatComposerField({
   onStop,
   sessionOptionsSurface,
   sessionOptionsSnapshot,
+  agent,
   footer,
   modeControl
 }: NativeChatComposerFieldProps): React.JSX.Element {
@@ -220,6 +223,7 @@ export function NativeChatComposerField({
                 onStop={onStop}
                 sessionOptionsSurface={sessionOptionsSurface}
                 sessionOptionsSnapshot={sessionOptionsSnapshot}
+                agent={agent}
                 modeControl={modeControl}
               />
             </div>

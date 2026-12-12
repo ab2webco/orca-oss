@@ -23,18 +23,19 @@ export function withoutValuesContradictingPendingPicks(
     snapshot.find(
       (descriptor) => descriptor.id === id && descriptor.valueSource === 'dispatched' && inGrace(id)
     )
-  const currentOf = (descriptor: SessionOptionDescriptor) =>
-    descriptor.kind.type === 'select' ? descriptor.kind.currentValue : undefined
+  const currentOf = (descriptor: SessionOptionDescriptor) => descriptor.kind.currentValue
   const pendingModel = pending('model')
   if (pendingModel && currentOf(pendingModel) !== values.model) {
     return null
   }
-  const pendingEffort = pending('effort')
-  if (pendingEffort && 'effort' in values && currentOf(pendingEffort) !== values.effort) {
-    const { effort: _effort, ...rest } = values
-    return rest
+  const kept = { ...values }
+  for (const id of Object.keys(values)) {
+    const waiting = id === 'model' ? undefined : pending(id)
+    if (waiting && currentOf(waiting) !== values[id]) {
+      delete kept[id]
+    }
   }
-  return values
+  return kept
 }
 
 /** When each option's current pick went out, so a later status line can overrule it. */
@@ -59,7 +60,7 @@ function usePickTimes(surface: NativeChatPtySessionOptionsSurface | null): Map<s
   return times.current
 }
 
-/** Feeds the model and effort a Claude pane's status line reports into its session options. */
+/** Feeds the model, effort and fast mode a Claude pane's status line reports into its session options. */
 export function useClaudeStatusLineSessionOptions(args: {
   agent: AgentType
   paneKey: string | undefined
@@ -71,13 +72,17 @@ export function useClaudeStatusLineSessionOptions(args: {
   const pickTimes = usePickTimes(surface)
   const model = line?.model ?? null
   const effort = line?.effort ?? null
+  const fastMode = line?.fastMode ?? null
   // Each post counts, even one naming the same model: after a declined pick it is the answer.
   const postedAt = line?.updatedAt ?? 0
   useEffect(() => {
     if (agent !== 'claude' || !surface || !model) {
       return
     }
-    const reported = readClaudeSessionOptionsFromStatusLine({ model, effort }, readModels())
+    const reported = readClaudeSessionOptionsFromStatusLine(
+      { model, effort, fastMode },
+      readModels()
+    )
     const inGrace = (id: string): boolean =>
       postedAt - (pickTimes.get(id) ?? Number.NEGATIVE_INFINITY) < STATUS_LINE_PICK_GRACE_MS
     const values = reported
@@ -86,5 +91,5 @@ export function useClaudeStatusLineSessionOptions(args: {
     if (values) {
       surface.reportSessionOptions(values)
     }
-  }, [agent, surface, model, effort, postedAt, readModels, pickTimes])
+  }, [agent, surface, model, effort, fastMode, postedAt, readModels, pickTimes])
 }
