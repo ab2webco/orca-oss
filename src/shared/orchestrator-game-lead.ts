@@ -1,4 +1,8 @@
 import {
+  parseGameMemberMcpDefaults,
+  type GameMemberMcpDefaults
+} from './orchestrator-game-member-mcp-defaults'
+import {
   GAME_PROMPT_MAX,
   GAME_WORK_PROMPT_PLACEHOLDERS,
   renderGameWorkPrompt,
@@ -49,6 +53,8 @@ export type OrchestratorGameLead = {
   memberNames?: GameMemberName[]
   /** MCP servers every member needs; launch refuses a host and account that lack one. */
   mcpServers?: string[]
+  /** The MCP servers a member loads when `--mcp` is not passed: by its ticket kind, else a default (ORCA-1669). */
+  memberMcp?: GameMemberMcpDefaults
   /** Other repos members may launch into, as canonical git remotes; the lead's own is always allowed. */
   memberRepos?: string[]
   /** The repo folder holding one playbook per task kind, linked from each member's brief (ORCA-1425). */
@@ -221,6 +227,10 @@ const KEY_PARSERS: Record<keyof OrchestratorGameLead, KeyParser> = {
       names.every((one) => one !== null)
       ? { mcpServers: [...new Set(names as string[])] }
       : `${at('mcpServers')} must be a list of 1 to ${GAME_MCP_SERVERS_MAX} MCP server names`
+  },
+  memberMcp: (value) => {
+    const parsed = parseGameMemberMcpDefaults(value, at('memberMcp'))
+    return typeof parsed === 'string' ? parsed : { memberMcp: parsed }
   },
   memberRepos: (value) => {
     const keys = Array.isArray(value)

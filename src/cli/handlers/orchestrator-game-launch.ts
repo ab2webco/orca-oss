@@ -40,7 +40,7 @@ import type {
   GameMemberWhere,
   WorkerStartResult
 } from './orchestrator-game-launch-types'
-import { checkGameMemberMcpServers } from './orchestrator-game-launch-mcp'
+import { checkGameMemberMcpServers, gameLaunchMcpGrantOf } from './orchestrator-game-launch-mcp'
 import { memberWorktreeParamsOf } from './orchestrator-game-launch-worktree'
 import { checkGameMemberRepoScope } from './orchestrator-game-launch-repo-scope'
 import { forgetOnRefusal } from './orchestrator-game-launch-refusal'
@@ -131,7 +131,13 @@ async function startGameMember(
     remote: args.remote ?? null,
     account: memberAccount.account,
     excluded,
-    ...(overrides.mcpGrant ? { grant: overrides.mcpGrant } : {})
+    ...gameLaunchMcpGrantOf({
+      lead,
+      agent: choice.agent,
+      overrides,
+      kind: review ? 'review' : null,
+      itemTitle: item?.title ?? ''
+    })
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)
   const capabilities = await runtimeCapabilitiesOf(client)
