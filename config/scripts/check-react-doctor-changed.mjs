@@ -1,10 +1,11 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { resolvePullRequestDiffBase } from './git-pull-request-diff-base.mjs'
 import { proveVerbatimPaths } from './upstream-verbatim.mjs'
+import { renamesSinceBase } from './git-renames-since-base.mjs'
 
 const TEMP_CONFIG = 'doctor.config.json'
 
@@ -25,6 +26,13 @@ export function reactDoctorConfigSkipping(packageConfig, provenFiles) {
   }
 }
 
+// Why renames too: react-doctor diffs each path on its own, so a moved file reads as all new. Exact
+// moves have nothing to check; partial ones stay measured line by line against their old path by the
+// changed-code gate's React Doctor scan.
+export function filesReactDoctorSkips(proven, renames) {
+  return new Set([...proven, ...renames.exact, ...renames.partial.keys()])
+}
+
 export function main(root = process.cwd(), prove = proveVerbatimPaths) {
   const requestedBase =
     process.argv.slice(2).find((argument) => argument !== '--') ??
@@ -35,9 +43,14 @@ export function main(root = process.cwd(), prove = proveVerbatimPaths) {
   // can print one ref while this resolves another (ORCA-202).
   console.log(`React Doctor measures changed lines against ${base}`)
 
-  const { proven } = prove(root)
+  const mergeBase = execFileSync('git', ['merge-base', base, 'HEAD'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 120_000
+  }).trim()
+  const skipped = filesReactDoctorSkips(prove(root).proven, renamesSinceBase(root, mergeBase))
   const tempConfig = path.join(root, TEMP_CONFIG)
-  if (proven.size > 0) {
+  if (skipped.size > 0) {
     if (readdirSync(root).some((name) => name.startsWith('doctor.config.'))) {
       console.error('A doctor.config file exists; fold its settings into package.json#reactDoctor.')
       return 1
@@ -47,9 +60,9 @@ export function main(root = process.cwd(), prove = proveVerbatimPaths) {
     ).reactDoctor
     writeFileSync(
       tempConfig,
-      `${JSON.stringify(reactDoctorConfigSkipping(packageConfig, proven), null, 2)}\n`
+      `${JSON.stringify(reactDoctorConfigSkipping(packageConfig, skipped), null, 2)}\n`
     )
-    console.log(`React Doctor skips ${proven.size} file(s) proven byte-identical to upstream.`)
+    console.log(`React Doctor skips ${skipped.size} proven upstream copy or moved file(s).`)
   }
   try {
     const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
@@ -78,7 +91,7 @@ export function main(root = process.cwd(), prove = proveVerbatimPaths) {
     }
     return result.status ?? 1
   } finally {
-    if (proven.size > 0 && existsSync(tempConfig)) {
+    if (skipped.size > 0 && existsSync(tempConfig)) {
       rmSync(tempConfig)
     }
   }

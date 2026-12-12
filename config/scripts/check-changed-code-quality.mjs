@@ -5,6 +5,7 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { resolvePullRequestDiffBase } from './git-pull-request-diff-base.mjs'
 import { proveVerbatimPaths } from './upstream-verbatim.mjs'
+import { renamesSinceBase } from './git-renames-since-base.mjs'
 
 const SOURCE_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/
 export const OXLINT_SCANS = [
@@ -89,12 +90,22 @@ export function collectAddedLineRanges(root, requestedBase) {
     runGit(root, ['ls-files', '--others', '--exclude-standard', '-z'])
   )
   const rangesByFile = new Map()
+  const renames = renamesSinceBase(root, comparisonBase)
 
   for (const file of changedFiles) {
     if (!SOURCE_FILE_PATTERN.test(file) || !existsSync(path.join(root, file))) {
       continue
     }
-    const diff = runGit(root, ['diff', '--unified=0', '--no-color', comparisonBase, '--', file])
+    if (renames.exact.has(file)) {
+      continue
+    }
+    const oldPath = renames.partial.get(file)
+    const diff = runGit(root, [
+      'diff',
+      '--unified=0',
+      '--no-color',
+      ...(oldPath ? ['-M', comparisonBase, '--', oldPath, file] : [comparisonBase, '--', file])
+    ])
     const ranges = parseAddedLineRanges(diff)
     if (ranges.length > 0) {
       rangesByFile.set(file, ranges)
