@@ -1,0 +1,91 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  resolveClaudeCliPath,
+  resolveClaudeStructuredLaunch,
+  StructuredChatUnavailableError,
+  type AgentSessionAdapterServices
+} from './claude-structured-launch'
+
+const dirs: string[] = []
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+function binDirWithClaude(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'orca-claude-bin-'))
+  dirs.push(dir)
+  const name = process.platform === 'win32' ? 'claude.cmd' : 'claude'
+  writeFileSync(join(dir, name), '#!/bin/sh\n')
+  chmodSync(join(dir, name), 0o755)
+  return dir
+}
+
+function adapter(
+  overrides: Partial<AgentSessionAdapterServices> = {}
+): AgentSessionAdapterServices {
+  return {
+    prepareClaudeAuth: vi.fn(async () => ({
+      envPatch: { CLAUDE_CONFIG_DIR: '/vault/acct-2/auth' },
+      stripAuthEnv: true
+    })),
+    repoConnectionId: () => null,
+    claudeCommandOverride: () => null,
+    ...overrides
+  }
+}
+
+describe('resolveClaudeStructuredLaunch', () => {
+  it('runs as the pane pin in the worktree with the person own claude', async () => {
+    const bin = binDirWithClaude()
+    const services = adapter()
+
+    const launch = await resolveClaudeStructuredLaunch(
+      { path: '/repo/wt', repoId: 'r1', claudeAccountId: 'acct-2' },
+      services,
+      { PATH: bin, ANTHROPIC_API_KEY: 'leaked', CLAUDECODE: '1' }
+    )
+
+    expect(services.prepareClaudeAuth).toHaveBeenCalledWith({
+      runtime: 'host',
+      overrideAccountId: 'acct-2'
+    })
+    expect(launch.cwd).toBe('/repo/wt')
+    expect(launch.env.CLAUDE_CONFIG_DIR).toBe('/vault/acct-2/auth')
+    expect(launch.env.ANTHROPIC_API_KEY).toBeUndefined()
+    expect(launch.env.CLAUDECODE).toBeUndefined()
+    expect(launch.pathToClaudeCodeExecutable.startsWith(bin)).toBe(true)
+    expect(launch.options?.settingSources).toEqual(['user', 'project', 'local'])
+  })
+
+  it('keeps an SSH worktree on its terminal chat', async () => {
+    await expect(
+      resolveClaudeStructuredLaunch(
+        { path: '/remote/wt', repoId: 'r1' },
+        adapter({ repoConnectionId: () => 'ssh-1' }),
+        { PATH: '' }
+      )
+    ).rejects.toBeInstanceOf(StructuredChatUnavailableError)
+  })
+
+  it('says so when claude is not on PATH', async () => {
+    await expect(
+      resolveClaudeStructuredLaunch({ path: '/repo/wt', repoId: 'r1' }, adapter(), { PATH: '' })
+    ).rejects.toThrow(/not found on PATH/)
+  })
+})
+
+describe('resolveClaudeCliPath', () => {
+  it('prefers an absolute saved command and ignores a relative one', () => {
+    const bin = binDirWithClaude()
+    const name = process.platform === 'win32' ? 'claude.cmd' : 'claude'
+
+    expect(resolveClaudeCliPath(join(bin, name), '')).toBe(join(bin, name))
+    expect(resolveClaudeCliPath('claude-custom', bin)).toBe(join(bin, name))
+    expect(resolveClaudeCliPath(join(bin, 'missing'), bin)).toBeNull()
+  })
+})
