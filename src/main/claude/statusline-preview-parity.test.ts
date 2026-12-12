@@ -147,7 +147,9 @@ describe.skipIf(process.platform === 'win32')('statusline preview parity (posix)
   })
 
   it('matches the script when disabled items grow the bars', async () => {
-    await expectParity({ account: false, sevenDayQuota: false, resetCountdown: false })
+    const line = await expectParity({ account: false, sevenDayQuota: false, resetCountdown: false })
+    // Why asserted: the default line is too long for the mark at 96 columns, so parity there proves nothing of it.
+    expect(line).toContain('steward 08:20')
   })
 
   it('matches the script for a custom item order', async () => {
