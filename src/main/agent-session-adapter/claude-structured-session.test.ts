@@ -218,8 +218,9 @@ describe('ClaudeStructuredSession over the Agent SDK', () => {
     await chat.send(send('m1', 'list files'))
     await expect.poll(() => approval()?.body).toMatchObject({ kind: 'approval', toolName: 'Bash' })
     expect(
-      chat.respondToApproval(
-        { itemId: approval()!.itemId, optionId: 'deny', feedback: 'not now', expectedRevision: 1 },
+      chat.respondToPrompt(
+        { itemId: approval()!.itemId, kind: 'approval', expectedRevision: 1 },
+        { kind: 'option', optionId: 'deny', feedback: 'not now' },
         'desktop'
       )
     ).toBe('resolved')
@@ -232,7 +233,11 @@ describe('ClaudeStructuredSession over the Agent SDK', () => {
             .items.find((item) => item.body.kind === 'message' && item.body.role === 'assistant')
             ?.body
       )
-      .toMatchObject({ blocks: [{ type: 'text', text: 'permission:deny:not now' }] })
+      .toMatchObject({
+        blocks: [
+          { type: 'text', text: 'permission:deny:The user denied this action and said:\nnot now' }
+        ]
+      })
     expect(approval()?.body).toMatchObject({
       resolution: { state: 'resolved', feedback: 'not now' }
     })

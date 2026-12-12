@@ -122,7 +122,7 @@ describe('agentSession RPC methods', () => {
     const respond = (operation: string, expectedRevision: number) =>
       h.call('agentSession.respondToApproval', {
         envelope: envelope('chat-0001', operation, 1),
-        itemId: 'claude-approval:tool-1',
+        itemId: 'claude-prompt:tool-1',
         expectedRevision,
         optionId: 'allow'
       })
@@ -134,15 +134,50 @@ describe('agentSession RPC methods', () => {
     expect(await respond('op-3', 1)).toMatchObject({
       ok: true,
       value: {
-        itemId: 'claude-approval:tool-1',
+        itemId: 'claude-prompt:tool-1',
         revision: 2,
         resolution: { state: 'resolved', selectedOptionId: 'allow' }
       }
     })
-    expect(await asked).toEqual({ behavior: 'allow', updatedInput: { command: 'ls' } })
+    expect(await asked).toEqual({
+      behavior: 'allow',
+      updatedInput: { command: 'ls' },
+      toolUseID: 'tool-1'
+    })
     expect(await respond('op-4', 2)).toMatchObject({
       ok: false,
       refusal: { code: 'agent_session_already_resolved' }
+    })
+  })
+
+  it("answers Claude's question, also from a client that packs the answer into an option id", async () => {
+    const h = harness()
+    await h.call('agentSession.create', {
+      envelope: envelope('chat-0001', 'op-1', null),
+      worktree: 'id:r1::/repo/wt',
+      agent: 'claude',
+      firstMessage: { clientMessageId: 'm1', body: text('pick a database') }
+    })
+    const asked = h.canUseTool()(
+      'AskUserQuestion',
+      { questions: [{ question: 'Which database?', options: [{ label: 'Postgres' }] }] },
+      { signal: new AbortController().signal, toolUseID: 'tool-1', requestId: 'request-1' }
+    )
+
+    const answered = await h.call('agentSession.respondToQuestion', {
+      envelope: envelope('chat-0001', 'op-2', 1),
+      itemId: 'claude-prompt:tool-1',
+      expectedRevision: 1,
+      optionId: 'q1:choice-1'
+    })
+
+    expect(answered).toMatchObject({
+      ok: true,
+      value: { revision: 2, resolution: { state: 'resolved' } }
+    })
+    expect(await asked).toMatchObject({
+      behavior: 'allow',
+      updatedInput: { answers: { 'Which database?': 'Postgres' } }
     })
   })
 
