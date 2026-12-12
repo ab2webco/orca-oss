@@ -1,4 +1,5 @@
 import { useContext } from 'react'
+import { teamStewardLastMoveOf, teamStewardRecentOf } from '../../../../shared/team-steward-recent'
 import { Crown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
@@ -190,7 +191,11 @@ export function TeamLeadCardRow({
               {sceneLine}
             </span>
           ) : null}
-          <MetaLine model={teamModelText(lead.model)} parts={[coordinatesText(memberCount)]} />
+          <MetaLine
+            model={teamModelText(lead.model)}
+            steward={teamStewardRecentOf(teamStewardLastMoveOf(lead.steward?.steps ?? []), now)}
+            parts={[coordinatesText(memberCount)]}
+          />
         </span>
       </button>
       <span className="absolute right-2 top-2">

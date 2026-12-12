@@ -1,4 +1,5 @@
 import { LoaderCircle } from 'lucide-react'
+import { teamStewardLastMoveOf, teamStewardRecentOf } from '../../../../shared/team-steward-recent'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
@@ -51,10 +52,13 @@ function HelpersMark({ card }: { card: TeamMemberCard }): React.JSX.Element | nu
 /** A row's meta as `model · a · b`; the model is mono, as V28 sets it. */
 export function MetaLine({
   model,
-  parts
+  parts,
+  steward
 }: {
   model: string | null
   parts: (string | null)[]
+  /** The steward's last move while recent, as `↑ high` (ORCA-1692). */
+  steward?: string | null
 }): React.JSX.Element | null {
   const shown = parts.filter((part): part is string => Boolean(part))
   if (!model && shown.length === 0) {
@@ -72,8 +76,13 @@ export function MetaLine({
           {model}
         </code>
       ) : null}
+      {steward ? (
+        <span data-team-steward-mark="" className="font-mono text-foreground/80">
+          {steward}
+        </span>
+      ) : null}
       {shown.length > 0 ? (
-        <span className="min-w-0 break-words">{`${model ? '· ' : ''}${shown.join(' · ')}`}</span>
+        <span className="min-w-0 break-words">{`${model || steward ? '· ' : ''}${shown.join(' · ')}`}</span>
       ) : null}
     </span>
   )
@@ -199,6 +208,7 @@ export function TeamMemberCardRow({
           </span>
           <MetaLine
             model={teamModelText(card.model)}
+            steward={teamStewardRecentOf(teamStewardLastMoveOf(card.steward?.steps ?? []), now)}
             parts={[
               card.flowPhase ? teamPhaseText(card.flowPhase) : null,
               card.since !== null ? teamAgeText(card.since, now) : null,

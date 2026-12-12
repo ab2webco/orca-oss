@@ -281,6 +281,10 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     await expect(raisedCard.locator('[data-team-model]')).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
     await expect(routedCard.locator('[data-team-model]')).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
     await expect(pinnedCard.locator('[data-team-model]')).toHaveText('Sonnet 5.5 · medium')
+    // ORCA-1692: a raise a minute ago shows on its row as the shared mark; a hold or a kept pick does not.
+    await expect(raisedCard.locator('[data-team-steward-mark]')).toHaveText('↑ Opus 5.5 · high')
+    await expect(routedCard.locator('[data-team-steward-mark]')).toHaveCount(0)
+    await expect(pinnedCard.locator('[data-team-steward-mark]')).toHaveCount(0)
 
     await orcaPage.addStyleTag({
       content: '[role="tabpanel"] { scrollbar-width: auto; scrollbar-color: auto }'
