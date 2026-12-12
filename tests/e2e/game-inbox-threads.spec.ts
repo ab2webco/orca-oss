@@ -247,6 +247,40 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
       thread.locator('[data-team-post-kind="blocked"]').last().locator('[data-team-face]')
     ).toBeVisible()
 
+    // The person writes to the whole team: it is mail to the lead, and the lead's reply shows here.
+    const composer = inbox.getByRole('textbox', { name: 'Your message to the team' })
+    await composer.fill('Pause the arcade until the release.')
+    await composer.press('Enter')
+    await expect(composer).toHaveValue('')
+    let postId: string | undefined
+    await expect
+      .poll(async () => {
+        const read = await client.call<{
+          inbox: { messages: { id: string; subject: string }[] }
+        }>('game.inbox', { terminalHandle: lead })
+        postId = read.result.inbox.messages.find((one) =>
+          one.subject.startsWith('Owner in the Team thread: Pause the arcade')
+        )?.id
+        return postId
+      })
+      .toBeTruthy()
+    await expect(thread.getByText('Pause the arcade until the release.')).toBeVisible()
+    await client.call('orchestration.reply', {
+      id: postId!,
+      body: 'Paused; ORCA-12 waits for the release.',
+      from: lead
+    })
+    await expect(thread.getByText('Paused; ORCA-12 waits for the release.')).toBeVisible()
+    // Why: toBeVisible holds for a row below the fold; the thread must follow its newest post.
+    await expect
+      .poll(() => thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
+      .toBeLessThan(4)
+    await captureEveryWidth('thread-post')
+    // Why after the captures: each one changed the panel's width, and the thread must keep its end in sight.
+    await expect
+      .poll(() => thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
+      .toBeLessThan(8)
+
     // One ticket's posts only, from the filter.
     await inbox.getByTestId('game-team-thread-filter').click()
     await orcaPage.getByRole('option', { name: 'ORCA-14' }).click()

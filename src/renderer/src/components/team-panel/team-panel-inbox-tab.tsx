@@ -88,6 +88,7 @@ export type TeamInboxViewProps = {
   memberNames: ReadonlyMap<string, string>
   /** Faces and names for the Team thread's posts. */
   people: GameTeamThreadPeople
+  onPost: (post: { text: string; ticket?: string }) => Promise<void>
 }
 
 /** The full questions live only here: For you across projects and hosts, then the lead's mail. */
@@ -250,7 +251,12 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
         />
       </TabsContent>
       <TabsContent value="threads" className="mt-0 flex min-h-0 flex-1 flex-col">
-        <GameTeamThreadTab team={threads.team} people={props.people} onReply={onReply} />
+        <GameTeamThreadTab
+          team={threads.team}
+          people={props.people}
+          onReply={onReply}
+          onPost={props.onPost}
+        />
       </TabsContent>
       <TabsContent value="answered" className={LIST}>
         <TeamInboxAnsweredRows
@@ -364,6 +370,7 @@ export function TeamPanelInboxTab({
       answerAgentOf={answerTeamInboxAgentOf}
       memberNames={memberNames}
       people={people}
+      onPost={threads.post}
     />
   )
 }

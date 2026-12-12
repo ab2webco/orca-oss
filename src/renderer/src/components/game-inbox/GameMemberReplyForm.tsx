@@ -14,11 +14,14 @@ export function GameMemberReplyForm({
   id,
   ticket,
   placeholder,
+  label,
   onReply
 }: {
   id: string
   ticket: string
   placeholder: string
+  /** The field's accessible name; it names the ticket's member unless given. */
+  label?: string
   onReply: (text: string) => Promise<void>
 }): React.JSX.Element {
   const [text, setText] = React.useState('')
@@ -46,11 +49,12 @@ export function GameMemberReplyForm({
         }}
       >
         <label htmlFor={inputId} className="sr-only">
-          {translate(
-            'auto.components.game-inbox.GameMemberReplyForm.label',
-            'Your answer to {{ticket}}',
-            { ticket }
-          )}
+          {label ??
+            translate(
+              'auto.components.game-inbox.GameMemberReplyForm.label',
+              'Your answer to {{ticket}}',
+              { ticket }
+            )}
         </label>
         <Input
           id={inputId}
