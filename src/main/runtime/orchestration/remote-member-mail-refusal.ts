@@ -4,6 +4,23 @@ import type { RemoteAttachmentRefusal } from './types'
 
 export type RemoteMemberMailRefusal = RemoteAttachmentRefusal | 'sender_unauthenticated'
 
+// Why (ORCA-1704): the pane and process already prove the sender, and none of these settles the
+// Dispatch, so a member that forgot --dispatch-capability still reaches its lead.
+const CAPABILITY_OPTIONAL_TYPES: ReadonlySet<string> = new Set([
+  'status',
+  'question',
+  'escalation',
+  'merge_ready'
+])
+
+/** The refusal that stands for this mail; null when only a capability is missing and it needs none. */
+export function standingRemoteMemberRefusal<T extends RemoteMemberMailRefusal>(
+  refusal: T | null,
+  type: string
+): T | null {
+  return refusal === 'capability_missing' && CAPABILITY_OPTIONAL_TYPES.has(type) ? null : refusal
+}
+
 export const UNDELIVERABLE_NOTICE_KIND = 'undeliverable_notice'
 // Why: the refused caller is unauthenticated, so the notice carries none of its text and is rate-limited.
 const UNDELIVERABLE_NOTICE_INTERVAL_SECONDS = 300

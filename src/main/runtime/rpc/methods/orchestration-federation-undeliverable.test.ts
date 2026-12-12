@@ -3,6 +3,7 @@ import type { RuntimeRpcResponse } from '../../../../shared/runtime-rpc-envelope
 import { ORCHESTRATION_CONTRACT_VERSION } from '../../../../shared/protocol-version'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { OrchestrationDb } from '../../orchestration/db'
+import { SUCCESS_ENVELOPE } from '../../orchestration/worker-done-envelope-fixture'
 import type { OrchestrationEnvironmentTransport } from '../../orchestration/environment-transport'
 import { RpcDispatcher } from '../dispatcher'
 import type { RpcRequest } from '../core'
@@ -184,6 +185,63 @@ describe('undeliverable remote member mail', () => {
     expect(await leadNotices(runId)).toEqual([
       expect.objectContaining({ subject: `Undelivered escalation from Dispatch ${dispatchId}` })
     ])
+  })
+
+  it('relays a status its member sent without its capability (ORCA-1704)', async () => {
+    const { runId } = await startRemoteMember()
+
+    await expect(
+      memberCall('status', 'orchestration.send', {
+        type: 'status',
+        subject: 'Progress',
+        body: 'Tests pass'
+      })
+    ).resolves.toMatchObject({ ok: true, result: { relay: { destination: 'run_home' } } })
+
+    await homeRuntime.syncOrchestrationFederation()
+    expect(homeDb.getRunMailboxHistory(runId, 20)).toContainEqual(
+      expect.objectContaining({ subject: 'Progress', body: 'Tests pass' })
+    )
+    expect(await leadNotices(runId)).toEqual([])
+  })
+
+  it('still refuses a worker_done without its capability (ORCA-1704)', async () => {
+    await startRemoteMember()
+
+    await expect(
+      memberCall('done_without_capability', 'orchestration.send', {
+        type: 'worker_done',
+        subject: 'Done',
+        payload: JSON.stringify({ outcome: 'succeeded', envelope: SUCCESS_ENVELOPE })
+      })
+    ).resolves.toMatchObject({ ok: false, error: { code: 'dispatch_capability_invalid' } })
+  })
+
+  it('settles a worker_done that names neither its task nor its Dispatch (ORCA-1704)', async () => {
+    const { dispatchId } = await startRemoteMember()
+    const prompt = vi.mocked(workerRuntime.sendTerminalAgentPrompt).mock.calls[0]?.[1] ?? ''
+    const capability = prompt.match(/--dispatch-capability (dcap_[A-Za-z0-9_-]+)/)?.[1]
+
+    const sent = memberCall(
+      'done_without_ids',
+      'orchestration.send',
+      {
+        type: 'worker_done',
+        subject: 'Done',
+        body: 'Finished the audit.',
+        payload: JSON.stringify({ outcome: 'succeeded', envelope: SUCCESS_ENVELOPE })
+      },
+      capability
+    )
+    await vi.waitFor(() =>
+      expect(workerDb.listPendingFederationRelay(dispatchId, 'to_home')).toHaveLength(1)
+    )
+    await homeRuntime.syncOrchestrationFederatedDispatch(dispatchId)
+
+    await expect(sent).resolves.toMatchObject({
+      ok: true,
+      result: { lifecycle: { action: 'completed' } }
+    })
   })
 
   it('keeps a refused heartbeat off the lead inbox', async () => {
