@@ -19,6 +19,9 @@ export type NotificationSettings = {
     | 'custom'
   customSoundPath: string | null
   customSoundVolume: number
+  /** Upstream v1.4.304: off silences notifications from workspaces the sidebar filters hide.
+   *  Read by the copied chat code only; our notifier does not consult it yet (ORCA-1718). */
+  notifyHiddenWorkspaces: boolean
 }
 
 export type NotificationEventSource =

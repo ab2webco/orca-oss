@@ -20,6 +20,7 @@ export function createSettings(overrides: TestSettingsOverrides = {}): GlobalSet
   setShellStartupEnvProbeSupportedForTest(overrides.shellStartupEnvProbeSupported ?? false)
   return {
     workspaceDir: testState.fakeHomeDir,
+    machineName: '',
     nestWorkspaces: false,
     refreshLocalBaseRefOnWorktreeCreate: false,
     localBaseRefSuggestionDismissed: false,
@@ -84,7 +85,8 @@ export function createSettings(overrides: TestSettingsOverrides = {}): GlobalSet
       suppressWhenFocused: true,
       customSoundId: 'system',
       customSoundPath: null,
-      customSoundVolume: 100
+      customSoundVolume: 100,
+      notifyHiddenWorkspaces: false
     },
     promptCacheTimerEnabled: false,
     promptCacheTtlMs: 300_000,

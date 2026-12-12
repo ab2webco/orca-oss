@@ -146,7 +146,8 @@ export function getDefaultNotificationSettings(): NotificationSettings {
     suppressWhenFocused: true,
     customSoundId: 'system',
     customSoundPath: null,
-    customSoundVolume: 100
+    customSoundVolume: 100,
+    notifyHiddenWorkspaces: false
   }
 }
 
@@ -182,6 +183,7 @@ function getDefaultWorkspaceDir(homeDir: string): string {
 export function getDefaultSettings(homedir: string): GlobalSettings {
   return {
     workspaceDir: getDefaultWorkspaceDir(homedir),
+    machineName: '',
     nestWorkspaces: true,
     workspaceDirHistory: [],
     refreshLocalBaseRefOnWorktreeCreate: false,
