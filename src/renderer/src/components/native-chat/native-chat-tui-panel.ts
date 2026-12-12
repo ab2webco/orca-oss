@@ -12,6 +12,8 @@ export type ChatTuiPanelKind =
   | 'mcpServer'
   | 'mcpTools'
   | 'mcpTool'
+  | 'login'
+  | 'signedOut'
   | ChatTuiDialogKind
 /** Claude Code's first-run dialogs (2.1.345): asked once, before the first prompt. */
 export type ChatTuiDialogKind = 'trustDialog' | 'mcpjsonDialog' | 'importsDialog' | 'bypassDialog'
@@ -42,6 +44,10 @@ export type ChatTuiPanel = {
   empty: string | null
   /** Esc goes back a level instead of closing. */
   back: boolean
+  /** A link the view asks the user to open (the sign-in page). */
+  url?: string
+  /** The label of a text field the view waits on (the sign-in code). */
+  input?: string
 }
 
 const CURSOR_FORWARD = new RegExp(`${ESC}\\[(\\d*)C`, 'g')
@@ -68,6 +74,34 @@ const SESSION_META = /\bago\b|·\s*\d+(?:\.\d+)?\s?[KMG]?B$/
 export type TuiLine = { text: string; indent: number; fills: boolean }
 
 export function readTuiPanelFromScreen(screen: string | null | undefined): ChatTuiPanel | null {
+  const overlay = readTuiOverlay(screen)
+  if (!overlay) {
+    return null
+  }
+  const { base, rest } = overlay
+  const title = base.title
+  if (title === 'Resume session') {
+    return readResume(base, rest)
+  }
+  if (title === 'MCP servers') {
+    return readServers(base, rest)
+  }
+  if (rest[0]?.text === 'MCP server') {
+    return readServer(base, rest.slice(1))
+  }
+  if (title.startsWith('Tools for ')) {
+    return readTools(base, rest)
+  }
+  if (rest.some((line) => line.text.startsWith('Full name:'))) {
+    return readTool(base, rest)
+  }
+  return null
+}
+
+/** Any overlay under Claude's `▔` rule: an empty panel with its title, and the lines below it. */
+export function readTuiOverlay(
+  screen: string | null | undefined
+): { base: ChatTuiPanel; rest: TuiLine[] } | null {
   if (!screen) {
     return null
   }
@@ -117,23 +151,7 @@ export function readTuiPanelFromScreen(screen: string | null | undefined): ChatT
     empty: null,
     back: /esc to go back/i.test(hint.join(' '))
   }
-  const rest = nonEmpty.slice(1)
-  if (title === 'Resume session') {
-    return readResume(base, rest)
-  }
-  if (title === 'MCP servers') {
-    return readServers(base, rest)
-  }
-  if (rest[0]?.text === 'MCP server') {
-    return readServer(base, rest.slice(1))
-  }
-  if (title.startsWith('Tools for ')) {
-    return readTools(base, rest)
-  }
-  if (rest.some((line) => line.text.startsWith('Full name:'))) {
-    return readTool(base, rest)
-  }
-  return null
+  return { base, rest: nonEmpty.slice(1) }
 }
 
 export function tuiRowText(line: TuiLine): { text: string; selected: boolean } {

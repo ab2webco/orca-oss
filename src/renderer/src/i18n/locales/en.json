@@ -17029,7 +17029,15 @@
           "disabled": "Disabled",
           "failed": "Failed"
         },
-        "showMore": "Show {{count}} more"
+        "showMore": "Show {{count}} more",
+        "login": {
+          "cancel": "Cancel",
+          "codePlaceholder": "Paste the code from the sign-in page",
+          "openPage": "Open the sign-in page",
+          "sendCode": "Sign in",
+          "signIn": "Sign in",
+          "signedOut": "Claude isn't signed in in this pane."
+        }
       }
     },
     "tab": {

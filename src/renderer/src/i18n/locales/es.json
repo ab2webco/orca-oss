@@ -16156,7 +16156,15 @@
           "disabled": "Desactivado",
           "failed": "Con error"
         },
-        "showMore": "Mostrar {{count}} más"
+        "showMore": "Mostrar {{count}} más",
+        "login": {
+          "cancel": "Cancelar",
+          "codePlaceholder": "Pega el código de la página de inicio de sesión",
+          "openPage": "Abrir la página de inicio de sesión",
+          "sendCode": "Iniciar sesión",
+          "signIn": "Iniciar sesión",
+          "signedOut": "Claude no tiene sesión iniciada en este panel."
+        }
       }
     },
     "tab": {

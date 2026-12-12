@@ -25,6 +25,8 @@ export type NativeChatTuiPanelControl = {
   back: () => void
   close: () => void
   setSearch: (next: string) => void
+  /** Types `text` into the view, then Enter on its own: one write with both is not submitted. */
+  submitText: (text: string) => void
   showMore: (direction: 'above' | 'below') => void
 }
 
@@ -211,5 +213,18 @@ export function useNativeChatTuiPanel(args: {
     [press, read, run, settle]
   )
 
-  return enabled && panel ? { panel, busy, choose, back, close, setSearch, showMore } : null
+  const submitText = useCallback(
+    (text: string): void =>
+      run(async () => {
+        press(text)
+        await settle()
+        press(ENTER)
+        await settle()
+      }),
+    [press, run, settle]
+  )
+
+  return enabled && panel
+    ? { panel, busy, choose, back, close, setSearch, showMore, submitText }
+    : null
 }
