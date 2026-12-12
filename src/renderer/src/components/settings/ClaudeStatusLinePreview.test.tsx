@@ -3,7 +3,10 @@ import {
   normalizeClaudeStatusLineItemOrder,
   normalizeClaudeStatusLineItems
 } from '../../../../shared/claude-statusline-items'
-import { composeStatusLine } from '../../../../shared/claude-statusline-line-model'
+import {
+  CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE,
+  composeStatusLine
+} from '../../../../shared/claude-statusline-line-model'
 import { ClaudeStatusLinePreview } from './ClaudeStatusLinePreview'
 
 type ReactElementLike = {
@@ -40,7 +43,9 @@ describe('ClaudeStatusLinePreview', () => {
       const element = ClaudeStatusLinePreview({ items, order, variant })
       const text: string[] = []
       collectText(element, text)
-      expect(text).toContain(composeStatusLine(items, order, variant))
+      expect(text).toContain(
+        composeStatusLine(items, order, variant, CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE)
+      )
     }
   })
 

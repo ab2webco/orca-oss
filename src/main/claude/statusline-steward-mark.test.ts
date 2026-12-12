@@ -44,7 +44,7 @@ describe('statuslineStewardFileText', () => {
     const text = statuslineStewardFileText(steward([decision(T0)]), T0 + 1000, false)
     const [expires, columns, ...mark] = text!.trim().split(' ')
     expect(Number(expires)).toBe((T0 + 5 * 60_000) / 1000)
-    expect(mark.join(' ')).toMatch(/^↑ high · steward \d\d:\d\d$/)
+    expect(mark.join(' ')).toMatch(/^↑ high \d\d:\d\d$/)
     expect(Number(columns)).toBe([...mark.join(' ')].length)
     expect(statuslineStewardFileText(steward([decision(T0)]), T0 + 5 * 60_000, false)).toBeNull()
     expect(
@@ -59,7 +59,7 @@ describe('statuslineStewardFileText', () => {
       to: { model: 'claude-haiku-5-5', effort: 'low' }
     })
     expect(statuslineStewardFileText(steward([lowered]), T0, true)).toMatch(
-      /^\d+ 3\d - Haiku 5\.5, low \/ steward \d\d:\d\d\r?\n$/
+      /^\d+ 2\d - Haiku 5\.5, low \d\d:\d\d\r?\n$/
     )
     expect(statuslineStewardFileText(steward([lowered]), T0, true)).toMatch(/^[\x20-\x7e\r\n]+$/)
   })
@@ -82,7 +82,7 @@ describe('publishStatuslineStewardMark', () => {
     const path = statuslineStewardMarkPath(pane)!
     try {
       publishStatuslineStewardMark(pane, steward([decision(T0)]), T0 + 1000)
-      expect(readFileSync(path, 'utf8')).toContain('steward')
+      expect(readFileSync(path, 'utf8')).toContain('↑ high')
       vi.advanceTimersByTime(5 * 60_000 + 1000)
       expect(existsSync(path)).toBe(false)
       publishStatuslineStewardMark(pane, steward([decision(T0)]), T0 + 1000)
@@ -131,13 +131,13 @@ describe.skipIf(process.platform === 'win32')('the posix script reading the file
   const soon = (): number => Math.floor(Date.now() / 1000) + 300
 
   it('prints a fresh mark, and nothing for an expired, malformed, missing or out-of-Orca one', async () => {
-    expect(await run(`${soon()} 22 ↑ high · steward 08:20\n`)).toContain('↑ high · steward 08:20')
-    expect(
-      await run(`${Math.floor(Date.now() / 1000) - 1} 22 ↑ high · steward 08:20\n`)
-    ).not.toContain('steward')
-    expect(await run(`soon 22 ↑ high · steward 08:20\n`)).not.toContain('steward')
-    expect(await run(`${soon()} 0 ↑ high · steward 08:20\n`)).not.toContain('steward')
-    expect(await run(null)).not.toContain('steward')
-    expect(await run(`${soon()} 22 ↑ high · steward 08:20\n`, false)).not.toContain('steward')
+    expect(await run(`${soon()} 12 ↑ high 08:20\n`)).toContain('↑ high 08:20')
+    expect(await run(`${Math.floor(Date.now() / 1000) - 1} 12 ↑ high 08:20\n`)).not.toContain(
+      '08:20'
+    )
+    expect(await run(`soon 12 ↑ high 08:20\n`)).not.toContain('08:20')
+    expect(await run(`${soon()} 0 ↑ high 08:20\n`)).not.toContain('08:20')
+    expect(await run(null)).not.toContain('08:20')
+    expect(await run(`${soon()} 12 ↑ high 08:20\n`, false)).not.toContain('08:20')
   })
 })

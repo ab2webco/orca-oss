@@ -181,6 +181,12 @@ export const CLAUDE_STATUSLINE_PREVIEW_SAMPLE: ClaudeStatusLineSampleFields = {
   sevenDayPercent: 31,
   totalCostUsd: 3.42,
   resetCountdown: '2h14m',
+  stewardMark: null
+}
+
+/** The Settings preview's sample: the same, with a fresh steward move, so the item shows what it does. */
+export const CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE: ClaudeStatusLineSampleFields = {
+  ...CLAUDE_STATUSLINE_PREVIEW_SAMPLE,
   stewardMark: { lift: 'raise', shown: 'high', clock: '08:20' }
 }
 
@@ -245,6 +251,8 @@ type ComposedField = {
   // buys almost no width while costing the things the line exists to say. Budgeted fields
   // fall in configured order when columns run out, later entries first.
   budgeted: boolean
+  /** Skips itself when it does not fit, and never blocks the fields behind it (the steward mark). */
+  soft?: true
 }
 
 function composeField(
@@ -320,7 +328,7 @@ function composeField(
         fields.stewardMark,
         vocabulary.separator === ' | '
       )
-      return { key, rendered: text, width: columns, budgeted: true }
+      return { key, rendered: text, width: columns, budgeted: true, soft: true }
     }
     case 'resetCountdown':
       return fields.resetCountdown
@@ -370,7 +378,7 @@ export function composeStatusLine(
         continue
       }
       if (width + separatorWidth + field.width > maxWidth) {
-        full = true
+        full = full || !field.soft
         continue
       }
     }

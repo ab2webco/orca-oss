@@ -52,17 +52,18 @@ export const teamStewardSignedOf = (
 export type TeamStewardStatusMark = { lift: TeamStewardLift; shown: string; clock: string }
 
 /**
- * The status line's mark, `↑ high · steward 08:20`, and the columns it spends. The Windows
- * line is ASCII (`+ high / steward 08:20`): cmd would print the arrow and the dot as mojibake.
+ * The status line's mark, `↑ high 08:20`, and the columns it spends. The Windows line is ASCII
+ * (`+ high 08:20`): cmd would print the arrow and the pick's dot as mojibake. The full wording
+ * stays in the Team card, since a status line has no columns to spare.
  */
 export function teamStewardStatusMarkText(
   mark: TeamStewardStatusMark,
   ascii: boolean
 ): { text: string; columns: number } {
   const arrow = ascii ? (mark.lift === 'raise' ? '+' : '-') : TEAM_STEWARD_ARROW[mark.lift]
-  // Why the pick's own dot too: `Haiku 5.5 \u00b7 low` has one, and cmd would print it as mojibake.
+  // Why the pick's own dot too: `Haiku 5.5 · low` has one, and cmd would print it as mojibake.
   const shown = ascii ? mark.shown.replace(' \u00b7 ', ', ') : mark.shown
-  const text = `${arrow} ${shown}${ascii ? ' / ' : ' \u00b7 '}steward ${mark.clock}`
+  const text = `${arrow} ${shown} ${mark.clock}`
   return { text, columns: [...text].length }
 }
 

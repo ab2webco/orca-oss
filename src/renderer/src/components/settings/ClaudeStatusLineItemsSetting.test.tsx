@@ -137,12 +137,12 @@ describe('ClaudeStatusLineItemsSetting', () => {
         'model',
         'project',
         'context',
+        'steward',
         'account',
         'fiveHourQuota',
         'sevenDayQuota',
         'cost',
-        'resetCountdown',
-        'steward'
+        'resetCountdown'
       ]
     })
   })

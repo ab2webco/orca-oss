@@ -1,4 +1,3 @@
-import { budgetedFieldLines } from './statusline-windows-fields'
 import { STATUSLINE_STEWARD_FILE_PREFIX } from './statusline-steward-mark'
 
 // The script's half of the steward mark (ORCA-1692): read the per-pane file Orca keeps, and show
@@ -57,6 +56,29 @@ export function windowsStewardLines(doneLabel: string): readonly string[] {
 
 export const STATUSLINE_STEWARD_DONE_LABEL = 'orca_statusline_steward_done'
 
-/** The cmd composition block for the mark: a budgeted field, so it falls first when columns run out. */
-export const windowsStewardBlock = (nextLabel: string): string[] =>
-  budgetedFieldLines('ORCA_STATUSLINE_STEWARD', '!ORCA_STATUSLINE_STEWARD!', nextLabel)
+/**
+ * The cmd composition block for the mark: it skips itself when it does not fit and never sets the
+ * full flag, so the quotas behind it still print (the posix `orca_statusline_try_soft`).
+ */
+export const windowsStewardBlock = (nextLabel: string): string[] => [
+  `if defined ORCA_STATUSLINE_FULL goto :${nextLabel}`,
+  `if not defined ORCA_STATUSLINE_STEWARD goto :${nextLabel}`,
+  'set "ORCA_STATUSLINE_NEXT=!ORCA_STATUSLINE_STEWARD!"',
+  'if defined ORCA_STATUSLINE_LINE set "ORCA_STATUSLINE_NEXT=!ORCA_STATUSLINE_LINE! | !ORCA_STATUSLINE_STEWARD!"',
+  'set "ORCA_STATUSLINE_FIT=1"',
+  'for /f %%w in ("!ORCA_STATUSLINE_BUDGET!") do if not "!ORCA_STATUSLINE_NEXT:~%%w!"=="" set "ORCA_STATUSLINE_FIT="',
+  `if not defined ORCA_STATUSLINE_FIT goto :${nextLabel}`,
+  'set "ORCA_STATUSLINE_LINE=!ORCA_STATUSLINE_NEXT!"'
+]
+
+/**
+ * `try`'s soft twin: the transient mark skips itself when it does not fit and never sets the
+ * full flag, so the quotas behind it still print.
+ */
+export const posixTrySoftLines = (): readonly string[] => [
+  'orca_statusline_try_soft() {',
+  '  if [ -n "$orca_statusline_full" ] || [ -z "$1" ]; then return 0; fi',
+  '  orca_statusline_next=$(( orca_statusline_width + $3 + (${orca_statusline_line:+3} + 0) ))',
+  '  if [ "$orca_statusline_next" -le "$orca_statusline_budget" ]; then orca_statusline_append "$2" "$3"; fi',
+  '}'
+]

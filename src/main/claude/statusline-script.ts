@@ -4,7 +4,7 @@ import {
   type ClaudeStatusLineItemKey,
   type ClaudeStatusLineItems
 } from '../../shared/claude-statusline-items'
-import { posixStewardLines } from './statusline-steward-lines'
+import { posixStewardLines, posixTrySoftLines } from './statusline-steward-lines'
 import { STATUSLINE_MAX_WIDTH } from '../../shared/claude-statusline-line-model'
 import {
   percentGuardLines,
@@ -102,7 +102,7 @@ export function getManagedStatusLineScript(
       'orca_statusline_try "$orca_statusline_cost" "$orca_statusline_cost" "${#orca_statusline_cost}"'
     ],
     steward: [
-      'orca_statusline_try "$orca_statusline_steward" "$orca_statusline_steward" \\',
+      'orca_statusline_try_soft "$orca_statusline_steward" "$orca_statusline_steward" \\',
       '  "$orca_statusline_steward_w"'
     ],
     resetCountdown: [
@@ -225,6 +225,7 @@ export function getManagedStatusLineScript(
     '}',
     // Why a sticky "full" flag rather than skipping: admitting a shorter field behind one that did
     // not fit inverts the priority order the ladder exists to express.
+    ...posixTrySoftLines(),
     'orca_statusline_try() {',
     '  if [ -n "$orca_statusline_full" ] || [ -z "$1" ]; then return 0; fi',
     '  orca_statusline_next=$(( orca_statusline_width + $3 ))',

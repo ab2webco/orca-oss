@@ -9,12 +9,12 @@ export const CLAUDE_STATUSLINE_ITEM_KEYS = [
   'project',
   'model',
   'context',
+  'steward',
   'account',
   'fiveHourQuota',
   'sevenDayQuota',
   'cost',
-  'resetCountdown',
-  'steward'
+  'resetCountdown'
 ] as const
 
 export type ClaudeStatusLineItemKey = (typeof CLAUDE_STATUSLINE_ITEM_KEYS)[number]
@@ -28,13 +28,13 @@ export const DEFAULT_CLAUDE_STATUSLINE_ITEMS: ClaudeStatusLineItems = {
   project: true,
   model: true,
   context: true,
+  // Why on: it shows only for five minutes after a steward move and spends no columns otherwise.
+  steward: true,
   account: true,
   fiveHourQuota: true,
   sevenDayQuota: true,
   cost: false,
-  resetCountdown: true,
-  // Why on: it shows only for five minutes after a steward move and spends no columns otherwise.
-  steward: true
+  resetCountdown: true
 }
 
 // Why the declared key order is also the default display order: the scripts have always
