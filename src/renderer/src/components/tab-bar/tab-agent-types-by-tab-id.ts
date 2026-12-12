@@ -3,7 +3,7 @@ import type { TerminalLayoutSnapshot } from '../../../../shared/terminal-tab-typ
 import {
   isNativeChatTabWideFallbackSafe,
   resolveNativeChatActiveLayoutLeafId
-} from '../native-chat/native-chat-leaf-routing'
+} from '../terminal-chat/native-chat-leaf-routing'
 
 type TabBarAgentProjectionSelectorDependencies = {
   onStatusEntryVisited?: (paneKey: string) => void

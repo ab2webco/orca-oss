@@ -37,7 +37,7 @@ import {
   isNativeChatTabWideFallbackSafe,
   nativeChatLaunchAgentForLeaf,
   resolveNativeChatActiveLayoutLeafId
-} from '../components/native-chat/native-chat-leaf-routing'
+} from '../components/terminal-chat/native-chat-leaf-routing'
 import {
   getActiveTabNavOrder,
   getGroupVisibleTabOrder,

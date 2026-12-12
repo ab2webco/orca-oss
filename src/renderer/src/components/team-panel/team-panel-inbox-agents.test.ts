@@ -10,7 +10,7 @@ import type {
 const openTeamSession = vi.hoisted(() => vi.fn())
 vi.mock('./team-session-open', () => ({ openTeamSession }))
 const sends = vi.hoisted(() => ({ ask: vi.fn(), message: vi.fn() }))
-vi.mock('../native-chat/native-chat-runtime-send', () => ({
+vi.mock('../terminal-chat/native-chat-runtime-send', () => ({
   sendNativeChatAskAnswer: sends.ask,
   sendNativeChatMessage: sends.message
 }))

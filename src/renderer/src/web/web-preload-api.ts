@@ -160,7 +160,7 @@ import { getDefaultCreateProjectParent } from '@/components/sidebar/create-proje
 import {
   parseRuntimeNativeChatReadSessionResult,
   parseRuntimeNativeChatTurnLifecycle
-} from '@/components/native-chat/native-chat-runtime-contract'
+} from '@/components/terminal-chat/native-chat-runtime-contract'
 import { createWebFileMutationMethods } from './web-file-mutation-methods'
 import {
   webChatSurfaceAppApi,

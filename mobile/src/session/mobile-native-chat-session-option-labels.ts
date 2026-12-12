@@ -1,5 +1,5 @@
 // Mobile port of desktop's pill labeling
-// (src/renderer/src/components/native-chat/native-chat-session-option-labels.ts),
+// (src/renderer/src/components/terminal-chat/native-chat-session-option-labels.ts),
 // minus i18n — mobile renders plain strings throughout.
 
 import type {

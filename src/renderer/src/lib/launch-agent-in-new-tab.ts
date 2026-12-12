@@ -28,8 +28,8 @@ import { seedCommandCodeSubmittedPromptStatus } from '@/lib/command-code-prompt-
 import type { TuiAgent } from '../../../shared/tui-agent'
 import type { LaunchSource } from '../../../shared/telemetry-events'
 import { getConnectionIdFromState } from '@/lib/connection-context'
-import { resolveInitialNativeChatSessionOptions } from '@/components/native-chat/native-chat-launch-session-options'
-import { seedNativeChatAppliedSessionOptions } from '@/components/native-chat/native-chat-session-option-cache'
+import { resolveInitialNativeChatSessionOptions } from '@/components/terminal-chat/native-chat-launch-session-options'
+import { seedNativeChatAppliedSessionOptions } from '@/components/terminal-chat/native-chat-session-option-cache'
 
 export type LaunchAgentInNewTabArgs = {
   agent: TuiAgent

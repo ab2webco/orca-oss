@@ -74,7 +74,7 @@ import {
   arePaneTitleOverlayRectsEqual,
   clearPaneTitleOverlayRects
 } from './pane-title-overlay-rects'
-import NativeChatView from '../native-chat/NativeChatView'
+import NativeChatView from '../terminal-chat/NativeChatView'
 import { splitTerminalPaneWithInheritedCwd } from './terminal-pane-split-with-inherited-cwd'
 import { TerminalAgentSessionForkDialog } from './TerminalAgentSessionForkDialog'
 import { AgentSessionContinuationDialog } from '@/components/agent-session-continuation/AgentSessionContinuationDialog'
@@ -116,13 +116,13 @@ import {
 } from '@/lib/pane-manager/mobile-fit-overrides'
 import { shouldShowMobileDriverOverlay } from './mobile-driver-overlay-visibility'
 import { getAllDrivers, getDriverForPty, isPtyLocked } from '@/lib/pane-manager/mobile-driver-state'
-import { shouldChatTakeOverMobileSurface } from '../native-chat/native-chat-send-eligibility'
-import { canToggleNativeChat } from '../native-chat/native-chat-availability'
+import { shouldChatTakeOverMobileSurface } from '../terminal-chat/native-chat-send-eligibility'
+import { canToggleNativeChat } from '../terminal-chat/native-chat-availability'
 import {
   nativeChatLaunchAgentForLeaf,
   resolveNativeChatLeafRoute,
   type NativeChatLeafRoute
-} from '../native-chat/native-chat-leaf-routing'
+} from '../terminal-chat/native-chat-leaf-routing'
 import { resolvePaneKeyForManager } from '@/lib/pane-manager/pane-key-resolution'
 import { safeFit, safeFitAndThen } from '@/lib/pane-manager/pane-tree-ops'
 import { clearTerminalScrollbackAndFollowOutput } from '@/lib/pane-manager/terminal-scrollback-clear'
@@ -207,7 +207,7 @@ import { selectTerminalTabAgentTypesByLeaf } from './terminal-tab-agent-type-ind
 import {
   noticeNativeChatExit,
   type NativeChatExitReason
-} from '../native-chat/native-chat-exit-notice'
+} from '../terminal-chat/native-chat-exit-notice'
 import type { AutoSwitchRateLimitAgent } from '../../../../shared/agent-rate-limit-detection'
 import {
   normalizeAgentProviderSession,

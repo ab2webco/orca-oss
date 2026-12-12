@@ -8,7 +8,7 @@ import {
   type ActivityTerminalPortalTarget
 } from '../activity/activity-terminal-portal'
 import { shouldMountBackgroundWorktreeTab } from '../terminal/background-terminal-worktree-mount'
-import { useNativeChatToggleShortcut } from '../native-chat/use-native-chat-toggle-shortcut'
+import { useNativeChatToggleShortcut } from '../terminal-chat/use-native-chat-toggle-shortcut'
 import { TerminalOverlaySlot } from './TerminalOverlaySlot'
 import { useTerminalTabColdParking } from './use-terminal-tab-cold-parking'
 

@@ -4,7 +4,7 @@ import { getSettingsForAgentTabRuntimeOwner } from '@/lib/agent-paste-draft'
 import {
   sendNativeChatAskAnswer,
   sendNativeChatMessage
-} from '../native-chat/native-chat-runtime-send'
+} from '../terminal-chat/native-chat-runtime-send'
 import { inferQuestionAnsweredFromCurrentStatus } from '../terminal-pane/agent-question-answered-inference'
 import {
   findTerminalHandleTarget,
