@@ -127,3 +127,56 @@ describe('ClaudeSdkUserMessageQueue', () => {
     expect(seen).toEqual(['a', 'b'])
   })
 })
+
+describe('openClaudeSdkConnection content and control', () => {
+  function stubSdk() {
+    const prompts: SDKUserMessage[] = []
+    const control = { interrupt: async () => undefined, setModel: async () => undefined }
+    const loadSdk = async () => ({
+      query: (({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) => {
+        void (async () => {
+          for await (const message of prompt) {
+            prompts.push(message)
+          }
+        })()
+        return Object.assign(
+          {
+            [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => {}) })
+          },
+          control
+        )
+      }) as never
+    })
+    return { prompts, control, loadSdk }
+  }
+
+  it('sends image blocks with a steer priority as one user message', async () => {
+    const sdk = stubSdk()
+    const connection = await openClaudeSdkConnection(
+      { cwd: '/w', env: {}, pathToClaudeCodeExecutable: 'claude' },
+      { onMessage: () => {} },
+      { loadSdk: sdk.loadSdk }
+    )
+    const content = [
+      { type: 'text' as const, text: 'look' },
+      {
+        type: 'image' as const,
+        source: { type: 'base64' as const, media_type: 'image/png' as const, data: 'AAAA' }
+      }
+    ]
+
+    connection.sendContent(content, 'now')
+
+    await expect
+      .poll(() => sdk.prompts)
+      .toEqual([
+        {
+          type: 'user',
+          message: { role: 'user', content },
+          parent_tool_use_id: null,
+          priority: 'now'
+        }
+      ])
+    expect(connection.control.setModel).toBe(sdk.control.setModel)
+  })
+})

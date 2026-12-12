@@ -1,4 +1,10 @@
-import type { Options, query as sdkQuery, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type {
+  Options,
+  Query,
+  query as sdkQuery,
+  SDKMessage,
+  SDKUserMessage
+} from '@anthropic-ai/claude-agent-sdk'
 import { createClaudeSdkProcessSpawn } from './claude-sdk-process-spawn'
 import { ClaudeSdkUserMessageQueue } from './claude-sdk-user-message-queue'
 
@@ -18,9 +24,31 @@ export type ClaudeSdkConnectionLaunch = {
   >
 }
 
+/** The SDK's control requests a chat drives: model, effort, mode, interrupt, catalogs and usage. */
+export type ClaudeSdkControl = Pick<
+  Query,
+  | 'interrupt'
+  | 'setPermissionMode'
+  | 'setModel'
+  | 'setMaxThinkingTokens'
+  | 'applyFlagSettings'
+  | 'initializationResult'
+  | 'supportedCommands'
+  | 'supportedModels'
+  | 'mcpServerStatus'
+  | 'getContextUsage'
+  | 'rewindFiles'
+  | 'stopTask'
+>
+
+export type ClaudeSdkUserContent = SDKUserMessage['message']['content']
+
 export type ClaudeSdkConnection = {
   /** Sends a user turn; the CLI expands a leading `/` as a command. */
   send: (text: string) => void
+  /** Sends text and image blocks; `now` or `next` steers a running turn instead of queueing. */
+  sendContent: (content: ClaudeSdkUserContent, priority?: SDKUserMessage['priority']) => void
+  readonly control: ClaudeSdkControl
   /** Ends stdin so the CLI exits on its own, and stops it after a grace period if it does not. */
   close: () => Promise<ClaudeSdkConnectionEnd>
   readonly ended: Promise<ClaudeSdkConnectionEnd>
@@ -68,13 +96,20 @@ export async function openClaudeSdkConnection(
       return { kind: 'failed', message: stderr ? `${reason}\n${stderr}` : reason }
     }
   })()
+  const sendContent = (
+    content: ClaudeSdkUserContent,
+    priority?: SDKUserMessage['priority']
+  ): void =>
+    inbox.push({
+      type: 'user',
+      message: { role: 'user', content },
+      parent_tool_use_id: null,
+      ...(priority ? { priority } : {})
+    })
   return {
-    send: (text) =>
-      inbox.push({
-        type: 'user',
-        message: { role: 'user', content: text },
-        parent_tool_use_id: null
-      }),
+    send: (text) => sendContent(text),
+    sendContent,
+    control: session,
     close: async () => {
       inbox.end()
       let timer: NodeJS.Timeout | undefined
