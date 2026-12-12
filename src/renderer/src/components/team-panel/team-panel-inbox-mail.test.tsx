@@ -3,8 +3,12 @@
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GameInboxThreads } from '../../../../shared/orchestrator-game-inbox-threads'
+import { gameTeamThreadFromThreads } from '../../../../shared/orchestrator-game-team-thread'
 import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
-import type { GameMemberReply } from '@/components/game-inbox/game-inbox-threads-client'
+import type {
+  GameInboxThreadsWithTeam,
+  GameMemberReply
+} from '@/components/game-inbox/game-inbox-threads-client'
 import { TeamInboxView } from './team-panel-inbox-tab'
 
 // Moved from GameInboxSheet.test.tsx when the Inbox tab replaced the Sheet (ORCA-1072).
@@ -28,7 +32,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 const AN_HOUR_AGO = new Date(Date.now() - 60 * 60 * 1000).toISOString()
 
-const THREADS: GameInboxThreads = {
+const MAIL: GameInboxThreads = {
   threads: [
     {
       ticket: 'ORCA-12',
@@ -84,6 +88,13 @@ const THREADS: GameInboxThreads = {
   ]
 }
 
+// Why merged threads: the Team thread an older host gives is enough to drive the view.
+const withTeam = (threads: GameInboxThreads): GameInboxThreadsWithTeam => ({
+  ...threads,
+  team: { ...gameTeamThreadFromThreads(threads), fromThreads: false }
+})
+const THREADS = withTeam(MAIL)
+
 afterEach(() => {
   cleanup()
 })
@@ -91,7 +102,7 @@ afterEach(() => {
 function renderSheet(
   onReply: (reply: GameMemberReply) => Promise<void> = async () => {},
   undelivered: GameOwnerQuestion[] = [],
-  threads: GameInboxThreads = THREADS,
+  threads: GameInboxThreadsWithTeam = THREADS,
   onDismiss: (settle: { id: string; note: string }) => Promise<void> = async () => {}
 ) {
   return render(
@@ -111,6 +122,7 @@ function renderSheet(
       agentAnswers={[]}
       onOpenAgent={() => {}}
       memberNames={new Map()}
+      people={{ lead: null, byTicket: new Map() }}
     />
   )
 }
@@ -215,26 +227,45 @@ describe("Inbox tab: the lead's mail", () => {
     )
   })
 
-  it("opens a ticket's thread from Threads: typed messages in order and the failure shown", () => {
+  it('shows the team in one Thread: work started as a quiet line, the report with its failure', () => {
     const view = renderSheet()
-    tab(view, /Threads/)
+    tab(view, /Thread/)
 
-    expect(view.getByTestId('game-inbox-thread-ORCA-14')).toBeTruthy()
-    act(() => fireEvent.click(view.getByTestId('game-inbox-thread-ORCA-12')))
-
-    const messages = view.getAllByTestId(/^game-inbox-message-/)
-    expect(messages.map((one) => one.getAttribute('data-testid'))).toEqual([
-      'game-inbox-message-m1',
-      'game-inbox-message-m2'
+    const posts = view.getAllByTestId(/^game-team-post-/)
+    expect(posts.map((one) => one.getAttribute('data-team-post-kind'))).toEqual([
+      'started',
+      'report'
     ])
-    expect(within(messages[0]!).getByText('Dispatch')).toBeTruthy()
-    expect(within(messages[1]!).getByText('Report')).toBeTruthy()
-    expect(within(messages[1]!).getByRole('alert').textContent).toMatch(
-      /Rejected: summary is empty/
-    )
+    expect(posts[0]!.textContent).toMatch(/Lead started ORCA-12/)
+    expect(within(posts[1]!).getByText('Report')).toBeTruthy()
+    expect(within(posts[1]!).getByRole('alert').textContent).toMatch(/Rejected: summary is empty/)
+  })
 
-    act(() => fireEvent.click(view.getByRole('button', { name: /All threads/ })))
-    expect(view.getByTestId('game-inbox-thread-ORCA-14')).toBeTruthy()
+  it('drops a title that only names the kind, so a question reads as its badge and its text', () => {
+    const ask = {
+      id: 'k1',
+      at: AN_HOUR_AGO,
+      from: 'ORCA-14',
+      to: 'lead',
+      kind: 'question',
+      subject: 'Question',
+      body: 'Which port?',
+      failure: null
+    }
+    const view = renderSheet(
+      undefined,
+      [],
+      withTeam({
+        ...MAIL,
+        threads: [{ ticket: 'ORCA-14', last: AN_HOUR_AGO, waiting: 0, messages: [ask] }]
+      })
+    )
+    tab(view, /Thread/)
+    const post = view.getByTestId('game-team-post-k1')
+
+    // Why one: the badge says Question; no title line repeats it.
+    expect(within(post).getAllByText(/^Question$/)).toHaveLength(1)
+    expect(within(post).getByText('Which port?')).toBeTruthy()
   })
 
   it('audits under Answered what the lead answered and when', () => {

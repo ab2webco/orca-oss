@@ -18,8 +18,8 @@ const CAPTURE = process.env.ORCA_E2E_CAPTURE === '1'
 const WIDTHS = CAPTURE ? [1440, 768, 390, 320] : [320]
 const THEMES = CAPTURE ? (['dark', 'light'] as const) : (['dark'] as const)
 const SUBS = {
-  en: { forYou: 'For you', waiting: 'Waiting', threads: 'Threads', answered: 'Answered' },
-  es: { forYou: 'Para ti', waiting: 'Esperando', threads: 'Hilos', answered: 'Respondidas' }
+  en: { forYou: 'For you', waiting: 'Waiting', threads: 'Thread', answered: 'Answered' },
+  es: { forYou: 'Para ti', waiting: 'Esperando', threads: 'Hilo', answered: 'Respondidas' }
 } as const
 const INBOX = { en: 'Inbox', es: 'Bandeja' } as const
 
@@ -296,7 +296,9 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
         // Opened so the reply box behind Answer is measured too.
         await inbox.getByRole('button', { name: 'Answer' }).click()
       } else if (key === 'threads') {
-        await expect(inbox.getByTestId('game-inbox-thread-ORCA-12')).toBeVisible()
+        await expect(
+          inbox.getByTestId('game-team-thread').getByText('Reading ORCA-12.')
+        ).toBeVisible()
       } else {
         await expect(inbox.getByText('Use 8080')).toBeVisible()
         // Opened so the override box is measured too.

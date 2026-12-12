@@ -1,18 +1,27 @@
 import type { GameInboxThreads } from '../../../../shared/orchestrator-game-inbox-threads'
 import { parseGameInboxThreads } from '../../../../shared/orchestrator-game-inbox-threads-parse'
+import type { GameTeamThread } from '../../../../shared/orchestrator-game-team-thread'
+import { parseGameTeamThread } from '../../../../shared/orchestrator-game-team-thread-parse'
 import { callRuntimeRpc } from '@/runtime/runtime-rpc-client'
 import type { GameInboxScope } from './game-owner-questions-client'
 
 const GAME_INBOX_THREADS_RPC_TIMEOUT_MS = 15_000
 
-export async function readGameInboxThreads(scope: GameInboxScope): Promise<GameInboxThreads> {
+export type GameInboxThreadsWithTeam = GameInboxThreads & {
+  /** `fromThreads` when the host is too old to send it and the per-ticket threads were merged. */
+  team: GameTeamThread & { fromThreads: boolean }
+}
+
+export async function readGameInboxThreads(
+  scope: GameInboxScope
+): Promise<GameInboxThreadsWithTeam> {
   const result = await callRuntimeRpc<unknown>(
     scope.target,
     'game.inboxThreads',
-    { worktreeId: scope.worktreeId },
+    { worktreeId: scope.worktreeId, team: true },
     { timeoutMs: GAME_INBOX_THREADS_RPC_TIMEOUT_MS }
   )
-  return parseGameInboxThreads(result)
+  return { ...parseGameInboxThreads(result), team: parseGameTeamThread(result) }
 }
 
 export type GameMemberReply = { id: string; text: string; ticket?: string }
