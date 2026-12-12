@@ -373,6 +373,19 @@ describe.skipIf(process.platform === 'win32')('statusline curl throttle (posix b
     expect(lineCount(curlLog)).toBe(2)
   })
 
+  it('posts the first tick of a resumed session even at the same early clock', async () => {
+    const { scriptPath, dir, curlLog } = makeHarness()
+    const tick = (session: string, durationMs: number): string =>
+      JSON.stringify({ ...JSON.parse(rateLimitPayload(durationMs)), session_id: session })
+    await runScript(scriptPath, dir, tick('aaaa-1111', 1_000))
+    expect(readFileSync(stampPathFor(dir), 'utf8')).toBe('1:aaaa-1111')
+    await runScript(scriptPath, dir, tick('aaaa-1111', 2_000))
+    expect(lineCount(curlLog)).toBe(1)
+    await runScript(scriptPath, dir, tick('bbbb-2222', 1_000))
+    expect(lineCount(curlLog)).toBe(2)
+    expect(readFileSync(stampPathFor(dir), 'utf8')).toBe('1:bbbb-2222')
+  })
+
   it('stays bounded and keeps a valid stamp under overlapping same-pane ticks', async () => {
     const { scriptPath, dir, curlLog } = makeHarness()
     // Why: the stamp check/write is deliberately lock-free — a lock could wedge the feed closed,
