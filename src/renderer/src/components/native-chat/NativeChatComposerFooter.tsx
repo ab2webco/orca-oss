@@ -35,10 +35,6 @@ function useTabHostAndFolder(terminalTabId: string): HostAndFolder {
   )
 }
 
-function t(key: string, fallback: string, options?: Record<string, unknown>): string {
-  return translate(`components.native-chat.composer.footer.${key}`, fallback, options)
-}
-
 function FooterTip({ tip, children }: { tip: string; children: ReactNode }): React.JSX.Element {
   return (
     <Tooltip>
@@ -96,7 +92,11 @@ export function NativeChatComposerFooter({
         className="flex h-5 min-w-0 items-center gap-2 overflow-hidden @[20rem]/footer:gap-3 whitespace-nowrap px-1 text-[11px] text-muted-foreground tabular-nums"
       >
         {model.hostLabel ? (
-          <FooterTip tip={t('machine', 'Machine: {{name}}', { name: model.hostLabel })}>
+          <FooterTip
+            tip={translate('components.native-chat.composer.footer.machine', 'Machine: {{name}}', {
+              name: model.hostLabel
+            })}
+          >
             <Monitor className="size-3 shrink-0" aria-hidden />
             <span className={`${label} max-w-[10rem]`}>{model.hostLabel}</span>
           </FooterTip>
@@ -110,9 +110,15 @@ export function NativeChatComposerFooter({
         <span className="ml-auto" />
         {model.contextPercent !== null ? (
           <FooterTip
-            tip={t('context', 'Context used: {{percent}}%', { percent: model.contextPercent })}
+            tip={translate(
+              'components.native-chat.composer.footer.context',
+              'Context used: {{percent}}%',
+              { percent: model.contextPercent }
+            )}
           >
-            <span className="hidden @[20rem]/footer:inline">{t('contextShort', 'ctx')}</span>
+            <span className="hidden @[20rem]/footer:inline">
+              {translate('components.native-chat.composer.footer.contextShort', 'ctx')}
+            </span>
             <Meter percent={model.contextPercent} width="w-6" />
             <span>{model.contextPercent}%</span>
           </FooterTip>
@@ -122,8 +128,16 @@ export function NativeChatComposerFooter({
             tip={model.quota
               .map((window) =>
                 window.key === '5h'
-                  ? t('fiveHour', '5-hour limit: {{percent}}% used', { percent: window.percent })
-                  : t('sevenDay', '7-day limit: {{percent}}% used', { percent: window.percent })
+                  ? translate(
+                      'components.native-chat.composer.footer.fiveHour',
+                      '5-hour limit: {{percent}}% used',
+                      { percent: window.percent }
+                    )
+                  : translate(
+                      'components.native-chat.composer.footer.sevenDay',
+                      '7-day limit: {{percent}}% used',
+                      { percent: window.percent }
+                    )
               )
               .join(' · ')}
           >
