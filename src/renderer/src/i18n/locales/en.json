@@ -17040,6 +17040,11 @@
         "unavailable": "This session can't switch to that mode.",
         "unreadable": "Answer the open prompt first, then change the mode."
       },
+      "sessionSwitch": {
+        "noSessionOnlyPicker": "This Claude Code saves a model pick as the default for every new session, so the chat didn't switch. Update Claude Code to switch only this chat.",
+        "pickerDidNotOpen": "Claude's /model menu did not open. Open the terminal to check the model.",
+        "pickerUnreachable": "That model or effort can't be picked in Claude's /model menu. Open the terminal to pick it."
+      },
       "tuiPanel": {
         "back": "Back",
         "close": "Close",
