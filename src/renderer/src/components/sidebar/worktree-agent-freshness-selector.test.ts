@@ -81,7 +81,7 @@ describe('createWorktreeAgentFreshnessSelector', () => {
       ...state,
       agentStatusByPaneKey: agentStatusesFrom({
         ...Object.fromEntries(state.agentStatusByPaneKey.entries()),
-        [WT_2_PANE]: { ...state.agentStatusByPaneKey.get(WT_2_PANE), updatedAt: 950 }
+        [WT_2_PANE]: { ...state.agentStatusByPaneKey.get(WT_2_PANE)!, updatedAt: 950 }
       })
     }
 
