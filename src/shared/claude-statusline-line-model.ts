@@ -9,6 +9,7 @@
  * `src/main/claude/statusline-preview-parity.test.ts` hold the two implementations together.
  */
 
+import { teamStewardStatusMarkText, type TeamStewardStatusMark } from './team-steward-recent'
 import type { ClaudeStatusLineItemKey, ClaudeStatusLineItems } from './claude-statusline-items'
 
 // Why 96 is now the ceiling and the fallback, not the assumption: a status line that wraps
@@ -162,6 +163,8 @@ export type ClaudeStatusLineSampleFields = {
   sevenDayPercent: number
   totalCostUsd: number
   resetCountdown: string
+  /** The steward's last move while recent (ORCA-1692), or null; the script reads it from a file. */
+  stewardMark: TeamStewardStatusMark | null
 }
 
 // Why stable example data instead of the live quota: the preview exists to compare layouts, and
@@ -177,7 +180,14 @@ export const CLAUDE_STATUSLINE_PREVIEW_SAMPLE: ClaudeStatusLineSampleFields = {
   fiveHourPercent: 63,
   sevenDayPercent: 31,
   totalCostUsd: 3.42,
-  resetCountdown: '2h14m'
+  resetCountdown: '2h14m',
+  stewardMark: null
+}
+
+/** The Settings preview's sample: the same, with a fresh steward move, so the item shows what it does. */
+export const CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE: ClaudeStatusLineSampleFields = {
+  ...CLAUDE_STATUSLINE_PREVIEW_SAMPLE,
+  stewardMark: { lift: 'raise', shown: 'high', clock: '08:20' }
 }
 
 type StatusLineVocabulary = {
@@ -241,6 +251,8 @@ type ComposedField = {
   // buys almost no width while costing the things the line exists to say. Budgeted fields
   // fall in configured order when columns run out, later entries first.
   budgeted: boolean
+  /** Skips itself when it does not fit, and never blocks the fields behind it (the steward mark). */
+  soft?: true
 }
 
 function composeField(
@@ -308,6 +320,16 @@ function composeField(
       const rendered = formatCost(fields.totalCostUsd)
       return rendered ? { key, rendered, width: rendered.length, budgeted: true } : null
     }
+    case 'steward': {
+      if (!fields.stewardMark) {
+        return null
+      }
+      const { text, columns } = teamStewardStatusMarkText(
+        fields.stewardMark,
+        vocabulary.separator === ' | '
+      )
+      return { key, rendered: text, width: columns, budgeted: true, soft: true }
+    }
     case 'resetCountdown':
       return fields.resetCountdown
         ? {
@@ -356,7 +378,7 @@ export function composeStatusLine(
         continue
       }
       if (width + separatorWidth + field.width > maxWidth) {
-        full = true
+        full = full || !field.soft
         continue
       }
     }

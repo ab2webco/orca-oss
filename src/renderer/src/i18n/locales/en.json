@@ -11351,7 +11351,9 @@
           "ownershipVaultLocation": "Account vault: {{value0}}",
           "ownershipConfirm": "Replace",
           "ownershipCancel": "Cancel",
-          "ownershipFailure": "{{value0}} location(s) could not be updated — they keep their current statusLine."
+          "ownershipFailure": "{{value0}} location(s) could not be updated — they keep their current statusLine.",
+          "steward": "Steward move",
+          "stewardDescription": "The Orca steward's last model or effort change, for five minutes after it. Shown on this machine's panes."
         },
         "RuntimeHostAccessForm": {
           "getLink": "Get an access link from the other host",

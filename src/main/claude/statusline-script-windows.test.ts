@@ -171,7 +171,7 @@ describe('getWindowsManagedStatusLineScript (structure)', () => {
     )
     expect(overflow?.length).toBe(4)
     const fullGuards = script.match(/if defined ORCA_STATUSLINE_FULL goto :/g)
-    expect(fullGuards?.length).toBe(8)
+    expect(fullGuards?.length).toBe(9)
     expect(script).not.toContain('goto :orca_statusline_emit"')
     // Why no trailing @: the leading sigil in the rendered field already marks the account, and
     // 18 + "..." keeps the same 21-column bound the POSIX branch's 20 + "…" produces.
@@ -568,5 +568,16 @@ describe.skipIf(process.platform !== 'win32')('getWindowsManagedStatusLineScript
       const stdout = await runScript(scriptPath, temp, payload, undefined, columns)
       expect(stdout).toBe('Fable | ctx ##... 42% ~ | 5h =.... 12% | 7d ##... 45%\r\n')
     }
+  })
+})
+
+describe('getWindowsManagedStatusLineScript steward mark (ORCA-1692)', () => {
+  it('reads the pane file Orca keeps as an ASCII, budgeted field, and drops it when the item is off', () => {
+    const script = getWindowsManagedStatusLineScript()
+    expect(script).toContain('orca-claude-statusline-steward-!ORCA_STATUSLINE_INTRO_KEY!.tmp')
+    expect(script).toContain('for /f "usebackq tokens=3*"')
+    expect(script).toContain('set "ORCA_STATUSLINE_NEXT=!ORCA_STATUSLINE_STEWARD!"')
+    expect(script).toContain('set "ORCA_STATUSLINE_FIT=1"')
+    expect(getWindowsManagedStatusLineScript({ steward: false })).not.toContain('STEWARD')
   })
 })

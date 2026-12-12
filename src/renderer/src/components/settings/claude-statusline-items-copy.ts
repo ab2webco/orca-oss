@@ -110,6 +110,17 @@ export function getClaudeStatusLineItemCopy(
           'Time remaining until the quota window resets.'
         )
       }
+    case 'steward':
+      return {
+        label: translate(
+          'auto.components.settings.claude-statusline-items-copy.steward',
+          'Steward move'
+        ),
+        description: translate(
+          'auto.components.settings.claude-statusline-items-copy.stewardDescription',
+          "The Orca steward's last model or effort change, for five minutes after it. Shown on this machine's panes."
+        )
+      }
   }
 }
 
