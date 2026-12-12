@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest'
+import type { GameInboxMail, GameInboxSource } from './orchestrator-game-inbox'
+import { gameInboxThreadsOf } from './orchestrator-game-inbox-threads'
+import {
+  GAME_TEAM_POSTS_MAX,
+  gameInboxThreadsReadOf,
+  gameTeamThreadFromThreads,
+  gameTeamThreadOf
+} from './orchestrator-game-team-thread'
+
+let sequence = 0
+const mail = (to: string, from: string, overrides: Partial<GameInboxMail> = {}): GameInboxMail => {
+  sequence += 1
+  return {
+    id: `msg_${sequence}`,
+    from_handle: from,
+    to_handle: to,
+    subject: `s${sequence}`,
+    body: `b${sequence}`,
+    type: 'status',
+    read: 0,
+    sequence,
+    created_at: `2026-12-11 10:${String(Math.floor(sequence / 60)).padStart(2, '0')}:${String(sequence % 60).padStart(2, '0')}`,
+    payload: null,
+    ...overrides
+  }
+}
+
+function source(rows: GameInboxMail[], extra: Partial<GameInboxSource> = {}): GameInboxSource {
+  return {
+    leadAddresses: ['term_lead', 'run:run_1'],
+    members: [
+      { ticket: 'ORCA-1', addresses: ['term_1', 'dispatch:d1'] },
+      { ticket: 'ORCA-2', addresses: ['term_2', 'dispatch:d2'] }
+    ],
+    mail: rows,
+    ...extra
+  }
+}
+
+const shape = (posts: ReturnType<typeof gameTeamThreadOf>['posts']) =>
+  posts.map((post) => [post.id, post.author, post.ticket, post.kind])
+
+describe('gameTeamThreadOf', () => {
+  it("puts every ticket's mail and the lead's in one chat, oldest first", () => {
+    sequence = 0
+    const rows = [
+      mail('dispatch:d1', 'term_lead', { type: 'dispatch', body: 'the whole brief' }),
+      mail('dispatch:d2', 'term_lead', { type: 'dispatch' }),
+      mail('term_lead', 'term_2', { type: 'question' }),
+      mail('run:run_1', 'dispatch:d1', { type: 'merge_ready' }),
+      mail('dispatch:d1', 'run:run_1', { subject: 'Re: s4', reply_to: 'msg_4' })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(shape(posts)).toEqual([
+      ['msg_1', { kind: 'lead' }, 'ORCA-1', 'started'],
+      ['msg_2', { kind: 'lead' }, 'ORCA-2', 'started'],
+      ['msg_3', { kind: 'member', ticket: 'ORCA-2' }, 'ORCA-2', 'question'],
+      ['msg_4', { kind: 'member', ticket: 'ORCA-1' }, 'ORCA-1', 'ready'],
+      ['msg_5', { kind: 'lead' }, 'ORCA-1', 'note']
+    ])
+    // Why: a dispatch carries the whole brief; the chat only says work started.
+    expect(posts[0]?.body).toBe('')
+    expect(posts[4]?.replyTo).toBe('msg_4')
+  })
+
+  it("shows a report's envelope summary and its PRs, and marks a refused one as failed", () => {
+    sequence = 0
+    const envelope = {
+      status: 'success',
+      summary: 'Fixed two spacing issues.',
+      artifacts: [
+        { kind: 'pr', ref: 'https://github.com/o/r/pull/7' },
+        { kind: 'file', ref: 'notes.md' }
+      ]
+    }
+    const rows = [
+      mail('run:run_1', 'dispatch:d1', {
+        type: 'worker_done',
+        body: 'raw body',
+        payload: JSON.stringify({ envelope })
+      }),
+      mail('run:run_1', 'dispatch:d2', {
+        type: 'worker_done',
+        payload: JSON.stringify({ _orcaLifecycleRejection: { reason: 'no dispatch' } })
+      })
+    ]
+
+    const [done, refused] = gameTeamThreadOf(source(rows)).posts
+
+    expect(done).toMatchObject({
+      kind: 'report',
+      body: 'Fixed two spacing issues.',
+      prs: ['https://github.com/o/r/pull/7'],
+      failure: null
+    })
+    expect(refused?.failure).toEqual({ kind: 'rejected', reason: 'no dispatch' })
+  })
+
+  it('leaves heartbeats, repeated sends and the owner notes to the lead out, and keeps a rejected heartbeat', () => {
+    sequence = 0
+    const rows = [
+      mail('run:run_1', 'dispatch:d1', { type: 'heartbeat' }),
+      mail('run:run_1', 'dispatch:d1', {
+        type: 'heartbeat',
+        payload: JSON.stringify({ _orcaLifecycleRejection: { reason: 'stale' } })
+      }),
+      mail('run:run_1', 'dispatch:d1', { type: 'worker_done', subject: 'done', body: 'same' }),
+      mail('run:run_1', 'dispatch:d1', { type: 'worker_done', subject: 'done', body: 'same' }),
+      mail('term_lead', 'owner', {
+        type: 'escalation',
+        payload: JSON.stringify({ ownerMemberReply: 'msg_9', text: 'Use 8080' })
+      })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(posts.map((post) => [post.id, post.kind])).toEqual([
+      ['msg_2', 'system'],
+      ['msg_3', 'report']
+    ])
+  })
+
+  it("credits the person's words to the person: a reply sent through the lead and an owner-question answer", () => {
+    sequence = 0
+    const rows = [
+      mail('term_lead', 'term_1', { type: 'question', body: 'Which port?' }),
+      mail('dispatch:d1', 'run:run_1', {
+        subject: 'Re: Question',
+        body: '8080',
+        thread_id: 'msg_1',
+        payload: JSON.stringify({ from: 'owner', replyTo: 'msg_1', text: '8080' })
+      }),
+      mail('term_lead', 'owner', {
+        type: 'escalation',
+        subject: 'Owner answered ORCA-2: Ship?',
+        body: 'Answer: yes\nQuestion: Ship?',
+        payload: JSON.stringify({ ownerQuestionId: 'oq_1', ticket: 'ORCA-2', answer: 'yes' })
+      })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(
+      posts.slice(1).map((post) => [post.author, post.ticket, post.body, post.replyTo])
+    ).toEqual([
+      [{ kind: 'owner' }, 'ORCA-1', '8080', 'msg_1'],
+      [{ kind: 'owner' }, 'ORCA-2', 'yes', null]
+    ])
+    // Why: the owner mail's subject is addressed to the lead, not the person's words.
+    expect(posts[2]?.subject).toBe('')
+  })
+
+  it('marks a question that still waits, even one older than the mail window, so the person can answer it inline', () => {
+    sequence = 0
+    const old = mail('run:run_1', 'dispatch:d2', { type: 'question', body: 'Old question?' })
+    const answered = mail('run:run_1', 'dispatch:d1', { type: 'question' })
+    const reply = mail('dispatch:d1', 'run:run_1', { reply_to: answered.id })
+
+    const { posts } = gameTeamThreadOf(source([answered, reply], { pendingQuestions: [old] }))
+
+    expect(posts.map((post) => [post.id, post.waiting])).toEqual([
+      [old.id, true],
+      [answered.id, false],
+      [reply.id, false]
+    ])
+  })
+
+  it("shows Orca's own notices as system posts, a member's fallback report as a report, and a peer as other", () => {
+    sequence = 0
+    const rows = [
+      mail('run:run_1', 'dispatch:d1', {
+        subject: 'Setup failed for worker d1',
+        payload: JSON.stringify({ dispatchId: 'd1', setupState: 'failed' })
+      }),
+      mail('run:run_1', 'term_2', { type: 'escalation', subject: 'report' }),
+      mail('run:run_1', 'term_2', { type: 'escalation', subject: 'Blocked on CI' }),
+      mail('term_lead', 'term_peer', { subject: 'From the other project' })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows, { peerLeads: { term_peer: 'site' } }))
+
+    expect(shape(posts)).toEqual([
+      ['msg_1', { kind: 'member', ticket: 'ORCA-1' }, 'ORCA-1', 'system'],
+      ['msg_2', { kind: 'member', ticket: 'ORCA-2' }, 'ORCA-2', 'report'],
+      ['msg_3', { kind: 'member', ticket: 'ORCA-2' }, 'ORCA-2', 'blocked'],
+      ['msg_4', { kind: 'other', label: 'lead site' }, null, 'note']
+    ])
+  })
+
+  it(`keeps the newest ${GAME_TEAM_POSTS_MAX} posts`, () => {
+    sequence = 0
+    const rows = Array.from({ length: GAME_TEAM_POSTS_MAX + 5 }, () => mail('term_lead', 'term_1'))
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(posts).toHaveLength(GAME_TEAM_POSTS_MAX)
+    expect(posts.at(-1)?.id).toBe(rows.at(-1)?.id)
+  })
+})
+
+describe('gameInboxThreadsReadOf', () => {
+  it('adds the Team thread only when asked, so a plain Inbox read is unchanged', () => {
+    sequence = 0
+    const team = source([mail('term_lead', 'term_1')])
+
+    expect(gameInboxThreadsReadOf(team, false)).toEqual(gameInboxThreadsOf(team))
+    expect(gameInboxThreadsReadOf(team, true).team?.posts).toHaveLength(1)
+    expect(gameInboxThreadsReadOf(null, true)).toEqual({
+      threads: [],
+      waiting: [],
+      answered: [],
+      team: { posts: [] }
+    })
+  })
+})
+
+describe('gameTeamThreadFromThreads', () => {
+  it("merges an older host's per-ticket threads into one chat, with its waiting questions marked", () => {
+    sequence = 0
+    const rows = [
+      mail('dispatch:d1', 'term_lead', { type: 'dispatch', body: 'brief' }),
+      mail('term_lead', 'term_2', { type: 'decision_gate', body: 'Port?' }),
+      mail('run:run_1', 'dispatch:d1', { type: 'worker_done' })
+    ]
+    const inbox = gameInboxThreadsOf(source(rows))
+
+    const { posts } = gameTeamThreadFromThreads(inbox)
+
+    expect(posts.map((post) => [post.id, post.author, post.kind, post.body, post.waiting])).toEqual(
+      [
+        ['msg_1', { kind: 'lead' }, 'started', '', false],
+        ['msg_2', { kind: 'member', ticket: 'ORCA-2' }, 'question', 'Port?', true],
+        ['msg_3', { kind: 'member', ticket: 'ORCA-1' }, 'report', 'b3', false]
+      ]
+    )
+  })
+})

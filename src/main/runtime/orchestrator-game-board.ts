@@ -10,9 +10,9 @@ import {
   type GameInboxSummary
 } from '../../shared/orchestrator-game-inbox'
 import {
-  gameInboxThreadsOf,
-  type GameInboxThreads
-} from '../../shared/orchestrator-game-inbox-threads'
+  gameInboxThreadsReadOf,
+  type GameInboxThreadsRead
+} from '../../shared/orchestrator-game-team-thread'
 import {
   HeldOwnerAnswers,
   type RecordsAnswersOnTicket
@@ -185,14 +185,13 @@ export class GameBoard {
   }
 
   /** The person's Inbox: every ticket's thread, what waits on the lead and what it answered; reads, never marks. */
-  async inboxThreads(caller: GameBoardCaller): Promise<GameInboxThreads> {
+  async inboxThreads(caller: GameBoardCaller & { team?: boolean }): Promise<GameInboxThreadsRead> {
     const project = await this.deps.projectOf(caller)
     if (project.isMember) {
       throw new Error("A member reads only its own ticket's inbox: use `game inbox`.")
     }
-    return project.lead
-      ? gameInboxThreadsOf(this.deps.inboxSourceOf(project.lead))
-      : { threads: [], waiting: [], answered: [] }
+    const source = project.lead ? this.deps.inboxSourceOf(project.lead) : null
+    return gameInboxThreadsReadOf(source, caller.team === true)
   }
 
   private async inboxesOf(project: GameBoardProject): Promise<GameInbox[]> {
