@@ -62,4 +62,25 @@ describe('withReportedNativeChatModel', () => {
     expect(withReportedNativeChatModel(unknown, null)).toBe(unknown)
     expect(withReportedNativeChatModel(unknown, '  ')).toBe(unknown)
   })
+
+  it('names the row the status line resolved as Claude does, so it reads Opus 5.5 and stays checked', () => {
+    const familyRows = modelDescriptor('reported', 'opus')
+    const kind = familyRows.kind as { choices: { value: string; label: string }[] }
+    kind.choices = [
+      { value: 'opus', label: 'Opus' },
+      { value: 'sonnet', label: 'Sonnet' }
+    ]
+    const after = withReportedNativeChatModel([familyRows], 'Opus 5.5')
+    expect(pill(after)).toBe('Opus 5.5')
+    expect(after[0].kind).toMatchObject({
+      currentValue: 'opus',
+      choices: [
+        { value: 'opus', label: 'Opus 5.5' },
+        { value: 'sonnet', label: 'Sonnet' }
+      ]
+    })
+    // A report naming another model than the resolved one leaves the rows alone.
+    const stale = [modelDescriptor('reported', 'sonnet')]
+    expect(withReportedNativeChatModel(stale, 'Opus 5.5')).toBe(stale)
+  })
 })

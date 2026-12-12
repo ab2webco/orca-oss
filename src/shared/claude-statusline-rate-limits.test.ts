@@ -26,8 +26,20 @@ describe('parseClaudeStatusLineBody', () => {
       fiveHour: { used_percentage: 23.5, resets_at: 1738425600 },
       sevenDay: { used_percentage: 41.2, resets_at: 1712059200 },
       model: null,
+      effort: null,
       paneKey: null
     })
+  })
+
+  it('extracts the effort level the session runs at', () => {
+    const parsed = parseClaudeStatusLineBody(
+      formBody({ rate_limits: { five_hour: { used_percentage: 1 } }, effort: { level: 'high' } })
+    )
+    expect(parsed?.effort).toBe('high')
+    const missing = parseClaudeStatusLineBody(
+      formBody({ rate_limits: { five_hour: { used_percentage: 1 } }, effort: 'high' })
+    )
+    expect(missing?.effort).toBeNull()
   })
 
   it('extracts the active model label, preferring display_name over id', () => {
