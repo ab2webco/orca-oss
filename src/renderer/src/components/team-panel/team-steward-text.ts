@@ -8,6 +8,7 @@ import {
 import { teamStewardLastMoveOf, teamStewardRecentOf } from '../../../../shared/team-steward-recent'
 import { TEAM_STEWARD_ARROW } from '../../../../shared/team-steward-sign'
 import type { TeamSceneStewardMove } from '../../../../shared/team-scene/team-scene-types'
+import { TEAM_STEWARD_ARROW, type TeamStewardLift } from '../../../../shared/team-steward-sign'
 
 // The Orca steward's words on a member card (ORCA-1242); the shared model carries only ids.
 
@@ -88,13 +89,17 @@ export function teamStewardCreditText(credit: TeamStewardCredit): string {
   return translate('teamPanel.steward.reason', '{{reason}} ({{steward}})', { reason, steward })
 }
 
-/** Its line beside the member it visits in the scene. */
-export function teamStewardVisitText({ lift, to, moment }: TeamSceneStewardMove): string {
-  const reason = teamStewardMomentText(moment)
+/** `↑ Up to Opus 5.5 · high`: the shared sign for a raise or lower, in words (ORCA-1692). */
+export function teamStewardLiftText(lift: TeamStewardLift, to: string): string {
+  const arrow = TEAM_STEWARD_ARROW[lift]
   return lift === 'raise'
-    ? translate('teamPanel.steward.raised', 'Up to {{to}}: {{reason}}', { to, reason })
-    : translate('teamPanel.steward.lowered', 'Down to {{to}}: {{reason}}', { to, reason })
+    ? translate('teamPanel.steward.raised', '{{arrow}} Up to {{to}}', { arrow, to })
+    : translate('teamPanel.steward.lowered', '{{arrow}} Down to {{to}}', { arrow, to })
 }
+
+/** Its line beside the member it visits in the scene: who it is, the sign, then why. */
+export const teamStewardVisitText = ({ lift, to, moment }: TeamSceneStewardMove): string =>
+  [TEAM_STEWARD_NAME, teamStewardLiftText(lift, to), teamStewardMomentText(moment)].join('\n')
 
 function sourcedPlanText(row: TeamSteward, phase: string): string {
   const isLead = row.planSource === 'lead'

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import {
+  ARROW_DOWN,
+  ARROW_UP,
   ENTER,
   ESC,
   moveTuiPanelSelection,
@@ -23,6 +25,7 @@ export type NativeChatTuiPanelControl = {
   back: () => void
   close: () => void
   setSearch: (next: string) => void
+  showMore: (direction: 'above' | 'below') => void
 }
 
 function notifyUnreachable(): void {
@@ -184,5 +187,29 @@ export function useNativeChatTuiPanel(args: {
     [panel?.search, press]
   )
 
-  return enabled && panel ? { panel, busy, choose, back, close, setSearch } : null
+  const showMore = useCallback(
+    (direction: 'above' | 'below'): void =>
+      run(async () => {
+        const current = read()
+        const edge = direction === 'below' ? current?.rows.at(-1) : current?.rows[0]
+        if (!current || !edge) {
+          return
+        }
+        if (
+          (await moveTuiPanelSelection({ targetKey: edge.key, read, press, settle })) !== 'done'
+        ) {
+          return
+        }
+        const hidden = direction === 'below' ? current.moreBelow : current.moreAbove
+        const steps = Math.min(hidden, Math.max(1, current.rows.length - 1))
+        for (let step = 0; step < steps && aliveRef.current; step += 1) {
+          press(direction === 'below' ? ARROW_DOWN : ARROW_UP)
+          await wait(SETTLE_POLL_MS)
+        }
+        await settle()
+      }),
+    [press, read, run, settle]
+  )
+
+  return enabled && panel ? { panel, busy, choose, back, close, setSearch, showMore } : null
 }

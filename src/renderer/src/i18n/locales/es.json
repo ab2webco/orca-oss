@@ -16155,7 +16155,8 @@
           "connected": "Conectado",
           "disabled": "Desactivado",
           "failed": "Con error"
-        }
+        },
+        "showMore": "Mostrar {{count}} más"
       }
     },
     "tab": {
@@ -17147,8 +17148,8 @@
       "timing": "Un modelo nuevo aplica desde el siguiente paso, un esfuerzo nuevo desde el siguiente turno.",
       "notApplied": "no aplicado",
       "notServed": "eligió {{model}}, no se sirve: otro plugin puede saltarse sus hooks ({{steward}})",
-      "raised": "Sube a {{to}}: {{reason}}",
-      "lowered": "Baja a {{to}}: {{reason}}",
+      "raised": "{{arrow}} Sube a {{to}}",
+      "lowered": "{{arrow}} Baja a {{to}}",
       "cache": {
         "line": "{{time}} la caché estaba {{state}} · {{ttl}} · {{tokens}} tokens: {{why}}",
         "unknown": "{{time}} la caché aún no se había leído, contaba como caliente: {{why}}",

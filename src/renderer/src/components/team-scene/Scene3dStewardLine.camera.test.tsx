@@ -19,7 +19,7 @@ const render = (anchor: { x: number; top: number } | null): void => {
     ? {
         speech: {
           key: 'steward',
-          text: 'Up to Opus 5.5 · high: editing code',
+          text: 'Orca steward\n↑ Up to Opus 5.5 · high\nediting code',
           anchor,
           yields: true
         },
