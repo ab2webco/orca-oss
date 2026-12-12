@@ -7,6 +7,7 @@ import {
 } from './worktree-activity-state'
 import type { TerminalTab } from '../../../shared/terminal-tab-types'
 import type { AgentStatusEntry } from '../../../shared/agent-status-types'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const NOW = 10_000_000
 
@@ -127,7 +128,7 @@ describe('worktree activity state', () => {
 
 describe('getWorktreeIdsWithLiveAgent', () => {
   it('returns an empty set when there are no agent entries', () => {
-    expect(getWorktreeIdsWithLiveAgent({}, {}, NOW)).toEqual(new Set())
+    expect(getWorktreeIdsWithLiveAgent(agentStatusesFrom({}), {}, NOW)).toEqual(new Set())
     expect(getWorktreeIdsWithLiveAgent(null, null, NOW)).toEqual(new Set())
   })
 
@@ -135,7 +136,9 @@ describe('getWorktreeIdsWithLiveAgent', () => {
     const entries = {
       'tab-1:leaf-1': makeAgentEntry({ paneKey: 'tab-1:leaf-1', worktreeId: 'wt-1' })
     }
-    expect(getWorktreeIdsWithLiveAgent(entries, {}, NOW)).toEqual(new Set(['wt-1']))
+    expect(getWorktreeIdsWithLiveAgent(agentStatusesFrom(entries), {}, NOW)).toEqual(
+      new Set(['wt-1'])
+    )
   })
 
   it('falls back to the paneKey tabId when worktreeId is absent', () => {
@@ -144,9 +147,9 @@ describe('getWorktreeIdsWithLiveAgent', () => {
         paneKey: 'tab-1:00000000-0000-4000-8000-000000000000'
       })
     }
-    expect(getWorktreeIdsWithLiveAgent(entries, { 'wt-1': [makeTab('tab-1')] }, NOW)).toEqual(
-      new Set(['wt-1'])
-    )
+    expect(
+      getWorktreeIdsWithLiveAgent(agentStatusesFrom(entries), { 'wt-1': [makeTab('tab-1')] }, NOW)
+    ).toEqual(new Set(['wt-1']))
   })
 
   it('ignores entries that cannot be attributed to any worktree', () => {
@@ -155,7 +158,7 @@ describe('getWorktreeIdsWithLiveAgent', () => {
         paneKey: 'orphan:00000000-0000-4000-8000-000000000000'
       })
     }
-    expect(getWorktreeIdsWithLiveAgent(entries, {}, NOW)).toEqual(new Set())
+    expect(getWorktreeIdsWithLiveAgent(agentStatusesFrom(entries), {}, NOW)).toEqual(new Set())
   })
 
   it('ignores completed headless agents without an open session', () => {
@@ -167,7 +170,7 @@ describe('getWorktreeIdsWithLiveAgent', () => {
       })
     }
 
-    expect(getWorktreeIdsWithLiveAgent(entries, {}, NOW)).toEqual(new Set())
+    expect(getWorktreeIdsWithLiveAgent(agentStatusesFrom(entries), {}, NOW)).toEqual(new Set())
   })
 
   it('ignores stale status left behind after an SSH disconnect', () => {
@@ -179,7 +182,7 @@ describe('getWorktreeIdsWithLiveAgent', () => {
       })
     }
 
-    expect(getWorktreeIdsWithLiveAgent(entries, {}, NOW)).toEqual(new Set())
+    expect(getWorktreeIdsWithLiveAgent(agentStatusesFrom(entries), {}, NOW)).toEqual(new Set())
   })
 
   it.each(['working', 'blocked', 'waiting'] as const)(
@@ -193,7 +196,9 @@ describe('getWorktreeIdsWithLiveAgent', () => {
         })
       }
 
-      expect(getWorktreeIdsWithLiveAgent(entries, {}, NOW)).toEqual(new Set(['wt-1']))
+      expect(getWorktreeIdsWithLiveAgent(agentStatusesFrom(entries), {}, NOW)).toEqual(
+        new Set(['wt-1'])
+      )
     }
   )
 
@@ -216,7 +221,7 @@ describe('getWorktreeIdsWithLiveAgent', () => {
       })
     }
 
-    expect(getLiveAgentStatusByWorktreeId(entries, {}, NOW)).toEqual(
+    expect(getLiveAgentStatusByWorktreeId(agentStatusesFrom(entries), {}, NOW)).toEqual(
       new Map([
         ['wt-1', 'working'],
         ['wt-2', 'permission']

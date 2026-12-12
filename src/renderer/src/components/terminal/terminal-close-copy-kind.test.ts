@@ -9,6 +9,7 @@ const { getStateMock } = vi.hoisted(() => ({ getStateMock: vi.fn() }))
 vi.mock('@/store', () => ({ useAppStore: { getState: getStateMock } }))
 
 import { resolveBusyPtyCloseCopyKind, resolveLeafCloseCopyKind } from './terminal-close-copy-kind'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const LEAF_A = '11111111-1111-4111-8111-111111111111'
 const LEAF_B = '22222222-2222-4222-8222-222222222222'
@@ -18,7 +19,7 @@ function setState(overrides: Record<string, unknown> = {}): void {
     terminalLayoutsByTabId: {
       'tab-1': { ptyIdsByLeafId: { [LEAF_A]: 'pty-a', [LEAF_B]: 'pty-b' } }
     },
-    agentStatusByPaneKey: { [`tab-1:${LEAF_B}`]: { agentType: 'claude' } },
+    agentStatusByPaneKey: agentStatusesFrom({ [`tab-1:${LEAF_B}`]: { agentType: 'claude' } }),
     ...overrides
   })
 }
@@ -59,7 +60,9 @@ describe('terminal close copy kind', () => {
   })
 
   it('ignores an unknown agent type', () => {
-    setState({ agentStatusByPaneKey: { [`tab-1:${LEAF_B}`]: { agentType: 'unknown' } } })
+    setState({
+      agentStatusByPaneKey: agentStatusesFrom({ [`tab-1:${LEAF_B}`]: { agentType: 'unknown' } })
+    })
 
     expect(resolveLeafCloseCopyKind('tab-1', LEAF_B)).toBe('command')
     expect(resolveBusyPtyCloseCopyKind('tab-1', ['pty-b'])).toBe('command')

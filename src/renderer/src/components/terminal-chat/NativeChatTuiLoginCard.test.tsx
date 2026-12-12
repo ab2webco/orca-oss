@@ -7,12 +7,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import overlays from './__fixtures__/claude-2.1.345-overlays.json'
 import { ENTER } from './native-chat-tui-panel'
 
-const storeState = { agentStatusByPaneKey: {} as Record<string, unknown> }
+const storeState = { agentStatusByPaneKey: agentStatusesFrom({}) as ReadonlyMap<string, unknown> }
 vi.mock('../../store', () => ({
   useAppStore: (selector: (state: typeof storeState) => unknown) => selector(storeState)
 }))
 
 import { NativeChatInteractiveCard } from './NativeChatInteractiveCard'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 function renderWith(read: () => string | null, keys: string[], onShowing = vi.fn()) {
   return render(

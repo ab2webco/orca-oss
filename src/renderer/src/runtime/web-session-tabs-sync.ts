@@ -107,6 +107,10 @@ import {
   buildWebSessionExistingTabIndex,
   type WebSessionExistingTabIndex
 } from './web-session-existing-tab-index'
+import {
+  replaceAgentStatuses,
+  type AgentStatusReplacement
+} from '../store/slices/agent-statuses-by-pane-key'
 
 const WEB_SESSION_GROUP_PREFIX = 'web-session-tabs:'
 export const WEB_SESSION_TABS_VISIBILITY_RESUME_STAGGER_MS = 100
@@ -1139,11 +1143,11 @@ function batchAgentPaneKeysForTabs(
   batchContext?: WebSessionTabsBatchContext
 ): string[] {
   if (!batchContext) {
-    return Object.keys(state.agentStatusByPaneKey)
+    return [...state.agentStatusByPaneKey.keys()]
   }
   if (!batchContext.agentPaneKeysByTabId) {
     batchContext.agentPaneKeysByTabId = new Map()
-    for (const paneKey of Object.keys(state.agentStatusByPaneKey)) {
+    for (const paneKey of state.agentStatusByPaneKey.keys()) {
       const tabId = parsePaneKey(paneKey)?.tabId
       if (!tabId) {
         continue
@@ -1223,7 +1227,8 @@ function buildMirroredAgentStatusPatch(
     if (!entry) {
       continue
     }
-    const existing = nextByPaneKey.get(entry.paneKey) ?? state.agentStatusByPaneKey[entry.paneKey]
+    const existing =
+      nextByPaneKey.get(entry.paneKey) ?? state.agentStatusByPaneKey.get(entry.paneKey)
     // Why: keep fresher OSC state while taking remapped ownership metadata from the authoritative host snapshot.
     const hostIdentityPredatesCurrentTurn =
       existing !== undefined &&
@@ -1252,7 +1257,7 @@ function buildMirroredAgentStatusPatch(
     nextByPaneKey.set(entry.paneKey, nextEntry)
   }
 
-  let nextAgentStatusByPaneKey = state.agentStatusByPaneKey
+  const replacements: AgentStatusReplacement[] = []
   let changed = false
   let aggregateRelevantChange = false
   let sortRelevantChange = false
@@ -1271,17 +1276,10 @@ function buildMirroredAgentStatusPatch(
     // there is nothing to arbitrate, and a client asleep past the stale
     // boundary would otherwise erase every pane it owns on the first snapshot
     // after wake (STA-3107) instead of decaying it like a local pane.
-    if (isClientOwnedAgentStatus(paneKey, state.agentStatusByPaneKey[paneKey])) {
+    if (isClientOwnedAgentStatus(paneKey, state.agentStatusByPaneKey.get(paneKey))) {
       continue
     }
-    if (nextAgentStatusByPaneKey === state.agentStatusByPaneKey) {
-      nextAgentStatusByPaneKey = writableWebSessionTabsRecord(
-        state,
-        'agentStatusByPaneKey',
-        batchContext
-      )
-    }
-    delete nextAgentStatusByPaneKey[paneKey]
+    replacements.push([paneKey, null])
     updateBatchAgentPaneKey(paneKey, false, batchContext)
     changed = true
     aggregateRelevantChange = true
@@ -1289,18 +1287,12 @@ function buildMirroredAgentStatusPatch(
   }
 
   for (const [paneKey, entry] of nextByPaneKey) {
-    const existing = nextAgentStatusByPaneKey[paneKey]
+    // Why: removals above skip every key in nextByPaneKey, so the current map is still this key's prior row.
+    const existing = state.agentStatusByPaneKey.get(paneKey)
     if (agentStatusEntryEqual(existing, entry)) {
       continue
     }
-    if (nextAgentStatusByPaneKey === state.agentStatusByPaneKey) {
-      nextAgentStatusByPaneKey = writableWebSessionTabsRecord(
-        state,
-        'agentStatusByPaneKey',
-        batchContext
-      )
-    }
-    nextAgentStatusByPaneKey[paneKey] = entry
+    replacements.push([paneKey, entry])
     updateBatchAgentPaneKey(paneKey, true, batchContext)
     changed = true
     const entryAttributionChanged =
@@ -1328,7 +1320,7 @@ function buildMirroredAgentStatusPatch(
   }
 
   return {
-    agentStatusByPaneKey: nextAgentStatusByPaneKey,
+    agentStatusByPaneKey: replaceAgentStatuses(state.agentStatusByPaneKey, replacements),
     agentStatusEpoch: aggregateRelevantChange ? state.agentStatusEpoch + 1 : state.agentStatusEpoch,
     sortEpoch: sortRelevantChange ? state.sortEpoch + 1 : state.sortEpoch
   }

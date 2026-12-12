@@ -7,6 +7,7 @@ import {
   findAiVaultSessionLiveState,
   findOriginalAiVaultSessionPane
 } from './ai-vault-original-pane'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_LEAF_ID = '22222222-2222-4222-8222-222222222222'
@@ -58,7 +59,7 @@ function makeLayout(leafId = LEAF_ID) {
 
 function makeState(overrides: Record<string, unknown> = {}) {
   return {
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     sleepingAgentSessionsByPaneKey: {},
     tabsByWorktree: { 'wt-1': [makeTab()] },
@@ -107,7 +108,7 @@ describe('findOriginalAiVaultSessionPane', () => {
     const entry = makeEntry()
 
     const target = findOriginalAiVaultSessionPane(
-      makeState({ agentStatusByPaneKey: { [entry.paneKey]: entry } }),
+      makeState({ agentStatusByPaneKey: agentStatusesFrom({ [entry.paneKey]: entry }) }),
       baseSession
     )
 
@@ -126,7 +127,7 @@ describe('findOriginalAiVaultSessionPane', () => {
     })
 
     const target = findOriginalAiVaultSessionPane(
-      makeState({ agentStatusByPaneKey: { [entry.paneKey]: entry } }),
+      makeState({ agentStatusByPaneKey: agentStatusesFrom({ [entry.paneKey]: entry }) }),
       baseSession
     )
 
@@ -145,10 +146,10 @@ describe('findOriginalAiVaultSessionPane', () => {
 
     const target = findOriginalAiVaultSessionPane(
       makeState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [first.paneKey]: first,
           [second.paneKey]: second
-        },
+        }),
         tabsByWorktree: { 'wt-1': [makeTab('tab-1'), makeTab('tab-2')] },
         terminalLayoutsByTabId: {
           'tab-1': makeLayout(LEAF_ID),
@@ -166,7 +167,7 @@ describe('findOriginalAiVaultSessionPane', () => {
 
     const target = findOriginalAiVaultSessionPane(
       makeState({
-        agentStatusByPaneKey: { [entry.paneKey]: entry },
+        agentStatusByPaneKey: agentStatusesFrom({ [entry.paneKey]: entry }),
         terminalLayoutsByTabId: { 'tab-1': makeLayout(OTHER_LEAF_ID) }
       }),
       baseSession
@@ -222,7 +223,9 @@ describe('findOriginalAiVaultSessionPane', () => {
 describe('findAiVaultSessionLiveState', () => {
   it('returns the live entry state when the provider session id matches', () => {
     const state = makeState({
-      agentStatusByPaneKey: { [makeEntry().paneKey]: makeEntry({ state: 'blocked' }) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [makeEntry().paneKey]: makeEntry({ state: 'blocked' })
+      })
     })
 
     expect(findAiVaultSessionLiveState(state, baseSession)).toBe('blocked')
@@ -236,14 +239,14 @@ describe('findAiVaultSessionLiveState', () => {
     })
     expect(
       findAiVaultSessionLiveState(
-        makeState({ agentStatusByPaneKey: { [matching.paneKey]: matching } }),
+        makeState({ agentStatusByPaneKey: agentStatusesFrom({ [matching.paneKey]: matching }) }),
         baseSession
       )
     ).toBe('working')
 
     const otherPaneKey = makePaneKey('tab-1', OTHER_LEAF_ID)
     const ambiguous = makeState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [matching.paneKey]: matching,
         [otherPaneKey]: makeEntry({
           providerSession: undefined,
@@ -251,18 +254,18 @@ describe('findAiVaultSessionLiveState', () => {
           paneKey: otherPaneKey,
           state: 'waiting'
         })
-      }
+      })
     })
     expect(findAiVaultSessionLiveState(ambiguous, baseSession)).toBeNull()
   })
 
   it('returns null when no live pane matches the session', () => {
     const state = makeState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [makeEntry().paneKey]: makeEntry({
           providerSession: { key: 'session_id', id: 'other-session' }
         })
-      }
+      })
     })
 
     expect(findAiVaultSessionLiveState(state, baseSession)).toBeNull()

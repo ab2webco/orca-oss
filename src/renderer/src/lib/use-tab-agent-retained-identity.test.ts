@@ -10,6 +10,7 @@ import { makePaneKey } from '../../../shared/stable-pane-id'
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../shared/terminal-tab-types'
 import type { TuiAgent } from '../../../shared/tui-agent'
 import { useTabAgent } from './use-tab-agent'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppState = useAppStore.getInitialState()
 const FOCUSED_LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -87,7 +88,7 @@ describe('useTabAgent retained completion identity', () => {
     useAppStore.setState({
       ptyIdsByTabId: { [TAB_ID]: ['pty-focused', 'pty-sibling'] },
       terminalLayoutsByTabId: { [TAB_ID]: layout() },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {},
       clearTabLaunchAgent: vi.fn()
     })
@@ -116,9 +117,9 @@ describe('useTabAgent retained completion identity', () => {
   it('keeps a live focused hook ahead of retained identity', async () => {
     const paneKey = makePaneKey(TAB_ID, FOCUSED_LEAF_ID)
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: statusEntry(paneKey, 'gemini', 'working')
-      },
+      }),
       retainedAgentsByPaneKey: { [paneKey]: retainedEntry(paneKey, 'codex') }
     })
 

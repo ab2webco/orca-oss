@@ -9,6 +9,7 @@ import type { Repo } from '../../../../shared/repo-types'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { useLiveDashboardSnapshot } from './useLiveDashboardSnapshot'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const NOW = 1_000_000_000
 const TAB_ID = 'tab-1'
@@ -91,7 +92,7 @@ function seed(settings: Partial<GlobalSettings> | null): void {
     repos: [repo()],
     worktreesByRepo: { 'repo-1': [worktree()] },
     tabsByWorktree: { 'wt-1': [tab()] },
-    agentStatusByPaneKey: { [PANE_KEY]: entry() },
+    agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry() }),
     terminalLayoutsByTabId: {
       [TAB_ID]: {
         root: { type: 'leaf', leafId: LEAF_ID },

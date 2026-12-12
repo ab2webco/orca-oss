@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 import type { AppState } from '../types'
 import type { WorkspaceCleanupCandidate } from '../../../../shared/workspace-cleanup'
 import { createWorkspaceCleanupSlice } from './workspace-cleanup'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 export const WORKTREE_ID = 'repo1::/tmp/old-workspace'
 export const NOW = 1_700_000_000_000
@@ -53,7 +54,7 @@ export function makeState(overrides: Partial<AppState> = {}): AppState {
     browserTabsByWorktree: {},
     retainedAgentsByPaneKey: {},
     activeWorktreeId: null,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     runtimePaneTitlesByTabId: {},
     lastVisitedAtByWorktreeId: {},
     workspaceCleanupDismissals: {},
@@ -73,7 +74,7 @@ export function createCleanupTestStore(removeWorktree: ReturnType<typeof vi.fn> 
         browserTabsByWorktree: {},
         retainedAgentsByPaneKey: {},
         activeWorktreeId: null,
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: agentStatusesFrom({}),
         runtimePaneTitlesByTabId: {},
         lastVisitedAtByWorktreeId: {},
         removeWorktree,

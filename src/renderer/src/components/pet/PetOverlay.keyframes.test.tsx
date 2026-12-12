@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../i18n/i18n'
 
 const storeState = vi.hoisted(() => ({
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: new Map(),
   agentStatusEpoch: 0,
   retainedAgentsByPaneKey: {},
   petSize: 180

@@ -4,6 +4,7 @@ import { parseWorkspaceKey } from '../../../../../../shared/workspace-scope'
 import { pruneHostedReviewLinkMutationGenerations } from '../metadata/hosted-review-link-mutation'
 import { collectWorktreePurgeDoomedIds } from './worktree-purge-doomed-ids'
 import { createWorktreePurgeOmitters } from './worktree-purge-omitters'
+import { omitAgentStatuses } from '../../agent-statuses-by-pane-key'
 
 export function buildWorktreePurgeState(s: AppState, worktreeIds: string[]): Partial<AppState> {
   const worktreeIdSet = new Set(worktreeIds)
@@ -50,7 +51,10 @@ export function buildWorktreePurgeState(s: AppState, worktreeIds: string[]): Par
     }
     return next
   })()
-  const nextAgentStatusByPaneKey = omitByPaneKeyTabPrefix(s.agentStatusByPaneKey)
+  const nextAgentStatusByPaneKey = omitAgentStatuses(s.agentStatusByPaneKey, (paneKey) => {
+    const sep = paneKey.indexOf(':')
+    return sep > 0 && doomed.doomedTabIds.has(paneKey.slice(0, sep))
+  })
 
   return {
     // Worktree-scoped terminal/tab state

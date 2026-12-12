@@ -14,6 +14,16 @@ import {
   resetWebSessionTabsSnapshotFreshnessForTests,
   type WebSessionTabsSyncState
 } from './web-session-tabs-sync'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
+import { agentStatusRecord } from '../store/slices/agent-statuses-by-pane-key'
+
+// Why: status maps are owner instances with lazy caches; compare and clone their rows.
+const comparable = <T extends { agentStatusByPaneKey?: ReadonlyMap<string, unknown> }>(
+  state: T
+) => ({
+  ...state,
+  agentStatusByPaneKey: state.agentStatusByPaneKey && agentStatusRecord(state.agentStatusByPaneKey)
+})
 
 vi.mock('../store', () => ({ useAppStore: { setState: vi.fn() } }))
 
@@ -52,7 +62,7 @@ function baseState(overrides: Partial<WebSessionTabsSyncState>): WebSessionTabsS
     activeTabType: 'terminal',
     activeTabTypeByWorktree: {},
     activeWorktreeId: WORKTREES[0]!,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     browserCertificateFailuresByPageId: {},
     browserPagesByWorkspace: {},
@@ -179,7 +189,7 @@ describe('batched open-file reconciliation', () => {
     const divergences: string[] = []
     for (let seed = 1; seed <= 400; seed += 1) {
       const { state, snapshots } = makeCase(seed)
-      const stateCopy = structuredClone(state)
+      const stateCopy = structuredClone(comparable(state))
 
       resetModuleState()
       let sequential = state
@@ -202,7 +212,7 @@ describe('batched open-file reconciliation', () => {
         expect(batched.activeFileIdByWorktree).toEqual(sequential.activeFileIdByWorktree)
         expect(batched.activeTabTypeByWorktree).toEqual(sequential.activeTabTypeByWorktree)
         expect(batched.unifiedTabsByWorktree).toEqual(sequential.unifiedTabsByWorktree)
-        expect(state).toEqual(stateCopy)
+        expect(comparable(state)).toEqual(stateCopy)
       } catch (error) {
         divergences.push(
           `seed ${seed}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`

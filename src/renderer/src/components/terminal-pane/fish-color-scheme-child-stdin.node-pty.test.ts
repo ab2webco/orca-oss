@@ -26,6 +26,7 @@ import {
   fishRequirementViolation,
   resolveFishBinary
 } from '../../../../shared/fish-binary-requirement'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 // Why a version floor and not just presence: fish arms DECSET 2031 around its prompt only
 // since 4.3's color-theme-aware themes (ORCA-1280: Ubuntu 26.04's 4.2.1 never arms it). An
@@ -386,7 +387,7 @@ describe('fish never receives a color-scheme report it did not query (#9993)', (
       consumePendingColdRestore: vi.fn(() => null),
       consumePendingSnapshot: vi.fn(() => null),
       runtimePaneTitlesByTabId: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {},
       paneForegroundAgentByPaneKey: {},
       sleepingAgentSessionsByPaneKey: {},

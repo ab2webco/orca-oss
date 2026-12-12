@@ -15,6 +15,7 @@ import {
   LINEAGE_NESTED_ROW_SURFACE_INSET,
   WORKTREE_CARD_SURFACE_MARGIN
 } from './worktree-list/rows/indentation'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -267,7 +268,7 @@ function setLineageState(
     activeModal: '',
     activeView: 'terminal',
     activeWorktreeId: null,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     browserTabsByWorktree: {},
     clearPendingRevealWorktreeId: vi.fn(),

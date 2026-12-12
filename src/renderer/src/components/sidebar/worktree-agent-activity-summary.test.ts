@@ -7,6 +7,7 @@ import {
   selectWorktreeAgentActivitySummary,
   type AgentActivityInput
 } from './worktree-agent-activity-summary'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
 
@@ -64,9 +65,9 @@ describe('selectWorktreeAgentActivitySummary', () => {
         'repo::/wt-2': [retainedTab]
       },
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [firstPaneKey]: makeAgentStatusEntry({ paneKey: firstPaneKey, state: 'working' })
-      },
+      }),
       migrationUnsupportedByPtyId: {},
       runtimeAgentOrchestrationByPaneKey: {},
       retainedAgentsByPaneKey: {
@@ -103,22 +104,22 @@ describe('selectWorktreeAgentActivitySummary', () => {
     const state: AgentActivityInput = {
       tabsByWorktree,
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: entry
-      },
+      }),
       migrationUnsupportedByPtyId,
       runtimeAgentOrchestrationByPaneKey: {},
       retainedAgentsByPaneKey
     }
     const sameStatePing = {
       ...state,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           ...entry,
           prompt: 'new prompt preview',
           updatedAt: 1_500
         }
-      }
+      })
     }
 
     expect(selectWorktreeAgentActivitySummary(state, 'repo::/wt-1')).toMatchObject({
@@ -141,9 +142,9 @@ describe('selectWorktreeAgentActivitySummary', () => {
     const state: AgentActivityInput = {
       tabsByWorktree,
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: makeAgentStatusEntry({ paneKey, state: 'working' })
-      },
+      }),
       migrationUnsupportedByPtyId,
       runtimeAgentOrchestrationByPaneKey: {},
       retainedAgentsByPaneKey
@@ -151,9 +152,9 @@ describe('selectWorktreeAgentActivitySummary', () => {
     const changedState = {
       ...state,
       agentStatusEpoch: 1,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: makeAgentStatusEntry({ paneKey, state: 'done' })
-      }
+      })
     }
 
     expect(selectWorktreeAgentActivitySummary(state, 'repo::/wt-1')).toMatchObject({
@@ -176,13 +177,13 @@ describe('selectWorktreeAgentActivitySummary', () => {
           'repo::/wt-1': [makeTab('tab-1', 'repo::/wt-1')]
         },
         agentStatusEpoch: 0,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: makeAgentStatusEntry({
             paneKey,
             state: 'working',
             restoredUnconfirmed: true
           })
-        },
+        }),
         migrationUnsupportedByPtyId: {},
         runtimeAgentOrchestrationByPaneKey: {},
         retainedAgentsByPaneKey: {}
@@ -216,15 +217,15 @@ describe('selectWorktreeAgentActivitySummary', () => {
     const state: AgentActivityInput = {
       ...baseInputs,
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: initialStatuses
+      agentStatusByPaneKey: agentStatusesFrom(initialStatuses)
     }
     const changedState: AgentActivityInput = {
       ...baseInputs,
       agentStatusEpoch: 1,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         ...initialStatuses,
         [changedPaneKey]: makeAgentStatusEntry({ paneKey: changedPaneKey, state: 'done' })
-      }
+      })
     }
 
     const before = worktreeIds.map((worktreeId) =>
@@ -262,34 +263,34 @@ describe('selectWorktreeAgentActivitySummary', () => {
         [worktreeId]: [makeTab('tab-1', worktreeId), makeTab('tab-2', worktreeId)]
       },
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [firstPaneKey]: makeAgentStatusEntry({ paneKey: firstPaneKey, state: 'working' }),
         [secondPaneKey]: makeAgentStatusEntry({ paneKey: secondPaneKey, state: 'working' })
-      }
+      })
     }
     const reordered: AgentActivityInput = {
       ...initial,
       agentStatusEpoch: 1,
-      agentStatusByPaneKey: {
-        [secondPaneKey]: initial.agentStatusByPaneKey[secondPaneKey],
-        [firstPaneKey]: initial.agentStatusByPaneKey[firstPaneKey]
-      }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [secondPaneKey]: initial.agentStatusByPaneKey.get(secondPaneKey)!,
+        [firstPaneKey]: initial.agentStatusByPaneKey.get(firstPaneKey)!
+      })
     }
     const replacement: AgentActivityInput = {
       ...sharedInputs,
       tabsByWorktree: { [worktreeId]: [makeTab('tab-3', worktreeId)] },
       agentStatusEpoch: 2,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [replacementPaneKey]: makeAgentStatusEntry({
           paneKey: replacementPaneKey,
           state: 'working'
         })
-      }
+      })
     }
     const removed: AgentActivityInput = {
       ...replacement,
       agentStatusEpoch: 3,
-      agentStatusByPaneKey: {}
+      agentStatusByPaneKey: agentStatusesFrom({})
     }
 
     const first = selectWorktreeAgentActivitySummary(initial, worktreeId)
@@ -315,13 +316,13 @@ describe('selectWorktreeAgentActivitySummary', () => {
         'repo::/wt-1': [makeTab('tab-parent', 'repo::/wt-1')]
       },
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [childPaneKey]: makeAgentStatusEntry({
           paneKey: childPaneKey,
           state: 'done',
           worktreeId: 'repo::/wt-1'
         })
-      },
+      }),
       migrationUnsupportedByPtyId: {},
       runtimeAgentOrchestrationByPaneKey: {},
       retainedAgentsByPaneKey: {}
@@ -341,14 +342,14 @@ describe('selectWorktreeAgentActivitySummary', () => {
         'repo::/wt-1': [makeTab('tab-parent', 'repo::/wt-1')]
       },
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [childPaneKey]: makeAgentStatusEntry({
           paneKey: childPaneKey,
           state: 'done',
           worktreeId: 'repo::/wt-1',
           parentPaneKey
         })
-      },
+      }),
       migrationUnsupportedByPtyId: {},
       runtimeAgentOrchestrationByPaneKey: {},
       retainedAgentsByPaneKey: {}
@@ -367,13 +368,13 @@ describe('selectWorktreeAgentActivitySummary', () => {
         'repo::/wt-1': [makeTab('tab-parent', 'repo::/wt-1')]
       },
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [childPaneKey]: makeAgentStatusEntry({
           paneKey: childPaneKey,
           state: 'done',
           worktreeId: 'repo::/wt-1'
         })
-      },
+      }),
       migrationUnsupportedByPtyId: {},
       runtimeAgentOrchestrationByPaneKey: {
         [childPaneKey]: {

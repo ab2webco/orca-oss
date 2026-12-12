@@ -16,6 +16,7 @@ vi.mock('../sidebar/worktree-agent-orchestration-batch', () => ({
 }))
 
 import { buildDashboardSnapshot, type DashboardSnapshotState } from './build-dashboard-snapshot'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 function worktree(index: number): Worktree {
   return {
@@ -63,7 +64,7 @@ function state(
     tabsByWorktree: Object.fromEntries(
       worktrees.map((currentWorktree, index) => [currentWorktree.id, [tab(index)]])
     ),
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     migrationUnsupportedByPtyId: {},
     runtimeAgentOrchestrationByPaneKey,

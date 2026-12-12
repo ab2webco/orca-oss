@@ -12,6 +12,7 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import { selectRuntimeAgentOrchestrationBatch } from '../sidebar/worktree-agent-orchestration-batch'
 import type * as DashboardSnapshotWorkspacesModule from './dashboard-snapshot-workspaces'
 import type * as AgentRowLineageModule from './agent-row-lineage'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const mapMetadataCalls = vi.hoisted(() => ({
   hostKind: vi.fn(),
@@ -107,7 +108,7 @@ function baseState(overrides: Partial<DashboardSnapshotState>): DashboardSnapsho
     repos: [{ id: 'r1', path: '/r1', displayName: 'Repo One', badgeColor: '#000' }],
     worktreesByRepo: { r1: [worktree()] },
     tabsByWorktree: { w1: [tab()] },
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     migrationUnsupportedByPtyId: {},
     runtimeAgentOrchestrationByPaneKey: {},
@@ -178,9 +179,9 @@ describe('buildDashboardSnapshot', () => {
   it('maps a live working agent to the working bucket with a resolved ptyId', () => {
     const snapshot = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [PANE_KEY]: entry({ state: 'working', lastAssistantMessage: 'Working on it now' })
-        }
+        })
       }),
       NOW
     )
@@ -203,11 +204,11 @@ describe('buildDashboardSnapshot', () => {
   it('publishes terminal-backed orchestrated workers under their direct parent', () => {
     const snapshot = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [PANE_KEY]: entry({ paneKey: PANE_KEY }),
           [CHILD_PANE_KEY]: entry({ paneKey: CHILD_PANE_KEY }),
           [GRANDCHILD_PANE_KEY]: entry({ paneKey: GRANDCHILD_PANE_KEY })
-        },
+        }),
         runtimeAgentOrchestrationByPaneKey: {
           [CHILD_PANE_KEY]: {
             taskId: 'worker-task',
@@ -261,7 +262,7 @@ describe('buildDashboardSnapshot', () => {
       baseState({
         worktreesByRepo: { r1: [worktree(), worktree('w2', 'wt-two')] },
         tabsByWorktree: { w1: [tab()], w2: [tab(childTabId, 'w2')] },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [PANE_KEY]: entry({ paneKey: PANE_KEY }),
           [childPaneKey]: entry({
             paneKey: childPaneKey,
@@ -273,7 +274,7 @@ describe('buildDashboardSnapshot', () => {
               parentPaneKey: PANE_KEY
             }
           })
-        },
+        }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: { type: 'leaf', leafId: LEAF_ID },
@@ -302,7 +303,7 @@ describe('buildDashboardSnapshot', () => {
   it('does not publish malformed self-parent lineage', () => {
     const snapshot = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [PANE_KEY]: entry({
             orchestration: {
               taskId: 'self-task',
@@ -310,7 +311,7 @@ describe('buildDashboardSnapshot', () => {
               parentPaneKey: PANE_KEY
             }
           })
-        }
+        })
       }),
       NOW
     )
@@ -321,7 +322,7 @@ describe('buildDashboardSnapshot', () => {
   it('carries the tab conversation name and drops status-only titles', () => {
     const named = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: { [PANE_KEY]: entry({}) },
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) }),
         tabsByWorktree: { w1: [{ ...tab(), customTitle: 'Sparse-checkout parser' }] }
       }),
       NOW
@@ -330,7 +331,7 @@ describe('buildDashboardSnapshot', () => {
 
     // The fixture tab's title is the 'agent' placeholder — not a name.
     const unnamed = buildDashboardSnapshot(
-      baseState({ agentStatusByPaneKey: { [PANE_KEY]: entry({}) } }),
+      baseState({ agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) }) }),
       NOW
     )
     expect(unnamed.cards[0].conversationName).toBeUndefined()
@@ -344,7 +345,7 @@ describe('buildDashboardSnapshot', () => {
       const snapshot = buildDashboardSnapshot(
         baseState({
           tabsByWorktree: { w1: [{ ...tab(), customTitle: 'Shared conversation' }] },
-          agentStatusByPaneKey: Object.fromEntries(
+          agentStatusByPaneKey: agentStatusesFrom(
             paneKeys.map((paneKey, index) => [
               paneKey,
               entry({
@@ -393,7 +394,7 @@ describe('buildDashboardSnapshot', () => {
   it('truncates labels to the length the snapshot validator accepts', () => {
     const snapshot = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: { [PANE_KEY]: entry({}) },
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) }),
         tabsByWorktree: { w1: [{ ...tab(), customTitle: 'x'.repeat(5_000) }] }
       }),
       NOW
@@ -420,14 +421,17 @@ describe('buildDashboardSnapshot', () => {
   it('withholds generated titles until the setting enables them', () => {
     const tabs = { w1: [{ ...tab(), generatedTitle: 'Fix the flaky pty test' }] }
     const off = buildDashboardSnapshot(
-      baseState({ agentStatusByPaneKey: { [PANE_KEY]: entry({}) }, tabsByWorktree: tabs }),
+      baseState({
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) }),
+        tabsByWorktree: tabs
+      }),
       NOW
     )
     expect(off.cards[0].conversationName).toBeUndefined()
 
     const on = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: { [PANE_KEY]: entry({}) },
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) }),
         tabsByWorktree: tabs,
         settings: { tabAutoGenerateTitle: true }
       } as unknown as Partial<DashboardSnapshotState>),
@@ -450,7 +454,7 @@ describe('buildDashboardSnapshot', () => {
           { id: 'r2', path: '/r2', displayName: 'Repo Two', badgeColor: '#000' }
         ],
         worktreesByRepo: { r1: [worktree()], r2: [worktree('w2', 'wt-two')] },
-        agentStatusByPaneKey: { [PANE_KEY]: entry({}) }
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) })
       } as unknown as Partial<DashboardSnapshotState>),
       NOW
     )
@@ -460,7 +464,7 @@ describe('buildDashboardSnapshot', () => {
 
   it('records a null icon for a card-bearing repo that has none', () => {
     const snapshot = buildDashboardSnapshot(
-      baseState({ agentStatusByPaneKey: { [PANE_KEY]: entry({}) } }),
+      baseState({ agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) }) }),
       NOW
     )
     expect(snapshot.repoIconsByRepoId).toEqual({ r1: null })
@@ -469,7 +473,7 @@ describe('buildDashboardSnapshot', () => {
   it('nulls ptyId when the layout entry points at a dead pty', () => {
     const snapshot = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: { [PANE_KEY]: entry({}) },
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) }),
         // Layout still remembers pty1 (it survives restarts), but the live
         // set says that pty is gone — e.g. a parked tab after an app restart.
         ptyIdsByTabId: { [TAB_ID]: [] }
@@ -482,7 +486,7 @@ describe('buildDashboardSnapshot', () => {
   it('moves an acknowledged completion to idle while retaining its raw done state', () => {
     const snapshot = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: { [PANE_KEY]: entry({ state: 'done' }) },
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({ state: 'done' }) }),
         acknowledgedAgentsByPaneKey: { [PANE_KEY]: NOW - 1000 }
       }),
       NOW
@@ -496,7 +500,7 @@ describe('buildDashboardSnapshot', () => {
   it('does not mark title-derived rows unseen from synthetic timestamps', () => {
     const snapshot = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: agentStatusesFrom({}),
         runtimePaneTitlesByTabId: {
           [TAB_ID]: { 1: '⠋ Claude Code' }
         }
@@ -514,9 +518,9 @@ describe('buildDashboardSnapshot', () => {
     (state) => {
       const snapshot = buildDashboardSnapshot(
         baseState({
-          agentStatusByPaneKey: {
+          agentStatusByPaneKey: agentStatusesFrom({
             [PANE_KEY]: entry({ state, interactivePrompt: 'Approve deploy?' })
-          }
+          })
         }),
         NOW
       )
@@ -529,12 +533,12 @@ describe('buildDashboardSnapshot', () => {
   it('decays a stale working agent to the idle bucket', () => {
     const snapshot = buildDashboardSnapshot(
       baseState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [PANE_KEY]: entry({
             state: 'working',
             updatedAt: NOW - AGENT_STATUS_STALE_AFTER_MS - 1000
           })
-        }
+        })
       }),
       NOW
     )
@@ -579,7 +583,7 @@ describe('buildDashboardSnapshot', () => {
             } as Worktree & { parentWorktreeId: string }
           ]
         },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [PANE_KEY]: entry({
             subagents: [
               {
@@ -590,7 +594,7 @@ describe('buildDashboardSnapshot', () => {
               }
             ]
           })
-        }
+        })
       }),
       NOW
     )
@@ -633,7 +637,7 @@ describe('buildDashboardSnapshot', () => {
       baseState({
         repos: [countRepo],
         worktreesByRepo: { r1: [countWorktree] },
-        agentStatusByPaneKey: { [PANE_KEY]: entry({}) }
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) })
       }),
       NOW,
       { includeCardDetails: false, includeFilterOptions: false }
@@ -691,7 +695,7 @@ describe('buildDashboardSnapshot', () => {
           ]
         },
         runtimeEnvironments,
-        agentStatusByPaneKey: { [PANE_KEY]: entry({}) }
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) })
       }),
       NOW
     )
@@ -702,7 +706,7 @@ describe('buildDashboardSnapshot', () => {
 
   it("resolves a live pty's host-input profile for card snapshots", () => {
     const snapshot = buildDashboardSnapshot(
-      baseState({ agentStatusByPaneKey: { [PANE_KEY]: entry({}) } }),
+      baseState({ agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry({}) }) }),
       NOW
     )
 
@@ -729,9 +733,9 @@ describe('buildDashboardSnapshot', () => {
           w1: [tab()],
           w2: [tab('tab2', 'w2')]
         },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [PANE_KEY]: entry({})
-        },
+        }),
         runtimeAgentOrchestrationByPaneKey: {
           [PANE_KEY]: {
             taskId: 'task-1',

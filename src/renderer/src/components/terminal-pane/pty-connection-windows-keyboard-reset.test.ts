@@ -23,6 +23,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -334,7 +335,7 @@ describe('connectPanePty', () => {
 
       connectPanePty(pane as never, manager as never, deps as never)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'ship it',
         updatedAt: Date.now(),
@@ -342,7 +343,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
       expect(pane.terminal.write).not.toHaveBeenCalled()
 
@@ -355,7 +356,7 @@ describe('connectPanePty', () => {
         paneKey,
         stateHistory: []
       }
-      mockStoreState.agentStatusByPaneKey[paneKey] = doneStatus
+      putAgentStatus(mockStoreState, paneKey, doneStatus)
       notifyStoreSubscribers()
 
       expect(pane.terminal.write).toHaveBeenCalledWith(
@@ -378,7 +379,7 @@ describe('connectPanePty', () => {
     try {
       const paneKey = makePaneKey('tab-1', LEAF_1)
       const firstDoneAt = Date.now()
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'first turn',
         updatedAt: firstDoneAt,
@@ -386,7 +387,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: [{ state: 'working', prompt: 'first turn', startedAt: firstDoneAt - 5_000 }]
-      }
+      })
       const pane = createPane(1)
       const manager = createManager(1)
       const deps = createDeps()
@@ -397,7 +398,7 @@ describe('connectPanePty', () => {
       // The burst's intermediate `working` never publishes, so the entry stays `done` end-to-end;
       // only the stateHistory row proves a second turn ran and re-armed the kitty protocol.
       const secondDoneAt = firstDoneAt + 10_000
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'second turn',
         updatedAt: secondDoneAt,
@@ -409,7 +410,7 @@ describe('connectPanePty', () => {
           { state: 'done', prompt: 'first turn', startedAt: firstDoneAt },
           { state: 'working', prompt: 'second turn', startedAt: secondDoneAt - 2_000 }
         ]
-      }
+      })
       notifyStoreSubscribers()
 
       expect(pane.terminal.write).toHaveBeenCalledWith(
@@ -432,7 +433,7 @@ describe('connectPanePty', () => {
     try {
       const paneKey = makePaneKey('tab-1', LEAF_1)
       const startedAt = Date.now()
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'ship it',
         updatedAt: startedAt,
@@ -440,7 +441,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       const pane = createPane(1)
       const manager = createManager(1)
       const deps = createDeps()
@@ -449,7 +450,7 @@ describe('connectPanePty', () => {
       notifyStoreSubscribers()
       expect(pane.terminal.write).not.toHaveBeenCalled()
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'follow-up',
         updatedAt: startedAt + 8_000,
@@ -460,7 +461,7 @@ describe('connectPanePty', () => {
           { state: 'working', prompt: 'ship it', startedAt },
           { state: 'done', prompt: 'ship it', startedAt: startedAt + 4_000 }
         ]
-      }
+      })
       notifyStoreSubscribers()
 
       expect(pane.terminal.write).toHaveBeenCalledWith(
@@ -489,7 +490,7 @@ describe('connectPanePty', () => {
 
       connectPanePty(pane as never, manager as never, deps as never)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'ship it',
         updatedAt: doneAt,
@@ -497,11 +498,11 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
       const writesAfterDone = (pane.terminal.write as ReturnType<typeof vi.fn>).mock.calls.length
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'ship it',
         updatedAt: doneAt + 1_000,
@@ -509,7 +510,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
 
       expect((pane.terminal.write as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
@@ -549,14 +550,14 @@ describe('connectPanePty', () => {
         }) as never
       )
 
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toBeUndefined()
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toBeUndefined()
       transport.sendInput.mockClear()
 
       sendTerminalInputThroughPane(pane, '\x1b[O')
       sendTerminalInputThroughPane(pane, '\x1b[I')
       expect(transport.sendInput).not.toHaveBeenCalled()
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'continue the resumed session',
         updatedAt: Date.now(),
@@ -564,7 +565,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
 
       sendTerminalInputThroughPane(pane, '\x1b[I')
@@ -653,7 +654,7 @@ describe('connectPanePty', () => {
 
       connectPanePty(pane as never, createManager(1) as never, createDeps() as never)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = doneStatus
+      putAgentStatus(mockStoreState, paneKey, doneStatus)
       notifyStoreSubscribers()
       const idleHandler = createdTransportOptions[0]?.onAgentBecameIdle as
         | ((title: string) => void)
@@ -671,10 +672,10 @@ describe('connectPanePty', () => {
       expect(transport.sendInput).toHaveBeenNthCalledWith(2, 'x')
       expect(pane.terminal.modes.sendFocusMode).toBe(true)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         ...doneStatus,
         state: 'working'
-      }
+      })
       notifyStoreSubscribers()
       transport.sendInput.mockClear()
 
@@ -682,10 +683,10 @@ describe('connectPanePty', () => {
       expect(transport.sendInput).toHaveBeenCalledWith('\x1b[I')
       expect(pane.terminal.modes.sendFocusMode).toBe(true)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         ...doneStatus,
         state: 'waiting'
-      }
+      })
       notifyStoreSubscribers()
       transport.sendInput.mockClear()
       sendTerminalInputThroughPane(pane, '\x1b[O')
@@ -710,7 +711,7 @@ describe('connectPanePty', () => {
 
       connectPanePty(pane as never, createManager(1) as never, createDeps() as never)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'ship it',
         updatedAt: Date.now(),
@@ -718,7 +719,7 @@ describe('connectPanePty', () => {
         agentType: 'cursor',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
       transport.sendInput.mockClear()
 
@@ -751,7 +752,7 @@ describe('connectPanePty', () => {
       binding.dispose()
       pane.terminal.write.mockClear()
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'ship it',
         updatedAt: Date.now(),
@@ -759,7 +760,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
 
       expect(pane.terminal.write).not.toHaveBeenCalled()

@@ -9,6 +9,7 @@ import {
   getFocusedAgentPaneKeyForWorktree,
   type FocusedAgentRowHighlightState
 } from './focused-agent-row-highlight'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const WORKTREE_ID = 'repo-1::/worktree'
 const OTHER_WORKTREE_ID = 'repo-1::/other'
@@ -74,7 +75,7 @@ function makeState(
         expandedLeafId: null
       }
     },
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     migrationUnsupportedByPtyId: {},
     ...overrides
@@ -84,9 +85,9 @@ function makeState(
 describe('getFocusedAgentPaneKeyForWorktree', () => {
   it('returns the focused pane key when that pane has a live agent status', () => {
     const state = makeState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY]: makeAgentStatusEntry(PANE_KEY)
-      }
+      })
     })
 
     expect(getFocusedAgentPaneKeyForWorktree(state, WORKTREE_ID)).toBe(PANE_KEY)
@@ -96,9 +97,9 @@ describe('getFocusedAgentPaneKeyForWorktree', () => {
     // Why: the inline card keeps decayed agents visible; clicking one must still
     // color the row even though its status is no longer fresh.
     const state = makeState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY]: makeAgentStatusEntry(PANE_KEY, 1)
-      }
+      })
     })
 
     expect(getFocusedAgentPaneKeyForWorktree(state, WORKTREE_ID)).toBe(PANE_KEY)
@@ -106,9 +107,9 @@ describe('getFocusedAgentPaneKeyForWorktree', () => {
 
   it('does not return another split pane in the same terminal tab', () => {
     const state = makeState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [OTHER_PANE_KEY]: makeAgentStatusEntry(OTHER_PANE_KEY)
-      }
+      })
     })
 
     expect(getFocusedAgentPaneKeyForWorktree(state, WORKTREE_ID)).toBeNull()
@@ -117,9 +118,9 @@ describe('getFocusedAgentPaneKeyForWorktree', () => {
   it('does not highlight while another surface type is active', () => {
     const state = makeState({
       activeTabType: 'editor',
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY]: makeAgentStatusEntry(PANE_KEY)
-      }
+      })
     })
 
     expect(getFocusedAgentPaneKeyForWorktree(state, WORKTREE_ID)).toBeNull()

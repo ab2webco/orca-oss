@@ -503,7 +503,7 @@ describe('remote hidden-output restore outcomes', () => {
       consumePendingColdRestore: vi.fn(() => null),
       consumePendingSnapshot: vi.fn(() => null),
       runtimePaneTitlesByTabId: {},
-      agentStatusByPaneKey: {} as Record<string, unknown>,
+      agentStatusByPaneKey: new Map() as ReadonlyMap<string, unknown>,
       retainedAgentsByPaneKey: {},
       paneForegroundAgentByPaneKey: {} as Record<string, unknown>,
       sleepingAgentSessionsByPaneKey: {} as Record<string, unknown>,

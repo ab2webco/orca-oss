@@ -60,16 +60,16 @@ function seedWorkingAgent() {
     },
     `zsh: orca send ${SEEDED}`
   )
-  return { store, entry: store.getState().agentStatusByPaneKey[paneKey] }
+  return { store, entry: store.getState().agentStatusByPaneKey.get(paneKey)! }
 }
 
 describe('dispatch capability tokens in agent text', () => {
   it('the stored entry keeps the text and drops only the token', () => {
     const { entry } = seedWorkingAgent()
-    expect(entry.prompt).toBe(`orca orchestration send ${SHOWN}`)
-    expect(entry.toolInput).toBe(`orca orchestration ask ${SHOWN}`)
-    expect(entry.lastAssistantMessage).toBe(`Heartbeat sent with ${SHOWN}`)
-    expect(entry.terminalTitle).toBe(`zsh: orca send ${SHOWN}`)
+    expect(entry!.prompt).toBe(`orca orchestration send ${SHOWN}`)
+    expect(entry!.toolInput).toBe(`orca orchestration ask ${SHOWN}`)
+    expect(entry!.lastAssistantMessage).toBe(`Heartbeat sent with ${SHOWN}`)
+    expect(entry!.terminalTitle).toBe(`zsh: orca send ${SHOWN}`)
     expect(JSON.stringify(entry)).not.toContain('dcap_')
   })
 
@@ -90,16 +90,16 @@ describe('dispatch capability tokens in agent text', () => {
       <TooltipProvider>
         <DashboardAgentRow
           agent={{
-            paneKey: entry.paneKey,
+            paneKey: entry!.paneKey,
             entry,
             tab,
             agentType: 'command-code',
-            state: entry.state,
-            startedAt: entry.stateStartedAt
+            state: entry!.state,
+            startedAt: entry!.stateStartedAt
           }}
           onDismiss={vi.fn()}
           onActivate={vi.fn()}
-          now={entry.updatedAt + 1_000}
+          now={entry!.updatedAt + 1_000}
           hideIdentityIcon
           hideExpand
         />

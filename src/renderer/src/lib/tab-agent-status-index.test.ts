@@ -17,6 +17,7 @@ import type {
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../shared/terminal-tab-types'
 import type { TuiAgent } from '../../../shared/tui-agent'
 import type { RetainedAgentEntry } from '@/store/slices/agent-status'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 // ─── Oracle: the pre-index full-map scans, kept here (not in src) so the
 // randomized suite can assert the indexed resolvers are byte-identical. ───
@@ -210,6 +211,27 @@ function layoutOf(activeLeafId: string | null): TerminalLayoutSnapshot {
   return { root: null, activeLeafId, expandedLeafId: null }
 }
 
+function countMapScans<V>(rows: Record<string, V>): {
+  source: ReadonlyMap<string, V> & ReturnType<typeof agentStatusesFrom>
+  scans: () => number
+} {
+  let scanCount = 0
+  const entries = Object.entries(rows)
+  const counted =
+    <R>(read: () => R) =>
+    (): R => {
+      scanCount += 1
+      return read()
+    }
+  const source = Object.assign(agentStatusesFrom(rows), {
+    [Symbol.iterator]: counted(() => entries.values()),
+    entries: counted(() => entries.values()),
+    values: counted(() => entries.map(([, value]) => value).values()),
+    keys: counted(() => entries.map(([key]) => key).values())
+  })
+  return { source, scans: () => scanCount }
+}
+
 function countEntryScans<T extends object>(source: T): { source: T; scans: () => number } {
   let scanCount = 0
   return {
@@ -281,16 +303,16 @@ function generateCase(random: () => number): RandomCase {
 function expectParity(testCase: RandomCase): void {
   for (const { tabId, layout } of testCase.probes) {
     const { statusMap, retainedMap } = testCase
-    expect(resolveFocusedTabAgent(statusMap, layout, tabId)).toBe(
+    expect(resolveFocusedTabAgent(agentStatusesFrom(statusMap), layout, tabId)).toBe(
       ORACLES.focused(statusMap, layout, tabId)
     )
-    expect(resolveSiblingTabAgent(statusMap, layout, tabId)).toBe(
+    expect(resolveSiblingTabAgent(agentStatusesFrom(statusMap), layout, tabId)).toBe(
       ORACLES.sibling(statusMap, layout, tabId)
     )
-    expect(resolveFocusedCompletedTabAgent(statusMap, layout, tabId)).toBe(
+    expect(resolveFocusedCompletedTabAgent(agentStatusesFrom(statusMap), layout, tabId)).toBe(
       ORACLES.focusedCompleted(statusMap, layout, tabId)
     )
-    expect(resolveSiblingCompletedTabAgent(statusMap, layout, tabId)).toBe(
+    expect(resolveSiblingCompletedTabAgent(agentStatusesFrom(statusMap), layout, tabId)).toBe(
       ORACLES.siblingCompleted(statusMap, layout, tabId)
     )
     expect(resolveFocusedRetainedTabAgent(retainedMap, layout, tabId)).toBe(
@@ -316,11 +338,17 @@ describe('tab agent status index parity with the pre-index full-map scan', () =>
       [`tab-1:${leafId(1)}`]: statusEntry(`tab-1:${leafId(1)}`, 'done', 'claude'),
       [`tab-1:${leafId(2)}`]: statusEntry(`tab-1:${leafId(2)}`, 'done', 'gemini')
     }
-    expect(resolveSiblingCompletedTabAgent(map, layoutOf(leafId(2)), 'tab-1')).toBe('codex')
-    expect(resolveSiblingCompletedTabAgent(map, layoutOf(leafId(0)), 'tab-1')).toBe('claude')
+    expect(
+      resolveSiblingCompletedTabAgent(agentStatusesFrom(map), layoutOf(leafId(2)), 'tab-1')
+    ).toBe('codex')
+    expect(
+      resolveSiblingCompletedTabAgent(agentStatusesFrom(map), layoutOf(leafId(0)), 'tab-1')
+    ).toBe('claude')
     // Fresh identity, reversed insertion order → first match flips.
     const reversed = Object.fromEntries(Object.entries(map).toReversed())
-    expect(resolveSiblingCompletedTabAgent(reversed, layoutOf(leafId(2)), 'tab-1')).toBe('claude')
+    expect(
+      resolveSiblingCompletedTabAgent(agentStatusesFrom(reversed), layoutOf(leafId(2)), 'tab-1')
+    ).toBe('claude')
   })
 
   it('excludes the active leaf and skips non-iconable agents', () => {
@@ -329,8 +357,12 @@ describe('tab agent status index parity with the pre-index full-map scan', () =>
       [`tab-1:${leafId(1)}`]: statusEntry(`tab-1:${leafId(1)}`, 'done', 'claude'),
       [`tab-2:${leafId(2)}`]: statusEntry(`tab-2:${leafId(2)}`, 'done', 'codex')
     }
-    expect(resolveSiblingCompletedTabAgent(map, layoutOf(leafId(1)), 'tab-1')).toBeNull()
-    expect(resolveSiblingCompletedTabAgent(map, layoutOf(leafId(0)), 'tab-1')).toBe('claude')
+    expect(
+      resolveSiblingCompletedTabAgent(agentStatusesFrom(map), layoutOf(leafId(1)), 'tab-1')
+    ).toBeNull()
+    expect(
+      resolveSiblingCompletedTabAgent(agentStatusesFrom(map), layoutOf(leafId(0)), 'tab-1')
+    ).toBe('claude')
   })
 
   it('ignores pane keys parsePaneKey rejects and empty maps', () => {
@@ -339,28 +371,39 @@ describe('tab agent status index parity with the pre-index full-map scan', () =>
       'tab-1': statusEntry('tab-1', 'done', 'claude'),
       [`:${leafId(0)}`]: statusEntry(`:${leafId(0)}`, 'done', 'claude')
     }
-    expect(resolveFocusedCompletedTabAgent(malformed, undefined, 'tab-1')).toBeNull()
-    expect(resolveSiblingCompletedTabAgent(malformed, layoutOf(leafId(9)), 'tab-1')).toBeNull()
-    expect(resolveFocusedCompletedTabAgent({}, undefined, 'tab-1')).toBeNull()
+    expect(
+      resolveFocusedCompletedTabAgent(agentStatusesFrom(malformed), undefined, 'tab-1')
+    ).toBeNull()
+    expect(
+      resolveSiblingCompletedTabAgent(agentStatusesFrom(malformed), layoutOf(leafId(9)), 'tab-1')
+    ).toBeNull()
+    expect(resolveFocusedCompletedTabAgent(agentStatusesFrom({}), undefined, 'tab-1')).toBeNull()
     expect(resolveFocusedRetainedTabAgent({}, undefined, 'tab-1')).toBeNull()
   })
 
   it('re-indexes when the store replaces the map identity', () => {
     const paneKey = `tab-1:${leafId(0)}`
     const before = { [paneKey]: statusEntry(paneKey, 'done', 'claude') }
-    expect(resolveFocusedCompletedTabAgent(before, undefined, 'tab-1')).toBe('claude')
+    expect(resolveFocusedCompletedTabAgent(agentStatusesFrom(before), undefined, 'tab-1')).toBe(
+      'claude'
+    )
     const after = { [paneKey]: statusEntry(paneKey, 'done', 'codex') }
-    expect(resolveFocusedCompletedTabAgent(after, undefined, 'tab-1')).toBe('codex')
-    expect(resolveFocusedCompletedTabAgent(before, undefined, 'tab-1')).toBe('claude')
+    expect(resolveFocusedCompletedTabAgent(agentStatusesFrom(after), undefined, 'tab-1')).toBe(
+      'codex'
+    )
+    expect(resolveFocusedCompletedTabAgent(agentStatusesFrom(before), undefined, 'tab-1')).toBe(
+      'claude'
+    )
   })
 
   it('scans each source identity once across tabs and resolver variants', () => {
     const firstPaneKey = `tab-1:${leafId(0)}`
     const secondPaneKey = `tab-2:${leafId(1)}`
-    const status = countEntryScans({
+    const statusRows = {
       [firstPaneKey]: statusEntry(firstPaneKey, 'working', 'claude'),
       [secondPaneKey]: statusEntry(secondPaneKey, 'done', 'codex')
-    })
+    }
+    const status = countMapScans(statusRows)
     const retained = countEntryScans({
       [firstPaneKey]: retainedEntry(firstPaneKey, 'claude'),
       [secondPaneKey]: retainedEntry(secondPaneKey, 'codex')
@@ -379,7 +422,7 @@ describe('tab agent status index parity with the pre-index full-map scan', () =>
     expect(status.scans()).toBe(1)
     expect(retained.scans()).toBe(1)
 
-    const replacement = countEntryScans({ ...status.source })
+    const replacement = countMapScans({ ...statusRows })
     resolveFocusedTabAgent(replacement.source, undefined, 'tab-1')
     resolveFocusedCompletedTabAgent(replacement.source, undefined, 'tab-2')
     expect(replacement.scans()).toBe(1)

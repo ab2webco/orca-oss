@@ -1,4 +1,4 @@
-import type { AgentStatusState } from '../../../../shared/agent-status-types'
+import type { AgentStatusEntry, AgentStatusState } from '../../../../shared/agent-status-types'
 import type { AiVaultSession } from '../../../../shared/ai-vault-types'
 import {
   promptsMatchSession,
@@ -7,7 +7,7 @@ import {
   type AiVaultOriginalPaneTarget
 } from './ai-vault-original-pane'
 
-type LiveEntry = NonNullable<OriginalPaneState['agentStatusByPaneKey'][string]>
+type LiveEntry = AgentStatusEntry
 type RetainedEntry = NonNullable<OriginalPaneState['retainedAgentsByPaneKey'][string]>
 type SleepingEntry = NonNullable<OriginalPaneState['sleepingAgentSessionsByPaneKey'][string]>
 
@@ -45,7 +45,7 @@ export function buildAiVaultOriginalPaneIndex(state: OriginalPaneState): AiVault
   const retainedWithoutProviderByAgent: AgentIndex<RetainedEntry> = new Map()
   const sleepingByProvider: ProviderIndex<SleepingEntry> = new Map()
 
-  for (const entry of Object.values(state.agentStatusByPaneKey)) {
+  for (const entry of state.agentStatusByPaneKey.values()) {
     if (!entry?.agentType) {
       continue
     }

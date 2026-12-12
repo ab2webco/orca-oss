@@ -6,8 +6,11 @@ import {
   releaseResumeVaultProjectRecords,
   releaseResumeVaultRecord
 } from './release-resume-vault-record'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
-function makeRecord(overrides: Partial<SleepingAgentSessionRecord> = {}): SleepingAgentSessionRecord {
+function makeRecord(
+  overrides: Partial<SleepingAgentSessionRecord> = {}
+): SleepingAgentSessionRecord {
   return {
     paneKey: 'tab-1:leaf-1',
     tabId: 'tab-1',
@@ -48,7 +51,10 @@ afterEach(() => {
 describe('releaseResumeVaultRecord', () => {
   it('removes exactly the targeted record and leaves siblings untouched', () => {
     const target = makeRecord()
-    const sibling = makeRecord({ paneKey: 'tab-1:leaf-2', providerSession: { key: 'session_id', id: 'sess-2' } })
+    const sibling = makeRecord({
+      paneKey: 'tab-1:leaf-2',
+      providerSession: { key: 'session_id', id: 'sess-2' }
+    })
     useAppStore.setState({
       sleepingAgentSessionsByPaneKey: {
         [target.paneKey]: target,
@@ -96,7 +102,9 @@ describe('releaseResumeVaultRecord', () => {
     const record = makeRecord()
     useAppStore.setState({
       sleepingAgentSessionsByPaneKey: { [record.paneKey]: record },
-      agentStatusByPaneKey: { [record.paneKey]: makeAgentStatusEntry({ state: 'working' }) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [record.paneKey]: makeAgentStatusEntry({ state: 'working' })
+      })
     })
 
     const outcome = releaseResumeVaultRecord({
@@ -139,8 +147,14 @@ describe('releaseResumeVaultRecord', () => {
 
 describe('releaseResumeVaultProjectRecords', () => {
   it('releases every non-working record for the project and skips the working ones', () => {
-    const done = makeRecord({ paneKey: 'tab-1:leaf-1', providerSession: { key: 'session_id', id: 'a' } })
-    const working = makeRecord({ paneKey: 'tab-1:leaf-2', providerSession: { key: 'session_id', id: 'b' } })
+    const done = makeRecord({
+      paneKey: 'tab-1:leaf-1',
+      providerSession: { key: 'session_id', id: 'a' }
+    })
+    const working = makeRecord({
+      paneKey: 'tab-1:leaf-2',
+      providerSession: { key: 'session_id', id: 'b' }
+    })
     const otherProject = makeRecord({
       paneKey: 'tab-2:leaf-1',
       worktreeId: 'repo1::/tmp/other',
@@ -152,7 +166,9 @@ describe('releaseResumeVaultProjectRecords', () => {
         [working.paneKey]: working,
         [otherProject.paneKey]: otherProject
       },
-      agentStatusByPaneKey: { [working.paneKey]: makeAgentStatusEntry({ state: 'working' }) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [working.paneKey]: makeAgentStatusEntry({ state: 'working' })
+      })
     })
 
     const result = releaseResumeVaultProjectRecords(
@@ -169,7 +185,10 @@ describe('releaseResumeVaultProjectRecords', () => {
   })
 
   it('never sweeps a record that appeared after the confirm dialog was shown', () => {
-    const shown = makeRecord({ paneKey: 'tab-1:leaf-1', providerSession: { key: 'session_id', id: 'a' } })
+    const shown = makeRecord({
+      paneKey: 'tab-1:leaf-1',
+      providerSession: { key: 'session_id', id: 'a' }
+    })
     const arrivedLate = makeRecord({
       paneKey: 'tab-1:leaf-2',
       providerSession: { key: 'session_id', id: 'b' }

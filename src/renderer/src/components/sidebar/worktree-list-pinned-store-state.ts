@@ -6,6 +6,7 @@ import {
   makeRepo,
   makeWorktree
 } from './worktree-list-lineage-card-test-fixtures'
+import { EMPTY_AGENT_STATUSES } from '../../store/slices/agent-statuses-by-pane-key'
 
 export function setPinnedFixtureState(): void {
   const repo = makeRepo()
@@ -31,7 +32,7 @@ export function setPinnedFixtureState(): void {
     activeView: 'terminal',
     activeWorktreeId: pinned.id,
     agentStatusEpoch: 0,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: EMPTY_AGENT_STATUSES,
     browserTabsByWorktree: {},
     clearPendingRevealWorktreeId: vi.fn(),
     collapsedGroups: new Set<string>(),

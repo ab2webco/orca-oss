@@ -9,6 +9,7 @@ import type { Repo } from '../../../../shared/repo-types'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { collectRetainedAgentsOnDisappear, useRetainedAgentsSync } from './useRetainedAgents'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const initialAppState = useAppStore.getInitialState()
 
@@ -236,7 +237,7 @@ describe('useRetainedAgentsSync', () => {
       repos: [repo],
       worktreesByRepo: { [repo.id]: [worktree] },
       tabsByWorktree: { [worktree.id]: [row.tab] },
-      agentStatusByPaneKey: { [row.paneKey]: row.entry },
+      agentStatusByPaneKey: agentStatusesFrom({ [row.paneKey]: row.entry }),
       agentStatusEpoch: initialAppState.agentStatusEpoch + 1
     })
     const hook = renderHook(() => useRetainedAgentsSync())
@@ -249,7 +250,7 @@ describe('useRetainedAgentsSync', () => {
     act(() => {
       useAppStore.setState((state) => ({
         tabsByWorktree: { [worktree.id]: [] },
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: agentStatusesFrom({}),
         recentlyClosedAgentStatusTabIds: { [row.tab.id]: true },
         agentStatusEpoch: state.agentStatusEpoch + 1
       }))
@@ -275,7 +276,9 @@ describe('useRetainedAgentsSync', () => {
       worktreesByRepo: { [repo.id]: [worktree] },
       tabsByWorktree: { [worktree.id]: [sourceTab, targetTab] },
       ptyIdsByTabId: { [sourceTab.id]: ['pty-a'], [targetTab.id]: [] },
-      agentStatusByPaneKey: { [sourcePaneKey]: { ...row.entry, tabId: sourceTab.id } },
+      agentStatusByPaneKey: agentStatusesFrom({
+        [sourcePaneKey]: { ...row.entry, tabId: sourceTab.id }
+      }),
       agentStatusEpoch: initialAppState.agentStatusEpoch + 1
     })
     const hook = renderHook(() => useRetainedAgentsSync())
@@ -302,7 +305,7 @@ describe('useRetainedAgentsSync', () => {
     })
 
     const state = useAppStore.getState()
-    expect(state.agentStatusByPaneKey[targetPaneKey]?.state).toBe('done')
+    expect(state.agentStatusByPaneKey.get(targetPaneKey)?.state).toBe('done')
     expect(state.retainedAgentsByPaneKey[sourcePaneKey]).toBeUndefined()
     expect(state.retainedAgentsByPaneKey[targetPaneKey]).toBeUndefined()
     expect(state.retentionSuppressedPaneKeys[sourcePaneKey]).toBeUndefined()

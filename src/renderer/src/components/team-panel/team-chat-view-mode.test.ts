@@ -3,6 +3,7 @@ import { toRemoteRuntimePtyId } from '@/runtime/runtime-terminal-stream'
 import type { AppState } from '@/store/types'
 import type { Tab } from '../../../../shared/tab-types'
 import { teamTabIdsToShowAsChat, type TeamChatViewRef } from './team-chat-view-mode'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const LEAF = '7f3c1e2a-4b5d-4c6e-8f90-a1b2c3d4e5f6'
 
@@ -22,7 +23,7 @@ function stateOf(
     tabsByWorktree: { wt: tabs.map((tab) => ({ id: tab.entityId, launchAgent: 'claude' })) },
     ptyIdsByTabId: {},
     terminalLayoutsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     repos: [],
     worktreesByRepo: {},
     ...rest

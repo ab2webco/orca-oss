@@ -57,7 +57,8 @@ export function teamTabIdsToShowAsChat(
       experimentalNativeChatEnabled: true,
       contentType: 'terminal',
       launchAgent: terminalTab?.launchAgent ?? null,
-      detectedAgent: state.agentStatusByPaneKey[ref.paneKey]?.agentType ?? ref.agentType ?? null,
+      detectedAgent:
+        state.agentStatusByPaneKey.get(ref.paneKey)?.agentType ?? ref.agentType ?? null,
       nativeChatTranscriptIsLocalReadable: isNativeChatTranscriptLocalReadable(
         getConnectionIdFromState(state, target.worktreeId)
       )

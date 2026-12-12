@@ -289,7 +289,7 @@ export function useAiVaultSessionRefresh(
   // deliberately ignored, they fire constantly while agents work.
   const agentSessionIdsKey = useAppStore((s) => {
     const ids: string[] = []
-    for (const entry of Object.values(s.agentStatusByPaneKey)) {
+    for (const entry of s.agentStatusByPaneKey.values()) {
       if (entry.providerSession?.id) {
         ids.push(entry.providerSession.id)
       }

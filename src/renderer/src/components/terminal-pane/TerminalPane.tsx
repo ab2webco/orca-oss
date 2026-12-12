@@ -398,7 +398,7 @@ function TerminalPane(
   // session — the same context the forward failover used from this tab.
   const getLiveClaudePaneContext = useCallback((): LiveClaudePaneContext | null => {
     for (const pane of managerRef.current?.getPanes() ?? []) {
-      const entry = useAppStore.getState().agentStatusByPaneKey[makePaneKey(tabId, pane.leafId)]
+      const entry = useAppStore.getState().agentStatusByPaneKey.get(makePaneKey(tabId, pane.leafId))
       if (entry?.agentType !== 'claude') {
         continue
       }
@@ -3210,7 +3210,7 @@ function TerminalPane(
       if (!pane) {
         return null
       }
-      const entry = useAppStore.getState().agentStatusByPaneKey[makePaneKey(tabId, pane.leafId)]
+      const entry = useAppStore.getState().agentStatusByPaneKey.get(makePaneKey(tabId, pane.leafId))
       if (entry?.agentType !== 'claude') {
         return null
       }

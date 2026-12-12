@@ -71,12 +71,12 @@ describe('agent status cleanup for a lost SSH connection', () => {
     unsubscribe()
     expect(subscriber).toHaveBeenCalledOnce()
     expect(queueMicrotaskSpy).toHaveBeenCalledOnce()
-    expect(store.getState().agentStatusByPaneKey[oldA]).toBeUndefined()
-    expect(store.getState().agentStatusByPaneKey[secondA]).toBeUndefined()
-    expect(store.getState().agentStatusByPaneKey[newerA]).toBeDefined()
-    expect(store.getState().agentStatusByPaneKey[siblingB]).toBeDefined()
-    expect(store.getState().agentStatusByPaneKey[unstamped]).toBeDefined()
-    expect(store.getState().agentStatusByPaneKey[local]?.connectionId).toBeNull()
+    expect(store.getState().agentStatusByPaneKey.get(oldA)).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(secondA)).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(newerA)).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get(siblingB)).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get(unstamped)).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get(local)?.connectionId).toBeNull()
     expect(store.getState().agentLaunchConfigByPaneKey[oldA]).toBeDefined()
     expect(store.getState().acknowledgedAgentsByPaneKey[oldA]).toBe(2)
     expect(store.getState().retentionSuppressedPaneKeys[oldA]).toBe(true)
@@ -149,9 +149,9 @@ describe('agent status cleanup for a lost SSH connection', () => {
 
     store.getState().clearTransientAgentStatuses('ssh-a', 30)
 
-    expect(store.getState().agentStatusByPaneKey[orphanA]).toBeUndefined()
-    expect(store.getState().agentStatusByPaneKey[freshOrphanA]).toBeDefined()
-    expect(store.getState().agentStatusByPaneKey[otherHostB]).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get(orphanA)).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(freshOrphanA)).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get(otherHostB)).toBeDefined()
   })
 
   it('does not clear a live row on another host that shares a repo id', () => {
@@ -209,8 +209,8 @@ describe('agent status cleanup for a lost SSH connection', () => {
 
     store.getState().clearTransientAgentStatuses('ssh-a', 30)
 
-    expect(store.getState().agentStatusByPaneKey[orphanA]).toBeUndefined()
-    expect(store.getState().agentStatusByPaneKey[liveB]).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get(orphanA)).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(liveB)).toBeDefined()
   })
 
   it('does not clear a live row whose worktree id collides across hosts', () => {
@@ -271,8 +271,8 @@ describe('agent status cleanup for a lost SSH connection', () => {
 
     store.getState().clearTransientAgentStatuses('ssh-a', 30)
 
-    expect(store.getState().agentStatusByPaneKey[liveOnB]).toBeDefined()
-    expect(store.getState().agentStatusByPaneKey[collidedOrphan]).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get(liveOnB)).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get(collidedOrphan)).toBeDefined()
   })
 
   it('retains an accepted connection stamp across later unstamped pings', () => {
@@ -296,7 +296,7 @@ describe('agent status cleanup for a lost SSH connection', () => {
         { updatedAt: 2 }
       )
 
-    expect(store.getState().agentStatusByPaneKey[paneKey]?.connectionId).toBe('ssh-a')
+    expect(store.getState().agentStatusByPaneKey.get(paneKey)?.connectionId).toBe('ssh-a')
   })
 
   it('blocks renderer callbacks at clear time until a later reconnect', () => {
@@ -346,7 +346,7 @@ describe('agent status cleanup for a lost SSH connection', () => {
 
     store.getState().clearTransientAgentStatuses('ssh-a', 3)
 
-    expect(store.getState().agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(store.getState().agentStatusByPaneKey.get(paneKey)).toMatchObject({
       prompt: 'host b',
       connectionId: 'ssh-b'
     })

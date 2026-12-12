@@ -9,10 +9,11 @@ import {
   type SendTargetControlInputsState,
   type SendTargetInputsState
 } from './worktree-card-send-target-inputs'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const BASE: SendTargetInputsState = {
   agentSendPopoverTargetMode: null,
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: agentStatusesFrom({}),
   tabsByWorktree: {},
   terminalLayoutsByTabId: {},
   ptyIdsByTabId: {},
@@ -45,7 +46,7 @@ describe('selectSendTargetInputs', () => {
     const churned: SendTargetInputsState = {
       ...BASE,
       runtimePaneTitlesByTabId: { 'tab-1': 'claude' },
-      agentStatusByPaneKey: { 'tab-1:leaf-1': {} as never }
+      agentStatusByPaneKey: agentStatusesFrom({ 'tab-1:leaf-1': {} as never })
     }
     const afterChurn = selectSendTargetInputs(churned, 'wt-A')
     expect(afterChurn).toBe(EMPTY_SEND_TARGET_INPUTS)

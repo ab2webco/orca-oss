@@ -291,7 +291,6 @@ export type WebSessionTabsBatchRecordKey =
   | 'activeGroupIdByWorktree'
   | 'activeTabIdByWorktree'
   | 'activeTabTypeByWorktree'
-  | 'agentStatusByPaneKey'
   | 'automaticAgentResumeClaimsByTabId'
   | 'browserCertificateFailuresByPageId'
   | 'browserAudiblePageIds'

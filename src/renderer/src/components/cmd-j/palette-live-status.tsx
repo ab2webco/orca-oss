@@ -29,6 +29,7 @@ import type { LiveAgentWorktreeStatus } from '@/lib/worktree-activity-state'
 import type { BrowserWorkspace } from '../../../../shared/browser-workspace-types'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
+import { EMPTY_AGENT_STATUSES } from '../../store/slices/agent-statuses-by-pane-key'
 
 /** Confines the app's hottest status subscriptions here so only the dots re-render on their churn. */
 type PaletteLiveStatus = {
@@ -125,7 +126,7 @@ export function PaletteLiveStatusProvider({
 }
 
 const EMPTY_LIVE_INPUTS = Object.freeze({
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: EMPTY_AGENT_STATUSES,
   runtimePaneTitlesByTabId: {},
   ptyIdsByTabId: {},
   terminalLayoutsByTabId: {},

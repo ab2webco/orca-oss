@@ -25,7 +25,7 @@ export type AgentHibernationPlannerSnapshot = {
   runtimeLivePtyIdsByWorktreeId?: Record<string, string[] | undefined>
   runtimeLivenessRequiredWorktreeIds?: string[]
   mobileLockedPtyIds: string[]
-  agentStatusByPaneKey: Record<string, AgentStatusEntry | undefined>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry | undefined>
   sleepingAgentSessionsByPaneKey: Record<string, SleepingAgentSessionRecord | undefined>
   lastTerminalInputAtByPaneKey: Record<string, number | undefined>
   foregroundTerminalLastSeenAtByTabId: Record<string, number | undefined>
@@ -230,7 +230,7 @@ function getAgentEntriesByTabId(
   agentStatusByPaneKey: AgentHibernationPlannerSnapshot['agentStatusByPaneKey']
 ): Map<string, AgentStatusEntry[]> {
   const entriesByTabId = new Map<string, AgentStatusEntry[]>()
-  for (const entry of Object.values(agentStatusByPaneKey)) {
+  for (const entry of agentStatusByPaneKey.values()) {
     if (!entry) {
       continue
     }

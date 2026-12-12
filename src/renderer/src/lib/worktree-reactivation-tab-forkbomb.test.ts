@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore, type AppState } from '@/store'
 import { activateAndRevealWorktree } from './worktree-activation'
 import { makeCreatedAgentWorktree as makeWorktree } from '@/lib/worktree-activation-created-agent-test-state'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppStoreState = useAppStore.getState()
 
@@ -34,7 +35,7 @@ function baseState(worktree: ReturnType<typeof makeWorktree>): Partial<AppState>
     tabBarOrderByWorktree: {},
     pendingStartupByTabId: {},
     automaticAgentResumeClaimsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     sleepingAgentSessionsByPaneKey: {},
     settings: {
       agentCmdOverrides: {},

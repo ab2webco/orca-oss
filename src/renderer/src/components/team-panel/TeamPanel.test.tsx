@@ -25,7 +25,7 @@ vi.mock('@/store', () => ({
     selector({
       settings,
       repos: store.repos,
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
       openSettingsTarget,
       openSettingsPage: vi.fn(),
       openTaskPage: vi.fn()

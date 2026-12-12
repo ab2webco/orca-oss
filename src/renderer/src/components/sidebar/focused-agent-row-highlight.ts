@@ -44,7 +44,7 @@ export function getFocusedAgentPaneKeyForWorktree(
   // after its status decays to idle. Highlight whichever displayed row matches
   // the focused pane — gating on freshness left clicked-into stale rows with no
   // selection coloring.
-  if (state.agentStatusByPaneKey[activePaneKey]) {
+  if (state.agentStatusByPaneKey.get(activePaneKey)) {
     return activePaneKey
   }
 

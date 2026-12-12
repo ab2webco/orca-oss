@@ -23,7 +23,7 @@ describe('agent status tool steps', () => {
 
     const start = new Date('2026-11-29T12:00:00.000Z').getTime()
     // Each step is stamped when the next status showed it finished.
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].toolSteps).toEqual([
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.toolSteps).toEqual([
       { tool: 'Read', detail: 'merge-queue.md', at: start + 3_000 },
       { tool: 'Bash', detail: 'gh run list', at: start + 4_000 }
     ])

@@ -1244,7 +1244,7 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
       let next: Record<string, number> | null = null
       for (const key of paneKeys) {
         const prev = s.acknowledgedAgentsByPaneKey[key] ?? 0
-        const liveEntry = s.agentStatusByPaneKey?.[key]
+        const liveEntry = s.agentStatusByPaneKey?.get(key)
         if (liveEntry) {
           collectAcknowledgedAgentNotificationId({
             ids: notificationIdsToDismiss,

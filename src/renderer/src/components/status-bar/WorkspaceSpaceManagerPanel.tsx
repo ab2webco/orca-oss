@@ -138,7 +138,7 @@ type WorkspaceDecisionInputs = {
   worktreeMap: Map<string, Worktree>
   tabsByWorktree: Record<string, TerminalTab[]>
   ptyIdsByTabId: Record<string, string[]>
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   migrationUnsupportedByPtyId: Record<string, MigrationUnsupportedPtyEntry>
   runtimePaneTitlesByTabId: Record<string, Record<number, string>>
   retainedAgentsByPaneKey: Record<string, { worktreeId: string; entry: AgentStatusEntry }>

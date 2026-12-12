@@ -64,10 +64,10 @@ describe('agent pane authority', () => {
     store.getState().setAgentStatus(TARGET, { state: 'done', prompt: 'late' })
 
     const state = store.getState()
-    expect(state.agentStatusByPaneKey[TARGET]).toBeUndefined()
+    expect(state.agentStatusByPaneKey.get(TARGET)).toBeUndefined()
     expect(state.agentLaunchConfigByPaneKey[TARGET]).toBeUndefined()
     expect(state.sleepingAgentSessionsByPaneKey[TARGET]).toBeUndefined()
-    expect(state.agentStatusByPaneKey[SIBLING]).toBeDefined()
+    expect(state.agentStatusByPaneKey.get(SIBLING)).toBeDefined()
     expect(state.recentlyRetiredAgentStatusPaneKeys[TARGET]).toBe(true)
     expect(retirePaneAuthority).toHaveBeenCalledWith(TARGET)
   })
@@ -96,7 +96,7 @@ describe('agent pane authority', () => {
     store.getState().retireAgentPaneAuthority(TARGET, { preserveSleepingAgentSession: true })
 
     const state = store.getState()
-    expect(state.agentStatusByPaneKey[TARGET]).toBeUndefined()
+    expect(state.agentStatusByPaneKey.get(TARGET)).toBeUndefined()
     expect(state.agentLaunchConfigByPaneKey[TARGET]).toBeUndefined()
     expect(state.sleepingAgentSessionsByPaneKey[TARGET]).toMatchObject({
       automaticResumeBlockedBy: 'legacy-orchestration-worker'
@@ -140,7 +140,7 @@ describe('agent pane authority', () => {
       providerSession: { key: 'session_id', id: 'session-1' }
     })
     store.getState().setAgentStatus(SOURCE, { state: 'working', prompt: 'after source close' })
-    expect(store.getState().agentStatusByPaneKey[FINAL]?.prompt).toBe('after source close')
+    expect(store.getState().agentStatusByPaneKey.get(FINAL)?.prompt).toBe('after source close')
     expect(transferPaneAuthority).toHaveBeenNthCalledWith(1, {
       fromPaneKey: SOURCE,
       toPaneKey: TARGET,
@@ -155,8 +155,8 @@ describe('agent pane authority', () => {
     store.getState().dropAgentStatusByTabPrefix('tab-final')
     store.getState().setAgentStatus(SOURCE, { state: 'done', prompt: 'too late' })
 
-    expect(store.getState().agentStatusByPaneKey[SOURCE]).toBeUndefined()
-    expect(store.getState().agentStatusByPaneKey[FINAL]).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(SOURCE)).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(FINAL)).toBeUndefined()
     expect(store.getState().recentlyRetiredAgentStatusPaneKeys[SOURCE]).toBe(true)
   })
 
@@ -200,6 +200,6 @@ describe('agent pane authority', () => {
     expect(resolveAgentPaneAuthorityKey(SOURCE)).toBe(SOURCE)
     expect(resolveAgentPaneAuthorityKey(TARGET)).toBe(SOURCE)
     store.getState().setAgentStatus(SOURCE, { state: 'done', prompt: 'back home' })
-    expect(store.getState().agentStatusByPaneKey[SOURCE]?.prompt).toBe('back home')
+    expect(store.getState().agentStatusByPaneKey.get(SOURCE)?.prompt).toBe('back home')
   })
 })

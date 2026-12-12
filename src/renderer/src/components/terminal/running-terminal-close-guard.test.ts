@@ -19,6 +19,7 @@ import {
   shouldConfirmRunningTerminalClose,
   RUNNING_CLOSE_PROBE_TIMEOUT_MS
 } from './running-terminal-close-guard'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const LEAF_A = '11111111-1111-4111-8111-111111111111'
 const LEAF_B = '22222222-2222-4222-8222-222222222222'
@@ -28,7 +29,7 @@ function setState(overrides: Record<string, unknown> = {}): void {
     settings: { activeRuntimeEnvironmentId: null },
     ptyIdsByTabId: { 'tab-1': ['pty-a'] },
     terminalLayoutsByTabId: { 'tab-1': { ptyIdsByLeafId: { [LEAF_A]: 'pty-a' } } },
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     ...overrides
   })
 }
@@ -213,7 +214,7 @@ describe('guardRunningTerminalClose', () => {
       terminalLayoutsByTabId: {
         'tab-1': { ptyIdsByLeafId: { [LEAF_A]: 'pty-a', [LEAF_B]: 'pty-b' } }
       },
-      agentStatusByPaneKey: { [`tab-1:${LEAF_B}`]: { agentType: 'claude' } }
+      agentStatusByPaneKey: agentStatusesFrom({ [`tab-1:${LEAF_B}`]: { agentType: 'claude' } })
     })
     inspectRuntimeTerminalProcessMock.mockImplementation(async (_settings, ptyId: string) => ({
       foregroundProcess: ptyId === 'pty-b' ? 'claude' : 'zsh',
@@ -235,7 +236,7 @@ describe('guardRunningTerminalClose', () => {
       terminalLayoutsByTabId: {
         'tab-1': { ptyIdsByLeafId: { [LEAF_A]: 'pty-a', [LEAF_B]: 'pty-b' } }
       },
-      agentStatusByPaneKey: { [`tab-1:${LEAF_B}`]: { agentType: 'claude' } }
+      agentStatusByPaneKey: agentStatusesFrom({ [`tab-1:${LEAF_B}`]: { agentType: 'claude' } })
     })
     inspectRuntimeTerminalProcessMock.mockImplementation(async (_settings, ptyId: string) => ({
       foregroundProcess: ptyId === 'pty-a' ? 'npm' : 'zsh',
@@ -254,7 +255,7 @@ describe('guardRunningTerminalClose', () => {
       terminalLayoutsByTabId: {
         'tab-1': { ptyIdsByLeafId: { [LEAF_A]: 'pty-a', [LEAF_B]: 'pty-b' } }
       },
-      agentStatusByPaneKey: { [`tab-1:${LEAF_B}`]: { agentType: 'codex' } }
+      agentStatusByPaneKey: agentStatusesFrom({ [`tab-1:${LEAF_B}`]: { agentType: 'codex' } })
     })
 
     guard()
@@ -264,7 +265,9 @@ describe('guardRunningTerminalClose', () => {
   })
 
   it('ignores a pane whose agent status is unknown', async () => {
-    setState({ agentStatusByPaneKey: { [`tab-1:${LEAF_A}`]: { agentType: 'unknown' } } })
+    setState({
+      agentStatusByPaneKey: agentStatusesFrom({ [`tab-1:${LEAF_A}`]: { agentType: 'unknown' } })
+    })
 
     guard()
     await settleProbe()
@@ -290,7 +293,7 @@ describe('guardRunningTerminalClose', () => {
       settings: { activeRuntimeEnvironmentId: null },
       ptyIdsByTabId: { 'tab:1': ['pty-a'] },
       terminalLayoutsByTabId: { 'tab:1': { ptyIdsByLeafId: { [LEAF_A]: 'pty-a' } } },
-      agentStatusByPaneKey: {}
+      agentStatusByPaneKey: agentStatusesFrom({})
     })
     const onClose = vi.fn()
 
@@ -342,7 +345,7 @@ describe('guardRunningTerminalClose', () => {
       terminalLayoutsByTabId: {
         'tab-1': { ptyIdsByLeafId: { [LEAF_A]: 'pty-a', [LEAF_B]: 'pty-b' } }
       },
-      agentStatusByPaneKey: { [`tab-1:${LEAF_B}`]: { agentType: 'claude' } }
+      agentStatusByPaneKey: agentStatusesFrom({ [`tab-1:${LEAF_B}`]: { agentType: 'claude' } })
     })
     vi.useFakeTimers()
     inspectRuntimeTerminalProcessMock.mockReturnValue(new Promise(() => {}))

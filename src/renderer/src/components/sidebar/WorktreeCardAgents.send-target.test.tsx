@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const READY_PANE_KEY = 'tab-1:11111111-1111-4111-8111-111111111111'
 const WORKING_PANE_KEY = 'tab-1:22222222-2222-4222-8222-222222222222'
@@ -56,10 +57,10 @@ function activeTargetMode(extra: Record<string, unknown> = {}): Record<string, u
 
 function targetStoreState(now: number): Record<string, unknown> {
   return {
-    agentStatusByPaneKey: {
+    agentStatusByPaneKey: agentStatusesFrom({
       [READY_PANE_KEY]: storeAgent(READY_PANE_KEY, 'done', 'Ready', now),
       [WORKING_PANE_KEY]: storeAgent(WORKING_PANE_KEY, 'working', 'Busy', now)
-    },
+    }),
     tabsByWorktree: {
       'wt-1': [{ id: 'tab-1' }]
     },
@@ -95,7 +96,7 @@ vi.mock('@/store', () => ({
       dismissRetainedAgent: vi.fn(),
       acknowledgeAgents: vi.fn(),
       agentSendPopoverTargetMode: null,
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
       agentStatusEpoch: 0,
       tabsByWorktree: {},
       terminalLayoutsByTabId: {},

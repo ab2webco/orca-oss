@@ -19,13 +19,13 @@ const INITIAL_PROMPT = JSON.stringify({
 })
 
 const storeState = {
-  agentStatusByPaneKey: {
+  agentStatusByPaneKey: agentStatusesFrom({
     'tab-1:leaf-1': {
       interactivePrompt: INITIAL_PROMPT as string | undefined,
       toolName: 'AskUserQuestion' as string | undefined,
       state: undefined as string | undefined
     }
-  }
+  })
 }
 
 vi.mock('../../store', () => ({
@@ -33,6 +33,7 @@ vi.mock('../../store', () => ({
 }))
 
 import { NativeChatInteractiveCard } from './NativeChatInteractiveCard'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const mocks = {
   sendAnswer: vi.fn<NativeChatInteractiveSend['sendAnswer']>(),
@@ -109,8 +110,8 @@ function chooseSpacesAndSubmit(): void {
 describe('NativeChatInteractiveCard answer lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    storeState.agentStatusByPaneKey['tab-1:leaf-1'].interactivePrompt = INITIAL_PROMPT
-    storeState.agentStatusByPaneKey['tab-1:leaf-1'].state = undefined
+    storeState.agentStatusByPaneKey.get('tab-1:leaf-1')!.interactivePrompt = INITIAL_PROMPT
+    storeState.agentStatusByPaneKey.get('tab-1:leaf-1')!.state = undefined
   })
 
   afterEach(() => {
@@ -166,7 +167,7 @@ describe('NativeChatInteractiveCard answer lifecycle', () => {
     const rendered = renderCard()
     chooseSpacesAndSubmit()
 
-    storeState.agentStatusByPaneKey['tab-1:leaf-1'].interactivePrompt = JSON.stringify({
+    storeState.agentStatusByPaneKey.get('tab-1:leaf-1')!.interactivePrompt = JSON.stringify({
       questions: [
         {
           question: 'Choose a shell?',
@@ -219,8 +220,8 @@ describe('NativeChatInteractiveCard answer lifecycle', () => {
 describe('NativeChatInteractiveCard transcript fallback', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    storeState.agentStatusByPaneKey['tab-1:leaf-1'].interactivePrompt = undefined
-    storeState.agentStatusByPaneKey['tab-1:leaf-1'].state = undefined
+    storeState.agentStatusByPaneKey.get('tab-1:leaf-1')!.interactivePrompt = undefined
+    storeState.agentStatusByPaneKey.get('tab-1:leaf-1')!.state = undefined
   })
 
   afterEach(() => {
@@ -242,7 +243,7 @@ describe('NativeChatInteractiveCard transcript fallback', () => {
   })
 
   it('prefers live status over the transcript when both carry a prompt', () => {
-    storeState.agentStatusByPaneKey['tab-1:leaf-1'].interactivePrompt = INITIAL_PROMPT
+    storeState.agentStatusByPaneKey.get('tab-1:leaf-1')!.interactivePrompt = INITIAL_PROMPT
     render(cardElement(true, [askCallMessage('Stale transcript question?')]))
 
     expect(screen.getByText('Tabs or spaces?')).toBeInTheDocument()
@@ -252,7 +253,7 @@ describe('NativeChatInteractiveCard transcript fallback', () => {
   it('still renders while the mirrored status says the agent is working', () => {
     // Why no state gate: the mirrored status channel is exactly what fails in the
     // reported topology, so keying the fallback on it would suppress the card.
-    storeState.agentStatusByPaneKey['tab-1:leaf-1'].state = 'working'
+    storeState.agentStatusByPaneKey.get('tab-1:leaf-1')!.state = 'working'
     render(cardElement(true, [askCallMessage('Tabs or spaces?')]))
 
     expect(screen.getByText('Tabs or spaces?')).toBeInTheDocument()

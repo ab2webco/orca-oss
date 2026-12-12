@@ -497,15 +497,17 @@ describe('applyWebSessionTabsSnapshot', () => {
         [SECOND_LEAF_ID]: 'remote:web-env-1@@terminal-1'
       }
     })
-    expect(Object.keys(patch.agentStatusByPaneKey ?? {})).toEqual([
+    expect([...(patch.agentStatusByPaneKey?.keys() ?? [])]).toEqual([
       makePaneKey(mirroredId!, SECOND_LEAF_ID)
     ])
-    expect(patch.agentStatusByPaneKey?.[makePaneKey(mirroredId!, SECOND_LEAF_ID)]).toMatchObject({
-      prompt: 'stale duplicate',
-      paneKey: makePaneKey(mirroredId!, SECOND_LEAF_ID),
-      agentType: 'omp',
-      terminalTitle: 'OMP ready'
-    })
+    expect(patch.agentStatusByPaneKey?.get(makePaneKey(mirroredId!, SECOND_LEAF_ID))).toMatchObject(
+      {
+        prompt: 'stale duplicate',
+        paneKey: makePaneKey(mirroredId!, SECOND_LEAF_ID),
+        agentType: 'omp',
+        terminalTitle: 'OMP ready'
+      }
+    )
   })
 
   it('removes a null-pty pending activation tab when the host publishes the initial terminal', () => {

@@ -4,6 +4,7 @@ import { useAppStore } from '@/store'
 import { resumeSleepingAgentSessionsForWorktree } from './resume-sleeping-agent-session'
 import { launchAiVaultSessionInNewTab } from './launch-ai-vault-session'
 import { buildWorkspaceSessionPayload } from './workspace-session'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppStoreState = useAppStore.getState()
 
@@ -101,7 +102,7 @@ describe('resumeSleepingAgentSessionsForWorktree replay protection', () => {
     const record = makeRecord()
     useAppStore.setState({
       tabsByWorktree: { 'wt-1': [makeTerminalTab('old-tab'), makeTerminalTab('live-tab')] },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'live-tab:leaf-1': {
           state: 'working',
           prompt: record.prompt,
@@ -113,7 +114,7 @@ describe('resumeSleepingAgentSessionsForWorktree replay protection', () => {
           tabId: 'live-tab',
           providerSession: record.providerSession
         }
-      },
+      }),
       sleepingAgentSessionsByPaneKey: { [record.paneKey]: record }
     } as never)
     expect(resumeSleepingAgentSessionsForWorktree('wt-1')).toBe(0)

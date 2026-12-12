@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
     repos: [],
     worktreesByRepo: {},
     tabsByWorktree: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: new Map(),
     retainedAgentsByPaneKey: {},
     migrationUnsupportedByPtyId: {},
     runtimeAgentOrchestrationByPaneKey: {},

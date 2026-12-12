@@ -9,6 +9,7 @@ import {
   selectNativeChatTabWideFallbackUnsafeTabsById,
   selectTabAgentTypesByTabId
 } from './tab-agent-types-by-tab-id'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 function entry(partial: Partial<AgentStatusEntry>): AgentStatusEntry {
   return { state: 'working', updatedAt: 0, ...partial } as AgentStatusEntry
@@ -29,11 +30,11 @@ function splitLayout(activeLeafId: string | null): TerminalLayoutSnapshot {
 
 describe('selectTabAgentTypesByTabId', () => {
   it('maps each tab to its first pane agent type, matching findTabAgentEntry', () => {
-    const map: Record<string, AgentStatusEntry> = {
+    const map = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: 'claude' }),
       'tab-1:leaf-b': entry({ agentType: 'codex' }),
       'tab-2:leaf-a': entry({ agentType: 'codex' })
-    }
+    })
     const projection = selectTabAgentTypesByTabId(map)
     expect(projection).toEqual({ 'tab-1': 'claude', 'tab-2': 'codex' })
 
@@ -44,10 +45,10 @@ describe('selectTabAgentTypesByTabId', () => {
   })
 
   it('a first pane without an agentType yields null even if a later pane has one', () => {
-    const map: Record<string, AgentStatusEntry> = {
+    const map = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: undefined }),
       'tab-1:leaf-b': entry({ agentType: 'claude' })
-    }
+    })
     // First matching pane wins (claims the tab) with no agentType -> null, exactly
     // like findTabAgentEntry(...)?.agentType ?? null.
     expect(selectTabAgentTypesByTabId(map)['tab-1'] ?? null).toBe(
@@ -57,14 +58,14 @@ describe('selectTabAgentTypesByTabId', () => {
 
   it('uses the active split leaf regardless of pane-map insertion order', () => {
     const layouts = { 'tab-1': splitLayout('leaf-b') }
-    const agentFirst = {
+    const agentFirst = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: 'claude' }),
       'tab-1:leaf-b': entry({ agentType: 'codex' })
-    }
-    const activeFirst = {
+    })
+    const activeFirst = agentStatusesFrom({
       'tab-1:leaf-b': entry({ agentType: 'codex' }),
       'tab-1:leaf-a': entry({ agentType: 'claude' })
-    }
+    })
 
     expect(selectTabAgentTypesByTabId(agentFirst, layouts)['tab-1']).toBe('codex')
     expect(selectTabAgentTypesByTabId(activeFirst, layouts)['tab-1']).toBe('codex')
@@ -73,10 +74,10 @@ describe('selectTabAgentTypesByTabId', () => {
 
   it('does not inherit a supported sibling when the active split leaf is a shell', () => {
     const projection = selectTabAgentTypesByTabId(
-      {
+      agentStatusesFrom({
         'tab-1:leaf-a': entry({ agentType: 'claude' }),
         'tab-1:leaf-b': entry({ agentType: undefined })
-      },
+      }),
       { 'tab-1': splitLayout('leaf-b') }
     )
 
@@ -84,10 +85,10 @@ describe('selectTabAgentTypesByTabId', () => {
   })
 
   it('uses the reassigned active sibling after the prior agent leaf closes', () => {
-    const statuses = {
+    const statuses = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: 'claude' }),
       'tab-1:leaf-b': entry({ agentType: 'codex' })
-    }
+    })
 
     expect(
       selectTabAgentTypesByTabId(statuses, {
@@ -102,10 +103,10 @@ describe('selectTabAgentTypesByTabId', () => {
 
   it('does not fall back to insertion order while a split has no active leaf', () => {
     const projection = selectTabAgentTypesByTabId(
-      {
+      agentStatusesFrom({
         'tab-1:leaf-a': entry({ agentType: 'claude' }),
         'tab-1:leaf-b': entry({ agentType: undefined })
-      },
+      }),
       { 'tab-1': splitLayout(null) }
     )
 
@@ -114,10 +115,10 @@ describe('selectTabAgentTypesByTabId', () => {
 
   it('ignores a stale active leaf id that is no longer in the layout', () => {
     const projection = selectTabAgentTypesByTabId(
-      {
+      agentStatusesFrom({
         'tab-1:closed-leaf': entry({ agentType: 'claude' }),
         'tab-1:leaf-a': entry({ agentType: undefined })
-      },
+      }),
       {
         'tab-1': {
           root: { type: 'leaf', leafId: 'leaf-a' },
@@ -142,7 +143,7 @@ describe('selectTabAgentTypesByTabId', () => {
   it('uses the pane entry while a rootless layout is still hydrating', () => {
     expect(
       selectTabAgentTypesByTabId(
-        { 'tab-1:leaf-a': entry({ agentType: 'claude' }) },
+        agentStatusesFrom({ 'tab-1:leaf-a': entry({ agentType: 'claude' }) }),
         { 'tab-1': { root: null, activeLeafId: null, expandedLeafId: null } }
       )
     ).toEqual({ 'tab-1': 'claude' })
@@ -171,41 +172,47 @@ describe('selectTabAgentTypesByTabId', () => {
 
     expect(
       selectTabAgentTypesByTabId(
-        {
+        agentStatusesFrom({
           'tab-1:leaf-a': entry({ agentType: 'claude' }),
           'tab-1:leaf-c': entry({ agentType: 'codex' })
-        },
+        }),
         { 'tab-1': layout }
       )
     ).toEqual({ 'tab-1': 'codex' })
   })
 
   it('stays shallow-equal across a working<->idle status flip (no re-render)', () => {
-    const working: Record<string, AgentStatusEntry> = {
+    const working = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: 'claude', state: 'working' })
-    }
+    })
     // A status write replaces the entry object but not the agentType.
-    const done: Record<string, AgentStatusEntry> = {
+    const done = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: 'claude', state: 'done' })
-    }
+    })
     expect(shallow(selectTabAgentTypesByTabId(working), selectTabAgentTypesByTabId(done))).toBe(
       true
     )
   })
 
   it('shallow-changes when a tab gains or changes its agent', () => {
-    const before = selectTabAgentTypesByTabId({
-      'tab-1:leaf-a': entry({ agentType: 'claude' })
-    })
-    const gained = selectTabAgentTypesByTabId({
-      'tab-1:leaf-a': entry({ agentType: 'claude' }),
-      'tab-2:leaf-a': entry({ agentType: 'codex' })
-    })
+    const before = selectTabAgentTypesByTabId(
+      agentStatusesFrom({
+        'tab-1:leaf-a': entry({ agentType: 'claude' })
+      })
+    )
+    const gained = selectTabAgentTypesByTabId(
+      agentStatusesFrom({
+        'tab-1:leaf-a': entry({ agentType: 'claude' }),
+        'tab-2:leaf-a': entry({ agentType: 'codex' })
+      })
+    )
     expect(shallow(before, gained)).toBe(false)
   })
 
   it('ignores malformed pane keys with no tab id', () => {
-    expect(selectTabAgentTypesByTabId({ ':leaf-a': entry({ agentType: 'claude' }) })).toEqual({})
+    expect(
+      selectTabAgentTypesByTabId(agentStatusesFrom({ ':leaf-a': entry({ agentType: 'claude' }) }))
+    ).toEqual({})
   })
 
   it('shares one pair of global scans across retained TabBar consumers', () => {
@@ -217,11 +224,11 @@ describe('selectTabAgentTypesByTabId', () => {
       onAgentTypeLayoutVisited,
       onUnsafeLayoutVisited
     })
-    const statuses = {
+    const statuses = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: 'claude' }),
       'tab-2:leaf-a': entry({ agentType: 'codex' }),
       'tab-3:leaf-a': entry({ agentType: 'grok' })
-    }
+    })
     const layouts = {
       'tab-1': splitLayout('leaf-a'),
       'tab-2': splitLayout('leaf-a')
@@ -250,20 +257,20 @@ describe('selectTabAgentTypesByTabId', () => {
       onUnsafeLayoutVisited
     })
     const split = { 'tab-1': splitLayout('leaf-a') }
-    const working = {
+    const working = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: 'claude', state: 'working' }),
       'tab-1:leaf-b': entry({ agentType: 'codex', state: 'working' })
-    }
+    })
 
     const first = select({
       settings: { experimentalNativeChat: true },
       agentStatusByPaneKey: working,
       terminalLayoutsByTabId: split
     })
-    const done = {
+    const done = agentStatusesFrom({
       'tab-1:leaf-a': entry({ agentType: 'claude', state: 'done' }),
       'tab-1:leaf-b': entry({ agentType: 'codex', state: 'done' })
-    }
+    })
     const afterStatus = select({
       settings: { experimentalNativeChat: true },
       agentStatusByPaneKey: done,
@@ -318,7 +325,7 @@ describe('selectTabAgentTypesByTabId', () => {
     })
     const state = {
       settings: { experimentalNativeChat: true },
-      agentStatusByPaneKey: { 'tab-1:leaf-a': entry({ agentType: 'claude' }) },
+      agentStatusByPaneKey: agentStatusesFrom({ 'tab-1:leaf-a': entry({ agentType: 'claude' }) }),
       terminalLayoutsByTabId: { 'tab-1': splitLayout('leaf-a') }
     }
 
@@ -335,15 +342,14 @@ describe('selectTabAgentTypesByTabId', () => {
   it('production selector skips all map scans while native chat is disabled', () => {
     let statusEnumerations = 0
     let layoutEnumerations = 0
-    const statuses = new Proxy(
-      { 'tab-1:leaf-a': entry({ agentType: 'claude' }) },
-      {
-        ownKeys(target) {
-          statusEnumerations++
-          return Reflect.ownKeys(target)
-        }
+    const statuses = agentStatusesFrom({ 'tab-1:leaf-a': entry({ agentType: 'claude' }) })
+    const scanStatuses = statuses[Symbol.iterator].bind(statuses)
+    Object.assign(statuses, {
+      [Symbol.iterator]: () => {
+        statusEnumerations++
+        return scanStatuses()
       }
-    )
+    })
     const layouts = new Proxy(
       { 'tab-1': splitLayout('leaf-a') },
       {

@@ -104,7 +104,7 @@ export function useNativeChatInteractiveSend(
       // question's wait. The server re-validates this captured baseline and
       // rejects a changed status, matching the terminal keystroke path.
       const questionStatusBaseline = stepsAnswer
-        ? useAppStore.getState().agentStatusByPaneKey[paneKey]
+        ? useAppStore.getState().agentStatusByPaneKey.get(paneKey)
         : undefined
       let settledHandle: NativeChatSendHandle | null = null
       const onSettled = stepsAnswer

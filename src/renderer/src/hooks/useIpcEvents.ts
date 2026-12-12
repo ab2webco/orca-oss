@@ -3370,7 +3370,7 @@ export function useIpcEvents(): void {
       ) {
         return 'dropped'
       }
-      const existingStatus = store.agentStatusByPaneKey[paneKey]
+      const existingStatus = store.agentStatusByPaneKey.get(paneKey)
       if (existingStatus && data.receivedAt < existingStatus.updatedAt) {
         // Why: the store rejects out-of-order status rows; keep metadata-only session identity on the same event boundary.
         return 'dropped'
@@ -3734,7 +3734,7 @@ export function useIpcEvents(): void {
           }
         }
         const store = useAppStore.getState()
-        if (store.agentStatusByPaneKey[data.paneKey]?.state === 'done') {
+        if (store.agentStatusByPaneKey.get(data.paneKey)?.state === 'done') {
           return
         }
         store.removeAgentStatus(data.paneKey)

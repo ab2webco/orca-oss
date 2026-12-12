@@ -35,6 +35,8 @@ import {
 } from '@/lib/agent-startup-delayed-delivery'
 import type { PaneForegroundAgentEntry } from '@/store/slices/pane-foreground-agent'
 import { worktreeSlugOf } from '../../../../shared/worktree/slug'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 // Built, never re-spelled: the replay prologue is a shared contract and typing
 // its literals here is what drifted them from production before (#12101).
@@ -244,7 +246,7 @@ type StoreState = {
   consumePendingColdRestore: ReturnType<typeof vi.fn>
   consumePendingSnapshot: ReturnType<typeof vi.fn>
   runtimePaneTitlesByTabId: Record<string, Record<number, string>>
-  agentStatusByPaneKey: Record<string, unknown>
+  agentStatusByPaneKey: ReadonlyMap<string, unknown>
   retainedAgentsByPaneKey: Record<string, { agentType: AgentType }>
   paneForegroundAgentByPaneKey: Record<string, PaneForegroundAgentEntry>
   sleepingAgentSessionsByPaneKey: Record<string, unknown>
@@ -960,7 +962,7 @@ describe('connectPanePty', () => {
       consumePendingColdRestore: vi.fn(() => null),
       consumePendingSnapshot: vi.fn(() => null),
       runtimePaneTitlesByTabId: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {},
       paneForegroundAgentByPaneKey: {},
       sleepingAgentSessionsByPaneKey: {},
@@ -995,7 +997,7 @@ describe('connectPanePty', () => {
           _timing?: unknown,
           routing?: { connectionId?: string | null }
         ) => {
-          mockStoreState.agentStatusByPaneKey[paneKey] = {
+          putAgentStatus(mockStoreState, paneKey, {
             ...payload,
             paneKey,
             ...(terminalTitle ? { terminalTitle } : {}),
@@ -1003,7 +1005,7 @@ describe('connectPanePty', () => {
             updatedAt: Date.now(),
             stateStartedAt: Date.now(),
             stateHistory: []
-          }
+          })
         }
       ),
       removeAgentStatus: vi.fn(),
@@ -2601,7 +2603,7 @@ describe('connectPanePty', () => {
     expect(transport.sendInput).toHaveBeenCalledWith('omp\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'OMP ready')
     expect(deps.updateTabTitle).toHaveBeenCalledWith('tab-1', 'OMP ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -2638,7 +2640,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           agentType: 'omp',
@@ -2648,7 +2650,7 @@ describe('connectPanePty', () => {
           stateStartedAt: Date.now(),
           stateHistory: []
         }
-      }
+      })
     } as StoreState
     const pane = createPane(1)
     const transport = createMockTransport('pty-omp-gemini-cwd')
@@ -2753,7 +2755,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           agentType: 'claude',
@@ -2763,7 +2765,7 @@ describe('connectPanePty', () => {
           stateStartedAt: Date.now(),
           stateHistory: []
         }
-      }
+      })
     } as StoreState
     const pane = createPane(1)
     const transport = createMockTransport('pty-reused-done-row')
@@ -2791,7 +2793,7 @@ describe('connectPanePty', () => {
     const staleAt = Date.now() - 60 * 60 * 1000
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           agentType: 'claude',
@@ -2801,7 +2803,7 @@ describe('connectPanePty', () => {
           stateStartedAt: staleAt,
           stateHistory: []
         }
-      }
+      })
     } as StoreState
     const pane = createPane(1)
     const transport = createMockTransport('pty-reused-stale-row')
@@ -2854,7 +2856,7 @@ describe('connectPanePty', () => {
 
     expect(transport.sendInput).toHaveBeenCalledWith('pi \x17omp\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'OMP ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -2893,7 +2895,7 @@ describe('connectPanePty', () => {
     expect(transport.sendInput).toHaveBeenCalledWith('pi\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'Pi ready')
     expect(deps.updateTabTitle).toHaveBeenCalledWith('tab-1', 'Pi ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'pi',
       terminalTitle: 'Pi ready'
@@ -2905,7 +2907,7 @@ describe('connectPanePty', () => {
     enableActiveRuntimeEnvironment()
     const paneKey = makePaneKey('tab-1', LEAF_1)
     const now = Date.now()
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: '',
       agentType: 'pi',
@@ -2914,7 +2916,7 @@ describe('connectPanePty', () => {
       updatedAt: now,
       stateStartedAt: now,
       stateHistory: []
-    }
+    })
     mockStoreState.runtimePaneTitlesByTabId = { 'tab-1': { 1: 'Pi ready' } }
     const pane = createPane(1)
     const transport = createMockTransport('remote:web-env-1@@pty-pi-prompt')
@@ -2943,7 +2945,7 @@ describe('connectPanePty', () => {
 
     expect(transport.sendInput).toHaveBeenCalledWith('omp\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'Pi ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'pi',
       terminalTitle: 'Pi ready'
@@ -2982,7 +2984,7 @@ describe('connectPanePty', () => {
 
     expect(transport.sendInput).toHaveBeenCalledWith('omp\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'Pi ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'pi',
       terminalTitle: 'Pi ready'
@@ -2994,7 +2996,7 @@ describe('connectPanePty', () => {
     enableActiveRuntimeEnvironment()
     const paneKey = makePaneKey('tab-1', LEAF_1)
     const now = Date.now()
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: '',
       agentType: 'pi',
@@ -3003,7 +3005,7 @@ describe('connectPanePty', () => {
       updatedAt: now,
       stateStartedAt: now,
       stateHistory: []
-    }
+    })
     const pane = createPane(1)
     const transport = createMockTransport('remote:web-env-1@@pty-stale-done')
     transportFactoryQueue.push(transport)
@@ -3030,7 +3032,7 @@ describe('connectPanePty', () => {
     })
 
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'OMP ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -3067,7 +3069,7 @@ describe('connectPanePty', () => {
     })
 
     expect(transport.sendInput).toHaveBeenCalledWith('op\x1b[Dm\r')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -3103,7 +3105,7 @@ describe('connectPanePty', () => {
       agentType: 'pi'
     })
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -3139,7 +3141,7 @@ describe('connectPanePty', () => {
       agentType: 'pi'
     })
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'pi',
       terminalTitle: 'Pi ready'
@@ -3177,7 +3179,7 @@ describe('connectPanePty', () => {
       agentType: 'pi'
     })
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -3222,7 +3224,7 @@ describe('connectPanePty', () => {
       agentType: 'pi'
     })
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -4337,7 +4339,7 @@ describe('connectPanePty', () => {
     expect(capturedDataCallback.current).not.toBeNull()
 
     capturedDataCallback.current?.('❯ say hi\r\n✻ Thinking...')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'working',
       prompt: 'say hi',
       agentType: 'command-code'
@@ -4347,14 +4349,14 @@ describe('connectPanePty', () => {
       '\r\n✻ Thought for 1 second\r\n:: Hi! How can I help you today?\r\n❯ Ask your question...'
     )
     vi.advanceTimersByTime(1499)
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'working',
       prompt: 'say hi',
       agentType: 'command-code'
     })
 
     vi.advanceTimersByTime(1)
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       prompt: 'say hi',
       agentType: 'command-code'
@@ -4392,7 +4394,7 @@ describe('connectPanePty', () => {
     capturedDataCallback.current?.('\r\n✧ Investigating... esc to interrupt')
     vi.advanceTimersByTime(500)
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'working',
       prompt: 'Run a slow command',
       agentType: 'command-code'
@@ -4417,7 +4419,7 @@ describe('connectPanePty', () => {
       }
     })
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       paneKey,
       state: 'done',
       prompt: 'Fix the spinner',
@@ -4425,7 +4427,7 @@ describe('connectPanePty', () => {
       updatedAt: Date.now(),
       stateStartedAt: Date.now(),
       stateHistory: []
-    }
+    })
 
     connectPanePty(pane as never, manager as never, deps as never)
     await flushAsyncTicks()
@@ -4435,7 +4437,7 @@ describe('connectPanePty', () => {
     capturedDataCallback.current?.('❯ Fix the spinner\r\n\x1b[35m✻ Threading...\x1b[0m')
 
     expect(mockStoreState.setAgentStatus).not.toHaveBeenCalled()
-    expect((mockStoreState.agentStatusByPaneKey[paneKey] as { state?: unknown })?.state).toBe(
+    expect((mockStoreState.agentStatusByPaneKey.get(paneKey) as { state?: unknown })?.state).toBe(
       'done'
     )
   })
@@ -4458,7 +4460,7 @@ describe('connectPanePty', () => {
       }
     })
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       paneKey,
       state: 'done',
       prompt: 'Fix the spinner',
@@ -4466,7 +4468,7 @@ describe('connectPanePty', () => {
       updatedAt: Date.now(),
       stateStartedAt: Date.now(),
       stateHistory: []
-    }
+    })
 
     connectPanePty(pane as never, manager as never, deps as never)
     await flushAsyncTicks()
@@ -4661,7 +4663,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop this task',
       updatedAt: 1_000,
@@ -4670,7 +4672,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const unrelatedTarget = createKeyboardEventTarget()
     ;(
@@ -4736,7 +4738,7 @@ describe('connectPanePty', () => {
         1: 'Codex working'
       }
     }
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop visible spinner',
       updatedAt: 1_000,
@@ -4745,7 +4747,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -4887,7 +4889,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop from real terminal byte',
       updatedAt: 1_000,
@@ -4896,7 +4898,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const pane = createPane(1)
     let onDataHandler: ((data: string) => void) | null = null
     pane.terminal.onData = vi.fn(((handler: (data: string) => void) => {
@@ -4959,7 +4961,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop enhanced keyboard input',
       updatedAt: 1_000,
@@ -4968,7 +4970,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -5011,7 +5013,7 @@ describe('connectPanePty', () => {
         1: 'Codex working'
       }
     }
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop after process exit',
       updatedAt: 1_000,
@@ -5020,7 +5022,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -5068,7 +5070,7 @@ describe('connectPanePty', () => {
         1: 'Codex working'
       }
     }
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop and leave shell',
       updatedAt: 1_000,
@@ -5077,9 +5079,9 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     vi.mocked(window.api.agentStatus.inferInterrupt).mockImplementation(async () => {
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'stop and leave shell',
         interrupted: true,
@@ -5088,7 +5090,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         terminalTitle: 'Terminal 1'
-      }
+      })
       return true
     })
     const terminalTarget = createKeyboardEventTarget()
@@ -5137,7 +5139,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'ssh style write',
       updatedAt: 1_000,
@@ -5146,7 +5148,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const pane = createPane(1)
     let onDataHandler: ((data: string) => void) | null = null
     pane.terminal.onData = vi.fn(((handler: (data: string) => void) => {
@@ -5179,7 +5181,7 @@ describe('connectPanePty', () => {
         1: 'Codex working'
       }
     }
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop then exit',
       updatedAt: 1_000,
@@ -5188,7 +5190,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -5228,7 +5230,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'keep running',
       updatedAt: 1_000,
@@ -5237,7 +5239,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -5283,7 +5285,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'copy selection',
       updatedAt: 1_000,
@@ -5292,7 +5294,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown; hasSelection: ReturnType<typeof vi.fn> }).element =
@@ -6357,7 +6359,7 @@ describe('connectPanePty', () => {
       codexRestartNoticeByPtyId: {
         'pty-codex-stale': { previousAccountLabel: 'A', nextAccountLabel: 'B' }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [makePaneKey('tab-1', LEAF_1)]: {
           paneKey: makePaneKey('tab-1', LEAF_1),
           state: 'working',
@@ -6367,7 +6369,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           stateHistory: []
         }
-      }
+      })
     }
 
     const pane = createPane(1)
@@ -6412,7 +6414,7 @@ describe('connectPanePty', () => {
         ...mockStoreState,
         tabsByWorktree: { 'wt-1': [{ id: 'tab-1', ptyId }] },
         ptyIdsByTabId: { 'tab-1': [ptyId] },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: {
             paneKey,
             state: 'working',
@@ -6422,7 +6424,7 @@ describe('connectPanePty', () => {
             agentType: 'codex',
             stateHistory: []
           }
-        }
+        })
       }
 
       const pane = createPane(1)
@@ -6546,7 +6548,7 @@ describe('connectPanePty', () => {
     transport.sendInput.mockReturnValue(false)
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       paneKey,
       state: 'working',
       prompt: 'disconnected input',
@@ -6554,7 +6556,7 @@ describe('connectPanePty', () => {
       stateStartedAt: 900,
       agentType: 'codex',
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const terminalTarget = createKeyboardEventTarget()
@@ -6587,7 +6589,7 @@ describe('connectPanePty', () => {
     transport.sendInputAccepted = vi.fn().mockResolvedValue(false)
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       paneKey,
       state: 'working',
       prompt: 'mobile race input',
@@ -6595,7 +6597,7 @@ describe('connectPanePty', () => {
       stateStartedAt: 900,
       agentType: 'codex',
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const terminalTarget = createKeyboardEventTarget()
@@ -7292,7 +7294,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'done',
@@ -7302,7 +7304,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           stateHistory: []
         }
-      }
+      })
     }
 
     const pane = createPane(1)
@@ -8058,7 +8060,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -8069,10 +8071,10 @@ describe('connectPanePty', () => {
           terminalTitle: 'Codex',
           stateHistory: []
         }
-      }
+      })
     }
     vi.mocked(window.api.agentStatus.inferInterrupt).mockImplementation(async () => {
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         paneKey,
         state: 'done',
         prompt: 'stop quickly',
@@ -8088,7 +8090,7 @@ describe('connectPanePty', () => {
             startedAt: 900
           }
         ]
-      }
+      })
       return true
     })
     const terminalTarget = createKeyboardEventTarget()
@@ -8114,7 +8116,7 @@ describe('connectPanePty', () => {
     expect(window.api.agentStatus.inferInterrupt).not.toHaveBeenCalled()
     expect(mockStoreState.dropAgentStatus).not.toHaveBeenCalled()
 
-    delete mockStoreState.agentStatusByPaneKey[paneKey]
+    putAgentStatus(mockStoreState, paneKey, null)
     writeAccepted.resolve(true)
     await flushAsyncTicks()
 
@@ -8145,7 +8147,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -8156,7 +8158,7 @@ describe('connectPanePty', () => {
           terminalTitle: 'Codex',
           stateHistory: []
         }
-      }
+      })
     }
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
@@ -8926,7 +8928,7 @@ describe('connectPanePty', () => {
       ...mockStoreState,
       tabsByWorktree: { 'wt-1': [{ id: 'tab-1', ptyId: 'restored-session' }] },
       settings: { ...mockStoreState.settings, agentCmdOverrides: {} },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'new live task',
@@ -8937,7 +8939,7 @@ describe('connectPanePty', () => {
           stateStartedAt: 2,
           stateHistory: []
         }
-      },
+      }),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -10630,7 +10632,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'finish the task',
@@ -10645,7 +10647,7 @@ describe('connectPanePty', () => {
             transcriptPath: '/Users/example/.codex/sessions/2026/07/20/rollout-session.jsonl'
           }
         }
-      }
+      })
     } as StoreState
 
     const pane = createPane(1)
@@ -10725,7 +10727,7 @@ describe('connectPanePty', () => {
           }
         ]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'finish the task',
@@ -10736,7 +10738,7 @@ describe('connectPanePty', () => {
           stateHistory: [],
           providerSession: { key: 'session_id', id: "codex-session-1's" }
         }
-      }
+      })
     } as StoreState
 
     const pane = createPane(1)
@@ -10794,7 +10796,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -10883,7 +10885,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -10938,7 +10940,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [legacyPaneKey]: {
           paneKey: legacyPaneKey,
@@ -11015,7 +11017,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [firstLegacyPaneKey]: {
           paneKey: firstLegacyPaneKey,
@@ -11098,7 +11100,7 @@ describe('connectPanePty', () => {
         agentDefaultArgs: { codex: '--model changed' },
         agentDefaultEnv: { codex: { CODEX_PROFILE: 'changed' } }
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -11270,7 +11272,7 @@ describe('connectPanePty', () => {
         agentCmdOverrides: {},
         agentDefaultArgs: { codex: '--model changed' }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -11278,7 +11280,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           providerSession: { key: 'session_id', id: 'codex-session-1' }
         }
-      },
+      }),
       agentLaunchConfigByPaneKey: {
         [paneKey]: { launchConfig }
       },
@@ -11339,7 +11341,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -11347,7 +11349,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           providerSession: { key: 'session_id', id: 'codex-session-1' }
         }
-      },
+      }),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -11513,7 +11515,7 @@ describe('connectPanePty', () => {
         agentCmdOverrides: {},
         agentDefaultArgs: { codex: '--model current' }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -11521,7 +11523,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           providerSession: { key: 'session_id', id: 'codex-session-1' }
         }
-      },
+      }),
       agentLaunchConfigByPaneKey: {
         [paneKey]: {
           launchConfig: {
@@ -11622,7 +11624,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -11693,7 +11695,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -11799,7 +11801,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -11880,7 +11882,7 @@ describe('connectPanePty', () => {
         }
       },
       settings: { ...mockStoreState.settings, agentCmdOverrides: {} },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: { [paneKey]: sleepingRecord },
       suppressedPtyExitIds: { 'fresh-pty': true }
     } as StoreState
@@ -11937,7 +11939,7 @@ describe('connectPanePty', () => {
           ptyIdsByLeafId: { [LEAF_2]: staleSessionId }
         }
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -12061,7 +12063,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'finish the task',
@@ -12072,7 +12074,7 @@ describe('connectPanePty', () => {
           stateHistory: [],
           providerSession: { key: 'session_id', id: 'codex-session-1' }
         }
-      }
+      })
     } as StoreState
 
     const pane = createPane(1)
@@ -14487,7 +14489,7 @@ describe('connectPanePty', () => {
     })
     const paneKey = makePaneKey('tab-1', LEAF_1)
     const now = Date.now()
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: '',
       agentType: 'codex',
@@ -14496,7 +14498,7 @@ describe('connectPanePty', () => {
       updatedAt: now,
       stateStartedAt: now,
       stateHistory: []
-    }
+    })
 
     const isVisibleRef = { current: false }
     const pane = createPane(1)
@@ -20204,7 +20206,7 @@ describe('connectPanePty', () => {
       const transport = createMockTransport()
       transportFactoryQueue.push(transport)
       const paneKey = makePaneKey('tab-1', LEAF_1)
-      mockStoreState.agentStatusByPaneKey = {
+      mockStoreState.agentStatusByPaneKey = agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'done',
@@ -20214,7 +20216,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           stateHistory: []
         }
-      }
+      })
 
       connectPanePty(createPane(1) as never, createManager(1) as never, createDeps() as never)
       const onPtySpawn = createdTransportOptions[0]?.onPtySpawn as (ptyId: string) => void
@@ -20268,7 +20270,7 @@ describe('connectPanePty', () => {
       )
       transportFactoryQueue.push(transport)
       const paneKey = makePaneKey('tab-1', LEAF_1)
-      mockStoreState.agentStatusByPaneKey = {
+      mockStoreState.agentStatusByPaneKey = agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'done',
@@ -20278,7 +20280,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           stateHistory: []
         }
-      }
+      })
 
       connectPanePty(createPane(1) as never, createManager(1) as never, createDeps() as never)
       await flushAsyncTicks()
@@ -20309,7 +20311,7 @@ describe('connectPanePty', () => {
         seq: 1,
         facts: [{ kind: 'command-code-working', prompt: 'say hi' }]
       })
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
         state: 'working',
         prompt: 'say hi',
         agentType: 'command-code'
@@ -20322,9 +20324,9 @@ describe('connectPanePty', () => {
         facts: [{ kind: 'command-code-done', prompt: 'say hi' }]
       })
       vi.advanceTimersByTime(1499)
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({ state: 'working' })
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({ state: 'working' })
       vi.advanceTimersByTime(1)
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
         state: 'done',
         prompt: 'say hi',
         agentType: 'command-code'
@@ -20351,7 +20353,7 @@ describe('connectPanePty', () => {
       mockStoreState.tabsByWorktree = {
         'wt-1': [{ id: 'tab-1', ptyId: null, launchAgent: 'claude' }]
       }
-      mockStoreState.agentStatusByPaneKey[paneKey] = claudeStatus
+      putAgentStatus(mockStoreState, paneKey, claudeStatus)
       mockStoreState.paneForegroundAgentByPaneKey[paneKey] = {
         agent: 'claude',
         shellForeground: false
@@ -20373,7 +20375,7 @@ describe('connectPanePty', () => {
       vi.advanceTimersByTime(2000)
 
       expect(mockStoreState.setAgentStatus).not.toHaveBeenCalled()
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toBe(claudeStatus)
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toBe(claudeStatus)
     })
 
     it('rejects Command Code facts when retained Claude identity owns the pane', async () => {
@@ -20394,7 +20396,7 @@ describe('connectPanePty', () => {
         stateHistory: []
       }
       mockStoreState.retainedAgentsByPaneKey[paneKey] = { agentType: 'claude' }
-      mockStoreState.agentStatusByPaneKey[paneKey] = unknownStatus
+      putAgentStatus(mockStoreState, paneKey, unknownStatus)
 
       connectPanePty(createPane(1) as never, createManager(1) as never, createDeps() as never)
       const onPtySpawn = createdTransportOptions[0]?.onPtySpawn as (ptyId: string) => void
@@ -20412,7 +20414,7 @@ describe('connectPanePty', () => {
       vi.advanceTimersByTime(2000)
 
       expect(mockStoreState.setAgentStatus).not.toHaveBeenCalled()
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toBe(unknownStatus)
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toBe(unknownStatus)
     })
 
     it('keeps Command Code working when a working fact lands before the done settles', async () => {
@@ -20447,7 +20449,7 @@ describe('connectPanePty', () => {
       })
       vi.advanceTimersByTime(2000)
 
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
         state: 'working',
         prompt: 'Run a slow command',
         agentType: 'command-code'
@@ -20529,7 +20531,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     const dispatchNotification = useNotificationDispatch('wt-1')
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Fix notification payloads',
       updatedAt: Date.now(),
@@ -20539,7 +20541,7 @@ describe('connectPanePty', () => {
       terminalTitle: '* Codex done',
       stateHistory: [],
       lastAssistantMessage: 'Implemented the formatter.'
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -22774,7 +22776,7 @@ describe('connectPanePty', () => {
     const realDispatchNotification = useNotificationDispatch('wt-1')
     const dispatchNotification = vi.fn((event) => realDispatchNotification(event))
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Fix notification payloads',
       updatedAt: Date.now(),
@@ -22788,7 +22790,7 @@ describe('connectPanePty', () => {
       toolInput: 'src/main/ipc/notifications.ts',
       lastAssistantMessage: 'Implemented the formatter.',
       interrupted: false
-    }
+    })
     mockStoreState.worktreesByRepo.repo2 = [
       { id: 'wt-2', repoId: 'repo2', path: '/tmp/wt-2', displayName: 'feat/other' }
     ]
@@ -22850,7 +22852,7 @@ describe('connectPanePty', () => {
     const transport = createMockTransport()
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'still thinking',
       updatedAt: Date.now() - 60_000,
@@ -22858,7 +22860,7 @@ describe('connectPanePty', () => {
       agentType: 'pi',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -22889,7 +22891,7 @@ describe('connectPanePty', () => {
     transportFactoryQueue.push(transport)
     vi.useFakeTimers()
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'previous agent state',
       updatedAt: Date.now() - 60_000,
@@ -22897,7 +22899,7 @@ describe('connectPanePty', () => {
       agentType: 'pi',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -22931,7 +22933,7 @@ describe('connectPanePty', () => {
     const transport = createMockTransport()
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'still working without a known agent identity',
       updatedAt: Date.now() - 60_000,
@@ -22939,7 +22941,7 @@ describe('connectPanePty', () => {
       agentType: 'unknown',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -22969,7 +22971,7 @@ describe('connectPanePty', () => {
     const transport = createMockTransport()
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'OMP is still working',
       updatedAt: Date.now() - 60_000,
@@ -22977,7 +22979,7 @@ describe('connectPanePty', () => {
       agentType: 'omp',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -23007,7 +23009,7 @@ describe('connectPanePty', () => {
     transportFactoryQueue.push(transport)
     enableActiveRuntimeEnvironment()
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'waiting',
       prompt: 'approve the tool call',
       updatedAt: Date.now(),
@@ -23015,7 +23017,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
     const pane = createPane(1)
     const manager = createManager(1)
     const deps = createDeps()
@@ -23062,7 +23064,7 @@ describe('connectPanePty', () => {
     enableActiveRuntimeEnvironment()
     vi.useFakeTimers()
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'still working',
       updatedAt: Date.now(),
@@ -23070,7 +23072,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -23233,7 +23235,7 @@ describe('connectPanePty', () => {
       const crashedTurnStartedAt = Date.now()
       const initialAgentType =
         hookUpdateBeforeDispatch === 'same-turn-known-agent' ? 'unknown' : 'codex'
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'crash before done hook',
         updatedAt: crashedTurnStartedAt,
@@ -23241,7 +23243,7 @@ describe('connectPanePty', () => {
         agentType: initialAgentType,
         paneKey,
         stateHistory: []
-      }
+      })
       const getForegroundProcess = vi.mocked(window.api.pty.getForegroundProcess)
       getForegroundProcess.mockResolvedValue('codex')
       const pane = createPane(1)
@@ -23262,7 +23264,7 @@ describe('connectPanePty', () => {
       getForegroundProcess.mockResolvedValue(null)
       await vi.advanceTimersByTimeAsync(1_800)
       if (hookUpdateBeforeDispatch !== 'none') {
-        mockStoreState.agentStatusByPaneKey[paneKey] = {
+        putAgentStatus(mockStoreState, paneKey, {
           state: 'working',
           prompt:
             hookUpdateBeforeDispatch === 'new-turn'
@@ -23274,7 +23276,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           paneKey,
           stateHistory: []
-        }
+        })
         notifyStoreSubscribers()
       }
       await vi.advanceTimersByTimeAsync(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS)
@@ -23328,7 +23330,7 @@ describe('connectPanePty', () => {
 
     titleHandler('Codex working', 'Codex working')
     await vi.advanceTimersByTimeAsync(2_500)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'replacement agent turn',
       updatedAt: Date.now(),
@@ -23336,7 +23338,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
     getForegroundProcess.mockResolvedValue('claude')
     await vi.advanceTimersByTimeAsync(1_000)
     await vi.advanceTimersByTimeAsync(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS)
@@ -23349,7 +23351,7 @@ describe('connectPanePty', () => {
       expect.any(Function)
     )
 
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'replacement agent turn',
       updatedAt: Date.now(),
@@ -23357,7 +23359,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
     titleHandler('Claude done', 'Claude done')
     await vi.advanceTimersByTimeAsync(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS)
 
@@ -23425,7 +23427,7 @@ describe('connectPanePty', () => {
       // Why: let the first null sample apply pendingProcessExitAgent before the replacement owner is installed.
       await flushAsyncTicks()
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'replacement agent turn',
         updatedAt: Date.now(),
@@ -23433,7 +23435,7 @@ describe('connectPanePty', () => {
         agentType: 'claude',
         paneKey,
         stateHistory: []
-      }
+      })
       releaseConfirmingNullSample?.()
       // Ignore cursor resets from setup so this assertion only covers the replacement idle event.
       pane.terminal.write.mockClear()
@@ -23481,7 +23483,7 @@ describe('connectPanePty', () => {
 
     titleHandler('Codex working', 'Codex working')
     await vi.advanceTimersByTimeAsync(2_500)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'replacement agent turn',
       updatedAt: Date.now(),
@@ -23489,7 +23491,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
     idleHandler('Claude done')
     getForegroundProcess.mockResolvedValue('claude')
     await vi.advanceTimersByTimeAsync(1_000)
@@ -23686,7 +23688,7 @@ describe('connectPanePty', () => {
 
       connectPanePty(pane as never, manager as never, deps as never)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'ship it',
         updatedAt: Date.now(),
@@ -23694,7 +23696,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
       expect(pane.terminal.write).not.toHaveBeenCalled()
 
@@ -23707,7 +23709,7 @@ describe('connectPanePty', () => {
         paneKey,
         stateHistory: []
       }
-      mockStoreState.agentStatusByPaneKey[paneKey] = doneStatus
+      putAgentStatus(mockStoreState, paneKey, doneStatus)
       notifyStoreSubscribers()
 
       expect(pane.terminal.write).toHaveBeenCalledWith(
@@ -23730,7 +23732,7 @@ describe('connectPanePty', () => {
     try {
       const paneKey = makePaneKey('tab-1', LEAF_1)
       const firstDoneAt = Date.now()
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'first turn',
         updatedAt: firstDoneAt,
@@ -23738,7 +23740,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: [{ state: 'working', prompt: 'first turn', startedAt: firstDoneAt - 5_000 }]
-      }
+      })
       const pane = createPane(1)
       const manager = createManager(1)
       const deps = createDeps()
@@ -23749,7 +23751,7 @@ describe('connectPanePty', () => {
       // The burst's intermediate `working` never publishes, so the entry stays `done` end-to-end;
       // only the stateHistory row proves a second turn ran and re-armed the kitty protocol.
       const secondDoneAt = firstDoneAt + 10_000
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'second turn',
         updatedAt: secondDoneAt,
@@ -23761,7 +23763,7 @@ describe('connectPanePty', () => {
           { state: 'done', prompt: 'first turn', startedAt: firstDoneAt },
           { state: 'working', prompt: 'second turn', startedAt: secondDoneAt - 2_000 }
         ]
-      }
+      })
       notifyStoreSubscribers()
 
       expect(pane.terminal.write).toHaveBeenCalledWith(
@@ -23784,7 +23786,7 @@ describe('connectPanePty', () => {
     try {
       const paneKey = makePaneKey('tab-1', LEAF_1)
       const startedAt = Date.now()
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'ship it',
         updatedAt: startedAt,
@@ -23792,7 +23794,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       const pane = createPane(1)
       const manager = createManager(1)
       const deps = createDeps()
@@ -23801,7 +23803,7 @@ describe('connectPanePty', () => {
       notifyStoreSubscribers()
       expect(pane.terminal.write).not.toHaveBeenCalled()
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'follow-up',
         updatedAt: startedAt + 8_000,
@@ -23812,7 +23814,7 @@ describe('connectPanePty', () => {
           { state: 'working', prompt: 'ship it', startedAt },
           { state: 'done', prompt: 'ship it', startedAt: startedAt + 4_000 }
         ]
-      }
+      })
       notifyStoreSubscribers()
 
       expect(pane.terminal.write).toHaveBeenCalledWith(
@@ -23841,7 +23843,7 @@ describe('connectPanePty', () => {
 
       connectPanePty(pane as never, manager as never, deps as never)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'ship it',
         updatedAt: doneAt,
@@ -23849,11 +23851,11 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
       const writesAfterDone = (pane.terminal.write as ReturnType<typeof vi.fn>).mock.calls.length
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'ship it',
         updatedAt: doneAt + 1_000,
@@ -23861,7 +23863,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
 
       expect((pane.terminal.write as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
@@ -23901,14 +23903,14 @@ describe('connectPanePty', () => {
         }) as never
       )
 
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toBeUndefined()
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toBeUndefined()
       transport.sendInput.mockClear()
 
       sendTerminalInputThroughPane(pane, '\x1b[O')
       sendTerminalInputThroughPane(pane, '\x1b[I')
       expect(transport.sendInput).not.toHaveBeenCalled()
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'continue the resumed session',
         updatedAt: Date.now(),
@@ -23916,7 +23918,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
 
       sendTerminalInputThroughPane(pane, '\x1b[I')
@@ -24005,7 +24007,7 @@ describe('connectPanePty', () => {
 
       connectPanePty(pane as never, createManager(1) as never, createDeps() as never)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = doneStatus
+      putAgentStatus(mockStoreState, paneKey, doneStatus)
       notifyStoreSubscribers()
       const idleHandler = createdTransportOptions[0]?.onAgentBecameIdle as
         | ((title: string) => void)
@@ -24023,10 +24025,10 @@ describe('connectPanePty', () => {
       expect(transport.sendInput).toHaveBeenNthCalledWith(2, 'x')
       expect(pane.terminal.modes.sendFocusMode).toBe(true)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         ...doneStatus,
         state: 'working'
-      }
+      })
       notifyStoreSubscribers()
       transport.sendInput.mockClear()
 
@@ -24034,10 +24036,10 @@ describe('connectPanePty', () => {
       expect(transport.sendInput).toHaveBeenCalledWith('\x1b[I')
       expect(pane.terminal.modes.sendFocusMode).toBe(true)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         ...doneStatus,
         state: 'waiting'
-      }
+      })
       notifyStoreSubscribers()
       transport.sendInput.mockClear()
       sendTerminalInputThroughPane(pane, '\x1b[O')
@@ -24062,7 +24064,7 @@ describe('connectPanePty', () => {
 
       connectPanePty(pane as never, createManager(1) as never, createDeps() as never)
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'ship it',
         updatedAt: Date.now(),
@@ -24070,7 +24072,7 @@ describe('connectPanePty', () => {
         agentType: 'cursor',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
       transport.sendInput.mockClear()
 
@@ -24103,7 +24105,7 @@ describe('connectPanePty', () => {
       binding.dispose()
       pane.terminal.write.mockClear()
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'ship it',
         updatedAt: Date.now(),
@@ -24111,7 +24113,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         stateHistory: []
-      }
+      })
       notifyStoreSubscribers()
 
       expect(pane.terminal.write).not.toHaveBeenCalled()
@@ -24182,7 +24184,7 @@ describe('connectPanePty', () => {
     idleHandler('* Codex done')
     expect(window.api.notifications.dispatch).not.toHaveBeenCalled()
 
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Use delayed hook status in notification',
       updatedAt: Date.now(),
@@ -24192,7 +24194,7 @@ describe('connectPanePty', () => {
       terminalTitle: '* Codex done',
       stateHistory: [],
       lastAssistantMessage: 'Delayed status arrived.'
-    }
+    })
 
     vi.advanceTimersByTime(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS)
     await flushAsyncTicks()
@@ -24239,7 +24241,7 @@ describe('connectPanePty', () => {
     expect(window.api.notifications.dispatch).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(100)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Use the late hook status in notification',
       updatedAt: Date.now(),
@@ -24249,7 +24251,7 @@ describe('connectPanePty', () => {
       terminalTitle: '* Codex done',
       stateHistory: [],
       lastAssistantMessage: 'Late status arrived.'
-    }
+    })
     notifyStoreSubscribers()
     await flushAsyncTicks()
     vi.advanceTimersByTime(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS - 350)
@@ -24279,7 +24281,7 @@ describe('connectPanePty', () => {
     vi.setSystemTime(1_000_000)
     const dispatchNotification = useNotificationDispatch('wt-1')
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Previous task that must not leak',
       updatedAt: Date.now() - 15_000,
@@ -24289,7 +24291,7 @@ describe('connectPanePty', () => {
       terminalTitle: '* Codex done',
       stateHistory: [],
       lastAssistantMessage: 'Old response'
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -24333,7 +24335,7 @@ describe('connectPanePty', () => {
 
     const dispatchNotification = useNotificationDispatch('wt-1')
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Should not leak into BEL',
       updatedAt: Date.now(),
@@ -24341,7 +24343,7 @@ describe('connectPanePty', () => {
       agentType: 'codex',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -24977,10 +24979,10 @@ describe('connectPanePty', () => {
         routingTrusted: true,
         shellForeground: false
       }
-      mockStoreState.agentStatusByPaneKey[cacheKey] = {
+      putAgentStatus(mockStoreState, cacheKey, {
         state: 'working',
         agentType: 'droid'
-      }
+      })
       vi.mocked(window.api.pty.confirmForegroundProcess).mockResolvedValue('droid')
 
       binding.requestWindowsShiftEnterReconfirmation()
@@ -25030,10 +25032,10 @@ describe('connectPanePty', () => {
         routingTrusted: true,
         shellForeground: false
       }
-      mockStoreState.agentStatusByPaneKey[cacheKey] = {
+      putAgentStatus(mockStoreState, cacheKey, {
         state: 'working',
         agentType: 'pi'
-      }
+      })
       vi.mocked(window.api.pty.confirmForegroundProcess).mockResolvedValue('cmd.exe')
 
       binding.sampleForegroundAgentOnFocus()
@@ -25239,10 +25241,10 @@ describe('connectPanePty', () => {
       getForegroundProcess.mockResolvedValue('codex')
       const ptyId = 'pty-hook-identity-no-sample'
       const tabId = `tab-${ptyId}`
-      mockStoreState.agentStatusByPaneKey[makePaneKey(tabId, LEAF_1)] = {
+      putAgentStatus(mockStoreState, makePaneKey(tabId, LEAF_1), {
         state: 'working',
         agentType: 'codex'
-      }
+      })
 
       await connectRestoredPaneForForegroundSampling({ ptyId, tabId })
       await advanceVisibleForegroundRead()

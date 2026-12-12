@@ -41,7 +41,7 @@ export function getProjectRuntimeSessionSummary(
   }
 
   let activeTaskCount = 0
-  for (const [paneKey, entry] of Object.entries(state.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of state.agentStatusByPaneKey) {
     if (entry.state === 'done') {
       continue
     }

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   sendNativeChatAskAnswer: vi.fn(),
   sendNativeChatMessage: vi.fn(),
   // Mutable so a test can swap the live status between sendAnswer and settle.
-  storeState: { agentStatusByPaneKey: {} as Record<string, unknown> }
+  storeState: { agentStatusByPaneKey: new Map() as ReadonlyMap<string, unknown> }
 }))
 
 const PANE_KEY = 'tab-1:11111111-1111-4111-8111-111111111111'
@@ -46,6 +46,7 @@ vi.mock('./native-chat-runtime-send', () => ({
 
 import { useNativeChatInteractiveSend } from './use-native-chat-interactive-send'
 import type { AskPrompt } from './native-chat-interactive-prompt'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const PROMPT: AskPrompt = {
   questions: [{ question: 'q', multiSelect: false, options: [{ label: 'A' }, { label: 'B' }] }]
@@ -54,7 +55,9 @@ const PROMPT: AskPrompt = {
 describe('useNativeChatInteractiveSend', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.storeState = { agentStatusByPaneKey: { [PANE_KEY]: waitingQuestion } }
+    mocks.storeState = {
+      agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: waitingQuestion })
+    }
     Object.defineProperty(window, 'api', {
       configurable: true,
       value: { agentStatus: { inferQuestionAnswered: mocks.inferQuestionAnswered } }
@@ -244,14 +247,14 @@ describe('useNativeChatInteractiveSend', () => {
 
     // A different AskUserQuestion becomes current before the paced send settles.
     mocks.storeState = {
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY]: {
           ...waitingQuestion,
           prompt: 'second question',
           updatedAt: waitingQuestion.updatedAt + 5000,
           stateStartedAt: waitingQuestion.stateStartedAt + 5000
         }
-      }
+      })
     }
 
     const onSettled = mocks.sendNativeChatAskAnswer.mock.calls[0]?.[3]

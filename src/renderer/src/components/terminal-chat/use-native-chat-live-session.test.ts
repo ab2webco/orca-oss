@@ -61,6 +61,7 @@ import {
   type NativeChatLiveSession,
   type UseNativeChatLiveSessionArgs
 } from './use-native-chat-live-session'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 function assistant(id: string, text: string): NativeChatMessage {
   return {
@@ -114,7 +115,7 @@ describe('useNativeChatLiveSession — transport routing', () => {
   }
 
   beforeEach(() => {
-    useAppStore.setState({ agentStatusByPaneKey: {} })
+    useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
   })
 
   afterEach(() => {
@@ -385,7 +386,9 @@ describe('useNativeChatLiveSession — transport routing', () => {
 
   it("self-heals a stale 'working' hook once the turn-complete marker lands", async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: { [PANE]: { state: 'working', stateStartedAt: 1 } as never }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [PANE]: { state: 'working', stateStartedAt: 1 } as never
+      })
     })
     const transport = getMockTransport('env-1')
     await render({ paneKey: PANE, agent: AGENT, sessionId: SESSION, runtimeEnvironmentId: 'env-1' })
@@ -403,7 +406,9 @@ describe('useNativeChatLiveSession — transport routing', () => {
 
   it('applies a lifecycle-only append after the final message frame', async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: { [PANE]: { state: 'working', stateStartedAt: 1 } as never }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [PANE]: { state: 'working', stateStartedAt: 1 } as never
+      })
     })
     const transport = getMockTransport('env-1')
     await render({ paneKey: PANE, agent: AGENT, sessionId: SESSION, runtimeEnvironmentId: 'env-1' })
@@ -430,7 +435,9 @@ describe('useNativeChatLiveSession — transport routing', () => {
 
   it('applies a terminal-side interruption frame without a local Stop action', async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: { [PANE]: { state: 'working', stateStartedAt: 1 } as never }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [PANE]: { state: 'working', stateStartedAt: 1 } as never
+      })
     })
     const transport = getMockTransport('env-1')
     await render({ paneKey: PANE, agent: AGENT, sessionId: SESSION, runtimeEnvironmentId: 'env-1' })
@@ -457,7 +464,9 @@ describe('useNativeChatLiveSession — transport routing', () => {
 
   it('does not let an older pagination read rewind a live completion', async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: { [PANE]: { state: 'working', stateStartedAt: 1 } as never }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [PANE]: { state: 'working', stateStartedAt: 1 } as never
+      })
     })
     const transport = getMockTransport('env-1')
     const many = Array.from({ length: NATIVE_CHAT_INITIAL_LIMIT }, (_unused, index) =>
@@ -503,7 +512,9 @@ describe('useNativeChatLiveSession — transport routing', () => {
 
   it('reconciles completion from a reconnect snapshot', async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: { [PANE]: { state: 'working', stateStartedAt: 10 } as never }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [PANE]: { state: 'working', stateStartedAt: 10 } as never
+      })
     })
     const transport = getMockTransport('env-1')
     await render({ paneKey: PANE, agent: AGENT, sessionId: SESSION, runtimeEnvironmentId: 'env-1' })
@@ -531,7 +542,9 @@ describe('useNativeChatLiveSession — transport routing', () => {
 
   it('reconciles interruption from a reconnect snapshot', async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: { [PANE]: { state: 'working', stateStartedAt: 10 } as never }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [PANE]: { state: 'working', stateStartedAt: 10 } as never
+      })
     })
     const transport = getMockTransport('env-1')
     await render({ paneKey: PANE, agent: AGENT, sessionId: SESSION, runtimeEnvironmentId: 'env-1' })
@@ -587,7 +600,7 @@ describe('useNativeChatLiveSession — notFound retry (#8401)', () => {
   }
 
   beforeEach(() => {
-    useAppStore.setState({ agentStatusByPaneKey: {} })
+    useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
   })
 
   afterEach(() => {
@@ -682,7 +695,7 @@ describe('useNativeChatLiveSession — notFound retry (#8401)', () => {
     const transport = getMockTransport('env-1', { autoSnapshot: false })
     transport.readSession.mockResolvedValue({ error: 'No transcript found', notFound: true })
     useAppStore.setState({
-      agentStatusByPaneKey: { [PANE]: { state: 'working', stateStartedAt: 1 } }
+      agentStatusByPaneKey: agentStatusesFrom({ [PANE]: { state: 'working', stateStartedAt: 1 } })
     } as never)
 
     await render({ paneKey: PANE, agent: AGENT, sessionId: SESSION, runtimeEnvironmentId: 'env-1' })

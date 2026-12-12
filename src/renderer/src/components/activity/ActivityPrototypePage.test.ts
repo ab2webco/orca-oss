@@ -29,6 +29,7 @@ import {
   PANE_KEY_2,
   PANE_KEY_3
 } from './ActivityPrototypePage-test-fixtures'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 describe('buildActivityEvents', () => {
   it('keeps every pane visible before applying the global activity cap', () => {
@@ -64,7 +65,7 @@ describe('buildActivityEvents', () => {
     }
 
     const { events, liveAgentByPaneKey } = buildActivityEvents({
-      agentStatusByPaneKey: entries,
+      agentStatusByPaneKey: agentStatusesFrom(entries),
       retainedAgentsByPaneKey: {},
       tabsByWorktree: { [worktree.id]: tabs },
       worktreeMap: new Map([[worktree.id, worktree]]),
@@ -192,9 +193,9 @@ describe('buildActivityEvents', () => {
   it('creates a thread for a repo-less floating terminal agent', () => {
     const tab = makeTabWithIds('tab-1', FLOATING_TERMINAL_WORKTREE_ID, 'Claude')
     const result = buildActivityEvents({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY]: makeWorkingEntryWithoutHistory()
-      },
+      }),
       retainedAgentsByPaneKey: {},
       tabsByWorktree: {
         [FLOATING_TERMINAL_WORKTREE_ID]: [tab]
@@ -385,7 +386,7 @@ describe('buildActivityEvents', () => {
     const blockedTab = { ...makeTab(), id: 'tab-2', ptyId: 'pty-2' }
     const doneTab = { ...makeTab(), id: 'tab-3', ptyId: 'pty-3' }
     const result = buildActivityEvents({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY]: makeWorkingEntryWithoutHistory(),
         [PANE_KEY_2]: {
           ...makeWorkingEntryWithoutHistory(),
@@ -403,7 +404,7 @@ describe('buildActivityEvents', () => {
           stateStartedAt: 5_000,
           paneKey: PANE_KEY_3
         }
-      },
+      }),
       retainedAgentsByPaneKey: {},
       tabsByWorktree: {
         [worktree.id]: [workingTab, blockedTab, doneTab]

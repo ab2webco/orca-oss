@@ -45,9 +45,9 @@ export function liveEntryWorktreeId(
  *
  * Invariant this relies on: no map producer reorders existing pane keys
  * without also changing an entry reference or the key set. All current
- * writers hold this (updates spread-overwrite in place; the only reorderer,
- * movePaneKeyedRecord, deletes+re-adds so the new key trips the added-key
- * bail). A future producer that rebuilt the map in a new key order with
+ * writers hold this (a Map set on an existing key keeps its place; the only
+ * reorderer, moveAgentStatus, deletes+re-adds so the new key trips the
+ * added-key bail). A future producer that rebuilt the map in a new key order with
  * identical entry refs would need to invalidate this cache instead.
  */
 export function patchLiveEntriesByWorktree(
@@ -58,10 +58,9 @@ export function patchLiveEntriesByWorktree(
   const previousMap = cache.agentStatusByPaneKey
   const changed: { paneKey: string; entry: AgentStatusEntry }[] = []
   let keyCount = 0
-  for (const paneKey in agentStatusByPaneKey) {
+  for (const [paneKey, entry] of agentStatusByPaneKey) {
     keyCount += 1
-    const entry = agentStatusByPaneKey[paneKey]
-    const previous = previousMap[paneKey]
+    const previous = previousMap.get(paneKey)
     if (previous === entry) {
       continue
     }
@@ -77,7 +76,7 @@ export function patchLiveEntriesByWorktree(
     }
     changed.push({ paneKey, entry })
   }
-  if (keyCount !== Object.keys(previousMap).length) {
+  if (keyCount !== previousMap.size) {
     // Why: removed keys need buckets dropped; leave that to the full rebuild.
     return null
   }
@@ -93,13 +92,14 @@ export function patchLiveEntriesByWorktree(
       continue
     }
     const bucket = entriesByWorktree.get(worktreeId)
-    const index = bucket?.indexOf(previousMap[paneKey]) ?? -1
+    const previous = previousMap.get(paneKey)
+    const index = previous && bucket ? bucket.indexOf(previous) : -1
     if (!bucket || index < 0) {
       return null
     }
     const nextBucket = clonedBuckets.has(worktreeId) ? bucket : bucket.slice()
     // Why: in-position replacement preserves iteration order, matching what a
-    // full rebuild would produce (spread updates keep object insertion order).
+    // full rebuild would produce (Map updates keep insertion order).
     nextBucket[index] = entry
     if (!clonedBuckets.has(worktreeId)) {
       clonedBuckets.add(worktreeId)

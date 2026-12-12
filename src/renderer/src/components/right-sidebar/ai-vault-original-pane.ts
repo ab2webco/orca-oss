@@ -186,7 +186,7 @@ export function findAiVaultSessionLiveState(
 ): AgentStatusState | null {
   const promptMatchedStates: AgentStatusState[] = []
 
-  for (const entry of Object.values(state.agentStatusByPaneKey)) {
+  for (const entry of state.agentStatusByPaneKey.values()) {
     if (!agentMatches(session, entry.agentType)) {
       continue
     }
@@ -207,7 +207,7 @@ export function findOriginalAiVaultSessionPane(
 ): AiVaultOriginalPaneTarget | null {
   const promptMatchedTargets: AiVaultOriginalPaneTarget[] = []
 
-  for (const entry of Object.values(state.agentStatusByPaneKey)) {
+  for (const entry of state.agentStatusByPaneKey.values()) {
     if (
       agentMatches(session, entry.agentType) &&
       providerSessionMatches(session, entry.providerSession?.id)

@@ -223,7 +223,7 @@ export function teamSoloSessionsOf(
     const worktree = folderWorkspaceToWorktree(folder)
     worktrees.set(worktree.id, worktree)
   }
-  return Object.values(state.agentStatusByPaneKey).flatMap((entry) => {
+  return [...state.agentStatusByPaneKey.values()].flatMap((entry) => {
     const worktreeId = worktreeIdOf(state, entry)
     const worktree = worktreeId ? worktrees.get(worktreeId) : undefined
     if (!worktree) {

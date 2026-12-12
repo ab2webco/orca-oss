@@ -38,6 +38,7 @@ import type {
   UseNativeChatLiveSessionArgs
 } from './use-native-chat-live-session'
 import { useNativeChatRetainedSession } from './use-native-chat-retained-session'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const BASE_ARGS: UseNativeChatLiveSessionArgs = {
   paneKey: 'tab-1:leaf-1',
@@ -104,7 +105,7 @@ describe('useNativeChatLiveSession visibility', () => {
     latest = null
     renders.mockClear()
     resetTransport()
-    useAppStore.setState({ agentStatusByPaneKey: {} })
+    useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
   })
 
   afterEach(() => {
@@ -121,9 +122,9 @@ describe('useNativeChatLiveSession visibility', () => {
 
   it('unsubscribes on hide, retains committed messages, and rejects hidden work', async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [BASE_ARGS.paneKey]: { state: 'working', stateStartedAt: 100 }
-      }
+      })
     } as never)
     await render(BASE_ARGS)
     await emit(0, {

@@ -72,7 +72,7 @@ export default function NativeChatView({
   const agentStatusEntry = useAppStore(
     useShallow((s) =>
       preferredPaneKey
-        ? s.agentStatusByPaneKey[preferredPaneKey]
+        ? s.agentStatusByPaneKey.get(preferredPaneKey)
         : findTabAgentEntry(s.agentStatusByPaneKey, terminalTabId)
     )
   )
@@ -148,11 +148,11 @@ function NativeChatResolvedView({
   const liveWorking = session.status === 'working'
   // The agent's in-progress reply preview (hook), shown as a live streaming
   // bubble while it works — before the completed turn flushes to the transcript.
-  const hookPreview = useAppStore((s) => s.agentStatusByPaneKey[paneKey]?.lastAssistantMessage)
+  const hookPreview = useAppStore((s) => s.agentStatusByPaneKey.get(paneKey)?.lastAssistantMessage)
   // Why: Stop suppression must clear on a newer working epoch even when status
   // never leaves 'working' (interrupt + immediate next turn coalesced).
   const hookWorkingEpoch = useAppStore(
-    (s) => s.agentStatusByPaneKey[paneKey]?.stateStartedAt ?? null
+    (s) => s.agentStatusByPaneKey.get(paneKey)?.stateStartedAt ?? null
   )
   const canSend = useNativeChatCanSend(targetPtyId)
   // Reuse the verified composer send path for interactive cards and composer

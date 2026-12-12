@@ -18,6 +18,7 @@ import { useAppStore, type AppState } from '@/store'
 import { buildWorkspaceSessionPayload } from '@/lib/workspace-session'
 import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { resumeSleepingAgentSessionsForWorktree } from '@/lib/resume-sleeping-agent-session'
+import { agentStatusesFrom } from '../../src/renderer/src/store/slices/agent-statuses-by-pane-key'
 
 const PROVIDER_SESSION_ID = '019feb51-2269-71c2-89c6-faa8dc65c8dc'
 const ORIGINAL_TAB_ID = '1c897bc8-973b-47b4-9449-ac5fc6b726c3'
@@ -171,7 +172,7 @@ function seedWorkspace(options: { helper?: boolean } = {}): void {
     activeBrowserTabIdByWorktree: {},
     pendingStartupByTabId: {},
     automaticAgentResumeClaimsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     sleepingAgentSessionsByPaneKey: {},
     everActivatedWorktreeIds: new Set([CANARY_WORKTREE_ID]),
     settings: {
@@ -215,7 +216,7 @@ function completeRecordedWorker(
       { tabId: ORIGINAL_TAB_ID, worktreeId: WORKTREE_ID, terminalHandle: TERMINAL_HANDLE },
       { providerSession }
     )
-  expect(useAppStore.getState().agentStatusByPaneKey[ORIGINAL_PANE_KEY]).toMatchObject({
+  expect(useAppStore.getState().agentStatusByPaneKey.get(ORIGINAL_PANE_KEY)).toMatchObject({
     state: 'done',
     providerSession
   })
@@ -622,7 +623,7 @@ describe('completed background-worker retirement resume matrix', () => {
     // Case 8: first activation preserves explicit retirement and cannot resurrect authority.
     const beforeActivation = useAppStore.getState()
     expect(beforeActivation.everActivatedWorktreeIds.has(WORKTREE_ID)).toBe(false)
-    expect(beforeActivation.agentStatusByPaneKey[ORIGINAL_PANE_KEY]).toBeUndefined()
+    expect(beforeActivation.agentStatusByPaneKey.get(ORIGINAL_PANE_KEY)).toBeUndefined()
     expect(beforeActivation.sleepingAgentSessionsByPaneKey[ORIGINAL_PANE_KEY]).toBeUndefined()
     expect(Object.keys(beforeActivation.pendingStartupByTabId)).toEqual([])
     expect(beforeActivation.tabsByWorktree[WORKTREE_ID]).toEqual([])

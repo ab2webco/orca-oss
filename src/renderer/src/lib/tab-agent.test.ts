@@ -11,6 +11,7 @@ import type { AgentStatusEntry, AgentType } from '../../../shared/agent-status-t
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../shared/terminal-tab-types'
 import type { TuiAgent } from '../../../shared/tui-agent'
 import type { RetainedAgentEntry } from '@/store/slices/agent-status'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 // Composed exactly the way useTabAgent layers the resolvers: focused pane
 // first, then any sibling agent pane in the tab.
@@ -19,7 +20,10 @@ function resolveTabAgent(
   layout: TerminalLayoutSnapshot | undefined,
   tabId: string
 ): TuiAgent | null {
-  return resolveFocusedTabAgent(map, layout, tabId) ?? resolveSiblingTabAgent(map, layout, tabId)
+  return (
+    resolveFocusedTabAgent(agentStatusesFrom(map), layout, tabId) ??
+    resolveSiblingTabAgent(agentStatusesFrom(map), layout, tabId)
+  )
 }
 
 const LEAF_A = '11111111-1111-4111-8111-111111111111'
@@ -85,8 +89,8 @@ describe('resolveTabAgent', () => {
       [`tab-1:${LEAF_A}`]: entry(`tab-1:${LEAF_A}`, 'claude'),
       [`tab-1:${LEAF_B}`]: entry(`tab-1:${LEAF_B}`, 'codex')
     }
-    expect(resolveFocusedTabAgent(map, layout(LEAF_A), 'tab-1')).toBe('claude')
-    expect(resolveSiblingTabAgent(map, layout(LEAF_A), 'tab-1')).toBe('codex')
+    expect(resolveFocusedTabAgent(agentStatusesFrom(map), layout(LEAF_A), 'tab-1')).toBe('claude')
+    expect(resolveSiblingTabAgent(agentStatusesFrom(map), layout(LEAF_A), 'tab-1')).toBe('codex')
   })
 
   it('falls back to any agent pane when the focused pane is a plain terminal', () => {
@@ -103,8 +107,8 @@ describe('resolveTabAgent', () => {
   it('treats same-tab hook identity as focused when the layout is missing', () => {
     const map = { [`tab-1:${LEAF_A}`]: entry(`tab-1:${LEAF_A}`, 'codex') }
 
-    expect(resolveFocusedTabAgent(map, undefined, 'tab-1')).toBe('codex')
-    expect(resolveSiblingTabAgent(map, undefined, 'tab-1')).toBeNull()
+    expect(resolveFocusedTabAgent(agentStatusesFrom(map), undefined, 'tab-1')).toBe('codex')
+    expect(resolveSiblingTabAgent(agentStatusesFrom(map), undefined, 'tab-1')).toBeNull()
   })
 
   it("keeps the terminal glyph for an agent that didn't identify itself", () => {
@@ -129,8 +133,10 @@ describe('resolveTabAgent', () => {
         state: 'done' as const
       }
     }
-    expect(resolveFocusedCompletedTabAgent(map, undefined, 'tab-1')).toBe('openclaude')
-    expect(resolveSiblingCompletedTabAgent(map, undefined, 'tab-1')).toBeNull()
+    expect(resolveFocusedCompletedTabAgent(agentStatusesFrom(map), undefined, 'tab-1')).toBe(
+      'openclaude'
+    )
+    expect(resolveSiblingCompletedTabAgent(agentStatusesFrom(map), undefined, 'tab-1')).toBeNull()
   })
 
   it('exposes focused and sibling completed hook identity separately', () => {
@@ -145,8 +151,12 @@ describe('resolveTabAgent', () => {
       }
     }
 
-    expect(resolveFocusedCompletedTabAgent(map, layout(LEAF_A), 'tab-1')).toBe('claude')
-    expect(resolveSiblingCompletedTabAgent(map, layout(LEAF_A), 'tab-1')).toBe('codex')
+    expect(resolveFocusedCompletedTabAgent(agentStatusesFrom(map), layout(LEAF_A), 'tab-1')).toBe(
+      'claude'
+    )
+    expect(resolveSiblingCompletedTabAgent(agentStatusesFrom(map), layout(LEAF_A), 'tab-1')).toBe(
+      'codex'
+    )
   })
 
   it('resolves retained completion identity for the focused pane and siblings separately', () => {

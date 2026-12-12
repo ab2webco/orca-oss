@@ -29,7 +29,7 @@ type RetainedAgentsSyncInputs = {
   worktreesByRepo: Record<string, Worktree[]>
   folderWorkspaces: readonly FolderWorkspace[]
   tabsByWorktree: Record<string, TerminalTab[]>
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
 }
 
 type RetainedAgentsSyncSnapshotInputs = RetainedAgentsSyncInputs & {
@@ -92,7 +92,7 @@ export function buildRetainedAgentsSyncSnapshot(args: RetainedAgentsSyncSnapshot
   const { existingWorktreeIds, tabIndex } = buildLiveTabIndex(args)
   const currentAgents: RetainedAgentSnapshot = new Map()
 
-  for (const [paneKey, entry] of Object.entries(args.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of args.agentStatusByPaneKey) {
     const tabId = paneKeyTabId(paneKey)
     if (!tabId) {
       continue

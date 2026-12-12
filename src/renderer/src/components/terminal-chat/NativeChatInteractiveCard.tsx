@@ -62,11 +62,13 @@ export function NativeChatInteractiveCard({
   readTerminalScreen?: () => string | null
 }): React.JSX.Element | null {
   const interactivePrompt = useAppStore(
-    (s) => s.agentStatusByPaneKey[paneKey]?.interactivePrompt ?? null
+    (s) => s.agentStatusByPaneKey.get(paneKey)?.interactivePrompt ?? null
   )
   // Thread the sibling `toolName` from the same status entry so the question
   // parser can dispatch through the tool's registered parser (mobile parity).
-  const interactiveToolName = useAppStore((s) => s.agentStatusByPaneKey[paneKey]?.toolName ?? null)
+  const interactiveToolName = useAppStore(
+    (s) => s.agentStatusByPaneKey.get(paneKey)?.toolName ?? null
+  )
   const { sendAnswer, sendRaw, cancelPending, cancel } = send
   const tuiPanel = useNativeChatTuiPanel({ enabled: canSend, readTerminalScreen, sendRaw })
 

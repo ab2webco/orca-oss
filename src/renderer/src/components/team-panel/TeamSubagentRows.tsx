@@ -11,7 +11,7 @@ type SubagentCard = Pick<TeamAgentFacts, 'paneKey' | 'subagents'>
 
 /** A card's subagents from game.state, else from this window's hooks: an older host sends none (ORCA-1012). */
 export function useTeamHelpers(card: SubagentCard): TeamHelpers {
-  const local = useAppStore((state) => state.agentStatusByPaneKey[card.paneKey]?.subagents)
+  const local = useAppStore((state) => state.agentStatusByPaneKey.get(card.paneKey)?.subagents)
   return teamHelpersOf(card.subagents ?? local)
 }
 

@@ -21,7 +21,7 @@ function resolveActiveLeafId(
  */
 export function computeAutoAckTargets(
   state: {
-    agentStatusByPaneKey: Record<string, AgentStatusEntry>
+    agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
     retainedAgentsByPaneKey: Record<string, RetainedAgentEntry>
     acknowledgedAgentsByPaneKey: Record<string, number>
   },
@@ -33,7 +33,7 @@ export function computeAutoAckTargets(
   }
   const targetKey = makePaneKey(activeTabId, activeLeafId)
   const targets: string[] = []
-  const liveEntry = state.agentStatusByPaneKey[targetKey]
+  const liveEntry = state.agentStatusByPaneKey.get(targetKey)
   if (liveEntry) {
     const ackAt = state.acknowledgedAgentsByPaneKey[targetKey] ?? 0
     // Why: compare stateStartedAt (not updatedAt) so same-state pings don't re-trigger ack, matching WorktreeCardAgents' is-unvisited rule.

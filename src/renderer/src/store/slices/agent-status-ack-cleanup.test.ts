@@ -105,7 +105,7 @@ describe('acknowledgedAgentsByPaneKey cleanup on teardown', () => {
     store
       .getState()
       .setAgentStatus('tab-1:0', { state: 'working', prompt: 'second', agentType: 'codex' })
-    const newEntry = store.getState().agentStatusByPaneKey['tab-1:0']
+    const newEntry = store.getState().agentStatusByPaneKey.get('tab-1:0')!
     const ackAt = store.getState().acknowledgedAgentsByPaneKey['tab-1:0'] ?? 0
 
     // Why: the unvisited rule (WorktreeCardAgents' unvisitedByPaneKey) is

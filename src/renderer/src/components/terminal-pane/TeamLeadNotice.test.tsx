@@ -3,6 +3,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewTabTeamMenu } from '../tab-bar/use-new-tab-team-menu'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -12,7 +14,7 @@ vi.mock('@/i18n/i18n', () => ({
 type FakeTab = { id: string; title: string; customTitle: string | null; launchAgent?: string }
 type FakeState = {
   tabsByWorktree: Record<string, FakeTab[]>
-  agentStatusByPaneKey: Record<
+  agentStatusByPaneKey: ReadonlyMap<
     string,
     { paneKey: string; agentType: string; orchestration?: object }
   >
@@ -66,7 +68,7 @@ const CLOSED: NewTabTeamMenu = { ...LIVE, state: { kind: 'lead-closed', accountI
 
 function stateWith(
   tab: Partial<FakeTab>,
-  entry: Partial<FakeState['agentStatusByPaneKey'][string]>
+  entry: Partial<NonNullable<ReturnType<FakeState['agentStatusByPaneKey']['get']>>>
 ) {
   return {
     tabsByWorktree: {
@@ -74,7 +76,7 @@ function stateWith(
       'wt-other': [{ id: 'tab-9', title: 'claude', customTitle: null }],
       'wt-lead': [{ id: 'tab-lead', title: '✳ Lead of orca', customTitle: null }]
     },
-    agentStatusByPaneKey: {
+    agentStatusByPaneKey: agentStatusesFrom({
       'tab-1:22222222-2222-4222-8222-222222222222': {
         paneKey: 'tab-1:22222222-2222-4222-8222-222222222222',
         agentType: 'claude',
@@ -84,7 +86,7 @@ function stateWith(
         paneKey: 'tab-9:33333333-3333-4333-8333-333333333333',
         agentType: 'claude'
       }
-    },
+    }),
     getKnownWorktreeById: (id: string) => WORKTREES[id]
   }
 }
@@ -173,10 +175,10 @@ describe('TeamLeadNotice', () => {
   })
 
   it("shows nothing in the lead's own tab, without a team, or outside the active worktree", () => {
-    state.agentStatusByPaneKey['tab-lead:11111111-1111-4111-8111-111111111111'] = {
+    putAgentStatus(state, 'tab-lead:11111111-1111-4111-8111-111111111111', {
       paneKey: 'tab-lead:11111111-1111-4111-8111-111111111111',
       agentType: 'claude'
-    }
+    })
     show('tab-lead', 'wt-lead')
     expect(notice()).toBeNull()
     cleanup()

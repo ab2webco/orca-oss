@@ -13,6 +13,7 @@ import {
   useAiVaultSessionRefresh
 } from './ai-vault-session-refresh'
 import { DEFAULT_AI_VAULT_SESSION_LIMIT, type AiVaultSessionLimit } from './ai-vault-session-limit'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const EMPTY_RESULT: AiVaultListResult = {
   sessions: [],
@@ -172,7 +173,7 @@ function makeVaultSession(index: number): AiVaultSession {
 
 async function setAgentStatuses(entries: Record<string, AgentStatusEntry>): Promise<void> {
   await act(async () => {
-    useAppStore.setState({ agentStatusByPaneKey: entries })
+    useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom(entries) })
   })
   await flushMicrotasks()
 }

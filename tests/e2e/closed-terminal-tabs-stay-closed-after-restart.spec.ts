@@ -132,7 +132,7 @@ async function openWorkingClaudeTab(
   await expect
     .poll(() =>
       page.evaluate(
-        (key) => window.__store?.getState().agentStatusByPaneKey[key]?.state,
+        (key) => window.__store?.getState().agentStatusByPaneKey.get(key)?.state,
         pane.paneKey
       )
     )

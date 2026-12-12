@@ -1642,7 +1642,7 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
     const sleepingAgentSessionsPendingCloseCheck = retiresAgentSessions
       ? selectSleepingAgentSessionsOwnedByTab(get().sleepingAgentSessionsByPaneKey, tabId).filter(
           ({ paneKey }) => {
-            const liveEntry = get().agentStatusByPaneKey[paneKey]
+            const liveEntry = get().agentStatusByPaneKey.get(paneKey)
             const retainedEntry = get().retainedAgentsByPaneKey[paneKey]?.entry
             const knownDone =
               (liveEntry && isGenuinelyCompletedAgentStatusEntry(liveEntry)) ||

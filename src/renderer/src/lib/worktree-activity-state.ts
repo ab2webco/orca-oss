@@ -22,7 +22,7 @@ export type LiveAgentWorktreeStatus = 'working' | 'permission'
  * agents can retain status entries without an open session.
  */
 export function getWorktreeIdsWithLiveAgent(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry> | null | undefined,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | null | undefined,
   tabsByWorktree: TabsByWorktree | null | undefined,
   now: number
 ): Set<string> {
@@ -30,11 +30,11 @@ export function getWorktreeIdsWithLiveAgent(
 }
 
 export function getLiveAgentStatusByWorktreeId(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry> | null | undefined,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | null | undefined,
   tabsByWorktree: TabsByWorktree | null | undefined,
   now: number
 ): Map<string, LiveAgentWorktreeStatus> {
-  const entries = Object.values(agentStatusByPaneKey ?? {}).filter((entry) =>
+  const entries = [...(agentStatusByPaneKey?.values() ?? [])].filter((entry) =>
     isFreshNonDoneAgentStatus(entry, now)
   )
   if (entries.length === 0) {

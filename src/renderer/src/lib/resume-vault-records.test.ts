@@ -11,8 +11,11 @@ import {
   resolveResumeVaultWorktreeIdentity,
   type ResumeVaultSourceState
 } from './resume-vault-records'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
-function makeRecord(overrides: Partial<SleepingAgentSessionRecord> = {}): SleepingAgentSessionRecord {
+function makeRecord(
+  overrides: Partial<SleepingAgentSessionRecord> = {}
+): SleepingAgentSessionRecord {
   return {
     paneKey: 'tab-1:leaf-1',
     tabId: 'tab-1',
@@ -45,7 +48,7 @@ function baseState(overrides: Partial<ResumeVaultSourceState> = {}): ResumeVault
     sleepingAgentSessionsByPaneKey: {},
     worktreesByRepo: {},
     repos: [{ ...TEST_REPO, executionHostId: 'local' }],
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     ...overrides
   }
@@ -75,7 +78,9 @@ describe('isSleepingAgentPaneCurrentlyWorking', () => {
 
   it('is true when the live status is fresh and not done', () => {
     const state = baseState({
-      agentStatusByPaneKey: { 'tab-1:leaf-1': makeAgentStatusEntry({ state: 'working' }) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        'tab-1:leaf-1': makeAgentStatusEntry({ state: 'working' })
+      })
     })
     expect(isSleepingAgentPaneCurrentlyWorking('tab-1:leaf-1', state)).toBe(true)
   })
@@ -95,19 +100,21 @@ describe('isSleepingAgentPaneCurrentlyWorking', () => {
   it('is false when a not-done live status has gone stale', () => {
     const now = Date.now()
     const state = baseState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:leaf-1': makeAgentStatusEntry({
           state: 'working',
           updatedAt: now - AGENT_STATUS_STALE_AFTER_MS - 1
         })
-      }
+      })
     })
     expect(isSleepingAgentPaneCurrentlyWorking('tab-1:leaf-1', state, now)).toBe(false)
   })
 
   it('is false once the live status reports done', () => {
     const state = baseState({
-      agentStatusByPaneKey: { 'tab-1:leaf-1': makeAgentStatusEntry({ state: 'done' }) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        'tab-1:leaf-1': makeAgentStatusEntry({ state: 'done' })
+      })
     })
     expect(isSleepingAgentPaneCurrentlyWorking('tab-1:leaf-1', state)).toBe(false)
   })
@@ -192,9 +199,9 @@ describe('buildResumeVaultProjectGroups', () => {
       sleepingAgentSessionsByPaneKey: {
         'tab-a:leaf-1': makeRecord({ paneKey: 'tab-a:leaf-1', worktreeId: 'repo1::/tmp/a' })
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-a:leaf-1': makeAgentStatusEntry({ state: 'working' })
-      }
+      })
     })
 
     const [group] = buildResumeVaultProjectGroups(state)

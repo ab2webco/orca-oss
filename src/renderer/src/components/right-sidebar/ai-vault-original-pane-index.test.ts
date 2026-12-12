@@ -11,6 +11,7 @@ import {
   findAiVaultSessionLiveState,
   findOriginalAiVaultSessionPane
 } from './ai-vault-original-pane'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const SESSION: AiVaultSession = {
   id: 'codex:target-session',
@@ -50,6 +51,40 @@ function countedRecord<T>(count: number, makeValue: (index: number) => T) {
   return { reads, record }
 }
 
+// Why: live statuses are a map in the store; count each value it hands out, like countedRecord.
+function countedMap<T>(count: number, makeValue: (index: number) => T) {
+  const reads = { value: 0 }
+  const keys = Array.from({ length: count }, (_, index) => `entry-${index}`)
+  function* entries(): Generator<[string, T]> {
+    for (const [index, key] of keys.entries()) {
+      reads.value += 1
+      yield [key, makeValue(index)]
+    }
+  }
+  function* values(): Generator<T> {
+    for (const [, value] of entries()) {
+      yield value
+    }
+  }
+  const map = {
+    size: count,
+    entries,
+    values,
+    keys: () => keys.values(),
+    [Symbol.iterator]: entries,
+    has: (key: string) => keys.includes(key),
+    get: (key: string) => {
+      const index = keys.indexOf(key)
+      if (index === -1) {
+        return undefined
+      }
+      reads.value += 1
+      return makeValue(index)
+    }
+  }
+  return { reads, record: map }
+}
+
 function unrelatedEntry(index: number): AgentStatusEntry {
   return {
     state: 'done',
@@ -67,7 +102,7 @@ function unrelatedEntry(index: number): AgentStatusEntry {
 
 describe('AI Vault original-pane index', () => {
   it('builds lazily on the first lookup and shares one index across callbacks', () => {
-    const live = countedRecord(500, unrelatedEntry)
+    const live = countedMap(500, unrelatedEntry)
     const retained = countedRecord(500, (index) => ({
       entry: unrelatedEntry(index),
       worktreeId: 'other-worktree',
@@ -103,7 +138,7 @@ describe('AI Vault original-pane index', () => {
   })
 
   it('builds once instead of rescanning every agent collection for every visible row', () => {
-    const live = countedRecord(500, unrelatedEntry)
+    const live = countedMap(500, unrelatedEntry)
     const retained = countedRecord(500, (index) => ({
       entry: unrelatedEntry(index),
       worktreeId: 'other-worktree',
@@ -199,10 +234,10 @@ describe('AI Vault original-pane index', () => {
       providerSession: { key: 'session_id', id: 'retained-direct' }
     } as AgentStatusEntry
     const state = {
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [liveDirect.paneKey]: liveDirect,
         [livePrompt.paneKey]: livePrompt
-      },
+      }),
       retainedAgentsByPaneKey: {
         [retainedEntry.paneKey]: {
           entry: retainedEntry,

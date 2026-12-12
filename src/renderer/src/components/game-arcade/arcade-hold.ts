@@ -9,7 +9,7 @@ import { isExplicitAgentStatusFresh } from '@/lib/pane-agent-evidence'
 import { tabHasLivePty } from '@/lib/tab-has-live-pty'
 
 export type ArcadeHoldSources = {
-  agentStatusByPaneKey: Readonly<Record<string, AgentStatusEntry>>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   ptyIdsByTabId: Record<string, string[]>
   tabsByWorktree: Readonly<Record<string, readonly TerminalTab[]>>
 }
@@ -48,7 +48,7 @@ export function whoIsWaitingOnUser(
 ): { paneKey: string; name: string } | null {
   let oldest: { paneKey: string; entry: AgentStatusEntry; tab: TerminalTab | undefined } | null =
     null
-  for (const [paneKey, entry] of Object.entries(sources.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of sources.agentStatusByPaneKey) {
     if (entry.state !== 'blocked' && entry.state !== 'waiting') {
       continue
     }

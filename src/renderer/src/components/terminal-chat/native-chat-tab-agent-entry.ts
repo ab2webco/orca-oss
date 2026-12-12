@@ -8,11 +8,11 @@ import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
  *  Lives in its own module so the #19 selector (`useShallow(findTabAgentEntry)`)
  *  is unit-testable without importing the store-coupled view component. */
 export function findTabAgentEntry(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   terminalTabId: string
 ): AgentStatusEntry | undefined {
   const prefix = `${terminalTabId}:`
-  for (const [paneKey, entry] of Object.entries(agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of agentStatusByPaneKey) {
     if (paneKey.startsWith(prefix)) {
       return entry
     }

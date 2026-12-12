@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const mockLaunchAgentInNewTab = vi.fn()
 const mockActivateAndRevealWorktree = vi.fn()
@@ -30,7 +31,7 @@ const store = {
     string,
     { id: string; repoId: string; path?: string; projectId?: string }[]
   >,
-  agentStatusByPaneKey: {} as Record<string, { agentType?: string }>,
+  agentStatusByPaneKey: agentStatusesFrom({}) as ReadonlyMap<string, { agentType?: string }>,
   tabsByWorktree: {} as Record<string, { id: string; launchAgent?: string | null }[]>,
   getKnownWorktreeById: vi.fn(),
   createWorktree: mockCreateWorktree
@@ -82,7 +83,7 @@ describe('forkAgentSessionFromPane', () => {
     store.worktreesByRepo = {
       'repo-1': [{ id: 'wt-1', repoId: 'repo-1', path: 'C:\\repo', projectId: 'repo-1' }]
     }
-    store.agentStatusByPaneKey = {}
+    store.agentStatusByPaneKey = agentStatusesFrom({})
     store.tabsByWorktree = { 'wt-1': [{ id: 'tab-1' }] }
     store.getKnownWorktreeById.mockReturnValue({
       id: 'wt-1',
@@ -118,9 +119,9 @@ describe('forkAgentSessionFromPane', () => {
   })
 
   it('creates a top-level workspace fork with a draft agent tab when the source agent is known', async () => {
-    store.agentStatusByPaneKey = {
+    store.agentStatusByPaneKey = agentStatusesFrom({
       [`tab-1:${LEAF_ID}`]: { agentType: 'codex' }
-    }
+    })
     const { forkAgentSessionFromPane } = await import('./terminal-agent-session-fork')
 
     await forkAgentSessionFromPane({
@@ -162,9 +163,9 @@ describe('forkAgentSessionFromPane', () => {
   })
 
   it('pre-marks trust for the created fork workspace before launching a trusted agent', async () => {
-    store.agentStatusByPaneKey = {
+    store.agentStatusByPaneKey = agentStatusesFrom({
       [`tab-1:${LEAF_ID}`]: { agentType: 'codex' }
-    }
+    })
     mockCreateWorktree.mockResolvedValueOnce({
       worktree: {
         id: 'wt-fork',
@@ -192,9 +193,9 @@ describe('forkAgentSessionFromPane', () => {
 
   it('uses remote trust and Linux startup quoting for SSH workspaces', async () => {
     store.repos = [{ id: 'repo-1', kind: 'git', connectionId: 'ssh-1' }]
-    store.agentStatusByPaneKey = {
+    store.agentStatusByPaneKey = agentStatusesFrom({
       [`tab-1:${LEAF_ID}`]: { agentType: 'codex' }
-    }
+    })
     mockCreateWorktree.mockResolvedValueOnce({
       worktree: {
         id: 'wt-fork',
@@ -225,9 +226,9 @@ describe('forkAgentSessionFromPane', () => {
   })
 
   it('uses Linux startup quoting for WSL workspaces', async () => {
-    store.agentStatusByPaneKey = {
+    store.agentStatusByPaneKey = agentStatusesFrom({
       [`tab-1:${LEAF_ID}`]: { agentType: 'pi' }
-    }
+    })
     mockCreateWorktree.mockResolvedValueOnce({
       worktree: {
         id: 'wt-fork',
@@ -260,9 +261,9 @@ describe('forkAgentSessionFromPane', () => {
         localWindowsRuntimePreference: { kind: 'wsl', distro: 'Ubuntu' }
       }
     ]
-    store.agentStatusByPaneKey = {
+    store.agentStatusByPaneKey = agentStatusesFrom({
       [`tab-1:${LEAF_ID}`]: { agentType: 'pi' }
-    }
+    })
     mockCreateWorktree.mockResolvedValueOnce({
       worktree: {
         id: 'wt-fork',
@@ -288,9 +289,9 @@ describe('forkAgentSessionFromPane', () => {
   })
 
   it('still launches the forked agent when trust preflight fails', async () => {
-    store.agentStatusByPaneKey = {
+    store.agentStatusByPaneKey = agentStatusesFrom({
       [`tab-1:${LEAF_ID}`]: { agentType: 'codex' }
-    }
+    })
     mockCreateWorktree.mockResolvedValueOnce({
       worktree: {
         id: 'wt-fork',
@@ -474,9 +475,9 @@ describe('forkAgentSessionFromPane', () => {
   })
 
   it('copies context when the detected agent cannot queue a startup plan', async () => {
-    store.agentStatusByPaneKey = {
+    store.agentStatusByPaneKey = agentStatusesFrom({
       [`tab-1:${LEAF_ID}`]: { agentType: 'codex' }
-    }
+    })
     mockLaunchAgentInNewTab.mockReturnValueOnce(null)
     const pane = makePane('Assistant: current implementation notes')
     const { forkAgentSessionFromPane } = await import('./terminal-agent-session-fork')

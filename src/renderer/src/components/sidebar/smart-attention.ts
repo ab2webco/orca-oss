@@ -52,12 +52,12 @@ export type WorktreeAttention = {
 export const IDLE: WorktreeAttention = { cls: 4, attentionTimestamp: 0 }
 
 export function hasFreshAttributedAgentStatus(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry> | undefined,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | undefined,
   now: number,
   tabsByWorktree: Record<string, TerminalTab[]>
 ): boolean {
   const freshUnstampedTabIds = new Set<string>()
-  for (const entry of Object.values(agentStatusByPaneKey ?? {})) {
+  for (const entry of agentStatusByPaneKey?.values() ?? []) {
     const parsed = parsePaneKey(entry.paneKey)
     if (parsed === null || !isExplicitAgentStatusFresh(entry, now, AGENT_STATUS_STALE_AFTER_MS)) {
       continue
@@ -200,12 +200,12 @@ export function resolveAttention(panes: PaneInput[], now: number): WorktreeAtten
  * `tabId` prefix. Built once per sort so each worktree's resolution is O(T), not a full-map scan.
  */
 export function buildExplicitEntriesByTabId(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry> | undefined,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | undefined,
   migrationUnsupportedByPtyId?: Record<string, MigrationUnsupportedPtyEntry>
 ): Map<string, AgentStatusEntry[]> {
   const byTab = new Map<string, AgentStatusEntry[]>()
   const entries = [
-    ...Object.values(agentStatusByPaneKey ?? {}),
+    ...(agentStatusByPaneKey?.values() ?? []),
     ...Object.values(migrationUnsupportedByPtyId ?? {}).flatMap((entry) => {
       const agentEntry = migrationUnsupportedToAgentStatusEntry(entry)
       return agentEntry ? [agentEntry] : []
@@ -231,10 +231,10 @@ export function buildExplicitEntriesByTabId(
 }
 
 function buildExplicitEntriesByWorktreeId(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry> | undefined
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | undefined
 ): Map<string, AgentStatusEntry[]> {
   const byWorktree = new Map<string, AgentStatusEntry[]>()
-  for (const entry of Object.values(agentStatusByPaneKey ?? {})) {
+  for (const entry of agentStatusByPaneKey?.values() ?? []) {
     if (!entry.worktreeId || !parsePaneKey(entry.paneKey)) {
       continue
     }
@@ -333,7 +333,7 @@ export function collectTabPaneInputs(
 export function buildAttentionByWorktree(
   worktrees: Worktree[],
   tabsByWorktree: Record<string, TerminalTab[]> | null,
-  agentStatusByPaneKey: Record<string, AgentStatusEntry> | undefined,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | undefined,
   runtimePaneTitlesByTabId: Record<string, Record<number, string>>,
   ptyIdsByTabId: Record<string, string[]>,
   now: number,

@@ -182,8 +182,8 @@ describe('detach completed split pane → sidebar retention', () => {
     const state = store.getState()
     const result = collect({ currentPaneKey: TARGET_PANE_KEY, currentTabId: TARGET_TAB })
 
-    expect(state.agentStatusByPaneKey[SOURCE_PANE_KEY]).toBeUndefined()
-    expect(state.agentStatusByPaneKey[TARGET_PANE_KEY]?.state).toBe('done')
+    expect(state.agentStatusByPaneKey.get(SOURCE_PANE_KEY)).toBeUndefined()
+    expect(state.agentStatusByPaneKey.get(TARGET_PANE_KEY)?.state).toBe('done')
     expect(state.retentionSuppressedPaneKeys[SOURCE_PANE_KEY]).toBeUndefined()
     expect(result.toRetain).toEqual([])
     expect(result.consumedSuppressedPaneKeys).toEqual([])
@@ -234,7 +234,7 @@ describe('detach completed split pane → sidebar retention', () => {
       expect(resolveAgentPaneAuthorityKey(formerKey)).toBe(extraPaneKey)
     }
     store.getState().setAgentStatus(TARGET_PANE_KEY, { state: 'done', prompt: 'late post' })
-    expect(store.getState().agentStatusByPaneKey[extraPaneKey]?.prompt).toBe('late post')
+    expect(store.getState().agentStatusByPaneKey.get(extraPaneKey)?.prompt).toBe('late post')
   })
 
   it('still retains the source when a different run occupies the transferred key', () => {

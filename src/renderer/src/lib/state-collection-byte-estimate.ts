@@ -11,6 +11,8 @@
  * per slice). __budgetHitSlices marks totals that saturated the scan budget.
  */
 
+import { isReadonlyMapLike } from './readonly-map-like'
+
 // Why sampling is capped and first-window biased: this runs at >=60% heap
 // pressure, so bounded work beats unbiased coverage. Iteration allocates
 // nothing beyond the sample window; there is no stringify.
@@ -136,7 +138,7 @@ function estimateValueBytes(value: unknown, depth: number, ctx: EstimateContext)
       BYTES_OBJECT_BASE + value.length * BYTES_ARRAY_SLOT + estimateArrayElements(value, depth, ctx)
     )
   }
-  if (value instanceof Map) {
+  if (isReadonlyMapLike(value)) {
     return (
       BYTES_OBJECT_BASE + estimateIterableEntries(value.size, value.entries(), depth, ctx, true)
     )

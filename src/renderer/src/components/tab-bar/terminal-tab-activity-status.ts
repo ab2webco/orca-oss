@@ -24,7 +24,7 @@ type TerminalTabActivityFlags = {
 }
 
 type FlagsCache = {
-  agentStatusByPaneKey: Record<string, AgentStatusEntry> | undefined
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | undefined
   agentStatusEpoch: number | undefined
   flagsByTabId: Map<string, TerminalTabActivityFlags>
 }
@@ -36,7 +36,7 @@ type FlagsCache = {
 let flagsCache: FlagsCache | null = null
 
 function getTerminalTabActivityFlags(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry> | undefined,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | undefined,
   agentStatusEpoch: number | undefined
 ): Map<string, TerminalTabActivityFlags> {
   // Why: freshness is time-based, so the store bumps agentStatusEpoch without
@@ -54,7 +54,7 @@ function getTerminalTabActivityFlags(
 
   const flagsByTabId = new Map<string, TerminalTabActivityFlags>()
   const now = Date.now()
-  for (const [paneKey, entry] of Object.entries(agentStatusByPaneKey ?? {})) {
+  for (const [paneKey, entry] of agentStatusByPaneKey ?? []) {
     const identity = parseAgentStatusPaneKey(entry.paneKey || paneKey)
     if (!identity) {
       continue
@@ -124,7 +124,7 @@ type TerminalTabActivityInput = {
   // bare spinner title to an agent (#9040). Narrowing it away here compiles (it is optional)
   // but silently drops the tab-bar dot back to the pre-#9040 behavior.
   tab: Pick<TerminalTab, 'id' | 'title' | 'launchAgent'>
-  agentStatusByPaneKey?: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey?: ReadonlyMap<string, AgentStatusEntry>
   // Why: the store bumps this at the 30m stale boundary without replacing the
   // pane-status map; it is the flag cache's invalidation key (see above).
   agentStatusEpoch?: number

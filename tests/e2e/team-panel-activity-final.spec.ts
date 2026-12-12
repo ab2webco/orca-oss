@@ -69,7 +69,7 @@ for (const plugins of ['off', 'on'] as const) {
       await expect
         .poll(() =>
           orcaPage.evaluate((key) => {
-            const entry = window.__store?.getState().agentStatusByPaneKey[key]
+            const entry = window.__store?.getState().agentStatusByPaneKey.get(key)
             return entry ? [entry.state, entry.lastAssistantMessage] : null
           }, pane.paneKey)
         )

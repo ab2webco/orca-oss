@@ -1,6 +1,7 @@
 import type { AppState } from '@/store/types'
 import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status-types'
 import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import { EMPTY_AGENT_STATUSES } from '../../store/slices/agent-statuses-by-pane-key'
 
 type RuntimeOrchestrationState = Pick<
   AppState,
@@ -36,7 +37,7 @@ type RuntimeBatchCache = {
 
 const EMPTY_RUNTIME_ORCHESTRATION: RuntimeOrchestrationMap = {}
 const EMPTY_TABS_BY_WORKTREE: RuntimeOrchestrationState['tabsByWorktree'] = {}
-const EMPTY_AGENT_STATUS: RuntimeOrchestrationState['agentStatusByPaneKey'] = {}
+const EMPTY_AGENT_STATUS: RuntimeOrchestrationState['agentStatusByPaneKey'] = EMPTY_AGENT_STATUSES
 const EMPTY_RETAINED_AGENTS: RuntimeOrchestrationState['retainedAgentsByPaneKey'] = {}
 const EMPTY_BATCH: ReadonlyMap<string, RuntimeOrchestrationRecord> = new Map()
 
@@ -177,7 +178,7 @@ function buildRuntimeBatch(
 
     // Why: exact runtime keys preserve early SSH attribution and ignore stale
     // entry.paneKey fields carried by a live or retained row.
-    const liveWorktreeId = agentStatusByPaneKey[paneKey]?.worktreeId
+    const liveWorktreeId = agentStatusByPaneKey.get(paneKey)?.worktreeId
     const retainedWorktreeId = retainedAgentsByPaneKey[paneKey]?.worktreeId
     if (typeof liveWorktreeId === 'string' && requestedIds.has(liveWorktreeId)) {
       targets.add(liveWorktreeId)

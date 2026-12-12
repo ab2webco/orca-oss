@@ -55,7 +55,7 @@ describe('session-boundary done semantics (STA-3386)', () => {
       sessionBoundary: true
     })
 
-    const entry = store.getState().agentStatusByPaneKey[PANE]
+    const entry = store.getState().agentStatusByPaneKey.get(PANE)!
     expect(entry.sessionBoundary).toBe(true)
     // Why: the finished timestamp and unread badge fall through to history for boundary
     // entries — losing the real done here erases an unacknowledged completion.
@@ -74,7 +74,7 @@ describe('session-boundary done semantics (STA-3386)', () => {
       .getState()
       .setAgentStatus(PANE, { state: 'working', prompt: 'fix bug', agentType: 'claude' })
 
-    const entry = store.getState().agentStatusByPaneKey[PANE]
+    const entry = store.getState().agentStatusByPaneKey.get(PANE)!
     expect(entry.stateHistory.some((h) => h.state === 'done')).toBe(false)
   })
 
@@ -89,7 +89,7 @@ describe('session-boundary done semantics (STA-3386)', () => {
 
     // Why: OSC 9999 repaints and reconnect replays re-deliver a metadata-less done.
     store.getState().setAgentStatus(PANE, { state: 'done', prompt: '', agentType: 'claude' })
-    expect(store.getState().agentStatusByPaneKey[PANE].sessionBoundary).toBe(true)
+    expect(store.getState().agentStatusByPaneKey.get(PANE)!.sessionBoundary).toBe(true)
 
     // Why: an assistant message proves a REAL completion — the flag must not suppress it.
     store.getState().setAgentStatus(PANE, {
@@ -98,6 +98,6 @@ describe('session-boundary done semantics (STA-3386)', () => {
       agentType: 'claude',
       lastAssistantMessage: 'Done.'
     })
-    expect(store.getState().agentStatusByPaneKey[PANE].sessionBoundary).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(PANE)!.sessionBoundary).toBeUndefined()
   })
 })

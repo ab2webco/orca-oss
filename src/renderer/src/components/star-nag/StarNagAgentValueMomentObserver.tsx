@@ -9,7 +9,7 @@ const CHECK_DELAY_MS = 1200
 const ACTIVE_AGENT_STATES = new Set(['working', 'waiting', 'blocked'])
 const NON_TYPING_MODIFIER_KEYS = new Set(['Alt', 'Control', 'Meta', 'Shift'])
 
-type AgentStatusSnapshot = Record<string, AgentStatusEntry>
+type AgentStatusSnapshot = ReadonlyMap<string, AgentStatusEntry>
 type AgentValueMomentPreparation = Awaited<ReturnType<typeof window.api.starNag.agentValueMoment>>
 
 function hasMeaningfulPrompt(entry: AgentStatusEntry): boolean {
@@ -20,15 +20,15 @@ function hasMeaningfulPrompt(entry: AgentStatusEntry): boolean {
 }
 
 function hasActiveAgent(entries: AgentStatusSnapshot): boolean {
-  return Object.values(entries).some((entry) => ACTIVE_AGENT_STATES.has(entry.state))
+  return [...entries.values()].some((entry) => ACTIVE_AGENT_STATES.has(entry.state))
 }
 
 function hasSuccessfulDoneTransition(
   previous: AgentStatusSnapshot,
   current: AgentStatusSnapshot
 ): boolean {
-  for (const [paneKey, entry] of Object.entries(current)) {
-    const previousEntry = previous[paneKey]
+  for (const [paneKey, entry] of current) {
+    const previousEntry = previous.get(paneKey)
     if (
       previousEntry &&
       previousEntry.state !== 'done' &&

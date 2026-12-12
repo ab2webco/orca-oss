@@ -9,6 +9,7 @@ import {
   readTeamXp,
   unplacedLeadCountOf
 } from './team-panel-lead-read'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const callRuntimeRpc = vi.fn()
 vi.mock('@/runtime/runtime-rpc-client', () => ({
@@ -20,13 +21,13 @@ const PANE = 'tab-lead:1b4e28ba-2fa1-41d2-883f-0016d3cca427'
 describe('findTeamLeadCaller', () => {
   const base = {
     leads: [{ handle: 'term-lead' }, { handle: 'term-other' }],
-    entries: {
+    entries: agentStatusesFrom({
       [PANE]: { paneKey: PANE, terminalHandle: 'term-lead' },
       'tab-x:6fa459ea-ee8a-4ca4-894e-db77e160355e': {
         paneKey: 'tab-x:6fa459ea-ee8a-4ca4-894e-db77e160355e',
         terminalHandle: 'term-other'
       }
-    },
+    }),
     worktreeIdOfTab: (tabId: string) => (tabId === 'tab-lead' ? 'wt-main' : 'wt-elsewhere'),
     repoWorktreeIds: new Set(['wt-main', 'wt-member'])
   }
@@ -47,7 +48,7 @@ describe('findTeamLeadCaller', () => {
   // Why (ORCA-1130): after a restart an idle lead never reports, so its entry is missing.
   it('finds an idle lead from the pane the host lists, with no agent status for it', () => {
     const leads = [{ handle: 'term-lead', paneKey: PANE }]
-    expect(findTeamLeadCaller({ ...base, leads, entries: {} })).toEqual({
+    expect(findTeamLeadCaller({ ...base, leads, entries: agentStatusesFrom({}) })).toEqual({
       worktreeId: 'wt-main',
       terminalHandle: 'term-lead',
       paneKey: PANE
@@ -57,7 +58,7 @@ describe('findTeamLeadCaller', () => {
   // Why (ORCA-1402): game.leads listed the lead, yet the panel showed no team and no breadcrumb.
   it('finds a listed lead by the worktree it registered from when no tab here holds its pane', () => {
     const leads = [{ handle: 'term-lead', paneKey: PANE, worktreeId: 'wt-main' }]
-    const noTab = { ...base, leads, entries: {}, worktreeIdOfTab: () => null }
+    const noTab = { ...base, leads, entries: agentStatusesFrom({}), worktreeIdOfTab: () => null }
     expect(findTeamLeadCaller(noTab)).toEqual({
       worktreeId: 'wt-main',
       terminalHandle: 'term-lead',
@@ -72,7 +73,7 @@ describe('findTeamLeadCaller', () => {
   it('places a folder workspace lead by its registered workspace key', () => {
     const folder = folderWorkspaceKey('ws-1')
     const leads = [{ handle: 'term-lead', paneKey: PANE, worktreeId: folder }]
-    const noTab = { ...base, leads, entries: {}, worktreeIdOfTab: () => null }
+    const noTab = { ...base, leads, entries: agentStatusesFrom({}), worktreeIdOfTab: () => null }
     expect(findTeamLeadCaller({ ...noTab, repoWorktreeIds: new Set([folder]) })).toMatchObject({
       worktreeId: folder
     })
@@ -86,7 +87,9 @@ describe('findTeamLeadCaller', () => {
     const MIRRORED_PANE = `${toWebTerminalSurfaceTabId('tab-lead')}:${LEAF}`
     const remote = {
       leads: [{ handle: 'term-lead', paneKey: HOST_PANE, worktreeId: 'wt-main' }],
-      entries: { [MIRRORED_PANE]: { paneKey: MIRRORED_PANE, terminalHandle: 'term-lead' } },
+      entries: agentStatusesFrom({
+        [MIRRORED_PANE]: { paneKey: MIRRORED_PANE, terminalHandle: 'term-lead' }
+      }),
       worktreeIdOfTab: (tabId: string) =>
         tabId === toWebTerminalSurfaceTabId('tab-lead') ? 'wt-main' : null,
       repoWorktreeIds: new Set(['wt-main'])
@@ -114,7 +117,7 @@ describe('findTeamLeadCaller', () => {
   })
 
   it('says restoring while the host is bringing back a lead of this project', () => {
-    const restoring = { leads: [], entries: {}, restoring: [PANE] }
+    const restoring = { leads: [], entries: agentStatusesFrom({}), restoring: [PANE] }
     expect(findTeamLeadCaller({ ...base, ...restoring })).toBe('restoring')
     expect(
       findTeamLeadCaller({ ...base, ...restoring, repoWorktreeIds: new Set(['wt-member']) })
@@ -164,7 +167,7 @@ describe('an unproven lead', () => {
     expect(
       findTeamLeadCaller({
         leads: roster.leads,
-        entries: {},
+        entries: agentStatusesFrom({}),
         worktreeIdOfTab: () => 'wt-main',
         repoWorktreeIds: new Set(['wt-main'])
       })

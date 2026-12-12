@@ -16,8 +16,9 @@ export function resolveLeafCloseCopyKind(
   if (!leafId || !isTerminalLeafId(leafId) || !tabId || tabId.includes(':')) {
     return 'command'
   }
-  const agentStatusByPaneKey = useAppStore.getState().agentStatusByPaneKey ?? {}
-  const agentType = agentStatusByPaneKey[makePaneKey(tabId, leafId)]?.agentType
+  const agentType = useAppStore
+    .getState()
+    .agentStatusByPaneKey?.get(makePaneKey(tabId, leafId))?.agentType
   return agentType && agentType !== 'unknown' ? 'agent' : 'command'
 }
 

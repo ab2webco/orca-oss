@@ -208,16 +208,16 @@ test('a seeded dispatch capability is visible on no agent surface', async ({
   await expect
     .poll(() =>
       orcaPage.evaluate(
-        (key) => window.__store?.getState().agentStatusByPaneKey[key]?.toolInput ?? '',
+        (key) => window.__store?.getState().agentStatusByPaneKey.get(key)?.toolInput ?? '',
         pane.paneKey
       )
     )
     .toContain('[redacted]')
   const working = await orcaPage.evaluate(
-    (key) => window.__store!.getState().agentStatusByPaneKey[key],
+    (key) => window.__store!.getState().agentStatusByPaneKey.get(key),
     pane.paneKey
   )
-  expect(working.prompt).toContain('--dispatch-capability [redacted] --type heartbeat')
+  expect(working?.prompt).toContain('--dispatch-capability [redacted] --type heartbeat')
 
   for (const width of WIDTHS) {
     await setWindowWidth(electronApp, orcaPage, width)
@@ -232,7 +232,7 @@ test('a seeded dispatch capability is visible on no agent surface', async ({
   await expect
     .poll(() =>
       orcaPage.evaluate(
-        (key) => window.__store?.getState().agentStatusByPaneKey[key]?.state,
+        (key) => window.__store?.getState().agentStatusByPaneKey.get(key)?.state,
         pane.paneKey
       )
     )

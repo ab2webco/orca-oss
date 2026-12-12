@@ -6,15 +6,15 @@ export function useNativeChatHookStatus(
 ): readonly [AgentStatusState | null, number | null, boolean] {
   // Why: primitive selectors keep unrelated pane/status updates from rerendering
   // native chat while still exposing the three fields used for reconciliation.
-  const state = useAppStore((store) => store.agentStatusByPaneKey[paneKey]?.state ?? null)
+  const state = useAppStore((store) => store.agentStatusByPaneKey.get(paneKey)?.state ?? null)
   const stateStartedAt = useAppStore(
-    (store) => store.agentStatusByPaneKey[paneKey]?.stateStartedAt ?? null
+    (store) => store.agentStatusByPaneKey.get(paneKey)?.stateStartedAt ?? null
   )
   // Why: only children that started during the current parent working epoch can
   // keep the session working after lead completion. Prior-turn roster leftovers
   // (missed SubagentStop, pane reuse) must not veto settle forever.
   const hasWorkingSubagents = useAppStore((store) => {
-    const entry = store.agentStatusByPaneKey[paneKey]
+    const entry = store.agentStatusByPaneKey.get(paneKey)
     const epochStart = entry?.stateStartedAt
     return (
       entry?.subagents?.some(

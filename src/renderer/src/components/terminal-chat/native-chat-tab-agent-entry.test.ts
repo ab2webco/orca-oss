@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import { resolveNativeChatSession } from './native-chat-pane-resolution'
 import { findTabAgentEntry } from './native-chat-tab-agent-entry'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 function entry(
   overrides: Partial<AgentStatusEntry> & Pick<AgentStatusEntry, 'paneKey'>
@@ -30,14 +31,14 @@ describe('findTabAgentEntry (#19 selector)', () => {
       'tab-1:leaf-a': target,
       'tab-2:leaf-b': entry({ paneKey: 'tab-2:leaf-b' })
     }
-    expect(findTabAgentEntry(map, 'tab-1')).toBe(target)
+    expect(findTabAgentEntry(agentStatusesFrom(map), 'tab-1')).toBe(target)
   })
 
   it('returns undefined when no pane matches the tab id', () => {
     const map: Record<string, AgentStatusEntry> = {
       'tab-0:leaf-z': entry({ paneKey: 'tab-0:leaf-z' })
     }
-    expect(findTabAgentEntry(map, 'tab-1')).toBeUndefined()
+    expect(findTabAgentEntry(agentStatusesFrom(map), 'tab-1')).toBeUndefined()
   })
 
   it('returns the first matching pane (deterministic insertion order)', () => {
@@ -47,7 +48,7 @@ describe('findTabAgentEntry (#19 selector)', () => {
       'tab-1:leaf-a': first,
       'tab-1:leaf-b': second
     }
-    expect(findTabAgentEntry(map, 'tab-1')).toBe(first)
+    expect(findTabAgentEntry(agentStatusesFrom(map), 'tab-1')).toBe(first)
   })
 
   it('does not match a tab id that is only a substring of another tab id', () => {
@@ -55,7 +56,7 @@ describe('findTabAgentEntry (#19 selector)', () => {
       'tab-10:leaf-a': entry({ paneKey: 'tab-10:leaf-a' })
     }
     // `tab-1:` prefix must not match `tab-10:` — the colon delimiter guards this.
-    expect(findTabAgentEntry(map, 'tab-1')).toBeUndefined()
+    expect(findTabAgentEntry(agentStatusesFrom(map), 'tab-1')).toBeUndefined()
   })
 
   it('resolves identically to the whole-map scan, including the empty-tabid fallback', () => {
@@ -71,7 +72,7 @@ describe('findTabAgentEntry (#19 selector)', () => {
     }
 
     // Old path: scan whole map, then fall back to `${tabId}:` when absent.
-    const oldEntry = findTabAgentEntry(map, 'tab-1')
+    const oldEntry = findTabAgentEntry(agentStatusesFrom(map), 'tab-1')
     const oldResolution = resolveNativeChatSession({
       paneKey: oldEntry?.paneKey ?? 'tab-1:',
       launchAgent: 'claude',
@@ -80,7 +81,7 @@ describe('findTabAgentEntry (#19 selector)', () => {
     })
 
     // New path: narrowed selector returns the same entry; same resolution.
-    const newEntry = findTabAgentEntry(map, 'tab-1')
+    const newEntry = findTabAgentEntry(agentStatusesFrom(map), 'tab-1')
     const newResolution = resolveNativeChatSession({
       paneKey: newEntry?.paneKey ?? 'tab-1:',
       launchAgent: 'claude',
@@ -94,7 +95,7 @@ describe('findTabAgentEntry (#19 selector)', () => {
 
   it('falls back to `${terminalTabId}:` paneKey when the tab has no entry', () => {
     const map: Record<string, AgentStatusEntry> = {}
-    const found = findTabAgentEntry(map, 'tab-9')
+    const found = findTabAgentEntry(agentStatusesFrom(map), 'tab-9')
     const paneKey = found?.paneKey ?? 'tab-9:'
     expect(found).toBeUndefined()
     expect(paneKey).toBe('tab-9:')

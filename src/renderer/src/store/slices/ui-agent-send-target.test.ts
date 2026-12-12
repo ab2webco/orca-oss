@@ -6,6 +6,7 @@ import { makePaneKey } from '../../../../shared/stable-pane-id'
 import { buildAgentNotificationId } from '../../../../shared/agent-notification-id'
 import type { AppState } from '../types'
 import { createUIStore } from './ui-slice-test-harness'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 const mocks = vi.hoisted(() => ({
   sendNotesToActiveAgentSession: vi.fn(),
@@ -126,7 +127,7 @@ describe('createUISlice agent send target mode', () => {
       ptyIdsByTabId: {
         [tabId]: ['pty-ready', 'pty-working']
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [readyPaneKey]: {
           state: 'done',
           prompt: 'previous',
@@ -145,7 +146,7 @@ describe('createUISlice agent send target mode', () => {
           paneKey: workingPaneKey,
           stateHistory: []
         }
-      }
+      })
     } as Partial<AppState>)
   }
 
@@ -180,13 +181,13 @@ describe('createUISlice agent send target mode', () => {
     seedAgentSendState(store)
     const agentStatusByPaneKey = store.getState().agentStatusByPaneKey
     store.setState({
-      agentStatusByPaneKey: {
-        ...agentStatusByPaneKey,
+      agentStatusByPaneKey: agentStatusesFrom({
+        ...Object.fromEntries(agentStatusByPaneKey.entries()),
         [workingPaneKey]: {
-          ...agentStatusByPaneKey[workingPaneKey]!,
+          ...agentStatusByPaneKey.get(workingPaneKey)!,
           state: 'blocked'
         }
-      }
+      })
     } as Partial<AppState>)
 
     store.getState().openAgentSendPopoverTargetMode({
@@ -489,10 +490,10 @@ describe('createUISlice acknowledgeAgents notification dismissal', () => {
       tabsByWorktree: {
         'wt-live': [makeTerminalTab(tabId, 'wt-live')]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [livePaneKey]: makeAgentEntry(livePaneKey, 1_000),
         [skippedPaneKey]: makeAgentEntry(skippedPaneKey, 3_000)
-      },
+      }),
       retainedAgentsByPaneKey: {
         [retainedPaneKey]: {
           entry: makeAgentEntry(retainedPaneKey, 2_000),
@@ -536,13 +537,13 @@ describe('createUISlice acknowledgeAgents notification dismissal', () => {
     const fallbackPaneKey = makePaneKey('tab-fallback', '44444444-4444-4444-8444-444444444444')
     store.setState({
       tabsByWorktree: {},
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [fallbackPaneKey]: {
           ...makeAgentEntry(fallbackPaneKey, 1_000),
           worktreeId: 'wt-from-entry'
         },
         [livePaneKey]: makeAgentEntry(livePaneKey, 2_000)
-      },
+      }),
       retainedAgentsByPaneKey: {}
     } as Partial<AppState>)
 
@@ -565,9 +566,9 @@ describe('createUISlice acknowledgeAgents notification dismissal', () => {
       tabsByWorktree: {
         'wt-live': [makeTerminalTab(tabId, 'wt-live')]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [livePaneKey]: makeAgentEntry(livePaneKey, 1_000)
-      },
+      }),
       retainedAgentsByPaneKey: {
         [livePaneKey]: {
           entry: makeAgentEntry(livePaneKey, 1_000),

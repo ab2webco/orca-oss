@@ -8,6 +8,7 @@ import {
   resetWebSessionTabsSnapshotFreshnessForTests,
   type WebSessionTabsSyncState
 } from './web-session-tabs-sync'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 export const WT = 'repo::/worktree'
 export const ENV = 'web-env-1'
@@ -50,7 +51,7 @@ export function makeState(
     activeTabType: 'terminal',
     activeTabTypeByWorktree: {},
     activeWorktreeId: WT,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     browserCertificateFailuresByPageId: {},
     browserPagesByWorkspace: {},

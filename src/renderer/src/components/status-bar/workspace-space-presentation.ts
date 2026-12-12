@@ -40,7 +40,7 @@ export type WorkspaceSpaceDeleteReadiness = {
 export type WorkspaceSpaceAgentActivityInputs = {
   worktreeId: string
   tabs: readonly Pick<TerminalTab, 'id' | 'title'>[]
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   migrationUnsupportedByPtyId: Record<string, MigrationUnsupportedPtyEntry>
   runtimePaneTitlesByTabId: Record<string, Record<number, string>>
   ptyIdsByTabId: Record<string, string[]>
@@ -105,7 +105,7 @@ export function countWorkspaceSpaceActiveAgents({
   const tabsWithActiveHook = new Set<string>()
   let count = 0
 
-  for (const [paneKey, entry] of Object.entries(agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of agentStatusByPaneKey) {
     if (!isActiveAgentState(entry)) {
       continue
     }

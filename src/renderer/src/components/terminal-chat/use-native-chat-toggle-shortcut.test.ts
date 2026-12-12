@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isNativeChatTabWideFallbackSafe } from './native-chat-leaf-routing'
 import { resolveNativeChatToggleShortcutDetectedAgent } from './use-native-chat-toggle-shortcut'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const splitLayout = {
   root: {
@@ -19,10 +20,10 @@ describe('resolveNativeChatToggleShortcutDetectedAgent', () => {
       resolveNativeChatToggleShortcutDetectedAgent({
         terminalTabId: 'tab-1',
         terminalLayout: splitLayout,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:leaf-1': { agentType: 'gemini' },
           'tab-1:leaf-2': { agentType: 'codex' }
-        }
+        })
       })
     ).toBe('codex')
   })
@@ -32,10 +33,10 @@ describe('resolveNativeChatToggleShortcutDetectedAgent', () => {
       resolveNativeChatToggleShortcutDetectedAgent({
         terminalTabId: 'tab-1',
         terminalLayout: splitLayout,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:leaf-1': { agentType: 'claude' },
           'tab-1:leaf-2': { agentType: 'grok' }
-        }
+        })
       })
     ).toBe('grok')
   })
@@ -44,10 +45,10 @@ describe('resolveNativeChatToggleShortcutDetectedAgent', () => {
     expect(
       resolveNativeChatToggleShortcutDetectedAgent({
         terminalTabId: 'tab-1',
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-2:leaf-1': { agentType: 'codex' },
           'tab-1:leaf-1': { agentType: 'claude' }
-        }
+        })
       })
     ).toBe('claude')
   })
@@ -57,10 +58,10 @@ describe('resolveNativeChatToggleShortcutDetectedAgent', () => {
       resolveNativeChatToggleShortcutDetectedAgent({
         terminalTabId: 'tab-1',
         terminalLayout: { ...splitLayout, activeLeafId: null },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:agent-leaf': { agentType: 'claude' },
           'tab-1:shell-leaf': {}
-        }
+        })
       })
     ).toBeNull()
   })
@@ -74,10 +75,10 @@ describe('resolveNativeChatToggleShortcutDetectedAgent', () => {
           activeLeafId: null,
           expandedLeafId: null
         },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:closed-leaf': { agentType: 'claude' },
           'tab-1:leaf-2': { agentType: 'codex' }
-        }
+        })
       })
     ).toBe('codex')
   })
@@ -91,10 +92,10 @@ describe('resolveNativeChatToggleShortcutDetectedAgent', () => {
           activeLeafId: 'closed-leaf',
           expandedLeafId: null
         },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:closed-leaf': { agentType: 'claude' },
           'tab-1:leaf-2': { agentType: 'codex' }
-        }
+        })
       })
     ).toBeNull()
   })

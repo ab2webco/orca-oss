@@ -8,6 +8,7 @@ import type { GameHostReading } from '../../../../shared/orchestrator-game-host-
 import type { TeamPanelSoloModel } from '../../../../shared/team-panel-model-types'
 import type { Repo, Worktree } from '../../../../shared/types'
 import { useTeamPanelTabStore } from './team-panel-tab-store'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const GB = 1024 ** 3
 const LEAF_A = '11111111-1111-4111-8111-111111111111'
@@ -39,11 +40,11 @@ const entry = (paneKey: string, worktreeId: string): AgentStatusEntry => ({
 const environments = [{ id: 'env-1', name: 'mini' }]
 const threeHosts = (): Record<string, unknown> => ({
   activeWorktreeId: null,
-  agentStatusByPaneKey: {
+  agentStatusByPaneKey: agentStatusesFrom({
     [`tab-a:${LEAF_A}`]: entry(`tab-a:${LEAF_A}`, 'here'),
     [`tab-b:${LEAF_B}`]: entry(`tab-b:${LEAF_B}`, 'paired'),
     [`tab-c:${LEAF_C}`]: entry(`tab-c:${LEAF_C}`, 'remote')
-  },
+  }),
   tabsByWorktree: {
     here: [{ id: 'tab-a' }],
     paired: [{ id: 'tab-b' }],
@@ -279,13 +280,13 @@ describe('useTeamPanelSoloModel Inbox (ORCA-1129 D4)', () => {
     leadHandles = new Set(['term_lead'])
     appState = {
       ...threeHosts(),
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [`tab-a:${LEAF_A}`]: waiting(`tab-a:${LEAF_A}`, 'here', { terminalHandle: 'term_lead' }),
         [`tab-b:${LEAF_B}`]: waiting(`tab-b:${LEAF_B}`, 'paired', {
           orchestration: { taskId: 't', dispatchId: 'd', coordinatorHandle: 'term_lead' }
         }),
         [`tab-c:${LEAF_C}`]: waiting(`tab-c:${LEAF_C}`, 'remote', {})
-      }
+      })
     }
 
     await mount()

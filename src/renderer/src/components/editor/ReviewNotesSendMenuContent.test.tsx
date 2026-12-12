@@ -5,6 +5,7 @@ import type { TuiAgent } from '../../../../shared/tui-agent'
 import { makePaneKey } from '../../../../shared/stable-pane-id'
 import type { DashboardAgentRow as DashboardAgentRowData } from '@/components/dashboard/useDashboardData'
 import { ReviewNotesSendMenuContent } from './ReviewNotesSendMenuContent'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 type ReactElementLike = {
   type: unknown
@@ -239,7 +240,7 @@ function leafLayout(leafId: string, ptyId: string) {
 function setStore(overrides: Record<string, unknown> = {}): void {
   harness.storeState = {
     activeWorktreeId: 'wt-1',
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     tabsByWorktree: { 'wt-1': [] },
     terminalLayoutsByTabId: {},

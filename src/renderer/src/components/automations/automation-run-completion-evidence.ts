@@ -15,10 +15,10 @@ export function hasAutomationRunCompletionEvidence({
 }: {
   run: AutomationRun
   dispatchedAt: number
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   retainedAgentsByPaneKey: Record<string, RetainedAgentEntry>
 }): boolean {
-  for (const [paneKey, entry] of Object.entries(agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of agentStatusByPaneKey) {
     if (
       automationRunMatchesPaneKey(run, paneKey) &&
       isCompletionAfterDispatch(entry, dispatchedAt)

@@ -54,6 +54,7 @@ vi.mock('./workspace-cleanup-query', async (importOriginal) => {
 })
 
 import { useWorkspaceCleanupFacetRows } from './use-workspace-cleanup-facet-rows'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 function makeState(): AppState {
   return {
@@ -63,7 +64,7 @@ function makeState(): AppState {
     settings: {},
     workspaceStatuses: cloneDefaultWorkspaceStatuses(),
     lastVisitedAtByWorktreeId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     tabsByWorktree: {},
     workspaceCleanupDismissals: {},
     workspaceSpaceAnalysis: null,
@@ -116,7 +117,7 @@ describe('useWorkspaceCleanupFacetRows hot paths', () => {
     )
     const reviewIndex = view.result.current.reviewInfoByWorktreeId
 
-    holders.state = { ...holders.state!, agentStatusByPaneKey: {} }
+    holders.state = { ...holders.state!, agentStatusByPaneKey: agentStatusesFrom({}) }
     view.rerender()
 
     expect(view.result.current.reviewInfoByWorktreeId).toBe(reviewIndex)

@@ -19,6 +19,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -182,7 +183,7 @@ describe('connectPanePty', () => {
         agentDefaultArgs: { codex: '--model changed' },
         agentDefaultEnv: { codex: { CODEX_PROFILE: 'changed' } }
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -354,7 +355,7 @@ describe('connectPanePty', () => {
         agentCmdOverrides: {},
         agentDefaultArgs: { codex: '--model changed' }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -362,7 +363,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           providerSession: { key: 'session_id', id: 'codex-session-1' }
         }
-      },
+      }),
       agentLaunchConfigByPaneKey: {
         [paneKey]: { launchConfig }
       },
@@ -423,7 +424,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -431,7 +432,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           providerSession: { key: 'session_id', id: 'codex-session-1' }
         }
-      },
+      }),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -597,7 +598,7 @@ describe('connectPanePty', () => {
         agentCmdOverrides: {},
         agentDefaultArgs: { codex: '--model current' }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -605,7 +606,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           providerSession: { key: 'session_id', id: 'codex-session-1' }
         }
-      },
+      }),
       agentLaunchConfigByPaneKey: {
         [paneKey]: {
           launchConfig: {
@@ -706,7 +707,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,

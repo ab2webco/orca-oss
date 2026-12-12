@@ -56,7 +56,7 @@ describe('WorktreeStallBanner', () => {
   it('surfaces a stalled pane even though no agent row exists for it', () => {
     // The dead-pane case: agentStatusByPaneKey is empty, so the agent list renders nothing.
     armAndStall(PANE_KEY)
-    expect(store.getState().agentStatusByPaneKey[PANE_KEY]).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(PANE_KEY)).toBeUndefined()
 
     render(<WorktreeStallBanner worktreeId={WORKTREE_ID} />)
 

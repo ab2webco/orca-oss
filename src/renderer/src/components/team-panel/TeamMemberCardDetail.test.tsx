@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -263,20 +264,20 @@ describe('TeamMemberCardDetail', () => {
 
 describe('TeamMemberCardDetail helpers', () => {
   afterEach(() => {
-    useAppStore.setState({ agentStatusByPaneKey: {} })
+    useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
   })
 
   // ORCA-1012: subagents sit in nested rows under the card, so the open card does not list them again.
   it("lists none of the member's subagents, which the nested rows under the card show", async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-7:leaf': {
           subagents: [
             { id: 'a1', description: 'Map sidebar rows', state: 'working', startedAt: 1 },
             { id: 'a2', agentType: 'Explore', state: 'idle', startedAt: 2 }
           ]
         }
-      } as never
+      }) as never
     })
     const container = await render(card())
     expect(container.querySelector('[data-team-helper]')).toBeNull()

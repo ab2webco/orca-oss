@@ -6,6 +6,7 @@ import type { ProjectGroup } from '../../../../shared/project-group-types'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import { buildDashboardSnapshot, type DashboardSnapshotState } from './build-dashboard-snapshot'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const NOW = 2_000_000_000
 const WORKSPACE_ID = folderWorkspaceKey('folder-1')
@@ -82,7 +83,7 @@ function state(): DashboardSnapshotState {
     folderWorkspaces: [folderWorkspace()],
     projectGroups: [projectGroup()],
     tabsByWorktree: { [WORKSPACE_ID]: [tab()] },
-    agentStatusByPaneKey: { [PANE_KEY]: entry() },
+    agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: entry() }),
     retainedAgentsByPaneKey: {},
     migrationUnsupportedByPtyId: {},
     runtimeAgentOrchestrationByPaneKey: {},

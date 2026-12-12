@@ -30,7 +30,7 @@ describe('agent status runtime orchestration metadata', () => {
       }
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toMatchObject({
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toMatchObject({
       taskId: 'task-1',
       dispatchId: 'ctx-1',
       taskTitle: 'Checkout race',
@@ -67,7 +67,7 @@ describe('agent status runtime orchestration metadata', () => {
       }
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toEqual({
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toEqual({
       taskId: 'task-2',
       dispatchId: 'ctx-2',
       parentPaneKey: currentParentPaneKey,
@@ -100,7 +100,7 @@ describe('agent status runtime orchestration metadata', () => {
       }
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toEqual({
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toEqual({
       taskId: 'task-1',
       dispatchId: 'ctx-1',
       parentPaneKey,
@@ -136,7 +136,7 @@ describe('agent status runtime orchestration metadata', () => {
       }
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toEqual({
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toEqual({
       taskId: 'task-1',
       dispatchId: 'ctx-1',
       dispatchStatus: 'dispatched',
@@ -167,7 +167,7 @@ describe('agent status runtime orchestration metadata', () => {
       }
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toMatchObject({
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toMatchObject({
       taskId: 'task-1',
       dispatchId: 'ctx-1',
       dispatchStatus: 'completed'
@@ -196,7 +196,7 @@ describe('agent status runtime orchestration metadata', () => {
       })
 
       expect(
-        store.getState().agentStatusByPaneKey[childPaneKey].orchestration?.dispatchStatus
+        store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration?.dispatchStatus
       ).toBe(dispatchStatus)
     }
   )
@@ -224,7 +224,7 @@ describe('agent status runtime orchestration metadata', () => {
       }
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toEqual({
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toEqual({
       taskId: 'task-2',
       dispatchId: 'ctx-2',
       parentTerminalHandle: 'term-current'
@@ -250,7 +250,7 @@ describe('agent status runtime orchestration metadata', () => {
       agentType: 'codex'
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toMatchObject({
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toMatchObject({
       taskId: 'task-1',
       dispatchId: 'ctx-1',
       parentPaneKey
@@ -279,7 +279,7 @@ describe('agent status runtime orchestration metadata', () => {
       agentType: 'codex'
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toBeUndefined()
   })
 
   it('preserves stale live orchestration for final done rows', () => {
@@ -304,7 +304,7 @@ describe('agent status runtime orchestration metadata', () => {
       agentType: 'codex'
     })
 
-    expect(store.getState().agentStatusByPaneKey[childPaneKey].orchestration).toEqual({
+    expect(store.getState().agentStatusByPaneKey.get(childPaneKey)!.orchestration).toEqual({
       taskId: 'task-1',
       dispatchId: 'ctx-1',
       parentTerminalHandle: 'term-parent'

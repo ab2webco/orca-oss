@@ -12,6 +12,7 @@ import {
   focusRendererTerminalHandle
 } from './terminal-handle-links'
 import type { TerminalLinkActionContext } from './terminal-link-action-request'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const mocks = vi.hoisted(() => ({
   activateTabAndFocusPane: vi.fn(),
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(() => ({
     tabsByWorktree: {},
     ptyIdsByTabId: {},
     terminalLayoutsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: new Map() as ReadonlyMap<string, unknown>,
     retainedAgentsByPaneKey: {},
     runtimeAgentOrchestrationByPaneKey: {},
     setActiveWorktree: vi.fn(),
@@ -227,7 +228,7 @@ describe('focusRendererTerminalHandle', () => {
     mocks.storeState.terminalLayoutsByTabId = {
       'tab-1': { root: null, activeLeafId: null, expandedLeafId: null }
     }
-    mocks.storeState.agentStatusByPaneKey = {}
+    mocks.storeState.agentStatusByPaneKey = agentStatusesFrom({})
     mocks.storeState.retainedAgentsByPaneKey = {}
     mocks.storeState.runtimeAgentOrchestrationByPaneKey = {}
   })
@@ -281,7 +282,7 @@ describe('createTerminalHandleLinkProvider', () => {
     mocks.storeState.tabsByWorktree = {}
     mocks.storeState.ptyIdsByTabId = {}
     mocks.storeState.terminalLayoutsByTabId = {}
-    mocks.storeState.agentStatusByPaneKey = {}
+    mocks.storeState.agentStatusByPaneKey = agentStatusesFrom({})
     mocks.storeState.retainedAgentsByPaneKey = {}
     mocks.storeState.runtimeAgentOrchestrationByPaneKey = {}
     vi.stubGlobal('window', {
@@ -653,7 +654,7 @@ describe('createTerminalHandleLinkProvider', () => {
         }
       ]
     }
-    mocks.storeState.agentStatusByPaneKey = {
+    mocks.storeState.agentStatusByPaneKey = agentStatusesFrom({
       'tab-stale:11111111-1111-4111-8111-111111111111': {
         paneKey: 'tab-stale:11111111-1111-4111-8111-111111111111',
         tabId: 'tab-stale',
@@ -663,7 +664,7 @@ describe('createTerminalHandleLinkProvider', () => {
           dispatchId: 'ctx_stale'
         }
       }
-    }
+    })
     const links = await collectLinks([makeBufferLine('Task: task_worker')])
 
     links[0].activate(

@@ -11,6 +11,7 @@ import type {
   TeamMemberCard,
   TeamPanelGameModel
 } from '../../../../../../shared/team-panel-model-types'
+import { agentStatusesFrom } from '../../../../store/slices/agent-statuses-by-pane-key'
 
 const NOW = 1_800_000_000_000
 const LEAF = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
@@ -36,7 +37,7 @@ function entry(
 function source(entries: AgentStatusEntry[]): UrgencySourceState {
   return {
     tabsByWorktree: {},
-    agentStatusByPaneKey: Object.fromEntries(entries.map((e) => [e.paneKey, e])),
+    agentStatusByPaneKey: agentStatusesFrom(entries.map((e) => [e.paneKey, e])),
     runtimePaneTitlesByTabId: {},
     ptyIdsByTabId: {},
     migrationUnsupportedByPtyId: {},

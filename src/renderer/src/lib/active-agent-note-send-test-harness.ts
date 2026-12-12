@@ -1,5 +1,6 @@
 import type { AgentStatusEntry } from '../../../shared/agent-status-types'
 import type { TerminalLayoutSnapshot } from '../../../shared/terminal-tab-types'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 export const LEAF_ID = '11111111-1111-4111-8111-111111111111'
 export const OTHER_LEAF_ID = '22222222-2222-4222-8222-222222222222'
@@ -22,7 +23,7 @@ export type NoteSendAppState = {
       ptyIdsByLeafId?: Record<string, string | undefined>
     }
   >
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   settings: Record<string, unknown>
 }
 
@@ -43,7 +44,7 @@ export function createNoteSendAppState(): NoteSendAppState {
     terminalLayoutsByTabId: {
       'tab-1': { activeLeafId: LEAF_ID, ptyIdsByLeafId: { [LEAF_ID]: 'pty-1' } }
     },
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     settings: {}
   }
 }

@@ -12,7 +12,7 @@ import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-typ
  * Why gated twice: no agent means no lead, so no game.leads read; no live lead means no game.state read.
  */
 export function SidebarTeamRosterSync(): React.JSX.Element | null {
-  const hasAgent = useAppStore((s) => Object.keys(s.agentStatusByPaneKey).length > 0)
+  const hasAgent = useAppStore((s) => s.agentStatusByPaneKey.size > 0)
   return hasAgent ? <LeadWatch /> : null
 }
 

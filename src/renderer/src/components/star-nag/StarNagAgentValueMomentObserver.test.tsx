@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import { useAppStore } from '@/store'
 import { StarNagAgentValueMomentObserver } from './StarNagAgentValueMomentObserver'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -62,7 +63,7 @@ function renderObserverWithProfiler(): {
 function setAgentEntries(entries: Record<string, AgentStatusEntry>): void {
   act(() => {
     useAppStore.setState((state) => ({
-      agentStatusByPaneKey: entries,
+      agentStatusByPaneKey: agentStatusesFrom(entries),
       agentStatusEpoch: state.agentStatusEpoch + 1
     }))
   })
@@ -88,7 +89,7 @@ describe('StarNagAgentValueMomentObserver', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     useAppStore.setState(useAppStore.getInitialState(), true)
-    useAppStore.setState({ agentStatusByPaneKey: {}, agentStatusEpoch: 0 })
+    useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}), agentStatusEpoch: 0 })
     agentValueMoment = vi.fn().mockResolvedValue({ status: 'ready', mode: 'gh' })
     showAgentValueMoment = vi.fn().mockResolvedValue(undefined)
     setStarNagApi({ agentValueMoment, showAgentValueMoment })
@@ -125,7 +126,7 @@ describe('StarNagAgentValueMomentObserver', () => {
         entry({ paneKey: `tab-${index}:leaf-1` })
       ])
     )
-    useAppStore.setState({ agentStatusByPaneKey: entries, agentStatusEpoch: 1 })
+    useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom(entries), agentStatusEpoch: 1 })
     const rendered = renderObserverWithProfiler()
     root = rendered.root
     container = rendered.container
@@ -136,10 +137,10 @@ describe('StarNagAgentValueMomentObserver', () => {
     for (let ping = 0; ping < 50; ping += 1) {
       act(() => {
         useAppStore.setState((state) => ({
-          agentStatusByPaneKey: {
-            ...state.agentStatusByPaneKey,
+          agentStatusByPaneKey: agentStatusesFrom({
+            ...Object.fromEntries(state.agentStatusByPaneKey.entries()),
             'pane-0': entry({ paneKey: 'tab-0:leaf-1', updatedAt: ping + 2 })
-          }
+          })
         }))
       })
     }

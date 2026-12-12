@@ -13,6 +13,7 @@ import {
 } from './smart-attention'
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 function hookPane(entry: AgentStatusEntry): PaneInput {
   return { kind: 'hook', entry }
@@ -499,7 +500,7 @@ describe('buildAttentionByWorktree', () => {
 
   it('returns IDLE for worktrees with no tabs', () => {
     const w = makeWorktree('wt-1')
-    const map = buildAttentionByWorktree([w], {}, {}, {}, {}, NOW)
+    const map = buildAttentionByWorktree([w], {}, agentStatusesFrom({}), {}, {}, NOW)
     expect(map.get(w.id)).toEqual(IDLE)
   })
 
@@ -517,7 +518,9 @@ describe('buildAttentionByWorktree', () => {
       })
     }
 
-    expect(buildAttentionByWorktree([w], {}, entries, {}, {}, NOW).get(w.id)).toEqual({
+    expect(
+      buildAttentionByWorktree([w], {}, agentStatusesFrom(entries), {}, {}, NOW).get(w.id)
+    ).toEqual({
       cls: 1,
       attentionTimestamp: NOW - 5_000,
       cause: 'blocked'
@@ -543,7 +546,7 @@ describe('buildAttentionByWorktree', () => {
     const attention = buildAttentionByWorktree(
       [stale, current],
       { [current.id]: [tab] },
-      entries,
+      agentStatusesFrom(entries),
       {},
       ptyMap([tab.id]),
       NOW
@@ -574,7 +577,14 @@ describe('buildAttentionByWorktree', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const map = buildAttentionByWorktree([w], { [w.id]: [tab] }, entries, {}, ptyMap([tab.id]), NOW)
+    const map = buildAttentionByWorktree(
+      [w],
+      { [w.id]: [tab] },
+      agentStatusesFrom(entries),
+      {},
+      ptyMap([tab.id]),
+      NOW
+    )
     expect(map.get(w.id)).toEqual({
       cls: 1,
       attentionTimestamp: NOW - 5_000,
@@ -588,14 +598,14 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      {
+      agentStatusesFrom({
         malformed: makeEntry({
           paneKey: 'malformed',
           state: 'blocked',
           stateStartedAt: NOW - 1_000,
           updatedAt: NOW - 100
         })
-      },
+      }),
       {},
       ptyMap([tab.id]),
       NOW
@@ -609,7 +619,7 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      {},
+      agentStatusesFrom({}),
       { [tab.id]: { 1: '✋ Gemini CLI' } },
       ptyMap([tab.id]),
       NOW
@@ -627,7 +637,7 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      {},
+      agentStatusesFrom({}),
       { [tab.id]: { 1: '⠋ Claude' } },
       ptyMap([tab.id]),
       NOW
@@ -649,7 +659,7 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      entries,
+      agentStatusesFrom(entries),
       // Same paneId 1 — must NOT double-promote into Class 3.
       { [tab.id]: { 1: '⠋ Claude' } },
       ptyMap([tab.id]),
@@ -667,13 +677,13 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      {
+      agentStatusesFrom({
         [key]: makeEntry({
           paneKey: key,
           state: 'working',
           restoredUnconfirmed: true
         })
-      },
+      }),
       { [tab.id]: { 1: '⠋ Claude', 2: '✋ Gemini CLI' } },
       ptyMap([tab.id]),
       NOW,
@@ -695,13 +705,13 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      {
+      agentStatusesFrom({
         [key]: makeEntry({
           paneKey: key,
           state: 'working',
           restoredUnconfirmed: true
         })
-      },
+      }),
       { [tab.id]: { 1: '⠋ Claude' } },
       ptyMap([tab.id]),
       NOW
@@ -717,13 +727,13 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      {
+      agentStatusesFrom({
         [key]: makeEntry({
           paneKey: key,
           state: 'working',
           updatedAt: NOW - AGENT_STATUS_STALE_AFTER_MS - 1
         })
-      },
+      }),
       { [tab.id]: { 1: '✋ Gemini CLI' } },
       ptyMap([tab.id]),
       NOW
@@ -750,7 +760,7 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      entries,
+      agentStatusesFrom(entries),
       // Pane 2 has no hook — title fallback fires for it.
       { [tab.id]: { 1: 'something', 2: '✋ Gemini CLI' } },
       ptyMap([tab.id]),
@@ -774,7 +784,7 @@ describe('buildAttentionByWorktree', () => {
     const map = buildAttentionByWorktree(
       [w],
       { [w.id]: [tab] },
-      {},
+      agentStatusesFrom({}),
       { [tab.id]: { 1: '✋ Gemini CLI' } },
       // No live pty for this tab.
       {},

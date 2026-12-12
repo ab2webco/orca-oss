@@ -25,6 +25,7 @@ import {
 } from './worktree-list-lineage-card-test-fixtures'
 import { setLineageFixtureState } from './worktree-list-lineage-store-state'
 import { setPinnedFixtureState } from './worktree-list-pinned-store-state'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/store', () => createAppStoreModuleMock())
 vi.mock('@tanstack/react-virtual', () => createReactVirtualModuleMock())
@@ -64,7 +65,7 @@ function setProjectGroupWithoutWorktreeRowsState(
     activeView: 'terminal',
     activeWorktreeId: null,
     agentStatusEpoch: 0,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     browserTabsByWorktree: {},
     clearPendingRevealWorktreeId: vi.fn(),
     collapsedGroups,

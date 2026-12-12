@@ -34,7 +34,7 @@ export function resolveProtectedMultilinePasteOptionsForPane({
 }: {
   isWindowsClient: boolean
   hostPlatform: NodeJS.Platform
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   paneForegroundAgentByPaneKey: Record<string, PaneForegroundAgentEntry>
   tabId: string
   leafId: string
@@ -53,7 +53,7 @@ export function resolveProtectedMultilinePasteOptionsForPane({
     isWindowsClient,
     hostPlatform,
     foregroundAgent: paneForegroundAgentByPaneKey[paneKey]?.agent,
-    entry: agentStatusByPaneKey[paneKey]
+    entry: agentStatusByPaneKey.get(paneKey)
   })
 }
 
