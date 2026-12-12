@@ -1,9 +1,17 @@
+import type { ReactNode } from 'react'
+import { Folder, Monitor } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { findWorktreeById } from '@/store/slices/worktree-helpers'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { translate } from '@/i18n/i18n'
+import { barColor } from '../status-bar/tooltip'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host'
 import { hostDisplayLabel } from '@/lib/local-host-display-label'
-import { nativeChatComposerFooterParts } from './native-chat-composer-footer'
+import {
+  isNativeChatComposerFooterEmpty,
+  nativeChatComposerFooterModel
+} from './native-chat-composer-footer'
 import { useNativeChatPaneStatusLine } from './native-chat-pane-status-line-store'
 
 type HostAndFolder = { hostLabel: string | null; folderPath: string | null }
@@ -27,7 +35,35 @@ function useTabHostAndFolder(terminalTabId: string): HostAndFolder {
   )
 }
 
-/** Muted line under the chat input: machine · folder · ctx · account · 5h/7d, live (ORCA-1687). */
+function FooterTip({ tip, children }: { tip: string; children: ReactNode }): React.JSX.Element {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex min-w-0 items-center gap-1" aria-label={tip} tabIndex={0}>
+          {children}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4}>
+        {tip}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+// Why: the status bar's barColor; its bg-muted track vanishes on the white chat page.
+function Meter({ percent, width }: { percent: number; width: string }): React.JSX.Element {
+  return (
+    <span className={`h-1 ${width} shrink-0 overflow-hidden rounded-full bg-muted-foreground/20`}>
+      <span
+        data-native-chat-footer-meter-fill=""
+        className={`block h-full rounded-full ${barColor(percent)}`}
+        style={{ width: `${percent}%` }}
+      />
+    </span>
+  )
+}
+
+/** One row under the chat input: machine and folder chips, context meter, account, 5h/7d quota (ORCA-1687). */
 export function NativeChatComposerFooter({
   terminalTabId,
   paneKey
@@ -43,17 +79,90 @@ export function NativeChatComposerFooter({
         null)
       : null
   )
-  const parts = nativeChatComposerFooterParts({ hostLabel, folderPath, live, accountLabel })
-  if (parts.length === 0) {
+  const model = nativeChatComposerFooterModel({ hostLabel, folderPath, live, accountLabel })
+  if (isNativeChatComposerFooterEmpty(model)) {
     return null
   }
+  // Why: labels drop to icons in a narrow chat so the row never wraps.
+  const label = 'hidden truncate @[26rem]/footer:inline'
   return (
-    <div
-      data-native-chat-composer-footer=""
-      className="mt-1.5 truncate px-1 text-[11px] text-muted-foreground tabular-nums"
-      title={parts.join(' · ')}
-    >
-      {parts.join(' · ')}
+    <div className="@container/footer mt-1.5 min-w-0">
+      <div
+        data-native-chat-composer-footer=""
+        className="flex h-5 min-w-0 items-center gap-2 overflow-hidden @[20rem]/footer:gap-3 whitespace-nowrap px-1 text-[11px] text-muted-foreground tabular-nums"
+      >
+        {model.hostLabel ? (
+          <FooterTip
+            tip={translate('components.native-chat.composer.footer.machine', 'Machine: {{name}}', {
+              name: model.hostLabel
+            })}
+          >
+            <Monitor className="size-3 shrink-0" aria-hidden />
+            <span className={`${label} max-w-[10rem]`}>{model.hostLabel}</span>
+          </FooterTip>
+        ) : null}
+        {model.folderName ? (
+          <FooterTip tip={model.folderPath ?? model.folderName}>
+            <Folder className="size-3 shrink-0" aria-hidden />
+            <span className={`${label} max-w-[10rem]`}>{model.folderName}</span>
+          </FooterTip>
+        ) : null}
+        <span className="ml-auto" />
+        {model.contextPercent !== null ? (
+          <FooterTip
+            tip={translate(
+              'components.native-chat.composer.footer.context',
+              'Context used: {{percent}}%',
+              { percent: model.contextPercent }
+            )}
+          >
+            <span className="hidden @[20rem]/footer:inline">
+              {translate('components.native-chat.composer.footer.contextShort', 'ctx')}
+            </span>
+            <Meter percent={model.contextPercent} width="w-6" />
+            <span>{model.contextPercent}%</span>
+          </FooterTip>
+        ) : null}
+        {model.quota.length > 0 ? (
+          <FooterTip
+            tip={model.quota
+              .map((window) =>
+                window.key === '5h'
+                  ? translate(
+                      'components.native-chat.composer.footer.fiveHour',
+                      '5-hour limit: {{percent}}% used',
+                      { percent: window.percent }
+                    )
+                  : translate(
+                      'components.native-chat.composer.footer.sevenDay',
+                      '7-day limit: {{percent}}% used',
+                      { percent: window.percent }
+                    )
+              )
+              .join(' · ')}
+          >
+            {model.quota.map((window) => (
+              <span
+                key={window.key}
+                className="hidden items-center gap-1 @[15rem]/footer:inline-flex"
+              >
+                <span className="hidden @[20rem]/footer:inline">{window.key}</span>
+                <Meter percent={window.percent} width="w-4" />
+              </span>
+            ))}
+          </FooterTip>
+        ) : null}
+        {model.account ? (
+          <FooterTip tip={model.account.email}>
+            <span
+              data-native-chat-footer-account=""
+              className="flex size-4 shrink-0 items-center justify-center rounded-full bg-muted-foreground/20 text-[8px] font-medium text-foreground"
+            >
+              {model.account.initials}
+            </span>
+          </FooterTip>
+        ) : null}
+      </div>
     </div>
   )
 }
