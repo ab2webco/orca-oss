@@ -16944,7 +16944,9 @@
           "contextShort": "ctx",
           "fiveHour": "5-hour limit: {{percent}}% used",
           "sevenDay": "7-day limit: {{percent}}% used"
-        }
+        },
+        "history": "Past conversations",
+        "placeholderShort": "Ask anything"
       },
       "tool": {
         "running": "Running…",

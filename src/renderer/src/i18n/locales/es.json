@@ -16073,7 +16073,9 @@
           "contextShort": "ctx",
           "fiveHour": "Límite de 5 horas: {{percent}}% usado",
           "sevenDay": "Límite de 7 días: {{percent}}% usado"
-        }
+        },
+        "history": "Conversaciones anteriores",
+        "placeholderShort": "Pregunta algo"
       },
       "tool": {
         "running": "Ejecutando…",
