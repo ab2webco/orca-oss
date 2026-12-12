@@ -37,7 +37,8 @@ const targetOf = (member: GameMemberSession, retryOf: string | null): GameMember
   agent: member.agent,
   accountId: member.accountId,
   account: member.account,
-  ...(retryOf ? { retryOf } : {})
+  ...(retryOf ? { retryOf } : {}),
+  ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {})
 })
 
 // Why: worker-start takes a ready task, or a failed or blocked one as a retry of its latest dispatch.

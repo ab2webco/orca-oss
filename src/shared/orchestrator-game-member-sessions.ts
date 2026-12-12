@@ -1,19 +1,15 @@
 /** What the lead needs to resume a member after Orca or the machine restarts: `orca game resume-members`. */
 
-import {
-  gameEffortPlanOf,
-  sameGameEffortPlan,
-  type GameEffortPlan
-} from './orchestrator-game-effort-plan'
-import {
-  WORKTREE_ID_MAX,
-  savedWorktreeId,
-  savedWorktreeIdFields
-} from './orchestrator-game-member-worktree-id'
+import { gameEffortPlanOf, type GameEffortPlan } from './orchestrator-game-effort-plan'
+import { GAME_MCP_GRANT_MAX } from './orchestrator-game-member-mcp-grant'
+import { GAME_MEMBER_TEXT_MAX } from './orchestrator-game-member-session-merge'
+import { savedWorktreeId, savedWorktreeIdFields } from './orchestrator-game-member-worktree-id'
 
 export const GAME_MEMBER_SESSIONS_VERSION = 1
-// Why 50: a few times the 12-member cap, so finished members the lead never swept still fit.
-export const GAME_MEMBER_SESSIONS_MAX = 50
+export {
+  GAME_MEMBER_SESSIONS_MAX,
+  mergeGameMemberSession
+} from './orchestrator-game-member-session-merge'
 
 export type GameMemberSession = {
   /** Upper-case ticket id; one entry per ticket in a project. */
@@ -37,10 +33,13 @@ export type GameMemberSession = {
   adoptedPaneKey?: string
   /** The lead's per-phase model and effort for this ticket, or the kind's seed (ORCA-1242). */
   effortPlan?: GameEffortPlan
+  /** The only MCP servers the member's Claude loads, reapplied on relaunch and resume; absent: all (ORCA-1669). */
+  mcpGrant?: string[]
 }
 
-export type GameMemberSessionPatch = { ticket: string } & Partial<
-  Omit<GameMemberSession, 'ticket' | 'updatedAt'>
+/** `mcpGrant: null` drops the saved grant. */
+export type GameMemberSessionPatch = { ticket: string; mcpGrant?: string[] | null } & Partial<
+  Omit<GameMemberSession, 'ticket' | 'updatedAt' | 'mcpGrant'>
 >
 
 /** Keys a newer Orca added that this one does not know; a rewrite puts them back where they were. */
@@ -53,7 +52,7 @@ export type GameMemberSessionsRead =
   | { ok: true; members: GameMemberSession[]; kept?: GameMemberSessionsKept }
   | { ok: false; reason: string; newer?: true }
 
-const TEXT_MAX = 200
+const TEXT_MAX = GAME_MEMBER_TEXT_MAX
 const NULLABLE_FIELDS = [
   'name',
   'dispatchId',
@@ -87,13 +86,22 @@ function parseMember(raw: unknown): GameMemberSession | null {
     [...REQUIRED_FIELDS, ...NULLABLE_FIELDS].map((key) => [key, raw[key]])
   ) as GameMemberSession
   const effortPlan = gameEffortPlanOf(raw.effortPlan)
+  const mcpGrant = mcpGrantOf(raw.mcpGrant)
   return {
     ...member,
     ticket: member.ticket.toUpperCase(),
     worktreeId: savedWorktreeId(member.worktreeId, raw.fullWorktreeId, TEXT_MAX),
     ...(isText(raw.adoptedPaneKey) ? { adoptedPaneKey: raw.adoptedPaneKey } : {}),
-    ...(effortPlan ? { effortPlan } : {})
+    ...(effortPlan ? { effortPlan } : {}),
+    ...(mcpGrant ? { mcpGrant } : {})
   }
+}
+
+// Why strict: a grant read wider than it was saved would start a member on servers it was denied.
+function mcpGrantOf(raw: unknown): string[] | null {
+  return Array.isArray(raw) && raw.length <= GAME_MCP_GRANT_MAX && raw.every(isText)
+    ? [...raw]
+    : null
 }
 
 const MEMBER_KEYS: ReadonlySet<string> = new Set([
@@ -102,7 +110,12 @@ const MEMBER_KEYS: ReadonlySet<string> = new Set([
   'fullWorktreeId',
   'adoptedPaneKey'
 ])
-const MEMBER_KEYS_WITH_PLAN: ReadonlySet<string> = new Set([...MEMBER_KEYS, 'effortPlan'])
+const knownKeysOf = (member: GameMemberSession): ReadonlySet<string> =>
+  new Set([
+    ...MEMBER_KEYS,
+    ...(member.effortPlan ? ['effortPlan'] : []),
+    ...(member.mcpGrant ? ['mcpGrant'] : [])
+  ])
 const FILE_KEYS: ReadonlySet<string> = new Set(['version', 'members'])
 
 const keysOutside = (
@@ -146,8 +159,8 @@ export function parseGameMemberSessionsFile(text: string): GameMemberSessionsRea
       }
     }
     members.push(member)
-    // Why an unread plan stays an unknown key: the next write must not drop its bytes.
-    const extra = keysOutside(raw, member.effortPlan ? MEMBER_KEYS_WITH_PLAN : MEMBER_KEYS)
+    // Why an unread plan or grant stays an unknown key: the next write must not drop its bytes.
+    const extra = keysOutside(raw, knownKeysOf(member))
     if (Object.keys(extra).length > 0) {
       kept.members[member.ticket] = extra
     }
@@ -172,19 +185,6 @@ export function serializeGameMemberSessions(
   })
 }
 
-// Why: the parser refuses a long, empty or missing field, and no patch may make the file unreadable.
-const clipped = (patch: GameMemberSessionPatch): GameMemberSessionPatch =>
-  Object.fromEntries(
-    Object.entries(patch)
-      .filter((entry) => entry[1] !== undefined && entry[1] !== '')
-      .map(([key, value]) => [
-        key,
-        typeof value === 'string'
-          ? value.slice(0, key === 'worktreeId' ? WORKTREE_ID_MAX : TEXT_MAX)
-          : value
-      ])
-  ) as GameMemberSessionPatch
-
 /** What `orca game resume-members` needs to bind a fresh dispatch to a member's own task. */
 export type GameMemberResumeTarget = Pick<
   GameMemberSession,
@@ -192,6 +192,8 @@ export type GameMemberResumeTarget = Pick<
 > & {
   /** The dispatch a failed or blocked task is retried from; absent for a ready task. */
   retryOf?: string
+  /** The MCP servers the relaunch is limited to (ORCA-1669). */
+  mcpGrant?: string[]
 }
 
 /** `resumed`: its conversation runs again in `terminal`; `relaunch`: start a new agent on its task. */
@@ -294,64 +296,4 @@ export function unlistedMembersOf(
       ? [{ ticket: one.ticket, name: one.name, branch: one.branch, worktreeId: one.worktreeId }]
       : []
   )
-}
-
-/**
- * Upserts one member by ticket. Returns `members` itself when nothing changed, so a caller can skip
- * the write; a member it does not hold yet is only added with its task and run.
- */
-export function mergeGameMemberSession(
-  members: readonly GameMemberSession[],
-  patch: GameMemberSessionPatch,
-  now: string
-): GameMemberSession[] {
-  patch = clipped(patch)
-  const ticket = patch.ticket.toUpperCase()
-  const index = members.findIndex((one) => one.ticket === ticket)
-  const current = members[index]
-  if (!current) {
-    if (!patch.taskId || !patch.runId) {
-      return members as GameMemberSession[]
-    }
-    const added: GameMemberSession = {
-      name: null,
-      dispatchId: null,
-      worktreeId: null,
-      branch: null,
-      agent: null,
-      accountId: null,
-      account: null,
-      sessionId: null,
-      lastState: null,
-      launchedAt: now,
-      ...patch,
-      ticket,
-      runId: patch.runId,
-      taskId: patch.taskId,
-      updatedAt: now
-    }
-    return [...members, added].slice(-GAME_MEMBER_SESSIONS_MAX)
-  }
-  // Why keep launchedAt: a relaunch on the same task is the same member's work.
-  const { launchedAt: _launchedAt, ticket: _ticket, effortPlan, ...changes } = patch
-  // Why: a relaunch re-seeds the kind's plan, which must never replace the one the lead wrote.
-  const keepsPlan =
-    !effortPlan ||
-    sameGameEffortPlan(effortPlan, current.effortPlan) ||
-    (effortPlan.source === 'kind' && current.effortPlan?.source === 'lead')
-  if (!keepsPlan) {
-    Object.assign(changes, { effortPlan })
-  }
-  const changed = (Object.keys(changes) as (keyof typeof changes)[]).some(
-    (key) => changes[key] !== undefined && changes[key] !== current[key]
-  )
-  if (!changed) {
-    return members as GameMemberSession[]
-  }
-  const defined = Object.fromEntries(
-    Object.entries(changes).filter((entry) => entry[1] !== undefined)
-  )
-  const next = members.slice()
-  next[index] = { ...current, ...defined, updatedAt: now }
-  return next
 }

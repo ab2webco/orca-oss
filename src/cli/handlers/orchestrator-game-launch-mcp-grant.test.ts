@@ -140,6 +140,22 @@ describe('orca game launch --mcp (ORCA-1669)', () => {
     expect(startOf(calls)).not.toHaveProperty('mcpGrant')
   })
 
+  it('saves the grant on the member record, and drops an earlier one when launched without --mcp', async () => {
+    const recordedGrants = async (extra: [string, string][]) => {
+      const { client, calls } = fakeClient()
+      await launch(client, extra)
+      return calls
+        .filter(([method]) => method === 'game.memberRecord')
+        .map(([, params]) => (params as { member: Record<string, unknown> }).member)
+        .filter((member) => 'mcpGrant' in member)
+        .map((member) => member.mcpGrant)
+    }
+
+    expect(await recordedGrants([['mcp', 'plane,tambora']])).toEqual([['plane', 'tambora']])
+    expect(await recordedGrants([['mcp', 'none']])).toEqual([[]])
+    expect(await recordedGrants([])).toEqual([null])
+  })
+
   it('refuses, before any task exists, a name the account lacks or a claude.ai connector', async () => {
     const { client, calls } = fakeClient()
 

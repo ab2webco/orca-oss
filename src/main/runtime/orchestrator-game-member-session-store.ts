@@ -78,6 +78,30 @@ export class GameMemberSessionStore {
     return members.find((one) => one.ticket === upper)?.effortPlan ?? plan
   }
 
+  /** `known` false when no member was ever launched for the ticket here; a null grant is all servers. */
+  async mcpGrantOf(
+    projectKey: string,
+    ticket: string
+  ): Promise<{ known: boolean; grant: string[] | null }> {
+    const read = await this.read(projectKey)
+    if (!read.ok) {
+      throw new Error(`MCP grant not read: ${read.reason}`)
+    }
+    const member = read.members.find((one) => one.ticket === ticket.toUpperCase())
+    return { known: Boolean(member), grant: member?.mcpGrant ?? null }
+  }
+
+  // Why only for a saved member: a grant for a ticket nobody launched would never reach a member.
+  async writeMcpGrant(projectKey: string, ticket: string, grant: string[] | null): Promise<void> {
+    const upper = ticket.toUpperCase()
+    await this.update(projectKey, (current) => {
+      if (!current.some((one) => one.ticket === upper)) {
+        throw new Error(`No member is saved for ${upper} in this project; launch it first.`)
+      }
+      return mergeGameMemberSession(current, { ticket: upper, mcpGrant: grant }, this.now())
+    })
+  }
+
   remove(projectKey: string, tickets: readonly string[]): Promise<GameMemberSession[]> {
     const drop = new Set(tickets.map((ticket) => ticket.toUpperCase()))
     return this.update(projectKey, (members) =>

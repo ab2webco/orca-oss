@@ -29115,7 +29115,11 @@ export class OrcaRuntimeService {
     request: RuntimeEnsureAgentSessionRequest,
     _caller: RuntimeAgentSessionRpcCaller = {},
     // Why host-only: a game member resumes on its own account, which its worktree pin may no longer name.
-    launchAccount: { claudeAccountId?: string; orchestrationGameMember?: boolean } = {}
+    launchAccount: {
+      claudeAccountId?: string
+      orchestrationGameMember?: boolean
+      memberMcpGrant?: string[]
+    } = {}
   ): Promise<RuntimeEnsureAgentSessionResult> {
     if (request.kind === 'automatic') {
       // Legacy renderer sleep records are migration evidence, not host authority.
@@ -29179,12 +29183,19 @@ export class OrcaRuntimeService {
             repoId: workspace.repo?.id ?? null,
             path: workspace.path,
             connectionId: workspace.connectionId,
-            worktreeId: workspace.id
+            worktreeId: workspace.id,
+            mcpGrant: launchAccount.memberMcpGrant,
+            claudeAccountId: launchAccount.claudeAccountId
           })
         : null
     const startup = member
       ? withOrchestratorGameMemberLaunch(builtStartup, member.game, member.shell)
       : builtStartup
+    assertMemberMcpGrantCarried(launchAccount.memberMcpGrant, {
+      agent: request.agent,
+      command: startup.launchCommand,
+      member
+    })
     if (workspace.connectionId) {
       await this.markRemoteWorkspaceTrustedForAgent(
         request.agent,
@@ -32765,6 +32776,34 @@ export class OrcaRuntimeService {
     return { recorded: true }
   }
 
+  /** Reads a member's MCP grant, or replaces it (null allows every server again); the lead only (ORCA-1669). */
+  async gameMemberMcpGrant(args: {
+    worktreeId?: string
+    terminalHandle?: string
+    ticket: string
+    grant?: string[] | null
+  }): Promise<{
+    ticket: string
+    known: boolean
+    grant: string[] | null
+    appliesAt: 'next launch or resume'
+  }> {
+    const project = await this.gameBoardProjectOf(args)
+    const appliesAt = 'next launch or resume' as const
+    if (args.grant !== undefined) {
+      if (project.isMember) {
+        throw new Error('Only the lead sets a member MCP grant.')
+      }
+      await this.gameMemberSessions.writeMcpGrant(project.key, args.ticket, args.grant)
+      this.gameFleetChange.changed()
+    }
+    return {
+      ticket: args.ticket.toUpperCase(),
+      ...(await this.gameMemberSessions.mcpGrantOf(project.key, args.ticket)),
+      appliesAt
+    }
+  }
+
   /** Reads a ticket's effort plan, or replaces it with `plan`, which only the lead may (ORCA-1242). */
   async gameEffortPlan(args: {
     worktreeId?: string
@@ -32952,7 +32991,8 @@ export class OrcaRuntimeService {
       sessionId: member.sessionId ?? '',
       accountId: member.accountId,
       presentation: 'background',
-      gameMember: true
+      gameMember: true,
+      ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {})
     })
   }
 
@@ -32991,6 +33031,7 @@ export class OrcaRuntimeService {
     accountId: string | null
     presentation: 'focused' | 'background'
     gameMember?: boolean
+    mcpGrant?: string[]
   }): Promise<string> {
     const { handle } = (
       await this.ensureAgentSession(
@@ -33010,7 +33051,8 @@ export class OrcaRuntimeService {
         {},
         {
           ...(args.accountId ? { claudeAccountId: args.accountId } : {}),
-          ...(args.gameMember ? { orchestrationGameMember: true } : {})
+          ...(args.gameMember ? { orchestrationGameMember: true } : {}),
+          ...(args.mcpGrant ? { memberMcpGrant: args.mcpGrant } : {})
         }
       )
     ).terminal

@@ -179,6 +179,8 @@ async function startGameMember(
     accountId: memberAccount.account?.id,
     account: memberAccount.account?.email,
     lastState: 'launching',
+    // Why null without --mcp: a relaunch of the ticket must not keep an earlier launch's grant.
+    mcpGrant: mcp ? mcp.granted : null,
     ...seed
   })
   const createsWorktree = where.worktree === 'new-child' || where.worktree === 'new-top-level'

@@ -14435,6 +14435,54 @@ describe('OrcaRuntimeService', () => {
     }
   )
 
+  it.skipIf(process.platform === 'win32')(
+    'reopens a granted game member on the same MCP grant, and refuses rather than widen it (ORCA-1669)',
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), 'orca-member-mcp-resume-'))
+      onTestFinished(() => rm(root, { recursive: true, force: true }))
+      const vault = join(root, 'vault')
+      await mkdir(vault)
+      await writeFile(
+        join(vault, '.claude.json'),
+        JSON.stringify({ mcpServers: { plane: { command: 'plane-mcp' } } })
+      )
+      vi.stubEnv('CLAUDE_CONFIG_DIR', vault)
+      vi.mocked(electronMocks.app.getPath).mockReturnValue(join(root, 'userData'))
+      onTestFinished(() => {
+        vi.unstubAllEnvs()
+        vi.mocked(electronMocks.app.getPath).mockReturnValue('/tmp')
+      })
+      const spawn = vi.fn().mockResolvedValue({ id: 'pty-bg' })
+      const runtime = new OrcaRuntimeService(store)
+      runtime.setPtyController({
+        spawn,
+        write: () => true,
+        kill: () => true,
+        getForegroundProcess: async () => null
+      })
+      const resume = (memberMcpGrant?: string[]) =>
+        runtime.ensureAgentSession(
+          {
+            kind: 'explicit',
+            worktree: `id:${TEST_WORKTREE_ID}`,
+            agent: 'claude',
+            providerSession: { key: 'session_id', id: 'member-session' }
+          },
+          {},
+          { orchestrationGameMember: true, ...(memberMcpGrant ? { memberMcpGrant } : {}) }
+        )
+
+      await resume(['plane'])
+      await resume()
+      await expect(resume(['jira'])).rejects.toThrow('MCP grant names jira')
+
+      const [granted, plain] = spawn.mock.calls.map((call) => call[0] as { command?: string })
+      expect(granted?.command).toMatch(/'--mcp-config' '[^']+' '--strict-mcp-config'/)
+      expect(plain?.command).not.toContain('--mcp-config')
+      expect(spawn).toHaveBeenCalledTimes(2)
+    }
+  )
+
   it('launches and resumes a Claude game member with prompt suggestions off, even without the mod', async () => {
     const spawn = vi.fn().mockResolvedValue({ id: 'pty-bg' })
     const runtime = new OrcaRuntimeService(store)
