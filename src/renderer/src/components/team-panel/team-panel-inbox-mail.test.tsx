@@ -409,6 +409,40 @@ describe("Inbox tab: the lead's mail", () => {
     expect(within(post).getByText('notes.md')).toBeTruthy()
   })
 
+  it("shows a lesson Orca kept as a memory chip on the member's line, with how often it was seen", () => {
+    const view = renderSheet(undefined, [], {
+      ...THREADS,
+      team: {
+        fromThreads: false,
+        posts: [
+          {
+            id: 'lesson:achievement:merged',
+            at: AN_HOUR_AGO,
+            author: { kind: 'member', ticket: 'ORCA-12' },
+            ticket: 'ORCA-12',
+            kind: 'memory',
+            subject: '',
+            body: 'Merged: PR #41 merged',
+            waiting: false,
+            replyTo: null,
+            failure: null,
+            prs: [],
+            lesson: { kind: 'achievement', count: 3 }
+          }
+        ]
+      }
+    })
+    tab(view, /Thread/)
+    const chip = view.getByTestId('game-team-post-lesson:achievement:merged')
+
+    expect(chip.getAttribute('data-team-post-kind')).toBe('memory')
+    expect(chip.tagName).not.toBe('ARTICLE')
+    expect(chip.textContent).toContain('ORCA-12')
+    expect(chip.textContent).toContain('Saved to memory')
+    expect(within(chip).getByTitle('Merged: PR #41 merged')).toBeTruthy()
+    expect(chip.textContent).toContain('seen 3 times')
+  })
+
   it('audits under Answered what the lead answered and when', () => {
     const view = renderSheet()
     tab(view, /Answered/)

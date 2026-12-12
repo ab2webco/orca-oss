@@ -13,6 +13,7 @@ import { TeamCardFace } from '@/components/team-panel/TeamCardFace'
 import type { TeamScenePortraitSubject } from '@/components/team-scene/team-scene-painter'
 import { GameInboxKindTag } from './GameInboxKindTag'
 import { GameTeamPrCard } from './GameTeamPrCard'
+import { GameTeamMemoryChip } from './GameTeamMemoryChip'
 import type { TeamPrRow } from '../../../../shared/team-panel-model-types'
 import { GameMemberReplyForm } from './GameMemberReplyForm'
 import type { GameMemberReply } from './game-inbox-threads-client'
@@ -144,6 +145,15 @@ function Post({
 }): React.JSX.Element {
   if (post.kind === 'started' || post.kind === 'system') {
     return <QuietPost post={post} people={people} />
+  }
+  if (post.kind === 'memory') {
+    return (
+      <GameTeamMemoryChip
+        post={post}
+        face={<Face author={post.author} people={people} />}
+        name={authorName(post.author, people)}
+      />
+    )
   }
   const failure = failureText(post)
   const tag = TAG_KIND[post.kind]
