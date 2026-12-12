@@ -168,15 +168,15 @@ test('two adopted agents that share a worktree name get their own names and thre
     writeFileSync(testInfo.outputPath('threads.json'), JSON.stringify(threads, null, 2))
 
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
-    // The Inbox's Threads are Bandeja's Messages now (ORCA-1652).
+    // The Inbox's Thread is Bandeja's Messages: one Team chat, filtered by agent (ORCA-1652, ORCA-1702).
     await openTeamInbox(orcaPage)
-    const messages = (await openBandeja(orcaPage, 'messages')).locator(
-      '[data-agent-home-section="messages"]'
-    )
-    await expect(messages.getByTestId('game-inbox-thread-e2e-secondary')).toContainText('1 message')
-    await expect(messages.getByTestId('game-inbox-thread-e2e-secondary 2')).toContainText(
-      '1 message'
-    )
+    const thread = (await openBandeja(orcaPage, 'messages')).getByTestId('game-team-thread')
+    await expect(thread.getByText('report 1')).toBeVisible()
+    await expect(thread.getByText('report 2')).toBeVisible()
+    await orcaPage.getByTestId('game-team-thread-filter').click()
+    await orcaPage.getByRole('option', { name: 'e2e-secondary 2', exact: true }).click()
+    await expect(thread.getByText('report 2')).toBeVisible()
+    await expect(thread.getByText('report 1')).toHaveCount(0)
     await orcaPage.screenshot({ path: testInfo.outputPath('two-threads.png') })
   } finally {
     agents.forEach((one) => one.dispose())

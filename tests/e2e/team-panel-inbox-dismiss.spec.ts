@@ -135,6 +135,13 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
   await expect(inbox.locator('[data-team-inbox-empty]')).toBeVisible()
   await expect(inbox.locator('[data-agent-home-waiting]')).toHaveCount(0)
   await capture('settled', bandeja, inbox, inbox.locator('[data-team-inbox-empty]'))
+  // The Team thread keeps the settled mail as history, with the dismiss note (ORCA-1702).
+  await bandeja.locator('[data-team-inbox-tab="messages"]').click()
+  await expect(
+    bandeja
+      .getByTestId('game-team-thread')
+      .getByText(`Settled ${stuckId} without a reply (inbox): Sender is gone; noted on ORCA-1482`)
+  ).toBeVisible()
   const home = await openLeadHome(orcaPage)
   await expect(home.locator('[data-agent-home-needs-you-line]')).toHaveCount(0)
   await capture('settled-home', home, home, home.locator('[data-agent-home-title]'))

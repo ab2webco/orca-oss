@@ -86,7 +86,11 @@ function claudeEffortWithChoices(choices: typeof EXTENDED_EFFORT_CHOICES): Catal
       launchArgs: (value) => ['--effort', String(value)],
       agentArgsOverride: (tokens) => hasFlag(tokens, ['--effort']),
       removeAgentArgs: (tokens) => removeAgentArgOption(tokens, ['--effort']),
-      midSession: { kind: 'command', build: (value) => `/effort ${String(value)}` }
+      midSession: {
+        kind: 'command',
+        build: (value) => `/effort ${String(value)}`,
+        sessionOnlyPicker: true
+      }
     }
   }
 }
@@ -170,7 +174,8 @@ export const CLAUDE_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
       pickerCommand: '/model',
       // Why: Claude sometimes confirms a cached-history switch. Detect the
       // actual prompt so ordinary model changes stay in native chat.
-      detectAgentInteraction: 'claude-model-switch-confirmation'
+      detectAgentInteraction: 'claude-model-switch-confirmation',
+      sessionOnlyPicker: true
     }
   },
   unknownModelOptions: [claudeEffort(true)],

@@ -11376,7 +11376,20 @@
           "refresh": "Actualizar",
           "actions": "Acciones de {{value0}}",
           "edit": "Editar",
-          "add": "Añadir un servidor"
+          "add": "Añadir un servidor",
+          "moveTitle": "¿Mover {{value0}} a Orca?",
+          "moveBody": "Orca los guarda y se los da a las sesiones nuevas. Se quitan de la configuración de {{value0}}, después de guardar una copia de seguridad junto a ella.",
+          "moveConfirm": "Mover a Orca",
+          "moved": "Movidos: {{value0}}. Se guardó una copia de seguridad de cada configuración junto a ella.",
+          "moveAll": "Mover todo a Orca",
+          "moveOne": "Mover a Orca",
+          "moveCount": "{{value0}} servidores",
+          "agentOwn": "{{value0}}",
+          "showBackups": "Mostrar copias de seguridad",
+          "copyBackups": "Copiar rutas de las copias",
+          "copied": "Copiado",
+          "backupOf": "Copia de seguridad de {{value0}}",
+          "notMoved": "{{value0}} no se movió: {{value1}}"
         }
       },
       "right": {
@@ -15841,15 +15854,6 @@
           "answeredAt": "respondida {{when}}",
           "overridden": "La reemplazaste: {{text}}"
         },
-        "GameInboxThreadsView": {
-          "rejected": "Rechazado",
-          "failed": "Falló",
-          "back": "Todos los hilos",
-          "empty": "Ningún miembro ha hablado con el lead todavía.",
-          "waiting": "{{count}} esperando",
-          "messageOne": "1 mensaje",
-          "messageMany": "{{count}} mensajes"
-        },
         "GameMemberReplyForm": {
           "failed": "La respuesta no se envió.",
           "label": "Tu respuesta para {{ticket}}",
@@ -15859,6 +15863,20 @@
         },
         "GameInboxUndelivered": {
           "title": "Tu respuesta aún no le llegó al lead. Orca la entrega en cuanto un lead la tome."
+        },
+        "GameTeamThreadView": {
+          "lead": "Lead",
+          "you": "Tú",
+          "rejected": "Rechazado",
+          "failed": "Falló",
+          "started": "{{who}} empezó {{ticket}}",
+          "inReplyTo": "Re: {{subject}}",
+          "empty": "Nadie del equipo ha escrito todavía.",
+          "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo."
+        },
+        "GameTeamThreadTab": {
+          "filter": "Mostrar mensajes sobre",
+          "all": "Todo el equipo"
         }
       },
       "terminal-pane": {
@@ -16048,7 +16066,16 @@
         "skillScopeBuiltIn": "Integrado",
         "skillScopePlugin": "Plugin",
         "skillsLoaded": "Habilidades cargadas",
-        "noCommands": "No hay comandos coincidentes"
+        "noCommands": "No hay comandos coincidentes",
+        "history": "Conversaciones anteriores",
+        "placeholderShort": "Pregunta algo",
+        "footer": {
+          "machine": "Equipo: {{name}}",
+          "context": "Contexto usado: {{percent}}%",
+          "contextShort": "ctx",
+          "fiveHour": "Límite de 5 horas: {{percent}}% usado",
+          "sevenDay": "Límite de 7 días: {{percent}}% usado"
+        }
       },
       "tool": {
         "running": "Ejecutando…",
@@ -16134,7 +16161,7 @@
         "acceptEdits": "Aceptar ediciones",
         "plan": "Plan",
         "auto": "Auto",
-        "bypass": "Sin permisos",
+        "bypass": "Omitir permisos",
         "askHint": "Pregunta antes de editar y ejecutar comandos",
         "acceptEditsHint": "Edita archivos sin preguntar",
         "planHint": "Planifica primero y no cambia nada",
@@ -16143,6 +16170,11 @@
         "label": "Modo de permisos: {{value0}}",
         "unavailable": "Esta sesión no puede cambiar a ese modo.",
         "unreadable": "Responde primero a la solicitud abierta y luego cambia el modo."
+      },
+      "sessionSwitch": {
+        "noSessionOnlyPicker": "Este Claude Code guarda el modelo elegido como predeterminado para todas las sesiones nuevas, así que el chat no cambió. Actualiza Claude Code para cambiar solo este chat.",
+        "pickerDidNotOpen": "El menú /model de Claude no se abrió. Abre la terminal para revisar el modelo.",
+        "pickerUnreachable": "Ese modelo o esfuerzo no se puede elegir en el menú /model de Claude. Abre la terminal para elegirlo."
       },
       "tuiPanel": {
         "back": "Atrás",
@@ -17007,7 +17039,6 @@
       "forYou": "Para ti",
       "waiting": "Esperando",
       "waitingShort": "Espera",
-      "threads": "Hilos",
       "answered": "Respondidas",
       "answeredShort": "Hechas",
       "thisProject": "este proyecto",
@@ -17031,7 +17062,8 @@
       "dismissFailed": "No se descartó.",
       "stuckLegacyRun": "Ninguna respuesta le llega: está en un Run antiguo.",
       "stuckRemintedLead": "Ninguna respuesta le llega: fue a la terminal antigua del lead.",
-      "stuckGoneSender": "Ninguna respuesta le llega: quien lo envió ya no está."
+      "stuckGoneSender": "Ninguna respuesta le llega: quien lo envió ya no está.",
+      "thread": "Hilo"
     },
     "actions": {
       "label": "Acciones",
@@ -17425,7 +17457,6 @@
     },
     "inbox": {
       "pending": "Pendientes",
-      "noMessages": "Aún no hay mensajes",
       "noAnswered": "Aún no hay nada respondido"
     },
     "prs": {

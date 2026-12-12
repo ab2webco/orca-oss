@@ -2,6 +2,7 @@ import type {
   CatalogAgentInteractionDetection,
   CatalogCommandDelivery
 } from '../../../../shared/agent-session-option-catalog'
+import type { ClaudeModelSessionTarget } from './claude-model-session-switch'
 import type { ClaudeModelSwitchOutcome } from './claude-model-switch-confirmation'
 
 export type NativeChatSessionOptionDispatchResult = {
@@ -14,6 +15,8 @@ export type NativeChatSessionOptionDispatchCommand = (
     detectAgentInteraction?: CatalogAgentInteractionDetection
     expectedChoiceLabel?: string
     delivery?: CatalogCommandDelivery
+    /** Drive Claude's /model picker to this row and effort for this session only, not `command`. */
+    sessionTarget?: ClaudeModelSessionTarget
   }
 ) =>
   | Promise<NativeChatSessionOptionDispatchResult | void>

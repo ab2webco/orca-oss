@@ -233,3 +233,27 @@ export function readClaudeSessionOptionsFromTerminalScreen(
   }
   return result
 }
+
+/**
+ * The same values from the status line Claude posts on every refresh, which outlives the
+ * startup frame: a long-running pane has long scrolled or cleared it away (ORCA-1687).
+ */
+export function readClaudeSessionOptionsFromStatusLine(
+  line: { model?: string | null; effort?: string | null } | null | undefined,
+  models?: readonly CatalogModel[]
+): Record<string, SessionOptionValue> | null {
+  const reportedModel = line?.model?.trim()
+  if (!reportedModel) {
+    return null
+  }
+  const model = findClaudeCatalogModel(reportedModel, models)
+  if (!model) {
+    return { model: reportedModel }
+  }
+  const result: Record<string, SessionOptionValue> = { model: model.id }
+  const effort = line?.effort ? EFFORT_ID_BY_LABEL[line.effort.trim().toLowerCase()] : undefined
+  if (effort && model.options.some((option) => option.id === 'effort')) {
+    result.effort = effort
+  }
+  return result
+}

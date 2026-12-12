@@ -9,7 +9,7 @@ import {
   submitNativeChatPrompt
 } from './native-chat-runtime-send'
 import type { NativeChatSendHandle } from './native-chat-runtime-send'
-import { NativeChatPermissionModeSlot } from './NativeChatPermissionModePill'
+import { NativeChatComposerLeadingControls } from './NativeChatComposerLeadingControls'
 import { resolveNativeChatLaunchDraftSend } from './native-chat-launch-draft-send'
 import { getVerifiedNativeChatCommands } from '../../../../shared/native-chat-agent-profiles'
 import { isSlashCommandDraft } from '../../../../shared/native-chat-slash-commands'
@@ -36,6 +36,7 @@ import { useNativeChatSessionOptionCommand } from './use-native-chat-session-opt
 import { useNativeChatPickerState } from './use-native-chat-picker-state'
 import { useNativeChatPickerCommandDispatch } from './use-native-chat-picker-command-dispatch'
 import { useNativeChatTypedInsertion } from './use-native-chat-typed-insertion'
+import { useNativeChatReportedModelSnapshot } from './native-chat-reported-model'
 import type {
   NativeChatComposerHandle,
   NativeChatComposerProps
@@ -221,18 +222,20 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         disabled,
         onSlashCommand,
         resolveTarget,
-        setHistory
-      })
-
-    const { surface: sessionOptionsSurface, snapshot: sessionOptionsSnapshot } =
-      useNativeChatSessionOptions({
-        agent,
-        terminalTabId,
-        targetPtyId,
-        dispatchCommand: dispatchSessionOptionCommand,
-        onAgentPicker: onSwitchToTerminal,
+        setHistory,
         readTerminalScreen
       })
+
+    const { surface: sessionOptionsSurface, snapshot: orcaSnapshot } = useNativeChatSessionOptions({
+      agent,
+      terminalTabId,
+      targetPtyId,
+      dispatchCommand: dispatchSessionOptionCommand,
+      onAgentPicker: onSwitchToTerminal,
+      readTerminalScreen,
+      paneKey
+    })
+    const sessionOptionsSnapshot = useNativeChatReportedModelSnapshot(paneKey, orcaSnapshot)
 
     const send = useCallback(() => {
       const text = draft
@@ -440,8 +443,9 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         sessionOptionsSnapshot={sessionOptionsSnapshot}
         footer={footer}
         modeControl={
-          <NativeChatPermissionModeSlot
-            {...{ agent, terminalTabId, targetPtyId, readTerminalScreen, isWorking }}
+          <NativeChatComposerLeadingControls
+            {...{ agent, terminalTabId, targetPtyId, readTerminalScreen, isWorking, disabled }}
+            onCommand={dispatchPickerCommand}
           />
         }
       />

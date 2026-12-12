@@ -243,17 +243,13 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
     await expect(row).not.toContainText('ctx_')
     await captureEveryWidth('adopted-waiting')
 
-    await openBandeja(orcaPage, 'messages')
-    const thread = home
-      .locator('[data-agent-home-section="messages"]')
-      .getByTestId(`game-inbox-thread-${name}`)
-    await expect(thread).toContainText('2 messages')
+    // The Team thread keys an adopted member's posts by its name, like its ticket (ORCA-1702).
+    const thread = (await openBandeja(orcaPage, 'messages')).getByTestId('game-team-thread')
+    await expect(thread).toContainText('member ready')
+    await expect(thread).toContainText(name!)
+    await expect(thread).not.toContainText('ctx_')
     await captureEveryWidth('adopted-threads')
-    await thread.click()
-    await expect(home.getByTestId('game-inbox-thread-messages')).toContainText('member ready')
     await captureEveryWidth('adopted-thread')
-    await thread.click()
-    await expect(home.getByTestId('game-inbox-thread-messages')).toHaveCount(0)
 
     // The person answers it: the member's ask returns their words, and Answered says so.
     await openBandeja(orcaPage, 'pending')

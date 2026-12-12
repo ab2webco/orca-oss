@@ -1,4 +1,12 @@
-import { ChevronDown, ShieldCheck } from 'lucide-react'
+import {
+  ChevronDown,
+  FilePen,
+  ListChecks,
+  ShieldCheck,
+  ShieldOff,
+  Sparkles,
+  type LucideIcon
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -26,7 +34,7 @@ function modeLabel(mode: NativeChatPermissionMode): string {
     case 'auto':
       return translate('components.native-chat.permissionMode.auto', 'Auto')
     case 'bypass':
-      return translate('components.native-chat.permissionMode.bypass', 'Bypass')
+      return translate('components.native-chat.permissionMode.bypass', 'Skip permissions')
   }
 }
 
@@ -60,7 +68,33 @@ function modeHint(mode: NativeChatPermissionMode): string {
   }
 }
 
+const MODE_ICON: Record<NativeChatPermissionMode, LucideIcon> = {
+  ask: ShieldCheck,
+  acceptEdits: FilePen,
+  plan: ListChecks,
+  auto: Sparkles,
+  bypass: ShieldOff
+}
+
+// Why: only bypass carries color, and only on its icon; every label stays neutral.
+function ModeIcon({
+  mode,
+  className
+}: {
+  mode: NativeChatPermissionMode
+  className: string
+}): React.JSX.Element {
+  const Icon = MODE_ICON[mode]
+  return (
+    <Icon
+      data-native-chat-permission-mode-icon={mode}
+      className={cn(className, mode === 'bypass' && 'text-destructive')}
+    />
+  )
+}
+
 // Why no bypass row unless active: a session can only enter bypass if it was started with it.
+// It stays enabled so the current mode reads as selected; picking it again changes nothing.
 const SELECTABLE: readonly NativeChatPermissionMode[] = ['ask', 'acceptEdits', 'plan', 'auto']
 
 /** Claude Code's permission mode beside the composer, read from its footer and changed with Shift+Tab (ORCA-1687, S1). */
@@ -86,9 +120,9 @@ export function NativeChatPermissionModePill({
             'Permission mode: {{value0}}',
             { value0: modeLabel(mode) }
           )}
-          className={cn('text-muted-foreground', mode === 'bypass' && 'text-destructive')}
+          className="text-muted-foreground"
         >
-          <ShieldCheck className="size-3" />
+          <ModeIcon mode={mode} className="size-3" />
           <span>{modeLabel(mode)}</span>
           <ChevronDown className="size-3" />
         </Button>
@@ -96,10 +130,15 @@ export function NativeChatPermissionModePill({
       <DropdownMenuContent align="start" side="top" collisionPadding={8} className="w-64">
         <DropdownMenuRadioGroup
           value={mode}
-          onValueChange={(value) => select(value as NativeChatPermissionMode)}
+          onValueChange={(value) => {
+            if (value !== mode) {
+              select(value as NativeChatPermissionMode)
+            }
+          }}
         >
           {rows.map((row) => (
-            <DropdownMenuRadioItem key={row} value={row} disabled={row === 'bypass'}>
+            <DropdownMenuRadioItem key={row} value={row}>
+              <ModeIcon mode={row} className="size-3.5 shrink-0 text-muted-foreground" />
               <div className="min-w-0 py-0.5">
                 <div>{modeLabel(row)}</div>
                 <div className="text-xs font-normal text-muted-foreground">{modeHint(row)}</div>

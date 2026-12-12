@@ -4,6 +4,7 @@ export const MCP_AGENT_LABELS: Record<McpAgent, string> = { claude: 'Claude', co
 
 export type AgentMcpServerRow = {
   key: string
+  agent: McpAgent
   name: string
   agentLabel: string
   /** The last folder of the project the server is scoped to; null for the agent's global config. */
@@ -19,6 +20,7 @@ const projectNameOf = (path: string): string => {
 export function agentMcpServerRowsOf(servers: readonly AgentMcpServer[]): AgentMcpServerRow[] {
   return servers.map((server, index) => ({
     key: `${server.agent}:${server.project ?? ''}:${server.name}:${index}`,
+    agent: server.agent,
     name: server.name,
     agentLabel: MCP_AGENT_LABELS[server.agent],
     projectName: server.project === null ? null : projectNameOf(server.project)
@@ -32,4 +34,17 @@ export function agentMcpServerCountsOf(servers: readonly AgentMcpServer[]): stri
     counts.set(server.agent, (counts.get(server.agent) ?? 0) + 1)
   }
   return [...counts].map(([agent, count]) => `${MCP_AGENT_LABELS[agent]}: ${count}`).join(', ')
+}
+
+/** What "Move all to Orca" moves: each agent's global servers; a project-scoped one stays put. */
+export function movableAgentMcpServersOf(
+  servers: readonly AgentMcpServer[]
+): { agent: McpAgent; names: string[] }[] {
+  const byAgent = new Map<McpAgent, string[]>()
+  for (const server of servers) {
+    if (server.project === null) {
+      byAgent.set(server.agent, [...(byAgent.get(server.agent) ?? []), server.name])
+    }
+  }
+  return [...byAgent].map(([agent, names]) => ({ agent, names }))
 }

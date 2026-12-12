@@ -15,8 +15,12 @@ import { OrcaMcpServersSection } from './OrcaMcpServersSection'
 import {
   MCP_AGENT_LABELS,
   agentMcpServerCountsOf,
-  agentMcpServerRowsOf
+  agentMcpServerRowsOf,
+  movableAgentMcpServersOf
 } from './mcp-servers-pane-model'
+import { McpMoveNotice } from './McpMoveNotice'
+import { useAgentMcpMove } from './use-agent-mcp-move'
+import { Button } from '@/components/ui/button'
 
 const THIS_COMPUTER = 'local'
 
@@ -55,6 +59,16 @@ export function McpServersPane(): React.JSX.Element {
     void load()
   }, [load])
 
+  // Why a key: after a move, "Yours" must read its store again.
+  const [yoursKey, setYoursKey] = useState(0)
+  const { move, notice } = useAgentMcpMove({
+    connectionId: activeHost === THIS_COMPUTER ? null : activeHost,
+    onMoved: () => {
+      void load()
+      setYoursKey((one) => one + 1)
+    }
+  })
+  const movable = movableAgentMcpServersOf(read?.servers ?? [])
   const rows = useMemo(() => agentMcpServerRowsOf(read?.servers ?? []), [read])
   const counts = agentMcpServerCountsOf(read?.servers ?? [])
 
@@ -105,6 +119,11 @@ export function McpServersPane(): React.JSX.Element {
                     )}
             </p>
           </div>
+          {movable.length > 0 ? (
+            <Button variant="outline" size="sm" onClick={() => void move(movable)}>
+              {translate('auto.components.settings.mcpServers.moveAll', 'Move all to Orca')}
+            </Button>
+          ) : null}
           {read === null && failure === null ? (
             <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
           ) : null}
@@ -152,12 +171,23 @@ export function McpServersPane(): React.JSX.Element {
                       )}
                 </div>
               </div>
+              {row.projectName === null ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto"
+                  onClick={() => void move([{ agent: row.agent, names: [row.name] }])}
+                >
+                  {translate('auto.components.settings.mcpServers.moveOne', 'Move to Orca')}
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>
+        {notice ? <McpMoveNotice notice={notice} isRemote={activeHost !== THIS_COMPUTER} /> : null}
       </section>
 
-      <OrcaMcpServersSection />
+      <OrcaMcpServersSection key={yoursKey} />
     </div>
   )
 }

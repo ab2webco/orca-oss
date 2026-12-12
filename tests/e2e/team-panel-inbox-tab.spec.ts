@@ -286,10 +286,9 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     await waitingRows.getByRole('button', { name: 'Answer' }).click()
     await capture('waiting', forYou)
 
-    // The lead's mail with its members is Bandeja's Messages.
-    await openTeamInbox(orcaPage, 'messages')
-    const threads = panel.locator('[data-agent-home-section="messages"]')
-    await expect(threads.getByTestId('game-inbox-thread-ORCA-12')).toBeVisible()
+    // The lead's mail with its members is Bandeja's Messages: the Team thread (ORCA-1702).
+    const threads = (await openTeamInbox(orcaPage, 'messages')).getByTestId('game-team-thread')
+    await expect(threads.getByText('Reading ORCA-12.')).toBeVisible()
     await capture('threads', threads)
 
     const answeredList = await openAnswered(orcaPage)

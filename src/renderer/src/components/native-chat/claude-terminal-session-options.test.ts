@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { readClaudeSessionOptionsFromTerminalScreen } from './claude-terminal-session-options'
+import {
+  readClaudeSessionOptionsFromStatusLine,
+  readClaudeSessionOptionsFromTerminalScreen
+} from './claude-terminal-session-options'
 
 // Captured from a live `claude` 2.1.220 startup frame by replaying the PTY
 // bytes through @xterm/headless and calling serializeAddon.serialize({
@@ -388,5 +391,34 @@ describe('Claude terminal session option detection', () => {
     expect(readClaudeSessionOptionsFromTerminalScreen(screen)).toEqual({
       model: 'acme-frontier'
     })
+  })
+})
+
+describe('Claude status line session options', () => {
+  it('maps the reported display name to its catalog row and keeps the effort level', () => {
+    expect(readClaudeSessionOptionsFromStatusLine({ model: 'Opus 5.5', effort: 'xhigh' })).toEqual({
+      model: 'opus',
+      effort: 'xhigh'
+    })
+    expect(
+      readClaudeSessionOptionsFromStatusLine({ model: 'Sonnet 5.5', effort: 'Medium' })
+    ).toEqual({ model: 'sonnet', effort: 'medium' })
+  })
+
+  it('drops an effort the model has no option for, or one it does not know', () => {
+    expect(readClaudeSessionOptionsFromStatusLine({ model: 'Haiku 4.5', effort: 'high' })).toEqual({
+      model: 'haiku'
+    })
+    expect(readClaudeSessionOptionsFromStatusLine({ model: 'Opus 5.5', effort: 'turbo' })).toEqual({
+      model: 'opus'
+    })
+  })
+
+  it('passes a custom model through and reports nothing without a model', () => {
+    expect(
+      readClaudeSessionOptionsFromStatusLine({ model: 'my-proxy-model', effort: 'high' })
+    ).toEqual({ model: 'my-proxy-model' })
+    expect(readClaudeSessionOptionsFromStatusLine({ model: null, effort: 'high' })).toBeNull()
+    expect(readClaudeSessionOptionsFromStatusLine(null)).toBeNull()
   })
 })

@@ -24,6 +24,8 @@ export type ClaudeStatusLineRateLimits = {
   sevenDay: ClaudeStatusLineWindow | null
   /** Active model label the session reported (e.g. "Opus 4.8"); null/absent when the CLI omitted it. */
   model?: string | null
+  /** Reasoning effort the session runs at (`effort.level`, e.g. "high"); null/absent when the CLI omitted it. */
+  effort?: string | null
   /** ORCA_PANE_KEY of the reporting pane; null/absent when the script sent none. */
   paneKey?: string | null
   /** Share (0-100) of the context window the session's last request filled; absent when the CLI omitted it. */
@@ -101,6 +103,7 @@ export function parseClaudeStatusLineBody(body: unknown): ClaudeStatusLineRateLi
     fiveHour,
     sevenDay,
     model: parseModelLabel(payload),
+    effort: parseEffortLevel(payload),
     paneKey: paneKey || null,
     ...(contextPercent !== undefined ? { contextPercent } : {})
   }
@@ -119,4 +122,13 @@ function parseModelLabel(payload: object): string | null {
   }
   const id = typeof raw.id === 'string' ? raw.id.trim() : ''
   return id || null
+}
+
+function parseEffortLevel(payload: object): string | null {
+  const effort = (payload as { effort?: unknown }).effort
+  if (typeof effort !== 'object' || effort === null) {
+    return null
+  }
+  const level = (effort as { level?: unknown }).level
+  return typeof level === 'string' && level.trim() ? level.trim() : null
 }

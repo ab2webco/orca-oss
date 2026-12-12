@@ -25,4 +25,9 @@ describe('nativeChatComposerPlaceholder', () => {
       'Ask anything, @ to reference files, / for commands'
     )
   })
+
+  it('shortens to a phrase that fits a narrow chat instead of breaking a word', () => {
+    expect(nativeChatComposerPlaceholder(true, true, true)).toBe('Ask anything')
+    expect(nativeChatComposerPlaceholder(false, true, true)).toContain('No live terminal')
+  })
 })

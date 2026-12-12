@@ -11,7 +11,12 @@ import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
 import { writeSettings } from './helpers/settings-write'
 
-const WIDTHS = [1440, 768, 390, 320]
+// Why the sidebar, not the window: the panel's width is what varies in use; 2000 clamps to its maximum.
+const PANEL_WIDTHS = [
+  ['min', 220],
+  ['default', 280],
+  ['max', 2000]
+] as const
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -23,7 +28,7 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
 }
 
 // The person reads how the lead and each member talk, and what waits on the lead (ORCA-878).
-test("the Inbox shows each ticket's thread, what waits on the lead and what it answered", async ({
+test("the Inbox shows the team's thread, what waits on the lead and what it answered", async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -174,21 +179,25 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     // The team's mail lands, but nothing is for the person, so no count.
     await expect(home).toBeVisible()
     await expect(count).toHaveCount(0)
-    // Every Inbox screen at each width in both themes.
+    // Every Inbox screen at the panel's minimum, default and maximum width, in both themes.
     const captureEveryWidth = async (name: string): Promise<void> => {
-      for (const width of WIDTHS) {
-        await orcaPage.setViewportSize({ width, height: 900 })
+      await orcaPage.setViewportSize({ width: 1440, height: 900 })
+      for (const [label, width] of PANEL_WIDTHS) {
+        await orcaPage.evaluate(
+          (next) => window.__store!.getState().setRightSidebarWidth(next),
+          width
+        )
         for (const theme of ['dark', 'light'] as const) {
           await setTheme(orcaPage, theme)
           // Why all of Bandeja: the part on screen changes as the spec walks its tabs.
           await expectPlaceholdersFit(teamInbox(orcaPage), `in ${name} at ${width}px ${theme}`)
           await orcaPage.screenshot({
             animations: 'disabled',
-            path: testInfo.outputPath(`${name}-${width}-${theme}.png`)
+            path: testInfo.outputPath(`${name}-panel-${label}-${theme}.png`)
           })
         }
       }
-      await orcaPage.setViewportSize({ width: 1440, height: 900 })
+      await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(280))
     }
     const waiting = inbox.locator('[data-agent-home-waiting] [data-testid^="team-inbox-waiting-"]')
     await expect(waiting).toHaveCount(2)
@@ -199,30 +208,24 @@ test("the Inbox shows each ticket's thread, what waits on the lead and what it a
     await expect(answered).toHaveCount(1)
     await expect(answered).toContainText('8080')
 
-    // The lead's threads with its members are Bandeja's Messages.
-    await openBandeja(orcaPage, 'messages')
-    const thread = home
-      .locator('[data-agent-home-section="messages"]')
-      .getByTestId('game-inbox-thread-ORCA-12')
-    // V28's thread row (ORCA-1095): its message count and last line, not a waiting badge.
-    await expect(thread).toContainText(/\d+ messages/)
-    await expect(thread).toContainText('Ship now?')
-    await thread.click()
-    const messages = home.getByTestId('game-inbox-thread-messages')
-    await expect(
-      messages.getByText('Ship the arcade in lab.111, or wait for lab.112?')
-    ).toBeVisible()
+    // The Team thread (ORCA-1702) is Bandeja's Messages: the lead's and every member's mail as one chat.
+    const thread = (await openBandeja(orcaPage, 'messages')).getByTestId('game-team-thread')
+    await expect(thread.getByText('Ship the arcade in lab.111, or wait for lab.112?')).toBeVisible()
+    await expect(thread.getByText('Rebase before the PR.')).toBeVisible()
     // A screenshot of a list that does not scroll proves nothing about the rows above the fold.
-    expect(await messages.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
+    expect(await thread.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
 
     // Mail sent while the thread is open shows up in it, pushed.
     await send(busy.handle, lead, 'escalation', 'Blocked on CI', 'The e2e shard 3 is red.')
-    await expect(messages.getByText('Blocked on CI')).toBeVisible()
-
+    await expect(thread.getByText('Blocked on CI')).toBeVisible()
     await captureEveryWidth('thread')
-    await thread.click()
-    await expect(messages).toHaveCount(0)
-    await captureEveryWidth('threads')
+
+    // One ticket's posts only, from the filter.
+    await orcaPage.getByTestId('game-team-thread-filter').click()
+    await orcaPage.getByRole('option', { name: 'ORCA-14' }).click()
+    await expect(thread.getByText('May I rename the Inbox tab to Mail?')).toBeVisible()
+    await expect(thread.getByText('Blocked on CI')).toHaveCount(0)
+    await captureEveryWidth('thread-ticket')
     await openBandeja(orcaPage, 'answered')
     await captureEveryWidth('answered')
     await openBandeja(orcaPage, 'pending')

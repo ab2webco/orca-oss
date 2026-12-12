@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { translate } from '@/i18n/i18n'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
+import { gameTeamThreadTicketsOf } from '@/components/game-inbox/GameTeamThreadTab'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { AgentHomeNote } from './agent-home-parts'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
@@ -60,8 +61,8 @@ function TeamInbox({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
           className="flex-none gap-1 px-1.5 text-xs"
         >
           <TabLabel
-            label={translate('teamSidebar.agent.messages', 'Messages')}
-            count={inbox.threads.threads.length}
+            label={translate('teamPanel.inbox.thread', 'Thread')}
+            count={gameTeamThreadTicketsOf(inbox.threads.team.posts).length}
           />
         </TabsTrigger>
         <TabsTrigger
@@ -75,11 +76,11 @@ function TeamInbox({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
           />
         </TabsTrigger>
       </TabsList>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-3 pt-2 scrollbar-sleek">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-2 scrollbar-sleek">
         <TabsContent value="pending">
           <TeamInboxPending team={team} inbox={inbox} />
         </TabsContent>
-        <TabsContent value="messages">
+        <TabsContent value="messages" className="flex min-h-0 flex-1 flex-col">
           <TeamInboxMessages team={team} inbox={inbox} focusThread={thread} />
         </TabsContent>
         <TabsContent value="answered">

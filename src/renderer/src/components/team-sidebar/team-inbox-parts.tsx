@@ -7,6 +7,7 @@ import { useGameInboxThreads } from '@/components/game-inbox/useGameInboxThreads
 import { useOtherGameInboxGroups } from '@/components/game-inbox/use-other-game-inbox-groups'
 import { GameOwnerQuestionCard } from '@/components/game-inbox/GameOwnerQuestionCard'
 import { GameInboxUndelivered } from '@/components/game-inbox/GameInboxUndelivered'
+import { GameTeamThreadTab } from '@/components/game-inbox/GameTeamThreadTab'
 import { GameMemberOverride } from '@/components/game-inbox/GameMemberReplyForm'
 import {
   openTeamInboxAgent,
@@ -21,7 +22,6 @@ import { TeamInboxOtherProjects } from '@/components/team-panel/team-panel-inbox
 import { useTeamInboxAgentAnswersHere } from '@/components/team-panel/team-panel-inbox-agent-answers'
 import { answerTeamInboxAgentOf } from '@/components/team-panel/team-panel-inbox-tab'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
-import { AgentHomeThreads } from './agent-home-messages'
 import { TeamInboxWaitingReply } from './team-inbox-waiting-reply'
 import { useLeadInboxScope } from './use-lead-inbox-scope'
 import { TeamDroppedSection } from '@/components/team-panel/TeamDroppedSection'
@@ -149,7 +149,7 @@ export function TeamInboxPending({
   )
 }
 
-/** Every thread with the lead, its own and its members', named by who wrote last. */
+/** The team's mail as one chat (ORCA-1702), opened on a member's ticket when its Home asks. */
 export function TeamInboxMessages({
   team,
   inbox,
@@ -160,21 +160,17 @@ export function TeamInboxMessages({
   focusThread: string | null
 }): React.JSX.Element {
   const memberNames = useMemberNames(team)
-  const threads = inbox.threads.threads
+  // Why no name for a default lead: the thread then says "Lead", not the setup placeholder.
+  const lead = team.lead.isNameDefault ? null : team.lead.name
+  const people = useMemo(() => ({ lead, byTicket: memberNames }), [lead, memberNames])
   return (
-    <div data-team-inbox-part="messages" className="flex flex-col">
-      {threads.length === 0 ? (
-        <p data-team-inbox-empty="" className="px-3 py-2 text-xs text-muted-foreground">
-          {translate('teamSidebar.inbox.noMessages', 'No messages yet')}
-        </p>
-      ) : (
-        <AgentHomeThreads
-          threads={threads}
-          memberNames={memberNames}
-          leadName={team.lead.name}
-          openThread={focusThread}
-        />
-      )}
+    <div data-team-inbox-part="messages" className="flex min-h-0 flex-1 flex-col">
+      <GameTeamThreadTab
+        key={focusThread ?? ''}
+        team={inbox.threads.team}
+        people={people}
+        initialTicket={focusThread}
+      />
     </div>
   )
 }

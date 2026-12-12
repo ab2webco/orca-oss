@@ -113,7 +113,9 @@ describe('native chat PTY session options', () => {
     surface.subscribe(listener)
 
     const effortResult = await surface.setOption('effort', 'high')
-    expect(dispatch).toHaveBeenCalledWith('/effort high')
+    expect(dispatch).toHaveBeenCalledWith('/effort high', {
+      sessionTarget: { model: null, effort: 'high' }
+    })
     expect(effortResult.snapshot.map(({ id }) => id)).toEqual(['model', 'effort', 'fastMode'])
     expect(effortResult.snapshot.find(({ id }) => id === 'effort')).toMatchObject({
       valueSource: 'dispatched',
@@ -149,6 +151,7 @@ describe('native chat PTY session options', () => {
     const result = await surface.setOption('model', 'fable')
 
     expect(dispatch).toHaveBeenCalledWith('/model fable', {
+      sessionTarget: { model: { id: 'fable', label: 'Fable' }, effort: null },
       detectAgentInteraction: 'claude-model-switch-confirmation',
       expectedChoiceLabel: 'Fable'
     })
@@ -174,6 +177,7 @@ describe('native chat PTY session options', () => {
     const result = await surface.setOption('model', 'haiku')
 
     expect(dispatch).toHaveBeenCalledWith('/model haiku', {
+      sessionTarget: { model: { id: 'haiku', label: 'Haiku' }, effort: null },
       detectAgentInteraction: 'claude-model-switch-confirmation',
       expectedChoiceLabel: 'Haiku'
     })
@@ -394,11 +398,15 @@ describe('native chat PTY session options', () => {
     // Why: appliers queue on microtasks — wait for the first dispatch to start.
     await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
     // Second stays queued until first finishes.
-    expect(dispatch).not.toHaveBeenCalledWith('/effort low')
+    expect(dispatch).not.toHaveBeenCalledWith('/effort low', {
+      sessionTarget: { model: null, effort: 'low' }
+    })
     releaseFirst?.()
     await first
     await second
-    expect(dispatch).toHaveBeenCalledWith('/effort low')
+    expect(dispatch).toHaveBeenCalledWith('/effort low', {
+      sessionTarget: { model: null, effort: 'low' }
+    })
     expect(surface.getSnapshot().find(({ id }) => id === 'effort')).toMatchObject({
       kind: { currentValue: 'low' }
     })
@@ -662,7 +670,9 @@ describe('native chat PTY session options', () => {
 
     await surface.setOption('effort', 'high')
 
-    expect(dispatch).toHaveBeenCalledWith('/effort high')
+    expect(dispatch).toHaveBeenCalledWith('/effort high', {
+      sessionTarget: { model: null, effort: 'high' }
+    })
   })
 
   it('drops the reconciled row once the tracked model moves onto the host catalog', async () => {

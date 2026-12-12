@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+import type { GameTeamPost } from './orchestrator-game-team-thread'
+import { parseGameTeamThread } from './orchestrator-game-team-thread-parse'
+
+const post = (overrides: Partial<GameTeamPost> = {}): GameTeamPost => ({
+  id: 'msg_1',
+  at: '2026-12-11 10:00:01',
+  author: { kind: 'member', ticket: 'ORCA-1' },
+  ticket: 'ORCA-1',
+  kind: 'ready',
+  subject: 'PR #7 ready',
+  body: 'Ready for review',
+  waiting: false,
+  replyTo: null,
+  failure: null,
+  prs: ['https://github.com/o/r/pull/7'],
+  ...overrides
+})
+
+describe('parseGameTeamThread', () => {
+  it("reads the host's Team thread as sent", () => {
+    const sent = [post(), post({ id: 'msg_2', author: { kind: 'owner' }, kind: 'note', prs: [] })]
+
+    expect(parseGameTeamThread({ threads: [], team: { posts: sent } })).toEqual({
+      posts: sent,
+      fromThreads: false
+    })
+  })
+
+  it("keeps a newer host's unknown kind as a note and drops only the post it cannot read", () => {
+    const parsed = parseGameTeamThread({
+      team: { posts: [post({ kind: 'celebration' as never }), { id: 'broken' }] }
+    })
+
+    expect(parsed.posts.map((one) => [one.id, one.kind])).toEqual([['msg_1', 'note']])
+  })
+
+  it('merges the per-ticket threads when an older host sends no Team thread', () => {
+    const parsed = parseGameTeamThread({
+      threads: [
+        {
+          ticket: 'ORCA-1',
+          last: '2026-12-11 10:00:02',
+          waiting: 0,
+          messages: [
+            {
+              id: 'msg_1',
+              at: '2026-12-11 10:00:02',
+              from: 'ORCA-1',
+              to: 'lead',
+              kind: 'merge_ready',
+              subject: 'PR #7 ready',
+              body: 'Ready',
+              failure: null
+            }
+          ]
+        }
+      ],
+      waiting: [],
+      answered: []
+    })
+
+    expect(parsed.fromThreads).toBe(true)
+    expect(parsed.posts.map((one) => [one.id, one.author, one.kind])).toEqual([
+      ['msg_1', { kind: 'member', ticket: 'ORCA-1' }, 'ready']
+    ])
+  })
+})

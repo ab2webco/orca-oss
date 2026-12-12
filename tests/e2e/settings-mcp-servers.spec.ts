@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect } from './helpers/orca-app'
 import { waitForSessionReady } from './helpers/store'
@@ -132,4 +132,134 @@ test('Yours: adds, edits and removes a server, keeps the token out of the page a
   await orcaPage.getByRole('button', { name: 'Remove' }).last().click()
   await expect(orcaPage.getByText('plane-renamed', { exact: true })).toHaveCount(0)
   expect(JSON.parse(readFileSync(store, 'utf8')).servers).toEqual([])
+})
+
+test('Move all to Orca moves the global servers into Yours after a backup next to each config', async ({
+  electronApp,
+  orcaPage
+}, testInfo) => {
+  await waitForSessionReady(orcaPage)
+  const { home, claudeDir, userData } = await electronApp.evaluate(({ app }) => ({
+    home: app.getPath('home'),
+    userData: app.getPath('userData'),
+    claudeDir: process.env.CLAUDE_CONFIG_DIR?.trim() || null
+  }))
+  // Why: the seed is rewritten by the move, so it must live in the e2e home, never a real account.
+  expect(claudeDir, 'the app must not inherit the runner Claude home').toBeNull()
+  const claudeFile = path.join(home, '.claude.json')
+  const claudeSeed = JSON.stringify({
+    numStartups: 3,
+    mcpServers: { plane: { command: 'npx', args: ['-y', 'plane-mcp'], env: { KEY: 'sk-move-1' } } },
+    projects: { '/work/shop': { mcpServers: { 'local-db': { command: 'node' } } } }
+  })
+  writeFileSync(claudeFile, claudeSeed)
+  const codexDir = path.join(home, '.codex')
+  mkdirSync(codexDir, { recursive: true })
+  const codexFile = path.join(codexDir, 'config.toml')
+  const codexSeed =
+    'model = "gpt-5"\n\n[mcp_servers.docs]\ncommand = "uvx"\n\n[mcp_servers.docs.env]\nDOCS = "sk-move-2"\n'
+  writeFileSync(codexFile, codexSeed)
+
+  await orcaPage.evaluate(() => {
+    const state = window.__store!.getState()
+    state.openSettingsTarget({ pane: 'mcp-servers', repoId: null })
+    state.openSettingsPage()
+  })
+  const moveAll = orcaPage.getByRole('button', { name: 'Move all to Orca' })
+  await expect(moveAll).toBeVisible({ timeout: 15_000 })
+  // Why 2: plane and docs are global; local-db is scoped to a project and has no Move button.
+  await expect(orcaPage.getByRole('button', { name: 'Move to Orca' })).toHaveCount(2)
+  const confirm = orcaPage.getByRole('alertdialog').or(orcaPage.getByRole('dialog'))
+  const settled = (): Promise<unknown> =>
+    confirm
+      .first()
+      .evaluate((node) =>
+        Promise.allSettled(node.getAnimations({ subtree: true }).map((one) => one.finished))
+      )
+
+  // Why twice: the owner reviews the confirm in light and dark; a decline moves nothing.
+  for (const theme of ['light', 'dark'] as const) {
+    await writeSettings(orcaPage, { theme })
+    await moveAll.click()
+    await expect(confirm.getByText('Move 2 servers to Orca?')).toBeVisible()
+    await expect(confirm.getByText(/removed from Claude's and Codex's config/)).toBeVisible()
+    await settled()
+    await orcaPage.screenshot({ path: testInfo.outputPath(`mcp-move-confirm-${theme}.png`) })
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await expect(confirm).toHaveCount(0)
+    expect(JSON.parse(readFileSync(claudeFile, 'utf8')).mcpServers.plane).toBeDefined()
+  }
+  await writeSettings(orcaPage, { theme: 'light' })
+  await moveAll.click()
+  await confirm.getByRole('button', { name: 'Move to Orca' }).click()
+
+  const yours = orcaPage
+    .locator('section')
+    .filter({ has: orcaPage.getByRole('heading', { name: 'Yours' }) })
+  await expect(yours.getByText('plane', { exact: true })).toBeVisible()
+  await expect(yours.getByText('docs', { exact: true })).toBeVisible()
+  await expect(orcaPage.getByText('Servers found in Claude: 1')).toBeVisible()
+  // Why one short line: the notice must not dump the backup paths into the card.
+  await expect(
+    orcaPage.getByText('Moved plane and docs. A backup of each config was saved next to it.')
+  ).toBeVisible()
+  await expect(orcaPage.getByText(/orca-backup-/)).toHaveCount(0)
+  await expect(orcaPage.getByText(/sk-move-/)).toHaveCount(0)
+  const showBackups = orcaPage.getByRole('button', { name: 'Show backups' })
+  await expect(showBackups).toBeVisible()
+
+  const claudeAfter = JSON.parse(readFileSync(claudeFile, 'utf8'))
+  expect(claudeAfter.mcpServers).toEqual({})
+  expect(claudeAfter.numStartups).toBe(3)
+  expect(claudeAfter.projects['/work/shop'].mcpServers['local-db']).toEqual({ command: 'node' })
+  expect(readFileSync(codexFile, 'utf8')).toBe('model = "gpt-5"\n\n')
+  const backupOf = (dir: string, base: string) =>
+    readdirSync(dir).filter((one) => one.startsWith(`${base}.orca-backup-`))
+  const [claudeBackup] = backupOf(home, '.claude.json')
+  const [codexBackup] = backupOf(codexDir, 'config.toml')
+  expect(readFileSync(path.join(home, claudeBackup), 'utf8')).toBe(claudeSeed)
+  expect(readFileSync(path.join(codexDir, codexBackup), 'utf8')).toBe(codexSeed)
+  const stored = readFileSync(path.join(userData, 'mcp-servers.json'), 'utf8')
+  expect(stored).toContain('sk-move-1')
+  expect(stored).toContain('sk-move-2')
+
+  // Why finite only: a spinner's endless animation never finishes.
+  const pageSettled = (): Promise<unknown> =>
+    orcaPage.evaluate(() =>
+      Promise.allSettled(
+        document
+          .getAnimations()
+          .filter((one) => one.effect?.getComputedTiming().iterations !== Infinity)
+          .map((one) => one.finished)
+      )
+    )
+  for (const theme of ['light', 'dark'] as const) {
+    await writeSettings(orcaPage, { theme })
+    await expect(yours.getByText('plane', { exact: true })).toBeVisible()
+    await orcaPage.mouse.move(0, 0)
+    await orcaPage.screenshot({ path: testInfo.outputPath(`mcp-moved-${theme}.png`) })
+
+    // Why hover: the full backup paths live only in the action's tooltip.
+    // Why blur and leave first: the menu round hands focus back to the trigger, so a hover alone is not a new enter.
+    await orcaPage.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await expect(async () => {
+      await orcaPage.mouse.move(0, 0)
+      await showBackups.hover()
+      await expect(orcaPage.getByRole('tooltip')).toBeVisible({ timeout: 1500 })
+    }).toPass({ timeout: 10_000 })
+    await expect(orcaPage.getByRole('tooltip')).toContainText('.claude.json.orca-backup-')
+    await expect(orcaPage.getByRole('tooltip')).toContainText('config.toml.orca-backup-')
+    await pageSettled()
+    await orcaPage.screenshot({ path: testInfo.outputPath(`mcp-moved-tooltip-${theme}.png`) })
+
+    // Why not a click on an item: it would open the runner's file manager.
+    await showBackups.click()
+    await expect(orcaPage.getByRole('menuitem', { name: 'Claude backup' })).toBeVisible()
+    await expect(orcaPage.getByRole('menuitem', { name: 'Codex backup' })).toBeVisible()
+    await expect(orcaPage.getByRole('tooltip')).toHaveCount(0)
+    await pageSettled()
+    await orcaPage.screenshot({ path: testInfo.outputPath(`mcp-moved-menu-${theme}.png`) })
+    await orcaPage.keyboard.press('Escape')
+    await expect(orcaPage.getByRole('menu')).toHaveCount(0)
+  }
 })
