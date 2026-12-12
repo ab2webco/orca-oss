@@ -17028,7 +17028,7 @@
         "acceptEdits": "Accept edits",
         "plan": "Plan",
         "auto": "Auto",
-        "bypass": "Bypass",
+        "bypass": "Skip permissions",
         "askHint": "Asks before edits and commands",
         "acceptEditsHint": "Edits files without asking",
         "planHint": "Plans first, changes nothing",

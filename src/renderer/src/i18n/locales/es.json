@@ -16155,7 +16155,7 @@
         "acceptEdits": "Aceptar ediciones",
         "plan": "Plan",
         "auto": "Auto",
-        "bypass": "Sin permisos",
+        "bypass": "Omitir permisos",
         "askHint": "Pregunta antes de editar y ejecutar comandos",
         "acceptEditsHint": "Edita archivos sin preguntar",
         "planHint": "Planifica primero y no cambia nada",
