@@ -697,7 +697,11 @@ export type TerminalSlice = {
     title: string | null,
     opts?: { recordInteraction?: boolean }
   ) => void
-  setTabColor: (tabId: string, color: string | null) => void
+  setTabColor: (
+    tabId: string,
+    color: string | null,
+    options?: { recordInteraction?: boolean }
+  ) => void
   updateTabPtyId: (
     tabId: string,
     ptyId: string,

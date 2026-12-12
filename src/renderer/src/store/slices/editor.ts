@@ -501,7 +501,8 @@ export type EditorSlice = {
   activeFileIdByWorktree: Record<string, string | null> // worktreeId -> last active file
   activeTabTypeByWorktree: Record<string, WorkspaceVisibleTabType> // worktreeId -> last active tab type
   activeTabType: WorkspaceVisibleTabType
-  setActiveTabType: (type: WorkspaceVisibleTabType) => void
+  /** With `worktreeId`, upstream's form: a worktree other than the viewed one only remembers it. */
+  setActiveTabType: (type: WorkspaceVisibleTabType, worktreeId?: string | null) => void
   /** Stamps one worktree's remembered tab type; only touches the visible pane when that worktree is the viewed one. */
   setActiveTabTypeForWorktree: (worktreeId: string, type: WorkspaceVisibleTabType) => void
   openFile: (
@@ -1733,7 +1734,11 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
   activeTabTypeByWorktree: {},
   activeTabType: 'terminal',
   recentlyClosedEditorTabsByWorktree: {},
-  setActiveTabType: (type) =>
+  setActiveTabType: (type, targetWorktreeId) => {
+    if (targetWorktreeId && targetWorktreeId !== get().activeWorktreeId) {
+      get().setActiveTabTypeForWorktree(targetWorktreeId, type)
+      return
+    }
     set((s) => {
       const worktreeId = s.activeWorktreeId
       return {
@@ -1742,7 +1747,8 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
           ? { ...s.activeTabTypeByWorktree, [worktreeId]: type }
           : s.activeTabTypeByWorktree
       }
-    }),
+    })
+  },
 
   setActiveTabTypeForWorktree: (worktreeId, type) =>
     set((s) => {

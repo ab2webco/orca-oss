@@ -58,6 +58,8 @@ function replaceWorkspaceRecordKeys<T>(
   }
 }
 
+type TabInteractionOptions = { recordInteraction?: boolean; layoutOwnerHandled?: boolean }
+
 export type TabsSlice = {
   unifiedTabsByWorktree: Record<string, Tab[]>
   // Why: id of the tab whose inline title editor should open; shortcut (tab.rename) sets it, the tab clears it on consume.
@@ -142,18 +144,20 @@ export type TabsSlice = {
   ) => void
   setUnifiedTabColor: (tabId: string, color: string | null) => void
   setRenamingTabId: (tabId: string | null) => void
-  pinTab: (tabId: string) => void
-  unpinTab: (tabId: string) => void
+  // Why the ignored options: upstream's ported chat passes interaction and layout hints our store does not track.
+  pinTab: (tabId: string, options?: TabInteractionOptions) => void
+  unpinTab: (tabId: string, options?: TabInteractionOptions) => void
   closeOtherTabs: (tabId: string) => string[]
   closeTabsToRight: (tabId: string) => string[]
   closeTabsToLeft: (tabId: string) => string[]
-  ensureWorktreeRootGroup: (worktreeId: string) => string
+  ensureWorktreeRootGroup: (worktreeId: string, options?: Record<string, unknown>) => string
   focusGroup: (worktreeId: string, groupId: string) => void
   closeEmptyGroup: (worktreeId: string, groupId: string) => boolean
   createEmptySplitGroup: (
     worktreeId: string,
     sourceGroupId: string,
-    direction: TabSplitDirection
+    direction: TabSplitDirection,
+    options?: { landing?: boolean }
   ) => string | null
   moveUnifiedTabToGroup: (
     tabId: string,

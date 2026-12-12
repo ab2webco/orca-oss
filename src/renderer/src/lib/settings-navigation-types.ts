@@ -54,7 +54,9 @@ const SETTINGS_NAV_TARGETS = [
 const SETTINGS_NAV_INTENTS = [
   'add-quick-command',
   'add-remote-orca-server',
-  'add-ssh-host'
+  'add-ssh-host',
+  // Upstream's ported chat asks for its account list; our Accounts pane opens as it is.
+  'native-accounts'
 ] as const
 
 const SETTINGS_NAV_TARGET_SET: ReadonlySet<string> = new Set(SETTINGS_NAV_TARGETS)

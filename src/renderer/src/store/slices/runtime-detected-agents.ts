@@ -10,11 +10,18 @@ export type RuntimeDetectedAgentsSlice = {
   runtimeDetectedAgentIds: Record<string, TuiAgent[] | null>
   isDetectingRuntimeAgents: Record<string, boolean>
   isRefreshingRuntimeAgents: Record<string, boolean>
-  ensureRuntimeDetectedAgents: (environmentId: string) => Promise<TuiAgent[]>
+  // Why the ignored worktree: upstream's ported chat names one; our detection is per environment.
+  ensureRuntimeDetectedAgents: (
+    environmentId: string,
+    worktreeId?: string | null
+  ) => Promise<TuiAgent[]>
   /** Forces a re-detect on the runtime host via `preflight.refreshAgents`
    *  (login-shell PATH re-read), falling back to `preflight.detectAgents` for
    *  servers that predate the refresh RPC. */
-  refreshRuntimeDetectedAgents: (environmentId: string) => Promise<TuiAgent[]>
+  refreshRuntimeDetectedAgents: (
+    environmentId: string,
+    worktreeId?: string | null
+  ) => Promise<TuiAgent[]>
   clearRuntimeDetectedAgents: (environmentId: string) => void
   /** Drops runtime detected-agent caches for environments not in the kept set.
    *  Wired into setRuntimeEnvironments so removed environments don't leak their

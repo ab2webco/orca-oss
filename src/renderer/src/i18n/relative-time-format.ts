@@ -7,8 +7,9 @@ import { getIntlLocale } from './i18n'
 // and cache per resolved locale rather than freezing one formatter at module scope.
 let cached: { locale: string; formatter: Intl.RelativeTimeFormat } | null = null
 
-export function getUiRelativeTimeFormatter(): Intl.RelativeTimeFormat {
-  const locale = getIntlLocale()
+export function getUiRelativeTimeFormatter(
+  locale: string = getIntlLocale()
+): Intl.RelativeTimeFormat {
   if (!cached || cached.locale !== locale) {
     cached = { locale, formatter: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }) }
   }

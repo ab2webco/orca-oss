@@ -258,7 +258,8 @@ export type AgentStatusSlice = {
   clearAgentLaunchConfig: (paneKey: string) => void
 
   setRuntimeAgentOrchestrationByPaneKey: (
-    entries: Record<string, AgentStatusOrchestrationContext>
+    entries: Record<string, AgentStatusOrchestrationContext>,
+    executionHostId?: string
   ) => void
 
   setMigrationUnsupportedPty: (entry: MigrationUnsupportedPtyEntry) => void
@@ -274,7 +275,8 @@ export type AgentStatusSlice = {
   clearTransientAgentStatuses: (connectionId: string, clearedAt: number) => void
 
   /** Remove a single entry AND suppress re-retention on its next disappearance (user-initiated teardown: X button, pane close). */
-  dropAgentStatus: (paneKey: string) => void
+  /** Upstream's ported chat passes `{ paneRemoved }`; our drop is the same either way. */
+  dropAgentStatus: (paneKey: string, options?: { paneRemoved?: boolean }) => void
 
   /** Remove all entries under a tab AND suppress re-retention for each (tab close — no rows may reappear). */
   dropAgentStatusByTabPrefix: (
