@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type * as ReactModule from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionOptionDescriptor } from '../../../../shared/native-chat-session-options'
@@ -292,7 +292,9 @@ describe('NativeChatSessionOptionPickers', () => {
     )
     const effortRow = document.querySelector('[data-option-id="effort"]')
     expect(effortRow?.textContent).toContain('Effort')
-    expect(effortRow?.querySelector('[aria-checked="true"]')).toBeNull()
+    const slider = screen.getByRole('slider', { name: 'Effort' })
+    expect(slider.getAttribute('aria-valuetext')).toBeNull()
+    expect(slider.querySelectorAll('[data-effort-stop][data-on]')).toHaveLength(0)
   })
 
   it('disables the trigger while the agent is working', () => {
@@ -306,7 +308,7 @@ describe('NativeChatSessionOptionPickers', () => {
     ).toBe('true')
   })
 
-  it('sends an effort row pick through the surface and leaves the checked one alone', async () => {
+  it('sends an effort slider step through the surface and leaves the current level alone', async () => {
     const setOption = vi.fn().mockResolvedValue({ snapshot: [] })
     render(
       <NativeChatSessionOptionPickers
@@ -315,8 +317,10 @@ describe('NativeChatSessionOptionPickers', () => {
         isWorking={false}
       />
     )
-    screen.getByRole('radio', { name: 'High' }).click()
-    screen.getByRole('radio', { name: 'Low' }).click()
+    const slider = screen.getByRole('slider', { name: 'Effort' })
+    expect(slider.getAttribute('aria-valuetext')).toBe('High')
+    fireEvent.keyDown(slider, { key: 'End' })
+    fireEvent.keyDown(slider, { key: 'Home' })
     await waitFor(() => expect(setOption).toHaveBeenCalledWith('effort', 'low'))
     expect(setOption).toHaveBeenCalledTimes(1)
   })
