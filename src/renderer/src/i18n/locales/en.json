@@ -16947,7 +16947,9 @@
           "contextShort": "ctx",
           "fiveHour": "5-hour limit: {{percent}}% used",
           "sevenDay": "7-day limit: {{percent}}% used"
-        }
+        },
+        "searchModels": "Search models…",
+        "noModelsMatch": "No models match your search."
       },
       "tool": {
         "running": "Running…",

@@ -16076,7 +16076,9 @@
           "contextShort": "ctx",
           "fiveHour": "Límite de 5 horas: {{percent}}% usado",
           "sevenDay": "Límite de 7 días: {{percent}}% usado"
-        }
+        },
+        "searchModels": "Buscar modelos…",
+        "noModelsMatch": "Ningún modelo coincide con la búsqueda."
       },
       "tool": {
         "running": "Ejecutando…",
