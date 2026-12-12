@@ -190,3 +190,10 @@ export type ForceDeleteWorktreeBranchResult = {
 
 /** Upstream v1.4.304's setup-trust prompt payload, read by the copied launch-intent types (ORCA-1718). */
 export type SetupTrustMismatch = { contentHash: string; scriptContent: string }
+
+/** Upstream v1.4.304's checkout progress, read by the copied create-progress views (ORCA-1718). */
+export type WorktreeCheckoutProgress = {
+  percent: number
+  completed: number
+  total: number
+}
