@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
-import { act, create, type ReactTestRenderer } from 'react-test-renderer'
+import { act, create } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeClaude } from '../../../src/shared/__tests__/fake-claude-model-tui'
 import type { ClaudeModelSessionTarget } from '../../../src/shared/claude-model-session-switch'
@@ -44,7 +44,7 @@ function hostFor(cli: FakeClaude, capabilities: string[]): RpcClient {
 describe("the phone's Claude model switch (ORCA-1720)", () => {
   let dir: string
   let settingsPath: string
-  let renderer: ReactTestRenderer | null = null
+  let unmount: (() => void) | null = null
   let api: MobileNativeChatSessionOptionsController | null = null
   const errors: string[] = []
 
@@ -78,7 +78,8 @@ describe("the phone's Claude model switch (ORCA-1720)", () => {
       return null
     }
     act(() => {
-      renderer = create(createElement(Probe))
+      const renderer = create(createElement(Probe))
+      unmount = () => renderer.unmount()
     })
   }
 
@@ -98,8 +99,8 @@ describe("the phone's Claude model switch (ORCA-1720)", () => {
     writeFileSync(settingsPath, ACCOUNT_SETTINGS)
   })
   afterEach(() => {
-    act(() => renderer?.unmount())
-    renderer = null
+    act(() => unmount?.())
+    unmount = null
     api = null
     rmSync(dir, { recursive: true, force: true })
   })
