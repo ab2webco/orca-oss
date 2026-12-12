@@ -136,7 +136,8 @@ async function startGameMember(
       agent: choice.agent,
       overrides,
       kind: review ? 'review' : null,
-      itemTitle: item?.title ?? ''
+      itemTitle: item?.title ?? '',
+      ticket
     })
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)

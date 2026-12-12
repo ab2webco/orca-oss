@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ORCHESTRATOR_GAME_LAUNCH_HANDLERS } from './orchestrator-game-launch'
+import { parseGameLead } from '../../shared/orchestrator-game-lead'
 import { GAME_MCP_GRANT_REFUSED } from './orchestrator-game-launch-mcp'
 import type { RuntimeClient, RuntimeClientError } from '../runtime-client'
 import { IN_PROJECT_REPO_SCOPE } from './orchestrator-game-launch-test-fixtures'
@@ -133,6 +134,38 @@ describe('orca game launch with orca.yaml memberMcp (ORCA-1669)', () => {
     await launch(client)
 
     expect(grantOf(calls)).toBeUndefined()
+  })
+
+  it.each([
+    ['a misspelled key', { defualt: ['plane'] }, 'memberMcp.defualt is not a known setting'],
+    [
+      'an unknown role',
+      { roles: { reviewer: ['plane'] } },
+      'memberMcp.roles.reviewer is not a ticket kind'
+    ],
+    ['a wrong type', 'plane', 'memberMcp must be a mapping']
+  ])('refuses the launch for %s, never launching on every server', async (_why, value, text) => {
+    const parsed = parseGameLead({ memberMcp: value } as never).value?.memberMcp
+    const { client, calls } = fakeClient({ memberMcp: parsed })
+
+    const refusal = await launch(client).catch((error: unknown) => error)
+
+    expect((refusal as RuntimeClientError).code).toBe(GAME_MCP_GRANT_REFUSED)
+    expect((refusal as Error).message).toContain(`CIN-12: orchestratorGame.orchestrator.${text}`)
+    expect((refusal as Error).message).toContain('fix it in orca.yaml')
+    expect(calls.map(([method]) => method)).not.toContain('orchestration.taskCreate')
+  })
+
+  it('refuses a Codex launch too, but lets an explicit --mcp choose the servers', async () => {
+    const memberMcp = parseGameLead({ memberMcp: { defualt: ['plane'] } } as never).value?.memberMcp
+    const codex = fakeClient({ memberMcp, agent: 'codex' })
+    const named = fakeClient({ memberMcp })
+
+    const refusal = await launch(codex.client).catch((error: unknown) => error)
+    await launch(named.client, [['mcp', 'plane']])
+
+    expect((refusal as RuntimeClientError).code).toBe(GAME_MCP_GRANT_REFUSED)
+    expect(grantOf(named.calls)).toEqual(['plane'])
   })
 
   it('refuses a name the account lacks, naming the orca.yaml key, never launching on every server', async () => {

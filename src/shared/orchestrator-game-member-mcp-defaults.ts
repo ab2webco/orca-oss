@@ -6,6 +6,8 @@ export type GameMemberMcpDefaults = {
   default?: string[]
   /** Keyed by the ticket kind a member's launch derives (audit, implement, review, captures). */
   roles?: Partial<Record<GameTicketKind, string[]>>
+  /** Why orca.yaml's value cannot be read; a launch refuses on it, never falling back to every server. */
+  error?: string
 }
 
 const grantOf = (value: unknown): string[] | null => {

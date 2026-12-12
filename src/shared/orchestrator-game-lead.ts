@@ -230,7 +230,8 @@ const KEY_PARSERS: Record<keyof OrchestratorGameLead, KeyParser> = {
   },
   memberMcp: (value) => {
     const parsed = parseGameMemberMcpDefaults(value, at('memberMcp'))
-    return typeof parsed === 'string' ? parsed : { memberMcp: parsed }
+    // Why kept, not dropped: the grant is a permission boundary, so an unreadable one must refuse a launch.
+    return { memberMcp: typeof parsed === 'string' ? { error: parsed } : parsed }
   },
   memberRepos: (value) => {
     const keys = Array.isArray(value)

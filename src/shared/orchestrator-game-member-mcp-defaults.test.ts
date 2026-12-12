@@ -49,14 +49,22 @@ describe('gameMemberMcpDefaultOf', () => {
 })
 
 describe('orchestratorGame.orchestrator.memberMcp', () => {
-  it('reaches the lead, and a bad value warns by key and is dropped', () => {
+  it('reaches the lead, and an unreadable value is kept as an error, never dropped', () => {
     expect(resolveGameLead([{ memberMcp: { default: ['plane'] } }]).memberMcp).toEqual({
       default: ['plane']
     })
     const bad = parseGameLead({ memberMcp: { roles: { boss: ['x'] } } } as never)
-    expect(bad.warnings).toEqual([
-      'orchestratorGame.orchestrator.memberMcp.roles.boss is not a ticket kind; use audit, implement, review, captures'
-    ])
-    expect(bad.value).toEqual({})
+    expect(bad.value).toEqual({
+      memberMcp: {
+        error:
+          'orchestratorGame.orchestrator.memberMcp.roles.boss is not a ticket kind; use audit, implement, review, captures'
+      }
+    })
+  })
+
+  it('takes no grant from a value it could not read', () => {
+    const lead = resolveGameLead([{ memberMcp: { error: 'unreadable' } }])
+
+    expect(gameMemberMcpDefaultOf(lead.memberMcp, 'review')).toBeUndefined()
   })
 })

@@ -961,8 +961,9 @@ no other source (the account, a plugin, the repo's `.mcp.json`) adds a server. W
 `review`), and `default` covers a kind with no role. An entry is a list of names, or `none` (or `[]`)
 for no server. The order is `--mcp`, then the role, then `default`, then every server, as before.
 A name the member's host and account lack is refused at launch, naming the `memberMcp` key
-(`mcp_grant_refused`), never launched on every server. A key `orca.yaml` cannot read (an unknown role,
-a misspelled key) gives a warning and is ignored, which leaves the member on every server. A Codex
+(`mcp_grant_refused`), never launched on every server. `memberMcp` fails closed: a value `orca.yaml` cannot
+read (a misspelled key, an unknown role, a wrong type) refuses the launch with `mcp_grant_refused`,
+naming the key, and never launches the member on every server; an explicit `--mcp` still chooses. A Codex
 member is not narrowed. The grant is saved on the member's record, so a relaunch or a resume applies it
 again; `game.memberMcpGrant` reads and sets it.
 

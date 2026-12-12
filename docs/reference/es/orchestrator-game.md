@@ -1026,9 +1026,10 @@ lanzamiento (`audit`, `implement`, `review` o `captures`, por `--kind` o por el 
 lanzamiento de revisor es `review`) y `default` cubre un tipo sin rol. Una entrada es una lista de nombres,
 o `none` (o `[]`) para ningún servidor. El orden es `--mcp`, luego el rol, luego `default`, luego todos los
 servidores, como antes. Un nombre que el host y la cuenta del miembro no tienen se rechaza al lanzar,
-nombrando la clave `memberMcp` (`mcp_grant_refused`), nunca se lanza con todos los servidores. Una clave
-que `orca.yaml` no puede leer (un rol desconocido, una clave mal escrita) da una advertencia y se ignora,
-lo que deja al miembro con todos los servidores. Un miembro Codex no se restringe. La concesión se guarda en
+nombrando la clave `memberMcp` (`mcp_grant_refused`), nunca se lanza con todos los servidores. `memberMcp` falla cerrado: un valor que
+`orca.yaml` no puede leer (una clave mal escrita, un rol desconocido, un tipo incorrecto) rechaza el
+lanzamiento con `mcp_grant_refused`, nombrando la clave, y nunca lanza al miembro con todos los
+servidores; un `--mcp` explícito sigue eligiendo. Un miembro Codex no se restringe. La concesión se guarda en
 el registro del miembro, así que un relanzamiento o una reanudación la aplican otra vez;
 `game.memberMcpGrant` la lee y la cambia.
 

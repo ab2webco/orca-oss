@@ -43,9 +43,17 @@ export function gameLaunchMcpGrantOf(args: {
   /** A review launch is a review whatever its title says. */
   kind: GameTicketKind | null
   itemTitle: string
+  ticket: string
 }): { grant?: string[]; grantSource?: string } {
   if (args.overrides.mcpGrant !== undefined) {
     return { grant: args.overrides.mcpGrant }
+  }
+  // Why a refusal: a grant that cannot be read must never launch the member on every server.
+  if (args.lead.memberMcp?.error !== undefined) {
+    throw new RuntimeClientError(
+      GAME_MCP_GRANT_REFUSED,
+      `${args.ticket}: ${args.lead.memberMcp.error}; fix it in orca.yaml, or pass --mcp to choose the servers.`
+    )
   }
   const kind = args.kind ?? gameLaunchChosenByOf(args.overrides.kind ?? null, args.itemTitle).kind
   const configured =
