@@ -136,6 +136,7 @@ import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import { translate } from '@/i18n/i18n'
 import { getRepoHostIdentity } from './repo-host-identity'
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace-scope'
+import { openAgentSessionHistoryInAiVault } from '@/components/right-sidebar/ai-vault-search-request'
 
 export type PendingSidebarWorktreeReveal = {
   worktreeId: string
@@ -847,6 +848,8 @@ export type UISlice = {
     | 'feature-tips'
     | 'new-workspace-composer'
     | 'confirm-orca-yaml-hooks'
+    // Never held: openModal routes the ported chat's /resume to the AI Vault tab.
+    | 'agent-session-history'
   modalData: Record<string, unknown>
   openModal: (modal: UISlice['activeModal'], data?: Record<string, unknown>) => void
   closeModal: () => void
@@ -1662,6 +1665,10 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
   activeModal: 'none',
   modalData: {},
   openModal: (modal, data = {}) => {
+    if (modal === 'agent-session-history') {
+      openAgentSessionHistoryInAiVault(get(), data)
+      return
+    }
     if (modal === 'add-repo' || modal === 'create-worktree') {
       get().recordFeatureInteraction?.('workspace-creation')
     }
