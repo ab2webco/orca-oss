@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { CanUseTool, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSessionSubscribeEvent } from '../../shared/agent-session/agent-session-wire'
 import {
@@ -27,7 +27,9 @@ function stubConnection() {
       finish = resolve
     })
   } as unknown as ClaudeSdkConnection
-  const open = vi.fn(async (_launch: unknown, handlers: { onMessage: typeof onMessage }) => {
+  let launched: { options?: { canUseTool?: CanUseTool } } = {}
+  const open = vi.fn(async (launch: typeof launched, handlers: { onMessage: typeof onMessage }) => {
+    launched = launch
     onMessage = handlers.onMessage
     return connection
   })
@@ -36,7 +38,8 @@ function stubConnection() {
     sendContent,
     interrupt,
     deliver: (message: unknown) => onMessage(message as SDKMessage),
-    finish: (end: ClaudeSdkConnectionEnd) => finish(end)
+    finish: (end: ClaudeSdkConnectionEnd) => finish(end),
+    canUseTool: () => launched.options!.canUseTool!
   }
 }
 
@@ -121,6 +124,31 @@ describe('ClaudeStructuredSession', () => {
   })
 })
 
+describe('ClaudeStructuredSession tool approvals', () => {
+  it("cancels an open ask when the chat's process ends", async () => {
+    const stub = stubConnection()
+    const chat = session(stub)
+    await chat.send(send('m1', 'list files'))
+    const asked = stub.canUseTool()(
+      'Bash',
+      { command: 'ls' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-1',
+        requestId: 'request-1'
+      }
+    )
+
+    stub.finish({ kind: 'exited', code: 1, stderr: '' } as unknown as ClaudeSdkConnectionEnd)
+
+    expect(await asked).toMatchObject({ behavior: 'deny', interrupt: true })
+    const row = chat
+      .history({ direction: 'tail', limit: 50 })
+      .items.find((item) => item.body.kind === 'approval')
+    expect(row?.body).toMatchObject({ resolution: { state: 'cancelled' } })
+  })
+})
+
 describe('ClaudeStructuredSession over the Agent SDK', () => {
   const dirs: string[] = []
   afterEach(() => {
@@ -161,6 +189,53 @@ describe('ClaudeStructuredSession over the Agent SDK', () => {
         })
       ])
     expect(chat.commandCatalog()?.map((command) => command.name)).toEqual(['compact', 'review'])
+    await chat.close()
+  })
+
+  it("asks the person before Claude runs a tool, and Claude hears the person's answer", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'orca-structured-session-'))
+    dirs.push(cwd)
+    const env = Object.fromEntries(
+      Object.entries({ ...process.env, FAKE_CLAUDE_ASK_TOOL: '1' }).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined
+      )
+    )
+    const chat = new ClaudeStructuredSession('chat-sdk-ask', {
+      open: (launch, handlers) =>
+        openClaudeSdkConnection(launch, handlers, { closeGraceMs: 20_000 }),
+      launch: async () => ({
+        cwd,
+        env,
+        pathToClaudeCodeExecutable: FAKE_CLI,
+        options: { executable: 'node', settingSources: [] }
+      })
+    })
+    const approval = () =>
+      chat
+        .history({ direction: 'tail', limit: 50 })
+        .items.find((item) => item.body.kind === 'approval')
+
+    await chat.send(send('m1', 'list files'))
+    await expect.poll(() => approval()?.body).toMatchObject({ kind: 'approval', toolName: 'Bash' })
+    expect(
+      chat.respondToApproval(
+        { itemId: approval()!.itemId, optionId: 'deny', feedback: 'not now', expectedRevision: 1 },
+        'desktop'
+      )
+    ).toBe('resolved')
+
+    await expect
+      .poll(
+        () =>
+          chat
+            .history({ direction: 'tail', limit: 50 })
+            .items.find((item) => item.body.kind === 'message' && item.body.role === 'assistant')
+            ?.body
+      )
+      .toMatchObject({ blocks: [{ type: 'text', text: 'permission:deny:not now' }] })
+    expect(approval()?.body).toMatchObject({
+      resolution: { state: 'resolved', feedback: 'not now' }
+    })
     await chat.close()
   })
 })

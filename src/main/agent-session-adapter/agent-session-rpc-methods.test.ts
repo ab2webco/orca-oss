@@ -1,6 +1,9 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
-import type { ClaudeSdkConnection } from '../claude/claude-sdk-connection'
+import type {
+  ClaudeSdkConnection,
+  ClaudeSdkConnectionLaunch
+} from '../claude/claude-sdk-connection'
 import type { RpcAnyMethod, RpcContext } from '../runtime/rpc/core'
 import { agentSessionRpcMethods } from './agent-session-rpc-methods'
 import { claudeSendContent } from './claude-send-content'
@@ -12,11 +15,13 @@ const FINGERPRINT = 'a'.repeat(64)
 function harness() {
   const sent: unknown[] = []
   let onMessage: (message: SDKMessage) => void = () => {}
+  let launched: ClaudeSdkConnectionLaunch | null = null
   const registry = new ClaudeStructuredSessionRegistry(
     (sessionId) =>
       new ClaudeStructuredSession(sessionId, {
         launch: async () => ({ cwd: '/w', env: {}, pathToClaudeCodeExecutable: 'claude' }),
-        open: async (_launch, handlers) => {
+        open: async (launch, handlers) => {
+          launched = launch
           onMessage = handlers.onMessage
           return {
             send: vi.fn(),
@@ -48,6 +53,7 @@ function harness() {
     call,
     ctx,
     sent,
+    canUseTool: () => launched!.options!.canUseTool!,
     deliver: (message: unknown) => onMessage(message as SDKMessage)
   }
 }
@@ -94,6 +100,50 @@ describe('agentSession RPC methods', () => {
     })
     expect(h.sent).toEqual([[{ type: 'text', text: 'hi' }]])
     expect(again.replayed).toBe(true)
+  })
+
+  it('settles a tool approval once, at the revision the person saw', async () => {
+    const h = harness()
+    await h.call('agentSession.create', {
+      envelope: envelope('chat-0001', 'op-1', null),
+      worktree: 'id:r1::/repo/wt',
+      agent: 'claude',
+      firstMessage: { clientMessageId: 'm1', body: text('list files') }
+    })
+    const asked = h.canUseTool()(
+      'Bash',
+      { command: 'ls' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-1',
+        requestId: 'request-1'
+      }
+    )
+    const respond = (operation: string, expectedRevision: number) =>
+      h.call('agentSession.respondToApproval', {
+        envelope: envelope('chat-0001', operation, 1),
+        itemId: 'claude-approval:tool-1',
+        expectedRevision,
+        optionId: 'allow'
+      })
+
+    expect(await respond('op-2', 7)).toMatchObject({
+      ok: false,
+      refusal: { code: 'agent_session_item_revision_stale' }
+    })
+    expect(await respond('op-3', 1)).toMatchObject({
+      ok: true,
+      value: {
+        itemId: 'claude-approval:tool-1',
+        revision: 2,
+        resolution: { state: 'resolved', selectedOptionId: 'allow' }
+      }
+    })
+    expect(await asked).toEqual({ behavior: 'allow', updatedInput: { command: 'ls' } })
+    expect(await respond('op-4', 2)).toMatchObject({
+      ok: false,
+      refusal: { code: 'agent_session_already_resolved' }
+    })
   })
 
   it('refuses another agent and reopening a provider conversation', async () => {

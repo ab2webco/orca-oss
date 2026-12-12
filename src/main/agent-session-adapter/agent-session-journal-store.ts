@@ -73,6 +73,10 @@ export class AgentSessionJournalStore {
     return { cursor: this.cursor, items: [], removedItemIds: [], submissions: [stored] }
   }
 
+  item(itemId: string): AgentJournalRenderItem | undefined {
+    return this.items.get(itemId)?.item
+  }
+
   submission(clientMessageId: string): AgentJournalSubmission | undefined {
     return this.submissions.get(clientMessageId)
   }

@@ -63,7 +63,8 @@ export class ClaudeSdkJournalProjector {
     return this.turn?.itemId ?? null
   }
 
-  private scope(): AgentJournalTurnScope {
+  /** The turn a row written now belongs to, or the thread between turns. */
+  currentScope(): AgentJournalTurnScope {
     return this.turn ? { kind: 'turn', turnItemId: this.turn.itemId } : { kind: 'thread' }
   }
 
@@ -79,7 +80,7 @@ export class ClaudeSdkJournalProjector {
     rows.push({
       itemId: userItemId,
       body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text }] },
-      turnScope: this.scope()
+      turnScope: this.currentScope()
     })
     return rows
   }
@@ -171,7 +172,7 @@ export class ClaudeSdkJournalProjector {
           blocks: [{ type: 'text', text }],
           ...(role === 'reasoning' ? { state: 'running' as const } : {})
         },
-        turnScope: this.scope()
+        turnScope: this.currentScope()
       }
     ]
   }
@@ -189,7 +190,7 @@ export class ClaudeSdkJournalProjector {
             role: 'assistant',
             blocks: [{ type: 'text', text: block.text }]
           },
-          turnScope: this.scope()
+          turnScope: this.currentScope()
         })
       } else if (block.type === 'thinking' && typeof block.thinking === 'string') {
         rows.push({
@@ -201,7 +202,7 @@ export class ClaudeSdkJournalProjector {
             state: 'completed',
             completedAt: this.now()
           },
-          turnScope: this.scope()
+          turnScope: this.currentScope()
         })
       } else if (block.type === 'tool_use' && typeof block.id === 'string') {
         const name = typeof block.name === 'string' ? block.name : 'tool'
@@ -209,7 +210,7 @@ export class ClaudeSdkJournalProjector {
         rows.push({
           itemId: `tool:${block.id}`,
           body: { kind: 'tool-call', name, input: block.input, callId: block.id, state: 'running' },
-          turnScope: this.scope()
+          turnScope: this.currentScope()
         })
       }
     })
@@ -236,7 +237,7 @@ export class ClaudeSdkJournalProjector {
             state: block.is_error === true ? ('failed' as const) : ('completed' as const),
             output: boundedPayload(textOfToolResult(block.content))
           },
-          turnScope: this.scope()
+          turnScope: this.currentScope()
         }
       ]
     })

@@ -6,6 +6,7 @@ import {
   type AgentSessionCommandsResult,
   type AgentSessionHistoryResult,
   type AgentSessionMutationResult,
+  type AgentSessionPromptResult,
   type AgentSessionSendResult
 } from '../../shared/agent-session/agent-session-wire'
 import type { AgentSessionWireRefusal } from '../../shared/agent-session/failures/agent-session-wire-refusals'
@@ -13,6 +14,7 @@ import {
   CancelParams,
   CreateParams,
   OptionsParams,
+  RespondParams,
   SendParams
 } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-core-params'
 import {
@@ -31,9 +33,19 @@ import {
 
 type Refused = { ok: false; refusal: AgentSessionWireRefusal }
 
-function refused(message: string): Refused {
-  return { ok: false, refusal: { code: 'structured_agent_session_unsupported', message } }
+function refused(
+  message: string,
+  code: AgentSessionWireRefusal['code'] = 'structured_agent_session_unsupported'
+): Refused {
+  return { ok: false, refusal: { code, message } as AgentSessionWireRefusal }
 }
+
+const APPROVAL_REFUSALS = {
+  'unknown-item': ['agent_session_operation_invalid', 'That approval is not open in this chat.'],
+  'unknown-option': ['agent_session_operation_invalid', 'That answer is not one of the choices.'],
+  stale: ['agent_session_item_revision_stale', 'The approval changed; look at it again.'],
+  'already-resolved': ['agent_session_already_resolved', 'The approval was already answered.']
+} as const
 
 function done<T>(
   session: ClaudeStructuredSession,
@@ -123,6 +135,42 @@ export function agentSessionRpcMethods(
           }
           throw error
         }
+      }
+    }),
+    defineMethod({
+      name: 'agentSession.respondToApproval',
+      params: RespondParams,
+      handler: async (
+        params,
+        ctx
+      ): Promise<AgentSessionMutationResult<AgentSessionPromptResult> | Refused> => {
+        const session = registry.get(params.envelope.sessionId)
+        if (!session) {
+          return unknownSession(params.envelope.sessionId)
+        }
+        const outcome = session.respondToApproval(
+          {
+            itemId: params.itemId,
+            optionId: params.optionId,
+            expectedRevision: params.expectedRevision,
+            ...(params.feedback !== undefined ? { feedback: params.feedback } : {})
+          },
+          // Why: the resolver's opaque identity; the desktop window has no device id.
+          ctx.pairedDeviceId ?? ctx.clientId ?? 'desktop'
+        )
+        if (outcome !== 'resolved') {
+          const [code, message] = APPROVAL_REFUSALS[outcome]
+          return refused(message, code)
+        }
+        const item = session.store.item(params.itemId)!
+        if (item.body.kind !== 'approval') {
+          throw new Error('An approval row changed kind.')
+        }
+        return done(session, {
+          itemId: item.itemId,
+          revision: item.revision,
+          resolution: item.body.resolution
+        })
       }
     }),
     defineMethod({

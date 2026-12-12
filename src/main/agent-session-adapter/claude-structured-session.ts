@@ -13,6 +13,11 @@ import type {
   ClaudeSdkUserContent
 } from '../claude/claude-sdk-connection'
 import { AgentSessionJournalStore, type JournalPageRequest } from './agent-session-journal-store'
+import {
+  ClaudeApprovalPrompts,
+  type ApprovalResponse,
+  type ApprovalResponseOutcome
+} from './claude-approval-prompts'
 import { ClaudeSdkJournalProjector } from './claude-sdk-journal-projection'
 
 export type ClaudeStructuredSessionDeps = {
@@ -42,6 +47,7 @@ export class ClaudeStructuredSession {
   readonly store: AgentSessionJournalStore
   readonly fence = 1
   private readonly projector: ClaudeSdkJournalProjector
+  private readonly approvals: ClaudeApprovalPrompts
   private readonly listeners = new Set<Listener>()
   private readonly now: () => number
   private connection: ClaudeSdkConnection | null = null
@@ -57,6 +63,11 @@ export class ClaudeStructuredSession {
     this.now = deps.now ?? Date.now
     this.store = new AgentSessionJournalStore(sessionId, this.now)
     this.projector = new ClaudeSdkJournalProjector(this.now)
+    this.approvals = new ClaudeApprovalPrompts(
+      (rows) => this.publish(rows),
+      () => this.projector.currentScope(),
+      this.now
+    )
   }
 
   get claudeSessionId(): string | null {
@@ -76,9 +87,11 @@ export class ClaudeStructuredSession {
       return Promise.resolve(this.connection)
     }
     this.opening ??= (async () => {
-      const connection = await this.deps.open(await this.deps.launch(), {
-        onMessage: (message) => this.onMessage(message)
-      })
+      const launch = await this.deps.launch()
+      const connection = await this.deps.open(
+        { ...launch, options: { ...launch.options, canUseTool: this.approvals.canUseTool } },
+        { onMessage: (message) => this.onMessage(message) }
+      )
       this.connection = connection
       void connection.ended.then((end) => this.onEnd(end))
       return connection
@@ -104,6 +117,7 @@ export class ClaudeStructuredSession {
     this.end = end
     this.connection = null
     this.opening = null
+    this.approvals.cancelAll()
     this.publish(this.projector.interrupted())
   }
 
@@ -163,7 +177,26 @@ export class ClaudeStructuredSession {
     return true
   }
 
+  /** Settles a pending tool approval; `expectedRevision` is the row the person saw. */
+  respondToApproval(
+    response: ApprovalResponse & { expectedRevision: number },
+    resolvedBy: string
+  ): ApprovalResponseOutcome | 'stale' | 'already-resolved' {
+    const item = this.store.item(response.itemId)
+    if (!item || item.body.kind !== 'approval') {
+      return 'unknown-item'
+    }
+    if (item.body.resolution.state !== 'pending') {
+      return 'already-resolved'
+    }
+    if (item.revision !== response.expectedRevision) {
+      return 'stale'
+    }
+    return this.approvals.respond(response, resolvedBy)
+  }
+
   async close(): Promise<void> {
+    this.approvals.cancelAll()
     const connection = this.connection ?? (this.opening ? await this.opening : null)
     if (connection) {
       await connection.close()
