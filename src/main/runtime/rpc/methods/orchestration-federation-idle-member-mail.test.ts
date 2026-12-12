@@ -204,6 +204,23 @@ describe('lead mail to a remote member idle at its prompt after Done (ORCA-1434)
     return write
   }
 
+  /** The member's pane as only its host's runtime owns it: no window mounted it (ORCA-1704). */
+  function unmountedMemberPane(): ReturnType<typeof vi.fn> {
+    const write = vi.fn().mockReturnValue(true)
+    workerRuntime.setPtyController({
+      write,
+      kill: vi.fn(),
+      getForegroundProcess: async () => null
+    })
+    workerRuntime.preAllocateHandleForPty('pty-1')
+    const [tabId, leafId] = WORKER_PANE.split(':')
+    workerRuntime.registerPty('pty-1', 'repo::windows-worktree', null, { tabId, leafId })
+    agentTitle('Claude working')
+    agentTitle('Claude done')
+    write.mockClear()
+    return write
+  }
+
   let titleAt = 100
   function agentTitle(title: string): void {
     workerRuntime.onPtyData('pty-1', `\x1b]0;${title}\x07`, (titleAt += 1))
@@ -272,5 +289,43 @@ describe('lead mail to a remote member idle at its prompt after Done (ORCA-1434)
       expect(write).toHaveBeenCalledWith('pty-1', expect.stringContaining('orchestration message'))
     )
     await vi.waitFor(() => expect(write).toHaveBeenCalledWith('pty-1', '\r'))
+  })
+
+  describe('to a member whose pane no window mounted (ORCA-1704)', () => {
+    it('points the member at mail it got while working once its PTY goes idle', async () => {
+      const member = await startedMember()
+      const write = unmountedMemberPane()
+      agentTitle('Claude working')
+      await expect(leadSend(member.dispatchId)).resolves.toMatchObject({ ok: true })
+      await homeRuntime.syncOrchestrationFederatedDispatch(member.dispatchId)
+      expect(workerDb.getUnreadMessages(`dispatch:${member.dispatchId}`)).toHaveLength(1)
+      expect(write).not.toHaveBeenCalled()
+
+      agentTitle('Claude done')
+
+      await vi.waitFor(() =>
+        expect(write).toHaveBeenCalledWith(
+          'pty-1',
+          '\nYou have 1 orchestration message. Run `orca orchestration check`.\n'
+        )
+      )
+      await vi.waitFor(() => expect(write).toHaveBeenCalledWith('pty-1', '\r'))
+    })
+
+    it('points an idle member at mail as its host takes it', async () => {
+      const member = await startedMember()
+      const write = unmountedMemberPane()
+
+      await expect(leadSend(member.dispatchId)).resolves.toMatchObject({ ok: true })
+      await homeRuntime.syncOrchestrationFederatedDispatch(member.dispatchId)
+
+      await vi.waitFor(() =>
+        expect(write).toHaveBeenCalledWith(
+          'pty-1',
+          expect.stringContaining('orchestration message')
+        )
+      )
+      await vi.waitFor(() => expect(write).toHaveBeenCalledWith('pty-1', '\r'))
+    })
   })
 })
