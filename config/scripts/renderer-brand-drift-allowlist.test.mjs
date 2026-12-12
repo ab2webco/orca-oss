@@ -61,6 +61,19 @@ describe('checking a renderer tree against the allowlist', () => {
     expect(violation.message).toContain(`still says ${OLD_NAME} where the catalog says`)
   })
 
+  it('does not judge a fallback in a verbatim upstream file, which cannot be edited', () => {
+    const root = fixtureRepo({
+      files: { 'components/Copied.tsx': `\ntranslate('brand', '${OLD_NAME} is ready')\n` },
+      allowlist: ''
+    })
+    fs.mkdirSync(path.join(root, 'config/upstream-port'), { recursive: true })
+    fs.writeFileSync(
+      path.join(root, 'config/upstream-port/verbatim-paths.txt'),
+      'src/renderer/src/components/Copied.tsx\n'
+    )
+    expect(checkTree(root).violations).toEqual([])
+  })
+
   it('reports a listed entry that is no longer stale without failing', () => {
     const root = fixtureRepo()
     writeRenderer(root, { 'components/First.tsx': "translate('first', 'First copy')\n" })
