@@ -16951,7 +16951,10 @@
           "sevenDay": "7-day limit: {{percent}}% used"
         },
         "searchModels": "Search models…",
-        "noModelsMatch": "No models match your search."
+        "noModelsMatch": "No models match your search.",
+        "mcpSkillConnecting": "Connecting… its skills appear once it’s ready.",
+        "mcpSkillNeedsSignIn": "Needs sign-in. Sign in from /mcp to use its skills.",
+        "mcpSkillSignInNotShared": "Chat can’t check this server for skills: Claude Code holds its sign-in."
       },
       "tool": {
         "running": "Running…",
@@ -17074,6 +17077,30 @@
           "signIn": "Sign in",
           "signedOut": "Claude isn't signed in in this pane."
         }
+      },
+      "connectorAsker": {
+        "anApp": "An app",
+        "directMessage": "{{source}} DM",
+        "earlierMessages": "{{count}} earlier messages in the thread",
+        "groupMessage": "{{source}} group DM",
+        "label": "{{name}} in {{place}}",
+        "noAccess": "no access",
+        "open": "Open in {{source}}",
+        "someone": "Someone",
+        "via": "{{name}} via {{bot}}",
+        "you": "You"
+      },
+      "typedBy": {
+        "anotherComputer": "another computer",
+        "fromVia": "From {{name}} via {{computer}}",
+        "fromViaPhone": "From {{name}}, typed on {{phone}} via {{computer}}"
+      },
+      "usage": {
+        "sharedAccount": "Current shared account"
+      },
+      "workerDock": {
+        "coordinator": "Waiting on coordinator",
+        "idle": "Idle"
       }
     },
     "tab": {
@@ -18219,6 +18246,185 @@
     "usage": {
       "noReadingYet": "No reading yet",
       "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn."
+    }
+  },
+  "bots": {
+    "chats": {
+      "needsYouCount": "{{count}} needs you",
+      "runningCount": "{{count}} running"
+    },
+    "groups": {
+      "allBots": "All bots",
+      "allBotsCount": "All bots · {{count}}",
+      "correctMention": "Correct mention",
+      "mentionedCount": "{{count}} mentioned",
+      "onlyWhenMentioned": "Only when mentioned",
+      "unavailableBot": "Unavailable bot"
+    },
+    "items": {
+      "activity": {
+        "onPr": "on PR #{{number}}"
+      },
+      "chat": {
+        "added": "Added {{items}}",
+        "addedAndAsked": "Added and asked you about {{items}}",
+        "addedAndCanceled": "Added and canceled {{items}}",
+        "addedAndDone": "Added and marked {{items}} done",
+        "addedAndMoved": "Added and moved {{items}} to {{status}}",
+        "anotherAgent": "Another agent",
+        "anotherChat": "Another chat",
+        "askedYou": "Asked you about {{items}}",
+        "aWorker": "a worker",
+        "byChat": {
+          "added": "{{chat}} added {{items}}",
+          "askedYou": "{{chat}} asked you about {{items}}",
+          "canceled": "{{chat}} canceled {{items}}",
+          "commented": "{{chat}} commented on {{items}}",
+          "linked": "{{chat}} linked {{link}} to {{items}}",
+          "linkedMany": "{{chat}} linked {{count}} links to {{items}}",
+          "marked": "{{chat}} marked {{items}} done",
+          "moved": "{{chat}} moved {{items}} to {{status}}",
+          "updated": "{{chat}} updated {{items}}"
+        },
+        "canceled": "Canceled {{items}}",
+        "changes": "{{from}} → {{to}} · {{count}} changes",
+        "commented": "Commented on {{items}}",
+        "linked": "Linked {{link}} to {{items}}",
+        "linkedMany": "Linked {{count}} links to {{items}}",
+        "marked": "Marked {{items}} done",
+        "moved": "Moved {{items}} to {{status}}",
+        "updated": "Updated {{items}}",
+        "youCanceled": "You canceled {{items}}",
+        "youCanceledMany": "You canceled {{count}} items: {{items}}",
+        "youChanged": "You changed {{items}}",
+        "youMarked": "You marked {{items}} done",
+        "youMarkedManyDone": "You marked {{count}} items done: {{items}}",
+        "youMoved": "You moved {{items}} to {{status}}",
+        "youMovedMany": "You moved {{count}} items to {{status}}: {{items}}"
+      },
+      "group": {
+        "closed": "Closed",
+        "snoozed": "Snoozed",
+        "stale": "Stale"
+      },
+      "homeChat": "Home Chat",
+      "link": {
+        "automation": "Automation",
+        "watchingPr": "Watching PR #{{number}}"
+      },
+      "status": {
+        "canceled": "Canceled",
+        "done": "Done",
+        "needsYou": "Needs you",
+        "planned": "Planned",
+        "waiting": "Waiting",
+        "working": "In progress"
+      }
+    },
+    "panel": {
+      "needYou": "{{count}} need you",
+      "working": "{{count}} working"
+    },
+    "row": {
+      "paused": "Paused",
+      "permissionNeeded": "Permission needed",
+      "reading": "Reading your message",
+      "replying": "Replying",
+      "replyingIn": "Replying in {{place}}",
+      "replyingOn": "Replying on {{place}}",
+      "waitingCount": "Waiting on {{count}} events",
+      "waitingFor": "Waiting for {{label}}",
+      "waitingForUntil": "Waiting for {{label}} · until {{time}}"
+    },
+    "templateSkills": {
+      "bugReproduction": "bug-reproduction",
+      "ciFailureTriage": "ci-failure-triage",
+      "dependencyUpgrade": "dependency-upgrade",
+      "feedbackThemes": "feedback-themes",
+      "incidentTimeline": "incident-timeline",
+      "issueTriage": "issue-triage",
+      "lines": {
+        "bug-reproduction": "Write down the exact steps that show the bug before looking for its cause.",
+        "ci-failure-triage": "Tell a flaky check from a real failure or broken infrastructure, and find the commit that started it.",
+        "dependency-upgrade": "Upgrade one group at a time, read the changelog, run the tests, one pull request each.",
+        "feedback-themes": "Group feedback into themes with counts and short quotes; link existing issues.",
+        "incident-timeline": "Keep a timestamped timeline, then draft a blameless write-up.",
+        "issue-triage": "Label, find duplicates, ask for missing repro details in one comment.",
+        "pr-review-checklist": "Read a diff for behaviour changes, missing tests and risky edits; cite each finding.",
+        "release-notes-style": "Notes for users: new, fixed, changed; leave out refactors and code names.",
+        "release-readiness": "What blocks a release and how to list it: checks, reviews, open blockers.",
+        "security-checklist": "Secrets, injection, auth checks and unsafe defaults to look for in a change.",
+        "spec-format": "A one-page spec: problem, decision, scope, open questions.",
+        "status-brief": "Changed, blocked, needs a decision: a brief in under ten lines.",
+        "workspace-hygiene": "When a workspace is done or abandoned, and what to check before removing it."
+      },
+      "nameWithFolder": "{{name}} ({{folder}})",
+      "prReviewChecklist": "pr-review-checklist",
+      "releaseNotesStyle": "release-notes-style",
+      "releaseReadiness": "release-readiness",
+      "securityChecklist": "security-checklist",
+      "specFormat": "spec-format",
+      "statusBrief": "status-brief",
+      "workspaceHygiene": "workspace-hygiene"
+    },
+    "tools": {
+      "input": {
+        "invalid": "Enter a valid server name and URL or executable.",
+        "namesRepeat": "Each header or environment name must be unique.",
+        "rowInvalid": "Enter a valid name and value for every row, or remove the row."
+      },
+      "lostLogin": "Saved sign-in or key is missing",
+      "signInFailure": {
+        "couldNotSignIn": "Couldn’t sign in. Try again.",
+        "denied": "Access wasn’t allowed.",
+        "desktopOnly": "Sign in from Orca on {{host}}.",
+        "expired": "The sign-in expired. Try again.",
+        "noTool": "This bot no longer has that tool.",
+        "unavailable": "Can’t reach this app. Check the address, then try again.",
+        "unsupported": "This app isn’t supported yet."
+      }
+    }
+  },
+  "chats": {
+    "delete": {
+      "failed": "Couldn't delete the chat",
+      "groupRoom": "A group room's chat can't be deleted",
+      "home": "A managed agent's Home Chat can't be deleted",
+      "workerOwed": "An orchestration still waits on this chat"
+    }
+  },
+  "nativeChat": {
+    "hiddenCharacters": {
+      "kind": {
+        "control": "control characters",
+        "direction": "text direction controls",
+        "other": "other invisible characters",
+        "tag": "Unicode tags",
+        "variationSelector": "stray variation selectors",
+        "zeroWidth": "zero-width characters"
+      },
+      "listSeparator": ", ",
+      "removedMany": "{{count}} hidden characters removed ({{kinds}}). Hidden characters can carry instructions you can't see.",
+      "removedOne": "1 hidden character removed ({{kinds}}). Hidden characters can carry instructions you can't see."
+    }
+  },
+  "queueBatch": {
+    "changed": "The queue changed. Check the latest messages and try again.",
+    "command": "Queued slash commands must be sent on their own.",
+    "editing": "Finish editing the queued message before sending the queue.",
+    "held": "A queued message is held and must be sent on its own.",
+    "incomplete": "The full queue must be loaded to send all messages.",
+    "limits": "The queued messages exceed the limits for one message.",
+    "prompt": "Answer the pending request before sending the queue.",
+    "separate": "A queued message must be delivered separately.",
+    "settings": "Queued messages use different settings.",
+    "stopping": "Wait for the agent to stop before sending the queue.",
+    "unavailable": "Wait for the conversation to be ready before sending the queue.",
+    "working": "Wait for the agent to finish before sending the queue."
+  },
+  "sidebar": {
+    "cardSlot": {
+      "working": "Working"
     }
   }
 }

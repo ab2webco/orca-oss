@@ -16080,7 +16080,10 @@
           "sevenDay": "Límite de 7 días: {{percent}}% usado"
         },
         "searchModels": "Buscar modelos…",
-        "noModelsMatch": "Ningún modelo coincide con la búsqueda."
+        "noModelsMatch": "Ningún modelo coincide con la búsqueda.",
+        "mcpSkillConnecting": "Conectando… sus skills aparecen cuando esté listo.",
+        "mcpSkillNeedsSignIn": "Necesita iniciar sesión. Inicia sesión desde /mcp para usar sus skills.",
+        "mcpSkillSignInNotShared": "El chat no puede revisar las skills de este servidor: Claude Code guarda su inicio de sesión."
       },
       "tool": {
         "running": "Ejecutando…",
@@ -16201,6 +16204,30 @@
           "signIn": "Iniciar sesión",
           "signedOut": "Claude no tiene sesión iniciada en este panel."
         }
+      },
+      "connectorAsker": {
+        "anApp": "Una app",
+        "directMessage": "DM de {{source}}",
+        "earlierMessages": "{{count}} mensajes anteriores en el hilo",
+        "groupMessage": "DM de grupo de {{source}}",
+        "label": "{{name}} en {{place}}",
+        "noAccess": "sin acceso",
+        "open": "Abrir en {{source}}",
+        "someone": "Alguien",
+        "via": "{{name}} mediante {{bot}}",
+        "you": "Tú"
+      },
+      "typedBy": {
+        "anotherComputer": "otro equipo",
+        "fromVia": "De {{name}} a través de {{computer}}",
+        "fromViaPhone": "De {{name}}, escrito en {{phone}} a través de {{computer}}"
+      },
+      "usage": {
+        "sharedAccount": "Cuenta compartida actual"
+      },
+      "workerDock": {
+        "coordinator": "Esperando al coordinador",
+        "idle": "Inactivo"
       }
     },
     "tab": {
@@ -17326,6 +17353,185 @@
     "usage": {
       "noReadingYet": "Sin lectura aún",
       "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno."
+    }
+  },
+  "bots": {
+    "chats": {
+      "needsYouCount": "Esperando tu respuesta: {{count}}",
+      "runningCount": "{{count}} en ejecución"
+    },
+    "groups": {
+      "allBots": "Todos los bots",
+      "allBotsCount": "Todos los bots · {{count}}",
+      "correctMention": "Corregir mención",
+      "mentionedCount": "{{count}} mencionados",
+      "onlyWhenMentioned": "Solo cuando se les menciona",
+      "unavailableBot": "Bot no disponible"
+    },
+    "items": {
+      "activity": {
+        "onPr": "en la PR #{{number}}"
+      },
+      "chat": {
+        "added": "Agregó {{items}}",
+        "addedAndAsked": "Agregó {{items}} y te hizo una pregunta al respecto",
+        "addedAndCanceled": "Agregó y canceló {{items}}",
+        "addedAndDone": "Agregó y marcó como «Hecho» {{items}}",
+        "addedAndMoved": "Agregó y movió {{items}} a {{status}}",
+        "anotherAgent": "Otro agente",
+        "anotherChat": "Otro chat",
+        "askedYou": "Te preguntó sobre {{items}}",
+        "aWorker": "un trabajador",
+        "byChat": {
+          "added": "{{chat}} agregó {{items}}",
+          "askedYou": "{{chat}} te preguntó sobre {{items}}",
+          "canceled": "{{chat}} canceló {{items}}",
+          "commented": "{{chat}} comentó en {{items}}",
+          "linked": "{{chat}} enlazó {{link}} a {{items}}",
+          "linkedMany": "{{chat}} enlazó {{count}} enlaces a {{items}}",
+          "marked": "{{chat}} marcó como «Hecho» {{items}}",
+          "moved": "{{chat}} movió {{items}} a {{status}}",
+          "updated": "{{chat}} actualizó {{items}}"
+        },
+        "canceled": "Canceló {{items}}",
+        "changes": "{{from}} → {{to}} · {{count}} cambios",
+        "commented": "Comentó en {{items}}",
+        "linked": "Enlazó {{link}} a {{items}}",
+        "linkedMany": "Enlazó {{count}} enlaces a {{items}}",
+        "marked": "Marcó como «Hecho» {{items}}",
+        "moved": "Movió {{items}} a {{status}}",
+        "updated": "Actualizó {{items}}",
+        "youCanceled": "Cancelaste {{items}}",
+        "youCanceledMany": "Cancelaste {{count}} elementos: {{items}}",
+        "youChanged": "Cambiaste {{items}}",
+        "youMarked": "Marcaste como «Hecho» {{items}}",
+        "youMarkedManyDone": "Marcaste {{count}} elementos como hechos: {{items}}",
+        "youMoved": "Moviste {{items}} a {{status}}",
+        "youMovedMany": "Moviste {{count}} elementos a {{status}}: {{items}}"
+      },
+      "group": {
+        "closed": "Cerrados",
+        "snoozed": "Pospuestos",
+        "stale": "Inactivos"
+      },
+      "homeChat": "Home Chat",
+      "link": {
+        "automation": "Automatización",
+        "watchingPr": "Vigilando la PR #{{number}}"
+      },
+      "status": {
+        "canceled": "Cancelado",
+        "done": "Hecho",
+        "needsYou": "Te necesita",
+        "planned": "Planificado",
+        "waiting": "En espera",
+        "working": "En curso"
+      }
+    },
+    "panel": {
+      "needYou": "{{count}} te necesitan",
+      "working": "{{count}} trabajando"
+    },
+    "row": {
+      "paused": "En pausa",
+      "permissionNeeded": "Se necesita permiso",
+      "reading": "Leyendo tu mensaje",
+      "replying": "Respondiendo",
+      "replyingIn": "Respondiendo en {{place}}",
+      "replyingOn": "Respondiendo a {{place}}",
+      "waitingCount": "Eventos pendientes: {{count}}",
+      "waitingFor": "Esperando {{label}}",
+      "waitingForUntil": "Esperando {{label}} · hasta {{time}}"
+    },
+    "templateSkills": {
+      "bugReproduction": "bug-reproduction",
+      "ciFailureTriage": "ci-failure-triage",
+      "dependencyUpgrade": "dependency-upgrade",
+      "feedbackThemes": "feedback-themes",
+      "incidentTimeline": "incident-timeline",
+      "issueTriage": "issue-triage",
+      "lines": {
+        "bug-reproduction": "Anota los pasos exactos que muestran el bug antes de buscar su causa.",
+        "ci-failure-triage": "Distingue un check inestable de un fallo real o de infraestructura rota, y encuentra el commit que lo empezó.",
+        "dependency-upgrade": "Actualiza un grupo a la vez, lee el changelog, corre los tests, un pull request por grupo.",
+        "feedback-themes": "Agrupa el feedback en temas con conteos y citas cortas; enlaza los issues que ya existen.",
+        "incident-timeline": "Lleva una línea de tiempo con horas y luego redacta un informe sin culpables.",
+        "issue-triage": "Etiqueta, encuentra duplicados y pide en un solo comentario los pasos de reproducción que falten.",
+        "pr-review-checklist": "Lee un diff buscando cambios de comportamiento, tests que faltan y ediciones riesgosas; cita cada hallazgo.",
+        "release-notes-style": "Notas para usuarios: nuevo, corregido, cambiado; deja fuera refactors y nombres en clave.",
+        "release-readiness": "Qué bloquea un release y cómo listarlo: checks, revisiones, bloqueos abiertos.",
+        "security-checklist": "Secretos, inyección, controles de autenticación y valores por defecto inseguros que buscar en un cambio.",
+        "spec-format": "Una especificación de una página: problema, decisión, alcance, preguntas abiertas.",
+        "status-brief": "Qué cambió, qué está bloqueado, qué necesita una decisión: un resumen en menos de diez líneas.",
+        "workspace-hygiene": "Cuándo un workspace está terminado o abandonado, y qué revisar antes de borrarlo."
+      },
+      "nameWithFolder": "{{name}} ({{folder}})",
+      "prReviewChecklist": "pr-review-checklist",
+      "releaseNotesStyle": "release-notes-style",
+      "releaseReadiness": "release-readiness",
+      "securityChecklist": "security-checklist",
+      "specFormat": "spec-format",
+      "statusBrief": "status-brief",
+      "workspaceHygiene": "workspace-hygiene"
+    },
+    "tools": {
+      "input": {
+        "invalid": "Escribe un nombre de servidor válido y una URL o un ejecutable.",
+        "namesRepeat": "Cada nombre de encabezado o de entorno debe ser único.",
+        "rowInvalid": "Escribe un nombre y un valor válidos en cada fila, o quita la fila."
+      },
+      "lostLogin": "Falta el inicio de sesión o la clave guardada",
+      "signInFailure": {
+        "couldNotSignIn": "No se pudo iniciar sesión. Inténtalo de nuevo.",
+        "denied": "No se permitió el acceso.",
+        "desktopOnly": "Inicia sesión desde Orca en {{host}}.",
+        "expired": "El inicio de sesión caducó. Inténtalo de nuevo.",
+        "noTool": "Este bot ya no tiene esa herramienta.",
+        "unavailable": "No se puede contactar con esta app. Revisa la dirección e inténtalo de nuevo.",
+        "unsupported": "Esta app aún no es compatible."
+      }
+    }
+  },
+  "chats": {
+    "delete": {
+      "failed": "No se pudo eliminar el chat",
+      "groupRoom": "El chat de una sala de grupo no se puede eliminar",
+      "home": "El chat de inicio de un agente gestionado no se puede eliminar",
+      "workerOwed": "Una orquestación aún espera a este chat"
+    }
+  },
+  "nativeChat": {
+    "hiddenCharacters": {
+      "kind": {
+        "control": "caracteres de control",
+        "direction": "controles de dirección del texto",
+        "other": "otros caracteres invisibles",
+        "tag": "etiquetas Unicode",
+        "variationSelector": "selectores de variación sueltos",
+        "zeroWidth": "caracteres de ancho cero"
+      },
+      "listSeparator": ", ",
+      "removedMany": "Se quitaron {{count}} caracteres ocultos ({{kinds}}). Los caracteres ocultos pueden llevar instrucciones que no ves.",
+      "removedOne": "Se quitó 1 carácter oculto ({{kinds}}). Los caracteres ocultos pueden llevar instrucciones que no ves."
+    }
+  },
+  "queueBatch": {
+    "changed": "La cola cambió. Revisa los mensajes más recientes y vuelve a intentarlo.",
+    "command": "Los comandos de barra en cola deben enviarse por separado.",
+    "editing": "Termina de editar el mensaje en cola antes de enviar los mensajes en cola.",
+    "held": "Hay un mensaje retenido en la cola. Envíalo por separado.",
+    "incomplete": "Carga toda la cola para poder enviar todos los mensajes.",
+    "limits": "Los mensajes en cola superan los límites de un solo mensaje.",
+    "prompt": "Responde a la solicitud pendiente antes de enviar los mensajes en cola.",
+    "separate": "Hay un mensaje en cola que debe entregarse por separado.",
+    "settings": "Los mensajes en cola tienen configuraciones diferentes.",
+    "stopping": "Espera a que el agente se detenga antes de enviar los mensajes en cola.",
+    "unavailable": "Espera a que la conversación esté lista antes de enviar los mensajes en cola.",
+    "working": "Espera a que el agente termine antes de enviar los mensajes en cola."
+  },
+  "sidebar": {
+    "cardSlot": {
+      "working": "Trabajando"
     }
   }
 }
