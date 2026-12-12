@@ -245,7 +245,7 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
     await inbox.getByRole('tab', { name: /Thread/ }).click()
     const thread = inbox.getByTestId('game-team-thread')
     await expect(thread).toContainText('member ready')
-    await expect(thread).toContainText(name)
+    await expect(thread).toContainText(name!)
     await expect(thread).not.toContainText('ctx_')
     await captureEveryWidth('adopted-thread')
 
