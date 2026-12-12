@@ -48,3 +48,34 @@ export const teamStewardSignedOf = (
   now: number
 ): string | null =>
   move && teamStewardRecentOf(move, now) ? `${TEAM_STEWARD_ARROW[move.lift]} ${move.to}` : null
+
+export type TeamStewardStatusMark = { lift: TeamStewardLift; shown: string; clock: string }
+
+/**
+ * The status line's mark, `↑ high · steward 08:20`, and the columns it spends. The Windows
+ * line is ASCII (`+ high / steward 08:20`): cmd would print the arrow and the dot as mojibake.
+ */
+export function teamStewardStatusMarkText(
+  mark: TeamStewardStatusMark,
+  ascii: boolean
+): { text: string; columns: number } {
+  const arrow = ascii ? (mark.lift === 'raise' ? '+' : '-') : TEAM_STEWARD_ARROW[mark.lift]
+  // Why the pick's own dot too: `Haiku 5.5 \u00b7 low` has one, and cmd would print it as mojibake.
+  const shown = ascii ? mark.shown.replace(' \u00b7 ', ', ') : mark.shown
+  const text = `${arrow} ${shown}${ascii ? ' / ' : ' \u00b7 '}steward ${mark.clock}`
+  return { text, columns: [...text].length }
+}
+
+/** The status line's mark for a card's steps while the last move is recent, else null. */
+export function teamStewardStatusMarkOf(
+  steps: Parameters<typeof teamStewardLastMoveOf>[0],
+  now: number,
+  clockOf: (at: number) => string
+): TeamStewardStatusMark | null {
+  const move = teamStewardLastMoveOf(steps)
+  if (!move || teamStewardRecentOf(move, now) === null) {
+    return null
+  }
+  const shown = teamStewardCompactOf(move).slice(2)
+  return { lift: move.lift, shown, clock: clockOf(move.at) }
+}
