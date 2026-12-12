@@ -48,13 +48,7 @@ import { createClaudeAccountRosterSlice } from './slices/claude-account-roster'
 import { createTaskCreationDraftsSlice } from './slices/task-creation-drafts'
 import { createRemoteServerUpdatesSlice } from './slices/remote-server-updates'
 import { createTerminalQuickCommandHostsSlice } from './slices/terminal-quick-command-hosts'
-import { createPortedChatStoreFieldsSlice } from './slices/ported-chat-store-fields'
-import { createStructuredChatCompanionWritesSlice } from './slices/agent-status/structured-sessions/structured-chat-companion-writes'
-import { createStructuredChatSleptAtSlice } from './slices/agent-status/structured-sessions/structured-chat-slept-at'
-import { createStructuredSessionLaunchDirectorySlice } from './slices/agent-status/structured-sessions/structured-session-launch-directories'
-import { createTeammateViewSlice } from './slices/teammate-view/teammate-view-slice'
-import { createAgentCliUpdatesSlice } from './slices/runtime-host-updates/agent-cli-updates'
-import { createEphemeralVmLifecycleSlice } from './slices/ephemeral-vm/ephemeral-vm-lifecycle'
+import { createPortedChatSlices } from './slices/ported-chat-slices'
 import { e2eConfig } from '@/lib/e2e-config'
 import type { createWebRuntimeSessionTerminal } from '@/runtime/web-runtime-session'
 import {
@@ -118,13 +112,7 @@ export const useAppStore = create<AppState>()((...a) => {
     ...createTaskCreationDraftsSlice(...a),
     ...createRemoteServerUpdatesSlice(...a),
     ...createTerminalQuickCommandHostsSlice(...a),
-    ...createPortedChatStoreFieldsSlice(...a),
-    ...createStructuredChatCompanionWritesSlice(...a),
-    ...createStructuredChatSleptAtSlice(...a),
-    ...createStructuredSessionLaunchDirectorySlice(...a),
-    ...createTeammateViewSlice(...a),
-    ...createAgentCliUpdatesSlice(...a),
-    ...createEphemeralVmLifecycleSlice(...a)
+    ...createPortedChatSlices(...a)
   }
 })
 

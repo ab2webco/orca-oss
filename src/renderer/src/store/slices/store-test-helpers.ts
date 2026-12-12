@@ -52,6 +52,7 @@ import { createTaskCreationDraftsSlice } from './task-creation-drafts'
 import { createRemoteServerUpdatesSlice } from './remote-server-updates'
 import { createClaudeAccountRosterSlice } from './claude-account-roster'
 import { createTerminalQuickCommandHostsSlice } from './terminal-quick-command-hosts'
+import { createPortedChatSlices } from './ported-chat-slices'
 import { translate } from '@/i18n/i18n'
 
 export const TEST_REPO = {
@@ -109,7 +110,8 @@ export function createTestStore() {
     ...createClaudeAccountRosterSlice(...a),
     ...createTaskCreationDraftsSlice(...a),
     ...createRemoteServerUpdatesSlice(...a),
-    ...createTerminalQuickCommandHostsSlice(...a)
+    ...createTerminalQuickCommandHostsSlice(...a),
+    ...createPortedChatSlices(...a)
   }))
 }
 

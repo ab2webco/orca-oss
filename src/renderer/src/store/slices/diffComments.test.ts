@@ -152,6 +152,7 @@ import { createTaskCreationDraftsSlice } from './task-creation-drafts'
 import { createRemoteServerUpdatesSlice } from './remote-server-updates'
 import { createClaudeAccountRosterSlice } from './claude-account-roster'
 import { createTerminalQuickCommandHostsSlice } from './terminal-quick-command-hosts'
+import { createPortedChatSlices } from './ported-chat-slices'
 import { createWorkspaceCleanupBrowseSlice } from './workspace-cleanup-browse'
 
 function createTestStore() {
@@ -201,7 +202,8 @@ function createTestStore() {
     ...createClaudeAccountRosterSlice(...a),
     ...createTaskCreationDraftsSlice(...a),
     ...createRemoteServerUpdatesSlice(...a),
-    ...createTerminalQuickCommandHostsSlice(...a)
+    ...createTerminalQuickCommandHostsSlice(...a),
+    ...createPortedChatSlices(...a)
   }))
 }
 
