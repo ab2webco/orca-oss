@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native'
+import { teamStewardRecentOf } from '../../../src/shared/team-steward-recent'
 import type { CheckStatus } from '../../../src/shared/github/pull-request-types'
 import { Text } from '../theme/dynamic-type-text'
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/mobile-theme'
@@ -100,6 +101,7 @@ export function TeamMemberCard({
   const status = statusOf(member, now, words, tones)
   const meta = [
     member.model,
+    teamStewardRecentOf(member.steward, now),
     member.phase ? words.phase[member.phase] : null,
     member.since === null ? null : teamAgeText(member.since, now, words.now),
     member.ticketStatus,

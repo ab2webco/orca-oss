@@ -1,4 +1,5 @@
 import type { CheckStatus } from '../../../src/shared/github/pull-request-types'
+import type { TeamStewardMove } from '../../../src/shared/team-steward-recent'
 import type { HostedReviewState } from '../../../src/shared/hosted-review'
 import type {
   GameOwnerQuestion,
@@ -43,6 +44,8 @@ export type TeamMemberRow = {
   host: string | null
   agent: string | null
   model: string | null
+  /** The steward's last move that changed its pick (ORCA-1692); the card shows it while recent. */
+  steward?: TeamStewardMove
   pr: {
     number: number
     url: string

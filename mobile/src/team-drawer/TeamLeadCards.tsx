@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native'
+import { teamStewardLastMoveOf, teamStewardRecentOf } from '../../../src/shared/team-steward-recent'
 import type { TeamAdvisorRow, TeamLeadCard } from '../../../src/shared/team-panel-model-types'
 import { Text } from '../theme/dynamic-type-text'
 import { colors, radii, spacing, typography } from '../theme/mobile-theme'
@@ -35,6 +36,10 @@ export function TeamLeadCardView({
   words: TeamCardWords
 }) {
   const tone = useTeamTones()[TEAM_STATUS_ROLE[lead.status]]
+  const stewardMark = teamStewardRecentOf(
+    teamStewardLastMoveOf(lead.steward?.steps ?? []),
+    Date.now()
+  )
   const model = lead.model
     ? lead.model.effort
       ? `${lead.model.label} · ${lead.model.effort}`
@@ -57,7 +62,7 @@ export function TeamLeadCardView({
         </Text>
       </View>
       <Text style={styles.meta} numberOfLines={2}>
-        {[model, words.coordinates(memberCount)].filter(Boolean).join(' · ')}
+        {[model, stewardMark, words.coordinates(memberCount)].filter(Boolean).join(' · ')}
       </Text>
     </View>
   )
