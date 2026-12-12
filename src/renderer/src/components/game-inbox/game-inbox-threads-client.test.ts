@@ -49,14 +49,44 @@ describe('readGameInboxThreads', () => {
 
     const read = await readGameInboxThreads({ target: { kind: 'local' }, worktreeId: 'repo::wt' })
 
-    expect(read).toEqual({
+    expect(read).toMatchObject({
       threads: [{ ticket: 'ORCA-1', messages: [MESSAGE], last: MESSAGE.at, waiting: 1 }],
       waiting: [WAITING],
       answered: []
     })
     expect(call).toHaveBeenCalledWith(
-      expect.objectContaining({ method: 'game.inboxThreads', params: { worktreeId: 'repo::wt' } })
+      expect.objectContaining({
+        method: 'game.inboxThreads',
+        params: { worktreeId: 'repo::wt', team: true }
+      })
     )
+  })
+
+  it("reads the host's Team thread, and merges the threads of a host too old to send one", async () => {
+    const post = {
+      id: 'msg_1',
+      at: MESSAGE.at,
+      author: { kind: 'member', ticket: 'ORCA-1' },
+      ticket: 'ORCA-1',
+      kind: 'question',
+      subject: 'Question',
+      body: 'Which port?',
+      waiting: true,
+      replyTo: null,
+      failure: null,
+      prs: []
+    }
+    stubRuntime({ threads: [], waiting: [], answered: [], team: { posts: [post] } })
+    const scope = { target: { kind: 'local' as const }, worktreeId: 'repo::wt' }
+
+    expect((await readGameInboxThreads(scope)).team).toEqual({ posts: [post], fromThreads: false })
+
+    stubRuntime({
+      threads: [{ ticket: 'ORCA-1', messages: [MESSAGE], last: MESSAGE.at, waiting: 1 }],
+      waiting: [WAITING],
+      answered: []
+    })
+    expect((await readGameInboxThreads(scope)).team).toEqual({ posts: [post], fromThreads: true })
   })
 })
 

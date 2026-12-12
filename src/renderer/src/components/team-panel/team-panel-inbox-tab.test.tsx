@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
 import type { GameInboxThreads } from '../../../../shared/orchestrator-game-inbox-threads'
+import { gameTeamThreadFromThreads } from '../../../../shared/orchestrator-game-team-thread'
+import type { GameInboxThreadsWithTeam } from '@/components/game-inbox/game-inbox-threads-client'
 import type { GameInboxQuestionGroup } from '@/components/game-inbox/use-other-game-inbox-groups'
 import { answerTeamInboxAgentOf, TeamInboxView } from './team-panel-inbox-tab'
 import { useAppStore } from '@/store'
@@ -35,9 +37,10 @@ vi.mock('./use-team-panel-model', async () => {
 })
 
 vi.mock('@tanstack/react-virtual', () => ({
-  useVirtualizer: () => ({
-    getTotalSize: () => 0,
-    getVirtualItems: () => [],
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => count * 80,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * 80 })),
     measureElement: vi.fn(),
     scrollToIndex: vi.fn()
   })
@@ -57,7 +60,7 @@ const question = (id: string, text: string, ticket: string | null): GameOwnerQue
   answer: null
 })
 
-const THREADS: GameInboxThreads = {
+const MAIL: GameInboxThreads = {
   threads: [
     {
       ticket: 'ORCA-1039',
@@ -101,6 +104,14 @@ const THREADS: GameInboxThreads = {
   ]
 }
 
+// Why merged threads: the Team thread an older host gives is enough to drive the view.
+const withTeam = (threads: GameInboxThreads): GameInboxThreadsWithTeam => ({
+  ...threads,
+  team: { ...gameTeamThreadFromThreads(threads), fromThreads: false }
+})
+const THREADS = withTeam(MAIL)
+const NO_MAIL = withTeam({ threads: [], waiting: [], answered: [] })
+
 const otherGroup = (): GameInboxQuestionGroup => ({
   key: 'env-imac\u0000repo-web',
   title: 'Ab2Web',
@@ -130,6 +141,7 @@ function renderInbox(
       onOpenAgent={vi.fn()}
       answerAgentOf={() => null}
       memberNames={new Map([['ORCA-1033', 'Sabio']])}
+      people={{ lead: null, byTicket: new Map() }}
       {...over}
     />
   )
@@ -251,8 +263,8 @@ describe('Inbox tab', () => {
 
   // ORCA-1142: at 219 px the strip drops its zero counts first, so a waiting count stays in sight.
   it.each([
-    [3, ['For you1', 'Waiting', 'Threads1', 'Done']],
-    [4, ['For you', 'Waiting', 'Threads', 'Done']]
+    [3, ['For you1', 'Waiting', 'Thread1', 'Done']],
+    [4, ['For you', 'Waiting', 'Thread', 'Done']]
   ])('fits a narrow strip at level %i, dropping zero counts first', (fitsAt, labels) => {
     const strip = (node: HTMLElement): boolean => node.getAttribute('role') === 'tablist'
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
@@ -271,18 +283,18 @@ describe('Inbox tab', () => {
     vi.restoreAllMocks()
   })
 
-  it('counts and lists Waiting, Threads and Answered', () => {
+  it('counts and lists Waiting, Thread and Answered', () => {
     const view = renderInbox()
 
     expect(view.getByRole('tab', { name: /Waiting/ }).textContent).toContain('1')
-    expect(view.getByRole('tab', { name: /Threads/ }).textContent).toContain('1')
+    expect(view.getByRole('tab', { name: /Thread/ }).textContent).toContain('1')
     expect(view.getByRole('tab', { name: /Answered/ }).textContent).toContain('1')
 
     pick(view, /Waiting/)
     expect(view.getByText(/Rebase #917 now or wait for #913\?/)).toBeTruthy()
 
-    pick(view, /Threads/)
-    expect(view.getByTestId('game-inbox-thread-ORCA-1039')).toBeTruthy()
+    pick(view, /Thread/)
+    expect(view.getByTestId('game-team-post-m1')).toBeTruthy()
 
     pick(view, /Answered/)
     expect(view.getByText('Include #911 in lab.115?')).toBeTruthy()
@@ -330,14 +342,45 @@ describe('Inbox tab', () => {
     expect(answered.querySelector('code')).toBeNull()
   })
 
-  it('lists a thread with its message count and last line, the ticket said once', () => {
+  it("shows a member's post in the Thread with its ticket said once", () => {
     const view = renderInbox()
-    pick(view, /Threads/)
-    const row = view.getByTestId('game-inbox-thread-ORCA-1039')
+    pick(view, /Thread/)
+    const post = view.getByTestId('game-team-post-m1')
 
-    expect(row.textContent).toContain('1 message')
-    expect(row.textContent).toContain('Approach approved')
-    expect(row.textContent!.match(/ORCA-1039/g)).toHaveLength(1)
+    expect(post.textContent).toContain('Approach approved')
+    expect(post.textContent!.match(/ORCA-1039/g)).toHaveLength(1)
+  })
+
+  it("keeps the Inbox open for a Thread that holds only the lead's words", () => {
+    const view = renderInbox({
+      questions: [],
+      otherGroups: [],
+      threads: {
+        ...NO_MAIL,
+        team: {
+          posts: [
+            {
+              id: 'l1',
+              at: AT,
+              author: { kind: 'lead' },
+              ticket: null,
+              kind: 'note',
+              subject: 'Queue order',
+              body: 'Merging #1861 first.',
+              waiting: false,
+              replyTo: null,
+              failure: null,
+              prs: []
+            }
+          ],
+          fromThreads: false
+        }
+      }
+    })
+
+    expect(view.queryByText('Nothing waits for you')).toBeNull()
+    pick(view, /Thread/)
+    expect(view.getByTestId('game-team-post-l1').textContent).toContain('Merging #1861 first.')
   })
 
   // Why: the model counts the lead's own inbox as a thread, so the shell may not draw empty itself.
@@ -345,7 +388,7 @@ describe('Inbox tab', () => {
     const view = renderInbox({
       questions: [],
       otherGroups: [],
-      threads: { threads: [], waiting: [], answered: [] }
+      threads: NO_MAIL
     })
 
     expect(view.getByText('Nothing waits for you')).toBeTruthy()
@@ -357,7 +400,7 @@ describe('Inbox tab', () => {
     const view = renderInbox({
       questions: [],
       otherGroups: [],
-      threads: { threads: [], waiting: [], answered: [] },
+      threads: NO_MAIL,
       undelivered: [question('q-held', 'Does the warning still show?', 'ORCA-1039')]
     })
 

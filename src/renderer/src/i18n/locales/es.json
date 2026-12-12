@@ -15855,15 +15855,6 @@
           "answeredAt": "respondida {{when}}",
           "overridden": "La reemplazaste: {{text}}"
         },
-        "GameInboxThreadsView": {
-          "rejected": "Rechazado",
-          "failed": "Falló",
-          "back": "Todos los hilos",
-          "empty": "Ningún miembro ha hablado con el lead todavía.",
-          "waiting": "{{count}} esperando",
-          "messageOne": "1 mensaje",
-          "messageMany": "{{count}} mensajes"
-        },
         "GameMemberReplyForm": {
           "failed": "La respuesta no se envió.",
           "label": "Tu respuesta para {{ticket}}",
@@ -15873,6 +15864,20 @@
         },
         "GameInboxUndelivered": {
           "title": "Tu respuesta aún no le llegó al lead. Orca la entrega en cuanto un lead la tome."
+        },
+        "GameTeamThreadView": {
+          "lead": "Lead",
+          "you": "Tú",
+          "rejected": "Rechazado",
+          "failed": "Falló",
+          "started": "{{who}} empezó {{ticket}}",
+          "inReplyTo": "Re: {{subject}}",
+          "empty": "Nadie del equipo ha escrito todavía.",
+          "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo."
+        },
+        "GameTeamThreadTab": {
+          "filter": "Mostrar mensajes sobre",
+          "all": "Todo el equipo"
         }
       },
       "terminal-pane": {
@@ -17021,7 +17026,6 @@
       "forYou": "Para ti",
       "waiting": "Esperando",
       "waitingShort": "Espera",
-      "threads": "Hilos",
       "answered": "Respondidas",
       "answeredShort": "Hechas",
       "thisProject": "este proyecto",
@@ -17045,7 +17049,8 @@
       "dismissFailed": "No se descartó.",
       "stuckLegacyRun": "Ninguna respuesta le llega: está en un Run antiguo.",
       "stuckRemintedLead": "Ninguna respuesta le llega: fue a la terminal antigua del lead.",
-      "stuckGoneSender": "Ninguna respuesta le llega: quien lo envió ya no está."
+      "stuckGoneSender": "Ninguna respuesta le llega: quien lo envió ya no está.",
+      "thread": "Hilo"
     },
     "actions": {
       "label": "Acciones",

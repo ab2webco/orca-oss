@@ -241,13 +241,13 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
     await expect(row).not.toContainText('ctx_')
     await captureEveryWidth('adopted-waiting')
 
-    await inbox.getByRole('tab', { name: /Threads/ }).click()
-    await expect(inbox.getByTestId(`game-inbox-thread-${name}`)).toContainText('2 messages')
-    await captureEveryWidth('adopted-threads')
-    await inbox.getByTestId(`game-inbox-thread-${name}`).click()
-    await expect(inbox.getByTestId('game-inbox-thread-messages')).toContainText('member ready')
+    // The Team thread keys an adopted member's posts by its name, like its ticket (ORCA-1702).
+    await inbox.getByRole('tab', { name: /Thread/ }).click()
+    const thread = inbox.getByTestId('game-team-thread')
+    await expect(thread).toContainText('member ready')
+    await expect(thread).toContainText(name)
+    await expect(thread).not.toContainText('ctx_')
     await captureEveryWidth('adopted-thread')
-    await inbox.getByRole('button', { name: /All threads/ }).click()
 
     // The person answers it: the member's ask returns their words, and Answered says so.
     await inbox.getByRole('tab', { name: /Waiting/ }).click()

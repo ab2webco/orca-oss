@@ -16739,15 +16739,6 @@
           "answeredAt": "answered {{when}}",
           "overridden": "You replaced it: {{text}}"
         },
-        "GameInboxThreadsView": {
-          "rejected": "Rejected",
-          "failed": "Failed",
-          "back": "All threads",
-          "empty": "No member has talked with the lead yet.",
-          "waiting": "{{count}} waiting",
-          "messageOne": "1 message",
-          "messageMany": "{{count}} messages"
-        },
         "GameMemberReplyForm": {
           "failed": "The reply was not sent.",
           "label": "Your answer to {{ticket}}",
@@ -16757,6 +16748,20 @@
         },
         "GameInboxUndelivered": {
           "title": "Your answer has not reached the lead yet. Orca delivers it as soon as a lead takes it."
+        },
+        "GameTeamThreadView": {
+          "lead": "Lead",
+          "you": "You",
+          "rejected": "Rejected",
+          "failed": "Failed",
+          "started": "{{who}} started {{ticket}}",
+          "inReplyTo": "Re: {{subject}}",
+          "empty": "Nobody on the team has written yet.",
+          "olderHost": "This host's Orca shows only the members' mail here; update it to see the whole team."
+        },
+        "GameTeamThreadTab": {
+          "filter": "Show posts about",
+          "all": "Whole team"
         }
       },
       "team-scene": {
@@ -17914,7 +17919,6 @@
       "forYou": "For you",
       "waiting": "Waiting",
       "waitingShort": "Waiting",
-      "threads": "Threads",
       "answered": "Answered",
       "answeredShort": "Done",
       "thisProject": "this project",
@@ -17938,7 +17942,8 @@
       "dismissFailed": "It was not dismissed.",
       "stuckLegacyRun": "No reply can reach it: it is in an old Run.",
       "stuckRemintedLead": "No reply can reach it: it went to the lead's old terminal.",
-      "stuckGoneSender": "No reply can reach it: its sender is gone."
+      "stuckGoneSender": "No reply can reach it: its sender is gone.",
+      "thread": "Thread"
     },
     "actions": {
       "label": "Actions",
