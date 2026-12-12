@@ -47,9 +47,9 @@ describe('the steward mark', () => {
   it('words the status line mark per platform and counts its columns, not its bytes', () => {
     const mark = { lift: 'lower' as const, shown: 'Haiku 5.5 \u00b7 low', clock: '08:20' }
     expect(teamStewardStatusMarkText(mark, false)).toEqual({
-      text: '\u2193 Haiku 5.5 \u00b7 low 08:20',
-      columns: [...'\u2193 Haiku 5.5 \u00b7 low 08:20'].length
+      text: 'St\u2193 Haiku 5.5 \u00b7 low 08:20',
+      columns: [...'St\u2193 Haiku 5.5 \u00b7 low 08:20'].length
     })
-    expect(teamStewardStatusMarkText(mark, true).text).toBe('- Haiku 5.5, low 08:20')
+    expect(teamStewardStatusMarkText(mark, true).text).toBe('St- Haiku 5.5, low 08:20')
   })
 })

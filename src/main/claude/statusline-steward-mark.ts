@@ -23,8 +23,8 @@ import {
   teamStewardStatusMarkOf,
   teamStewardStatusMarkText
 } from '../../shared/team-steward-recent'
+import { STATUSLINE_STEWARD_FILE_PREFIX } from './statusline-steward-lines'
 
-export const STATUSLINE_STEWARD_FILE_PREFIX = 'orca-claude-statusline-steward-'
 const KEY_PATTERN = /^[A-Za-z0-9._-]+$/
 const isWindows = (): boolean => process.platform === 'win32'
 

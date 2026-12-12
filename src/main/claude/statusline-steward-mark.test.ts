@@ -44,7 +44,7 @@ describe('statuslineStewardFileText', () => {
     const text = statuslineStewardFileText(steward([decision(T0)]), T0 + 1000, false)
     const [expires, columns, ...mark] = text!.trim().split(' ')
     expect(Number(expires)).toBe((T0 + 5 * 60_000) / 1000)
-    expect(mark.join(' ')).toMatch(/^↑ high \d\d:\d\d$/)
+    expect(mark.join(' ')).toMatch(/^St↑ high \d\d:\d\d$/)
     expect(Number(columns)).toBe([...mark.join(' ')].length)
     expect(statuslineStewardFileText(steward([decision(T0)]), T0 + 5 * 60_000, false)).toBeNull()
     expect(
@@ -59,7 +59,7 @@ describe('statuslineStewardFileText', () => {
       to: { model: 'claude-haiku-5-5', effort: 'low' }
     })
     expect(statuslineStewardFileText(steward([lowered]), T0, true)).toMatch(
-      /^\d+ 2\d - Haiku 5\.5, low \d\d:\d\d\r?\n$/
+      /^\d+ 2\d St- Haiku 5\.5, low \d\d:\d\d\r?\n$/
     )
     expect(statuslineStewardFileText(steward([lowered]), T0, true)).toMatch(/^[\x20-\x7e\r\n]+$/)
   })

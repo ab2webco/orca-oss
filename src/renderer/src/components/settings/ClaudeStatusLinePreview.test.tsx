@@ -50,12 +50,12 @@ describe('ClaudeStatusLinePreview', () => {
   })
 
   it('recomposes when an item flips, so the preview is live by construction', () => {
-    const withoutCost = normalizeClaudeStatusLineItems({ cost: false })
+    const withoutSteward = normalizeClaudeStatusLineItems({ ...items, steward: false })
     const before: string[] = []
     const after: string[] = []
     collectText(ClaudeStatusLinePreview({ items, order, variant: 'posix' }), before)
-    collectText(ClaudeStatusLinePreview({ items: withoutCost, order, variant: 'posix' }), after)
-    expect(before.join('')).toContain('$3.42')
-    expect(after.join('')).not.toContain('$3.42')
+    collectText(ClaudeStatusLinePreview({ items: withoutSteward, order, variant: 'posix' }), after)
+    expect(before.join('')).toContain('St↑ high')
+    expect(after.join('')).not.toContain('St↑ high')
   })
 })

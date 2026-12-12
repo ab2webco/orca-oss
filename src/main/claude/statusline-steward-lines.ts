@@ -1,4 +1,4 @@
-import { STATUSLINE_STEWARD_FILE_PREFIX } from './statusline-steward-mark'
+export const STATUSLINE_STEWARD_FILE_PREFIX = 'orca-claude-statusline-steward-'
 
 // The script's half of the steward mark (ORCA-1692): read the per-pane file Orca keeps, and show
 // it only while it is true. See statusline-steward-mark.ts for the format and why it is a file.

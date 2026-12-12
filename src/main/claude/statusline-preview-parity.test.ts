@@ -208,7 +208,7 @@ describe.skipIf(process.platform === 'win32')('statusline preview parity (posix)
   // ORCA-1692: the steward mark sits after the context and never blocks the fields behind it.
   it('matches the script with a fresh steward mark, after the context', async () => {
     const line = await expectParity(undefined, undefined, '120', true)
-    expect(line).toContain('42% ↑ · ↑ high 08:20 · @alex')
+    expect(line).toContain('42% ↑ · St↑ high 08:20 · @alex')
   })
 
   it('skips the mark where it does not fit, while the quotas behind it still print', async () => {
@@ -218,7 +218,7 @@ describe.skipIf(process.platform === 'win32')('statusline preview parity (posix)
     expect(narrow).toContain('@alex')
     expect(narrow).not.toContain('08:20')
     const mid = await expectParity(undefined, undefined, '60', true)
-    expect(mid).toContain('↑ high 08:20')
+    expect(mid).toContain('St↑ high 08:20')
     expect(mid).not.toContain('5h')
   })
 })

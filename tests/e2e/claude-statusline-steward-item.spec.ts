@@ -13,7 +13,7 @@ const PAYLOAD = JSON.stringify({
   context_window: { used_percentage: 42 },
   rate_limits: { five_hour: { used_percentage: 63 }, seven_day: { used_percentage: 31 } }
 })
-const MARK = '↑ high 08:20'
+const MARK = 'St↑ high 08:20'
 
 // ORCA-1692: the Claude status line settings offer the steward item (on by default, previewed with
 // its mark), and the managed script prints the mark from a fresh per-pane file and nothing once it
@@ -31,7 +31,7 @@ test('the Claude status line settings offer the steward item and preview its mar
   await row.scrollIntoViewIfNeeded()
   await expect(row).toBeChecked()
   const preview = orcaPage.getByLabel('Preview', { exact: true })
-  await expect(preview).toContainText('↑ high 08:20')
+  await expect(preview).toContainText(MARK)
   const area = row.locator('xpath=ancestor::*[.//*[@aria-label="Preview"]][1]')
   for (const theme of THEMES) {
     await setTheme(orcaPage, theme)
@@ -62,13 +62,13 @@ test("a Claude pane's status line prints the steward mark from a fresh file and 
     const env = `env TMPDIR=${dir} ORCA_PANE_KEY=t:leaf1 COLUMNS=120`
     for (const theme of THEMES) {
       await setTheme(orcaPage, theme)
-      writeFileSync(file, `${Math.floor(Date.now() / 1000) + 600} 12 ${MARK}\n`)
+      writeFileSync(file, `${Math.floor(Date.now() / 1000) + 600} 14 ${MARK}\n`)
       await execInTerminal(orcaPage, pty, `${env} ${tick(`fresh-${theme}`)}`)
       await expect
         .poll(async () => await getTerminalContent(orcaPage, 3000), { timeout: 15_000 })
         .toContain(MARK)
       await orcaPage.screenshot({ path: testInfo.outputPath(`pane-fresh-${theme}.png`) })
-      writeFileSync(file, `${Math.floor(Date.now() / 1000) - 1} 12 ${MARK}\n`)
+      writeFileSync(file, `${Math.floor(Date.now() / 1000) - 1} 14 ${MARK}\n`)
       await execInTerminal(orcaPage, pty, `${env} ${tick(`expired-${theme}`)}`)
       await expect
         .poll(async () => await getTerminalContent(orcaPage, 3000), { timeout: 15_000 })
