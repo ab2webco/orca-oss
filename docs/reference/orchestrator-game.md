@@ -1554,14 +1554,14 @@ state the bar:
   writes the reason to the decision log
   ([`ticket-close-gate.ts`](../../src/shared/ticket-close-gate.ts), ORCA-1667).
 - **Lanes and placement.** Before parallel lanes the lead lists the files each touches, docs and
-  locales included, and serializes overlaps; it asks a member for a split plan when a ticket looks
-  over 400 lines. It launches on a free paired host when this one is busy, and tells the person once
-  when every `--on` is refused. It checks where config is read (a local, untracked `orca.yaml`, the
+  locales included, and serializes overlaps; it keeps one topic per PR, never stacked on another
+  open PR, and a PR has no size limit (ORCA-1725). It launches on a free paired host when this one
+  is busy, and tells the person once when every `--on` is refused. It checks where config is read (a local, untracked `orca.yaml`, the
   host registry) before it says a fix is needed.
 - **Members** get the same lessons with their ticket (`GAME_MEMBER_REPORT_RULES` in
-  [`orchestrator-game-member-notes.ts`](../../src/shared/orchestrator-game-member-notes.ts)): a
-  split plan before a first commit over about 400 lines, worker_done sent once after the last PR, a
-  red CI outside their change named (job, run id, cause, who fixes it) instead of going idle, and
+  [`orchestrator-game-member-notes.ts`](../../src/shared/orchestrator-game-member-notes.ts)): one
+  topic per PR, opened from main and never stacked, with no size limit, worker_done sent once after
+  the last PR, a red CI outside their change named (job, run id, cause, who fixes it) instead of going idle, and
   waits on one blocking command or an ended turn instead of a `sleep` or status read repeated turn
   after turn (ORCA-1661).
 - **Project rules win.** `orchestrator.rules` print after these under `## Project rules`, unchanged,

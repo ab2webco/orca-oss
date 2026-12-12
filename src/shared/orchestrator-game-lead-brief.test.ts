@@ -418,9 +418,13 @@ describe('gameLeadBriefOf', () => {
       expect(brief).toContain('are yours to close, not to report')
     })
 
-    it('plans lanes by file overlap and asks for a split plan before a big first commit', () => {
+    // Why: the owner dropped the PR size limit on 2026-12-12 (ORCA-1725).
+    it('plans lanes by file overlap and keeps one topic per PR with no size limit', () => {
       expect(brief).toContain('list the files each will touch, docs and locale files included')
-      expect(brief).toContain('ask its member for a split plan')
+      expect(brief).toContain(
+        'One topic per PR, never stacked on another open PR; a PR has no size limit.'
+      )
+      expect(brief).not.toMatch(/split plan|400 changed lines/)
       expect(brief).toContain('a ticket moves to In Progress only when a member starts it')
     })
 
