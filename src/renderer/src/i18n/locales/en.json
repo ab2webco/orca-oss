@@ -16933,7 +16933,9 @@
           "ultra": "Ultra",
           "on": "On",
           "off": "Off"
-        }
+        },
+        "history": "Past conversations",
+        "placeholderShort": "Ask anything"
       },
       "tool": {
         "running": "Running…",
