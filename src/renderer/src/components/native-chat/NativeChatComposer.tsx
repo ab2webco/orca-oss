@@ -9,7 +9,7 @@ import {
   submitNativeChatPrompt
 } from './native-chat-runtime-send'
 import type { NativeChatSendHandle } from './native-chat-runtime-send'
-import { NativeChatPermissionModeSlot } from './NativeChatPermissionModePill'
+import { NativeChatComposerLeadingControls } from './NativeChatComposerLeadingControls'
 import { resolveNativeChatLaunchDraftSend } from './native-chat-launch-draft-send'
 import { getVerifiedNativeChatCommands } from '../../../../shared/native-chat-agent-profiles'
 import { isSlashCommandDraft } from '../../../../shared/native-chat-slash-commands'
@@ -440,8 +440,9 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         sessionOptionsSnapshot={sessionOptionsSnapshot}
         footer={footer}
         modeControl={
-          <NativeChatPermissionModeSlot
-            {...{ agent, terminalTabId, targetPtyId, readTerminalScreen, isWorking }}
+          <NativeChatComposerLeadingControls
+            {...{ agent, terminalTabId, targetPtyId, readTerminalScreen, isWorking, disabled }}
+            onCommand={dispatchPickerCommand}
           />
         }
       />

@@ -16049,7 +16049,9 @@
         "skillScopeBuiltIn": "Integrado",
         "skillScopePlugin": "Plugin",
         "skillsLoaded": "Habilidades cargadas",
-        "noCommands": "No hay comandos coincidentes"
+        "noCommands": "No hay comandos coincidentes",
+        "history": "Conversaciones anteriores",
+        "placeholderShort": "Pregunta algo"
       },
       "tool": {
         "running": "Ejecutando…",

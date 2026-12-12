@@ -47,8 +47,9 @@ export function NativeChatComposerActions({
     ? translate('components.native-chat.composer.stopDictation', 'Stop dictation')
     : translate('components.native-chat.composer.startDictation', 'Start dictation')
   return (
-    <div className="flex w-full items-center justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-0.5">
+    // Why wrap: in a narrow chat the right group drops below instead of covering "+" (ORCA-1687 C5).
+    <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <div className="flex shrink-0 items-center gap-0.5">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -69,7 +70,7 @@ export function NativeChatComposerActions({
         </Tooltip>
         {modeControl}
       </div>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
         {/* Why: keep session controls beside the actions they affect; the
         model trigger is ordered last so it sits directly next to dictation. */}
         <NativeChatSessionOptionPickers
