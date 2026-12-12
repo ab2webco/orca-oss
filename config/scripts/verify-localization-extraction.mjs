@@ -28,11 +28,17 @@ function placeholders(value) {
   return [...(value.match(PLACEHOLDER_RE) ?? [])].sort().join('|')
 }
 
+// Why the key too: when the extractor cannot evaluate a code default (a COPY.x.other lookup), it
+// writes the key itself, which says no more about the copy than an empty default does.
+function isDynamicDefault(key, value) {
+  return value.length === 0 || value === key
+}
+
 export function compareExtraction(extractedCatalog, englishCatalog) {
   const extracted = flattenCatalog(extractedCatalog)
   const english = flattenCatalog(englishCatalog)
   const dynamicDefaults = [...extracted.entries()]
-    .filter(([, value]) => value.length === 0)
+    .filter(([key, value]) => isDynamicDefault(key, value))
     .map(([key]) => key)
   const missingFromEnglish = [...extracted.keys()].filter((key) => !english.has(key))
   const orphans = [...english.keys()].filter((key) => !extracted.has(key))
@@ -42,7 +48,7 @@ export function compareExtraction(extractedCatalog, englishCatalog) {
   for (const [key, extractedValue] of extracted) {
     const englishValue = english.get(key)
     if (
-      extractedValue.length === 0 ||
+      isDynamicDefault(key, extractedValue) ||
       englishValue === undefined ||
       englishValue === extractedValue
     ) {
