@@ -104,6 +104,38 @@ function mcpGrantOf(raw: unknown): string[] | null {
     : null
 }
 
+/**
+ * Whether the file holds an `mcpGrant` for this ticket that this Orca cannot read. It stays an unknown
+ * key, and a member read without it would start on every server, so callers must refuse (ORCA-1669).
+ */
+export function hasUnreadableMcpGrant(
+  kept: GameMemberSessionsKept | undefined,
+  ticket: string
+): boolean {
+  const raw = kept?.members[ticket.toUpperCase()]?.mcpGrant
+  return raw !== undefined && raw !== null
+}
+
+/** The kept keys without one member's `key`, for a write that replaces what that key held. */
+export function withoutKeptMemberKey(
+  kept: GameMemberSessionsKept | undefined,
+  ticket: string,
+  key: string
+): GameMemberSessionsKept | undefined {
+  const own = kept?.members[ticket.toUpperCase()]
+  if (!kept || !own || !(key in own)) {
+    return kept
+  }
+  const { [key]: _dropped, ...rest } = own
+  const members = { ...kept.members }
+  if (Object.keys(rest).length > 0) {
+    members[ticket.toUpperCase()] = rest
+  } else {
+    delete members[ticket.toUpperCase()]
+  }
+  return { file: kept.file, members }
+}
+
 const MEMBER_KEYS: ReadonlySet<string> = new Set([
   ...REQUIRED_FIELDS,
   ...NULLABLE_FIELDS,
