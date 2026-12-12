@@ -11,6 +11,7 @@ import {
   nativeChatSessionOptionLabel
 } from './native-chat-session-option-labels'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
+import { NativeChatEffortSlider } from './NativeChatEffortSlider'
 
 const CHIP =
   'flex h-6 items-center gap-1 rounded-md border border-border px-2 text-xs transition-colors hover:bg-accent disabled:opacity-50'
@@ -35,6 +36,35 @@ function FastModeChip(props: {
         <Zap className="size-3" />
         {translate('components.native-chat.composer.optionValue.fast', 'Fast')}
       </button>
+    </div>
+  )
+}
+
+/** Upstream's stepped effort slider; the choices come weakest first. */
+function EffortSlider(props: {
+  descriptor: SessionOptionDescriptor
+  busy: boolean
+  onSet: (value: SessionOptionValue) => void
+}): React.JSX.Element | null {
+  const { descriptor } = props
+  if (descriptor.kind.type !== 'select') {
+    return null
+  }
+  const stops = descriptor.kind.choices.map((choice) => ({
+    value: choice.value,
+    label: nativeChatSessionChoiceLabel(choice)
+  }))
+  return (
+    <div className="mt-1 flex">
+      <NativeChatEffortSlider
+        stops={stops}
+        value={descriptor.kind.currentValue}
+        onValueChange={props.onSet}
+        ariaLabel={nativeChatSessionOptionLabel(descriptor)}
+        labelSizers={[...stops.map((stop) => stop.label), '—']}
+        disabled={!descriptor.settable}
+        busy={props.busy}
+      />
     </div>
   )
 }
@@ -82,6 +112,7 @@ export function NativeChatSessionOptionRows(props: {
       {props.options.map((descriptor) => {
         const reason = nativeChatSessionOptionDisabledReason(descriptor.disabledReason)
         const fast = descriptor.id === 'fastMode' && descriptor.kind.type === 'boolean'
+        const effort = descriptor.id === 'effort' && !descriptor.action
         const choices = descriptor.action || fast ? null : descriptorChoices(descriptor)
         const disabled = !descriptor.settable
         return (
@@ -100,7 +131,13 @@ export function NativeChatSessionOptionRows(props: {
                 )}
               </div>
             ) : null}
-            {fast ? (
+            {effort && descriptor.kind.type === 'select' ? (
+              <EffortSlider
+                descriptor={descriptor}
+                busy={props.busy}
+                onSet={(value) => props.onSet(descriptor, value)}
+              />
+            ) : fast ? (
               <FastModeChip
                 descriptor={descriptor}
                 onSet={(value) => props.onSet(descriptor, value)}
