@@ -1,11 +1,19 @@
-// A stand-in Claude CLI for SDK spawn tests: answers control requests, and answers the first user
-// message with a result whose text is a JSON report of the env and argv it was started with.
+// A stand-in Claude CLI for SDK tests: answers control requests, and answers each user message with
+// a result whose text is a JSON report of its launch env and argv, or the message itself (ECHO).
 import { createInterface } from 'node:readline'
 
 const emit = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
 const sessionId = '00000000-0000-4000-8000-000000000001'
 
 process.stderr.write(process.env.FAKE_CLAUDE_STDERR ?? '')
+if (process.env.FAKE_CLAUDE_EXIT) {
+  process.exit(Number(process.env.FAKE_CLAUDE_EXIT))
+}
+
+const textOf = (content) =>
+  typeof content === 'string'
+    ? content
+    : (content ?? []).map((block) => (block.type === 'text' ? block.text : '')).join('')
 
 createInterface({ input: process.stdin }).on('line', (line) => {
   let frame
@@ -20,7 +28,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       response: {
         subtype: 'success',
         request_id: frame.request_id,
-        response: { commands: [], models: [] }
+        response: {
+          commands: [],
+          models: [],
+          ...(frame.request?.subtype === 'initialize' ? { mcp_servers_applied: true } : {})
+        }
       }
     })
     return
@@ -42,7 +54,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     duration_ms: 1,
     duration_api_ms: 1,
     num_turns: 1,
-    result: JSON.stringify(report),
+    result: process.env.FAKE_CLAUDE_ECHO
+      ? `echo:${textOf(frame.message?.content)}`
+      : JSON.stringify(report),
     session_id: sessionId,
     total_cost_usd: 0,
     usage: { input_tokens: 0, output_tokens: 0 },
@@ -51,4 +65,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     uuid: '00000000-0000-4000-8000-000000000002'
   })
 })
-process.stdin.on('end', () => process.exit(0))
+process.stdin.on('end', () => {
+  if (process.env.FAKE_CLAUDE_IGNORE_EOF) {
+    setInterval(() => {}, 1_000_000)
+    return
+  }
+  process.exit(0)
+})
