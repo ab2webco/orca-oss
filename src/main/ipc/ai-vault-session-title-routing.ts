@@ -28,7 +28,11 @@ export async function resolveAiVaultSessionTitlesByHost(
   if (parsed?.kind === 'ssh') {
     try {
       const result = await requestActiveSshAiVaultSessionTitles(parsed.targetId, {
-        requests: args.requests
+        // Why: the SSH relay reads Claude and Codex titles only; an older relay refuses other agents.
+        requests: args.requests.filter(
+          (request): request is typeof request & { agent: 'claude' | 'codex' } =>
+            request.agent === 'claude' || request.agent === 'codex'
+        )
       })
       return result === null ? { titles: [] } : parseAiVaultSessionTitlesResult(result)
     } catch {

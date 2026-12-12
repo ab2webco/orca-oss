@@ -1,9 +1,7 @@
-import type { AiVaultSession } from './ai-vault-types'
+// Why: upstream v1.4.304's type covers ours, so our code and the copied chat code share it (ORCA-1718).
+import type { AiVaultPrepareSessionResumeArgs } from './ai-vault/resume/ai-vault-resume-preparation'
 
-export type AiVaultPrepareSessionResumeArgs = Pick<
-  AiVaultSession,
-  'agent' | 'filePath' | 'codexHome' | 'executionHostId'
->
+export type { AiVaultPrepareSessionResumeArgs }
 
 /** Which Claude universe owns a transcript being resumed, resolved from the
  *  transcript's own path by the host that owns the file. A launch that targets
