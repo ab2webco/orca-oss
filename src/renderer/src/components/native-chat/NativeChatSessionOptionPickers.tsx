@@ -28,6 +28,7 @@ import {
   nativeChatSessionOptionDisabledReason,
   nativeChatSessionOptionLabel
 } from './native-chat-session-option-labels'
+import { NativeChatModelPicker } from './NativeChatModelPicker'
 
 export type NativeChatSessionOptionPickersProps = {
   surface: SessionOptionsSurface | null
@@ -55,6 +56,17 @@ function PickerTooltipContent(props: {
   )
 }
 
+// Why: value-only visible text must still include the category in the
+// accessible name (WCAG 2.5.3 Label in Name / voice control).
+function pillAccessibleName(label: string, tooltipLabel: string): string {
+  return label === tooltipLabel
+    ? tooltipLabel
+    : translate('components.native-chat.composer.pillAccessibleName', '{{value0}} {{value1}}', {
+        value0: tooltipLabel,
+        value1: label
+      })
+}
+
 function PickerTrigger(props: {
   label: string
   tooltipLabel: string
@@ -62,15 +74,7 @@ function PickerTrigger(props: {
   disabledReason?: string | null
   dispatched: boolean
 }): React.JSX.Element {
-  // Why: value-only visible text must still include the category in the
-  // accessible name (WCAG 2.5.3 Label in Name / voice control).
-  const accessibleName =
-    props.label === props.tooltipLabel
-      ? props.tooltipLabel
-      : translate('components.native-chat.composer.pillAccessibleName', '{{value0}} {{value1}}', {
-          value0: props.tooltipLabel,
-          value1: props.label
-        })
+  const accessibleName = pillAccessibleName(props.label, props.tooltipLabel)
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -264,26 +268,45 @@ function NativeChatSessionOptionPickersInner({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      <DropdownMenu>
-        <PickerTrigger
+      {model.kind.type === 'select' && !model.action ? (
+        <NativeChatModelPicker
+          model={{ ...model, kind: model.kind }}
           label={nativeChatModelPillLabel(model)}
-          tooltipLabel={modelTooltip}
-          disabled={isWorking || pendingId !== null}
-          disabledReason={modelReason}
-          dispatched={model.valueSource === 'dispatched'}
+          accessibleName={pillAccessibleName(nativeChatModelPillLabel(model), modelTooltip)}
+          tooltip={
+            <PickerTooltipContent
+              label={modelTooltip}
+              disabledReason={modelReason}
+              dispatched={model.valueSource === 'dispatched'}
+            />
+          }
+          disabled={isWorking}
+          readOnlyReason={modelReason}
+          busy={pendingId !== null}
+          onSelect={(value) => setOption(model, value)}
         />
-        <DropdownMenuContent align="start" side="top" collisionPadding={8} className="w-64">
-          {modelReason && !model.settable ? (
-            <DropdownMenuLabel className="font-normal">{modelReason}</DropdownMenuLabel>
-          ) : null}
-          <DescriptorMenuRows
-            descriptor={model}
-            pending={pendingId !== null}
-            setValue={(value) => setOption(model, value)}
-            invokeAction={() => invokeAction(model)}
+      ) : (
+        <DropdownMenu>
+          <PickerTrigger
+            label={nativeChatModelPillLabel(model)}
+            tooltipLabel={modelTooltip}
+            disabled={isWorking || pendingId !== null}
+            disabledReason={modelReason}
+            dispatched={model.valueSource === 'dispatched'}
           />
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <DropdownMenuContent align="start" side="top" collisionPadding={8} className="w-64">
+            {modelReason && !model.settable ? (
+              <DropdownMenuLabel className="font-normal">{modelReason}</DropdownMenuLabel>
+            ) : null}
+            <DescriptorMenuRows
+              descriptor={model}
+              pending={pendingId !== null}
+              setValue={(value) => setOption(model, value)}
+              invokeAction={() => invokeAction(model)}
+            />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   )
 }

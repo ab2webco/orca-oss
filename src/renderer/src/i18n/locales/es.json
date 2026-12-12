@@ -16064,7 +16064,9 @@
         "skillsLoaded": "Habilidades cargadas",
         "noCommands": "No hay comandos coincidentes",
         "history": "Conversaciones anteriores",
-        "placeholderShort": "Pregunta algo"
+        "placeholderShort": "Pregunta algo",
+        "searchModels": "Buscar modelos…",
+        "noModelsMatch": "Ningún modelo coincide con la búsqueda."
       },
       "tool": {
         "running": "Ejecutando…",

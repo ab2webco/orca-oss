@@ -16935,7 +16935,9 @@
           "off": "Off"
         },
         "history": "Past conversations",
-        "placeholderShort": "Ask anything"
+        "placeholderShort": "Ask anything",
+        "searchModels": "Search models…",
+        "noModelsMatch": "No models match your search."
       },
       "tool": {
         "running": "Running…",
