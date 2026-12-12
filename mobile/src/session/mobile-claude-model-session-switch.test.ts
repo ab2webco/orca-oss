@@ -119,6 +119,17 @@ describe("the phone's Claude model switch (ORCA-1720)", () => {
     expect(api!.snapshot[0]!.kind).toMatchObject({ currentValue: 'sonnet' })
   })
 
+  it("switches in the phone's narrow pane, where Claude wraps the key hint mid-phrase", async () => {
+    const cli = new FakeClaude(settingsPath, true, 40)
+    chatPicker(cli)
+
+    expect(await pick('model', 'haiku')).toBe(true)
+
+    expect(cli.session).toEqual({ model: 'Haiku', effort: 'medium' })
+    expect(readFileSync(settingsPath, 'utf8')).toBe(ACCOUNT_SETTINGS)
+    expect(errors).toEqual([])
+  })
+
   it('on a Claude Code without the session-only key, closes the picker, saves nothing and says why', async () => {
     const cli = new FakeClaude(settingsPath, false)
     chatPicker(cli)

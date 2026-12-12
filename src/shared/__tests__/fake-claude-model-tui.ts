@@ -15,7 +15,9 @@ export class FakeClaude {
 
   constructor(
     readonly settingsPath: string,
-    readonly hasSessionKey = true
+    readonly hasSessionKey = true,
+    /** The pane's width; the key hint wraps at it, as Claude's does on the phone's 50 columns. */
+    readonly columns = 200
   ) {}
 
   watch(watcher: (data: string) => void): () => void {
@@ -57,8 +59,21 @@ export class FakeClaude {
       '  Your pick is the default for new sessions.',
       ...rows,
       `  ◐ ${this.efforts[this.picker.effort]} effort ←/→ to adjust`,
-      `  ${hint}`
+      ...this.wrap(hint).map((line) => `  ${line}`)
     ].join('\n')
+  }
+
+  private wrap(text: string): string[] {
+    const lines: string[] = []
+    for (const word of text.split(' ')) {
+      const last = lines.at(-1)
+      if (last !== undefined && last.length + word.length + 3 <= this.columns) {
+        lines[lines.length - 1] = `${last} ${word}`
+      } else {
+        lines.push(word)
+      }
+    }
+    return lines
   }
 
   private submit(text: string): void {

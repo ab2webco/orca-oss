@@ -51,6 +51,25 @@ describe('readClaudeModelPicker', () => {
     expect(picker?.hasSessionOnlyKey).toBe(true)
   })
 
+  it('finds the session-only key in a narrow pane, where Claude wraps the hint, even mid-phrase (ORCA-1720)', () => {
+    // 2.1.325 at 50 columns, the phone's pane: `s to use this` / `session only · Esc to cancel`.
+    expect(read('open325w50')).toMatchObject({ effort: 'medium', hasSessionOnlyKey: true })
+    // 2.1.346 at 50 columns: `s to use this session only · enter to save ·` / `esc to cancel`.
+    const phone = read('open346w50')
+    expect(phone).toMatchObject({ effort: 'medium', hasSessionOnlyKey: true })
+    expect(findClaudePickerRow(phone!, { id: 'default', label: 'Default' })).toBe(0)
+    expect(findClaudePickerRow(phone!, { id: 'opus', label: 'Opus' })).toBe(3)
+    expect(read('open325w120')).toMatchObject({ effort: 'medium', hasSessionOnlyKey: true })
+  })
+
+  it('reads the end of the hint when the wrap splits `to cancel` itself', () => {
+    const text = screenTextFromSerialized(screens.open346).replace(
+      'esc to cancel',
+      'esc to\ncancel'
+    )
+    expect(readClaudeModelPicker(text)?.hasSessionOnlyKey).toBe(true)
+  })
+
   it('reads no picker once it closed', () => {
     expect(read('idle346')).toBeNull()
     expect(readClaudeModelPicker(null)).toBeNull()
