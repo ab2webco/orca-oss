@@ -50,6 +50,8 @@ type World = {
   tracker?: { title: string; description: string }
   /** Set to record each prompt the steward sends Haiku. */
   asked?: string[]
+  /** Set to record the argv of every process the mods run. */
+  runs?: string[][]
 }
 type Seen = { model: string; effort: unknown; agentId?: string }
 
@@ -158,6 +160,7 @@ const start = async ($: Engine, on: On, world: World, seen: Seen[]) => {
     return { value: world.haiku ?? { isAnswered: false, reason: 'aborted', usage: {} } } as never
   })
   on('process.run', (_$, e) => {
+    world.runs?.push([...e.argv])
     if (e.argv.includes('state')) {
       world.polls?.push(e.init?.env)
     }
@@ -229,6 +232,25 @@ describe('the Orca steward', () => {
       'claude-sonnet-5-5/low',
       'claude-opus-5-5/xhigh'
     ])
+  })
+
+  test("moves only this session's steps: it runs nothing that saves the account's model or effort", async ($, on) => {
+    // Why (ORCA-1719): a typed /model or /effort saves the pick to the account's settings.json.
+    const seen: Seen[] = []
+    const runs: string[][] = []
+    const clock = await start($, on, { plan: PLAN, runs }, seen)
+    await step($, 0)
+    await clock.settle()
+    await step($, 1)
+    await edit($)
+    await clock.settle()
+    await step($, 2)
+    expect(seen.at(-1)?.model).toBe('claude-opus-5-5')
+    expect(runs.length).toBeGreaterThan(0)
+    const saves = runs.filter((argv) =>
+      /\/(?:model|effort)\b|settings\.json|\bconfig\s+set\b|terminal\s+send/.test(argv.join(' '))
+    )
+    expect(saves).toEqual([])
   })
 
   test('acts when Jev is installed but its router rewrites nothing', WITH_JEV, async ($, on) => {
