@@ -267,9 +267,9 @@ export function GameTeamThreadView({
       }
     })
     node.addEventListener('scroll', onScroll, { passive: true })
-    for (const name of ['wheel', 'touchmove', 'keydown'] as const) {
-      node.addEventListener(name, onGesture, { passive: true })
-    }
+    node.addEventListener('wheel', onGesture, { passive: true })
+    node.addEventListener('touchmove', onGesture, { passive: true })
+    node.addEventListener('keydown', onGesture)
     observer.observe(node)
     // Why the content too: rows re-measure after the width change and grow the thread below the fold.
     if (node.firstElementChild) {
@@ -277,9 +277,9 @@ export function GameTeamThreadView({
     }
     return () => {
       node.removeEventListener('scroll', onScroll)
-      for (const name of ['wheel', 'touchmove', 'keydown'] as const) {
-        node.removeEventListener(name, onGesture)
-      }
+      node.removeEventListener('wheel', onGesture)
+      node.removeEventListener('touchmove', onGesture)
+      node.removeEventListener('keydown', onGesture)
       observer.disconnect()
     }
   }, [hasPosts])
