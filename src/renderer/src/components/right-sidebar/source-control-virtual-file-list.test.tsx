@@ -101,6 +101,14 @@ beforeEach(() => {
         : SOURCE_CONTROL_FILE_ROW_HEIGHT_PX
     }
   )
+  // Why: react-virtual 3.14 reads the viewport from clientHeight, 3.13 from offsetHeight.
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(
+    function (this: HTMLElement) {
+      return this.classList.contains('overflow-auto')
+        ? VIEWPORT_HEIGHT_PX
+        : SOURCE_CONTROL_FILE_ROW_HEIGHT_PX
+    }
+  )
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const top = topsByElement.get(this) ?? 0
     const height = this.classList.contains('overflow-auto')

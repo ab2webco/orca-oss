@@ -1652,10 +1652,16 @@ html.native-shell .app-layout {
 
 /* Generic spinners and pulses hold still under reduced motion even where a caller forgot motion-reduce:. */
 @media (prefers-reduced-motion: reduce) {
-  .agent-working-spinner,
+  .agent-working-spinner {
+    animation: none;
+  }
+
   .loading-spinner,
   .animate-spin,
-  .animate-pulse,
+  .animate-pulse {
+    animation: none;
+  }
+
   .worker-dock-dot-grid > * {
     animation: none;
   }
