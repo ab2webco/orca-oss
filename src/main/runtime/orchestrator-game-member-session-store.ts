@@ -3,11 +3,14 @@ import { mkdir, readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { durableWriteTempPath, writeFileDurable } from '../durable-file-write'
 import {
+  hasUnreadableMcpGrant,
   mergeGameMemberSession,
   parseGameMemberSessionsFile,
   serializeGameMemberSessions,
+  withoutKeptMemberKey,
   type GameMemberSession,
   type GameMemberSessionPatch,
+  type GameMemberSessionsKept,
   type GameMemberSessionsRead
 } from '../../shared/orchestrator-game-member-sessions'
 import type { GameEffortPlan } from '../../shared/orchestrator-game-effort-plan'
@@ -78,28 +81,38 @@ export class GameMemberSessionStore {
     return members.find((one) => one.ticket === upper)?.effortPlan ?? plan
   }
 
-  /** `known` false when no member was ever launched for the ticket here; a null grant is all servers. */
+  /** `known` false when no member was ever launched for the ticket here; a null grant is all servers;
+   *  `unreadable` is a saved grant this Orca cannot read, which is never all servers (ORCA-1669). */
   async mcpGrantOf(
     projectKey: string,
     ticket: string
-  ): Promise<{ known: boolean; grant: string[] | null }> {
+  ): Promise<{ known: boolean; grant: string[] | null | 'unreadable' }> {
     const read = await this.read(projectKey)
     if (!read.ok) {
       throw new Error(`MCP grant not read: ${read.reason}`)
     }
     const member = read.members.find((one) => one.ticket === ticket.toUpperCase())
+    if (hasUnreadableMcpGrant(read.kept, ticket)) {
+      return { known: true, grant: 'unreadable' }
+    }
     return { known: Boolean(member), grant: member?.mcpGrant ?? null }
   }
 
   // Why only for a saved member: a grant for a ticket nobody launched would never reach a member.
   async writeMcpGrant(projectKey: string, ticket: string, grant: string[] | null): Promise<void> {
     const upper = ticket.toUpperCase()
-    await this.update(projectKey, (current) => {
-      if (!current.some((one) => one.ticket === upper)) {
-        throw new Error(`No member is saved for ${upper} in this project; launch it first.`)
-      }
-      return mergeGameMemberSession(current, { ticket: upper, mcpGrant: grant }, this.now())
-    })
+    await this.update(
+      projectKey,
+      (current, kept) => {
+        if (!current.some((one) => one.ticket === upper)) {
+          throw new Error(`No member is saved for ${upper} in this project; launch it first.`)
+        }
+        const next = mergeGameMemberSession(current, { ticket: upper, mcpGrant: grant }, this.now())
+        // Why a copy: the lead's choice replaces an unreadable grant even when the readable one did not change.
+        return next === current && hasUnreadableMcpGrant(kept, upper) ? [...next] : next
+      },
+      { ticket: upper, key: 'mcpGrant' }
+    )
   }
 
   remove(projectKey: string, tickets: readonly string[]): Promise<GameMemberSession[]> {
@@ -149,14 +162,18 @@ export class GameMemberSessionStore {
   /** `change` returns its input to leave the file as it is. */
   private update(
     projectKey: string,
-    change: (members: GameMemberSession[]) => GameMemberSession[]
+    change: (
+      members: GameMemberSession[],
+      kept: GameMemberSessionsKept | undefined
+    ) => GameMemberSession[],
+    forget?: { ticket: string; key: string }
   ): Promise<GameMemberSession[]> {
     return this.queued(projectKey, async () => {
       const current = await this.read(projectKey)
       if (!current.ok) {
         throw new Error(`Members not saved: ${current.reason}`)
       }
-      const next = change(current.members)
+      const next = change(current.members, current.kept)
       if (next === current.members) {
         return current.members
       }
@@ -166,7 +183,10 @@ export class GameMemberSessionStore {
       await writeFileDurable(
         durableWriteTempPath(file),
         file,
-        serializeGameMemberSessions(next, current.kept)
+        serializeGameMemberSessions(
+          next,
+          forget ? withoutKeptMemberKey(current.kept, forget.ticket, forget.key) : current.kept
+        )
       )
       return next
     })

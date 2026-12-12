@@ -32785,7 +32785,8 @@ export class OrcaRuntimeService {
   }): Promise<{
     ticket: string
     known: boolean
-    grant: string[] | null
+    /** `unreadable`: a saved grant this Orca cannot read; it is never all servers. */
+    grant: string[] | null | 'unreadable'
     appliesAt: 'next launch or resume'
   }> {
     const project = await this.gameBoardProjectOf(args)
