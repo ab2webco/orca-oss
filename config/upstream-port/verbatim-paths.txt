@@ -2315,3 +2315,11 @@ src/shared/rpc-contract/terminal/terminal-unary-params.ts
 src/shared/rpc-contract/terminal/window-tab-start-params.ts
 src/shared/rpc-contract/workspace-layout/workspace-layout-terminal-tab-params.ts
 src/shared/terminal/images/terminal-kitty-file.ts
+src/preload/api/native-chat/native-chat-api.ts
+src/preload/api/plugins/plugin-host-api.ts
+src/shared/rpc-contract/bot-remote-offer-params.ts
+src/shared/bots/bot.test-fixture.ts
+src/shared/agent-session/orchestration-mail.test-fixture.ts
+src/shared/native-chat/find/native-chat-find-text.ts
+src/shared/markdown/markdown-html-comment-guard.ts
+src/shared/native-chat/find/native-chat-find-match-count.ts
