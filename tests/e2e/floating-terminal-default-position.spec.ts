@@ -364,24 +364,25 @@ test("the default button covers no terminal row nor a Team card's meta at any wi
   })
   await addMembers(electronApp)
   // The Team tab's cards are the lead Home's member rows, and an open card the member's Home (ORCA-1652).
-  const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
+  await openLeadHome(orcaPage, { timeout: 60_000 })
   const members = homeMembers(orcaPage)
   await expect(members).toHaveCount(6, { timeout: 60_000 })
-  // Why the row's activity line: it carries what the card's meta line did.
-  const meta = members.locator('[data-team-row-part="act"]')
-  // Why both states: on the lead Home the last row ends the list; on a member's Home its actions do.
+  // Why the whole row: its second line carries what the card's meta line did.
+  const meta = members.locator('[data-agent-home-row-toggle]')
+  // Why both states: the last row ends the list; opened, its detail does.
   const states = [
     { name: 'collapsed', targets: meta },
     {
       name: 'open',
-      targets: panel.locator('[data-agent-home-meta], [data-agent-home-header] button')
+      targets: members.last().locator('[data-agent-home-row-detail]')
     },
     { name: 'asked', targets: meta }
   ]
   for (const state of states) {
     if (state.name === 'open') {
-      await members.last().click()
-      await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+      // Why in place: a member row opens its detail under it on the lead Home (ORCA-1652).
+      await members.last().locator('[data-agent-home-row-toggle]').click()
+      await expect(members.last()).toHaveAttribute('data-expanded', 'true')
     }
     if (state.name === 'asked') {
       await openLeadHome(orcaPage)
