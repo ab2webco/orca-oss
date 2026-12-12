@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseClaudeStatusLineBody } from './claude-statusline-rate-limits'
+import {
+  isWindowlessClaudeStatusLine,
+  parseClaudeStatusLineBody
+} from './claude-statusline-rate-limits'
 
 function formBody(payload: unknown, configDir?: string): Record<string, string> {
   return {
@@ -140,7 +143,20 @@ describe('parseClaudeStatusLineBody', () => {
     expect(parsed?.sevenDay).toEqual({ used_percentage: 8, resets_at: undefined })
   })
 
-  it('returns null when rate_limits is absent or empty', () => {
+  it('parses a model-only line from before the first reply, with no usage windows', () => {
+    const parsed = parseClaudeStatusLineBody(
+      formBody({ model: { display_name: 'Opus 5.5' }, effort: { level: 'high' } })
+    )
+    expect(parsed).toMatchObject({
+      model: 'Opus 5.5',
+      effort: 'high',
+      fiveHour: null,
+      sevenDay: null
+    })
+    expect(isWindowlessClaudeStatusLine(parsed!)).toBe(true)
+  })
+
+  it('returns null when it has neither usage windows nor a model', () => {
     expect(
       parseClaudeStatusLineBody(formBody({ context_window: { used_percentage: 8 } }))
     ).toBeNull()

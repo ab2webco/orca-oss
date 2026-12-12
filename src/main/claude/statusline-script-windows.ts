@@ -284,7 +284,8 @@ export function getWindowsManagedStatusLineScript(
     // Why: rate_limits appears only for Claude.ai-subscriber sessions after the first API response; the
     // statusline ticks ~3x/sec during streaming, so skip the endpoint call and curl spawn otherwise.
     // Why: \" is the MSVC argv escape — findstr sees the quoted JSON key, so a cwd containing rate_limits can't false-match (POSIX guard parity).
-    '"%SystemRoot%\\System32\\findstr.exe" /c:\\"rate_limits\\" "%ORCA_STATUSLINE_PAYLOAD_FILE%" >nul 2>nul',
+    // Why model too: a fresh or resumed pane's chat needs its model before the first API response (ORCA-1721).
+    '"%SystemRoot%\\System32\\findstr.exe" /c:\\"rate_limits\\" /c:\\"model\\" "%ORCA_STATUSLINE_PAYLOAD_FILE%" >nul 2>nul',
     `if errorlevel 1 goto :${STATUSLINE_CLEANUP_LABEL}`,
     // Why: call the endpoint file to refresh port/token — a PTY that survived an Orca restart carries stale env; falls through to PTY env if missing.
     'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
