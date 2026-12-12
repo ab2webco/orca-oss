@@ -45,7 +45,9 @@ describe('composeStatusLine', () => {
     // freed 25 + 16 + 11 = 52 over 2 bars → +26, capped at 10 cells.
     expect(deriveStatusLineBarCells(items)).toBe(10)
     const line = composeStatusLine(items, DEFAULT_ORDER, 'posix')
-    expect(line).toBe('orca-app · Fable · ctx ████░░░░░░ 42% ↑ · 5h ██████░░░░ 63%')
+    expect(line).toBe(
+      'orca-app · Fable · ctx ████░░░░░░ 42% ↑ · 5h ██████░░░░ 63% · ↑ high · steward 08:20'
+    )
   })
 
   it('renders fields in the configured order', () => {

@@ -4,10 +4,11 @@ import {
   type ClaudeStatusLineItemKey,
   type ClaudeStatusLineItems
 } from '../../shared/claude-statusline-items'
+import { STATUSLINE_STEWARD_DONE_LABEL, windowsStewardLines } from './statusline-steward-lines'
+import { windowsComposeBlocks } from './statusline-windows-compose'
 import { STATUSLINE_MAX_WIDTH } from '../../shared/claude-statusline-line-model'
 import { WINDOWS_HOOK_STDIN_READER } from '../agent-hooks/hook-stdin-contract'
 import {
-  budgetedFieldLines,
   quotaWindowLines,
   STATUSLINE_WINDOWS_EMIT_LABEL,
   windowsContextLines,
@@ -17,7 +18,6 @@ import {
 } from './statusline-windows-fields'
 import {
   deriveStatusLineBarCells,
-  STATUSLINE_RESET_MARK_ASCII,
   windowsContextTrendLines,
   windowsGaugeLines,
   windowsGaugeTableLine,
@@ -57,62 +57,10 @@ export function getWindowsManagedStatusLineScript(
   const anyQuota = resolved.fiveHourQuota || resolved.sevenDayQuota
   const anyBar = resolved.context || anyQuota
 
-  // Why the field is appended through an always-defined LINE check pair: cmd has no
-  // conditional-expansion form, so an absent field must leave no stray separator behind.
-  const appendLines = (valueVar: string): string[] => [
-    `if defined ${valueVar} if defined ORCA_STATUSLINE_LINE set "ORCA_STATUSLINE_LINE=!ORCA_STATUSLINE_LINE! | !${valueVar}!"`,
-    `if defined ${valueVar} if not defined ORCA_STATUSLINE_LINE set "ORCA_STATUSLINE_LINE=!${valueVar}!"`
-  ]
   // The composition block for each enabled item, emitted in the configured order. Identity
   // fields append unconditionally; budgeted fields fall in configured order when columns run
   // out — by default the account first, then session quota, weekly quota, cost, countdown.
-  const composeBlocks = new Map<ClaudeStatusLineItemKey, (nextLabel: string) => string[]>()
-  if (resolved.project) {
-    composeBlocks.set('project', () => appendLines('ORCA_STATUSLINE_PROJECT'))
-  }
-  if (resolved.model) {
-    composeBlocks.set('model', () => appendLines('ORCA_STATUSLINE_MODEL'))
-  }
-  if (resolved.context) {
-    composeBlocks.set('context', () => appendLines('ORCA_STATUSLINE_CTX_FIELD'))
-  }
-  if (resolved.account) {
-    composeBlocks.set('account', (nextLabel) =>
-      budgetedFieldLines('ORCA_STATUSLINE_ACCOUNT', '@!ORCA_STATUSLINE_ACCOUNT!', nextLabel)
-    )
-  }
-  if (resolved.fiveHourQuota) {
-    composeBlocks.set('fiveHourQuota', (nextLabel) =>
-      budgetedFieldLines(
-        'ORCA_STATUSLINE_FIVE',
-        '5h !ORCA_STATUSLINE_FIVE_BAR! !ORCA_STATUSLINE_FIVE!%%',
-        nextLabel
-      )
-    )
-  }
-  if (resolved.sevenDayQuota) {
-    composeBlocks.set('sevenDayQuota', (nextLabel) =>
-      budgetedFieldLines(
-        'ORCA_STATUSLINE_SEVEN',
-        '7d !ORCA_STATUSLINE_SEVEN_BAR! !ORCA_STATUSLINE_SEVEN!%%',
-        nextLabel
-      )
-    )
-  }
-  if (resolved.cost) {
-    composeBlocks.set('cost', (nextLabel) =>
-      budgetedFieldLines('ORCA_STATUSLINE_COST', '!ORCA_STATUSLINE_COST!', nextLabel)
-    )
-  }
-  if (resolved.resetCountdown) {
-    composeBlocks.set('resetCountdown', (nextLabel) =>
-      budgetedFieldLines(
-        'ORCA_STATUSLINE_RESET',
-        `${STATUSLINE_RESET_MARK_ASCII} !ORCA_STATUSLINE_RESET!`,
-        nextLabel
-      )
-    )
-  }
+  const composeBlocks = windowsComposeBlocks(resolved)
   const orderedBlocks = resolvedOrder
     .filter((key) => composeBlocks.has(key))
     .map((key) => composeBlocks.get(key)!)
@@ -257,6 +205,7 @@ export function getWindowsManagedStatusLineScript(
       ? windowsContextTrendLines(STATUSLINE_TREND_DONE_LABEL, STATUSLINE_TREND_WRITE_LABEL)
       : []),
     ...(resolved.resetCountdown ? windowsResetCountdownLines(STATUSLINE_RESET_DONE_LABEL) : []),
+    ...(resolved.steward ? windowsStewardLines(STATUSLINE_STEWARD_DONE_LABEL) : []),
     ...(anyBar ? [windowsGaugeTableLine(STATUSLINE_BAR_TABLE_VAR, cells)] : []),
     ...(resolved.context
       ? windowsGaugeLines(

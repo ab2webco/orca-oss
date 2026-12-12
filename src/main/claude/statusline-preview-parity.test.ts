@@ -20,6 +20,7 @@ import {
   resolveStatusLineWidthBudget,
   statuslineBarLevelsAscii
 } from '../../shared/claude-statusline-line-model'
+import { teamStewardStatusMarkText } from '../../shared/team-steward-recent'
 import { getManagedStatusLineScript } from './statusline-script'
 import { getWindowsManagedStatusLineScript } from './statusline-script-windows'
 import { windowsGaugeTableLine } from './statusline-usage-gauge'
@@ -72,6 +73,12 @@ describe.skipIf(process.platform === 'win32')('statusline preview parity (posix)
     )
     writeFileSync(join(dir, `orca-claude-statusline-acct-${ACCOUNT_KEY}`), sample.accountEmail)
     writeFileSync(join(dir, `orca-claude-statusline-reset-${ACCOUNT_KEY}`), sample.resetCountdown)
+    // ORCA-1692: a fresh mark, as Orca writes it: expiry, columns, text.
+    const mark = teamStewardStatusMarkText(sample.stewardMark!, false)
+    writeFileSync(
+      join(dir, `orca-claude-statusline-steward-${PANE_UUID}`),
+      `${Math.floor(Date.now() / 1000) + 300} ${mark.columns} ${mark.text}\n`
+    )
     return { scriptPath, dir, configDir }
   }
 

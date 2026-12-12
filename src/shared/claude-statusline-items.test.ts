@@ -74,7 +74,8 @@ describe('normalizeClaudeStatusLineItemOrder', () => {
       'context',
       'fiveHourQuota',
       'sevenDayQuota',
-      'resetCountdown'
+      'resetCountdown',
+      'steward'
     ])
   })
 

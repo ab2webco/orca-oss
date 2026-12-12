@@ -10968,6 +10968,8 @@
           "costDescription": "The API cost the session has accumulated, in USD.",
           "reset": "Reset countdown",
           "resetDescription": "Time remaining until the quota window resets.",
+          "steward": "Cambio del administrador",
+          "stewardDescription": "El último cambio de modelo o esfuerzo del administrador de Orca, durante cinco minutos. Se muestra en los paneles de este equipo.",
           "previewLabel": "Preview",
           "previewNote": "Rendered with stable example data — your terminals show live values.",
           "moveUp": "Move {{value0}} earlier in the line",

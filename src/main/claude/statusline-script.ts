@@ -4,6 +4,7 @@ import {
   type ClaudeStatusLineItemKey,
   type ClaudeStatusLineItems
 } from '../../shared/claude-statusline-items'
+import { posixStewardLines } from './statusline-steward-lines'
 import { STATUSLINE_MAX_WIDTH } from '../../shared/claude-statusline-line-model'
 import {
   percentGuardLines,
@@ -99,6 +100,10 @@ export function getManagedStatusLineScript(
     cost: [
       // Why the cost is ASCII by construction: its byte length is its column width.
       'orca_statusline_try "$orca_statusline_cost" "$orca_statusline_cost" "${#orca_statusline_cost}"'
+    ],
+    steward: [
+      'orca_statusline_try "$orca_statusline_steward" "$orca_statusline_steward" \\',
+      '  "$orca_statusline_steward_w"'
     ],
     resetCountdown: [
       'orca_statusline_try "$orca_statusline_reset" \\',
@@ -204,6 +209,7 @@ export function getManagedStatusLineScript(
     'fi',
     ...(resolved.context ? posixContextTrendLines() : []),
     ...(resolved.resetCountdown ? posixResetCountdownLines() : []),
+    ...(resolved.steward ? posixStewardLines() : []),
     ...(anyBar ? posixGaugeFunctionLines(cells) : []),
     // Why columns are counted and never measured: a bar cell and the `·` separator are multi-byte,
     // and `${#}` counts bytes under dash — measuring would charge 32 phantom columns for three
