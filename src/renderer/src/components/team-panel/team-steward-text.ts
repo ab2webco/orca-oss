@@ -6,7 +6,6 @@ import {
   type TeamStewardCredit
 } from '../../../../shared/team-panel-steward'
 import { teamStewardLastMoveOf, teamStewardRecentOf } from '../../../../shared/team-steward-recent'
-import { TEAM_STEWARD_ARROW } from '../../../../shared/team-steward-sign'
 import type { TeamSceneStewardMove } from '../../../../shared/team-scene/team-scene-types'
 import { TEAM_STEWARD_ARROW, type TeamStewardLift } from '../../../../shared/team-steward-sign'
 
