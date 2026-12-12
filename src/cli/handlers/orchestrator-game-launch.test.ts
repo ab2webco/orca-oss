@@ -344,6 +344,8 @@ describe('orca game launch', () => {
           accountId: 'acct_ana',
           account: 'ana@example.com',
           lastState: 'launching',
+          // ORCA-1669: a launch without --mcp drops any grant an earlier launch of the ticket saved.
+          mcpGrant: null,
           // ORCA-1603: on a runtime that cannot pick its model too, the member starts with a plan.
           effortPlan: gameKindEffortPlanOf('implement')
         }
