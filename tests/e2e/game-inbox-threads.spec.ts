@@ -174,6 +174,18 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
 
     // Since ORCA-1072 the Inbox is the Team panel's tab; it finds the lead through its agent row.
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
+    // Why each member's row too: game.state lists a member, and the painter its character, only once
+    // its pane's hooks report, as a real launch's agent does; the stdin stand-in never posts.
+    for (const one of [busy, asking]) {
+      const shown = await client.call<{ terminal: { tabId: string; leafId: string } }>(
+        'terminal.show',
+        { terminal: one.handle }
+      )
+      await postLeadAgentRow(electronApp, {
+        paneKey: `${shown.result.terminal.tabId}:${shown.result.terminal.leafId}`,
+        worktreeId
+      })
+    }
     const { inboxTab, inbox } = await openTeamInbox(orcaPage)
     // The team's mail lands, but nothing is for the person, so no count.
     await expect(inboxTab).toHaveText('Inbox')
@@ -229,8 +241,11 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     await expect(renamePost.getByRole('textbox')).toHaveCount(0)
     expect(JSON.stringify(await renameAsk)).toContain('Keep Inbox')
     await expect(thread.getByText('Keep Inbox')).toBeVisible()
-    // The faces: the lead's and each member's, drawn by the scene painter.
-    await expect(thread.locator('[data-team-face]').first()).toBeVisible()
+    // The faces: each member's own character, drawn by the scene painter, not the plain icon.
+    await expect(renamePost.locator('[data-team-face]')).toBeVisible()
+    await expect(
+      thread.locator('[data-team-post-kind="blocked"]').last().locator('[data-team-face]')
+    ).toBeVisible()
 
     // One ticket's posts only, from the filter.
     await inbox.getByTestId('game-team-thread-filter').click()
