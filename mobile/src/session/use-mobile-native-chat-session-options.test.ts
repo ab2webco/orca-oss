@@ -89,7 +89,7 @@ describe('useMobileNativeChatSessionOptions', () => {
     })
     expect(dispatchCommand).not.toHaveBeenCalled()
     const model = api!.snapshot[0]!
-    expect(model).toMatchObject({ valueSource: 'dispatched' })
+    expect(model).toMatchObject({ valueSource: 'applied' })
     expect(model.kind).toMatchObject({ currentValue: 'opus' })
   })
 
@@ -147,7 +147,7 @@ describe('useMobileNativeChatSessionOptions', () => {
     expect(switchForSession).toHaveBeenCalledWith({ model: null, effort: 'low' })
     expect(dispatchCommand).not.toHaveBeenCalled()
     const effort = api!.snapshot.find((descriptor) => descriptor.id === 'effort')
-    expect(effort).toMatchObject({ valueSource: 'dispatched' })
+    expect(effort).toMatchObject({ valueSource: 'applied' })
     expect(effort!.kind).toMatchObject({ currentValue: 'low' })
   })
 
@@ -183,7 +183,7 @@ describe('useMobileNativeChatSessionOptions', () => {
     // which cannot have observed the `/model opus` sent after it.
     update({ scopeKey: 'host\0worktree\0other' })
     update({ scopeKey: 'host\0worktree\0tab' })
-    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'dispatched' })
+    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'applied' })
     expect(api!.snapshot[0]!.kind).toMatchObject({ currentValue: 'opus' })
   })
 
@@ -208,7 +208,7 @@ describe('useMobileNativeChatSessionOptions', () => {
       update({ scopeKey: `host\0worktree\0overflow-${index}` })
       update({ scopeKey: 'host\0worktree\0tab' })
     }
-    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'dispatched' })
+    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'applied' })
     expect(api!.snapshot[0]!.kind).toMatchObject({ currentValue: 'opus' })
   })
 
