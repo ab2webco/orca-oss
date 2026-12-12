@@ -16064,7 +16064,14 @@
         "skillsLoaded": "Habilidades cargadas",
         "noCommands": "No hay comandos coincidentes",
         "history": "Conversaciones anteriores",
-        "placeholderShort": "Pregunta algo"
+        "placeholderShort": "Pregunta algo",
+        "footer": {
+          "machine": "Equipo: {{name}}",
+          "context": "Contexto usado: {{percent}}%",
+          "contextShort": "ctx",
+          "fiveHour": "Límite de 5 horas: {{percent}}% usado",
+          "sevenDay": "Límite de 7 días: {{percent}}% usado"
+        }
       },
       "tool": {
         "running": "Ejecutando…",
