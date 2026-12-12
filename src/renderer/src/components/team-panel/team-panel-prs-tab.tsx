@@ -12,7 +12,8 @@ import { useTeamLeadPrompt } from './use-team-lead-prompt'
 const MORE_CLASS =
   'px-3 py-2 text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline'
 
-function reasonText(reason: TeamPrRow['reason']): string {
+/** Why a PR is in its status, as the PRs tab and the Team thread's PR card say it. */
+export function teamPrReasonText(reason: TeamPrRow['reason']): string {
   switch (reason) {
     case 'checksFailed':
       return translate('teamPanel.prs.reason.checksFailed', 'Check failed')
@@ -60,7 +61,7 @@ function PrRow({ row }: { row: TeamPrRow }): React.JSX.Element {
         })}
       >
         <TeamStatusMark status={row.status} />
-        {reasonText(row.reason)}
+        {teamPrReasonText(row.reason)}
       </span>
     </a>
   )

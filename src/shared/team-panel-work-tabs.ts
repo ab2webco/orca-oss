@@ -106,6 +106,12 @@ function failureOf(
 }
 
 /** Null hides the tab: turned off, or a folder workspace with no remote to review on. */
+// Why both optional: only GitHub reads them, and an older host sends neither.
+const sizeOf = (review: GameReview | null | undefined): Pick<TeamPrRow, 'diff' | 'repo'> => ({
+  ...(review?.diff ? { diff: review.diff } : {}),
+  ...(review?.repo ? { repo: review.repo } : {})
+})
+
 export function teamPrSectionOf(args: {
   state: OrchestratorGameState
   members: readonly TeamMemberCard[]
@@ -137,7 +143,8 @@ export function teamPrSectionOf(args: {
         ...gatedVerdictOf(
           item,
           reviews.find((one) => one?.url === item.url)
-        )
+        ),
+        ...sizeOf(reviews.find((one) => one?.url === item.url))
       })
     )
     .map((row, index) => ({ row, index }))

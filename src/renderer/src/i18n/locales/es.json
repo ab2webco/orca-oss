@@ -15886,6 +15886,9 @@
         },
         "gameInboxThreadsClient": {
           "postUnavailable": "El Orca de este host todavía no recibe mensajes al equipo; actualízalo."
+        },
+        "GameTeamPrCard": {
+          "files": "{{count}} archivos"
         }
       },
       "terminal-pane": {
