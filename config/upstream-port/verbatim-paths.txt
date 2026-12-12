@@ -2658,6 +2658,15 @@ src/shared/agent-hook-listener/transcript-reader.ts
 src/shared/agent-hook-listener/transport/agent-hook-relay.ts
 src/shared/agent-hook-listener/transport/agent-hook-transport-interference.ts
 src/shared/agent-hook-listener/transport/wsl-hook-relay-contract.ts
+src/shared/agent-icons/codebuddy.png
+src/shared/agent-icons/dsh.png
+src/shared/agent-icons/freebuff.png
+src/shared/agent-icons/jcode.png
+src/shared/agent-icons/minimax-code.png
+src/shared/agent-icons/muse.png
+src/shared/agent-icons/qoder.png
+src/shared/agent-icons/reasonix.png
+src/shared/agent-icons/zcode.png
 src/shared/agent-journal-orca-card-items.ts
 src/shared/agent-launch/catalog/agent-cli-installation-problem.ts
 src/shared/agent-launch/catalog/agent-host-name.ts

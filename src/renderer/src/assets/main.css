@@ -1609,8 +1609,54 @@ html.native-shell .app-layout {
   animation: agent-spinner-rotate 1s steps(12, end) infinite;
 }
 
+/* Offscreen subtrees pause their loops; spinners drop their animation instead so reveal re-anchors phase. */
+[data-animation-offscreen],
+[data-animation-offscreen] * {
+  animation-play-state: paused;
+}
+
+.agent-working-spinner[data-animation-offscreen],
+.loading-spinner[data-animation-offscreen],
+[data-animation-offscreen] .stale-review-shimmer {
+  animation: none;
+}
+
+/* The worker chip's running dot grid: an opacity-only wave (compositor), each cell delayed by its diagonal. */
+@keyframes worker-dock-dot-wave {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  25% {
+    opacity: 0.9;
+  }
+}
+
+.worker-dock-dot-grid > * {
+  opacity: 0.9;
+  animation: worker-dock-dot-wave 2s ease-in-out infinite both;
+}
+
+/* Offscreen, the cells drop the wave instead of pausing it, so the reveal re-anchors their phase. */
+.worker-dock-dot-grid[data-animation-offscreen] > * {
+  animation: none;
+}
+
+/* Virtual-list rows outside the viewport (overscan included) pause only endless loops; finite animations still finish. */
+[data-row-offscreen] .animate-spin,
+[data-row-offscreen] .animate-pulse,
+[data-row-offscreen] .shimmer:not(.shimmer-once) {
+  animation-play-state: paused;
+}
+
+/* Generic spinners and pulses hold still under reduced motion even where a caller forgot motion-reduce:. */
 @media (prefers-reduced-motion: reduce) {
-  .agent-working-spinner {
+  .agent-working-spinner,
+  .loading-spinner,
+  .animate-spin,
+  .animate-pulse,
+  .worker-dock-dot-grid > * {
     animation: none;
   }
 }
