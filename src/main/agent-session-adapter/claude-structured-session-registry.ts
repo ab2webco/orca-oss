@@ -19,6 +19,7 @@ const makeSession: MakeClaudeStructuredSession = (sessionId, worktree) =>
 /** The live structured Claude chats in this process, by Orca session id. */
 export class ClaudeStructuredSessionRegistry {
   private readonly sessions = new Map<string, ClaudeStructuredSession>()
+  private readonly worktrees = new Map<string, ClaudeStructuredWorktree>()
   private readonly heldListeners = new Set<(held: boolean) => void>()
 
   constructor(private readonly make: MakeClaudeStructuredSession = makeSession) {}
@@ -34,6 +35,7 @@ export class ClaudeStructuredSessionRegistry {
     }
     const session = this.make(sessionId, worktree)
     this.sessions.set(sessionId, session)
+    this.worktrees.set(sessionId, worktree)
     if (this.sessions.size === 1) {
       this.notifyHeld()
     }
@@ -57,6 +59,11 @@ export class ClaudeStructuredSessionRegistry {
     }
   }
 
+  /** The worktree the chat runs in: its folder and the account its pane is pinned to. */
+  worktreeOf(sessionId: string): ClaudeStructuredWorktree | undefined {
+    return this.worktrees.get(sessionId)
+  }
+
   get(sessionId: string): ClaudeStructuredSession | undefined {
     return this.sessions.get(sessionId)
   }
@@ -67,6 +74,7 @@ export class ClaudeStructuredSessionRegistry {
       return false
     }
     this.sessions.delete(sessionId)
+    this.worktrees.delete(sessionId)
     if (this.sessions.size === 0) {
       this.notifyHeld()
     }

@@ -19,10 +19,7 @@ import type {
   AiVaultSessionTitlesArgs,
   AiVaultSessionTitlesResult
 } from '../../../shared/ai-vault-session-title'
-import type {
-  AiVaultPrepareSessionResumeArgs,
-  AiVaultPrepareSessionResumeResult
-} from '../../../shared/ai-vault-resume-preparation'
+import type { AiVaultPrepareSessionResumeResult } from '../../../shared/ai-vault-resume-preparation'
 import { buildNativeChatUnsubscribe } from '../../../shared/native-chat-stream-unsubscribe'
 import type {
   ComputerUsePermissionSetupResult,
@@ -1666,8 +1663,14 @@ function createAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault']> {
     // settles on its own timeout. The renderer's refreshId guard already drops
     // the late result; this only means web pays for a scan nobody reads.
     cancelListSessions: () => Promise.resolve(),
-    prepareSessionResume: (args: AiVaultPrepareSessionResumeArgs) =>
-      callRuntimeResult<AiVaultPrepareSessionResumeResult>('aiVault.prepareSessionResume', args),
+    prepareSessionResume: (args) =>
+      // Why: the paired host's RPC does not take a chat source yet (ORCA-1718 follow-up).
+      'sourceChat' in args
+        ? Promise.reject(new Error('Opening a chat in a terminal is not available in the browser.'))
+        : callRuntimeResult<AiVaultPrepareSessionResumeResult>(
+            'aiVault.prepareSessionResume',
+            args
+          ),
     // Why: no server-side RPC for subagent transcript listing yet, so report an empty (not erroring) result.
     listSubagentSessions: () => Promise.resolve({ sessions: [], issues: [] }),
     // Why: full first-prompt re-parse is local-FS only; web/runtime falls back to preview text.

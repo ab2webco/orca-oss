@@ -73,6 +73,7 @@ import {
   setTrustedClipboardRendererWebContentsId
 } from '../window/clipboard-ipc-handlers'
 import { registerChatPasteHandlers } from '../window/clipboard/chat-paste-ipc-handlers'
+import { prepareClaudeChatTerminalResume } from '../agent-session-adapter/claude-chat-terminal-resume'
 import {
   registerChatSurfaceAppHandlers,
   setStructuredSessionsHeldRecipient
@@ -233,6 +234,11 @@ export function registerCoreHandlers(
     getAdditionalCodexHomePaths: lifecycleOptions.getAdditionalAiVaultCodexHomePaths,
     getAdditionalClaudeProjectsPaths: lifecycleOptions.getAdditionalAiVaultClaudeProjectsPaths,
     prepareSessionResume: lifecycleOptions.prepareAiVaultSessionResume,
+    prepareChatTerminalResume: (args) =>
+      prepareClaudeChatTerminalResume(args, {
+        hasClaudeManagedAccount: (accountId) =>
+          store.getSettings().claudeManagedAccounts.some((account) => account.id === accountId)
+      }),
     getActiveRuntimeAiVaultHostInfos: () =>
       getSavedRuntimeAiVaultHostInfos(app.getPath('userData')),
     scanRuntimeAiVaultSessions: async (environmentId, args, options) =>

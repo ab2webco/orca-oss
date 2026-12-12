@@ -29,6 +29,7 @@ export function agentSessionAdapterServices(): AgentSessionAdapterServices {
 }
 
 export type ClaudeStructuredWorktree = {
+  id?: string
   path: string
   repoId: string
   claudeAccountId?: string | null
