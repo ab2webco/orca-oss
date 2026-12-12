@@ -411,10 +411,13 @@ describe('NativeChatSessionOptionPickers', () => {
         isWorking={false}
       />
     )
-    expect(screen.getByText('Toggle fast mode')).not.toBeNull()
+    const chip = screen.getByRole('button', { name: 'Fast' })
+    expect(chip.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByText('On or off: not reported yet')).not.toBeNull()
+    expect(screen.queryByText('Toggle fast mode')).toBeNull()
     expect(screen.queryByText('On')).toBeNull()
     expect(screen.queryByText('Off')).toBeNull()
-    screen.getByText('Toggle fast mode').click()
+    chip.click()
     await waitFor(() => expect(invokeAction).toHaveBeenCalledWith('fastMode'))
     expect(setOption).not.toHaveBeenCalled()
   })
@@ -438,10 +441,10 @@ describe('NativeChatSessionOptionPickers', () => {
       />
     )
     expect(screen.queryByText('Toggle fast mode')).toBeNull()
-    const onRadio = screen.getByRole('radio', { name: 'On' })
-    expect(onRadio.getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByRole('radio', { name: 'Off' }).getAttribute('aria-checked')).toBe('false')
-    screen.getByRole('radio', { name: 'Off' }).click()
+    const fastChip = screen.getByRole('button', { name: 'Fast' })
+    expect(fastChip.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('On or off: not reported yet')).toBeNull()
+    fastChip.click()
     await waitFor(() => expect(setOption).toHaveBeenCalledWith('fastMode', false))
 
     setOption.mockClear()

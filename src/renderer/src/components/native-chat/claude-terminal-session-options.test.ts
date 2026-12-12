@@ -414,6 +414,16 @@ describe('Claude status line session options', () => {
     })
   })
 
+  it('reports fast mode for a model that offers it, and not for one that does not', () => {
+    expect(readClaudeSessionOptionsFromStatusLine({ model: 'Opus 5.5', fastMode: false })).toEqual({
+      model: 'opus',
+      fastMode: false
+    })
+    expect(readClaudeSessionOptionsFromStatusLine({ model: 'Haiku 4.5', fastMode: true })).toEqual({
+      model: 'haiku'
+    })
+  })
+
   it('passes a custom model through and reports nothing without a model', () => {
     expect(
       readClaudeSessionOptionsFromStatusLine({ model: 'my-proxy-model', effort: 'high' })

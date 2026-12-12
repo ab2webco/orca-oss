@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, Zap } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import type {
@@ -11,6 +11,41 @@ import {
   nativeChatSessionOptionLabel
 } from './native-chat-session-option-labels'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
+
+const CHIP =
+  'flex h-6 items-center gap-1 rounded-md border border-border px-2 text-xs transition-colors hover:bg-accent disabled:opacity-50'
+
+/** Upstream's Fast chip: pressed when Claude reports fast mode on; a click flips it. */
+function FastModeChip(props: {
+  descriptor: SessionOptionDescriptor
+  onSet: (value: SessionOptionValue) => void
+  onInvoke: () => void
+}): React.JSX.Element {
+  const { descriptor } = props
+  const known = descriptor.kind.type === 'boolean' ? descriptor.kind.currentValue : undefined
+  return (
+    <div className="mt-1 flex items-center gap-2">
+      <button
+        type="button"
+        aria-pressed={known === true}
+        disabled={!descriptor.settable}
+        onClick={() => (known === undefined ? props.onInvoke() : props.onSet(!known))}
+        className={cn(CHIP, known === true && 'bg-accent text-accent-foreground')}
+      >
+        <Zap className="size-3" />
+        {translate('components.native-chat.composer.optionValue.fast', 'Fast')}
+      </button>
+      {known === undefined ? (
+        <span className="text-xs text-muted-foreground">
+          {translate(
+            'components.native-chat.composer.fastModeUnknown',
+            'On or off: not reported yet'
+          )}
+        </span>
+      ) : null}
+    </div>
+  )
+}
 
 type Choice = { value: string; label: string; checked: boolean }
 
@@ -54,7 +89,8 @@ export function NativeChatSessionOptionRows(props: {
     <NativeChatSessionOptionWriteGroup busy={props.busy} className="border-t border-border p-1">
       {props.options.map((descriptor) => {
         const reason = nativeChatSessionOptionDisabledReason(descriptor.disabledReason)
-        const choices = descriptor.action ? null : descriptorChoices(descriptor)
+        const fast = descriptor.id === 'fastMode' && descriptor.kind.type === 'boolean'
+        const choices = descriptor.action || fast ? null : descriptorChoices(descriptor)
         const disabled = !descriptor.settable
         return (
           <div key={descriptor.id} className="px-2 py-1.5" data-option-id={descriptor.id}>
@@ -72,7 +108,13 @@ export function NativeChatSessionOptionRows(props: {
                 )}
               </div>
             ) : null}
-            {choices ? (
+            {fast ? (
+              <FastModeChip
+                descriptor={descriptor}
+                onSet={(value) => props.onSet(descriptor, value)}
+                onInvoke={() => props.onInvoke(descriptor)}
+              />
+            ) : choices ? (
               <div role="radiogroup" className="mt-1 flex flex-wrap gap-1">
                 {choices.map((choice) => (
                   <button
@@ -89,10 +131,7 @@ export function NativeChatSessionOptionRows(props: {
                         )
                       }
                     }}
-                    className={cn(
-                      'flex h-6 items-center gap-1 rounded-md border border-border px-2 text-xs transition-colors hover:bg-accent disabled:opacity-50',
-                      choice.checked && 'bg-accent text-accent-foreground'
-                    )}
+                    className={cn(CHIP, choice.checked && 'bg-accent text-accent-foreground')}
                   >
                     {choice.checked ? <Check className="size-3" /> : null}
                     {choice.label}

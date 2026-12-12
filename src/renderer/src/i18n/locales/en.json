@@ -16950,6 +16950,7 @@
           "fiveHour": "5-hour limit: {{percent}}% used",
           "sevenDay": "7-day limit: {{percent}}% used"
         },
+        "fastModeUnknown": "On or off: not reported yet",
         "searchModels": "Search models…",
         "noModelsMatch": "No models match your search."
       },

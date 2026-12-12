@@ -239,7 +239,10 @@ export function readClaudeSessionOptionsFromTerminalScreen(
  * startup frame: a long-running pane has long scrolled or cleared it away (ORCA-1687).
  */
 export function readClaudeSessionOptionsFromStatusLine(
-  line: { model?: string | null; effort?: string | null } | null | undefined,
+  line:
+    | { model?: string | null; effort?: string | null; fastMode?: boolean | null }
+    | null
+    | undefined,
   models?: readonly CatalogModel[]
 ): Record<string, SessionOptionValue> | null {
   const reportedModel = line?.model?.trim()
@@ -254,6 +257,9 @@ export function readClaudeSessionOptionsFromStatusLine(
   const effort = line?.effort ? EFFORT_ID_BY_LABEL[line.effort.trim().toLowerCase()] : undefined
   if (effort && model.options.some((option) => option.id === 'effort')) {
     result.effort = effort
+  }
+  if (typeof line?.fastMode === 'boolean' && model.options.some((o) => o.id === 'fastMode')) {
+    result.fastMode = line.fastMode
   }
   return result
 }

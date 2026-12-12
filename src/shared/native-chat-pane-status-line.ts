@@ -17,6 +17,8 @@ export type NativeChatPaneStatusLine = {
   model?: string | null
   /** Effort level the CLI reported (`effort.level`); optional so older hosts' lines still parse. */
   effort?: string | null
+  /** Fast mode as the CLI reported it (`fast_mode`); null when the line did not say. */
+  fastMode?: boolean | null
   updatedAt: number
 }
 
@@ -27,7 +29,7 @@ function windowPercent(window: ClaudeStatusLineWindow | null | undefined): numbe
 export function nativeChatPaneStatusLineOf(
   event: Pick<
     ClaudeStatusLineRateLimits,
-    'paneKey' | 'contextPercent' | 'fiveHour' | 'sevenDay' | 'model' | 'effort'
+    'paneKey' | 'contextPercent' | 'fiveHour' | 'sevenDay' | 'model' | 'effort' | 'fastMode'
   >,
   accountId: string | null,
   now: number
@@ -43,6 +45,7 @@ export function nativeChatPaneStatusLineOf(
     sevenDayPercent: windowPercent(event.sevenDay),
     model: event.model ?? null,
     effort: event.effort ?? null,
+    fastMode: event.fastMode ?? null,
     updatedAt: now
   }
 }

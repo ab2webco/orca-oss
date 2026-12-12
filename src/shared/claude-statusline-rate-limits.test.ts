@@ -42,6 +42,17 @@ describe('parseClaudeStatusLineBody', () => {
     expect(missing?.effort).toBeNull()
   })
 
+  it('extracts fast mode only when the CLI states it', () => {
+    const on = parseClaudeStatusLineBody(
+      formBody({ rate_limits: { five_hour: { used_percentage: 1 } }, fast_mode: true })
+    )
+    expect(on?.fastMode).toBe(true)
+    const missing = parseClaudeStatusLineBody(
+      formBody({ rate_limits: { five_hour: { used_percentage: 1 } }, fast_mode: 'yes' })
+    )
+    expect(missing).not.toHaveProperty('fastMode')
+  })
+
   it('extracts the active model label, preferring display_name over id', () => {
     const withDisplayName = parseClaudeStatusLineBody(
       formBody({
