@@ -400,7 +400,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 088f7fc90637a3a0 -->
+<!-- sourceHash: 3b7f44535e07bc97 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -539,6 +539,26 @@ Por eso:
   mantuvo el modelo y solo movió el esfuerzo", y la ocultan mientras el steward se hace a un lado.
   `orca game steward-log` la imprime por decisión, con los turnos que de verdad tomó cada fase que
   dejó.
+
+**El steward de contexto (ORCA-1714).** Claude compacta solo cerca del final de la ventana, así que
+los miembros releen cientos de miles de tokens mucho después de cerrar la tarea que los leyó (un host,
+una semana: 10 compactaciones en 124 sesiones de miembros, todas automáticas, con media de 334k). En
+el pane de un miembro el mod compacta la conversación principal con `$.session.compact` del motor,
+1,5 s después de que termina un turno, cuando el turno cerró una tarea (un `orca orchestration send
+--type worker_done` o `merge_ready` que salió bien, o `gh pr create`) por encima del umbral de la
+cuenta (120k por defecto), o al final de cualquier turno por encima del 80 % de la ventana. Nunca a
+mitad de una tarea por debajo de eso, en un turno interrumpido, un subagente, el líder (ver
+`compactionLimit`) ni un `claude` anidado. El resumen conserva el ticket, la ruta del brief, los ids y
+comandos `orca orchestration`, la rama, los commits, los PR con el reporte enviado para cada uno, las
+decisiones y lo que falta. Antes vuelve a leer el contexto y se aparta si otro steward o la persona
+ya compactaron. La línea de estado dice `context 140k → 12k (task closed)`; los últimos 50
+movimientos quedan en la clave `contextSteward` del store del mod (el transcript los escribe con
+`trigger` `manual`). Un miembro headless (`claude -p`, SDK) aún no puede compactar desde un mod:
+registra `failed` con el motivo.
+
+Las opciones del mod, guardadas por cuenta en su configuración de Claude (`/config` o
+`pluginConfigs`), eligen `contextSteward` (`active` por defecto, `measure` para solo registrar y decir
+lo que haría, u `off`) y `contextThresholdK` (de 40 a 900, en miles de tokens).
 
 `rewardWeights` se fusiona clave por clave como `orchestrator`: el proyecto puede bajar una recompensa
 en `orca.yaml` mientras un dev desactiva otra en el JSON de Settings del proyecto. Igual que las listas
@@ -1490,7 +1510,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: c115c1b496fb7f9a -->
+<!-- sourceHash: eea0a15c4e1b104c -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1532,8 +1552,17 @@ fijan el criterio:
   repite (ORCA-1664).
   El CI rojo solo alerta mientras el PR está fuera de la merge queue y el merge state de GitHub no es
   `clean` ni `unstable` (ambos significan que solo están en rojo checks que ninguna regla exige);
-  inactivo sin PR se omite mientras un PR abierto o en cola nombra el ticket; una respuesta del owner
-  deja de alertar cuando el líder hace ack de su entrega o le responde. Una alerta que se resuelve y
+  inactivo sin PR se omite mientras un PR abierto o en cola nombra el ticket, mientras un PR abierto
+  tiene como head la rama que el miembro tiene checkeada (un miembro que cambia de rama en cada fix,
+  ORCA-1700), y mientras un mensaje del propio miembro espera al líder (ya llegó como línea de
+  reporte; pasado el plazo de respuesta alerta como esperándote). Las líneas de CI rojo y de listo
+  para mergear esperan mientras la lista de PRs del proyecto nombre otro head que el de la revisión
+  del miembro: un push intermedio alerta una vez, con el head nuevo (ORCA-1700). La línea de merge
+  sigue al ticket del miembro: en un estado del grupo review (Pending for Deployment, QA) dice que el
+  ticket tiene un paso tras el merge y conserva al miembro; si ya está done, no pide el movimiento
+  (ORCA-1700). Que el steward saque a un miembro de
+  su plan no es una alerta: el steward actúa por sí mismo, y `game steward-log` y la tarjeta del
+  miembro lo registran. Una respuesta del owner deja de alertar cuando el líder hace ack de su entrega o le responde. Una alerta que se resuelve y
   vuelve se imprime otra vez, salvo la de listo para mergear de un PR que la vigilancia vio en cola
   en ese head (ORCA-1616): sus claves siguen retenidas, en silencio, en el cursor, así que una
   lectura que no ve la cola no lo vuelve noticia; un push sí. Una sesión encontrada cuyo ticket tuvo
@@ -1593,10 +1622,18 @@ fijan el criterio:
   `game watch --lead` por su cuenta durante toda la sesión
   ([`lead-watch-delivery.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
   y la reinicia 5 s después de que termina, así que ningún Monitor que expira deja ciego al líder.
-  Entrega las líneas `alert` y `report` al líder como un solo prompt (`$.prompt.submit`, hasta 40
-  líneas, 2 s después de una ráfaga). Solo el primer prompt de la sesión, y el primero tras una
-  compactación, abre con el preámbulo de tres líneas (el mod corre la vigilancia, actuar sobre cada
-  línea, cómo leer un reporte entero); los demás llevan solo las líneas (ORCA-1664). Las entrega solo mientras el líder está ocioso en su prompt: nunca
+  Entrega las líneas `alert` y `report` al líder en una sola entrega (hasta 40 líneas, 2 s después
+  de una ráfaga): una fila de usuario oculta con las líneas (`$.session.append`, guardada `isMeta`,
+  que el modelo lee y que ni la terminal ni el chat de Orca dibujan) y luego un prompt que solo las
+  cuenta (`$.prompt.submit`, `Equipo Orca: 2 informes, 1 aviso`, en el idioma de la persona), así
+  que cada entrega es una fila en la terminal del líder: el mod dibuja la línea de cuenta él mismo,
+  una línea tenue `▸` como la de una llamada a herramienta, sin el encabezado "Prompt from the
+  plugin" (ctrl+o muestra la fila del motor; ORCA-1696, ORCA-1700). Si un plugin rechaza la
+  fila, las líneas van en el prompt, como antes; un prompt que el motor descarta se vuelve a enviar
+  solo con el conteo, así que el modelo nunca lee las líneas dos veces. Solo la primera fila de la
+  sesión, y la primera tras una compactación, abre con el preámbulo de tres líneas (el mod corre la
+  vigilancia, actuar sobre cada línea, cómo leer un reporte entero); las demás abren con una línea
+  de entrada (ORCA-1664). Las entrega solo mientras el líder está ocioso en su prompt: nunca
   durante un turno o una pregunta abierta, y nunca mientras la persona tiene texto escrito en la
   caja del prompt (vuelve a mirar cada 15 s). Mientras corre, una llamada Bash o Monitor que inicia
   `game watch --lead` se rechaza con el motivo, porque dos vigilancias se reparten los reportes del

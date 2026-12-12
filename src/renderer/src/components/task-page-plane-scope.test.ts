@@ -3,7 +3,8 @@ import {
   getPlaneProjectIdForFetch,
   isPlaneProjectSwitcherEnabled,
   resolveInitialPlaneProjectId,
-  resolvePlaneWorkspaceIdForSlug
+  resolvePlaneWorkspaceIdForSlug,
+  shouldSavePlaneProjectForResume
 } from './task-page-plane-scope'
 
 const workspaces = [
@@ -87,5 +88,19 @@ describe('isPlaneProjectSwitcherEnabled', () => {
 
   it('is enabled once a single workspace is selected', () => {
     expect(isPlaneProjectSwitcherEnabled('ws-2')).toBe(true)
+  })
+})
+
+describe('shouldSavePlaneProjectForResume', () => {
+  it('waits for the scope seed, so the starting "all" is not saved as the person\'s choice (ORCA-1688)', () => {
+    expect(
+      shouldSavePlaneProjectForResume({ taskResumeApplied: true, planeScopeSeeded: false })
+    ).toBe(false)
+    expect(
+      shouldSavePlaneProjectForResume({ taskResumeApplied: false, planeScopeSeeded: true })
+    ).toBe(false)
+    expect(
+      shouldSavePlaneProjectForResume({ taskResumeApplied: true, planeScopeSeeded: true })
+    ).toBe(true)
   })
 })

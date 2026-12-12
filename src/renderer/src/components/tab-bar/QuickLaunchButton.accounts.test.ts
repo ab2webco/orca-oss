@@ -150,6 +150,8 @@ function render(agentAccounts?: QuickLaunchAgentAccounts, hiddenAgents?: 'codex'
   )
 }
 
+const visibleText = (html: string): string => html.replace(/ title="[^"]*"/g, '')
+
 const select = (title: string | null, index = 0): void => {
   const found = selectables.filter((item) => item.title === title)[index]
   expect(found?.onSelect).toBeDefined()
@@ -163,10 +165,11 @@ describe('QuickLaunchAgentMenuItems accounts', () => {
     useDetectedAgentsMock.mockReturnValue({ detectedIds: ['claude', 'codex', 'gemini'] })
   })
 
-  it("shows Claude's resolved account beside the row, with its picker", () => {
+  // Why (ORCA-1701): account text beside each agent was noise next to upstream's plain list.
+  it("opens Claude's accounts from a bare chevron, no account text on the row", () => {
     const html = render(accounts())
 
-    expect(html).toContain('data-sub-trigger="Choose the Claude account"')
+    expect(html).toContain('data-sub-trigger="Choose the Claude account"></div>')
     expect(html).toContain('acct-pin')
     expect(html).toContain('In use by NETSA-121')
     expect(html).toContain('Other model')
@@ -193,14 +196,18 @@ describe('QuickLaunchAgentMenuItems accounts', () => {
     expect(args).not.toHaveProperty('codexAccountId')
   })
 
-  it('shows Own login for an agent with no managed accounts', () => {
-    expect(render(accounts())).toContain('Own login')
+  it('names Own login only on hover for an agent with no managed accounts', () => {
+    const html = render(accounts())
+
+    expect(html).toContain('title="Launch Gemini in a new terminal · Own login"')
+    expect(visibleText(html)).not.toContain('Own login')
   })
 
-  it("shows the host's login and no picker off this host", () => {
+  it("names the host's login only on hover, with no picker off this host", () => {
     const html = render(accounts(false))
 
-    expect(html).toContain('Host login')
+    expect(html).toContain('title="Launch Claude in a new terminal · Host login"')
+    expect(visibleText(html)).not.toContain('Host login')
     expect(html).not.toContain('data-sub-trigger')
   })
 

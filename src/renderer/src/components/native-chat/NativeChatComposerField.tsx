@@ -2,6 +2,7 @@ import type {
   ClipboardEventHandler,
   CompositionEventHandler,
   KeyboardEventHandler,
+  ReactNode,
   RefObject
 } from 'react'
 import { Image as ImageIcon, ImageOff, X } from 'lucide-react'
@@ -54,6 +55,8 @@ export type NativeChatComposerFieldProps = {
   onStop?: () => void
   sessionOptionsSurface: SessionOptionsSurface | null
   sessionOptionsSnapshot: SessionOptionDescriptor[]
+  footer?: ReactNode
+  modeControl?: ReactNode
 }
 
 export type NativeChatComposerImageAttachment = {
@@ -95,7 +98,9 @@ export function NativeChatComposerField({
   onSend,
   onStop,
   sessionOptionsSurface,
-  sessionOptionsSnapshot
+  sessionOptionsSnapshot,
+  footer,
+  modeControl
 }: NativeChatComposerFieldProps): React.JSX.Element {
   return (
     <div className="shrink-0 bg-background">
@@ -213,9 +218,11 @@ export function NativeChatComposerField({
                 onStop={onStop}
                 sessionOptionsSurface={sessionOptionsSurface}
                 sessionOptionsSnapshot={sessionOptionsSnapshot}
+                modeControl={modeControl}
               />
             </div>
           </div>
+          {footer}
         </div>
       </div>
     </div>

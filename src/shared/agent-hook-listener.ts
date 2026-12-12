@@ -920,6 +920,23 @@ function stripHookEnvelopeKeys(record: Record<string, unknown>): Record<string, 
 }
 
 /** One-line description of a tool call for an approval card (Bash command, file path, else clipped JSON). */
+// Why 6000: the whole envelope is capped at 16000 characters and cut mid-JSON, so a long plan is shortened first.
+const APPROVAL_PLAN_MAX_LENGTH = 6000
+
+/** The plan text of an ExitPlanMode request, so the approval card can show what is being approved. */
+function readApprovalPlan(toolName: string, toolInput: unknown): string | undefined {
+  if (toolName !== 'ExitPlanMode' || !toolInput || typeof toolInput !== 'object') {
+    return undefined
+  }
+  const plan = (toolInput as { plan?: unknown }).plan
+  if (typeof plan !== 'string' || plan.trim() === '') {
+    return undefined
+  }
+  return plan.length > APPROVAL_PLAN_MAX_LENGTH
+    ? `${plan.slice(0, APPROVAL_PLAN_MAX_LENGTH)}…`
+    : plan
+}
+
 function summarizeApprovalInput(toolInput: unknown): string {
   if (toolInput && typeof toolInput === 'object') {
     const obj = toolInput as Record<string, unknown>
@@ -961,8 +978,13 @@ function deriveInteractivePrompt(
   }
   if (eventName === 'PermissionRequest' && typeof toolName === 'string' && toolName.length > 0) {
     try {
+      const plan = readApprovalPlan(toolName, toolInput)
       return JSON.stringify({
-        approval: { tool: toolName, summary: summarizeApprovalInput(toolInput) }
+        approval: {
+          tool: toolName,
+          summary: summarizeApprovalInput(toolInput),
+          ...(plan ? { plan } : {})
+        }
       })
     } catch {
       return undefined

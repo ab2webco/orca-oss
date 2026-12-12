@@ -1,5 +1,3 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { z } from 'zod'
 import { repoIsRemote } from '../../../../shared/agent-launch-remote'
 import type { GameMemberMcpInventory } from '../../../../shared/orchestrator-game-member-mcp'
@@ -10,8 +8,9 @@ import {
   GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY
 } from '../../../../shared/protocol-version'
 import type { RuntimeStatus } from '../../../../shared/runtime-types'
-import { claudeConfigFilePathOf } from '../../../claude-accounts/claude-folder-trust'
+import { memberClaudeConfigOf } from '../../../claude-accounts/member-mcp-grant-file'
 import { readClaudeMemberMcpInventory } from '../../../claude-accounts/member-mcp-inventory'
+import { listOrcaMcpServers } from '../../../orca-mcp-servers-store'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, type RpcMethod } from '../core'
 import { OptionalString } from '../schemas'
@@ -115,28 +114,22 @@ async function localInventory(
         reusesTerminal: false
       })
     : null
-  const accountId = params.claudeAccountId ?? picked?.pin.claudeAccountId
-  let configDir = process.env.CLAUDE_CONFIG_DIR?.trim() || join(homedir(), '.claude')
-  let configFile = claudeConfigFilePathOf(process.env)
-  if (accountId) {
-    const vault = runtime.getClaudeManagedAuthPath(accountId)
-    if (vault === null) {
-      return {
-        checked: false,
-        reason: 'its account keeps its Claude config where Orca cannot read it'
-      }
+  const config = memberClaudeConfigOf(params.claudeAccountId ?? picked?.pin.claudeAccountId, (id) =>
+    runtime.getClaudeManagedAuthPath(id)
+  )
+  if (config === null) {
+    return {
+      checked: false,
+      reason: 'its account keeps its Claude config where Orca cannot read it'
     }
-    configDir = vault
-    configFile = join(vault, '.claude.json')
   }
-  const inventory = await readClaudeMemberMcpInventory({
-    configFile,
-    configDir,
-    repoPath: repo?.path ?? null
-  })
+  const inventory = await readClaudeMemberMcpInventory({ ...config, repoPath: repo?.path ?? null })
+  // Why: a grant may name one of this host's own servers ("Yours"), which the grant file adds.
+  const orcaNames = (await listOrcaMcpServers()).map((one) => one.name)
   return {
     checked: true,
     ...inventory,
+    servers: [...new Set([...inventory.servers, ...orcaNames])],
     ...(picked?.account ? { account: picked.account.email } : {})
   }
 }

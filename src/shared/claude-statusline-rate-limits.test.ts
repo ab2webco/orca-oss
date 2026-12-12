@@ -53,6 +53,25 @@ describe('parseClaudeStatusLineBody', () => {
     expect(noModel?.model).toBeNull()
   })
 
+  // Why (ORCA-1687): the chat footer shows the context the running Claude itself reports.
+  it('keeps the context window share the session reported, and omits it when absent', () => {
+    const withContext = parseClaudeStatusLineBody(
+      formBody({
+        context_window: { used_percentage: 35.4, context_window_size: 200000 },
+        rate_limits: { five_hour: { used_percentage: 10 } }
+      })
+    )
+    expect(withContext?.contextPercent).toBe(35.4)
+
+    const malformed = parseClaudeStatusLineBody(
+      formBody({
+        context_window: { used_percentage: 'lots' },
+        rate_limits: { five_hour: { used_percentage: 10 } }
+      })
+    )
+    expect(malformed && 'contextPercent' in malformed).toBe(false)
+  })
+
   // Why (ORCA-907): the pane names which member's running process reported this config dir.
   it('keeps the reporting pane, and none when the script sent none', () => {
     const body = formBody({ rate_limits: { five_hour: { used_percentage: 5 } } }, '/vault/auth')

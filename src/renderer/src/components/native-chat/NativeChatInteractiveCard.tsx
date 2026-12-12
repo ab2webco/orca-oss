@@ -6,7 +6,11 @@ import { parseInteractivePrompt } from './native-chat-interactive-prompt'
 import { nativeChatCardDismissKey } from './native-chat-dismiss-key'
 import { NativeChatQuestionCard } from './NativeChatQuestionCard'
 import { NativeChatApprovalCard } from './NativeChatApprovalCard'
+import { NativeChatPlanApprovalCard } from './NativeChatPlanApprovalCard'
+import { useNativeChatPlanMenu } from './use-native-chat-plan-menu'
 import type { NativeChatInteractiveSend } from './use-native-chat-interactive-send'
+import { useNativeChatTuiPanel } from './use-native-chat-tui-panel'
+import { NativeChatTuiPanelCard } from './NativeChatTuiPanelCard'
 
 /**
  * Render the live interactive card for the pane while the agent's
@@ -35,7 +39,8 @@ export function NativeChatInteractiveCard({
   messages,
   transcriptSettled,
   onShowingQuestionChange,
-  answerInputRef
+  answerInputRef,
+  readTerminalScreen
 }: {
   paneKey: string
   send: NativeChatInteractiveSend
@@ -50,6 +55,8 @@ export function NativeChatInteractiveCard({
   /** Forwarded to the question card's free-text row so pane-level Paste keeps
    *  a target while the composer is unmounted. */
   answerInputRef?: React.RefObject<HTMLInputElement | null>
+  /** Reads the pane's screen: plan approval menu rows and /resume and /mcp overlays. */
+  readTerminalScreen?: () => string | null
 }): React.JSX.Element | null {
   const interactivePrompt = useAppStore(
     (s) => s.agentStatusByPaneKey[paneKey]?.interactivePrompt ?? null
@@ -58,6 +65,7 @@ export function NativeChatInteractiveCard({
   // parser can dispatch through the tool's registered parser (mobile parity).
   const interactiveToolName = useAppStore((s) => s.agentStatusByPaneKey[paneKey]?.toolName ?? null)
   const { sendAnswer, sendRaw, cancelPending, cancel } = send
+  const tuiPanel = useNativeChatTuiPanel({ enabled: canSend, readTerminalScreen, sendRaw })
 
   const card = useMemo(() => {
     const statusCard = parseInteractivePrompt(interactivePrompt, interactiveToolName ?? undefined)
@@ -72,6 +80,10 @@ export function NativeChatInteractiveCard({
     return prompt ? { kind: 'question' as const, prompt } : null
   }, [interactivePrompt, interactiveToolName, messages, transcriptSettled])
   const cardKey = useMemo(() => nativeChatCardDismissKey(card), [card])
+  const planMenu = useNativeChatPlanMenu(
+    card?.kind === 'approval' && card.approval.isPlan === true,
+    readTerminalScreen
+  )
   const [dismissedKey, setDismissedKey] = useState<string | null>(null)
   // A question answer is a paced multi-step write (body→Enter per question); keep
   // the card up until it settles instead of dismissing on the click, so it doesn't
@@ -109,13 +121,14 @@ export function NativeChatInteractiveCard({
   // Tell the view when a question card is up so it can hide the composer (this
   // card supplies its own input). Reset on unmount so the composer comes back.
   const showingQuestion = card?.kind === 'question' && canSend && cardKey !== dismissedKey
+  const replacesComposer = showingQuestion || tuiPanel !== null
   useEffect(() => {
-    onShowingQuestionChange?.(showingQuestion)
+    onShowingQuestionChange?.(replacesComposer)
     return () => onShowingQuestionChange?.(false)
-  }, [showingQuestion, onShowingQuestionChange])
+  }, [replacesComposer, onShowingQuestionChange])
 
   if (!card || !canSend || cardKey === dismissedKey) {
-    return null
+    return tuiPanel ? <NativeChatTuiPanelCard control={tuiPanel} /> : null
   }
   if (card.kind === 'question') {
     return (
@@ -170,6 +183,22 @@ export function NativeChatInteractiveCard({
           clearDismissTimer()
           setDismissedKey(cardKey)
           cancel()
+        }}
+      />
+    )
+  }
+  if (card.approval.isPlan) {
+    return (
+      <NativeChatPlanApprovalCard
+        approval={card.approval}
+        menu={planMenu.menu}
+        onChoose={(raw) => {
+          setDismissedKey(cardKey)
+          sendRaw(raw)
+        }}
+        onFeedback={(key, text) => {
+          setDismissedKey(cardKey)
+          planMenu.sendFeedback(key, text, sendRaw)
         }}
       />
     )

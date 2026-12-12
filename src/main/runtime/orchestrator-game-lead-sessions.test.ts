@@ -215,6 +215,20 @@ describe('resumeFailureOf', () => {
     ).toBe('Invalid API key · Please run /login | %')
   })
 
+  it("does not quote the shell's nvm lines as Claude's words", () => {
+    const output = [
+      "Found '/Users/x/helpdesk/.nvmrc' with version <v22.11.0>",
+      'Now using node v22.11.0 (npm v10.9.0)',
+      'Invalid API key · Please run /login'
+    ]
+    expect(resumeFailureOf({ outcome: 'exited', output, account: null }).said).toBe(
+      'Invalid API key · Please run /login'
+    )
+    expect(
+      resumeFailureOf({ outcome: 'exited', output: output.slice(0, 2), account: null })
+    ).toEqual({ kind: 'exited', account: null, said: null })
+  })
+
   it('quotes nothing when Claude left an empty pane, as it does from its full-screen view', () => {
     const failure = resumeFailureOf({ outcome: 'exited', output: [' ', ''], account: null })
 

@@ -1183,7 +1183,9 @@
         "artifactsDescription": "Share HTML and Markdown files with your team and manage their public links.",
         "automationsTitle": "Automations",
         "automationsDescription": "Schedule agent work and choose whether Automations appears in the sidebar.",
-        "floatingWorkspaceWebDescription": "Global terminal and markdown tabs."
+        "floatingWorkspaceWebDescription": "Global terminal and markdown tabs.",
+        "mcpServersTitle": "MCP servers",
+        "mcpServersDescription": "Servers your agents can use. Changes apply to new sessions."
       },
       "useAppMenuPaste": {
         "pasteTooLarge": "Paste is too large."
@@ -11898,6 +11900,40 @@
           "description": "New workspaces open on this host when their project is set up there. A sidebar narrowed to one host still wins.",
           "automatic": "Automatic",
           "missingHost": "{{host}} (not available)"
+        },
+        "mcpServers": {
+          "host": "Host",
+          "inYourAgents": "In your agents",
+          "loading": "Reading your agents’ configs…",
+          "found": "Servers found in {{value0}}",
+          "none": "No servers found in your agents.",
+          "unreadable": "config could not be read:",
+          "agentOnlyIn": "{{value0}} · Only in {{value1}}",
+          "title": "MCP servers",
+          "description": "Servers your agents can use. Changes apply to new sessions.",
+          "searchDescription": "MCP servers found in the config of Claude and Codex, on this computer or an SSH host.",
+          "editTitle": "Edit server",
+          "addTitle": "Add a server",
+          "formHint": "Applies to new sessions. Saved tokens are never shown again.",
+          "name": "Name",
+          "transport": "Type",
+          "stdio": "Command",
+          "http": "URL",
+          "url": "URL",
+          "headers": "Headers (Name: value, one per line)",
+          "command": "Command",
+          "args": "Arguments (one per line)",
+          "env": "Environment (KEY=value, one per line)",
+          "cancel": "Cancel",
+          "save": "Save",
+          "removeTitle": "Remove \"{{value0}}\"?",
+          "removeBody": "New sessions will no longer get this server.",
+          "remove": "Remove",
+          "yours": "Yours",
+          "refresh": "Refresh",
+          "actions": "Actions for {{value0}}",
+          "edit": "Edit",
+          "add": "Add a server"
         }
       },
       "right": {
@@ -16831,7 +16867,7 @@
         "send": "Send",
         "noPty": "No live terminal — toggle back to reconnect.",
         "locked": "Input is held by another device.",
-        "placeholder": "Send a message…",
+        "placeholder": "Ask anything, @ to reference files, / for commands",
         "mentionHint": "Referencing file:",
         "attach": "Attach file",
         "startDictation": "Start dictation",
@@ -16908,7 +16944,9 @@
         "backgroundTask": "Background task",
         "namedPlugin": "{{value0}} plugin",
         "plugin": "Plugin",
-        "system": "System"
+        "system": "System",
+        "backgroundTaskFailed": "Background task failed",
+        "backgroundTaskKilled": "Background task stopped"
       },
       "state": {
         "loading": {
@@ -16950,9 +16988,47 @@
       "approval": {
         "title": "Allow {{value0}}?",
         "allow": "Allow",
-        "deny": "Deny"
+        "deny": "Deny",
+        "planTitle": "Approve this plan?",
+        "approvePlan": "Approve plan",
+        "keepPlanning": "Keep planning",
+        "requestChanges": "Request changes",
+        "approveClearAccept": "Approve, clear context and accept edits",
+        "approveAuto": "Approve and use auto mode",
+        "approveManual": "Approve, then review each edit",
+        "approveAccept": "Approve and accept edits",
+        "feedbackPlaceholder": "What should change in the plan?",
+        "sendFeedback": "Send feedback",
+        "back": "Back"
       },
-      "launchPromptNotDelivered": "Not delivered — check the terminal"
+      "launchPromptNotDelivered": "Not delivered — check the terminal",
+      "permissionMode": {
+        "ask": "Ask",
+        "acceptEdits": "Accept edits",
+        "plan": "Plan",
+        "auto": "Auto",
+        "bypass": "Bypass",
+        "askHint": "Asks before edits and commands",
+        "acceptEditsHint": "Edits files without asking",
+        "planHint": "Plans first, changes nothing",
+        "autoHint": "Decides which actions need approval",
+        "bypassHint": "Skips every permission prompt",
+        "label": "Permission mode: {{value0}}",
+        "unavailable": "This session can't switch to that mode.",
+        "unreadable": "Answer the open prompt first, then change the mode."
+      },
+      "tuiPanel": {
+        "back": "Back",
+        "close": "Close",
+        "search": "Search sessions",
+        "unreachable": "That row can't be picked from the chat. Open the terminal to pick it.",
+        "status": {
+          "attention": "Needs attention",
+          "connected": "Connected",
+          "disabled": "Disabled",
+          "failed": "Failed"
+        }
+      }
     },
     "tab": {
       "bar": {
@@ -18070,10 +18146,6 @@
       "codexAccounts": "Codex accounts",
       "manage": "Manage accounts…"
     },
-    "group": {
-      "terminal": "Terminal",
-      "agents": "Agents"
-    },
     "team": {
       "group": "Team",
       "goToLeadUnnamed": "Go to lead",
@@ -18082,9 +18154,9 @@
       "memberAccount": "Member account",
       "todoEmpty": "To Do is empty",
       "reopen": "Reopen team",
-      "startFresh": "Start fresh lead…",
+      "startFresh": "Start a new lead…",
       "chooseLead": "Choose the lead's account",
-      "startFreshConfirm": "Start a fresh lead?",
+      "startFreshConfirm": "Start a new lead?",
       "start": "Start",
       "cancel": "Cancel",
       "leadFallback": "the lead",
@@ -18096,10 +18168,14 @@
       "reopenNotStarted": "Could not reopen the team: Claude did not start{{on}} before Orca stopped waiting. Try Reopen team again; if it still does not start, start a fresh lead from the + menu.",
       "reopenExitedSaid": "Could not reopen the team: Claude closed{{on}} instead of reopening the conversation. Claude said: “{{said}}”. Try Reopen team again, or start a fresh lead from the + menu.",
       "reopenExitedSilent": "Could not reopen the team: Claude closed{{on}} right after it started, without saying why. Open a new Claude tab on the same account to see what it asks for, then try Reopen team again.",
-      "retireConfirm": "Retire the kept lead? Orca forgets its conversation.",
+      "retireConfirm": "Retire the saved lead? Orca forgets its conversation.",
       "retire": "Retire",
-      "retireKept": "Retire kept lead…",
-      "retired": "Kept lead retired"
+      "retireKept": "Retire saved lead…",
+      "retired": "Saved lead retired",
+      "reopenOn": "Reopens on {{value}}"
+    },
+    "createRow": {
+      "shortcuts": "Edit shortcuts…"
     }
   },
   "ssh": {
@@ -18388,6 +18464,12 @@
       "leadIdle": "Not started",
       "team": "Team",
       "members": "Members show here as the lead launches them, one per task."
+    }
+  },
+  "statusBar": {
+    "usage": {
+      "noReadingYet": "No reading yet",
+      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn."
     }
   }
 }

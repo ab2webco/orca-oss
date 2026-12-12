@@ -1,5 +1,10 @@
 import { callRuntimeRpc, type RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
 import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import {
+  isWebTerminalSurfaceTabId,
+  toHostSessionTabId,
+  toWebTerminalSurfaceTabId
+} from '../../../../shared/terminal-surface-id'
 import type { OrchestratorGameState } from '../../../../shared/orchestrator-game-state'
 import {
   parseGameHistoryRecord,
@@ -43,6 +48,22 @@ export type TeamLeadRoster = { leads: TeamLeadListing[]; restoring: string[] }
 const unprovenOf = (lead: TeamLeadListing): { unproven?: true } =>
   lead.unproven ? { unproven: true } : {}
 
+// Why both ids: this window mirrors a paired host's tab under its own id (ORCA-1694).
+const worktreeIdOfHostTab = (
+  tabId: string,
+  worktreeIdOfTab: (tabId: string) => string | null
+): string | null => worktreeIdOfTab(tabId) ?? worktreeIdOfTab(toWebTerminalSurfaceTabId(tabId))
+
+/** A pane key as its host writes it; game.state finds the lead's members only by that one (ORCA-1694). */
+function hostPaneKeyOf(paneKey: string): string {
+  const parsed = parsePaneKey(paneKey)
+  if (!parsed || !isWebTerminalSurfaceTabId(parsed.tabId)) {
+    return paneKey
+  }
+  const hostTabId = toHostSessionTabId(parsed.tabId)
+  return hostTabId.includes(':') ? paneKey : `${hostTabId}:${parsed.leafId}`
+}
+
 /**
  * The live lead whose pane sits in one of the active project's worktrees, or `restoring` while the
  * host brings one back after a restart.
@@ -56,7 +77,7 @@ export function findTeamLeadCaller(args: {
 }): TeamLeadCaller | 'restoring' | null {
   const worktreeOf = (paneKey: string): string | null => {
     const tabId = parsePaneKey(paneKey)?.tabId
-    const worktreeId = tabId ? args.worktreeIdOfTab(tabId) : null
+    const worktreeId = tabId ? worktreeIdOfHostTab(tabId, args.worktreeIdOfTab) : null
     return worktreeId && args.repoWorktreeIds.has(worktreeId) ? worktreeId : null
   }
   for (const lead of args.leads) {
@@ -73,7 +94,8 @@ export function findTeamLeadCaller(args: {
     }
     const worktreeId = worktreeOf(entry.paneKey)
     if (worktreeId) {
-      return { worktreeId, terminalHandle: entry.terminalHandle, paneKey: entry.paneKey }
+      const paneKey = hostPaneKeyOf(entry.paneKey)
+      return { worktreeId, terminalHandle: entry.terminalHandle, paneKey }
     }
   }
   // Why last: the lead's pane can be live on the host with no tab here to place it (ORCA-1402).
@@ -94,7 +116,7 @@ export const unplacedLeadCountOf = (
   leads.filter((lead) => {
     const tabId = lead.paneKey ? parsePaneKey(lead.paneKey)?.tabId : null
     // Why: findTeamLeadCaller's last fallback places a paned lead by the worktree it registered from.
-    return !tabId || (worktreeIdOfTab(tabId) === null && !lead.worktreeId)
+    return !tabId || (worktreeIdOfHostTab(tabId, worktreeIdOfTab) === null && !lead.worktreeId)
   }).length
 
 const stringOf = (value: unknown, key: string): string | null => {

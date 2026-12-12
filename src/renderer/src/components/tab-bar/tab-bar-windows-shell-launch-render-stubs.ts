@@ -118,6 +118,12 @@ export function stubFocusTerminalTabSurface(): Record<string, unknown> {
   return { focusTerminalTabSurface: vi.fn() }
 }
 
+// Radix Tooltip reads context, which a headless render has no dispatcher for; its children are the row.
+export function stubTooltip(): Record<string, unknown> {
+  const passThrough = (props: { children?: unknown }) => props.children ?? null
+  return { Tooltip: passThrough, TooltipTrigger: passThrough, TooltipContent: () => null }
+}
+
 // Dropdown primitives render to inert descriptors so menu rows can be walked.
 export function stubDropdownMenu(): Record<string, unknown> {
   return {

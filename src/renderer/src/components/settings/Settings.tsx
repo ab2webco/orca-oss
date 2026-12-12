@@ -60,6 +60,7 @@ import { PluginsSettingsSection } from './PluginsSettingsSection'
 import { AgentsPane } from './AgentsPane'
 import { OrchestrationPane } from './OrchestrationPane'
 import { ArtifactsSettingsPane } from './ArtifactsSettingsPane'
+import { McpServersPane } from './McpServersPane'
 import { AutomationsSettingsPane } from './AutomationsSettingsPane'
 import { OrcaAccountSettingsPane } from './OrcaAccountSettingsPane'
 import { LinearAgentSkillPane } from './LinearAgentSkillPane'
@@ -1289,6 +1290,20 @@ function Settings(): React.JSX.Element {
                     />
                   ) : null}
                 </SettingsSection>
+
+                {showDesktopOnlySettings ? (
+                  <SettingsSection
+                    id="mcp-servers"
+                    title={translate('auto.components.settings.mcpServers.title', 'MCP servers')}
+                    description={translate(
+                      'auto.components.settings.mcpServers.description',
+                      'Servers your agents can use. Changes apply to new sessions.'
+                    )}
+                    searchEntries={getSectionSearchEntries('mcp-servers')}
+                  >
+                    {isSectionMounted('mcp-servers') ? <McpServersPane /> : null}
+                  </SettingsSection>
+                ) : null}
 
                 <SettingsSection
                   id="accounts"

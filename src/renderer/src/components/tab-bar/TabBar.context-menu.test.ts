@@ -14,6 +14,8 @@ const appStoreSnapshot: {
 }
 const pinTabMock: (tabId: string) => void = vi.fn()
 const unpinTabMock: (tabId: string) => void = vi.fn()
+const openSettingsTargetMock = vi.fn()
+const openSettingsPageMock = vi.fn()
 
 const useAppStoreMock = vi.fn(
   (
@@ -104,6 +106,8 @@ useAppStoreExport.getState = vi.fn(() => ({
   activeGroupIdByWorktree: appStoreSnapshot.activeGroupIdByWorktree,
   pinTab: pinTabMock,
   unpinTab: unpinTabMock,
+  openSettingsTarget: openSettingsTargetMock,
+  openSettingsPage: openSettingsPageMock,
   settings: {
     terminalWindowsShell: 'powershell.exe',
     terminalWindowsPowerShellImplementation: 'auto'
@@ -501,6 +505,19 @@ describe('TabBar context menu wiring', () => {
     expect(menuLabels[1]).toContain('Open Markdown...')
     expect(menuLabels[2]).toContain('New Terminal')
     expect(menuLabels[3]).toContain('New Browser Tab')
+  })
+
+  // Why (ORCA-1701): upstream's icon row ends in a gear; ours opens the shortcuts its tooltips show.
+  it('ends the create row with a gear that opens the shortcut settings', async () => {
+    const element = await renderTabBar({ tabs: [TERMINAL_TAB], onNewFileTab: () => {} })
+
+    const items = findChildrenByType(element, 'DropdownMenuItem')
+    const gear = items.at(-1)!
+    expect(extractText(gear.props.children)).toBe('Edit shortcuts…')
+    ;(gear.props.onSelect as () => void)()
+
+    expect(openSettingsTargetMock).toHaveBeenCalledWith({ pane: 'shortcuts', repoId: null })
+    expect(openSettingsPageMock).toHaveBeenCalledTimes(1)
   })
 
   it('omits impossible paired-web actions while keeping terminal and markdown', async () => {

@@ -1083,7 +1083,9 @@
         "planeTitle": "Plane",
         "planeDescription": "Da a los agentes la habilidad para leer y actualizar tus elementos de trabajo de Plane.",
         "accountSwitchTitle": "Cambio de cuenta",
-        "accountSwitchDescription": "Permite que los agentes cambien esta terminal a otra cuenta de Claude sin perder la conversación."
+        "accountSwitchDescription": "Permite que los agentes cambien esta terminal a otra cuenta de Claude sin perder la conversación.",
+        "mcpServersTitle": "Servidores MCP",
+        "mcpServersDescription": "Servidores que tus agentes pueden usar. Los cambios se aplican a las sesiones nuevas."
       },
       "useAppMenuPaste": {
         "pasteTooLarge": "El contenido pegado es demasiado grande."
@@ -11341,6 +11343,40 @@
           "description": "Los nuevos espacios de trabajo se abren en este host cuando su proyecto está configurado ahí. Si la barra lateral muestra un solo host, ese host manda.",
           "automatic": "Automático",
           "missingHost": "{{host}} (no disponible)"
+        },
+        "mcpServers": {
+          "host": "Host",
+          "inYourAgents": "En tus agentes",
+          "loading": "Leyendo la configuración de tus agentes…",
+          "found": "Servidores encontrados en {{value0}}",
+          "none": "No se encontraron servidores en tus agentes.",
+          "unreadable": "no se pudo leer la configuración:",
+          "agentOnlyIn": "{{value0}} · Solo en {{value1}}",
+          "title": "Servidores MCP",
+          "description": "Servidores que tus agentes pueden usar. Los cambios se aplican a las sesiones nuevas.",
+          "searchDescription": "Servidores MCP que figuran en la configuración de Claude y Codex, en este equipo o en un host SSH.",
+          "editTitle": "Editar servidor",
+          "addTitle": "Añadir un servidor",
+          "formHint": "Se aplica a las sesiones nuevas. Los tokens guardados no se vuelven a mostrar.",
+          "name": "Nombre",
+          "transport": "Tipo",
+          "stdio": "Comando",
+          "http": "URL",
+          "url": "URL",
+          "headers": "Cabeceras (Nombre: valor, una por línea)",
+          "command": "Comando",
+          "args": "Argumentos (uno por línea)",
+          "env": "Entorno (CLAVE=valor, una por línea)",
+          "cancel": "Cancelar",
+          "save": "Guardar",
+          "removeTitle": "¿Quitar «{{value0}}»?",
+          "removeBody": "Las sesiones nuevas ya no recibirán este servidor.",
+          "remove": "Quitar",
+          "yours": "Tuyos",
+          "refresh": "Actualizar",
+          "actions": "Acciones de {{value0}}",
+          "edit": "Editar",
+          "add": "Añadir un servidor"
         }
       },
       "right": {
@@ -15960,7 +15996,7 @@
         "send": "Enviar",
         "noPty": "No hay terminal activa: vuelva a alternar para volver a conectarse.",
         "locked": "La entrada está retenida por otro dispositivo.",
-        "placeholder": "Enviar un mensaje…",
+        "placeholder": "Pregunta lo que quieras, @ para referenciar archivos, / para comandos",
         "mentionHint": "Archivo de referencia:",
         "attach": "Adjuntar archivo",
         "startDictation": "Iniciar dictado",
@@ -16035,7 +16071,9 @@
         "backgroundTask": "Tarea en segundo plano",
         "namedPlugin": "Plugin {{value0}}",
         "plugin": "Plugin",
-        "system": "Sistema"
+        "system": "Sistema",
+        "backgroundTaskFailed": "Tarea en segundo plano fallida",
+        "backgroundTaskKilled": "Tarea en segundo plano detenida"
       },
       "state": {
         "loading": {
@@ -16077,9 +16115,47 @@
       "approval": {
         "title": "¿Permitir {{value0}}?",
         "allow": "Permitir",
-        "deny": "Denegar"
+        "deny": "Denegar",
+        "planTitle": "¿Aprobar este plan?",
+        "approvePlan": "Aprobar plan",
+        "keepPlanning": "Seguir planificando",
+        "requestChanges": "Pedir cambios",
+        "approveClearAccept": "Aprobar, limpiar el contexto y aceptar ediciones",
+        "approveAuto": "Aprobar y usar el modo automático",
+        "approveManual": "Aprobar y revisar cada edición",
+        "approveAccept": "Aprobar y aceptar ediciones",
+        "feedbackPlaceholder": "¿Qué debería cambiar en el plan?",
+        "sendFeedback": "Enviar comentarios",
+        "back": "Volver"
       },
-      "launchPromptNotDelivered": "No entregado — revisa la terminal"
+      "launchPromptNotDelivered": "No entregado — revisa la terminal",
+      "permissionMode": {
+        "ask": "Preguntar",
+        "acceptEdits": "Aceptar ediciones",
+        "plan": "Plan",
+        "auto": "Auto",
+        "bypass": "Sin permisos",
+        "askHint": "Pregunta antes de editar y ejecutar comandos",
+        "acceptEditsHint": "Edita archivos sin preguntar",
+        "planHint": "Planifica primero y no cambia nada",
+        "autoHint": "Decide qué acciones necesitan aprobación",
+        "bypassHint": "Omite todas las solicitudes de permiso",
+        "label": "Modo de permisos: {{value0}}",
+        "unavailable": "Esta sesión no puede cambiar a ese modo.",
+        "unreadable": "Responde primero a la solicitud abierta y luego cambia el modo."
+      },
+      "tuiPanel": {
+        "back": "Atrás",
+        "close": "Cerrar",
+        "search": "Buscar sesiones",
+        "unreachable": "Esa fila no se puede elegir desde el chat. Abre la terminal para elegirla.",
+        "status": {
+          "attention": "Requiere atención",
+          "connected": "Conectado",
+          "disabled": "Desactivado",
+          "failed": "Con error"
+        }
+      }
     },
     "tab": {
       "bar": {
@@ -17177,10 +17253,6 @@
       "codexAccounts": "Cuentas de Codex",
       "manage": "Administrar cuentas…"
     },
-    "group": {
-      "terminal": "Terminal",
-      "agents": "Agentes"
-    },
     "team": {
       "group": "Equipo",
       "goToLeadUnnamed": "Ir al lead",
@@ -17203,10 +17275,14 @@
       "reopenNotStarted": "No se pudo reabrir el equipo: Claude no arrancó{{on}} antes de que Orca dejara de esperar. Vuelve a probar con Reabrir el equipo; si sigue sin arrancar, empieza un lead nuevo desde el menú +.",
       "reopenExitedSaid": "No se pudo reabrir el equipo: Claude se cerró{{on}} en vez de reabrir la conversación. Claude dijo: “{{said}}”. Vuelve a probar con Reabrir el equipo o empieza un lead nuevo desde el menú +.",
       "reopenExitedSilent": "No se pudo reabrir el equipo: Claude se cerró{{on}} justo al arrancar, sin decir por qué. Abre una pestaña nueva de Claude con la misma cuenta para ver qué pide y vuelve a probar con Reabrir el equipo.",
-      "retireConfirm": "¿Retirar el líder guardado? Orca olvida su conversación.",
+      "retireConfirm": "¿Retirar el lead guardado? Orca olvida su conversación.",
       "retire": "Retirar",
-      "retireKept": "Retirar líder guardado…",
-      "retired": "Líder guardado retirado"
+      "retireKept": "Retirar el lead guardado…",
+      "retired": "Lead guardado retirado",
+      "reopenOn": "Se reabre en {{value}}"
+    },
+    "createRow": {
+      "shortcuts": "Editar atajos…"
     }
   },
   "ssh": {
@@ -17495,6 +17571,12 @@
       "leadIdle": "Sin iniciar",
       "team": "Equipo",
       "members": "Los miembros aparecen aquí a medida que el lead los lanza, uno por tarea."
+    }
+  },
+  "statusBar": {
+    "usage": {
+      "noReadingYet": "Sin lectura aún",
+      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno."
     }
   }
 }

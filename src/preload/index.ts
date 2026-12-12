@@ -239,6 +239,7 @@ import type {
   SpeechTranscriptEvent
 } from '../shared/speech-types'
 import type { TelemetryConsentState } from '../shared/telemetry-consent-types'
+import type { NativeChatPaneStatusLine } from '../shared/native-chat-pane-status-line'
 import type {
   PreflightRuntimeContext,
   RefreshAgentsResult,
@@ -2524,12 +2525,22 @@ const api = {
     kimiStatus: (): Promise<AgentHookInstallStatus> => ipcRenderer.invoke('agentHooks:kimiStatus')
   },
 
+  agentMcpServers: {
+    list: (args?: { connectionId?: string }) => ipcRenderer.invoke('agentMcpServers:list', args)
+  },
+
   agentTrust: {
     markTrusted: (args: {
       preset: 'cursor' | 'copilot' | 'codex'
       workspacePath: string
       connectionId?: string
     }): Promise<void> => ipcRenderer.invoke('agentTrust:markTrusted', args)
+  },
+
+  orcaMcpServers: {
+    list: () => ipcRenderer.invoke('orcaMcpServers:list'),
+    save: (input: unknown) => ipcRenderer.invoke('orcaMcpServers:save', input),
+    remove: (id: string) => ipcRenderer.invoke('orcaMcpServers:remove', id)
   },
 
   preflight: {
@@ -4723,6 +4734,14 @@ const api = {
         ipcRenderer.removeListener('nativeChat:appended', listener)
         ipcRenderer.send('nativeChat:unsubscribe', { subscriptionId: args.subscriptionId })
       }
+    },
+    paneStatusLines: (): Promise<NativeChatPaneStatusLine[]> =>
+      ipcRenderer.invoke('nativeChat:paneStatusLines'),
+    onPaneStatusLine: (callback: (line: NativeChatPaneStatusLine) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, line: NativeChatPaneStatusLine) =>
+        callback(line)
+      ipcRenderer.on('nativeChat:paneStatusLine', listener)
+      return () => ipcRenderer.removeListener('nativeChat:paneStatusLine', listener)
     }
   },
 

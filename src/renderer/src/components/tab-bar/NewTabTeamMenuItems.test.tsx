@@ -122,7 +122,7 @@ describe('NewTabTeamMenuItems', () => {
 
     renderMenu({ state: CLOSED })
     expect(item(/^Reopen team/).querySelector('svg.lucide-rotate-ccw')).toBeTruthy()
-    expect(item('Start fresh lead…').querySelector('svg.lucide-plus')).toBeTruthy()
+    expect(item('Start a new lead…').querySelector('svg.lucide-plus')).toBeTruthy()
   })
 
   // Why: Radix focuses the + menu itself when the pointer leaves Add member toward a left-side or
@@ -211,48 +211,69 @@ describe('NewTabTeamMenuItems', () => {
     expect(props.onAddMember).toHaveBeenCalledWith(TODO[0], null)
   })
 
-  it('reopens the team on the account the kept lead runs on, with no picker', () => {
+  // Why (ORCA-1701): an email on its own line under Reopen read as noise; it is a hover hint now.
+  it("reopens the team on the kept lead's account, named only on hover, with no picker", () => {
     const props = renderMenu({ state: CLOSED })
 
-    const reopen = item(/Reopen team/)
-    expect(within(reopen).getByText('Claude GLM')).toBeTruthy()
-    // Why one picker: only Start fresh launches on a chosen account; Reopen keeps the lead's.
-    expect(
-      screen
-        .getAllByRole('menuitem', { name: /Choose the/ })
-        .map((one) => one.getAttribute('aria-label'))
-    ).toEqual(["Choose the lead's account"])
+    const reopen = item('Reopen team')
+    expect(reopen.textContent).toBe('Reopen team')
+    expect(reopen.getAttribute('title')).toBe('Reopens on Claude GLM')
+    expect(screen.queryByText(/Account acct-/)).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /Choose the/ })).toBeNull()
     fireEvent.click(reopen)
 
     expect(props.onReopen).toHaveBeenCalledTimes(1)
   })
 
-  it('starts a fresh lead only once confirmed in the menu, on the picked account', () => {
+  // Why (ORCA-1701): the lead's account is chosen inside a submenu, never as a line in the menu.
+  it('starts a new lead on the account picked in its submenu, once confirmed', async () => {
     const props = renderMenu({ state: CLOSED })
 
-    fireEvent.click(item('Start fresh lead…'))
+    const start = item('Start a new lead…')
+    expect(start.getAttribute('aria-haspopup')).toBe('menu')
+    fireEvent.click(start)
+    expect(await screen.findByText("Choose the lead's account")).toBeTruthy()
+    fireEvent.click(item(/Account acct-2/))
     expect(props.onStartFresh).not.toHaveBeenCalled()
-    expect(screen.getByText('Start a fresh lead?')).toBeTruthy()
+    expect(screen.getByText('Start a new lead?')).toBeTruthy()
+    // The account shows where it matters: beside the Start that launches on it.
+    expect(within(item(/^Start/)).getByText('Account acct-2').className).toContain(
+      'text-muted-foreground'
+    )
 
     fireEvent.click(item('Cancel'))
-    expect(item('Start fresh lead…')).toBeTruthy()
+    expect(item('Start a new lead…')).toBeTruthy()
 
-    fireEvent.click(item('Start fresh lead…'))
+    fireEvent.click(item('Start a new lead…'))
+    fireEvent.click(item(/Account acct-2/))
+    fireEvent.click(item(/^Start/))
+    expect(props.onStartFresh).toHaveBeenCalledWith('acct-2')
+  })
+
+  it('starts a new lead on its own login straight from the row, once confirmed', () => {
+    const props = renderMenu({ state: CLOSED, account: { kind: 'own-login' } })
+
+    const start = item('Start a new lead…')
+    expect(start.getAttribute('aria-haspopup')).toBeNull()
+    expect(screen.queryByText('Own login')).toBeNull()
+    fireEvent.click(start)
+    expect(screen.getByText('Start a new lead?')).toBeTruthy()
     fireEvent.click(item('Start'))
-    expect(props.onStartFresh).toHaveBeenCalledWith('acct-free')
+
+    expect(props.onStartFresh).toHaveBeenCalledWith(null)
   })
 
   // Why (ORCA-1479): a kept lead the person no longer wants could only be reopened.
-  it('retires the kept lead only once confirmed, beside Reopen team', () => {
+  it('retires the saved lead only once confirmed, beside Reopen team', () => {
     const props = renderMenu({ state: CLOSED })
 
-    fireEvent.click(item('Retire kept lead…'))
+    fireEvent.click(item('Retire saved lead…'))
     expect(props.onRetire).not.toHaveBeenCalled()
-    expect(screen.getByText('Retire the kept lead? Orca forgets its conversation.')).toBeTruthy()
+    expect(screen.getByText('Retire the saved lead? Orca forgets its conversation.')).toBeTruthy()
     fireEvent.click(item('Cancel'))
-    expect(item('Retire kept lead…')).toBeTruthy()
+    expect(item('Retire saved lead…')).toBeTruthy()
 
-    fireEvent.click(item('Retire kept lead…'))
+    fireEvent.click(item('Retire saved lead…'))
     fireEvent.click(item('Retire'))
     expect(props.onRetire).toHaveBeenCalledTimes(1)
     expect(props.onStartFresh).not.toHaveBeenCalled()
@@ -261,6 +282,6 @@ describe('NewTabTeamMenuItems', () => {
   it('offers no Retire while the lead is live', () => {
     renderMenu({})
 
-    expect(screen.queryByRole('menuitem', { name: 'Retire kept lead…' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Retire saved lead…' })).toBeNull()
   })
 })

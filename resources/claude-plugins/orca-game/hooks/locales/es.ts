@@ -19,6 +19,11 @@ export const ES: GameCatalog = {
     lead: 'líder',
     needsYou: 'Te necesitan:',
     briefReceived: 'Instrucciones recibidas',
+    leadWatchNotices: (reports, alerts) =>
+      `Equipo Orca: ${[
+        ...(reports > 0 ? [plural(reports, 'informe', 'informes')] : []),
+        ...(alerts > 0 ? [plural(alerts, 'aviso', 'avisos')] : [])
+      ].join(', ')}`,
     teammates: (count) => `Equipo: ${plural(count, 'compañero', 'compañeros')}`,
     working: (count) => `${count} trabajando`,
     idle: (count) => plural(count, 'inactivo', 'inactivos'),

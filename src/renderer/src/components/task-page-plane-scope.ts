@@ -56,3 +56,11 @@ export function isPlaneProjectSwitcherEnabled(
 ): boolean {
   return Boolean(workspaceSelection) && workspaceSelection !== 'all'
 }
+
+// Why seeded first: saving the page's own starting "all" would read back as a project the person switched to.
+export function shouldSavePlaneProjectForResume(state: {
+  taskResumeApplied: boolean
+  planeScopeSeeded: boolean
+}): boolean {
+  return state.taskResumeApplied && state.planeScopeSeeded
+}

@@ -32,8 +32,14 @@ export {
 export type ChatApproval = {
   title: string
   detail?: string
+  /** True for an ExitPlanMode request; the card then shows the plan and the TUI's own menu rows. */
+  isPlan?: boolean
+  /** The plan an ExitPlanMode request asks to approve, shown in full on the card. */
+  plan?: string
   options: { label: string; send: string }[]
 }
+
+const PLAN_TOOL = 'ExitPlanMode'
 
 export type InteractivePromptCard =
   | { kind: 'question'; prompt: AskPrompt }
@@ -67,6 +73,25 @@ export function parseApprovalFromStatus(
     return null
   }
   const summary = (approval as { summary?: unknown }).summary
+  if (tool === PLAN_TOOL) {
+    const plan = (approval as { plan?: unknown }).plan
+    return {
+      isPlan: true,
+      title: translate('components.native-chat.approval.planTitle', 'Approve this plan?'),
+      ...(typeof plan === 'string' && plan.length > 0 ? { plan } : {}),
+      // Why digits 1 and ESC: Claude Code's first menu row approves; the card swaps in the menu it reads from the screen.
+      options: [
+        {
+          label: translate('components.native-chat.approval.approvePlan', 'Approve plan'),
+          send: '1'
+        },
+        {
+          label: translate('components.native-chat.approval.keepPlanning', 'Keep planning'),
+          send: ESCAPE
+        }
+      ]
+    }
+  }
   return {
     title: translate('components.native-chat.approval.title', 'Allow {{value0}}?', {
       value0: tool

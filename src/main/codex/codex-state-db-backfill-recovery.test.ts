@@ -367,6 +367,28 @@ describe('Codex state DB backfill recovery', () => {
     expect(terminate).toHaveBeenCalledWith(child)
   })
 
+  // Why: codex-cli 0.177.1 exits 2 on `-a untrusted` ("possible values: on-request, never") (ORCA-1713).
+  it('starts the app-server with an approval policy current Codex accepts', async () => {
+    const child = createFakeChild()
+    const spawnProcess = vi.fn(() => child)
+    const readStatus = vi
+      .fn()
+      .mockReturnValueOnce({ kind: 'incomplete', stateDbPath: '/state.sqlite', status: 'running' })
+      .mockReturnValue({ kind: 'complete', stateDbPath: '/state.sqlite' })
+
+    await runCodexStateDbBackfillRecovery('/managed-home', new AbortController().signal, {
+      spawnProcess: spawnProcess as never,
+      resolveCommand: () => 'codex',
+      readStatus,
+      terminate: vi.fn(async () => {}),
+      sleep: vi.fn(async () => {}),
+      now: vi.fn(() => 1_000)
+    })
+
+    const [, args] = spawnProcess.mock.calls[0] as unknown as [string, string[]]
+    expect(args).toEqual(['-s', 'read-only', '-a', 'never', 'app-server'])
+  })
+
   it('retries a live foreign lease until one durable claimant can recover it', async () => {
     const first = createFakeChild()
     const second = createFakeChild()

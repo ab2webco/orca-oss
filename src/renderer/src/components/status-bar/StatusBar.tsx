@@ -1123,7 +1123,9 @@ export function InlineUsageBars({
       ))}
       {usageWindows.length === 0 && limits.status === 'error' ? (
         <span className="text-[10px] text-muted-foreground">
-          {translate('auto.components.status.bar.StatusBar.f19a63e7cd', 'Sign in to see usage')}
+          {limits.usageMetadata?.awaitingLiveReading
+            ? translate('statusBar.usage.noReadingYet', 'No reading yet')
+            : translate('auto.components.status.bar.StatusBar.f19a63e7cd', 'Sign in to see usage')}
         </span>
       ) : null}
     </div>

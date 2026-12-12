@@ -37,6 +37,7 @@ const SETTINGS_NAV_TARGETS = [
   'experimental',
   'plugins',
   'agents',
+  'mcp-servers',
   'orchestration',
   'artifacts',
   'automations',

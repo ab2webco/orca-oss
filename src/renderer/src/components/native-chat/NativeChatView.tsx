@@ -5,6 +5,7 @@ import { useNativeChatLaunchDraftSignal } from './use-native-chat-launch-draft-a
 import { useNativeChatRetainedSession } from './use-native-chat-retained-session'
 import { selectNativeChatViewState } from './native-chat-view-state'
 import { NativeChatMessageList } from './NativeChatMessageList'
+import { NativeChatComposerFooter } from './NativeChatComposerFooter'
 import { NativeChatComposer, type NativeChatComposerHandle } from './NativeChatComposer'
 import { useNativeChatFontScale } from './use-native-chat-font-scale'
 import { useNativeChatCanSend } from './use-native-chat-can-send'
@@ -416,7 +417,7 @@ function NativeChatResolvedView({
       </div>
       {/* Live interactive prompt (question / approval) is the bottom input region
           (mobile parity). A question card supplies its own answer input, so it
-          fully replaces the composer while active — no stray "Send a message". */}
+          fully replaces the composer while active — no stray composer placeholder. */}
       <NativeChatInteractiveCard
         paneKey={paneKey}
         send={interactiveSend}
@@ -425,6 +426,7 @@ function NativeChatResolvedView({
         transcriptSettled={session.readPhase === 'ready'}
         onShowingQuestionChange={setQuestionActive}
         answerInputRef={questionAnswerInputRef}
+        readTerminalScreen={readTerminalScreen}
       />
       {/* canSend reflects the mobile presence-lock: when a mobile client holds
           the pty, the composer shows its guarded state instead of racing the
@@ -445,6 +447,7 @@ function NativeChatResolvedView({
           onSwitchToTerminal={onSwitchToTerminal}
           readTerminalScreen={readTerminalScreen}
           {...launchDraftSignal}
+          footer={<NativeChatComposerFooter terminalTabId={terminalTabId} paneKey={paneKey} />}
         />
       )}
       {contextMenu.menu}

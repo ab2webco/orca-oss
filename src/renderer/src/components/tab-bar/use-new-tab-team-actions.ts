@@ -99,7 +99,7 @@ export function useNewTabTeamActions(args: {
           toast.error(failure)
           return
         }
-        toast.success(translate('newTabMenu.team.retired', 'Kept lead retired'))
+        toast.success(translate('newTabMenu.team.retired', 'Saved lead retired'))
       },
       onStartFresh: (accountId) => {
         const result = launchAgentInNewTab({

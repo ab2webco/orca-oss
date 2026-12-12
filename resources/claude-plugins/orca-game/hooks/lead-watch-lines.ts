@@ -21,13 +21,38 @@ export const LINES_PER_PROMPT = 40
 /** What the lead reads once a session, ahead of its first lines: later prompts carry the lines alone (ORCA-1664). */
 export const LEAD_WATCH_PREAMBLE = [
   'Orca: the orca-game mod runs your lead watch (`game watch --lead`) and restarts it when it ends: do not arm another.',
-  'It hands you its lines as prompts like this one; later ones carry the lines alone. Act on each as your lead rules say.',
+  'It hands you its lines in a row like this one, ahead of a one-line prompt with their count (all the person sees); later rows skip this preamble. Act on each line as your lead rules say.',
   'Before you act on a `report` line, read its message whole: `"$ORCA_GAME_CLI" orchestration inbox --id <id>` with its `read:` id.'
 ].join('\n')
 
 /** The prompt that hands the lead what its watch printed since it last delivered. */
 export const leadWatchPromptOf = (lines: readonly string[], hasPreamble = true): string =>
   (hasPreamble ? [LEAD_WATCH_PREAMBLE, '', ...lines] : lines).join('\n')
+
+/** A watch delivery as the lead's transcript shows it and as the model reads it (ORCA-1696). */
+export type LeadWatchDelivery = { text: string; hidden: string }
+
+// Why: a later delivery has no preamble, and a bare hidden row reads as unrelated to the count after it.
+export const LEAD_WATCH_HIDDEN_HEAD = 'Lead watch lines for the count prompt below:'
+
+/** One short visible line counting the notices, and the preamble (or a lead-in) and lines in a hidden row. */
+export const leadWatchDeliveryOf = (
+  lines: readonly string[],
+  hasPreamble: boolean,
+  noticesOf: (reports: number, alerts: number) => string
+): LeadWatchDelivery => ({
+  text: noticesOf(
+    lines.filter((line) => line.startsWith('report ')).length,
+    lines.filter((line) => line.startsWith('alert ')).length
+  ),
+  hidden: hasPreamble ? leadWatchPromptOf(lines) : [LEAD_WATCH_HIDDEN_HEAD, ...lines].join('\n')
+})
+
+// Why the prefixes: the engine gives a row only its text, and the count line is the one delivery text of this shape (ORCA-1700).
+const COUNT_LINE = /^(Orca team|Equipo Orca): \S[^\n]*$/
+
+/** Whether a prompt the mod submitted is a delivery's count line, which the terminal folds into one dim line. */
+export const isLeadWatchCountLine = (text: string): boolean => COUNT_LINE.test(text)
 
 /** What the lead reads when the mod cannot run its watch, so it arms one itself. */
 export const leadWatchFailedPromptOf = (cli: string, why: string): string =>

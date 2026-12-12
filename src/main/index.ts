@@ -320,6 +320,7 @@ import {
 } from './claude-accounts/live-pty-drain-listeners'
 import { registerLiveTranscriptPathsProvider } from './claude-accounts/shared-transcript-store'
 import { publishStatuslineResetCountdown } from './claude/statusline-reset-countdown'
+import { publishNativeChatPaneStatusLine } from './native-chat/publish-pane-status-line'
 import { StarNagService } from './star-nag/service'
 import { createMemoryPressureService } from './memory/memory-pressure-service'
 import { createMemoryPressurePopupLog } from './memory/memory-pressure-popup-log'
@@ -2757,6 +2758,7 @@ void app.whenReady().then(async () => {
     publishStatuslineResetCountdown(event)
     rateLimits?.ingestLiveClaudeRateLimits(event)
     runtime?.noteClaudePaneStatusLine(event, getClaudeManagedAccountsRoot())
+    publishNativeChatPaneStatusLine(event, getClaudeManagedAccountsRoot(), mainWindow)
   })
   rateLimits.setOpenCodeGoConfigResolver(() => {
     const settings = store!.getSettings()

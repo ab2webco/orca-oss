@@ -3,6 +3,7 @@ import { describe, expect, mock } from 'claude-code/testing'
 import { test } from './test-budget'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
+import { LEAD_WATCH_HIDDEN_HEAD } from '../hooks/lead-watch-lines'
 
 const STATE = {
   config: { mode: 'on', scene: 'quest', hud: true, rewards: true, render: 'classic' },
@@ -19,6 +20,8 @@ const STATE = {
 const REPORT =
   'report worker_done ORCA-12 PR #12@1a2b3c4d5e success, claims 1 unit "PR #12 ready" read: msg_1'
 const ALERT = 'alert Merlin (ORCA-9) is idle with no PR'
+// Ends the fake watch, as Orca ends the CLI once the mod lets go of it.
+const EXIT = Symbol('exit')
 
 type World = {
   state: Record<string, unknown>
@@ -26,15 +29,25 @@ type World = {
   draft: string
   /** The lead watch ends at once, as a CLI without `--lead` does. */
   isWatchBroken?: boolean
+  /** A plugin above refuses the mod's hidden rows. */
+  isAppendDenied?: boolean
+  /** How many of the mod's next prompts the engine drops. */
+  drops?: number
 }
 
 const start = async ($: Engine, on: On, world: World) => {
   const clock = mock.clock(on)
+  /** What the lead's model reads with each prompt: the hidden rows appended ahead of it, else its text. */
   const prompts: string[] = []
+  /** What the lead's transcript shows of each prompt. */
+  const shown: string[] = []
+  let rows: string[] = []
   const spawned: string[][] = []
   const ran: string[] = []
-  const lines: string[] = []
+  const lines: (string | typeof EXIT)[] = []
   let wake: (() => void) | null = null
+  const fleetLines: string[] = []
+  let fleetWake: (() => void) | null = null
   const store = new Map<string, unknown>(world.isStarted ? [['lead-started-sessions', ['s1']]] : [])
   mock.env(on, { ORCA_GAME_CLI: '/opt/orca/bin/orca', ORCA_GAME_LOCALE: 'en' })
   on('session.start', ($s, e) => ({ cwd: e.cwd }))
@@ -54,9 +67,25 @@ const start = async ($: Engine, on: On, world: World) => {
   on('turn.complete', () => ({ text: '' }))
   on('classic.SessionStart', () => ({}))
   on('prompt.read', () => ({ value: { text: world.draft, cursor: world.draft.length } }))
+  const appended: string[] = []
   on('prompt.submit', ($s, e) => {
-    prompts.push(e.text)
+    if ((world.drops ?? 0) > 0) {
+      world.drops = (world.drops ?? 0) - 1
+      return { drop: 'busy' }
+    }
+    prompts.push(rows.length === 0 ? e.text : rows.join('\n'))
+    rows = []
+    shown.push(e.text)
     return { text: e.text }
+  })
+  on('session.append', ($s, e, next) => {
+    if (world.isAppendDenied === true) {
+      return { deny: 'no rows' }
+    }
+    const row = e.message.content.map((block) => Reflect.get(block, 'text')).join('')
+    rows.push(row)
+    appended.push(row)
+    return next(e)
   })
   on('tool.call', ($s, e) => {
     ran.push(String(Reflect.get(e, 'command')))
@@ -74,9 +103,17 @@ const start = async ($: Engine, on: On, world: World) => {
   on('process.spawn', async function* (_$, e) {
     spawned.push([...e.argv])
     if (!e.argv.includes('--lead')) {
-      // The fleet watch: quiet for the whole test.
-      await new Promise<void>(() => undefined)
-      return { value: { code: 0, signal: null } }
+      // The fleet watch: quiet until the test pushes a change.
+      for (;;) {
+        const line = fleetLines.shift()
+        if (line !== undefined) {
+          yield { stream: 'stdout' as const, text: line }
+          continue
+        }
+        await new Promise<void>((resolve) => {
+          fleetWake = resolve
+        })
+      }
     }
     if (world.isWatchBroken === true) {
       yield { stream: 'stderr' as const, text: 'Unknown flag: --lead\n' }
@@ -84,6 +121,9 @@ const start = async ($: Engine, on: On, world: World) => {
     }
     for (;;) {
       const line = lines.shift()
+      if (line === EXIT) {
+        return { value: { code: 0, signal: null } }
+      }
       if (line !== undefined) {
         yield { stream: 'stdout' as const, text: line }
         continue
@@ -100,8 +140,21 @@ const start = async ($: Engine, on: On, world: World) => {
     wake?.()
     await clock.settle()
   }
+  /** Orca pushes a fleet change, as it does when another pane takes the lead or gives it back. */
+  const push = async () => {
+    fleetLines.push('fleet changed\n')
+    fleetWake?.()
+    await clock.advance(1000)
+    await clock.settle()
+  }
+  // Why: a hook never sees its abort signal, so a fake watch the mod let go would run on.
+  const exit = async () => {
+    lines.push(EXIT)
+    wake?.()
+    await clock.settle()
+  }
   const leadWatches = () => spawned.filter((argv) => argv.includes('--lead'))
-  return { clock, prompts, ran, print, leadWatches }
+  return { clock, prompts, shown, appended, ran, print, push, exit, leadWatches }
 }
 
 const TURN_END = { turnId: 't1', answer: 'Done.', reason: 'completed', isAborted: false } as never
@@ -121,6 +174,49 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts[0]).not.toContain('not a line for the lead')
   })
 
+  test("shows the person one line per delivery and hands the lines to the lead's model as context (ORCA-1696)", async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
+
+    await lead.print(`${REPORT}\n${ALERT}\n${ALERT.replace('ORCA-9', 'ORCA-10')}\n`)
+    await lead.clock.advance(2000)
+    await lead.clock.settle()
+
+    expect(lead.shown).toEqual(['Orca team: 1 report, 2 alerts'])
+    expect(lead.prompts[0]).toMatch(/^Orca: the orca-game mod runs your lead watch/)
+    expect(lead.prompts[0]).toContain(REPORT)
+    expect(lead.prompts[0]).toContain(ALERT)
+  })
+
+  test('shows the lines whole when a plugin refuses the hidden row (ORCA-1696)', async ($, on) => {
+    const lead = await start($, on, {
+      state: STATE,
+      isStarted: true,
+      draft: '',
+      isAppendDenied: true
+    })
+
+    await lead.print(`${REPORT}\n`)
+    await lead.clock.advance(2000)
+    await lead.clock.settle()
+
+    expect(lead.shown).toHaveLength(1)
+    expect(lead.shown[0]).toContain(REPORT)
+  })
+
+  test('submits only the count again when its prompt is dropped, never the hidden lines twice (ORCA-1696)', async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '', drops: 1 })
+
+    await lead.print(`${REPORT}\n`)
+    await lead.clock.advance(2000)
+    await lead.clock.settle()
+    expect(lead.shown).toEqual([])
+
+    await lead.clock.advance(30_000)
+    await lead.clock.settle()
+    expect(lead.shown).toEqual(['Orca team: 1 report'])
+    expect(lead.appended.filter((row) => row.includes(REPORT))).toHaveLength(1)
+  })
+
   test('opens only the first prompt, and the first after a compaction, with the preamble (ORCA-1664)', async ($, on) => {
     const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
     const deliver = async (line: string) => {
@@ -138,7 +234,7 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts).toHaveLength(3)
     expect(lead.prompts[0]).toMatch(/^Orca: the orca-game mod runs your lead watch/)
     expect(lead.prompts[0]?.split('\n').at(-1)).toBe(ALERT)
-    expect(lead.prompts[1]).toBe(REPORT)
+    expect(lead.prompts[1]).toBe(`${LEAD_WATCH_HIDDEN_HEAD}\n${REPORT}`)
     expect(lead.prompts[2]).toMatch(/^Orca: the orca-game mod runs your lead watch/)
   })
 
@@ -173,6 +269,8 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts).toHaveLength(1)
   })
 
+  // Why by push, not by the poll: the fake watches idle on the engine's real-time hook budget, which
+  // two 65 s polls on the mock clock outran on the Windows runner, so a cut watch restarted (ORCA-1700).
   test('keeps a report across a stop when the state flaps, and hands it over once after the restart', async ($, on) => {
     const world: World = { state: STATE, isStarted: true, draft: '' }
     const lead = await start($, on, world)
@@ -180,15 +278,16 @@ describe("the lead's watch, run by the mod", () => {
     await lead.print(`${REPORT}\n`)
 
     world.state = { ...STATE, leadElsewhere: { handle: 'term_a' } }
-    await lead.clock.advance(65_000)
-    await lead.clock.settle()
+    await lead.push()
+    await lead.exit()
     await $.turn.complete(TURN_END)
     await lead.clock.advance(5000)
     await lead.clock.settle()
     expect(lead.prompts).toEqual([])
 
     world.state = STATE
-    await lead.clock.advance(65_000)
+    await lead.push()
+    await lead.clock.advance(5000)
     await lead.clock.settle()
     expect(lead.leadWatches()).toHaveLength(2)
     expect(lead.prompts.filter((one) => one.includes(REPORT))).toHaveLength(1)

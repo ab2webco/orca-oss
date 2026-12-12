@@ -1,19 +1,16 @@
-import type { AutoSwitchRateLimitAgent } from '../../../shared/agent-rate-limit-detection'
+import type { AutoSwitchRateLimitAgent } from './agent-rate-limit-detection'
 import type {
   InactiveAccountUsage,
   ProviderRateLimits,
   RateLimitRuntimeTarget,
   RateLimitState
-} from '../../../shared/rate-limit-types'
+} from './rate-limit-types'
 import {
   EXHAUSTED_USED_PERCENT,
   findUnresetExhaustedWindow,
   getAccountQuotaWindows
-} from '../../../shared/rate-limit-exhausted-window'
-import type {
-  ClaudeRateLimitAccountsState,
-  CodexRateLimitAccountsState
-} from '../../../shared/types'
+} from './rate-limit-exhausted-window'
+import type { ClaudeRateLimitAccountsState, CodexRateLimitAccountsState } from './types'
 
 export type AutoSwitchAccountsSnapshot = {
   claude: ClaudeRateLimitAccountsState

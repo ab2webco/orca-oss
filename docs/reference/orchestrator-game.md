@@ -497,6 +497,24 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   effort", and hide it while the steward stands down. `orca game steward-log` prints it per
   decision, with the turns each phase it left really took.
 
+**The context steward (ORCA-1714).** Claude compacts only near the end of the window, so members
+re-read hundreds of thousands of tokens long after the task that read them closed (one host, one
+week: 10 compactions in 124 member sessions, all automatic, at a mean 334k). In a member's pane the
+mod compacts the main conversation with the engine's `$.session.compact`, 1.5 s after a turn ends,
+when the turn closed a task (a successful `orca orchestration send --type worker_done` or
+`merge_ready`, or `gh pr create`) past the account's threshold (120k by default), or at any turn end
+past 80 % of the window. Never mid-task below that, an interrupted turn, a subagent, the lead (see
+`compactionLimit`) or a nested `claude`. The summary keeps the ticket, the brief's path, ids and
+`orca orchestration` commands, the branch, commits, PRs with the report sent for each, decisions and
+what is left. It re-reads the context first and steps back when another steward or the person
+compacted already. The status line says `context 140k → 12k (task closed)`; the last 50 moves are
+in the mod's store key `contextSteward` (the transcript writes them as `trigger` `manual`). A
+headless member (`claude -p`, SDK) cannot compact from a mod yet: it logs `failed` with the reason.
+
+The mod's options, kept per account in its Claude settings (`/config` or `pluginConfigs`), choose
+`contextSteward` (`active` by default, `measure` to only log and say what it would do, or `off`) and
+`contextThresholdK` (40 to 900, thousands of tokens).
+
 `rewardWeights` merges key by key like `orchestrator`: the project can lower one reward in
 `orca.yaml` while a dev turns another off in the project's Settings JSON. Like the lists below it
 has no Settings editor.
@@ -1417,7 +1435,15 @@ state the bar:
   shows, and the sweep does not alert it again, so a host that drops out and comes back does not
   repeat it (ORCA-1664). Red CI alerts only while the PR is out of the merge queue and
   GitHub's merge state is not `clean` or `unstable` (both mean only checks no rule requires are red);
-  idle with no PR is skipped while an open or queued PR names the ticket; an owner answer stops once
+  idle with no PR is skipped while an open or queued PR names the ticket, while an open PR heads the
+  branch the member has checked out (a member that switches branches per fix, ORCA-1700), and while
+  the member's own message waits on the lead (its report line brought it; past the reply budget it
+  alerts as waiting on you). Red CI and ready-to-merge lines wait while the project's PR list names
+  another head than the member's review read, so a push in between alerts once at the new head
+  (ORCA-1700). The merged line follows the member's ticket: in a review-group state
+  (Pending for Deployment, QA) it says the ticket has a step after the merge and keeps the member;
+  already done, it does not ask for the move (ORCA-1700). A steward that leaves a member's plan is no alert: the steward acts on
+  it itself, and `game steward-log` and the member card record it. An owner answer stops once
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
   except a ready-to-merge line for a PR the watch saw queued at that head (ORCA-1616): its keys stay
   held, quiet, in the cursor, so a read that misses the queue does not make it news again; a push
@@ -1473,11 +1499,18 @@ state the bar:
   project's lead (it ran `game lead`, or came back as the lead), the orca-game mod runs
   `game watch --lead` itself for the session's life
   ([`lead-watch-delivery.ts`](../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
-  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It submits the
-  `alert` and `report` lines to the lead as one prompt (`$.prompt.submit`, at most 40 lines, 2 s
-  after a burst). Only the session's first prompt, and the first after a compaction, opens with the
-  three-line preamble (the mod runs the watch, act on each line, how to read a report whole); the
-  rest carry the lines alone (ORCA-1664). It submits only while the lead is idle at its prompt: never during a turn or an open
+  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It hands the
+  `alert` and `report` lines to the lead in one delivery (at most 40 lines, 2 s after a burst): a
+  hidden user row with the lines (`$.session.append`, stored `isMeta`, which the model reads and
+  neither the terminal nor Orca's chat draws), then one prompt that only counts them
+  (`$.prompt.submit`, `Orca team: 2 reports, 1 alert`, in the person's language), so each delivery
+  is one row in the lead's terminal: the mod draws the count line itself, one dim `▸` line like a
+  tool call's, with no "Prompt from the plugin" header (ctrl+o shows the engine's row; ORCA-1696,
+  ORCA-1700). A plugin that refuses the row gets the lines in
+  the prompt, as before; a prompt the engine drops is submitted again as the count alone, so the
+  model never reads the lines twice. Only the session's first row, and the first after a compaction,
+  opens with the three-line preamble (the mod runs the watch, act on each line, how to read a report
+  whole); the rest open with one lead-in line (ORCA-1664). It submits only while the lead is idle at its prompt: never during a turn or an open
   question, and never while the person has text typed in the prompt box (it checks again every
   15 s). While it runs, a Bash or Monitor call that starts `game watch --lead` is refused with the
   reason, since two watches split the lead's reports, and the compaction brief says the mod runs it.

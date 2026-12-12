@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { AgentType } from '../../../../shared/agent-status-types'
 import type { NativeChatLaunchDraft } from '@/lib/native-chat-launch-prompt'
 
@@ -29,6 +30,8 @@ export type NativeChatComposerProps = {
   launchDraft?: NativeChatLaunchDraft | null
   /** True once the transcript shows the TUI-side draft was submitted or cleared. */
   launchDraftResolved?: boolean
+  /** Muted line under the input box (machine · folder · ctx · account · quota). */
+  footer?: ReactNode
 }
 
 export type NativeChatComposerHandle = {

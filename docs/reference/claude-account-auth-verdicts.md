@@ -223,10 +223,13 @@ What the token does not change:
   one of those reads it, `accounts: auto` still picks an account whose token the models check
   verified, after every account that reads free and spreading members by count (ORCA-1506);
   `orca game accounts` shows it as `token verified, use not read yet`. A rejected or undecided
-  token is not picked, and a host older than this change refuses it as unread. Once that login
-  has ended and no member has reported through its statusline, the row shows no quota (`quota:
-unavailable` in the CLI). The OAuth usage endpoint answers 429 to the token itself, so no
-  reading comes from it.
+  token is not picked, and a host older than this change refuses it as unread. The OAuth usage
+  endpoint refuses the token itself (403 `oauth_scope_insufficient`: a `setup-token` lacks the
+  `user:profile` scope, probed 2026-12-11), so no reading comes from it. When the stored-login read
+  fails, the row shows the last 5h/7d that a session on the account reported through its
+  statusline, kept per account on the host (`claude-runtime-auth/live-usage-readings.json`) until
+  each window resets, and `No reading yet` before the first one, never `Sign in to see usage`
+  (ORCA-1713).
 - Unverified: whether minting a new token revokes an earlier one for the same account. If it does,
   the owner should mint once per account and reuse that token, instead of minting one per host.
 

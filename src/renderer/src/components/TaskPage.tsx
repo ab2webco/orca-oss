@@ -232,7 +232,8 @@ import {
 } from '@/components/task-page-plane-load-state'
 import {
   getPlaneProjectIdForFetch,
-  isPlaneProjectSwitcherEnabled
+  isPlaneProjectSwitcherEnabled,
+  shouldSavePlaneProjectForResume
 } from '@/components/task-page-plane-scope'
 import {
   launchRepoIdForPlaneProject,
@@ -9251,11 +9252,11 @@ export default function TaskPage(): React.JSX.Element {
   }, [appliedPlaneSearch, setTaskResumeState, taskResumeApplied])
 
   useEffect(() => {
-    if (!taskResumeApplied) {
+    if (!shouldSavePlaneProjectForResume({ taskResumeApplied, planeScopeSeeded })) {
       return
     }
     setTaskResumeState({ planeProjectId: selectedPlaneProjectId })
-  }, [selectedPlaneProjectId, setTaskResumeState, taskResumeApplied])
+  }, [planeScopeSeeded, selectedPlaneProjectId, setTaskResumeState, taskResumeApplied])
 
   // Why: an orchestrated agent moving a work item through the CLI mutates Plane in
   // main, which the renderer never observes — the board showed stale cards until a

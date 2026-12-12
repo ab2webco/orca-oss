@@ -76,7 +76,8 @@ jobs:
         run: node config/scripts/split-changed-e2e-specs.mjs
 
       # Why measured durations: --shard cuts by test count, so the slow team-panel specs, which sort
-      # together, filled one shard past its cap (ORCA-1148). The plan reads config/e2e-spec-durations.json.
+      # together, filled one shard past its cap (ORCA-1148). The plan reads config/e2e-spec-durations.json and the
+      # per-spec figure files beside it in config/e2e-spec-durations/ (ORCA-1711).
       - name: Plan full-suite shards
         id: suite-shards
         run: node config/scripts/split-e2e-suite-specs.mjs

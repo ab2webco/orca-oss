@@ -348,7 +348,15 @@ import {
   readClaudeManagedAuthFile
 } from '../claude-accounts/managed-auth-path'
 import { assertClaudeAccountPinMatchesRepoRuntime } from '../claude-accounts/worktree-account-pin'
-import { readClaudeTerminalSwitchReadiness } from './claude-terminal-account-switch-service'
+import {
+  readClaudeTerminalSwitchReadiness,
+  runClaudeTerminalAccountSwitchToEnd
+} from './claude-terminal-account-switch-service'
+import {
+  ClaudeUsageLimitAutoSwitch,
+  type ClaudeTurnEndEvent
+} from './claude-usage-limit-auto-switch'
+import type { ClaudeLimitSwitchOutcome } from '../../shared/claude-limit-switch-outcome'
 import { getCodexPtyAccountOwner } from '../codex/codex-pane-account-registry'
 import type { TaskSourceContext } from '../../shared/task-source-context'
 import { assertWorktreeUnlockedForRemoval } from '../../shared/worktree/removal'
@@ -754,6 +762,13 @@ import {
   withOrchestratorGameMemberLaunch,
   type OrchestratorGameMemberLaunch
 } from '../claude/orchestrator-game-member-launch'
+import { assertMemberMcpGrantCarried } from '../claude/orchestrator-game-member-mcp-launch'
+import {
+  memberClaudeConfigOf,
+  writeMemberMcpGrantFile
+} from '../claude-accounts/member-mcp-grant-file'
+import { listOrcaMcpServers } from '../orca-mcp-servers-store'
+import { claudeMcpGrantArgsOf } from '../../shared/orchestrator-game-member-mcp-grant'
 import { buildOrchestratorGameState } from './orchestrator-game-state-builder'
 import { orcaGameAppearanceOf } from './orchestrator-game-appearance'
 import { withCallerOwnRow } from './orchestrator-game-lead-own-row'
@@ -1701,6 +1716,10 @@ type GameReviewForBranchArgs = Omit<
   'onStaleAnswer'
 >
 
+// Why the hook fields: the limit auto-switch acts only on a local Claude turn end (ORCA-1683).
+type RuntimeAgentStatusEvent = AgentStatusEventSource &
+  Omit<ClaudeTurnEndEvent, 'paneKey' | 'payload'>
+
 type RuntimeAccountServices = {
   claudeAccounts: ClaudeAccountService
   codexAccounts: CodexAccountService
@@ -1835,6 +1854,8 @@ type RuntimeStore = {
     terminalMainSideEffectAuthority?: GlobalSettings['terminalMainSideEffectAuthority']
     terminalHiddenDeliveryGate?: GlobalSettings['terminalHiddenDeliveryGate']
     terminalModelQueryAuthority?: GlobalSettings['terminalModelQueryAuthority']
+    autoSwitchRateLimitedAccounts?: GlobalSettings['autoSwitchRateLimitedAccounts']
+    rateLimitFailoverAccountId?: GlobalSettings['rateLimitFailoverAccountId']
   }
   // Why: narrow to `unknown` return so test mocks can return void without
   // a cast. The runtime never reads the return value — the persisted value
@@ -2058,6 +2079,8 @@ type TerminalCreateOptions = {
   orchestrationWorker?: boolean
   /** A member `orca game launch` started; a Claude one loads the game in its member render. */
   orchestrationGameMember?: boolean
+  /** The only MCP servers a game member's Claude loads (ORCA-1669). */
+  memberMcpGrant?: string[]
   launchPreferences?: AgentLaunchPreferences
   terminalColorQueryReplies?: TerminalOscColorQueryReplyColors
   viewMode?: 'terminal' | 'chat'
@@ -4044,7 +4067,7 @@ export class OrcaRuntimeService {
   private readonly onPtyStopped: ((ptyId: string) => void) | null
   private readonly onTerminalAgentStatus: ((event: RuntimeTerminalAgentStatusEvent) => void) | null
   private readonly subscribeAgentStatusEventsFn:
-    | ((listener: (event: AgentStatusEventSource) => void) => () => void)
+    | ((listener: (event: RuntimeAgentStatusEvent) => void) => () => void)
     | null
   private readonly readGameMcpCallsFn: ((paneKey: string) => readonly GameActivityCall[]) | null
   // Why null without the hook server: no PostCompact can reach it, so the lead's state says nothing.
@@ -4501,7 +4524,9 @@ export class OrcaRuntimeService {
       onPtyStopped?: (ptyId: string) => void
       onTerminalAgentStatus?: (event: RuntimeTerminalAgentStatusEvent) => void
       // Why: `orca events` reads the hook pipeline, which lives outside the runtime.
-      subscribeAgentStatusEvents?: (listener: (event: AgentStatusEventSource) => void) => () => void
+      subscribeAgentStatusEvents?: (
+        listener: (event: RuntimeAgentStatusEvent) => void
+      ) => () => void
       // Why: the game's activity rules read recent MCP calls the hook server keeps in memory.
       readGameMcpCalls?: (paneKey: string) => readonly GameActivityCall[]
       // Why: a lead's compactions come from Claude's PostCompact hook, which the hook server hears (ORCA-1338).
@@ -6971,6 +6996,8 @@ export class OrcaRuntimeService {
   // clients need an explicit catalog invalidation; the local renderer already
   // got its own repos:changed and must not be re-notified (#11994).
   notifyReposChangedForRemoteClients(): void {
+    // Why: a list cached before the add would hide the new repo's worktrees from CLI selectors for a second.
+    this.invalidateResolvedWorktreeCache()
     this.emitClientEvent({ type: 'reposChanged' })
   }
 
@@ -14734,6 +14761,50 @@ export class OrcaRuntimeService {
 
   setAccountServices(services: RuntimeAccountServices): void {
     this.accountServices = services
+    // Why here: with no account services there is no account to move a limited pane to.
+    this.stopClaudeUsageLimitAutoSwitch ??=
+      this.subscribeAgentStatusEventsFn?.((event) =>
+        this.claudeUsageLimitAutoSwitch.observe(event)
+      ) ?? null
+  }
+
+  private stopClaudeUsageLimitAutoSwitch: (() => void) | null = null
+
+  private readonly claudeUsageLimitAutoSwitch = new ClaudeUsageLimitAutoSwitch({
+    settings: () => {
+      const settings = this.store?.getSettings?.()
+      return {
+        enabled: settings?.autoSwitchRateLimitedAccounts === true,
+        failoverAccountConfigured: Boolean(settings?.rateLimitFailoverAccountId)
+      }
+    },
+    paneOf: (paneKey) => {
+      const terminal = this.getTerminalHandleForPaneKey(paneKey)
+      const ptyId = terminal ? this.resolveClaudeAccountPtyRecordForHandle(terminal)?.ptyId : null
+      return terminal && ptyId ? { terminal, ptyId } : null
+    },
+    readTail: async (terminal) => {
+      const read = await this.readTerminal(terminal, {
+        limit: GAME_MEMBER_LIMIT_TAIL_LINES
+      }).catch(() => null)
+      return read ? read.tail.join('\n') : null
+    },
+    injectedAccountIdOf: (ptyId) => getLiveInjectedClaudePtyAccountId(ptyId),
+    refreshQuota: async () => {
+      const rateLimits = this.accountServices?.rateLimits
+      await Promise.allSettled([
+        rateLimits?.refresh(),
+        rateLimits?.fetchInactiveClaudeAccountsOnOpen()
+      ])
+    },
+    accounts: () => (this.accountServices ? this.getAccountsSnapshot() : null),
+    switchTerminal: (args) => runClaudeTerminalAccountSwitchToEnd(this, args),
+    report: (outcome) => this.reportClaudeLimitSwitch(outcome),
+    now: () => Date.now()
+  })
+
+  private reportClaudeLimitSwitch(outcome: ClaudeLimitSwitchOutcome): void {
+    console.info('[accounts] Claude usage limit at turn end', outcome)
   }
 
   setCommitMessageAgentEnvironmentResolvers(
@@ -25158,6 +25229,8 @@ export class OrcaRuntimeService {
     orchestrationWorker?: boolean
     /** A Claude startup member `orca game launch` started loads the game in its member render. */
     orchestrationGameMember?: boolean
+    /** The only MCP servers the startup member's Claude loads (ORCA-1669). */
+    memberMcpGrant?: string[]
     startupLaunchPreferences?: AgentLaunchPreferences
     startupPrompt?: string
     pendingFirstAgentMessageRename?: boolean
@@ -25209,7 +25282,9 @@ export class OrcaRuntimeService {
         ? await this.orchestratorGameMemberFor({
             repoId: repo.id,
             path: repo.path,
-            connectionId: repo.connectionId ?? null
+            connectionId: repo.connectionId ?? null,
+            mcpGrant: args.memberMcpGrant,
+            claudeAccountId: args.claudeAccountId
           })
         : null
     const agentStartup =
@@ -25223,6 +25298,12 @@ export class OrcaRuntimeService {
             args.orchestrationGameMember
           )
         : null
+    const startupCommand = args.startup ? undefined : agentStartup?.startup.command
+    assertMemberMcpGrantCarried(args.startup ? undefined : args.memberMcpGrant, {
+      agent: args.startupAgent ?? 'none',
+      command: startupCommand,
+      member: gameMember
+    })
     const draftStartup =
       !args.startup && !agentStartup && args.startupDraft
         ? await this.buildStartupForDraft(repo, args.startupDraft, requestedAgent)
@@ -28909,13 +28990,20 @@ export class OrcaRuntimeService {
             repoId: workspace.repo?.id ?? null,
             path: workspace.path,
             connectionId: workspace.connectionId,
-            worktreeId: workspace.id
+            worktreeId: workspace.id,
+            mcpGrant: opts.memberMcpGrant,
+            claudeAccountId: opts.claudeAccountId
           })
         : null
     const startupPlan =
       builtPlan && member
         ? withOrchestratorGameMemberLaunch(builtPlan, member.game, member.shell)
         : builtPlan
+    assertMemberMcpGrantCarried(opts.memberMcpGrant, {
+      agent,
+      command: startupPlan?.launchCommand,
+      member
+    })
     if (!startupPlan) {
       // Why: an explicit agent that yields no plan would otherwise spawn a bare
       // shell that never reaches agent readiness.
@@ -34571,6 +34659,8 @@ export class OrcaRuntimeService {
     path: string
     connectionId: string | null
     worktreeId?: string
+    mcpGrant?: readonly string[]
+    claudeAccountId?: string | null
   }): Promise<OrchestratorGameMemberLaunch | null> {
     // Why local only: the plugin folder is on this machine, as for the lead.
     if (scope.connectionId !== null) {
@@ -34595,7 +34685,24 @@ export class OrcaRuntimeService {
       connectionId: null,
       role: 'member'
     })
-    return { game, shell }
+    if (!scope.mcpGrant) {
+      return { game, shell }
+    }
+    // Why this order: the PTY spawns on the launch pin, else the worktree's, else the active account.
+    const snapshot = this.accountServices ? this.getAccountsSnapshot() : null
+    const accountId =
+      scope.claudeAccountId ??
+      (scope.worktreeId ? this.store?.getWorktreeMeta(scope.worktreeId)?.claudeAccountId : null) ??
+      snapshot?.claude.activeAccountIdsByRuntime?.host ??
+      snapshot?.claude.activeAccountId
+    const file = await writeMemberMcpGrantFile({
+      dir: join(app.getPath('userData'), 'orchestrator-game-member-mcp'),
+      config: memberClaudeConfigOf(accountId, (id) => this.getClaudeManagedAuthPath(id)),
+      repoPath: scope.path,
+      grant: scope.mcpGrant,
+      orcaServers: await listOrcaMcpServers()
+    })
+    return { game: { ...game, args: [...game.args, ...claudeMcpGrantArgsOf(file)] }, shell }
   }
 
   async prepareClaudeAgentTeamsLeaderForHandle(args: {
