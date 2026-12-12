@@ -101,6 +101,17 @@ export const AGENT_KIND_VALUES = [
   'devin',
   'ante',
   'trae',
+  'codebuddy',
+  'opencode2',
+  'minimax-code',
+  'qoder',
+  'qoder-cn',
+  'freebuff',
+  'muse',
+  'zcode',
+  'dsh',
+  'reasonix',
+  'jcode',
   'other'
 ] as const
 export const agentKindSchema = z.enum(AGENT_KIND_VALUES)

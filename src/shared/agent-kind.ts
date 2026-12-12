@@ -50,7 +50,18 @@ const TUI_AGENT_KIND_BY_AGENT = {
   grok: 'grok',
   devin: 'devin',
   ante: 'ante',
-  trae: 'trae'
+  trae: 'trae',
+  codebuddy: 'codebuddy',
+  opencode2: 'opencode2',
+  'minimax-code': 'minimax-code',
+  qoder: 'qoder',
+  'qoder-cn': 'qoder-cn',
+  freebuff: 'freebuff',
+  muse: 'muse',
+  zcode: 'zcode',
+  dsh: 'dsh',
+  reasonix: 'reasonix',
+  jcode: 'jcode'
 } satisfies Record<TuiAgent, ConcreteAgentKind>
 
 // Why: `satisfies Record<TuiAgent, …>` makes the lookup exhaustive at compile
