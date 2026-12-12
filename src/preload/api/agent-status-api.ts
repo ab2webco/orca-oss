@@ -11,7 +11,7 @@ import type {
 import type { AgentInterruptInferenceRequest } from '../../shared/agent-interrupt-intent'
 import type { AgentQuestionAnsweredInferenceRequest } from '../../shared/agent-question-answered-intent'
 import type { ComputerAwakeStatus } from '../../shared/computer-awake-mode'
-import type { AgentMcpServersRead } from '../../shared/agent-mcp-servers'
+import type { AgentMcpServersRead, McpAgent } from '../../shared/agent-mcp-servers'
 
 export type AgentStatusApi = {
   /** Listen for agent status updates forwarded from native hook receivers. */
@@ -54,6 +54,11 @@ export type AgentTrustApi = {
 
 export type AgentMcpServersApi = {
   list: (args?: { connectionId?: string }) => Promise<AgentMcpServersRead>
+  move: (args: { connectionId?: string; agent: McpAgent; names: string[] }) => Promise<{
+    moved: string[]
+    refused: { name: string; reason: string }[]
+    backup: string | null
+  }>
 }
 
 export type OrcaMcpServersApi = {
