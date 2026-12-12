@@ -17,7 +17,7 @@ import {
   isFlipOnlyMidSession,
   type NativeChatSessionOptionRecord
 } from '../../../../shared/native-chat-session-option-state'
-import { sessionOnlyTargetOf } from './claude-model-session-switch'
+import { sessionOnlyTargetOf } from '../../../../shared/claude-model-session-switch'
 import type {
   NativeChatSessionOptionDispatchCommand,
   NativeChatSessionOptionDispatchResult

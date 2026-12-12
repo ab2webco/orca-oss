@@ -15,10 +15,9 @@ import {
 import type { NativeChatSessionOptionDispatchCommand } from './native-chat-session-option-command-dispatch'
 import {
   CLAUDE_MODEL_PICKER_COMMAND,
-  claudePickerDriver,
-  sessionSwitchError,
   switchClaudeModelForSession
-} from './claude-model-session-switch'
+} from '../../../../shared/claude-model-session-switch'
+import { claudePickerDriver, sessionSwitchError } from './claude-model-session-switch'
 
 export function useNativeChatSessionOptionCommand(args: {
   agent: AgentType

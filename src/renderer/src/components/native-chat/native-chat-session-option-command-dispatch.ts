@@ -2,7 +2,7 @@ import type {
   CatalogAgentInteractionDetection,
   CatalogCommandDelivery
 } from '../../../../shared/agent-session-option-catalog'
-import type { ClaudeModelSessionTarget } from './claude-model-session-switch'
+import type { ClaudeModelSessionTarget } from '../../../../shared/claude-model-session-switch'
 import type { ClaudeModelSwitchOutcome } from './claude-model-switch-confirmation'
 
 export type NativeChatSessionOptionDispatchResult = {
