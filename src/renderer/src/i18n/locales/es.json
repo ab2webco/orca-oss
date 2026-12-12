@@ -17580,7 +17580,9 @@
   "statusBar": {
     "usage": {
       "noReadingYet": "Sin lectura aún",
-      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno."
+      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno.",
+      "sessionExpired": "Sesión expirada",
+      "sessionExpiredDetail": "El inicio de sesión de Claude en este equipo expiró. Ejecuta claude login en una terminal o elige una cuenta en Ajustes > Cuentas."
     }
   }
 }

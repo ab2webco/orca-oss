@@ -18473,7 +18473,9 @@
   "statusBar": {
     "usage": {
       "noReadingYet": "No reading yet",
-      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn."
+      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn.",
+      "sessionExpired": "Session expired",
+      "sessionExpiredDetail": "The Claude login on this computer expired. Run claude login in a terminal, or pick an account in Settings > Accounts."
     }
   }
 }
