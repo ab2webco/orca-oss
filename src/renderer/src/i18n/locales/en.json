@@ -16920,6 +16920,13 @@
           "ultra": "Ultra",
           "on": "On",
           "off": "Off"
+        },
+        "footer": {
+          "machine": "Machine: {{name}}",
+          "context": "Context used: {{percent}}%",
+          "contextShort": "ctx",
+          "fiveHour": "5-hour limit: {{percent}}% used",
+          "sevenDay": "7-day limit: {{percent}}% used"
         }
       },
       "tool": {
