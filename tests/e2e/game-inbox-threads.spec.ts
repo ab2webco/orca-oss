@@ -249,6 +249,15 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
 
     // The person writes to the whole team: it is mail to the lead, and the lead's reply shows here.
     const composer = inbox.getByRole('textbox', { name: 'Your message to the team' })
+    // Why: like a chat, the composer sits on the panel's bottom with the thread filling the space above.
+    const gapUnder = await composer.evaluate((node) => {
+      // Why the Inbox's parent: the panel's own scroller, whose bottom is the panel's bottom bar.
+      const panelBottom = node
+        .closest('[data-testid="team-panel-inbox"]')!
+        .parentElement!.getBoundingClientRect().bottom
+      return panelBottom - node.closest('form')!.getBoundingClientRect().bottom
+    })
+    expect(gapUnder).toBeLessThan(16)
     await composer.fill('Pause the arcade until the release.')
     await composer.press('Enter')
     await expect(composer).toHaveValue('')

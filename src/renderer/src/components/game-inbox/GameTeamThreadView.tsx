@@ -250,8 +250,11 @@ export function GameTeamThreadView({
     let atEnd = true
     let gestureAt = 0
     // Why only after a gesture: the virtualizer moves scrollTop itself as rows re-measure.
-    const onGesture = (): void => {
-      gestureAt = Date.now()
+    // Why not keys or clicks in a post: typing an answer there is no scroll.
+    const onGesture = (event: Event): void => {
+      if (event.type !== 'keydown' || event.target === node) {
+        gestureAt = Date.now()
+      }
     }
     const onScroll = (): void => {
       if (Date.now() - gestureAt < 600) {
@@ -264,7 +267,7 @@ export function GameTeamThreadView({
       }
     })
     node.addEventListener('scroll', onScroll, { passive: true })
-    for (const name of ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const) {
+    for (const name of ['wheel', 'touchmove', 'keydown'] as const) {
       node.addEventListener(name, onGesture, { passive: true })
     }
     observer.observe(node)
@@ -274,7 +277,7 @@ export function GameTeamThreadView({
     }
     return () => {
       node.removeEventListener('scroll', onScroll)
-      for (const name of ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const) {
+      for (const name of ['wheel', 'touchmove', 'keydown'] as const) {
         node.removeEventListener(name, onGesture)
       }
       observer.disconnect()

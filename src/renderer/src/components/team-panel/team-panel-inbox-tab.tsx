@@ -60,7 +60,8 @@ type InboxSubTab = 'for-you' | 'waiting' | 'threads' | 'answered'
 
 const SUB_TAB =
   'h-[26px] flex-none rounded-md font-medium transition-colors data-[state=active]:bg-muted data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-muted'
-const LIST = 'mt-0 px-3 pb-4'
+// Why pb-24: each list scrolls itself and its last row must clear the floating trigger.
+const LIST = 'mt-0 min-h-0 flex-1 overflow-y-auto px-3 pb-24 scrollbar-sleek'
 
 export type TeamInboxViewProps = {
   projectName: string
@@ -154,7 +155,7 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
     <Tabs
       value={tab}
       onValueChange={(value) => setTab(value as InboxSubTab)}
-      className="flex h-full min-h-0 flex-col gap-0"
+      className="flex min-h-0 flex-1 flex-col gap-0"
       data-testid="team-panel-inbox"
     >
       {/* Why one line: V28 keeps the sub-tabs on one row; a narrow panel shortens labels, then drops zero counts, then all; the Inbox tab still shows For you's. */}
