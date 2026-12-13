@@ -1,4 +1,3 @@
-import type { StructuredNotificationRead } from '../../shared/notifications/notification-settings-types'
 import type { AgentSessionExecutionLocation } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type {
   ComputerUsePermissionId,
@@ -20,8 +19,11 @@ import type {
   NotificationDispatchResult,
   NotificationPermissionStatusResult
 } from '../../shared/notification-settings-types'
-// Upstream's result, whose 'focus-active' this build never reports: it does not read macOS Focus.
-import type { NotificationSoundResult } from '../../shared/notifications/notification-settings-types'
+// Upstream's sound result, whose 'focus-active' this build never reports: it does not read macOS Focus.
+import type {
+  NotificationSoundResult,
+  StructuredNotificationRead
+} from '../../shared/notifications/notification-settings-types'
 
 export type NotificationsApi = {
   dispatch: (args: NotificationDispatchRequest) => Promise<NotificationDispatchResult>
