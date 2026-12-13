@@ -3,6 +3,7 @@
 // a narrow interrupt fallback synthesizes a final `done` when an agent misses its cancellation hook.
 
 import type { AgentProviderSessionMetadata } from './agent-session-resume'
+import type { AgentSubagentSnapshot } from './agent-status/contracts/agent-status-subagent-snapshot'
 import type { AgentStateHistoryEntry, AgentToolStep } from './agent-state-history'
 import type { AgentStatusOrchestrationLiveness } from './agent-status-orchestration-liveness'
 import {
@@ -60,21 +61,11 @@ export type AgentStatusOrchestrationContext = AgentStatusOrchestrationLiveness &
   orchestrationRunId?: string
 }
 
-export type AgentSubagentState = 'working' | 'blocked' | 'waiting' | 'idle'
-
-/** A live in-process child of the pane's provider session. Rendered as an
- *  indented child row with no PTY of its own. */
-export type AgentSubagentSnapshot = {
-  /** Provider-assigned lifecycle id. */
-  id: string
-  agentType?: string
-  /** Provider model used by this child, when exposed by its lifecycle event. */
-  model?: string
-  description?: string
-  state: AgentSubagentState
-  /** Timestamp (ms) when this subagent was first observed. */
-  startedAt: number
-}
+// Why upstream's: v1.4.304's copied code shares these; its 'unverifiable' child state is a superset of ours.
+export type {
+  AgentSubagentSnapshot,
+  AgentSubagentState
+} from './agent-status/contracts/agent-status-subagent-snapshot'
 
 export type AgentStatusEntry = Pick<AgentStatusPayload, 'effort'> & {
   state: AgentStatusState

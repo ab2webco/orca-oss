@@ -5,6 +5,7 @@ import { useAppStore } from '@/store'
 import type { TeamAgentFacts } from '../../../../shared/team-panel-model-types'
 import { teamAgeText, teamHelperStateText, teamHelperTypeText } from './team-card-text'
 import { teamHelpersOf, type TeamHelpers } from './team-member-helpers'
+import { subagentDotState } from '../../../../shared/agent-subagent-dot-state'
 
 type SubagentCard = Pick<TeamAgentFacts, 'paneKey' | 'subagents'>
 
@@ -46,7 +47,7 @@ export function TeamSubagentRows({
             className="flex min-w-0 items-start gap-2 border-l border-sidebar-border py-1 pl-2.5 text-[11.5px]"
           >
             <span className="flex h-4 shrink-0 items-center">
-              <AgentStateDot state={helper.state} />
+              <AgentStateDot state={subagentDotState(helper.state)} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               {/* Why wrap: at the panel's narrowest the state and age move below before the type is cut. */}
