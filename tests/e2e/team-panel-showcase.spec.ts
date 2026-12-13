@@ -553,6 +553,9 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
     } else {
       await expect(building).toBeVisible({ timeout: 90_000 })
       await expect(floors).toHaveCount(HOSTS.length)
+      // Why again: the first expand ran on the single stage, before the machines made a building
+      // with a grip; the compact strip would cut the lower floors.
+      await expandHomeScene(orcaPage, { floors: true })
       // Every floor in view, This computer's included: the bottom floor sits inside the building's box.
       const [lowest, box] = await Promise.all([
         floors.last().boundingBox(),

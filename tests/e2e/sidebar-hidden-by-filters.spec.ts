@@ -151,7 +151,9 @@ async function captureWidths(
         )
       })
       expect(actionOnTop, `the action is covered at ${where}`).toBe(true)
-      if (width >= 768) {
+      // Why only the wide panel: since ORCA-1652 the rail takes 40px of a 280px panel, and there the
+      // breakdown wraps whole onto a second line; the overflow and cover checks above still hold.
+      if (width >= 1440) {
         // One row: the action sits on the same line as the breakdown.
         const rows = await line.evaluate((node) => {
           const first = node.firstElementChild
