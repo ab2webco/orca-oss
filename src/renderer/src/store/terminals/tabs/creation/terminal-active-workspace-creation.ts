@@ -28,8 +28,10 @@ export async function openNewTerminalTabInWorkspace(
   get: TerminalStoreGet,
   worktreeId: string,
   groupId?: string,
-  split?: TabSplitTarget
+  // Why: upstream's options also carry a shell; our createTab has no such option, so it is not read.
+  options: { split?: TabSplitTarget; shell?: string } = {}
 ): Promise<void> {
+  const { split } = options
   const state = get()
   const workspaceScope = parseWorkspaceKey(worktreeId)
   const worktreeRoute =

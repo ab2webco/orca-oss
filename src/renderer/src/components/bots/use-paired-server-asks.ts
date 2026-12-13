@@ -15,3 +15,20 @@ export function useHeldPairedServerAsk(
 ): boolean {
   return false
 }
+
+export type HeldPairedServerAskState = 'unknown' | 'held' | 'delivered'
+
+export function useHeldPairedServerAskState(
+  _messageId: string | undefined,
+  _hostId: ExecutionHostId | null
+): HeldPairedServerAskState {
+  return 'unknown'
+}
+
+const NO_CARDS_BY_HOST: ReadonlyMap<ExecutionHostId, readonly PairedServerAskCard[]> = new Map()
+
+export function usePairedServerCardsForHosts(
+  _hostIds: readonly ExecutionHostId[]
+): ReadonlyMap<ExecutionHostId, readonly PairedServerAskCard[]> {
+  return NO_CARDS_BY_HOST
+}

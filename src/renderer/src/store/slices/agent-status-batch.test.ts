@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: our store builds a fresh row owner per write, so its bookkeeping differs from one batch owner's; the test compares the rows.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AGENT_STATUS_STALE_AFTER_MS,
@@ -114,7 +115,7 @@ function makeUpdates(): AgentStatusBatchUpdate[] {
 
 function selectBatchState(state: AppState) {
   return {
-    agentStatusByPaneKey: state.agentStatusByPaneKey,
+    agentStatusByPaneKey: [...state.agentStatusByPaneKey.entries()],
     retainedAgentsByPaneKey: state.retainedAgentsByPaneKey,
     sleepingAgentSessionsByPaneKey: state.sleepingAgentSessionsByPaneKey,
     agentLaunchConfigByPaneKey: state.agentLaunchConfigByPaneKey,

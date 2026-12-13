@@ -309,3 +309,6 @@ function resolveLeafIdForTitleFallback(args: {
   const paneIndex = args.liveSlotIds.indexOf(args.paneId)
   return paneIndex !== -1 ? (args.leafIds[paneIndex] ?? null) : null
 }
+
+// Upstream defines it here; our adapter keeps it beside the row builder that uses it.
+export { resolveAgentTypeFromTerminalTitle } from './worktree-agent-rows'

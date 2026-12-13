@@ -34,6 +34,7 @@ export type PortedChatStoreFieldsSlice = {
   ownLineageInstallationId: string | undefined
   floatingWorkspacePath: string | null
   isLocalAgentInventoryRefused: (worktreeId?: string | null) => boolean
+  readLocalAgentInventoryRefusal: (worktreeId?: string | null) => 'stopped' | 'unverifiable' | null
   localOnlyScrollbackByTabId: Record<string, Record<string, string>>
   markAgentAttentionUnread: (write: AgentAttentionUnreadWrite) => void
   markdownRichModeSizeOverride: Record<string, boolean>
@@ -88,6 +89,8 @@ export const createPortedChatStoreFieldsSlice: StateCreator<
   ownLineageInstallationId: undefined,
   floatingWorkspacePath: null,
   isLocalAgentInventoryRefused: () => false,
+  // Why: our local detection never refuses a read, so no distro is ever stopped.
+  readLocalAgentInventoryRefusal: () => null,
   localOnlyScrollbackByTabId: {},
   // Why: our workspace attention is driven by the agent status hooks, not by the chat's dispatch.
   markAgentAttentionUnread: () => {},

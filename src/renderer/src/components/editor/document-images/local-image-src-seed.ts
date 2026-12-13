@@ -1,8 +1,7 @@
-// ORCA-1718 stand-in: seeds the blob cache our useLocalImageSrc stand-in keeps; upstream logic otherwise.
 import { chatImageAccess } from '@/lib/files/access/local-file-access'
 import { isCommittedAgentSessionAttachmentPath } from '../../../../../shared/agent-session/agent-session-attachments'
 import { agentInlineImageMimeType } from '../../../../../shared/native-chat/input/composer/agent-inline-image-types'
-import { blobUrlCache, cacheLocalImageBlob, localImageBlobFits } from './useLocalImageSrc'
+import { blobUrlCache, cacheLocalImageBlob, localImageBlobFits } from './local-image-src-cache'
 import { getLocalImageSrcCacheKey, localImagePathToSrc } from './local-image-src-path'
 
 /** Seed `blobUrlCache` with locally held image bytes just uploaded to a paired host's immutable attachment store. */

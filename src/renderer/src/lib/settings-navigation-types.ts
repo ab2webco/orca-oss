@@ -55,6 +55,7 @@ const SETTINGS_NAV_INTENTS = [
   'add-quick-command',
   'add-remote-orca-server',
   'add-ssh-host',
+  'enter-mcp-key',
   // Upstream's ported chat asks for its account list; our Accounts pane opens as it is.
   'native-accounts'
 ] as const

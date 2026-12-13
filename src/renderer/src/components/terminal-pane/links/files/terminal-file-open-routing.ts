@@ -102,9 +102,6 @@ function openInEditor(
   const opened = useAppStore.getState()
   const fileId = opened.activeFileIdByWorktree[worktreeId] ?? filePath
   if (line === null) {
-    if (deps.explicitDestination === 'markdown-preview' && language === 'markdown') {
-      opened.setMarkdownViewMode(fileId, 'preview')
-    }
     return
   }
   if (language === 'markdown') {
@@ -148,8 +145,7 @@ export function openDetectedFilePath(
   )
   const isCurrentRequest = beginLinkOpenRequest()
   const explicitBrowser = deps.explicitDestination === 'orca-browser'
-  const explicitEditor =
-    deps.explicitDestination === 'editor' || deps.explicitDestination === 'markdown-preview'
+  const explicitEditor = deps.explicitDestination === 'editor'
   const reportFailure = (failure: FileOpenFailure): void => {
     if (isCurrentRequest()) {
       deps.onOpenFailure?.(failure)

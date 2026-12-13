@@ -14,7 +14,16 @@ import { LinearIcon } from '../icons/LinearIcon'
 import { SlackIcon } from '../icons/SlackIcon'
 
 export type BotConnector = {
-  id: 'slack' | 'discord' | 'google' | 'linear' | 'github' | 'webhooks'
+  id:
+    | 'slack'
+    | 'discord'
+    | 'google'
+    | 'linear'
+    | 'github'
+    | 'webhooks'
+    | 'imessage'
+    | 'telegram'
+    | 'lark'
   label: string
   Icon: ComponentType<{ className?: string }>
   /** False shows the connector as "Coming soon". */
