@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
 import { createPortedChatStoreFieldsSlice } from './ported-chat-store-fields'
+import { createPortedUpstreamStoreFieldsSlice } from './ported-upstream-store-fields'
 import { createStructuredChatCompanionWritesSlice } from './agent-status/structured-sessions/structured-chat-companion-writes'
 import { createStructuredChatSleptAtSlice } from './agent-status/structured-sessions/structured-chat-slept-at'
 import { createStructuredSessionLaunchDirectorySlice } from './agent-status/structured-sessions/structured-session-launch-directories'
@@ -12,6 +13,7 @@ import { createEphemeralVmLifecycleSlice } from './ephemeral-vm/ephemeral-vm-lif
 // so the app store and the test stores compose the same state.
 export const createPortedChatSlices = (...a: Parameters<StateCreator<AppState>>) => ({
   ...createPortedChatStoreFieldsSlice(...a),
+  ...createPortedUpstreamStoreFieldsSlice(...a),
   ...createStructuredChatCompanionWritesSlice(...a),
   ...createStructuredChatSleptAtSlice(...a),
   ...createStructuredSessionLaunchDirectorySlice(...a),

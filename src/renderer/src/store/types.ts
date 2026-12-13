@@ -47,6 +47,7 @@ import type { TaskCreationDraftsSlice } from './slices/task-creation-drafts'
 import type { RemoteServerUpdatesSlice } from './slices/remote-server-updates'
 import type { TerminalQuickCommandHostsSlice } from './slices/terminal-quick-command-hosts'
 import type { PortedChatStoreFieldsSlice } from './slices/ported-chat-store-fields'
+import type { PortedUpstreamStoreFieldsSlice } from './slices/ported-upstream-store-fields'
 import type { StructuredChatCompanionWritesSlice } from './slices/agent-status/structured-sessions/structured-chat-companion-writes'
 import type { StructuredChatSleptAtSlice } from './slices/agent-status/structured-sessions/structured-chat-slept-at'
 import type { StructuredSessionLaunchDirectorySlice } from './slices/agent-status/structured-sessions/structured-session-launch-directories'
@@ -102,6 +103,7 @@ export type AppState = RepoSlice &
   TerminalQuickCommandHostsSlice &
   // ORCA-1718: what upstream's ported chat reads beyond our own slices.
   PortedChatStoreFieldsSlice &
+  PortedUpstreamStoreFieldsSlice &
   StructuredChatCompanionWritesSlice &
   StructuredChatSleptAtSlice &
   StructuredSessionLaunchDirectorySlice &
