@@ -87,6 +87,10 @@ export type RuntimeStatus = {
   remoteControl?: RemoteRuntimeSharedConnectionDiagnostics | null
   hostPlatform?: NodeJS.Platform
   terminalWindowsShell?: string | null
+  /** Reported by Windows hosts so clients know whether a saved `git-bash` shell will fall back to PowerShell. */
+  gitBashAvailable?: boolean
+  /** Optional display name reported by the answering runtime. Our hosts do not send it yet. */
+  machineName?: string
   // Why: legacy or saved WebSocket pairings may not carry scope metadata, so
   // the server stamps the authenticated token scope here for status.get only.
   deviceScope?: DeviceScope
