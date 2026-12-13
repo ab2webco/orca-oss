@@ -22,6 +22,20 @@ const PR_URL = 'https://github.com/o/r/pull/41'
 type RuntimeCall = (event: unknown, args: { method: string }) => Promise<{ result?: object }>
 
 /**
+ * Signs the e2e app in to GitHub as far as the Team thread asks: `gh:viewer` with an avatar. The
+ * e2e host has no gh login; a data URL keeps the face offline.
+ */
+async function giveGitHubViewer(electronApp: ElectronApplication): Promise<void> {
+  await electronApp.evaluate(({ ipcMain }) => {
+    const face = `data:image/svg+xml,${encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><rect width="28" height="28" fill="#2f6feb"/><circle cx="14" cy="11" r="5" fill="#fff"/><rect x="6" y="18" width="16" height="8" rx="4" fill="#fff"/></svg>'
+    )}`
+    ipcMain.removeHandler('gh:viewer')
+    ipcMain.handle('gh:viewer', () => ({ login: 'e2e-owner', email: null, avatarUrl: face }))
+  })
+}
+
+/**
  * Lays ORCA-12's open PR over the real game.state, as a GitHub read would give it: the member's
  * review and the project's review list. The e2e host has no hosted remote to read one from.
  */
@@ -244,6 +258,7 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
       })
     }
     await giveOrca12APr(electronApp)
+    await giveGitHubViewer(electronApp)
     const { home, needsYou: inbox, count } = await openTeamInbox(orcaPage)
     // The team's mail lands, but nothing is for the person, so no count.
     await expect(home).toBeVisible()
@@ -331,6 +346,19 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
       })
       .toBeTruthy()
     await expect(thread.getByText('Pause the arcade until the release.')).toBeVisible()
+    // The person's own posts carry their GitHub face, not the plain icon.
+    const ownPost = thread
+      .locator('[data-testid^="game-team-post-"]')
+      .filter({ hasText: 'Pause the arcade until the release.' })
+      .last()
+    await expect(ownPost.locator('img[data-team-owner-avatar]')).toBeVisible()
+    await expect
+      .poll(() =>
+        ownPost
+          .locator('img[data-team-owner-avatar]')
+          .evaluate((img) => (img as HTMLImageElement).naturalWidth)
+      )
+      .toBeGreaterThan(0)
     await client.call('orchestration.reply', {
       id: postId!,
       body: 'Paused; ORCA-12 waits for the release.',

@@ -8,6 +8,7 @@ import { useOtherGameInboxGroups } from '@/components/game-inbox/use-other-game-
 import { GameOwnerQuestionCard } from '@/components/game-inbox/GameOwnerQuestionCard'
 import { GameInboxUndelivered } from '@/components/game-inbox/GameInboxUndelivered'
 import { teamThreadPeopleOf } from '@/components/team-panel/team-thread-people'
+import { useGitHubViewerAvatar } from '@/components/game-inbox/use-github-viewer-avatar'
 import { GameTeamThreadTab } from '@/components/game-inbox/GameTeamThreadTab'
 import { GameMemberOverride } from '@/components/game-inbox/GameMemberReplyForm'
 import {
@@ -160,7 +161,11 @@ export function TeamInboxMessages({
   inbox: TeamInboxRead
   focusThread: string | null
 }): React.JSX.Element {
-  const people = useMemo(() => teamThreadPeopleOf(team), [team])
+  const ownerAvatarUrl = useGitHubViewerAvatar()
+  const people = useMemo(
+    () => ({ ...teamThreadPeopleOf(team), ownerAvatarUrl }),
+    [team, ownerAvatarUrl]
+  )
   return (
     <div data-team-inbox-part="messages" className="flex min-h-0 flex-1 flex-col">
       <GameTeamThreadTab

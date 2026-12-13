@@ -323,6 +323,41 @@ describe("Inbox tab: the lead's mail", () => {
     expect(within(view.getByTestId('game-team-post-m2')).getByText('Sabio')).toBeTruthy()
   })
 
+  it("shows the person's own GitHub avatar on their posts, and the icon when there is none or it fails", () => {
+    const owner = {
+      id: 'mine',
+      at: AN_HOUR_AGO,
+      author: { kind: 'owner' as const },
+      ticket: null,
+      kind: 'note' as const,
+      subject: '',
+      body: 'Pause the arcade.',
+      waiting: false,
+      replyTo: null,
+      failure: null,
+      prs: []
+    }
+    const withPosts = { ...THREADS, team: { fromThreads: false, posts: [owner] } }
+    const view = renderSheet(undefined, [], withPosts, undefined, {
+      lead: null,
+      byTicket: new Map(),
+      ownerAvatarUrl: 'https://avatars.githubusercontent.com/u/1?v=4'
+    })
+    tab(view, /Thread/)
+    const post = view.getByTestId('game-team-post-mine')
+    const avatar = post.querySelector('img[data-team-owner-avatar]')
+
+    expect(avatar?.getAttribute('src')).toBe('https://avatars.githubusercontent.com/u/1?v=4')
+    act(() => fireEvent.error(avatar!))
+    expect(post.querySelector('img[data-team-owner-avatar]')).toBeNull()
+    expect(post.querySelector('svg')).not.toBeNull()
+    cleanup()
+
+    const plain = renderSheet(undefined, [], withPosts)
+    tab(plain, /Thread/)
+    expect(plain.getByTestId('game-team-post-mine').querySelector('img')).toBeNull()
+  })
+
   it('writes to the whole team from the Thread, and says why when the host refused it', async () => {
     const onPost = vi
       .fn(async (_post: { text: string; ticket?: string }) => {})
