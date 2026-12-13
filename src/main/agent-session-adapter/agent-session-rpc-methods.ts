@@ -6,19 +6,11 @@ import {
   type AgentSessionCommandsResult,
   type AgentSessionHistoryResult,
   type AgentSessionMutationResult,
-  type AgentSessionPromptResult,
   type AgentSessionSendResult
 } from '../../shared/agent-session/agent-session-wire'
-import type { AgentJournalItemBody } from '../../shared/agent-session/journal/agent-session-journal-types'
-import {
-  legacyAgentSessionQuestionAnswers,
-  type AgentSessionPromptResponse
-} from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
-import { RespondToQuestionParams } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
 import {
   CancelParams,
   OptionsParams,
-  RespondParams,
   SendParams
 } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-core-params'
 import {
@@ -26,15 +18,11 @@ import {
   UnsubscribeParams
 } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
 import { SubscribeParams } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-subscribe-params'
-import {
-  defineMethod,
-  defineStreamingMethod,
-  type RpcAnyMethod,
-  type RpcContext
-} from '../runtime/rpc/core'
+import { defineMethod, defineStreamingMethod, type RpcAnyMethod } from '../runtime/rpc/core'
 import { AccountCreateParams } from './agent-session-create-params'
 import { agentSessionCreateSupportMethod } from './agent-session-create-support-method'
 import { agentSessionOptionMethods } from './agent-session-option-methods'
+import { agentSessionPromptMethods } from './agent-session-prompt-methods'
 import {
   agentSessionTabs,
   DEFAULT_AGENT_SESSION_TAB_TITLE,
@@ -50,55 +38,11 @@ import {
   type ClaudeStructuredSessionRegistry
 } from './claude-structured-session-registry'
 
-const PROMPT_REFUSALS = {
-  'unknown-item': ['agent_session_operation_invalid', 'That question is not open in this chat.'],
-  'invalid-response': ['agent_session_operation_invalid', 'That answer does not fit the question.'],
-  stale: ['agent_session_item_revision_stale', 'The question changed; look at it again.'],
-  'already-resolved': ['agent_session_already_resolved', 'The question was already answered.']
-} as const
-
 /** The agentSession.* methods upstream's chat UI calls, served by our structured Claude sessions. */
 export function agentSessionRpcMethods(
   registry: ClaudeStructuredSessionRegistry = claudeStructuredSessions,
   tabs: AgentSessionTabInventory = agentSessionTabs
 ): readonly RpcAnyMethod[] {
-  const respondToPrompt = async (
-    params: { envelope: { sessionId: string }; itemId: string; expectedRevision: number },
-    kind: 'approval' | 'question',
-    ctx: RpcContext,
-    responseFor: (body: AgentJournalItemBody) => AgentSessionPromptResponse | null
-  ): Promise<AgentSessionMutationResult<AgentSessionPromptResult> | Refused> => {
-    const session = registry.get(params.envelope.sessionId)
-    if (!session) {
-      return unknownSession(params.envelope.sessionId)
-    }
-    const row = session.store.item(params.itemId)
-    const response = row ? responseFor(row.body) : null
-    const outcome = response
-      ? session.respondToPrompt(
-          { itemId: params.itemId, kind, expectedRevision: params.expectedRevision },
-          response,
-          // Why: the resolver's opaque identity; the desktop window has no device id.
-          ctx.pairedDeviceId ?? ctx.clientId ?? 'desktop'
-        )
-      : row
-        ? 'invalid-response'
-        : 'unknown-item'
-    if (outcome !== 'resolved') {
-      const [code, message] = PROMPT_REFUSALS[outcome]
-      return refused(message, code)
-    }
-    const item = session.store.item(params.itemId)!
-    if (item.body.kind !== 'approval' && item.body.kind !== 'question') {
-      throw new Error('A prompt row changed kind.')
-    }
-    return done(session, {
-      itemId: item.itemId,
-      revision: item.revision,
-      resolution: item.body.resolution
-    })
-  }
-
   return [
     defineMethod({
       name: 'agentSession.create',
@@ -196,29 +140,6 @@ export function agentSessionRpcMethods(
       }
     }),
     defineMethod({
-      name: 'agentSession.respondToApproval',
-      params: RespondParams,
-      handler: async (params, ctx) =>
-        respondToPrompt(params, 'approval', ctx, () => ({
-          kind: 'option',
-          optionId: params.optionId,
-          ...(params.feedback !== undefined ? { feedback: params.feedback } : {})
-        }))
-    }),
-    defineMethod({
-      name: 'agentSession.respondToQuestion',
-      params: RespondToQuestionParams,
-      handler: async (params, ctx) =>
-        respondToPrompt(params, 'question', ctx, (body) => {
-          const answers =
-            params.answers ??
-            (body.kind === 'question' && params.optionId !== undefined
-              ? legacyAgentSessionQuestionAnswers(body, params.optionId)
-              : null)
-          return answers ? { kind: 'answers', answers } : null
-        })
-    }),
-    defineMethod({
       name: 'agentSession.cancel',
       params: CancelParams,
       handler: async (
@@ -292,6 +213,7 @@ export function agentSessionRpcMethods(
       // Why a no-op: a subscription ends when its stream's signal aborts.
       handler: async () => ({ ok: true })
     }),
+    ...agentSessionPromptMethods(registry),
     ...agentSessionOptionMethods(registry),
     agentSessionCreateSupportMethod(),
     ...agentSessionStatusMethods()
