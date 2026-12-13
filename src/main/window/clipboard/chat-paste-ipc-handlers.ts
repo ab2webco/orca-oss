@@ -4,19 +4,26 @@ import path from 'node:path'
 import { clipboard, ipcMain } from 'electron'
 import { agentSessionPastedTextName } from '../../../shared/agent-session/agent-session-attachments'
 import { clipboardFormatsIncludeImage } from '../../../shared/clipboard/clipboard-image'
+import type { ReadClipboardPasteContentOptions } from '../../../shared/clipboard/clipboard-paste-content'
 import { assertClipboardTextWithinLimit } from '../../../shared/clipboard/clipboard-text'
 import {
   nativeChatPasteFolder,
   restoreNativeChatPastes
 } from '../../native-chat/paste-files/native-chat-paste-files'
-import { assertTrustedClipboardSender } from '../clipboard-ipc-handlers'
+import {
+  assertTrustedClipboardSender,
+  assertTrustedClipboardTextSender,
+  isTrustedClipboardRenderer
+} from '../clipboard-ipc-handlers'
+import { readClipboardPasteContent } from './chat-clipboard-paste-content'
 import { buildClipboardImageThumbnail } from './clipboard-image-thumbnail'
 
 const CHANNELS = [
   'clipboard:hasImage',
   'clipboard:readImageThumbnail',
   'clipboard:savePastedTextAsFile',
-  'clipboard:restoreNativeChatPastes'
+  'clipboard:restoreNativeChatPastes',
+  'clipboard:readPasteContent'
 ] as const
 
 /** Saves a long chat paste in Orca's paste folder, where draft restore counts it as kept. */
@@ -41,6 +48,14 @@ export function registerChatPasteHandlers(): void {
   for (const channel of CHANNELS) {
     ipcMain.removeHandler(channel)
   }
+  ipcMain.handle(
+    'clipboard:readPasteContent',
+    (event, options?: ReadClipboardPasteContentOptions) => {
+      assertTrustedClipboardTextSender(event)
+      // Why: a dashboard popout pastes text only; files, HTML and images stay with the main window.
+      return readClipboardPasteContent(options, !isTrustedClipboardRenderer(event.sender))
+    }
+  )
   ipcMain.handle('clipboard:hasImage', (event) => {
     assertTrustedClipboardSender(event)
     return (

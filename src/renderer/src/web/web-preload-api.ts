@@ -164,6 +164,8 @@ import {
 import { createWebFileMutationMethods } from './web-file-mutation-methods'
 import {
   webChatSurfaceAppApi,
+  webChatSurfaceFsApi,
+  webChatSurfaceShellApi,
   webChatSurfaceUiApi,
   webSkillDeletionApi
 } from './web-preload-chat-surface'
@@ -2016,6 +2018,7 @@ function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees']> {
 
 function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
   return {
+    ...webChatSurfaceFsApi,
     readDir: async ({ dirPath }) => {
       const file = await resolveRuntimeFilePath(dirPath)
       return callRuntimeResult<DirEntry[]>('files.readDir', {
@@ -3431,6 +3434,7 @@ function createUpdaterApi(): NonNullable<Partial<PreloadApi>['updater']> {
 function createShellApi(): NonNullable<Partial<PreloadApi>['shell']> {
   const openResult = { ok: true } as const
   return {
+    ...webChatSurfaceShellApi,
     openPath: (path) =>
       Promise.resolve(window.open(path, '_blank', 'noopener,noreferrer') as never),
     openInFileManager: () => Promise.resolve(openResult),

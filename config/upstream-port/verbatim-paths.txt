@@ -2354,3 +2354,9 @@ src/shared/wsl-move/wsl-drive-project-types.ts
 src/shared/wsl-move/wsl-move-orchestrator-types.ts
 src/shared/wsl-move/wsl-move-renderer-rewrite-types.ts
 src/shared/wsl-move/wsl-worktree-repair-types.ts
+src/main/window/clipboard/clipboard-file-urls.ts
+src/main/window/clipboard/clipboard-windows-image-file.ts
+src/main/window/clipboard/clipboard-image-png-encode.ts
+src/main/window/clipboard/clipboard-copied-file-paths.ts
+src/main/window/clipboard/clipboard-image-source.ts
+src/main/window/clipboard/clipboard-plain-text-read.ts

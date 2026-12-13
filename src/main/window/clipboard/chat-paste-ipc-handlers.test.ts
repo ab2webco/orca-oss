@@ -7,13 +7,33 @@ import {
   type AppEnvironment
 } from '../../../shared/app-lifecycle/app-environment'
 import { restoreNativeChatPastes } from '../../native-chat/paste-files/native-chat-paste-files'
-import { saveChatPastedTextAsFile } from './chat-paste-ipc-handlers'
+import { registerChatPasteHandlers, saveChatPastedTextAsFile } from './chat-paste-ipc-handlers'
+
+const ipc = vi.hoisted(() => ({
+  handlers: new Map<string, (...args: unknown[]) => unknown>(),
+  trusted: true,
+  pasteReads: [] as unknown[][]
+}))
 
 vi.mock('electron', () => ({
   clipboard: {},
-  ipcMain: { handle: vi.fn(), removeHandler: vi.fn() }
+  ipcMain: {
+    handle: (channel: string, handler: (...args: unknown[]) => unknown) =>
+      ipc.handlers.set(channel, handler),
+    removeHandler: vi.fn()
+  }
 }))
-vi.mock('../clipboard-ipc-handlers', () => ({ assertTrustedClipboardSender: vi.fn() }))
+vi.mock('../clipboard-ipc-handlers', () => ({
+  assertTrustedClipboardSender: vi.fn(),
+  assertTrustedClipboardTextSender: vi.fn(),
+  isTrustedClipboardRenderer: () => ipc.trusted
+}))
+vi.mock('./chat-clipboard-paste-content', () => ({
+  readClipboardPasteContent: (...args: unknown[]) => {
+    ipc.pasteReads.push(args)
+    return { text: '', filePaths: [], linkHtml: '', hasImage: null }
+  }
+}))
 
 let userData: string
 
@@ -45,5 +65,21 @@ describe('saveChatPastedTextAsFile', () => {
 
   it('refuses a request without text', async () => {
     await expect(saveChatPastedTextAsFile({})).rejects.toThrow('Pasted text is missing.')
+  })
+})
+
+describe('clipboard:readPasteContent', () => {
+  it('reads the whole paste for the main window, and text only for a dashboard popout', async () => {
+    registerChatPasteHandlers()
+    const read = ipc.handlers.get('clipboard:readPasteContent')!
+
+    await read({ sender: {} }, { linkHtml: true })
+    ipc.trusted = false
+    await read({ sender: {} }, { linkHtml: true })
+
+    expect(ipc.pasteReads).toEqual([
+      [{ linkHtml: true }, false],
+      [{ linkHtml: true }, true]
+    ])
   })
 })

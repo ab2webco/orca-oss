@@ -1,3 +1,4 @@
+import { registerChatAttachmentHandlers } from '../native-chat/attachments/chat-attachment-ipc-handlers'
 import { app } from 'electron'
 import { registerAppHandlers } from './app'
 import { registerCliHandlers } from './cli'
@@ -251,6 +252,7 @@ export function registerCoreHandlers(
   registerNativeChatHandlers()
   registerClipboardHandlers(store)
   registerChatPasteHandlers()
+  registerChatAttachmentHandlers()
   registerChatSurfaceAppHandlers()
   registerUpdaterHandlers(store)
   registerSpeechHandlers(store)

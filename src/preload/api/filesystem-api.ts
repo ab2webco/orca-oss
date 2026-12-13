@@ -10,6 +10,7 @@ import type {
   LocalLogTailReadResult,
   LocalLogTailWatchArgs
 } from '../../shared/local-log-tail-types'
+import type { ConvertedImageDestination } from '../../shared/native-chat/input/composer/agent-inline-image-types'
 import type { SshMutationExpectation } from '../../shared/ssh-types'
 
 export type ExportApi = {
@@ -172,6 +173,14 @@ export type FilesystemApi = {
           }
       )[]
     }>
+    /** Saves a JPEG converted from an attached HEIC/HEIF/TIFF where its chat keeps attachments. */
+    saveConvertedImage: (args: {
+      name: string
+      bytes: Uint8Array
+      destination: ConvertedImageDestination
+    }) => Promise<string>
+    /** Removes temp copies once their upload or staging settled. */
+    discardConvertedImages: (paths: string[]) => Promise<void>
     resolveDroppedPathsForAgent: (
       args: {
         paths: string[]

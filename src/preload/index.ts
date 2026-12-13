@@ -3,6 +3,8 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import {
   chatSurfaceAppBridge,
+  chatSurfaceFsBridge,
+  chatSurfaceShellBridge,
   chatSurfaceSpeechBridge,
   chatSurfaceUiBridge,
   linkPreviewBridge
@@ -2845,6 +2847,7 @@ const api = {
   },
 
   shell: {
+    ...chatSurfaceShellBridge,
     openPath: (path: string): Promise<void> => ipcRenderer.invoke('shell:openPath', path),
 
     openInFileManager: (path: string): Promise<ShellOpenLocalPathResult> =>
@@ -3514,6 +3517,7 @@ const api = {
   },
 
   fs: {
+    ...chatSurfaceFsBridge,
     readDir: (args: {
       dirPath: string
       connectionId?: string
