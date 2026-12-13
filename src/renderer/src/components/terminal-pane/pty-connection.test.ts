@@ -2728,6 +2728,20 @@ describe('connectPanePty', () => {
     expect(manager.setPaneGpuRendering).toHaveBeenCalledWith(2, false)
   })
 
+  it("hands the transport the pane's agent launch and a saved resume's origin", async () => {
+    const { connectPanePty } = await import('./pty-connection')
+    transportFactoryQueue.push(createMockTransport('pty-agent-launch'))
+    const agentLaunch = { launch: { agent: 'claude', target: { worktree: 'id:wt-1' } } }
+    const deps = createDeps({
+      startup: { command: '', launchAgent: 'claude', agentLaunch, resumeOrigin: 'saved' }
+    })
+
+    connectPanePty(createPane(1) as never, createManager(1) as never, deps as never)
+    await flushAsyncTicks()
+
+    expect(createdTransportOptions[0]).toMatchObject({ agentLaunch, resumeOrigin: 'saved' })
+  })
+
   it('DOM-gates a genuine Gemini title in a pane whose launch agent was non-Gemini', async () => {
     const { connectPanePty } = await import('./pty-connection')
     const pane = createPane(1)

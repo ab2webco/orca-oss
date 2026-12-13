@@ -3912,6 +3912,8 @@ export function connectPanePty(
     ...(agentLaunchPreferences ? { agentLaunchPreferences } : {}),
     ...(launchToken ? { launchToken } : {}),
     ...(paneStartup?.launchAgent ? { launchAgent: paneStartup.launchAgent } : {}),
+    ...(paneStartup?.agentLaunch ? { agentLaunch: paneStartup.agentLaunch } : {}),
+    ...(paneStartup?.resumeOrigin ? { resumeOrigin: paneStartup.resumeOrigin } : {}),
     ...(paneStartup?.telemetry ? { telemetry: paneStartup.telemetry } : {}),
     onPtyExit: onExit,
     onPtySpawn,

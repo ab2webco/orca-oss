@@ -572,6 +572,8 @@ export function createIpcPtyTransport(opts: IpcPtyTransportOptions = {}): PtyTra
     resumeProviderSession,
     launchToken,
     launchAgent,
+    agentLaunch,
+    resumeOrigin,
     startupCommandDelivery,
     connectionId,
     claudeAccountId,
@@ -846,6 +848,9 @@ export function createIpcPtyTransport(opts: IpcPtyTransportOptions = {}): PtyTra
           ...((options.launchAgent ?? launchAgent)
             ? { launchAgent: options.launchAgent ?? launchAgent }
             : {}),
+          // Why first spawn only: an adopted session already runs its agent; replanning would relaunch it.
+          ...(agentLaunch && !admittedSessionId ? { agentLaunch } : {}),
+          ...(resumeOrigin ? { resumeOrigin } : {}),
           ...((options.startupCommandDelivery ?? startupCommandDelivery)
             ? { startupCommandDelivery: options.startupCommandDelivery ?? startupCommandDelivery }
             : {}),

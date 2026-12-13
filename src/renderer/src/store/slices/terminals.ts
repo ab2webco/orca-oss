@@ -17,6 +17,7 @@ import type {
   SleepingAgentLaunchConfig
 } from '../../../../shared/agent-session-resume'
 import { isResumableTuiAgent } from '../../../../shared/agent-session-resume'
+import type { SavedResumeStartupSource } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { DirectSshAuthority } from '../../../../shared/ssh-types'
 import { parseAppSshPtyId } from '../../../../shared/ssh-pty-id'
 import {
@@ -589,6 +590,8 @@ export type TerminalSlice = {
       launchConfig?: SleepingAgentLaunchConfig
       resumeProviderSession?: AgentProviderSessionMetadata
       resumeOrigin?: 'saved'
+      /** The saved facts a `saved` resume was built from, for the pane to judge it against. */
+      resumeSource?: SavedResumeStartupSource
       launchToken?: string
       launchAgent?: TuiAgent
       /** The agent launch the pane's own spawn starts, instead of `command`. */
@@ -655,6 +658,8 @@ export type TerminalSlice = {
       id?: string
       /** Coding-harness agent launched here, recorded so the tab bar shows the provider icon before the agent's first hook event. */
       launchAgent?: TuiAgent
+      /** The pane a host agent launch laid out before its agent existed, while its fate is open. */
+      agentLaunchPane?: TerminalTab['agentLaunchPane']
       quickCommandLabel?: string | null
       /** Initial native-chat view mode; agent launches pass 'chat' when openAgentTabsInChatByDefault is on, else omitted for the 'terminal' default. */
       viewMode?: Tab['viewMode']
@@ -664,6 +669,8 @@ export type TerminalSlice = {
       initialLeafId?: string
       /** Published atomically with the tab so its first mount cannot spawn a bare shell. */
       pendingStartup?: TerminalSlice['pendingStartupByTabId'][string]
+      /** Published atomically with pendingStartup for automatic resume ownership. */
+      automaticResumeClaim?: AutomaticAgentResumeClaim
     }
   ) => TerminalTab
   openNewTerminalTabInActiveWorkspace: (groupId: string) => Promise<void>
@@ -1439,6 +1446,7 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
         ...(startupCwd && startupCwd.length > 0 ? { startupCwd } : {}),
         ...(options?.forceHostRuntime ? { forceHostRuntime: true } : {}),
         ...(options?.launchAgent ? { launchAgent: options.launchAgent } : {}),
+        ...(options?.agentLaunchPane ? { agentLaunchPane: options.agentLaunchPane } : {}),
         // Why: mark click-caused (not work-caused) spawns so updateTabPtyId skips the activity/sortEpoch bump that would reorder Recent/Smart on click.
         ...(options?.pendingActivationSpawn ? { pendingActivationSpawn: true } : {})
       }
@@ -1575,6 +1583,15 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
               pendingStartupByTabId: {
                 ...s.pendingStartupByTabId,
                 [tab.id]: withStartupLaunchToken(options.pendingStartup)
+              }
+            }
+          : {}),
+        // Why with the tab: a resume claimed later could be raced by an automatic restore of the same session.
+        ...(options?.automaticResumeClaim
+          ? {
+              automaticAgentResumeClaimsByTabId: {
+                ...orphanCleanupPatch.automaticAgentResumeClaimsByTabId,
+                [tab.id]: options.automaticResumeClaim
               }
             }
           : {})
