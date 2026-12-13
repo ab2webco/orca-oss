@@ -14196,6 +14196,32 @@ describe('OrcaRuntimeService', () => {
     )
   })
 
+  it('writes no folder trust for an agent once the person turned pre-trust off', async () => {
+    const spawn = vi.fn().mockResolvedValue({ id: 'pty-bg' })
+    const runtime = new OrcaRuntimeService({
+      ...store,
+      getSettings: () => ({
+        ...store.getSettings(),
+        disabledTuiAgents: [],
+        agentWorkspaceTrustEnabled: false
+      })
+    })
+    runtime.setPtyController({
+      spawn,
+      write: () => true,
+      kill: () => true,
+      getForegroundProcess: async () => null
+    })
+
+    await runtime.createTerminal(`path:${TEST_WORKTREE_PATH}`, {
+      command: 'codex',
+      title: 'worker'
+    })
+
+    expect(spawn).toHaveBeenCalled()
+    expect(markCodexProjectTrustedMock).not.toHaveBeenCalled()
+  })
+
   // Why: `cursor` on PATH is the Cursor desktop launcher; only `cursor-agent` is
   // the CLI Orca can host (issue #11926).
   it('launches the configured agent CLI for a startupAgent id, not the raw id', async () => {

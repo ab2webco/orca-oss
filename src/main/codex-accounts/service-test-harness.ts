@@ -43,6 +43,7 @@ export function createSettings(overrides: Partial<GlobalSettings> = {}): GlobalS
     workspaceDir: testState.fakeHomeDir,
     machineName: '',
     terminalScrollOnUserInput: true,
+    agentWorkspaceTrustEnabled: true,
     nestWorkspaces: false,
     refreshLocalBaseRefOnWorktreeCreate: false,
     localBaseRefSuggestionDismissed: false,

@@ -564,6 +564,7 @@ import {
   isTuiAgent,
   TUI_AGENT_CONFIG
 } from '../../shared/tui-agent-config'
+import { workspaceTrustPreset } from '../../shared/agent-workspace-trust-preset'
 import { createDraftPasteReadyScanner } from '../../shared/draft-paste-ready-scanner'
 import {
   AgentComposerReadinessTracker,
@@ -1858,6 +1859,7 @@ type RuntimeStore = {
     terminalModelQueryAuthority?: GlobalSettings['terminalModelQueryAuthority']
     autoSwitchRateLimitedAccounts?: GlobalSettings['autoSwitchRateLimitedAccounts']
     rateLimitFailoverAccountId?: GlobalSettings['rateLimitFailoverAccountId']
+    agentWorkspaceTrustEnabled?: GlobalSettings['agentWorkspaceTrustEnabled']
   }
   // Why: narrow to `unknown` return so test mocks can return void without
   // a cast. The runtime never reads the return value — the persisted value
@@ -24829,7 +24831,7 @@ export class OrcaRuntimeService {
   }
 
   private markLocalWorkspaceTrustedForAgent(agent: TuiAgent, workspacePath: string): void {
-    const preset = TUI_AGENT_CONFIG[agent].preflightTrust
+    const preset = workspaceTrustPreset(agent, this.store?.getSettings?.())
     if (!preset) {
       return
     }
@@ -24851,7 +24853,7 @@ export class OrcaRuntimeService {
     connectionId: string,
     workspacePath: string
   ): Promise<void> {
-    const preset = TUI_AGENT_CONFIG[agent].preflightTrust
+    const preset = workspaceTrustPreset(agent, this.store?.getSettings?.())
     if (!preset) {
       return
     }

@@ -68,6 +68,7 @@ function createSettings(overrides: TestSettingsOverrides = {}): GlobalSettings {
     workspaceDir: testState.fakeHomeDir,
     machineName: '',
     terminalScrollOnUserInput: true,
+    agentWorkspaceTrustEnabled: true,
     nestWorkspaces: false,
     refreshLocalBaseRefOnWorktreeCreate: false,
     localBaseRefSuggestionDismissed: false,

@@ -58,7 +58,8 @@ import { getSetupRunnerEnvVars } from '../setup-hook-env-vars'
 import { requireSshGitProvider } from '../providers/ssh-git-dispatch'
 import { getSshFilesystemProvider } from '../providers/ssh-filesystem-dispatch'
 import type { SshGitProvider } from '../providers/ssh-git-provider'
-import { TUI_AGENT_CONFIG, isTuiAgent } from '../../shared/tui-agent-config'
+import { isTuiAgent } from '../../shared/tui-agent-config'
+import { workspaceTrustPreset } from '../../shared/agent-workspace-trust-preset'
 import { isWindowsAbsolutePathLike } from '../../shared/cross-platform-path'
 import { runWorktreeChangeInvalidators } from './worktree-change-invalidators'
 import {
@@ -307,7 +308,7 @@ async function spawnLocalStartupAndSetupTerminals(args: {
   try {
     // Why: only after `git worktree add` + metadata registration is the path safe for a runtime PTY to boot the agent while setup runs alongside.
     if (isTuiAgent(createdWithAgent)) {
-      const preset = TUI_AGENT_CONFIG[createdWithAgent].preflightTrust
+      const preset = workspaceTrustPreset(createdWithAgent, settings)
       try {
         if (preset === 'cursor') {
           markCursorWorkspaceTrusted(worktree.path)

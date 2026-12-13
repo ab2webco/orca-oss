@@ -2,6 +2,7 @@ import type { ClaudeAgentTeamsSettings } from './claude-agent-teams-settings-typ
 import type { GlobalSettings as UpstreamGlobalSettings } from './settings/global-settings-types'
 import type { SidebarListSettings } from './sidebar-list-settings-types'
 import type { TerminalScrollSettings } from './terminal/appearance/terminal-scroll-settings'
+import type { AgentWorkspaceTrustSettings } from './agent-launch/permissions/agent-workspace-trust-decision'
 
 // Why: upstream v1.4.304 settings its copied chat code reads; the types stay upstream's (ORCA-1718).
 type UpstreamChatSettings = Pick<
@@ -32,4 +33,5 @@ type UpstreamChatSettings = Pick<
 export type SplitOutSettings = SidebarListSettings &
   ClaudeAgentTeamsSettings &
   UpstreamChatSettings &
-  TerminalScrollSettings
+  TerminalScrollSettings &
+  AgentWorkspaceTrustSettings

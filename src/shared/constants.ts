@@ -187,6 +187,7 @@ export function getDefaultSettings(homedir: string): GlobalSettings {
     machineName: '',
     nativeChatProviders: withTerminalOnlyAgents(undefined),
     terminalScrollOnUserInput: true,
+    agentWorkspaceTrustEnabled: true,
     nestWorkspaces: true,
     workspaceDirHistory: [],
     refreshLocalBaseRefOnWorktreeCreate: false,
