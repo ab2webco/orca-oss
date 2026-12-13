@@ -198,12 +198,9 @@ src/renderer/src/components/dashboard/rows/dashboard-agent-row.ts
 src/renderer/src/components/dashboard/rows/dashboard-row-bucket.ts
 src/renderer/src/components/dashboard/snapshot/dashboard-card-bucket.ts
 src/renderer/src/components/dashboard/snapshot/dashboard-snapshot-workspaces.ts
-src/renderer/src/components/dictation/dictation-kept-recording.ts
 src/renderer/src/components/dictation/dictation-retry-overlap.ts
 src/renderer/src/components/dictation/dictation-session-machine.ts
 src/renderer/src/components/dictation/dictation-toasts.ts
-src/renderer/src/components/dictation/dictation-transcript-delivery.ts
-src/renderer/src/components/dictation/use-dictation-queued-send.ts
 src/renderer/src/components/dismiss/confirmation/confirmation-dialog-context.ts
 src/renderer/src/components/editor/check-details/actions/check-run-details-tab.ts
 src/renderer/src/components/editor/diagrams/DiagramViewerModal.tsx
