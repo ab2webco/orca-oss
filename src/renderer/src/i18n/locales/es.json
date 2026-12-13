@@ -514,6 +514,15 @@
         },
         "terminalQuickCommandHosts": {
           "saveFailed": "No se pudo guardar el comando rápido."
+        },
+        "terminal": {
+          "quick": {
+            "command": {
+              "hosts": {
+                "5b7d781d67": "No se pudo guardar el comando rápido"
+              }
+            }
+          }
         }
       },
       "pluginAutoUpdates": {
@@ -3072,7 +3081,8 @@
           }
         },
         "dialog": {
-          "f26c4baeda": "Cerrar"
+          "f26c4baeda": "Cerrar",
+          "minimize": "Minimizar"
         },
         "repo": {
           "multi": {
@@ -3087,6 +3097,10 @@
         },
         "sheet": {
           "1189e9fe0a": "Cerrar"
+        },
+        "command": {
+          "paletteTitle": "Paleta de comandos",
+          "paletteDescription": "Busca un comando para ejecutar..."
         }
       },
       "terminal": {
@@ -3197,7 +3211,8 @@
             "925f49f210": "Expandir panel",
             "df766809e0": "Contraer panel",
             "cff67afad1": "Copiar contexto",
-            "selectAll": "Seleccionar todo"
+            "selectAll": "Seleccionar todo",
+            "15dd899676": "Añadir a {{value0}}…"
           },
           "TerminalErrorToast": {
             "e4aa243f8c": "Reiniciar servicio",
@@ -3354,7 +3369,17 @@
             "copiedFilePath": "Ruta del archivo copiada",
             "copyFilePath": "Copiar ruta del archivo",
             "copyFilePathFailed": "No se pudo copiar la ruta del archivo",
-            "openInNewTab": "Abrir en una pestaña nueva"
+            "openInNewTab": "Abrir en una pestaña nueva",
+            "copyLink": "Copiar enlace",
+            "openFile": "Abrir archivo",
+            "terminalLinkSettings": "Ajustes de enlaces de la terminal",
+            "copied": "Copiado",
+            "copiedLink": "Enlace copiado",
+            "copyLinkFailed": "No se pudo copiar el enlace"
+          },
+          "TerminalQuickCommandsSubmenu": {
+            "3ccc7981bb": "Host no disponible",
+            "54f29b7c0d": "Cargando host…"
           }
         }
       },
@@ -4613,7 +4638,8 @@
           "74fc00776f": "Detalles del error",
           "3afcad0497": "desde el primer mensaje del agente.",
           "ff62a18580": "Orca Lab no pudo generar un nombre de rama para",
-          "ca3b225195": "Error en el nombre automático de rama"
+          "ca3b225195": "Error en el nombre automático de rama",
+          "errorDetailsAt": "Detalles del error · {{time}}"
         },
         "CreateProjectLocationField": {
           "95548e33bf": "Elige carpeta padre...",
@@ -12665,6 +12691,17 @@
                 "summary": {
                   "dd72a6fd37": "{{value0}} commit{{value1}} por delante de {{value2}}"
                 }
+              },
+              "branch": {
+                "line": {
+                  "total": {
+                    "chip": {
+                      "daa8e8e59b": "{{value0}} líneas añadidas, {{value1}} líneas eliminadas",
+                      "8a9b97b666": "{{value0}} líneas añadidas",
+                      "52c366d88d": "{{value0}} líneas eliminadas"
+                    }
+                  }
+                }
               }
             }
           },
@@ -14792,6 +14829,9 @@
           "previous": "Imagen anterior",
           "zoomIn": "Acercar",
           "zoomOut": "Alejar"
+        },
+        "DiagramViewerModal": {
+          "title": "Diagrama"
         }
       },
       "diff": {
@@ -14830,7 +14870,9 @@
           "noModel": "No hay ningún modelo de voz seleccionado. Descargue uno en Configuración > Voz.",
           "notReady": "El modelo de voz no está listo. Descárguelo en Configuración > Voz.",
           "retryUnmatched": "Al reintentar no se pudo saber qué palabras ya estaban escritas, así que se insertaron todas.",
-          "unknownModel": "El modelo seleccionado ya no está disponible. Elija otro en Configuración > Voz."
+          "unknownModel": "El modelo seleccionado ya no está disponible. Elija otro en Configuración > Voz.",
+          "micFallback": "El micrófono elegido no está disponible. Se usa el predeterminado del sistema.",
+          "micDisconnected": "Micrófono desconectado. Se detuvo el dictado."
         },
         "DictationIndicator": {
           "335e1bc6cb": "Detener dictado"
@@ -16057,8 +16099,101 @@
       },
       "artifacts": {
         "ArtifactPublishButton": {
-          "confirmDescription": "Esto sube el archivo actual a {{host}} y crea un enlace que cualquiera con la URL puede ver."
-        }
+          "confirmDescription": "Esto sube el archivo actual a {{host}} y crea un enlace que cualquiera con la URL puede ver.",
+          "a4a49da6af": "Compartir como artefacto",
+          "accountDescription": "Inicia sesión para crear y gestionar este enlace.",
+          "accountTitle": "Cuenta de Orca Lab",
+          "checkFailed": "No se pudo comprobar si ya existe un enlace.",
+          "checkingLink": "Buscando un enlace existente…",
+          "confirmTitle": "Compartir como artefacto",
+          "openSettings": "Abrir ajustes de Artefactos",
+          "publishedDescription": "Cualquiera con este enlace puede ver el archivo compartido.",
+          "publishingOffDescription": "Infórmate sobre los enlaces públicos y activa la opción de compartir en Ajustes.",
+          "publishingOffTitle": "Compartir artefactos está desactivado",
+          "shareAnyway": "Compartir de todos modos",
+          "sharePublicLink": "Compartir enlace público",
+          "sharing": "Compartiendo…",
+          "signIn": "Iniciar sesión",
+          "signInAgain": "Volver a iniciar sesión",
+          "signingIn": "Iniciando sesión…",
+          "tryAgain": "Reintentar"
+        },
+        "ArtifactCollection": {
+          "loadMore": "Cargar más"
+        },
+        "ArtifactDetailHeader": {
+          "publicLink": "Cualquiera con este enlace puede verlo"
+        },
+        "ArtifactListPane": {
+          "listLabel": "Artefactos compartidos",
+          "noMatches": "Sin coincidencias",
+          "search": "Buscar artefactos"
+        },
+        "ArtifactPublishedLinkPanel": {
+          "copyLink": "Copiar enlace",
+          "openLink": "Abrir enlace",
+          "update": "Actualizar contenido compartido",
+          "updating": "Actualizando…"
+        },
+        "ArtifactsPage": {
+          "closeArtifacts": "Cerrar artefactos",
+          "closeTooltip": "Cerrar · Esc",
+          "delete": "Eliminar",
+          "deleteArtifact": "Eliminar artefacto",
+          "deleteDescription": "“{{name}}” dejará de estar disponible en su enlace público.",
+          "deleteFailed": "No se pudo eliminar el artefacto.",
+          "deleteTitle": "¿Eliminar artefacto?",
+          "empty": "No hay artefactos compartidos",
+          "emptyCopy": "Abre un archivo HTML o Markdown y elige Compartir como artefacto, o pídele a tu agente que lo comparta.",
+          "loadFailed": "No se pudieron cargar los artefactos.",
+          "loadMoreFailed": "No se pudieron cargar más artefactos.",
+          "loadedCount": "{{count}} compartidos",
+          "loadedCountMore": "{{count}} cargados · hay más",
+          "moreAvailable": "Hay más artefactos",
+          "moreAvailableCopy": "Carga la siguiente página para continuar.",
+          "openAccountSettings": "Abrir ajustes de cuenta",
+          "openArtifactsSettings": "Abrir Ajustes → Artefactos",
+          "publishingOff": "La publicación está desactivada",
+          "publishingOffCopy": "Nada en este dispositivo puede crear todavía un enlace público de artefacto. Permite publicar en Ajustes → Artefactos y luego comparte desde un archivo HTML o Markdown abierto o pídeselo a tu agente.",
+          "reconnectCopy": "Vuelve a iniciar sesión para ver y gestionar los artefactos compartidos con tu cuenta.",
+          "reconnectHeading": "Vuelve a iniciar sesión en Orca Lab",
+          "refresh": "Actualizar",
+          "retry": "Reintentar",
+          "signIn": "Iniciar sesión en Orca Lab",
+          "signInAgain": "Vuelve a iniciar sesión en Orca Lab para cargar los artefactos.",
+          "signInAgainAction": "Volver a iniciar sesión",
+          "signInCopy": "Usa tu cuenta de Orca para subir artefactos y gestionar sus enlaces públicos.",
+          "signInHeading": "Inicia sesión para compartir artefactos",
+          "signingIn": "Iniciando sesión…",
+          "title": "Artefactos",
+          "unconfiguredCopy": "El inicio de sesión de la cuenta de Orca Lab aún no está configurado en este equipo."
+        },
+        "actions": "Acciones del artefacto",
+        "artifact-publish-flow": {
+          "29a406be09": "Los artefactos deben contener texto.",
+          "2fc727c831": "Artefacto actualizado",
+          "430019efd0": "Artefacto compartido",
+          "54b1805328": "No se pudo compartir el artefacto",
+          "6112db5a1c": "Los artefactos compartidos desde Orca Lab deben pesar menos de 800 KB.",
+          "6d475e9b25": "Solo se pueden compartir como artefactos archivos HTML y Markdown locales.",
+          "9a078a0c65": "Compartir artefactos no está disponible",
+          "bba20daa6d": "Inicia sesión en Orca Lab y vuelve a intentarlo.",
+          "e2ed5acd8c": "Orca Lab no pudo leer este archivo. Ábrelo desde un espacio de trabajo y vuelve a intentarlo.",
+          "fbb5018602": "Este archivo está vacío.",
+          "visualUnreadable": "No se pudo leer este visual para compartirlo."
+        },
+        "copyFailed": "No se pudo copiar el enlace del artefacto",
+        "copyLink": "Copiar enlace",
+        "copySuccess": "Enlace del artefacto copiado",
+        "expired": "Enlace caducado",
+        "expires": "El enlace caduca {{when}}",
+        "expiryUnknown": "Caducidad desconocida",
+        "openInBrowser": "Abrir en el navegador",
+        "preview": "Vista previa del artefacto",
+        "previewUnavailable": "Vista previa no disponible",
+        "previewUnavailableDescription": "Abre este artefacto en tu navegador para verlo.",
+        "updatedAt": "Actualizado {{when}}",
+        "updatedRecently": "hace poco"
       },
       "BrowserPane": {
         "streamCapabilityUnsupported": "El entorno de ejecución seleccionado no admite la transmisión remota del navegador."
@@ -20471,7 +20606,11 @@
     "qwenCodeProduct": "Qwen Code",
     "tryAgain": "Volver a intentarlo",
     "update": "Actualizar",
-    "updating": "Actualizando…"
+    "updating": "Actualizando…",
+    "failedTitle": "No se pudo actualizar {{product}}",
+    "failedDescription": "Orca ejecutó <code>{{command}}</code> en <strong>{{host}}</strong> para actualizar tu {{product}} de <strong>{{installedVersion}}</strong> a <strong>{{latestVersion}}</strong>, y falló.",
+    "failedDescriptionNoCommand": "Orca no pudo actualizar tu {{product}} en <strong>{{host}}</strong>.",
+    "noOutput": "El comando no imprimió nada."
   },
   "agentLaunch": {
     "checkSettings": "Revisa los ajustes de inicio del agente e inténtalo de nuevo.",

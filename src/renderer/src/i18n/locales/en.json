@@ -3220,7 +3220,8 @@
           }
         },
         "dialog": {
-          "f26c4baeda": "Close"
+          "f26c4baeda": "Close",
+          "minimize": "Minimize"
         },
         "repo": {
           "multi": {
@@ -3235,6 +3236,10 @@
         },
         "sheet": {
           "1189e9fe0a": "Close"
+        },
+        "command": {
+          "paletteTitle": "Command Palette",
+          "paletteDescription": "Search for a command to run..."
         }
       },
       "terminal": {
@@ -4832,7 +4837,8 @@
           "74fc00776f": "Error details",
           "3afcad0497": "from the first agent message.",
           "ff62a18580": "Orca Lab couldn't generate a branch name for",
-          "ca3b225195": "Branch auto-name failed"
+          "ca3b225195": "Branch auto-name failed",
+          "errorDetailsAt": "Error details · {{time}}"
         },
         "CreateProjectLocationField": {
           "95548e33bf": "Choose parent folder...",
@@ -15490,6 +15496,9 @@
           "previous": "Previous image",
           "zoomIn": "Zoom in",
           "zoomOut": "Zoom out"
+        },
+        "DiagramViewerModal": {
+          "title": "Diagram"
         }
       },
       "diff": {
@@ -21364,7 +21373,11 @@
     "qwenCodeProduct": "Qwen Code",
     "tryAgain": "Try again",
     "update": "Update",
-    "updating": "Updating…"
+    "updating": "Updating…",
+    "failedTitle": "Couldn't update {{product}}",
+    "failedDescription": "Orca ran <code>{{command}}</code> on <strong>{{host}}</strong> to update your {{product}} from <strong>{{installedVersion}}</strong> to <strong>{{latestVersion}}</strong>, and it failed.",
+    "failedDescriptionNoCommand": "Orca couldn't update your {{product}} on <strong>{{host}}</strong>.",
+    "noOutput": "The command printed nothing."
   },
   "agentLaunch": {
     "checkSettings": "Check the agent’s launch settings, then try again.",
