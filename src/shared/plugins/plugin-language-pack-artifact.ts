@@ -21,6 +21,8 @@ export type PluginLanguagePackRegistration = {
   pluginKey: string
   locale: string
   catalog: Record<string, unknown>
+  /** Whole percent of translatable English strings this pack translates. */
+  coverage: number
 }
 
 export function isPluginLanguagePackRegistration(
@@ -37,6 +39,9 @@ export function isPluginLanguagePackRegistration(
     pack.resourceLanguage === pluginLanguageResourceId(pack.id as `plugin:${string}`) &&
     typeof pack.pluginKey === 'string' &&
     typeof pack.locale === 'string' &&
+    typeof pack.coverage === 'number' &&
+    pack.coverage >= 0 &&
+    pack.coverage <= 100 &&
     validatePluginLanguagePackCatalogShape(pack.catalog).ok
   )
 }

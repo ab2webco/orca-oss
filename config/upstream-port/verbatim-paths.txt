@@ -2381,3 +2381,5 @@ src/main/window/clipboard/generated-note-image-admission.test.ts
 src/shared/plugins/installation/plugin-git-arguments.ts
 src/shared/plugins/installation/plugin-git-install-input.ts
 src/shared/plugins/installation/plugin-git-install-input.test.ts
+src/shared/plugins/languages/plugin-language-pack-coverage.ts
+src/shared/plugins/languages/plugin-language-pack-usability.ts
