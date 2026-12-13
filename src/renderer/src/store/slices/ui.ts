@@ -1019,6 +1019,7 @@ export type UISlice = {
       highlight?: boolean
       beginRename?: boolean
       passive?: boolean
+      executionHostId?: ExecutionHostId | null
     }
   ) => void
   /** Session-only: the restored workspace the Retomar strip names until it is clicked or dismissed. */

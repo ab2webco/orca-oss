@@ -1,9 +1,13 @@
+// ORCA-1718 stand-in: our build has no Skills page, so a skills history entry replays as nothing.
 import { useAppStore } from '@/store/index'
 import type { WorktreeNavHistoryViewEntry } from '@/store/slices/ui/workspace-navigation-history'
 
 // Replay via setActiveView: open*Page would mutate previousViewBefore* or duplicate history (navigateToIndex).
 export function applyWorktreeNavViewEntry(entry: WorktreeNavHistoryViewEntry): void {
-  if (entry === 'automations' || entry === 'artifacts' || entry === 'skills') {
+  if (entry === 'skills') {
+    return
+  }
+  if (entry === 'automations' || entry === 'artifacts') {
     if (entry === 'automations') {
       // Why: Back/Forward is a user navigation; the page focuses its title once it settles.
       useAppStore.setState({ automationsPageFocusTitleOnOpen: true })

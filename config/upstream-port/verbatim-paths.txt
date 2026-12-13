@@ -2043,7 +2043,6 @@ src/renderer/src/lib/workspace/activation/worktree-activation.ts
 src/renderer/src/lib/workspace/activation/worktree-agent-activation-gate.ts
 src/renderer/src/lib/workspace/activation/worktree-agent-live-surface-adoption.ts
 src/renderer/src/lib/workspace/activation/worktree-agent-structured-inventory.ts
-src/renderer/src/lib/workspace/activation/worktree-nav-view-history-replay.ts
 src/renderer/src/lib/workspace/activation/worktree-visit-recency.ts
 src/renderer/src/lib/workspace/activation/wsl-moved-chat-activation.ts
 src/renderer/src/lib/workspace/catalog/repo-slug-cache.ts
@@ -2055,7 +2054,6 @@ src/renderer/src/lib/workspace/creation/setup/setup-runner.ts
 src/renderer/src/lib/workspace/creation/surface-policy/client-creation-action-policy.ts
 src/renderer/src/lib/workspace/creation/work-item/launch-work-item-direct-messages.ts
 src/renderer/src/lib/workspace/creation/workspace-create-error-format.ts
-src/renderer/src/lib/workspace/creation/worktree-creation-surface.ts
 src/renderer/src/lib/workspace/creation/worktree-startup-payload.ts
 src/renderer/src/lib/workspace/display/worktree-default-display-name.ts
 src/renderer/src/lib/workspace/ownership/active-workspace-host.ts
