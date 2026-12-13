@@ -1,3 +1,5 @@
+import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
+import { connectionLabelOf } from '../locale/home-words'
 import { isTailscaleEndpoint } from '../../../src/shared/remote-runtime-tailscale-hint'
 import type { ConnectionState } from './types'
 
@@ -101,9 +103,13 @@ export function classifyConnection(args: {
 
 // Why: single place that turns a verdict into display text so every screen
 // renders the Tailscale hint the same way.
-export function verdictDisplayLabel(verdict: ConnectionVerdict): string {
+export function verdictDisplayLabel(
+  verdict: ConnectionVerdict,
+  locale: SupportedUiLocale = 'en'
+): string {
+  const label = connectionLabelOf(verdict.label, locale)
   if ((verdict.kind === 'warning' || verdict.kind === 'unreachable') && verdict.hint) {
-    return `${verdict.label} — ${verdict.hint}`
+    return `${label} — ${connectionLabelOf(verdict.hint, locale)}`
   }
-  return verdict.label
+  return label
 }

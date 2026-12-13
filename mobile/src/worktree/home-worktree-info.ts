@@ -1,3 +1,6 @@
+import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
+import { homeWordsOf } from '../locale/home-words'
+
 export type HomeWorktreeSummary = {
   worktreeId: string
   repo: string
@@ -50,22 +53,24 @@ export function markHomeWorktreeCatalogUnavailable(
 /** The host card's worktree line, or null when nothing is known yet. */
 export function homeHostWorktreeSummary(
   info: HostWorktreeInfo | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
+  locale: SupportedUiLocale = 'en'
 ): string | null {
+  const words = homeWordsOf(locale)
   if (!info) {
     return null
   }
   // Why (STA-3123): a catalog that never loaded must not assert a count the host has not proven.
   if (info.catalogUnavailable && !info.staleCounts) {
-    return 'Worktree list unavailable'
+    return words.worktreeListUnavailable
   }
-  const counts = `${info.totalWorktrees} worktree${info.totalWorktrees === 1 ? '' : 's'}${
-    info.activeCount > 0 ? ` · ${info.activeCount} active` : ''
+  const counts = `${words.worktrees(info.totalWorktrees)}${
+    info.activeCount > 0 ? ` · ${words.active(info.activeCount)}` : ''
   }`
   // Age bounds liveness, not the counts themselves: a failed refresh — or a rehydrated snapshot the
   // host has not re-confirmed — is still the last thing it told us, so keep it and drop the claim
   // that it is current.
-  return info.staleCounts || !provenRecently(info, now) ? `Last known: ${counts}` : counts
+  return info.staleCounts || !provenRecently(info, now) ? `${words.lastKnown} ${counts}` : counts
 }
 
 function provenRecently(info: HostWorktreeInfo, now: number): boolean {

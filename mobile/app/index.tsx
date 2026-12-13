@@ -25,6 +25,8 @@ import { fetchHomeHostTeamLine } from '../src/hosts/home-host-team-fetch'
 import type { HostTeamLine } from '../src/hosts/host-team-line'
 import { hostAccountLineOf } from '../src/hosts/host-account-line'
 import { hostLastSeenLabel } from '../src/hosts/host-last-seen'
+import { deviceUiLocale } from '../src/locale/device-ui-locale'
+import { homeWordsOf } from '../src/locale/home-words'
 import { totalHomeStats, type HomeStatsSummary } from '../src/stats/home-stats-total'
 import { HomeStatsRow } from '../src/components/HomeStatsRow'
 import type { HomeWorktreeSummary, HostWorktreeInfo } from '../src/worktree/home-worktree-info'
@@ -276,6 +278,8 @@ function repoColor(name: string): string {
 
 export default function HomeScreen() {
   const router = useRouter()
+  const locale = deviceUiLocale()
+  const words = homeWordsOf(locale)
   const openMobileHostEdit = useOpenMobileHostEdit()
   const openMobileTasks = useOpenMobileTasks()
   const openMobileSession = useOpenMobileSession()
@@ -703,11 +707,11 @@ export default function HomeScreen() {
         <ListTodo size={18} color={colors.textSecondary} />
       </View>
       <View style={styles.taskHomeMain}>
-        <Text style={styles.taskHomeTitle}>Tasks</Text>
+        <Text style={styles.taskHomeTitle}>{words.tasks}</Text>
         <Text style={styles.taskHomeSubtitle} numberOfLines={1}>
           {primaryTaskProviders.length > 0
             ? primaryTaskProviders.map((provider) => TASK_PROVIDER_LABELS[provider]).join(' · ')
-            : 'No task sources connected'}
+            : words.noTaskSources}
         </Text>
       </View>
       <View style={styles.taskHomeTrailing}>
@@ -721,7 +725,7 @@ export default function HomeScreen() {
             <Pressable
               key={provider}
               accessibilityRole="button"
-              accessibilityLabel={`Open ${TASK_PROVIDER_LABELS[provider]} tasks`}
+              accessibilityLabel={words.openProviderTasks(TASK_PROVIDER_LABELS[provider])}
               hitSlop={8}
               style={({ pressed }) => [
                 styles.taskHomeProviderButton,
@@ -753,7 +757,7 @@ export default function HomeScreen() {
     } catch {
       // Why: ConfirmModal closes on confirm; re-open for retry so the failure isn't silent.
       setConfirmRemove(hostToRemove)
-      Alert.alert('Could not remove host', 'Please try again.')
+      Alert.alert(words.couldNotRemoveHost, words.tryAgain)
     }
   }
 
@@ -780,20 +784,17 @@ export default function HomeScreen() {
           ]}
         >
           <View style={styles.emptyHero}>
-            <Text style={styles.emptyTitle}>Connect your desktop</Text>
-            <Text style={styles.emptyBody}>
-              Pair with Orca Lab on your computer to check on your agents, jump into any terminal,
-              and drive work from your phone.
-            </Text>
+            <Text style={styles.emptyTitle}>{words.connectYourDesktop}</Text>
+            <Text style={styles.emptyBody}>{words.connectBody}</Text>
             <Pressable style={styles.primaryButton} onPress={() => router.push('/pair-scan')}>
               <QrCode size={17} color={colors.bgBase} />
-              <Text style={styles.primaryButtonText}>Pair Desktop</Text>
+              <Text style={styles.primaryButtonText}>{words.pairDesktop}</Text>
             </Pressable>
           </View>
 
           <View style={styles.stepsSection}>
-            <Text style={styles.sectionHeading}>How it works</Text>
-            {ONBOARDING_STEPS.map((step, i) => (
+            <Text style={styles.sectionHeading}>{words.howItWorks}</Text>
+            {words.steps.map((step, i) => (
               <View key={step.title} style={[styles.stepRow, i > 0 && styles.stepRowBorder]}>
                 <View style={styles.stepNum}>
                   <Text style={styles.stepNumText}>{i + 1}</Text>
@@ -820,12 +821,12 @@ export default function HomeScreen() {
           ListHeaderComponent={
             <View>
               <View style={styles.hero}>
-                <Text style={styles.heroTitle}>Welcome back</Text>
+                <Text style={styles.heroTitle}>{words.welcomeBack}</Text>
               </View>
 
               {stats && <HomeStatsRow stats={stats} />}
 
-              <Text style={styles.sectionHeading}>Desktops</Text>
+              <Text style={styles.sectionHeading}>{words.desktops}</Text>
             </View>
           }
           ItemSeparatorComponent={CardGap}
@@ -855,14 +856,14 @@ export default function HomeScreen() {
                 account={
                   accountsByHost[item.id] ? hostAccountLineOf(accountsByHost[item.id]!) : null
                 }
-                lastSeen={hostLastSeenLabel(item.lastConnected)}
+                lastSeen={hostLastSeenLabel(item.lastConnected, locale)}
                 onPress={() => {
                   if (item.credentialStatus === 'missing') {
                     router.push('/pair-scan')
                   } else if (item.credentialStatus === 'temporarily-unavailable') {
                     void loadHostCatalog()
                       .then(setHostCatalog)
-                      .catch(() => Alert.alert('Could not check pairing', 'Please try again.'))
+                      .catch(() => Alert.alert(words.couldNotCheckPairing, words.tryAgain))
                   } else {
                     router.push(`/h/${item.id}`)
                   }
@@ -890,7 +891,9 @@ export default function HomeScreen() {
               {/* ─── Resume card ─── */}
               {resumeCard ? (
                 <>
-                  <Text style={[styles.sectionHeading, styles.sectionHeadingTightTop]}>Resume</Text>
+                  <Text style={[styles.sectionHeading, styles.sectionHeadingTightTop]}>
+                    {words.resume}
+                  </Text>
                   <Pressable
                     disabled={!resumeCard.actionable}
                     style={({ pressed }) => [
@@ -925,7 +928,9 @@ export default function HomeScreen() {
                   </Pressable>
                 </>
               ) : null}
-              <Text style={[styles.sectionHeading, styles.sectionHeadingTightTop]}>Tasks</Text>
+              <Text style={[styles.sectionHeading, styles.sectionHeadingTightTop]}>
+                {words.tasks}
+              </Text>
               {renderTaskHomeCard()}
 
               {/* ─── Quick actions ─── */}
@@ -946,7 +951,7 @@ export default function HomeScreen() {
               {accountsFailures.length > 0 ? (
                 <>
                   <Text style={[styles.sectionHeading, { marginTop: spacing.xl }]}>
-                    Account usage
+                    {words.accountUsage}
                   </Text>
                   {accountsFailures.map(({ host, reason }) => (
                     <Pressable
@@ -961,7 +966,7 @@ export default function HomeScreen() {
                         {host.name}
                       </Text>
                       <Text style={styles.accountsFailureText} numberOfLines={3}>
-                        {`Could not read accounts — ${reason}`}
+                        {words.couldNotReadAccounts(reason)}
                       </Text>
                     </Pressable>
                   ))}
@@ -970,7 +975,7 @@ export default function HomeScreen() {
               {accountsHosts.length > 0 ? (
                 <>
                   <Text style={[styles.sectionHeading, { marginTop: spacing.xl }]}>
-                    Account usage
+                    {words.accountUsage}
                   </Text>
                   {accountsHosts.map(({ host, snapshot }) => {
                     const claudeActiveId = snapshot.claude.activeAccountId
@@ -1029,7 +1034,7 @@ export default function HomeScreen() {
                               </View>
                               <View style={styles.accountsInfo}>
                                 <Text style={styles.accountsEmail} numberOfLines={1}>
-                                  {active?.email ?? 'System default'}
+                                  {active?.email ?? words.systemDefault}
                                 </Text>
                                 <View style={styles.accountsBars}>
                                   <UsageBar
@@ -1086,16 +1091,17 @@ export default function HomeScreen() {
           onReconnect: (hostId) => void forceReconnectHost(hostId),
           onDisconnect: disconnectHostClient,
           onEdit: openMobileHostEdit,
-          onRemove: (host) => setConfirmRemove(host)
+          onRemove: (host) => setConfirmRemove(host),
+          locale
         })}
         onClose={() => setActionTarget(null)}
       />
 
       <ConfirmModal
         visible={confirmRemove != null}
-        title="Remove Host"
-        message={`Remove "${confirmRemove?.name}"? You can re-pair later.`}
-        confirmLabel="Remove"
+        title={words.removeHost}
+        message={words.removeHostMessage(confirmRemove?.name ?? '')}
+        confirmLabel={words.remove}
         destructive
         onConfirm={() => void handleRemove()}
         onCancel={() => setConfirmRemove(null)}
@@ -1107,21 +1113,6 @@ export default function HomeScreen() {
 function CardGap() {
   return <View style={styles.cardGap} />
 }
-
-const ONBOARDING_STEPS = [
-  {
-    title: 'Open Orca Lab desktop',
-    desc: 'Go to Settings → Mobile and generate a pairing QR code.'
-  },
-  {
-    title: 'Scan the code',
-    desc: 'Tap the button above to open the scanner. Point at the QR code on your screen.'
-  },
-  {
-    title: "You're connected",
-    desc: 'Your desktop will appear here. Everything is encrypted end-to-end.'
-  }
-]
 
 const styles = StyleSheet.create({
   container: {
