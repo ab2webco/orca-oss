@@ -7,7 +7,7 @@ import type {
   SessionOptionsSurface
 } from '../../../../shared/native-chat-session-options'
 import type * as nativeChatAgentProfiles from '../../../../shared/native-chat-agent-profiles'
-import type * as claudeModelSessionSwitch from './claude-model-session-switch'
+import type * as claudeModelSessionSwitch from '../../../../shared/claude-model-session-switch'
 import { clearNativeChatSessionOptionCacheForTests } from './native-chat-session-option-cache'
 import { clearNativeChatModelEnrichmentForTests } from './native-chat-session-option-enrichment'
 
@@ -75,7 +75,7 @@ vi.mock('./native-chat-runtime-send', () => ({
   sendNativeChatMessageWithImageAttachments: vi.fn(),
   submitNativeChatPrompt: vi.fn()
 }))
-vi.mock('./claude-model-session-switch', async (importOriginal) => ({
+vi.mock('../../../../shared/claude-model-session-switch', async (importOriginal) => ({
   ...(await importOriginal<typeof claudeModelSessionSwitch>()),
   switchClaudeModelForSession: (...args: unknown[]) => mocks.switchClaudeModelForSession(...args)
 }))

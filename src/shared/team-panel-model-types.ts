@@ -221,6 +221,9 @@ export type TeamPrRow = {
     | 'merged'
     | 'closed'
   memberKey: string | null
+  /** From the PR's own review read: its size and repository, when the host sent them (ORCA-1702). */
+  diff?: { additions: number; deletions: number; files: number }
+  repo?: string
 }
 
 /** `total` counts every open one; the host keeps only the first few rows, `listUrl` opens the rest. */

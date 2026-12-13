@@ -843,7 +843,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 6893b02d8ead5323 -->
+<!-- sourceHash: d1bb418e930df6b7 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -882,6 +882,7 @@ orchestratorGame:
     memberGame: false # optional: launch members as plain Claude, without the game (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
+    memberMcp: { default: [plane], roles: { review: [sonar], audit: none } } # optional: the only MCP servers a Claude member loads, by its ticket kind
     memberRepos: [github.com/koombea/cineco-frontend] # optional: other repos members may work in
     playbooks: docs/playbooks # optional: a repo folder with one playbook per task kind, linked from each brief
     mergePolicy: # optional: who approves a member's PR after an independent review (unset: the brief states no policy)
@@ -1016,6 +1017,21 @@ saberlo: un miembro Codex, un repo por SSH, un vault de WSL o un host emparejado
 a `game.member-mcp-servers.v1`, con una lista `accounts`, a `game.member-mcp-servers-allowed.v1` o,
 para un revisor, a `game.member-mcp-servers-account-inputs.v1`.
 `--skip-mcp-check` lanza sin leer nada.
+
+Un miembro Claude carga solo los servidores MCP que se le conceden (ORCA-1669): `game launch --mcp plane,tambora`
+los nombra y `--mcp none` no le da ninguno. Arranca con `--mcp-config <archivo> --strict-mcp-config`, así
+que ninguna otra fuente (la cuenta, un plugin, el `.mcp.json` del repo) añade un servidor. Sin `--mcp`,
+`memberMcp` en `orca.yaml` da la concesión: `roles` se indexa por el tipo de ticket que deduce el
+lanzamiento (`audit`, `implement`, `review` o `captures`, por `--kind` o por el título del ticket; un
+lanzamiento de revisor es `review`) y `default` cubre un tipo sin rol. Una entrada es una lista de nombres,
+o `none` (o `[]`) para ningún servidor. El orden es `--mcp`, luego el rol, luego `default`, luego todos los
+servidores, como antes. Un nombre que el host y la cuenta del miembro no tienen se rechaza al lanzar,
+nombrando la clave `memberMcp` (`mcp_grant_refused`), nunca se lanza con todos los servidores. `memberMcp` falla cerrado: un valor que
+`orca.yaml` no puede leer (una clave mal escrita, un rol desconocido, un tipo incorrecto) rechaza el
+lanzamiento con `mcp_grant_refused`, nombrando la clave, y nunca lanza al miembro con todos los
+servidores; un `--mcp` explícito sigue eligiendo. Un miembro Codex no se restringe. La concesión se guarda en
+el registro del miembro, así que un relanzamiento o una reanudación la aplican otra vez;
+`game.memberMcpGrant` la lee y la cambia.
 
 Un líder lanza miembros solo en su propio proyecto (ORCA-1156): su propio repo, o un repo cuyo remoto
 git lista `memberRepos` (una URL o `host/org/repo`). `game launch --repo`, `game wave --repo` y un
@@ -1510,7 +1526,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: eea0a15c4e1b104c -->
+<!-- sourceHash: 1bc434e0eaf818ed -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1665,13 +1681,13 @@ fijan el criterio:
   ticket. `--force --reason` lo cierra igual y escribe el motivo en el registro de decisiones
   ([`ticket-close-gate.ts`](../../../src/shared/ticket-close-gate.ts), ORCA-1667).
 - **Carriles y ubicación.** Antes de carriles paralelos el líder lista los archivos que toca cada uno,
-  docs y locales incluidos, y serializa los que se solapan; pide al miembro un plan de división cuando
-  un ticket parece pasar de 400 líneas. Lanza en un host emparejado libre cuando este está ocupado, y
-  avisa a la persona una vez cuando todos los `--on` se rechazan. Comprueba dónde se lee la config (un
+  docs y locales incluidos, y serializa los que se solapan; mantiene un tema por PR, nunca apilado
+  sobre otro PR abierto, y un PR no tiene límite de tamaño (ORCA-1725). Lanza en un host emparejado
+  libre cuando este está ocupado, y avisa a la persona una vez cuando todos los `--on` se rechazan. Comprueba dónde se lee la config (un
   `orca.yaml` local sin seguimiento, el registro de hosts) antes de decir que hace falta un arreglo.
 - **Los miembros** reciben las mismas lecciones con su ticket (`GAME_MEMBER_REPORT_RULES` en
   [`orchestrator-game-member-notes.ts`](../../../src/shared/orchestrator-game-member-notes.ts)): un
-  plan de división antes de un primer commit de más de unas 400 líneas, worker_done enviado una vez
+  tema por PR, abierto desde main y nunca apilado, sin límite de tamaño, worker_done enviado una vez
   tras el último PR, un CI rojo ajeno a su cambio nombrado (job, id de corrida, causa, quién lo
   arregla) en vez de quedarse inactivo, y esperas con un solo comando bloqueante o un turno
   terminado en vez de un `sleep` o una lectura de estado repetidos turno tras turno (ORCA-1661).

@@ -105,7 +105,8 @@ function renderSheet(
   undelivered: GameOwnerQuestion[] = [],
   threads: GameInboxThreadsWithTeam = THREADS,
   onDismiss: (settle: { id: string; note: string }) => Promise<void> = async () => {},
-  people: GameTeamThreadPeople = { lead: null, byTicket: new Map() }
+  people: GameTeamThreadPeople = { lead: null, byTicket: new Map() },
+  onPost: (post: { text: string; ticket?: string }) => Promise<void> = async () => {}
 ) {
   return render(
     <TeamInboxView
@@ -125,6 +126,7 @@ function renderSheet(
       onOpenAgent={() => {}}
       memberNames={new Map()}
       people={people}
+      onPost={onPost}
     />
   )
 }
@@ -319,6 +321,92 @@ describe("Inbox tab: the lead's mail", () => {
       within(view.getByTestId('game-team-post-m1')).getByText(/Alfred started ORCA-12/)
     ).toBeTruthy()
     expect(within(view.getByTestId('game-team-post-m2')).getByText('Sabio')).toBeTruthy()
+  })
+
+  it('writes to the whole team from the Thread, and says why when the host refused it', async () => {
+    const onPost = vi
+      .fn(async (_post: { text: string; ticket?: string }) => {})
+      .mockRejectedValueOnce(
+        new Error("This host's Orca cannot take messages to the team yet; update it.")
+      )
+    const view = renderSheet(undefined, [], THREADS, undefined, undefined, onPost)
+    tab(view, /Thread/)
+    const box = view.getByRole('textbox', { name: 'Your message to the team' })
+
+    fireEvent.change(box, { target: { value: 'Pause ORCA-12 until the release.' } })
+    act(() => fireEvent.click(view.getByRole('button', { name: 'Send' })))
+    expect(
+      await view.findByText("This host's Orca cannot take messages to the team yet; update it.")
+    ).toHaveProperty('role', 'alert')
+    expect((box as HTMLInputElement).value).toBe('Pause ORCA-12 until the release.')
+
+    act(() => fireEvent.click(view.getByRole('button', { name: 'Send' })))
+    await waitFor(() => expect((box as HTMLInputElement).value).toBe(''))
+    expect(onPost).toHaveBeenLastCalledWith({ text: 'Pause ORCA-12 until the release.' })
+  })
+
+  it("shows a ready post's PR as a card with its repo and size, linked to it, and drops the ref the card names", () => {
+    const url = 'https://github.com/o/r/pull/41'
+    const view = renderSheet(
+      undefined,
+      [],
+      {
+        ...THREADS,
+        team: {
+          fromThreads: false,
+          posts: [
+            {
+              id: 'r1',
+              at: AN_HOUR_AGO,
+              author: { kind: 'member', ticket: 'ORCA-12' },
+              ticket: 'ORCA-12',
+              kind: 'ready',
+              subject: 'PR #41 ready',
+              body: 'Ready for review',
+              waiting: false,
+              replyTo: null,
+              failure: null,
+              prs: [url, 'notes.md']
+            }
+          ]
+        }
+      },
+      undefined,
+      {
+        lead: null,
+        byTicket: new Map(),
+        prByTicket: new Map([
+          [
+            'ORCA-12',
+            {
+              label: '#41',
+              number: 41,
+              title: 'The Thread shows PR cards',
+              url,
+              status: 'done',
+              reason: 'ready',
+              memberKey: 'p12',
+              diff: { additions: 12, deletions: 3, files: 4 },
+              repo: 'o/r'
+            }
+          ]
+        ])
+      }
+    )
+    tab(view, /Thread/)
+    const post = view.getByTestId('game-team-post-r1')
+    const card = within(post).getByRole('link')
+
+    expect(card.getAttribute('href')).toBe(url)
+    expect(card.textContent).toContain('#41')
+    expect(card.textContent).toContain('The Thread shows PR cards')
+    expect(card.textContent).toContain('Ready')
+    expect(card.textContent).toContain('o/r')
+    expect(card.textContent).toContain('+12')
+    expect(card.textContent).toContain('−3')
+    expect(card.textContent).toContain('4 files')
+    expect(within(post).queryByText(url)).toBeNull()
+    expect(within(post).getByText('notes.md')).toBeTruthy()
   })
 
   it('audits under Answered what the lead answered and when', () => {

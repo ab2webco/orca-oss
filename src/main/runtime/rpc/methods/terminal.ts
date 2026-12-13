@@ -920,7 +920,8 @@ const TerminalRead = TerminalHandle.extend({
         })
     )
     .optional(),
-  limit: OptionalFiniteNumber
+  limit: OptionalFiniteNumber,
+  screen: z.boolean().optional()
 })
 
 // Why: preserve the legacy contract — `title: string | null` only, `undefined` rejected, so the CLI's "reset" signal stays distinct.
@@ -1283,7 +1284,8 @@ export const TERMINAL_METHODS: RpcAnyMethod[] = [
         return {
           terminal: await runtime.readTerminal(params.terminal, {
             cursor: params.cursor,
-            limit: params.limit
+            limit: params.limit,
+            screen: params.screen
           })
         }
       } catch (error) {

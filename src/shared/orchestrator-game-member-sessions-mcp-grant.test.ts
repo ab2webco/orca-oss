@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  hasUnreadableMcpGrant,
   mergeGameMemberSession,
+  withoutKeptMemberKey,
   parseGameMemberSessionsFile,
   serializeGameMemberSessions,
   type GameMemberSession
@@ -73,5 +75,40 @@ describe("a member's MCP grant on disk (ORCA-1669)", () => {
     expect(none[0]?.mcpGrant).toEqual([])
     const dropped = mergeGameMemberSession(none, { ticket: 'ORCA-1', mcpGrant: null }, NOW)
     expect(dropped[0]).not.toHaveProperty('mcpGrant')
+  })
+
+  it('tells a grant it cannot read from none, an empty one, and a readable one', () => {
+    const readOf = (mcpGrant: unknown) => {
+      const read = parseGameMemberSessionsFile(
+        JSON.stringify({ version: 1, members: [{ ...member(), mcpGrant }] })
+      )
+      if (!read.ok) {
+        throw new Error(read.reason)
+      }
+      return read
+    }
+
+    expect(hasUnreadableMcpGrant(readOf(['plane', 3]).kept, 'orca-1')).toBe(true)
+    expect(hasUnreadableMcpGrant(readOf('plane').kept, 'ORCA-1')).toBe(true)
+    expect(hasUnreadableMcpGrant(readOf(['plane']).kept, 'ORCA-1')).toBe(false)
+    expect(hasUnreadableMcpGrant(readOf([]).kept, 'ORCA-1')).toBe(false)
+    expect(hasUnreadableMcpGrant(readOf(null).kept, 'ORCA-1')).toBe(false)
+    expect(hasUnreadableMcpGrant(undefined, 'ORCA-1')).toBe(false)
+  })
+
+  it('drops one kept key and leaves the member`s other unknown keys', () => {
+    const kept = {
+      file: {},
+      members: { 'ORCA-1': { mcpGrant: [3], newer: 'x' }, 'ORCA-2': { mcpGrant: [4] } }
+    }
+
+    expect(withoutKeptMemberKey(kept, 'orca-1', 'mcpGrant')?.members).toEqual({
+      'ORCA-1': { newer: 'x' },
+      'ORCA-2': { mcpGrant: [4] }
+    })
+    expect(withoutKeptMemberKey(kept, 'ORCA-2', 'mcpGrant')?.members).toEqual({
+      'ORCA-1': { mcpGrant: [3], newer: 'x' }
+    })
+    expect(withoutKeptMemberKey(kept, 'ORCA-3', 'mcpGrant')).toBe(kept)
   })
 })

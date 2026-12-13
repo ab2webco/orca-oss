@@ -104,6 +104,24 @@ describe('gameReviewOf', () => {
     })
   })
 
+  it("keeps a GitHub PR's size and repository, and no size when one count is missing (ORCA-1702)", () => {
+    const pr = {
+      provider: 'github' as const,
+      number: 41,
+      title: 'Cards',
+      url: 'https://github.com/o/r/pull/41',
+      state: 'open' as const,
+      status: 'success' as const,
+      githubRepository: { owner: 'o', repo: 'r' }
+    }
+
+    expect(gameReviewOf({ ...pr, additions: 12, deletions: 3, changedFiles: 4 })).toMatchObject({
+      diff: { additions: 12, deletions: 3, files: 4 },
+      repo: 'o/r'
+    })
+    expect(gameReviewOf({ ...pr, additions: 12, deletions: 3 })).not.toHaveProperty('diff')
+  })
+
   // Why: a reviewer's verdict counts only at the head it reviewed (ORCA-1515).
   it("keeps the PR's current head when the host sends one", () => {
     const mr = {

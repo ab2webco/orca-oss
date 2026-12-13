@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 import { TeamCardFace } from '@/components/team-panel/TeamCardFace'
 import type { TeamScenePortraitSubject } from '@/components/team-scene/team-scene-painter'
 import { GameInboxKindTag } from './GameInboxKindTag'
+import { GameTeamPrCard } from './GameTeamPrCard'
+import type { TeamPrRow } from '../../../../shared/team-panel-model-types'
 import { GameMemberReplyForm } from './GameMemberReplyForm'
 import type { GameMemberReply } from './game-inbox-threads-client'
 
@@ -19,6 +21,8 @@ import type { GameMemberReply } from './game-inbox-threads-client'
 export type GameTeamThreadPeople = {
   lead: TeamScenePortraitSubject | null
   byTicket: ReadonlyMap<string, TeamScenePortraitSubject>
+  /** Each ticket's PR as the PRs tab reads it, for a report's or a ready post's card. */
+  prByTicket?: ReadonlyMap<string, TeamPrRow>
 }
 
 // Why the mail kinds: the tag reads the same here as in the per-ticket threads.
@@ -143,6 +147,12 @@ function Post({
   }
   const failure = failureText(post)
   const tag = TAG_KIND[post.kind]
+  // Why only a report or ready post: that is where upstream's thread shows the PR card.
+  const card =
+    (post.kind === 'report' || post.kind === 'ready') && post.ticket
+      ? people.prByTicket?.get(post.ticket)
+      : undefined
+  const refs = post.prs.filter((ref) => ref !== card?.url && ref !== card?.label)
   const name = authorName(post.author, people)
   const subject = subjectWithoutTicket(post.subject, post.ticket)
   // Why: a reply's "Re: …" subject repeats the line that quotes what it answers.
@@ -182,9 +192,10 @@ function Post({
         {post.body ? (
           <p className="line-clamp-8 text-[13px] break-words whitespace-pre-wrap">{post.body}</p>
         ) : null}
-        {post.prs.length > 0 ? (
+        {card ? <GameTeamPrCard row={card} /> : null}
+        {refs.length > 0 ? (
           <ul className="flex flex-wrap gap-1.5">
-            {post.prs.map((pr) => (
+            {refs.map((pr) => (
               <li
                 key={pr}
                 className="max-w-full truncate rounded-md border border-border px-2 py-0.5 font-mono text-xs text-muted-foreground"
@@ -240,6 +251,49 @@ export function GameTeamThreadView({
       virtualizer.scrollToIndex(count - 1, { align: 'end' })
     }
   }, [count, virtualizer])
+  const hasPosts = count > 0
+  // Why: a narrower or wider panel rewraps every post; a thread read at its end stays at its end.
+  React.useEffect(() => {
+    const node = scrollRef.current
+    if (!node || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    let atEnd = true
+    let gestureAt = 0
+    // Why only after a gesture: the virtualizer moves scrollTop itself as rows re-measure.
+    // Why not keys or clicks in a post: typing an answer there is no scroll.
+    const onGesture = (event: Event): void => {
+      if (event.type !== 'keydown' || event.target === node) {
+        gestureAt = Date.now()
+      }
+    }
+    const onScroll = (): void => {
+      if (Date.now() - gestureAt < 600) {
+        atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 8
+      }
+    }
+    const observer = new ResizeObserver(() => {
+      if (atEnd) {
+        node.scrollTop = node.scrollHeight
+      }
+    })
+    node.addEventListener('scroll', onScroll, { passive: true })
+    node.addEventListener('wheel', onGesture, { passive: true })
+    node.addEventListener('touchmove', onGesture, { passive: true })
+    node.addEventListener('keydown', onGesture)
+    observer.observe(node)
+    // Why the content too: rows re-measure after the width change and grow the thread below the fold.
+    if (node.firstElementChild) {
+      observer.observe(node.firstElementChild)
+    }
+    return () => {
+      node.removeEventListener('scroll', onScroll)
+      node.removeEventListener('wheel', onGesture)
+      node.removeEventListener('touchmove', onGesture)
+      node.removeEventListener('keydown', onGesture)
+      observer.disconnect()
+    }
+  }, [hasPosts])
   if (count === 0) {
     return (
       <p className="px-4 py-8 text-center text-sm text-muted-foreground">

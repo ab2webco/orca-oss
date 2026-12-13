@@ -1041,6 +1041,7 @@ import type { GameHistoryAdoption } from '../../shared/orchestrator-game-log-ado
 import { gameInboxSourceOf } from './orchestrator-game-inbox-source'
 import { tellGameLead } from './orchestrator-game-lead-note'
 import { GameInboxSettler, settleLeadInboxRow } from './orchestrator-game-inbox-settle'
+import { GameOwnerPoster } from './orchestrator-game-owner-post'
 import { ticketInText } from '../../shared/orchestrator-game-fleet-verbs'
 import { filterGameHistory, type GameHistoryRecord } from '../../shared/orchestrator-game-history'
 import type { GameCharacter } from '../../shared/orchestrator-game-characters'
@@ -4443,6 +4444,16 @@ export class OrcaRuntimeService {
       this.gameInboxChange.mailArrived('status')
       return noteId
     }
+  })
+  private readonly gameOwnerPoster = new GameOwnerPoster({
+    projectOf: (caller) => this.gameBoardLeadProjectOf(caller),
+    tellLead: (lead, note) =>
+      tellGameLead(
+        this.getOrchestrationDb(),
+        (handle, type) => this.notifyMessageArrived(handle, type),
+        lead,
+        note
+      )
   })
   private readonly gameInboxChange = new GameInboxChangeSignal(() => {
     this.notifier?.gameInboxChanged?.()
@@ -19355,14 +19366,15 @@ export class OrcaRuntimeService {
 
   async readTerminal(
     handle: string,
-    opts: { cursor?: number; limit?: number } = {}
+    opts: { cursor?: number; limit?: number; screen?: boolean } = {}
   ): Promise<RuntimeTerminalRead> {
     const pty = this.getLivePtyForHandle(handle)
     if (pty) {
       const read = this.readPtyTerminal(handle, pty.pty, opts)
       const visibleRead = await this.withVisibleSnapshotFallback(pty.pty.ptyId, read, opts)
+      const withScreen = await this.withTerminalScreen(pty.pty.ptyId, visibleRead, opts)
       this.assertLiveTerminalHandleTargetsPty(handle, pty.pty.ptyId)
-      return visibleRead
+      return withScreen
     }
 
     const { leaf } = this.getLiveLeafForHandle(handle)
@@ -19381,8 +19393,23 @@ export class OrcaRuntimeService {
       return read
     }
     const visibleRead = await this.withVisibleSnapshotFallback(leaf.ptyId, read, opts)
+    const withScreen = await this.withTerminalScreen(leaf.ptyId, visibleRead, opts)
     this.assertLiveTerminalHandleTargetsPty(handle, leaf.ptyId)
-    return visibleRead
+    return withScreen
+  }
+
+  // Why the emulator's screen and not the tail: a TUI menu redraws its rows in place, and the
+  // tail can keep a stale copy of the row the cursor left (the phone's Claude /model picker).
+  private async withTerminalScreen(
+    ptyId: string,
+    read: RuntimeTerminalRead,
+    opts: { screen?: boolean }
+  ): Promise<RuntimeTerminalRead> {
+    if (!opts.screen) {
+      return read
+    }
+    const screen = await this.readTerminalVisibleLines(ptyId, TERMINAL_SCREEN_READ_ROWS)
+    return screen ? { ...read, screen } : read
   }
 
   // Why a cache: leaf-branch sends may arrive per keystroke; one proven-absent
@@ -32346,6 +32373,10 @@ export class OrcaRuntimeService {
     return this.gameInboxSettler
   }
 
+  getGameOwnerPoster(): GameOwnerPoster {
+    return this.gameOwnerPoster
+  }
+
   // Why one place: the board and the settler must find the same lead for a caller.
   private async gameBoardLeadProjectOf(caller: GameBoardCaller): Promise<GameBoardProject> {
     return withProjectLead(
@@ -32787,7 +32818,8 @@ export class OrcaRuntimeService {
   }): Promise<{
     ticket: string
     known: boolean
-    grant: string[] | null
+    /** `unreadable`: a saved grant this Orca cannot read; it is never all servers. */
+    grant: string[] | null | 'unreadable'
     appliesAt: 'next launch or resume'
   }> {
     const project = await this.gameBoardProjectOf(args)
@@ -44040,6 +44072,7 @@ const MAX_TAIL_CHARS = 256 * 1024
 const MAX_TAIL_PARTIAL_CHARS = 4000
 const MAX_TAIL_PENDING_ANSI_CHARS = 4096
 const DEFAULT_TERMINAL_READ_LIMIT = 120
+const TERMINAL_SCREEN_READ_ROWS = 500
 const MAX_TERMINAL_READ_LIMIT = 2000
 const MAX_TERMINAL_PREVIEW_CHARS = 32 * 1024
 export const AUTHORITATIVE_TERMINAL_SNAPSHOT_TIMEOUT_MS = 8_000

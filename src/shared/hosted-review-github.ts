@@ -21,6 +21,9 @@ export function hostedReviewInfoFromGitHubPRInfo(pr: PRInfo): HostedReviewInfo {
     ...(pr.confirmedContainedHeadOid
       ? { confirmedContainedHeadOid: pr.confirmedContainedHeadOid }
       : {}),
-    ...(pr.conflictSummary ? { conflictSummary: pr.conflictSummary } : {})
+    ...(pr.conflictSummary ? { conflictSummary: pr.conflictSummary } : {}),
+    ...(pr.additions !== undefined && pr.deletions !== undefined && pr.changedFiles !== undefined
+      ? { additions: pr.additions, deletions: pr.deletions, changedFiles: pr.changedFiles }
+      : {})
   }
 }

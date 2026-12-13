@@ -103,11 +103,9 @@ test('the Inbox lists every open question for the person and sends the answer th
   }
   await expect(inbox.getByRole('textbox')).toHaveCount(6)
   // A screenshot of a list that does not scroll proves nothing about the rows below the fold.
+  // Why the open sub-tab: since ORCA-1702 each Inbox list scrolls itself, not the panel around it.
   expect(
-    await inbox.evaluate((node) => {
-      const scroller = node.parentElement
-      return scroller ? scroller.scrollHeight > scroller.clientHeight : false
-    })
+    await inbox.getByRole('tabpanel').evaluate((node) => node.scrollHeight > node.clientHeight)
   ).toBe(true)
 
   for (const width of [1440, 768, 390, 320]) {

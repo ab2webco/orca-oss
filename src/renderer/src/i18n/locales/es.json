@@ -15879,7 +15879,16 @@
         },
         "GameTeamThreadTab": {
           "filter": "Mostrar mensajes sobre",
-          "all": "Todo el equipo"
+          "all": "Todo el equipo",
+          "postLabel": "Tu mensaje al equipo",
+          "post": "Escribe al equipo",
+          "postAbout": "Escribe sobre {{ticket}}"
+        },
+        "gameInboxThreadsClient": {
+          "postUnavailable": "El Orca de este host todavía no recibe mensajes al equipo; actualízalo."
+        },
+        "GameTeamPrCard": {
+          "files": "{{count}} archivos"
         }
       },
       "terminal-pane": {

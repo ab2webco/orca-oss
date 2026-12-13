@@ -50,6 +50,10 @@ export type HostedReviewInfo = {
   /** Target branch name for review-created worktree compare-base repair. */
   baseRefName?: string
   conflictSummary?: PRConflictSummary
+  /** The review's size; only providers that read it set it (GitHub today). */
+  additions?: number
+  deletions?: number
+  changedFiles?: number
 }
 
 export type HostedReviewForBranchArgs = {
