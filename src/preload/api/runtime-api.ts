@@ -20,6 +20,12 @@ export type RuntimeApi = {
       graph: RuntimeRendererSyncWindowGraph
     ) => Promise<RuntimeSyncWindowGraphResult>
     getStatus: () => Promise<RuntimeStatus>
+    /** One-shot account for the next local agentSession.create of this worktree; absent on web. */
+    armStructuredCreateAccount?: (args: {
+      worktreeId: string
+      claudeAccountId?: string
+      codexAccountId?: string
+    }) => void
     call: (args: { method: string; params?: unknown }) => Promise<RuntimeRpcResponse<unknown>>
     /** This window's own streaming RPCs, such as agentSession.subscribe. */
     subscribe: (

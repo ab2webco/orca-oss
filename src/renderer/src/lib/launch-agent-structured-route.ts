@@ -13,8 +13,12 @@ export function launchesAsStructuredChat(args: OurLaunchArgs): boolean {
   if (args.agent === 'claude-zai') {
     return false
   }
-  // A hand-picked account only reaches a terminal launch until agentSession.create carries it.
-  if (args.claudeAccountId !== undefined || args.codexAccountId !== undefined) {
+  // A hand-picked account rides create through the preload's arm; a build without it keeps the terminal.
+  const handPicked = args.claudeAccountId !== undefined || args.codexAccountId !== undefined
+  if (
+    handPicked &&
+    typeof globalThis.window?.api?.runtime?.armStructuredCreateAccount !== 'function'
+  ) {
     return false
   }
   const store = useAppStore.getState()
@@ -31,6 +35,13 @@ export function launchesAsStructuredChat(args: OurLaunchArgs): boolean {
 }
 
 export function launchAgentAsStructuredChat(args: OurLaunchArgs): AgentTabLaunchOutcome {
+  if (args.claudeAccountId !== undefined || args.codexAccountId !== undefined) {
+    window.api.runtime.armStructuredCreateAccount?.({
+      worktreeId: args.worktreeId,
+      claudeAccountId: args.claudeAccountId ?? undefined,
+      codexAccountId: args.codexAccountId ?? undefined
+    })
+  }
   return launchAgentInNewTabWithOutcome({
     ...args,
     agent: toUpstreamTuiAgent(args.agent),
