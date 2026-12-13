@@ -389,6 +389,9 @@ const MOBILE_RPC_METHOD_ALLOWLIST = new Set([
   'game.sceneArt',
   // The level bar of the panel, read-only XP, gated on the phone by MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY (ORCA-1197).
   'game.characters',
+  // The Team thread: answers in place and the composer, gated on the phone by MOBILE_TEAM_THREAD_RUNTIME_CAPABILITY (ORCA-1702).
+  'game.ownerReplyToMember',
+  'game.ownerPost',
   // Plugin panel host, gated on the phone by MOBILE_PLUGIN_PANELS_RUNTIME_CAPABILITY.
   // Consent, enablement and invokeCommand stay off: those are desktop decisions.
   'plugins.list',
