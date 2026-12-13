@@ -46,6 +46,7 @@ import {
   isCodexPaneHomeRouteProvenAwayFromSharedHome,
   reconcileCodexPaneAccountsWithLivePtys
 } from './codex/codex-pane-account-registry'
+import { codexRuntimeHookOptionsFor } from './codex/codex-member-launch-hooks'
 import { closeAllWatchers } from './ipc/filesystem-watcher'
 import { disposeWorktreeBaseDirectoryWatchers } from './ipc/worktree-base-directory-watcher'
 import { stopFolderRepoGitUpgradeWatch } from './ipc/folder-repo-git-upgrade'
@@ -1285,9 +1286,15 @@ function prepareCodexRuntimeHomeForLaunch(
       ? (codexHookService.installForRuntimeHome(runtimeHomePath, hookTarget) ??
         // Why: a managed account's launch home is its own self-contained
         // CODEX_HOME, so hooks/trust must install there, not the shared mirror.
-        codexHookService.install(runtimeHomePath ?? undefined))
+        codexHookService.install(
+          runtimeHomePath ?? undefined,
+          codexRuntimeHookOptionsFor(launchEnv)
+        ))
       : (codexHookService.refreshRuntimeUserHooksForRuntimeHome(runtimeHomePath, hookTarget) ??
-        codexHookService.refreshRuntimeUserHooks(runtimeHomePath ?? undefined))
+        codexHookService.refreshRuntimeUserHooks(
+          runtimeHomePath ?? undefined,
+          codexRuntimeHookOptionsFor(launchEnv)
+        ))
     if (status.state === 'error') {
       console.warn(
         `[codex-hook-service] failed to ${
