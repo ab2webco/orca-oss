@@ -28,6 +28,10 @@ export type ClaudeStructuredSessionDeps = {
   /** Resolves cwd, the pane account's env and the user's CLI at open time, not at create. */
   launch: () => Promise<ClaudeSdkConnectionLaunch>
   now?: () => number
+  /** Claude's conversation id from an earlier run; the first open resumes it. */
+  resumeFrom?: string | null
+  /** Called when Claude names its conversation, so a restart can resume it. */
+  onClaudeSession?: (claudeSessionId: string) => void
 }
 
 export type ClaudeStructuredSend = {
@@ -96,6 +100,7 @@ export class ClaudeStructuredSession {
           options: {
             ...launch.options,
             ...this.options.launchOptions(),
+            ...(this.deps.resumeFrom ? { resume: this.deps.resumeFrom } : {}),
             canUseTool: this.prompts.canUseTool
           }
         },
@@ -112,7 +117,10 @@ export class ClaudeStructuredSession {
 
   private onMessage(message: SDKMessage): void {
     if (message.type === 'system' && message.subtype === 'init') {
-      this.providerSessionId = message.session_id
+      if (this.providerSessionId !== message.session_id) {
+        this.providerSessionId = message.session_id
+        this.deps.onClaudeSession?.(message.session_id)
+      }
       this.options.observeInit(message)
       this.commands = slashCommandsOf(message.slash_commands)
       this.emit({
@@ -210,7 +218,8 @@ export class ClaudeStructuredSession {
 
   async close(): Promise<void> {
     this.prompts.cancelAll()
-    const connection = this.connection ?? (this.opening ? await this.opening : null)
+    // Why caught: a chat whose open failed has nothing to close, and its caller reports that failure.
+    const connection = this.connection ?? (await this.opening?.catch(() => null)) ?? null
     if (connection) {
       await connection.close()
     }

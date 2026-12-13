@@ -1,0 +1,179 @@
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { describe, expect, it, vi } from 'vitest'
+import type { ClaudeSdkConnectionLaunch } from '../claude/claude-sdk-connection'
+import type { RpcAnyMethod, RpcContext } from '../runtime/rpc/core'
+import { agentSessionRpcMethods } from './agent-session-rpc-methods'
+import { restoreSavedChats } from './agent-session-saved-chats'
+import { AgentSessionTabInventory, type AgentSessionTabRecord } from './agent-session-tab-inventory'
+import { ClaudeStructuredSessionRegistry } from './claude-structured-session-registry'
+import type * as ClaudeStructuredLaunchModule from './claude-structured-launch'
+
+const sdk = vi.hoisted(() => ({
+  launches: [] as ClaudeSdkConnectionLaunch[],
+  deliver: (_message: unknown): void => {},
+  failOpen: false,
+  refuseLaunch: false
+}))
+
+vi.mock('../claude/claude-sdk-connection', () => ({
+  openClaudeSdkConnection: vi.fn(
+    async (
+      launch: ClaudeSdkConnectionLaunch,
+      handlers: { onMessage: (message: SDKMessage) => void }
+    ) => {
+      if (sdk.failOpen) {
+        throw new Error('spawn failed')
+      }
+      sdk.launches.push(launch)
+      sdk.deliver = (message) => handlers.onMessage(message as SDKMessage)
+      return {
+        send: vi.fn(),
+        sendContent: vi.fn(),
+        control: { supportedModels: vi.fn(async () => []) },
+        close: vi.fn(async () => ({ kind: 'closed' })),
+        ended: new Promise(() => {})
+      }
+    }
+  )
+}))
+
+vi.mock('./claude-structured-launch', async (importOriginal) => ({
+  ...(await importOriginal<typeof ClaudeStructuredLaunchModule>()),
+  resolveClaudeStructuredLaunch: vi.fn(async (worktree: { path: string }) => {
+    if (sdk.refuseLaunch) {
+      const { StructuredChatUnavailableError } = await import('./claude-structured-launch')
+      throw new StructuredChatUnavailableError('Claude Code was not found on PATH.')
+    }
+    return { cwd: worktree.path, env: {}, pathToClaudeCodeExecutable: 'claude', options: {} }
+  })
+}))
+
+const envelope = (sessionId: string) => ({
+  sessionId,
+  clientOperationId: `op-${sessionId}`,
+  expectedRuntimeFence: null,
+  payloadFingerprint: 'a'.repeat(64)
+})
+
+function harness() {
+  const registry = new ClaudeStructuredSessionRegistry()
+  const tabs = new AgentSessionTabInventory()
+  const methods = agentSessionRpcMethods(registry, tabs)
+  const runtime = {
+    showManagedWorktree: vi.fn(async () => ({
+      id: 'r1::/repo/wt',
+      path: '/repo/wt',
+      repoId: 'r1',
+      claudeAccountId: 'pinned'
+    }))
+  }
+  const call = (name: string, params: Record<string, unknown>) => {
+    const target = methods.find((candidate) => candidate.name === name) as RpcAnyMethod
+    return target.handler(
+      target.params!.parse(params),
+      { runtime } as unknown as RpcContext,
+      () => {}
+    )
+  }
+  const create = (sessionId: string, extra: Record<string, unknown> = {}) =>
+    call('agentSession.create', {
+      envelope: envelope(sessionId),
+      worktree: 'id:r1::/repo/wt',
+      agent: 'claude',
+      ...extra
+    })
+  return { registry, tabs, call, create }
+}
+
+const firstMessage = {
+  clientMessageId: 'm1',
+  body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'hi' }] }
+}
+
+describe('host-owned chat tabs', () => {
+  it('lists a created chat under the tab id its window chose, and forgets it on close', async () => {
+    const h = harness()
+    await h.create('chat-0001', { tabId: 'tab-a', claudeAccountId: 'pane-account' })
+    await h.create('chat-0002')
+
+    expect(h.tabs.record('chat-0001')).toMatchObject({
+      tabId: 'tab-a',
+      worktreeId: 'r1::/repo/wt',
+      worktreePath: '/repo/wt',
+      repoId: 'r1',
+      claudeAccountId: 'pane-account'
+    })
+    expect(h.tabs.record('chat-0002')?.tabId).toBe('chat-chat-0002')
+
+    await expect(h.call('agentSession.close', { sessionId: 'chat-0001' })).resolves.toEqual({
+      closed: true
+    })
+    expect(h.tabs.record('chat-0001')).toBeUndefined()
+  })
+
+  it('does not list a chat whose first message could not start Claude', async () => {
+    const h = harness()
+    sdk.failOpen = true
+    try {
+      await expect(h.create('chat-0003', { firstMessage })).rejects.toThrow('spawn failed')
+    } finally {
+      sdk.failOpen = false
+    }
+    expect(h.tabs.record('chat-0003')).toBeUndefined()
+  })
+
+  it('refuses in words, and lists nothing, when Claude cannot start for the first message', async () => {
+    const h = harness()
+    sdk.refuseLaunch = true
+    try {
+      await expect(h.create('chat-0006', { firstMessage })).resolves.toMatchObject({
+        ok: false,
+        refusal: { message: 'Claude Code was not found on PATH.' }
+      })
+    } finally {
+      sdk.refuseLaunch = false
+    }
+    expect(h.tabs.record('chat-0006')).toBeUndefined()
+    expect(h.registry.get('chat-0006')).toBeUndefined()
+  })
+
+  it("saves Claude's conversation id once it starts, for the next run", async () => {
+    const h = harness()
+    await h.create('chat-0004', { firstMessage })
+    sdk.deliver({ type: 'system', subtype: 'init', session_id: 'claude-77', slash_commands: [] })
+
+    expect(h.tabs.record('chat-0004')?.providerSessionId).toBe('claude-77')
+  })
+
+  it("brings back a saved chat after a restart, held, and resumes Claude's conversation on its next turn", async () => {
+    const saved: AgentSessionTabRecord = {
+      tabId: 'tab-b',
+      sessionId: 'chat-0005',
+      worktreeId: 'r1::/repo/wt',
+      worktreePath: '/repo/wt',
+      repoId: 'r1',
+      claudeAccountId: 'pane-account',
+      agent: 'claude',
+      title: 'Claude',
+      createdAt: 1,
+      providerSessionId: 'claude-88'
+    }
+    const tabs = new AgentSessionTabInventory()
+    tabs.attachPersistence({ read: () => JSON.stringify([saved]), write: () => {} })
+    const registry = new ClaudeStructuredSessionRegistry()
+
+    restoreSavedChats(tabs, registry)
+    expect(registry.holdsSessions()).toBe(true)
+    expect(registry.worktreeOf('chat-0005')).toMatchObject({ claudeAccountId: 'pane-account' })
+    expect(sdk.launches.some((launch) => launch.options?.resume === 'claude-88')).toBe(false)
+
+    await registry.get('chat-0005')!.send({
+      clientMessageId: 'm2',
+      text: 'again',
+      content: [{ type: 'text', text: 'again' }]
+    })
+    expect(sdk.launches.at(-1)?.options).toMatchObject({ resume: 'claude-88' })
+    sdk.deliver({ type: 'system', subtype: 'init', session_id: 'claude-99', slash_commands: [] })
+    expect(tabs.record('chat-0005')?.providerSessionId).toBe('claude-99')
+  })
+})

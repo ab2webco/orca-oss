@@ -3,17 +3,28 @@ import {
   resolveClaudeStructuredLaunch,
   type ClaudeStructuredWorktree
 } from './claude-structured-launch'
-import { ClaudeStructuredSession } from './claude-structured-session'
+import {
+  ClaudeStructuredSession,
+  type ClaudeStructuredSessionDeps
+} from './claude-structured-session'
+
+/** What a chat carries beyond its worktree: the conversation it resumes and who hears its id. */
+export type ClaudeStructuredSessionContinuity = Pick<
+  ClaudeStructuredSessionDeps,
+  'resumeFrom' | 'onClaudeSession'
+>
 
 export type MakeClaudeStructuredSession = (
   sessionId: string,
-  worktree: ClaudeStructuredWorktree
+  worktree: ClaudeStructuredWorktree,
+  continuity?: ClaudeStructuredSessionContinuity
 ) => ClaudeStructuredSession
 
-const makeSession: MakeClaudeStructuredSession = (sessionId, worktree) =>
+const makeSession: MakeClaudeStructuredSession = (sessionId, worktree, continuity) =>
   new ClaudeStructuredSession(sessionId, {
     open: (launch, handlers) => openClaudeSdkConnection(launch, handlers),
-    launch: () => resolveClaudeStructuredLaunch(worktree)
+    launch: () => resolveClaudeStructuredLaunch(worktree),
+    ...continuity
   })
 
 /** The live structured Claude chats in this process, by Orca session id. */
@@ -27,13 +38,14 @@ export class ClaudeStructuredSessionRegistry {
   /** Returns the session for the id, creating it on first sight; `created` says which. */
   create(
     sessionId: string,
-    worktree: ClaudeStructuredWorktree
+    worktree: ClaudeStructuredWorktree,
+    continuity?: ClaudeStructuredSessionContinuity
   ): { session: ClaudeStructuredSession; created: boolean } {
     const existing = this.sessions.get(sessionId)
     if (existing) {
       return { session: existing, created: false }
     }
-    const session = this.make(sessionId, worktree)
+    const session = this.make(sessionId, worktree, continuity)
     this.sessions.set(sessionId, session)
     this.worktrees.set(sessionId, worktree)
     if (this.sessions.size === 1) {
@@ -42,7 +54,7 @@ export class ClaudeStructuredSessionRegistry {
     return { session, created: true }
   }
 
-  /** Whether this process holds a structured chat; only live ones until chats are saved. */
+  /** Whether this process holds a structured chat, live or saved by an earlier run. */
   holdsSessions(): boolean {
     return this.sessions.size > 0
   }

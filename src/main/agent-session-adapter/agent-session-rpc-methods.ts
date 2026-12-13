@@ -35,6 +35,8 @@ import {
 import { AccountCreateParams } from './agent-session-create-params'
 import { agentSessionCreateSupportMethod } from './agent-session-create-support-method'
 import { agentSessionOptionMethods } from './agent-session-option-methods'
+import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
+import { savesClaudeSessionIn } from './agent-session-saved-chats'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
 import { StructuredChatUnavailableError } from './claude-structured-launch'
@@ -52,7 +54,8 @@ const PROMPT_REFUSALS = {
 
 /** The agentSession.* methods upstream's chat UI calls, served by our structured Claude sessions. */
 export function agentSessionRpcMethods(
-  registry: ClaudeStructuredSessionRegistry = claudeStructuredSessions
+  registry: ClaudeStructuredSessionRegistry = claudeStructuredSessions,
+  tabs: AgentSessionTabInventory = agentSessionTabs
 ): readonly RpcAnyMethod[] {
   const respondToPrompt = async (
     params: { envelope: { sessionId: string }; itemId: string; expectedRevision: number },
@@ -110,10 +113,25 @@ export function agentSessionRpcMethods(
         const worktree = await runtime.showManagedWorktree(params.worktree)
         // Why the pin is the fallback: a caller that names the pane's account wins over the worktree's.
         const claudeAccountId = params.claudeAccountId ?? worktree.claudeAccountId
-        const { session, created } = registry.create(params.envelope.sessionId, {
-          ...worktree,
-          claudeAccountId
-        })
+        const sessionId = params.envelope.sessionId
+        const { session, created } = registry.create(
+          sessionId,
+          { ...worktree, claudeAccountId },
+          { onClaudeSession: savesClaudeSessionIn(tabs, sessionId) }
+        )
+        if (created) {
+          tabs.add({
+            tabId: params.tabId ?? `chat-${sessionId}`,
+            sessionId,
+            worktreeId: worktree.id,
+            worktreePath: worktree.path,
+            repoId: worktree.repoId,
+            claudeAccountId,
+            agent: 'claude',
+            title: 'Claude',
+            createdAt: Date.now()
+          })
+        }
         let firstMessage
         if (created && params.firstMessage) {
           const { text, content } = await claudeSendContent(params.firstMessage.body.blocks)
@@ -124,6 +142,7 @@ export function agentSessionRpcMethods(
               content
             })
           } catch (error) {
+            tabs.remove(session.sessionId)
             await registry.close(session.sessionId)
             if (error instanceof StructuredChatUnavailableError) {
               return refused(error.message)
@@ -211,7 +230,10 @@ export function agentSessionRpcMethods(
     defineMethod({
       name: 'agentSession.close',
       params: OptionsParams,
-      handler: async (params) => ({ closed: await registry.close(params.sessionId) })
+      handler: async (params) => {
+        const listed = tabs.remove(params.sessionId)
+        return { closed: (await registry.close(params.sessionId)) || listed }
+      }
     }),
     defineMethod({
       name: 'agentSession.history',
