@@ -58,14 +58,17 @@ const member = (
 const review = (
   number: number,
   ci: GameReview['ci'],
-  state: GameReview['state'] = 'open'
+  state: GameReview['state'] = 'open',
+  diff?: GameReview['diff']
 ): GameReview => ({
   provider: 'github',
   number,
   title: `PR ${number}`,
   url: `${GIT}/lumen-app/pull/${number}`,
   state,
-  ci
+  ci,
+  repo: 'lumen/lumen-app',
+  ...(diff ? { diff } : {})
 })
 
 // The lumen team of the desktop clips (tests/e2e/team-panel-showcase.spec.ts), by the same names.
@@ -87,7 +90,7 @@ const SHOWCASE_MEMBERS = [
     toolInput: 'UploadQueue.ts'
   }),
   member('tab-9:d', 'Vega', 'idle', ['LUM-21', 'Dark mode tokens', 'In Review'], {
-    review: review(45, 'success'),
+    review: review(45, 'success', 'open', { additions: 184, deletions: 37, files: 9 }),
     remote: { host: 'studio', stateKnown: true },
     launch: launchOf('claude-sonnet-5-5', 'medium')
   }),
