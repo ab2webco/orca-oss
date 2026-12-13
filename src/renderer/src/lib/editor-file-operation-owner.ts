@@ -4,8 +4,7 @@ import { parseWorkspaceKey } from '../../../shared/workspace-scope'
 import type { AppState } from '@/store/types'
 import {
   assertWorktreeOperationGenerationSnapshotCurrent,
-  captureWorktreeOperationGenerationSnapshot,
-  type WorktreeOperationGenerationSnapshot
+  captureWorktreeOperationGenerationSnapshot
 } from './worktree-operation-generation'
 import {
   resolveExplicitWorktreeOperationRouteResult,
@@ -14,11 +13,9 @@ import {
   type WorktreeOperationRoute
 } from './worktree-operation-route'
 
-export type EditorFileOperationProvenance = {
-  generation: WorktreeOperationGenerationSnapshot
-  ownershipProjection: 'explicit' | 'legacy'
-  expectedSshConnectionGeneration?: number
-}
+// Why: upstream v1.4.304's type is a superset ('qualified' too), so the ported editor code shares one (ORCA-1718).
+import type { EditorFileOperationProvenance } from './editor/file-operations/editor-file-operation-provenance'
+export type { EditorFileOperationProvenance }
 
 type EditorOwnerState = Pick<
   AppState,
