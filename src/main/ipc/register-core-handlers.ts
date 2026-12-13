@@ -1,4 +1,5 @@
 import { registerFileChunkReadHandler } from './file-chunk-read-ipc'
+import { registerWorktreeSleepRecordHandler } from './worktree-sleep-record-ipc'
 import { registerChatAttachmentHandlers } from '../native-chat/attachments/chat-attachment-ipc-handlers'
 import { app } from 'electron'
 import { registerAppHandlers } from './app'
@@ -255,6 +256,7 @@ export function registerCoreHandlers(
   registerChatPasteHandlers()
   registerChatAttachmentHandlers()
   registerFileChunkReadHandler(store)
+  registerWorktreeSleepRecordHandler(runtime)
   registerChatSurfaceAppHandlers()
   registerUpdaterHandlers(store)
   registerSpeechHandlers(store)

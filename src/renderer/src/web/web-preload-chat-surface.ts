@@ -80,6 +80,11 @@ export const webChatSurfaceFsApi = {
   'prepareDroppedPaths' | 'saveConvertedImage' | 'discardConvertedImages'
 >
 
+// The browser client keeps no workspace session; its host retires sleep records itself.
+export const webChatSurfaceWorktreesApi = {
+  retireStrandedSleepRecord: async () => {}
+} satisfies Pick<PreloadApi['worktrees'], 'retireStrandedSleepRecord'>
+
 export const webSkillDeletionApi = {
   deleteSupported: async () => false,
   previewDelete: () =>

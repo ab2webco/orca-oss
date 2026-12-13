@@ -126,9 +126,14 @@ export type FilesystemApi = {
       connectionId?: string
       excludePaths?: string[]
       requestToken?: string
+      maxResults?: number
     }) => Promise<string[]>
     cancelListFiles: (args: { requestToken: string }) => Promise<void>
-    search: (args: SearchOptions & { connectionId?: string }) => Promise<SearchResult>
+    /** Stops the search started with this `requestToken`; one already settled is left as it is. */
+    cancelSearch: (args: { requestToken: string }) => Promise<void>
+    search: (
+      args: SearchOptions & { connectionId?: string; requestToken?: string }
+    ) => Promise<SearchResult>
     importExternalPaths: (
       args: {
         sourcePaths: string[]

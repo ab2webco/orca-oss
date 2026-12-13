@@ -6,6 +6,7 @@ import type { LinkPreviewApi } from './link-preview/link-preview-api'
 import type { ShellApi } from './shell-api'
 import type { SpeechApi } from './speech-api'
 import type { UiWindowApi } from './ui-window-api'
+import type { WorktreeApi } from './worktree-api'
 
 function subscribe<T>(channel: string, callback: (value: T) => void): () => void {
   const listener = (_event: Electron.IpcRendererEvent, value: T): void => callback(value)
@@ -75,3 +76,8 @@ export const chatSurfaceFsBridge = {
   FilesystemApi['fs'],
   'readFileChunk' | 'prepareDroppedPaths' | 'saveConvertedImage' | 'discardConvertedImages'
 >
+
+export const chatSurfaceWorktreesBridge = {
+  retireStrandedSleepRecord: (args) =>
+    ipcRenderer.invoke('worktrees:retireStrandedSleepRecord', args)
+} satisfies Pick<WorktreeApi, 'retireStrandedSleepRecord'>

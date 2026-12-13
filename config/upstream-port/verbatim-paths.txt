@@ -3777,7 +3777,6 @@ src/shared/native-chat/input/commands/native-chat-skill-visibility.ts
 src/shared/native-chat/input/commands/native-chat-slash-commands.ts
 src/shared/native-chat/input/commands/structured-conversation-command-hold.ts
 src/shared/native-chat/input/composer/agent-image-paste-path.ts
-src/shared/native-chat/input/composer/agent-image-paste.ts
 src/shared/native-chat/input/composer/agent-inline-image-types.ts
 src/shared/native-chat/input/composer/native-chat-clipboard-event.ts
 src/shared/native-chat/input/composer/native-chat-composer-autocomplete.ts
@@ -4095,7 +4094,6 @@ src/shared/plugins/appearance/plugin-appearance-settings-types.ts
 src/shared/plugins/appearance/plugin-theme-settings.ts
 src/shared/plugins/approval/plugin-consent-request.ts
 src/shared/plugins/approval/plugin-update-access-growth.ts
-src/shared/plugins/artifacts/plugin-icon-theme-artifact.ts
 src/shared/plugins/artifacts/plugin-language-pack-artifact.ts
 src/shared/plugins/artifacts/plugin-syntax-artifact.ts
 src/shared/plugins/artifacts/plugin-terminal-theme-artifact.ts
@@ -4896,3 +4894,5 @@ src/shared/secure-storage/owned-private-directory.ts
 src/main/ipc/filesystem/access/automatic-load-path-text.ts
 src/main/filesystem/local-file-io/local-regular-file-read.ts
 src/main/filesystem/local-file-io/local-file-range-read.ts
+src/main/window/clipboard/generated-note-image-admission.ts
+src/main/window/clipboard/generated-note-image-admission.test.ts

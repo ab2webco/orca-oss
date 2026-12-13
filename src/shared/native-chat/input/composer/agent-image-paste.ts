@@ -38,7 +38,8 @@ export function formatNativeChatFileReference(filePath: string): string {
   if (!filePath.includes("'")) {
     return `@'${filePath}'`
   }
-  const escaped = filePath.replace(/"/g, '\\"')
+  // Ours (ORCA-1718): a backslash is escaped too, so a path ending in one cannot swallow the closing quote.
+  const escaped = filePath.replace(/[\\"]/g, '\\$&')
   return `@"${escaped}"`
 }
 
