@@ -29,7 +29,11 @@ vi.mock('../claude/claude-sdk-connection', () => ({
       return {
         send: vi.fn(),
         sendContent: vi.fn(),
-        control: { supportedModels: vi.fn(async () => []) },
+        control: {
+          supportedModels: vi.fn(async () => []),
+          setModel: vi.fn(async () => {}),
+          applyFlagSettings: vi.fn(async () => {})
+        },
         close: vi.fn(async () => ({ kind: 'closed' })),
         ended: new Promise(() => {})
       }
@@ -212,6 +216,46 @@ describe('host-owned chat tabs', () => {
         blocks: [{ type: 'text', text: 'saved answer' }]
       })
     ])
+  })
+
+  it("keeps a chat's model, effort and Fast picks across a restart", async () => {
+    const h = harness()
+    let saved = '[]'
+    h.tabs.attachPersistence({ read: () => null, write: (contents) => (saved = contents) })
+    await h.create('chat-0009', { firstMessage })
+    sdk.deliver({ type: 'system', subtype: 'init', session_id: 'claude-55', slash_commands: [] })
+    const pick = (key: string, value: string) =>
+      h.call('agentSession.setOption', {
+        envelope: { ...envelope('chat-0009'), clientOperationId: `op-${key}` },
+        key,
+        value
+      })
+    await pick('model', 'claude-opus-5-5')
+    await pick('effort', 'low')
+    await pick('fastMode', 'true')
+
+    const tabs = new AgentSessionTabInventory()
+    tabs.attachPersistence({ read: () => saved, write: () => {} })
+    const registry = new ClaudeStructuredSessionRegistry()
+    restoreSavedChats(tabs, registry, async () => [])
+    const restored = registry.get('chat-0009')!
+
+    expect(restored.readOptions().current).toMatchObject({
+      model: 'claude-opus-5-5',
+      effort: 'low',
+      fastMode: true
+    })
+    await restored.send({
+      clientMessageId: 'm9',
+      text: 'again',
+      content: [{ type: 'text', text: 'again' }]
+    })
+    expect(sdk.launches.at(-1)?.options).toMatchObject({
+      resume: 'claude-55',
+      model: 'claude-opus-5-5',
+      effort: 'low',
+      settings: { fastMode: true }
+    })
   })
 
   it('does not write the saved conversation under a turn that started while it was read', async () => {

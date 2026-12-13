@@ -78,12 +78,16 @@ export class ClaudeSdkJournalProjector {
   }
 
   /** The person's message as Orca sent it, and the turn it opens when none is running. */
-  userSent(userItemId: string, blocks: AgentJournalMessageItem['blocks']): ProjectedJournalRow[] {
+  userSent(
+    userItemId: string,
+    blocks: AgentJournalMessageItem['blocks'],
+    startedAt = this.now()
+  ): ProjectedJournalRow[] {
     const rows: ProjectedJournalRow[] = []
     if (!this.turn) {
       this.turnCount += 1
       const turnId = `turn-${this.turnCount}`
-      this.turn = { itemId: `turn:${userItemId}`, turnId, startedAt: this.now(), userItemId }
+      this.turn = { itemId: `turn:${userItemId}`, turnId, startedAt, userItemId }
       rows.push(this.turnRow('running'))
     }
     rows.push({
@@ -96,7 +100,11 @@ export class ClaudeSdkJournalProjector {
 
   private turnRow(
     state: 'running' | 'completed' | 'interrupted',
-    end?: { outcome: 'success' | 'failure' | 'cancellation'; durationMs?: number }
+    end?: {
+      outcome: 'success' | 'failure' | 'cancellation'
+      durationMs?: number
+      completedAt?: number
+    }
   ): ProjectedJournalRow {
     const turn = this.turn as OpenTurn
     return {
@@ -107,7 +115,7 @@ export class ClaudeSdkJournalProjector {
         state,
         startedAt: turn.startedAt,
         ...(turn.userItemId ? { userItemId: turn.userItemId } : {}),
-        ...(end ? { outcome: end.outcome, completedAt: this.now() } : {}),
+        ...(end ? { outcome: end.outcome, completedAt: end.completedAt ?? this.now() } : {}),
         ...(end?.durationMs !== undefined ? { durationMs: end.durationMs } : {})
       },
       turnScope: { kind: 'turn', turnItemId: turn.itemId }
@@ -122,21 +130,21 @@ export class ClaudeSdkJournalProjector {
   }
 
   /** Closes the open turn as stopped by the person, when the SDK's result never arrives. */
-  interrupted(): ProjectedJournalRow[] {
+  interrupted(completedAt?: number): ProjectedJournalRow[] {
     if (!this.turn) {
       return []
     }
-    const row = this.turnRow('interrupted', { outcome: 'cancellation' })
+    const row = this.turnRow('interrupted', { outcome: 'cancellation', completedAt })
     this.endTurn()
     return [row]
   }
 
   /** Closes the open turn of a saved conversation being read back, which has no SDK result. */
-  restoredTurnEnded(): ProjectedJournalRow[] {
+  restoredTurnEnded(completedAt?: number): ProjectedJournalRow[] {
     if (!this.turn) {
       return []
     }
-    const row = this.turnRow('completed', { outcome: 'success' })
+    const row = this.turnRow('completed', { outcome: 'success', completedAt })
     this.endTurn()
     return [row]
   }

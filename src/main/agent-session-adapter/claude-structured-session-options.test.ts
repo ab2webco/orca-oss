@@ -96,4 +96,33 @@ describe('ClaudeStructuredSession options', () => {
     expect(control.setModel).toHaveBeenCalledWith('claude-opus-5-5')
     expect(session.readOptions().current.model).toBe('claude-opus-5-5')
   })
+
+  it('reports the Fast mode state Claude restates on its frames, as upstream does', async () => {
+    const { session, deliver } = chat()
+    await session.send(hello)
+    expect(session.readOptions().current).not.toHaveProperty('fastModeState')
+
+    deliver({
+      type: 'system',
+      subtype: 'init',
+      session_id: 'claude-1',
+      slash_commands: [],
+      model: 'claude-opus-5-5',
+      permissionMode: 'default',
+      fast_mode_state: 'off'
+    })
+    expect(session.readOptions().current.fastModeState).toBe('off')
+
+    deliver({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      duration_ms: 5,
+      fast_mode_state: 'cooldown'
+    })
+    expect(session.readOptions().current.fastModeState).toBe('cooldown')
+
+    deliver({ type: 'result', subtype: 'success', is_error: false, fast_mode_state: 'turbo' })
+    expect(session.readOptions().current.fastModeState).toBe('cooldown')
+  })
 })

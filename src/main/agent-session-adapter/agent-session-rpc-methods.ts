@@ -29,7 +29,7 @@ import {
   DEFAULT_AGENT_SESSION_TAB_TITLE,
   type AgentSessionTabInventory
 } from './agent-session-tab-inventory'
-import { savesClaudeSessionIn } from './agent-session-saved-chats'
+import { savesClaudeSessionIn, savesPicksIn } from './agent-session-saved-chats'
 import { agentSessionStatusMethods } from './agent-session-status-method'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
@@ -67,7 +67,10 @@ export function agentSessionRpcMethods(
         const { session, created } = registry.create(
           sessionId,
           { ...worktree, claudeAccountId },
-          { onClaudeSession: savesClaudeSessionIn(tabs, sessionId) }
+          {
+            onClaudeSession: savesClaudeSessionIn(tabs, sessionId),
+            onPicks: savesPicksIn(tabs, sessionId)
+          }
         )
         if (created) {
           tabs.add({

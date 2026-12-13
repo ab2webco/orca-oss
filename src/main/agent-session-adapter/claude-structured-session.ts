@@ -36,6 +36,10 @@ export type ClaudeStructuredSessionDeps = {
   resumeFrom?: string | null
   /** Called when Claude names its conversation, so a restart can resume it. */
   onClaudeSession?: (claudeSessionId: string) => void
+  /** Model, effort and Fast an earlier run saved; Claude launches with them. */
+  picks?: Record<string, string>
+  /** Called with every pick the person makes, so a restart keeps it. */
+  onPicks?: (picks: Record<string, string>) => void
 }
 
 export type ClaudeStructuredSend = {
@@ -79,7 +83,7 @@ export class ClaudeStructuredSession {
       () => this.projector.currentScope(),
       this.now
     )
-    this.options = new ClaudeSessionOptions(this.now)
+    this.options = new ClaudeSessionOptions(this.now, deps.picks)
   }
 
   get claudeSessionId(): string | null {
@@ -122,6 +126,7 @@ export class ClaudeStructuredSession {
   }
 
   private onMessage(message: SDKMessage): void {
+    this.options.observeFastModeState(message as { fast_mode_state?: unknown })
     if (message.type === 'system' && message.subtype === 'init') {
       if (this.providerSessionId !== message.session_id) {
         this.providerSessionId = message.session_id
@@ -273,7 +278,9 @@ export class ClaudeStructuredSession {
   /** Applies a model, effort or Fast pick now, or at launch when Claude has not started yet. */
   async setOption(key: string, value: string): Promise<Record<string, string>> {
     const connection = this.connection ?? (this.opening ? await this.opening : null)
-    return this.options.set(connection?.control ?? null, key, value)
+    const picks = await this.options.set(connection?.control ?? null, key, value)
+    this.deps.onPicks?.(picks)
+    return picks
   }
 
   readOptions(): AgentSessionOptionsResult {

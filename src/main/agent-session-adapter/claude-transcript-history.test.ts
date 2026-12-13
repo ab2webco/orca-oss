@@ -169,4 +169,72 @@ describe('claudeTranscriptRows', () => {
     })
     expect(rows.some((row) => row.itemId === 'stop')).toBe(false)
   })
+
+  it('times each restored turn from when the transcript saw it start and last work', () => {
+    const at = (iso: string) => ({ timestamp: `2026-12-13T20:${iso}.000Z` })
+    const rows = claudeTranscriptRows(new ClaudeSdkJournalProjector(() => 9e12), [
+      user('u1', null, 'first', at('16:29')),
+      { ...assistant('a1', 'u1', [{ type: 'text', text: 'one' }]), ...at('16:32') },
+      user('u2', 'a1', 'second', at('18:25')),
+      { ...assistant('a2', 'u2', [{ type: 'thinking', thinking: 'hm' }]), ...at('18:27') },
+      { ...assistant('a3', 'a2', [{ type: 'text', text: 'two' }]), ...at('18:31') }
+    ])
+
+    const final = new Map(rows.map((row) => [row.itemId, row.body]))
+    expect(final.get('turn:u1')).toMatchObject({
+      startedAt: Date.parse('2026-12-13T20:16:29.000Z'),
+      completedAt: Date.parse('2026-12-13T20:16:32.000Z')
+    })
+    expect(final.get('turn:u2')).toMatchObject({
+      startedAt: Date.parse('2026-12-13T20:18:25.000Z'),
+      completedAt: Date.parse('2026-12-13T20:18:31.000Z')
+    })
+  })
+
+  it("reads a turn stopped with this CLI's cancel marker as interrupted, without its repair reply", () => {
+    const at = (iso: string) => ({ timestamp: `2026-12-13T20:${iso}.000Z` })
+    const rows = claudeTranscriptRows(new ClaudeSdkJournalProjector(() => 9e12), [
+      user('u1', null, 'Write a long essay', at('27:11')),
+      { ...assistant('a1', 'u1', [{ type: 'text', text: 'For as long as' }]), ...at('27:14') },
+      user('stop', 'a1', [{ type: 'text', text: '[Request interrupted by user]' }], {
+        interruptedByCancel: true,
+        ...at('27:15')
+      }),
+      {
+        type: 'assistant',
+        uuid: 'repair',
+        parentUuid: 'stop',
+        ...at('33:39'),
+        message: {
+          id: 'synthetic-1',
+          role: 'assistant',
+          model: '<synthetic>',
+          stop_reason: 'stop_sequence',
+          stop_sequence: '',
+          usage: { input_tokens: 0, output_tokens: 0 },
+          content: [{ type: 'text', text: 'No response requested.' }]
+        }
+      },
+      user('u2', 'repair', 'What did I ask first?', at('33:40')),
+      { ...assistant('a2', 'u2', [{ type: 'text', text: 'an essay' }]), ...at('33:45') }
+    ])
+
+    const final = new Map(rows.map((row) => [row.itemId, row.body]))
+    expect(final.get('turn:u1')).toMatchObject({
+      state: 'interrupted',
+      outcome: 'cancellation',
+      completedAt: Date.parse('2026-12-13T20:27:15.000Z')
+    })
+    expect(final.get('turn:u2')).toMatchObject({ state: 'completed', outcome: 'success' })
+    expect(final.has('stop')).toBe(false)
+    expect(final.has('repair:0')).toBe(false)
+    expect(
+      [...final.values()].some(
+        (body) =>
+          body.kind === 'message' &&
+          body.role === 'user' &&
+          /interrupted/.test(JSON.stringify(body))
+      )
+    ).toBe(false)
+  })
 })

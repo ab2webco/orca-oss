@@ -17,6 +17,13 @@ export function savesClaudeSessionIn(
   return (claudeSessionId) => tabs.update(sessionId, { providerSessionId: claudeSessionId })
 }
 
+export function savesPicksIn(
+  tabs: AgentSessionTabInventory,
+  sessionId: string
+): (picks: Record<string, string>) => void {
+  return (picks) => tabs.savePicks(sessionId, picks)
+}
+
 type ReadClaudeTranscript = (claudeSessionId: string) => Promise<ClaudeTranscriptRecord[]>
 
 const readSharedClaudeTranscript: ReadClaudeTranscript = (claudeSessionId) =>
@@ -42,7 +49,9 @@ export function restoreSavedChats(
       },
       {
         resumeFrom: record.providerSessionId ?? null,
-        onClaudeSession: savesClaudeSessionIn(tabs, record.sessionId)
+        onClaudeSession: savesClaudeSessionIn(tabs, record.sessionId),
+        ...(record.picks ? { picks: record.picks } : {}),
+        onPicks: savesPicksIn(tabs, record.sessionId)
       }
     )
     // Why caught: an unreadable transcript leaves the chat empty, and it still resumes on send.

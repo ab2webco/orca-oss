@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { normalizeAgentSessionConversationName } from '../../shared/agent-session/conversation-naming/agent-session-conversation-name'
+import { claudeMessageWithoutSyntheticText } from '../../shared/agent-hook-listener/providers/claude/transcripts/claude-synthetic-message'
 import { isLocalCommandOutputText } from '../../shared/native-chat/tools/native-chat-command-output'
 import { parseJsonObject } from '../ai-vault/session-scanner-values'
 import { claudeInterruptedMessageId } from '../native-chat/transcript-turn-markers'
@@ -90,57 +91,85 @@ function startedByClaude(record: ClaudeTranscriptRecord): boolean {
   return kind !== undefined && kind !== 'human'
 }
 
+function contentText(content: unknown): string {
+  return typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content
+          .flatMap((block: { type?: unknown; text?: unknown }) =>
+            block.type === 'text' && typeof block.text === 'string' ? [block.text] : []
+          )
+          .join('\n')
+      : ''
+}
+
 function promptText(record: ClaudeTranscriptRecord, content: unknown): string | null {
   if (record.isMeta === true || record.isSynthetic === true || record.isCompactSummary === true) {
     return null
   }
-  const text =
-    typeof content === 'string'
-      ? content
-      : Array.isArray(content)
-        ? content
-            .flatMap((block: { type?: unknown; text?: unknown }) =>
-              block.type === 'text' && typeof block.text === 'string' ? [block.text] : []
-            )
-            .join('\n')
-        : ''
+  const text = contentText(content)
   return text.trim() && !isLocalCommandOutputText(text) ? text : null
 }
 
-/** Journal rows for a saved conversation, written through the projector the chat goes on with. */
+const STOP_MARKER = /^\[Request interrupted by user/
+
+/** Claude's record of a Stop: older CLIs name the cut message, newer ones mark the cancel. */
+function isStopMarker(record: ClaudeTranscriptRecord, content: unknown): boolean {
+  if (claudeInterruptedMessageId(record) || record.interruptedByCancel === true) {
+    return true
+  }
+  return record.type === 'user' && STOP_MARKER.test(contentText(content).trim())
+}
+
+function savedAt(record: ClaudeTranscriptRecord): number | undefined {
+  const at = typeof record.timestamp === 'string' ? Date.parse(record.timestamp) : Number.NaN
+  return Number.isFinite(at) && at > 0 ? at : undefined
+}
+
+/** Journal rows for a saved conversation, written through the projector the chat goes on with.
+ *  Each turn is timed from its prompt to the last record Claude saved for it, as upstream reads it. */
 export function claudeTranscriptRows(
   projector: ClaudeSdkJournalProjector,
   records: readonly ClaudeTranscriptRecord[]
 ): ProjectedJournalRow[] {
   const rows: ProjectedJournalRow[] = []
+  let lastWorkAt: number | undefined
   for (const record of records) {
     const message = record.message as { content?: unknown } | undefined
     const uuid = String(record.uuid)
+    const at = savedAt(record)
     if (!message) {
       continue
     }
     if (record.type === 'assistant') {
+      // Why: the CLI writes "No response requested." to repair a resumed Stop; it is not a reply.
+      const own = claudeMessageWithoutSyntheticText(record)?.message as typeof message | undefined
+      if (!own) {
+        continue
+      }
+      lastWorkAt = at ?? lastWorkAt
       // Why the record's uuid: Claude saves each content block of one API message as its own record.
-      const content = Array.isArray(message.content) ? message.content : []
+      const content = Array.isArray(own.content) ? own.content : []
       rows.push(...projector.projectAssistant(uuid, content))
       continue
     }
-    if (claudeInterruptedMessageId(record)) {
-      rows.push(...projector.interrupted())
+    if (isStopMarker(record, message.content)) {
+      rows.push(...projector.interrupted(at ?? lastWorkAt))
       continue
     }
     const prompt = promptText(record, message.content)
     if (prompt !== null && startedByClaude(record)) {
-      rows.push(...projector.restoredTurnEnded())
+      rows.push(...projector.restoredTurnEnded(lastWorkAt))
     } else if (prompt !== null) {
       rows.push(
-        ...projector.restoredTurnEnded(),
-        ...projector.userSent(uuid, [{ type: 'text', text: prompt }])
+        ...projector.restoredTurnEnded(lastWorkAt),
+        ...projector.userSent(uuid, [{ type: 'text', text: prompt }], at)
       )
     }
+    lastWorkAt = at ?? lastWorkAt
     rows.push(...projector.projectToolResults(message.content))
   }
-  rows.push(...projector.restoredTurnEnded())
+  rows.push(...projector.restoredTurnEnded(lastWorkAt))
   return [...rows, ...unfinishedToolCalls(rows)]
 }
 
