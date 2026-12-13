@@ -270,7 +270,9 @@ export function NativeChatMessageList({
   // it without depending on it — depending on stuckToBottom (which scrollToBottom
   // sets) would re-fire the effect in a self-loop.
   const stuckToBottomRef = useRef(stuckToBottom)
-  stuckToBottomRef.current = stuckToBottom
+  useLayoutEffect(() => {
+    stuckToBottomRef.current = stuckToBottom
+  }, [stuckToBottom])
 
   const { hasMore, loadingEarlier, loadEarlier } = session
 
