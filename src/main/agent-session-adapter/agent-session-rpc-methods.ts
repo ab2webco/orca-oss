@@ -89,7 +89,8 @@ export function agentSessionRpcMethods(
             firstMessage = await session.send({
               clientMessageId: params.firstMessage.clientMessageId,
               text,
-              content
+              content,
+              blocks: params.firstMessage.body.blocks
             })
           } catch (error) {
             tabs.remove(session.sessionId)
@@ -130,7 +131,12 @@ export function agentSessionRpcMethods(
         const replayed = session.store.submission(clientMessageId) !== undefined
         const { text, content } = await claudeSendContent(params.body.blocks)
         try {
-          const submission = await session.send({ clientMessageId, text, content })
+          const submission = await session.send({
+            clientMessageId,
+            text,
+            content,
+            blocks: params.body.blocks
+          })
           return done(session, { clientMessageId, submission }, replayed)
         } catch (error) {
           if (error instanceof StructuredChatUnavailableError) {

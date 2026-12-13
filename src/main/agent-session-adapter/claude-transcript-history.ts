@@ -133,7 +133,10 @@ export function claudeTranscriptRows(
     if (prompt !== null && startedByClaude(record)) {
       rows.push(...projector.restoredTurnEnded())
     } else if (prompt !== null) {
-      rows.push(...projector.restoredTurnEnded(), ...projector.userSent(uuid, prompt))
+      rows.push(
+        ...projector.restoredTurnEnded(),
+        ...projector.userSent(uuid, [{ type: 'text', text: prompt }])
+      )
     }
     rows.push(...projector.projectToolResults(message.content))
   }

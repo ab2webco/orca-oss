@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
   AgentJournalBoundedPayload,
-  AgentJournalItemBody
+  AgentJournalItemBody,
+  AgentJournalMessageItem
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 
@@ -43,7 +44,13 @@ function textOfToolResult(content: unknown): string {
     .join('\n')
 }
 
-type OpenTurn = { itemId: string; turnId: string; startedAt: number; userItemId?: string }
+type OpenTurn = {
+  itemId: string
+  turnId: string
+  startedAt: number
+  userItemId?: string
+  stopRequested?: boolean
+}
 
 /**
  * Projects a Claude Agent SDK stream onto upstream v1.4.304's journal rows. Item ids are stable per
@@ -56,6 +63,8 @@ export class ClaudeSdkJournalProjector {
   private toolNames = new Map<string, { name: string; input: unknown }>()
   private turnCount = 0
   private streamKey: string | null = null
+  /** Blocks already settled per API message: the CLI sends each content block as its own frame. */
+  private settledBlocks = new Map<string, number>()
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -69,7 +78,7 @@ export class ClaudeSdkJournalProjector {
   }
 
   /** The person's message as Orca sent it, and the turn it opens when none is running. */
-  userSent(userItemId: string, text: string): ProjectedJournalRow[] {
+  userSent(userItemId: string, blocks: AgentJournalMessageItem['blocks']): ProjectedJournalRow[] {
     const rows: ProjectedJournalRow[] = []
     if (!this.turn) {
       this.turnCount += 1
@@ -79,7 +88,7 @@ export class ClaudeSdkJournalProjector {
     }
     rows.push({
       itemId: userItemId,
-      body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text }] },
+      body: { kind: 'message', role: 'user', blocks },
       turnScope: this.currentScope()
     })
     return rows
@@ -105,13 +114,20 @@ export class ClaudeSdkJournalProjector {
     }
   }
 
+  /** The person pressed Stop: the CLI then reports the abort as an error, which is not a failure. */
+  stopRequested(): void {
+    if (this.turn) {
+      this.turn.stopRequested = true
+    }
+  }
+
   /** Closes the open turn as stopped by the person, when the SDK's result never arrives. */
   interrupted(): ProjectedJournalRow[] {
     if (!this.turn) {
       return []
     }
     const row = this.turnRow('interrupted', { outcome: 'cancellation' })
-    this.turn = null
+    this.endTurn()
     return [row]
   }
 
@@ -121,7 +137,7 @@ export class ClaudeSdkJournalProjector {
       return []
     }
     const row = this.turnRow('completed', { outcome: 'success' })
-    this.turn = null
+    this.endTurn()
     return [row]
   }
 
@@ -189,8 +205,10 @@ export class ClaudeSdkJournalProjector {
 
   projectAssistant(messageId: string, content: ContentBlock[]): ProjectedJournalRow[] {
     const rows: ProjectedJournalRow[] = []
-    content.forEach((block, index) => {
-      const itemId = `${messageId}:${index}`
+    const settled = this.settledBlocks.get(messageId) ?? 0
+    this.settledBlocks.set(messageId, settled + content.length)
+    content.forEach((block, position) => {
+      const itemId = `${messageId}:${settled + position}`
       this.streaming.delete(itemId)
       if (block.type === 'text' && typeof block.text === 'string') {
         rows.push({
@@ -257,9 +275,20 @@ export class ClaudeSdkJournalProjector {
     if (!this.turn) {
       return []
     }
-    const outcome = message.subtype === 'success' && !message.is_error ? 'success' : 'failure'
-    const row = this.turnRow('completed', { outcome, durationMs: message.duration_ms })
-    this.turn = null
+    const succeeded = message.subtype === 'success' && !message.is_error
+    const row =
+      !succeeded && this.turn.stopRequested
+        ? this.turnRow('interrupted', { outcome: 'cancellation', durationMs: message.duration_ms })
+        : this.turnRow('completed', {
+            outcome: succeeded ? 'success' : 'failure',
+            durationMs: message.duration_ms
+          })
+    this.endTurn()
     return [row]
+  }
+
+  private endTurn(): void {
+    this.turn = null
+    this.settledBlocks.clear()
   }
 }

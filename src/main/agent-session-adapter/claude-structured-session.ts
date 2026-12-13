@@ -6,7 +6,10 @@ import type {
   AgentSessionSlashCommand,
   AgentSessionSubscribeEvent
 } from '../../shared/agent-session/agent-session-wire'
-import type { AgentJournalSubmission } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalMessageItem,
+  AgentJournalSubmission
+} from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type {
@@ -39,6 +42,8 @@ export type ClaudeStructuredSend = {
   clientMessageId: string
   text: string
   content: ClaudeSdkUserContent
+  /** The body as the person sent it, so an attached image shows as one; defaults to `text`. */
+  blocks?: AgentJournalMessageItem['blocks']
 }
 
 type Listener = (event: AgentSessionSubscribeEvent) => void
@@ -181,7 +186,12 @@ export class ClaudeStructuredSession {
       submittedAt: this.now(),
       resolvedAt: this.now()
     }
-    this.publish(this.projector.userSent(input.clientMessageId, input.text))
+    this.publish(
+      this.projector.userSent(
+        input.clientMessageId,
+        input.blocks ?? [{ type: 'text', text: input.text }]
+      )
+    )
     const batch = this.store.recordSubmission(submission)
     this.emit({ type: 'batch', sessionId: this.sessionId, batch, fence: this.fence })
     const connection = await this.ensureOpen()
@@ -194,6 +204,7 @@ export class ClaudeStructuredSession {
     if (!this.connection || !this.working) {
       return false
     }
+    this.projector.stopRequested()
     await this.connection.control.interrupt()
     return true
   }
