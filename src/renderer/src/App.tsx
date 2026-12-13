@@ -240,6 +240,7 @@ import {
   collectTerminalProviderSnapshotPtyIds,
   refreshTerminalProviderSnapshotCapabilities
 } from './components/terminal/terminal-provider-snapshot-capability'
+import { useLocalStructuredSessionTabsSync } from './runtime/local-structured-session-tabs-sync/use-local-structured-session-tabs-sync'
 import { useRemoteRuntimeRecoveryTriggers } from './runtime/use-remote-runtime-recovery-triggers'
 
 // Why: bound the resume-record loss window on a hard kill to ~1 min; capture skips unchanged records so per-tick cost is negligible.
@@ -796,6 +797,7 @@ function App(): React.JSX.Element {
   // Subscribe to IPC push events
   useIpcEvents()
   useRemoteRuntimeRecoveryTriggers()
+  useLocalStructuredSessionTabsSync()
   useAutomationDispatchEvents()
   useAgentStallTimers()
   // Why: one app-scoped watcher feeds the Claude account chip on every sidebar row.

@@ -1769,6 +1769,7 @@ src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-slot.t
 src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-source-handoff.ts
 src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-state-store.ts
 src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-surface.ts
+src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-unconfirmed-recheck.ts
 src/renderer/src/lib/agent-session/launch/structured-agent-session-launch.ts
 src/renderer/src/lib/agent-session/launch/structured-agent-session-legacy-launch-stop.ts
 src/renderer/src/lib/agent-session/launch/structured-agent-session-local-launch-cancel.ts
@@ -2223,8 +2224,11 @@ src/renderer/src/runtime/local-structured-session-tabs-sync/frame-drawn-chat-tab
 src/renderer/src/runtime/local-structured-session-tabs-sync/inventory-generation-fence.ts
 src/renderer/src/runtime/local-structured-session-tabs-sync/inventory-refresh.ts
 src/renderer/src/runtime/local-structured-session-tabs-sync/retired-epoch-repair.ts
+src/renderer/src/runtime/local-structured-session-tabs-sync/session-tabs-stream-coalescer.ts
 src/renderer/src/runtime/local-structured-session-tabs-sync/snapshot-apply.ts
 src/renderer/src/runtime/local-structured-session-tabs-sync/snapshot-projection.ts
+src/renderer/src/runtime/local-structured-session-tabs-sync/subscription.ts
+src/renderer/src/runtime/local-structured-session-tabs-sync/use-local-structured-session-tabs-sync.ts
 src/renderer/src/runtime/mcp-servers/mcp-servers-client.ts
 src/renderer/src/runtime/mcp-servers/remote-oauth-loopback.ts
 src/renderer/src/runtime/native-chat/agent-catalogs/chat-provider-agents.ts
