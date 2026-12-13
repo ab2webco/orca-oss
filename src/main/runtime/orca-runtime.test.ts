@@ -57,6 +57,7 @@ import {
 } from '../effective-hook-config'
 import { getBaseRefDefault, getBranchConflictKind } from '../git/repo'
 import { OrchestrationDb } from './orchestration/db'
+import { codexRuntimeHookOptionsFor } from '../codex/codex-member-launch-hooks'
 import { recordTurnAcceptanceInBackground } from './orchestration/dispatch-turn-acceptance'
 import type { MessagePriority, MessageRow, MessageType } from './orchestration/types'
 import {
@@ -14259,6 +14260,33 @@ describe('OrcaRuntimeService', () => {
     )
     expect(member.ORCA_GAME_CLI).toBe(process.execPath.replaceAll('\\', '/'))
     expect(plain).not.toHaveProperty('ORCA_GAME_CLI')
+  })
+
+  it("marks an orchestration member's pane so its Codex copies only reviewed hooks, and no other pane (ORCA-1734)", async () => {
+    const spawn = vi.fn().mockResolvedValue({ id: 'pty-bg' })
+    const runtime = new OrcaRuntimeService(store)
+    runtime.setPtyController({
+      spawn,
+      write: () => true,
+      kill: () => true,
+      getForegroundProcess: async () => null
+    })
+
+    await runtime.createTerminal(`path:${TEST_WORKTREE_PATH}`, {
+      startupAgent: 'codex',
+      orchestrationWorker: true,
+      title: 'member'
+    })
+    await runtime.createTerminal(`path:${TEST_WORKTREE_PATH}`, {
+      startupAgent: 'codex',
+      title: 'plain'
+    })
+
+    const [member, plain] = spawn.mock.calls.map(
+      (call) => (call[0] as { env?: Record<string, string> }).env ?? {}
+    )
+    expect(codexRuntimeHookOptionsFor(member)).toEqual({ reviewedUserHooksOnly: true })
+    expect(codexRuntimeHookOptionsFor(plain)).toEqual({})
   })
 
   it("marks a game member's pane for the gh PR-cap wrapper whatever its agent, and no other pane (ORCA-1388)", async () => {

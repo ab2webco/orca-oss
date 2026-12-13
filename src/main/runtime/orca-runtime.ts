@@ -719,6 +719,7 @@ import type {
 } from '../providers/types'
 import { ClaudeAgentTeamsService } from './claude-agent-teams-service'
 import { GH_PR_CAP_MEMBER_ENV } from '../pty/gh-pr-cap-shim'
+import { ORCA_MEMBER_LAUNCH_ENV } from '../codex/codex-member-launch-hooks'
 import type {
   AgentTeamsTmuxCompatRequest,
   AgentTeamsTmuxCompatResponse
@@ -29707,7 +29708,9 @@ export class OrcaRuntimeService {
           paneKey,
           tabId,
           {
-            ...(opts.orchestrationWorker ? this.orchestrationMemberGameEnv(workspace) : {}),
+            ...(opts.orchestrationWorker
+              ? { ...this.orchestrationMemberGameEnv(workspace), [ORCA_MEMBER_LAUNCH_ENV]: '1' }
+              : {}),
             // Why local only: a remote member's relay already puts its gh wrapper beside its orca.
             ...(opts.orchestrationGameMember && !workspace.connectionId
               ? { [GH_PR_CAP_MEMBER_ENV]: '1' }
