@@ -38,7 +38,9 @@ export const wslDriveProjectUnavailable = {
   convert: () => unavailable('Converting a WSL project'),
   repairWorktrees: () => unavailable('Converting a WSL project'),
   alignLineEndings: () => unavailable('Converting a WSL project'),
-  mappedDrives: async (letters) => letters.map((letter) => ({ letter, share: null }))
+  mappedDrives: async (letters) => letters.map((letter) => ({ letter, share: null })),
+  // No project is ever converted here, so no retired notice is queued to drop.
+  ackRetiredNotices: async () => {}
 } satisfies WslDriveProjectApi
 
 /** Shared bots pair through Orca Cloud, which this build does not reach: nothing is shared. */

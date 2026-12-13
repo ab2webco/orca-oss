@@ -17114,6 +17114,28 @@
       "workerDock": {
         "coordinator": "Waiting on coordinator",
         "idle": "Idle"
+      },
+      "duration": {
+        "hoursMinutesSeconds": "{{hours}}h {{minutes}}m {{seconds}}s",
+        "minutesSeconds": "{{minutes}}m {{seconds}}s",
+        "seconds": "{{seconds}}s"
+      },
+      "subagents": {
+        "role": {
+          "generalPurpose": "General purpose"
+        }
+      },
+      "memoryUpdated": {
+        "title": "Memory updated",
+        "summaryChanges_one": "{{count}} change",
+        "summaryChanges": "{{count}} changes",
+        "summaryAdded_one": "{{count}} added",
+        "summaryAdded": "{{count}} added",
+        "summaryRemoved_one": "{{count}} removed",
+        "summaryRemoved": "{{count}} removed",
+        "summaryNotesChanged_one": "{{count}} note changed",
+        "summaryNotesChanged": "{{count}} notes changed",
+        "summarySeparator": ", "
       }
     },
     "tab": {
@@ -18258,7 +18280,8 @@
   "statusBar": {
     "usage": {
       "noReadingYet": "No reading yet",
-      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn."
+      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn.",
+      "cursorModelsPool": "Cursor Models"
     }
   },
   "bots": {
@@ -18438,6 +18461,27 @@
   "sidebar": {
     "cardSlot": {
       "working": "Working"
+    }
+  },
+  "agentOptions": {
+    "modelDescription": {
+      "claudeFable": "Most capable for the hardest, longest-running tasks",
+      "claudeHaiku": "Fastest for quick answers",
+      "claudeOpus": "Best for everyday, complex tasks",
+      "claudeSonnet": "Efficient for routine tasks",
+      "grok45": "An earlier xAI frontier model",
+      "grok46": "xAI's previous frontier model",
+      "grok47": "xAI's latest frontier model"
+    }
+  },
+  "executionHost": {
+    "detail": {
+      "wslHost": "WSL host"
+    }
+  },
+  "hosts": {
+    "relayedWsl": {
+      "label": "{{distro}} on {{machine}}"
     }
   }
 }

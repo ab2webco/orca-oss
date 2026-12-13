@@ -16241,6 +16241,28 @@
       "workerDock": {
         "coordinator": "Esperando al coordinador",
         "idle": "Inactivo"
+      },
+      "duration": {
+        "hoursMinutesSeconds": "{{hours}} h {{minutes}} min {{seconds}} s",
+        "minutesSeconds": "{{minutes}} min {{seconds}} s",
+        "seconds": "{{seconds}} s"
+      },
+      "subagents": {
+        "role": {
+          "generalPurpose": "Uso general"
+        }
+      },
+      "memoryUpdated": {
+        "title": "Memoria actualizada",
+        "summaryChanges_one": "{{count}} cambio",
+        "summaryChanges": "{{count}} cambios",
+        "summaryAdded_one": "{{count}} agregada",
+        "summaryAdded": "{{count}} agregadas",
+        "summaryRemoved_one": "{{count}} eliminada",
+        "summaryRemoved": "{{count}} eliminadas",
+        "summaryNotesChanged_one": "{{count}} nota cambiada",
+        "summaryNotesChanged": "{{count}} notas cambiadas",
+        "summarySeparator": ", "
       }
     },
     "tab": {
@@ -17365,7 +17387,8 @@
   "statusBar": {
     "usage": {
       "noReadingYet": "Sin lectura aún",
-      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno."
+      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno.",
+      "cursorModelsPool": "Modelos de Cursor"
     }
   },
   "bots": {
@@ -17545,6 +17568,27 @@
   "sidebar": {
     "cardSlot": {
       "working": "Trabajando"
+    }
+  },
+  "agentOptions": {
+    "modelDescription": {
+      "claudeFable": "El más capaz para las tareas más difíciles y largas",
+      "claudeHaiku": "El más rápido para respuestas breves",
+      "claudeOpus": "El mejor para tareas cotidianas y complejas",
+      "claudeSonnet": "Eficiente para tareas rutinarias",
+      "grok45": "Un modelo de frontera anterior de xAI",
+      "grok46": "El modelo de frontera previo de xAI",
+      "grok47": "El modelo de frontera más reciente de xAI"
+    }
+  },
+  "executionHost": {
+    "detail": {
+      "wslHost": "Host WSL"
+    }
+  },
+  "hosts": {
+    "relayedWsl": {
+      "label": "{{distro}} en {{machine}}"
     }
   }
 }
