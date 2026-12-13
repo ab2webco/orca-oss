@@ -4,6 +4,7 @@ import { canMirrorLaunchDraftToNativeChat } from '@/lib/native-chat-launch-draft
 import { isNativeChatSupportedAgent } from '@/lib/native-chat-supported-agent'
 import { useAppStore } from '@/store'
 import type { TuiAgent } from '../../../shared/tui-agent'
+import { toUpstreamTuiAgent } from '../../../shared/tui-agent-upstream-boundary'
 
 /** Seed the chat-composer copy of launch context that reaches only the TUI
  *  input (argv prefill or startup paste). No-op for agents without a
@@ -19,7 +20,7 @@ export function seedNativeChatLaunchDraftForAgentTab(args: {
   }
   useAppStore.getState().seedNativeChatLaunchDraft({
     tabId: args.tabId,
-    agent: args.agent,
+    agent: toUpstreamTuiAgent(args.agent),
     text: args.text,
     createdAt: Date.now()
   })
