@@ -4,6 +4,7 @@ import { getSharedClaudeTranscriptsRoot } from '../claude-accounts/shared-transc
 import { writeFileAtomically } from '../codex-accounts/fs-utils'
 import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
 import { agentSessionStatus } from './agent-session-status-method'
+import { claudeModelCatalogProbe } from './claude-model-catalog-probe'
 import { readClaudeTranscript, type ClaudeTranscriptRecord } from './claude-transcript-history'
 import {
   claudeStructuredSessions,
@@ -51,7 +52,8 @@ export function restoreSavedChats(
         resumeFrom: record.providerSessionId ?? null,
         onClaudeSession: savesClaudeSessionIn(tabs, record.sessionId),
         ...(record.picks ? { picks: record.picks } : {}),
-        onPicks: savesPicksIn(tabs, record.sessionId)
+        onPicks: savesPicksIn(tabs, record.sessionId),
+        accountModels: () => claudeModelCatalogProbe.savedListing()
       }
     )
     // Why caught: an unreadable transcript leaves the chat empty, and it still resumes on send.

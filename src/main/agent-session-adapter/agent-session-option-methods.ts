@@ -29,7 +29,7 @@ export function agentSessionOptionMethods(
         if (!session) {
           throw new Error(unknownSession(params.sessionId).refusal.message)
         }
-        return session.readOptions()
+        return session.currentOptions()
       }
     }),
     defineMethod({

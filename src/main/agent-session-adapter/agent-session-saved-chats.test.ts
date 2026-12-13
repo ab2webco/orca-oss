@@ -258,6 +258,24 @@ describe('host-owned chat tabs', () => {
     })
   })
 
+  it('reads a restored chat as started, so a pick made before its next turn reaches the host', async () => {
+    let saved = ''
+    const tabs = new AgentSessionTabInventory()
+    tabs.attachPersistence({
+      read: () => JSON.stringify([{ ...savedChat, sessionId: 'chat-0010' }]),
+      write: (contents) => (saved = contents)
+    })
+    const registry = new ClaudeStructuredSessionRegistry()
+    restoreSavedChats(tabs, registry, async () => [])
+    const restored = registry.get('chat-0010')!
+
+    expect(restored.readOptions().sessionNeverStarted).toBe(false)
+    // Why the page: the window takes a chat's fence from its first page, and holds picks until then.
+    expect(restored.history({ direction: 'tail', limit: 10 }).fence).toBe(restored.fence)
+    await restored.setOption('fastMode', 'true')
+    expect(JSON.parse(saved)[0].picks).toEqual({ fastMode: 'true' })
+  })
+
   it('does not write the saved conversation under a turn that started while it was read', async () => {
     const tabs = new AgentSessionTabInventory()
     tabs.attachPersistence({

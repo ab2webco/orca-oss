@@ -67,7 +67,11 @@ export class ClaudeSessionOptions {
   private reportedModel: string | undefined
   private reportedPermissionMode: string | undefined
   private fastModeState: AgentSessionFastModeState | undefined
-  private listing: { models: ListedModel[]; fetchedAt: number } | null = null
+  private listing: {
+    models: ListedModel[]
+    fetchedAt: number
+    origin: 'live-session' | 'probe'
+  } | null = null
 
   /** `saved` is what `values()` returned in an earlier run; a value no longer valid is dropped. */
   constructor(
@@ -137,12 +141,25 @@ export class ClaudeSessionOptions {
 
   async refreshListing(control: ClaudeSdkControl): Promise<void> {
     const models: ModelInfo[] = await control.supportedModels()
-    this.listing = { models: listedModels({ models }), fetchedAt: this.now() }
+    this.listing = {
+      models: listedModels({ models }),
+      fetchedAt: this.now(),
+      origin: 'live-session'
+    }
+  }
+
+  get hasListing(): boolean {
+    return this.listing !== null
+  }
+
+  /** The account's listing, until the chat's own Claude lists its models. */
+  seedListing(models: ModelInfo[], fetchedAt: number): void {
+    this.listing ??= { models: listedModels({ models }), fetchedAt, origin: 'probe' }
   }
 
   catalog(): AgentSessionModelCatalogResult {
     return this.listing
-      ? claudeModelCatalogResult('live-session', this.listing.models, this.listing.fetchedAt)
+      ? claudeModelCatalogResult(this.listing.origin, this.listing.models, this.listing.fetchedAt)
       : { origin: 'unknown' }
   }
 

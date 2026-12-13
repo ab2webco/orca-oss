@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { ModelInfo, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
   AgentSessionHistoryPage,
   AgentSessionModelCatalogResult,
@@ -40,6 +40,8 @@ export type ClaudeStructuredSessionDeps = {
   picks?: Record<string, string>
   /** Called with every pick the person makes, so a restart keeps it. */
   onPicks?: (picks: Record<string, string>) => void
+  /** The account's saved model listing, which a restored chat shows until its Claude restarts. */
+  accountModels?: () => Promise<{ models: ModelInfo[]; fetchedAt: number } | null>
 }
 
 export type ClaudeStructuredSend = {
@@ -259,7 +261,7 @@ export class ClaudeStructuredSession {
   }
 
   history(request: JournalPageRequest): AgentSessionHistoryPage {
-    return { ...this.store.page(request), working: this.working }
+    return { ...this.store.page(request), working: this.working, fence: this.fence }
   }
 
   /** Sends the current state first, then every later batch, until the returned function runs. */
@@ -283,8 +285,22 @@ export class ClaudeStructuredSession {
     return picks
   }
 
+  /** The options, with a restored chat's models listed before its Claude restarts: it is no new
+   *  chat, so the window applies its picks to it instead of holding them for a launch. */
+  async currentOptions(): Promise<AgentSessionOptionsResult> {
+    if (this.deps.resumeFrom && !this.connection && !this.options.hasListing) {
+      const listing = await this.deps.accountModels?.().catch(() => null)
+      if (listing) {
+        this.options.seedListing(listing.models, listing.fetchedAt)
+      }
+    }
+    return this.readOptions()
+  }
+
   readOptions(): AgentSessionOptionsResult {
-    return { ...this.options.read(), sessionNeverStarted: this.providerSessionId === null }
+    // Why resumeFrom: a restored chat has a saved conversation, so its picks apply now, not as a new chat's.
+    const started = this.providerSessionId !== null || Boolean(this.deps.resumeFrom)
+    return { ...this.options.read(), sessionNeverStarted: !started }
   }
 
   modelCatalog(): AgentSessionModelCatalogResult {

@@ -91,6 +91,12 @@ export class ClaudeModelCatalogProbe {
     return current ? this.answer(current) : { origin: 'unknown' }
   }
 
+  /** The selected account's last listing, without starting Claude; null before one landed. */
+  async savedListing(): Promise<Listing | null> {
+    const launch = await this.deps.resolveLaunch().catch(() => null)
+    return launch ? (this.listings.get(accountKey(launch)) ?? null) : null
+  }
+
   private answer(listing: Listing): AgentSessionModelCatalogResult {
     return claudeModelCatalogResult('probe', listedModels(listing), listing.fetchedAt)
   }

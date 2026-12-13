@@ -12,7 +12,7 @@ import {
  *  hears its id and picks. */
 export type ClaudeStructuredSessionContinuity = Pick<
   ClaudeStructuredSessionDeps,
-  'resumeFrom' | 'onClaudeSession' | 'picks' | 'onPicks'
+  'resumeFrom' | 'onClaudeSession' | 'picks' | 'onPicks' | 'accountModels'
 >
 
 export type MakeClaudeStructuredSession = (
