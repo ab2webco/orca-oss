@@ -655,6 +655,9 @@ const api = {
 
   plugins: {
     ...pluginAutoUpdatesUnavailable,
+    resolveGitSource: (args) => ipcRenderer.invoke('plugins:resolveGitSource', args),
+    getRollbackVersion: (args) => ipcRenderer.invoke('plugins:getRollbackVersion', args),
+    getInstalledManifest: (args) => ipcRenderer.invoke('plugins:getInstalledManifest', args),
     list: (): Promise<PluginHostListEntry[]> => ipcRenderer.invoke('plugins:list'),
     listLanguagePacks: () => ipcRenderer.invoke('plugins:listLanguagePacks'),
     consent: (args: PluginConsentRequest): Promise<PluginHostListEntry[]> =>

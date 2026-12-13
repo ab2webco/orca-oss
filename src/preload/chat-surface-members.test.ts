@@ -87,4 +87,21 @@ describe('native preload chat surface members', () => {
     expect(api.repos.listWslMoved).toBeUndefined()
     expect(api.rateLimits.readAntigravityUsageForTarget).toBeUndefined()
   })
+
+  it("answers empty for plugin contributions this build's plugins cannot make", async () => {
+    const api = await loadApi()
+    await expect(api.plugins.listThemes()).resolves.toEqual([])
+    await expect(api.plugins.listSyntaxes()).resolves.toEqual([])
+    await expect(api.plugins.getInstallCounts()).resolves.toEqual({})
+  })
+
+  it("asks main for a Git source's pinned commit before installing it", async () => {
+    invoke.mockResolvedValue({ ok: true })
+    const api = await loadApi()
+    await api.plugins.resolveGitSource({ url: 'https://example.com/p.git', ref: '' })
+    expect(invoke).toHaveBeenCalledWith('plugins:resolveGitSource', {
+      url: 'https://example.com/p.git',
+      ref: ''
+    })
+  })
 })

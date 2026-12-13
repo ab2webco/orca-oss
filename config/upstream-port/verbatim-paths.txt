@@ -2378,3 +2378,6 @@ src/main/filesystem/local-file-io/local-regular-file-read.ts
 src/main/filesystem/local-file-io/local-file-range-read.ts
 src/main/window/clipboard/generated-note-image-admission.ts
 src/main/window/clipboard/generated-note-image-admission.test.ts
+src/shared/plugins/installation/plugin-git-arguments.ts
+src/shared/plugins/installation/plugin-git-install-input.ts
+src/shared/plugins/installation/plugin-git-install-input.test.ts
