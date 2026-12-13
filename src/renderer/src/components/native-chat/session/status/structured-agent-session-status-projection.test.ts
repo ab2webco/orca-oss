@@ -1,4 +1,6 @@
+// ORCA-1718 stand-in: projects through the adapter onto our mounted agent-status batch.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { toUpstreamStatusTransaction } from './structured-status-transaction-adapter'
 import { useAppStore } from '@/store'
 import { makeStructuredChatTab } from '@/store/slices/tabs/tab-group.test-fixture'
 import type { AgentSessionStatusSummary } from '../../../../../../shared/agent-session/agent-session-wire'
@@ -39,7 +41,9 @@ function project(
 ): ReturnType<typeof useAppStore.getState>['agentStatusByPaneKey'] {
   useAppStore
     .getState()
-    .transactAgentStatuses((transaction) => projectStatus(transaction, tab, next, 'live', failedAt))
+    .transactAgentStatuses((transaction) =>
+      projectStatus(toUpstreamStatusTransaction(transaction), tab, next, 'live', failedAt)
+    )
   return useAppStore.getState().agentStatusByPaneKey
 }
 

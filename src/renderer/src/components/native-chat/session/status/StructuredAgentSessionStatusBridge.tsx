@@ -1,6 +1,8 @@
+// ORCA-1718 stand-in: projects through an adapter onto our mounted agent-status batch.
 import { createStructuredSessionStatusBurst } from './structured-agent-session-status-burst'
 import { useEffect } from 'react'
 import { projectStatus } from './structured-agent-session-status-projection'
+import { toUpstreamStatusTransaction } from './structured-status-transaction-adapter'
 import { getStructuredAgentSessionLaunchLifecycle } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
 import { subscribeStructuredAgentLaunchStatus } from '@/lib/agent-session/launch/structured-agent-session-launch-state-store'
 import { getStructuredAgentSessionLaunchFailedAt } from '@/lib/agent-session/launch/structured-agent-session-launch-failed-at'
@@ -153,7 +155,8 @@ function installStatusProjection(): () => void {
       }
     }
     if (dirty.length || removed.length) {
-      useAppStore.getState().transactAgentStatuses((transaction) => {
+      useAppStore.getState().transactAgentStatuses((ownTransaction) => {
+        const transaction = toUpstreamStatusTransaction(ownTransaction)
         for (const old of removed) {
           if (!members.has(old.paneKey)) {
             transaction.getState().removeAgentStatus(old.paneKey)
