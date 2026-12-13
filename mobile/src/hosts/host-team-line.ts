@@ -1,3 +1,6 @@
+import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
+import { homeWordsOf } from '../locale/home-words'
+
 export type HostLeadCaller = { worktreeId: string; terminalHandle: string; paneKey: string }
 
 export type HostTeamLine = { members: number; working: number; needsYou: number }
@@ -64,12 +67,16 @@ export function hostTeamLineOf(states: readonly unknown[]): HostTeamLine | null 
 }
 
 /** ["4 members", "2 working"]; the working piece is left out while nobody works. */
-export function hostTeamLineParts(line: HostTeamLine): string[] {
-  const members = line.members === 1 ? '1 member' : `${line.members} members`
-  return line.working > 0 ? [members, `${line.working} working`] : [members]
+export function hostTeamLineParts(line: HostTeamLine, locale: SupportedUiLocale = 'en'): string[] {
+  const words = homeWordsOf(locale)
+  const members = words.members(line.members)
+  return line.working > 0 ? [members, words.working(line.working)] : [members]
 }
 
 /** ["Last known:", "4 members", "2 working"]; joined, the first piece outgrew a 320 card row and broke mid-phrase. */
-export function hostLastKnownTeamParts(line: HostTeamLine): string[] {
-  return ['Last known:', ...hostTeamLineParts(line)]
+export function hostLastKnownTeamParts(
+  line: HostTeamLine,
+  locale: SupportedUiLocale = 'en'
+): string[] {
+  return [homeWordsOf(locale).lastKnown, ...hostTeamLineParts(line, locale)]
 }

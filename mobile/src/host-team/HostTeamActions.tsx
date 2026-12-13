@@ -12,6 +12,8 @@ import {
 } from 'lucide-react-native'
 import { ActionSheetModal, type ActionSheetAction } from '../components/ActionSheetModal'
 import { colors, spacing } from '../theme/mobile-theme'
+import { deviceUiLocale } from '../locale/device-ui-locale'
+import { hostScreenWordsOf } from '../locale/host-screen-words'
 
 type Props = {
   connected: boolean
@@ -28,16 +30,17 @@ type Props = {
 export function HostTeamActions(props: Props) {
   const [open, setOpen] = useState<'add' | 'more' | null>(null)
   const close = () => setOpen(null)
+  const words = hostScreenWordsOf(deviceUiLocale())
   const add: ActionSheetAction[] = [
     ...(props.onAddMember
-      ? [{ label: 'Add member…', icon: UserPlus, onPress: props.onAddMember }]
-      : [{ label: 'Start fresh lead…', icon: Crown, onPress: props.onStartFreshLead }]),
-    { label: 'New workspace', icon: FolderPlus, onPress: props.onNewWorkspace }
+      ? [{ label: words.addMember, icon: UserPlus, onPress: props.onAddMember }]
+      : [{ label: words.startFreshLead, icon: Crown, onPress: props.onStartFreshLead }]),
+    { label: words.newWorkspace, icon: FolderPlus, onPress: props.onNewWorkspace }
   ]
   const more: ActionSheetAction[] = [
-    { label: 'Plugins', icon: Blocks, onPress: props.onOpenPlugins },
-    { label: 'Tasks', icon: List, onPress: props.onOpenTasks },
-    { label: 'Accounts', icon: UserCircle, onPress: props.onOpenAccounts }
+    { label: words.plugins, icon: Blocks, onPress: props.onOpenPlugins },
+    { label: words.tasks, icon: List, onPress: props.onOpenTasks },
+    { label: words.accounts, icon: UserCircle, onPress: props.onOpenAccounts }
   ]
   const tint = props.connected ? colors.textPrimary : colors.textMuted
   return (
@@ -47,7 +50,7 @@ export function HostTeamActions(props: Props) {
         onPress={() => setOpen('add')}
         disabled={!props.connected}
         accessibilityRole="button"
-        accessibilityLabel="Add"
+        accessibilityLabel={words.add}
         hitSlop={6}
       >
         <Plus size={18} color={tint} />
@@ -57,7 +60,7 @@ export function HostTeamActions(props: Props) {
         onPress={() => setOpen('more')}
         disabled={!props.connected}
         accessibilityRole="button"
-        accessibilityLabel="More"
+        accessibilityLabel={words.more}
         hitSlop={6}
       >
         <MoreHorizontal size={18} color={tint} />

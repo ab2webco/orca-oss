@@ -12,6 +12,9 @@ import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/m
 import type { OwnerQuestionReply } from './game-owner-questions-rpc'
 import { GameInboxQuestionCard } from './GameInboxQuestionCard'
 import type { GameOwnerQuestionsState } from './use-game-owner-questions'
+import { deviceUiLocale } from '../locale/device-ui-locale'
+import { hostScreenWordsOf } from '../locale/host-screen-words'
+import { teamInboxWordsOf } from '../team-drawer/team-inbox-words'
 
 export type GameInboxListProps = {
   /** True until the host connects, when there is nothing read yet to show. */
@@ -63,23 +66,26 @@ export function GameInboxPlaceholder({
 /** The host's open owner questions, one section per project. */
 export function GameInboxList(props: GameInboxListProps) {
   const { state } = props
+  const locale = deviceUiLocale()
+  const words = hostScreenWordsOf(locale)
   const body = (() => {
     if (state.kind === 'loading') {
       return (
-        <GameInboxPlaceholder text={props.connecting ? 'Connecting…' : 'Loading questions…'} busy />
+        <GameInboxPlaceholder
+          text={props.connecting ? words.connecting : words.loadingQuestions}
+          busy
+        />
       )
     }
     if (state.kind === 'unavailable') {
-      return (
-        <GameInboxPlaceholder text="The Inbox is unavailable on this host — update Orca on it." />
-      )
+      return <GameInboxPlaceholder text={words.inboxUnavailable} />
     }
     if (state.kind === 'error') {
       return (
         <GameInboxPlaceholder
-          text={`Could not read the questions — ${state.message}`}
+          text={words.couldNotReadQuestions(state.message)}
           error
-          action={{ label: 'Retry', onPress: props.onRefresh }}
+          action={{ label: words.retry, onPress: props.onRefresh }}
         />
       )
     }
@@ -87,11 +93,11 @@ export function GameInboxList(props: GameInboxListProps) {
       <>
         {props.refreshError ? (
           <View style={styles.banner}>
-            <Text style={styles.errorText}>{`Could not refresh — ${props.refreshError}`}</Text>
+            <Text style={styles.errorText}>{words.couldNotRefresh(props.refreshError)}</Text>
           </View>
         ) : null}
         {props.listed === false ? null : state.projects.length === 0 ? (
-          <GameInboxPlaceholder text="No questions are waiting for you." />
+          <GameInboxPlaceholder text={words.noQuestions} />
         ) : (
           state.projects.map((project) => (
             <View key={project.repoId} style={styles.section}>
@@ -105,9 +111,10 @@ export function GameInboxList(props: GameInboxListProps) {
                   onAnswer={(reply) =>
                     project.worktreeId
                       ? props.onAnswer(project.worktreeId, question.id, reply)
-                      : Promise.reject(new Error('Answer this one from Orca on the desktop.'))
+                      : Promise.reject(new Error(words.answerOnDesktop))
                   }
                   onOpenLink={props.onOpenLink}
+                  words={teamInboxWordsOf(locale)}
                 />
               ))}
             </View>

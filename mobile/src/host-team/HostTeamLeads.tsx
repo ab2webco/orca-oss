@@ -9,6 +9,8 @@ import { HostTeamAvatar } from './HostTeamAvatar'
 import { hostPortraitSceneOf } from './host-team-portrait'
 import type { HostLeadEntry } from './host-team-model'
 import { HostTeamSkeleton } from './HostTeamSkeleton'
+import { deviceUiLocale } from '../locale/device-ui-locale'
+import { hostScreenWordsOf } from '../locale/host-screen-words'
 import type { HostLeads } from './use-host-leads'
 
 type Props = {
@@ -74,41 +76,40 @@ function HostLeadRow(args: { entry: HostLeadEntry; now: number; onOpen: () => vo
 /** The host's leads under its questions, each opening its terminal with the Team; else why not, and what to do. */
 export function HostTeamLeads(props: Props) {
   const { leads, connected, hostName, now, onOpenLead, onShowWorkspaces } = props
-  const host = hostName || 'this computer'
+  const words = hostScreenWordsOf(deviceUiLocale())
+  const host = hostName || words.thisComputer
   const { state, entries } = leads
   if (state.kind === 'loading') {
-    return <HostTeamSkeleton label={connected ? 'Reading the team…' : 'Connecting…'} />
+    return <HostTeamSkeleton label={connected ? words.readingTeam : words.connecting} />
   }
   if (state.kind === 'unsupported') {
     return (
       <GameInboxPlaceholder
-        text={`The Orca on ${host} is older than the phone's Team view. Update it to see its leads here.`}
-        action={{ label: 'Show workspaces', onPress: onShowWorkspaces }}
+        text={words.olderOrca(host)}
+        action={{ label: words.showWorkspaces, onPress: onShowWorkspaces }}
       />
     )
   }
   if (state.kind === 'error') {
     return (
       <GameInboxPlaceholder
-        text={`Could not read the team — ${state.message}`}
+        text={words.couldNotReadTeam(state.message)}
         error
-        action={{ label: 'Retry', onPress: leads.refresh }}
+        action={{ label: words.retry, onPress: leads.refresh }}
       />
     )
   }
   if (entries.length === 0) {
     return (
       <GameInboxPlaceholder
-        text={`No lead is running on ${host}. Open a project, then + › Start fresh lead.`}
-        action={{ label: 'Choose a project', onPress: onShowWorkspaces }}
+        text={words.noLead(host)}
+        action={{ label: words.chooseProject, onPress: onShowWorkspaces }}
       />
     )
   }
   return (
     <View style={gameInboxListStyles.section}>
-      <Text style={gameInboxListStyles.sectionHeading}>
-        {entries.length === 1 ? 'Lead' : `Leads · ${entries.length}`}
-      </Text>
+      <Text style={gameInboxListStyles.sectionHeading}>{words.leadsHeading(entries.length)}</Text>
       <View>
         {entries.map((entry) => (
           <HostLeadRow key={entry.key} entry={entry} now={now} onOpen={() => onOpenLead(entry)} />
