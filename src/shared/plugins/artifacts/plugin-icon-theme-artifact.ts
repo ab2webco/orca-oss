@@ -131,6 +131,24 @@ export function pluginIconThemeIconRefs<Ref>(
 export const PLUGIN_ICON_SVG_MAX_BYTES = 64 * 1024
 export const PLUGIN_ICON_THEME_MAX_SVGS = 512
 
+// Ours (ORCA-1718): a linear scan where upstream's regex backtracks exponentially on repeated comments.
+function opensWithSvgRoot(svg: string): boolean {
+  let at = /^<\?xml[^>]*\?>/i.exec(svg)?.[0].length ?? 0
+  for (;;) {
+    while (at < svg.length && /\s/.test(svg[at])) {
+      at += 1
+    }
+    if (!svg.startsWith('<!--', at)) {
+      return /^<svg[\s>/]/i.test(svg.slice(at, at + 5))
+    }
+    const end = svg.indexOf('-->', at + 4)
+    if (end === -1) {
+      return false
+    }
+    at = end + 3
+  }
+}
+
 /** A cheap host-side gate; the renderer parses each SVG with the browser's XML parser and keeps
  *  only allowlisted elements and attributes before drawing it as an image. */
 export function isPlausiblePluginIconSvg(text: string): boolean {
@@ -138,7 +156,7 @@ export function isPlausiblePluginIconSvg(text: string): boolean {
   return (
     svg.length > 0 &&
     svg.length <= PLUGIN_ICON_SVG_MAX_BYTES &&
-    /^(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>/]/i.test(svg) &&
+    opensWithSvgRoot(svg) &&
     !/<!(?:DOCTYPE|ENTITY)/i.test(svg)
   )
 }
