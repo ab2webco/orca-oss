@@ -2,8 +2,11 @@
 import { armStructuredCreateAccount, withPendingCreateAccount } from './structured-create-account'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { LocalFileAccess } from '../shared/file-access/local-file-access'
 import {
   chatSurfaceAppBridge,
+  chatSurfaceFsBridge,
+  chatSurfaceShellBridge,
   chatSurfaceSpeechBridge,
   chatSurfaceUiBridge,
   linkPreviewBridge
@@ -2846,6 +2849,7 @@ const api = {
   },
 
   shell: {
+    ...chatSurfaceShellBridge,
     openPath: (path: string): Promise<void> => ipcRenderer.invoke('shell:openPath', path),
 
     openInFileManager: (path: string): Promise<ShellOpenLocalPathResult> =>
@@ -3515,6 +3519,7 @@ const api = {
   },
 
   fs: {
+    ...chatSurfaceFsBridge,
     readDir: (args: {
       dirPath: string
       connectionId?: string
@@ -3618,6 +3623,7 @@ const api = {
     stat: (args: {
       filePath: string
       connectionId?: string
+      access?: LocalFileAccess
     }): Promise<{ size: number; isDirectory: boolean; mtime: number }> =>
       ipcRenderer.invoke('fs:stat', args),
     pathExists: (args: { filePath: string; connectionId?: string }): Promise<boolean> =>

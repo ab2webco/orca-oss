@@ -1,5 +1,9 @@
 import type { AgentSessionAttachmentClipboardTarget } from '../../shared/agent-session/agent-session-attachments'
 import type { ClipboardImageThumbnail } from '../../shared/clipboard/clipboard-image'
+import type {
+  ClipboardPasteContent,
+  ReadClipboardPasteContentOptions
+} from '../../shared/clipboard/clipboard-paste-content'
 import type { ReadClipboardTextOptions } from '../../shared/clipboard-text'
 import type { NativeFileDropPayload } from '../../shared/native-file-drop'
 import type {
@@ -9,6 +13,10 @@ import type {
 
 export type UiWindowApi = {
   readClipboardText: (options?: ReadClipboardTextOptions) => Promise<string>
+  /** One clipboard read for a whole paste: text, copied files, link HTML and image presence. */
+  readClipboardPasteContent: (
+    options?: ReadClipboardPasteContentOptions
+  ) => Promise<ClipboardPasteContent>
   readSelectionClipboardText: (options?: ReadClipboardTextOptions) => Promise<string>
   saveClipboardImageAsTempFile: (args?: {
     connectionId?: string | null

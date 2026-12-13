@@ -1,4 +1,5 @@
 import type { PreloadApi } from '../../../preload/api-types'
+import { assertClipboardTextWithinLimitWithYield } from '../../../shared/clipboard/clipboard-text'
 
 // The browser client's answers to the members upstream v1.4.304's copied chat reads (ORCA-1718):
 // it holds no runtime of its own, so it reports no structured chats and no local paste folder.
@@ -19,6 +20,16 @@ export const webChatSurfaceAppApi = {
 >
 
 export const webChatSurfaceUiApi = {
+  // Text only: a browser lists copied files and images only inside a paste event.
+  readClipboardPasteContent: async (options) => ({
+    text: await assertClipboardTextWithinLimitWithYield(
+      await (navigator.clipboard?.readText?.() ?? ''),
+      options
+    ),
+    filePaths: [],
+    linkHtml: '',
+    hasImage: null
+  }),
   savePastedTextAsFile: () =>
     Promise.reject(new Error('Saving pasted text as a file is not available in the browser.')),
   // Null: the browser cannot read the clipboard without a paste event.
@@ -42,6 +53,7 @@ export const webChatSurfaceUiApi = {
   }
 } satisfies Pick<
   PreloadApi['ui'],
+  | 'readClipboardPasteContent'
   | 'savePastedTextAsFile'
   | 'clipboardHasImage'
   | 'restoreNativeChatPastes'
@@ -50,6 +62,22 @@ export const webChatSurfaceUiApi = {
   | 'markPlainTextContextMenuTarget'
   | 'isWindowActive'
   | 'onWindowActiveChanged'
+>
+
+// No local files here: a pick attaches nothing, and there is no path to convert.
+export const webChatSurfaceShellApi = {
+  pickAttachments: async () => []
+} satisfies Pick<PreloadApi['shell'], 'pickAttachments'>
+
+export const webChatSurfaceFsApi = {
+  prepareDroppedPaths: () =>
+    Promise.reject(new Error('Preparing dropped file paths is not supported in the web client')),
+  saveConvertedImage: () =>
+    Promise.reject(new Error('Converted images are not saved in the web client')),
+  discardConvertedImages: async () => {}
+} satisfies Pick<
+  PreloadApi['fs'],
+  'prepareDroppedPaths' | 'saveConvertedImage' | 'discardConvertedImages'
 >
 
 export const webSkillDeletionApi = {

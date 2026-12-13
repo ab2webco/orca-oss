@@ -249,7 +249,7 @@ export function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
   }
 }
 
-function assertTrustedClipboardTextSender(event: IpcMainInvokeEvent): void {
+export function assertTrustedClipboardTextSender(event: IpcMainInvokeEvent): void {
   // Why: terminal copy/paste runs in the exact dashboard popout window, but its
   // clipboard authority must not extend to image, file, or remote operations.
   if (!isTrustedClipboardRenderer(event.sender) && !isDashboardPopoutRenderer(event.sender)) {
@@ -257,7 +257,7 @@ function assertTrustedClipboardTextSender(event: IpcMainInvokeEvent): void {
   }
 }
 
-function isTrustedClipboardRenderer(sender: WebContents): boolean {
+export function isTrustedClipboardRenderer(sender: WebContents): boolean {
   if (sender.isDestroyed() || sender.getType() !== 'window') {
     return false
   }

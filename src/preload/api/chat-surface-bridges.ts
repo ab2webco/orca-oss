@@ -1,7 +1,9 @@
 import { ipcRenderer } from 'electron'
 import { plainTextContextMenuTargetChannel } from '../../shared/rich-markdown-context-menu'
 import type { AppApi } from './app-api'
+import type { FilesystemApi } from './filesystem-api'
 import type { LinkPreviewApi } from './link-preview/link-preview-api'
+import type { ShellApi } from './shell-api'
 import type { SpeechApi } from './speech-api'
 import type { UiWindowApi } from './ui-window-api'
 
@@ -13,6 +15,7 @@ function subscribe<T>(channel: string, callback: (value: T) => void): () => void
 
 /** The window and clipboard members upstream's copied chat composer reads. */
 export const chatSurfaceUiBridge = {
+  readClipboardPasteContent: (options) => ipcRenderer.invoke('clipboard:readPasteContent', options),
   savePastedTextAsFile: (args) => ipcRenderer.invoke('clipboard:savePastedTextAsFile', args),
   clipboardHasImage: () => ipcRenderer.invoke('clipboard:hasImage'),
   restoreNativeChatPastes: (paths) =>
@@ -27,6 +30,7 @@ export const chatSurfaceUiBridge = {
   onWindowActiveChanged: (callback) => subscribe<boolean>('window:active-changed', callback)
 } satisfies Pick<
   UiWindowApi,
+  | 'readClipboardPasteContent'
   | 'savePastedTextAsFile'
   | 'clipboardHasImage'
   | 'restoreNativeChatPastes'
@@ -56,3 +60,18 @@ export const chatSurfaceSpeechBridge = {
 export const linkPreviewBridge = {
   get: (request) => ipcRenderer.invoke('linkPreview:get', request)
 } satisfies LinkPreviewApi
+
+/** The attachment members upstream's chat composer calls: a multi-file pick and converted images. */
+export const chatSurfaceShellBridge = {
+  pickAttachments: () => ipcRenderer.invoke('shell:pickAttachments')
+} satisfies Pick<ShellApi, 'pickAttachments'>
+
+export const chatSurfaceFsBridge = {
+  readFileChunk: (args) => ipcRenderer.invoke('fs:readFileChunk', args),
+  prepareDroppedPaths: (args) => ipcRenderer.invoke('fs:prepareDroppedPaths', args),
+  saveConvertedImage: (args) => ipcRenderer.invoke('fs:saveConvertedImage', args),
+  discardConvertedImages: (paths) => ipcRenderer.invoke('fs:discardConvertedImages', paths)
+} satisfies Pick<
+  FilesystemApi['fs'],
+  'readFileChunk' | 'prepareDroppedPaths' | 'saveConvertedImage' | 'discardConvertedImages'
+>

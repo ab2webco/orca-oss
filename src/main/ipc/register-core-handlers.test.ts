@@ -195,6 +195,10 @@ vi.mock('./chat-surface-app-handlers', () => ({
 vi.mock('../window/clipboard/chat-paste-ipc-handlers', () => ({
   registerChatPasteHandlers: vi.fn()
 }))
+vi.mock('../native-chat/attachments/chat-attachment-ipc-handlers', () => ({
+  registerChatAttachmentHandlers: vi.fn()
+}))
+vi.mock('./file-chunk-read-ipc', () => ({ registerFileChunkReadHandler: vi.fn() }))
 
 vi.mock('./cli', () => ({
   registerCliHandlers: registerCliHandlersMock

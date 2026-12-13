@@ -10,6 +10,13 @@ import type {
   LocalLogTailReadResult,
   LocalLogTailWatchArgs
 } from '../../shared/local-log-tail-types'
+import type {
+  PrepareDroppedPathsRequest,
+  PreparedDroppedPaths
+} from '../../shared/file-import/native-file-drop-preparation'
+import type { ConvertedImageDestination } from '../../shared/native-chat/input/composer/agent-inline-image-types'
+import type { LocalFileAccess } from '../../shared/file-access/local-file-access'
+import type { RuntimeFileReadChunkResult } from '../../shared/file-content/runtime-file-read'
 import type { SshMutationExpectation } from '../../shared/ssh-types'
 
 export type ExportApi = {
@@ -110,6 +117,8 @@ export type FilesystemApi = {
     stat: (args: {
       filePath: string
       connectionId?: string
+      /** `user-file` for a path the person named by a gesture, which may lie outside every project. */
+      access?: LocalFileAccess
     }) => Promise<{ size: number; isDirectory: boolean; mtime: number }>
     pathExists: (args: { filePath: string; connectionId?: string }) => Promise<boolean>
     listFiles: (args: {
@@ -172,6 +181,24 @@ export type FilesystemApi = {
           }
       )[]
     }>
+    /** One page of a local file; a user-named file may lie outside every project. */
+    readFileChunk: (args: {
+      filePath: string
+      connectionId?: string
+      access?: LocalFileAccess
+      offset: number
+      length: number
+    }) => Promise<RuntimeFileReadChunkResult>
+    /** Copies dropped files that may vanish (a macOS drag from an app's temp folder) before they are used. */
+    prepareDroppedPaths: (args: PrepareDroppedPathsRequest) => Promise<PreparedDroppedPaths>
+    /** Saves a JPEG converted from an attached HEIC/HEIF/TIFF where its chat keeps attachments. */
+    saveConvertedImage: (args: {
+      name: string
+      bytes: Uint8Array
+      destination: ConvertedImageDestination
+    }) => Promise<string>
+    /** Removes temp copies once their upload or staging settled. */
+    discardConvertedImages: (paths: string[]) => Promise<void>
     resolveDroppedPathsForAgent: (
       args: {
         paths: string[]
