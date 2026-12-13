@@ -943,7 +943,6 @@ src/renderer/src/components/native-chat/pane/actions/NativeChatContextMenuItems.
 src/renderer/src/components/native-chat/pane/actions/NativeChatCopyOrcaSessionIdMenuItem.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatPaneHeader.fixture.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatPaneHeader.tsx
-src/renderer/src/components/native-chat/pane/actions/NativeChatPaneMenuItems.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatProviderSessionIdMenuItem.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatResumeInCliButton.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatStructuredComposerTabStrips.tsx

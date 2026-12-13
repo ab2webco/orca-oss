@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's chat pane menu plus a slot for our Fork and Switch Account items
 import {
   Copy,
   Maximize2,
@@ -16,6 +17,7 @@ import {
 import { ClearPaneTitleMenuItem } from '@/components/terminal-pane/titles/ClearPaneTitleMenuItem'
 import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatContextMenuActions } from './use-native-chat-context-menu'
+import { useNativeChatPaneExtraMenuItems } from './native-chat-pane-extra-menu-items'
 
 export function NativeChatPaneMenuItems({
   actions,
@@ -25,6 +27,7 @@ export function NativeChatPaneMenuItems({
   splitShortcutLabels?: { right: string; down: string }
 }): React.JSX.Element {
   const t = useTranslate()
+  const extraItems = useNativeChatPaneExtraMenuItems()
   return (
     <>
       <DropdownMenuSeparator />
@@ -56,6 +59,7 @@ export function NativeChatPaneMenuItems({
             : t('auto.components.terminal.pane.TerminalContextMenu.925f49f210', 'Expand Pane')}
         </DropdownMenuItem>
       ) : null}
+      {extraItems}
       <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={actions.onSetTitle}>
         <Pencil />
