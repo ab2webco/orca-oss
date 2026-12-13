@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
+import { readStdinText } from '../../config/scripts/read-stdin-text.mjs'
 import {
   closeMergedWorktrees,
   githubSlug,
@@ -583,9 +584,9 @@ function afterMerge(cwd, command) {
   return lines.length ? { systemMessage: lines.join('\n') } : null
 }
 
-function main() {
+async function main() {
   try {
-    const output = handle(JSON.parse(readFileSync(0, 'utf8')))
+    const output = handle(JSON.parse(await readStdinText()))
     if (output) {
       process.stdout.write(`${JSON.stringify(output)}\n`)
     }
@@ -596,5 +597,5 @@ function main() {
 }
 
 if (isMainModule(process.argv[1], import.meta.filename)) {
-  main()
+  void main()
 }

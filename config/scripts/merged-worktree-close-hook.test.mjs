@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { spawnWithLateStdin } from './late-stdin-spawn.test-support.mjs'
 
 const projectDir = resolve(import.meta.dirname, '../..')
 const hookScript = join(projectDir, '.claude/hooks/merged-worktree-close-hook.mjs')
@@ -657,6 +658,33 @@ describe('merged-worktree-close hook', () => {
       `closed fix/a (#12) ${feature.path}`
     )
     expect(existsSync(feature.path)).toBe(false)
+  })
+
+  // A loaded machine can start the hook before its input arrives; it must wait, not skip the gate.
+  it('denies a gated release whose input reaches stdin after the hook started', async () => {
+    const { root, repo, addFeature } = makeRepo()
+    const feature = addFeature('fix/a')
+    writeFileSync(join(feature.path, 'draft.txt'), 'unsaved')
+    const env = {
+      ...process.env,
+      ORCA_GAME_CLI: leadCli(root),
+      ORCA_WORKTREE_CLOSE_PRS_FILE: writeJson(root, {
+        'fix/a': [{ number: 12, headRefOid: feature.head }]
+      })
+    }
+    delete env.ORCA_TERMINAL_HANDLE
+    delete env.ORCA_CLI_COMMAND
+    delete env.ORCA_GAME_ROLE
+    delete env.CLAUDE_PROJECT_DIR
+    const payload = bashEvent('PreToolUse', repo, 'gh workflow run "Lab Release" --ref main')
+
+    const result = await spawnWithLateStdin([hookScript], JSON.stringify(payload), {
+      cwd: repo,
+      env
+    })
+
+    expect(result.status, result.stderr).toBe(0)
+    expect(JSON.parse(result.stdout).hookSpecificOutput?.permissionDecision).toBe('deny')
   })
 
   it('exits 0 silently on input that is not JSON', () => {
