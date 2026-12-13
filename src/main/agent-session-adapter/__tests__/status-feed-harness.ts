@@ -49,7 +49,7 @@ export function statusFeedHarness(readTitle: ReadClaudeTitle = async () => null)
       worktreePath: '/repo/wt',
       repoId: 'r1',
       agent: 'claude',
-      title: 'Claude',
+      title: 'Claude Chat',
       createdAt: 1
     })
     return registry.get(sessionId)!
