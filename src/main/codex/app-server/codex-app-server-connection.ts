@@ -58,14 +58,16 @@ export async function openCodexAppServerConnection(
   const writeLine = (payload: Record<string, unknown>): void => {
     child.stdin.write(`${JSON.stringify(payload)}\n`)
   }
-  const writeResponse = (payload: Record<string, unknown>): void => {
+  const writeResponse = (payload: Record<string, unknown>): boolean => {
     if (exited || terminalError || child.stdin.destroyed || !child.stdin.writable) {
-      return
+      return false
     }
     try {
       writeLine(payload)
+      return true
     } catch {
       // The turn that asked is already gone with the child.
+      return false
     }
   }
 

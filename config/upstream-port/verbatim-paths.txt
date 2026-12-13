@@ -2381,7 +2381,6 @@ src/main/filesystem/local-file-io/local-file-range-read.ts
 src/main/acp/requests/acp-form-elicitation.ts
 src/main/codex/app-server/codex-agent-message-delta-merging.ts
 src/main/codex/app-server/codex-app-server-capability-signal.ts
-src/main/codex/app-server/codex-app-server-exit-error.ts
 src/main/codex/app-server/codex-app-server-frame-size-error.ts
 src/main/codex/app-server/codex-app-server-handshake.ts
 src/main/codex/app-server/codex-app-server-notification-schema.ts
@@ -2520,3 +2519,9 @@ src/main/codex/__fixtures__/codex-app-server-scripted-cli.mjs
 src/shared/agent-launch/permissions/codex-permission-policy.ts
 src/main/window/clipboard/generated-note-image-admission.ts
 src/main/window/clipboard/generated-note-image-admission.test.ts
+src/main/native-chat/agent-session-wire/providers/structured-agent-session-option-answer.ts
+src/main/native-chat/mcp-apps/mcp-app-row-write.ts
+src/shared/agent-session/journal/agent-session-journal-mcp-app-schema.ts
+src/shared/agent-session/journal/agent-session-journal-tool-metadata-schema.ts
+src/shared/json-stream/terminal-escape-prefix.ts
+src/shared/native-chat/mcp-apps/native-chat-mcp-app.ts

@@ -1,3 +1,5 @@
+// Ours at upstream's path (ORCA-1728): upstream v1.4.304's body. v1.4.309 builds the error from its
+// managed provider process (@orca/process-host), which our directly spawned app-server does not use.
 // A missing subcommand is a durable capability result; other exits remain failures of this run.
 import {
   providerDiagnostic,

@@ -13,3 +13,4 @@ src/main/native-chat/agent-session-journal/projection/journal-item-echo.ts
 src/main/native-chat/agent-session-journal/context-epochs/journal-stop-turn-end.ts
 src/main/acp/acp-dialects/acp-dialect.ts
 src/main/acp/transport/acp-errors.ts
+src/main/codex/structured/mcp-apps/codex-mcp-apps.ts

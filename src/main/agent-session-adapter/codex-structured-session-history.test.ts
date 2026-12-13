@@ -30,7 +30,7 @@ function stubAppServer(requests: string[]): OpenCodexConnection {
         return { data: [], nextCursor: null }
       },
       notify: () => {},
-      respond: () => {},
+      respond: () => true,
       respondWithError: () => {},
       close: async () => true
     }
