@@ -1,3 +1,4 @@
+import type { NativeChatVisualTheme } from '../../shared/native-chat/visuals/native-chat-visual-theme'
 import type {
   AgentType,
   NativeChatMessage,
@@ -55,6 +56,8 @@ export type NativeChatSubscribeArgs = {
 }
 
 export type NativeChatApi = {
+  /** Upstream's theme for chat-created HTML file guests; this host opens no such guests, so it is absent. */
+  publishVisualGuestTheme?: (theme: NativeChatVisualTheme) => void
   /** Read the on-disk transcript for an agent + session id, windowed to the most recent `limit`
    *  turns. `transcriptPath` is the hook-reported authoritative path, preferred over the id glob. */
   readSession: (

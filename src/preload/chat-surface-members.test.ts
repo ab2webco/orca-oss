@@ -80,4 +80,11 @@ describe('native preload chat surface members', () => {
       expect.objectContaining({ sessionId: 'sess-1', limit: 20, beforeOffset: 4 })
     )
   })
+
+  it("leaves out members whose features this build lacks, so the window's guards skip them", async () => {
+    const api = await loadApi()
+    expect(api.nativeChat.publishVisualGuestTheme).toBeUndefined()
+    expect(api.repos.listWslMoved).toBeUndefined()
+    expect(api.rateLimits.readAntigravityUsageForTarget).toBeUndefined()
+  })
 })
