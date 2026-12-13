@@ -9,7 +9,7 @@ your first project.
 <li><strong>Download</strong><span>the build for your platform</span></li>
 <li><strong>Open</strong><span>past the system's first-run check</span></li>
 <li><strong>First launch</strong><span>agent, theme, notifications</span></li>
-<li><strong>Sign in</strong><span>your agent's own login, or several accounts</span></li>
+<li><strong>Accounts</strong><span>add each account Orca Lab switches between</span></li>
 </ol>
 </figure>
 
@@ -54,21 +54,19 @@ The Linux build targets stock Ubuntu 20.04 and newer (glibc 2.31).
 
 ## Sign in to your agent
 
-Orca Lab runs the agents' own command-line tools, so an agent that is already signed in on this
-machine works as it is. If it is not, sign in the way that agent always does, for example by
-running `claude` or `codex` once in any terminal.
-
-To keep several Claude or Codex accounts and switch between them, open
-**Settings > AI Provider Accounts** and choose **Add Account** under **Claude** or **Codex**. Orca
-Lab runs that agent's own sign-in and opens it in your browser; there is no email to type. On a
-remote server, a **Sign in on** dialog gives you the link and a code to enter instead. **Add with
-token** adds a Claude account from a long-lived token.
+Orca Lab runs the agents' own command-line tools and switches each one between your provider
+accounts, so add every Claude or Codex account you use. Open **Settings > AI Provider Accounts**
+and choose **Add Account** under **Claude** or **Codex**, once per account. Orca Lab runs that
+agent's own sign-in and opens it in your browser; there is no email to type. On a remote server, a
+**Sign in on** dialog gives you the link and a code to enter instead. **Add with token** adds a
+Claude account from a long-lived token.
 
 ![Settings > AI Provider Accounts: the Claude section with Add Account, Add with token and the System default row](../assets/install/accounts.png)
 
-The first row in each list, **System default**, is the login the agent already had. Click a row
-to make it the default for new terminals. A worktree can use its own account: right-click it in the
-sidebar and choose **Assign Account**.
+The first row in each list, **System default**, is the login the agent already had on this
+machine, for example from running `claude` or `codex` once in a terminal; Orca Lab uses it until
+you add an account. Click a row to make it the default for new terminals. A worktree can use its
+own account: right-click it in the sidebar and choose **Assign Account**.
 
 Only Claude and Codex have managed accounts. Gemini, OpenCode Go, MiniMax and Grok appear in the
 same pane for usage tracking only; every other agent uses its own login.

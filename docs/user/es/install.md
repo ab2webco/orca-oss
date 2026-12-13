@@ -1,5 +1,5 @@
 # Instalación
-<!-- sourceHash: c863e1f91c530ed8 -->
+<!-- sourceHash: f36c5575f316fcc8 -->
 
 Orca Lab se distribuye desde la [página de releases de GitHub](https://github.com/ab2webco/orca-oss/releases/latest)
 con un build para cada plataforma de escritorio. Descárgalo, ábrelo, y el primer arranque te lleva
@@ -10,7 +10,7 @@ hasta tu primer proyecto.
 <li><strong>Descarga</strong><span>el build de tu plataforma</span></li>
 <li><strong>Abre</strong><span>pasando el control del sistema</span></li>
 <li><strong>Primer arranque</strong><span>agente, tema, notificaciones</span></li>
-<li><strong>Inicia sesión</strong><span>el login de tu agente, o varias cuentas</span></li>
+<li><strong>Cuentas</strong><span>agrega cada cuenta entre las que cambia Orca Lab</span></li>
 </ol>
 </figure>
 
@@ -59,24 +59,22 @@ sudo apt install ./orca-ide_*_amd64.deb
 El build de Linux está pensado para Ubuntu 20.04 estándar y versiones más recientes (glibc 2.31).
 
 ## Inicia sesión en tu agente
-<!-- sourceHash: d486a8166ad3fb73 -->
+<!-- sourceHash: ad9a485cea6c6ead -->
 
-Orca Lab ejecuta las herramientas de línea de comandos de cada agente, así que un agente que ya
-tiene la sesión iniciada en esta máquina funciona tal cual. Si no la tiene, inicia sesión como lo
-harías siempre con ese agente, por ejemplo ejecutando `claude` o `codex` una vez en cualquier
-terminal.
-
-Para tener varias cuentas de Claude o de Codex y cambiar entre ellas, abre
-**Settings > AI Provider Accounts** y elige **Add Account** en **Claude** o **Codex**. Orca Lab
-ejecuta el inicio de sesión del propio agente y lo abre en tu navegador; no hay que escribir ningún
+Orca Lab ejecuta las herramientas de línea de comandos de cada agente y cambia cada una entre tus
+cuentas de proveedor, así que agrega cada cuenta de Claude o de Codex que uses. Abre
+**Settings > AI Provider Accounts** y elige **Add Account** en **Claude** o **Codex**, una vez por
+cuenta. Orca Lab ejecuta el inicio de sesión del propio agente y lo abre en tu navegador; no hay que escribir ningún
 correo. En un servidor remoto, el diálogo **Sign in on** te da el enlace y un código para
 introducirlo allí. **Add with token** agrega una cuenta de Claude a partir de un token de larga
 duración.
 
 ![Settings > AI Provider Accounts: la sección de Claude con Add Account, Add with token y la fila System default](../../assets/install/accounts.png)
 
-La primera fila de cada lista, **System default**, es el login que el agente ya tenía. Haz clic en
-una fila para que sea la predeterminada de las terminales nuevas. Un worktree puede usar su propia
+La primera fila de cada lista, **System default**, es el login que el agente ya tenía en esta
+máquina, por ejemplo tras ejecutar `claude` o `codex` una vez en una terminal; Orca Lab lo usa
+hasta que agregues una cuenta. Haz clic en una fila para que sea la predeterminada de las
+terminales nuevas. Un worktree puede usar su propia
 cuenta: haz clic derecho sobre él en la barra lateral y elige **Assign Account**.
 
 Solo Claude y Codex tienen cuentas gestionadas. Gemini, OpenCode Go, MiniMax y Grok aparecen en el
