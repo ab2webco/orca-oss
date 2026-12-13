@@ -27,6 +27,53 @@ export async function streamExternalFileToRuntime(
   call: RuntimeChunkCall,
   isCancelled: () => boolean
 ): Promise<{ byteLength: number }> {
+  return streamStagedFileSlices({
+    sourceRootPath: args.sourceRootPath,
+    entryRelativePath: args.entryRelativePath,
+    expected: args.expected,
+    maxFileBytes: RUNTIME_UPLOAD_MAX_FILE_BYTES,
+    tooLarge: (displayPath) => `'${displayPath}' is too large for remote import`,
+    sliceBytes: RUNTIME_UPLOAD_SLICE_BYTES,
+    isCancelled,
+    writeSlice: async (bytes, offset) => {
+      const response = await call(
+        'files.writeBase64Chunk',
+        {
+          worktree: args.worktree,
+          relativePath: args.relativePath,
+          contentBase64: bytes.toString('base64'),
+          append: offset > 0,
+          expectedSshTargetId: args.expectedSshTargetId,
+          expectedSshConnectionGeneration: args.expectedSshConnectionGeneration,
+          expectedExecutionHostId: args.expectedExecutionHostId
+        },
+        RUNTIME_UPLOAD_CHUNK_TIMEOUT_MS
+      )
+      if (response.ok !== true) {
+        throw new Error(response.error.message || response.error.code)
+      }
+    }
+  })
+}
+
+export type StagedFileSliceStream = {
+  /** Client-local path of the dropped source (file, or root of a dropped directory). */
+  sourceRootPath: string
+  /** Path of this file within the dropped directory; empty when the source is a file. */
+  entryRelativePath: string
+  expected: StagedRuntimeUploadFileIdentity
+  maxFileBytes: number
+  tooLarge: (displayPath: string) => string
+  sliceBytes: number
+  isCancelled: () => boolean
+  /** One slice; `offset` is in source bytes. An empty file sends one empty slice. */
+  writeSlice: (bytes: Buffer, offset: number) => Promise<void>
+}
+
+/** Reads a staged file slice by slice, refusing it if it is not the file staging saw. */
+export async function streamStagedFileSlices(
+  args: StagedFileSliceStream
+): Promise<{ byteLength: number }> {
   const root = resolve(args.sourceRootPath)
   const sourcePath = args.entryRelativePath ? join(root, args.entryRelativePath) : root
   const displayPath = args.entryRelativePath || basename(args.sourceRootPath)
@@ -51,35 +98,20 @@ export async function streamExternalFileToRuntime(
     // The source can be swapped between lstat and open.
     assertMatchesStagedIdentity(openedStat, args.expected, displayPath)
     const totalBytes = openedStat.size
-    if (totalBytes > RUNTIME_UPLOAD_MAX_FILE_BYTES) {
-      throw new Error(`'${displayPath}' is too large for remote import`)
+    if (totalBytes > args.maxFileBytes) {
+      throw new Error(args.tooLarge(displayPath))
     }
-    const send = async (bytes: Buffer, append: boolean): Promise<void> => {
-      if (isCancelled()) {
+    const send = async (bytes: Buffer, offset: number): Promise<void> => {
+      if (args.isCancelled()) {
         throw new Error('Upload cancelled.')
       }
-      const response = await call(
-        'files.writeBase64Chunk',
-        {
-          worktree: args.worktree,
-          relativePath: args.relativePath,
-          contentBase64: bytes.toString('base64'),
-          append,
-          expectedSshTargetId: args.expectedSshTargetId,
-          expectedSshConnectionGeneration: args.expectedSshConnectionGeneration,
-          expectedExecutionHostId: args.expectedExecutionHostId
-        },
-        RUNTIME_UPLOAD_CHUNK_TIMEOUT_MS
-      )
-      if (response.ok !== true) {
-        throw new Error(response.error.message || response.error.code)
-      }
+      await args.writeSlice(bytes, offset)
     }
     if (totalBytes === 0) {
-      // An empty source still needs its temporary destination for the window's commit to rename.
-      await send(Buffer.alloc(0), false)
+      // An empty source still needs its destination created for the commit.
+      await send(Buffer.alloc(0), 0)
     } else {
-      const buffer = Buffer.allocUnsafe(Math.min(RUNTIME_UPLOAD_SLICE_BYTES, totalBytes))
+      const buffer = Buffer.allocUnsafe(Math.min(args.sliceBytes, totalBytes))
       let offset = 0
       while (offset < totalBytes) {
         const length = Math.min(buffer.byteLength, totalBytes - offset)
@@ -87,7 +119,7 @@ export async function streamExternalFileToRuntime(
         if (bytesRead === 0) {
           throw new Error(`File truncated during upload: '${displayPath}'`)
         }
-        await send(buffer.subarray(0, bytesRead), offset > 0)
+        await send(buffer.subarray(0, bytesRead), offset)
         offset += bytesRead
       }
     }

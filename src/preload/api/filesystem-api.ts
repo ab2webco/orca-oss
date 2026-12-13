@@ -1,4 +1,9 @@
 import type {
+  AgentSessionAttachmentPathUploadResult,
+  AgentSessionAttachmentUploadProgressEvent,
+  AgentSessionAttachmentUploadTarget
+} from '../../shared/agent-session/agent-session-attachments'
+import type {
   RuntimeUploadFileStreamRequest,
   StagedRuntimeUploadFileIdentity
 } from '../../shared/file-import/runtime-upload-staging-contract'
@@ -204,6 +209,14 @@ export type FilesystemApi = {
           }
       )[]
     }>
+    /** Uploads client-local files to the paired server owning the chat. */
+    uploadPathsToAgentSessionAttachments: (
+      args: AgentSessionAttachmentUploadTarget & { paths: string[]; requestId?: string }
+    ) => Promise<AgentSessionAttachmentPathUploadResult>
+    abortAgentSessionAttachmentUpload: (args: { requestId: string }) => Promise<void>
+    onAgentSessionAttachmentUploadProgress: (
+      callback: (payload: AgentSessionAttachmentUploadProgressEvent) => void
+    ) => () => void
     /** Streams one staged file to a paired host; refused if the source changed since staging. */
     uploadExternalFileToRuntime: (
       args: RuntimeUploadFileStreamRequest

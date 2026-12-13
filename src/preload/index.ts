@@ -1,5 +1,11 @@
 /* eslint-disable max-lines -- Why: preload is the audited renderer/Electron IPC contract; co-locating the surface eases security and type-drift review. */
 import type {
+  AgentSessionAttachmentClipboardTarget,
+  AgentSessionAttachmentPathUploadResult,
+  AgentSessionAttachmentUploadProgressEvent,
+  AgentSessionAttachmentUploadTarget
+} from '../shared/agent-session/agent-session-attachments'
+import type {
   RuntimeUploadFileStreamRequest,
   StagedRuntimeUploadFileIdentity
 } from '../shared/file-import/runtime-upload-staging-contract'
@@ -7,7 +13,6 @@ import type { AgentPaneLaunchRequest } from '../shared/agent-launch/contracts/ag
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
-import type { AgentSessionAttachmentClipboardTarget } from '../shared/agent-session/agent-session-attachments'
 import type { NotificationSoundResult } from '../shared/notifications/notification-settings-types'
 import {
   chatSurfaceAppBridge,
@@ -3748,6 +3753,22 @@ const api = {
           }
       )[]
     }> => ipcRenderer.invoke('fs:stageExternalPathsForRuntimeUpload', args),
+    uploadPathsToAgentSessionAttachments: (
+      args: AgentSessionAttachmentUploadTarget & { paths: string[]; requestId?: string }
+    ): Promise<AgentSessionAttachmentPathUploadResult> =>
+      ipcRenderer.invoke('fs:uploadPathsToAgentSessionAttachments', args),
+    abortAgentSessionAttachmentUpload: (args: { requestId: string }): Promise<void> =>
+      ipcRenderer.invoke('fs:abortAgentSessionAttachmentUpload', args),
+    onAgentSessionAttachmentUploadProgress: (
+      callback: (payload: AgentSessionAttachmentUploadProgressEvent) => void
+    ): (() => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        payload: AgentSessionAttachmentUploadProgressEvent
+      ): void => callback(payload)
+      ipcRenderer.on('agentSessionAttachment:uploadProgress', listener)
+      return () => ipcRenderer.removeListener('agentSessionAttachment:uploadProgress', listener)
+    },
     uploadExternalFileToRuntime: (
       args: RuntimeUploadFileStreamRequest
     ): Promise<{ byteLength: number }> =>
