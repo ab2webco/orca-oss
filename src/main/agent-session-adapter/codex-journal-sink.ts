@@ -1,5 +1,6 @@
 import type {
   AgentSessionJournalBatch,
+  AgentSessionSubscribeEvent,
   AgentSessionTurnActivity
 } from '../../shared/agent-session/agent-session-wire'
 import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
@@ -31,6 +32,27 @@ export type CodexJournalPublication = {
   batch?: AgentSessionJournalBatch
   activity?: AgentSessionTurnActivity | null
   contextUsage?: AgentSessionContextUsage | null
+}
+
+/** A publication as the batch event its chat's subscribers read; no batch carries the cursor alone. */
+export function codexBatchEvent(
+  chat: { sessionId: string; fence: number; working: boolean; store: AgentSessionJournalStore },
+  publication: CodexJournalPublication
+): AgentSessionSubscribeEvent {
+  return {
+    type: 'batch',
+    sessionId: chat.sessionId,
+    batch: publication.batch ?? {
+      cursor: chat.store.cursor,
+      items: [],
+      removedItemIds: [],
+      submissions: []
+    },
+    fence: chat.fence,
+    working: chat.working,
+    ...('activity' in publication ? { activity: publication.activity } : {}),
+    ...('contextUsage' in publication ? { contextUsage: publication.contextUsage } : {})
+  }
 }
 
 /**

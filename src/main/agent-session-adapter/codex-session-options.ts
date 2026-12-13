@@ -207,3 +207,17 @@ export class CodexSessionOptions {
     }
   }
 }
+
+/** The options a Codex chat reports: the listing's, its permission mode, and `/compact`. */
+export function codexSessionOptionsResult(
+  read: Omit<AgentSessionOptionsResult, 'sessionNeverStarted'>,
+  permissionMode: string,
+  neverStarted: boolean
+): AgentSessionOptionsResult {
+  return {
+    ...read,
+    current: { ...read.current, permissionMode },
+    conversationCommands: ['compact'],
+    sessionNeverStarted: neverStarted
+  }
+}

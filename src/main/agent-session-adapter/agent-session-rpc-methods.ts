@@ -34,6 +34,7 @@ import { agentSessionStatusMethods } from './agent-session-status-method'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
 import { codexSendBlocks, createCodexChat } from './codex-chat-create'
+import { agentSessionConversationCommandMethod } from './agent-session-conversation-command-method'
 import { CodexStructuredSession } from './codex-structured-session'
 import { StructuredChatUnavailableError } from './claude-structured-launch'
 import {
@@ -144,7 +145,11 @@ export function agentSessionRpcMethods(
         try {
           const submission =
             session instanceof CodexStructuredSession
-              ? await session.send({ clientMessageId, blocks: codexSendBlocks(params.body.blocks) })
+              ? await session.send({
+                  clientMessageId,
+                  blocks: codexSendBlocks(params.body.blocks),
+                  ...(params.body.skills ? { skills: params.body.skills } : {})
+                })
               : await session.send({
                   clientMessageId,
                   ...(await claudeSendContent(params.body.blocks))
@@ -234,6 +239,7 @@ export function agentSessionRpcMethods(
     }),
     ...agentSessionPromptMethods(registry),
     agentSessionRenameMethod(registry, tabs),
+    agentSessionConversationCommandMethod(registry),
     ...agentSessionOptionMethods(registry),
     agentSessionCreateSupportMethod(),
     ...agentSessionStatusMethods()

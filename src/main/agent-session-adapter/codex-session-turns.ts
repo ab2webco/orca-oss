@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 import {
   AGENT_JOURNAL_THREAD_SCOPE,
+  type AgentJournalSkillRef,
   type AgentJournalSubmission
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { ProjectedJournalRow } from './claude-sdk-journal-projection'
@@ -26,6 +27,7 @@ export async function sendCodexTurn(input: {
   echoes: CodexDispatchEchoes
   clientMessageId: string
   blocks: readonly CodexSendBlock[]
+  skills: readonly AgentJournalSkillRef[]
   permissionMode: AgentChatPermissionMode
   turnOptions: CodexTurnOptions
   reported: { model?: string; effort?: string | null }
@@ -33,7 +35,7 @@ export async function sendCodexTurn(input: {
 }): Promise<CodexTurnOptions> {
   const { thread, echoes, clientMessageId } = input
   const threadId = thread.threadId
-  const turnInput = codexTurnInput(input.blocks)
+  const turnInput = codexTurnInput(input.blocks, input.skills)
   echoes.arm(clientMessageId, input.now())
   const running = thread.runningTurnId
   try {
@@ -115,7 +117,8 @@ export function codexSendRecords(
   clientMessageId: string,
   blocks: readonly CodexSendBlock[],
   fence: number,
-  now: number
+  now: number,
+  skills: readonly AgentJournalSkillRef[] = []
 ): { submission: AgentJournalSubmission; userRow: ProjectedJournalRow } {
   return {
     submission: {
@@ -131,7 +134,12 @@ export function codexSendRecords(
     // Why the host writes it: upstream's translator leaves the live user message to the submission.
     userRow: {
       itemId: agentJournalSubmissionKey(clientMessageId),
-      body: { kind: 'message', role: 'user', blocks: [...blocks] },
+      body: {
+        kind: 'message',
+        role: 'user',
+        blocks: [...blocks],
+        ...(skills.length > 0 ? { skills: [...skills] } : {})
+      },
       turnScope: AGENT_JOURNAL_THREAD_SCOPE
     }
   }

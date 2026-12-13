@@ -5,17 +5,27 @@ import type {
   AgentSessionSlashCommand,
   AgentSessionSubscribeEvent
 } from '../../shared/agent-session/agent-session-wire'
-import type { AgentJournalSubmission } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalSkillRef,
+  AgentJournalSubmission
+} from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { CodexAppServerLaunch } from '../codex/app-server/codex-app-server-connection'
 import { AgentSessionJournalStore, type JournalPageRequest } from './agent-session-journal-store'
-import { CodexJournalSink, type CodexJournalPublication } from './codex-journal-sink'
+import {
+  CodexJournalSink,
+  codexBatchEvent,
+  type CodexJournalPublication
+} from './codex-journal-sink'
 import { answerCodexSessionPrompt, type CodexPromptOutcome } from './codex-session-prompts'
-import { CodexSessionOptions } from './codex-session-options'
+import { CodexSessionOptions, codexSessionOptionsResult } from './codex-session-options'
 import { CodexSessionRouting } from './codex-session-routing'
 import type { CodexSendBlock } from './codex-server-requests'
 import { codexSendRecords, sendCodexTurn } from './codex-session-turns'
+import { compactCodexThread } from './codex-session-compact'
+import { CodexSessionCommands } from './codex-session-skills'
+import type { AgentSessionConversationCommandResult } from '../../shared/agent-session/conversation-context/agent-session-conversation-command'
 import { CodexThreadConnection, type OpenCodexConnection } from './codex-thread-connection'
 import { readCodexThreadTurns } from './codex-thread-history'
 
@@ -39,6 +49,8 @@ export type CodexStructuredSend = {
   clientMessageId: string
   blocks?: readonly CodexSendBlock[]
   text?: string
+  /** Skills picked from the `/` menu; Codex loads each one its `$name` names in the text. */
+  skills?: readonly AgentJournalSkillRef[]
 }
 
 type Listener = (event: AgentSessionSubscribeEvent) => void
@@ -51,6 +63,7 @@ export class CodexStructuredSession {
   private readonly sink: CodexJournalSink
   private readonly routing: CodexSessionRouting
   private readonly options: CodexSessionOptions
+  private readonly commands = new CodexSessionCommands()
   private readonly listeners = new Set<Listener>()
   private readonly now: () => number
   private thread: CodexThreadConnection | null = null
@@ -102,9 +115,10 @@ export class CodexStructuredSession {
   }
 
   private async openThread(): Promise<CodexThreadConnection> {
+    const launch = await this.deps.launch()
     const { thread, opened } = await CodexThreadConnection.open({
       open: this.deps.open,
-      launch: await this.deps.launch(),
+      launch,
       resumeThreadId: this.threadId,
       permissionMode: this.permissionMode,
       ...(this.options.turnOptions().model ? { model: this.options.turnOptions().model } : {}),
@@ -124,6 +138,7 @@ export class CodexStructuredSession {
     }
     // Why caught: an account whose catalog fails keeps the picker's static seed.
     void this.options.refreshListing(thread.connection).catch(() => {})
+    void this.commands.refresh(thread.connection, launch.cwd).catch(() => {})
     return thread
   }
 
@@ -137,21 +152,7 @@ export class CodexStructuredSession {
   }
 
   private publish(publication: CodexJournalPublication): void {
-    const batch = publication.batch ?? {
-      cursor: this.store.cursor,
-      items: [],
-      removedItemIds: [],
-      submissions: []
-    }
-    this.emit({
-      type: 'batch',
-      sessionId: this.sessionId,
-      batch,
-      fence: this.fence,
-      working: this.working,
-      ...('activity' in publication ? { activity: publication.activity } : {}),
-      ...('contextUsage' in publication ? { contextUsage: publication.contextUsage } : {})
-    })
+    this.emit(codexBatchEvent(this, publication))
   }
 
   private emit(event: AgentSessionSubscribeEvent): void {
@@ -170,7 +171,8 @@ export class CodexStructuredSession {
       input.clientMessageId,
       blocks,
       this.fence,
-      this.now()
+      this.now(),
+      input.skills
     )
     this.sending += 1
     try {
@@ -185,6 +187,7 @@ export class CodexStructuredSession {
         echoes: this.routing.echoes,
         clientMessageId: input.clientMessageId,
         blocks,
+        skills: input.skills ?? [],
         permissionMode: this.permissionMode,
         turnOptions: this.options.turnOptions(),
         reported: this.options.reportedSettings(),
@@ -196,6 +199,19 @@ export class CodexStructuredSession {
       this.publish({})
     }
     return this.store.submission(input.clientMessageId) ?? submission
+  }
+
+  /** `/compact`: Codex compacts the thread in a turn of its own, which Stop interrupts. */
+  compact(clientMessageId: string): Promise<AgentSessionConversationCommandResult> {
+    return compactCodexThread({
+      open: this.threadId ? () => this.ensureOpen() : null,
+      store: this.store,
+      routing: this.routing,
+      clientMessageId,
+      fence: this.fence,
+      now: this.now,
+      published: (batch) => this.publish({ batch })
+    })
   }
 
   async cancel(): Promise<boolean> {
@@ -291,7 +307,7 @@ export class CodexStructuredSession {
       sessionId: this.sessionId,
       page: this.history({ direction: 'tail', limit }),
       fence: this.fence,
-      commands: null
+      commands: this.commands.catalog()
     })
     this.listeners.add(listener)
     // Why caught: an unreadable history leaves the chat empty, and it still resumes on send.
@@ -309,12 +325,7 @@ export class CodexStructuredSession {
   }
 
   readOptions(): AgentSessionOptionsResult {
-    const read = this.options.read()
-    return {
-      ...read,
-      current: { ...read.current, permissionMode: this.permissionMode },
-      sessionNeverStarted: this.threadId === null
-    }
+    return codexSessionOptionsResult(this.options.read(), this.permissionMode, !this.threadId)
   }
 
   modelCatalog(): AgentSessionModelCatalogResult {
@@ -322,7 +333,7 @@ export class CodexStructuredSession {
   }
 
   commandCatalog(): AgentSessionSlashCommand[] | null {
-    return null
+    return this.commands.catalog()
   }
 
   /** Names the Codex thread as the person named the chat. */

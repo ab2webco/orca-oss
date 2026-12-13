@@ -1,4 +1,6 @@
 import type { AgentChatPermissionMode } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import type { AgentJournalSkillRef } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { pickedSkillsInText } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type {
   CodexAppServerConnection,
   CodexAppServerServerRequest
@@ -71,9 +73,14 @@ export type CodexTurnInputItem =
   | { type: 'text'; text: string }
   | { type: 'localImage'; path: string }
   | { type: 'image'; url: string }
+  | { type: 'skill'; name: string; path: string }
 
-/** Upstream's turn input: text as text, an image by its path, else by its URL. */
-export function codexTurnInput(blocks: readonly CodexSendBlock[]): CodexTurnInputItem[] {
+/** Upstream's turn input: text as text, an image by its path, else by its URL, then each picked
+ *  skill the text names with `$name`. */
+export function codexTurnInput(
+  blocks: readonly CodexSendBlock[],
+  skills: readonly AgentJournalSkillRef[] = []
+): CodexTurnInputItem[] {
   const input: CodexTurnInputItem[] = []
   for (const block of blocks) {
     if (block.type === 'text') {
@@ -85,6 +92,10 @@ export function codexTurnInput(blocks: readonly CodexSendBlock[]): CodexTurnInpu
     } else if (block.url) {
       input.push({ type: 'image', url: block.url })
     }
+  }
+  const text = blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
+  for (const skill of pickedSkillsInText(text, skills)) {
+    input.push({ type: 'skill', name: skill.name, path: skill.path })
   }
   return input
 }
