@@ -2540,8 +2540,6 @@ src/shared/agent-launch/startup/powershell-call-operator.ts
 src/shared/agent-launch/startup/recorded-agent-command-head.ts
 src/shared/agent-session/failures/agent-session-mcp-server-failure.ts
 src/shared/agent-session/failures/agent-session-status-row-failure-kinds.ts
-src/shared/agent-session/journal/agent-session-journal-mcp-app-schema.ts
-src/shared/agent-session/journal/agent-session-journal-tool-metadata-schema.ts
 src/shared/agent-session/options/model-catalog/agent-session-effort-levels.ts
 src/shared/agent-session/view/messages/antigravity-task-notice-echo-display-text.ts
 src/shared/agent-session/view/messages/antigravity-task-notice-inline-code.ts
@@ -2559,11 +2557,9 @@ src/shared/folder-workspaces/folder-host-group-index.ts
 src/shared/git/commands/git-command-classification.ts
 src/shared/git/commands/git-write-rpc-timeout.ts
 src/shared/host-copy/host-copy.ts
-src/shared/json-stream/terminal-escape-prefix.ts
 src/shared/native-chat/grok-transcript-lookup.ts
 src/shared/native-chat/input/composer/native-chat-picker-match-rank.ts
 src/shared/native-chat/input/session-options/structured-launch-seed-options.ts
-src/shared/native-chat/mcp-apps/native-chat-mcp-app.ts
 src/shared/native-chat/native-chat-steer-marks.ts
 src/shared/native-chat/tools/native-chat-shell-heredocs.ts
 src/shared/network/private-ipv6-address.ts
