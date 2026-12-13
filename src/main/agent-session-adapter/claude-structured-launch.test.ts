@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  attachAgentSessionAdapterServices,
   resolveClaudeCliPath,
   resolveClaudeStructuredLaunch,
   StructuredChatUnavailableError,
+  whenAgentSessionAdapterServicesAttach,
   type AgentSessionAdapterServices
 } from './claude-structured-launch'
 
@@ -87,5 +89,29 @@ describe('resolveClaudeCliPath', () => {
     expect(resolveClaudeCliPath(join(bin, name), '')).toBe(join(bin, name))
     expect(resolveClaudeCliPath('claude-custom', bin)).toBe(join(bin, name))
     expect(resolveClaudeCliPath(join(bin, 'missing'), bin)).toBeNull()
+  })
+})
+
+describe('whenAgentSessionAdapterServicesAttach', () => {
+  afterEach(() => attachAgentSessionAdapterServices(null))
+
+  it('runs at attach, at once when already attached, and never on a detach', () => {
+    const services = {
+      prepareClaudeAuth: vi.fn(),
+      repoConnectionId: () => null,
+      claudeCommandOverride: () => null
+    } as unknown as AgentSessionAdapterServices
+    const early = vi.fn()
+    whenAgentSessionAdapterServicesAttach(early)
+    expect(early).not.toHaveBeenCalled()
+    attachAgentSessionAdapterServices(services)
+    expect(early).toHaveBeenCalledTimes(1)
+
+    const late = vi.fn()
+    whenAgentSessionAdapterServicesAttach(late)
+    expect(late).toHaveBeenCalledTimes(1)
+
+    attachAgentSessionAdapterServices(null)
+    expect(early).toHaveBeenCalledTimes(1)
   })
 })

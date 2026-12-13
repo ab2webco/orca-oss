@@ -14,9 +14,23 @@ export type AgentSessionAdapterServices = {
 }
 
 let services: AgentSessionAdapterServices | null = null
+const attachListeners = new Set<() => void>()
 
 export function attachAgentSessionAdapterServices(next: AgentSessionAdapterServices | null): void {
   services = next
+  if (next) {
+    for (const listener of attachListeners) {
+      listener()
+    }
+  }
+}
+
+/** Runs `listener` once services are attached (now, if they already are) and on every reattach. */
+export function whenAgentSessionAdapterServicesAttach(listener: () => void): void {
+  attachListeners.add(listener)
+  if (services) {
+    listener()
+  }
 }
 
 export function agentSessionAdapterServices(): AgentSessionAdapterServices {
