@@ -115,6 +115,16 @@ export class ClaudeSdkJournalProjector {
     return [row]
   }
 
+  /** Closes the open turn of a saved conversation being read back, which has no SDK result. */
+  restoredTurnEnded(): ProjectedJournalRow[] {
+    if (!this.turn) {
+      return []
+    }
+    const row = this.turnRow('completed', { outcome: 'success' })
+    this.turn = null
+    return [row]
+  }
+
   project(message: SDKMessage): ProjectedJournalRow[] {
     switch (message.type) {
       case 'stream_event':
@@ -177,7 +187,7 @@ export class ClaudeSdkJournalProjector {
     ]
   }
 
-  private projectAssistant(messageId: string, content: ContentBlock[]): ProjectedJournalRow[] {
+  projectAssistant(messageId: string, content: ContentBlock[]): ProjectedJournalRow[] {
     const rows: ProjectedJournalRow[] = []
     content.forEach((block, index) => {
       const itemId = `${messageId}:${index}`
@@ -217,7 +227,7 @@ export class ClaudeSdkJournalProjector {
     return rows
   }
 
-  private projectToolResults(content: unknown): ProjectedJournalRow[] {
+  projectToolResults(content: unknown): ProjectedJournalRow[] {
     if (!Array.isArray(content)) {
       return []
     }
