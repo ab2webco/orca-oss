@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
 import { resolveReadPathForAccess } from './user-named-file-path'
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { readdir, readFile, writeFile, stat, lstat, open, rename, rm } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -969,146 +969,171 @@ export function registerFilesystemHandlers(
   )
 
   // ─── Search ────────────────────────────────────────────
+  const searchFiles = async (
+    event: IpcMainInvokeEvent,
+    args: SearchOptions & { connectionId?: string },
+    signal: AbortSignal | undefined
+  ): Promise<SearchResult> => {
+    if (args.connectionId) {
+      const provider = requireSshFilesystemProvider(args.connectionId)
+      return provider.search(args)
+    }
+    const rootPath = await resolveAuthorizedPath(args.rootPath, store)
+    const localGitOptions = getLocalGitOptionsForRegisteredWorktree(store, args.rootPath, rootPath)
+    const maxResults = Math.max(
+      1,
+      Math.min(args.maxResults ?? DEFAULT_SEARCH_MAX_RESULTS, DEFAULT_SEARCH_MAX_RESULTS)
+    )
+    const searchKey = `${event.sender.id}:${rootPath}`
+    // Why: WSL's bash exit 127 is ambiguous with a real executable returning 127.
+    const wslDistroForOutput = parseWslPath(rootPath)?.distro ?? localGitOptions.wslDistro
+
+    if (wslDistroForOutput && !(await checkRgAvailable(rootPath, localGitOptions.wslDistro))) {
+      return searchWithGitGrep(rootPath, args, maxResults, localGitOptions)
+    }
+
+    return new Promise<SearchResult>((resolvePromise) => {
+      const rgArgs = buildRgArgs(args.query, rootPath, args)
+
+      // Why: kill the prior rg so it stops parsing thousands of matches on the main thread (the large-repo freeze) after the UI moved on.
+      const previousChild = activeTextSearches.get(searchKey)
+      if (previousChild) {
+        killSpawnedRipgrepProcess(previousChild)
+      }
+
+      const acc = createAccumulator()
+      let stdoutBuffer = ''
+      let resolved = false
+      let processErrorObserved = false
+      let unavailableExitObserved = false
+      let child: ChildProcess | null = null
+      let killTimeout: ReturnType<typeof setTimeout>
+
+      const transformAbsPath = wslDistroForOutput
+        ? (p: string): string => (p.startsWith('/') ? toWindowsWslPath(p, wslDistroForOutput) : p)
+        : undefined
+
+      const finish = (result: SearchResult | PromiseLike<SearchResult>): void => {
+        if (resolved) {
+          return
+        }
+        resolved = true
+        if (activeTextSearches.get(searchKey) === child) {
+          activeTextSearches.delete(searchKey)
+        }
+        clearTimeout(killTimeout)
+        // Why: child.kill() is advisory; detach our closures so repeated searches don't retain old scans if rg ignores it.
+        child?.stdout?.off('data', handleStdoutData)
+        child?.stderr?.off('data', handleStderrData)
+        child?.off('error', handleError)
+        child?.off('close', handleClose)
+        if (child) {
+          absorbPendingRipgrepSpawnError(child, {
+            errorObserved: processErrorObserved,
+            unavailableExitObserved
+          })
+        }
+        resolvePromise(result)
+      }
+      const resolveOnce = (): void => finish(finalize(acc))
+      const resolveWithoutRipgrep = (): void =>
+        finish(searchWithGitGrep(rootPath, args, maxResults, localGitOptions))
+
+      const processLine = (line: string): void => {
+        const verdict = ingestRgJsonLine(line, rootPath, acc, maxResults, transformAbsPath)
+        if (verdict === 'stop' && child) {
+          killSpawnedRipgrepProcess(child)
+        }
+      }
+
+      const nextChild = wslAwareSpawn('rg', rgArgs, {
+        cwd: rootPath,
+        ...(localGitOptions.wslDistro ? { wslDistro: localGitOptions.wslDistro } : {}),
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+      child = nextChild
+      activeTextSearches.set(searchKey, nextChild)
+
+      const handleStdoutData = (chunk: string): void => {
+        stdoutBuffer += chunk
+        const lines = stdoutBuffer.split('\n')
+        stdoutBuffer = lines.pop() ?? ''
+        for (const line of lines) {
+          processLine(line)
+        }
+      }
+      const handleStderrData = (): void => {
+        // Drain stderr so rg cannot block on a full pipe.
+      }
+      const handleError = (): void => {
+        processErrorObserved = true
+        if (child && isRipgrepUnavailableExit(child, null, null)) {
+          resolveWithoutRipgrep()
+          return
+        }
+        resolveOnce()
+      }
+      const handleClose = (code: number | null, signal: NodeJS.Signals | null): void => {
+        if (
+          child &&
+          isRipgrepUnavailableExit(child, code, signal, {
+            classifyNativeLauncherExit: !wslDistroForOutput
+          })
+        ) {
+          unavailableExitObserved = true
+          resolveWithoutRipgrep()
+          return
+        }
+        if (stdoutBuffer) {
+          processLine(stdoutBuffer)
+        }
+        resolveOnce()
+      }
+
+      nextChild.stdout!.setEncoding('utf-8')
+      nextChild.stdout!.on('data', handleStdoutData)
+      nextChild.stderr!.on('data', handleStderrData)
+      nextChild.once('error', handleError)
+      nextChild.once('close', handleClose)
+      // A cancelled request stops its rg; the matches found so far are returned and dropped.
+      const stopForCancel = (): void => {
+        killSpawnedRipgrepProcess(nextChild)
+        resolveOnce()
+      }
+      if (signal?.aborted) {
+        stopForCancel()
+      }
+      signal?.addEventListener('abort', stopForCancel, { once: true })
+
+      // Why: timeout kills the child mid-scan; mark truncated so the UI shows incomplete results.
+      killTimeout = setTimeout(() => {
+        acc.truncated = true
+        if (child) {
+          killSpawnedRipgrepProcess(child)
+        }
+        resolveOnce()
+      }, SEARCH_TIMEOUT_MS)
+    })
+  }
+  const contentSearchCancellations = createSenderScopedRequestCancellations()
   ipcMain.handle(
     'fs:search',
-    async (event, args: SearchOptions & { connectionId?: string }): Promise<SearchResult> => {
-      if (args.connectionId) {
-        const provider = requireSshFilesystemProvider(args.connectionId)
-        return provider.search(args)
+    async (
+      event,
+      args: SearchOptions & { connectionId?: string; requestToken?: string }
+    ): Promise<SearchResult> => {
+      const { requestToken, ...searchArgs } = args
+      const controller = contentSearchCancellations.begin(event, requestToken)
+      try {
+        return await searchFiles(event, searchArgs, controller?.signal)
+      } finally {
+        contentSearchCancellations.finish(event, requestToken, controller)
       }
-      const rootPath = await resolveAuthorizedPath(args.rootPath, store)
-      const localGitOptions = getLocalGitOptionsForRegisteredWorktree(
-        store,
-        args.rootPath,
-        rootPath
-      )
-      const maxResults = Math.max(
-        1,
-        Math.min(args.maxResults ?? DEFAULT_SEARCH_MAX_RESULTS, DEFAULT_SEARCH_MAX_RESULTS)
-      )
-      const searchKey = `${event.sender.id}:${rootPath}`
-      // Why: WSL's bash exit 127 is ambiguous with a real executable returning 127.
-      const wslDistroForOutput = parseWslPath(rootPath)?.distro ?? localGitOptions.wslDistro
-
-      if (wslDistroForOutput && !(await checkRgAvailable(rootPath, localGitOptions.wslDistro))) {
-        return searchWithGitGrep(rootPath, args, maxResults, localGitOptions)
-      }
-
-      return new Promise<SearchResult>((resolvePromise) => {
-        const rgArgs = buildRgArgs(args.query, rootPath, args)
-
-        // Why: kill the prior rg so it stops parsing thousands of matches on the main thread (the large-repo freeze) after the UI moved on.
-        const previousChild = activeTextSearches.get(searchKey)
-        if (previousChild) {
-          killSpawnedRipgrepProcess(previousChild)
-        }
-
-        const acc = createAccumulator()
-        let stdoutBuffer = ''
-        let resolved = false
-        let processErrorObserved = false
-        let unavailableExitObserved = false
-        let child: ChildProcess | null = null
-        let killTimeout: ReturnType<typeof setTimeout>
-
-        const transformAbsPath = wslDistroForOutput
-          ? (p: string): string => (p.startsWith('/') ? toWindowsWslPath(p, wslDistroForOutput) : p)
-          : undefined
-
-        const finish = (result: SearchResult | PromiseLike<SearchResult>): void => {
-          if (resolved) {
-            return
-          }
-          resolved = true
-          if (activeTextSearches.get(searchKey) === child) {
-            activeTextSearches.delete(searchKey)
-          }
-          clearTimeout(killTimeout)
-          // Why: child.kill() is advisory; detach our closures so repeated searches don't retain old scans if rg ignores it.
-          child?.stdout?.off('data', handleStdoutData)
-          child?.stderr?.off('data', handleStderrData)
-          child?.off('error', handleError)
-          child?.off('close', handleClose)
-          if (child) {
-            absorbPendingRipgrepSpawnError(child, {
-              errorObserved: processErrorObserved,
-              unavailableExitObserved
-            })
-          }
-          resolvePromise(result)
-        }
-        const resolveOnce = (): void => finish(finalize(acc))
-        const resolveWithoutRipgrep = (): void =>
-          finish(searchWithGitGrep(rootPath, args, maxResults, localGitOptions))
-
-        const processLine = (line: string): void => {
-          const verdict = ingestRgJsonLine(line, rootPath, acc, maxResults, transformAbsPath)
-          if (verdict === 'stop' && child) {
-            killSpawnedRipgrepProcess(child)
-          }
-        }
-
-        const nextChild = wslAwareSpawn('rg', rgArgs, {
-          cwd: rootPath,
-          ...(localGitOptions.wslDistro ? { wslDistro: localGitOptions.wslDistro } : {}),
-          stdio: ['ignore', 'pipe', 'pipe']
-        })
-        child = nextChild
-        activeTextSearches.set(searchKey, nextChild)
-
-        const handleStdoutData = (chunk: string): void => {
-          stdoutBuffer += chunk
-          const lines = stdoutBuffer.split('\n')
-          stdoutBuffer = lines.pop() ?? ''
-          for (const line of lines) {
-            processLine(line)
-          }
-        }
-        const handleStderrData = (): void => {
-          // Drain stderr so rg cannot block on a full pipe.
-        }
-        const handleError = (): void => {
-          processErrorObserved = true
-          if (child && isRipgrepUnavailableExit(child, null, null)) {
-            resolveWithoutRipgrep()
-            return
-          }
-          resolveOnce()
-        }
-        const handleClose = (code: number | null, signal: NodeJS.Signals | null): void => {
-          if (
-            child &&
-            isRipgrepUnavailableExit(child, code, signal, {
-              classifyNativeLauncherExit: !wslDistroForOutput
-            })
-          ) {
-            unavailableExitObserved = true
-            resolveWithoutRipgrep()
-            return
-          }
-          if (stdoutBuffer) {
-            processLine(stdoutBuffer)
-          }
-          resolveOnce()
-        }
-
-        nextChild.stdout!.setEncoding('utf-8')
-        nextChild.stdout!.on('data', handleStdoutData)
-        nextChild.stderr!.on('data', handleStderrData)
-        nextChild.once('error', handleError)
-        nextChild.once('close', handleClose)
-
-        // Why: timeout kills the child mid-scan; mark truncated so the UI shows incomplete results.
-        killTimeout = setTimeout(() => {
-          acc.truncated = true
-          if (child) {
-            killSpawnedRipgrepProcess(child)
-          }
-          resolveOnce()
-        }, SEARCH_TIMEOUT_MS)
-      })
     }
   )
+  ipcMain.handle('fs:cancelSearch', (event, args: { requestToken: string }): void => {
+    contentSearchCancellations.cancel(event, args.requestToken)
+  })
 
   // ─── List all files (for quick-open) ─────────────────────
   // Why #7721: token-keyed so a workspace switch aborts the prior full-tree scan (SSH otherwise stacks scans past the 30s timeout).
@@ -1122,6 +1147,7 @@ export function registerFilesystemHandlers(
         connectionId?: string
         excludePaths?: string[]
         requestToken?: string
+        maxResults?: number
       }
     ): Promise<string[]> => {
       const controller = listFilesCancellations.begin(event, args.requestToken)
@@ -1135,10 +1161,17 @@ export function registerFilesystemHandlers(
           // Why: forward excludePaths or nested linked worktrees get double-scanned over SSH, causing timeout-induced partial results.
           return await provider.listFiles(args.rootPath, {
             excludePaths: args.excludePaths,
-            signal: controller?.signal
+            signal: controller?.signal,
+            maxResults: args.maxResults
           })
         }
-        return await listQuickOpenFiles(args.rootPath, store, args.excludePaths, controller?.signal)
+        return await listQuickOpenFiles(
+          args.rootPath,
+          store,
+          args.excludePaths,
+          controller?.signal,
+          args.maxResults
+        )
       } finally {
         listFilesCancellations.finish(event, args.requestToken, controller)
       }
