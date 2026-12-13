@@ -6,6 +6,7 @@ import type {
   AgentType
 } from './agent-status-types'
 import type { AgentSessionLogReading } from './agent-session-log-state'
+import type { RuntimeHostDescriptor } from './remote-runtime/host-status/runtime-host-descriptor'
 import type { TerminalUnsubmittedInput } from './terminal-unsubmitted-input'
 import type { ComposerReadyState } from './composer-ready-observation'
 import type {
@@ -94,6 +95,8 @@ export type RuntimeStatus = {
   // Why: legacy or saved WebSocket pairings may not carry scope metadata, so
   // the server stamps the authenticated token scope here for status.get only.
   deviceScope?: DeviceScope
+  /** Upstream hosts' installation identity; this build's hosts send none, so readers fall back. */
+  hostDescriptor?: RuntimeHostDescriptor
   // Why: mobile gates its Floating Workspace entry on this; absent on older
   // hosts, false when the user disabled the feature in desktop settings.
   floatingWorkspaceEnabled?: boolean

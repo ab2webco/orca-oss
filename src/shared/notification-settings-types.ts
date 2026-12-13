@@ -10,6 +10,8 @@ export type NotificationSettings = {
   suppressWhenFocused: boolean
   customSoundId:
     | 'system'
+    // Upstream's "None": notifications show without a sound.
+    | 'none'
     | 'two-tone'
     | 'bong'
     | 'thump'

@@ -70,6 +70,26 @@ describe('createPanelBridgeRelay', () => {
     })
   })
 
+  it("posts upstream's not_permitted to the plugin as panel_forbidden, and other codes as they are", async () => {
+    const { handle, callPanelAction } = relay()
+    const { posted, reply } = channel()
+    callPanelAction
+      .mockResolvedValueOnce({ ok: false, code: 'not_permitted', error: 'not for panels' })
+      .mockResolvedValueOnce({ ok: false, code: 'panel_forbidden', error: 'not for panels' })
+      .mockResolvedValueOnce({ ok: false, code: 'capability_denied', error: 'no capability' })
+
+    handle(request(), reply)
+    handle(request(), reply)
+    handle(request(), reply)
+
+    await vi.waitFor(() => expect(posted).toHaveLength(3))
+    expect(posted.map((message) => message.errorCode)).toEqual([
+      'panel_forbidden',
+      'panel_forbidden',
+      'capability_denied'
+    ])
+  })
+
   it('answers unavailable without reaching the host while no session is held', async () => {
     const { handle, callPanelAction } = relay({ getSessionToken: () => null })
     const { posted, reply } = channel()

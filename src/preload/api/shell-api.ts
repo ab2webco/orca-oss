@@ -12,6 +12,8 @@ export type {
 
 export type ShellApi = {
   openPath: (path: string) => Promise<void>
+  /** Upstream asks before reading an unapproved network share; absent here, where main refuses it outright. */
+  confirmUncHostAccess?: (host: string) => Promise<'allow-once' | 'always-allow' | 'cancel'>
   openInFileManager: (path: string) => Promise<ShellOpenLocalPathResult>
   openInExternalEditor: (
     request: ShellOpenExternalEditorRequest

@@ -120,6 +120,25 @@ describe('registerNotificationHandlers', () => {
     })
   })
 
+  it('shows a notification with no sound at all when the sound is None', async () => {
+    registerNotificationHandlers({
+      getSettings: () => ({
+        notifications: {
+          enabled: true,
+          agentTaskComplete: true,
+          terminalBell: true,
+          suppressWhenFocused: true,
+          customSoundId: 'none',
+          customSoundPath: null
+        }
+      })
+    } as never)
+
+    expect(await getDispatchHandler()({}, { source: 'test' })).toEqual({ delivered: true })
+    expect(notificationCtorMock).toHaveBeenCalledWith(expect.objectContaining({ silent: true }))
+    await expect(getLoadSoundHandler()({})).resolves.toEqual({ ok: false, reason: 'missing-path' })
+  })
+
   it('loads allowed custom sound files for preload playback', async () => {
     const soundPath = join(tempDir, 'sound.ogg')
     writeFileSync(soundPath, Buffer.from([1, 2, 3]))

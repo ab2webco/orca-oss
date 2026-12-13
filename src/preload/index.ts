@@ -14,6 +14,7 @@ import type { AgentPaneLaunchRequest } from '../shared/agent-launch/contracts/ag
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
+import { agentCliAutoUpdateApi } from './api/agent-cli-auto-update-api'
 import type { NotificationSoundResult } from '../shared/notifications/notification-settings-types'
 import {
   chatSurfaceAppBridge,
@@ -103,9 +104,11 @@ import type {
   HostLineageSnapshot,
   ListDesktopLineageForHostArgs
 } from '../shared/host-lineage-contract'
-import type {
-  PluginPanelActionOutcome,
-  PluginPanelEntry
+import {
+  rendererPanelActionOutcome,
+  type PluginPanelActionOutcome,
+  type PluginPanelEntry,
+  type RendererPanelActionOutcome
 } from '../shared/plugins/plugin-panel-bridge'
 import type { PluginConsentRequest } from '../shared/plugins/plugin-consent-request'
 import type { PluginChangeEvent } from '../shared/plugins/plugin-change-event'
@@ -689,7 +692,10 @@ const api = {
       sessionToken: string
       action: string
       params?: unknown
-    }): Promise<PluginPanelActionOutcome> => ipcRenderer.invoke('plugins:panelAction', args),
+    }): Promise<RendererPanelActionOutcome> =>
+      ipcRenderer
+        .invoke('plugins:panelAction', args)
+        .then((outcome: PluginPanelActionOutcome) => rendererPanelActionOutcome(outcome)),
     install: (source: PluginHostInstallSource): Promise<PluginHostInstallResult> =>
       ipcRenderer.invoke('plugins:install', source),
     listMarketplaces: () => ipcRenderer.invoke('plugins:listMarketplaces'),
@@ -1036,6 +1042,7 @@ const api = {
     spawn: (opts: {
       /** The pane's agent, whose command the host plans; `command` is then empty. */
       agentLaunch?: AgentPaneLaunchRequest
+      resumeOrigin?: 'saved'
       cols: number
       rows: number
       cwd?: string
@@ -2658,6 +2665,8 @@ const api = {
       executionHost?: string
     ): Promise<void> =>
       ipcRenderer.invoke('notifications:settleStructuredPrompts', scope, sessionId, executionHost),
+    structuredChatClosed: (paneKey: string): Promise<void> =>
+      ipcRenderer.invoke('notifications:structuredChatClosed', paneKey),
     openSystemSettings: (): Promise<void> => ipcRenderer.invoke('notifications:openSystemSettings'),
     setBadgeCount: (count: number): Promise<void> =>
       ipcRenderer.invoke('notifications:setBadgeCount', count),
@@ -3571,9 +3580,12 @@ const api = {
       connectionId?: string
       includeLocalLogMetadata?: boolean
       access?: LocalFileAccess
+      rangePreview?: boolean
+      notebookLimit?: boolean
     }): Promise<{
       content: string
       isBinary: boolean
+      mediaUrl?: string
       isImage?: boolean
       mimeType?: string
       fileIdentity?: string
@@ -3668,8 +3680,12 @@ const api = {
       access?: LocalFileAccess
     }): Promise<{ size: number; isDirectory: boolean; mtime: number }> =>
       ipcRenderer.invoke('fs:stat', args),
-    pathExists: (args: { filePath: string; connectionId?: string }): Promise<boolean> =>
-      ipcRenderer.invoke('fs:pathExists', args),
+    pathExists: (args: {
+      filePath: string
+      connectionId?: string
+      access?: LocalFileAccess
+    }): Promise<boolean> => ipcRenderer.invoke('fs:pathExists', args),
+    grantRuntimeFilePreview: () => Promise.resolve(null),
     listFiles: (args: {
       rootPath: string
       connectionId?: string
@@ -4652,9 +4668,8 @@ const api = {
         mode: options?.mode === 'paste-and-match-style' ? 'paste-and-match-style' : 'paste'
       })
     },
-    performNativeSelectionAction: (action: 'copy' | 'select-all'): void => {
-      ipcRenderer.send('ui:performNativeSelectionAction', action)
-    },
+    performNativeSelectionAction: (action: 'copy' | 'select-all'): Promise<boolean> =>
+      ipcRenderer.invoke('ui:performNativeSelectionAction', action),
     writeClipboardFile: (
       args:
         | {
@@ -5045,6 +5060,7 @@ const api = {
       subscribeRuntimeEnvironmentFromPreload(ipcRenderer, args, callbacks)
   },
 
+  agentCliAutoUpdate: agentCliAutoUpdateApi,
   rateLimits: {
     get: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:get'),
     refresh: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:refresh'),

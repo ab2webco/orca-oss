@@ -84,10 +84,50 @@ describe('native preload chat surface members', () => {
   it("leaves out members whose features this build lacks, so the window's guards skip them", async () => {
     const api = await loadApi()
     expect(api.nativeChat.publishVisualGuestTheme).toBeUndefined()
+    expect(api.nativeChat.captureFrame).toBeUndefined()
+    expect(api.shell.confirmUncHostAccess).toBeUndefined()
     expect(api.repos.listWslMoved).toBeUndefined()
     expect(api.rateLimits.readAntigravityUsageForTarget).toBeUndefined()
     expect(api.runtimeEnvironments.wslHosts).toBeUndefined()
     expect(api.runtimeEnvironments.listRelayedWslHosts).toBeUndefined()
+  })
+
+  it('answers no preview URL and an idle CLI auto-update, without asking main', async () => {
+    const api = await loadApi()
+    await expect(
+      api.fs.grantRuntimeFilePreview({
+        environmentId: 'env-1',
+        worktree: 'id:wt-1',
+        relativePath: 'clip.mp4'
+      })
+    ).resolves.toBeNull()
+    await expect(api.agentCliAutoUpdate.getState()).resolves.toEqual({
+      agent: 'claude',
+      status: 'idle'
+    })
+    await expect(api.agentCliAutoUpdate.claimPrompt()).resolves.toEqual({ claimed: false })
+    const listener = vi.fn()
+    api.agentCliAutoUpdate.onChanged(listener)()
+    expect(invoke).not.toHaveBeenCalled()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it("gives the renderer upstream's not_permitted for main's panel_forbidden, and other outcomes as they are", async () => {
+    const api = await loadApi()
+    const call = { sessionToken: 't'.repeat(43), action: 'orca.terminal.send' }
+    invoke.mockResolvedValueOnce({ ok: false, code: 'panel_forbidden', error: 'not for panels' })
+    await expect(api.plugins.panelAction(call)).resolves.toEqual({
+      ok: false,
+      code: 'not_permitted',
+      error: 'not for panels'
+    })
+    invoke.mockResolvedValueOnce({ ok: false, code: 'rate_limited', error: 'slow down' })
+    await expect(api.plugins.panelAction(call)).resolves.toEqual({
+      ok: false,
+      code: 'rate_limited',
+      error: 'slow down'
+    })
+    expect(invoke).toHaveBeenCalledWith('plugins:panelAction', call)
   })
 
   it('reads the chats this desktop created on paired hosts from main', async () => {

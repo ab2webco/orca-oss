@@ -3685,6 +3685,7 @@ src/shared/editor/formatting/editor-formatter.ts
 src/shared/editor/launch/open-in-applications.ts
 src/shared/editor/markdown/markdown-default-view-mode.ts
 src/shared/editor/markdown/markdown-toc-panel-width.ts
+src/shared/editor/notebooks/notebook-size-limits.ts
 src/shared/editor/saving/editor-auto-save-delay.ts
 src/shared/editor/saving/editor-end-of-line.ts
 src/shared/editor/saving/editor-save-events.ts
@@ -3775,6 +3776,7 @@ src/shared/file-preview/media-mime-types.ts
 src/shared/file-preview/raster-image-base64-preview.ts
 src/shared/file-preview/raster-image-dimensions.ts
 src/shared/file-preview/raster-image-preview-limits.ts
+src/shared/file-preview/remote-file-preview-address.ts
 src/shared/file-preview/svg-document.ts
 src/shared/file-review/diff-comment-schema.ts
 src/shared/file-review/diff-comment-types.ts

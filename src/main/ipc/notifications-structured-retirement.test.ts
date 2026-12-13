@@ -98,3 +98,73 @@ describe('notifications retired by pane and by settled chat prompts', () => {
     expect(dismissMobileNotification).toHaveBeenCalledWith('n-prompt')
   })
 })
+
+describe('a closed structured chat', () => {
+  const closes: ReturnType<typeof vi.fn>[] = []
+  const dismissMobileNotification = vi.fn()
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetNotificationDispatchMocks()
+    closes.length = 0
+    dismissMobileNotification.mockReset()
+    notificationCtorMock.mockImplementation(function () {
+      const close = vi.fn()
+      closes.push(close)
+      return { show: vi.fn(), close, on: vi.fn(), once: vi.fn(), removeListener: vi.fn() }
+    } as never)
+    registerNotificationHandlers(
+      {
+        getSettings: () => ({
+          notifications: { enabled: true, agentTaskComplete: true, terminalBell: true }
+        })
+      } as never,
+      { dismissMobileNotification, dispatchMobileNotification: vi.fn() } as never
+    )
+  })
+
+  async function show(id: string, extra: Record<string, unknown>): Promise<void> {
+    await expect(
+      getDispatchHandler()(
+        {},
+        { source: 'agent-task-complete', notificationId: id, terminalTitle: id, ...extra }
+      )
+    ).resolves.toEqual({ delivered: true })
+  }
+
+  it('closes only the prompt alerts its pane raised, phones included', async () => {
+    const origin = (cause: unknown) => ({ scope: {}, sessionId: 'chat-0001', cause })
+    await show('n-prompt-a', {
+      worktreeId: 'repo::a-prompt',
+      paneKey: PANE_A,
+      structuredOrigin: origin({ kind: 'prompt', promptId: 'p1' })
+    })
+    await show('n-done-a', {
+      worktreeId: 'repo::a-done',
+      paneKey: PANE_A,
+      structuredOrigin: origin({ kind: 'completion', requestId: 'r1' })
+    })
+    await show('n-prompt-b', {
+      worktreeId: 'repo::b-prompt',
+      paneKey: PANE_B,
+      structuredOrigin: origin({ kind: 'prompt', promptId: 'p2' })
+    })
+
+    await handler('notifications:structuredChatClosed')({}, PANE_A)
+
+    expect(closes[0]).toHaveBeenCalled()
+    expect(closes[1]).not.toHaveBeenCalled()
+    expect(closes[2]).not.toHaveBeenCalled()
+    expect(dismissMobileNotification.mock.calls).toEqual([['n-prompt-a']])
+  })
+
+  it('closes nothing for a missing pane key, not even prompt alerts shown without a pane', async () => {
+    await show('n-prompt', {
+      worktreeId: 'repo::prompt',
+      structuredOrigin: { scope: {}, sessionId: 'chat-0001', cause: { kind: 'prompt' } }
+    })
+    await handler('notifications:structuredChatClosed')({}, undefined)
+    await handler('notifications:structuredChatClosed')({}, '')
+    expect(closes[0]).not.toHaveBeenCalled()
+  })
+})
