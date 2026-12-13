@@ -204,6 +204,8 @@ src/renderer/src/components/dismiss/confirmation/confirmation-dialog-context.ts
 src/renderer/src/components/editor/check-details/actions/check-run-details-tab.ts
 src/renderer/src/components/editor/diagrams/mermaid-view-epoch.ts
 src/renderer/src/components/editor/diagrams/use-mermaid-diagram-expand.ts
+src/renderer/src/components/editor/document-images/PanZoomImageDialog.tsx
+src/renderer/src/components/editor/document-images/PanZoomImageSurface.tsx
 src/renderer/src/components/editor/model-lifetime/retention/editor-view-state-cache.ts
 src/renderer/src/components/editor/panel/header/editor-labels.ts
 src/renderer/src/components/editor/rich-markdown/code-blocks/rich-markdown-code-block-languages.ts
@@ -1641,13 +1643,18 @@ src/renderer/src/components/ui/LoadingSpinner.tsx
 src/renderer/src/components/ui/ShortcutKeyCombo.tsx
 src/renderer/src/components/ui/activity-portal-container.tsx
 src/renderer/src/components/ui/collapse.tsx
+src/renderer/src/components/ui/command-list-variants.ts
+src/renderer/src/components/ui/command-palette-gutter.ts
 src/renderer/src/components/ui/dialog-layout-context.ts
 src/renderer/src/components/ui/dialog-parts.tsx
+src/renderer/src/components/ui/menu-item.ts
 src/renderer/src/components/ui/menu-surface.ts
+src/renderer/src/components/ui/popover-layer-context.ts
 src/renderer/src/components/ui/portal-container-context.ts
 src/renderer/src/components/ui/security-surface.tsx
 src/renderer/src/components/ui/shared-animation-clock.ts
 src/renderer/src/components/ui/toast-height-change.ts
+src/renderer/src/components/ui/use-overlay-focus-scope.ts
 src/renderer/src/components/ui/virtualized-list.tsx
 src/renderer/src/components/worktree-creation/pending-native-chat-held-message.ts
 src/renderer/src/components/worktree-jump/rows/worktree-jump-palette-row-content.tsx
@@ -1920,6 +1927,7 @@ src/renderer/src/lib/focused-chat-workers.ts
 src/renderer/src/lib/host-window-event.ts
 src/renderer/src/lib/inert-html-frame-head.ts
 src/renderer/src/lib/keyboard/app-keyboard-router.ts
+src/renderer/src/lib/keyboard/command-input-caret-keys.ts
 src/renderer/src/lib/keyboard/keyboard-input-modality.ts
 src/renderer/src/lib/keyboard/screen-submit-shortcut.ts
 src/renderer/src/lib/keyboard/shortcut-platform.ts
@@ -1987,6 +1995,7 @@ src/renderer/src/lib/text-input/focus/editable-focus-preservation.ts
 src/renderer/src/lib/text-input/focus/editable-target.ts
 src/renderer/src/lib/text-input/ime/ime-composed-segment.ts
 src/renderer/src/lib/text-input/ime/ime-composition-keyboard-event.ts
+src/renderer/src/lib/text-input/ime/ime-overlay-escape.ts
 src/renderer/src/lib/text-input/ime/ime-text-field.tsx
 src/renderer/src/lib/text-input/paste/paste-payload-metadata.ts
 src/renderer/src/lib/text-input/paste/text-control-paste-diagnostics.ts
@@ -1995,6 +2004,7 @@ src/renderer/src/lib/text-input/paste/text-control-paste-ownership.ts
 src/renderer/src/lib/text-input/paste/text-control-paste.ts
 src/renderer/src/lib/text-search/dom-text-search-highlights.ts
 src/renderer/src/lib/use-latest-handler.ts
+src/renderer/src/lib/wheel-scroll-delta.ts
 src/renderer/src/lib/window-activity/offscreen-animation-pause.ts
 src/renderer/src/lib/window-activity/use-now.ts
 src/renderer/src/lib/window-activity/use-window-active.ts
@@ -2740,7 +2750,6 @@ src/shared/agent-launch/startup/agent-executable-args.ts
 src/shared/agent-launch/startup/agent-launch-account-env.ts
 src/shared/agent-launch/startup/agent-launch-remote.ts
 src/shared/agent-launch/startup/agent-prompt-injection.ts
-src/shared/agent-launch/startup/agent-resume-argv.ts
 src/shared/agent-launch/startup/agent-resume-launch-command.ts
 src/shared/agent-launch/startup/agent-startup-plan-inputs.ts
 src/shared/agent-launch/startup/agent-startup-update-prompt.ts
@@ -2887,7 +2896,6 @@ src/shared/agent-session/lifecycle/accounts/agent-session-account-home.ts
 src/shared/agent-session/lifecycle/accounts/agent-session-account-usage.ts
 src/shared/agent-session/lifecycle/accounts/agent-session-usage-account-label.ts
 src/shared/agent-session/lifecycle/agent-session-record.ts
-src/shared/agent-session/lifecycle/agent-session-resume.ts
 src/shared/agent-session/lifecycle/agent-session-run-placement.ts
 src/shared/agent-session/lifecycle/launch/agent-session-setup-commands.ts
 src/shared/agent-session/lifecycle/launch/agent-session-sign-in-override.ts
@@ -4549,7 +4557,6 @@ src/shared/telemetry/schemas/telemetry-onboarding-event-schemas.ts
 src/shared/telemetry/schemas/telemetry-onboarding-foundation-schemas.ts
 src/shared/telemetry/schemas/telemetry-onboarding-language-schemas.ts
 src/shared/telemetry/schemas/telemetry-plugin-event-schemas.ts
-src/shared/telemetry/schemas/telemetry-property-schemas.ts
 src/shared/telemetry/schemas/telemetry-protected-milestone-schemas.ts
 src/shared/telemetry/schemas/telemetry-repository-event-schemas.ts
 src/shared/telemetry/schemas/telemetry-ssh-host-server-event-schemas.ts

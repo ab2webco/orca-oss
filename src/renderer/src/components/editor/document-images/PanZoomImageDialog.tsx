@@ -1,4 +1,3 @@
-// ORCA-1718 stand-in: upstream's pan/zoom image dialog on our DialogContent (no media surface or busy prop), with the canvas surface inlined.
 import React, { useRef, useState } from 'react'
 import { useComposedRefs } from 'radix-ui/internal'
 import { ChevronLeft, ChevronRight, Copy, Maximize, X, ZoomIn, ZoomOut } from 'lucide-react'
@@ -17,44 +16,46 @@ import {
 import { IMAGE_VIEWER_ZOOM_STEP } from '../viewer-viewport/image-viewer-zoom'
 import { imageClipboardPngDataUrl } from './image-png-export'
 import type { PanZoomSize } from '../../../../../shared/document-preview/pan-zoom-view'
+import { PanZoomImageSurface } from './PanZoomImageSurface'
 import { usePanZoomViewport } from '../viewer-viewport/use-pan-zoom-viewport'
 import { useViewerZoomCommands } from '../viewer-viewport/use-viewer-zoom-commands'
 import { useImagePreviewCloseShortcut } from '../viewer-viewport/use-image-preview-close-shortcut'
 
-// Upstream's `media` dialog surface: the whole window, no card chrome, no scale bounce.
-const MEDIA_SURFACE_CLASS =
-  'inset-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-none dark:border-0 dark:bg-transparent dark:shadow-none'
-
-const CURSOR_CLASS = {
-  'zoom-in': 'cursor-zoom-in',
-  'zoom-out': 'cursor-zoom-out',
-  grab: 'cursor-grab',
-  grabbing: 'cursor-grabbing'
-} as const
-
 type PanZoomImageDialogProps = Omit<
   React.ComponentProps<typeof DialogContent>,
-  'children' | 'className' | 'showCloseButton' | 'onOpenAutoFocus'
+  'children' | 'className' | 'showCloseButton' | 'onOpenAutoFocus' | 'size' | 'surface'
 > & {
   open: boolean
   onOpenChange: (open: boolean) => void
   src: string | null | undefined
+  /** For an image with no intrinsic size, like an SVG sized only by its viewBox; read on load otherwise. */
   size?: PanZoomSize | null
   title: string
+  /** Shows the title in the corner; otherwise only screen readers hear it. */
   showTitle?: boolean
   background?: string
+  /** Shown instead of the image while it has no source or after it fails to load. */
   fallback?: React.ReactNode
+  /** Shown over the image from when it has a source until it loads or fails, e.g. while a remote
+   *  image downloads; the image stays mounted underneath so it can load. */
   loadingFallback?: React.ReactNode
   toolbarActions?: React.ReactNode
+  /** In a set of images: steps back or on, by the toolbar arrows or ← and →. Null at that end; both
+   *  omitted for a lone image, which shows no arrows. */
   onPrevious?: (() => void) | null
   onNext?: (() => void) | null
+  /** Identifies the image shown when its source can repeat: two equal URLs still start fitted. */
   imageKey?: string
+  /** Beside the arrows, e.g. the set's position. */
   stepStatus?: React.ReactNode
+  /** Stays mounted while images change, e.g. a live region that announces each step. */
   liveContent?: React.ReactNode
+  /** Steps across a chat's images: keeps room for the title and wraps toolbar controls on narrow windows. */
   gallery?: boolean
+  /** The image failed to load or decode; it shows `fallback` from then on. */
   onImageError?: () => void
+  /** The shown image finished loading, e.g. to offer Copy only once it is on screen. */
   onImageLoad?: () => void
-  busy?: boolean
 }
 
 async function copyImageAsPng(
@@ -114,9 +115,7 @@ export function PanZoomImageDialog({
   onImageLoad,
   onCloseAutoFocus,
   onKeyDown,
-  onEscapeKeyDown,
-  onInteractOutside,
-  busy = false,
+  busy,
   ref: forwardedRef,
   ...contentProps
 }: PanZoomImageDialogProps): React.JSX.Element {
@@ -129,21 +128,24 @@ export function PanZoomImageDialog({
         aria-describedby={undefined}
         {...contentProps}
         ref={ref}
-        className={MEDIA_SURFACE_CLASS}
-        overlayClassName="bg-black/80"
-        showCloseButton={false}
-        onEscapeKeyDown={(event) => (busy ? event.preventDefault() : onEscapeKeyDown?.(event))}
-        onInteractOutside={(event) => (busy ? event.preventDefault() : onInteractOutside?.(event))}
+        busy={busy}
         onKeyDown={(event) => {
           onKeyDown?.(event)
           const step =
             event.key === 'ArrowLeft' ? onPrevious : event.key === 'ArrowRight' ? onNext : undefined
-          const modified = event.altKey || event.metaKey || event.ctrlKey
-          if (step && !event.defaultPrevented && !modified) {
+          if (
+            step &&
+            !event.defaultPrevented &&
+            !event.altKey &&
+            !event.metaKey &&
+            !event.ctrlKey
+          ) {
             event.preventDefault()
             step()
           }
         }}
+        showCloseButton={false}
+        surface="media"
         onOpenAutoFocus={(event) => {
           // Dialogs without triggers need an explicit opener for focus restoration.
           openerRef.current = document.activeElement
@@ -197,16 +199,6 @@ export function PanZoomImageDialog({
   )
 }
 
-type PanZoomImageCanvasProps = Omit<
-  PanZoomImageDialogProps,
-  | keyof React.ComponentProps<typeof DialogContent>
-  | 'open'
-  | 'onOpenChange'
-  | 'imageKey'
-  | 'liveContent'
-  | 'busy'
-> & { title: string; onClose: () => void; closeOnBackdrop: boolean }
-
 function PanZoomImageCanvas({
   src,
   size,
@@ -224,7 +216,23 @@ function PanZoomImageCanvas({
   onImageLoad,
   onClose,
   closeOnBackdrop
-}: PanZoomImageCanvasProps): React.JSX.Element {
+}: Pick<
+  PanZoomImageDialogProps,
+  | 'src'
+  | 'size'
+  | 'title'
+  | 'showTitle'
+  | 'background'
+  | 'fallback'
+  | 'loadingFallback'
+  | 'toolbarActions'
+  | 'onPrevious'
+  | 'onNext'
+  | 'stepStatus'
+  | 'gallery'
+  | 'onImageError'
+  | 'onImageLoad'
+> & { onClose: () => void; closeOnBackdrop: boolean }): React.JSX.Element {
   const t = useTranslate()
   const [loaded, setLoaded] = useState<{ src: string; size: PanZoomSize } | null>(null)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
@@ -242,60 +250,34 @@ function PanZoomImageCanvas({
     onClickOutsideContent: closeOnBackdrop ? onClose : undefined
   })
   useViewerZoomCommands(panZoom, 'popup')
-  const { cursor, offset } = panZoom
-  const imageCursor = cursor === 'zoom-in' || cursor === 'zoom-out'
 
   return (
     <>
-      <div
-        ref={panZoom.setCanvas}
-        data-testid="pan-zoom-image-canvas"
-        className={cn(
-          'absolute inset-0 touch-none overflow-hidden',
-          imageSrc && cursor && !imageCursor && CURSOR_CLASS[cursor]
-        )}
-        {...panZoom.canvasHandlers}
-      >
-        {imageSrc ? (
-          <img
-            src={imageSrc}
-            alt={title}
-            draggable={false}
-            className={cn(
-              'absolute top-0 left-0 max-w-none select-none',
-              // Hit-testable only to show the zoom cursor; presses still reach the canvas.
-              imageCursor ? CURSOR_CLASS[cursor] : 'pointer-events-none',
-              !offset && 'invisible'
-            )}
-            style={
-              content && offset
-                ? {
-                    ...(background ? { backgroundColor: background } : undefined),
-                    // Size the box rather than scale it, so an SVG redraws sharply at every zoom.
-                    width: content.width * panZoom.scale,
-                    height: content.height * panZoom.scale,
-                    transform: `translate(${offset.x}px, ${offset.y}px)`
-                  }
-                : undefined
-            }
-            onLoad={(event) => {
-              const { naturalWidth: width, naturalHeight: height } = event.currentTarget
-              if (width > 0 && height > 0) {
-                setLoaded({ src: imageSrc, size: { width, height } })
-              }
-              setSettledSrc(imageSrc)
-              onImageLoad?.()
-            }}
-            onError={() => {
-              setSettledSrc(imageSrc)
-              setFailedSrc(imageSrc)
-              onImageError?.()
-            }}
-          />
-        ) : (
-          <div className="flex size-full items-center justify-center">{fallback}</div>
-        )}
-      </div>
+      <PanZoomImageSurface
+        panZoom={panZoom}
+        src={imageSrc}
+        alt={title}
+        content={content}
+        className="absolute inset-0"
+        background={background}
+        backdrop
+        fallback={fallback}
+        onLoad={(event) => {
+          const { naturalWidth: width, naturalHeight: height } = event.currentTarget
+          if (imageSrc && width > 0 && height > 0) {
+            setLoaded({ src: imageSrc, size: { width, height } })
+          }
+          if (imageSrc) {
+            setSettledSrc(imageSrc)
+            onImageLoad?.()
+          }
+        }}
+        onError={() => {
+          setSettledSrc(imageSrc)
+          setFailedSrc(imageSrc)
+          onImageError?.()
+        }}
+      />
       {loading ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           {loadingFallback}
@@ -303,9 +285,11 @@ function PanZoomImageCanvas({
       ) : null}
       {/* These dialogs can open outside the app tooltip provider. */}
       <TooltipProvider>
+        {/* Below the titlebar, clear of native window controls. */}
         <div
           className={cn(
             'pointer-events-none absolute inset-x-3 top-12 flex items-start gap-3',
+            // Narrow windows move the toolbar under the title rather than squeeze the name away.
             gallery && 'flex-wrap justify-end'
           )}
         >
