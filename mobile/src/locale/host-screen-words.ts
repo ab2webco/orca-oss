@@ -26,6 +26,7 @@ export type HostScreenWords = {
   answerOnDesktop: string
   leadsHeading: (count: number) => string
   thisComputer: string
+  thisComputerTitle: string
   readingTeam: string
   olderOrca: (host: string) => string
   showWorkspaces: string
@@ -60,6 +61,7 @@ const WORDS: Record<SupportedUiLocale, HostScreenWords> = {
     answerOnDesktop: 'Answer this one from Orca on the desktop.',
     leadsHeading: (count) => (count === 1 ? 'Lead' : `Leads · ${count}`),
     thisComputer: 'this computer',
+    thisComputerTitle: 'This computer',
     readingTeam: 'Reading the team…',
     olderOrca: (host) =>
       `The Orca on ${host} is older than the phone's Team view. Update it to see its leads here.`,
@@ -93,6 +95,7 @@ const WORDS: Record<SupportedUiLocale, HostScreenWords> = {
     answerOnDesktop: 'Responde esta desde Orca en el escritorio.',
     leadsHeading: (count) => (count === 1 ? 'Líder' : `Líderes · ${count}`),
     thisComputer: 'esta computadora',
+    thisComputerTitle: 'Esta computadora',
     readingTeam: 'Leyendo el equipo…',
     olderOrca: (host) =>
       `El Orca de ${host} es anterior a la vista Equipo del teléfono. Actualízalo para ver aquí a sus líderes.`,

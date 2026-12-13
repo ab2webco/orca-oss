@@ -4,6 +4,8 @@ import { Text } from '../theme/dynamic-type-text'
 import { colors } from '../theme/mobile-theme'
 import { gameInboxListStyles } from '../game-inbox/GameInboxList'
 import { hostLastSeenLabel } from '../hosts/host-last-seen'
+import { deviceUiLocale } from '../locale/device-ui-locale'
+import { hostScreenWordsOf } from '../locale/host-screen-words'
 import type { TeamMemberRow } from '../team-drawer/team-drawer-model'
 import { teamCardWordsOf } from '../team-drawer/team-card-words'
 import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
@@ -53,8 +55,11 @@ export function HostTeamMembers(allProps: Props) {
   return (
     <>
       {groups.map((group) => {
-        const name = group.host ?? (hostName || 'This computer')
-        const seen = group.offline ? hostLastSeenLabel(group.offline.lastSeenAt ?? undefined) : null
+        const name =
+          group.host ?? (hostName || hostScreenWordsOf(deviceUiLocale()).thisComputerTitle)
+        const seen = group.offline
+          ? hostLastSeenLabel(group.offline.lastSeenAt ?? undefined, deviceUiLocale())
+          : null
         return (
           <View key={group.host ?? ''} style={gameInboxListStyles.section}>
             <Text style={gameInboxListStyles.sectionHeading}>
