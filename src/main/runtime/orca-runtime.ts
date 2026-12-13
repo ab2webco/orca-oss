@@ -26,6 +26,7 @@ import { isServerDriveListRequest, listWindowsDrives } from './windows-drive-lis
 import { findCodexReadyPromptIndex } from './codex-ready-prompt'
 import {
   codexHooksReviewStatusChange,
+  isScreenReadAgentStatus,
   findCodexHooksReviewIndex
 } from './codex-hooks-review-signal'
 import { extractLastOsc7Uri, extractOscScanTail } from '../daemon/osc7-uri-extraction'
@@ -20268,7 +20269,10 @@ export class OrcaRuntimeService {
 
     if (paneKey) {
       const retained = this.latestAgentStatusByPaneKey.get(paneKey)
-      consider(retained?.payload.state, retained?.updatedAt)
+      // Why: a row read off the screen is no fresher evidence than the screen and title this reads itself.
+      if (!retained || !isScreenReadAgentStatus(retained.payload)) {
+        consider(retained?.payload.state, retained?.updatedAt)
+      }
     }
 
     for (const entry of this.getAgentStatusSnapshotFn?.() ?? []) {

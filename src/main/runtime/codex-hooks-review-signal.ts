@@ -91,10 +91,27 @@ export function codexHooksReviewStatusChange(
   if (next?.reason === HOOKS_REVIEW_REASON) {
     return was
       ? null
-      : { state: 'blocked', prompt: '', agentType: 'codex', toolName: 'Hooks need review' }
+      : screenRead({
+          state: 'blocked',
+          prompt: '',
+          agentType: 'codex',
+          toolName: 'Hooks need review'
+        })
   }
   // Why a boundary: answering the dialog finishes no turn, so nothing may read it as one.
   return was && next === null
-    ? { state: 'done', prompt: '', agentType: 'codex', sessionBoundary: true }
+    ? screenRead({ state: 'done', prompt: '', agentType: 'codex', sessionBoundary: true })
     : null
+}
+
+const screenReadStatuses = new WeakSet<ParsedAgentStatusPayload>()
+
+function screenRead(payload: ParsedAgentStatusPayload): ParsedAgentStatusPayload {
+  screenReadStatuses.add(payload)
+  return payload
+}
+
+/** True for a status this module read off the screen rather than one the agent reported. */
+export function isScreenReadAgentStatus(payload: ParsedAgentStatusPayload): boolean {
+  return screenReadStatuses.has(payload)
 }
