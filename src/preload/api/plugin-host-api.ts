@@ -184,10 +184,25 @@ export type PluginMarketplaceHostInstallPreview = {
   blockedByKillList?: { reason: string; advisoryUrl?: string }
 }
 
-// Why: the copied plugin stores read these; this build has no automatic plugin updates or icon themes.
+// Why: the copied plugin stores read these. This build has no automatic plugin updates, theme,
+// syntax or icon-theme contributions, file-type suggestions or install counts.
 type UpstreamPluginAutoUpdateApi = Pick<
   UpstreamPluginsApi,
-  'getAutoUpdateState' | 'takeUpdateReviewNotices' | 'onAutoUpdateChanged' | 'loadIconTheme'
+  | 'getAutoUpdateState'
+  | 'takeUpdateReviewNotices'
+  | 'onAutoUpdateChanged'
+  | 'loadIconTheme'
+  | 'listThemes'
+  | 'listTerminalThemes'
+  | 'listIconThemes'
+  | 'listSyntaxes'
+  | 'loadSyntax'
+  | 'suggestForFileType'
+  | 'getInstallCounts'
+  | 'onInstallCountsChanged'
+  | 'resolveGitSource'
+  | 'getRollbackVersion'
+  | 'getInstalledManifest'
 > &
   Partial<Pick<UpstreamPluginsApi, 'takeRequiredPluginFailures'>>
 

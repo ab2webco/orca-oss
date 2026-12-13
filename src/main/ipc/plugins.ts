@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { registerPluginInstalledDetailsHandlers } from './plugin-installed-details-ipc'
 import { z } from 'zod'
 import type { Store } from '../persistence'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -114,6 +115,7 @@ export function registerPluginHandlers(
   if (runtime) {
     pluginService.setRuntimeDelegate(runtime)
   }
+  registerPluginInstalledDetailsHandlers(pluginService)
 
   const onReposChanged = (): void => runtime?.notifyReposChangedForEveryClient()
 

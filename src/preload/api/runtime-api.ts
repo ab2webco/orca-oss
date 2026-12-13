@@ -1,4 +1,10 @@
 import type {
+  BrowserClientHostPlacementPreparationRequest,
+  BrowserPageCreationPlacement
+} from '../../shared/browser/client-hosting/browser-client-host-placement'
+import type { RelayedWslHostMachine } from '../../shared/remote-runtime/relay/relayed-wsl-host-view'
+import type { WslHostsPreloadApi } from './wsl/wsl-hosts-api'
+import type {
   RuntimeBrowserDriverState,
   RuntimeRendererSyncWindowGraph,
   RuntimeStatus,
@@ -73,7 +79,11 @@ export type RuntimeApi = {
     onGameLeadStarted?: (callback: (worktreeId: string) => void) => () => void
   }
   runtimeEnvironments: {
+    /** Chats this desktop created on paired hosts; a remote restart offer lists only these. */
+    desktopCreatedChatIds?: () => Promise<string[]>
     list: () => Promise<PublicKnownRuntimeEnvironment[]>
+    /** Paired machines' own WSL hosts this client reaches through them; absent where none are. */
+    listRelayedWslHosts?: () => Promise<RelayedWslHostMachine[]>
     addFromPairingCode: (args: {
       name: string
       pairingCode: string
@@ -131,6 +141,11 @@ export type RuntimeApi = {
         onClose?: () => void
       }
     ) => Promise<RuntimeEnvironmentSubscriptionHandle>
+    prepareBrowserClientHostPlacement: (
+      args: BrowserClientHostPlacementPreparationRequest
+    ) => Promise<BrowserPageCreationPlacement>
+    /** Upstream's WSL hosts; absent here, as upstream's is without its internal gate. */
+    wslHosts?: WslHostsPreloadApi
   }
   wsl: {
     isAvailable: () => Promise<boolean>

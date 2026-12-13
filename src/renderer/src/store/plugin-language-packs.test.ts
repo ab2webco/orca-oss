@@ -36,6 +36,7 @@ describe('plugin language pack loading', () => {
       resourceLanguage: pluginLanguageResourceId('plugin:first'),
       pluginKey: 'first',
       locale: 'pt-BR',
+      coverage: 100,
       catalog: { greeting: 'Olá' }
     }
     const second = {
@@ -43,6 +44,7 @@ describe('plugin language pack loading', () => {
       resourceLanguage: pluginLanguageResourceId('plugin:second'),
       pluginKey: 'second',
       locale: 'de',
+      coverage: 100,
       catalog: {}
     }
     vi.stubGlobal('window', {
@@ -74,6 +76,7 @@ describe('plugin language pack loading', () => {
               resourceLanguage: pluginLanguageResourceId(id),
               pluginKey: 'malformed',
               locale: 'en',
+              coverage: 100,
               catalog
             }
           ])
@@ -96,6 +99,7 @@ describe('plugin language pack loading', () => {
         resourceLanguage: pluginLanguageResourceId(id),
         pluginKey: 'cyclic',
         locale: 'en',
+        coverage: 100,
         catalog
       }
     ])
@@ -120,6 +124,7 @@ describe('plugin language pack loading', () => {
               resourceLanguage: 'plugin.bad',
               pluginKey: 'bad',
               locale: 'en',
+              coverage: 100,
               catalog: {}
             }
           ])
@@ -149,6 +154,7 @@ describe('plugin language pack loading', () => {
               resourceLanguage: undefined,
               pluginKey: 'missing-language',
               locale: 'en',
+              coverage: 100,
               catalog: {}
             }
           ])
@@ -169,6 +175,7 @@ describe('plugin language pack loading', () => {
       resourceLanguage: pluginLanguageResourceId('plugin:older'),
       pluginKey: 'older',
       locale: 'de',
+      coverage: 100,
       catalog: {}
     }
     const latest = {
@@ -176,6 +183,7 @@ describe('plugin language pack loading', () => {
       resourceLanguage: pluginLanguageResourceId('plugin:latest'),
       pluginKey: 'latest',
       locale: 'fr',
+      coverage: 100,
       catalog: {}
     }
     let resolveOlder!: (value: unknown[]) => void

@@ -13,7 +13,7 @@ function chat(sessionId: string, worktreeId = 'r1::/wt'): AgentSessionTabRecord 
     worktreePath: '/wt',
     repoId: 'r1',
     agent: 'claude',
-    title: 'Claude',
+    title: 'Claude Chat',
     createdAt: 1
   }
 }
@@ -44,7 +44,7 @@ describe('AgentSessionTabInventory', () => {
       {
         type: 'agent-session',
         id: 'tab-s1',
-        title: 'Claude',
+        title: 'Claude Chat',
         sessionId: 's1',
         agent: 'claude',
         appendToGroup: true,
@@ -104,5 +104,24 @@ describe('AgentSessionTabInventory', () => {
 
     expect(damaged.saved()).toEqual([])
     expect(foreign.saved().map((record) => record.sessionId)).toEqual(['s2'])
+  })
+
+  it("opens a tab saved under the old 'Claude' default as upstream's 'Claude Chat', keeping a name a person chose", () => {
+    const inventory = new AgentSessionTabInventory()
+    inventory.attachPersistence(
+      disk(
+        JSON.stringify([
+          { ...chat('s1'), title: 'Claude' },
+          { ...chat('s2'), title: 'Claude', titleSource: 'user' },
+          { ...chat('s3'), title: 'Fix the login bug' }
+        ])
+      )
+    )
+
+    expect(inventory.saved().map((record) => record.title)).toEqual([
+      'Claude Chat',
+      'Claude',
+      'Fix the login bug'
+    ])
   })
 })

@@ -10,7 +10,9 @@
       "@/*": ["../src/renderer/src/*"],
       "@renderer/*": ["../src/renderer/src/*"]
     },
-    "noEmit": true
+    "noEmit": true,
+    // Main modules these specs reach import shipped files as `?asset`, typed by electron-vite's node types.
+    "types": ["node", "electron-vite/node"]
   },
   // The renderer files these specs import carry vite ambient types and build
   // constants; without them the src side reports errors its own project does not.

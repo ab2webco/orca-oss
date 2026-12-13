@@ -54,10 +54,30 @@ export const pluginAutoUpdatesUnavailable = {
   getAutoUpdateState: async () => ({ updated: {}, needsReview: {} }),
   takeUpdateReviewNotices: async () => [],
   onAutoUpdateChanged: noUnsubscribe,
-  loadIconTheme: async () => null
+  loadIconTheme: async () => null,
+  // Plugins here contribute language packs, commands and VM recipes only.
+  listThemes: async () => [],
+  listTerminalThemes: async () => [],
+  listIconThemes: async () => [],
+  listSyntaxes: async () => [],
+  loadSyntax: async () => null,
+  suggestForFileType: async () => null,
+  getInstallCounts: async () => ({}),
+  onInstallCountsChanged: noUnsubscribe
 } satisfies Pick<
   PluginsApi,
-  'getAutoUpdateState' | 'takeUpdateReviewNotices' | 'onAutoUpdateChanged' | 'loadIconTheme'
+  | 'getAutoUpdateState'
+  | 'takeUpdateReviewNotices'
+  | 'onAutoUpdateChanged'
+  | 'loadIconTheme'
+  | 'listThemes'
+  | 'listTerminalThemes'
+  | 'listIconThemes'
+  | 'listSyntaxes'
+  | 'loadSyntax'
+  | 'suggestForFileType'
+  | 'getInstallCounts'
+  | 'onInstallCountsChanged'
 >
 
 export const skillDeletionUnavailable = {

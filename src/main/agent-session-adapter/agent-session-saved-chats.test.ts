@@ -93,7 +93,7 @@ const savedChat: AgentSessionTabRecord = {
   repoId: 'r1',
   claudeAccountId: 'pane-account',
   agent: 'claude',
-  title: 'Claude',
+  title: 'Claude Chat',
   createdAt: 1,
   providerSessionId: 'claude-88'
 }

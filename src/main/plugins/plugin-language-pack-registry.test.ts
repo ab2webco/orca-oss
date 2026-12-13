@@ -45,7 +45,11 @@ afterEach(async () => {
 describe('PluginLanguagePackRegistry', () => {
   it('loads approved catalogs under an isolated plugin language id', async () => {
     const plugin = await pluginWithCatalog({ common: { save: 'Salvar' } })
-    const registry = new PluginLanguagePackRegistry(new PluginContentVerifier())
+    const english = new Set(['common.save', 'common.cancel', 'common.close', 'common.open'])
+    const registry = new PluginLanguagePackRegistry(
+      new PluginContentVerifier(),
+      async () => english
+    )
 
     await registry.reconcile([plugin], () => true)
 
@@ -56,7 +60,8 @@ describe('PluginLanguagePackRegistry', () => {
           'plugin0070006c007500670069006e003a006f007200630061002d00730061006d0070006c00650073002e0070006f00720074007500670075006500730065002f00700074002d00420052',
         pluginKey: 'orca-samples.portuguese',
         locale: 'pt-BR',
-        catalog: { common: { save: 'Salvar' } }
+        catalog: { common: { save: 'Salvar' } },
+        coverage: 25
       }
     ])
     expect(registry.error(plugin.pluginKey)).toBeNull()
@@ -66,13 +71,28 @@ describe('PluginLanguagePackRegistry', () => {
     const plugin = await pluginWithCatalog({
       auto: { components: { settings: { PluginConsentDialog: { disclaimer: 'Safe' } } } }
     })
-    const registry = new PluginLanguagePackRegistry(new PluginContentVerifier())
+    const registry = new PluginLanguagePackRegistry(
+      new PluginContentVerifier(),
+      async () => new Set(['common.save'])
+    )
 
     await registry.reconcile([plugin], () => true)
     expect(registry.list()).toEqual([])
     expect(registry.error(plugin.pluginKey)).toContain('protected security copy')
 
     await registry.reconcile([plugin], () => false)
+    expect(registry.error(plugin.pluginKey)).toBeNull()
+  })
+
+  it('leaves a pack out, blaming no plugin, when this host cannot read its English catalog', async () => {
+    const plugin = await pluginWithCatalog({ common: { save: 'Salvar' } })
+    const registry = new PluginLanguagePackRegistry(new PluginContentVerifier(), async () => {
+      throw new Error('catalog missing')
+    })
+
+    await registry.reconcile([plugin], () => true)
+
+    expect(registry.list()).toEqual([])
     expect(registry.error(plugin.pluginKey)).toBeNull()
   })
 })

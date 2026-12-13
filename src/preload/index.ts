@@ -1,9 +1,19 @@
 /* eslint-disable max-lines -- Why: preload is the audited renderer/Electron IPC contract; co-locating the surface eases security and type-drift review. */
 import { armStructuredCreateAccount, withPendingCreateAccount } from './structured-create-account'
+import type {
+  AgentSessionAttachmentClipboardTarget,
+  AgentSessionAttachmentPathUploadResult,
+  AgentSessionAttachmentUploadProgressEvent,
+  AgentSessionAttachmentUploadTarget
+} from '../shared/agent-session/agent-session-attachments'
+import type {
+  RuntimeUploadFileStreamRequest,
+  StagedRuntimeUploadFileIdentity
+} from '../shared/file-import/runtime-upload-staging-contract'
+import type { AgentPaneLaunchRequest } from '../shared/agent-launch/contracts/agent-pane-launch-request'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
-import type { AgentSessionAttachmentClipboardTarget } from '../shared/agent-session/agent-session-attachments'
 import type { NotificationSoundResult } from '../shared/notifications/notification-settings-types'
 import {
   chatSurfaceAppBridge,
@@ -149,6 +159,7 @@ import type {
 import type { MemoryPressureState } from '../shared/memory-pressure-types'
 import type { PtyModelRestoreNeededEvent } from '../shared/pty-model-restore-marker'
 import type { PtyListedSession } from '../shared/pty-listed-session'
+import type { PtySessionListScope } from '../shared/terminal/pty/lifecycle/pty-listed-session'
 import type {
   PtyRendererDeliveryHealthReply,
   PtyRendererDeliveryStateReport
@@ -656,6 +667,9 @@ const api = {
 
   plugins: {
     ...pluginAutoUpdatesUnavailable,
+    resolveGitSource: (args) => ipcRenderer.invoke('plugins:resolveGitSource', args),
+    getRollbackVersion: (args) => ipcRenderer.invoke('plugins:getRollbackVersion', args),
+    getInstalledManifest: (args) => ipcRenderer.invoke('plugins:getInstalledManifest', args),
     list: (): Promise<PluginHostListEntry[]> => ipcRenderer.invoke('plugins:list'),
     listLanguagePacks: () => ipcRenderer.invoke('plugins:listLanguagePacks'),
     consent: (args: PluginConsentRequest): Promise<PluginHostListEntry[]> =>
@@ -1020,6 +1034,8 @@ const api = {
 
   pty: {
     spawn: (opts: {
+      /** The pane's agent, whose command the host plans; `command` is then empty. */
+      agentLaunch?: AgentPaneLaunchRequest
       cols: number
       rows: number
       cwd?: string
@@ -1202,7 +1218,8 @@ const api = {
     kill: (id: string, opts?: { keepHistory?: boolean }): Promise<void> =>
       ipcRenderer.invoke('pty:kill', { id, keepHistory: opts?.keepHistory ?? false }),
 
-    listSessions: (): Promise<PtyListedSession[]> => ipcRenderer.invoke('pty:listSessions'),
+    listSessions: (scope?: PtySessionListScope): Promise<PtyListedSession[]> =>
+      ipcRenderer.invoke('pty:listSessions', scope),
     getAuthoritativeBufferSnapshotCapabilities: (
       ids: string[]
     ): Promise<{ id: string; authoritative: boolean | null }[]> =>
@@ -3553,6 +3570,7 @@ const api = {
       filePath: string
       connectionId?: string
       includeLocalLogMetadata?: boolean
+      access?: LocalFileAccess
     }): Promise<{
       content: string
       isBinary: boolean
@@ -3707,6 +3725,7 @@ const api = {
     }> => ipcRenderer.invoke('fs:importExternalPaths', args),
     stageExternalPathsForRuntimeUpload: (args: {
       sourcePaths: string[]
+      nameExtensionlessImages?: boolean
     }): Promise<{
       sources: (
         | {
@@ -3716,7 +3735,11 @@ const api = {
             kind: 'file' | 'directory'
             entries: (
               | { relativePath: string; kind: 'directory' }
-              | { relativePath: string; kind: 'file'; contentBase64: string }
+              | ({
+                  relativePath: string
+                  kind: 'file'
+                  contentBase64: string
+                } & StagedRuntimeUploadFileIdentity)
             )[]
           }
         | {
@@ -3731,6 +3754,26 @@ const api = {
           }
       )[]
     }> => ipcRenderer.invoke('fs:stageExternalPathsForRuntimeUpload', args),
+    uploadPathsToAgentSessionAttachments: (
+      args: AgentSessionAttachmentUploadTarget & { paths: string[]; requestId?: string }
+    ): Promise<AgentSessionAttachmentPathUploadResult> =>
+      ipcRenderer.invoke('fs:uploadPathsToAgentSessionAttachments', args),
+    abortAgentSessionAttachmentUpload: (args: { requestId: string }): Promise<void> =>
+      ipcRenderer.invoke('fs:abortAgentSessionAttachmentUpload', args),
+    onAgentSessionAttachmentUploadProgress: (
+      callback: (payload: AgentSessionAttachmentUploadProgressEvent) => void
+    ): (() => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        payload: AgentSessionAttachmentUploadProgressEvent
+      ): void => callback(payload)
+      ipcRenderer.on('agentSessionAttachment:uploadProgress', listener)
+      return () => ipcRenderer.removeListener('agentSessionAttachment:uploadProgress', listener)
+    },
+    uploadExternalFileToRuntime: (
+      args: RuntimeUploadFileStreamRequest
+    ): Promise<{ byteLength: number }> =>
+      ipcRenderer.invoke('fs:uploadExternalFileToRuntime', args),
     resolveDroppedPathsForAgent: (
       args: {
         paths: string[]
@@ -4930,6 +4973,10 @@ const api = {
   },
 
   runtimeEnvironments: {
+    desktopCreatedChatIds: (): Promise<string[]> =>
+      ipcRenderer.invoke('runtimeEnvironments:desktopCreatedChatIds'),
+    // This desktop hosts no browser pages for a paired host; its pages stay on the server.
+    prepareBrowserClientHostPlacement: async () => ({ kind: 'server' as const }),
     list: (): Promise<PublicKnownRuntimeEnvironment[]> =>
       ipcRenderer.invoke('runtimeEnvironments:list'),
     addFromPairingCode: (args: {
