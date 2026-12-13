@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
 import type { LocalFileAccess } from '../../shared/file-access/local-file-access'
 import { extractUncShareHost } from '../../shared/file-access/unc-host'
@@ -8,6 +9,7 @@ import {
   isNetworkSharePath
 } from './filesystem/access/automatic-load-path-text'
 import { isApprovedUncHost } from './filesystem/access/unc-host-approval'
+import { isChatImageTarget } from './filesystem/access/chat-image-target'
 import { PATH_ACCESS_DENIED_MESSAGE, resolveAuthorizedPath } from './filesystem-auth'
 
 function isUserFileAccess(
@@ -42,7 +44,42 @@ function resolveUserNamedLocalPath(targetPath: string): string {
   return resolvedTarget
 }
 
-/** Project paths keep the ordinary check; user-file access adds a user-named file outside them. */
+export function isChatImageAccess(access: unknown): boolean {
+  return (
+    !!access && typeof access === 'object' && (access as { kind?: unknown }).kind === 'chat-image'
+  )
+}
+
+/**
+ * Upstream's chat-image access: an image a chat shows, wherever it lies on this machine, judged by
+ * its real target, so a `.png` link to a secret is refused; never a device, and never a share
+ * outside a project.
+ */
+async function resolveChatImageLocalPath(targetPath: string, store: Store): Promise<string> {
+  if (typeof targetPath !== 'string' || !isAbsolute(targetPath)) {
+    throw new Error(PATH_ACCESS_DENIED_MESSAGE)
+  }
+  const resolvedTarget = resolve(targetPath)
+  const refused = (path: string): boolean =>
+    isDeviceNamespacePath(path) || isWindowsReservedDeviceName(path)
+  if (refused(resolvedTarget) || isNetworkSharePath(resolvedTarget)) {
+    throw new Error(PATH_ACCESS_DENIED_MESSAGE)
+  }
+  const realTarget = resolve(await realpath(resolvedTarget))
+  if (refused(realTarget)) {
+    throw new Error(PATH_ACCESS_DENIED_MESSAGE)
+  }
+  if (isNetworkSharePath(realTarget)) {
+    // A local link can lead onto a share; only a project root authorizes that.
+    await resolveAuthorizedPath(realTarget, store)
+  }
+  if (!(await isChatImageTarget(realTarget))) {
+    throw new Error(PATH_ACCESS_DENIED_MESSAGE)
+  }
+  return realTarget
+}
+
+/** Project paths keep the ordinary check; user-file and chat-image access add files outside them. */
 export async function resolveReadPathForAccess(
   targetPath: string,
   access: unknown,
@@ -51,6 +88,12 @@ export async function resolveReadPathForAccess(
   try {
     return await resolveAuthorizedPath(targetPath, store)
   } catch (error) {
+    if (isChatImageAccess(access)) {
+      // A missing file must read the same as a refused one, or the answer leaks what exists.
+      return resolveChatImageLocalPath(targetPath, store).catch(() => {
+        throw new Error(PATH_ACCESS_DENIED_MESSAGE)
+      })
+    }
     if (!isUserFileAccess(access)) {
       throw error
     }

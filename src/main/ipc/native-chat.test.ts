@@ -59,6 +59,8 @@ async function invokeReadSession(args: {
   sessionId: string
   limit?: number
   transcriptPath?: string
+  beforeOffset?: number
+  wakeWslDistro?: boolean
 }): Promise<unknown> {
   registerNativeChatHandlers()
   const handler = handlers.get('nativeChat:readSession')
@@ -78,6 +80,19 @@ describe('nativeChat:readSession handler', () => {
 
     expect(result.error).toBeDefined()
     expect(result.notFound).toBe(true)
+  })
+
+  it('refuses a page before a row cursor, which would duplicate the newest window', async () => {
+    const result = (await invokeReadSession({
+      agent: 'claude',
+      sessionId: 'missing-session',
+      transcriptPath: join(tmpdir(), 'orca-native-chat-ipc-does-not-exist.jsonl'),
+      beforeOffset: 12,
+      wakeWslDistro: true
+    })) as { error?: string; notFound?: true }
+
+    expect(result.error).toMatch(/not by row cursor/)
+    expect(result.notFound).toBeUndefined()
   })
 
   it('resolves a Claude transcript and returns the full conversation', async () => {

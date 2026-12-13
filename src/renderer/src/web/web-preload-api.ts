@@ -1474,6 +1474,8 @@ function createRuntimeApi(): NonNullable<Partial<PreloadApi>['runtime']> {
 
 function createRuntimeEnvironmentsApi(): NonNullable<Partial<PreloadApi>['runtimeEnvironments']> {
   return {
+    // The web client hosts no browser pages; they stay on the server.
+    prepareBrowserClientHostPlacement: async () => ({ kind: 'server' }),
     list: async () => {
       const environment = requireActiveEnvironmentOrNull()
       return environment ? [redactStoredWebRuntimeEnvironment(environment)] : []
@@ -2185,6 +2187,16 @@ function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
     },
     importExternalPaths: async () => ({ results: [] }),
     stageExternalPathsForRuntimeUpload: async () => ({ sources: [] }),
+    // A web client's host is this build's own, which offers no chat attachment store to upload to.
+    uploadPathsToAgentSessionAttachments: async () => {
+      throw new Error('Uploading chat attachments is not supported in the web client')
+    },
+    abortAgentSessionAttachmentUpload: async () => {},
+    onAgentSessionAttachmentUploadProgress: () => () => {},
+    // The web client has no local files to stream, so staging never yields one to upload.
+    uploadExternalFileToRuntime: async () => {
+      throw new Error('Uploading local files is not supported in the web client')
+    },
     resolveDroppedPathsForAgent: async () => ({ resolvedPaths: [], skipped: [], failed: [] }),
     watchWorktree: () => Promise.resolve(),
     unwatchWorktree: () => Promise.resolve(),
@@ -3317,6 +3329,8 @@ function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notification
   return {
     dispatch: () => Promise.resolve({ delivered: false, reason: 'not-supported' }),
     dismiss: () => Promise.resolve({ dismissed: 0 }),
+    // Why: the browser shows no native notifications, so there are no prompt alerts to retire.
+    settleStructuredPrompts: () => Promise.resolve(),
     openSystemSettings: () => Promise.resolve(),
     getPermissionStatus: () =>
       Promise.resolve({ supported: false, platform: getBrowserPlatform(), requested: false }),
@@ -3398,6 +3412,7 @@ function createAccountsApi(): never {
     cancelPendingLogin: () => Promise.resolve(false),
     reauthenticate: () => Promise.resolve(empty),
     remove: () => Promise.resolve(empty),
+    rename: () => Promise.resolve(empty),
     select: () => Promise.resolve(empty),
     // Why: launch accounts are recorded on the host that owns the PTY, which the
     // web client never is — report no stale panes rather than reject the sweep.

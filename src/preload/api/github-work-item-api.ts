@@ -65,6 +65,8 @@ export type GithubWorkItemApi = {
   workItemByOwnerRepo: (args: {
     repoPath: string
     repoId?: string
+    /** Where the task came from; this host reads it from the repo path, so it is not consulted. */
+    sourceContext?: TaskSourceContext | null
     owner: string
     repo: string
     host?: string

@@ -1,3 +1,12 @@
+import type {
+  AgentSessionAttachmentPathUploadResult,
+  AgentSessionAttachmentUploadProgressEvent,
+  AgentSessionAttachmentUploadTarget
+} from '../../shared/agent-session/agent-session-attachments'
+import type {
+  RuntimeUploadFileStreamRequest,
+  StagedRuntimeUploadFileIdentity
+} from '../../shared/file-import/runtime-upload-staging-contract'
 import type { SearchOptions, SearchResult } from '../../shared/code-search-types'
 import type {
   DirEntry,
@@ -35,6 +44,8 @@ export type FilesystemApi = {
       filePath: string
       connectionId?: string
       includeLocalLogMetadata?: boolean
+      /** `chat-image`: an image a chat shows, which may lie outside every project. */
+      access?: LocalFileAccess
     }) => Promise<{
       content: string
       isBinary: boolean
@@ -127,7 +138,11 @@ export type FilesystemApi = {
       excludePaths?: string[]
       requestToken?: string
       maxResults?: number
+      /** What the quick-open box holds; a paired host may narrow by it, this one lists all and the caller filters. */
+      searchQuery?: string
     }) => Promise<string[]>
+    /** The file's path on this machine, or '' for a picture with no file behind it; desktop only. */
+    getPathForFile?: (file: File) => string
     cancelListFiles: (args: { requestToken: string }) => Promise<void>
     /** Stops the search started with this `requestToken`; one already settled is left as it is. */
     cancelSearch: (args: { requestToken: string }) => Promise<void>
@@ -162,7 +177,11 @@ export type FilesystemApi = {
           }
       )[]
     }>
-    stageExternalPathsForRuntimeUpload: (args: { sourcePaths: string[] }) => Promise<{
+    stageExternalPathsForRuntimeUpload: (args: {
+      sourcePaths: string[]
+      /** Name a dropped extensionless image by its bytes, for Orca-owned destinations. */
+      nameExtensionlessImages?: boolean
+    }) => Promise<{
       sources: (
         | {
             sourcePath: string
@@ -171,7 +190,11 @@ export type FilesystemApi = {
             kind: 'file' | 'directory'
             entries: (
               | { relativePath: string; kind: 'directory' }
-              | { relativePath: string; kind: 'file'; contentBase64: string }
+              | ({
+                  relativePath: string
+                  kind: 'file'
+                  contentBase64: string
+                } & StagedRuntimeUploadFileIdentity)
             )[]
           }
         | {
@@ -186,6 +209,18 @@ export type FilesystemApi = {
           }
       )[]
     }>
+    /** Uploads client-local files to the paired server owning the chat. */
+    uploadPathsToAgentSessionAttachments: (
+      args: AgentSessionAttachmentUploadTarget & { paths: string[]; requestId?: string }
+    ) => Promise<AgentSessionAttachmentPathUploadResult>
+    abortAgentSessionAttachmentUpload: (args: { requestId: string }) => Promise<void>
+    onAgentSessionAttachmentUploadProgress: (
+      callback: (payload: AgentSessionAttachmentUploadProgressEvent) => void
+    ) => () => void
+    /** Streams one staged file to a paired host; refused if the source changed since staging. */
+    uploadExternalFileToRuntime: (
+      args: RuntimeUploadFileStreamRequest
+    ) => Promise<{ byteLength: number }>
     /** One page of a local file; a user-named file may lie outside every project. */
     readFileChunk: (args: {
       filePath: string

@@ -11,7 +11,7 @@ function chat(sessionId: string): AgentSessionTabRecord {
     worktreePath: '/wt',
     repoId: 'r1',
     agent: 'claude',
-    title: 'Claude',
+    title: 'Claude Chat',
     createdAt: 1
   }
 }

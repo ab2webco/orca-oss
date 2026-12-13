@@ -1,3 +1,4 @@
+import type { WslMovedProject } from '../../shared/wsl-move/wsl-moved-project'
 import type { ExecutionHostId } from '../../shared/execution-host'
 import type {
   HostRepoCatalogSnapshot,
@@ -25,6 +26,8 @@ import type {
 import type { BaseRefDefaultResult, BaseRefSearchResult, Repo } from '../../shared/repo-types'
 
 export type RepositoryApi = {
+  /** Projects moved into WSL by upstream's WSL move; this build has no such move, so it is absent. */
+  listWslMoved?: () => Promise<WslMovedProject[]>
   list: () => Promise<Repo[]>
   listForExecutionHost?: (args: ListReposForExecutionHostArgs) => Promise<HostRepoCatalogSnapshot>
   // Why: error union matches the IPC handler's return shape; renderer callers branch on `'error' in result`.

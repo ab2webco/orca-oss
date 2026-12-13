@@ -2081,6 +2081,10 @@ type TerminalCreateOptions = {
   /** The only MCP servers a game member's Claude loads (ORCA-1669). */
   memberMcpGrant?: string[]
   launchPreferences?: AgentLaunchPreferences
+  /** A pane launch's own CLI args; null runs none, omission keeps Settings' defaults. */
+  agentArgsOverride?: string | null
+  /** A pane launch's session options as the launch wire carries them. */
+  agentSessionOptions?: Record<string, string>
   terminalColorQueryReplies?: TerminalOscColorQueryReplyColors
   viewMode?: 'terminal' | 'chat'
   startupCommandDelivery?: WorktreeStartupLaunch['startupCommandDelivery']
@@ -3242,6 +3246,14 @@ function labelsForIds(
       ...(label?.color ? { color: label.color } : {})
     }
   })
+}
+
+export type PlannedAgentPaneLaunch = {
+  command: string
+  env?: Record<string, string>
+  launchConfig?: WorktreeStartupLaunch['launchConfig']
+  launchAgent: TuiAgent
+  startupCommandDelivery?: WorktreeStartupLaunch['startupCommandDelivery']
 }
 
 type TerminalWorkspaceLaunchScope = {
@@ -15468,6 +15480,18 @@ export class OrcaRuntimeService {
     input: ClaudeCustomEndpointAccountInput
   ): Promise<ClaudeRateLimitAccountsState> {
     return this.requireAccountServices().claudeAccounts.addCustomEndpointAccount(input)
+  }
+
+  // Why a remote client may rename: the name is a label on the record, with no path or token in it.
+  renameManagedAccount(
+    agent: 'claude' | 'codex',
+    accountId: string,
+    displayName: string | null
+  ): Promise<ClaudeRateLimitAccountsState | CodexRateLimitAccountsState> {
+    const services = this.requireAccountServices()
+    return agent === 'claude'
+      ? services.claudeAccounts.renameAccount(accountId, displayName)
+      : services.codexAccounts.renameAccount(accountId, displayName)
   }
 
   // Why these two share that exemption: the read hands back no token and the
@@ -28983,6 +29007,38 @@ export class OrcaRuntimeService {
     return (await this.buildAgentTerminalCreateOptions(workspace, opts, agent)) ?? opts
   }
 
+  /** Upstream's pane agent launch: the host plans the command a desktop pane's first spawn runs. */
+  async planAgentPaneLaunch(
+    worktreeId: string,
+    request: {
+      agent: TuiAgent
+      agentArgs?: string | null
+      sessionOptions?: Record<string, string>
+    }
+  ): Promise<PlannedAgentPaneLaunch> {
+    const workspace = await this.resolveTerminalWorkspaceLaunchScope(`id:${worktreeId}`)
+    const planned = await this.resolveRequestedAgentTerminalCreateOptions(
+      workspace,
+      {
+        ...(request.agentArgs !== undefined ? { agentArgsOverride: request.agentArgs } : {}),
+        ...(request.sessionOptions ? { agentSessionOptions: request.sessionOptions } : {})
+      },
+      request.agent
+    )
+    if (!planned.command) {
+      throw new Error(`Could not build launch command for ${request.agent}.`)
+    }
+    return {
+      command: planned.command,
+      ...(planned.env ? { env: planned.env } : {}),
+      ...(planned.launchConfig ? { launchConfig: planned.launchConfig } : {}),
+      launchAgent: request.agent,
+      ...(planned.startupCommandDelivery
+        ? { startupCommandDelivery: planned.startupCommandDelivery }
+        : {})
+    }
+  }
+
   /** `--agent` is an explicit request for the configured launch defaults, so an
    *  unusable agent must fail loudly instead of degrading to a bare shell. */
   private async resolveRequestedAgentTerminalCreateOptions(
@@ -29018,12 +29074,16 @@ export class OrcaRuntimeService {
     const platform = this.getAgentLaunchPlatformForWorkspace(workspace)
     // Why: folder workspaces have no repo, so remoteness comes from the connection.
     const isRemote = workspace.repo ? repoIsRemote(workspace.repo) : Boolean(workspace.connectionId)
-    const sessionOptions = this.toAgentSessionOptions(opts.launchPreferences)
+    const sessionOptions =
+      opts.agentSessionOptions ?? this.toAgentSessionOptions(opts.launchPreferences)
     const builtPlan = buildAgentStartupPlan({
       agent,
       prompt: '',
       cmdOverrides: settings.agentCmdOverrides ?? {},
-      agentArgs: resolveTuiAgentLaunchArgs(agent, settings.agentDefaultArgs),
+      agentArgs:
+        opts.agentArgsOverride !== undefined
+          ? (opts.agentArgsOverride ?? '')
+          : resolveTuiAgentLaunchArgs(agent, settings.agentDefaultArgs),
       agentEnv: gameMemberAgentEnvOf(
         agent,
         resolveTuiAgentLaunchEnv(agent, settings.agentDefaultEnv),

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineMethod, defineStreamingMethod, type RpcAnyMethod } from '../core'
 import { CLAUDE_TERMINAL_SWITCH_METHODS } from './accounts-claude-terminal-switch'
 import { GLOBAL_CONFIG_METHODS } from './accounts-global-config'
+import { ACCOUNT_RENAME_METHODS } from './accounts-rename'
 
 // Why: monotonically increasing per-process counter avoids the Date.now()
 // collision that fired when two near-simultaneous accounts.subscribe calls
@@ -398,6 +399,7 @@ export const ACCOUNT_METHODS: readonly RpcAnyMethod[] = [
     }
   }),
   ...CLAUDE_TERMINAL_SWITCH_METHODS,
+  ...ACCOUNT_RENAME_METHODS,
   defineMethod({
     name: 'accounts.unsubscribe',
     params: AccountsUnsubscribeParams,

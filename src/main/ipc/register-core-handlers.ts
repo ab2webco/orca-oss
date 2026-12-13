@@ -66,6 +66,7 @@ import { registerCodexConfigSyncHandlers } from './codex-config-sync'
 import { getPtyIdForPaneKey } from './pty'
 import { registerAgentTrustHandlers } from './agent-trust'
 import { registerAgentMcpServersHandlers } from './agent-mcp-servers'
+import { registerAccountRenameHandlers } from './account-rename-ipc'
 import { registerClaudeAccountHandlers } from './claude-accounts'
 import { registerMiniMaxCredentialsHandlers } from './minimax-credentials'
 import { registerGrokAccountHandlers } from './grok-accounts'
@@ -163,6 +164,7 @@ export function registerCoreHandlers(
   registerAgentTrustHandlers()
   registerAgentMcpServersHandlers()
   registerClaudeAccountHandlers(claudeAccounts, store)
+  registerAccountRenameHandlers(claudeAccounts, codexAccounts)
   registerMiniMaxCredentialsHandlers(rateLimits)
   registerGrokAccountHandlers()
   registerOrcaMcpServersHandlers()

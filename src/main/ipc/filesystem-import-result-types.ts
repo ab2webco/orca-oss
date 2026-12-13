@@ -1,3 +1,4 @@
+import type { StagedRuntimeUploadFileIdentity } from '../../shared/file-import/runtime-upload-staging-contract'
 export type ImportSkipReason = 'missing' | 'symlink' | 'permission-denied' | 'unsupported'
 
 export type ResolveDroppedPathsResult = {
@@ -48,4 +49,10 @@ export type StagedExternalImportSource =
 
 export type StagedExternalImportEntry =
   | { relativePath: string; kind: 'directory' }
-  | { relativePath: string; kind: 'file'; contentBase64: string }
+  // Identity lets upstream's import stream the file later and refuse it if it was swapped; the
+  // bytes stay for our own import client until it is retired.
+  | ({
+      relativePath: string
+      kind: 'file'
+      contentBase64: string
+    } & StagedRuntimeUploadFileIdentity)

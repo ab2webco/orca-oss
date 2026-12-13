@@ -3,8 +3,10 @@ import type { RuntimeMobileSessionAgentTab } from '../../shared/remote-runtime/s
 import type { RuntimeMobileSessionTabsResult } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { defaultAgentChatLabel } from '../../shared/agent-session/conversation-naming/agent-session-chat-label'
 
-/** A chat tab's title until Claude names its conversation. */
-export const DEFAULT_AGENT_SESSION_TAB_TITLE = 'Claude'
+/** A chat tab's title until Claude names its conversation: the name upstream's renderer opens it with. */
+export const DEFAULT_AGENT_SESSION_TAB_TITLE = defaultAgentChatLabel('claude')
+/** The default this host saved tabs under before it used upstream's name. */
+const LEGACY_CLAUDE_TAB_TITLE = 'Claude'
 /** A Codex chat tab's title until Codex names its thread: the name upstream's renderer opens it with. */
 export const DEFAULT_CODEX_SESSION_TAB_TITLE = defaultAgentChatLabel('codex')
 
@@ -64,10 +66,17 @@ function isRecord(value: unknown): value is AgentSessionTabRecord {
   )
 }
 
+// Why: a tab saved under the old default would read as named 'Claude' and never take Claude's name.
+function withCurrentDefaultTitle(record: AgentSessionTabRecord): AgentSessionTabRecord {
+  return record.title === LEGACY_CLAUDE_TAB_TITLE && record.titleSource !== 'user'
+    ? { ...record, title: DEFAULT_AGENT_SESSION_TAB_TITLE }
+    : record
+}
+
 function readRecords(persistence: AgentSessionTabPersistence): AgentSessionTabRecord[] {
   try {
     const parsed: unknown = JSON.parse(persistence.read() ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter(isRecord) : []
+    return Array.isArray(parsed) ? parsed.filter(isRecord).map(withCurrentDefaultTitle) : []
   } catch {
     // Why: a damaged file must not stop the host; its chats only stop being listed.
     return []

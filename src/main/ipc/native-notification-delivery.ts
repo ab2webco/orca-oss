@@ -15,6 +15,7 @@ import {
   waitForNotificationDisplay
 } from './native-notification-lifecycle'
 import { recordNotificationDeliveryOutcome } from './notification-permission-probe'
+import { shownNotificationSubject, type ShownNotificationSubject } from './notification-retirement'
 import { getTrustedUIRendererWindow } from './ui'
 
 export function deliverNativeNotification(
@@ -40,8 +41,12 @@ export function deliverNativeNotification(
   // Why: prevent GC from collecting the notification and its click handler while it's still visible.
   let clickHandler: (() => void) | null = null
   let failedHandler: ((_event: unknown, error?: string) => void) | null = null
-  const entryForId: { notification: Notification; release: () => void } | null = args.notificationId
-    ? { notification, release: () => {} }
+  const entryForId: {
+    notification: Notification
+    release: () => void
+    subject: ShownNotificationSubject
+  } | null = args.notificationId
+    ? { notification, release: () => {}, subject: shownNotificationSubject(args) }
     : null
   const release = retainNotificationUntilRelease(notification, () => {
     if (clickHandler) {

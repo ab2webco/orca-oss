@@ -27,6 +27,10 @@ export type NativeChatReadSessionArgs = {
   /** Authoritative transcript path from the agent hook (providerSession), used to
    *  locate the file when the session id no longer names it (recent Claude Code). */
   transcriptPath?: string
+  /** Upstream's user act that may start a stopped WSL distro; this build stops none when idle. */
+  wakeWslDistro?: boolean
+  /** Upstream's row cursor. Messages here carry no transcriptOrder, so no window should send one. */
+  beforeOffset?: number
 }
 
 // Why: render and parse only the recent window so long transcripts do not stall
@@ -35,6 +39,10 @@ const DESKTOP_READ_WINDOW = 300
 
 async function readSession(args: NativeChatReadSessionArgs): Promise<ReadTranscriptResult> {
   const { agent, sessionId } = args
+  // A page before a cursor this host never stamped would come back as the newest window, duplicated.
+  if (args.beforeOffset !== undefined) {
+    return { error: 'This chat pages by reading a larger window, not by row cursor.' }
+  }
   // Clamp to a positive window; default to the desktop window for the first page.
   const limit = args.limit && args.limit > 0 ? Math.floor(args.limit) : DESKTOP_READ_WINDOW
   return readNativeChatTranscriptTail({

@@ -1,3 +1,4 @@
+import type { NativeChatVisualTheme } from '../../shared/native-chat/visuals/native-chat-visual-theme'
 import type {
   AgentType,
   NativeChatMessage,
@@ -55,13 +56,17 @@ export type NativeChatSubscribeArgs = {
 }
 
 export type NativeChatApi = {
+  /** Upstream's theme for chat-created HTML file guests; this host opens no such guests, so it is absent. */
+  publishVisualGuestTheme?: (theme: NativeChatVisualTheme) => void
   /** Read the on-disk transcript for an agent + session id, windowed to the most recent `limit`
    *  turns. `transcriptPath` is the hook-reported authoritative path, preferred over the id glob. */
   readSession: (
     agent: AgentType,
     sessionId: string,
     limit?: number,
-    transcriptPath?: string
+    transcriptPath?: string,
+    /** wakeWslDistro: this build stops no WSL distro when idle. beforeOffset: a row cursor this host does not stamp. */
+    options?: { wakeWslDistro?: boolean; beforeOffset?: number }
   ) => Promise<NativeChatReadSessionResult>
   /** Live-tail a transcript. The first frame is a bounded race-safe snapshot;
    *  later frames contain only newly appended messages. */

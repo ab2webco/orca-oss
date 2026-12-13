@@ -14,6 +14,7 @@ import { RuntimeRpcCallQueueOverloadError } from '../../shared/runtime-rpc-call-
 import type { RuntimeRpcFailure, RuntimeRpcResponse } from '../../shared/runtime-rpc-envelope'
 import type { RuntimeStatus } from '../../shared/runtime-types'
 import type { Store } from '../persistence'
+import { desktopChatCreationHistory } from './desktop-chat-creation-history'
 import { verifyAndAddRuntimeEnvironmentFromPairingCode } from './runtime-environment-pairing-verification'
 import { closeRemoteRuntimeRequestConnection } from './runtime-environment-request-connections'
 import {
@@ -54,6 +55,9 @@ export function registerRuntimeEnvironmentConnectivityHandlers({
   getUserDataPath,
   invalidateTransport
 }: ConnectivityHandlerOptions): void {
+  ipcMain.handle('runtimeEnvironments:desktopCreatedChatIds', () =>
+    desktopChatCreationHistory(getUserDataPath()).sessionIds()
+  )
   ipcMain.handle('runtimeEnvironments:list', () =>
     listEnvironments(getUserDataPath()).map(redactRuntimeEnvironment)
   )
@@ -89,6 +93,7 @@ export function registerRuntimeEnvironmentConnectivityHandlers({
         throw new Error('Choose another Active Server in Advanced before removing this server.')
       }
       const removed = removeEnvironment(getUserDataPath(), args.selector)
+      desktopChatCreationHistory(getUserDataPath()).removeEnvironment(removed.id)
       manuallyDisconnectedEnvironmentIds.delete(removed.id)
       invalidateTransport(removed.id)
       closeLegacySelectorTransport(args.selector, removed.id)
@@ -190,6 +195,11 @@ function registerPassiveCallHandler(getUserDataPath: () => string): void {
       if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
         return manuallyDisconnectedResponse(environment)
       }
+      desktopChatCreationHistory(getUserDataPath()).recordCreate(
+        environment.id,
+        args.method,
+        args.params
+      )
       let response: RuntimeRpcResponse<unknown>
       try {
         response = await callRuntimeEnvironment(
