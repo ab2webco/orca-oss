@@ -70,10 +70,14 @@ export async function resolveClaudeStructuredLaunch(
       'Structured chats run on this machine only; this worktree is on an SSH host.'
     )
   }
-  const account = await adapter.prepareClaudeAuth({
-    runtime: 'host',
-    overrideAccountId: worktree.claudeAccountId ?? null
-  })
+  const account = await adapter
+    .prepareClaudeAuth({ runtime: 'host', overrideAccountId: worktree.claudeAccountId ?? null })
+    .catch((error: unknown) => {
+      // Why: a removed or wrong-runtime account is the person's to fix, so the tab shows its words.
+      throw new StructuredChatUnavailableError(
+        error instanceof Error ? error.message : String(error)
+      )
+    })
   const env = claudeSdkLaunchEnv(baseEnv, account)
   const cli = resolveClaudeCliPath(adapter.claudeCommandOverride(), env.PATH)
   if (!cli) {

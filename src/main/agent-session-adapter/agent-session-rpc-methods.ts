@@ -17,7 +17,6 @@ import {
 import { RespondToQuestionParams } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
 import {
   CancelParams,
-  CreateParams,
   OptionsParams,
   RespondParams,
   SendParams
@@ -33,6 +32,7 @@ import {
   type RpcAnyMethod,
   type RpcContext
 } from '../runtime/rpc/core'
+import { AccountCreateParams } from './agent-session-create-params'
 import { agentSessionOptionMethods } from './agent-session-option-methods'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
@@ -93,7 +93,7 @@ export function agentSessionRpcMethods(
   return [
     defineMethod({
       name: 'agentSession.create',
-      params: CreateParams,
+      params: AccountCreateParams,
       handler: async (
         params,
         { runtime }
@@ -107,7 +107,12 @@ export function agentSessionRpcMethods(
           return refused(`Structured chats on this host run Claude only, not ${params.agent}.`)
         }
         const worktree = await runtime.showManagedWorktree(params.worktree)
-        const { session, created } = registry.create(params.envelope.sessionId, worktree)
+        // Why the pin is the fallback: a caller that names the pane's account wins over the worktree's.
+        const claudeAccountId = params.claudeAccountId ?? worktree.claudeAccountId
+        const { session, created } = registry.create(params.envelope.sessionId, {
+          ...worktree,
+          claudeAccountId
+        })
         let firstMessage
         if (created && params.firstMessage) {
           const { text, content } = await claudeSendContent(params.firstMessage.body.blocks)
