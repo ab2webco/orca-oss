@@ -1690,14 +1690,12 @@ src/renderer/src/lib/agent-session/identity/pane-tab-conversation-resolution.ts
 src/renderer/src/lib/agent-session/launch/background/agent-background-session-timeout-toast.ts
 src/renderer/src/lib/agent-session/launch/continuation/structured-agent-launch-settlement.ts
 src/renderer/src/lib/agent-session/launch/failure/agent-launch-failure.ts
-src/renderer/src/lib/agent-session/launch/inventory/agent-detection-target-inventory.ts
 src/renderer/src/lib/agent-session/launch/inventory/host-chat-program-acquisition.ts
 src/renderer/src/lib/agent-session/launch/inventory/host-chat-program.ts
 src/renderer/src/lib/agent-session/launch/inventory/local-detection-context-key.ts
 src/renderer/src/lib/agent-session/launch/inventory/observed-agent-targets.ts
 src/renderer/src/lib/agent-session/launch/inventory/use-relayed-wsl-host-unavailable.ts
 src/renderer/src/lib/agent-session/launch/inventory/useAgentDetectionTarget.ts
-src/renderer/src/lib/agent-session/launch/inventory/useDetectedAgents.ts
 src/renderer/src/lib/agent-session/launch/new-tab/launch-agent-execution-context.ts
 src/renderer/src/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-args.ts
 src/renderer/src/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-host-agents.ts

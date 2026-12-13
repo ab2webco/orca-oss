@@ -15,7 +15,11 @@ export type LocalDetectedAgentState = {
   pathSource: PathSource | null
   pathFailureReason: ShellHydrationFailureReason | null
   ensureDetectedAgents: (worktreeId?: string | null) => Promise<TuiAgent[]>
-  refreshDetectedAgents: (worktreeId?: string | null) => Promise<TuiAgent[]>
+  // options: upstream's copied inventory passes them; our refresh always reaches the host.
+  refreshDetectedAgents: (
+    worktreeId?: string | null,
+    options?: { wakeWslDistro?: boolean; userInitiated?: boolean }
+  ) => Promise<TuiAgent[]>
   clearLocalDetectedAgentContextsForProjects: (projectIds: readonly string[]) => void
   clearLocalDetectedAgents: () => void
 }

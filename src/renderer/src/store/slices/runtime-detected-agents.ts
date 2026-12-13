@@ -20,7 +20,8 @@ export type RuntimeDetectedAgentsSlice = {
    *  servers that predate the refresh RPC. */
   refreshRuntimeDetectedAgents: (
     environmentId: string,
-    worktreeId?: string | null
+    worktreeId?: string | null,
+    options?: { userInitiated?: boolean }
   ) => Promise<TuiAgent[]>
   clearRuntimeDetectedAgents: (environmentId: string) => void
   /** Drops runtime detected-agent caches for environments not in the kept set.

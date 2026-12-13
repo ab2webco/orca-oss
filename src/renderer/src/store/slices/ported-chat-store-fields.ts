@@ -45,7 +45,10 @@ export type PortedChatStoreFieldsSlice = {
   ensureAllDetectedAgents: (worktreeId?: string | null) => Promise<TuiAgent[]>
   ensureNativeDetectedAgents: () => Promise<TuiAgent[]>
   ensureDetectedAgentsForPicker: (worktreeId?: string | null) => Promise<TuiAgent[]>
-  refreshAllDetectedAgents: (worktreeId?: string | null) => Promise<TuiAgent[]>
+  refreshAllDetectedAgents: (
+    worktreeId?: string | null,
+    options?: { wakeWslDistro?: boolean; userInitiated?: boolean }
+  ) => Promise<TuiAgent[]>
   readRuntimeHostStatusSnapshots: () => Promise<void>
   remoteAgentInventoryOutcome: (key: string) => InventoryOutcome
   runtimeAgentInventoryOutcome: (key: string) => InventoryOutcome

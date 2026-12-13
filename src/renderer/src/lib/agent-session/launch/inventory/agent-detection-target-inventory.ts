@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file, reading our detection slices through toUpstreamDetectedAgents (our claude-zai has no upstream catalog entry).
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { runtimeEnvironmentSupportsCapability } from '@/runtime/rpc/compatibility/runtime-capability-proof'
 import { ensureLocalRuntimeCapabilities } from '@/runtime/hosts/capabilities/local-runtime-capabilities'
@@ -17,6 +18,7 @@ import {
   parseExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import { toUpstreamDetectedAgents, toUpstreamDetectedAgentsLater } from './upstream-detected-agents'
 
 type DetectionReadState = Pick<
   AppState,
@@ -39,15 +41,17 @@ export function readDetectedAgentsForTarget(
   target: AgentDetectionTarget
 ): TuiAgent[] | null {
   if (target.kind === 'ssh') {
-    return state.remoteDetectedAgentIds[target.connectionId] ?? null
+    return toUpstreamDetectedAgents(state.remoteDetectedAgentIds[target.connectionId] ?? null)
   }
   if (target.kind === 'runtime') {
     const key = getRuntimeAgentInventoryKey(target.environmentId, target.worktreeId)
-    return state.runtimeDetectedAgentIds[key] ?? null
+    return toUpstreamDetectedAgents(state.runtimeDetectedAgentIds[key] ?? null)
   }
-  return target.contextKey
-    ? (state.localDetectedAgentIdsByContext[target.contextKey] ?? null)
-    : state.detectedAgentIds
+  return toUpstreamDetectedAgents(
+    target.contextKey
+      ? (state.localDetectedAgentIdsByContext[target.contextKey] ?? null)
+      : state.detectedAgentIds
+  )
 }
 
 export function ensureDetectedAgentsForTarget(
@@ -55,12 +59,14 @@ export function ensureDetectedAgentsForTarget(
   target: AgentDetectionTarget
 ): Promise<TuiAgent[]> {
   if (target.kind === 'ssh') {
-    return state.ensureRemoteDetectedAgents(target.connectionId)
+    return toUpstreamDetectedAgentsLater(state.ensureRemoteDetectedAgents(target.connectionId))
   }
   if (target.kind === 'runtime') {
-    return state.ensureRuntimeDetectedAgents(target.environmentId, target.worktreeId)
+    return toUpstreamDetectedAgentsLater(
+      state.ensureRuntimeDetectedAgents(target.environmentId, target.worktreeId)
+    )
   }
-  return state.ensureDetectedAgents(target.worktreeId)
+  return toUpstreamDetectedAgentsLater(state.ensureDetectedAgents(target.worktreeId))
 }
 
 function detectionTargetForWorktree(
@@ -130,9 +136,11 @@ export function ensureDetectedAgentsForRepo(
   if (host?.kind === 'runtime') {
     return null
   }
-  return host?.kind === 'ssh'
-    ? state.ensureRemoteDetectedAgents(host.targetId)
-    : state.ensureDetectedAgents()
+  return toUpstreamDetectedAgentsLater(
+    host?.kind === 'ssh'
+      ? state.ensureRemoteDetectedAgents(host.targetId)
+      : state.ensureDetectedAgents()
+  )
 }
 
 /** A just-created workspace's agents; names it to its project's host while the new row hydrates. */
@@ -147,7 +155,9 @@ export function ensureDetectedAgentsForNewWorktree(
   }
   const host = parseExecutionHostId(getRepoExecutionHostId(repo))
   return host?.kind === 'runtime'
-    ? state.ensureRuntimeDetectedAgents(host.environmentId, worktreeId)
+    ? toUpstreamDetectedAgentsLater(
+        state.ensureRuntimeDetectedAgents(host.environmentId, worktreeId)
+      )
     : (ensureDetectedAgentsForRepo(state, repo) ?? Promise.resolve([]))
 }
 

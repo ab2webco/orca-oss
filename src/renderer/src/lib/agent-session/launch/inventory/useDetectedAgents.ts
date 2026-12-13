@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file, reading our detection slices through toUpstreamDetectedAgents (our claude-zai has no upstream catalog entry).
 import { useAppStateViewActive, useAppStateValue } from '@/store/retained-views/app-state-view'
 import { useCallback, useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store/index'
@@ -8,6 +9,7 @@ import { runtimeHostContactForEntry } from '../../../../../../shared/remote-runt
 import { getRuntimeAgentInventoryKey } from '@/store/slices/agent-inventory/runtime-agent-inventory-key'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import { observedAgentTargetsForGroup } from './observed-agent-targets'
+import { toUpstreamDetectedAgents, toUpstreamDetectedAgentsLater } from './upstream-detected-agents'
 import { useRelayedWslHostReach } from './use-relayed-wsl-host-unavailable'
 
 export type AgentObservationGroup = { worktreeId: string; groupId: string }
@@ -138,14 +140,16 @@ export function useDetectedAgents(
       return null
     }
     if (targetKind === 'ssh' && targetId) {
-      return s.remoteDetectedAgentIds[targetId] ?? null
+      return toUpstreamDetectedAgents(s.remoteDetectedAgentIds[targetId] ?? null)
     }
     if (targetKind === 'runtime' && recordKey) {
-      return s.runtimeDetectedAgentIds[recordKey] ?? null
+      return toUpstreamDetectedAgents(s.runtimeDetectedAgentIds[recordKey] ?? null)
     }
-    return localContextKey
-      ? (s.localDetectedAgentIdsByContext[localContextKey] ?? null)
-      : s.detectedAgentIds
+    return toUpstreamDetectedAgents(
+      localContextKey
+        ? (s.localDetectedAgentIdsByContext[localContextKey] ?? null)
+        : s.detectedAgentIds
+    )
   })
   const isLoading = useAppStateValue((s) => {
     if (isUnknown) {
@@ -195,20 +199,24 @@ export function useDetectedAgents(
     // Imperative action reads avoid six inert subscriptions per retained tab bar.
     const state = useAppStore.getState()
     if (targetKind === 'runtime' && targetId) {
-      return state.refreshRuntimeDetectedAgents(targetId, runtimeWorktreeId, {
-        userInitiated: true
-      })
-    }
-    if (targetKind === 'ssh' && targetId) {
-      return state.refreshRemoteDetectedAgents(targetId)
-    }
-    // Only the refresh control calls this: a user act that may start a stopped WSL distro.
-    return includeDisabled
-      ? state.refreshAllDetectedAgents(localWorktreeId, {
-          wakeWslDistro: true,
+      return toUpstreamDetectedAgentsLater(
+        state.refreshRuntimeDetectedAgents(targetId, runtimeWorktreeId, {
           userInitiated: true
         })
-      : state.refreshDetectedAgents(localWorktreeId, { wakeWslDistro: true, userInitiated: true })
+      )
+    }
+    if (targetKind === 'ssh' && targetId) {
+      return toUpstreamDetectedAgentsLater(state.refreshRemoteDetectedAgents(targetId))
+    }
+    // Only the refresh control calls this: a user act that may start a stopped WSL distro.
+    return toUpstreamDetectedAgentsLater(
+      includeDisabled
+        ? state.refreshAllDetectedAgents(localWorktreeId, {
+            wakeWslDistro: true,
+            userInitiated: true
+          })
+        : state.refreshDetectedAgents(localWorktreeId, { wakeWslDistro: true, userInitiated: true })
+    )
   }, [includeDisabled, isUnknown, localWorktreeId, runtimeWorktreeId, targetKind, targetId])
 
   useEffect(() => {
