@@ -2960,9 +2960,8 @@ function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
     performNativePaste: () => {
       document.execCommand?.('paste')
     },
-    performNativeSelectionAction: (action) => {
-      document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll')
-    },
+    performNativeSelectionAction: (action) =>
+      Promise.resolve(document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll') ?? false),
     onExportPdfRequested: () => noopUnsubscribe,
     onAppMenuPaste: () => noopUnsubscribe,
     onAppMenuSelectionAction: () => noopUnsubscribe,

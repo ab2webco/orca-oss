@@ -4659,9 +4659,8 @@ const api = {
         mode: options?.mode === 'paste-and-match-style' ? 'paste-and-match-style' : 'paste'
       })
     },
-    performNativeSelectionAction: (action: 'copy' | 'select-all'): void => {
-      ipcRenderer.send('ui:performNativeSelectionAction', action)
-    },
+    performNativeSelectionAction: (action: 'copy' | 'select-all'): Promise<boolean> =>
+      ipcRenderer.invoke('ui:performNativeSelectionAction', action),
     writeClipboardFile: (
       args:
         | {
