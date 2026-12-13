@@ -33,3 +33,4 @@ sonar src/shared/sonar-cli-location.ts -- resolves the installed plugin's CLI pa
 sonar src/shared/notifications/notification-settings-types.ts -- a copied upstream v1.4.304 type whose 'sonar' is a notification sound id, not the Sonar plugin (ORCA-1718)
 engram src/main/runtime/orca-runtime.ts -- wires Engram as a lesson mirror; lessons live in Orca's own store
 engram src/main/runtime/orchestrator-game-lesson-engram.ts -- the mirror itself: 1.5 s timeout, a failure never reaches a brief
+sonar src/shared/agent-hook-listener/providers/copilot/copilot-tool-fields.ts -- upstream file kept byte-identical; "parseJsonArgs" only spells the letters s-o-n-a-r, it uses no Sonar
