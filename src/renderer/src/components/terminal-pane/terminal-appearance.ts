@@ -235,6 +235,7 @@ export function applyTerminalAppearance(
     pane.terminal.options.fastScrollSensitivity = normalizeTerminalFastScrollSensitivity(
       settings.terminalFastScrollSensitivity
     )
+    pane.terminal.options.scrollOnUserInput = settings.terminalScrollOnUserInput !== false
     // Why only 'true': 'left'/'right' are handled in the keydown policy, which needs Option composable at the xterm level.
     pane.terminal.options.macOptionIsMeta = effectiveMacOptionAsAlt === 'true'
     // Why unconditional: the helper no-ops when addon state already matches, so this keeps new panes and live toggles in sync.

@@ -59,6 +59,7 @@ function createSettings(overrides: Partial<GlobalSettings> = {}): GlobalSettings
   return {
     workspaceDir: testState.fakeHomeDir,
     machineName: '',
+    terminalScrollOnUserInput: true,
     nestWorkspaces: false,
     refreshLocalBaseRefOnWorktreeCreate: false,
     localBaseRefSuggestionDismissed: false,
