@@ -32782,6 +32782,8 @@ export class OrcaRuntimeService {
     // Why never throw: a lesson that cannot be kept must not cost the member its history.
     if (signal) {
       await this.gameLessons.record(project, signal).catch(() => undefined)
+      // Why: an open Team thread shows the kept lesson as a memory chip (ORCA-1702).
+      this.gameInboxChange.mailArrived()
     }
     // Why: a member freed by sweep or stop is done, so a restart must not offer to resume it.
     if (args.record.ticket) {
@@ -33186,6 +33188,15 @@ export class OrcaRuntimeService {
   }): Promise<{ lessons: GameLesson[] }> {
     const { key } = await this.gameHistoryProjectOf(args)
     return { lessons: await this.gameLessons.list(this.gameLessonProjectOf(key)) }
+  }
+
+  // Why not Engram: the Team thread polls, and its chips show what Orca itself kept.
+  async listGameLessonsKept(args: {
+    worktreeId?: string
+    terminalHandle?: string
+  }): Promise<GameLesson[]> {
+    const { key } = await this.gameHistoryProjectOf(args)
+    return this.gameLessonStore.list(key)
   }
 
   // Why the repo's name: Engram files a project's memories under it, as its own hooks do.

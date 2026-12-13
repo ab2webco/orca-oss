@@ -57,7 +57,7 @@ describe('readGameInboxThreads', () => {
     expect(call).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'game.inboxThreads',
-        params: { worktreeId: 'repo::wt', team: true }
+        params: { worktreeId: 'repo::wt', team: true, memory: true }
       })
     )
   })

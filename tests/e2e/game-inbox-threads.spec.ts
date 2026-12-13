@@ -358,6 +358,31 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     await expect(card).toContainText('4 files')
     await captureEveryWidth('thread-pr-card')
 
+    // ORCA-12's PR merges and Orca keeps the lesson: a "saved to memory" chip on its member's line.
+    await client.call('game.historyRecord', {
+      worktreeId,
+      terminalHandle: lead,
+      record: {
+        ticket: 'ORCA-12',
+        repo: null,
+        branch: null,
+        agent: 'codex',
+        account: null,
+        launchedAt: null,
+        endedAt: new Date().toISOString(),
+        outcome: 'merged',
+        pr: '#41 merged',
+        lastReport: 'PR #41 merged into main'
+      }
+    })
+    const memory = thread.locator('[data-team-post-kind="memory"]')
+    await expect(memory).toBeVisible({ timeout: 30_000 })
+    await expect(memory).toContainText('Saved to memory')
+    await expect(memory).toContainText('Merged: PR #41 merged into main')
+    // Why the canvas: the chip sits on the member's line, so it carries the member's face.
+    await expect(memory.locator('canvas')).toHaveCount(1)
+    await captureEveryWidth('thread-memory')
+
     // One ticket's posts only, from the filter.
     await inbox.getByTestId('game-team-thread-filter').click()
     await orcaPage.getByRole('option', { name: 'ORCA-14' }).click()
