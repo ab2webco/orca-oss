@@ -1,12 +1,15 @@
 import type { SFTPWrapper } from 'ssh2'
 import {
   buildManagedCommandHook,
-  getSharedManagedScriptPath,
   writeManagedScript,
   type HookCommandConfig,
   type HooksConfig
 } from '../agent-hooks/installer-utils'
 import { writeManagedScriptRemote } from '../agent-hooks/installer-utils-remote'
+import {
+  getLabManagedScriptPath,
+  getRemoteLabManagedScriptPath
+} from '../agent-hooks/lab-hooks-dir'
 import { refreshManagedScriptIfPresent } from '../agent-hooks/managed-hook-script-refresh'
 import { createManagedCommandMatcher } from '../agent-hooks/managed-hook-command-recognition'
 import {
@@ -41,7 +44,7 @@ export function applyLocalPreCompactGate(
   config: HooksConfig,
   version?: string | null
 ): HooksConfig {
-  const scriptPath = getSharedManagedScriptPath(localGateFileName())
+  const scriptPath = getLabManagedScriptPath(localGateFileName())
   writeManagedScript(scriptPath, getPreCompactGateScript('local'))
   const events =
     version === undefined
@@ -62,7 +65,7 @@ export async function applyRemotePreCompactGate(
   if (events.length === 0) {
     return config
   }
-  const scriptPath = `${remoteHome.replace(/\/$/, '')}/.orca/agent-hooks/${POSIX_GATE_FILE_NAME}`
+  const scriptPath = getRemoteLabManagedScriptPath(remoteHome, POSIX_GATE_FILE_NAME)
   await writeManagedScriptRemote(sftp, scriptPath, getPreCompactGateScript('posix'))
   return applyManagedHooks(config, posixGateHook(), POSIX_GATE_FILE_NAME, events)
 }
@@ -102,7 +105,7 @@ export function removePreCompactGate(config: HooksConfig): {
 
 export async function refreshPreCompactGateScript(): Promise<void> {
   await refreshManagedScriptIfPresent(
-    getSharedManagedScriptPath(localGateFileName()),
+    getLabManagedScriptPath(localGateFileName()),
     getPreCompactGateScript('local')
   )
 }

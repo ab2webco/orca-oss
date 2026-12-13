@@ -203,6 +203,21 @@ function runPosixHook(command: string, extraEnv: NodeJS.ProcessEnv = {}): Promis
   return runHookProcess('/bin/sh', ['-c', command], hookEnvironment(extraEnv))
 }
 
+// Why both folders: Claude's scripts live in Lab's own folder (ORCA-1733), the rest in agent-hooks.
+const MANAGED_HOOK_DIRS = ['lab-hooks', 'agent-hooks']
+
+function readManagedHookFiles(home: string): string[] {
+  return MANAGED_HOOK_DIRS.flatMap((dir) => {
+    const path = join(home, '.orca', dir)
+    return existsSync(path) ? readdirSync(path) : []
+  })
+}
+
+function managedHookPath(home: string, fileName: string): string {
+  const owned = join(home, '.orca', 'lab-hooks', fileName)
+  return existsSync(owned) ? owned : join(home, '.orca', 'agent-hooks', fileName)
+}
+
 async function generatePosixScripts(): Promise<Map<string, string>> {
   const scripts = new Map<string, string>()
   for (const entry of REMOTE_INSTALLERS) {
@@ -210,7 +225,7 @@ async function generatePosixScripts(): Promise<Map<string, string>> {
     const status = await entry.install(memory.sftp)
     expect(status.state, `${entry.agent} install status`).toBe('installed')
     const generated = [...memory.fs.files.entries()].filter(
-      ([path]) => path.includes('/.orca/agent-hooks/') && path.endsWith('.sh')
+      ([path]) => /\/\.orca\/(?:agent|lab)-hooks\//.test(path) && path.endsWith('.sh')
     )
     // Why: Claude ships a second managed script (the statusline usage feed); the stdin lifecycle contract applies to every generated script.
     expect(generated.length, `${entry.agent} generated scripts`).toBeGreaterThan(0)
@@ -247,15 +262,14 @@ describe('Windows managed hook stdin structure', () => {
           expect(entry.install().state, `${entry.agent} install status`).toBe('installed')
         }
       })
-      const hooksDir = join(home, '.orca', 'agent-hooks')
-      const fileNames = readdirSync(hooksDir)
+      const fileNames = readManagedHookFiles(home)
       const mainBatchScripts = fileNames.filter(
         (name) => name.endsWith('-hook.cmd') && !name.startsWith('antigravity-')
       )
       mainBatchScripts.push('antigravity-hook.cmd')
       expect(mainBatchScripts).toHaveLength(10)
       for (const fileName of mainBatchScripts) {
-        const script = readFileSync(join(hooksDir, fileName), 'utf8')
+        const script = readFileSync(managedHookPath(home, fileName), 'utf8')
         // Why: missing-env path must not touch more.com — hang class from #11549.
         expect(script, `${fileName} port guard`).toContain(
           'if "%ORCA_AGENT_HOOK_PORT%"=="" exit /b 0'
@@ -285,7 +299,7 @@ describe('Windows managed hook stdin structure', () => {
       // Why (#11549): the Devin skip is the only remaining in-script jump to more.com, so it
       // must sit below the env guards — otherwise a Devin session outside an Orca pane still
       // parks there and strands the hook exactly like the pre-fix guards did.
-      const claude = readFileSync(join(hooksDir, 'claude-hook.cmd'), 'utf8')
+      const claude = readFileSync(managedHookPath(home, 'claude-hook.cmd'), 'utf8')
       expect(claude, 'claude devin guard present').toContain(
         'if not "%DEVIN_PROJECT_DIR%"=="" goto :orca_agent_hook_drain_stdin'
       )
@@ -295,12 +309,12 @@ describe('Windows managed hook stdin structure', () => {
 
       // Why (#11549 class): every Windows-local hook now guards before owning stdin —
       // the caller may abandon the pipe, and the payload is discarded on this path anyway.
-      const copilot = readFileSync(join(hooksDir, 'copilot-hook.ps1'), 'utf8')
+      const copilot = readFileSync(managedHookPath(home, 'copilot-hook.ps1'), 'utf8')
       expect(copilot.indexOf('if (-not $env:ORCA_AGENT_HOOK_PORT')).toBeGreaterThan(-1)
       expect(copilot.indexOf('if (-not $env:ORCA_AGENT_HOOK_PORT')).toBeLessThan(
         copilot.indexOf('[Console]::In.ReadToEnd()')
       )
-      const kimi = readFileSync(join(hooksDir, 'kimi-hook.sh'), 'utf8')
+      const kimi = readFileSync(managedHookPath(home, 'kimi-hook.sh'), 'utf8')
       expect(kimi.indexOf('if [ -z "$ORCA_AGENT_HOOK_PORT" ]')).toBeGreaterThan(-1)
       expect(kimi.indexOf('if [ -z "$ORCA_AGENT_HOOK_PORT" ]')).toBeLessThan(
         kimi.indexOf(`payload=$(${POSIX_HOOK_STDIN_READER})`)
@@ -331,8 +345,7 @@ describe('Windows managed hook stdin structure', () => {
         for (const entry of LOCAL_INSTALLERS) {
           expect(entry.install().state, `${entry.agent} install status`).toBe('installed')
         }
-        const hooksDir = join(home, '.orca', 'agent-hooks')
-        const mainScripts = readdirSync(hooksDir).filter(
+        const mainScripts = readManagedHookFiles(home).filter(
           (name) =>
             name === 'antigravity-hook.cmd' ||
             name.endsWith('-hook.ps1') ||
@@ -341,7 +354,7 @@ describe('Windows managed hook stdin structure', () => {
         )
         expect(mainScripts).toHaveLength(12)
         for (const fileName of mainScripts) {
-          const scriptPath = join(hooksDir, fileName)
+          const scriptPath = managedHookPath(home, fileName)
           const executable = fileName.endsWith('.cmd')
             ? 'cmd.exe'
             : fileName.endsWith('.ps1')

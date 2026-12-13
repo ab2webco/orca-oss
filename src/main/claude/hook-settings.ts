@@ -12,6 +12,7 @@ import {
   type HooksConfig
 } from '../agent-hooks/installer-utils'
 import { wrapRuntimeHomeHookCommand } from '../agent-hooks/runtime-home-hook-command'
+import { getLabManagedScriptPath, LAB_HOOKS_DIR_NAME } from '../agent-hooks/lab-hooks-dir'
 import {
   hasAnyManagedHook,
   holdsIdenticalManagedEntry,
@@ -149,7 +150,7 @@ export function getPosixStatusLineScriptFileName(settings = CLAUDE_HOOK_SETTINGS
 }
 
 export function getStatusLineScriptPath(settings = CLAUDE_HOOK_SETTINGS): string {
-  return getSharedManagedScriptPath(getStatusLineScriptFileName(settings))
+  return getLabManagedScriptPath(getStatusLineScriptFileName(settings))
 }
 
 export function getManagedScriptFileName(settings = CLAUDE_HOOK_SETTINGS): string {
@@ -163,7 +164,7 @@ export function getPosixManagedScriptFileName(settings = CLAUDE_HOOK_SETTINGS): 
 }
 
 export function getManagedScriptPath(settings = CLAUDE_HOOK_SETTINGS): string {
-  return getSharedManagedScriptPath(getManagedScriptFileName(settings))
+  return getLabManagedScriptPath(getManagedScriptFileName(settings))
 }
 
 export function getRemoteConfigPath(remoteHome: string, settings = CLAUDE_HOOK_SETTINGS): string {
@@ -174,7 +175,8 @@ export function getManagedCommand(scriptPath: string): string {
   const scriptFileName = basename(scriptPath)
   const extension = extname(scriptFileName)
   return wrapRuntimeHomeHookCommand(
-    extension ? scriptFileName.slice(0, -extension.length) : scriptFileName
+    extension ? scriptFileName.slice(0, -extension.length) : scriptFileName,
+    LAB_HOOKS_DIR_NAME
   )
 }
 
@@ -193,7 +195,7 @@ export function getWindowsManagedLifecycleHook(scriptPath: string): HookCommandC
   const runtimeScriptPath = win32.join(
     '%USERPROFILE%',
     '.orca',
-    'agent-hooks',
+    LAB_HOOKS_DIR_NAME,
     win32.basename(scriptPath)
   )
   // Why: Claude's Windows shell form opens Git Bash consoles; exec form hosts the client in a windowless console.
@@ -272,7 +274,16 @@ export function getStatusLineSlotState(
 
 // Why: records that the managed statusline was installed once, so a later empty slot reads as user opt-out.
 export function getStatusLineInstallMarkerPath(settings = CLAUDE_HOOK_SETTINGS): string {
-  return getSharedManagedScriptPath(`${getStatusLineScriptBaseName(settings)}.installed`)
+  return getLabManagedScriptPath(`${getStatusLineScriptBaseName(settings)}.installed`)
+}
+
+// Why: the marker lived in ~/.orca/agent-hooks before Lab's scripts moved (ORCA-1733); reading it
+// keeps an opt-out made there, and clearing it lets an uninstall reset that opt-out too.
+export function getStatusLineInstallMarkerPaths(settings = CLAUDE_HOOK_SETTINGS): string[] {
+  return [
+    getStatusLineInstallMarkerPath(settings),
+    getSharedManagedScriptPath(`${getStatusLineScriptBaseName(settings)}.installed`)
+  ]
 }
 
 // Why: statusLine is a single settings slot, not a hooks array — never overwrite a
