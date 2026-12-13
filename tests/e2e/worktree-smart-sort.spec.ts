@@ -323,8 +323,8 @@ async function getSmartSortScenarioReadiness(
     return {
       blockedHasLivePty: (state.ptyIdsByTabId[scenario.blockedTabId]?.length ?? 0) > 0,
       doneHasLivePty: (state.ptyIdsByTabId[scenario.doneTabId]?.length ?? 0) > 0,
-      blockedState: state.agentStatusByPaneKey[scenario.blockedPaneKey]?.state ?? null,
-      doneState: state.agentStatusByPaneKey[scenario.donePaneKey]?.state ?? null,
+      blockedState: state.agentStatusByPaneKey.get(scenario.blockedPaneKey)?.state ?? null,
+      doneState: state.agentStatusByPaneKey.get(scenario.donePaneKey)?.state ?? null,
       storeOrder: scenarioWorktrees.map((worktree) => worktree.id),
       fallbackOrder: scenarioWorktrees
         .sort((a, b) => b.sortOrder - a.sortOrder || a.displayName.localeCompare(b.displayName))

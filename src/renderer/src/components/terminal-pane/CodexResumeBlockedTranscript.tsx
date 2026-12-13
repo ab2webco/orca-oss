@@ -1,10 +1,10 @@
 import { ShieldCheck } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { AgentProviderSessionMetadata } from '../../../../shared/agent-session-resume'
-import { useNativeChatLiveSession } from '../native-chat/use-native-chat-live-session'
-import { selectNativeChatViewState } from '../native-chat/native-chat-view-state'
-import { NativeChatMessageList } from '../native-chat/NativeChatMessageList'
-import { NativeChatEmptyState } from '../native-chat/NativeChatEmptyState'
+import { useNativeChatLiveSession } from '../terminal-chat/use-native-chat-live-session'
+import { selectNativeChatViewState } from '../terminal-chat/native-chat-view-state'
+import { NativeChatMessageList } from '../terminal-chat/NativeChatMessageList'
+import { NativeChatEmptyState } from '../terminal-chat/NativeChatEmptyState'
 
 /**
  * Read-only fallback for a Codex resume the account-isolation guard refused:

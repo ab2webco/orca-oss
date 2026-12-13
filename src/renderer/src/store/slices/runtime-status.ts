@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand'
+import type { RuntimeHostStatusSnapshot } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { AppState } from '../types'
 import type { PublicKnownRuntimeEnvironment } from '../../../../shared/runtime-environments'
 import type { RuntimeStatus } from '../../../../shared/runtime-types'
@@ -16,11 +17,18 @@ import {
 import { reconcileCatalogRows } from './repo-identity-reconcile'
 import { createRuntimeStatusHydration } from './runtime-status-hydration'
 import { refreshRuntimeEnvironmentStatus } from './runtime-status-refresh'
+import {
+  advanceRuntimeEnvironmentConnectionGeneration,
+  clearRuntimeEnvironmentConnectionGenerations,
+  getRuntimeEnvironmentConnectionGeneration
+} from './runtime-status/runtime-status-connection-generation'
 
 /** Live status for one saved runtime environment, as last observed by the
  * renderer. `status === null` records a probe that failed or timed out so the
  * sidebar can still distinguish "unknown/unreachable" from "never checked". */
 export type RuntimeEnvironmentStatus = {
+  /** The host status snapshot this entry was projected from, when the host published one. */
+  snapshot?: RuntimeHostStatusSnapshot
   status: RuntimeStatus | null
   appVersion?: string | null
   /** When the stored status was last *observed to change*; an unchanged re-probe
@@ -70,20 +78,11 @@ export type RuntimeStatusSlice = {
   hydrateRuntimeEnvironmentStatuses: () => Promise<void>
 }
 
-const connectionGenerationByEnvironment = new Map<string, number>()
-
-export function getRuntimeEnvironmentConnectionGeneration(environmentId: string): number {
-  return connectionGenerationByEnvironment.get(environmentId) ?? 0
-}
+// Why: one counter shared with upstream's copied readers (host fences, file and work-item requests).
+export { getRuntimeEnvironmentConnectionGeneration }
 
 export const clearRuntimeEnvironmentConnectionGenerationsForTests = (): void =>
-  connectionGenerationByEnvironment.clear()
-
-function advanceRuntimeEnvironmentConnectionGeneration(environmentId: string): number {
-  const next = getRuntimeEnvironmentConnectionGeneration(environmentId) + 1
-  connectionGenerationByEnvironment.set(environmentId, next)
-  return next
-}
+  void clearRuntimeEnvironmentConnectionGenerations()
 
 export const createRuntimeStatusSlice: StateCreator<AppState, [], [], RuntimeStatusSlice> = (
   set,

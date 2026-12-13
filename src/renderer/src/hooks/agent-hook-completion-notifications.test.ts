@@ -2,9 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ParsedAgentStatusPayload } from '../../../shared/agent-status-types'
 import { YOLO_TUI_AGENT_ARGS } from '../../../shared/tui-agent-permissions'
 import { createHookListenerState, normalizeHookPayload } from '../../../shared/agent-hook-listener'
+import { putAgentStatus } from '../store/slices/agent-status-test-writes'
 
 const dispatchTerminalNotification = vi.fn()
 const dispatchAgentHookTerminalLifecycle = vi.fn()
+
+type MockAgentStatus = {
+  state: ParsedAgentStatusPayload['state']
+  prompt: string
+  paneKey: string
+  updatedAt: number
+  stateStartedAt: number
+  agentType?: ParsedAgentStatusPayload['agentType']
+  stateHistory: []
+}
 
 type MockStoreState = {
   settings: {
@@ -33,18 +44,7 @@ type MockStoreState = {
       launchToken?: string
     }
   >
-  agentStatusByPaneKey: Record<
-    string,
-    {
-      state: ParsedAgentStatusPayload['state']
-      prompt: string
-      paneKey: string
-      updatedAt: number
-      stateStartedAt: number
-      agentType?: ParsedAgentStatusPayload['agentType']
-      stateHistory: []
-    }
-  >
+  agentStatusByPaneKey: ReadonlyMap<string, MockAgentStatus>
   getAgentLaunchConfigForStatusEntry: (entry: {
     paneKey: string
   }) => { agentArgs: string; agentEnv: Record<string, string> } | undefined
@@ -95,7 +95,7 @@ function seedCodexPaneLaunchConfig(
     },
     launchToken
   }
-  mockStoreState.agentStatusByPaneKey[paneKey] = {
+  putAgentStatus(mockStoreState, paneKey, {
     state: 'working',
     prompt: 'implement notifications',
     paneKey,
@@ -103,7 +103,7 @@ function seedCodexPaneLaunchConfig(
     stateStartedAt: Date.now(),
     agentType: 'codex',
     stateHistory: []
-  }
+  })
 }
 
 describe('agent hook completion notifications', () => {
@@ -155,7 +155,7 @@ describe('agent hook completion notifications', () => {
       },
       terminalLayoutsByTabId: {},
       agentLaunchConfigByPaneKey: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
       getAgentLaunchConfigForStatusEntry: (entry) =>
         mockStoreState.agentLaunchConfigByPaneKey[entry.paneKey]?.launchConfig,
       getAgentLaunchConfigForStatusMetadata: (metadata) =>

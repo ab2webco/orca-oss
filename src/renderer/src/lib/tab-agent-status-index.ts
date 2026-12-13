@@ -30,17 +30,17 @@ function appendPane(index: Map<string, TabAgentPane[]>, tabId: string, pane: Tab
 
 // Why: the store replaces these maps on every write, so identity is an exact
 // invalidation signal — one scan per write instead of one per tab per render.
-let cachedStatusSource: Record<string, AgentStatusEntry> | null = null
+let cachedStatusSource: ReadonlyMap<string, AgentStatusEntry> | null = null
 let cachedLiveIndex: TabAgentPanesByTabId = EMPTY_INDEX
 let cachedCompletedIndex: TabAgentPanesByTabId = EMPTY_INDEX
 
-function indexAgentStatus(source: Record<string, AgentStatusEntry>): void {
+function indexAgentStatus(source: ReadonlyMap<string, AgentStatusEntry>): void {
   if (source === cachedStatusSource) {
     return
   }
   const live = new Map<string, TabAgentPane[]>()
   const completed = new Map<string, TabAgentPane[]>()
-  for (const [paneKey, entry] of Object.entries(source)) {
+  for (const [paneKey, entry] of source) {
     const agent = agentTypeToIconAgent(entry?.agentType)
     if (!agent) {
       continue
@@ -61,7 +61,7 @@ function indexAgentStatus(source: Record<string, AgentStatusEntry>): void {
 
 /** Panes of `tabId` whose agent is still running (any non-`done` state). */
 export function selectLiveTabAgentPanes(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   tabId: string
 ): readonly TabAgentPane[] {
   indexAgentStatus(agentStatusByPaneKey)
@@ -70,7 +70,7 @@ export function selectLiveTabAgentPanes(
 
 /** Panes of `tabId` whose agent reported `done`. */
 export function selectCompletedTabAgentPanes(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   tabId: string
 ): readonly TabAgentPane[] {
   indexAgentStatus(agentStatusByPaneKey)

@@ -32,7 +32,7 @@ export function isSleepingAgentPaneCurrentlyWorking(
   state: ResumeVaultLiveStatusState,
   now = Date.now()
 ): boolean {
-  const live = state.agentStatusByPaneKey[paneKey]
+  const live = state.agentStatusByPaneKey.get(paneKey)
   const retained = state.retainedAgentsByPaneKey[paneKey]?.entry
   return isFreshNonDoneAgentStatus(live, now) || isFreshNonDoneAgentStatus(retained, now)
 }
@@ -78,7 +78,9 @@ export function resolveResumeVaultWorktreeIdentity(
     }
   }
   const legacy = splitLegacyWorktreeId(worktreeId)
-  const repo = legacy ? (state.repos.find((candidate) => candidate.id === legacy.repoId) ?? null) : null
+  const repo = legacy
+    ? (state.repos.find((candidate) => candidate.id === legacy.repoId) ?? null)
+    : null
   return {
     worktreeId,
     repoId: legacy?.repoId ?? null,

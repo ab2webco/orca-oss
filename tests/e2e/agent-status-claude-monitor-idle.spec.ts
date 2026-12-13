@@ -54,7 +54,7 @@ async function postClaudeHook(
 
 async function paneState(page: Page, paneKey: string): Promise<string | undefined> {
   return page.evaluate(
-    (key) => window.__store?.getState().agentStatusByPaneKey[key]?.state,
+    (key) => window.__store?.getState().agentStatusByPaneKey.get(key)?.state,
     paneKey
   )
 }

@@ -173,7 +173,7 @@ function hasActiveWorktreeState(state: StoreSnapshot, worktreeId: string): boole
   }
 
   const now = Date.now()
-  return Object.values(state.agentStatusByPaneKey ?? {}).some((entry) => {
+  return [...(state.agentStatusByPaneKey?.values() ?? [])].some((entry) => {
     const tabId = getPaneKeyTabId(entry.paneKey)
     return (
       tabId !== null &&

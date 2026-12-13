@@ -110,6 +110,22 @@ export function getIntlLocale(): string {
   }
 }
 
+/** Changes whenever the language or its loaded catalog does, so upstream's useTranslate re-keys. */
+export function getTranslationScope(): string {
+  return `${i18n.isInitialized}\0${i18n.language}\0${i18n.hasResourceBundle(i18n.language, 'translation')}`
+}
+
+/** The UI locale when `key` has copy in the active language; English otherwise, so numbers match words. */
+export function getIntlLocaleForCopy(key: string): string {
+  const copy = i18n.getResource(i18n.language, 'translation', key)
+  return typeof copy === 'string' && copy !== '' ? getIntlLocale() : DEFAULT_LOCALE
+}
+
+export async function loadRendererUiLanguage(language: UiLanguage): Promise<string> {
+  await setRendererUiLanguage(language)
+  return i18n.language
+}
+
 export function resolveRendererResourceLanguage(language: string): string {
   return pluginLanguagePacks.find((pack) => pack.id === language)?.resourceLanguage ?? language
 }

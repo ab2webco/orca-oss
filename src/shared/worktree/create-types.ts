@@ -76,6 +76,8 @@ export type CreateWorktreeArgs = {
    *  name. Used when creating from an existing branch whose local branch name
    *  legitimately contains `/` while the worktree directory must not. */
   branchNameOverride?: string
+  /** Upstream's create intent; hosts that predate it ignore it. */
+  branchIntent?: 'open-existing' | 'open-existing-v2' | 'create-new' | 'create-exact'
   setupDecision?: SetupDecision
   sparseCheckout?: CreateSparseCheckoutRequest
   linkedIssue?: number

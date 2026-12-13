@@ -10,9 +10,48 @@ import {
 } from '@/lib/text-control-paste'
 
 export type DictationInsertionTarget =
-  | { kind: 'terminal'; tabId: string; paneId: number }
+  | { kind: 'terminal'; tabId: string; paneId: number; pane?: HTMLElement }
   | { kind: 'text'; element: HTMLInputElement | HTMLTextAreaElement }
   | { kind: 'contentEditable'; element: HTMLElement }
+
+type DictationInputOwner = {
+  focusInput: () => void
+  ownsOutsideFocus?: (active: Element | null) => boolean
+}
+
+// Why: upstream's ported chat composer registers here; our dictation still inserts at the focused element.
+const inputOwners = new Map<HTMLElement, DictationInputOwner>()
+const composerTargets = new WeakMap<HTMLElement, (text: string) => boolean>()
+
+export function registerDictationInputOwner(
+  root: HTMLElement,
+  owner: DictationInputOwner
+): () => void {
+  inputOwners.set(root, owner)
+  return () => {
+    if (inputOwners.get(root) === owner) {
+      inputOwners.delete(root)
+    }
+  }
+}
+
+export function registerDictationComposerTarget(
+  root: HTMLElement,
+  insert: (text: string) => boolean
+): () => void {
+  composerTargets.set(root, insert)
+  return () => {
+    if (composerTargets.get(root) === insert) {
+      composerTargets.delete(root)
+    }
+  }
+}
+
+/** Our dictation never holds a terminal Enter, so nothing waits to be pressed. */
+export async function pressDictationTerminalEnter(
+  _target: Extract<DictationInsertionTarget, { kind: 'terminal' }>,
+  _stillQueued: () => boolean
+): Promise<void> {}
 
 export function captureInsertionTarget(): DictationInsertionTarget | null {
   const activeElement = document.activeElement

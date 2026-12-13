@@ -4,6 +4,7 @@ import {
   PANEL_CONTROL_MESSAGE_MAX_BYTES,
   looksLikePanelActionRequest,
   parsePanelActionRequest,
+  pluginFacingPanelErrorCode,
   readPanelPongId,
   type PluginPanelActionOutcome,
   type PluginPanelActionResultMessage
@@ -170,7 +171,7 @@ export function createPanelBridgeRelay(
             type: PANEL_ACTION_RESULT_TYPE,
             requestId,
             ok: false,
-            errorCode: outcome.code,
+            errorCode: pluginFacingPanelErrorCode(outcome.code),
             error: outcome.error
           })
           return

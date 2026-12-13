@@ -22,7 +22,7 @@ describe('agent status tool + assistant fields', () => {
       toolInput: '/src/config.ts',
       lastAssistantMessage: 'Edited config.ts'
     })
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry.toolName).toBe('Edit')
     expect(entry.toolInput).toBe('/src/config.ts')
     expect(entry.lastAssistantMessage).toBe('Edited config.ts')
@@ -38,11 +38,11 @@ describe('agent status tool + assistant fields', () => {
       model: 'claude-opus-5-5',
       effort: 'high'
     })
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].effort).toBe('high')
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.effort).toBe('high')
     store
       .getState()
       .setAgentStatus('tab-1:1', { state: 'working', prompt: 'Next step', agentType: 'claude' })
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].effort).toBe('high')
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.effort).toBe('high')
   })
 
   it('clears fields to undefined when a later payload omits them', () => {
@@ -62,7 +62,7 @@ describe('agent status tool + assistant fields', () => {
     store
       .getState()
       .setAgentStatus('tab-1:1', { state: 'working', prompt: 'Next step', agentType: 'claude' })
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry.toolName).toBeUndefined()
     expect(entry.toolInput).toBeUndefined()
     expect(entry.lastAssistantMessage).toBeUndefined()
@@ -75,7 +75,7 @@ describe('agent status tool + assistant fields', () => {
       .getState()
       .setAgentStatus('tab-1:1', { state: 'working', prompt: 'p1', agentType: 'claude' })
     store.getState().setAgentStatus('tab-1:1', { state: 'working', prompt: 'p2' })
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].agentType).toBe('claude')
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.agentType).toBe('claude')
   })
 
   it('preserves prior agentType when payload sends the "unknown" sentinel', () => {
@@ -91,7 +91,7 @@ describe('agent status tool + assistant fields', () => {
     store
       .getState()
       .setAgentStatus('tab-1:1', { state: 'working', prompt: 'p2', agentType: 'unknown' })
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].agentType).toBe('claude')
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.agentType).toBe('claude')
   })
 
   it('preserves active pane agentType when a nested hook sends a different known value', () => {
@@ -103,7 +103,7 @@ describe('agent status tool + assistant fields', () => {
     store
       .getState()
       .setAgentStatus('tab-1:1', { state: 'working', prompt: 'p2', agentType: 'claude' })
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].agentType).toBe('codex')
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.agentType).toBe('codex')
   })
 
   it('ignores nested done while the parent pane agent is still active', () => {
@@ -138,7 +138,7 @@ describe('agent status tool + assistant fields', () => {
       { updatedAt: 1_100, stateStartedAt: 1_100 }
     )
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry).toMatchObject({
       state: 'working',
       prompt: 'parent codex',
@@ -178,12 +178,14 @@ describe('agent status tool + assistant fields', () => {
         { updatedAt: 1_100, stateStartedAt: 1_100 }
       )
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:1']).toMatchObject({
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')).toMatchObject({
       state: 'done',
       prompt: 'live claude turn',
       agentType: 'claude'
     })
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].restoredUnconfirmed).toBeUndefined()
+    expect(
+      store.getState().agentStatusByPaneKey.get('tab-1:1')!.restoredUnconfirmed
+    ).toBeUndefined()
   })
 
   it('allows pane agentType to change after the prior turn is done', () => {
@@ -193,7 +195,7 @@ describe('agent status tool + assistant fields', () => {
     store
       .getState()
       .setAgentStatus('tab-1:1', { state: 'working', prompt: 'p2', agentType: 'claude' })
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].agentType).toBe('claude')
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.agentType).toBe('claude')
   })
 
   it('allows stale active pane agentType to change', () => {
@@ -216,7 +218,7 @@ describe('agent status tool + assistant fields', () => {
           stateStartedAt: 1_000 + AGENT_STATUS_STALE_AFTER_MS + 1
         }
       )
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].agentType).toBe('claude')
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.agentType).toBe('claude')
   })
 
   it('keeps global epochs stable for fresh same-state working pings while updating the entry', () => {
@@ -242,7 +244,7 @@ describe('agent status tool + assistant fields', () => {
         { updatedAt: 2_000, stateStartedAt: 1_000 }
       )
 
-    const sameStateEntry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const sameStateEntry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(sameStateEntry.prompt).toBe('p2')
     expect(sameStateEntry.toolName).toBe('Edit')
     expect(sameStateEntry.updatedAt).toBe(2_000)
@@ -311,7 +313,7 @@ describe('agent status tool + assistant fields', () => {
       { updatedAt: 1_000, stateStartedAt: 1_000 }
     )
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:1'].lastAssistantMessage).toBe(
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:1')!.lastAssistantMessage).toBe(
       'final answer'
     )
     // Why: retained rows need the final done snapshot, but done->done does not
@@ -369,7 +371,7 @@ describe('agent status tool + assistant fields', () => {
         }
       )
 
-    const refreshedEntry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const refreshedEntry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(refreshedEntry.prompt).toBe('fresh again')
     // Why: a stale same-state refresh can promote the worktree back into a
     // smart-sort attention class, so both freshness and sort epochs must tick.
@@ -399,7 +401,7 @@ describe('agent status tool + assistant fields', () => {
         { updatedAt: 2_000, stateStartedAt: 2_000 }
       )
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry.prompt).toBe('second task')
     expect(entry.stateStartedAt).toBe(2_000)
     expect(store.getState().sortEpoch).toBe(firstSortEpoch + 1)
@@ -433,7 +435,7 @@ describe('agent status tool + assistant fields', () => {
       { updatedAt: 2_000, stateStartedAt: 2_000 }
     )
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry.prompt).toBe('same task')
     expect(entry.promptInteractionKey).toBe('command-code-transcript-b')
     expect(entry.stateStartedAt).toBe(2_000)
@@ -467,7 +469,7 @@ describe('agent status tool + assistant fields', () => {
         { updatedAt: 2_000, stateStartedAt: 2_000 }
       )
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry.stateStartedAt).toBe(2_000)
     expect(store.getState().sortEpoch).toBe(firstSortEpoch + 1)
   })

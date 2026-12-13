@@ -22,6 +22,7 @@ import { recordingContext } from './team-scene-recording-context'
 import { useTeamSceneArtHostStore } from './team-scene-art-host'
 import { useAppStore } from '@/store'
 import { hourOf } from '../../../../../resources/claude-plugins/orca-game/hooks/hd-daylight'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('./team-scene-art-load', () => ({ loadTeamSceneArt: vi.fn() }))
 vi.mock('../../../../../resources/claude-plugins/orca-game/hooks/hd-daylight', async (load) => {
@@ -146,7 +147,7 @@ describe('TeamPanelScene', () => {
       }
     }
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'pane-lead': {
           state: 'waiting',
           prompt: 'Ship it',
@@ -159,7 +160,7 @@ describe('TeamPanelScene', () => {
             questions: [{ question: 'Merge #923 now?', options: [{ label: 'Now' }] }]
           })
         }
-      }
+      })
     })
     await act(async () => root.render(<TeamPanelScene model={asking} style="pixel" />))
 
@@ -167,7 +168,7 @@ describe('TeamPanelScene', () => {
     expect(bubble?.textContent).toBe('Waiting for you\nMerge #923 now?')
     expect(bubble?.innerHTML).toContain('whitespace-pre-line')
 
-    act(() => useAppStore.setState({ agentStatusByPaneKey: {} }))
+    act(() => useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) }))
     expect(host.querySelector('[data-scene-bubble="lead"]')?.textContent).toBe('Waiting for you')
   })
 

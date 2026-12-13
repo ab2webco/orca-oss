@@ -110,3 +110,65 @@ describe('fs:readFile with chat-image access', () => {
     expect(readFileMock).not.toHaveBeenCalled()
   })
 })
+
+describe('fs:pathExists with chat-image access', () => {
+  beforeEach(() => {
+    resetFilesystemIpcMocks()
+    resolveReadPathMock.mockReset().mockImplementation(async (target: string) => target)
+    statMock.mockResolvedValue({ size: PNG.length, isDirectory: () => false, mtimeMs: 1 })
+    registerFilesystemHandlers(store as never)
+  })
+
+  it('hands the access to the resolver', async () => {
+    const access = { kind: 'chat-image' }
+    await expect(handlers.get('fs:pathExists')!(null, { filePath: PHOTO, access })).resolves.toBe(
+      true
+    )
+    expect(resolveReadPathMock).toHaveBeenCalledWith(PHOTO, access, store)
+  })
+
+  it('passes on a refusal instead of answering false, so a missing image outside reads as refused', async () => {
+    resolveReadPathMock.mockRejectedValue(new Error('Access denied'))
+    await expect(
+      handlers.get('fs:pathExists')!(null, { filePath: PHOTO, access: { kind: 'chat-image' } })
+    ).rejects.toThrow(/^Access denied$/)
+    expect(statMock).not.toHaveBeenCalled()
+  })
+
+  it('answers false for a missing file the resolver allowed', async () => {
+    statMock.mockRejectedValue(Object.assign(new Error('gone'), { code: 'ENOENT' }))
+    await expect(handlers.get('fs:pathExists')!(null, { filePath: PHOTO })).resolves.toBe(false)
+    expect(resolveReadPathMock).toHaveBeenCalledWith(PHOTO, undefined, store)
+  })
+})
+
+describe('fs:readFile notebook limit', () => {
+  const NOTEBOOK = path.resolve('/repo/analysis.ipynb')
+  const SIXTY_MB = 60 * 1024 * 1024
+
+  beforeEach(() => {
+    resetFilesystemIpcMocks()
+    resolveReadPathMock.mockReset().mockImplementation(async (target: string) => target)
+    statMock.mockResolvedValue({ size: SIXTY_MB, isDirectory: () => false, mtimeMs: 1 })
+    readFileMock.mockResolvedValue(Buffer.from('{"cells":[]}'))
+    registerFilesystemHandlers(store as never)
+  })
+
+  it('reads a notebook past the text limit only when the notebook view asks', async () => {
+    await expect(
+      handlers.get('fs:readFile')!(null, { filePath: NOTEBOOK, notebookLimit: true })
+    ).resolves.toMatchObject({ isBinary: false })
+    await expect(handlers.get('fs:readFile')!(null, { filePath: NOTEBOOK })).rejects.toThrow(
+      /File too large/
+    )
+  })
+
+  it('keeps the text limit for any other name, even when the notebook view asks', async () => {
+    await expect(
+      handlers.get('fs:readFile')!(null, {
+        filePath: path.resolve('/repo/analysis.json'),
+        notebookLimit: true
+      })
+    ).rejects.toThrow(/File too large/)
+  })
+})

@@ -6,9 +6,10 @@ import {
   selectPaletteStatusInputs,
   type PaletteStatusInputsState
 } from './worktree-jump-palette-status-inputs'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const BASE: PaletteStatusInputsState = {
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: agentStatusesFrom({}),
   runtimePaneTitlesByTabId: {},
   ptyIdsByTabId: {},
   terminalLayoutsByTabId: {},
@@ -52,7 +53,7 @@ describe('selectPaletteStatusInputs', () => {
     const r1 = selectPaletteStatusInputs(BASE, true)
     const churned: PaletteStatusInputsState = {
       ...BASE,
-      agentStatusByPaneKey: { 'tab-1:leaf-1': {} as never },
+      agentStatusByPaneKey: agentStatusesFrom({ 'tab-1:leaf-1': {} as never }),
       runtimePaneTitlesByTabId: { 'tab-1': { 0: 'claude' } }
     }
     expect(shallow(r1, selectPaletteStatusInputs(churned, true))).toBe(true)
@@ -71,9 +72,13 @@ describe('selectPaletteStatusInputs', () => {
 describe('selectPaletteIndexStatusSnapshot', () => {
   it('passes the hot maps through while active', () => {
     const titles = { 'tab-1': { 0: 'claude' } }
-    const statuses = { 'tab-1:leaf-1': {} as never }
+    const statuses = agentStatusesFrom({ 'tab-1:leaf-1': {} as never })
     const snapshot = selectPaletteIndexStatusSnapshot(
-      { ...BASE, runtimePaneTitlesByTabId: titles, agentStatusByPaneKey: statuses },
+      {
+        ...BASE,
+        runtimePaneTitlesByTabId: titles,
+        agentStatusByPaneKey: statuses
+      },
       true
     )
     expect(snapshot.runtimePaneTitlesByTabId).toBe(titles)

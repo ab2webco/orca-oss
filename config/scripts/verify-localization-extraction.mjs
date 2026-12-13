@@ -36,6 +36,9 @@ function isDynamicDefault(key, value) {
 
 export function compareExtraction(extractedCatalog, englishCatalog) {
   const extracted = flattenCatalog(extractedCatalog)
+  // Why: <Trans defaults={t(...)}> without an i18nKey (upstream's copied chat) extracts as the empty
+  // key; its text is the t() call's own key, which is checked, so '' names nothing to declare.
+  extracted.delete('')
   const english = flattenCatalog(englishCatalog)
   const dynamicDefaults = [...extracted.entries()]
     .filter(([key, value]) => isDynamicDefault(key, value))

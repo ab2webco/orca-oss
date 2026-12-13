@@ -120,8 +120,8 @@ function installApi(overrides: Record<string, unknown> = {}): void {
         listMarketplaces: vi.fn().mockResolvedValue([source]),
         listMarketplacePlugins: vi.fn().mockResolvedValue([listing]),
         refreshMarketplaces: vi.fn().mockResolvedValue([source]),
-        previewMarketplacePlugin: vi.fn().mockResolvedValue(preview),
-        previewMarketplaceUpdate: vi.fn().mockResolvedValue(preview),
+        previewMarketplaceInstall: vi.fn().mockResolvedValue(preview),
+        previewMarketplaceInstallUpdate: vi.fn().mockResolvedValue(preview),
         installMarketplacePlugin: vi.fn().mockResolvedValue({
           ok: true,
           pluginKey: listing.pluginKey,
@@ -182,7 +182,7 @@ describe('PluginMarketplaceBrowser', () => {
     expect(container.textContent).toContain('Notes for active worktrees.')
     await act(async () => button('Install').click())
 
-    expect(window.api.plugins.previewMarketplacePlugin).toHaveBeenCalledWith({
+    expect(window.api.plugins.previewMarketplaceInstall).toHaveBeenCalledWith({
       marketplaceSourceId: SOURCE_ID,
       pluginKey: listing.pluginKey
     })
@@ -241,7 +241,7 @@ describe('PluginMarketplaceBrowser', () => {
 
   it('omits the worker network note for a panel-only preview with no worker', async () => {
     installApi({
-      previewMarketplacePlugin: vi.fn().mockResolvedValue({
+      previewMarketplaceInstall: vi.fn().mockResolvedValue({
         ...preview,
         manifest: { ...preview.manifest, main: undefined }
       })
@@ -268,7 +268,7 @@ describe('PluginMarketplaceBrowser', () => {
 
     expect(container.textContent).toContain('Known credential theft')
     expect(blocked.disabled).toBe(true)
-    expect(window.api.plugins.previewMarketplacePlugin).not.toHaveBeenCalled()
+    expect(window.api.plugins.previewMarketplaceInstall).not.toHaveBeenCalled()
     act(() => root.unmount())
   })
 
@@ -277,7 +277,7 @@ describe('PluginMarketplaceBrowser', () => {
 
     await act(async () => button('Check for update').click())
 
-    expect(window.api.plugins.previewMarketplaceUpdate).toHaveBeenCalledWith({
+    expect(window.api.plugins.previewMarketplaceInstallUpdate).toHaveBeenCalledWith({
       pluginKey: listing.pluginKey
     })
     expect(document.body.textContent).toContain('This exact plugin content is already installed.')
@@ -326,7 +326,7 @@ describe('PluginMarketplaceBrowser', () => {
       .mockReturnValueOnce(second.promise)
     installApi({
       listMarketplacePlugins: vi.fn().mockResolvedValue([listing, otherListing]),
-      previewMarketplacePlugin: previewRequest
+      previewMarketplaceInstall: previewRequest
     })
     const { root } = await renderBrowser()
 

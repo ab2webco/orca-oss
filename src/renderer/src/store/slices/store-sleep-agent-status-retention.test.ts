@@ -62,12 +62,12 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
       prompt: 'p',
       agentType: 'claude'
     })
-    expect(store.getState().agentStatusByPaneKey['tab-1:0']).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:0')).toBeDefined()
 
     await store.getState().shutdownWorktreeTerminals(wt, { keepIdentifiers: true })
 
     const s = store.getState()
-    expect(s.agentStatusByPaneKey['tab-1:0']).toBeUndefined()
+    expect(s.agentStatusByPaneKey.get('tab-1:0')).toBeUndefined()
   })
 
   it('captures resumable provider session metadata before dropping sleep-time rows', async () => {
@@ -101,7 +101,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
     await store.getState().shutdownWorktreeTerminals(wt, { keepIdentifiers: true })
 
     const state = store.getState()
-    expect(state.agentStatusByPaneKey['tab-1:0']).toBeUndefined()
+    expect(state.agentStatusByPaneKey.get('tab-1:0')).toBeUndefined()
     expect(state.sleepingAgentSessionsByPaneKey['tab-1:0']).toMatchObject({
       paneKey: 'tab-1:0',
       tabId: 'tab-1',
@@ -285,7 +285,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
     })
 
     const state = store.getState()
-    expect(state.agentStatusByPaneKey['tab-1:live']).toBeUndefined()
+    expect(state.agentStatusByPaneKey.get('tab-1:live')).toBeUndefined()
     expect(state.retainedAgentsByPaneKey['tab-1:live']).toMatchObject({
       worktreeId: wt,
       startedAt: 1800,
@@ -415,14 +415,14 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
       { tabId: 'tab-1', worktreeId: wt }
     )
 
-    const liveEntry = store.getState().agentStatusByPaneKey['tab-1:0']
+    const liveEntry = store.getState().agentStatusByPaneKey.get('tab-1:0')
     expect(liveEntry?.agentType).toBe('claude')
     expect(liveEntry?.providerSession).toBeUndefined()
 
     await store.getState().shutdownWorktreeTerminals(wt, { keepIdentifiers: true })
 
     const state = store.getState()
-    expect(state.agentStatusByPaneKey['tab-1:0']).toBeUndefined()
+    expect(state.agentStatusByPaneKey.get('tab-1:0')).toBeUndefined()
     expect(state.sleepingAgentSessionsByPaneKey['tab-1:0']).toBeUndefined()
   })
 
@@ -636,7 +636,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
     await store.getState().shutdownWorktreeTerminals(wt)
 
     const s = store.getState()
-    expect(s.agentStatusByPaneKey['tab-1:0']).toBeUndefined()
+    expect(s.agentStatusByPaneKey.get('tab-1:0')).toBeUndefined()
     expect(s.retainedAgentsByPaneKey['tab-1:0']).toBeUndefined()
     expect(s.acknowledgedAgentsByPaneKey['tab-1:0']).toBeUndefined()
   })

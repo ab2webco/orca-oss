@@ -10,6 +10,7 @@ import {
   makeRepo,
   makeWorktree
 } from './worktree-list-lineage-card-test-fixtures'
+import { EMPTY_AGENT_STATUSES } from '../../store/slices/agent-statuses-by-pane-key'
 
 function makeLineage(worktree: Worktree, parent: Worktree): WorktreeLineage {
   return {
@@ -99,7 +100,7 @@ export function setLineageFixtureState(
     activeView: 'terminal',
     activeWorktreeId: null,
     agentStatusEpoch: 0,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: EMPTY_AGENT_STATUSES,
     browserTabsByWorktree: {},
     clearPendingRevealWorktreeId: vi.fn(),
     collapsedGroups: new Set<string>(),

@@ -14,6 +14,13 @@ import {
 } from '../../../../shared/agent-status-types'
 import { nextAgentToolSteps } from '../../../../shared/agent-tool-steps'
 import {
+  agentStatusesFrom,
+  agentStatusesOwning,
+  replaceAgentStatuses,
+  type AgentStatusesByPaneKey,
+  type AgentStatusReplacement
+} from './agent-statuses-by-pane-key'
+import {
   redactAgentStatusText,
   redactOptionalDispatchCapability
 } from '../../../../shared/dispatch-capability-redaction'
@@ -119,7 +126,12 @@ export type AgentStatusPayload = ParsedAgentStatusPayload & {
   restoredUnconfirmed?: boolean
 }
 
-export type AgentStatusTiming = { updatedAt?: number; stateStartedAt?: number }
+export type AgentStatusTiming = {
+  updatedAt?: number
+  stateStartedAt?: number
+  /** An ordered authoritative feed (upstream's structured host) may correct an older clock. */
+  allowOlderTimestamp?: boolean
+}
 
 export type AgentStatusRouting = {
   tabId?: string
@@ -132,6 +144,9 @@ export type AgentStatusMetadata = {
   providerSession?: AgentProviderSessionMetadata
   launchConfig?: SleepingAgentLaunchConfig
   launchToken?: string
+  /** Structured rows stay fresh while the host owns the session. */
+  structuredHostOwned?: true
+  terminalResumeEligible?: false
 }
 
 export type AgentStatusUpdate = {
@@ -174,7 +189,7 @@ export type AgentStatusBatchTransaction = {
 
 export type AgentStatusSlice = {
   /** Explicit agent status entries keyed by `${tabId}:${leafId}`; real-time only, not persisted. */
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: AgentStatusesByPaneKey
   /** Main-synced dispatch metadata for live panes that may only have title-derived status in the renderer. */
   runtimeAgentOrchestrationByPaneKey: Record<string, AgentStatusOrchestrationContext>
   /** PTYs still reporting legacy numeric pane keys but with registry-backed UUID proof; stored separately from normal hook-reported status. */
@@ -258,7 +273,8 @@ export type AgentStatusSlice = {
   clearAgentLaunchConfig: (paneKey: string) => void
 
   setRuntimeAgentOrchestrationByPaneKey: (
-    entries: Record<string, AgentStatusOrchestrationContext>
+    entries: Record<string, AgentStatusOrchestrationContext>,
+    executionHostId?: string
   ) => void
 
   setMigrationUnsupportedPty: (entry: MigrationUnsupportedPtyEntry) => void
@@ -266,6 +282,11 @@ export type AgentStatusSlice = {
 
   /** Remove a single entry (e.g., when a pane's terminal exits). */
   removeAgentStatus: (paneKey: string) => void
+  /** Patch only a live row's OSC 7501 facet (upstream's program status); null clears it. */
+  setAgentProgramStatus: (
+    paneKey: string,
+    programStatus: AgentStatusEntry['programStatus'] | null
+  ) => void
 
   /** Remove all entries whose paneKey starts with the given prefix (tab close prefix-sweep). */
   removeAgentStatusByTabPrefix: (tabIdPrefix: string) => void
@@ -274,7 +295,8 @@ export type AgentStatusSlice = {
   clearTransientAgentStatuses: (connectionId: string, clearedAt: number) => void
 
   /** Remove a single entry AND suppress re-retention on its next disappearance (user-initiated teardown: X button, pane close). */
-  dropAgentStatus: (paneKey: string) => void
+  /** Upstream's ported chat passes `{ paneRemoved }`; our drop is the same either way. */
+  dropAgentStatus: (paneKey: string, options?: { paneRemoved?: boolean }) => void
 
   /** Remove all entries under a tab AND suppress re-retention for each (tab close — no rows may reappear). */
   dropAgentStatusByTabPrefix: (
@@ -371,15 +393,15 @@ function classifyPaneKeyLiveness(state: AppState): (paneKey: string) => PaneLive
   }
 }
 
-// Why: mutate the caller-owned spread so eviction does not allocate another heavy-map copy.
+// Why: mutate the caller-owned copy so eviction does not allocate another heavy-map copy.
 function capLiveAgentStatusesInPlace(
-  freshLive: Record<string, AgentStatusEntry>,
+  freshLive: Map<string, AgentStatusEntry>,
   protectedPaneKey: string,
   buildClassifier: () => (paneKey: string) => PaneLiveness,
   now: number,
   maxEntries = MAX_LIVE_AGENT_STATUSES
 ): string[] {
-  const keys = Object.keys(freshLive)
+  const keys = [...freshLive.keys()]
   let overflow = keys.length - maxEntries
   if (overflow <= 0) {
     return []
@@ -391,14 +413,15 @@ function capLiveAgentStatusesInPlace(
       if (overflow <= 0) {
         break
       }
-      if (key === protectedPaneKey || !(key in freshLive)) {
+      const entry = freshLive.get(key)
+      if (key === protectedPaneKey || entry === undefined) {
         continue
       }
       const liveness = classify(key)
-      if (liveness === 'live' || !canEvict(liveness, freshLive[key])) {
+      if (liveness === 'live' || !canEvict(liveness, entry)) {
         continue
       }
-      delete freshLive[key]
+      freshLive.delete(key)
       overflow -= 1
       evictedPaneKeys.push(key)
     }
@@ -482,7 +505,7 @@ function findCompletedOrphanPaneKeysForTabClose(
   }
   const openTabIds = new Set((state.tabsByWorktree[worktreeId] ?? []).map((tab) => tab.id))
   const paneKeys: string[] = []
-  for (const [paneKey, entry] of Object.entries(state.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of state.agentStatusByPaneKey) {
     if (paneKey.startsWith(prefix) || entry.state !== 'done' || entry.worktreeId !== worktreeId) {
       continue
     }
@@ -739,7 +762,7 @@ export function collectSleepingAgentSessionRecordsForWorktree(
 
   if (isManualWorktreeSleep) {
     for (const existing of Object.values(state.sleepingAgentSessionsByPaneKey)) {
-      const liveEntry = state.agentStatusByPaneKey[existing.paneKey]
+      const liveEntry = state.agentStatusByPaneKey.get(existing.paneKey)
       if (
         existing.worktreeId !== worktreeId ||
         existing.origin !== 'live' ||
@@ -801,7 +824,7 @@ export function collectSleepingAgentSessionRecordsForWorktree(
     }
   }
 
-  for (const [paneKey, entry] of Object.entries(state.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of state.agentStatusByPaneKey) {
     if (allowedPaneKeys && !allowedPaneKeys.has(paneKey)) {
       continue
     }
@@ -849,7 +872,7 @@ export function collectHibernatedCompletionEvidenceForWorktree(
   }
   const tabPrefixes = (state.tabsByWorktree[worktreeId] ?? []).map((tab) => `${tab.id}:`)
   const retained: RetainedAgentEntry[] = []
-  for (const [paneKey, entry] of Object.entries(state.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of state.agentStatusByPaneKey) {
     const agentType = entry.agentType
     if (
       !allowedPaneKeys.has(paneKey) ||
@@ -1153,6 +1176,22 @@ function movePaneKeyedRecord<T>(
   return next
 }
 
+function moveAgentStatus(
+  statuses: AgentStatusesByPaneKey,
+  fromPaneKey: string,
+  toPaneKey: string,
+  transform: (entry: AgentStatusEntry) => AgentStatusEntry
+): AgentStatusesByPaneKey {
+  const entry = statuses.get(fromPaneKey)
+  if (entry === undefined || fromPaneKey === toPaneKey) {
+    return statuses
+  }
+  return replaceAgentStatuses(statuses, [
+    [fromPaneKey, null],
+    [toPaneKey, transform(entry)]
+  ])
+}
+
 function removePaneKeys<T>(
   record: Record<string, T>,
   paneKeys: ReadonlySet<string>
@@ -1425,7 +1464,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
   // Why: scheduler is process-lifetime-scoped (no dispose) because the store is a
   // module-level singleton with no teardown lifecycle anywhere in the codebase.
   const freshness = createFreshnessScheduler({
-    getEntries: () => Object.values(get().agentStatusByPaneKey),
+    getEntries: () => [...get().agentStatusByPaneKey.values()],
     bumpEpochs: () => {
       // Why: freshness is time-based — bump both epochs at the stale boundary to force selector
       // recompute and re-sort even with no new output, since staleness can change worktree ordering.
@@ -1479,7 +1518,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
   }
 
   return {
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom(null),
     runtimeAgentOrchestrationByPaneKey: {},
     migrationUnsupportedByPtyId: {},
     agentStatusEpoch: 0,
@@ -1498,7 +1537,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       const retiredPaneKeySet = new Set(retiredPaneKeys)
       let hadLive = false
       set((s) => {
-        const retiredLivePaneKeys = retiredPaneKeys.filter((key) => key in s.agentStatusByPaneKey)
+        const retiredLivePaneKeys = retiredPaneKeys.filter((key) => s.agentStatusByPaneKey.has(key))
         hadLive = retiredLivePaneKeys.length > 0
         let nextRetentionSuppressedPaneKeys = removePaneKeys(
           s.retentionSuppressedPaneKeys,
@@ -1514,7 +1553,10 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           nextRetentionSuppressedPaneKeys[key] = true
         }
         return {
-          agentStatusByPaneKey: removePaneKeys(s.agentStatusByPaneKey, retiredPaneKeySet),
+          agentStatusByPaneKey: replaceAgentStatuses(
+            s.agentStatusByPaneKey,
+            retiredLivePaneKeys.map((key) => [key, null] as const)
+          ),
           runtimeAgentOrchestrationByPaneKey: removePaneKeys(
             s.runtimeAgentOrchestrationByPaneKey,
             retiredPaneKeySet
@@ -1573,14 +1615,14 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       const targetTabId = getTabIdFromPaneKey(to) ?? undefined
       const targetLeafId = getLeafIdFromPaneKey(to) ?? undefined
       set((s) => ({
-        agentStatusByPaneKey: movePaneKeyedRecord(s.agentStatusByPaneKey, from, to, (entry) => ({
+        agentStatusByPaneKey: moveAgentStatus(s.agentStatusByPaneKey, from, to, (entry) => ({
           ...entry,
           paneKey: to,
           tabId: targetTabId
         })),
         // Why: retention/sidebar consumers gate on the epoch; a moved live row is a
         // pane-key change they must observe, not a silent remap.
-        ...(from in s.agentStatusByPaneKey
+        ...(s.agentStatusByPaneKey.has(from)
           ? { agentStatusEpoch: s.agentStatusEpoch + 1, sortEpoch: s.sortEpoch + 1 }
           : {}),
         runtimeAgentOrchestrationByPaneKey: movePaneKeyedRecord(
@@ -1638,25 +1680,20 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           s.runtimeAgentOrchestrationByPaneKey,
           entries
         )
-        let nextLive = s.agentStatusByPaneKey
-        let liveChanged = false
+        const liveReplacements: AgentStatusReplacement[] = []
         let nextRetained = s.retainedAgentsByPaneKey
         let retainedChanged = false
 
         for (const [paneKey, runtimeOrchestration] of Object.entries(entries)) {
-          const liveEntry = nextLive[paneKey]
+          const liveEntry = s.agentStatusByPaneKey.get(paneKey)
           if (liveEntry) {
             const merged = mergeCurrentOrchestrationContext(
               liveEntry.orchestration,
               runtimeOrchestration
             )
             if (merged !== liveEntry.orchestration) {
-              if (!liveChanged) {
-                nextLive = { ...nextLive }
-                liveChanged = true
-              }
               const nextEntry = { ...liveEntry, orchestration: merged }
-              nextLive[paneKey] = nextEntry
+              liveReplacements.push([paneKey, nextEntry])
               // Why: only replace titles when labels match the live dispatch taskId; sticky completed context must not rename a later turn.
               if (
                 (merged.displayName?.trim() || merged.taskTitle?.trim()) &&
@@ -1689,6 +1726,8 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           }
         }
 
+        const nextLive = replaceAgentStatuses(s.agentStatusByPaneKey, liveReplacements)
+        const liveChanged = nextLive !== s.agentStatusByPaneKey
         if (!runtimeMapChanged && !liveChanged && !retainedChanged) {
           return s
         }
@@ -1724,7 +1763,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           existingRegistryEntry,
           nextRegistryEntry
         )
-        const existingEntry = s.agentStatusByPaneKey[paneKey]
+        const existingEntry = s.agentStatusByPaneKey.get(paneKey)
         const entryMatchesRegistry = registryEntryMatchesStatus({
           entry: nextRegistryEntry,
           paneKey,
@@ -1811,7 +1850,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       }
       let removedLiveStatus = false
       set((s) => {
-        const existingStatus = s.agentStatusByPaneKey[paneKey]
+        const existingStatus = s.agentStatusByPaneKey.get(paneKey)
         const existingRecord = s.sleepingAgentSessionsByPaneKey[paneKey]
         if (
           (existingStatus && updatedAt < existingStatus.updatedAt) ||
@@ -1875,10 +1914,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           origin: 'live'
         }
         removedLiveStatus = existingStatus !== undefined
-        const nextLive = removedLiveStatus ? { ...s.agentStatusByPaneKey } : s.agentStatusByPaneKey
-        if (removedLiveStatus) {
-          delete nextLive[paneKey]
-        }
+        const nextLive = replaceAgentStatuses(s.agentStatusByPaneKey, [[paneKey, null]])
         const nextRetained =
           paneKey in s.retainedAgentsByPaneKey
             ? { ...s.retainedAgentsByPaneKey }
@@ -1946,10 +1982,10 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       let suppressedInheritedTerminalStatus = false
       const generatedTitleEntry: { current: AgentStatusEntry | null } = { current: null }
       set((s) => {
-        const existing = s.agentStatusByPaneKey[paneKey]
+        const existing = s.agentStatusByPaneKey.get(paneKey)
         // Why: snapshots and live pushes share one timestamp source, so equal timestamps carry
         // identical data; strict < preserves same-millisecond live-after-live updates.
-        if (existing && updatedAt < existing.updatedAt) {
+        if (existing && updatedAt < existing.updatedAt && !timing?.allowOlderTimestamp) {
           return s
         }
         // Why: terminalTitle labels the pane itself, not the turn, so a missing title means "no update" —
@@ -1999,18 +2035,22 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           }
         }
 
-        const identity = resolveAgentStatusIdentity({
-          existing: existing
-            ? {
-                agentType: existing.agentType,
-                state: existing.state,
-                updatedAt: existing.updatedAt,
-                restoredUnconfirmed: existing.restoredUnconfirmed
-              }
-            : undefined,
-          incoming: payload.agentType,
-          now: updatedAt
-        })
+        // Structured sessions are host-owned rather than terminal PTYs, so provider switches never trigger terminal child suppression.
+        const identity =
+          metadata?.terminalResumeEligible === false && payload.agentType
+            ? { agentType: payload.agentType, inheritedFromActivePane: false }
+            : resolveAgentStatusIdentity({
+                existing: existing
+                  ? {
+                      agentType: existing.agentType,
+                      state: existing.state,
+                      updatedAt: existing.updatedAt,
+                      restoredUnconfirmed: existing.restoredUnconfirmed
+                    }
+                  : undefined,
+                incoming: payload.agentType,
+                now: updatedAt
+              })
         // Why: Command Code has no UserPromptSubmit; a fresh transcript prompt while still `working` is the smart-sort turn boundary.
         const commandCodeNewTurn =
           existing !== undefined &&
@@ -2180,6 +2220,13 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           ...(payload.restoredUnconfirmed ? { restoredUnconfirmed: true } : {}),
           // Why: `interrupted` is done-only; parseAgentStatusPayload already clamps it for non-done states, so write it through directly.
           interrupted: payload.interrupted,
+          ...(payload.mainAgent ? { mainAgent: payload.mainAgent } : {}),
+          ...(payload.workingMode ? { workingMode: payload.workingMode } : {}),
+          ...(metadata?.structuredHostOwned ? { structuredHostOwned: true as const } : {}),
+          ...(metadata?.terminalResumeEligible === false
+            ? { terminalResumeEligible: false as const }
+            : {}),
+          ...(existing?.programStatus ? { programStatus: existing.programStatus } : {}),
           // Why: done→done repaints (OSC 9999, reconnect snapshot replays) re-deliver a
           // metadata-less `done`; preserving the flag there keeps completion-reactive
           // consumers from treating the still-idle session as newly finished. Turn evidence
@@ -2328,14 +2375,18 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           nextSleepingAgentSessions = { ...s.sleepingAgentSessionsByPaneKey }
           delete nextSleepingAgentSessions[paneKey]
         }
-        const nextLive = { ...s.agentStatusByPaneKey, [paneKey]: entry }
-        // Why: cap the live map so a huge map's per-ping spread copy can't OOM the renderer (#9872).
+        const nextLiveRows = new Map<string, AgentStatusEntry>(s.agentStatusByPaneKey).set(
+          paneKey,
+          entry
+        )
+        // Why: cap the live map so a huge map's per-ping copy can't OOM the renderer (#9872).
         const evictedPaneKeys = capLiveAgentStatusesInPlace(
-          nextLive,
+          nextLiveRows,
           paneKey,
           () => classifyPaneKeyLiveness(s),
           updatedAt
         )
+        const nextLive = agentStatusesOwning(nextLiveRows)
         const evictedOrphans = evictedPaneKeys.length > 0
         if (evictedOrphans) {
           const evictedPaneKeySet = new Set(evictedPaneKeys)
@@ -2456,20 +2507,29 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       })
     },
 
+    setAgentProgramStatus: (paneKey, programStatus) => {
+      set((s) => {
+        const existing = s.agentStatusByPaneKey.get(paneKey)
+        if (!existing || existing.programStatus === (programStatus ?? undefined)) {
+          return s
+        }
+        const { programStatus: _previous, ...rest } = existing
+        const entry: AgentStatusEntry = programStatus ? { ...rest, programStatus } : rest
+        return {
+          agentStatusByPaneKey: replaceAgentStatuses(s.agentStatusByPaneKey, [[paneKey, entry]])
+        }
+      })
+    },
     removeAgentStatus: (paneKey) => {
       if (
-        !(paneKey in get().agentStatusByPaneKey) &&
+        !get().agentStatusByPaneKey.has(paneKey) &&
         !(paneKey in get().agentLaunchConfigByPaneKey) &&
         !Object.values(get().migrationUnsupportedByPtyId).some((entry) => entry.paneKey === paneKey)
       ) {
         return
       }
       set((s) => {
-        const hasLive = paneKey in s.agentStatusByPaneKey
-        const next = hasLive ? { ...s.agentStatusByPaneKey } : s.agentStatusByPaneKey
-        if (hasLive) {
-          delete next[paneKey]
-        }
+        const next = replaceAgentStatuses(s.agentStatusByPaneKey, [[paneKey, null]])
         const hasLaunchConfig = paneKey in s.agentLaunchConfigByPaneKey
         const nextLaunchConfigs = hasLaunchConfig
           ? { ...s.agentLaunchConfigByPaneKey }
@@ -2504,8 +2564,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
 
     removeAgentStatusByTabPrefix: (tabIdPrefix) => {
       const prefix = `${tabIdPrefix}:`
-      const currentKeys = Object.keys(get().agentStatusByPaneKey)
-      const toRemove = currentKeys.filter((k) => k.startsWith(prefix))
+      const toRemove = [...get().agentStatusByPaneKey.keys()].filter((k) => k.startsWith(prefix))
       const launchConfigKeys = Object.keys(get().agentLaunchConfigByPaneKey).filter((k) =>
         k.startsWith(prefix)
       )
@@ -2516,10 +2575,10 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
         return
       }
       set((s) => {
-        const next = { ...s.agentStatusByPaneKey }
-        for (const key of toRemove) {
-          delete next[key]
-        }
+        const next = replaceAgentStatuses(
+          s.agentStatusByPaneKey,
+          toRemove.map((key) => [key, null] as const)
+        )
         const nextLaunchConfigs = { ...s.agentLaunchConfigByPaneKey }
         for (const key of launchConfigKeys) {
           delete nextLaunchConfigs[key]
@@ -2559,8 +2618,8 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       let removed = false
       set((s) => {
         const worktreeIdsOnConnection = collectWorktreeIdsForConnection(s, connectionId)
-        let next: Record<string, AgentStatusEntry> | null = null
-        for (const [paneKey, existing] of Object.entries(s.agentStatusByPaneKey)) {
+        const cleared: AgentStatusReplacement[] = []
+        for (const [paneKey, existing] of s.agentStatusByPaneKey) {
           if (existing.updatedAt > clearedAt) {
             continue
           }
@@ -2575,9 +2634,10 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           if (!belongsToConnection) {
             continue
           }
-          next ??= { ...s.agentStatusByPaneKey }
-          delete next[paneKey]
+          cleared.push([paneKey, null])
         }
+        const next =
+          cleared.length > 0 ? replaceAgentStatuses(s.agentStatusByPaneKey, cleared) : null
         const wasAlreadyBlocked = connectionId in s.transientClearedAgentStatusConnectionIds
         if (!next && wasAlreadyBlocked) {
           return s
@@ -2607,7 +2667,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       // Why: zustand set is synchronous, so capture liveExisted once inside the callback instead of double-reading the store.
       let liveExisted = false
       set((s) => {
-        const hasLive = paneKey in s.agentStatusByPaneKey
+        const hasLive = s.agentStatusByPaneKey.has(paneKey)
         liveExisted = hasLive
         const hasRetained = paneKey in s.retainedAgentsByPaneKey
         const migrationUnsupported = pruneMigrationUnsupportedEntries(
@@ -2643,10 +2703,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           return s
         }
 
-        const nextLive = hasLive ? { ...s.agentStatusByPaneKey } : s.agentStatusByPaneKey
-        if (hasLive) {
-          delete nextLive[paneKey]
-        }
+        const nextLive = replaceAgentStatuses(s.agentStatusByPaneKey, [[paneKey, null]])
         const nextRetained = hasRetained
           ? { ...s.retainedAgentsByPaneKey }
           : s.retainedAgentsByPaneKey
@@ -2702,7 +2759,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
         )
         const completedOrphanKeySet = new Set(completedOrphanKeys)
         const liveKeys = [
-          ...Object.keys(s.agentStatusByPaneKey).filter((k) => k.startsWith(prefix)),
+          ...[...s.agentStatusByPaneKey.keys()].filter((k) => k.startsWith(prefix)),
           ...completedOrphanKeys
         ]
         const launchConfigKeys = Object.keys(s.agentLaunchConfigByPaneKey).filter(
@@ -2755,11 +2812,10 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
         }
         hadLive = liveKeys.length > 0
 
-        const nextLive =
-          liveKeys.length > 0 ? { ...s.agentStatusByPaneKey } : s.agentStatusByPaneKey
-        for (const key of liveKeys) {
-          delete nextLive[key]
-        }
+        const nextLive = replaceAgentStatuses(
+          s.agentStatusByPaneKey,
+          liveKeys.map((key) => [key, null] as const)
+        )
         const nextLaunchConfigs =
           launchConfigKeys.length > 0
             ? { ...s.agentLaunchConfigByPaneKey }
@@ -2814,7 +2870,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
     dropHibernatedAgentStatusPane: (worktreeId, paneKey, opts) => {
       let hadLive = false
       set((s) => {
-        const liveEntry = s.agentStatusByPaneKey[paneKey]
+        const liveEntry = s.agentStatusByPaneKey.get(paneKey)
         const hasLive = liveEntry !== undefined
         const hasRetained = paneKey in s.retainedAgentsByPaneKey
         const hasLaunchConfig = paneKey in s.agentLaunchConfigByPaneKey
@@ -2862,10 +2918,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
         }
         hadLive = hasLive
 
-        const nextLive = hasLive ? { ...s.agentStatusByPaneKey } : s.agentStatusByPaneKey
-        if (hasLive) {
-          delete nextLive[paneKey]
-        }
+        const nextLive = replaceAgentStatuses(s.agentStatusByPaneKey, [[paneKey, null]])
         const nextLaunchConfigs = hasLaunchConfig
           ? { ...s.agentLaunchConfigByPaneKey }
           : s.agentLaunchConfigByPaneKey
@@ -2919,7 +2972,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       let hadLive = false
       set((s) => {
         const tabPrefixes = (s.tabsByWorktree[worktreeId] ?? []).map((tab) => `${tab.id}:`)
-        const liveEntries = Object.entries(s.agentStatusByPaneKey).filter(
+        const liveEntries = [...s.agentStatusByPaneKey].filter(
           ([paneKey, entry]) =>
             entry.worktreeId === worktreeId || paneKeyMatchesAnyTabPrefix(paneKey, tabPrefixes)
         )
@@ -3004,11 +3057,10 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
         }
         hadLive = liveKeys.length > 0
 
-        const nextLive =
-          liveKeys.length > 0 ? { ...s.agentStatusByPaneKey } : s.agentStatusByPaneKey
-        for (const key of liveKeys) {
-          delete nextLive[key]
-        }
+        const nextLive = replaceAgentStatuses(
+          s.agentStatusByPaneKey,
+          liveKeys.map((key) => [key, null] as const)
+        )
         const nextLaunchConfigs =
           launchConfigKeys.length > 0
             ? { ...s.agentLaunchConfigByPaneKey }
@@ -3098,7 +3150,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           ...s.sleepingAgentSessionsByPaneKey
         }
         let changed = false
-        for (const entry of Object.values(s.agentStatusByPaneKey)) {
+        for (const entry of s.agentStatusByPaneKey.values()) {
           if (entry.state === 'done') {
             const existing = next[entry.paneKey]
             if (!isCompletedPiCompatibleAgentWithLiveRecoveryRecord(entry, existing)) {
@@ -3286,7 +3338,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
         const next = { ...s.retainedAgentsByPaneKey }
         delete next[paneKey]
         // Why: mirror dropAgentStatus — plant a one-shot suppressor only when a live entry coexists, so the retention sync doesn't resurrect this dismissed row (gate on hasLive, else it leaks).
-        const hasLive = paneKey in s.agentStatusByPaneKey
+        const hasLive = s.agentStatusByPaneKey.has(paneKey)
         if (!hasLive || paneKey in s.retentionSuppressedPaneKeys) {
           return { retainedAgentsByPaneKey: next }
         }
@@ -3312,7 +3364,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           if (ra.worktreeId === worktreeId) {
             changed = true
             dismissedPaneKeys.push(key)
-            if (key in s.agentStatusByPaneKey && !(key in s.retentionSuppressedPaneKeys)) {
+            if (s.agentStatusByPaneKey.has(key) && !(key in s.retentionSuppressedPaneKeys)) {
               toSuppress.push(key)
             }
             continue

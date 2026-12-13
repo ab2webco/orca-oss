@@ -11,6 +11,7 @@ import {
   makeState,
   resetWebSessionTabsSyncTestState
 } from './web-session-tabs-sync-test-harness'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('../store', () => ({
   useAppStore: {
@@ -56,7 +57,7 @@ describe('applyWebSessionTabsSnapshot', () => {
 
     const mirroredId = patch.tabsByWorktree?.[WT]?.[0]?.id
     const mirroredPaneKey = makePaneKey(mirroredId!, LEAF_ID)
-    expect(patch.agentStatusByPaneKey?.[mirroredPaneKey]).toMatchObject({
+    expect(patch.agentStatusByPaneKey?.get(mirroredPaneKey)).toMatchObject({
       state: 'working',
       prompt: 'fix web parity',
       agentType: 'codex',
@@ -66,7 +67,7 @@ describe('applyWebSessionTabsSnapshot', () => {
       providerSession: { key: 'session_id', id: 'session-1' },
       terminalTitle: 'codex [working]'
     })
-    expect(patch.agentStatusByPaneKey?.[hostPaneKey]).toBeUndefined()
+    expect(patch.agentStatusByPaneKey?.get(hostPaneKey)).toBeUndefined()
     expect(patch.agentStatusEpoch).toBe(1)
     expect(patch.sortEpoch).toBe(1)
   })
@@ -102,7 +103,7 @@ describe('applyWebSessionTabsSnapshot', () => {
       ENV,
       NOW
     ) as Partial<WebSessionTabsSyncState>
-    const mirroredPaneKey = Object.keys(initial.agentStatusByPaneKey ?? {})[0]!
+    const mirroredPaneKey = [...(initial.agentStatusByPaneKey?.keys() ?? [])][0]!
     const degraded = applyWebSessionTabsSnapshot(
       makeState({ ...initial }),
       {
@@ -121,7 +122,7 @@ describe('applyWebSessionTabsSnapshot', () => {
       NOW
     ) as Partial<WebSessionTabsSyncState>
 
-    expect(degraded.agentStatusByPaneKey?.[mirroredPaneKey]?.restoredUnconfirmed).toBe(true)
+    expect(degraded.agentStatusByPaneKey?.get(mirroredPaneKey)?.restoredUnconfirmed).toBe(true)
     expect(degraded.agentStatusEpoch).toBe(2)
     expect(degraded.sortEpoch).toBe(2)
   })
@@ -158,18 +159,18 @@ describe('applyWebSessionTabsSnapshot', () => {
       ENV,
       NOW
     ) as Partial<WebSessionTabsSyncState>
-    const mirroredPaneKey = Object.keys(initial.agentStatusByPaneKey ?? {})[0]!
-    const existing = initial.agentStatusByPaneKey![mirroredPaneKey]!
+    const mirroredPaneKey = [...(initial.agentStatusByPaneKey?.keys() ?? [])][0]!
+    const existing = initial.agentStatusByPaneKey!.get(mirroredPaneKey)!
     const attributionPatch = applyWebSessionTabsSnapshot(
       makeState({
         ...initial,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [mirroredPaneKey]: {
             ...existing,
             worktreeId: 'stale-worktree',
             tabId: 'stale-tab'
           }
-        },
+        }),
         agentStatusEpoch: 7,
         sortEpoch: 11
       }),
@@ -178,7 +179,7 @@ describe('applyWebSessionTabsSnapshot', () => {
       NOW
     ) as Partial<WebSessionTabsSyncState>
 
-    expect(attributionPatch.agentStatusByPaneKey?.[mirroredPaneKey]).toMatchObject({
+    expect(attributionPatch.agentStatusByPaneKey?.get(mirroredPaneKey)).toMatchObject({
       worktreeId: existing.worktreeId,
       tabId: existing.tabId
     })
@@ -188,7 +189,7 @@ describe('applyWebSessionTabsSnapshot', () => {
     const fresherAttributionPatch = applyWebSessionTabsSnapshot(
       makeState({
         ...initial,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [mirroredPaneKey]: {
             ...existing,
             updatedAt: NOW,
@@ -196,7 +197,7 @@ describe('applyWebSessionTabsSnapshot', () => {
             tabId: 'stale-tab',
             providerSession: undefined
           }
-        },
+        }),
         agentStatusEpoch: 7,
         sortEpoch: 11
       }),
@@ -205,7 +206,7 @@ describe('applyWebSessionTabsSnapshot', () => {
       NOW
     ) as Partial<WebSessionTabsSyncState>
 
-    expect(fresherAttributionPatch.agentStatusByPaneKey?.[mirroredPaneKey]).toMatchObject({
+    expect(fresherAttributionPatch.agentStatusByPaneKey?.get(mirroredPaneKey)).toMatchObject({
       worktreeId: existing.worktreeId,
       tabId: existing.tabId,
       updatedAt: NOW,
@@ -218,31 +219,31 @@ describe('applyWebSessionTabsSnapshot', () => {
       makeState({
         ...initial,
         ...attributionPatch,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [mirroredPaneKey]: {
-            ...attributionPatch.agentStatusByPaneKey![mirroredPaneKey]!,
+            ...attributionPatch.agentStatusByPaneKey!.get(mirroredPaneKey)!,
             updatedAt: NOW,
             providerSession: undefined
           }
-        }
+        })
       }),
       { ...snapshot, snapshotVersion: 4 },
       ENV,
       NOW
     ) as Partial<WebSessionTabsSyncState>
 
-    expect(identityPatch.agentStatusByPaneKey?.[mirroredPaneKey]?.providerSession).toEqual({
+    expect(identityPatch.agentStatusByPaneKey?.get(mirroredPaneKey)?.providerSession).toEqual({
       key: 'session_id',
       id: 'session-1'
     })
-    expect(identityPatch.agentStatusByPaneKey?.[mirroredPaneKey]?.updatedAt).toBe(NOW)
+    expect(identityPatch.agentStatusByPaneKey?.get(mirroredPaneKey)?.updatedAt).toBe(NOW)
     expect(identityPatch.agentStatusEpoch).toBe(8)
     expect(identityPatch.sortEpoch).toBe(12)
 
     const nextTurnPatch = applyWebSessionTabsSnapshot(
       makeState({
         ...initial,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [mirroredPaneKey]: {
             ...existing,
             state: 'working',
@@ -252,7 +253,7 @@ describe('applyWebSessionTabsSnapshot', () => {
             tabId: 'stale-tab',
             providerSession: undefined
           }
-        }
+        })
       }),
       {
         ...snapshot,
@@ -274,13 +275,15 @@ describe('applyWebSessionTabsSnapshot', () => {
       NOW
     ) as Partial<WebSessionTabsSyncState>
 
-    expect(nextTurnPatch.agentStatusByPaneKey?.[mirroredPaneKey]).toMatchObject({
+    expect(nextTurnPatch.agentStatusByPaneKey?.get(mirroredPaneKey)).toMatchObject({
       state: 'working',
       stateStartedAt: NOW,
       worktreeId: WT,
       tabId: existing.tabId
     })
-    expect(nextTurnPatch.agentStatusByPaneKey?.[mirroredPaneKey]?.providerSession).toBeUndefined()
+    expect(
+      nextTurnPatch.agentStatusByPaneKey?.get(mirroredPaneKey)?.providerSession
+    ).toBeUndefined()
   })
 
   it('keeps mirrored OMP tabs from repainting to Pi-compatible titles', () => {
@@ -320,7 +323,7 @@ describe('applyWebSessionTabsSnapshot', () => {
       title: 'OMP ready',
       launchAgent: 'omp'
     })
-    expect(patch.agentStatusByPaneKey?.[mirroredPaneKey]).toMatchObject({
+    expect(patch.agentStatusByPaneKey?.get(mirroredPaneKey)).toMatchObject({
       agentType: 'omp',
       terminalTitle: 'OMP ready'
     })
@@ -392,7 +395,7 @@ describe('applyWebSessionTabsSnapshot', () => {
       NOW
     ) as Partial<WebSessionTabsSyncState>
 
-    expect(patch.agentStatusByPaneKey?.[mirroredPaneKey]).toMatchObject({
+    expect(patch.agentStatusByPaneKey?.get(mirroredPaneKey)).toMatchObject({
       prompt: 'same prompt',
       stateStartedAt: NOW,
       promptInteractionKey: 'command-code-transcript-b'

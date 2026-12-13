@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: our store builds a fresh row owner per write, so its bookkeeping differs from one batch owner's; the test compares the rows.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AGENT_STATUS_STALE_AFTER_MS,
@@ -11,6 +12,7 @@ import {
 } from './agent-status'
 import type { GeneratedTabTitleUpdate } from './terminal-tab-title-batch'
 import { createTestStore, makeTab } from './store-test-helpers'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 const BASE_TIME = 2_000_000
 const FIRST_PANE = 'tab-1:11111111-1111-4111-8111-111111111111'
@@ -113,7 +115,7 @@ function makeUpdates(): AgentStatusBatchUpdate[] {
 
 function selectBatchState(state: AppState) {
   return {
-    agentStatusByPaneKey: state.agentStatusByPaneKey,
+    agentStatusByPaneKey: [...state.agentStatusByPaneKey.entries()],
     retainedAgentsByPaneKey: state.retainedAgentsByPaneKey,
     sleepingAgentSessionsByPaneKey: state.sleepingAgentSessionsByPaneKey,
     agentLaunchConfigByPaneKey: state.agentLaunchConfigByPaneKey,
@@ -186,11 +188,11 @@ describe('setAgentStatuses', () => {
       selectBatchState(sequentialStore.getState())
     )
     expect(
-      batchStore.getState().agentStatusByPaneKey[FIRST_PANE].stateHistory.at(-1)
+      batchStore.getState().agentStatusByPaneKey.get(FIRST_PANE)!.stateHistory.at(-1)
     ).toMatchObject({ state: 'done' })
     // The swallowed `done`'s output survives on the entry, not on the history row.
     expect(
-      batchStore.getState().agentStatusByPaneKey[FIRST_PANE].lastCompletedAssistantMessage
+      batchStore.getState().agentStatusByPaneKey.get(FIRST_PANE)!.lastCompletedAssistantMessage
     ).toBe('Finished.')
     expect(batchTitleGeneration.mock.calls).toEqual(sequentialTitleGeneration.mock.calls)
     expect(batchTitleGeneration).toHaveBeenCalledTimes(5)
@@ -357,8 +359,8 @@ describe('setAgentStatuses', () => {
 
     expect(publications).toBe(3)
     expect(queueMicrotaskSpy).toHaveBeenCalledTimes(2)
-    expect(store.getState().agentStatusByPaneKey[FIRST_PANE]?.updatedAt).toBe(BASE_TIME + 2)
-    expect(store.getState().agentStatusByPaneKey[SECOND_PANE]?.updatedAt).toBe(BASE_TIME + 3)
+    expect(store.getState().agentStatusByPaneKey.get(FIRST_PANE)?.updatedAt).toBe(BASE_TIME + 2)
+    expect(store.getState().agentStatusByPaneKey.get(SECOND_PANE)?.updatedAt).toBe(BASE_TIME + 3)
     unsubscribeReentrant()
     await flushMicrotasks()
   })
@@ -383,7 +385,7 @@ describe('setAgentStatuses', () => {
         ]
       })
     )
-    store.setState({ agentStatusByPaneKey: entries } as Partial<AppState>)
+    store.setState({ agentStatusByPaneKey: agentStatusesFrom(entries) })
     let publications = 0
     const unsubscribe = store.subscribe(() => {
       publications += 1
@@ -395,7 +397,7 @@ describe('setAgentStatuses', () => {
         payload: { state: 'working', prompt: 'new turn', agentType: 'pi' },
         timing: { updatedAt: BASE_TIME + 1, stateStartedAt: BASE_TIME + 1 }
       })
-      expect(transaction.getState().agentStatusByPaneKey[firstPane]).toBeUndefined()
+      expect(transaction.getState().agentStatusByPaneKey.get(firstPane)).toBeUndefined()
       const completed = transaction.apply({
         paneKey: firstPane,
         payload: { state: 'done', prompt: 'different agent', agentType: 'claude' },
@@ -405,7 +407,7 @@ describe('setAgentStatuses', () => {
     })
 
     expect(outcomes).toEqual([true, true])
-    expect(store.getState().agentStatusByPaneKey[firstPane]).toMatchObject({
+    expect(store.getState().agentStatusByPaneKey.get(firstPane)).toMatchObject({
       agentType: 'claude',
       state: 'done'
     })
@@ -430,7 +432,9 @@ describe('setAgentStatuses', () => {
 
     expect(outcome).toBe(true)
     expect(store.getState().worktreesByRepo).toEqual({ 'repo-late': [] })
-    expect(store.getState().agentStatusByPaneKey[FIRST_PANE]).toMatchObject({ state: 'working' })
+    expect(store.getState().agentStatusByPaneKey.get(FIRST_PANE)).toMatchObject({
+      state: 'working'
+    })
   })
 
   it('keeps one completed-turn message per entry instead of one per history row', () => {
@@ -455,7 +459,7 @@ describe('setAgentStatuses', () => {
     }
     store.getState().setAgentStatuses(turns)
 
-    const entry = store.getState().agentStatusByPaneKey[FIRST_PANE]
+    const entry = store.getState().agentStatusByPaneKey.get(FIRST_PANE)!
     expect(entry.stateHistory.length).toBeGreaterThan(1)
     expect(entry.stateHistory.some((row) => 'lastAssistantMessage' in row)).toBe(false)
     // Only the newest done that rolled into history is retained, so memory is O(1) per pane.
@@ -500,7 +504,7 @@ describe('setAgentStatuses', () => {
 
     // The second turn finished silently; leaking turn one's output would misreport the run.
     expect(
-      store.getState().agentStatusByPaneKey[FIRST_PANE].lastCompletedAssistantMessage
+      store.getState().agentStatusByPaneKey.get(FIRST_PANE)!.lastCompletedAssistantMessage
     ).toBeUndefined()
   })
 })

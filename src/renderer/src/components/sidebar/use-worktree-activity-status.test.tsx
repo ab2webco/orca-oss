@@ -4,6 +4,7 @@ import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import { makePaneKey } from '../../../../shared/stable-pane-id'
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../../shared/terminal-tab-types'
 import { useWorktreeActivityStatus } from './use-worktree-activity-status'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
 const SECOND_LEAF_ID = '22222222-2222-4222-8222-222222222222'
@@ -16,7 +17,7 @@ type MockState = {
   terminalLayoutsByTabId: Record<string, TerminalLayoutSnapshot>
   ptyIdsByTabId: Record<string, string[]>
   agentStatusEpoch: number
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   runtimeAgentOrchestrationByPaneKey: Record<string, NonNullable<AgentStatusEntry['orchestration']>>
   migrationUnsupportedByPtyId: Record<string, never>
   retainedAgentsByPaneKey: Record<string, unknown>
@@ -110,7 +111,7 @@ describe('useWorktreeActivityStatus', () => {
       terminalLayoutsByTabId: {},
       ptyIdsByTabId: {},
       agentStatusEpoch: 0,
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       runtimeAgentOrchestrationByPaneKey: {},
       migrationUnsupportedByPtyId: {},
       retainedAgentsByPaneKey: {}
@@ -132,9 +133,9 @@ describe('useWorktreeActivityStatus', () => {
       ptyIdsByTabId: {
         'tab-1': ['pty-1']
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: makeAgentStatusEntry({ paneKey, state: 'working' })
-      }
+      })
     }
 
     expect(renderToStaticMarkup(<StatusProbe worktreeId={worktreeId} />)).toBe(
@@ -163,9 +164,9 @@ describe('useWorktreeActivityStatus', () => {
         'tab-1': makeSplitLayout()
       },
       agentStatusEpoch: 1,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: makeAgentStatusEntry({ paneKey, state: 'done' })
-      }
+      })
     }
 
     expect(renderToStaticMarkup(<StatusProbe worktreeId={worktreeId} />)).toBe('<span>done</span>')
@@ -266,9 +267,9 @@ describe('useWorktreeActivityStatus', () => {
         }
       },
       agentStatusEpoch: 1,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: makeAgentStatusEntry({ paneKey, state: 'done' })
-      }
+      })
     }
 
     expect(renderToStaticMarkup(<StatusProbe worktreeId={worktreeId} />)).toBe('<span>done</span>')
@@ -299,14 +300,14 @@ describe('useWorktreeActivityStatus', () => {
         }
       },
       agentStatusEpoch: 1,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [childPaneKey]: makeAgentStatusEntry({
           paneKey: childPaneKey,
           state: 'done',
           worktreeId,
           parentPaneKey
         })
-      }
+      })
     }
 
     expect(renderToStaticMarkup(<StatusProbe worktreeId={worktreeId} />)).toBe('<span>done</span>')
@@ -328,9 +329,9 @@ describe('useWorktreeActivityStatus', () => {
         'tab-1': ['pty-1'],
         'tab-2': []
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [firstPaneKey]: makeAgentStatusEntry({ paneKey: firstPaneKey, state: 'working' })
-      },
+      }),
       retainedAgentsByPaneKey: {
         [retainedPaneKey]: {
           entry: makeAgentStatusEntry({ paneKey: retainedPaneKey, state: 'done' }),

@@ -28,6 +28,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -172,7 +173,7 @@ describe('connectPanePty', () => {
     transportFactoryQueue.push(transport)
     enableActiveRuntimeEnvironment()
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'waiting',
       prompt: 'approve the tool call',
       updatedAt: Date.now(),
@@ -180,7 +181,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
     const pane = createPane(1)
     const manager = createManager(1)
     const deps = createDeps()
@@ -227,7 +228,7 @@ describe('connectPanePty', () => {
     enableActiveRuntimeEnvironment()
     vi.useFakeTimers()
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'still working',
       updatedAt: Date.now(),
@@ -235,7 +236,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -398,7 +399,7 @@ describe('connectPanePty', () => {
       const crashedTurnStartedAt = Date.now()
       const initialAgentType =
         hookUpdateBeforeDispatch === 'same-turn-known-agent' ? 'unknown' : 'codex'
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'crash before done hook',
         updatedAt: crashedTurnStartedAt,
@@ -406,7 +407,7 @@ describe('connectPanePty', () => {
         agentType: initialAgentType,
         paneKey,
         stateHistory: []
-      }
+      })
       const getForegroundProcess = vi.mocked(window.api.pty.getForegroundProcess)
       getForegroundProcess.mockResolvedValue('codex')
       const pane = createPane(1)
@@ -427,7 +428,7 @@ describe('connectPanePty', () => {
       getForegroundProcess.mockResolvedValue(null)
       await vi.advanceTimersByTimeAsync(1_800)
       if (hookUpdateBeforeDispatch !== 'none') {
-        mockStoreState.agentStatusByPaneKey[paneKey] = {
+        putAgentStatus(mockStoreState, paneKey, {
           state: 'working',
           prompt:
             hookUpdateBeforeDispatch === 'new-turn'
@@ -439,7 +440,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           paneKey,
           stateHistory: []
-        }
+        })
         notifyStoreSubscribers()
       }
       await vi.advanceTimersByTimeAsync(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS)
@@ -493,7 +494,7 @@ describe('connectPanePty', () => {
 
     titleHandler('Codex working', 'Codex working')
     await vi.advanceTimersByTimeAsync(2_500)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'replacement agent turn',
       updatedAt: Date.now(),
@@ -501,7 +502,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
     getForegroundProcess.mockResolvedValue('claude')
     await vi.advanceTimersByTimeAsync(1_000)
     await vi.advanceTimersByTimeAsync(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS)
@@ -514,7 +515,7 @@ describe('connectPanePty', () => {
       expect.any(Function)
     )
 
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'replacement agent turn',
       updatedAt: Date.now(),
@@ -522,7 +523,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
     titleHandler('Claude done', 'Claude done')
     await vi.advanceTimersByTimeAsync(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS)
 
@@ -590,7 +591,7 @@ describe('connectPanePty', () => {
       // Why: let the first null sample apply pendingProcessExitAgent before the replacement owner is installed.
       await flushAsyncTicks()
 
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'working',
         prompt: 'replacement agent turn',
         updatedAt: Date.now(),
@@ -598,7 +599,7 @@ describe('connectPanePty', () => {
         agentType: 'claude',
         paneKey,
         stateHistory: []
-      }
+      })
       releaseConfirmingNullSample?.()
       // Ignore cursor resets from setup so this assertion only covers the replacement idle event.
       pane.terminal.write.mockClear()
@@ -646,7 +647,7 @@ describe('connectPanePty', () => {
 
     titleHandler('Codex working', 'Codex working')
     await vi.advanceTimersByTimeAsync(2_500)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'replacement agent turn',
       updatedAt: Date.now(),
@@ -654,7 +655,7 @@ describe('connectPanePty', () => {
       agentType: 'claude',
       paneKey,
       stateHistory: []
-    }
+    })
     idleHandler('Claude done')
     getForegroundProcess.mockResolvedValue('claude')
     await vi.advanceTimersByTimeAsync(1_000)

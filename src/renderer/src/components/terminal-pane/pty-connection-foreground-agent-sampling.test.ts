@@ -27,6 +27,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -338,10 +339,10 @@ describe('connectPanePty', () => {
         routingTrusted: true,
         shellForeground: false
       }
-      mockStoreState.agentStatusByPaneKey[cacheKey] = {
+      putAgentStatus(mockStoreState, cacheKey, {
         state: 'working',
         agentType: 'droid'
-      }
+      })
       vi.mocked(window.api.pty.confirmForegroundProcess).mockResolvedValue('droid')
 
       binding.requestWindowsShiftEnterReconfirmation()
@@ -391,10 +392,10 @@ describe('connectPanePty', () => {
         routingTrusted: true,
         shellForeground: false
       }
-      mockStoreState.agentStatusByPaneKey[cacheKey] = {
+      putAgentStatus(mockStoreState, cacheKey, {
         state: 'working',
         agentType: 'pi'
-      }
+      })
       vi.mocked(window.api.pty.confirmForegroundProcess).mockResolvedValue('cmd.exe')
 
       binding.sampleForegroundAgentOnFocus()
@@ -600,10 +601,10 @@ describe('connectPanePty', () => {
       getForegroundProcess.mockResolvedValue('codex')
       const ptyId = 'pty-hook-identity-no-sample'
       const tabId = `tab-${ptyId}`
-      mockStoreState.agentStatusByPaneKey[makePaneKey(tabId, LEAF_1)] = {
+      putAgentStatus(mockStoreState, makePaneKey(tabId, LEAF_1), {
         state: 'working',
         agentType: 'codex'
-      }
+      })
 
       await connectRestoredPaneForForegroundSampling({ ptyId, tabId })
       await advanceVisibleForegroundRead()

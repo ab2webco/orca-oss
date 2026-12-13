@@ -37,7 +37,7 @@ import {
   isNativeChatTabWideFallbackSafe,
   nativeChatLaunchAgentForLeaf,
   resolveNativeChatActiveLayoutLeafId
-} from '../components/native-chat/native-chat-leaf-routing'
+} from '../components/terminal-chat/native-chat-leaf-routing'
 import {
   getActiveTabNavOrder,
   getGroupVisibleTabOrder,
@@ -46,6 +46,8 @@ import {
 import { resolveTerminalLayoutRoot } from './remote-terminal-layout-resolution'
 import { parseRemoteRuntimePtyId } from './runtime-terminal-stream'
 import { applyNativeChatLaunchDraftResolved } from './native-chat-launch-draft-runtime-resolution'
+import type { AgentStatusEntry } from '../../../shared/agent-status-types'
+import { EMPTY_AGENT_STATUSES } from '@/store/slices/agent-statuses-by-pane-key'
 
 type RegisteredTerminalTab = {
   tabId: string
@@ -76,7 +78,7 @@ type TabsProjectionCache = {
   projection: string
 }
 type AgentStatusProjectionCacheEntry = {
-  entry: AppState['agentStatusByPaneKey'][string]
+  entry: AgentStatusEntry
   projection: string
 }
 type AgentStatusProjectionCache = {
@@ -84,10 +86,7 @@ type AgentStatusProjectionCache = {
   entries: Map<string, AgentStatusProjectionCacheEntry>
   projection: string
 }
-type MobileSessionAgentStatusByWorktree = ReadonlyMap<
-  string,
-  ReadonlyMap<string, AppState['agentStatusByPaneKey'][string]>
->
+type MobileSessionAgentStatusByWorktree = ReadonlyMap<string, ReadonlyMap<string, AgentStatusEntry>>
 /** Slices shared by every worktree in one publication; derived from `AppState` exactly once. */
 type MobileSessionPublicationInputs = {
   browserTabsByWorktree: AppState['browserTabsByWorktree']
@@ -137,7 +136,7 @@ type MobileSessionWorktreeInputs = {
     string,
     NonNullable<AppState['nativeChatLaunchDraftByTabId']>[string]
   >
-  agentStatusByPaneKey: ReadonlyMap<string, AppState['agentStatusByPaneKey'][string]>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   editorDraftVersionByFileId: ReadonlyMap<string, string>
   pagesByBrowserWorkspaceId: ReadonlyMap<
     string,
@@ -164,7 +163,7 @@ const EMPTY_ACTIVE_BROWSER_TAB_ID_BY_WORKTREE: AppState['activeBrowserTabIdByWor
 const EMPTY_BROWSER_TABS_BY_WORKTREE: AppState['browserTabsByWorktree'] = {}
 const EMPTY_BROWSER_PAGES_BY_WORKSPACE: AppState['browserPagesByWorkspace'] = {}
 const EMPTY_LAYOUT_BY_WORKTREE: AppState['layoutByWorktree'] = {}
-const EMPTY_AGENT_STATUS_BY_PANE_KEY: AppState['agentStatusByPaneKey'] = {}
+const EMPTY_AGENT_STATUS_BY_PANE_KEY: AppState['agentStatusByPaneKey'] = EMPTY_AGENT_STATUSES
 const AGENT_STATUS_SYNC_UPDATED_AT_BUCKET_MS = 30_000
 const RUNTIME_GRAPH_SYNC_COALESCE_MS = 16
 let syncScheduled = false
@@ -608,10 +607,7 @@ function buildRuntimeMobileEditorDraftsProjection(editorDrafts: AppState['editor
   )
 }
 
-function serializeRuntimeMobileAgentStatusEntry(
-  paneKey: string,
-  entry: AppState['agentStatusByPaneKey'][string]
-): string {
+function serializeRuntimeMobileAgentStatusEntry(paneKey: string, entry: AgentStatusEntry): string {
   return JSON.stringify({
     paneKey,
     entryPaneKey: entry.paneKey,
@@ -650,9 +646,7 @@ function buildRuntimeMobileAgentStatusProjection(
   const entries = new Map<string, AgentStatusProjectionCacheEntry>()
   const parts: string[] = []
 
-  for (const [paneKey, entry] of Object.entries(agentStatusByPaneKey).sort(([a], [b]) =>
-    a.localeCompare(b)
-  )) {
+  for (const [paneKey, entry] of [...agentStatusByPaneKey].sort(([a], [b]) => a.localeCompare(b))) {
     const previous = previousEntries?.get(paneKey)
     const cached =
       previous?.entry === entry
@@ -963,9 +957,8 @@ function buildMobileSessionAgentStatusByWorktree(
   agentStatusByPaneKey: AppState['agentStatusByPaneKey'],
   tabsByWorktree: AppState['tabsByWorktree']
 ): MobileSessionAgentStatusByWorktree {
-  const byWorktreeId = new Map<string, Map<string, AppState['agentStatusByPaneKey'][string]>>()
-  const paneKeys = Object.keys(agentStatusByPaneKey)
-  if (paneKeys.length === 0) {
+  const byWorktreeId = new Map<string, Map<string, AgentStatusEntry>>()
+  if (agentStatusByPaneKey.size === 0) {
     return byWorktreeId
   }
   const worktreeIdByTabId = new Map<string, string>()
@@ -974,7 +967,7 @@ function buildMobileSessionAgentStatusByWorktree(
       worktreeIdByTabId.set(tab.id, worktreeId)
     }
   }
-  for (const paneKey of paneKeys) {
+  for (const [paneKey, entry] of agentStatusByPaneKey) {
     // Why: every key a builder can look up is makePaneKey output, so an unparseable key is unreachable state, not a missed input.
     const tabId = parsePaneKey(paneKey)?.tabId
     const worktreeId = tabId === undefined ? undefined : worktreeIdByTabId.get(tabId)
@@ -986,7 +979,7 @@ function buildMobileSessionAgentStatusByWorktree(
       bucket = new Map()
       byWorktreeId.set(worktreeId, bucket)
     }
-    bucket.set(paneKey, agentStatusByPaneKey[paneKey])
+    bucket.set(paneKey, entry)
   }
   return byWorktreeId
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalSideEffectFact } from '../../../../shared/terminal-side-effect-facts'
 import type { ParkedTerminalByteWatcherOptions } from './parked-terminal-byte-watcher'
 import type * as ParkedTerminalCommandStatus from './parked-terminal-command-status'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const PTY_ID = 'pty-parked-1'
 const TAB_ID = 'tab-1'
@@ -35,7 +36,7 @@ type MockStoreState = {
   markTerminalPaneUnread: ReturnType<typeof vi.fn>
   setCacheTimerStartedAt: ReturnType<typeof vi.fn>
   observeTerminalGitHubPullRequestLink: ReturnType<typeof vi.fn>
-  agentStatusByPaneKey: Record<string, { state: string; prompt: string; agentType?: string }>
+  agentStatusByPaneKey: ReadonlyMap<string, { state: string; prompt: string; agentType?: string }>
 }
 
 const dispatchTerminalNotification = vi.fn()
@@ -89,7 +90,7 @@ function createMockStoreState(): MockStoreState {
     markTerminalPaneUnread: vi.fn(),
     setCacheTimerStartedAt: vi.fn(),
     observeTerminalGitHubPullRequestLink: vi.fn(),
-    agentStatusByPaneKey: {}
+    agentStatusByPaneKey: agentStatusesFrom({})
   }
 }
 
@@ -427,9 +428,9 @@ describe('startParkedTerminalByteWatcher', () => {
   it('arms the Command Code scrape from a turn already in flight at park time', async () => {
     // Why: the banner scrolled away long before the park, so only the live
     // status row can tell the fresh detector this is a Command Code TUI.
-    mockStoreState.agentStatusByPaneKey = {
+    mockStoreState.agentStatusByPaneKey = agentStatusesFrom({
       [PANE_KEY]: { state: 'working', prompt: 'Fix the spinner', agentType: 'command-code' }
-    }
+    })
     const { dispose } = await startWatcher()
 
     emit('\r\n❯ Ask your question...\r\n')
@@ -439,9 +440,9 @@ describe('startParkedTerminalByteWatcher', () => {
   })
 
   it('leaves the scrape unarmed when the parked pane has no in-flight Command Code turn', async () => {
-    mockStoreState.agentStatusByPaneKey = {
+    mockStoreState.agentStatusByPaneKey = agentStatusesFrom({
       [PANE_KEY]: { state: 'done', prompt: 'Fix the spinner', agentType: 'command-code' }
-    }
+    })
     const { dispose } = await startWatcher()
 
     emit('\r\n❯ Ask your question...\r\n')

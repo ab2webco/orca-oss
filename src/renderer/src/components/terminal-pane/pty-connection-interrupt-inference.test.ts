@@ -17,6 +17,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -151,7 +152,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop this task',
       updatedAt: 1_000,
@@ -160,7 +161,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const unrelatedTarget = createKeyboardEventTarget()
     ;(
@@ -226,7 +227,7 @@ describe('connectPanePty', () => {
         1: 'Codex working'
       }
     }
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop visible spinner',
       updatedAt: 1_000,
@@ -235,7 +236,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -377,7 +378,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop from real terminal byte',
       updatedAt: 1_000,
@@ -386,7 +387,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const pane = createPane(1)
     let onDataHandler: ((data: string) => void) | null = null
     pane.terminal.onData = vi.fn(((handler: (data: string) => void) => {
@@ -449,7 +450,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop enhanced keyboard input',
       updatedAt: 1_000,
@@ -458,7 +459,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -501,7 +502,7 @@ describe('connectPanePty', () => {
         1: 'Codex working'
       }
     }
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop after process exit',
       updatedAt: 1_000,
@@ -510,7 +511,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -558,7 +559,7 @@ describe('connectPanePty', () => {
         1: 'Codex working'
       }
     }
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop and leave shell',
       updatedAt: 1_000,
@@ -567,9 +568,9 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     vi.mocked(window.api.agentStatus.inferInterrupt).mockImplementation(async () => {
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         state: 'done',
         prompt: 'stop and leave shell',
         interrupted: true,
@@ -578,7 +579,7 @@ describe('connectPanePty', () => {
         agentType: 'codex',
         paneKey,
         terminalTitle: 'Terminal 1'
-      }
+      })
       return true
     })
     const terminalTarget = createKeyboardEventTarget()
@@ -627,7 +628,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'ssh style write',
       updatedAt: 1_000,
@@ -636,7 +637,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const pane = createPane(1)
     let onDataHandler: ((data: string) => void) | null = null
     pane.terminal.onData = vi.fn(((handler: (data: string) => void) => {
@@ -669,7 +670,7 @@ describe('connectPanePty', () => {
         1: 'Codex working'
       }
     }
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'stop then exit',
       updatedAt: 1_000,
@@ -678,7 +679,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex working',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -718,7 +719,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'keep running',
       updatedAt: 1_000,
@@ -727,7 +728,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown }).element = terminalTarget.target
@@ -773,7 +774,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_100)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'copy selection',
       updatedAt: 1_000,
@@ -782,7 +783,7 @@ describe('connectPanePty', () => {
       paneKey,
       terminalTitle: 'Codex',
       stateHistory: []
-    }
+    })
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)
     ;(pane.terminal as { element?: unknown; hasSelection: ReturnType<typeof vi.fn> }).element =

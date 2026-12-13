@@ -9,6 +9,7 @@ import {
   planAgentHibernationCandidates,
   type AgentHibernationPlannerSnapshot
 } from './agent-hibernation-planner'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const NOW = 2_000_000
 const OLD = NOW - DEFAULT_AGENT_HIBERNATION_IDLE_MS - 1
@@ -69,7 +70,7 @@ function snapshot(
     terminalLayoutsByTabId: { 'tab-1': layout() },
     ptyIdsByTabId: { 'tab-1': ['pty-1'] },
     mobileLockedPtyIds: [],
-    agentStatusByPaneKey: { [agentEntry.paneKey]: agentEntry },
+    agentStatusByPaneKey: agentStatusesFrom({ [agentEntry.paneKey]: agentEntry }),
     sleepingAgentSessionsByPaneKey: {},
     lastTerminalInputAtByPaneKey: {},
     foregroundTerminalLastSeenAtByTabId: {},
@@ -105,19 +106,31 @@ describe('agent sleep planner', () => {
   it('requires done resumable provider-session entries', () => {
     for (const state of ['working', 'waiting', 'blocked'] as const) {
       const e = entry({ state })
-      expect(plannedWorktrees(snapshot({ agentStatusByPaneKey: { [e.paneKey]: e } }))).toEqual([])
+      expect(
+        plannedWorktrees(snapshot({ agentStatusByPaneKey: agentStatusesFrom({ [e.paneKey]: e }) }))
+      ).toEqual([])
     }
     const interrupted = entry({ interrupted: true })
     expect(
-      plannedWorktrees(snapshot({ agentStatusByPaneKey: { [interrupted.paneKey]: interrupted } }))
+      plannedWorktrees(
+        snapshot({
+          agentStatusByPaneKey: agentStatusesFrom({ [interrupted.paneKey]: interrupted })
+        })
+      )
     ).toEqual([])
     const noSession = entry({ providerSession: undefined })
     expect(
-      plannedWorktrees(snapshot({ agentStatusByPaneKey: { [noSession.paneKey]: noSession } }))
+      plannedWorktrees(
+        snapshot({ agentStatusByPaneKey: agentStatusesFrom({ [noSession.paneKey]: noSession }) })
+      )
     ).toEqual([])
     const ephemeralPi = entry({ agentType: 'pi', providerSession: undefined })
     expect(
-      plannedWorktrees(snapshot({ agentStatusByPaneKey: { [ephemeralPi.paneKey]: ephemeralPi } }))
+      plannedWorktrees(
+        snapshot({
+          agentStatusByPaneKey: agentStatusesFrom({ [ephemeralPi.paneKey]: ephemeralPi })
+        })
+      )
     ).toEqual([])
     const piWithoutTranscript = entry({
       agentType: 'pi',
@@ -125,12 +138,20 @@ describe('agent sleep planner', () => {
     })
     expect(
       plannedWorktrees(
-        snapshot({ agentStatusByPaneKey: { [piWithoutTranscript.paneKey]: piWithoutTranscript } })
+        snapshot({
+          agentStatusByPaneKey: agentStatusesFrom({
+            [piWithoutTranscript.paneKey]: piWithoutTranscript
+          })
+        })
       )
     ).toEqual([])
     const unsupported = entry({ agentType: 'amp' })
     expect(
-      plannedWorktrees(snapshot({ agentStatusByPaneKey: { [unsupported.paneKey]: unsupported } }))
+      plannedWorktrees(
+        snapshot({
+          agentStatusByPaneKey: agentStatusesFrom({ [unsupported.paneKey]: unsupported })
+        })
+      )
     ).toEqual([])
   })
 
@@ -147,13 +168,17 @@ describe('agent sleep planner', () => {
     })
     expect(
       plannedPaneKeys(
-        snapshot({ agentStatusByPaneKey: { [withIdleTeammate.paneKey]: withIdleTeammate } })
+        snapshot({
+          agentStatusByPaneKey: agentStatusesFrom({ [withIdleTeammate.paneKey]: withIdleTeammate })
+        })
       )
     ).toEqual([])
 
     const cleared = { ...withIdleTeammate, subagents: undefined }
     expect(
-      plannedPaneKeys(snapshot({ agentStatusByPaneKey: { [cleared.paneKey]: cleared } }))
+      plannedPaneKeys(
+        snapshot({ agentStatusByPaneKey: agentStatusesFrom({ [cleared.paneKey]: cleared }) })
+      )
     ).toEqual([cleared.paneKey])
   })
 
@@ -170,7 +195,9 @@ describe('agent sleep planner', () => {
 
       expect(
         plannedPaneKeys(
-          snapshot({ agentStatusByPaneKey: { [orchestrated.paneKey]: orchestrated } })
+          snapshot({
+            agentStatusByPaneKey: agentStatusesFrom({ [orchestrated.paneKey]: orchestrated })
+          })
         )
       ).toEqual([])
     }
@@ -189,7 +216,9 @@ describe('agent sleep planner', () => {
 
       expect(
         plannedPaneKeys(
-          snapshot({ agentStatusByPaneKey: { [orchestrated.paneKey]: orchestrated } })
+          snapshot({
+            agentStatusByPaneKey: agentStatusesFrom({ [orchestrated.paneKey]: orchestrated })
+          })
         )
       ).toEqual([orchestrated.paneKey])
     }
@@ -198,7 +227,9 @@ describe('agent sleep planner', () => {
   it('requires the idle threshold and blocks input after done', () => {
     const fresh = entry({ updatedAt: NOW - 1_000 })
     expect(
-      plannedWorktrees(snapshot({ agentStatusByPaneKey: { [fresh.paneKey]: fresh } }))
+      plannedWorktrees(
+        snapshot({ agentStatusByPaneKey: agentStatusesFrom({ [fresh.paneKey]: fresh }) })
+      )
     ).toEqual([])
     expect(
       plannedWorktrees(snapshot({ lastTerminalInputAtByPaneKey: { [`tab-1:${LEAF}`]: OLD + 1 } }))
@@ -224,7 +255,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedWorktrees(
         snapshot({
-          agentStatusByPaneKey: { [withTurn.paneKey]: withTurn },
+          agentStatusByPaneKey: agentStatusesFrom({ [withTurn.paneKey]: withTurn }),
           lastTerminalInputAtByPaneKey: { [withTurn.paneKey]: turnStartedAt + 30_000 }
         })
       )
@@ -234,7 +265,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedWorktrees(
         snapshot({
-          agentStatusByPaneKey: { [withTurn.paneKey]: withTurn },
+          agentStatusByPaneKey: agentStatusesFrom({ [withTurn.paneKey]: withTurn }),
           lastTerminalInputAtByPaneKey: { [withTurn.paneKey]: turnStartedAt - 1_000 }
         })
       )
@@ -243,7 +274,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedWorktrees(
         snapshot({
-          agentStatusByPaneKey: { [withTurn.paneKey]: withTurn },
+          agentStatusByPaneKey: agentStatusesFrom({ [withTurn.paneKey]: withTurn }),
           lastTerminalInputAtByPaneKey: { [withTurn.paneKey]: OLD + 1 }
         })
       )
@@ -267,7 +298,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedWorktrees(
         snapshot({
-          agentStatusByPaneKey: { [multiSegment.paneKey]: multiSegment },
+          agentStatusByPaneKey: agentStatusesFrom({ [multiSegment.paneKey]: multiSegment }),
           lastTerminalInputAtByPaneKey: { [multiSegment.paneKey]: OLD - 75_000 }
         })
       )
@@ -276,7 +307,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedWorktrees(
         snapshot({
-          agentStatusByPaneKey: { [multiSegment.paneKey]: multiSegment },
+          agentStatusByPaneKey: agentStatusesFrom({ [multiSegment.paneKey]: multiSegment }),
           lastTerminalInputAtByPaneKey: { [multiSegment.paneKey]: OLD - 45_000 }
         })
       )
@@ -292,7 +323,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedWorktrees(
         snapshot({
-          agentStatusByPaneKey: { [resubmitted.paneKey]: resubmitted },
+          agentStatusByPaneKey: agentStatusesFrom({ [resubmitted.paneKey]: resubmitted }),
           lastTerminalInputAtByPaneKey: { [resubmitted.paneKey]: OLD - 45_000 }
         })
       )
@@ -303,7 +334,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedWorktrees(
         snapshot({
-          agentStatusByPaneKey: { [multiSegment.paneKey]: multiSegment },
+          agentStatusByPaneKey: agentStatusesFrom({ [multiSegment.paneKey]: multiSegment }),
           lastTerminalInputAtByPaneKey: { [multiSegment.paneKey]: OLD - 30_000 }
         })
       )
@@ -311,7 +342,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedWorktrees(
         snapshot({
-          agentStatusByPaneKey: { [multiSegment.paneKey]: multiSegment },
+          agentStatusByPaneKey: agentStatusesFrom({ [multiSegment.paneKey]: multiSegment }),
           lastTerminalInputAtByPaneKey: { [multiSegment.paneKey]: OLD - 60_000 }
         })
       )
@@ -372,10 +403,10 @@ describe('agent sleep planner', () => {
             'tab-1': ['pty-1'],
             'tab-2': ['pty-2']
           },
-          agentStatusByPaneKey: {
+          agentStatusByPaneKey: agentStatusesFrom({
             [`tab-1:${LEAF}`]: entry(),
             [siblingEntry.paneKey]: siblingEntry
-          }
+          })
         })
       )
     ).toEqual([`tab-2:${OTHER_LEAF}`])
@@ -387,11 +418,11 @@ describe('agent sleep planner', () => {
       stateStartedAt: NOW - DEFAULT_AGENT_HIBERNATION_IDLE_MS - 10_000
     })
     const [withoutVisit] = planAgentHibernationCandidates(
-      snapshot({ agentStatusByPaneKey: { [oldEntry.paneKey]: oldEntry } })
+      snapshot({ agentStatusByPaneKey: agentStatusesFrom({ [oldEntry.paneKey]: oldEntry }) })
     )
     const [withVisit] = planAgentHibernationCandidates(
       snapshot({
-        agentStatusByPaneKey: { [oldEntry.paneKey]: oldEntry },
+        agentStatusByPaneKey: agentStatusesFrom({ [oldEntry.paneKey]: oldEntry }),
         foregroundTerminalLastSeenAtByTabId: {
           'tab-1': NOW - DEFAULT_AGENT_HIBERNATION_IDLE_MS - 1
         }
@@ -449,7 +480,7 @@ describe('agent sleep planner', () => {
       expect(
         plannedPaneKeys(
           snapshot({
-            agentStatusByPaneKey: { [agentEntry.paneKey]: agentEntry },
+            agentStatusByPaneKey: agentStatusesFrom({ [agentEntry.paneKey]: agentEntry }),
             sleepingAgentSessionsByPaneKey: {
               [agentEntry.paneKey]: {
                 paneKey: agentEntry.paneKey,
@@ -609,7 +640,10 @@ describe('agent sleep planner', () => {
             }
           },
           ptyIdsByTabId: { 'tab-1': ['pty-1', 'pty-2'] },
-          agentStatusByPaneKey: { [`tab-1:${LEAF}`]: entry(), [second.paneKey]: second }
+          agentStatusByPaneKey: agentStatusesFrom({
+            [`tab-1:${LEAF}`]: entry(),
+            [second.paneKey]: second
+          })
         })
       )
     ).toEqual([`tab-1:${LEAF}`, `tab-1:${OTHER_LEAF}`])
@@ -622,18 +656,24 @@ describe('agent sleep planner', () => {
       state: 'working',
       subagents: [{ id: 'areview-loop-c237a4c577493352', state: 'working', startedAt: 1 }]
     })
-    expect(plannedPaneKeys(snapshot({ agentStatusByPaneKey: { [gated.paneKey]: gated } }))).toEqual(
-      []
-    )
+    expect(
+      plannedPaneKeys(
+        snapshot({ agentStatusByPaneKey: agentStatusesFrom({ [gated.paneKey]: gated }) })
+      )
+    ).toEqual([])
 
     const reaped = entry({ state: 'done', updatedAt: NOW, stateStartedAt: NOW })
     expect(
-      plannedPaneKeys(snapshot({ agentStatusByPaneKey: { [reaped.paneKey]: reaped } }))
+      plannedPaneKeys(
+        snapshot({ agentStatusByPaneKey: agentStatusesFrom({ [reaped.paneKey]: reaped }) })
+      )
     ).toEqual([])
 
     const idleReaped = entry({ state: 'done' })
     expect(
-      plannedPaneKeys(snapshot({ agentStatusByPaneKey: { [idleReaped.paneKey]: idleReaped } }))
+      plannedPaneKeys(
+        snapshot({ agentStatusByPaneKey: agentStatusesFrom({ [idleReaped.paneKey]: idleReaped }) })
+      )
     ).toEqual([`tab-1:${LEAF}`])
 
     // Why: reaping only clears the child gate — a draft typed into the composer
@@ -641,7 +681,7 @@ describe('agent sleep planner', () => {
     expect(
       plannedPaneKeys(
         snapshot({
-          agentStatusByPaneKey: { [idleReaped.paneKey]: idleReaped },
+          agentStatusByPaneKey: agentStatusesFrom({ [idleReaped.paneKey]: idleReaped }),
           lastTerminalInputAtByPaneKey: {
             [idleReaped.paneKey]: idleReaped.stateStartedAt + 1
           }

@@ -1,5 +1,6 @@
 import type * as ReactModule from 'react'
 import { vi, type Mock } from 'vitest'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 /** Same type `vi.fn()` infers, spelled out so declaration emit can name it. */
 type HarnessMock = Mock
@@ -62,7 +63,7 @@ export const state = {
   }[],
   worktreesByRepo: {} as Record<string, TestWorktree[]>,
   detectedWorktreesByRepo: {},
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: agentStatusesFrom({}),
   allWorktrees: vi.fn<() => TestWorktree[]>(() => []),
   getKnownWorktreeById: vi.fn<(worktreeId: string) => TestWorktree | undefined>(() => undefined),
   createWorktree: mockCreateWorktree,
@@ -191,7 +192,7 @@ export function resetAutomationDispatchHarness(): void {
   state.folderWorkspaces = []
   state.projectGroups = []
   state.worktreesByRepo = {}
-  state.agentStatusByPaneKey = {}
+  state.agentStatusByPaneKey = agentStatusesFrom({})
   latestStoreSubscriber = null
   state.allWorktrees.mockReturnValue([])
   state.getKnownWorktreeById.mockReturnValue(undefined)

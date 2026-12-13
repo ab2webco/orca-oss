@@ -26,6 +26,12 @@ export type RuntimeApi = {
       graph: RuntimeRendererSyncWindowGraph
     ) => Promise<RuntimeSyncWindowGraphResult>
     getStatus: () => Promise<RuntimeStatus>
+    /** One-shot account for the next local agentSession.create of this worktree; absent on web. */
+    armStructuredCreateAccount?: (args: {
+      worktreeId: string
+      claudeAccountId?: string
+      codexAccountId?: string
+    }) => void
     call: (args: { method: string; params?: unknown }) => Promise<RuntimeRpcResponse<unknown>>
     /** This window's own streaming RPCs, such as agentSession.subscribe. */
     subscribe: (
@@ -77,7 +83,7 @@ export type RuntimeApi = {
     desktopCreatedChatIds?: () => Promise<string[]>
     list: () => Promise<PublicKnownRuntimeEnvironment[]>
     /** Paired machines' own WSL hosts this client reaches through them; absent where none are. */
-    listRelayedWslHosts?: () => Promise<RelayedWslHostMachine[]>
+    listRelayedWslHosts?: (pairedEnvironmentId?: string) => Promise<RelayedWslHostMachine[]>
     addFromPairingCode: (args: {
       name: string
       pairingCode: string

@@ -1672,7 +1672,7 @@ export function connectPanePty(
     handleAgentHookTerminalLifecycle
   )
   const hasFreshPaneAgentSurface = (): boolean => {
-    const entry = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+    const entry = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
     if (isFreshActivePaneAgentEntry(entry)) {
       return true
     }
@@ -1776,7 +1776,7 @@ export function connectPanePty(
         startupLaunchAgent: paneStartup?.launchAgent,
         initialStatusAgent: paneStartup?.initialAgentStatus?.agent,
         commandInferredAgent: commandInferredPaneAgent,
-        hookAgent: state.agentStatusByPaneKey[cacheKey]?.agentType
+        hookAgent: state.agentStatusByPaneKey.get(cacheKey)?.agentType
       }) ?? undefined
     )
   }
@@ -1792,7 +1792,7 @@ export function connectPanePty(
   // hook row count. A genuine OMP/Pi pane stays protected owner-independently by
   // the isPiAgentTitle guard inside isGeminiTerminalTitle.
   const getPaneScopedRendererOwner = (): AgentType | undefined => {
-    const entry = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+    const entry = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
     return (
       commandInferredPaneAgent ?? (isFreshActivePaneAgentEntry(entry) ? entry.agentType : undefined)
     )
@@ -1800,7 +1800,7 @@ export function connectPanePty(
   const clearInferredInterruptWorkingTitle = (): void => {
     const state = useAppStore.getState()
     const currentTitle = state.runtimePaneTitlesByTabId?.[deps.tabId]?.[pane.id]
-    const statusTitle = state.agentStatusByPaneKey[cacheKey]?.terminalTitle
+    const statusTitle = state.agentStatusByPaneKey.get(cacheKey)?.terminalTitle
     const title = currentTitle ?? statusTitle
     if (!title) {
       return
@@ -1824,7 +1824,7 @@ export function connectPanePty(
   }
   const observeTitleOnlyInterrupt = (): void => {
     const state = useAppStore.getState()
-    if (state.agentStatusByPaneKey[cacheKey]) {
+    if (state.agentStatusByPaneKey.get(cacheKey)) {
       return
     }
     const runtimeTitle = state.runtimePaneTitlesByTabId?.[deps.tabId]?.[pane.id]
@@ -1838,7 +1838,7 @@ export function connectPanePty(
     clearTitleOnlyInterruptTimer()
     titleOnlyInterruptTimer = setTimeout(() => {
       titleOnlyInterruptTimer = null
-      if (useAppStore.getState().agentStatusByPaneKey[cacheKey]) {
+      if (useAppStore.getState().agentStatusByPaneKey.get(cacheKey)) {
         return
       }
       const currentState = useAppStore.getState()
@@ -1897,7 +1897,7 @@ export function connectPanePty(
     // Why: launch ownership (tab.launchAgent) never decays after the agent
     // exits, so it must not count as liveness here — only live status, live
     // titles, and the replayed screen shape do.
-    if (useAppStore.getState().agentStatusByPaneKey[cacheKey]) {
+    if (useAppStore.getState().agentStatusByPaneKey.get(cacheKey)) {
       return true
     }
     const title = getCurrentTerminalTitle() ?? ''
@@ -1940,7 +1940,7 @@ export function connectPanePty(
   }
   const interruptInference = createAgentInterruptInference({
     paneKey: cacheKey,
-    getStatusEntry: () => useAppStore.getState().agentStatusByPaneKey[cacheKey],
+    getStatusEntry: () => useAppStore.getState().agentStatusByPaneKey.get(cacheKey),
     inferInterrupt: (request) => {
       // Why: the explicit hook row is the authority for an in-flight agent turn.
       // Codex can reset its terminal title while handling Ctrl+C/Escape, so title
@@ -1961,7 +1961,7 @@ export function connectPanePty(
   })
   const questionAnsweredInference = createAgentQuestionAnsweredInference({
     paneKey: cacheKey,
-    getStatusEntry: () => useAppStore.getState().agentStatusByPaneKey[cacheKey],
+    getStatusEntry: () => useAppStore.getState().agentStatusByPaneKey.get(cacheKey),
     inferQuestionAnswered: (request) =>
       window.api.agentStatus.inferQuestionAnswered(request).catch((err) => {
         console.warn('[agent-question] inferQuestionAnswered failed:', err)
@@ -1979,7 +1979,7 @@ export function connectPanePty(
       state.clearAgentLaunchConfig(cacheKey)
       return
     }
-    const current = state.agentStatusByPaneKey[cacheKey]
+    const current = state.agentStatusByPaneKey.get(cacheKey)
     if (!current) {
       state.clearAgentLaunchConfig(cacheKey)
       return
@@ -2082,7 +2082,7 @@ export function connectPanePty(
   // "does this pane expect an agent"; derive each signal once so the two callers
   // can't drift and silently reintroduce the icon bug this fix closes.
   const paneHasLiveHookAgentIcon = (state: ReturnType<typeof useAppStore.getState>): boolean => {
-    const entry = state.agentStatusByPaneKey[cacheKey]
+    const entry = state.agentStatusByPaneKey.get(cacheKey)
     return entry?.state !== 'done' && Boolean(agentTypeToIconAgent(entry?.agentType))
   }
   const paneExpectsLaunchAgent = (state: ReturnType<typeof useAppStore.getState>): boolean => {
@@ -2217,7 +2217,7 @@ export function connectPanePty(
     // `git checkout`); nudge git UI now instead of waiting for a poll.
     dispatchTerminalCommandFinishedEvent(deps.worktreeId, bestEffortExitCode)
     const state = useAppStore.getState()
-    const entry = state.agentStatusByPaneKey[cacheKey]
+    const entry = state.agentStatusByPaneKey.get(cacheKey)
     const inferenceResult = flushPendingInterruptInference()
     const dropStatus = (): void => {
       if (inferenceResult === true) {
@@ -2471,7 +2471,7 @@ export function connectPanePty(
     inspectProcess: inspectRuntimeTerminalProcess,
     dispatchHookLifecycle: (payload) => dispatchAgentHookTerminalLifecycle(cacheKey, payload),
     shouldSuppressProcessReplacementCompletion: (_exited, replacement) => {
-      const currentStatus = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+      const currentStatus = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
       const currentAgentForReplacement = resolveCompatibleAgentTypeForOwner(
         currentStatus?.agentType,
         replacement.agent
@@ -2481,7 +2481,7 @@ export function connectPanePty(
       )
     },
     shouldSuppressConfirmedProcessExitCompletion: (exited) => {
-      const currentStatus = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+      const currentStatus = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
       const currentAgentForExited = resolveCompatibleAgentTypeForOwner(
         currentStatus?.agentType,
         exited.agent
@@ -2489,6 +2489,7 @@ export function connectPanePty(
       // Why: a replacement hook can lead process visibility by one cadence;
       // only a different known active owner can veto confirmed old-process exit.
       return Boolean(
+        currentStatus &&
         isFreshNonDoneAgentStatus(currentStatus) &&
         currentStatus.agentType &&
         currentStatus.agentType !== 'unknown' &&
@@ -2502,7 +2503,7 @@ export function connectPanePty(
       if (meta?.terminalIdleConfirmed === true) {
         // Why: an agent can crash before its done hook; confirmed process death
         // must still restore cursor and native Windows Kitty keyboard modes.
-        const currentAgentStatus = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+        const currentAgentStatus = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
         if (!isFreshNonDoneAgentStatus(currentAgentStatus)) {
           setFocusReportSuppressionForAgentCompletion(title, meta.agentStatus?.agentType)
         }
@@ -2867,7 +2868,7 @@ export function connectPanePty(
     // feed completion tracking — observeTitle would classify the cleared
     // title as idle and mint a task-complete for a merely-paused agent.
     if (!meta?.staleWorkingTitleClear && syncAgentTaskCompleteTrackingEnabled()) {
-      const activeHookStatus = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+      const activeHookStatus = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
       if (!shouldSuppressTitleCompletionForFreshHook(decision.rawTitle, activeHookStatus)) {
         // Why: display titles still update while hooks are active, but a stale
         // idle frame must not complete the coordinator turn before hook `done`.
@@ -2948,7 +2949,7 @@ export function connectPanePty(
       return
     }
     const currentState = useAppStore.getState()
-    const currentEntry = currentState.agentStatusByPaneKey[cacheKey]
+    const currentEntry = currentState.agentStatusByPaneKey.get(cacheKey)
     const currentTitle = currentState.runtimePaneTitlesByTabId?.[deps.tabId]?.[pane.id]
     const normalizedPrompt = prompt.trim()
     if (
@@ -2984,7 +2985,7 @@ export function connectPanePty(
         return
       }
       const currentState = useAppStore.getState()
-      const currentEntry = currentState.agentStatusByPaneKey[cacheKey]
+      const currentEntry = currentState.agentStatusByPaneKey.get(cacheKey)
       if (currentEntry?.agentType !== 'command-code' || currentEntry.state !== 'working') {
         return
       }
@@ -3255,9 +3256,9 @@ export function connectPanePty(
     clearPendingAgentTaskCompleteNotification()
     let graceElapsed = false
     const generationAtSchedule = agentTaskCompleteNotificationGeneration
-    const agentStatusAtSchedule = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+    const agentStatusAtSchedule = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
     const hasNewerActiveHookStatus = (): boolean => {
-      const currentStatus = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+      const currentStatus = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
       const scheduledAgentType = agentStatusAtSchedule?.agentType
       const currentAgentForScheduledTurn = resolveCompatibleAgentTypeForOwner(
         currentStatus?.agentType,
@@ -3272,6 +3273,7 @@ export function connectPanePty(
       )
       return (
         options.agentCompletionSource === 'process-exit' &&
+        currentStatus !== undefined &&
         isFreshNonDoneAgentStatus(currentStatus) &&
         (!agentStatusAtSchedule ||
           currentStatus.state !== agentStatusAtSchedule.state ||
@@ -3320,7 +3322,7 @@ export function connectPanePty(
       if (!graceElapsed) {
         return
       }
-      const entry = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+      const entry = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
       if (canDispatchAgentNotificationAfterGrace(entry, options)) {
         dispatch()
       }
@@ -3368,7 +3370,7 @@ export function connectPanePty(
       return
     }
     const currentState = useAppStore.getState()
-    const activeHookStatus = currentState.agentStatusByPaneKey[cacheKey]
+    const activeHookStatus = currentState.agentStatusByPaneKey.get(cacheKey)
     if (shouldSuppressTitleCompletionForFreshHook(title, activeHookStatus)) {
       // Why: agent CLIs can briefly publish an idle title while hook status
       // still says the same agent turn is active (e.g. during tool output).
@@ -3670,7 +3672,7 @@ export function connectPanePty(
   const shouldProtectNativeWindowsSynchronizedOutput = isNativeWindowsConpty
   let unsubscribeWindowsDoneTerminalModeReset: (() => void) | null = null
   if (isNativeWindowsConpty) {
-    const initialAgentStatus = state.agentStatusByPaneKey[cacheKey]
+    const initialAgentStatus = state.agentStatusByPaneKey.get(cacheKey)
     let lastAgentDoneStartedAt = resolveLatestAgentDoneStartedAt(initialAgentStatus)
     if (
       !initialAgentStatus &&
@@ -3686,9 +3688,9 @@ export function connectPanePty(
       setFocusReportSuppressionForAgentCompletion(undefined, initialAgentStatus.agentType)
     }
     unsubscribeWindowsDoneTerminalModeReset = useAppStore.subscribe((nextState) => {
-      const nextAgentStatus = nextState.agentStatusByPaneKey[cacheKey]
+      const nextAgentStatus = nextState.agentStatusByPaneKey.get(cacheKey)
       const nextAgentStatusState = nextAgentStatus?.state
-      if (nextAgentStatusState === 'done') {
+      if (nextAgentStatus && nextAgentStatusState === 'done') {
         setFocusReportSuppressionForAgentCompletion(undefined, nextAgentStatus.agentType)
       } else if (nextAgentStatusState) {
         suppressNativeWindowsIdleCodexFocusReports = false
@@ -3763,7 +3765,7 @@ export function connectPanePty(
     if (payload.state === 'working' && syncAgentTaskCompleteTrackingEnabled()) {
       requiresFreshWorkingForAgentTaskCompleteNotification = false
     }
-    const storedStatus = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+    const storedStatus = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
     const notificationPayload =
       typeof storedStatus?.stateStartedAt === 'number'
         ? { ...statusPayload, stateStartedAt: storedStatus.stateStartedAt }
@@ -3910,6 +3912,11 @@ export function connectPanePty(
     ...(agentLaunchPreferences ? { agentLaunchPreferences } : {}),
     ...(launchToken ? { launchToken } : {}),
     ...(paneStartup?.launchAgent ? { launchAgent: paneStartup.launchAgent } : {}),
+    // Why local only: main builds the command from this launch; a remote runtime's spawn has no such field.
+    ...(runtimeEnvironmentId === null && !connectionId && paneStartup?.agentLaunch
+      ? { agentLaunch: paneStartup.agentLaunch }
+      : {}),
+    ...(paneStartup?.resumeOrigin ? { resumeOrigin: paneStartup.resumeOrigin } : {}),
     ...(paneStartup?.telemetry ? { telemetry: paneStartup.telemetry } : {}),
     onPtyExit: onExit,
     onPtySpawn,
@@ -4252,7 +4259,8 @@ export function connectPanePty(
     // excluded because those transports do not expose sendInputAccepted.
     const acknowledgedIntent = intent ?? inferIntentFromExactTerminalInput(data)
     if (acknowledgedIntent && transport.sendInputAccepted) {
-      const interruptStatusBaseline = useAppStore.getState().agentStatusByPaneKey[cacheKey] ?? null
+      const interruptStatusBaseline =
+        useAppStore.getState().agentStatusByPaneKey.get(cacheKey) ?? null
       // Why: equal snapshots retain double-Escape semantics while older snapshots lose ack races.
       if (sequencedInterruptStatusBaseline !== interruptStatusBaseline) {
         sequencedInterruptStatusBaseline = interruptStatusBaseline
@@ -4823,7 +4831,7 @@ export function connectPanePty(
         const blockedProviderSession = resolveCodexResumeBlockedProviderSession({
           startupLaunchAgent: paneStartup?.launchAgent,
           startupProviderSession: paneStartup?.resumeProviderSession,
-          liveEntry: state.agentStatusByPaneKey[cacheKey],
+          liveEntry: state.agentStatusByPaneKey.get(cacheKey),
           sleepingRecord: getSleepingRecordForPane(state)?.record
         })
         if (blockedProviderSession && deps.onPtyCodexResumeBlockedRef?.current) {
@@ -5122,7 +5130,7 @@ export function connectPanePty(
         return null
       }
       const state = useAppStore.getState()
-      const entry = state.agentStatusByPaneKey[cacheKey]
+      const entry = state.agentStatusByPaneKey.get(cacheKey)
       const sleepingRecordEntry = getSleepingRecordForPane(state)
       const sleepingRecord = sleepingRecordEntry?.record
       if (isLegacyWorkerAutomaticResumeBlocked()) {
@@ -7971,7 +7979,7 @@ export function connectPanePty(
         deps.onAgentRateLimitDetected &&
         useAppStore.getState().settings?.autoSwitchRateLimitedAccounts === true
       ) {
-        const entry = useAppStore.getState().agentStatusByPaneKey[cacheKey]
+        const entry = useAppStore.getState().agentStatusByPaneKey.get(cacheKey)
         const agent = entry?.agentType
         const providerSession = normalizeAgentProviderSession(entry?.providerSession)
         if (

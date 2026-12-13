@@ -6,6 +6,7 @@ import {
 } from './sync-runtime-graph'
 import type { AppState } from '../store/types'
 import type { RuntimeSyncWindowGraph } from '../../../shared/runtime-types'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 function leafIdFor(index: number): string {
   return `${String(index).padStart(8, '0')}-1111-4111-8111-111111111111`
@@ -40,7 +41,7 @@ function makeState(prefix: string, worktreeCount: number, titles: string[] = [])
     openFiles: [],
     editorDrafts: {},
     activeTabId: null,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     browserTabsByWorktree: {}
   } as unknown as AppState
 }

@@ -24,6 +24,8 @@ export type PtyApi = {
   spawn: (opts: {
     /** The pane's agent, whose command the host plans; `command` is then empty. */
     agentLaunch?: AgentPaneLaunchRequest
+    /** `saved`: a resume built from a pane's saved facts. Upstream refuses one a chat owns; this host does not judge it yet. */
+    resumeOrigin?: 'saved'
     cols: number
     rows: number
     cwd?: string

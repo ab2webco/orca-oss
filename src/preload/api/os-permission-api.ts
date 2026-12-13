@@ -37,8 +37,12 @@ export type NotificationsApi = {
   settleStructuredPrompts: (
     scope: AgentSessionExecutionLocation,
     sessionId: string,
-    executionHost?: `runtime:${string}`
+    executionHost?: `runtime:${string}`,
+    /** Upstream's attention-record fence; this host keeps no attention records, so it is not sent. */
+    journalCursor?: unknown
   ) => Promise<void>
+  /** The chat in this pane closed: closes the prompt alerts it raised. */
+  structuredChatClosed: (paneKey: string) => Promise<void>
   openSystemSettings: () => Promise<void>
   getPermissionStatus: () => Promise<NotificationPermissionStatusResult>
   probeDelivery: (args?: { force?: boolean }) => Promise<NotificationDeliveryProbeResult>

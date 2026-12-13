@@ -100,9 +100,40 @@ describe('ArtifactPublishButton', () => {
     expect(mocks.publish).not.toHaveBeenCalled()
 
     await user.click(await screen.findByRole('button', { name: 'Share public link' }))
-    await waitFor(() => expect(mocks.publish).toHaveBeenCalledWith(createRequest))
+    await waitFor(() =>
+      expect(mocks.publish).toHaveBeenCalledWith(createRequest, expect.any(Function))
+    )
     expect(screen.getByText('https://example.com')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Update shared content' })).toBeInTheDocument()
+  })
+
+  it('shows a held notice and sends only the confirmed request', async () => {
+    const user = userEvent.setup()
+    const request = {
+      sourceKey: 'visual',
+      content: '<p/>',
+      contentType: 'text/html',
+      fileName: 'v.html'
+    }
+    mocks.publish.mockImplementationOnce(
+      async (_create: unknown, hold: (prepared: unknown) => void) => {
+        hold({ request, notice: 'Images stay out of the shared copy.' })
+        return null
+      }
+    )
+    const createRequest = vi.fn()
+    render(<ArtifactPublishButton sourceKey="visual" createRequest={createRequest} />)
+
+    await user.click(screen.getByRole('button', { name: 'Share as artifact' }))
+    await user.click(await screen.findByRole('button', { name: 'Share public link' }))
+    expect(await screen.findByText('Images stay out of the shared copy.')).toBeInTheDocument()
+    expect(mocks.publish).toHaveBeenCalledOnce()
+
+    await user.click(screen.getByRole('button', { name: 'Share anyway' }))
+    await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(2))
+    const confirmedSource = mocks.publish.mock.calls[1]?.[0] as () => Promise<unknown>
+    await expect(confirmedSource()).resolves.toBe(request)
+    expect(mocks.publish.mock.calls[1]?.[1]).toBeUndefined()
   })
 
   it('names the upload host while nothing has been uploaded yet', async () => {
@@ -170,7 +201,9 @@ describe('ArtifactPublishButton', () => {
     })
 
     await user.click(screen.getByRole('button', { name: 'Update shared content' }))
-    await waitFor(() => expect(mocks.publish).toHaveBeenCalledWith(createRequest))
+    await waitFor(() =>
+      expect(mocks.publish).toHaveBeenCalledWith(createRequest, expect.any(Function))
+    )
   })
 
   it('keeps existing links available when publishing is disabled', async () => {

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { measure, NEW_NAME, OLD_NAME, RENDERER_ROOT } from './renderer-translate-fallbacks.mjs'
+import { parseVerbatimManifest, VERBATIM_MANIFEST_PATH } from './upstream-verbatim.mjs'
 
 /**
  * The known stale renderer fallbacks, one `file key` per line.
@@ -35,6 +36,13 @@ export function readAllowlist(root = process.cwd()) {
   return parseAllowlist(fs.readFileSync(path.join(root, ALLOWLIST_PATH), 'utf8'))
 }
 
+// Why: a verbatim upstream file cannot change its fallback; its key resolves in our catalog, so
+// the person reads the catalog's wording and the unused fallback text drifts nothing.
+function readVerbatimPaths(root) {
+  const file = path.join(root, VERBATIM_MANIFEST_PATH)
+  return new Set(fs.existsSync(file) ? parseVerbatimManifest(fs.readFileSync(file, 'utf8')) : [])
+}
+
 function violationOf(call, isRenameDrift) {
   const where = `${RENDERER_ROOT}/${call.file}`
   const problem = isRenameDrift
@@ -59,7 +67,11 @@ export function checkTree(root = process.cwd(), allowlist = readAllowlist(root))
   const renamed = new Set(renameDrift)
   const used = new Set()
   const violations = []
+  const verbatim = readVerbatimPaths(root)
   for (const call of stale) {
+    if (verbatim.has(`${RENDERER_ROOT}/${call.file}`)) {
+      continue
+    }
     const entry = entryOf(call)
     if (!renamed.has(call) && allowlist.has(entry)) {
       used.add(entry)

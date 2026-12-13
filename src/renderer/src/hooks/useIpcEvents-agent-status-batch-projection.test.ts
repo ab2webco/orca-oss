@@ -21,6 +21,7 @@ import {
   stubReactSyncEffect,
   stubAuxiliaryModules
 } from './ipc-events-agent-status-window-test-fixtures'
+import { replaceAgentStatuses } from '../store/slices/agent-statuses-by-pane-key'
 
 describe('useIpcEvents agent status snapshot integration', () => {
   beforeEach(() => {
@@ -174,14 +175,15 @@ describe('useIpcEvents agent status snapshot integration', () => {
       expect(
         cases
           .filter((entry) => entry.expected)
-          .every(
-            (entry) => store.getState().agentStatusByPaneKey[makePaneKey(entry.tabId, entry.leafId)]
+          .every((entry) =>
+            store.getState().agentStatusByPaneKey.get(makePaneKey(entry.tabId, entry.leafId))
           )
       ).toBe(true)
     })
     for (const entry of cases) {
       expect(
-        store.getState().agentStatusByPaneKey[makePaneKey(entry.tabId, entry.leafId)] !== undefined
+        store.getState().agentStatusByPaneKey.get(makePaneKey(entry.tabId, entry.leafId)) !==
+          undefined
       ).toBe(entry.expected)
     }
   })
@@ -254,8 +256,8 @@ describe('useIpcEvents agent status snapshot integration', () => {
     useIpcEvents()
 
     await vi.waitFor(() => {
-      expect(store.getState().agentStatusByPaneKey[waitingPaneKey]?.state).toBe('waiting')
-      expect(store.getState().agentStatusByPaneKey[donePaneKey]?.state).toBe('done')
+      expect(store.getState().agentStatusByPaneKey.get(waitingPaneKey)?.state).toBe('waiting')
+      expect(store.getState().agentStatusByPaneKey.get(donePaneKey)?.state).toBe('done')
       expect(store.getState().tabsByWorktree[worktreeId]?.[0]?.title).toBe('Pi ready')
     })
   })
@@ -269,10 +271,10 @@ describe('useIpcEvents agent status snapshot integration', () => {
     let storeState: StoreLike
     let publicationCount = 0
     const applyStatus = (paneKey: string, payload: unknown): void => {
-      storeState.agentStatusByPaneKey = {
-        ...(storeState.agentStatusByPaneKey as Record<string, unknown>),
-        [paneKey]: payload
-      }
+      storeState.agentStatusByPaneKey = replaceAgentStatuses(
+        (storeState.agentStatusByPaneKey ?? new Map()) as ReadonlyMap<string, unknown>,
+        [[paneKey, payload]]
+      )
     }
     const setAgentStatus = vi.fn((paneKey: string, payload: unknown) => {
       applyStatus(paneKey, payload)
@@ -281,9 +283,10 @@ describe('useIpcEvents agent status snapshot integration', () => {
     const setAgentStatuses = vi.fn((updates: readonly AgentStatusBatchUpdate[]) => {
       for (const update of updates) {
         if (update.kind === 'providerSession') {
-          const next = { ...(storeState.agentStatusByPaneKey as Record<string, unknown>) }
-          delete next[update.paneKey]
-          storeState.agentStatusByPaneKey = next
+          storeState.agentStatusByPaneKey = replaceAgentStatuses(
+            (storeState.agentStatusByPaneKey ?? new Map()) as ReadonlyMap<string, unknown>,
+            [[update.paneKey, null]]
+          )
         } else {
           applyStatus(update.paneKey, update.payload)
         }
@@ -486,14 +489,19 @@ describe('useIpcEvents agent status snapshot integration', () => {
     vi.useFakeTimers()
     let storeState: StoreLike
     const applyStatusUpdate = (update: AgentStatusUpdate): void => {
-      storeState.agentStatusByPaneKey = {
-        ...(storeState.agentStatusByPaneKey as Record<string, unknown>),
-        [update.paneKey]: {
-          ...update.payload,
-          updatedAt: update.timing?.updatedAt,
-          providerSession: update.metadata?.providerSession
-        }
-      }
+      storeState.agentStatusByPaneKey = replaceAgentStatuses(
+        (storeState.agentStatusByPaneKey ?? new Map()) as ReadonlyMap<string, unknown>,
+        [
+          [
+            update.paneKey,
+            {
+              ...update.payload,
+              updatedAt: update.timing?.updatedAt,
+              providerSession: update.metadata?.providerSession
+            }
+          ]
+        ]
+      )
     }
     const setAgentStatus = vi.fn(
       (
@@ -508,8 +516,8 @@ describe('useIpcEvents agent status snapshot integration', () => {
     const setAgentStatuses = vi.fn((updates: readonly AgentStatusUpdate[]) => {
       return updates.map((update) => {
         const existing = (
-          storeState.agentStatusByPaneKey as Record<string, { updatedAt?: number } | undefined>
-        )[update.paneKey]
+          storeState.agentStatusByPaneKey as ReadonlyMap<string, { updatedAt?: number }>
+        ).get(update.paneKey)
         if (
           existing?.updatedAt !== undefined &&
           update.timing?.updatedAt !== undefined &&

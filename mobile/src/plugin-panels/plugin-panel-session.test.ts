@@ -145,6 +145,18 @@ describe('PluginPanelSession', () => {
     expect(calls('plugins.panelAction')[0]![2]).toMatchObject({ failWhenDisconnected: true })
   })
 
+  it("hands the panel upstream's not_permitted as panel_forbidden", async () => {
+    const { session } = setup({
+      'plugins.panelAction': () =>
+        Promise.resolve(
+          ok({ outcome: { ok: false, code: 'not_permitted', error: 'not for panels' } })
+        )
+    })
+    await expect(
+      session.callPanelAction({ sessionToken: TOKEN_A, action: 'orca.terminal.send' })
+    ).resolves.toEqual({ ok: false, code: 'panel_forbidden', error: 'not for panels' })
+  })
+
   it('never resends an action whose delivery is unknown, and says so', async () => {
     const { session, calls, onDeliveryUnknown } = setup({
       'plugins.panelAction': () =>

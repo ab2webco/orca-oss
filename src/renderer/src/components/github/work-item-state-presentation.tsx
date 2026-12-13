@@ -4,11 +4,12 @@ import type { GitHubAssignableUser } from '../../../../shared/github/pull-reques
 import type { GitHubWorkItem } from '../../../../shared/github/work-item-types'
 import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 
-export function formatRelativeTime(input: string): string {
+// Why the unused second parameters: upstream's ported chat passes a locale and a translate; ours read the app's.
+export function formatRelativeTime(input: string, _intlLocale?: string): string {
   return formatUiRelativeTimeFromDate(input)
 }
 
-export function getStateLabel(item: GitHubWorkItem): string {
+export function getStateLabel(item: GitHubWorkItem, _t?: unknown): string {
   if (item.type === 'pr') {
     if (item.state === 'merged') {
       return 'Merged'

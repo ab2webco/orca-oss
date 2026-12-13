@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SleepingAgentSessionRecord } from '../../../shared/agent-session-resume'
 import { useAppStore } from '@/store'
 import { resumeSleepingAgentSessionsForWorktree } from './resume-sleeping-agent-session'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppStoreState = useAppStore.getState()
 
@@ -60,7 +61,7 @@ describe('ORCA-272: a tab closed mid-turn stays resumable end-to-end', () => {
     useAppStore.setState({
       tabsByWorktree: { 'wt-1': [makeTerminalTab('tab-1', 'wt-1')] },
       sleepingAgentSessionsByPaneKey: { [record.paneKey]: record },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [record.paneKey]: {
           state: 'working',
           prompt: record.prompt,
@@ -71,7 +72,7 @@ describe('ORCA-272: a tab closed mid-turn stays resumable end-to-end', () => {
           stateHistory: [],
           providerSession: record.providerSession
         }
-      }
+      })
     } as never)
 
     useAppStore.getState().closeTab('tab-1')

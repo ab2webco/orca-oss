@@ -1,0 +1,285 @@
+/* ORCA-1718: the theme tokens and variables upstream v1.4.304's ported chat reads that our main.css lacks, copied from upstream's main.css. */
+
+@theme {
+  --text-chat-code: 0.75rem;
+}
+
+@theme inline {
+  --color-chat-canvas: var(--chat-canvas);
+  --color-chat-pane: var(--chat-pane);
+  --color-chat-sheet: var(--chat-sheet);
+  --color-chat-foreground: var(--chat-foreground);
+  --color-chat-foreground-strong: var(--chat-foreground-strong);
+  --color-chat-foreground-faint: var(--chat-foreground-faint);
+  --color-chat-hint: var(--chat-hint);
+  --color-chat-unread: var(--chat-unread);
+  --color-chat-user-surface: var(--chat-user-surface);
+  --color-chat-user-border: var(--chat-user-border);
+  --color-chat-code-foreground: var(--chat-code-foreground);
+  --color-chat-code-surface: var(--chat-code-surface);
+  --color-chat-code-border: var(--chat-code-border);
+  --color-chat-inline-code-surface: var(--chat-inline-code-surface);
+  --color-chat-inline-code-border: var(--chat-inline-code-border-color);
+  --color-chat-composer-surface: var(--chat-composer-surface);
+  --color-chat-composer-border: var(--chat-composer-border);
+  --color-chat-warning: var(--chat-warning);
+  --color-media-canvas: var(--media-canvas);
+  --color-media-canvas-foreground: var(--media-canvas-foreground);
+  --color-media-surface: var(--media-surface);
+  --color-media-surface-hover: var(--media-surface-hover);
+  --color-media-surface-border: var(--media-surface-border);
+  --color-media-note: var(--media-note);
+  --color-media-note-hover: var(--media-note-hover);
+  --color-media-note-foreground: var(--media-note-foreground);
+  --color-media-note-edge: var(--media-note-edge);
+  --color-media-note-halo: var(--media-note-halo);
+  --color-media-note-ring: var(--media-note-ring);
+  --color-media-note-selected: var(--media-note-selected);
+  --color-media-paper: var(--media-paper);
+  --color-media-paper-foreground: var(--media-paper-foreground);
+  --color-media-paper-muted: var(--media-paper-muted);
+  --color-media-paper-border: var(--media-paper-border);
+  --color-media-paper-hover: var(--media-paper-hover);
+  --color-chat-diff-added: var(--chat-diff-added);
+  --color-chat-diff-removed: var(--chat-diff-removed);
+  --color-editor-surface: var(--editor-surface);
+  --color-dialog-surface: var(--dialog-surface);
+  --color-menu-border: var(--floating-border, var(--menu-border-default));
+  --color-menu-separator: var(--menu-separator, var(--menu-separator-default));
+  --color-agent-working: var(--agent-working);
+  --color-agent-working-text: var(--agent-working-text);
+  --color-question-option-border: var(--question-option-border);
+  --color-unread: var(--unread);
+  --color-status-warning-text: var(--status-warning-text);
+  --color-status-warning-background: var(--status-warning-background);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-warning-foreground: var(--status-warning-foreground);
+  --color-callout-note: var(--callout-note);
+  --color-callout-important: var(--callout-important);
+  --color-strip-border: var(--strip-border);
+  --color-theme-accent: var(--text-link, var(--callout-note));
+  --color-theme-accent-fill: var(--theme-accent-fill, var(--text-link, var(--callout-note)));
+  --color-theme-accent-fill-hover: color-mix(
+    in srgb,
+    var(--theme-accent-fill, var(--text-link, var(--callout-note))) 88%,
+    oklch(from var(--theme-accent-foreground) calc(1 - l) 0 0)
+  );
+  --color-theme-accent-foreground: var(--theme-accent-foreground);
+  --shadow-floating: 0 10px 24px rgb(0 0 0 / 0.18);
+  --shadow-notice: var(--notice-shadow);
+}
+
+:root {
+  --orca-security-dialog-surface: rgba(255, 255, 255, 0.96);
+  --chat-canvas-mix: 0%;
+  --chat-foreground-mix: 88%;
+  --chat-strong-mix: 98%;
+  --chat-faint-mix: 100%;
+  --chat-hint-mix: 72%;
+  --chat-user-mix: 4%;
+  --chat-user-border-mix: 7%;
+  --chat-code-mix: 2%;
+  --chat-code-base: var(--chat-canvas);
+  --chat-inline-code-mix: 4%;
+  --chat-inline-code-base: var(--chat-canvas);
+  --chat-inline-code-border-mix: 9%;
+  --chat-composer-mix: 0%;
+  --chat-composer-base: var(--chat-canvas);
+  --chat-composer-border-mix: 11%;
+  --dialog-surface: color-mix(in srgb, var(--background) 96%, transparent);
+  --floating-border-default: rgb(0 0 0 / 0.14);
+  --menu-border-default: rgb(0 0 0 / 0.07);
+  --menu-separator-default: rgb(0 0 0 / 0.07);
+  --agent-working: var(--color-yellow-500);
+  --agent-working-text: var(--color-amber-700);
+  --question-option-border-mix: 16%;
+  --unread: var(--color-blue-500);
+  --strip-border: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --notice-shadow: 0 16px 40px -8px rgb(0 0 0 / 0.28), 0 3px 8px rgb(0 0 0 / 0.12);
+  --media-canvas: #f5f5f7;
+  --media-canvas-foreground: #0a0a0a;
+  --media-surface: rgb(255 255 255 / 0.88);
+  --media-surface-hover: rgb(240 240 244 / 0.96);
+  --media-surface-border: rgb(0 0 0 / 0.11);
+  --media-note-ring: #1d4ed8;
+  --media-paper: #ffffff;
+  --media-paper-foreground: #171717;
+  --media-paper-muted: #737373;
+  --media-paper-border: #e5e5e5;
+  --media-paper-hover: #f5f5f5;
+}
+
+.dark {
+  --orca-security-dialog-surface: rgba(23, 23, 23, 0.96);
+  --chat-canvas-mix: 5%;
+  --chat-foreground-mix: 88%;
+  --chat-strong-mix: 98%;
+  --chat-faint-mix: 83%;
+  --chat-hint-mix: 67%;
+  --chat-user-mix: 7%;
+  --chat-user-border-mix: 6%;
+  --chat-code-mix: 3.5%;
+  --chat-code-base: transparent;
+  --chat-inline-code-mix: 6%;
+  --chat-inline-code-base: transparent;
+  --chat-inline-code-border-mix: 8%;
+  --chat-composer-mix: 4%;
+  --chat-composer-base: transparent;
+  --chat-composer-border-mix: 9%;
+  --dialog-surface: rgba(23, 23, 23, 0.96);
+  --floating-border-default: rgb(255 255 255 / 0.14);
+  --menu-border-default: rgb(255 255 255 / 0.09);
+  --menu-separator-default: rgb(255 255 255 / 0.1);
+  --agent-working-text: var(--color-yellow-400);
+  --question-option-border-mix: 12%;
+  --unread: var(--color-blue-400);
+  --strip-border: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --notice-shadow:
+    0 18px 48px -8px rgb(0 0 0 / 0.7), 0 4px 12px rgb(0 0 0 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --media-canvas: #121212;
+  --media-canvas-foreground: #f5f5f5;
+  --media-surface: rgb(24 24 27 / 0.88);
+  --media-surface-hover: rgb(44 44 49 / 0.94);
+  --media-surface-border: rgb(255 255 255 / 0.11);
+  --media-note-ring: #8fb0ff;
+  --media-paper: #171717;
+  --media-paper-foreground: #fafafa;
+  --media-paper-muted: #a1a1a1;
+  --media-paper-border: rgb(255 255 255 / 0.1);
+  --media-paper-hover: #262626;
+}
+
+:root,
+.native-chat-appearance[data-native-chat-scheme='light'] {
+  --chat-sheet-mix: 0%;
+  --status-warning-text: color-mix(in srgb, var(--status-warning) 70%, var(--foreground));
+  --status-warning-background: color-mix(in srgb, var(--status-warning) 10%, transparent);
+  --status-warning-border: color-mix(in srgb, var(--status-warning) 25%, transparent);
+  --status-warning-foreground: color-mix(in srgb, var(--status-warning) 70%, var(--foreground));
+  --callout-note: #0969da;
+  --theme-accent-foreground: #fafafa;
+  --callout-important: #8250df;
+  --diff-added: var(--git-decoration-added);
+  --diff-removed: var(--git-decoration-deleted);
+}
+
+.dark,
+.native-chat-appearance[data-native-chat-scheme='dark'] {
+  --chat-sheet-mix: 3%;
+  --status-warning-text: var(--status-warning);
+  --status-warning-background: color-mix(in srgb, var(--status-warning) 10%, transparent);
+  --status-warning-border: color-mix(in srgb, var(--status-warning) 25%, transparent);
+  --status-warning-foreground: color-mix(in srgb, var(--status-warning) 70%, var(--foreground));
+  --callout-note: #4493f8;
+  --theme-accent-foreground: #171717;
+  --callout-important: #ab7df8;
+  --diff-added: var(--git-decoration-added);
+  --diff-removed: var(--git-decoration-deleted);
+}
+
+:root,
+.dark {
+  --media-note: #2f5bd3;
+  --media-note-hover: #244bb5;
+  --media-note-foreground: #ffffff;
+  --media-note-edge: #121212;
+  --media-note-halo: #8fb0ff;
+  --media-note-selected: #ffd54a;
+}
+
+:root,
+.dark,
+.native-chat-appearance {
+  --chat-source-background: var(--background);
+  --chat-source-foreground: var(--foreground);
+  --chat-source-muted-foreground: var(--muted-foreground);
+  --chat-canvas: color-mix(
+    in srgb,
+    var(--chat-source-foreground) var(--chat-canvas-mix),
+    var(--chat-source-background)
+  );
+  --chat-pane: var(--chat-canvas);
+  --chat-sheet: color-mix(
+    in srgb,
+    var(--chat-source-foreground) var(--chat-sheet-mix),
+    var(--chat-canvas)
+  );
+  --chat-foreground: color-mix(
+    in srgb,
+    var(--chat-source-foreground) var(--chat-foreground-mix),
+    var(--chat-canvas)
+  );
+  --chat-foreground-strong: color-mix(
+    in srgb,
+    var(--chat-source-foreground) var(--chat-strong-mix),
+    var(--chat-canvas)
+  );
+  --chat-foreground-faint: var(
+    --chat-muted-foreground,
+    color-mix(
+      in srgb,
+      var(--chat-source-muted-foreground) var(--chat-faint-mix),
+      var(--chat-canvas)
+    )
+  );
+  --chat-hint: color-mix(
+    in srgb,
+    var(--chat-foreground-faint) var(--chat-hint-mix),
+    var(--chat-canvas)
+  );
+  --chat-user-surface: var(
+    --chat-user-message,
+    color-mix(in srgb, var(--chat-source-foreground) var(--chat-user-mix), var(--chat-canvas))
+  );
+  --chat-user-border: color-mix(
+    in srgb,
+    var(--chat-source-foreground) var(--chat-user-border-mix),
+    transparent
+  );
+  --chat-code-foreground: color-mix(in srgb, var(--chat-source-foreground) 85%, var(--chat-canvas));
+  --chat-code-surface: var(
+    --chat-code-block,
+    color-mix(in srgb, var(--chat-source-foreground) var(--chat-code-mix), var(--chat-code-base))
+  );
+  --chat-code-border: color-mix(in srgb, var(--chat-source-foreground) 7%, transparent);
+  --chat-inline-code-surface: var(
+    --chat-inline-code,
+    color-mix(
+      in srgb,
+      var(--chat-source-foreground) var(--chat-inline-code-mix),
+      var(--chat-inline-code-base)
+    )
+  );
+  --chat-inline-code-border-color: var(
+    --chat-inline-code-border,
+    color-mix(
+      in srgb,
+      var(--chat-source-foreground) var(--chat-inline-code-border-mix),
+      transparent
+    )
+  );
+  --chat-composer-surface: color-mix(
+    in srgb,
+    var(--chat-source-foreground) var(--chat-composer-mix),
+    var(--chat-composer-base)
+  );
+  --chat-composer-border: color-mix(
+    in srgb,
+    var(--chat-source-foreground) var(--chat-composer-border-mix),
+    transparent
+  );
+  --question-option-border: color-mix(
+    in srgb,
+    var(--chat-source-foreground) var(--question-option-border-mix),
+    transparent
+  );
+  --chat-warning: color-mix(in srgb, var(--status-warning) 70%, var(--chat-source-foreground));
+  --chat-unread: color-mix(in srgb, var(--callout-note) 70%, var(--chat-source-foreground));
+  --chat-diff-added: color-mix(in srgb, var(--diff-added) 70%, var(--chat-source-foreground));
+  --chat-diff-removed: color-mix(in srgb, var(--diff-removed) 70%, var(--chat-source-foreground));
+}
+
+:root[data-reduce-effects] {
+  --dialog-surface: var(--background);
+}

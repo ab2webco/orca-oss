@@ -50,6 +50,7 @@ import {
 } from './useDashboardPopoutBridge'
 import type { DashboardSnapshotState } from './build-dashboard-snapshot'
 import type { AppState } from '@/store/types'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 type DashboardSnapshotWatchState = DashboardSnapshotState & Pick<AppState, 'agentStatusEpoch'>
 
@@ -58,7 +59,7 @@ function makeSnapshotWatchState(): DashboardSnapshotWatchState {
     repos: [],
     worktreesByRepo: {},
     tabsByWorktree: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     migrationUnsupportedByPtyId: {},
     runtimeAgentOrchestrationByPaneKey: {},
@@ -201,7 +202,10 @@ describe('useDashboardPopoutBridge', () => {
     }
     expect(
       dashboardSnapshotInputsChanged(
-        { ...previousState, agentStatusByPaneKey: { ...previousState.agentStatusByPaneKey } },
+        {
+          ...previousState,
+          agentStatusByPaneKey: agentStatusesFrom([...previousState.agentStatusByPaneKey.entries()])
+        },
         previousState
       )
     ).toBe(false)
@@ -340,7 +344,9 @@ describe('useDashboardPopoutBridge repo icon publishing', () => {
       mocks.subscribeStore.mock.calls[0][0](
         {
           ...previousState,
-          agentStatusByPaneKey: { ...previousState.agentStatusByPaneKey },
+          agentStatusByPaneKey: agentStatusesFrom([
+            ...previousState.agentStatusByPaneKey.entries()
+          ]),
           agentStatusEpoch: previousState.agentStatusEpoch + 1
         },
         previousState

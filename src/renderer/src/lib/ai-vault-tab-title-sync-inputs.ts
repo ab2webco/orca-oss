@@ -4,6 +4,7 @@ import type { TerminalTab } from '../../../shared/terminal-tab-types'
 import { getExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
 import type { AppState } from '@/store/types'
 import { collectAiVaultTitleRequests } from './ai-vault-tab-title-requests'
+import type { AgentStatusEntry } from '../../../shared/agent-status-types'
 
 function providerSessionEqual(
   left: AgentProviderSessionMetadata | undefined,
@@ -16,25 +17,34 @@ function providerSessionEqual(
   )
 }
 
+type KeyedRows<T> = {
+  entries(): Iterable<[string, T]>
+  get(key: string): T | undefined
+}
+
+function recordRows<T>(record: Readonly<Record<string, T>>): KeyedRows<T> {
+  return { entries: () => Object.entries(record), get: (key) => record[key] }
+}
+
 function relevantRecordEqual<T>(
-  current: Record<string, T>,
-  previous: Record<string, T>,
+  current: KeyedRows<T>,
+  previous: KeyedRows<T>,
   relevant: (entry: T) => boolean,
   equal: (current: T, previous: T) => boolean
 ): boolean {
   let currentCount = 0
   let previousCount = 0
-  for (const [key, entry] of Object.entries(current)) {
+  for (const [key, entry] of current.entries()) {
     if (!relevant(entry)) {
       continue
     }
     currentCount++
-    const previousEntry = previous[key]
+    const previousEntry = previous.get(key)
     if (!previousEntry || !relevant(previousEntry) || !equal(entry, previousEntry)) {
       return false
     }
   }
-  for (const entry of Object.values(previous)) {
+  for (const [, entry] of previous.entries()) {
     if (relevant(entry)) {
       previousCount++
     }
@@ -43,7 +53,7 @@ function relevantRecordEqual<T>(
 }
 
 function agentRecordsEqual(current: AppState, previous: AppState): boolean {
-  const relevantStatus = (entry: AppState['agentStatusByPaneKey'][string]): boolean =>
+  const relevantStatus = (entry: AgentStatusEntry): boolean =>
     isAiVaultTitleAgent(entry.agentType) && Boolean(entry.providerSession?.id)
   const statusEqual = relevantRecordEqual(
     current.agentStatusByPaneKey,
@@ -63,8 +73,8 @@ function agentRecordsEqual(current: AppState, previous: AppState): boolean {
   const relevantRetained = (entry: AppState['retainedAgentsByPaneKey'][string]): boolean =>
     isAiVaultTitleAgent(entry.agentType) && Boolean(entry.entry.providerSession?.id)
   const retainedEqual = relevantRecordEqual(
-    current.retainedAgentsByPaneKey,
-    previous.retainedAgentsByPaneKey,
+    recordRows(current.retainedAgentsByPaneKey),
+    recordRows(previous.retainedAgentsByPaneKey),
     relevantRetained,
     (left, right) =>
       left.agentType === right.agentType &&
@@ -80,8 +90,8 @@ function agentRecordsEqual(current: AppState, previous: AppState): boolean {
   const relevantSleeping = (entry: AppState['sleepingAgentSessionsByPaneKey'][string]): boolean =>
     isAiVaultTitleAgent(entry.agent) && Boolean(entry.providerSession.id)
   return relevantRecordEqual(
-    current.sleepingAgentSessionsByPaneKey,
-    previous.sleepingAgentSessionsByPaneKey,
+    recordRows(current.sleepingAgentSessionsByPaneKey),
+    recordRows(previous.sleepingAgentSessionsByPaneKey),
     relevantSleeping,
     (left, right) =>
       left.agent === right.agent &&

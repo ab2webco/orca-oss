@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file; a saved Plane task link is read back as Plane.
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
@@ -228,6 +229,7 @@ function normalizeTaskProvider(value: unknown): TaskProvider | null {
     case 'gitlab':
     case 'linear':
     case 'jira':
+    case 'plane':
       return value
     default:
       return null

@@ -22,11 +22,11 @@ describe('agent status retention + prefix sweep', () => {
     store.getState().removeAgentStatusByTabPrefix('tab-1')
 
     const map = store.getState().agentStatusByPaneKey
-    expect(map['tab-1:0']).toBeUndefined()
-    expect(map['tab-1:1']).toBeUndefined()
+    expect(map.get('tab-1:0')).toBeUndefined()
+    expect(map.get('tab-1:1')).toBeUndefined()
     // Why: the ":" delimiter on the prefix guards against false-prefix matches
     // across tab ids that share a leading substring (tab-1 vs tab-10).
-    expect(map['tab-10:0']).toBeDefined()
+    expect(map.get('tab-10:0')).toBeDefined()
   })
 
   it('setAgentStatus clears a retained snapshot for the same paneKey', () => {
@@ -76,7 +76,7 @@ describe('agent status retention + prefix sweep', () => {
       )
 
     const state = store.getState()
-    expect(state.agentStatusByPaneKey['tab-a:0']).toMatchObject({
+    expect(state.agentStatusByPaneKey.get('tab-a:0')).toMatchObject({
       state: 'done',
       prompt: 'interrupted turn',
       interrupted: true
@@ -208,7 +208,7 @@ describe('agent status retention + prefix sweep', () => {
 
     store.getState().dropAgentStatusByWorktree('wt-a')
 
-    expect(store.getState().agentStatusByPaneKey[paneKey]).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(paneKey)).toBeUndefined()
     expect(store.getState().acknowledgedAgentsByPaneKey[paneKey]).toBeUndefined()
     expect(store.getState().retentionSuppressedPaneKeys[paneKey]).toBe(true)
   })

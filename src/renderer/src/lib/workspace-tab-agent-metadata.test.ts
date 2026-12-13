@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentStatusEntry } from '../../../shared/agent-status-types'
 import { collectAgentMetadataForTerminal } from './workspace-tab-agent-metadata'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 function makeEntry(overrides: Partial<AgentStatusEntry> = {}): AgentStatusEntry {
   return {
@@ -20,7 +21,7 @@ describe('collectAgentMetadataForTerminal', () => {
     const [metadata] = collectAgentMetadataForTerminal({
       terminalTabId: 'tab-1',
       worktreeId: 'wt-1',
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:leaf-1': makeEntry({
           orchestration: {
             taskId: 'task-1',
@@ -29,7 +30,7 @@ describe('collectAgentMetadataForTerminal', () => {
             displayName: 'Fix checkout race'
           }
         })
-      },
+      }),
       retainedAgentsByPaneKey: {},
       sleepingAgentSessionsByPaneKey: {}
     })

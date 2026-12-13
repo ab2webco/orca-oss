@@ -20,13 +20,13 @@ import {
  * rest of a split tab.
  */
 export function resolveFocusedTabAgent(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   layout: TerminalLayoutSnapshot | undefined,
   tabId: string
 ): TuiAgent | null {
   const activeLeafId = layout?.activeLeafId
   if (activeLeafId && isTerminalLeafId(activeLeafId)) {
-    return agentFromStatusEntry(agentStatusByPaneKey[makePaneKey(tabId, activeLeafId)])
+    return agentFromStatusEntry(agentStatusByPaneKey.get(makePaneKey(tabId, activeLeafId)))
   }
   // Why: hook events can arrive while the terminal layout is temporarily
   // unmounted; with no focused leaf to compare, same-tab hook status is primary.
@@ -34,7 +34,7 @@ export function resolveFocusedTabAgent(
 }
 
 export function resolveSiblingTabAgent(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   layout: TerminalLayoutSnapshot | undefined,
   tabId: string
 ): TuiAgent | null {
@@ -47,7 +47,7 @@ export function resolveSiblingTabAgent(
 }
 
 function resolveAnyTabAgent(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   tabId: string,
   excludedLeafId?: string
 ): TuiAgent | null {
@@ -65,19 +65,19 @@ function agentFromStatusEntry(entry: AgentStatusEntry | undefined): TuiAgent | n
 }
 
 export function resolveFocusedCompletedTabAgent(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   layout: TerminalLayoutSnapshot | undefined,
   tabId: string
 ): TuiAgent | null {
   const activeLeafId = layout?.activeLeafId
   if (activeLeafId && isTerminalLeafId(activeLeafId)) {
-    return completedAgentFromStatusEntry(agentStatusByPaneKey[makePaneKey(tabId, activeLeafId)])
+    return completedAgentFromStatusEntry(agentStatusByPaneKey.get(makePaneKey(tabId, activeLeafId)))
   }
   return resolveAnyCompletedTabAgent(agentStatusByPaneKey, tabId)
 }
 
 export function resolveSiblingCompletedTabAgent(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   layout: TerminalLayoutSnapshot | undefined,
   tabId: string
 ): TuiAgent | null {
@@ -90,7 +90,7 @@ export function resolveSiblingCompletedTabAgent(
 }
 
 function resolveAnyCompletedTabAgent(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   tabId: string,
   excludedLeafId?: string
 ): TuiAgent | null {

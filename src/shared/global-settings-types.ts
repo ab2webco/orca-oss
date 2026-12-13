@@ -24,6 +24,7 @@ import type {
 } from './managed-account-types'
 import type { NotificationSettings } from './notification-settings-types'
 import type { SplitOutSettings } from './global-settings-split-out-types'
+import type { WithUpstreamGlobalSettings } from './global-settings-upstream-fields'
 import type { CtrlTabOrderMode } from './tab-types'
 import type { TerminalColorOverrides } from './terminal-color-overrides'
 import type { TerminalQuickCommand } from './terminal-quick-command-types'
@@ -50,7 +51,7 @@ import type { WorktreeVisibilityDefaults } from './repo-types'
 
 export type { WorktreeVisibilityDefaults }
 
-export type GlobalSettings = SplitOutSettings & {
+type OwnGlobalSettings = SplitOutSettings & {
   workspaceDir: string
   /** Host-owned defaults used when a repository has no explicit visibility override. */
   worktreeVisibilityDefaults?: WorktreeVisibilityDefaults
@@ -539,3 +540,5 @@ export type GhosttyImportPreview = {
   unsupportedKeys: string[]
   error?: string
 }
+
+export type GlobalSettings = WithUpstreamGlobalSettings<OwnGlobalSettings>

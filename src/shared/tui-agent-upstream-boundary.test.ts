@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { TUI_AGENT_CONFIG as UPSTREAM_TUI_AGENT_CONFIG } from './agent-launch/catalog/tui-agent-config'
 import { TUI_AGENT_CONFIG } from './tui-agent-config'
-import { UPSTREAM_ONLY_TUI_AGENTS, toUpstreamTuiAgent } from './tui-agent-upstream-boundary'
+import { UPSTREAM_ONLY_TUI_AGENTS } from './tui-agent-upstream-boundary'
 
 describe('TuiAgent against upstream v1.4.304', () => {
-  it('knows every upstream agent plus claude-zai, and nothing else', () => {
+  it('knows the same agents as upstream’s catalog, which carries claude-zai', () => {
     expect(Object.keys(TUI_AGENT_CONFIG).sort()).toEqual(
-      [...Object.keys(UPSTREAM_TUI_AGENT_CONFIG), 'claude-zai'].sort()
+      Object.keys(UPSTREAM_TUI_AGENT_CONFIG).sort()
     )
+    expect(Object.keys(UPSTREAM_TUI_AGENT_CONFIG)).toContain('claude-zai')
   })
 
   it('takes the upstream-only agents with the commands upstream launches them by', () => {
@@ -28,9 +29,14 @@ describe('TuiAgent against upstream v1.4.304', () => {
     }
   })
 
-  it('names a claude-zai pane Claude to upstream code, and passes every other agent through', () => {
-    expect(toUpstreamTuiAgent('claude-zai')).toBe('claude')
-    expect(toUpstreamTuiAgent('codex')).toBe('codex')
-    expect(toUpstreamTuiAgent('jcode')).toBe('jcode')
+  it('launches Claude GLM from upstream’s picker with our claude-zai wrapper, not with claude', () => {
+    const ours = TUI_AGENT_CONFIG['claude-zai']
+    const upstream = UPSTREAM_TUI_AGENT_CONFIG['claude-zai']
+    expect([upstream.detectCmd, upstream.launchCmd, upstream.expectedProcess]).toEqual([
+      ours.detectCmd,
+      ours.launchCmd,
+      ours.expectedProcess
+    ])
+    expect(upstream.launchCmd).toBe('claude-zai')
   })
 })

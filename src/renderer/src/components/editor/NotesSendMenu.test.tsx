@@ -64,7 +64,7 @@ vi.mock('@/store', () => ({
       openAgentSendPopoverTargetMode: storeMocks.openAgentSendPopoverTargetMode,
       closeAgentSendPopoverTargetMode: storeMocks.closeAgentSendPopoverTargetMode,
       agentSendPopoverTargetMode: storeMocks.state.agentSendPopoverTargetMode,
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
       agentStatusEpoch: 0,
       tabsByWorktree: {},
       terminalLayoutsByTabId: {},

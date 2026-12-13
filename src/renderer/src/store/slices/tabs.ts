@@ -58,6 +58,8 @@ function replaceWorkspaceRecordKeys<T>(
   }
 }
 
+type TabInteractionOptions = { recordInteraction?: boolean; layoutOwnerHandled?: boolean }
+
 export type TabsSlice = {
   unifiedTabsByWorktree: Record<string, Tab[]>
   // Why: id of the tab whose inline title editor should open; shortcut (tab.rename) sets it, the tab clears it on consume.
@@ -73,6 +75,8 @@ export type TabsSlice = {
         Tab,
         | 'id'
         | 'entityId'
+        | 'executionHostId'
+        | 'agentSessionAgent'
         | 'label'
         | 'generatedLabel'
         | 'quickCommandLabel'
@@ -99,6 +103,8 @@ export type TabsSlice = {
         Tab,
         | 'id'
         | 'entityId'
+        | 'executionHostId'
+        | 'agentSessionAgent'
         | 'label'
         | 'generatedLabel'
         | 'quickCommandLabel'
@@ -128,7 +134,7 @@ export type TabsSlice = {
   reorderUnifiedTabs: (
     groupId: string,
     tabIds: string[],
-    opts?: { recordInteraction?: boolean }
+    opts?: { recordInteraction?: boolean; layoutOwnerHandled?: boolean }
   ) => void
   setTabLabel: (tabId: string, label: string) => void
   /** Set a tab's view mode (terminal vs native chat). Patches only that tab. */
@@ -142,18 +148,20 @@ export type TabsSlice = {
   ) => void
   setUnifiedTabColor: (tabId: string, color: string | null) => void
   setRenamingTabId: (tabId: string | null) => void
-  pinTab: (tabId: string) => void
-  unpinTab: (tabId: string) => void
+  // Why the ignored options: upstream's ported chat passes interaction and layout hints our store does not track.
+  pinTab: (tabId: string, options?: TabInteractionOptions) => void
+  unpinTab: (tabId: string, options?: TabInteractionOptions) => void
   closeOtherTabs: (tabId: string) => string[]
   closeTabsToRight: (tabId: string) => string[]
   closeTabsToLeft: (tabId: string) => string[]
-  ensureWorktreeRootGroup: (worktreeId: string) => string
+  ensureWorktreeRootGroup: (worktreeId: string, options?: Record<string, unknown>) => string
   focusGroup: (worktreeId: string, groupId: string) => void
   closeEmptyGroup: (worktreeId: string, groupId: string) => boolean
   createEmptySplitGroup: (
     worktreeId: string,
     sourceGroupId: string,
-    direction: TabSplitDirection
+    direction: TabSplitDirection,
+    options?: { landing?: boolean }
   ) => string | null
   moveUnifiedTabToGroup: (
     tabId: string,
@@ -176,6 +184,8 @@ export type TabsSlice = {
         Tab,
         | 'id'
         | 'entityId'
+        | 'executionHostId'
+        | 'agentSessionAgent'
         | 'label'
         | 'generatedLabel'
         | 'quickCommandLabel'
@@ -709,7 +719,8 @@ export function projectWorktreeTabModelReconciliation(
     if (tab.contentType === 'browser') {
       return liveBrowserIds.has(tab.entityId)
     }
-    if (tab.contentType === 'simulator') {
+    // Simulator and structured-chat tabs have no backing records; the unified tab is the item.
+    if (tab.contentType === 'simulator' || tab.contentType === 'agent-session') {
       return true
     }
     return liveEditorIds.has(tab.entityId)
@@ -866,6 +877,10 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
         groupId: group.id,
         worktreeId,
         contentType,
+        ...(init?.executionHostId !== undefined ? { executionHostId: init.executionHostId } : {}),
+        ...(init?.agentSessionAgent !== undefined
+          ? { agentSessionAgent: init.agentSessionAgent }
+          : {}),
         label:
           init?.label ?? (contentType === 'terminal' ? `Terminal ${existingTabs.length + 1}` : id),
         ...(init?.generatedLabel !== undefined ? { generatedLabel: init.generatedLabel } : {}),
@@ -937,6 +952,10 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
         groupId: newGroupId,
         worktreeId,
         contentType,
+        ...(init?.executionHostId !== undefined ? { executionHostId: init.executionHostId } : {}),
+        ...(init?.agentSessionAgent !== undefined
+          ? { agentSessionAgent: init.agentSessionAgent }
+          : {}),
         label:
           init?.label ?? (contentType === 'terminal' ? `Terminal ${existingTabs.length + 1}` : id),
         ...(init?.generatedLabel !== undefined ? { generatedLabel: init.generatedLabel } : {}),

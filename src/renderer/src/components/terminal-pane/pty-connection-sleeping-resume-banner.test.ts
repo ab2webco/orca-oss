@@ -17,6 +17,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -171,7 +172,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -282,7 +283,7 @@ describe('connectPanePty', () => {
         agentCmdOverrides: {},
         ...(environmentId ? { activeRuntimeEnvironmentId: environmentId } : {})
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -365,7 +366,7 @@ describe('connectPanePty', () => {
         }
       },
       settings: { ...mockStoreState.settings, agentCmdOverrides: {} },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: { [paneKey]: sleepingRecord },
       suppressedPtyExitIds: { 'fresh-pty': true }
     } as StoreState
@@ -422,7 +423,7 @@ describe('connectPanePty', () => {
           ptyIdsByLeafId: { [LEAF_2]: staleSessionId }
         }
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,

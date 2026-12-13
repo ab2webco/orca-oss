@@ -140,8 +140,8 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
       providerSession: { key: 'session_id', id: 'target-session' }
     })
     expect(state.sleepingAgentSessionsByPaneKey[siblingPaneKey]).toBe(siblingSleepingRecordBefore)
-    expect(state.agentStatusByPaneKey[targetPaneKey]).toBeUndefined()
-    expect(state.agentStatusByPaneKey[siblingPaneKey]).toBeDefined()
+    expect(state.agentStatusByPaneKey.get(targetPaneKey)).toBeUndefined()
+    expect(state.agentStatusByPaneKey.get(siblingPaneKey)).toBeDefined()
     expect(state.retainedAgentsByPaneKey[targetPaneKey]).toMatchObject({
       entry: { lastAssistantMessage: 'done' }
     })
@@ -213,7 +213,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
     expect(state.suppressedPtyExitIds['pty-agent']).toBeUndefined()
     expect(state.sleepingAgentSessionsByPaneKey[targetPaneKey]).toBeUndefined()
     expect(state.ptyIdsByTabId['tab-1']).toEqual(['pty-agent', 'pty-shell'])
-    expect(state.agentStatusByPaneKey[targetPaneKey]).toBeDefined()
+    expect(state.agentStatusByPaneKey.get(targetPaneKey)).toBeDefined()
   })
 
   it('rolls back the sleeping record and suppression when the hibernation kill fails', async () => {
@@ -269,7 +269,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
       agent: 'claude',
       providerSession: { key: 'session_id', id: 'sess-rollback-1' }
     })
-    expect(state.agentStatusByPaneKey[targetPaneKey]).toBeDefined()
+    expect(state.agentStatusByPaneKey.get(targetPaneKey)).toBeDefined()
   })
 
   it('persists the sleeping record and suppression before issuing the hibernation kill', async () => {
@@ -413,7 +413,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
       agent: 'codex',
       providerSession: { key: 'session_id', id: 'target-session' }
     })
-    expect(state.agentStatusByPaneKey[targetPaneKey]).toBeDefined()
+    expect(state.agentStatusByPaneKey.get(targetPaneKey)).toBeDefined()
     expect(state.suppressedPtyExitIds['pty-agent']).toBeUndefined()
     expect(mockRestorePtyDataHandlersAfterFailedShutdown).toHaveBeenCalledWith(handlerSnapshots)
   })
@@ -628,7 +628,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
       ptyId: 'pty-agent'
     })
 
-    expect(store.getState().agentStatusByPaneKey[targetPaneKey]).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(targetPaneKey)).toBeUndefined()
     expect(store.getState().retainedAgentsByPaneKey[targetPaneKey]).toBeUndefined()
     expect(store.getState().retentionSuppressedPaneKeys[targetPaneKey]).toBe(true)
   })
@@ -720,6 +720,6 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
       agent: 'codex',
       providerSession: { key: 'session_id', id: 'target-session' }
     })
-    expect(state.agentStatusByPaneKey[targetPaneKey]).toBeDefined()
+    expect(state.agentStatusByPaneKey.get(targetPaneKey)).toBeDefined()
   })
 })

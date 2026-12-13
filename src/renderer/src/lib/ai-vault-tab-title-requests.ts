@@ -97,7 +97,7 @@ export function collectAiVaultTitleRequests(state: AppState): AiVaultTitleReques
       worktreeId: record.worktreeId
     })
   }
-  for (const entry of Object.values(state.agentStatusByPaneKey)) {
+  for (const entry of state.agentStatusByPaneKey.values()) {
     registerCandidate(state, tabsById, candidates, {
       agent: entry.agentType,
       paneKey: entry.paneKey,

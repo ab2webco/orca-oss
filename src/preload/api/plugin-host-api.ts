@@ -1,7 +1,7 @@
 import type { PluginsApi as UpstreamPluginsApi } from './plugins/plugin-host-api'
 import type {
-  PluginPanelActionOutcome,
-  PluginPanelEntry
+  PluginPanelEntry,
+  RendererPanelActionOutcome
 } from '../../shared/plugins/plugin-panel-bridge'
 import type { PluginConsentRequest } from '../../shared/plugins/plugin-consent-request'
 import type { PluginLanguagePackRegistration } from '../../shared/plugins/plugin-language-pack-artifact'
@@ -203,13 +203,17 @@ type UpstreamPluginAutoUpdateApi = Pick<
   | 'resolveGitSource'
   | 'getRollbackVersion'
   | 'getInstalledManifest'
+  | 'previewMarketplacePlugin'
+  | 'previewMarketplaceUpdate'
 > &
+  Required<Pick<UpstreamPluginsApi, 'setSetting'>> &
   Partial<Pick<UpstreamPluginsApi, 'takeRequiredPluginFailures'>>
 
 export type PluginsApi = UpstreamPluginAutoUpdateApi & {
   /** Persists one manifest-declared setting; secrets go to the plugin vault,
-   *  everything else to the same settings.json `settings:own` reads. */
-  setSetting: (args: {
+   *  everything else to the same settings.json `settings:own` reads. Not upstream's `setSetting`,
+   *  which takes any JSON value and answers ok or an error; this one answers the plugin list. */
+  writeSetting: (args: {
     pluginKey: string
     key: string
     value: string | number | boolean
@@ -234,14 +238,15 @@ export type PluginsApi = UpstreamPluginAutoUpdateApi & {
     sessionToken: string
     action: string
     params?: unknown
-  }) => Promise<PluginPanelActionOutcome>
+  }) => Promise<RendererPanelActionOutcome>
   install: (source: PluginHostInstallSource) => Promise<PluginHostInstallResult>
   listMarketplaces: () => Promise<PluginMarketplaceHostSourceState[]>
   addMarketplace: (source: PluginMarketplaceGitSource) => Promise<PluginMarketplaceHostSourceState>
   removeMarketplace: (args: { sourceId: string }) => Promise<PluginMarketplaceHostSourceState[]>
   refreshMarketplaces: (args?: { sourceId?: string }) => Promise<PluginMarketplaceHostSourceState[]>
   listMarketplacePlugins: () => Promise<PluginMarketplaceHostListing[]>
-  previewMarketplacePlugin: (args: {
+  /** Our preview, with our manifest; upstream's `previewMarketplacePlugin` converts it for display. */
+  previewMarketplaceInstall: (args: {
     marketplaceSourceId: string
     pluginKey: string
   }) => Promise<PluginMarketplaceHostInstallPreview>
@@ -251,7 +256,7 @@ export type PluginsApi = UpstreamPluginAutoUpdateApi & {
       'marketplaceSourceId' | 'marketplaceCommit' | 'pluginKey' | 'resolvedCommit'
     >
   ) => Promise<PluginHostInstallResult>
-  previewMarketplaceUpdate: (args: {
+  previewMarketplaceInstallUpdate: (args: {
     pluginKey: string
   }) => Promise<PluginMarketplaceHostInstallPreview>
   rollbackMarketplacePlugin: (args: { pluginKey: string }) => Promise<PluginHostInstallResult>

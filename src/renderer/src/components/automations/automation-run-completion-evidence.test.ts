@@ -3,6 +3,7 @@ import type { AutomationRun } from '../../../../shared/automations-types'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import type { RetainedAgentEntry } from '@/store/slices/agent-status'
 import { hasAutomationRunCompletionEvidence } from './automation-run-completion-evidence'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const PANE = 'tab-1:11111111-1111-4111-8111-111111111111'
 
@@ -69,7 +70,7 @@ describe('automation run completion evidence (STA-3386)', () => {
       hasAutomationRunCompletionEvidence({
         run: run(),
         dispatchedAt: 1_000,
-        agentStatusByPaneKey: { [PANE]: boundary },
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE]: boundary }),
         retainedAgentsByPaneKey: { [PANE]: retained(boundary) }
       })
     ).toBe(false)
@@ -80,7 +81,7 @@ describe('automation run completion evidence (STA-3386)', () => {
       hasAutomationRunCompletionEvidence({
         run: run(),
         dispatchedAt: 1_000,
-        agentStatusByPaneKey: { [PANE]: entry() },
+        agentStatusByPaneKey: agentStatusesFrom({ [PANE]: entry() }),
         retainedAgentsByPaneKey: {}
       })
     ).toBe(true)

@@ -6,6 +6,8 @@ import {
 } from '../../../../shared/agent-status-types'
 import type { TerminalLayoutSnapshot } from '../../../../shared/terminal-tab-types'
 import { buildAgentNotificationId } from '../../../../shared/agent-notification-id'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 type MockState = {
   activeWorktreeId: string | null
@@ -16,7 +18,7 @@ type MockState = {
   terminalLayoutsByTabId: Record<string, TerminalLayoutSnapshot>
   browserTabsByWorktree: Record<string, unknown[]>
   retainedAgentsByPaneKey: Record<string, { worktreeId: string }>
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   worktreesByRepo: Record<
     string,
     {
@@ -119,9 +121,9 @@ describe('dispatchTerminalNotification', () => {
       },
       browserTabsByWorktree: {},
       retainedAgentsByPaneKey: {},
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: makeAgentStatus(paneKey)
-      },
+      }),
       worktreesByRepo: {
         repo1: [
           {
@@ -171,7 +173,7 @@ describe('dispatchTerminalNotification', () => {
         notificationId: buildAgentNotificationId({
           worktreeId: 'wt-primary',
           paneKey,
-          stateStartedAt: mockState.agentStatusByPaneKey[paneKey].stateStartedAt
+          stateStartedAt: mockState.agentStatusByPaneKey.get(paneKey)!.stateStartedAt
         }),
         worktreeId: 'wt-primary',
         paneKey,
@@ -292,7 +294,7 @@ describe('dispatchTerminalNotification', () => {
       expandedLeafId: null,
       ptyIdsByLeafId: { [hiddenLeafId]: 'pty-2' }
     }
-    mockState.agentStatusByPaneKey[hiddenPaneKey] = makeAgentStatus(hiddenPaneKey)
+    putAgentStatus(mockState, hiddenPaneKey, makeAgentStatus(hiddenPaneKey))
     stubDocumentFocus({ visibilityState: 'visible', focused: true })
 
     dispatchTerminalNotification('wt-primary', {
@@ -323,7 +325,7 @@ describe('dispatchTerminalNotification', () => {
       expandedLeafId: null,
       ptyIdsByLeafId: { [liveLeafId]: 'pty-1', [staleLeafId]: 'pty-2' }
     }
-    mockState.agentStatusByPaneKey[siblingPaneKey] = makeAgentStatus(siblingPaneKey)
+    putAgentStatus(mockState, siblingPaneKey, makeAgentStatus(siblingPaneKey))
     stubDocumentFocus({ visibilityState: 'visible', focused: true })
 
     dispatchTerminalNotification('wt-primary', {
@@ -374,7 +376,7 @@ describe('dispatchTerminalNotification', () => {
   })
 
   it('does not mark unread for a stale closed pane key when another pty in the tab is live', () => {
-    mockState.agentStatusByPaneKey[stalePaneKey] = makeAgentStatus(stalePaneKey)
+    putAgentStatus(mockState, stalePaneKey, makeAgentStatus(stalePaneKey))
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -400,7 +402,7 @@ describe('dispatchTerminalNotification', () => {
       })
     }
     const stored = makeAgentStatus(paneKey, { ...asking, terminalTitle: 'claude' })
-    mockState.agentStatusByPaneKey = { [paneKey]: stored }
+    mockState.agentStatusByPaneKey = agentStatusesFrom({ [paneKey]: stored })
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -454,7 +456,7 @@ describe('dispatchTerminalNotification', () => {
 
   it('uses accepted hook snapshot timing for the notification id when the live store row is gone before dispatch', () => {
     mockState.ptyIdsByTabId = {}
-    mockState.agentStatusByPaneKey = {}
+    mockState.agentStatusByPaneKey = agentStatusesFrom({})
     const stateStartedAt = Date.now() - 1_000
 
     dispatchTerminalNotification('wt-primary', {
@@ -492,12 +494,16 @@ describe('dispatchTerminalNotification', () => {
   })
 
   it('does not let fresh active status suppress a completion from another named agent', () => {
-    mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-      state: 'working',
-      agentType: 'codex',
-      terminalTitle: 'Codex',
-      lastAssistantMessage: undefined
-    })
+    putAgentStatus(
+      mockState,
+      paneKey,
+      makeAgentStatus(paneKey, {
+        state: 'working',
+        agentType: 'codex',
+        terminalTitle: 'Codex',
+        lastAssistantMessage: undefined
+      })
+    )
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -519,7 +525,7 @@ describe('dispatchTerminalNotification', () => {
   })
 
   it('does not reuse an event snapshot when the terminal title names another agent', () => {
-    mockState.agentStatusByPaneKey = {}
+    mockState.agentStatusByPaneKey = agentStatusesFrom({})
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -550,11 +556,15 @@ describe('dispatchTerminalNotification', () => {
   })
 
   it('does not reuse an untyped fresh agent snapshot when the terminal title names an agent', () => {
-    mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-      agentType: undefined,
-      terminalTitle: 'unknown',
-      lastAssistantMessage: 'Previous agent done.'
-    })
+    putAgentStatus(
+      mockState,
+      paneKey,
+      makeAgentStatus(paneKey, {
+        agentType: undefined,
+        terminalTitle: 'unknown',
+        lastAssistantMessage: 'Previous agent done.'
+      })
+    )
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -576,11 +586,15 @@ describe('dispatchTerminalNotification', () => {
   })
 
   it('keeps a fresh agent snapshot when the terminal title matches the stored agent', () => {
-    mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-      agentType: 'codex',
-      terminalTitle: 'Codex',
-      lastAssistantMessage: 'Codex done.'
-    })
+    putAgentStatus(
+      mockState,
+      paneKey,
+      makeAgentStatus(paneKey, {
+        agentType: 'codex',
+        terminalTitle: 'Codex',
+        lastAssistantMessage: 'Codex done.'
+      })
+    )
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -598,13 +612,17 @@ describe('dispatchTerminalNotification', () => {
   })
 
   it('drops a title-only completion when fresh hook state is still active', () => {
-    mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-      state: 'working',
-      prompt: 'still running',
-      updatedAt: Date.now() - 60_000,
-      stateStartedAt: Date.now() - 60_000,
-      lastAssistantMessage: undefined
-    })
+    putAgentStatus(
+      mockState,
+      paneKey,
+      makeAgentStatus(paneKey, {
+        state: 'working',
+        prompt: 'still running',
+        updatedAt: Date.now() - 60_000,
+        stateStartedAt: Date.now() - 60_000,
+        lastAssistantMessage: undefined
+      })
+    )
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -620,13 +638,17 @@ describe('dispatchTerminalNotification', () => {
   })
 
   it('allows confirmed process-exit completion while fresh hook state is still active', () => {
-    mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-      state: 'working',
-      prompt: 'agent crashed before its done hook',
-      updatedAt: Date.now() - 60_000,
-      stateStartedAt: Date.now() - 60_000,
-      lastAssistantMessage: undefined
-    })
+    putAgentStatus(
+      mockState,
+      paneKey,
+      makeAgentStatus(paneKey, {
+        state: 'working',
+        prompt: 'agent crashed before its done hook',
+        updatedAt: Date.now() - 60_000,
+        stateStartedAt: Date.now() - 60_000,
+        lastAssistantMessage: undefined
+      })
+    )
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -654,13 +676,17 @@ describe('dispatchTerminalNotification', () => {
   it.each([undefined, 'unknown'] as const)(
     'drops an explicitly named title completion when fresh hook identity is %s',
     (agentType) => {
-      mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-        state: 'working',
-        agentType,
-        updatedAt: Date.now() - 60_000,
-        stateStartedAt: Date.now() - 60_000,
-        lastAssistantMessage: undefined
-      })
+      putAgentStatus(
+        mockState,
+        paneKey,
+        makeAgentStatus(paneKey, {
+          state: 'working',
+          agentType,
+          updatedAt: Date.now() - 60_000,
+          stateStartedAt: Date.now() - 60_000,
+          lastAssistantMessage: undefined
+        })
+      )
 
       dispatchTerminalNotification('wt-primary', {
         source: 'agent-task-complete',
@@ -677,13 +703,17 @@ describe('dispatchTerminalNotification', () => {
   )
 
   it('drops a Pi title completion while compatible OMP hook status is active', () => {
-    mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-      state: 'working',
-      agentType: 'omp',
-      updatedAt: Date.now() - 60_000,
-      stateStartedAt: Date.now() - 60_000,
-      lastAssistantMessage: undefined
-    })
+    putAgentStatus(
+      mockState,
+      paneKey,
+      makeAgentStatus(paneKey, {
+        state: 'working',
+        agentType: 'omp',
+        updatedAt: Date.now() - 60_000,
+        stateStartedAt: Date.now() - 60_000,
+        lastAssistantMessage: undefined
+      })
+    )
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -699,12 +729,16 @@ describe('dispatchTerminalNotification', () => {
   })
 
   it('allows title-only completion after active hook status becomes stale', () => {
-    mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-      state: 'working',
-      updatedAt: Date.now() - AGENT_STATUS_STALE_AFTER_MS - 1,
-      stateStartedAt: Date.now() - AGENT_STATUS_STALE_AFTER_MS - 1,
-      lastAssistantMessage: undefined
-    })
+    putAgentStatus(
+      mockState,
+      paneKey,
+      makeAgentStatus(paneKey, {
+        state: 'working',
+        updatedAt: Date.now() - AGENT_STATUS_STALE_AFTER_MS - 1,
+        stateStartedAt: Date.now() - AGENT_STATUS_STALE_AFTER_MS - 1,
+        lastAssistantMessage: undefined
+      })
+    )
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -718,13 +752,17 @@ describe('dispatchTerminalNotification', () => {
 
   it('drops a delayed completion snapshot when the pane has already started a newer turn', () => {
     const previousDoneStartedAt = Date.now() - 10_000
-    mockState.agentStatusByPaneKey[paneKey] = makeAgentStatus(paneKey, {
-      state: 'working',
-      prompt: 'new prompt already running',
-      updatedAt: Date.now(),
-      stateStartedAt: Date.now(),
-      lastAssistantMessage: undefined
-    })
+    putAgentStatus(
+      mockState,
+      paneKey,
+      makeAgentStatus(paneKey, {
+        state: 'working',
+        prompt: 'new prompt already running',
+        updatedAt: Date.now(),
+        stateStartedAt: Date.now(),
+        lastAssistantMessage: undefined
+      })
+    )
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',
@@ -748,7 +786,7 @@ describe('dispatchTerminalNotification', () => {
 
   it('drops accepted hook snapshots for an intentionally suppressed pty', () => {
     mockState.ptyIdsByTabId = {}
-    mockState.agentStatusByPaneKey = {}
+    mockState.agentStatusByPaneKey = agentStatusesFrom({})
     mockState.suppressedPtyExitIds = { 'pty-1': true }
 
     dispatchTerminalNotification('wt-primary', {
@@ -807,10 +845,10 @@ describe('dispatchTerminalNotification', () => {
 
   it('still drops stale notifications when neither pty liveness nor fresh hook status exists', () => {
     mockState.ptyIdsByTabId = {}
-    mockState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockState, paneKey, {
       ...makeAgentStatus(paneKey),
       updatedAt: Date.now() - 11_000
-    }
+    })
 
     dispatchTerminalNotification('wt-primary', {
       source: 'agent-task-complete',

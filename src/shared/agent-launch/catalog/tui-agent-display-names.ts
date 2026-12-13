@@ -1,9 +1,11 @@
+// ORCA-1718 stand-in: upstream's file plus a Claude GLM (claude-zai) row.
 import type { TuiAgent } from './tui-agent'
 
 /** English names for shared/nonlocalized keybinding surfaces; keep aligned with renderer agent-catalog.tsx labels. */
 export const TUI_AGENT_DISPLAY_NAMES: Record<TuiAgent, string> = {
   claude: 'Claude',
   'claude-agent-teams': 'Claude Agent Teams',
+  'claude-zai': 'Claude GLM (z.ai)',
   codebuddy: 'CodeBuddy',
   openclaude: 'OpenClaude',
   codex: 'Codex',

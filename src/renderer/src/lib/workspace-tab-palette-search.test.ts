@@ -8,6 +8,7 @@ import type { Tab, TabGroup } from '../../../shared/tab-types'
 import type { TerminalTab } from '../../../shared/terminal-tab-types'
 import type { Worktree } from '../../../shared/worktree/types'
 import { buildSearchableWorkspaceTabs, searchWorkspaceTabs } from './workspace-tab-palette-search'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const WT_ROOT = path.join('tmp', 'wt-1')
 const SRC_APP_RELATIVE_PATH = path.join('src', 'app.ts')
@@ -115,7 +116,7 @@ function buildEntries(overrides: Partial<Parameters<typeof buildSearchableWorksp
     unifiedTabsByWorktree: { [worktree.id]: [tab] },
     tabsByWorktree: { [worktree.id]: [makeTerminalTab()] },
     openFiles: [],
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     sleepingAgentSessionsByPaneKey: {},
     activeGroupIdByWorktree: { [worktree.id]: 'group-1' },
@@ -340,7 +341,7 @@ describe('workspace-tab-palette-search', () => {
       origin: 'worktree-sleep'
     }
     const entries = buildEntries({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'terminal-1:leaf-a': makeAgentEntry(),
         'terminal-2:leaf-x': makeAgentEntry({
           paneKey: 'terminal-2:leaf-x',
@@ -352,7 +353,7 @@ describe('workspace-tab-palette-search', () => {
           worktreeId: 'wt-other',
           prompt: 'Wrong worktree prompt'
         })
-      },
+      }),
       retainedAgentsByPaneKey: { [retained.entry.paneKey]: retained },
       sleepingAgentSessionsByPaneKey: { [sleeping.paneKey]: sleeping }
     })
@@ -374,9 +375,9 @@ describe('workspace-tab-palette-search', () => {
       prompt: 'Retained duplicate prompt'
     })
     const entries = buildEntries({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'terminal-1:leaf-a': makeAgentEntry({ prompt: 'Live duplicate prompt' })
-      },
+      }),
       retainedAgentsByPaneKey: {
         'terminal-1:leaf-a': {
           entry: retainedEntry,

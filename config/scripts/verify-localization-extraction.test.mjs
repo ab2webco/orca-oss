@@ -46,6 +46,12 @@ describe('verify-localization-extraction', () => {
     expect(result.placeholderMismatches).toEqual(['menu.open'])
   })
 
+  it('ignores the empty key a <Trans defaults> without an i18nKey extracts as', () => {
+    const result = compareExtraction({ '': '', menu: { open: 'Open' } }, { menu: { open: 'Open' } })
+
+    expect(result.missingFromEnglish).toEqual([])
+  })
+
   it('reads a default equal to its own key as dynamic, and no other default', () => {
     const result = compareExtraction(
       { chat: { count: 'chat.count', other: 'chat.count', plain: 'Plain' } },

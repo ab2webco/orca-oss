@@ -46,6 +46,14 @@ import type { ClaudeAccountRosterSlice } from './slices/claude-account-roster'
 import type { TaskCreationDraftsSlice } from './slices/task-creation-drafts'
 import type { RemoteServerUpdatesSlice } from './slices/remote-server-updates'
 import type { TerminalQuickCommandHostsSlice } from './slices/terminal-quick-command-hosts'
+import type { PortedChatStoreFieldsSlice } from './slices/ported-chat-store-fields'
+import type { PortedUpstreamStoreFieldsSlice } from './slices/ported-upstream-store-fields'
+import type { StructuredChatCompanionWritesSlice } from './slices/agent-status/structured-sessions/structured-chat-companion-writes'
+import type { StructuredChatSleptAtSlice } from './slices/agent-status/structured-sessions/structured-chat-slept-at'
+import type { StructuredSessionLaunchDirectorySlice } from './slices/agent-status/structured-sessions/structured-session-launch-directories'
+import type { TeammateViewSlice } from './slices/teammate-view/teammate-view-slice'
+import type { AgentCliUpdatesSlice } from './slices/runtime-host-updates/agent-cli-updates'
+import type { EphemeralVmLifecycleSlice } from './slices/ephemeral-vm/ephemeral-vm-lifecycle'
 
 export type AppState = RepoSlice &
   SparsePresetsSlice &
@@ -92,4 +100,13 @@ export type AppState = RepoSlice &
   ClaudeAccountRosterSlice &
   TaskCreationDraftsSlice &
   RemoteServerUpdatesSlice &
-  TerminalQuickCommandHostsSlice
+  TerminalQuickCommandHostsSlice &
+  // ORCA-1718: what upstream's ported chat reads beyond our own slices.
+  PortedChatStoreFieldsSlice &
+  PortedUpstreamStoreFieldsSlice &
+  StructuredChatCompanionWritesSlice &
+  StructuredChatSleptAtSlice &
+  StructuredSessionLaunchDirectorySlice &
+  TeammateViewSlice &
+  AgentCliUpdatesSlice &
+  EphemeralVmLifecycleSlice

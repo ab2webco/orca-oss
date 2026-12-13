@@ -161,7 +161,7 @@ import { getDefaultCreateProjectParent } from '@/components/sidebar/create-proje
 import {
   parseRuntimeNativeChatReadSessionResult,
   parseRuntimeNativeChatTurnLifecycle
-} from '@/components/native-chat/native-chat-runtime-contract'
+} from '@/components/terminal-chat/native-chat-runtime-contract'
 import { createWebFileMutationMethods } from './web-file-mutation-methods'
 import {
   webChatSurfaceAppApi,
@@ -919,6 +919,12 @@ function createWebPreloadApi(): Partial<PreloadApi> {
     preflight: createPreflightApi(),
     notifications: createNotificationsApi(),
     rateLimits: createRateLimitsApi(),
+    agentCliAutoUpdate: {
+      getState: () => Promise.resolve({ agent: 'claude', status: 'idle' }),
+      evaluate: () => Promise.resolve(),
+      claimPrompt: () => Promise.resolve({ claimed: false }),
+      onChanged: () => noopUnsubscribe
+    },
     minimaxCredentials: createMiniMaxCredentialsApi(),
     grokAccounts: createGrokAccountsApi(),
     codexAccounts: createAccountsApi(),
@@ -2069,6 +2075,8 @@ function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees']> {
 function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
   return {
     ...webChatSurfaceFsApi,
+    // Why: a browser serves no orca-media URLs, so viewers read the file whole.
+    grantRuntimeFilePreview: () => Promise.resolve(null),
     readDir: async ({ dirPath }) => {
       const file = await resolveRuntimeFilePath(dirPath)
       return callRuntimeResult<DirEntry[]>('files.readDir', {
@@ -2960,9 +2968,8 @@ function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
     performNativePaste: () => {
       document.execCommand?.('paste')
     },
-    performNativeSelectionAction: (action) => {
-      document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll')
-    },
+    performNativeSelectionAction: (action) =>
+      Promise.resolve(document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll') ?? false),
     onExportPdfRequested: () => noopUnsubscribe,
     onAppMenuPaste: () => noopUnsubscribe,
     onAppMenuSelectionAction: () => noopUnsubscribe,
@@ -3331,6 +3338,7 @@ function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notification
     dismiss: () => Promise.resolve({ dismissed: 0 }),
     // Why: the browser shows no native notifications, so there are no prompt alerts to retire.
     settleStructuredPrompts: () => Promise.resolve(),
+    structuredChatClosed: () => Promise.resolve(),
     openSystemSettings: () => Promise.resolve(),
     getPermissionStatus: () =>
       Promise.resolve({ supported: false, platform: getBrowserPlatform(), requested: false }),

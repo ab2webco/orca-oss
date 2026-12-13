@@ -38,7 +38,7 @@ const petUrlMock = vi.hoisted(() => ({
 vi.mock('../../store', () => {
   const storeState = {
     petSize: 180,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: new Map(),
     agentStatusEpoch: 0,
     retainedAgentsByPaneKey: {}
   }

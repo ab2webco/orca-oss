@@ -111,7 +111,18 @@ describe('ClaudeSessionOptions', () => {
       reportedPermissionMode: 'default',
       confirmed: ['model']
     })
-    expect(options.catalog()).toMatchObject({ origin: 'live-session', fetchedAt: 42 })
+    expect(options.catalog()).toMatchObject({
+      origin: 'live-session',
+      fetchedAt: 42,
+      fastModeSupport: { supported: true }
+    })
+    const catalog = options.catalog()
+    const rows = catalog.origin === 'unknown' ? [] : catalog.models
+    expect(rows.find((model) => model.id === 'claude-opus-5-5')?.supportsFastMode).toBe(true)
+    expect(rows.find((model) => model.id === 'claude-sonnet-5')).not.toHaveProperty(
+      'supportsFastMode'
+    )
+    expect(options.read().fastModeSupport).toEqual({ supported: true })
 
     await options.set(null, 'model', 'claude-opus-5-5')
     expect(options.read().current).toMatchObject({ model: 'claude-opus-5-5', confirmed: [] })

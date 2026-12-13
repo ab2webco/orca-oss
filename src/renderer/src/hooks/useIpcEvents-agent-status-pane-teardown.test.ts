@@ -15,6 +15,7 @@ import {
   stubReactSyncEffect,
   stubAuxiliaryModules
 } from './ipc-events-agent-status-window-test-fixtures'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 describe('useIpcEvents agent status snapshot integration', () => {
   beforeEach(() => {
@@ -37,7 +38,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
       tabsByWorktree: {
         'wt-1': [{ id: 'tab-future', ptyId: 'pty-1', worktreeId: 'wt-1', title: 'Claude' }]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [FUTURE_PANE_KEY]: {
           state: 'working',
           prompt: 'newer turn',
@@ -45,7 +46,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
           updatedAt: 1_700_000_000_500,
           stateStartedAt: 1_700_000_000_400
         }
-      }
+      })
     })
 
     stubReactSyncEffect()
@@ -316,7 +317,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
       worktreesByRepo: { 'repo-1': [{ id: 'wt-1', repoId: 'repo-1' }] },
       tabsByWorktree: { 'wt-1': [] },
       terminalLayoutsByTabId: {},
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [FUTURE_PANE_KEY]: {
           state: 'working',
           prompt: 'hidden worker',
@@ -327,7 +328,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
           worktreeId: 'wt-1',
           stateHistory: []
         }
-      }
+      })
     })
 
     stubReactSyncEffect()
@@ -529,7 +530,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
     const storeState: StoreLike = buildStoreState({
       removeAgentStatus,
       workspaceSessionReady: true,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [FUTURE_PANE_KEY]: {
           state: 'done',
           prompt: 'hidden worker',
@@ -540,7 +541,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
           worktreeId: 'wt-1',
           stateHistory: []
         }
-      }
+      })
     })
 
     stubReactSyncEffect()

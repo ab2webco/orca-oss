@@ -61,7 +61,7 @@ describe("Activity's Final", () => {
     turn(1, 1_000)
     turn(2, 2_000)
 
-    const entry = store.getState().agentStatusByPaneKey[PANE]
+    const entry = store.getState().agentStatusByPaneKey.get(PANE)
     expect(entry?.lastCompletedAssistantMessage).toBe('final 1')
     expect(finalOf(entry!)).toBe('final 2')
   })
@@ -85,7 +85,7 @@ describe("Activity's Final", () => {
     set('done', 1_001, 'final 1')
     set('working', 2_000, 'thinking out loud')
 
-    expect(store.getState().agentStatusByPaneKey[PANE]?.lastCompletedAssistantMessage).toBe(
+    expect(store.getState().agentStatusByPaneKey.get(PANE)?.lastCompletedAssistantMessage).toBe(
       'final 1'
     )
   })
@@ -110,7 +110,7 @@ describe("Activity's Final", () => {
     set('working', 2_000)
     set('done', 2_001)
 
-    expect(finalOf(store.getState().agentStatusByPaneKey[PANE]!)).toBeNull()
+    expect(finalOf(store.getState().agentStatusByPaneKey.get(PANE)!)).toBeNull()
   })
 
   it('keeps the finished turn when a session boundary lands on it', () => {
@@ -138,6 +138,6 @@ describe("Activity's Final", () => {
         { updatedAt: 2_000, stateStartedAt: 2_000 }
       )
 
-    expect(finalOf(store.getState().agentStatusByPaneKey[PANE]!)).toBe('final 1')
+    expect(finalOf(store.getState().agentStatusByPaneKey.get(PANE)!)).toBe('final 1')
   })
 })

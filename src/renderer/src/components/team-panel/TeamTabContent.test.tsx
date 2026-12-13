@@ -15,6 +15,7 @@ import { TeamSceneLeadLineContext } from '../team-scene/team-scene-lead-line-con
 import type { TeamScenePainter } from '../team-scene/team-scene-painter'
 import { recordingContext } from '../team-scene/team-scene-recording-context'
 import { useAppStore } from '@/store'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -367,9 +368,9 @@ describe('TeamTabContent', () => {
   it('marks a member running helpers with their live count, and clears it when they stop', async () => {
     const working = (id: string) => ({ id, state: 'working' as const, startedAt: 1 })
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'pane-m': { subagents: [working('a1'), working('a2'), working('a3')] }
-      } as never
+      }) as never
     })
     const { container } = await render(model())
     const mark = memberCards(container)[0].querySelector('[data-team-helpers]')
@@ -378,13 +379,13 @@ describe('TeamTabContent', () => {
 
     await act(async () => {
       useAppStore.setState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'pane-m': { subagents: [{ id: 'a1', state: 'idle', startedAt: 1 }] }
-        } as never
+        }) as never
       })
     })
     expect(memberCards(container)[0].querySelector('[data-team-helpers]')).toBeNull()
-    useAppStore.setState({ agentStatusByPaneKey: {} })
+    useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
   })
 
   // ORCA-1148: at 320 the waiting line read 'Waiting for your a…'; it wraps to two lines instead.

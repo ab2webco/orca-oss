@@ -13,6 +13,7 @@ import {
   PaletteRecentTabStatusDot,
   PaletteWorktreeStatusDot
 } from './palette-live-status'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/components/AgentWorkingSpinner', () => ({
   AgentWorkingSpinner: () => <span data-spinner="true" />
@@ -50,7 +51,9 @@ function makeAgentEntry(tabId: string, state: AgentStatusState): AgentStatusEntr
 
 function setAgentState(state: AgentStatusState): void {
   useAppStore.setState((s) => ({
-    agentStatusByPaneKey: { [makePaneKey('term-a', LEAF)]: makeAgentEntry('term-a', state) },
+    agentStatusByPaneKey: agentStatusesFrom({
+      [makePaneKey('term-a', LEAF)]: makeAgentEntry('term-a', state)
+    }),
     agentStatusEpoch: s.agentStatusEpoch + 1
   }))
 }

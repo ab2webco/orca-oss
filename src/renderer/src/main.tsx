@@ -26,8 +26,9 @@ if (
     enableFlag: import.meta.env.VITE_ENABLE_REACT_GRAB
   })
 ) {
+  // Why no styles.css: its toolbar styles itself in a shadow root, and the global sheet's
+  // unlayered utilities (.hidden) beat our layered container queries in dev builds.
   void import('react-grab').then(({ init }) => init())
-  void import('react-grab/styles.css')
 }
 
 applyDocumentTheme('system', { disableTransitions: false })

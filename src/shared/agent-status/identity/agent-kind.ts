@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file plus a Claude GLM (claude-zai) row.
 // Share exhaustive launch-to-telemetry mapping between renderer and main so new agents retain distinct attribution.
 
 import type { AgentKind } from '../../telemetry/schemas/telemetry-property-schemas'
@@ -8,6 +9,7 @@ type ConcreteAgentKind = Exclude<AgentKind, 'other'>
 const TUI_AGENT_KIND_BY_AGENT = {
   claude: 'claude-code',
   'claude-agent-teams': 'claude-agent-teams',
+  'claude-zai': 'claude-zai',
   codebuddy: 'codebuddy',
   openclaude: 'openclaude',
   codex: 'codex',

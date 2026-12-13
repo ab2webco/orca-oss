@@ -28,7 +28,7 @@ export function TeamLeadNotice({
       return false
     }
     const tab = s.tabsByWorktree[worktreeId]?.find((one) => one.id === tabId)
-    const entries = Object.values(s.agentStatusByPaneKey).filter((entry) =>
+    const entries = [...s.agentStatusByPaneKey.values()].filter((entry) =>
       isPaneOfTab(entry.paneKey, tabId)
     )
     return isPlainClaudeTab(tab, entries)

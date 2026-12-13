@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file; Claude GLM (claude-zai) resumes like Claude.
 import type { SleepingAgentLaunchConfig } from './resume/sleeping-agent-launch-config'
 import { readAgentEffortLevel } from '../../agent-launch/choices/agent-effort-level'
 import { readClaudePermissionMode } from './resume/provider-session-live-settings'
@@ -12,6 +13,8 @@ import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
 
 export const RESUMABLE_TUI_AGENTS = [
   'claude',
+  // Claude GLM wraps the real claude CLI, so `--resume <id>` works the same.
+  'claude-zai',
   'codebuddy',
   'codex',
   'qoder',

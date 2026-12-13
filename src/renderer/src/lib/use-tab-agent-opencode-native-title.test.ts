@@ -10,6 +10,7 @@ import type { TerminalLayoutSnapshot, TerminalTab } from '../../../shared/termin
 import type { TuiAgent } from '../../../shared/tui-agent'
 import { parseWorkspaceSession } from '../../../shared/workspace-session-schema'
 import { resolveTabAgentFromSignals, useTabAgent } from './use-tab-agent'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -84,7 +85,7 @@ describe('OpenCode native title tab identity', () => {
     useAppStore.setState({
       activeTabId: 'other-tab',
       ptyIdsByTabId: { 'opencode-tab': ['pty-opencode'] },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       terminalLayoutsByTabId: {},
       clearTabLaunchAgent
     })

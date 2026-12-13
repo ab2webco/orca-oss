@@ -71,7 +71,7 @@ function findReusableConfiguredPane({
   if (!parsed || !terminalTabIds.has(parsed.tabId)) {
     return null
   }
-  const entry = state.agentStatusByPaneKey[targetPaneKey]
+  const entry = state.agentStatusByPaneKey.get(targetPaneKey)
   if (!entry || !isReusableAgentStatus(entry, agentId)) {
     return null
   }
@@ -102,7 +102,7 @@ function findReusableExactRunPane({
   if (!parsed || !terminalTabIds.has(parsed.tabId)) {
     return null
   }
-  const entry = state.agentStatusByPaneKey[run.terminalPaneKey]
+  const entry = state.agentStatusByPaneKey.get(run.terminalPaneKey)
   if (!entry || !isReusableAgentStatus(entry, agentId)) {
     return null
   }

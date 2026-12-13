@@ -4,10 +4,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Repo, Worktree } from '../../../../shared/types'
 import { SidebarSoloHoverContent } from './SidebarSoloHoverContent'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const mocks = vi.hoisted(() => ({
   state: {
-    agentStatusByPaneKey: {} as Record<string, unknown>,
+    agentStatusByPaneKey: new Map() as ReadonlyMap<string, unknown>,
     tabsByWorktree: {},
     worktreesByRepo: {},
     repos: [],
@@ -60,7 +61,7 @@ afterEach(() => {
 
 describe('SidebarSoloHoverContent', () => {
   it("reads the pane's live status into V30's solo card", () => {
-    mocks.state.agentStatusByPaneKey = {
+    mocks.state.agentStatusByPaneKey = agentStatusesFrom({
       'tab-1:leaf-1': {
         state: 'working',
         prompt: 'Add booking validation',
@@ -71,7 +72,7 @@ describe('SidebarSoloHoverContent', () => {
         paneKey: 'tab-1:leaf-1',
         stateHistory: []
       }
-    }
+    })
     const el = render('tab-1:leaf-1')
     expect(el.querySelector('[data-solo-hover-title]')?.textContent).toBe('cin-1145')
     expect(el.querySelector('[data-solo-hover-subtitle]')?.textContent).toBe('cineco-orchestrator')
@@ -80,7 +81,7 @@ describe('SidebarSoloHoverContent', () => {
   })
 
   it('draws nothing once the pane has no status', () => {
-    mocks.state.agentStatusByPaneKey = {}
+    mocks.state.agentStatusByPaneKey = agentStatusesFrom({})
     expect(render('tab-1:leaf-1').querySelector('[data-sidebar-solo-hover]')).toBeNull()
   })
 })

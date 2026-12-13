@@ -10,7 +10,7 @@ describe('openGameArcadeTab', () => {
     store.getState().openGameArcadeTab('wt-1')
     now.mockReturnValue(2000)
     store.getState().openGameArcadeTab('wt-1')
-    const arcade = store.getState().openFiles.filter((file) => file.mode === 'arcade')
+    const arcade = store.getState().openFiles.filter((file) => file.arcade === true)
     expect(arcade).toHaveLength(1)
     expect(arcade[0]?.arcadeRunId).toBe(2000)
     expect(store.getState().activeTabTypeByWorktree['wt-1']).toBe('editor')
@@ -20,7 +20,7 @@ describe('openGameArcadeTab', () => {
   it('keeps the engine a play asked for, and picks a built-in one when none is given', () => {
     const store = createEditorTabsStore()
     store.getState().openGameArcadeTab('wt-1', 'snake')
-    const arcadeOf = () => store.getState().openFiles.find((file) => file.mode === 'arcade')
+    const arcadeOf = () => store.getState().openFiles.find((file) => file.arcade === true)
     expect(arcadeOf()?.arcadeEngine).toBe('snake')
     const roll = vi.spyOn(Math, 'random').mockReturnValue(0)
     store.getState().openGameArcadeTab('wt-1')

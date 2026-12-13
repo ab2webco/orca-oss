@@ -604,7 +604,7 @@ function appendActivityEventsForEntry(args: {
 }
 
 export function buildActivityEvents(args: {
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   migrationUnsupportedByPtyId?: Record<string, MigrationUnsupportedPtyEntry>
   retainedAgentsByPaneKey: Record<string, RetainedAgentEntry>
   tabsByWorktree: Record<string, TerminalTab[]>
@@ -628,7 +628,7 @@ export function buildActivityEvents(args: {
     }
   }
 
-  for (const [paneKey, entry] of Object.entries(args.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of args.agentStatusByPaneKey) {
     const parsed = parsePaneKey(paneKey)
     if (!parsed) {
       continue

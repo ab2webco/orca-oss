@@ -7,7 +7,8 @@ const {
   getAllWindowsMock,
   handleMock,
   onMock,
-  removeAllListenersMock
+  removeAllListenersMock,
+  removeHandlerMock
 } = vi.hoisted(() => ({
   fromIdMock: vi.fn(),
   fromWebContentsMock: vi.fn(),
@@ -15,7 +16,8 @@ const {
   getAllWindowsMock: vi.fn(() => []),
   handleMock: vi.fn(),
   onMock: vi.fn(),
-  removeAllListenersMock: vi.fn()
+  removeAllListenersMock: vi.fn(),
+  removeHandlerMock: vi.fn()
 }))
 
 vi.mock('electron', () => ({
@@ -26,7 +28,8 @@ vi.mock('electron', () => ({
   ipcMain: {
     handle: handleMock,
     on: onMock,
-    removeAllListeners: removeAllListenersMock
+    removeAllListeners: removeAllListenersMock,
+    removeHandler: removeHandlerMock
   },
   webContents: {
     fromId: fromIdMock,
@@ -72,9 +75,11 @@ function getNativePasteHandler():
 }
 
 function getNativeSelectionActionHandler():
-  | ((event: ReturnType<typeof makeUIEvent>, action: unknown) => void)
+  | ((event: ReturnType<typeof makeUIEvent>, action: unknown) => boolean)
   | undefined {
-  return onMock.mock.calls.find(([channel]) => channel === 'ui:performNativeSelectionAction')?.[1]
+  return handleMock.mock.calls.find(
+    ([channel]) => channel === 'ui:performNativeSelectionAction'
+  )?.[1]
 }
 
 describe('UI IPC', () => {
@@ -89,6 +94,7 @@ describe('UI IPC', () => {
     handleMock.mockReset()
     onMock.mockReset()
     removeAllListenersMock.mockReset()
+    removeHandlerMock.mockReset()
     setTrustedUIRendererWebContentsId(null)
   })
 
@@ -198,18 +204,48 @@ describe('UI IPC', () => {
     const selectAll = vi.fn()
     const event = makeUIEvent()
     setTrustedUIRendererWebContentsId(17)
-    fromWebContentsMock.mockReturnValue({ webContents: { copy, selectAll } })
+    fromWebContentsMock.mockReturnValue({
+      isDestroyed: () => false,
+      webContents: { copy, selectAll, isDestroyed: () => false }
+    })
 
     registerUIHandlers(makeStore() as never)
 
-    expect(removeAllListenersMock).toHaveBeenCalledWith('ui:performNativeSelectionAction')
+    expect(removeHandlerMock).toHaveBeenCalledWith('ui:performNativeSelectionAction')
     const handler = getNativeSelectionActionHandler()
-    handler?.(event, 'copy')
-    handler?.(event, 'select-all')
-    handler?.(event, 'invalid')
+    expect(handler?.(event, 'copy')).toBe(true)
+    expect(handler?.(event, 'select-all')).toBe(true)
+    expect(handler?.(event, 'invalid')).toBe(false)
 
     expect(copy).toHaveBeenCalledOnce()
     expect(selectAll).toHaveBeenCalledOnce()
+  })
+
+  it('answers false when the window is gone, so the caller can fall back', () => {
+    const copy = vi.fn()
+    setTrustedUIRendererWebContentsId(17)
+    registerUIHandlers(makeStore() as never)
+    const handler = getNativeSelectionActionHandler()
+
+    fromWebContentsMock.mockReturnValue(null)
+    expect(handler?.(makeUIEvent(), 'copy')).toBe(false)
+    fromWebContentsMock.mockReturnValue({
+      isDestroyed: () => true,
+      webContents: { copy, isDestroyed: () => false }
+    })
+    expect(handler?.(makeUIEvent(), 'copy')).toBe(false)
+    expect(handler?.(makeUIEvent({ isDestroyed: () => true }), 'copy')).toBe(false)
+    fromWebContentsMock.mockReturnValue({
+      isDestroyed: () => false,
+      webContents: {
+        copy: () => {
+          throw new Error('render process gone')
+        },
+        isDestroyed: () => false
+      }
+    })
+    expect(handler?.(makeUIEvent(), 'copy')).toBe(false)
+    expect(copy).not.toHaveBeenCalled()
   })
 
   it('allows native selection fallback from the exact dashboard popout renderer', () => {
@@ -217,14 +253,17 @@ describe('UI IPC', () => {
     const selectAll = vi.fn()
     const event = makeUIEvent({ id: 42 })
     const isDashboardPopoutRenderer = vi.fn((sender: unknown) => sender === event.sender)
-    fromWebContentsMock.mockReturnValue({ webContents: { copy, selectAll } })
+    fromWebContentsMock.mockReturnValue({
+      isDestroyed: () => false,
+      webContents: { copy, selectAll, isDestroyed: () => false }
+    })
 
     registerUIHandlers(makeStore() as never, { isDashboardPopoutRenderer })
 
     const handler = getNativeSelectionActionHandler()
-    handler?.(event, 'copy')
-    handler?.(event, 'select-all')
-    handler?.(makeUIEvent({ id: 43 }), 'copy')
+    expect(handler?.(event, 'copy')).toBe(true)
+    expect(handler?.(event, 'select-all')).toBe(true)
+    expect(handler?.(makeUIEvent({ id: 43 }), 'copy')).toBe(false)
 
     expect(isDashboardPopoutRenderer).toHaveBeenCalledWith(event.sender)
     expect(copy).toHaveBeenCalledOnce()

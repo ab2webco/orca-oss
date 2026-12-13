@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
+import { readTestsAwaitingPort } from './scripts/upstream-port-tests-awaiting.mjs'
 
 const windowsTestWorkerOptions = process.platform === 'win32' ? { maxWorkers: 4 } : {}
 
@@ -42,6 +43,8 @@ export default defineConfig({
       // Why .spec: `claude plugin test` claims every *.test.ts in a mod folder for its own kit.
       'resources/claude-plugins/*/tests/**/*.spec.ts'
     ],
+    // Why: copied upstream tests whose modules are not ported yet; the list names each and why.
+    exclude: [...configDefaults.exclude, ...readTestsAwaitingPort().map(({ file }) => file)],
     // Why: the full suite runs heavy TS transforms plus real git/http fixtures;
     // the Vitest 5s defaults are too tight for the slowest integration cases.
     hookTimeout: 60_000,

@@ -19,6 +19,7 @@ import {
   setupLaunch,
   state
 } from './useAutomationDispatchEvents-test-harness'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 describe('useAutomationDispatchEvents setup launch', () => {
   beforeEach(resetAutomationDispatchHarness)
@@ -401,7 +402,7 @@ describe('useAutomationDispatchEvents setup launch', () => {
 
     await registerAndDispatch()
     const transitionStartedAt = Date.now() + 1
-    state.agentStatusByPaneKey = {
+    state.agentStatusByPaneKey = agentStatusesFrom({
       [paneKey]: {
         paneKey,
         state: 'working',
@@ -415,7 +416,7 @@ describe('useAutomationDispatchEvents setup launch', () => {
           { state: 'done', prompt: 'first turn', startedAt: transitionStartedAt + 1 }
         ]
       }
-    }
+    })
     if (!latestStoreSubscriber) {
       throw new Error('agent status observer was not registered')
     }
@@ -447,7 +448,7 @@ describe('useAutomationDispatchEvents setup launch', () => {
 
     await registerAndDispatch(makeAutomation({ reuseSession: true }))
     const transitionStartedAt = Date.now() + 1
-    state.agentStatusByPaneKey = {
+    state.agentStatusByPaneKey = agentStatusesFrom({
       [paneKey]: {
         paneKey,
         state: 'working',
@@ -457,7 +458,7 @@ describe('useAutomationDispatchEvents setup launch', () => {
         stateStartedAt: transitionStartedAt + 1,
         stateHistory: [{ state: 'done', prompt: 'old turn', startedAt: transitionStartedAt }]
       }
-    }
+    })
     if (!latestStoreSubscriber) {
       throw new Error('agent status observer was not registered')
     }
@@ -485,7 +486,7 @@ describe('useAutomationDispatchEvents setup launch', () => {
 
     await registerAndDispatch(makeAutomation({ reuseSession: true }))
     const workingStartedAt = Date.now() + 1
-    state.agentStatusByPaneKey = {
+    state.agentStatusByPaneKey = agentStatusesFrom({
       [paneKey]: {
         paneKey,
         state: 'working',
@@ -495,7 +496,7 @@ describe('useAutomationDispatchEvents setup launch', () => {
         stateStartedAt: workingStartedAt,
         stateHistory: [{ state: 'working', prompt: 'turn', startedAt: workingStartedAt }]
       }
-    }
+    })
     if (!latestStoreSubscriber) {
       throw new Error('agent status observer was not registered')
     }
@@ -503,7 +504,7 @@ describe('useAutomationDispatchEvents setup launch', () => {
     await Promise.resolve()
 
     // The entry is dropped and recreated: same pane, now done, history gone.
-    state.agentStatusByPaneKey = {
+    state.agentStatusByPaneKey = agentStatusesFrom({
       [paneKey]: {
         paneKey,
         state: 'done',
@@ -513,7 +514,7 @@ describe('useAutomationDispatchEvents setup launch', () => {
         stateStartedAt: workingStartedAt + 2,
         stateHistory: []
       }
-    }
+    })
     latestStoreSubscriber()
     await Promise.resolve()
 

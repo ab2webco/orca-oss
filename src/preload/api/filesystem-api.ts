@@ -1,3 +1,4 @@
+import type { RemoteFilePreviewAddress } from '../../shared/file-preview/remote-file-preview-address'
 import type {
   AgentSessionAttachmentPathUploadResult,
   AgentSessionAttachmentUploadProgressEvent,
@@ -46,9 +47,15 @@ export type FilesystemApi = {
       includeLocalLogMetadata?: boolean
       /** `chat-image`: an image a chat shows, which may lie outside every project. */
       access?: LocalFileAccess
+      /** Upstream's viewers ask for a media URL; this build answers with the bytes and no mediaUrl. */
+      rangePreview?: boolean
+      /** The editor's notebook view: a local .ipynb may read up to the notebook limit. */
+      notebookLimit?: boolean
     }) => Promise<{
       content: string
       isBinary: boolean
+      /** Never set here: no preview-grant protocol serves media by URL. */
+      mediaUrl?: string
       isImage?: boolean
       mimeType?: string
       fileIdentity?: string
@@ -131,7 +138,22 @@ export type FilesystemApi = {
       /** `user-file` for a path the person named by a gesture, which may lie outside every project. */
       access?: LocalFileAccess
     }) => Promise<{ size: number; isDirectory: boolean; mtime: number }>
-    pathExists: (args: { filePath: string; connectionId?: string }) => Promise<boolean>
+    /** Upstream streams a paired host's file to a viewer by URL; this build serves no media URLs, so
+     *  it answers null and the viewer reads the file whole. */
+    grantRuntimeFilePreview: (args: RemoteFilePreviewAddress) => Promise<{
+      content: string
+      isBinary: true
+      mimeType: string
+      mediaUrl: string
+      isImage?: true
+      size?: number
+    } | null>
+    /** `chat-image` access answers for an image outside every project; a missing one is refused, not false. */
+    pathExists: (args: {
+      filePath: string
+      connectionId?: string
+      access?: LocalFileAccess
+    }) => Promise<boolean>
     listFiles: (args: {
       rootPath: string
       connectionId?: string

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Loader2, Share2 } from 'lucide-react'
-import type { ArtifactWriteRequest } from '../../../../shared/artifacts'
 import { ARTIFACT_SHARE_HOST } from '../../../../shared/artifacts'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -10,7 +9,11 @@ import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store'
 import { ArtifactPublishedLinkPanel } from './ArtifactPublishedLinkPanel'
 import { getPublishedArtifactLink } from './artifact-published-link-client'
-import { publishArtifactFromSurface } from './artifact-publish-flow'
+import {
+  publishArtifactFromSurface,
+  type ArtifactRequestSource,
+  type PreparedArtifactRequest
+} from './artifact-publish-flow'
 
 type PublishedLinkLookup = {
   key: string
@@ -22,15 +25,36 @@ export function ArtifactPublishButton({
   sourceKey,
   createRequest,
   className,
-  disabled
+  variant = 'ghost',
+  size = 'icon-sm',
+  disabled,
+  open: controlledOpen,
+  onOpenChange
 }: {
   sourceKey: string
-  createRequest: () => Promise<ArtifactWriteRequest>
+  createRequest: ArtifactRequestSource
   className?: string
+  /** For a toolbar whose other buttons use a different style. */
+  variant?: React.ComponentProps<typeof Button>['variant']
+  size?: React.ComponentProps<typeof Button>['size']
   disabled?: boolean
-}): React.JSX.Element {
-  const [open, setOpen] = useState(false)
+} & (
+  | { open?: never; onOpenChange?: never }
+  | { open: boolean; onOpenChange: (open: boolean) => void }
+)): React.JSX.Element {
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = controlledOpen ?? ownOpen
+  const setOpen = onOpenChange ?? setOwnOpen
   const [publishing, setPublishing] = useState(false)
+  // A read whose notice the sharer has to see before it goes out.
+  const [heldFor, setHeldFor] = useState<{
+    sourceKey: string
+    prepared: PreparedArtifactRequest
+  } | null>(null)
+  // Only for the source it was read from: a surface that moved on to another file drops it.
+  const held = heldFor?.sourceKey === sourceKey && open ? heldFor.prepared : null
+  const setHeld = (prepared: PreparedArtifactRequest | null): void =>
+    setHeldFor(prepared ? { sourceKey, prepared } : null)
   const [lookupRevision, setLookupRevision] = useState(0)
   const [linkLookup, setLinkLookup] = useState<PublishedLinkLookup | null>(null)
   const lookupSequence = useRef(0)
@@ -90,7 +114,11 @@ export function ArtifactPublishButton({
     }
     setPublishing(true)
     try {
-      const result = await publishArtifactFromSurface(createRequest)
+      const confirmed = held
+      setHeld(null)
+      const result = confirmed
+        ? await publishArtifactFromSurface(async () => confirmed.request)
+        : await publishArtifactFromSurface(createRequest, setHeld)
       if (result) {
         if (lookupKey) {
           setLinkLookup({ key: lookupKey, status: 'loaded', shareUrl: result.item.shareUrl })
@@ -112,14 +140,22 @@ export function ArtifactPublishButton({
     'Share as artifact'
   )
   return (
-    <Popover open={open} onOpenChange={(nextOpen) => !busy && setOpen(nextOpen)}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!busy) {
+          setHeld(null)
+          setOpen(nextOpen)
+        }
+      }}
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
             <Button
               type="button"
-              variant="ghost"
-              size="icon-sm"
+              variant={variant}
+              size={size}
               className={cn('shrink-0', className)}
               disabled={blocked}
               aria-label={label}
@@ -263,6 +299,23 @@ export function ArtifactPublishButton({
                 onClick={() => setLookupRevision((current) => current + 1)}
               >
                 {translate('auto.components.artifacts.ArtifactPublishButton.tryAgain', 'Try again')}
+              </Button>
+            </div>
+          ) : held ? (
+            <div className="space-y-2">
+              <p className="text-xs leading-5 text-muted-foreground">{held.notice}</p>
+              <Button
+                type="button"
+                size="sm"
+                className="w-full"
+                disabled={!signedIn || !sharingEnabled || busy}
+                onClick={() => void publish()}
+              >
+                {publishing ? <Loader2 className="animate-spin" /> : <Share2 />}
+                {translate(
+                  'auto.components.artifacts.ArtifactPublishButton.shareAnyway',
+                  'Share anyway'
+                )}
               </Button>
             </div>
           ) : publishedLink ? (

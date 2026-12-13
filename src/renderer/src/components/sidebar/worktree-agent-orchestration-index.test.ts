@@ -11,6 +11,7 @@ import {
   releaseWorktreeAgentOrchestrationIndexCache,
   selectWorktreeAgentOrchestration
 } from './worktree-agent-orchestration-index'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 type IndexState = Parameters<typeof selectWorktreeAgentOrchestration>[0]
 
@@ -44,14 +45,14 @@ function legacySelectForWorktree(
   const out: Record<string, AgentStatusOrchestrationContext> = Object.create(null)
   const runtimeAgentOrchestrationByPaneKey =
     state.runtimeAgentOrchestrationByPaneKey ?? EMPTY_RECORD
-  const agentStatusByPaneKey = state.agentStatusByPaneKey ?? EMPTY_RECORD
+  const agentStatusByPaneKey = state.agentStatusByPaneKey ?? new Map()
   const retainedAgentsByPaneKey = state.retainedAgentsByPaneKey ?? EMPTY_RECORD
   for (const [paneKey, orchestration] of Object.entries(runtimeAgentOrchestrationByPaneKey)) {
     const parsed = parsePaneKey(paneKey)
     const parsedParent = orchestration.parentPaneKey
       ? parsePaneKey(orchestration.parentPaneKey)
       : null
-    const liveEntry = agentStatusByPaneKey[paneKey]
+    const liveEntry = agentStatusByPaneKey.get(paneKey)
     const retainedEntry = retainedAgentsByPaneKey[paneKey]
     if (
       (parsed && tabIds.has(parsed.tabId)) ||
@@ -185,7 +186,7 @@ describe('selectWorktreeAgentOrchestration', () => {
       const state = {
         tabsByWorktree,
         runtimeAgentOrchestrationByPaneKey,
-        agentStatusByPaneKey,
+        agentStatusByPaneKey: agentStatusesFrom(agentStatusByPaneKey),
         retainedAgentsByPaneKey
       } as unknown as IndexState
 
@@ -210,7 +211,7 @@ describe('selectWorktreeAgentOrchestration', () => {
       runtimeAgentOrchestrationByPaneKey: {
         [paneKeyFor('tab-1', 0)]: { taskId: 't', dispatchId: 'd' }
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {}
     } as unknown as IndexState
 
@@ -225,7 +226,7 @@ describe('selectWorktreeAgentOrchestration', () => {
     const base = {
       tabsByWorktree: { 'wt-1': [makeTab('tab-1')] },
       runtimeAgentOrchestrationByPaneKey: { [paneKeyFor('tab-1', 0)]: context },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {}
     } as unknown as IndexState
 
@@ -236,7 +237,7 @@ describe('selectWorktreeAgentOrchestration', () => {
     // publication in this store, and must not hand cards a new object.
     const liveChurn = {
       ...base,
-      agentStatusByPaneKey: { unrelated: makeEntry('unrelated', 'wt-9') }
+      agentStatusByPaneKey: agentStatusesFrom({ unrelated: makeEntry('unrelated', 'wt-9') })
     } as unknown as IndexState
     expect(selectWorktreeAgentOrchestration(liveChurn, 'wt-1')).toBe(first)
 
@@ -253,7 +254,7 @@ describe('selectWorktreeAgentOrchestration', () => {
     const base = {
       tabsByWorktree: { 'wt-1': [makeTab('tab-1')] },
       runtimeAgentOrchestrationByPaneKey: { [paneKey]: context },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {}
     } as unknown as IndexState
     selectWorktreeAgentOrchestration(base, 'wt-1')
@@ -309,7 +310,7 @@ describe('selectWorktreeAgentOrchestration', () => {
     const state = {
       tabsByWorktree: {},
       runtimeAgentOrchestrationByPaneKey: { [paneKey]: { taskId: 't', dispatchId: 'd' } },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {}
     } as unknown as IndexState
 
@@ -333,7 +334,7 @@ describe('selectWorktreeAgentOrchestration', () => {
         runtimeAgentOrchestrationByPaneKey: {
           [paneKeyFor(`tab-${suffix}`, 0)]: { taskId: `t-${suffix}`, dispatchId: `d-${suffix}` }
         },
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: agentStatusesFrom({}),
         retainedAgentsByPaneKey: {}
       }) as unknown as IndexState
 
@@ -363,7 +364,7 @@ describe('selectWorktreeAgentOrchestration', () => {
     const state = {
       tabsByWorktree: {},
       runtimeAgentOrchestrationByPaneKey: Object.fromEntries([['__proto__', context]]),
-      agentStatusByPaneKey: Object.fromEntries([['__proto__', makeEntry('__proto__', 'wt-1')]]),
+      agentStatusByPaneKey: agentStatusesFrom([['__proto__', makeEntry('__proto__', 'wt-1')]]),
       retainedAgentsByPaneKey: {}
     } as unknown as IndexState
 
@@ -389,7 +390,7 @@ describe('selectWorktreeAgentOrchestration', () => {
     const state = {
       tabsByWorktree: {},
       runtimeAgentOrchestrationByPaneKey,
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {}
     } as unknown as IndexState
 
@@ -409,7 +410,7 @@ describe('selectWorktreeAgentOrchestration', () => {
     const base = {
       tabsByWorktree: { 'wt-1': [makeTab('tab-1')] },
       runtimeAgentOrchestrationByPaneKey: { [paneKey]: { taskId: 't', dispatchId: 'd' } },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {}
     } as unknown as IndexState
 

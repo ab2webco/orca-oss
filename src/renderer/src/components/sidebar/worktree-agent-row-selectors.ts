@@ -14,6 +14,7 @@ import {
 } from './worktree-agent-live-index-patch'
 import { selectWorktreeAgentOrchestration } from './worktree-agent-orchestration-index'
 import type { TerminalLayoutSnapshot } from '../../../../shared/terminal-tab-types'
+import { EMPTY_AGENT_STATUSES } from '@/store/slices/agent-statuses-by-pane-key'
 
 const EMPTY_LIVE_ENTRIES: AgentStatusEntry[] = []
 const EMPTY_MIGRATION_UNSUPPORTED_ENTRIES: MigrationUnsupportedPtyEntry[] = []
@@ -83,7 +84,7 @@ function getTabIdToWorktreeId(
 }
 
 function getLiveEntriesByWorktree(state: WorktreeAgentRowsState): Map<string, AgentStatusEntry[]> {
-  const agentStatusByPaneKey = state.agentStatusByPaneKey ?? EMPTY_RECORD
+  const agentStatusByPaneKey = state.agentStatusByPaneKey ?? EMPTY_AGENT_STATUSES
   const tabsByWorktree = state.tabsByWorktree ?? EMPTY_RECORD
   if (
     liveEntriesByWorktreeCache?.tabsByWorktree === tabsByWorktree &&
@@ -111,7 +112,7 @@ function getLiveEntriesByWorktree(state: WorktreeAgentRowsState): Map<string, Ag
   recordLiveEntriesFullRebuild()
   const previous = liveEntriesByWorktreeCache?.entriesByWorktree
   const entriesByWorktree = new Map<string, AgentStatusEntry[]>()
-  for (const [paneKey, entry] of Object.entries(agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of agentStatusByPaneKey) {
     const worktreeId = liveEntryWorktreeId(paneKey, entry, tabIdToWorktreeId)
     if (!worktreeId) {
       continue

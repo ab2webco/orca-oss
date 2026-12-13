@@ -93,8 +93,8 @@ describe('dropAgentStatusByTabPrefix -> IPC fan-out', () => {
 
     expect(dropByTabPrefix).toHaveBeenCalledTimes(1)
     expect(dropByTabPrefix).toHaveBeenCalledWith('tab-1')
-    expect(store.getState().agentStatusByPaneKey['tab-1:0']).toBeUndefined()
-    expect(store.getState().agentStatusByPaneKey['tab-2:0']).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:0')).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get('tab-2:0')).toBeDefined()
   })
 
   it('fires dropByTabPrefix when no local rows match so stale main cache can be evicted', () => {

@@ -4,6 +4,7 @@ import type { Repo, Worktree } from '../../../../shared/types'
 import type { TeamSoloSessionsState } from './team-panel-solo-sessions'
 import { teamSoloAccountReadsOf } from './use-team-solo-accounts'
 import { teamPanelSoloModelFrom } from './use-team-panel-solo-model'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/lib/web-client-location', () => ({ isWebClientLocation: () => false }))
 
@@ -21,7 +22,7 @@ const entry: AgentStatusEntry = {
 }
 
 const inputs = {
-  agentStatusByPaneKey: { [PANE]: entry },
+  agentStatusByPaneKey: agentStatusesFrom({ [PANE]: entry }),
   tabsByWorktree: {},
   worktreesByRepo: {
     'repo-1': [

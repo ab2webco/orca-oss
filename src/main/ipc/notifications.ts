@@ -132,6 +132,17 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
       (id) => runtime?.dismissMobileNotification(id)
     )
   })
+  ipcMain.removeHandler('notifications:structuredChatClosed')
+  // A closed chat keeps no prompt alert it raised: nothing will settle that prompt for its pane.
+  ipcMain.handle('notifications:structuredChatClosed', (_event, paneKey: unknown) => {
+    if (typeof paneKey !== 'string' || !paneKey) {
+      return
+    }
+    retireShownNotifications(
+      (subject) => subject.paneKey === paneKey && subject.promptSessionId !== undefined,
+      (id) => runtime?.dismissMobileNotification(id)
+    )
+  })
 
   ipcMain.removeHandler('notifications:dispatch')
   ipcMain.handle(

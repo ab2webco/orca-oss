@@ -335,9 +335,7 @@ export function AgentIcon({
   if (!agent) {
     return <AgentLetterIcon letter="?" size={size} />
   }
-  // Why: claude-zai is the real claude CLI (z.ai backend); ClaudeIcon has a
-  // fixed brand fill, so it is reused as-is rather than inventing a new hue.
-  if (agent === 'claude' || agent === 'claude-agent-teams' || agent === 'claude-zai') {
+  if (agent === 'claude' || agent === 'claude-agent-teams') {
     return <ClaudeIcon size={size} />
   }
   if (agent === 'codex') {

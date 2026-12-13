@@ -48,7 +48,7 @@ vi.mock('@/store', () => ({
       worktreeCardProperties,
       claudeAccountRoster: null,
       tabsByWorktree: {},
-      agentStatusByPaneKey: {}
+      agentStatusByPaneKey: new Map()
     })
 }))
 

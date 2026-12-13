@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { SleepingAgentSessionRecord } from '../../../shared/agent-session-resume'
 import { useAppStore } from '@/store'
 import { resumeSleepingAgentSessionsForWorktree } from './resume-sleeping-agent-session'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppStoreState = useAppStore.getState()
 const LEAF_ID = '11111111-1111-1111-8111-111111111111'
@@ -57,7 +58,7 @@ describe('Pi live session does not spawn a duplicate resume tab', () => {
           ptyIdsByLeafId: { [LEAF_ID]: 'pty-1' }
         }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY]: {
           state: 'done',
           prompt: '',
@@ -69,7 +70,7 @@ describe('Pi live session does not spawn a duplicate resume tab', () => {
           tabId: 'pi-tab',
           providerSession
         }
-      },
+      }),
       sleepingAgentSessionsByPaneKey: { [PANE_KEY]: record }
     } as never)
 

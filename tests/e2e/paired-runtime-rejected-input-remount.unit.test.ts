@@ -17,6 +17,7 @@ import {
   TerminalStreamOpcode,
   decodeTerminalStreamFrame
 } from '../../src/shared/terminal-stream-protocol'
+import { agentStatusesFrom } from '../../src/renderer/src/store/slices/agent-statuses-by-pane-key'
 
 const ENVIRONMENT_ID = 'env-1'
 const TERMINAL_HANDLE = 'terminal-1'
@@ -312,7 +313,7 @@ describe('host-rejected paired-runtime input reaches a pane remount', () => {
       consumePendingColdRestore: vi.fn(() => null),
       consumePendingSnapshot: vi.fn(() => null),
       runtimePaneTitlesByTabId: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {},
       paneForegroundAgentByPaneKey: {},
       sleepingAgentSessionsByPaneKey: {},

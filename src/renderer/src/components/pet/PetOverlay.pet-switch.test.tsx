@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const storeState = vi.hoisted(() => ({
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: new Map(),
   agentStatusEpoch: 0,
   retainedAgentsByPaneKey: {},
   petSize: 180

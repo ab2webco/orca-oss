@@ -23,6 +23,7 @@ import {
 import { createCompatibleRuntimeStatusResponseIfNeeded } from '../runtime/runtime-compatibility-test-fixture'
 import { clearRuntimeCompatibilityCacheForTests } from '../runtime/runtime-rpc-client'
 import type { AppState } from '@/store/types'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const NOW = 10_000_000
 const LEAF = '11111111-1111-4111-8111-111111111111'
@@ -97,7 +98,7 @@ function installEligibleState(
     tabsByWorktree: { 'wt-bg': [tab()] },
     terminalLayoutsByTabId: { 'tab-1': layout() },
     ptyIdsByTabId: { 'tab-1': ['pty-1'] },
-    agentStatusByPaneKey: { [e.paneKey]: e },
+    agentStatusByPaneKey: agentStatusesFrom({ [e.paneKey]: e }),
     sleepingAgentSessionsByPaneKey: {},
     lastTerminalInputAtByPaneKey: {},
     shutdownCompletedAgentPaneForHibernation: shutdownCompletedAgentPaneForHibernation as never,
@@ -213,7 +214,7 @@ describe('agent sleep coordinator', () => {
       }
     }
     const shutdown = installEligibleState(vi.fn().mockResolvedValue(undefined), {
-      agentStatusByPaneKey: { [piEntry.paneKey]: piEntry },
+      agentStatusByPaneKey: agentStatusesFrom({ [piEntry.paneKey]: piEntry }),
       sleepingAgentSessionsByPaneKey: {
         [piEntry.paneKey]: {
           paneKey: piEntry.paneKey,
@@ -338,12 +339,12 @@ describe('agent sleep coordinator', () => {
         if (nowCalls === 3) {
           const e = entry()
           useAppStore.setState({
-            agentStatusByPaneKey: {
+            agentStatusByPaneKey: agentStatusesFrom({
               [e.paneKey]: {
                 ...e,
                 providerSession: { key: 'session_id', id: 'session-2' }
               }
-            }
+            })
           })
         }
         return NOW
@@ -367,18 +368,18 @@ describe('agent sleep coordinator', () => {
       }
     }
     const shutdown = installEligibleState(vi.fn().mockResolvedValue(undefined), {
-      agentStatusByPaneKey: { [completed.paneKey]: completed }
+      agentStatusByPaneKey: agentStatusesFrom({ [completed.paneKey]: completed })
     })
     startAgentHibernationCoordinator({ intervalMs: 1000, now: () => NOW })
 
     await vi.advanceTimersByTimeAsync(1000)
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [completed.paneKey]: {
           ...completed,
           orchestration: { ...completed.orchestration, dispatchStatus: 'dispatched' }
         }
-      }
+      })
     })
     await vi.advanceTimersByTimeAsync(1000)
 
@@ -603,10 +604,10 @@ describe('agent sleep coordinator', () => {
           ptyIdsByLeafId: { [LEAF]: 'pty-1', [secondLeaf]: 'pty-2' }
         }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [`tab-1:${LEAF}`]: entry(),
         [e.paneKey]: e
-      }
+      })
     })
     startAgentHibernationCoordinator({ intervalMs: 1000, now: () => NOW })
 

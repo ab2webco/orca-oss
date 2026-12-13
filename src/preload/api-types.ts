@@ -75,6 +75,7 @@ import type { SharedBotHostsApi } from './api/shared-bot-hosts-api'
 import type { WslDriveProjectApi } from './api/wsl/wsl-drive-project-bridge'
 import type { WslMoveApi } from './api/wsl/wsl-move-bridge'
 import type { OauthLoopbackApi } from '../shared/oauth-loopback-ipc'
+import type { AgentCliAutoUpdateApi } from './api/agent-cli-auto-update-api'
 
 // Flattens contracts that share one PreloadApi key: an intersection is not type-identical to the flat shape.
 type Merged<T> = { [K in keyof T]: T[K] }
@@ -156,6 +157,7 @@ export type PreloadApi = {
   runtime: RuntimeApi['runtime']
   runtimeEnvironments: RuntimeApi['runtimeEnvironments']
   rateLimits: RateLimitsApi
+  agentCliAutoUpdate: AgentCliAutoUpdateApi
   minimaxCredentials: MinimaxCredentialsApi
   grokAccounts: GrokAccountsApi
   ssh: SshApi

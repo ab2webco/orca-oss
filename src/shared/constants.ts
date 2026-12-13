@@ -1,4 +1,6 @@
 /* eslint-disable max-lines -- Why: default persisted settings live in one schema-shaped object so migrations and tests compare against one source of truth. */
+import { DICTATION_LANGUAGE_AUTO } from './speech/models/dictation-language'
+import { DEFAULT_UNLOAD_MODEL_AFTER_MINUTES } from './speech/models/voice-model-unload'
 import type {
   GlobalSettings,
   NotificationSettings,
@@ -143,12 +145,15 @@ export function getDefaultNotificationSettings(): NotificationSettings {
   return {
     enabled: true,
     agentTaskComplete: true,
+    agentNeedsInput: true,
     terminalBell: false,
     suppressWhenFocused: true,
     customSoundId: 'system',
     customSoundPath: null,
     customSoundVolume: 100,
-    notifyHiddenWorkspaces: false
+    notifyHiddenWorkspaces: false,
+    mutedNotificationSourceIds: [],
+    dockUnreadBadge: false
   }
 }
 
@@ -285,6 +290,8 @@ export function getDefaultSettings(homedir: string): GlobalSettings {
     openAgentTabsInChatByDefault: false,
     experimentalNativeChat: false,
     nativeChatSessionOptions: {},
+    // Upstream v1.4.309 shows the composer's folder and branch row on new and existing profiles.
+    nativeChatComposerDetails: true,
     openInApplications: [...DEFAULT_OPEN_IN_APPLICATIONS],
     rightSidebarOpenByDefault: true,
     showGitIgnoredFiles: true,
@@ -424,7 +431,18 @@ export function getDefaultSettings(homedir: string): GlobalSettings {
       customAgentCommand: ''
     },
     sourceControlAi: getDefaultSourceControlAiSettings(),
-    voice: getDefaultVoiceSettings()
+    voice: getDefaultVoiceSettings(),
+    // Upstream v1.4.304's required settings, at its defaults; only its copied code reads them.
+    claudeCodeThemeSync: false,
+    claudeOAuthUsageEnabled: true,
+    diffShowWhitespace: false,
+    editorInlineBlame: false,
+    editorPreviewTabsEnabled: true,
+    minimaxEndpoint: 'overseas',
+    skipClaudeRateLimitResetConfirm: false,
+    skipDeleteChatConfirm: false,
+    terminalCopyTrimsGutter: true,
+    terminalInlineImages: true
   }
 }
 
@@ -439,7 +457,11 @@ export function getDefaultVoiceSettings(): VoiceSettings {
     userModels: [],
     openAiApiKeyConfigured: false,
     microphoneDeviceId: null,
-    microphoneDeviceLabel: null
+    microphoneDeviceLabel: null,
+    dictationLanguage: DICTATION_LANGUAGE_AUTO,
+    dictationHoldToRecord: true,
+    removeFillerWords: true,
+    unloadModelAfterMinutes: DEFAULT_UNLOAD_MODEL_AFTER_MINUTES
   }
 }
 

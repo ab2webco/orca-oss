@@ -22,6 +22,7 @@ import {
   PANE_KEY_B1,
   UNKNOWN_PANE_KEY
 } from './ActivityPrototypePage-test-fixtures'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 describe('activity thread grouping', () => {
   it('status grouping separates interrupted done from normal done and keeps Interrupted label', () => {
@@ -40,7 +41,7 @@ describe('activity thread grouping', () => {
       agentType: 'claude'
     }
     const { events, liveAgentByPaneKey } = buildActivityEvents({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY]: {
           ...sharedDone,
           paneKey: PANE_KEY,
@@ -55,7 +56,7 @@ describe('activity thread grouping', () => {
           updatedAt: 2_000,
           stateStartedAt: 2_000
         }
-      },
+      }),
       retainedAgentsByPaneKey: {},
       tabsByWorktree: { [worktree.id]: [tab1, tab2] },
       worktreeMap: new Map([[worktree.id, worktree]]),
@@ -77,7 +78,7 @@ describe('activity thread grouping', () => {
     const worktree = makeWorktreeWithId('wt-unknown', 'missing-repo', 'unknown-wt')
     const tab = makeTabWithIds('tab-unknown', worktree.id)
     const { events, liveAgentByPaneKey } = buildActivityEvents({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [UNKNOWN_PANE_KEY]: {
           state: 'done',
           prompt: 'Prompt',
@@ -88,7 +89,7 @@ describe('activity thread grouping', () => {
           stateHistory: [],
           agentType: 'claude'
         }
-      },
+      }),
       retainedAgentsByPaneKey: {},
       tabsByWorktree: { [worktree.id]: [tab] },
       worktreeMap: new Map([[worktree.id, worktree]]),
@@ -128,7 +129,7 @@ describe('activity thread grouping', () => {
     const tabB1 = makeTabWithIds('tab-b1', wtB.id)
     const tabA2 = makeTabWithIds('tab-a2', wtA.id)
     const { events, liveAgentByPaneKey } = buildActivityEvents({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY_A1]: {
           state: 'done',
           prompt: 'A1',
@@ -159,7 +160,7 @@ describe('activity thread grouping', () => {
           stateHistory: [],
           agentType: 'claude'
         }
-      },
+      }),
       retainedAgentsByPaneKey: {},
       tabsByWorktree: { [wtA.id]: [tabA1, tabA2], [wtB.id]: [tabB1] },
       worktreeMap: new Map([

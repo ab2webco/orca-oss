@@ -11,6 +11,7 @@ import {
   selectRuntimeAgentOrchestrationBatch
 } from './worktree-agent-orchestration-batch'
 import { selectRuntimeAgentOrchestrationForWorktree } from './worktree-agent-row-selectors'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 type BatchState = Parameters<typeof selectRuntimeAgentOrchestrationBatch>[0]
 
@@ -160,7 +161,7 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
         [LEGACY_KEY]: legacyContext,
         [MALFORMED_KEY]: malformedContext
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [CHILD_KEY]: {
           ...makeEntry(CHILD_KEY, 'wt-live', DIFFERENT_STORE_KEY),
           orchestration: makeContext('live-is-not-the-value-domain')
@@ -168,7 +169,7 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
         [LEGACY_KEY]: makeEntry(LEGACY_KEY, 'wt-legacy-exact'),
         [MALFORMED_KEY]: makeEntry(MALFORMED_KEY, ''),
         [DIFFERENT_STORE_KEY]: makeEntry(DIFFERENT_STORE_KEY, 'wt-must-not-appear', ORPHAN_KEY)
-      },
+      }),
       retainedAgentsByPaneKey: {
         [CHILD_KEY]: makeRetained(CHILD_KEY, 'wt-retained')
       }
@@ -218,7 +219,7 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
         [SECOND_CHILD_KEY]: secondContext,
         [otherKey]: otherContext
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {}
     } as BatchState
     const requested = ['wt-1', 'wt-2']
@@ -241,7 +242,7 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
 
     const liveChurn = {
       ...reorderedTabs,
-      agentStatusByPaneKey: { unrelated: makeEntry('unrelated', 'wt-3') }
+      agentStatusByPaneKey: agentStatusesFrom({ unrelated: makeEntry('unrelated', 'wt-3') })
     }
     const liveBatch = selectRuntimeAgentOrchestrationBatch(liveChurn, requested)
     expect(getBatchRecord(liveBatch, 'wt-1')).toBe(firstWt1)
@@ -298,7 +299,7 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
       runtimeAgentOrchestrationByPaneKey: {
         [CHILD_KEY]: makeContext('child')
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {}
     } as BatchState
 
@@ -381,7 +382,7 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
         state: {
           tabsByWorktree,
           runtimeAgentOrchestrationByPaneKey: runtime,
-          agentStatusByPaneKey: {},
+          agentStatusByPaneKey: agentStatusesFrom({}),
           retainedAgentsByPaneKey: {}
         } as BatchState,
         counts: () => ({
@@ -470,7 +471,7 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
             ])
           ),
           runtimeAgentOrchestrationByPaneKey: runtime,
-          agentStatusByPaneKey: {},
+          agentStatusByPaneKey: agentStatusesFrom({}),
           retainedAgentsByPaneKey: {}
         } as BatchState,
         counts: () => ({ runtimeEnumerations, runtimeValueReads, contextVisits, tabIdReads })
@@ -514,9 +515,9 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
       selectRuntimeAgentOrchestrationBatch(
         {
           ...batched.state,
-          agentStatusByPaneKey: {
+          agentStatusByPaneKey: agentStatusesFrom({
             [`unrelated-${publication}`]: makeEntry(`unrelated-${publication}`, 'elsewhere')
-          }
+          })
         },
         requested
       )
@@ -550,9 +551,9 @@ describe('selectRuntimeAgentOrchestrationBatch', () => {
     for (let publication = 0; publication < publicationCount; publication += 1) {
       const published = {
         ...churn.state,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [`unrelated-${publication}`]: makeEntry(`unrelated-${publication}`, 'elsewhere')
-        }
+        })
       }
       for (const worktreeId of requested) {
         selectRuntimeAgentOrchestrationForWorktree(published, worktreeId)

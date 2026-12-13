@@ -13,6 +13,7 @@ import {
   installWorkspaceCleanupApi,
   makeCandidate
 } from './workspace-cleanup-slice-test-harness'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 type GlobalCollectionScanCounts = {
   openFiles: number
@@ -53,6 +54,23 @@ function countRecordScans<T extends object>(record: T, onScan: () => void): T {
       onScan()
       return Reflect.ownKeys(target)
     }
+  })
+}
+
+function countMapScans<T extends ReadonlyMap<string, unknown>>(map: T, onScan: () => void): T {
+  // Why: copy the rows so a counted read never re-enters another counted method of the owner.
+  const rows = [...map]
+  const counted =
+    <R>(read: () => R) =>
+    (): R => {
+      onScan()
+      return read()
+    }
+  return Object.assign(map, {
+    [Symbol.iterator]: counted(() => rows.values()),
+    entries: counted(() => rows.values()),
+    values: counted(() => rows.map(([, value]) => value).values()),
+    keys: counted(() => rows.map(([key]) => key).values())
   })
 }
 
@@ -165,11 +183,11 @@ describe('workspace cleanup enrichment performance', () => {
         counts.retainedAgents += 1
       }
     )
-    const agentStatusByPaneKey = countRecordScans(
-      {
+    const agentStatusByPaneKey = countMapScans(
+      agentStatusesFrom({
         [alphaWorking.paneKey]: alphaWorking,
         [betaDone.paneKey]: betaDone
-      } as AppState['agentStatusByPaneKey'],
+      }),
       () => {
         counts.agentStatuses += 1
       }

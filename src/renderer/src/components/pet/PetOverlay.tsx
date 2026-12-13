@@ -29,7 +29,7 @@ function usePetAnimationName(
   void agentStatusEpoch
 
   return selectPetAnimationName({
-    entries: Object.values(agentStatusByPaneKey),
+    entries: [...agentStatusByPaneKey.values()],
     retainedCount: Object.keys(retainedAgentsByPaneKey).length,
     dragging,
     dragAnimation,

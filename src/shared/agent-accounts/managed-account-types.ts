@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file; a Claude account can also be our custom endpoint (the managed GLM account).
 import type { CodexAccountSelectionTarget } from './codex/codex-selection-lane'
 import type { ClaudeAccountSwitchRunningSessions } from './claude/claude-account-switch-settings'
 
@@ -79,7 +80,7 @@ export type ClaudeManagedAccount = {
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
   wslLinuxAuthPath?: string | null
-  authMethod: 'subscription-oauth' | 'unknown'
+  authMethod: 'subscription-oauth' | 'custom-endpoint' | 'unknown'
   organizationUuid?: string | null
   organizationName?: string | null
   createdAt: number
@@ -95,7 +96,7 @@ export type ClaudeManagedAccountSummary = {
   displayName?: string
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
-  authMethod: 'subscription-oauth' | 'unknown'
+  authMethod: 'subscription-oauth' | 'custom-endpoint' | 'unknown'
   organizationUuid?: string | null
   organizationName?: string | null
   createdAt: number

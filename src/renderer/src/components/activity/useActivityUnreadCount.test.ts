@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import { countActivityUnread } from './useActivityUnreadCount'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const PANE = 'tab-1:11111111-1111-4111-8111-111111111111'
 
@@ -20,7 +21,7 @@ function makeEntry(overrides: Partial<AgentStatusEntry>): AgentStatusEntry {
 function makeSource(entry: AgentStatusEntry, ackAt = 0) {
   return {
     acknowledgedAgentsByPaneKey: { [PANE]: ackAt },
-    agentStatusByPaneKey: { [PANE]: entry },
+    agentStatusByPaneKey: agentStatusesFrom({ [PANE]: entry }),
     migrationUnsupportedByPtyId: {},
     retainedAgentsByPaneKey: {},
     worktreesByRepo: {}

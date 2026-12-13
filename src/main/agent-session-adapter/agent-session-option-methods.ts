@@ -12,6 +12,7 @@ import {
 } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
 import { defineMethod, type RpcAnyMethod } from '../runtime/rpc/core'
 import { done, unknownSession, type Refused } from './agent-session-rpc-results'
+import { claudeModelCatalogProbe } from './claude-model-catalog-probe'
 import { ClaudeOptionRejectedError } from './claude-session-options'
 import { CodexOptionRejectedError } from './codex-session-options'
 import type { ClaudeStructuredSessionRegistry } from './claude-structured-session-registry'
@@ -66,14 +67,19 @@ export function agentSessionOptionMethods(
     defineMethod({
       name: 'agentSession.modelCatalog',
       params: ModelCatalogParams,
-      // Why unknown without a session: each account lists its own models, and only a running chat
-      // has asked its account; unknown keeps the picker's static seed, as an older host does.
+      // Why a probe without a session: the picker lists the account's models before the first message.
       handler: async (params): Promise<AgentSessionModelCatalogResult> => {
-        const session =
-          (params.agent === 'claude' || params.agent === 'codex') && params.sessionId
-            ? registry.get(params.sessionId)
-            : null
-        return session ? session.modelCatalog() : { origin: 'unknown' }
+        if (params.agent !== 'claude' && params.agent !== 'codex') {
+          return { origin: 'unknown' }
+        }
+        const session = params.sessionId ? registry.get(params.sessionId) : null
+        if (session) {
+          return session.modelCatalog()
+        }
+        // Why Claude only: a Codex account lists its models once its chat's app-server runs.
+        return params.agent === 'claude'
+          ? claudeModelCatalogProbe.read(params)
+          : { origin: 'unknown' }
       }
     })
   ]

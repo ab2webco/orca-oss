@@ -2,9 +2,16 @@ import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
 import type { TuiAgent } from '../../../../shared/tui-agent'
 
+/** 'launch-record': the daemon's launch identity on reattach, which can outlive the process. */
+export type PaneForegroundAgentEvidence = 'process-read' | 'launch-record'
+
 export type PaneForegroundAgentEntry = {
   /** Recognized agent process in the pane's foreground; null when unknown. */
   agent: TuiAgent | null
+  /** Upstream v1.4.304: where `agent` came from; absent counts as unconfirmed. */
+  agentEvidence?: PaneForegroundAgentEvidence
+  /** Upstream v1.4.304: keeps trusted CSI-u routing while process confirmation is in flight. */
+  routingConfirmationPending?: boolean
   /** True only when fresh provider evidence is safe for input-byte routing. */
   routingTrusted?: boolean
   /** True after exit/input evidence revokes routing until provider confirmation. */

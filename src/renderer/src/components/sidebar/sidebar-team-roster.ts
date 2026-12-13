@@ -93,7 +93,7 @@ export function useSidebarTeamRowSince(row: SidebarTeamRow): number | null {
   // Why: game.state sends stateSince for members only; the lead's pane holds the same stateStartedAt.
   const leadStarted = useAppStore((s) =>
     row.role === 'lead' && row.card.since === null
-      ? (s.agentStatusByPaneKey[row.card.paneKey]?.stateStartedAt ?? null)
+      ? (s.agentStatusByPaneKey.get(row.card.paneKey)?.stateStartedAt ?? null)
       : null
   )
   return row.card.since ?? leadStarted

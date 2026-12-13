@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file plus a Claude GLM (claude-zai) row.
 import type { TuiAgent } from './tui-agent'
 import type { GlobalSettings } from '../../settings/global-settings-types'
 import { isTuiAgent } from './tui-agent-config'
@@ -24,6 +25,7 @@ export function installedAgentRefusal(
 export const TUI_AGENT_AUTO_PICK_ORDER = [
   'claude',
   'claude-agent-teams',
+  'claude-zai',
   'openclaude',
   'codex',
   'antigravity',

@@ -6,6 +6,7 @@ import {
 import { makePaneKey } from '../../../../shared/stable-pane-id'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import { createWorktreeAgentFreshnessSelector } from './worktree-agent-freshness-selector'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const WT_1_PANE = makePaneKey('tab-1', '11111111-1111-4111-8111-111111111111')
 const WT_2_PANE = makePaneKey('tab-2', '22222222-2222-4222-8222-222222222222')
@@ -43,10 +44,10 @@ function makeState(agentStatusEpoch: number, wt1UpdatedAt: number, wt2UpdatedAt:
       'wt-1': [makeTab('tab-1', 'wt-1')],
       'wt-2': [makeTab('tab-2', 'wt-2')]
     },
-    agentStatusByPaneKey: {
+    agentStatusByPaneKey: agentStatusesFrom({
       [WT_1_PANE]: makeEntry(WT_1_PANE, 'wt-1', wt1UpdatedAt),
       [WT_2_PANE]: makeEntry(WT_2_PANE, 'wt-2', wt2UpdatedAt)
-    },
+    }),
     migrationUnsupportedByPtyId: {},
     retainedAgentsByPaneKey: {}
   }
@@ -78,10 +79,10 @@ describe('createWorktreeAgentFreshnessSelector', () => {
 
     const sameStatePing = {
       ...state,
-      agentStatusByPaneKey: {
-        ...state.agentStatusByPaneKey,
-        [WT_2_PANE]: { ...state.agentStatusByPaneKey[WT_2_PANE], updatedAt: 950 }
-      }
+      agentStatusByPaneKey: agentStatusesFrom({
+        ...Object.fromEntries(state.agentStatusByPaneKey.entries()),
+        [WT_2_PANE]: { ...state.agentStatusByPaneKey.get(WT_2_PANE)!, updatedAt: 950 }
+      })
     }
 
     expect(selector(sameStatePing)).toBe(first)
@@ -93,7 +94,7 @@ describe('createWorktreeAgentFreshnessSelector', () => {
     (state) => {
       let now = AGENT_STATUS_STALE_AFTER_MS - 1
       const initial = makeState(10, 0, now)
-      initial.agentStatusByPaneKey[WT_1_PANE].state = state
+      initial.agentStatusByPaneKey.get(WT_1_PANE)!.state = state
       const selector = createWorktreeAgentFreshnessSelector('wt-1', () => now)
       const fresh = selector(initial)
 

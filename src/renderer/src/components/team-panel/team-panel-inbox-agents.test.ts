@@ -6,11 +6,12 @@ import type {
   TeamPanelGameModel,
   TeamPanelSoloModel
 } from '../../../../shared/team-panel-model-types'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const openTeamSession = vi.hoisted(() => vi.fn())
 vi.mock('./team-session-open', () => ({ openTeamSession }))
 const sends = vi.hoisted(() => ({ ask: vi.fn(), message: vi.fn() }))
-vi.mock('../native-chat/native-chat-runtime-send', () => ({
+vi.mock('../terminal-chat/native-chat-runtime-send', () => ({
   sendNativeChatAskAnswer: sends.ask,
   sendNativeChatMessage: sends.message
 }))
@@ -132,7 +133,10 @@ describe('No-team Inbox from agent status', () => {
     const working = row({ liveAction: { kind: 'tool', tool: 'Bash', detail: 'ls' } })
 
     expect(
-      teamInboxAgentQuestionsOf(solo([working, asking]), { ...noTabs, agentStatusByPaneKey: {} })
+      teamInboxAgentQuestionsOf(solo([working, asking]), {
+        ...noTabs,
+        agentStatusByPaneKey: agentStatusesFrom({})
+      })
     ).toEqual([
       {
         paneKey: 'tab-2:leaf-1',
@@ -173,7 +177,10 @@ describe('No-team Inbox from agent status', () => {
       row({ paneKey: 'tab-solo:leaf-1', liveAction: question })
     ]
 
-    const shown = teamInboxAgentQuestionsOf(solo(rows), { ...noTabs, agentStatusByPaneKey: {} })
+    const shown = teamInboxAgentQuestionsOf(solo(rows), {
+      ...noTabs,
+      agentStatusByPaneKey: agentStatusesFrom({})
+    })
 
     expect(shown.map((one) => one.paneKey)).toEqual(['tab-solo:leaf-1'])
   })
@@ -183,7 +190,9 @@ describe("The lead's own question in its team Inbox (ORCA-1129 D4)", () => {
   it("reads the lead's AskUserQuestion from agent status, which game.state never carries", () => {
     const state = {
       ...noTabs,
-      agentStatusByPaneKey: { 'tab-lead:leaf-lead': asking('tab-lead:leaf-lead') }
+      agentStatusByPaneKey: agentStatusesFrom({
+        'tab-lead:leaf-lead': asking('tab-lead:leaf-lead')
+      })
     }
 
     expect(teamInboxAgentQuestionsOf(team(lead()), state)).toEqual([
@@ -204,13 +213,13 @@ describe("The lead's own question in its team Inbox (ORCA-1129 D4)", () => {
   it('shows nothing while the lead works', () => {
     const state = {
       ...noTabs,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-lead:leaf-lead': asking('tab-lead:leaf-lead', {
           state: 'working',
           toolName: 'Bash',
           interactivePrompt: undefined
         })
-      }
+      })
     }
 
     expect(teamLeadQuestionOf(team(lead()), state)).toBeNull()
@@ -226,7 +235,9 @@ describe("The lead's own question in its team Inbox (ORCA-1129 D4)", () => {
       terminalLayoutsByTabId: {
         'tab-mirror': { ptyIdsByLeafId: { [LEAF]: toRemoteRuntimePtyId('term_lead', 'env-1') } }
       },
-      agentStatusByPaneKey: { [`tab-mirror:${LEAF}`]: asking(`tab-mirror:${LEAF}`) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [`tab-mirror:${LEAF}`]: asking(`tab-mirror:${LEAF}`)
+      })
     } as never
 
     expect(teamLeadQuestionOf(team(remoteLead), state)?.paneKey).toBe(`tab-mirror:${LEAF}`)
@@ -248,10 +259,10 @@ describe("A member's own question in its team Inbox", () => {
   it("lists a member's AskUserQuestion after the lead's, under the member's name", () => {
     const state = {
       ...noTabs,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-lead:leaf-lead': asking('tab-lead:leaf-lead'),
         'tab-m:leaf-m': asking('tab-m:leaf-m')
-      }
+      })
     }
 
     const shown = teamInboxAgentQuestionsOf(withMembers([member]), state)
@@ -267,10 +278,10 @@ describe("A member's own question in its team Inbox", () => {
   it('names each asker by its ticket, else its name', () => {
     const state = {
       ...noTabs,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-m:leaf-m': asking('tab-m:leaf-m'),
         'tab-a:leaf-a': asking('tab-a:leaf-a')
-      }
+      })
     }
     const ticketed = { ...member, ticket: { identifier: 'ORCA-12' } }
     const adopted = { ...member, paneKey: 'tab-a:leaf-a', name: 'main 2', ticket: null }
@@ -291,7 +302,9 @@ describe("A member's own question in its team Inbox", () => {
       terminalLayoutsByTabId: {
         'tab-mirror': { ptyIdsByLeafId: { [LEAF]: toRemoteRuntimePtyId('term_m', 'env-1') } }
       },
-      agentStatusByPaneKey: { [`tab-mirror:${LEAF}`]: asking(`tab-mirror:${LEAF}`) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [`tab-mirror:${LEAF}`]: asking(`tab-mirror:${LEAF}`)
+      })
     } as never
 
     expect(teamInboxAgentQuestionsOf(withMembers([remote]), state)).toEqual([
@@ -313,7 +326,7 @@ describe('Answering from the Inbox (ORCA-1129 D5)', () => {
   }
   const withPane = (entry: AgentStatusEntry | undefined, ptyId: string | null): void => {
     appState = {
-      agentStatusByPaneKey: entry ? { [entry.paneKey]: entry } : {},
+      agentStatusByPaneKey: agentStatusesFrom(entry ? { [entry.paneKey]: entry } : {}),
       terminalLayoutsByTabId: { 'tab-1': { ptyIdsByLeafId: ptyId ? { [LEAF]: ptyId } : {} } }
     }
   }

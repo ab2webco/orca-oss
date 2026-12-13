@@ -94,12 +94,12 @@ async function holdAgentStatuses(page: Page): Promise<void> {
             stateHistory: []
           })
           window.__store?.setState({
-            agentStatusByPaneKey: {
+            agentStatusByPaneKey: window.__agentStatusesFrom!({
               [waitingPane]: entry(waitingPane, waitingId, 'waiting'),
               [workingPane]: entry(workingPane, workingId, 'working')
-            }
+            })
           })
-          return Object.keys(window.__store?.getState().agentStatusByPaneKey ?? {}).length
+          return window.__store?.getState().agentStatusByPaneKey.size ?? 0
         },
         {
           waitingId: WAITING_ID,

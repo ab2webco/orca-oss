@@ -1,4 +1,8 @@
 import { useAppStore } from '@/store'
+import {
+  launchAgentAsStructuredChat,
+  launchesAsStructuredChat
+} from '@/lib/launch-agent-structured-route'
 import type { AgentStartupPlan } from '@/lib/tui-agent-startup'
 import { planLaunchAgentStartupPrompt } from '@/lib/launch-agent-startup-prompt-plan'
 import { CLIENT_PLATFORM } from '@/lib/new-workspace'
@@ -28,8 +32,8 @@ import { seedCommandCodeSubmittedPromptStatus } from '@/lib/command-code-prompt-
 import type { TuiAgent } from '../../../shared/tui-agent'
 import type { LaunchSource } from '../../../shared/telemetry-events'
 import { getConnectionIdFromState } from '@/lib/connection-context'
-import { resolveInitialNativeChatSessionOptions } from '@/components/native-chat/native-chat-launch-session-options'
-import { seedNativeChatAppliedSessionOptions } from '@/components/native-chat/native-chat-session-option-cache'
+import { resolveInitialNativeChatSessionOptions } from '@/components/terminal-chat/native-chat-launch-session-options'
+import { seedNativeChatAppliedSessionOptions } from '@/components/terminal-chat/native-chat-session-option-cache'
 
 export type LaunchAgentInNewTabArgs = {
   agent: TuiAgent
@@ -59,7 +63,7 @@ export type LaunchAgentInNewTabArgs = {
 
 export type LaunchAgentInNewTabResult = {
   tabId: string | null
-  startupPlan: AgentStartupPlan
+  startupPlan?: AgentStartupPlan
   pasteDraftAfterLaunch: boolean
   promptDeliveryResult?: Promise<{ delivered: boolean; failureNotified: boolean }>
 } | null
@@ -75,6 +79,27 @@ export type LaunchAgentInNewTabResult = {
  * Returns `null` when no startup plan can be built (e.g. a whitespace-only prompt).
  */
 export function launchAgentInNewTab(args: LaunchAgentInNewTabArgs): LaunchAgentInNewTabResult {
+  if (launchesAsStructuredChat(args)) {
+    // A host that declines the chat gets our terminal launch, which carries the agent's command.
+    const outcome = launchAgentAsStructuredChat(args, () => {
+      const terminal = launchAgentInNewTerminalTab(args)
+      return terminal?.tabId ? { opened: true, tabId: terminal.tabId } : { opened: false }
+    })
+    if (!outcome || 'refused' in outcome) {
+      return null
+    }
+    return {
+      tabId: null,
+      pasteDraftAfterLaunch: outcome.pasteDraftAfterLaunch,
+      ...(outcome.promptDeliveryResult
+        ? { promptDeliveryResult: outcome.promptDeliveryResult }
+        : {})
+    }
+  }
+  return launchAgentInNewTerminalTab(args)
+}
+
+function launchAgentInNewTerminalTab(args: LaunchAgentInNewTabArgs): LaunchAgentInNewTabResult {
   const {
     agent,
     worktreeId,

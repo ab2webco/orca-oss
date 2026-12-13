@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 // Why the real pollers: the lead's condition is one game.state read per 20 s, which only the real
 // refcounted poller can prove. Only the host reads and the model builder are stubbed.
@@ -75,7 +76,7 @@ const baseState = (): Record<string, unknown> => ({
   tabsByWorktree: {},
   ptyIdsByTabId: {},
   terminalLayoutsByTabId: {},
-  agentStatusByPaneKey: {}
+  agentStatusByPaneKey: agentStatusesFrom({})
 })
 let appState = baseState()
 vi.mock('@/store', () => ({
@@ -128,7 +129,7 @@ async function mount(element: React.JSX.Element): Promise<void> {
 const withAgent = (): void => {
   appState = {
     ...baseState(),
-    agentStatusByPaneKey: { 'tab-lead:leaf': { state: 'working' } }
+    agentStatusByPaneKey: agentStatusesFrom({ 'tab-lead:leaf': { state: 'working' } })
   }
 }
 

@@ -196,7 +196,7 @@ function captureFrame(store: TestStore, source: string): Frame {
   const unified = (s.unifiedTabsByWorktree[WT] ?? []).find((t) => t.id === MIRROR_TAB_ID)
   return {
     source,
-    statusState: s.agentStatusByPaneKey[MIRROR_PANE_KEY]?.state ?? null,
+    statusState: s.agentStatusByPaneKey.get(MIRROR_PANE_KEY)?.state ?? null,
     tabGeneratedTitle: tab?.generatedTitle ?? null,
     // What the tab bar shows: resolveTerminalTabTitle precedence for this
     // fixture reduces to generatedTitle || title.
@@ -312,14 +312,14 @@ describe('remote-paired pane: host snapshot mirror vs client byte-derived status
       // Client byte pipeline: agent is working; client clock strictly AHEAD of
       // anything the host ever published, so no freshness rule can justify a wipe.
       replayClientOscWorking(store, T0 + 1_000)
-      expect(store.getState().agentStatusByPaneKey[MIRROR_PANE_KEY]?.state).toBe('working')
+      expect(store.getState().agentStatusByPaneKey.get(MIRROR_PANE_KEY)?.state).toBe('working')
 
       applyHostSnapshot(
         store,
         makeHostSnapshot({ snapshotVersion: 2, hostNow: T0, includeAgentStatus: false }),
         T0 + 1_500
       )
-      const entryAfterMirror = store.getState().agentStatusByPaneKey[MIRROR_PANE_KEY]
+      const entryAfterMirror = store.getState().agentStatusByPaneKey.get(MIRROR_PANE_KEY)
       // RED on main: buildMirroredAgentStatusPatch deletes the live entry
       // because the host surface carries no agentStatus for the pane key.
       expect(entryAfterMirror?.state, 'host mirror deleted the fresher client live entry').toBe(
@@ -343,7 +343,7 @@ describe('remote-paired pane: host snapshot mirror vs client byte-derived status
           { updatedAt: T0 - 10_000 },
           { tabId: 'local-tab-1', worktreeId: LOCAL_WT }
         )
-      const localEntryBefore = store.getState().agentStatusByPaneKey[LOCAL_PANE_KEY]
+      const localEntryBefore = store.getState().agentStatusByPaneKey.get(LOCAL_PANE_KEY)
       expect(localEntryBefore?.state).toBe('working')
 
       const frames = runDualPublicationCycles(store, true)
@@ -387,7 +387,7 @@ describe('remote-paired pane: host snapshot mirror vs client byte-derived status
       }
 
       // Negative safety: the unrelated local pane survives all mirror cycles untouched.
-      expect(store.getState().agentStatusByPaneKey[LOCAL_PANE_KEY]).toEqual(localEntryBefore)
+      expect(store.getState().agentStatusByPaneKey.get(LOCAL_PANE_KEY)).toEqual(localEntryBefore)
     })
 
     it('keeps the client live status and generated title when the host surface has no agentStatus', () => {
@@ -436,7 +436,7 @@ describe('remote-paired pane: host snapshot mirror vs client byte-derived status
         T0 + 1_000
       )
 
-      expect(store.getState().agentStatusByPaneKey[MIRROR_PANE_KEY]?.state).toBe('done')
+      expect(store.getState().agentStatusByPaneKey.get(MIRROR_PANE_KEY)?.state).toBe('done')
     })
 
     it('cedes back to the host once the pane is torn down', () => {
@@ -450,14 +450,14 @@ describe('remote-paired pane: host snapshot mirror vs client byte-derived status
         makeHostSnapshot({ snapshotVersion: 2, hostNow: T0 + 1_000, includeAgentStatus: true }),
         T0 + 1_000
       )
-      expect(store.getState().agentStatusByPaneKey[MIRROR_PANE_KEY]?.state).toBe('done')
+      expect(store.getState().agentStatusByPaneKey.get(MIRROR_PANE_KEY)?.state).toBe('done')
 
       applyHostSnapshot(
         store,
         makeHostSnapshot({ snapshotVersion: 3, hostNow: T0 + 2_000, includeAgentStatus: false }),
         T0 + 2_000
       )
-      expect(store.getState().agentStatusByPaneKey[MIRROR_PANE_KEY]).toBeUndefined()
+      expect(store.getState().agentStatusByPaneKey.get(MIRROR_PANE_KEY)).toBeUndefined()
     })
 
     // Contract change (STA-3107): the stale boundary DECAYS a client-owned
@@ -472,7 +472,7 @@ describe('remote-paired pane: host snapshot mirror vs client byte-derived status
     it('decays rather than deletes a client "working" the agent never closed', () => {
       const store = seedPairedClientStore()
       replayClientOscWorking(store, T0)
-      expect(store.getState().agentStatusByPaneKey[MIRROR_PANE_KEY]?.state).toBe('working')
+      expect(store.getState().agentStatusByPaneKey.get(MIRROR_PANE_KEY)?.state).toBe('working')
 
       // The agent went OSC-silent: no further client write, no host status.
       const afterStale = T0 + AGENT_STATUS_STALE_AFTER_MS + 1
@@ -482,7 +482,7 @@ describe('remote-paired pane: host snapshot mirror vs client byte-derived status
         afterStale
       )
 
-      const entry = store.getState().agentStatusByPaneKey[MIRROR_PANE_KEY]
+      const entry = store.getState().agentStatusByPaneKey.get(MIRROR_PANE_KEY)
       expect(entry).toBeDefined()
       expect(
         isExplicitAgentStatusFresh(entry!, afterStale, AGENT_STATUS_STALE_AFTER_MS),
@@ -510,7 +510,7 @@ describe('remote-paired pane: host snapshot mirror vs client byte-derived status
         blockedAt
       )
 
-      const entry = store.getState().agentStatusByPaneKey[MIRROR_PANE_KEY]
+      const entry = store.getState().agentStatusByPaneKey.get(MIRROR_PANE_KEY)
       expect(entry?.state).toBe('blocked')
       expect(entry?.interactivePrompt).toBe('Allow Bash(rm -rf)?')
     })

@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazy-with-retry'
 import { translate } from '@/i18n/i18n'
+import { PortedChatRootModals } from './root-surfaces/ported-chat-root-modals'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import NewWorkspaceComposerModal from '../components/NewWorkspaceComposerModal'
 import { CrashReportDialog } from '../components/crash-report/CrashReportDialog'
@@ -179,6 +180,7 @@ export function AppRootSurfaces(props: {
         </Suspense>
       ) : null}
       {/* Why: keep in the entry bundle so a stale/corrupt lazy chunk can't strand users at Create. */}
+      <PortedChatRootModals />
       {activeModal === 'new-workspace-composer' ? (
         <ModalBoundary boundaryId="modal.new-workspace-composer" resetKey>
           <NewWorkspaceComposerModal />

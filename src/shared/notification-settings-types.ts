@@ -1,12 +1,17 @@
 import type { AgentStatusState, AgentType } from './agent-status-types'
+import type { NotificationSourceId } from './notifications/notification-source'
 
 export type NotificationSettings = {
   enabled: boolean
   agentTaskComplete: boolean
+  /** Upstream v1.4.304: permission and question prompts. Read by the copied chat code only. */
+  agentNeedsInput: boolean
   terminalBell: boolean
   suppressWhenFocused: boolean
   customSoundId:
     | 'system'
+    // Upstream's "None": notifications show without a sound.
+    | 'none'
     | 'two-tone'
     | 'bong'
     | 'thump'
@@ -22,6 +27,9 @@ export type NotificationSettings = {
   /** Upstream v1.4.304: off silences notifications from workspaces the sidebar filters hide.
    *  Read by the copied chat code only; our notifier does not consult it yet (ORCA-1718). */
   notifyHiddenWorkspaces: boolean
+  /** Upstream v1.4.304: per-source opt-outs and the macOS Dock badge. Read by the copied chat code only. */
+  mutedNotificationSourceIds: NotificationSourceId[]
+  dockUnreadBadge: boolean
 }
 
 export type NotificationEventSource =

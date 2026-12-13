@@ -65,7 +65,11 @@ export function useTabBarItemProjection({
   const simulatorTabIds = useMemo(
     () =>
       unifiedTabs
-        .filter((tab) => tab.groupId === resolvedGroupId && tab.contentType === 'simulator')
+        .filter(
+          (tab) =>
+            tab.groupId === resolvedGroupId &&
+            (tab.contentType === 'simulator' || tab.contentType === 'agent-session')
+        )
         .map((tab) => tab.id),
     [unifiedTabs, resolvedGroupId]
   )

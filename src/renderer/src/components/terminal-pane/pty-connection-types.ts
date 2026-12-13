@@ -1,4 +1,5 @@
 import type { PtyTransport } from './pty-transport'
+import type { AgentPaneLaunchRequest } from '../../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { SessionRestoredBannerReason } from './session-restored-banner-pane-state'
 import type { ReplayingPanesRef } from './replay-guard'
 import type { RestoredViewportBlankingPanesRef } from './terminal-restored-viewport'
@@ -33,6 +34,9 @@ export type PtyConnectionDeps = {
     resumeProviderSession?: AgentProviderSessionMetadata
     launchToken?: string
     launchAgent?: TuiAgent
+    /** The agent launch main builds this pane's command from, instead of `command`. */
+    agentLaunch?: AgentPaneLaunchRequest
+    resumeOrigin?: 'saved'
     /** Explicit CLI override for host-owned agent launches; omission uses host settings. */
     agentArgsOverride?: string | null
     /** Launch-scoped Claude account override (transcript-owning universe on

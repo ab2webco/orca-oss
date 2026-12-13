@@ -7,7 +7,7 @@ const reactHookRuntime = vi.hoisted(() => ({
 
 const storeState = vi.hoisted(
   (): {
-    agentStatusByPaneKey: Record<string, unknown>
+    agentStatusByPaneKey: ReadonlyMap<string, unknown>
     clearTabLaunchAgent: ReturnType<typeof vi.fn>
     ptyIdsByTabId: Record<string, string[]>
     retainedAgentsByPaneKey: Record<string, unknown>
@@ -19,7 +19,7 @@ const storeState = vi.hoisted(
     worktreesByRepo: Record<string, unknown>
     unreadTerminalTabs: Record<string, boolean>
   } => ({
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: new Map(),
     clearTabLaunchAgent: vi.fn(),
     ptyIdsByTabId: {} as Record<string, string[]>,
     retainedAgentsByPaneKey: {},

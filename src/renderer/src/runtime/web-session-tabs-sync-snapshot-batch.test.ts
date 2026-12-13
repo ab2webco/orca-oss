@@ -21,6 +21,15 @@ import {
   makeState,
   resetWebSessionTabsSyncTestState
 } from './web-session-tabs-sync-test-harness'
+import { agentStatusRecord } from '../store/slices/agent-statuses-by-pane-key'
+
+// Why: status maps are owner instances with lazy caches; compare and clone their rows.
+const comparable = <T extends { agentStatusByPaneKey?: ReadonlyMap<string, unknown> }>(
+  state: T
+) => ({
+  ...state,
+  agentStatusByPaneKey: state.agentStatusByPaneKey && agentStatusRecord(state.agentStatusByPaneKey)
+})
 
 vi.mock('../store', () => ({
   useAppStore: {
@@ -212,7 +221,7 @@ describe('applyWebSessionTabsSnapshot', () => {
         }
       }
     })
-    const initialCopy = structuredClone(initial)
+    const initialCopy = structuredClone(comparable(initial))
     let sequential = initial
     for (const snapshot of snapshots) {
       const patch = applyWebSessionTabsSnapshot(sequential, snapshot, ENV, NOW)
@@ -225,8 +234,8 @@ describe('applyWebSessionTabsSnapshot', () => {
     const batchPatch = applyWebSessionTabsSnapshots(initial, snapshots, ENV, NOW)
     const batched = { ...initial, ...batchPatch }
 
-    expect(batched).toEqual(sequential)
-    expect(initial).toEqual(initialCopy)
+    expect(comparable(batched)).toEqual(comparable(sequential))
+    expect(comparable(initial)).toEqual(initialCopy)
   })
 
   it('matches sequential open-file reconciliation across an editor-heavy batch', () => {
@@ -311,7 +320,7 @@ describe('applyWebSessionTabsSnapshot', () => {
         activeTabType: null
       })
     ]
-    const initialCopy = structuredClone(initial)
+    const initialCopy = structuredClone(comparable(initial))
 
     let sequential = initial
     for (const snapshot of snapshots) {
@@ -328,8 +337,8 @@ describe('applyWebSessionTabsSnapshot', () => {
     }
 
     expect(batched.openFiles).toEqual(sequential.openFiles)
-    expect(batched).toEqual(sequential)
-    expect(initial).toEqual(initialCopy)
+    expect(comparable(batched)).toEqual(comparable(sequential))
+    expect(comparable(initial)).toEqual(initialCopy)
     // Pin the observable outcomes rather than only cross-checking the two paths.
     expect(batched.openFiles.map((file) => file.id)).toEqual([
       '/repo/bystander-1.ts',

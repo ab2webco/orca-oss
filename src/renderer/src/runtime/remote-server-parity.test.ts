@@ -26,6 +26,7 @@ import {
   recordWebSessionFocusIntent,
   resetWebSessionFocusIntentForTests
 } from './web-session-focus-intent'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const WT = 'repo::/worktree'
 const ENV = 'web-env-1'
@@ -46,7 +47,7 @@ function makeState(overrides: Partial<WebSessionTabsSyncState> = {}): WebSession
     activeTabType: 'terminal',
     activeTabTypeByWorktree: {},
     activeWorktreeId: WT,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     browserCertificateFailuresByPageId: {},
     browserPagesByWorkspace: {},

@@ -41,6 +41,16 @@ export function createSettings(overrides: Partial<GlobalSettings> = {}): GlobalS
   const tabAutoGenerateTitle = overrides.tabAutoGenerateTitle ?? false
   return {
     workspaceDir: testState.fakeHomeDir,
+    claudeCodeThemeSync: false,
+    claudeOAuthUsageEnabled: true,
+    diffShowWhitespace: false,
+    editorInlineBlame: false,
+    editorPreviewTabsEnabled: true,
+    minimaxEndpoint: 'overseas',
+    skipClaudeRateLimitResetConfirm: false,
+    skipDeleteChatConfirm: false,
+    terminalCopyTrimsGutter: true,
+    terminalInlineImages: true,
     machineName: '',
     terminalScrollOnUserInput: true,
     agentWorkspaceTrustEnabled: true,
@@ -109,7 +119,10 @@ export function createSettings(overrides: Partial<GlobalSettings> = {}): GlobalS
       customSoundId: 'system',
       customSoundPath: null,
       customSoundVolume: 100,
-      notifyHiddenWorkspaces: false
+      notifyHiddenWorkspaces: false,
+      agentNeedsInput: true,
+      mutedNotificationSourceIds: [],
+      dockUnreadBadge: false
     },
     promptCacheTimerEnabled: false,
     promptCacheTtlMs: 300_000,

@@ -9,7 +9,7 @@ export type AgentMetadata = {
 }
 
 export type WorkspaceTabAgentMetadataState = {
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
   retainedAgentsByPaneKey: Record<string, RetainedAgentEntry>
   sleepingAgentSessionsByPaneKey: Record<string, SleepingAgentSessionRecord>
 }
@@ -116,7 +116,7 @@ export function collectAgentMetadataForTerminal({
 }): AgentMetadata[] {
   const metadataByPaneKey = new Map<string, AgentMetadata>()
 
-  for (const [paneKey, entry] of Object.entries(agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of agentStatusByPaneKey) {
     if (
       agentRecordMatchesTab({
         paneKey,
@@ -197,7 +197,7 @@ export function buildAgentMetadataTabIndex(
   const index = new Map<string, IndexedAgentEntry[]>()
   const seenPaneKeys = new Set<string>()
 
-  for (const [paneKey, entry] of Object.entries(state.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of state.agentStatusByPaneKey) {
     const tabId = entry.tabId || getPaneKeyTabId(paneKey)
     if (!tabId) {
       continue

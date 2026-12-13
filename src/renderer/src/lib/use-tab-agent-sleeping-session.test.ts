@@ -12,6 +12,7 @@ import { makePaneKey } from '../../../shared/stable-pane-id'
 import type { TerminalTab } from '../../../shared/terminal-tab-types'
 import type { TuiAgent } from '../../../shared/tui-agent'
 import { resolveTabAgentFromSignals, useTabAgent } from './use-tab-agent'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppState = useAppStore.getInitialState()
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -135,7 +136,7 @@ describe('useTabAgent sleeping-session', () => {
     useAppStore.setState(initialAppState, true)
     useAppStore.setState({
       ptyIdsByTabId: { 'tab-1': ['pty-1'] },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       terminalLayoutsByTabId: {},
       clearTabLaunchAgent
     })
@@ -171,7 +172,7 @@ describe('useTabAgent sleeping-session', () => {
           ptyIdsByLeafId: { [LEAF_ID]: 'pty-1' }
         }
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: { [paneKey]: sleepingRecord(paneKey, 'claude') }
     })
 

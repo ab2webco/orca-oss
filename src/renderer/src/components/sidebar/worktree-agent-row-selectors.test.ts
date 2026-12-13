@@ -13,6 +13,7 @@ import {
   selectRuntimeAgentOrchestrationForWorktree,
   selectRetainedAgentEntriesForWorktree
 } from './worktree-agent-row-selectors'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const PANE_KEY_1 = makePaneKey('tab-1', '22222222-2222-4222-8222-222222222222')
 const PANE_KEY_2 = makePaneKey('tab-2', '33333333-3333-4333-8333-333333333333')
@@ -73,7 +74,7 @@ describe('selectMigrationUnsupportedEntriesForWorktree', () => {
     }
     const state = {
       tabsByWorktree: { 'wt-1': [makeTab('tab-1')] },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       migrationUnsupportedByPtyId: { 'pty-1': unsupported },
       retainedAgentsByPaneKey: {}
     }
@@ -100,10 +101,10 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
         'wt-1': [makeTab('tab-1')],
         'wt-2': [makeTab('tab-2')]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY_1]: wt1Entry,
         [PANE_KEY_2]: wt2Entry
-      },
+      }),
       migrationUnsupportedByPtyId: {},
       retainedAgentsByPaneKey: {}
     }
@@ -112,14 +113,14 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
     const firstWt2 = selectLiveAgentStatusEntriesForWorktree(state, 'wt-2')
     const nextState = {
       ...state,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY_1]: wt1Entry,
         [PANE_KEY_2]: {
           ...wt2Entry,
           prompt: 'updated prompt preview',
           updatedAt: 1100
         }
-      }
+      })
     }
 
     const secondWt1 = selectLiveAgentStatusEntriesForWorktree(nextState, 'wt-1')
@@ -142,9 +143,9 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
       tabsByWorktree: {
         'wt-1': []
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY_1]: childEntry
-      },
+      }),
       migrationUnsupportedByPtyId: {},
       retainedAgentsByPaneKey: {}
     }
@@ -160,10 +161,10 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
         'wt-1': [makeTab('tab-1')],
         'wt-2': [makeTab('tab-2')]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY_1]: wt1Entry,
         [PANE_KEY_2]: wt2Entry
-      },
+      }),
       migrationUnsupportedByPtyId: {},
       retainedAgentsByPaneKey: {}
     }
@@ -180,8 +181,8 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
     for (let ping = 0; ping < 50; ping += 1) {
       state = {
         ...state,
-        agentStatusByPaneKey: {
-          ...state.agentStatusByPaneKey,
+        agentStatusByPaneKey: agentStatusesFrom({
+          ...Object.fromEntries(state.agentStatusByPaneKey.entries()),
           [PANE_KEY_2]: {
             ...wt2Entry,
             prompt: `wt2 prompt ${ping}`,
@@ -189,7 +190,7 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
             toolInput: `cmd ${ping}`,
             updatedAt: 1000 + ping
           }
-        }
+        })
       }
       const wt1 = selectLiveAgentStatusEntriesForWorktree(state, 'wt-1')
       latestWt2 = selectLiveAgentStatusEntriesForWorktree(state, 'wt-2')
@@ -207,9 +208,9 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
     // still present keeps the bucket; removing the entry must drop it).
     const doneState = {
       ...state,
-      agentStatusByPaneKey: {
-        [PANE_KEY_1]: state.agentStatusByPaneKey[PANE_KEY_1]
-      }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [PANE_KEY_1]: state.agentStatusByPaneKey.get(PANE_KEY_1)!
+      })
     }
     expect(selectLiveAgentStatusEntriesForWorktree(doneState, 'wt-2')).toEqual([])
     expect(selectLiveAgentStatusEntriesForWorktree(doneState, 'wt-1')).toEqual([wt1Entry])
@@ -221,7 +222,7 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
     const state = {
       // No tab membership: bucketing comes from entry.worktreeId attribution.
       tabsByWorktree: { 'wt-1': [], 'wt-2': [] },
-      agentStatusByPaneKey: { [PANE_KEY_1]: entry },
+      agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY_1]: entry }),
       migrationUnsupportedByPtyId: {},
       retainedAgentsByPaneKey: {}
     }
@@ -230,7 +231,7 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
     const moved = { ...entry, worktreeId: 'wt-2' }
     const nextState = {
       ...state,
-      agentStatusByPaneKey: { [PANE_KEY_1]: moved }
+      agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY_1]: moved })
     }
     expect(selectLiveAgentStatusEntriesForWorktree(nextState, 'wt-1')).toEqual([])
     expect(selectLiveAgentStatusEntriesForWorktree(nextState, 'wt-2')).toEqual([moved])
@@ -240,7 +241,7 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
     const entry = makeEntry(PANE_KEY_1, 1000, { state: 'working', worktreeId: 'wt-1' })
     const state = {
       tabsByWorktree: { 'wt-1': [] },
-      agentStatusByPaneKey: { [PANE_KEY_1]: entry },
+      agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY_1]: entry }),
       migrationUnsupportedByPtyId: {},
       retainedAgentsByPaneKey: {}
     }
@@ -250,7 +251,7 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
     const done = { ...entry, state: 'done' as const }
     const nextState = {
       ...state,
-      agentStatusByPaneKey: { [PANE_KEY_1]: done }
+      agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY_1]: done })
     }
     expect(selectLiveAgentStatusEntriesForWorktree(nextState, 'wt-1')).toEqual([])
   })
@@ -266,9 +267,9 @@ describe('selectLiveAgentStatusEntriesForWorktree', () => {
       tabsByWorktree: {
         'wt-1': [makeTab('tab-live')]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [PANE_KEY_1]: closedEntry
-      },
+      }),
       migrationUnsupportedByPtyId: {},
       retainedAgentsByPaneKey: {}
     }
@@ -284,7 +285,7 @@ describe('selectRuntimeAgentOrchestrationForWorktree', () => {
       tabsByWorktree: {
         'wt-1': [makeTab('tab-1')]
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {},
       runtimeAgentOrchestrationByPaneKey: {
         [childPaneKey]: {
@@ -309,9 +310,9 @@ describe('selectRuntimeAgentOrchestrationForWorktree', () => {
       tabsByWorktree: {
         'wt-1': []
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [childPaneKey]: childEntry
-      },
+      }),
       retainedAgentsByPaneKey: {},
       runtimeAgentOrchestrationByPaneKey: {
         [childPaneKey]: {
@@ -334,7 +335,7 @@ describe('selectRuntimeAgentOrchestrationForWorktree', () => {
       tabsByWorktree: {
         'wt-1': []
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       retainedAgentsByPaneKey: {
         [childPaneKey]: retainedChild
       },
@@ -359,7 +360,7 @@ describe('selectRetainedAgentEntriesForWorktree', () => {
     const wt2Retained = makeRetained(PANE_KEY_2, 'wt-2', 1000)
     const state = {
       tabsByWorktree: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       migrationUnsupportedByPtyId: {},
       retainedAgentsByPaneKey: {
         [PANE_KEY_1]: wt1Retained,

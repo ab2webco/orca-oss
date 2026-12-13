@@ -12,6 +12,7 @@ import {
 } from './ai-vault-tab-title-batches'
 import { startAiVaultTabTitleSync } from './ai-vault-tab-title-sync'
 import type { AppState } from '@/store/types'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 function terminalTab(worktreeId: string, aiVaultTitle?: TerminalTab['aiVaultTitle']): TerminalTab {
   return {
@@ -62,7 +63,7 @@ function makeState(args: {
   let state = {
     activeWorktreeId: args.worktreeId,
     activeWorkspaceExecutionHostId: args.executionHostId,
-    agentStatusByPaneKey: args.sleeping ? {} : { 'tab-1:leaf-1': statusEntry },
+    agentStatusByPaneKey: agentStatusesFrom(args.sleeping ? {} : { 'tab-1:leaf-1': statusEntry }),
     retainedAgentsByPaneKey: {},
     sleepingAgentSessionsByPaneKey: args.sleeping
       ? {
@@ -113,8 +114,8 @@ function makeState(args: {
       const previous = state
       state = {
         ...state,
-        agentStatusByPaneKey: Object.fromEntries(
-          Object.entries(state.agentStatusByPaneKey).map(([paneKey, entry]) => [
+        agentStatusByPaneKey: agentStatusesFrom(
+          [...state.agentStatusByPaneKey].map(([paneKey, entry]) => [
             paneKey,
             { ...entry, updatedAt: entry.updatedAt + 1 }
           ])
@@ -128,8 +129,8 @@ function makeState(args: {
       const previous = state
       state = {
         ...state,
-        agentStatusByPaneKey: Object.fromEntries(
-          Object.entries(state.agentStatusByPaneKey).map(([paneKey, entry]) => {
+        agentStatusByPaneKey: agentStatusesFrom(
+          [...state.agentStatusByPaneKey].map(([paneKey, entry]) => {
             if (!entry.providerSession) {
               return [paneKey, entry]
             }

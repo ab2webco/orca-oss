@@ -1,4 +1,4 @@
-import type { ResumableTuiAgent } from './agent-session-resume'
+import type { SleepableTuiAgent } from './agent-session-resume'
 import {
   quoteStartupArg,
   tokenizeStartupCommand,
@@ -56,7 +56,7 @@ function findClaudeExecutableIndex(tokens: readonly string[], shell: AgentStartu
 /** Joins the resolved base command with the agent's resume argv. Claude goes
  * through the selector guard below; other agents keep plain appending. */
 export function buildAgentResumeLaunchCommand(
-  agent: ResumableTuiAgent,
+  agent: SleepableTuiAgent,
   baseCommand: string,
   resumeArgv: readonly string[],
   shell: AgentStartupShell

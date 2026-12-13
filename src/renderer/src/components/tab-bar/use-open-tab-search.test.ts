@@ -10,6 +10,7 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import { useOpenTabSearch } from './use-open-tab-search'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const initialAppState = useAppStore.getInitialState()
 
@@ -325,7 +326,9 @@ describe('useOpenTabSearch', () => {
     const state = useAppStore.getState()
 
     act(() => {
-      useAppStore.setState({ agentStatusByPaneKey: { ...state.agentStatusByPaneKey } })
+      useAppStore.setState({
+        agentStatusByPaneKey: agentStatusesFrom([...state.agentStatusByPaneKey.entries()])
+      })
     })
 
     expect(result.current.results).toBe(initialResults)

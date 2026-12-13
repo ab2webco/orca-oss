@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStatusEntry, AgentType } from '../../../../shared/agent-status-types'
 import type { PaneForegroundAgentEntry } from '@/store/slices/pane-foreground-agent'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const PTY_ID_LOCAL = 'pty-1'
 const PTY_ID_SSH = 'ssh:target-1@@pty-9'
@@ -15,7 +17,7 @@ const ROUTING = { connectionId: null }
 
 type MockStoreState = {
   tabsByWorktree: Record<string, { id: string; launchAgent?: AgentType }[]>
-  agentStatusByPaneKey: Record<string, AgentStatusEntry | undefined>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry | undefined>
   retainedAgentsByPaneKey: Record<string, { agentType: AgentType } | undefined>
   paneForegroundAgentByPaneKey: Record<string, PaneForegroundAgentEntry>
   agentLaunchConfigByPaneKey: Record<string, { identity: { agentType?: AgentType } } | undefined>
@@ -46,7 +48,7 @@ vi.mock('@/lib/connection-owner-resolution', () => ({
 function makeMockStoreState(): MockStoreState {
   return {
     tabsByWorktree: { [WORKTREE_ID]: [{ id: TAB_ID }] },
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     paneForegroundAgentByPaneKey: {},
     agentLaunchConfigByPaneKey: {},
@@ -120,7 +122,7 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('rejects scrape status when a Claude hook owns the pane', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({ state: 'done' })
+    putAgentStatus(mockStoreState, PANE_KEY, makeStatusEntry({ state: 'done' }))
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeWorking('False prompt')
@@ -133,7 +135,7 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
 
   it('rejects scrape status when retained Claude identity owns the pane', async () => {
     mockStoreState.retainedAgentsByPaneKey[PANE_KEY] = { agentType: 'claude' }
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({ agentType: 'unknown' })
+    putAgentStatus(mockStoreState, PANE_KEY, makeStatusEntry({ agentType: 'unknown' }))
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeWorking('False prompt')
@@ -169,7 +171,7 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
 
   it('lets a current Command Code process reclaim stale Claude ownership', async () => {
     mockStoreState.tabsByWorktree[WORKTREE_ID] = [{ id: TAB_ID, launchAgent: 'claude' }]
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({ state: 'done' })
+    putAgentStatus(mockStoreState, PANE_KEY, makeStatusEntry({ state: 'done' }))
     mockStoreState.retainedAgentsByPaneKey[PANE_KEY] = { agentType: 'claude' }
     mockStoreState.paneForegroundAgentByPaneKey[PANE_KEY] = {
       agent: 'command-code',
@@ -194,11 +196,15 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('leaves a settled done row alone when working repeats the same prompt', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'done',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'done',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeWorking('Fix the spinner')
@@ -209,11 +215,15 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('settles a still-working Command Code row to done after the settle window', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'working',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'working',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeDone('Fix the spinner')
@@ -231,7 +241,7 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('abandons the done settle when another agent owns the row by then', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({ agentType: 'claude' })
+    putAgentStatus(mockStoreState, PANE_KEY, makeStatusEntry({ agentType: 'claude' }))
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeDone('Fix the spinner')
@@ -242,11 +252,15 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('cancels a pending done settle when a working repaint arrives', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'working',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'working',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeDone('Fix the spinner')
@@ -262,11 +276,15 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   // and the same-prompt-done guard then drops the genuine working repaint, so the window
   // transfers to the remounted pane instead — the row stays 'working' across the boundary.
   it('dispose hands the pending settle to the remounted pane instead of completing it early', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'working',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'working',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     const policy = await createPolicy(PTY_ID_LOCAL)
     const { setCommandCodeDoneSettleExecutor } = await import('./command-code-done-settle')
 
@@ -284,11 +302,15 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   // Why: the transferred window is still a settle window — a working repaint from the
   // revealed pane before the original deadline must cancel it, not race it.
   it('lets a working repaint after the handoff cancel the transferred settle', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'working',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'working',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     const policy = await createPolicy(PTY_ID_LOCAL)
     const { cancelCommandCodeDoneSettle, setCommandCodeDoneSettleExecutor } =
       await import('./command-code-done-settle')
@@ -305,11 +327,15 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('dispose does not flush a settle a working repaint already cancelled', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'working',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'working',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeDone('Fix the spinner')
@@ -321,7 +347,7 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('dispose does not flush when another agent owns the row by then', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({ agentType: 'claude' })
+    putAgentStatus(mockStoreState, PANE_KEY, makeStatusEntry({ agentType: 'claude' }))
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeDone('Fix the spinner')
@@ -331,11 +357,15 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('dispose after the settle fired writes done exactly once', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'working',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'working',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     const policy = await createPolicy(PTY_ID_LOCAL)
 
     policy.onCommandCodeDone('Fix the spinner')
@@ -358,7 +388,7 @@ describe('createParkedTerminalCommandStatusPolicy', () => {
   })
 
   it('drops a same-turn status row on command finished for SSH PTYs only', async () => {
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry()
+    putAgentStatus(mockStoreState, PANE_KEY, makeStatusEntry())
     const local = await createPolicy(PTY_ID_LOCAL)
     local.onCommandFinished(0)
     // Why: local drops need the mounted pane's foreground process-confirm ladder
@@ -403,26 +433,34 @@ describe('readInFlightCommandCodeTurn', () => {
   it('returns only a working command-code turn', async () => {
     const { readInFlightCommandCodeTurn } = await import('./parked-terminal-command-status')
 
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'working',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'working',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     expect(readInFlightCommandCodeTurn(PANE_KEY)).toEqual({ prompt: 'Fix the spinner' })
 
     // Why 'done' excluded: a stale done row would arm the scrape against whatever
     // process replaced the Command Code TUI.
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({
-      state: 'done',
-      prompt: 'Fix the spinner',
-      agentType: 'command-code'
-    })
+    putAgentStatus(
+      mockStoreState,
+      PANE_KEY,
+      makeStatusEntry({
+        state: 'done',
+        prompt: 'Fix the spinner',
+        agentType: 'command-code'
+      })
+    )
     expect(readInFlightCommandCodeTurn(PANE_KEY)).toBeNull()
 
-    mockStoreState.agentStatusByPaneKey[PANE_KEY] = makeStatusEntry({ agentType: 'claude' })
+    putAgentStatus(mockStoreState, PANE_KEY, makeStatusEntry({ agentType: 'claude' }))
     expect(readInFlightCommandCodeTurn(PANE_KEY)).toBeNull()
 
-    delete mockStoreState.agentStatusByPaneKey[PANE_KEY]
+    putAgentStatus(mockStoreState, PANE_KEY, null)
     expect(readInFlightCommandCodeTurn(PANE_KEY)).toBeNull()
   })
 })

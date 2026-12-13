@@ -123,7 +123,10 @@ describe('onboarding flow persistence', () => {
       customSoundId: 'two-tone',
       customSoundPath: null,
       customSoundVolume: 60,
-      notifyHiddenWorkspaces: false
+      notifyHiddenWorkspaces: false,
+      agentNeedsInput: false,
+      mutedNotificationSourceIds: [],
+      dockUnreadBadge: false
     })
 
     expect(notifications).toEqual({
@@ -134,7 +137,10 @@ describe('onboarding flow persistence', () => {
       customSoundId: 'two-tone',
       customSoundPath: null,
       customSoundVolume: 60,
-      notifyHiddenWorkspaces: false
+      notifyHiddenWorkspaces: false,
+      agentNeedsInput: false,
+      mutedNotificationSourceIds: [],
+      dockUnreadBadge: false
     })
   })
 

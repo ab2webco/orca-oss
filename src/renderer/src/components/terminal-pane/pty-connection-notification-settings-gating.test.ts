@@ -18,6 +18,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -162,7 +163,7 @@ describe('connectPanePty', () => {
     vi.useFakeTimers()
     const dispatchNotification = useNotificationDispatch('wt-1')
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Fix notification payloads',
       updatedAt: Date.now(),
@@ -172,7 +173,7 @@ describe('connectPanePty', () => {
       terminalTitle: '* Codex done',
       stateHistory: [],
       lastAssistantMessage: 'Implemented the formatter.'
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)

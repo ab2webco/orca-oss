@@ -3,6 +3,10 @@ import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import type { AppState } from '../types'
 import { collectSleepingAgentSessionRecordsForWorktree } from './agent-status'
 import { createTestStore, makeTab } from './store-test-helpers'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
+
+const leafStatus = (store: ReturnType<typeof createTestStore>) =>
+  store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')
 
 function makeAgentEntry(overrides: {
   paneKey: string
@@ -105,7 +109,7 @@ describe('captureAllSleepingAgentSessions', () => {
       }
     )
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']).not.toHaveProperty('launchConfig')
+    expect(leafStatus(store)).not.toHaveProperty('launchConfig')
     expect(store.getState().sleepingAgentSessionsByPaneKey['tab-1:leaf-1']?.launchConfig).toEqual({
       agentArgs: '--model gpt-5',
       agentEnv: { CODEX_PROFILE: 'captured' }
@@ -394,7 +398,7 @@ describe('captureAllSleepingAgentSessions', () => {
       { tabId: 'tab-1', worktreeId: 'wt-1' },
       { providerSession: { key: 'session_id', id: 'codex-session-1' }, launchToken }
     )
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']).not.toHaveProperty('launchConfig')
+    expect(leafStatus(store)).not.toHaveProperty('launchConfig')
 
     store.getState().setAgentStatus(
       'tab-1:leaf-1',
@@ -409,11 +413,11 @@ describe('captureAllSleepingAgentSessions', () => {
       { providerSession: { key: 'session_id', id: 'codex-session-2' } }
     )
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']?.providerSession).toEqual({
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')?.providerSession).toEqual({
       key: 'session_id',
       id: 'codex-session-2'
     })
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']).not.toHaveProperty('launchConfig')
+    expect(leafStatus(store)).not.toHaveProperty('launchConfig')
     expect(
       store.getState().sleepingAgentSessionsByPaneKey['tab-1:leaf-1']?.launchConfig
     ).toBeUndefined()
@@ -449,7 +453,7 @@ describe('captureAllSleepingAgentSessions', () => {
       { providerSession: { key: 'session_id', id: 'claude-session-1' } }
     )
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']).not.toHaveProperty('launchConfig')
+    expect(leafStatus(store)).not.toHaveProperty('launchConfig')
   })
 
   it('clears a registered launch config for terminal reuse', () => {
@@ -775,7 +779,7 @@ describe('captureAllSleepingAgentSessions', () => {
         { launchToken }
       )
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:leaf-1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')
     expect(entry?.providerSession).toBeUndefined()
     expect(entry).not.toHaveProperty('launchConfig')
     expect(
@@ -790,7 +794,7 @@ describe('captureAllSleepingAgentSessions', () => {
         'wt-1': [makeTab({ id: 'tab-1', worktreeId: 'wt-1' })],
         'wt-2': [makeTab({ id: 'tab-2', worktreeId: 'wt-2' })]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:leaf-1': makeAgentEntry({
           paneKey: 'tab-1:leaf-1',
           worktreeId: 'wt-1',
@@ -801,7 +805,7 @@ describe('captureAllSleepingAgentSessions', () => {
           worktreeId: 'wt-2',
           sessionId: 'sess-2'
         })
-      }
+      })
     } as Partial<AppState>)
 
     store.getState().captureAllSleepingAgentSessions('quit')
@@ -835,7 +839,7 @@ describe('captureAllSleepingAgentSessions', () => {
       tabsByWorktree: {
         'wt-1': [makeTab({ id: 'tab-1', worktreeId: 'wt-1' })]
       },
-      agentStatusByPaneKey: { 'tab-1:leaf-1': entry }
+      agentStatusByPaneKey: agentStatusesFrom({ 'tab-1:leaf-1': entry })
     } as Partial<AppState>)
 
     store.getState().captureAllSleepingAgentSessions('quit')
@@ -849,9 +853,9 @@ describe('captureAllSleepingAgentSessions', () => {
       tabsByWorktree: {
         'wt-1': [makeTab({ id: 'tab-1', worktreeId: 'wt-1' })]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:leaf-1': makeAgentEntry({ paneKey: 'tab-1:leaf-1', worktreeId: 'wt-1' })
-      }
+      })
     } as Partial<AppState>)
 
     store.getState().captureAllSleepingAgentSessions('quit')
@@ -871,7 +875,7 @@ describe('captureAllSleepingAgentSessions', () => {
       tabsByWorktree: {
         'wt-1': [makeTab({ id: 'tab-1', worktreeId: 'wt-1' })]
       },
-      agentStatusByPaneKey: { 'tab-1:leaf-1': entry }
+      agentStatusByPaneKey: agentStatusesFrom({ 'tab-1:leaf-1': entry })
     } as Partial<AppState>)
 
     store.getState().captureAllSleepingAgentSessions('quit')

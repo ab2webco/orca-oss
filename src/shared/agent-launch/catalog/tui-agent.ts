@@ -1,5 +1,7 @@
+// ORCA-1718 stand-in: upstream's agent list plus our Claude GLM (claude-zai), so persisted state and upstream's picker carry it.
 export type TuiAgent =
   | 'claude'
+  | 'claude-zai' // Claude GLM (z.ai): the claude CLI on the z.ai backend
   | 'claude-agent-teams' // Claude Code Agent Teams via Orca native panes
   | 'codebuddy'
   | 'openclaude'

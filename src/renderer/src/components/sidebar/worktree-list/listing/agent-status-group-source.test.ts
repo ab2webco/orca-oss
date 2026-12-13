@@ -3,10 +3,11 @@ import type { AppState } from '@/store/types'
 import { worktree } from '../../worktree-list-groups-test-fixtures'
 import { getAgentStatusGroupKey } from '../grouping/agent-status-groups'
 import { selectAgentStatusGroupByWorktree } from './agent-status-group-source'
+import { agentStatusesFrom } from '../../../../store/slices/agent-statuses-by-pane-key'
 
 const quietState = {
   tabsByWorktree: {},
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: agentStatusesFrom({}),
   runtimePaneTitlesByTabId: {},
   ptyIdsByTabId: {},
   migrationUnsupportedByPtyId: {},

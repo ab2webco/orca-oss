@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { PAIRING_OFFER_VERSION, type PairingOffer } from './pairing'
+import type { OrcadDeploymentLink } from './remote-runtime/host-catalog/runtime-environment-schemas'
 
 export const RuntimeAccessEndpointSchema = z.object({
   id: z.string().min(1),
@@ -39,6 +40,8 @@ export type KnownRuntimeEnvironment = z.infer<typeof KnownRuntimeEnvironmentSche
 
 export type PublicKnownRuntimeEnvironment = Omit<KnownRuntimeEnvironment, 'endpoints'> & {
   endpoints: PublicRuntimeAccessEndpoint[]
+  /** Upstream's managed-server link; our hosts never set it, so upstream's WSL and SSH lifecycle stays off. */
+  orcadDeployment?: OrcadDeploymentLink
 }
 
 export function redactRuntimeEnvironment(

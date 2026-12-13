@@ -8,6 +8,7 @@ import { buildAgentResumeStartupPlan } from '../../../../shared/tui-agent-startu
 import type { TuiAgent } from '../../../../shared/tui-agent'
 import type { AppState } from '../types'
 import { createTestStore, makeTab } from './store-test-helpers'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 const PANE_KEY = 'tab-1:leaf-1'
 const SESSION_ID = '11111111-2222-4333-8444-555555555555'
@@ -46,7 +47,7 @@ function launchAndReport(args: { launchAgent: TuiAgent; reportedAgent: AgentType
 describe('Claude Agent Teams launch description (ORCA-617)', () => {
   it('stays bound to the pane when its hooks report the agent as claude', () => {
     const store = launchAndReport({ launchAgent: 'claude-agent-teams', reportedAgent: 'claude' })
-    const entry = store.getState().agentStatusByPaneKey[PANE_KEY]
+    const entry = store.getState().agentStatusByPaneKey.get(PANE_KEY)!
 
     expect(store.getState().getAgentLaunchConfigForStatusEntry(entry)).toEqual(TEAMS_LAUNCH)
   })
@@ -76,7 +77,7 @@ describe('Claude Agent Teams launch description (ORCA-617)', () => {
 
   it('does not bind to a pane reported as another agent', () => {
     const store = launchAndReport({ launchAgent: 'claude-agent-teams', reportedAgent: 'codex' })
-    const entry = store.getState().agentStatusByPaneKey[PANE_KEY]
+    const entry = store.getState().agentStatusByPaneKey.get(PANE_KEY)!
 
     expect(store.getState().getAgentLaunchConfigForStatusEntry(entry)).toBeUndefined()
   })
@@ -113,7 +114,7 @@ describe('a restored Claude Agent Teams lead across restarts', () => {
       // A restart starts the renderer with no live status; the cold restore registers its launch,
       // spawns, then consumes the record, as pty-connection does.
       const token = `restore-token-${restart}`
-      store.setState({ agentStatusByPaneKey: {} } as Partial<AppState>)
+      store.setState({ agentStatusByPaneKey: agentStatusesFrom({}) } as Partial<AppState>)
       store.getState().registerAgentLaunchConfig(PANE_KEY, plan.launchConfig, {
         agentType: 'claude',
         launchToken: token,

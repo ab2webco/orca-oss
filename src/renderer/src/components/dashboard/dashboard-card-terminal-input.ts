@@ -12,6 +12,7 @@ import { resolveWindowsShiftEnterEncodingForPane } from '@/components/terminal-p
 import { hasCtrlEnterCsiUAuthorityForPane } from '@/components/terminal-pane/terminal-ctrl-enter'
 import { getRemoteRuntimePtyEnvironmentId } from '@/runtime/runtime-terminal-stream'
 import { resolveProtectedMultilinePasteOptionsForAgentEvidence } from '@/components/terminal-pane/terminal-agent-paste-bracketing'
+import { EMPTY_AGENT_STATUSES } from '../../store/slices/agent-statuses-by-pane-key'
 
 /** Store slices the pane's own input helpers read. */
 export type DashboardCardTerminalInputState = Pick<
@@ -57,7 +58,7 @@ function withHydratedSlices(
     runtimeEnvironmentCatalogHydrated: state.runtimeEnvironmentCatalogHydrated ?? false,
     removedRuntimeEnvironmentIds: state.removedRuntimeEnvironmentIds ?? new Set(),
     paneForegroundAgentByPaneKey: state.paneForegroundAgentByPaneKey ?? EMPTY_RECORD,
-    agentStatusByPaneKey: state.agentStatusByPaneKey ?? EMPTY_RECORD,
+    agentStatusByPaneKey: state.agentStatusByPaneKey ?? EMPTY_AGENT_STATUSES,
     agentLaunchConfigByPaneKey: state.agentLaunchConfigByPaneKey ?? EMPTY_RECORD
   }
 }
@@ -126,7 +127,7 @@ export function resolveDashboardCardTerminalInput(
     isWindowsClient: args.clientPlatform === 'win32',
     hostPlatform,
     foregroundAgent: state.paneForegroundAgentByPaneKey[args.paneKey]?.agent,
-    entry: state.agentStatusByPaneKey[args.paneKey]
+    entry: state.agentStatusByPaneKey.get(args.paneKey)
   })
   return {
     hostPlatform,

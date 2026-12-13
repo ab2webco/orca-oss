@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/agent-status-types'
 import type { AppState } from '../types'
 import { createTestStore, makeTab } from './store-test-helpers'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 const NOW = 1_800_000_000_000
 
@@ -64,7 +65,7 @@ describe('manual sleep agent session capture', () => {
     const store = createTestStore()
     seedTabs(store)
     store.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:fresh': makeAgentEntry({ paneKey: 'tab-1:fresh' }),
         'tab-1:stale': makeAgentEntry({
           paneKey: 'tab-1:stale',
@@ -80,7 +81,7 @@ describe('manual sleep agent session capture', () => {
           paneKey: 'tab-1:post-input',
           updatedAt: NOW - 1_000
         })
-      },
+      }),
       lastTerminalInputAtByPaneKey: { 'tab-1:post-input': NOW }
     } as Partial<AppState>)
 
@@ -117,10 +118,10 @@ describe('manual sleep agent session capture', () => {
     seedTabs(store)
     const retainedEntry = makeAgentEntry({ paneKey: 'tab-1:retained', state: 'done' })
     store.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:done': makeAgentEntry({ paneKey: 'tab-1:done', state: 'done' }),
         'tab-1:working': makeAgentEntry({ paneKey: 'tab-1:working' })
-      },
+      }),
       retainedAgentsByPaneKey: {
         'tab-1:retained': {
           entry: retainedEntry,
@@ -147,10 +148,10 @@ describe('manual sleep agent session capture', () => {
     const store = createTestStore()
     seedTabs(store)
     store.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:leaf-1': makeAgentEntry(),
         'tab-1:leaf-2': makeAgentEntry({ paneKey: 'tab-1:leaf-2' })
-      },
+      }),
       sleepingAgentSessionsByPaneKey: {
         'tab-1:leaf-1': makeSleepingRecord({
           providerSession: { key: 'session_id', id: 'session-tab-1:leaf-1' },
@@ -304,12 +305,12 @@ describe('manual sleep agent session capture', () => {
     const store = createTestStore()
     seedTabs(store)
     store.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:stale': makeAgentEntry({
           paneKey: 'tab-1:stale',
           updatedAt: NOW - AGENT_STATUS_STALE_AFTER_MS - 1
         })
-      },
+      }),
       sleepingAgentSessionsByPaneKey: {
         'tab-1:stale': makeSleepingRecord({ paneKey: 'tab-1:stale' })
       }
@@ -366,9 +367,9 @@ describe('manual sleep agent session capture', () => {
           makeTab({ id: 'tab-2', worktreeId: 'wt-1' })
         ]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:leaf-1': makeAgentEntry({ paneKey: 'tab-1:leaf-1', state: 'done' })
-      },
+      }),
       sleepingAgentSessionsByPaneKey: {
         'tab-2:leaf-1': makeSleepingRecord({
           paneKey: 'tab-2:leaf-1',
@@ -417,10 +418,10 @@ describe('manual sleep agent session capture', () => {
     const store = createTestStore()
     seedTabs(store)
     store.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:fresh': makeAgentEntry({ paneKey: 'tab-1:fresh' }),
         'tab-1:done': makeAgentEntry({ paneKey: 'tab-1:done', state: 'done' })
-      }
+      })
     } as Partial<AppState>)
 
     await store.getState().shutdownWorktreeTerminals('wt-1', { keepIdentifiers: true })
@@ -446,14 +447,14 @@ describe('manual sleep agent session capture', () => {
     seedTabs(store)
     store.setState({
       activeWorktreeId: 'wt-1',
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:done': makeAgentEntry({ paneKey: 'tab-1:done', state: 'done' }),
         'tab-1:interrupted': makeAgentEntry({
           paneKey: 'tab-1:interrupted',
           state: 'done',
           interrupted: true
         })
-      }
+      })
     } as Partial<AppState>)
 
     store.getState().setActiveWorktree(null)
@@ -474,12 +475,12 @@ describe('manual sleep agent session capture', () => {
     seedTabs(store)
     store.setState({
       ptyIdsByTabId: { 'tab-1': [] },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-1:stale': makeAgentEntry({
           paneKey: 'tab-1:stale',
           updatedAt: NOW - AGENT_STATUS_STALE_AFTER_MS - 1
         })
-      },
+      }),
       sleepingAgentSessionsByPaneKey: {
         'tab-1:stale': makeSleepingRecord({ paneKey: 'tab-1:stale' })
       }

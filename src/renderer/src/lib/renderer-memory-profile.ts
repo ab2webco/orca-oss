@@ -6,6 +6,8 @@
  * imported. Counts only — never raw buffers — per the diagnostics budget.
  */
 
+import { isReadonlyMapLike } from './readonly-map-like'
+
 export type RendererMemoryProfileCounts = Record<string, number>
 
 type RendererMemoryProfileContributor = () => RendererMemoryProfileCounts
@@ -107,7 +109,7 @@ function collectionSize(value: unknown): number | null {
   if (Array.isArray(value)) {
     return value.length
   }
-  if (value instanceof Map || value instanceof Set) {
+  if (isReadonlyMapLike(value) || value instanceof Set) {
     return value.size
   }
   if (typeof value === 'object' && value !== null) {

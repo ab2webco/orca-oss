@@ -10,6 +10,7 @@ import { signalGameOwnerQuestionsChanged } from '@/components/game-inbox/game-ow
 import { signalGameAdvisorChanged } from './game-advisor-signal'
 import { signalGameFleetChanged } from './game-fleet-change-signal'
 import { toRuntimeExecutionHostId } from '../../../../shared/execution-host'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const subscribe = vi.fn(() => () => {})
 const refresh = vi.fn()
@@ -40,7 +41,7 @@ const baseState = (): Record<string, unknown> => ({
   tabsByWorktree: {},
   ptyIdsByTabId: {},
   terminalLayoutsByTabId: {},
-  agentStatusByPaneKey: {}
+  agentStatusByPaneKey: agentStatusesFrom({})
 })
 let appState = baseState()
 vi.mock('@/store', () => ({
@@ -312,7 +313,7 @@ describe("Team model Inbox count with the lead's own question (ORCA-1129 D4)", (
   it("counts the lead's live AskUserQuestion in For you", async () => {
     appState = {
       ...baseState(),
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-lead:leaf-lead': {
           state: 'waiting',
           paneKey: 'tab-lead:leaf-lead',
@@ -321,7 +322,7 @@ describe("Team model Inbox count with the lead's own question (ORCA-1129 D4)", (
             questions: [{ question: 'Merge #923 now?', options: [{ label: 'Now' }] }]
           })
         }
-      }
+      })
     }
     let seen: TeamPanelModelSource | null = null
     await mount(() => {
@@ -357,10 +358,10 @@ describe("Team model Inbox count with a member's own question (ORCA-1141 N1)", (
     })
     appState = {
       ...baseState(),
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-lead:leaf-lead': asking('tab-lead:leaf-lead'),
         'tab-m:leaf-m': asking('tab-m:leaf-m')
-      }
+      })
     }
     let seen: TeamPanelModelSource | null = null
     await mount(() => {

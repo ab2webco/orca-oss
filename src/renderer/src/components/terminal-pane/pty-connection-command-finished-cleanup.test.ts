@@ -27,6 +27,8 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -513,7 +515,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -524,10 +526,10 @@ describe('connectPanePty', () => {
           terminalTitle: 'Codex',
           stateHistory: []
         }
-      }
+      })
     }
     vi.mocked(window.api.agentStatus.inferInterrupt).mockImplementation(async () => {
-      mockStoreState.agentStatusByPaneKey[paneKey] = {
+      putAgentStatus(mockStoreState, paneKey, {
         paneKey,
         state: 'done',
         prompt: 'stop quickly',
@@ -543,7 +545,7 @@ describe('connectPanePty', () => {
             startedAt: 900
           }
         ]
-      }
+      })
       return true
     })
     const terminalTarget = createKeyboardEventTarget()
@@ -569,7 +571,7 @@ describe('connectPanePty', () => {
     expect(window.api.agentStatus.inferInterrupt).not.toHaveBeenCalled()
     expect(mockStoreState.dropAgentStatus).not.toHaveBeenCalled()
 
-    delete mockStoreState.agentStatusByPaneKey[paneKey]
+    putAgentStatus(mockStoreState, paneKey, null)
     writeAccepted.resolve(true)
     await flushAsyncTicks()
 
@@ -600,7 +602,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -611,7 +613,7 @@ describe('connectPanePty', () => {
           terminalTitle: 'Codex',
           stateHistory: []
         }
-      }
+      })
     }
     const terminalTarget = createKeyboardEventTarget()
     const pane = createPane(1)

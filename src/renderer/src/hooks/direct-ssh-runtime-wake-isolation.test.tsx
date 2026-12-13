@@ -144,6 +144,7 @@ describe('runtime and direct SSH wake isolation', () => {
             ]),
             targetLabels: new Map([['runtime-owned-target', 'runtime target']]),
             removedTargetLabels: new Map(),
+            targetGenerations: new Map(),
             targetsHydrated: true
           }
         ]

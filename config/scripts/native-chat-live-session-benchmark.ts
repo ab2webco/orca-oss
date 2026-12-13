@@ -12,14 +12,14 @@ import { performance } from 'node:perf_hooks'
 import type { NativeChatMessage, NativeChatSession } from '../../src/shared/native-chat-types'
 import { getVerifiedNativeChatCommands } from '../../src/shared/native-chat-agent-profiles'
 import { surfaceSkillInvocationUserTurns } from '../../src/shared/native-chat-command-envelope'
-import { prepareNativeChatLiveMessages } from '../../src/renderer/src/components/native-chat/native-chat-live-message-preparation'
-import { mergeNativeChatLiveSession } from '../../src/renderer/src/components/native-chat/native-chat-live-status'
+import { prepareNativeChatLiveMessages } from '../../src/renderer/src/components/terminal-chat/native-chat-live-message-preparation'
+import { mergeNativeChatLiveSession } from '../../src/renderer/src/components/terminal-chat/native-chat-live-status'
 import {
   matchingNativeChatUserTexts,
   selectPendingIndicesRepresentedByUserTexts
-} from '../../src/renderer/src/components/native-chat/native-chat-pending-occurrence'
-import { pendingSendsAsMessages } from '../../src/renderer/src/components/native-chat/native-chat-pending'
-import { assembleNativeChatSession } from '../../src/renderer/src/components/native-chat/native-chat-session-assembler'
+} from '../../src/renderer/src/components/terminal-chat/native-chat-pending-occurrence'
+import { pendingSendsAsMessages } from '../../src/renderer/src/components/terminal-chat/native-chat-pending'
+import { assembleNativeChatSession } from '../../src/renderer/src/components/terminal-chat/native-chat-session-assembler'
 
 type Operation = (index: number) => number
 type ExpectedChecksum = (iterations: number) => number

@@ -182,7 +182,7 @@ export async function collectRendererCensus(page, configuredLineageDepth) {
         mountedIdsTruncated: Math.max(0, mountedWorktreeIds.length - 100)
       },
       agentRows: {
-        storeLive: Object.keys(state.agentStatusByPaneKey ?? {}).length,
+        storeLive: state.agentStatusByPaneKey?.size ?? 0,
         storeRetained: Object.keys(state.retainedAgentsByPaneKey ?? {}).length,
         mounted: mountedAgentRows,
         diagnosticMounted: diagnosticCensus?.agentRows.mountedDom ?? null

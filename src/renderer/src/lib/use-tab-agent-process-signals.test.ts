@@ -13,6 +13,7 @@ import {
   resolveTabAgentFromSignals,
   useTabAgent
 } from './use-tab-agent'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppState = useAppStore.getInitialState()
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -174,7 +175,7 @@ describe('useTabAgent process signals', () => {
           ptyIdsByLeafId: { [LEAF_ID]: 'pty-1' }
         }
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       clearTabLaunchAgent
     })
   })

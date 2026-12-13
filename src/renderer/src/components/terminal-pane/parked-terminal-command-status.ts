@@ -30,7 +30,7 @@ export type ParkedTerminalCommandStatusPolicy = {
 // scrape against whatever process replaced it. Shared by parked watchers and the reveal
 // remount, which both recreate the detector long past the banner.
 export function readInFlightCommandCodeTurn(paneKey: string): { prompt: string } | null {
-  const entry = useAppStore.getState().agentStatusByPaneKey?.[paneKey]
+  const entry = useAppStore.getState().agentStatusByPaneKey?.get(paneKey)
   if (entry?.agentType !== 'command-code' || entry.state !== 'working') {
     return null
   }
@@ -69,7 +69,7 @@ export function createParkedTerminalCommandStatusPolicy(options: {
     const paneOwnerAgent = resolvePaneAgentOwner({
       launchAgent: tab?.launchAgent,
       startupLaunchAgent: state.agentLaunchConfigByPaneKey[paneKey]?.identity.agentType,
-      hookAgent: state.agentStatusByPaneKey[paneKey]?.agentType
+      hookAgent: state.agentStatusByPaneKey.get(paneKey)?.agentType
     })
     return canCommandCodeOutputOwnPane({
       foregroundAgent: foreground?.agent,
@@ -89,7 +89,7 @@ export function createParkedTerminalCommandStatusPolicy(options: {
       state.clearAgentLaunchConfig(paneKey)
       return
     }
-    const current = state.agentStatusByPaneKey[paneKey]
+    const current = state.agentStatusByPaneKey.get(paneKey)
     if (!current) {
       state.clearAgentLaunchConfig(paneKey)
       return
@@ -113,7 +113,7 @@ export function createParkedTerminalCommandStatusPolicy(options: {
       return
     }
     const currentState = useAppStore.getState()
-    const currentEntry = currentState.agentStatusByPaneKey[paneKey]
+    const currentEntry = currentState.agentStatusByPaneKey.get(paneKey)
     if (currentEntry?.agentType !== 'command-code' || currentEntry.state !== 'working') {
       return
     }
@@ -159,7 +159,7 @@ export function createParkedTerminalCommandStatusPolicy(options: {
       if (parseAppSshPtyId(ptyId) === null) {
         return
       }
-      dropCommandFinishedStatusIfSameTurn(useAppStore.getState().agentStatusByPaneKey[paneKey])
+      dropCommandFinishedStatusIfSameTurn(useAppStore.getState().agentStatusByPaneKey.get(paneKey))
     },
 
     // Port of pty-connection's seedCommandCodeOutputWorkingStatus (store-level only).
@@ -173,7 +173,7 @@ export function createParkedTerminalCommandStatusPolicy(options: {
         return
       }
       const currentState = useAppStore.getState()
-      const currentEntry = currentState.agentStatusByPaneKey[paneKey]
+      const currentEntry = currentState.agentStatusByPaneKey.get(paneKey)
       const currentTitle = currentState.runtimePaneTitlesByTabId?.[tabId]?.[paneId]
       const normalizedPrompt = prompt.trim()
       if (

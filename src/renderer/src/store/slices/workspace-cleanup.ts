@@ -1173,7 +1173,7 @@ function buildWorkspaceCleanupAgentStatusIndex(
   includedTabIds?: ReadonlySet<string>
 ): Map<string, AgentStatusEntry[]> {
   const agentStatusesByTabId = new Map<string, AgentStatusEntry[]>()
-  for (const entry of Object.values(state.agentStatusByPaneKey)) {
+  for (const entry of state.agentStatusByPaneKey.values()) {
     const tabId = getPaneKeyTabId(entry.paneKey)
     if (includedTabIds && !includedTabIds.has(tabId)) {
       continue
