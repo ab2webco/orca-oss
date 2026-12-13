@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { getSharedClaudeTranscriptsRoot } from '../claude-accounts/shared-transcript-store'
 import { writeFileAtomically } from '../codex-accounts/fs-utils'
 import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
+import { readClaudeTranscript, type ClaudeTranscriptRecord } from './claude-transcript-history'
 import {
   claudeStructuredSessions,
   type ClaudeStructuredSessionRegistry
@@ -14,16 +16,22 @@ export function savesClaudeSessionIn(
   return (claudeSessionId) => tabs.update(sessionId, { providerSessionId: claudeSessionId })
 }
 
+type ReadClaudeTranscript = (claudeSessionId: string) => Promise<ClaudeTranscriptRecord[]>
+
+const readSharedClaudeTranscript: ReadClaudeTranscript = (claudeSessionId) =>
+  readClaudeTranscript(getSharedClaudeTranscriptsRoot(), claudeSessionId)
+
 /**
  * Puts the chats an earlier run saved back in the registry, so upstream's window mirrors and
- * reopens them. None starts Claude until its next turn, which resumes the saved conversation.
+ * reopens them with their saved conversation. None starts Claude until its next turn, which resumes it.
  */
 export function restoreSavedChats(
   tabs: AgentSessionTabInventory = agentSessionTabs,
-  registry: ClaudeStructuredSessionRegistry = claudeStructuredSessions
+  registry: ClaudeStructuredSessionRegistry = claudeStructuredSessions,
+  readTranscript: ReadClaudeTranscript = readSharedClaudeTranscript
 ): void {
   for (const record of tabs.saved()) {
-    registry.create(
+    const { session } = registry.create(
       record.sessionId,
       {
         id: record.worktreeId,
@@ -36,6 +44,8 @@ export function restoreSavedChats(
         onClaudeSession: savesClaudeSessionIn(tabs, record.sessionId)
       }
     )
+    // Why caught: an unreadable transcript leaves the chat empty, and it still resumes on send.
+    void session.restoreHistory(readTranscript).catch(() => {})
   }
 }
 

@@ -19,6 +19,7 @@ import { AgentSessionJournalStore, type JournalPageRequest } from './agent-sessi
 import { ClaudeSessionOptions } from './claude-session-options'
 import { ClaudeToolPrompts, type ToolPromptOutcome } from './claude-tool-prompts'
 import { ClaudeSdkJournalProjector } from './claude-sdk-journal-projection'
+import { claudeTranscriptRows, type ClaudeTranscriptRecord } from './claude-transcript-history'
 
 export type ClaudeStructuredSessionDeps = {
   open: (
@@ -225,6 +226,20 @@ export class ClaudeStructuredSession {
     }
     this.emit({ type: 'end' })
     this.listeners.clear()
+  }
+
+  /** Shows the saved conversation this chat resumes, unless a turn started while it was read. */
+  async restoreHistory(
+    read: (claudeSessionId: string) => Promise<ClaudeTranscriptRecord[]>
+  ): Promise<void> {
+    if (!this.deps.resumeFrom) {
+      return
+    }
+    const records = await read(this.deps.resumeFrom)
+    if (this.opening || this.connection) {
+      return
+    }
+    this.publish(claudeTranscriptRows(this.projector, records))
   }
 
   history(request: JournalPageRequest): AgentSessionHistoryPage {

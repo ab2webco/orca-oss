@@ -85,6 +85,19 @@ function harness() {
   return { registry, tabs, call, create }
 }
 
+const savedChat: AgentSessionTabRecord = {
+  tabId: 'tab-b',
+  sessionId: 'chat-0005',
+  worktreeId: 'r1::/repo/wt',
+  worktreePath: '/repo/wt',
+  repoId: 'r1',
+  claudeAccountId: 'pane-account',
+  agent: 'claude',
+  title: 'Claude',
+  createdAt: 1,
+  providerSessionId: 'claude-88'
+}
+
 const firstMessage = {
   clientMessageId: 'm1',
   body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'hi' }] }
@@ -146,23 +159,11 @@ describe('host-owned chat tabs', () => {
   })
 
   it("brings back a saved chat after a restart, held, and resumes Claude's conversation on its next turn", async () => {
-    const saved: AgentSessionTabRecord = {
-      tabId: 'tab-b',
-      sessionId: 'chat-0005',
-      worktreeId: 'r1::/repo/wt',
-      worktreePath: '/repo/wt',
-      repoId: 'r1',
-      claudeAccountId: 'pane-account',
-      agent: 'claude',
-      title: 'Claude',
-      createdAt: 1,
-      providerSessionId: 'claude-88'
-    }
     const tabs = new AgentSessionTabInventory()
-    tabs.attachPersistence({ read: () => JSON.stringify([saved]), write: () => {} })
+    tabs.attachPersistence({ read: () => JSON.stringify([savedChat]), write: () => {} })
     const registry = new ClaudeStructuredSessionRegistry()
 
-    restoreSavedChats(tabs, registry)
+    restoreSavedChats(tabs, registry, async () => [])
     expect(registry.holdsSessions()).toBe(true)
     expect(registry.worktreeOf('chat-0005')).toMatchObject({ claudeAccountId: 'pane-account' })
     expect(sdk.launches.some((launch) => launch.options?.resume === 'claude-88')).toBe(false)
@@ -175,5 +176,64 @@ describe('host-owned chat tabs', () => {
     expect(sdk.launches.at(-1)?.options).toMatchObject({ resume: 'claude-88' })
     sdk.deliver({ type: 'system', subtype: 'init', session_id: 'claude-99', slash_commands: [] })
     expect(tabs.record('chat-0005')?.providerSessionId).toBe('claude-99')
+  })
+
+  it('shows a restored chat its saved conversation before its next turn', async () => {
+    const tabs = new AgentSessionTabInventory()
+    tabs.attachPersistence({
+      read: () => JSON.stringify([{ ...savedChat, sessionId: 'chat-0007' }]),
+      write: () => {}
+    })
+    const registry = new ClaudeStructuredSessionRegistry()
+    const read = vi.fn(async () => [
+      { type: 'user', uuid: 'u1', message: { role: 'user', content: 'before restart' } },
+      {
+        type: 'assistant',
+        uuid: 'a1',
+        parentUuid: 'u1',
+        message: { role: 'assistant', content: [{ type: 'text', text: 'saved answer' }] }
+      }
+    ])
+
+    restoreSavedChats(tabs, registry, read)
+    await vi.waitFor(() =>
+      expect(
+        registry.get('chat-0007')!.history({ direction: 'tail', limit: 10 }).items
+      ).toHaveLength(3)
+    )
+
+    expect(read).toHaveBeenCalledWith('claude-88')
+    const bodies = registry.get('chat-0007')!.history({ direction: 'tail', limit: 10 }).items
+    expect(bodies.map((item) => item.body)).toEqual([
+      expect.objectContaining({ kind: 'turn', state: 'completed' }),
+      expect.objectContaining({ role: 'user', blocks: [{ type: 'text', text: 'before restart' }] }),
+      expect.objectContaining({
+        role: 'assistant',
+        blocks: [{ type: 'text', text: 'saved answer' }]
+      })
+    ])
+  })
+
+  it('does not write the saved conversation under a turn that started while it was read', async () => {
+    const tabs = new AgentSessionTabInventory()
+    tabs.attachPersistence({
+      read: () => JSON.stringify([{ ...savedChat, sessionId: 'chat-0008' }]),
+      write: () => {}
+    })
+    const registry = new ClaudeStructuredSessionRegistry()
+    let finishRead: (records: Record<string, unknown>[]) => void = () => {}
+    const read = () => new Promise<Record<string, unknown>[]>((resolve) => (finishRead = resolve))
+
+    restoreSavedChats(tabs, registry, read)
+    await registry.get('chat-0008')!.send({
+      clientMessageId: 'm3',
+      text: 'new',
+      content: [{ type: 'text', text: 'new' }]
+    })
+    finishRead([{ type: 'user', uuid: 'u1', message: { role: 'user', content: 'old' } }])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const items = registry.get('chat-0008')!.history({ direction: 'tail', limit: 10 }).items
+    expect(items.some((item) => item.itemId === 'u1')).toBe(false)
   })
 })
