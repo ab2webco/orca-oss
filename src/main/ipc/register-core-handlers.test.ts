@@ -199,6 +199,7 @@ vi.mock('../native-chat/attachments/chat-attachment-ipc-handlers', () => ({
   registerChatAttachmentHandlers: vi.fn()
 }))
 vi.mock('./file-chunk-read-ipc', () => ({ registerFileChunkReadHandler: vi.fn() }))
+vi.mock('./worktree-sleep-record-ipc', () => ({ registerWorktreeSleepRecordHandler: vi.fn() }))
 
 vi.mock('./cli', () => ({
   registerCliHandlers: registerCliHandlersMock

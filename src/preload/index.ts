@@ -8,6 +8,7 @@ import {
   chatSurfaceShellBridge,
   chatSurfaceSpeechBridge,
   chatSurfaceUiBridge,
+  chatSurfaceWorktreesBridge,
   linkPreviewBridge
 } from './api/chat-surface-bridges'
 import { subscribeLocalRuntime } from './api/local-runtime-subscribe-bridge'
@@ -847,6 +848,7 @@ const api = {
   } satisfies PreloadApi['sparsePresets'],
 
   worktrees: {
+    ...chatSurfaceWorktreesBridge,
     list: (args) => ipcRenderer.invoke('worktrees:list', args),
     listRetiredNames: (args) => ipcRenderer.invoke('worktrees:listRetiredNames', args),
 

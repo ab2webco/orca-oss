@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Why: OrcaRuntimeService still owns the mutable live graph, PTY handles, waiters, mobile floor/layout state, and managed-worktree reconciliation. Stateless browser and file command adapters live beside it; the remaining split points need state-owner extraction before enforcing max-lines. */
 /* eslint-disable unicorn/no-useless-spread -- Why: waiter sets and handle keys are cloned intentionally before mutation so resolution and rejection can safely remove entries while iterating. */
 /* eslint-disable no-control-regex -- Why: terminal normalization must strip ANSI and OSC control sequences from PTY output before returning bounded text to agents. */
+import { dropStrandedSleepRecord } from './stranded-sleep-record'
 import {
   detectAgentStatusFromTitle,
   isClaudeManagementTitle,
@@ -5304,6 +5305,19 @@ export class OrcaRuntimeService {
       console.warn('[orchestration] failed to stage legacy worker resume fence', error)
     }
     return plan
+  }
+
+  /** The window reopened a slept agent whose tab is gone in a fresh tab; its sleep record is spent. */
+  async retireStrandedSleepRecord(worktreeId: string, paneKey: string): Promise<void> {
+    const store = this.store
+    const hostId = this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId)
+    const session = hostId && store?.getWorkspaceSession ? store.getWorkspaceSession(hostId) : null
+    const next = session ? dropStrandedSleepRecord(session, worktreeId, paneKey) : null
+    if (!next || !hostId || !store?.setWorkspaceSession) {
+      return
+    }
+    store.setWorkspaceSession(next, hostId)
+    await this.flushWorkspaceSessionOrThrowAsync()
   }
 
   private async flushWorkspaceSessionOrThrowAsync(): Promise<void> {

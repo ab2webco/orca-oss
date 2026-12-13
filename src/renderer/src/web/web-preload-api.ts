@@ -167,6 +167,7 @@ import {
   webChatSurfaceFsApi,
   webChatSurfaceShellApi,
   webChatSurfaceUiApi,
+  webChatSurfaceWorktreesApi,
   webSkillDeletionApi
 } from './web-preload-chat-surface'
 
@@ -1828,6 +1829,7 @@ function createReposApi(): NonNullable<Partial<PreloadApi>['repos']> {
 
 function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees']> {
   return {
+    ...webChatSurfaceWorktreesApi,
     list: async ({ repoId }) => {
       const owned = await callRuntimeResultWithOwner<{ worktrees: Worktree[] }>('worktree.list', {
         repo: repoId,
