@@ -60,7 +60,11 @@ import { forgetAgentHibernationTabOutput } from '@/lib/agent-hibernation-output-
 import { forgetForegroundTerminalTabs } from '@/lib/foreground-terminal-tabs'
 import { terminalLayoutEqual } from '@/lib/terminal-layout-equality'
 import { forgetAgentStartupDeliveriesForTabs } from '@/lib/agent-startup-delivery-guards'
-import { clearTransientTerminalState, emptyLayoutSnapshot } from './terminal-helpers'
+import {
+  clearTransientTerminalState,
+  emptyLayoutSnapshot,
+  singlePaneLayoutSnapshot
+} from './terminal-helpers'
 import {
   collectReleasedLeafIds,
   hydrateWorkspaceTerminalRows,
@@ -652,6 +656,10 @@ export type TerminalSlice = {
       viewMode?: Tab['viewMode']
       startupCwd?: string
       forceHostRuntime?: boolean
+      /** Stable leaf identity: an already-live pane's, or a host launch's pane before its process. */
+      initialLeafId?: string
+      /** Published atomically with the tab so its first mount cannot spawn a bare shell. */
+      pendingStartup?: TerminalSlice['pendingStartupByTabId'][string]
     }
   ) => TerminalTab
   openNewTerminalTabInActiveWorkspace: (groupId: string) => Promise<void>
@@ -1554,8 +1562,18 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
         },
         terminalLayoutsByTabId: {
           ...orphanCleanupPatch.terminalLayoutsByTabId,
-          [tab.id]: emptyLayoutSnapshot()
-        }
+          [tab.id]: options?.initialLeafId
+            ? singlePaneLayoutSnapshot(options.initialLeafId, options.initialPtyId)
+            : emptyLayoutSnapshot()
+        },
+        ...(options?.pendingStartup
+          ? {
+              pendingStartupByTabId: {
+                ...s.pendingStartupByTabId,
+                [tab.id]: withStartupLaunchToken(options.pendingStartup)
+              }
+            }
+          : {})
       }
     })
     const shouldRecordInteraction =
@@ -3828,17 +3846,10 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
   },
 
   queueTabStartupCommand: (tabId, startup) => {
-    // Why: launchToken is only meaningful for tracked launch-config reuse; plain startup commands must not mint a synthetic token.
-    const launchToken = startup.launchConfig
-      ? (startup.launchToken ?? createBrowserUuid())
-      : undefined
     set((s) => ({
       pendingStartupByTabId: {
         ...s.pendingStartupByTabId,
-        [tabId]: {
-          ...startup,
-          ...(launchToken ? { launchToken } : {})
-        }
+        [tabId]: withStartupLaunchToken(startup)
       }
     }))
   },
@@ -4497,3 +4508,13 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
     })
   }
 })
+
+// Why: launchToken is only meaningful for tracked launch-config reuse; plain startup commands must not mint a synthetic token.
+function withStartupLaunchToken(
+  startup: TerminalSlice['pendingStartupByTabId'][string]
+): TerminalSlice['pendingStartupByTabId'][string] {
+  const launchToken = startup.launchConfig
+    ? (startup.launchToken ?? createBrowserUuid())
+    : undefined
+  return { ...startup, ...(launchToken ? { launchToken } : {}) }
+}
