@@ -208,8 +208,9 @@ type UpstreamPluginAutoUpdateApi = Pick<
 
 export type PluginsApi = UpstreamPluginAutoUpdateApi & {
   /** Persists one manifest-declared setting; secrets go to the plugin vault,
-   *  everything else to the same settings.json `settings:own` reads. */
-  setSetting: (args: {
+   *  everything else to the same settings.json `settings:own` reads. Not upstream's `setSetting`,
+   *  which takes any JSON value and answers ok or an error; this one answers the plugin list. */
+  writeSetting: (args: {
     pluginKey: string
     key: string
     value: string | number | boolean

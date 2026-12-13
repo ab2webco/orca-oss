@@ -581,11 +581,11 @@ async function typeWebhookUrl(container: HTMLElement, value: string): Promise<vo
 
 describe('PluginsSettingsSection declared settings', () => {
   it('adopts the list the write returns, so the row only leaves needs-setup once main agrees', async () => {
-    const setSetting = vi.fn().mockResolvedValue([configuredPlugin])
+    const writeSetting = vi.fn().mockResolvedValue([configuredPlugin])
     installApi({
       list: vi.fn().mockResolvedValue([unconfiguredPlugin]),
       refresh: vi.fn().mockResolvedValue([unconfiguredPlugin]),
-      setSetting
+      writeSetting
     })
     const { container } = await renderSection()
 
@@ -596,7 +596,7 @@ describe('PluginsSettingsSection declared settings', () => {
     await act(async () => click(configure))
     await typeWebhookUrl(container, 'https://hooks.test/a')
 
-    expect(setSetting).toHaveBeenCalledWith({
+    expect(writeSetting).toHaveBeenCalledWith({
       pluginKey: 'acme.notes',
       key: 'webhookUrl',
       value: 'https://hooks.test/a'
@@ -609,7 +609,7 @@ describe('PluginsSettingsSection declared settings', () => {
     installApi({
       list: vi.fn().mockResolvedValue([unconfiguredPlugin]),
       refresh: vi.fn().mockResolvedValue([unconfiguredPlugin]),
-      setSetting: vi.fn().mockRejectedValue(new Error('value exceeds 4096 bytes'))
+      writeSetting: vi.fn().mockRejectedValue(new Error('value exceeds 4096 bytes'))
     })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { container } = await renderSection()

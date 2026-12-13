@@ -712,7 +712,7 @@ const api = {
       ipcRenderer.invoke('plugins:rollbackMarketplacePlugin', args),
     remove: (args: { pluginKey: string }): Promise<PluginHostListEntry[]> =>
       ipcRenderer.invoke('plugins:remove', args),
-    setSetting: (args: {
+    writeSetting: (args: {
       pluginKey: string
       key: string
       value: string | number | boolean
