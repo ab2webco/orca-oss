@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { RuntimeMobileSessionAgentTab } from '../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionTabsResult } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { defaultAgentChatLabel } from '../../shared/agent-session/conversation-naming/agent-session-chat-label'
 
 /** A chat tab's title until Claude names its conversation. */
 export const DEFAULT_AGENT_SESSION_TAB_TITLE = 'Claude'
-/** A Codex chat tab's title until Codex names its thread. */
-export const DEFAULT_CODEX_SESSION_TAB_TITLE = 'Codex'
+/** A Codex chat tab's title until Codex names its thread: the name upstream's renderer opens it with. */
+export const DEFAULT_CODEX_SESSION_TAB_TITLE = defaultAgentChatLabel('codex')
 
 export type AgentSessionTabAgent = 'claude' | 'codex'
 
