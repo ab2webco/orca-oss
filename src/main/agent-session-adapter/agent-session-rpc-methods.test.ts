@@ -188,7 +188,7 @@ describe('agentSession RPC methods', () => {
       h.call('agentSession.create', {
         envelope: envelope('chat-0002', 'op', null),
         worktree: 'id:x',
-        agent: 'codex'
+        agent: 'gemini'
       })
     ).resolves.toMatchObject({
       ok: false,
