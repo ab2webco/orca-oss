@@ -5,6 +5,8 @@ import { canToggleNativeChat } from '../terminal-chat/native-chat-availability'
 import { resolveCommittedTitleAgentType } from '@/lib/pane-agent-evidence'
 import SortableTab from './SortableTab'
 import EditorFileTab from './EditorFileTab'
+import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { agentTypeToIconAgent } from '@/lib/agent-status'
 import BrowserTab from './BrowserTab'
 import type { DropIndicator } from './drop-indicator'
 import type { TabDragItemData } from '../tab-group/useTabDragSplit'
@@ -200,6 +202,14 @@ export function renderTabBarItems({
           dragData={dragData}
           dropIndicator={dropIndicatorByVisibleId.get(item.id) ?? null}
           includeTopTabBorder={includeTopTabBorder}
+          // Why: upstream's tab row draws a chat tab with its agent's icon, not a file's.
+          leadingIcon={
+            item.type === 'agent-session' ? (
+              <span className="mr-1 inline-flex shrink-0">
+                <AgentIcon agent={agentTypeToIconAgent(item.data.agentSessionAgent)} size={12} />
+              </span>
+            ) : undefined
+          }
         />
       )
     }
