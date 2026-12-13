@@ -85,6 +85,7 @@ describe('native preload chat surface members', () => {
     const api = await loadApi()
     expect(api.nativeChat.publishVisualGuestTheme).toBeUndefined()
     expect(api.nativeChat.captureFrame).toBeUndefined()
+    expect(api.shell.confirmUncHostAccess).toBeUndefined()
     expect(api.repos.listWslMoved).toBeUndefined()
     expect(api.rateLimits.readAntigravityUsageForTarget).toBeUndefined()
     expect(api.runtimeEnvironments.wslHosts).toBeUndefined()

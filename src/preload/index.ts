@@ -1035,6 +1035,7 @@ const api = {
     spawn: (opts: {
       /** The pane's agent, whose command the host plans; `command` is then empty. */
       agentLaunch?: AgentPaneLaunchRequest
+      resumeOrigin?: 'saved'
       cols: number
       rows: number
       cwd?: string
