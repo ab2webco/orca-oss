@@ -20,7 +20,7 @@ export async function readGameInboxThreads(
   const result = await callRuntimeRpc<unknown>(
     scope.target,
     'game.inboxThreads',
-    { worktreeId: scope.worktreeId, team: true },
+    { worktreeId: scope.worktreeId, team: true, memory: true },
     { timeoutMs: GAME_INBOX_THREADS_RPC_TIMEOUT_MS }
   )
   return { ...parseGameInboxThreads(result), team: parseGameTeamThread(result) }

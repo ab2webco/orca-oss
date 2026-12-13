@@ -29,7 +29,14 @@ const Post: z.ZodType<GameTeamPost> = z.object({
   failure: z
     .object({ kind: z.enum(['rejected', 'failed']), reason: z.string().nullable() })
     .nullable(),
-  prs: z.array(z.string()).catch([])
+  prs: z.array(z.string()).catch([]),
+  lesson: z
+    .object({
+      kind: z.enum(['failure', 'achievement']),
+      count: z.number().int().min(1)
+    })
+    .optional()
+    .catch(undefined)
 })
 
 /** The host's Team thread, or, from a host too old to send one, its per-ticket threads merged. */

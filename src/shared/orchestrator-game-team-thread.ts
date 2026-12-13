@@ -21,7 +21,8 @@ export const GAME_TEAM_POST_KINDS = [
   'blocked',
   'note',
   'started',
-  'system'
+  'system',
+  'memory'
 ] as const
 export type GameTeamPostKind = (typeof GAME_TEAM_POST_KINDS)[number]
 
@@ -48,7 +49,11 @@ export type GameTeamPost = {
   failure: GameMessageFailure | null
   /** PR refs (links or numbers) a report named in its envelope. */
   prs: string[]
+  /** A `memory` post's lesson: what Orca kept from this member's outcome. */
+  lesson?: GameTeamLesson
 }
+
+export type GameTeamLesson = { kind: 'failure' | 'achievement'; count: number }
 
 export type GameTeamThread = { posts: GameTeamPost[] }
 

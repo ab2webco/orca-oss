@@ -35,6 +35,22 @@ describe('parseGameTeamThread', () => {
     expect(parsed.posts.map((one) => [one.id, one.kind])).toEqual([['msg_1', 'note']])
   })
 
+  it("reads a memory chip's lesson, and keeps the chip when only its lesson is odd", () => {
+    const parsed = parseGameTeamThread({
+      team: {
+        posts: [
+          post({ kind: 'memory', lesson: { kind: 'failure', count: 2 } }),
+          post({ id: 'msg_2', kind: 'memory', lesson: { kind: 'odd', count: 0 } as never })
+        ]
+      }
+    })
+
+    expect(parsed.posts.map((one) => [one.id, one.kind, one.lesson])).toEqual([
+      ['msg_1', 'memory', { kind: 'failure', count: 2 }],
+      ['msg_2', 'memory', undefined]
+    ])
+  })
+
   it('merges the per-ticket threads when an older host sends no Team thread', () => {
     const parsed = parseGameTeamThread({
       threads: [
