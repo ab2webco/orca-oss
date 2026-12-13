@@ -41,7 +41,7 @@ import {
   type AgentSessionTabInventory
 } from './agent-session-tab-inventory'
 import { savesClaudeSessionIn } from './agent-session-saved-chats'
-import { agentSessionStatusMethod } from './agent-session-status-method'
+import { agentSessionStatusMethods } from './agent-session-status-method'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
 import { StructuredChatUnavailableError } from './claude-structured-launch'
@@ -294,6 +294,6 @@ export function agentSessionRpcMethods(
     }),
     ...agentSessionOptionMethods(registry),
     agentSessionCreateSupportMethod(),
-    agentSessionStatusMethod()
+    ...agentSessionStatusMethods()
   ]
 }

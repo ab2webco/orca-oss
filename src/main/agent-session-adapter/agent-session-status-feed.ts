@@ -13,6 +13,12 @@ import {
   claudeStructuredSessions,
   type ClaudeStructuredSessionRegistry
 } from './claude-structured-session-registry'
+import {
+  localChatScope,
+  turnEdges,
+  type PendingPromptKind,
+  type TurnEdgeEvent
+} from './agent-session-turn-edges'
 
 const PROMPT_PREVIEW_LENGTH = 200
 const TITLE_RETRY_MS = 5_000
@@ -23,7 +29,8 @@ export type ReadClaudeTitle = (claudeSessionId: string) => Promise<string | null
 type ChatTrack = {
   latestPrompt: string
   lastAssistantMessage: string | null
-  pendingPrompts: Set<string>
+  pendingPrompts: Map<string, PendingPromptKind>
+  runningTurns: Set<string>
   updatedAt: number
   published: string | null
   stop: () => void
@@ -49,6 +56,7 @@ export class AgentSessionStatusFeed {
   private readonly tracks = new Map<string, ChatTrack>()
   private readonly listeners = new Set<(event: AgentSessionStatusEvent) => void>()
   private readonly titling = new Set<string>()
+  private readonly edgeListeners = new Map<(event: TurnEdgeEvent) => void, boolean>()
   private stopInventory: (() => void) | null = null
 
   constructor(
@@ -76,6 +84,13 @@ export class AgentSessionStatusFeed {
     listener({ type: 'snapshot', sessions: this.summaries() })
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** Turn ends and, with `includePrompts`, newly waiting prompts, from now on: no snapshot, no replay. */
+  subscribeEdges(listener: (event: TurnEdgeEvent) => void, includePrompts: boolean): () => void {
+    this.start()
+    this.edgeListeners.set(listener, includePrompts)
+    return () => this.edgeListeners.delete(listener)
   }
 
   private emit(event: AgentSessionStatusEvent): void {
@@ -113,7 +128,8 @@ export class AgentSessionStatusFeed {
     const track: ChatTrack = {
       latestPrompt: '',
       lastAssistantMessage: null,
-      pendingPrompts: new Set(),
+      pendingPrompts: new Map(),
+      runningTurns: new Set(),
       updatedAt: this.now(),
       published: null,
       stop: () => {}
@@ -135,6 +151,8 @@ export class AgentSessionStatusFeed {
           ? (event.batch?.items ?? [])
           : []
     let turnEnded = false
+    const runningBefore = new Set(track.runningTurns)
+    const pendingBefore = new Map(track.pendingPrompts)
     for (const item of items) {
       const body = item.body
       if (body.kind === 'message' && body.role === 'user') {
@@ -143,17 +161,44 @@ export class AgentSessionStatusFeed {
         track.lastAssistantMessage = messageText(item) || track.lastAssistantMessage
       } else if (body.kind === 'approval' || body.kind === 'question') {
         if (body.resolution.state === 'pending') {
-          track.pendingPrompts.add(item.itemId)
+          track.pendingPrompts.set(item.itemId, body.kind)
         } else {
           track.pendingPrompts.delete(item.itemId)
         }
-      } else if (body.kind === 'turn' && body.state !== 'running') {
+      } else if (body.kind === 'turn' && body.state === 'running') {
+        track.runningTurns.add(item.itemId)
+      } else if (body.kind === 'turn') {
+        track.runningTurns.delete(item.itemId)
         turnEnded = true
       }
     }
     this.publish(sessionId)
+    if (event.type === 'batch' && event.batch && this.edgeListeners.size > 0) {
+      this.emitEdges(
+        turnEdges({
+          sessionId,
+          scope: localChatScope(this.tabs.record(sessionId)?.worktreeId ?? ''),
+          cursor: event.batch.cursor,
+          items,
+          runningBefore,
+          pendingBefore,
+          pendingAfter: track.pendingPrompts,
+          now: this.now()
+        })
+      )
+    }
     if (turnEnded) {
       this.nameFromTranscript(sessionId, true)
+    }
+  }
+
+  private emitEdges(edges: TurnEdgeEvent[]): void {
+    for (const edge of edges) {
+      for (const [listener, includePrompts] of this.edgeListeners) {
+        if (edge.type === 'completion' || includePrompts) {
+          listener(edge)
+        }
+      }
     }
   }
 
