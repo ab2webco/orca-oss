@@ -15470,6 +15470,18 @@ export class OrcaRuntimeService {
     return this.requireAccountServices().claudeAccounts.addCustomEndpointAccount(input)
   }
 
+  // Why a remote client may rename: the name is a label on the record, with no path or token in it.
+  renameManagedAccount(
+    agent: 'claude' | 'codex',
+    accountId: string,
+    displayName: string | null
+  ): Promise<ClaudeRateLimitAccountsState | CodexRateLimitAccountsState> {
+    const services = this.requireAccountServices()
+    return agent === 'claude'
+      ? services.claudeAccounts.renameAccount(accountId, displayName)
+      : services.codexAccounts.renameAccount(accountId, displayName)
+  }
+
   // Why these two share that exemption: the read hands back no token and the
   // update names an account id, so neither lets a caller reach a host path.
   getClaudeCustomEndpointAccountConfig(accountId: string): ClaudeCustomEndpointAccountConfig {

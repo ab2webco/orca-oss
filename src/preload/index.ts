@@ -2376,6 +2376,8 @@ const api = {
 
   codexAccounts: {
     list: (): Promise<unknown> => ipcRenderer.invoke('codexAccounts:list'),
+    rename: (args: { accountId: string; displayName: string | null }): Promise<unknown> =>
+      ipcRenderer.invoke('codexAccounts:rename', args),
     add: (args?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null }): Promise<unknown> =>
       ipcRenderer.invoke('codexAccounts:add', args),
     reauthenticate: (args: {
@@ -2409,6 +2411,8 @@ const api = {
 
   claudeAccounts: {
     list: (): Promise<unknown> => ipcRenderer.invoke('claudeAccounts:list'),
+    rename: (args: { accountId: string; displayName: string | null }): Promise<unknown> =>
+      ipcRenderer.invoke('claudeAccounts:rename', args),
     add: (args?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null }): Promise<unknown> =>
       ipcRenderer.invoke('claudeAccounts:add', args),
     addCustomEndpoint: (args: {

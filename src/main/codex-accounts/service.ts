@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: keeps Codex account lifecycle, path safety, login, and identity parsing in one audited main-process module. */
+import { renameManagedAccount } from '../account-display-name'
 import { randomUUID } from 'node:crypto'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -344,6 +345,20 @@ export class CodexAccountService {
 
   async removeAccount(accountId: string): Promise<CodexRateLimitAccountsState> {
     return this.serializeMutation(() => this.doRemoveAccount(accountId))
+  }
+
+  /** The name shown for this account; null goes back to its email. */
+  async renameAccount(
+    accountId: string,
+    displayName: string | null
+  ): Promise<CodexRateLimitAccountsState> {
+    return this.serializeMutation(async () => {
+      const accounts = this.store.getSettings().codexManagedAccounts
+      this.store.updateSettings({
+        codexManagedAccounts: renameManagedAccount(accounts, accountId, displayName)
+      })
+      return this.getSnapshot()
+    })
   }
 
   async selectAccount(accountId: string | null): Promise<CodexRateLimitAccountsState> {
@@ -1208,6 +1223,7 @@ export class CodexAccountService {
     return {
       id: account.id,
       email: account.email,
+      ...(account.displayName ? { displayName: account.displayName } : {}),
       managedHomeRuntime: account.managedHomeRuntime ?? 'host',
       wslDistro: account.wslDistro ?? null,
       providerAccountId: account.providerAccountId ?? null,

@@ -17,6 +17,11 @@ import type { CodexConfigSyncStatus } from '../../shared/codex-config-sync-types
 import type { GrokAccountStatus } from '../../shared/rate-limit-types'
 
 export type CodexAccountsApi = {
+  /** The name shown for an account; null goes back to its email. */
+  rename: (args: {
+    accountId: string
+    displayName: string | null
+  }) => Promise<CodexRateLimitAccountsState>
   getLivePtyAccount: (args: { ptyId: string }) => Promise<ManagedPtyAccountOwner>
   list: () => Promise<CodexRateLimitAccountsState>
   add: (args?: {
@@ -51,6 +56,11 @@ export type CodexAccountsApi = {
 }
 
 export type ClaudeAccountsApi = {
+  /** The name shown for an account; null goes back to its email. */
+  rename: (args: {
+    accountId: string
+    displayName: string | null
+  }) => Promise<ClaudeRateLimitAccountsState>
   addCustomEndpoint: (args: {
     label: string
     baseUrl: string
