@@ -267,8 +267,10 @@ test('Team cards carry names, live detail and V28 status marks', async ({
       })
     }
     // V28 draws each card's face as the scene draws that character, in every style: the lead's and
-    // the two members'; the advisor's mark left the Home in 3da83296bfd.
-    const faces = panel.locator('canvas[data-team-face]')
+    // the two members'. Why not every canvas: the advisor's mark in the header (7b0bd2cf413) has one too.
+    const faces = panel.locator(
+      '[data-agent-home-open="avatar"] canvas[data-team-face], [data-agent-home-member] canvas[data-team-face]'
+    )
     for (const style of STYLES) {
       await setStyle(style)
       await expect(panel.locator(`[data-team-scene="${style}"]`)).toBeVisible()
