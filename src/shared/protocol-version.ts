@@ -254,8 +254,14 @@ export const MOBILE_AGENT_TEAMS_NAMES_RUNTIME_CAPABILITY = 'mobile.agent-teams-n
 // Why: an older host strips claudeAccountId/codexAccountId from session.tabs.createTerminal, so the phone hides its account choice (ORCA-1592).
 export const MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY = 'mobile.new-tab-account.v1' as const
 
+// Why a literal: upstream's capability module pulls the agent-session tree into this widely
+// imported file; protocol-version.test pins it to upstream's STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY.
+// Paired clients still get terminals: upstream's route also needs client-launch-mode, not advertised.
+export const STRUCTURED_CHAT_RUNTIME_CAPABILITY = 'agent-session.structured.v1' as const
+
 export const RUNTIME_CAPABILITIES = [
   'runtime.status.compat.v1',
+  STRUCTURED_CHAT_RUNTIME_CAPABILITY,
   'runtime.environments.v1',
   REMOTE_RUNTIME_SHARED_CONTROL_CAPABILITY,
   ORCHESTRATION_FEDERATION_RUNTIME_CAPABILITY,

@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import {
+  STRUCTURED_AGENT_SESSION_CLIENT_LAUNCH_MODE_CAPABILITY,
+  STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY
+} from './agent-session/capabilities/agent-session-runtime-capabilities'
+import {
+  nativeChatPreferenceFor,
+  resolveStructuredNativeChatSupport
+} from './agent-launch/choices/structured-native-chat-launch-route'
+import { getDefaultSettings } from './constants'
+import { withTerminalOnlyAgents } from './native-chat-terminal-only-agents'
+import { RUNTIME_CAPABILITIES, STRUCTURED_CHAT_RUNTIME_CAPABILITY } from './protocol-version'
+
+const ours = [...RUNTIME_CAPABILITIES]
+
+describe('structured chat on our host', () => {
+  it("advertises upstream's structured capability and not client launch mode", () => {
+    expect(STRUCTURED_CHAT_RUNTIME_CAPABILITY).toBe(STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY)
+    expect(ours).toContain(STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY)
+    expect(ours).not.toContain(STRUCTURED_AGENT_SESSION_CLIENT_LAUNCH_MODE_CAPABILITY)
+  })
+
+  it("routes a Claude launch on this desktop to the chat, and keeps a paired host's on its terminal", () => {
+    const launch = { agent: 'claude' as const, hostCapabilities: ours }
+    expect(resolveStructuredNativeChatSupport({ ...launch, executionHostId: 'local' })).toEqual({
+      supported: true
+    })
+    expect(
+      resolveStructuredNativeChatSupport({ ...launch, executionHostId: 'runtime:paired-1' })
+    ).toEqual({ supported: false, blocker: 'runtime-capability' })
+  })
+
+  it('keeps Codex on its terminal even when chat is the default surface', () => {
+    const defaults = getDefaultSettings('/home/me')
+    const chatByDefault = { ...defaults, agentDefaultSurface: 'chat' as const }
+    expect(nativeChatPreferenceFor(chatByDefault, 'codex')).toBe(false)
+    expect(nativeChatPreferenceFor(chatByDefault, 'claude')).toBe(true)
+    expect(withTerminalOnlyAgents({ codex: true, claude: true, gemini: 'yes' })).toEqual({
+      codex: false,
+      claude: true
+    })
+  })
+})
