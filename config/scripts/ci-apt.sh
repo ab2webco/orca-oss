@@ -60,6 +60,24 @@ run_apt() {
     "$@"
 }
 
+# Why (2026-12-13): packages.microsoft.com answered 403 to every update in the merge queue, and no
+# package CI installs comes from it, so the retry runs without that source.
+disable_microsoft_source() {
+  local root=${CI_APT_ROOT:-} sources
+  for sources in "$root/etc/apt/sources.list" "$root"/etc/apt/sources.list.d/*.list \
+    "$root"/etc/apt/sources.list.d/*.sources; do
+    [ -f "$sources" ] && grep -q 'packages\.microsoft\.com' "$sources" || continue
+    if [ "${sources%.sources}" != "$sources" ]; then
+      sudo perl -00 -pi -e \
+        'if (/^URIs:.*packages\.microsoft\.com/mi) { s/^Enabled:.*\n//mi; s/^/Enabled: no\n/ }' \
+        "$sources"
+    else
+      sudo perl -pi -e 's/^(\s*deb\S*\s.*packages\.microsoft\.com)/# $1/' "$sources"
+    fi
+    echo "disabled packages.microsoft.com in ${sources#"$root"}" >&2
+  done
+}
+
 for attempt in 1 2; do
   if [ -n "$uri_output" ]; then
     # Failed attempts must not leave partial cache keys in redirected URI output.
@@ -82,6 +100,7 @@ for attempt in 1 2; do
     # not resolve *.ubuntu.com (2026-11-11); the switch also holds for later calls in the job.
     sudo bash "$(dirname "$0")/apt-mirror-fallback.sh" ${CI_APT_ROOT:+--root "$CI_APT_ROOT"} ||
       echo 'apt mirror fallback failed; retrying on the same mirrors' >&2
+    disable_microsoft_source || echo 'could not disable packages.microsoft.com' >&2
     if [ "$1" != update ]; then
       # Why stderr: an install --print-uris retry prints its URIs on stdout.
       apt_deadline=${CI_APT_TIMEOUT:-120s} run_apt update >&2 ||
