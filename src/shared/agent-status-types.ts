@@ -3,7 +3,7 @@
 // a narrow interrupt fallback synthesizes a final `done` when an agent misses its cancellation hook.
 
 import type { AgentProviderSessionMetadata } from './agent-session-resume'
-import type { UpstreamOnlyAgentStatusFields } from './agent-status-upstream-only-fields'
+import type * as UpstreamOnly from './agent-status-upstream-only-fields'
 import type { AgentStatusEntry as UpstreamAgentStatusRow } from './agent-status/contracts/agent-status-types'
 import type { AgentSubagentSnapshot } from './agent-status/contracts/agent-status-subagent-snapshot'
 import type { AgentStateHistoryEntry, AgentToolStep } from './agent-state-history'
@@ -70,7 +70,7 @@ export type {
 } from './agent-status/contracts/agent-status-subagent-snapshot'
 
 export type AgentStatusEntry = Pick<AgentStatusPayload, 'effort'> &
-  UpstreamOnlyAgentStatusFields & {
+  UpstreamOnly.UpstreamOnlyAgentStatusFields & {
     state: AgentStatusState
     /** The user's most recent prompt. Cached across the turn — later tool-use events
      *  omit it, so the last value persists until a new prompt or pane reset. Empty when unknown. */
@@ -150,7 +150,7 @@ export type MigrationUnsupportedPtyEntry = {
 // ─── Agent status payload shape (what hook receivers send via IPC) ──────────
 // Hook integrations provide only normalized state fields; the renderer fills the rest (updatedAt, paneKey, …) on IPC receipt.
 
-export type AgentStatusPayload = {
+export type AgentStatusPayload = UpstreamOnly.StructuredPayloadFields & {
   state: AgentStatusState
   prompt?: string
   agentType?: AgentType

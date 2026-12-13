@@ -126,7 +126,12 @@ export type AgentStatusPayload = ParsedAgentStatusPayload & {
   restoredUnconfirmed?: boolean
 }
 
-export type AgentStatusTiming = { updatedAt?: number; stateStartedAt?: number }
+export type AgentStatusTiming = {
+  updatedAt?: number
+  stateStartedAt?: number
+  /** An ordered authoritative feed (upstream's structured host) may correct an older clock. */
+  allowOlderTimestamp?: boolean
+}
 
 export type AgentStatusRouting = {
   tabId?: string
@@ -139,6 +144,9 @@ export type AgentStatusMetadata = {
   providerSession?: AgentProviderSessionMetadata
   launchConfig?: SleepingAgentLaunchConfig
   launchToken?: string
+  /** Structured rows stay fresh while the host owns the session. */
+  structuredHostOwned?: true
+  terminalResumeEligible?: false
 }
 
 export type AgentStatusUpdate = {
@@ -274,6 +282,11 @@ export type AgentStatusSlice = {
 
   /** Remove a single entry (e.g., when a pane's terminal exits). */
   removeAgentStatus: (paneKey: string) => void
+  /** Patch only a live row's OSC 7501 facet (upstream's program status); null clears it. */
+  setAgentProgramStatus: (
+    paneKey: string,
+    programStatus: AgentStatusEntry['programStatus'] | null
+  ) => void
 
   /** Remove all entries whose paneKey starts with the given prefix (tab close prefix-sweep). */
   removeAgentStatusByTabPrefix: (tabIdPrefix: string) => void
@@ -1972,7 +1985,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
         const existing = s.agentStatusByPaneKey.get(paneKey)
         // Why: snapshots and live pushes share one timestamp source, so equal timestamps carry
         // identical data; strict < preserves same-millisecond live-after-live updates.
-        if (existing && updatedAt < existing.updatedAt) {
+        if (existing && updatedAt < existing.updatedAt && !timing?.allowOlderTimestamp) {
           return s
         }
         // Why: terminalTitle labels the pane itself, not the turn, so a missing title means "no update" —
@@ -2203,6 +2216,13 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           ...(payload.restoredUnconfirmed ? { restoredUnconfirmed: true } : {}),
           // Why: `interrupted` is done-only; parseAgentStatusPayload already clamps it for non-done states, so write it through directly.
           interrupted: payload.interrupted,
+          ...(payload.mainAgent ? { mainAgent: payload.mainAgent } : {}),
+          ...(payload.workingMode ? { workingMode: payload.workingMode } : {}),
+          ...(metadata?.structuredHostOwned ? { structuredHostOwned: true as const } : {}),
+          ...(metadata?.terminalResumeEligible === false
+            ? { terminalResumeEligible: false as const }
+            : {}),
+          ...(existing?.programStatus ? { programStatus: existing.programStatus } : {}),
           // Why: done→done repaints (OSC 9999, reconnect snapshot replays) re-deliver a
           // metadata-less `done`; preserving the flag there keeps completion-reactive
           // consumers from treating the still-idle session as newly finished. Turn evidence
@@ -2483,6 +2503,19 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
       })
     },
 
+    setAgentProgramStatus: (paneKey, programStatus) => {
+      set((s) => {
+        const existing = s.agentStatusByPaneKey.get(paneKey)
+        if (!existing || existing.programStatus === (programStatus ?? undefined)) {
+          return s
+        }
+        const { programStatus: _previous, ...rest } = existing
+        const entry: AgentStatusEntry = programStatus ? { ...rest, programStatus } : rest
+        return {
+          agentStatusByPaneKey: replaceAgentStatuses(s.agentStatusByPaneKey, [[paneKey, entry]])
+        }
+      })
+    },
     removeAgentStatus: (paneKey) => {
       if (
         !get().agentStatusByPaneKey.has(paneKey) &&
