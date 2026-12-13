@@ -100,9 +100,16 @@ const CLAUDE_STARTUP_DIALOG_NEXT_STEPS: Record<ClaudeStartupDialogReason, string
     "Claude Code on this host has never been set up or signed in for the config this launch used (often the host's global ~/.claude login). Launch on one of this host's managed accounts (--account, or the project's accounts: auto), or run claude once on this host with that config, finish its setup and sign in, then launch again"
 }
 
-/** The refusal a launch reports when the agent stopped on a startup prompt; Claude's dialogs carry their next step. */
+const CODEX_STARTUP_DIALOG_NEXT_STEPS: Partial<Record<RuntimeTerminalWaitBlockedReason, string>> = {
+  'codex-hooks-review-prompt':
+    "Codex is asking to review hooks in this account's CODEX_HOME that are new or changed, and Orca never trusts them for you. The person answers it from the member's chat card or terminal; to go on without them, send `orca terminal send --terminal <member handle> --text 3 --enter` (Continue without trusting). Trusting them is the person's call"
+}
+
+/** The refusal a launch reports when the agent stopped on a startup prompt; Claude's and Codex's hooks dialogs carry their next step. */
 export function describeAgentStartupBlocked(reason: RuntimeTerminalWaitBlockedReason): string {
-  const nextStep = (CLAUDE_STARTUP_DIALOG_NEXT_STEPS as Partial<Record<string, string>>)[reason]
+  const nextStep =
+    (CLAUDE_STARTUP_DIALOG_NEXT_STEPS as Partial<Record<string, string>>)[reason] ??
+    CODEX_STARTUP_DIALOG_NEXT_STEPS[reason]
   return nextStep
     ? `Agent startup blocked: ${reason}. ${nextStep}.`
     : `Agent startup blocked: ${reason}`

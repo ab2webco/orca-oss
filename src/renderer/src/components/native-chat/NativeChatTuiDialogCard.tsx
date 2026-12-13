@@ -1,12 +1,20 @@
-import { ShieldAlert } from 'lucide-react'
+import { ShieldAlert, SquareTerminal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { translate } from '@/i18n/i18n'
+import type { ChatTuiPanelRow } from './native-chat-tui-panel'
 import type { NativeChatTuiPanelControl } from './use-native-chat-tui-panel'
 
-/** One of Claude Code's first-run dialogs as a card with its own choices (ORCA-1687, S3b). */
+// Why: this choice opens Codex's hook table, which only the terminal can drive (ORCA-1734).
+const isTerminalOnlyRow = (kind: string, row: ChatTuiPanelRow): boolean =>
+  kind === 'codexHooksDialog' && row.label === 'Review hooks'
+
+/** A Claude Code first-run dialog or Codex's hooks review as a card with its own choices (ORCA-1687, S3b). */
 export function NativeChatTuiDialogCard({
-  control
+  control,
+  onSwitchToTerminal
 }: {
   control: NativeChatTuiPanelControl
+  onSwitchToTerminal?: () => void
 }): React.JSX.Element {
   const { panel, busy } = control
   return (
@@ -25,18 +33,36 @@ export function NativeChatTuiDialogCard({
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            {panel.rows.map((row) => (
-              <Button
-                key={row.key}
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => control.choose(row)}
-              >
-                {row.label}
-              </Button>
-            ))}
+            {panel.rows.map((row) =>
+              isTerminalOnlyRow(panel.kind, row) ? (
+                onSwitchToTerminal ? (
+                  <Button
+                    key={row.key}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onSwitchToTerminal}
+                  >
+                    <SquareTerminal />
+                    {translate(
+                      'components.native-chat.tuiDialog.reviewHooksInTerminal',
+                      'Review in terminal'
+                    )}
+                  </Button>
+                ) : null
+              ) : (
+                <Button
+                  key={row.key}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => control.choose(row)}
+                >
+                  {row.label}
+                </Button>
+              )
+            )}
           </div>
         </div>
       </div>

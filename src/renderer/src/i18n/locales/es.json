@@ -16193,6 +16193,9 @@
         "pickerDidNotOpen": "El menú /model de Claude no se abrió. Abre la terminal para revisar el modelo.",
         "pickerUnreachable": "Ese modelo o esfuerzo no se puede elegir en el menú /model de Claude. Abre la terminal para elegirlo."
       },
+      "tuiDialog": {
+        "reviewHooksInTerminal": "Revisar en la terminal"
+      },
       "tuiPanel": {
         "back": "Atrás",
         "close": "Cerrar",

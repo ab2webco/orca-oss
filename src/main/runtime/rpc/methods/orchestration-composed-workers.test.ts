@@ -502,6 +502,25 @@ describe('orchestration RPC methods', () => {
       }
     )
 
+    it('refuses with the next step when Codex draws "Hooks need review" before the brief is written (ORCA-1734)', async () => {
+      setup()
+      mockCurrentWorkerStart()
+      // tui-idle passed on the composer; the dialog came up over it before the write.
+      vi.spyOn(runtime, 'isTerminalOnCodexHooksReview').mockReturnValue(true)
+      const task = db.createTask({ spec: 'hooks review after the composer' })
+
+      const result = (await call('orchestration.workerStart', {
+        task: task.id,
+        from: 'term_coord',
+        agent: 'codex'
+      })) as { state: string; failedStage: string; lastError: string }
+
+      expect(result).toMatchObject({ state: 'failed', failedStage: 'agent_readiness' })
+      expect(result.lastError).toContain('Agent startup blocked: codex-hooks-review-prompt.')
+      expect(result.lastError).toContain('--text 3 --enter')
+      expect(runtime.sendTerminalAgentPrompt).not.toHaveBeenCalled()
+    })
+
     it('creates a child worktree agent-first with setup run by default', async () => {
       setup()
       mockCurrentWorkerStart()

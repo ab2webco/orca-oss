@@ -21,7 +21,7 @@ const DIALOGS: readonly (readonly [RegExp, ChatTuiDialogKind])[] = [
 ]
 
 export function isTuiDialogKind(kind: ChatTuiPanelKind): kind is ChatTuiDialogKind {
-  return DIALOGS.some(([, dialog]) => dialog === kind)
+  return kind === 'codexHooksDialog' || DIALOGS.some(([, dialog]) => dialog === kind)
 }
 
 /** A Claude Code overlay or first-run dialog on the pane's screen, or null for anything else. */
@@ -30,6 +30,7 @@ export function readTuiScreen(screen: string | null | undefined): ChatTuiPanel |
     readTuiPanelFromScreen(screen) ??
     readTuiLogin(screen) ??
     (screen ? readDialog(screenTextFromSerialized(screen).split('\n')) : null) ??
+    (screen ? readCodexHooksDialog(screenTextFromSerialized(screen).split('\n')) : null) ??
     readTuiSignedOut(screen)
   )
 }
@@ -100,4 +101,47 @@ function readDialog(lines: string[]): ChatTuiPanel | null {
     })
   }
   return panel
+}
+
+const CODEX_HOOKS_TITLE = 'Hooks need review'
+const CODEX_DIALOG_HINT = /^(?:enter confirm · esc skip|press enter to confirm)/i
+// A numbered choice, with Codex's `›` on the selected one.
+const CODEX_CHOICE = /^(›\s*)?\d+\.\s+(\S.*)$/
+
+// Codex's hooks review: its title, a few lines of text, then numbered choices above its key hint.
+function readCodexHooksDialog(lines: string[]): ChatTuiPanel | null {
+  const rows = lines.map((line) => line.trim())
+  const hint = rows.findLastIndex((line) => CODEX_DIALOG_HINT.test(line))
+  const title = rows.findLastIndex((line, index) => index < hint && line === CODEX_HOOKS_TITLE)
+  if (hint === -1 || title === -1) {
+    return null
+  }
+  const panel: ChatTuiPanel = {
+    kind: 'codexHooksDialog',
+    title: CODEX_HOOKS_TITLE,
+    subtitle: null,
+    search: null,
+    rows: [],
+    fields: [],
+    body: [],
+    moreAbove: 0,
+    moreBelow: 0,
+    empty: null,
+    back: false
+  }
+  for (const line of rows.slice(title + 1, hint)) {
+    const choice = CODEX_CHOICE.exec(line)
+    if (choice) {
+      pushTuiRow(panel, {
+        label: choice[2],
+        detail: null,
+        status: null,
+        heading: null,
+        selected: choice[1] !== undefined
+      })
+    } else if (line !== '' && panel.rows.length === 0) {
+      panel.body.push(line)
+    }
+  }
+  return panel.rows.some((row) => row.selected) ? panel : null
 }

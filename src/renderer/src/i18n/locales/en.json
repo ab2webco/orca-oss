@@ -17066,6 +17066,9 @@
         "pickerDidNotOpen": "Claude's /model menu did not open. Open the terminal to check the model.",
         "pickerUnreachable": "That model or effort can't be picked in Claude's /model menu. Open the terminal to pick it."
       },
+      "tuiDialog": {
+        "reviewHooksInTerminal": "Review in terminal"
+      },
       "tuiPanel": {
         "back": "Back",
         "close": "Close",
