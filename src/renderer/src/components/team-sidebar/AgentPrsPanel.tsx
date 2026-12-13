@@ -29,7 +29,8 @@ import { AgentHomeNote } from './agent-home-parts'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 
-function reasonText(reason: TeamPrRow['reason']): string {
+/** Why a PR is in its status, as the PRs tab and the Team thread's PR card say it. */
+export function teamPrReasonText(reason: TeamPrRow['reason']): string {
   switch (reason) {
     case 'checksFailed':
       return translate('teamPanel.prs.reason.checksFailed', 'Check failed')
@@ -142,7 +143,7 @@ function PrRow({
             })}
           >
             <TeamStatusMark status={row.status} />
-            {reasonText(row.reason)}
+            {teamPrReasonText(row.reason)}
           </span>
           {facts.map((fact) => (
             <span key={fact} className="truncate">

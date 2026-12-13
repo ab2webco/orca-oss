@@ -56,7 +56,10 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { AgentTurnAcceptance } from '../../agent-composer-readiness'
 import type { AgentPromptSubmitProbe } from '../../agent-prompt-submit-probe'
 import type { RunRow } from '../../orchestration/types'
-import { refuseRemoteMemberMail } from '../../orchestration/remote-member-mail-refusal'
+import {
+  refuseRemoteMemberMail,
+  standingRemoteMemberRefusal
+} from '../../orchestration/remote-member-mail-refusal'
 import { assertOrchestrationRecipient } from '../../orchestration/orchestration-recipient-check'
 import { ORCHESTRATION_FEDERATION_LIFECYCLE_SETTLEMENT_PROTOCOL_VERSION } from '../../../../shared/protocol-version'
 
@@ -517,8 +520,13 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
           paneKey: senderPaneKey ?? null,
           processIncarnation
         }
-        if (!db.verifyRemoteAttachmentAuthority(authority)) {
-          const refusal = db.diagnoseRemoteAttachmentAuthority(authority) ?? 'capability_mismatch'
+        const refusal = db.verifyRemoteAttachmentAuthority(authority)
+          ? null
+          : standingRemoteMemberRefusal(
+              db.diagnoseRemoteAttachmentAuthority(authority) ?? 'capability_mismatch',
+              params.type ?? 'status'
+            )
+        if (refusal) {
           if (params.type === 'heartbeat') {
             logHeartbeatRejection(
               { from_handle: from, sender_pane_key: senderPaneKey ?? null },
@@ -572,7 +580,15 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
             type,
             priority: params.priority ?? 'normal',
             threadId: params.threadId ?? null,
-            payload: params.payload ?? null
+            // Why (ORCA-1704): this host already proved the sender is this Dispatch's member, and
+            // Run home refuses a report without its ids as incomplete.
+            payload: outcome
+              ? JSON.stringify({
+                  ...payload,
+                  taskId: payload.taskId ?? remoteAttachment.task_id,
+                  dispatchId: remoteAttachment.dispatch_id
+                })
+              : (params.payload ?? null)
           }),
           ...(!supportsLifecycleSettlement && outcome ? { settleRemoteOutcome: outcome } : {})
         })
@@ -1988,12 +2004,14 @@ async function askRemoteRunHome(args: {
     paneKey: args.paneKey,
     processIncarnation: args.runtime.getTerminalProcessIncarnation(args.from)
   }
-  if (!db.verifyRemoteAttachmentAuthority(authority)) {
-    throw refuseRemoteMemberMail(db, {
-      dispatchId: args.dispatchId,
-      type: 'question',
-      refusal: db.diagnoseRemoteAttachmentAuthority(authority) ?? 'capability_mismatch'
-    })
+  const refusal = db.verifyRemoteAttachmentAuthority(authority)
+    ? null
+    : standingRemoteMemberRefusal(
+        db.diagnoseRemoteAttachmentAuthority(authority) ?? 'capability_mismatch',
+        'question'
+      )
+  if (refusal) {
+    throw refuseRemoteMemberMail(db, { dispatchId: args.dispatchId, type: 'question', refusal })
   }
   const options =
     args.params.options

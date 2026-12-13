@@ -168,6 +168,7 @@ export function TeamInboxMessages({
         team={inbox.threads.team}
         people={people}
         onReply={inbox.threads.reply}
+        onPost={inbox.threads.post}
         initialTicket={focusThread}
       />
     </div>

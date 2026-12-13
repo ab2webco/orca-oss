@@ -265,7 +265,7 @@ function parseFederatedLifecycle(
   }
   let payload
   try {
-    payload = parseFederatedWorkerReportPayload(message.payload)
+    payload = parseFederatedWorkerReportPayload(message.payload, { taskId, dispatchId })
   } catch (error) {
     return {
       kind: 'rejected',

@@ -15,6 +15,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translate } from '@/i18n/i18n'
 import { sortNativeChatSessionOptions } from '../../../../shared/native-chat-session-option-snapshot'
+import type { TuiAgent } from '../../../../shared/types'
 import type {
   SessionOptionDescriptor,
   SessionOptionsSurface,
@@ -24,16 +25,19 @@ import {
   nativeChatModelPillLabel,
   nativeChatOptionsPillLabel,
   nativeChatOptionsPillTitle,
+  nativeChatOptionsValueLabel,
   nativeChatSessionChoiceLabel,
   nativeChatSessionOptionDisabledReason,
   nativeChatSessionOptionLabel
 } from './native-chat-session-option-labels'
 import { NativeChatModelPicker } from './NativeChatModelPicker'
+import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 
 export type NativeChatSessionOptionPickersProps = {
   surface: SessionOptionsSurface | null
   snapshot: SessionOptionDescriptor[]
   isWorking: boolean
+  agent?: TuiAgent | null
 }
 
 function PickerTooltipContent(props: {
@@ -211,7 +215,8 @@ function runSurfaceCall(
 function NativeChatSessionOptionPickersInner({
   surface,
   snapshot,
-  isWorking
+  isWorking,
+  agent
 }: NativeChatSessionOptionPickersProps): React.JSX.Element | null {
   const [pendingId, setPendingId] = useState<string | null>(null)
   const model = snapshot.find((descriptor) => descriptor.category === 'model')
@@ -229,6 +234,8 @@ function NativeChatSessionOptionPickersInner({
 
   const modelReason = nativeChatSessionOptionDisabledReason(model.disabledReason)
   const modelTooltip = translate('components.native-chat.composer.model', 'Model')
+  // Why: one trigger, one popover — the model list with the option rows below it (upstream 1.4.304).
+  const unified = model.kind.type === 'select' && !model.action
   const optionsTooltip = nativeChatOptionsPillTitle(options)
   const optionsReason =
     options.length > 0 && options.every((descriptor) => !descriptor.settable)
@@ -237,7 +244,7 @@ function NativeChatSessionOptionPickersInner({
 
   return (
     <div className="flex min-w-0 items-center gap-0.5">
-      {options.length > 0 ? (
+      {options.length > 0 && !unified ? (
         <DropdownMenu>
           <PickerTrigger
             label={nativeChatOptionsPillLabel(options)}
@@ -272,12 +279,29 @@ function NativeChatSessionOptionPickersInner({
         <NativeChatModelPicker
           model={{ ...model, kind: model.kind }}
           label={nativeChatModelPillLabel(model)}
-          accessibleName={pillAccessibleName(nativeChatModelPillLabel(model), modelTooltip)}
+          optionsLabel={nativeChatOptionsValueLabel(options)}
+          agent={agent}
+          optionRows={
+            <NativeChatSessionOptionRows
+              options={options}
+              busy={pendingId !== null}
+              onSet={setOption}
+              onInvoke={invokeAction}
+            />
+          }
+          accessibleName={pillAccessibleName(
+            [nativeChatModelPillLabel(model), nativeChatOptionsValueLabel(options)]
+              .filter(Boolean)
+              .join(' · '),
+            modelTooltip
+          )}
           tooltip={
             <PickerTooltipContent
               label={modelTooltip}
               disabledReason={modelReason}
-              dispatched={model.valueSource === 'dispatched'}
+              dispatched={[model, ...options].some(
+                (descriptor) => descriptor.valueSource === 'dispatched'
+              )}
             />
           }
           disabled={isWorking}

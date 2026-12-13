@@ -1,4 +1,4 @@
-import type { Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -17,6 +17,62 @@ const PANEL_WIDTHS = [
   ['default', 280],
   ['max', 2000]
 ] as const
+
+const PR_URL = 'https://github.com/o/r/pull/41'
+type RuntimeCall = (event: unknown, args: { method: string }) => Promise<{ result?: object }>
+
+/**
+ * Lays ORCA-12's open PR over the real game.state, as a GitHub read would give it: the member's
+ * review and the project's review list. The e2e host has no hosted remote to read one from.
+ */
+async function giveOrca12APr(electronApp: ElectronApplication): Promise<void> {
+  await electronApp.evaluate(({ ipcMain }, url) => {
+    const { _invokeHandlers: handlers } = ipcMain as unknown as {
+      _invokeHandlers: Map<string, RuntimeCall>
+    }
+    const real = handlers.get('runtime:call')!
+    ipcMain.removeHandler('runtime:call')
+    ipcMain.handle('runtime:call', async (event, args: { method: string }) => {
+      const response = await real(event, args)
+      if (args.method !== 'game.state' || !response.result) {
+        return response
+      }
+      const result = response.result as {
+        agents?: { displayName?: string | null; review?: unknown }[]
+        project?: Record<string, unknown> | null
+      }
+      const title = 'The Team thread shows PR cards'
+      const review = {
+        provider: 'github',
+        number: 41,
+        title,
+        url,
+        state: 'open',
+        ci: 'success',
+        diff: { additions: 12, deletions: 3, files: 4 },
+        repo: 'o/r'
+      }
+      return {
+        ...response,
+        result: {
+          ...result,
+          agents: (result.agents ?? []).map((agent) =>
+            agent.displayName === 'ORCA-12' ? { ...agent, review } : agent
+          ),
+          project: {
+            ...result.project,
+            reviews: {
+              provider: 'github',
+              total: 1,
+              url: null,
+              items: [{ id: '#41', title, url, status: 'success' }]
+            }
+          }
+        }
+      }
+    })
+  }, PR_URL)
+}
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -187,6 +243,7 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
         worktreeId
       })
     }
+    await giveOrca12APr(electronApp)
     const { home, needsYou: inbox, count } = await openTeamInbox(orcaPage)
     // The team's mail lands, but nothing is for the person, so no count.
     await expect(home).toBeVisible()
@@ -246,6 +303,85 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     await expect(
       thread.locator('[data-team-post-kind="blocked"]').last().locator('[data-team-face]')
     ).toBeVisible()
+
+    // The person writes to the whole team: it is mail to the lead, and the lead's reply shows here.
+    const composer = inbox.getByRole('textbox', { name: 'Your message to the team' })
+    // Why: like a chat, the composer sits on the panel's bottom with the thread filling the space above.
+    const gapUnder = await composer.evaluate((node) => {
+      // Why the Inbox's parent: the panel's own scroller, whose bottom is the panel's bottom bar.
+      const panelBottom = node
+        .closest('[data-testid="team-panel-inbox"]')!
+        .parentElement!.getBoundingClientRect().bottom
+      return panelBottom - node.closest('form')!.getBoundingClientRect().bottom
+    })
+    expect(gapUnder).toBeLessThan(16)
+    await composer.fill('Pause the arcade until the release.')
+    await composer.press('Enter')
+    await expect(composer).toHaveValue('')
+    let postId: string | undefined
+    await expect
+      .poll(async () => {
+        const read = await client.call<{
+          inbox: { messages: { id: string; subject: string }[] }
+        }>('game.inbox', { terminalHandle: lead })
+        postId = read.result.inbox.messages.find((one) =>
+          one.subject.startsWith('Owner in the Team thread: Pause the arcade')
+        )?.id
+        return postId
+      })
+      .toBeTruthy()
+    await expect(thread.getByText('Pause the arcade until the release.')).toBeVisible()
+    await client.call('orchestration.reply', {
+      id: postId!,
+      body: 'Paused; ORCA-12 waits for the release.',
+      from: lead
+    })
+    await expect(thread.getByText('Paused; ORCA-12 waits for the release.')).toBeVisible()
+    // Why: toBeVisible holds for a row below the fold; the thread must follow its newest post.
+    await expect
+      .poll(() => thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
+      .toBeLessThan(4)
+    await captureEveryWidth('thread-post')
+    // Why after the captures: each one changed the panel's width, and the thread must keep its end in sight.
+    await expect
+      .poll(() => thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
+      .toBeLessThan(8)
+
+    // ORCA-12 says its PR is ready: the post carries the PR as a card, like upstream's thread.
+    await send(busy.handle, lead, 'merge_ready', 'PR #41 ready', 'Ready for review.')
+    const card = thread.locator('[data-team-pr-card="#41"]')
+    await expect(card).toBeVisible({ timeout: 30_000 })
+    await expect(card).toHaveAttribute('href', PR_URL)
+    await expect(card).toContainText('The Team thread shows PR cards')
+    await expect(card).toContainText('o/r')
+    await expect(card).toContainText('+12')
+    await expect(card).toContainText('4 files')
+    await captureEveryWidth('thread-pr-card')
+
+    // ORCA-12's PR merges and Orca keeps the lesson: a "saved to memory" chip on its member's line.
+    await client.call('game.historyRecord', {
+      worktreeId,
+      terminalHandle: lead,
+      record: {
+        ticket: 'ORCA-12',
+        repo: null,
+        branch: null,
+        agent: 'codex',
+        account: null,
+        launchedAt: null,
+        endedAt: new Date().toISOString(),
+        outcome: 'merged',
+        pr: '#41 merged',
+        lastReport: 'PR #41 merged into main'
+      }
+    })
+    const memory = thread.locator('[data-team-post-kind="memory"]')
+    await expect(memory).toBeVisible({ timeout: 30_000 })
+    await expect(memory).toContainText('Saved to memory')
+    await expect(memory).toContainText('Merged: PR #41 merged into main')
+    // Why the canvas: the chip sits on the member's line, so it carries the member's face.
+    await expect(memory.locator('canvas')).toHaveCount(1)
+    await captureEveryWidth('thread-memory')
 
     // One ticket's posts only, from the filter.
     await orcaPage.getByTestId('game-team-thread-filter').click()

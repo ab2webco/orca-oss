@@ -43,9 +43,12 @@ export function readClaudeModelPicker(
     return null
   }
   const picker: ClaudeModelPicker = { rows: [], effort: null, hasSessionOnlyKey: false }
+  // Why: a narrow pane (the phone's is 50 columns) wraps the key hint, even mid-phrase.
+  let hintLines: string[] = []
   for (const line of lines.slice(title + 1)) {
     const row = ROW.exec(line)
     if (row) {
+      hintLines = []
       // Why the split: the label ends at the `✔` or at the column gap before the description.
       const [head] = row[2].split(/\s{2,}/)
       const label = head.replace(/\s*✔\s*$/, '').trim()
@@ -56,10 +59,13 @@ export function readClaudeModelPicker(
     if (effort) {
       const level = effort[1].toLowerCase()
       picker.effort = level === 'extra high' ? 'xhigh' : level
+      hintLines = []
       continue
     }
-    if (HINT.test(line)) {
-      picker.hasSessionOnlyKey = /\bs to use this session only\b/i.test(line)
+    hintLines.push(line)
+    const hint = hintLines.join(' ')
+    if (HINT.test(hint)) {
+      picker.hasSessionOnlyKey = /\bs to use this session only\b/i.test(hint)
       break
     }
   }

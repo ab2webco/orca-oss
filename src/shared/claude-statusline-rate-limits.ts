@@ -26,6 +26,8 @@ export type ClaudeStatusLineRateLimits = {
   model?: string | null
   /** Reasoning effort the session runs at (`effort.level`, e.g. "high"); null/absent when the CLI omitted it. */
   effort?: string | null
+  /** Whether fast mode is on (`fast_mode`); absent when the CLI omitted it. */
+  fastMode?: boolean
   /** ORCA_PANE_KEY of the reporting pane; null/absent when the script sent none. */
   paneKey?: string | null
   /** Share (0-100) of the context window the session's last request filled; absent when the CLI omitted it. */
@@ -63,7 +65,7 @@ function parseWindow(value: unknown): ClaudeStatusLineWindow | null {
 
 /**
  * Parses the form-encoded body posted by the managed Claude statusline script.
- * Returns null when the payload carries no usable rate-limit windows.
+ * Returns null when the payload carries neither usable rate-limit windows nor a model.
  */
 export function parseClaudeStatusLineBody(body: unknown): ClaudeStatusLineRateLimits | null {
   if (typeof body !== 'object' || body === null) {
@@ -82,13 +84,13 @@ export function parseClaudeStatusLineBody(body: unknown): ClaudeStatusLineRateLi
   if (typeof payload !== 'object' || payload === null) {
     return null
   }
-  const rateLimits = (payload as { rate_limits?: unknown }).rate_limits
-  if (typeof rateLimits !== 'object' || rateLimits === null) {
-    return null
-  }
+  const rawLimits = (payload as { rate_limits?: unknown }).rate_limits
+  const rateLimits = typeof rawLimits === 'object' && rawLimits !== null ? rawLimits : {}
   const fiveHour = parseWindow((rateLimits as { five_hour?: unknown }).five_hour)
   const sevenDay = parseWindow((rateLimits as { seven_day?: unknown }).seven_day)
-  if (!fiveHour && !sevenDay) {
+  // Why: before its first API reply a session has no windows yet but already names its model,
+  // which the chat needs at once (ORCA-1721); callers route a window-less line to the chat only.
+  if (!fiveHour && !sevenDay && !parseModelLabel(payload)) {
     return null
   }
   const configDir = typeof fields.configDir === 'string' ? fields.configDir.trim() : ''
@@ -104,6 +106,9 @@ export function parseClaudeStatusLineBody(body: unknown): ClaudeStatusLineRateLi
     sevenDay,
     model: parseModelLabel(payload),
     effort: parseEffortLevel(payload),
+    ...(typeof (payload as { fast_mode?: unknown }).fast_mode === 'boolean'
+      ? { fastMode: (payload as { fast_mode: boolean }).fast_mode }
+      : {}),
     paneKey: paneKey || null,
     ...(contextPercent !== undefined ? { contextPercent } : {})
   }
@@ -131,4 +136,9 @@ function parseEffortLevel(payload: object): string | null {
   }
   const level = (effort as { level?: unknown }).level
   return typeof level === 'string' && level.trim() ? level.trim() : null
+}
+
+/** True for a line that carries no usage window: only the chat may use it, never quota paths. */
+export function isWindowlessClaudeStatusLine(event: ClaudeStatusLineRateLimits): boolean {
+  return !event.fiveHour && !event.sevenDay
 }

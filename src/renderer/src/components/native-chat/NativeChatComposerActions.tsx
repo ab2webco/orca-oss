@@ -2,6 +2,7 @@ import { ArrowUp, Mic, Plus, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translate } from '@/i18n/i18n'
+import type { TuiAgent } from '../../../../shared/types'
 import type {
   SessionOptionDescriptor,
   SessionOptionsSurface
@@ -23,6 +24,7 @@ export type NativeChatComposerActionsProps = {
   onStop?: () => void
   sessionOptionsSurface: SessionOptionsSurface | null
   sessionOptionsSnapshot: SessionOptionDescriptor[]
+  agent?: TuiAgent | null
   modeControl?: React.ReactNode
 }
 
@@ -41,6 +43,7 @@ export function NativeChatComposerActions({
   onStop,
   sessionOptionsSurface,
   sessionOptionsSnapshot,
+  agent,
   modeControl
 }: NativeChatComposerActionsProps): React.JSX.Element {
   const dictationLabel = isDictating
@@ -76,6 +79,7 @@ export function NativeChatComposerActions({
         <NativeChatSessionOptionPickers
           surface={sessionOptionsSurface}
           snapshot={sessionOptionsSnapshot}
+          agent={agent}
           isWorking={isWorking}
         />
         <Tooltip>

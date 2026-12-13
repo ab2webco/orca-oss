@@ -4,7 +4,7 @@ export const GAME_MEMBER_CI_NOTE =
 
 // Why: from the 2026-11-14 lead audits (ORCA-1214); project rules and the lead still come first.
 export const GAME_MEMBER_REPORT_RULES = [
-  'Before your first commit, estimate the diff: when it will pass about 400 lines outside tests, send your lead a split plan (one PR per part, in order) before you commit.',
+  'One topic per PR, opened from main and never stacked on another open PR; a PR has no size limit.',
   "Send worker_done once, with `--dispatch-capability`, after your last PR; on a ticket with several PRs, report each earlier one with the `merge_ready` command in your brief, which keeps you working. If Orca refuses it for anything but the envelope field errors it lists, send the same text to your lead with `orca orchestration send --to <lead handle> --dispatch-capability <yours> --type escalation --subject report` (a paired-host member's lead handle is `Run home`); never resend worker_done.",
   'When CI is red and the cause is outside your change, still name the failing job, its run id and the cause, propose who fixes it, and tell your lead. Never go idle on a red PR.',
   // Why: members spent 3.6 turns each re-running a sleep or status read in Nov-Dec 2026 (ORCA-1661).

@@ -2228,6 +2228,9 @@ type PullRequestLookupData = {
   headRepositoryOwner?: { login?: string } | null
   stack?: GitHubPRStack
   stackMetadataChecked?: boolean
+  additions?: number
+  deletions?: number
+  changedFiles?: number
 }
 
 type RestPullRequest = {
@@ -2239,6 +2242,9 @@ type RestPullRequest = {
   updated_at?: string
   draft?: boolean
   merged_at?: string | null
+  additions?: number
+  deletions?: number
+  changed_files?: number
   mergeable?: boolean | null
   mergeable_state?: string | null
   base?: { ref?: string; sha?: string }
@@ -2252,7 +2258,7 @@ type RestPullRequest = {
 }
 
 const PR_LOOKUP_JSON_FIELDS =
-  'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner'
+  'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,reviewDecision,mergeStateStatus,autoMergeRequest,baseRefName,headRefName,baseRefOid,headRefOid,headRepositoryOwner,additions,deletions,changedFiles'
 const PR_BRANCH_LIST_JSON_FIELDS =
   'number,title,state,url,statusCheckRollup,updatedAt,isDraft,mergeable,baseRefName,headRefName,baseRefOid,headRefOid'
 const PR_AUTO_MERGE_IDENTITY_JSON_FIELDS = 'id,headRefOid,baseRefName'
@@ -2320,8 +2326,27 @@ function mapRestPullRequest(pr: RestPullRequest): PullRequestLookupData {
       ? { headRepositoryOwner: { login: pr.head.repo.owner.login } }
       : {}),
     stackMetadataChecked: true,
-    ...(stack ? { stack } : {})
+    ...(stack ? { stack } : {}),
+    ...prDiffStatsOf({
+      additions: pr.additions,
+      deletions: pr.deletions,
+      changedFiles: pr.changed_files
+    })
   }
+}
+
+/** A PR's size as GitHub counts it; only when all three came back, so a card never shows half. */
+function prDiffStatsOf(data: {
+  additions?: unknown
+  deletions?: unknown
+  changedFiles?: unknown
+}): { additions: number; deletions: number; changedFiles: number } | Record<string, never> {
+  const additions = numberFromUnknown(data.additions)
+  const deletions = numberFromUnknown(data.deletions)
+  const changedFiles = numberFromUnknown(data.changedFiles)
+  return additions !== undefined && deletions !== undefined && changedFiles !== undefined
+    ? { additions, deletions, changedFiles }
+    : {}
 }
 
 function isMergedImplicitPR(data: PullRequestLookupData, linkedPRNumber?: number | null): boolean {
@@ -3597,6 +3622,7 @@ export async function getPRForBranchOutcome(
           : {}),
         ...(data.mergeStateStatus !== undefined ? { mergeStateStatus: data.mergeStateStatus } : {}),
         ...(stack ? { stack } : {}),
+        ...prDiffStatsOf(data),
         headSha: data.headRefOid,
         ...(confirmedContainedHeadOid ? { confirmedContainedHeadOid } : {}),
         ...(headDivergedFromMergedPRAtOid ? { headDivergedFromMergedPRAtOid } : {}),

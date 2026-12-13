@@ -3,6 +3,8 @@ import { parseGameInboxThreads } from '../../../../shared/orchestrator-game-inbo
 import type { GameTeamThread } from '../../../../shared/orchestrator-game-team-thread'
 import { parseGameTeamThread } from '../../../../shared/orchestrator-game-team-thread-parse'
 import { callRuntimeRpc } from '@/runtime/runtime-rpc-client'
+import { hasRuntimeRpcErrorCode } from '@/runtime/runtime-rpc-result'
+import { translate } from '@/i18n/i18n'
 import type { GameInboxScope } from './game-owner-questions-client'
 
 const GAME_INBOX_THREADS_RPC_TIMEOUT_MS = 15_000
@@ -18,7 +20,7 @@ export async function readGameInboxThreads(
   const result = await callRuntimeRpc<unknown>(
     scope.target,
     'game.inboxThreads',
-    { worktreeId: scope.worktreeId, team: true },
+    { worktreeId: scope.worktreeId, team: true, memory: true },
     { timeoutMs: GAME_INBOX_THREADS_RPC_TIMEOUT_MS }
   )
   return { ...parseGameInboxThreads(result), team: parseGameTeamThread(result) }
@@ -40,6 +42,32 @@ export async function replyToGameMember(
   return {
     mode: typeof result.mode === 'string' ? result.mode : 'reply',
     delivered: result.delivered === true
+  }
+}
+
+/** The person's words to the whole team, or about one ticket, as mail to the lead; throws why it failed. */
+export async function postToGameTeam(
+  scope: GameInboxScope,
+  post: { text: string; ticket?: string }
+): Promise<void> {
+  try {
+    await callRuntimeRpc<unknown>(
+      scope.target,
+      'game.ownerPost',
+      { worktreeId: scope.worktreeId, ...post },
+      { timeoutMs: GAME_INBOX_THREADS_RPC_TIMEOUT_MS }
+    )
+  } catch (error) {
+    // Why: an older host has no game.ownerPost; say how to get it, not the RPC code.
+    if (hasRuntimeRpcErrorCode(error, 'method_not_found')) {
+      throw new Error(
+        translate(
+          'auto.components.game-inbox.gameInboxThreadsClient.postUnavailable',
+          "This host's Orca cannot take messages to the team yet; update it."
+        )
+      )
+    }
+    throw error
   }
 }
 

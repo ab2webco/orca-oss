@@ -180,6 +180,39 @@ describe('MobileNativeChatSessionOptionPickers', () => {
     expect(setOption).toHaveBeenCalledWith('model', 'opus')
   })
 
+  it('keeps a failed pick on the open sheet, where the person is looking, until they close it (ORCA-1720)', async () => {
+    setOption.mockResolvedValue(false)
+    const onDismissFailure = vi.fn()
+    const controller: MobileNativeChatSessionOptionsController = {
+      snapshot: [MODEL_DESCRIPTOR, EFFORT_DESCRIPTOR],
+      pendingId: null,
+      setOption,
+      invokeAction,
+      recordCommand: vi.fn()
+    }
+    const render = (failure: string | null) =>
+      createElement(MobileNativeChatSessionOptionPickers, {
+        controller,
+        isWorking: false,
+        failure,
+        onDismissFailure
+      })
+    act(() => {
+      renderer = create(render(null))
+    })
+    await act(async () => pill('Model').props.onPress())
+    await act(async () => rowByText('Opus 4.8').props.onPress())
+    act(() => renderer!.update(render('Update Claude Code to switch only this chat.')))
+
+    expect(renderer!.root.findByType('BottomDrawer').props.visible).toBe(true)
+    const alert = renderer!.root.find((node) => node.props.accessibilityRole === 'alert')
+    expect(alert.props.children).toBe('Update Claude Code to switch only this chat.')
+
+    await act(async () => pill('Close picker').props.onPress())
+    expect(onDismissFailure).toHaveBeenCalledOnce()
+    expect(renderer!.root.findAllByType('BottomDrawer')).toEqual([])
+  })
+
   it('opens an option picker from the model sheet summary', async () => {
     mount([MODEL_DESCRIPTOR, EFFORT_DESCRIPTOR])
     await act(async () => pill('Model').props.onPress())

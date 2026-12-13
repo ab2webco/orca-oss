@@ -4,7 +4,7 @@ import {
 } from '../../../shared/protocol-version'
 import type { OrchestrationDb } from './db'
 import { OrchestrationError } from './orchestration-error'
-import { refuseRemoteMemberMail } from './remote-member-mail-refusal'
+import { refuseRemoteMemberMail, standingRemoteMemberRefusal } from './remote-member-mail-refusal'
 import type { RemoteDispatchAttachmentRow } from './types'
 
 /** The lead handle a remote member's brief prints; no terminal on the member's host has it. */
@@ -129,16 +129,17 @@ export function relaySettledRemoteMemberMail(
     paneKey: caller.paneKey,
     processIncarnation: caller.processIncarnation
   }
-  if (!db.verifySettledRemoteAttachmentAuthority(authority)) {
-    throw refuseRemoteMemberMail(db, {
-      dispatchId: settled.dispatch_id,
-      type: mail.type,
-      refusal: !caller.capability
-        ? 'capability_missing'
-        : settled.process_incarnation !== caller.processIncarnation
-          ? 'process_mismatch'
-          : 'capability_mismatch'
-    })
+  const refusal = db.verifySettledRemoteAttachmentAuthority(authority)
+    ? null
+    : !caller.capability
+      ? settledMemberProcessHolds(db, settled.dispatch_id, caller)
+        ? standingRemoteMemberRefusal('capability_missing', mail.type)
+        : 'capability_missing'
+      : settled.process_incarnation !== caller.processIncarnation
+        ? 'process_mismatch'
+        : 'capability_mismatch'
+  if (refusal) {
+    throw refuseRemoteMemberMail(db, { dispatchId: settled.dispatch_id, type: mail.type, refusal })
   }
   // Why the existing kind and payload: the lead's reopen watch already imports them from a settled member.
   const relay = db.enqueueFederationRelay({
@@ -186,5 +187,21 @@ function runHomeUnreachable(
     'dispatch_inactive',
     `Your ${type} was not sent: your lead's Run is not on this host; only a remote Dispatch relays to it. ${where} Print your report in this terminal for the lead to read there, and wait for the lead to re-engage it.`,
     latest ? { dispatchId: latest.dispatch_id } : undefined
+  )
+}
+
+/** The settled member's own pane and process, with its capability not yet revoked. */
+function settledMemberProcessHolds(
+  db: OrchestrationDb,
+  dispatchId: string,
+  caller: { paneKey: string; processIncarnation: string | null }
+): boolean {
+  return (
+    Boolean(db.getRemoteDispatchAttachment(dispatchId)?.settled_capability_hash) &&
+    db.isRemoteAttachmentProcessCurrent({
+      dispatchId,
+      paneKey: caller.paneKey,
+      processIncarnation: caller.processIncarnation
+    })
   )
 }

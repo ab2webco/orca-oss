@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { AgentIcon } from '@/lib/agent-catalog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { TuiAgent } from '../../../../shared/types'
 import type { SessionOptionDescriptor } from '../../../../shared/native-chat-session-options'
 import { NativeChatModelCombobox } from './NativeChatModelCombobox'
 
@@ -10,6 +12,11 @@ import { NativeChatModelCombobox } from './NativeChatModelCombobox'
 export function NativeChatModelPicker(props: {
   model: SessionOptionDescriptor & { kind: { type: 'select' } }
   label: string
+  /** The options' known values (e.g. "High"), drawn after the model; empty when none is known. */
+  optionsLabel: string
+  agent: TuiAgent | null | undefined
+  /** The option rows drawn under the list. */
+  optionRows: React.ReactNode
   accessibleName: string
   tooltip: React.ReactNode
   disabled: boolean
@@ -29,9 +36,17 @@ export function NativeChatModelPicker(props: {
               variant="ghost"
               size="xs"
               aria-label={props.accessibleName}
-              className="max-w-48 text-muted-foreground"
+              className="max-w-64 text-muted-foreground"
             >
-              <span className="truncate">{props.label}</span>
+              {props.agent ? (
+                <span aria-hidden className="inline-flex shrink-0">
+                  <AgentIcon agent={props.agent} size={12} />
+                </span>
+              ) : null}
+              <span className="truncate text-foreground">{props.label}</span>
+              {props.optionsLabel ? (
+                <span className="shrink-0">{`· ${props.optionsLabel}`}</span>
+              ) : null}
               <ChevronDown className="size-3" />
             </Button>
           </PopoverTrigger>
@@ -55,6 +70,7 @@ export function NativeChatModelPicker(props: {
           busy={props.busy}
           onSelect={props.onSelect}
         />
+        {props.optionRows}
       </PopoverContent>
     </Popover>
   )

@@ -229,6 +229,7 @@ const gameHostProfileOfThisMachine = (): GameHostProfile => ({
 import { summarizeRetiredRunMail, type RetiredRunMail } from './orchestration/run-mail-settlement'
 import type { RetiredRunMailNotice } from '../../shared/orchestration-check-output'
 import { MailPointerRepointScheduler } from './orchestration/mail-pointer-repoint-scheduler'
+import type { MailPointerPane } from './orchestration/mail-pointer-pane'
 import {
   selectExactWorkerProviderSession,
   selectExactWorkerProviderSessionIdentity
@@ -1039,6 +1040,7 @@ import type { GameHistoryAdoption } from '../../shared/orchestrator-game-log-ado
 import { gameInboxSourceOf } from './orchestrator-game-inbox-source'
 import { tellGameLead } from './orchestrator-game-lead-note'
 import { GameInboxSettler, settleLeadInboxRow } from './orchestrator-game-inbox-settle'
+import { GameOwnerPoster } from './orchestrator-game-owner-post'
 import { ticketInText } from '../../shared/orchestrator-game-fleet-verbs'
 import { filterGameHistory, type GameHistoryRecord } from '../../shared/orchestrator-game-history'
 import type { GameCharacter } from '../../shared/orchestrator-game-characters'
@@ -1978,13 +1980,6 @@ function describeSleepingAgent(record: SleepingAgentSessionRecord): RuntimeTermi
     capturedAt: record.capturedAt,
     ...(record.interrupted ? { interrupted: true } : {})
   }
-}
-
-function isCursorAgentOrchestrationTarget(
-  leaf: RuntimeLeafRecord,
-  tabTitle: string | null | undefined
-): boolean {
-  return [leaf.lastOscTitle, leaf.paneTitle, tabTitle].some(isCursorAgentTitle)
 }
 
 type RuntimePtyWorktreeRecord = {
@@ -4447,6 +4442,16 @@ export class OrcaRuntimeService {
       this.gameInboxChange.mailArrived('status')
       return noteId
     }
+  })
+  private readonly gameOwnerPoster = new GameOwnerPoster({
+    projectOf: (caller) => this.gameBoardLeadProjectOf(caller),
+    tellLead: (lead, note) =>
+      tellGameLead(
+        this.getOrchestrationDb(),
+        (handle, type) => this.notifyMessageArrived(handle, type),
+        lead,
+        note
+      )
   })
   private readonly gameInboxChange = new GameInboxChangeSignal(() => {
     this.notifier?.gameInboxChanged?.()
@@ -12199,6 +12204,7 @@ export class OrcaRuntimeService {
     const pty = this.ptysById.get(ptyId)
     if (pty) {
       const prevStatus = pty.lastAgentStatus
+      const prevObservedLive = pty.lastAgentStatusObservedLive
       const prevTitle = pty.lastOscTitle
       const observedAt = this.nextTitleObservationSequence()
       const observedAtEpochMs = identityOnlyTitle ? null : Date.now()
@@ -12226,6 +12232,18 @@ export class OrcaRuntimeService {
       ptyRecordChanged = prevTitle !== recordedTitle || prevStatus !== agentStatus
       if (agentStatus === 'idle' && prevStatus !== 'idle') {
         this.resolvePtyTuiIdleWaiters(pty, ptyId)
+      }
+      // Why (ORCA-1704): a member's pane the window never mounted has no leaf, so the
+      // leaf loop below never sees its idle edge; the PTY carries it instead.
+      if (
+        agentStatus === 'idle' &&
+        (prevStatus !== 'idle' || !prevObservedLive) &&
+        this.getLeavesForPty(ptyId).length === 0
+      ) {
+        const pane = this.mailPaneOfMemberPty(ptyId)
+        if (pane) {
+          this.deliverPendingMessagesForPane(pane)
+        }
       }
       const shouldDelayMobileSnapshot =
         ptyRecordChanged &&
@@ -19346,14 +19364,15 @@ export class OrcaRuntimeService {
 
   async readTerminal(
     handle: string,
-    opts: { cursor?: number; limit?: number } = {}
+    opts: { cursor?: number; limit?: number; screen?: boolean } = {}
   ): Promise<RuntimeTerminalRead> {
     const pty = this.getLivePtyForHandle(handle)
     if (pty) {
       const read = this.readPtyTerminal(handle, pty.pty, opts)
       const visibleRead = await this.withVisibleSnapshotFallback(pty.pty.ptyId, read, opts)
+      const withScreen = await this.withTerminalScreen(pty.pty.ptyId, visibleRead, opts)
       this.assertLiveTerminalHandleTargetsPty(handle, pty.pty.ptyId)
-      return visibleRead
+      return withScreen
     }
 
     const { leaf } = this.getLiveLeafForHandle(handle)
@@ -19372,8 +19391,23 @@ export class OrcaRuntimeService {
       return read
     }
     const visibleRead = await this.withVisibleSnapshotFallback(leaf.ptyId, read, opts)
+    const withScreen = await this.withTerminalScreen(leaf.ptyId, visibleRead, opts)
     this.assertLiveTerminalHandleTargetsPty(handle, leaf.ptyId)
-    return visibleRead
+    return withScreen
+  }
+
+  // Why the emulator's screen and not the tail: a TUI menu redraws its rows in place, and the
+  // tail can keep a stale copy of the row the cursor left (the phone's Claude /model picker).
+  private async withTerminalScreen(
+    ptyId: string,
+    read: RuntimeTerminalRead,
+    opts: { screen?: boolean }
+  ): Promise<RuntimeTerminalRead> {
+    if (!opts.screen) {
+      return read
+    }
+    const screen = await this.readTerminalVisibleLines(ptyId, TERMINAL_SCREEN_READ_ROWS)
+    return screen ? { ...read, screen } : read
   }
 
   // Why a cache: leaf-branch sends may arrive per keystroke; one proven-absent
@@ -29108,7 +29142,11 @@ export class OrcaRuntimeService {
     request: RuntimeEnsureAgentSessionRequest,
     _caller: RuntimeAgentSessionRpcCaller = {},
     // Why host-only: a game member resumes on its own account, which its worktree pin may no longer name.
-    launchAccount: { claudeAccountId?: string; orchestrationGameMember?: boolean } = {}
+    launchAccount: {
+      claudeAccountId?: string
+      orchestrationGameMember?: boolean
+      memberMcpGrant?: string[]
+    } = {}
   ): Promise<RuntimeEnsureAgentSessionResult> {
     if (request.kind === 'automatic') {
       // Legacy renderer sleep records are migration evidence, not host authority.
@@ -29172,12 +29210,19 @@ export class OrcaRuntimeService {
             repoId: workspace.repo?.id ?? null,
             path: workspace.path,
             connectionId: workspace.connectionId,
-            worktreeId: workspace.id
+            worktreeId: workspace.id,
+            mcpGrant: launchAccount.memberMcpGrant,
+            claudeAccountId: launchAccount.claudeAccountId
           })
         : null
     const startup = member
       ? withOrchestratorGameMemberLaunch(builtStartup, member.game, member.shell)
       : builtStartup
+    assertMemberMcpGrantCarried(launchAccount.memberMcpGrant, {
+      agent: request.agent,
+      command: startup.launchCommand,
+      member
+    })
     if (workspace.connectionId) {
       await this.markRemoteWorkspaceTrustedForAgent(
         request.agent,
@@ -32326,6 +32371,10 @@ export class OrcaRuntimeService {
     return this.gameInboxSettler
   }
 
+  getGameOwnerPoster(): GameOwnerPoster {
+    return this.gameOwnerPoster
+  }
+
   // Why one place: the board and the settler must find the same lead for a caller.
   private async gameBoardLeadProjectOf(caller: GameBoardCaller): Promise<GameBoardProject> {
     return withProjectLead(
@@ -32733,6 +32782,8 @@ export class OrcaRuntimeService {
     // Why never throw: a lesson that cannot be kept must not cost the member its history.
     if (signal) {
       await this.gameLessons.record(project, signal).catch(() => undefined)
+      // Why: an open Team thread shows the kept lesson as a memory chip (ORCA-1702).
+      this.gameInboxChange.mailArrived()
     }
     // Why: a member freed by sweep or stop is done, so a restart must not offer to resume it.
     if (args.record.ticket) {
@@ -32756,6 +32807,35 @@ export class OrcaRuntimeService {
     await this.gamePausedMembers.record(project.key, args.member)
     this.gameFleetChange.changed()
     return { recorded: true }
+  }
+
+  /** Reads a member's MCP grant, or replaces it (null allows every server again); the lead only (ORCA-1669). */
+  async gameMemberMcpGrant(args: {
+    worktreeId?: string
+    terminalHandle?: string
+    ticket: string
+    grant?: string[] | null
+  }): Promise<{
+    ticket: string
+    known: boolean
+    /** `unreadable`: a saved grant this Orca cannot read; it is never all servers. */
+    grant: string[] | null | 'unreadable'
+    appliesAt: 'next launch or resume'
+  }> {
+    const project = await this.gameBoardProjectOf(args)
+    const appliesAt = 'next launch or resume' as const
+    if (args.grant !== undefined) {
+      if (project.isMember) {
+        throw new Error('Only the lead sets a member MCP grant.')
+      }
+      await this.gameMemberSessions.writeMcpGrant(project.key, args.ticket, args.grant)
+      this.gameFleetChange.changed()
+    }
+    return {
+      ticket: args.ticket.toUpperCase(),
+      ...(await this.gameMemberSessions.mcpGrantOf(project.key, args.ticket)),
+      appliesAt
+    }
   }
 
   /** Reads a ticket's effort plan, or replaces it with `plan`, which only the lead may (ORCA-1242). */
@@ -32945,7 +33025,8 @@ export class OrcaRuntimeService {
       sessionId: member.sessionId ?? '',
       accountId: member.accountId,
       presentation: 'background',
-      gameMember: true
+      gameMember: true,
+      ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {})
     })
   }
 
@@ -32984,6 +33065,7 @@ export class OrcaRuntimeService {
     accountId: string | null
     presentation: 'focused' | 'background'
     gameMember?: boolean
+    mcpGrant?: string[]
   }): Promise<string> {
     const { handle } = (
       await this.ensureAgentSession(
@@ -33003,7 +33085,8 @@ export class OrcaRuntimeService {
         {},
         {
           ...(args.accountId ? { claudeAccountId: args.accountId } : {}),
-          ...(args.gameMember ? { orchestrationGameMember: true } : {})
+          ...(args.gameMember ? { orchestrationGameMember: true } : {}),
+          ...(args.mcpGrant ? { memberMcpGrant: args.mcpGrant } : {})
         }
       )
     ).terminal
@@ -33105,6 +33188,15 @@ export class OrcaRuntimeService {
   }): Promise<{ lessons: GameLesson[] }> {
     const { key } = await this.gameHistoryProjectOf(args)
     return { lessons: await this.gameLessons.list(this.gameLessonProjectOf(key)) }
+  }
+
+  // Why not Engram: the Team thread polls, and its chips show what Orca itself kept.
+  async listGameLessonsKept(args: {
+    worktreeId?: string
+    terminalHandle?: string
+  }): Promise<GameLesson[]> {
+    const { key } = await this.gameHistoryProjectOf(args)
+    return this.gameLessonStore.list(key)
   }
 
   // Why the repo's name: Engram files a project's memories under it, as its own hooks do.
@@ -39273,7 +39365,7 @@ export class OrcaRuntimeService {
 
   deliverPendingMessagesForHandle(handle: string, reservedTypes?: ReadonlySet<string>): void {
     let terminalHandle = handle
-    if (!this.handles.has(terminalHandle)) {
+    if (!this.handles.has(terminalHandle) && !this.getLivePtyForHandle(terminalHandle)) {
       const runId = handle.startsWith('run:') ? handle.slice('run:'.length) : ''
       const coordinatorHandle = runId
         ? this._orchestrationDb?.getRun(runId)?.coordinator_handle
@@ -39283,19 +39375,78 @@ export class OrcaRuntimeService {
       }
       terminalHandle = coordinatorHandle
     }
+    let pane: MailPointerPane | null
     try {
-      const { leaf } = this.getLiveLeafForHandle(terminalHandle)
-      // Why lastAgentStatusObservedLive: a cold restore seeds `idle` from the
-      // title persisted at snapshot time, so an agent that went busy across the
-      // relaunch still reads idle until its first live frame. Pushing on that
-      // would type a message plus Enter into a working agent. Seeded state waits
-      // for a live observation to authorize it.
-      if (leaf.lastAgentStatus === 'idle' && leaf.lastAgentStatusObservedLive) {
-        this.deliverPendingMessages(leaf, { mailboxHandle: handle, reservedTypes })
-      }
+      pane = this.mailPaneOfLeaf(this.getLiveLeafForHandle(terminalHandle).leaf)
     } catch {
-      // Unknown/stale handles can't be pointed now; the persisted message stays available via explicit check or future idle delivery.
+      // Why (ORCA-1704): a member's pane the window never mounted has no leaf, only its PTY.
+      pane = this.mailPaneOfMemberPty(this.getLivePtyForHandle(terminalHandle)?.pty.ptyId)
     }
+    // Why liveIdle: a cold restore seeds `idle` from the title persisted at
+    // snapshot time, so an agent that went busy across the relaunch still reads
+    // idle until its first live frame. Pushing on that would type a message plus
+    // Enter into a working agent. Seeded state waits for a live observation.
+    if (pane?.liveIdle) {
+      try {
+        this.deliverPendingMessages(pane, { mailboxHandle: handle, reservedTypes })
+      } catch {
+        // The persisted message stays available via explicit check or future idle delivery.
+      }
+    }
+  }
+
+  private mailPaneOfLeaf(leaf: RuntimeLeafRecord): MailPointerPane | null {
+    const handle = this.handleByLeafKey.get(this.getLeafKey(leaf.tabId, leaf.leafId))
+    if (!handle) {
+      return null
+    }
+    return {
+      key: { kind: 'leaf', tabId: leaf.tabId, leafId: leaf.leafId },
+      handle,
+      paneKey: `${leaf.tabId}:${leaf.leafId}`,
+      ptyId: leaf.ptyId,
+      writable: leaf.writable,
+      liveIdle: leaf.lastAgentStatus === 'idle' && leaf.lastAgentStatusObservedLive,
+      titles: [leaf.lastOscTitle, leaf.paneTitle, this.tabs.get(leaf.tabId)?.title]
+    }
+  }
+
+  /** A pane only the runtime owns, when it is a member's: an active Dispatch or remote mailbox (ORCA-1704). */
+  private mailPaneOfMemberPty(ptyId: string | null | undefined): MailPointerPane | null {
+    const pane = ptyId ? this.mailPaneOfPty(ptyId) : null
+    const db = this._orchestrationDb
+    const member =
+      pane &&
+      db &&
+      (db.getActiveDispatchForIdentity?.(pane.handle, pane.paneKey) ??
+        db.findRemoteMailboxAttachmentForPane?.(pane.paneKey))
+    return member ? pane : null
+  }
+
+  private mailPaneOfPty(ptyId: string): MailPointerPane | null {
+    const pty = this.ptysById.get(ptyId)
+    const handle = this.handleByPtyId.get(ptyId)
+    if (!pty?.paneKey || !handle) {
+      return null
+    }
+    return {
+      key: { kind: 'pty', ptyId: pty.ptyId },
+      handle,
+      paneKey: pty.paneKey,
+      ptyId: pty.ptyId,
+      writable: pty.connected,
+      liveIdle: pty.lastAgentStatus === 'idle' && pty.lastAgentStatusObservedLive,
+      titles: [pty.lastOscTitle, pty.title]
+    }
+  }
+
+  /** The same pane as it is now, for a continuation that outlived the trigger. */
+  private currentMailPane(pane: MailPointerPane): MailPointerPane | null {
+    if (pane.key.kind === 'pty') {
+      return this.mailPaneOfPty(pane.key.ptyId)
+    }
+    const leaf = this.leaves.get(this.getLeafKey(pane.key.tabId, pane.key.leafId))
+    return leaf ? this.mailPaneOfLeaf(leaf) : null
   }
 
   private scheduleRestoredMessageRepoints(): void {
@@ -39319,13 +39470,20 @@ export class OrcaRuntimeService {
   }
 
   private deliverPendingMessagesForLeaf(leaf: RuntimeLeafRecord): void {
-    this.deliverPendingMessages(leaf)
+    const pane = this.mailPaneOfLeaf(leaf)
+    if (pane) {
+      this.deliverPendingMessagesForPane(pane)
+    }
+  }
+
+  private deliverPendingMessagesForPane(pane: MailPointerPane): void {
+    this.deliverPendingMessages(pane)
     if (!this._orchestrationDb) {
       return
     }
-    const run = this._orchestrationDb.getCurrentRunForPane?.(`${leaf.tabId}:${leaf.leafId}`)
+    const run = this._orchestrationDb.getCurrentRunForPane?.(pane.paneKey)
     if (run) {
-      this.deliverPendingMessages(leaf, { mailboxHandle: `run:${run.id}` })
+      this.deliverPendingMessages(pane, { mailboxHandle: `run:${run.id}` })
     }
   }
 
@@ -40238,7 +40396,7 @@ export class OrcaRuntimeService {
 
   private readonly parkedMessageRedeliveriesByPtyId = new Map<
     string,
-    Map<string, { leaf: RuntimeLeafRecord; reservedTypes?: ReadonlySet<string> }>
+    Map<string, { pane: MailPointerPane; reservedTypes?: ReadonlySet<string> }>
   >()
 
   private settlePendingMessageDelivery(
@@ -40255,7 +40413,7 @@ export class OrcaRuntimeService {
     }
     this.parkedMessageRedeliveriesByPtyId.delete(ptyId)
     for (const [mailboxHandle, delivery] of parked) {
-      this.deliverPendingMessages(delivery.leaf, {
+      this.deliverPendingMessages(delivery.pane, {
         mailboxHandle,
         reservedTypes: delivery.reservedTypes
       })
@@ -40283,6 +40441,11 @@ export class OrcaRuntimeService {
       if (run) {
         this.mailPointerRepointScheduler.schedule(`run:${run.id}`)
       }
+    }
+    const memberPane =
+      this.getLeavesForPty(ptyId).length === 0 ? this.mailPaneOfMemberPty(ptyId) : null
+    if (memberPane) {
+      this.mailPointerRepointScheduler.schedule(memberPane.handle)
     }
   }
 
@@ -40347,7 +40510,7 @@ export class OrcaRuntimeService {
 
   // Why: normal delivery stays event-driven; the bounded mailbox retry only repairs missed liveness edges.
   private deliverPendingMessages(
-    leaf: RuntimeLeafRecord,
+    pane: MailPointerPane,
     options: {
       mailboxHandle?: string
       reservedTypes?: ReadonlySet<string>
@@ -40358,23 +40521,20 @@ export class OrcaRuntimeService {
       return
     }
 
-    const handle = this.handleByLeafKey.get(this.getLeafKey(leaf.tabId, leaf.leafId))
-    if (!handle) {
-      return
-    }
-    const run = this._orchestrationDb.getCurrentRunForPane?.(`${leaf.tabId}:${leaf.leafId}`)
+    const { handle, paneKey } = pane
+    const run = this._orchestrationDb.getCurrentRunForPane?.(paneKey)
     const dispatch = !run
-      ? this._orchestrationDb.getActiveDispatchForIdentity?.(handle, `${leaf.tabId}:${leaf.leafId}`)
+      ? this._orchestrationDb.getActiveDispatchForIdentity?.(handle, paneKey)
       : undefined
     const remoteAttachment =
       !run && !dispatch
-        ? this._orchestrationDb.findRemoteMailboxAttachmentForPane?.(`${leaf.tabId}:${leaf.leafId}`)
+        ? this._orchestrationDb.findRemoteMailboxAttachmentForPane?.(paneKey)
         : undefined
     const ownsRemoteAttachment =
       remoteAttachment &&
       this._orchestrationDb.isRemoteAttachmentProcessCurrent?.({
         dispatchId: remoteAttachment.dispatch_id,
-        paneKey: `${leaf.tabId}:${leaf.leafId}`,
+        paneKey: paneKey,
         processIncarnation: this.getTerminalProcessIncarnation(handle)
       })
     const requestedHandle = options.mailboxHandle ?? handle
@@ -40383,18 +40543,18 @@ export class OrcaRuntimeService {
         ? `run:${run.id}`
         : requestedHandle
 
-    if (leaf.ptyId && this.messageDeliveryFlightsByPtyId.has(leaf.ptyId)) {
-      let parked = this.parkedMessageRedeliveriesByPtyId.get(leaf.ptyId)
+    if (pane.ptyId && this.messageDeliveryFlightsByPtyId.has(pane.ptyId)) {
+      let parked = this.parkedMessageRedeliveriesByPtyId.get(pane.ptyId)
       if (!parked) {
         parked = new Map()
-        this.parkedMessageRedeliveriesByPtyId.set(leaf.ptyId, parked)
+        this.parkedMessageRedeliveriesByPtyId.set(pane.ptyId, parked)
       }
       const priorReservedTypes = parked.get(mailboxHandle)?.reservedTypes
       const reservedTypes =
         priorReservedTypes || options.reservedTypes
           ? new Set([...(priorReservedTypes ?? []), ...(options.reservedTypes ?? [])])
           : undefined
-      parked.set(mailboxHandle, { leaf, reservedTypes })
+      parked.set(mailboxHandle, { pane, reservedTypes })
       return
     }
 
@@ -40416,7 +40576,7 @@ export class OrcaRuntimeService {
           : ownsRemoteAttachment && mailboxHandle === handle
             ? [handle, `dispatch:${remoteAttachment.dispatch_id}`]
             : [mailboxHandle]
-    const handedOut = (leaf.ptyId && this.handedOutMessageIdsByPtyId.get(leaf.ptyId)) || NO_IDS
+    const handedOut = (pane.ptyId && this.handedOutMessageIdsByPtyId.get(pane.ptyId)) || NO_IDS
     const pending = recipientHandles
       .flatMap((recipient) => this._orchestrationDb!.getUndeliveredUnreadMessages(recipient))
       .filter((message) => !handedOut.has(message.id))
@@ -40464,11 +40624,11 @@ export class OrcaRuntimeService {
       return
     }
 
-    if (!leaf.writable || !leaf.ptyId) {
+    if (!pane.writable || !pane.ptyId) {
       return
     }
     // Why (ORCA-1162): the pointer plus Enter would submit a person's half-typed text; clearing it repoints.
-    if (this.personDrafts.hasDraft(leaf.ptyId)) {
+    if (this.personDrafts.hasDraft(pane.ptyId)) {
       return
     }
     const newestSequence = unread.at(-1)?.sequence
@@ -40479,12 +40639,12 @@ export class OrcaRuntimeService {
     if (
       !options.skipAbsenceProbe &&
       this.ptyController?.probePtyLiveness &&
-      !this.controllerKnowsPtyIsLive(leaf.ptyId)
+      !this.controllerKnowsPtyIsLive(pane.ptyId)
     ) {
       // Why: a fire-and-forget write to a prior process's ptyId reports success
       // and would mark these delivered while losing them. Proven absence keeps
       // them queued for a future surface; unknown liveness still delivers.
-      const probedPtyId = leaf.ptyId
+      const probedPtyId = pane.ptyId
       // Why: triggers arriving mid-probe must not each arm a continuation — the
       // Every continuation would re-read the same unread rows. The single armed
       // continuation re-reads fresh rows when it fires, so nothing is lost.
@@ -40495,7 +40655,7 @@ export class OrcaRuntimeService {
       void this.isLeafPtyProvenAbsent(probedPtyId)
         .then((absent) => {
           this.probeDeferredDeliveryPtyIds.delete(probedPtyId)
-          if (!absent && leaf.ptyId === probedPtyId) {
+          if (!absent && this.currentMailPane(pane)?.ptyId === probedPtyId) {
             // Why a macrotask and not the stale reservation snapshot: a `remote:`
             // pty answers the probe null before its first await, so this chain can
             // settle in microtasks and overtake the resumption of a check resolved
@@ -40510,13 +40670,9 @@ export class OrcaRuntimeService {
               // window keeps ptyId identical and makes the leaf writable again, so
               // an id-only check would type the pointer plus Enter into a process
               // whose idle was never observed. Re-read the live-idle gate.
-              const currentLeaf = this.leaves.get(this.getLeafKey(leaf.tabId, leaf.leafId))
-              if (
-                currentLeaf?.ptyId === probedPtyId &&
-                currentLeaf.lastAgentStatus === 'idle' &&
-                currentLeaf.lastAgentStatusObservedLive
-              ) {
-                this.deliverPendingMessages(currentLeaf, {
+              const current = this.currentMailPane(pane)
+              if (current?.ptyId === probedPtyId && current.liveIdle) {
+                this.deliverPendingMessages(current, {
                   mailboxHandle,
                   skipAbsenceProbe: true
                 })
@@ -40530,7 +40686,7 @@ export class OrcaRuntimeService {
       return
     }
 
-    const deliveryPtyId = leaf.ptyId
+    const deliveryPtyId = pane.ptyId
     const flight: { enterTimer: ReturnType<typeof setTimeout> | null } = { enterTimer: null }
     this.messageDeliveryFlightsByPtyId.set(deliveryPtyId, flight)
     // Why: every sync outcome — failed write, Cursor branch, or a throw —
@@ -40556,8 +40712,7 @@ export class OrcaRuntimeService {
       }
       this.pointedMessageIdsByHandle.set(mailboxHandle, pointedIdsAfterWrite)
 
-      const tabTitle = this.tabs.get(leaf.tabId)?.title
-      if (isCursorAgentOrchestrationTarget(leaf, tabTitle)) {
+      if (pane.titles.some(isCursorAgentTitle)) {
         // Why: Cursor Agent treats injected PTY text as editable prompt input, so submitting must stay under user control.
         return
       }
@@ -40571,8 +40726,8 @@ export class OrcaRuntimeService {
           if (this.messageDeliveryFlightsByPtyId.get(deliveryPtyId) !== flight) {
             return
           }
-          const currentLeaf = this.leaves.get(this.getLeafKey(leaf.tabId, leaf.leafId))
-          if (!currentLeaf || currentLeaf.ptyId !== deliveryPtyId || !currentLeaf.writable) {
+          const current = this.currentMailPane(pane)
+          if (!current || current.ptyId !== deliveryPtyId || !current.writable) {
             return
           }
           // Why: a person who started typing after the pointer would have their text submitted with it.
@@ -43926,6 +44081,7 @@ const MAX_TAIL_CHARS = 256 * 1024
 const MAX_TAIL_PARTIAL_CHARS = 4000
 const MAX_TAIL_PENDING_ANSI_CHARS = 4096
 const DEFAULT_TERMINAL_READ_LIMIT = 120
+const TERMINAL_SCREEN_READ_ROWS = 500
 const MAX_TERMINAL_READ_LIMIT = 2000
 const MAX_TERMINAL_PREVIEW_CHARS = 32 * 1024
 export const AUTHORITATIVE_TERMINAL_SNAPSHOT_TIMEOUT_MS = 8_000

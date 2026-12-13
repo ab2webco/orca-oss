@@ -16762,7 +16762,20 @@
         },
         "GameTeamThreadTab": {
           "filter": "Show posts about",
-          "all": "Whole team"
+          "all": "Whole team",
+          "postLabel": "Your message to the team",
+          "post": "Write to the team",
+          "postAbout": "Write about {{ticket}}"
+        },
+        "gameInboxThreadsClient": {
+          "postUnavailable": "This host's Orca cannot take messages to the team yet; update it."
+        },
+        "GameTeamPrCard": {
+          "files": "{{count}} files"
+        },
+        "GameTeamMemoryChip": {
+          "saved": "Saved to memory",
+          "seen": "seen {{count}} times"
         }
       },
       "team-scene": {

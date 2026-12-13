@@ -10,6 +10,7 @@ import {
 import { translate } from '@/i18n/i18n'
 import { GameTeamThreadView, type GameTeamThreadPeople } from './GameTeamThreadView'
 import type { GameMemberReply } from './game-inbox-threads-client'
+import { GameMemberReplyForm } from './GameMemberReplyForm'
 
 const ALL = '__all__'
 
@@ -29,11 +30,14 @@ export function GameTeamThreadTab({
   team,
   people,
   onReply,
+  onPost,
   initialTicket = null
 }: {
   team: { posts: readonly GameTeamPost[]; fromThreads: boolean }
   people: GameTeamThreadPeople
   onReply: (reply: GameMemberReply) => Promise<void>
+  /** The person's words to the lead, about the ticket the filter shows when one is picked. */
+  onPost: (post: { text: string; ticket?: string }) => Promise<void>
   /** A ticket to open filtered on, as when a member's Home opens its mail (ORCA-1652). */
   initialTicket?: string | null
 }): React.JSX.Element {
@@ -78,6 +82,26 @@ export function GameTeamThreadTab({
         fromThreads={team.fromThreads}
         onReply={onReply}
       />
+      <div className="shrink-0 border-t border-border px-3 py-2">
+        <GameMemberReplyForm
+          id="team-post"
+          ticket={ticket === ALL ? '' : ticket}
+          label={translate(
+            'auto.components.game-inbox.GameTeamThreadTab.postLabel',
+            'Your message to the team'
+          )}
+          placeholder={
+            ticket === ALL
+              ? translate('auto.components.game-inbox.GameTeamThreadTab.post', 'Write to the team')
+              : translate(
+                  'auto.components.game-inbox.GameTeamThreadTab.postAbout',
+                  'Write about {{ticket}}',
+                  { ticket }
+                )
+          }
+          onReply={(text) => onPost({ text, ...(ticket === ALL ? {} : { ticket }) })}
+        />
+      </div>
     </div>
   )
 }

@@ -6023,11 +6023,12 @@ export function registerPtyHandlers(
               ...(env ? { launchEnv: env } : {})
             })
           }
-          return {
+          // Why (ORCA-1716): an unsettled reservation leaves every later spawn of this pane waiting forever.
+          return resolvePaneSpawnReservation(paneSpawnReservationKey, paneSpawnReservation, {
             id: result.id,
             ...(result.incarnationId ? { incarnationId: result.incarnationId } : {}),
             agentSessionEnsure: result.agentSessionEnsure
-          }
+          })
         }
         ptyOwnership.set(result.id, args.connectionId ?? null)
         if (result.incarnationId) {

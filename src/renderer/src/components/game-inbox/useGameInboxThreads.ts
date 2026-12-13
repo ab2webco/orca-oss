@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  postToGameTeam,
   readGameInboxThreads,
   type GameInboxThreadsWithTeam,
   replyToGameMember,
@@ -24,6 +25,7 @@ export function useGameInboxThreads(
   reload: () => Promise<void>
   reply: (message: GameMemberReply) => Promise<void>
   dismiss: (settle: { id: string; note: string }) => Promise<void>
+  post: (post: { text: string; ticket?: string }) => Promise<void>
 } {
   const [loaded, setLoaded] = useState<{
     scope: GameInboxScope
@@ -96,5 +98,16 @@ export function useGameInboxThreads(
     [scope, read]
   )
 
-  return { ...current, reload, reply, dismiss }
+  const post = useCallback(
+    async (message: { text: string; ticket?: string }) => {
+      if (!scope) {
+        return
+      }
+      await postToGameTeam(scope, message)
+      await read(scope)
+    },
+    [scope, read]
+  )
+
+  return { ...current, reload, reply, dismiss, post }
 }

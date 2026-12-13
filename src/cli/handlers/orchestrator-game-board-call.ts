@@ -92,9 +92,9 @@ export async function postGameEvents(
 /** Saves what the lead needs to resume a member after a restart; never fails the launch it rides on. */
 export async function recordGameMember(
   client: Client,
-  member: { ticket: string; effortPlan?: GameEffortPlan } & Record<
+  member: { ticket: string; effortPlan?: GameEffortPlan; mcpGrant?: string[] | null } & Record<
     string,
-    string | GameEffortPlan | undefined
+    string | string[] | GameEffortPlan | null | undefined
   >
 ): Promise<void> {
   await client.call('game.memberRecord', { ...gameBoardCaller(), member }).catch(() => undefined)

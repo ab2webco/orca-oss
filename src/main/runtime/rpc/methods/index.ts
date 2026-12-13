@@ -51,6 +51,8 @@ import { ORCHESTRATOR_GAME_PR_CAP_METHODS } from './orchestrator-game-pr-cap'
 import { ORCHESTRATOR_GAME_SCENE_ART_METHODS } from './orchestrator-game-scene-art'
 import { ORCHESTRATOR_GAME_BOARD_METHODS } from './orchestrator-game-board'
 import { ORCHESTRATOR_GAME_INBOX_SETTLE_METHODS } from './orchestrator-game-inbox-settle'
+import { ORCHESTRATOR_GAME_OWNER_POST_METHODS } from './orchestrator-game-owner-post'
+import { ORCHESTRATOR_GAME_INBOX_THREADS_METHODS } from './orchestrator-game-inbox-threads'
 import { ORCHESTRATOR_GAME_OWNER_WITHDRAW_METHODS } from './orchestrator-game-owner-withdraw'
 import { ORCHESTRATOR_GAME_LAUNCH_CANCEL_METHODS } from './orchestrator-game-launch-cancel'
 import { ORCHESTRATOR_GAME_LEADS_METHODS } from './orchestrator-game-leads'
@@ -63,6 +65,7 @@ import { ORCHESTRATOR_GAME_REVIEW_START_METHODS } from './orchestrator-game-revi
 import { ORCHESTRATOR_GAME_RED_CHECK_METHODS } from './orchestrator-game-red-check'
 import { ORCHESTRATOR_GAME_LEAD_WATCH_METHODS } from './orchestrator-game-lead-watch'
 import { ORCHESTRATOR_GAME_EFFORT_PLAN_METHODS } from './orchestrator-game-effort-plan'
+import { ORCHESTRATOR_GAME_MEMBER_MCP_GRANT_METHODS } from './orchestrator-game-member-mcp-grant'
 import { ORCHESTRATOR_GAME_STEWARD_LOG_METHODS } from './orchestrator-game-steward-log'
 import { ORCHESTRATOR_GAME_DECISION_METHODS } from './orchestrator-game-decisions'
 import { ORCHESTRATOR_GAME_HANDOFF_METHODS } from './orchestrator-game-handoff'
@@ -82,6 +85,8 @@ export const ALL_RPC_METHODS: readonly RpcAnyMethod[] = [
   ...ORCHESTRATOR_GAME_SCENE_ART_METHODS,
   ...ORCHESTRATOR_GAME_BOARD_METHODS,
   ...ORCHESTRATOR_GAME_INBOX_SETTLE_METHODS,
+  ...ORCHESTRATOR_GAME_OWNER_POST_METHODS,
+  ...ORCHESTRATOR_GAME_INBOX_THREADS_METHODS,
   ...ORCHESTRATOR_GAME_OWNER_WITHDRAW_METHODS,
   ...ORCHESTRATOR_GAME_LAUNCH_CANCEL_METHODS,
   ...ORCHESTRATOR_GAME_LEADS_METHODS,
@@ -94,6 +99,7 @@ export const ALL_RPC_METHODS: readonly RpcAnyMethod[] = [
   ...ORCHESTRATOR_GAME_RED_CHECK_METHODS,
   ...ORCHESTRATOR_GAME_LEAD_WATCH_METHODS,
   ...ORCHESTRATOR_GAME_EFFORT_PLAN_METHODS,
+  ...ORCHESTRATOR_GAME_MEMBER_MCP_GRANT_METHODS,
   ...ORCHESTRATOR_GAME_STEWARD_LOG_METHODS,
   ...ORCHESTRATOR_GAME_DECISION_METHODS,
   ...ORCHESTRATOR_GAME_HANDOFF_METHODS,

@@ -10,6 +10,8 @@ import type {
   SessionOptionValue
 } from '../../../src/shared/native-chat-session-options'
 import type { MobileNativeChatSendOutcome } from './mobile-native-chat-send'
+import { sessionOnlyTargetOf } from '../../../src/shared/claude-model-session-switch'
+import type { ClaudeModelSessionTarget } from '../../../src/shared/claude-model-session-switch'
 import {
   buildNativeChatSessionOptionCommand,
   recordNativeChatSessionOptionCommand
@@ -100,11 +102,13 @@ export function useMobileNativeChatSessionOptions(args: {
     command: string,
     options?: { delivery?: CatalogCommandDelivery }
   ) => Promise<MobileNativeChatSendOutcome>
+  /** Applies a `sessionOnlyPicker` option in Claude's /model menu, never typed (ORCA-1720). */
+  switchForSession: (target: ClaudeModelSessionTarget) => Promise<boolean>
   /** A model change that must happen in the agent's own TUI picker was
    *  dispatched — bring the terminal view forward. */
   onAgentPicker?: () => void
 }): MobileNativeChatSessionOptionsController {
-  const { agent, scopeKey, reportedModel, dispatchCommand, onAgentPicker } = args
+  const { agent, scopeKey, reportedModel, dispatchCommand, switchForSession, onAgentPicker } = args
   const catalog = useMemo(
     // Widening this to a `defaultModelIsCliDefault` catalog (grok) also needs the
     // effective-model resolution desktop does — `previousModelId` below is tracked-only,
@@ -248,13 +252,18 @@ export function useMobileNativeChatSessionOptions(args: {
         if (!command) {
           return false
         }
+        // Why: the typed command saves Claude's pick as the account default; the picker does not.
+        const picker = sessionOnlyTargetOf(
+          { optionId: id, value, apply },
+          (modelId) => activeModels(catalog, record).find((m) => m.id === modelId)?.label ?? modelId
+        )
         // Baseline for detecting a hook report or typed command that lands while
         // the dispatch is in flight — the record is shared mutable state and the
         // report effect is not on this queue.
         const trackedBeforeDispatch =
           id === 'model' ? undefined : getTrackedSessionOption(record, previousModelId, id)
-        const outcome = await dispatchCommand(command)
-        if (outcome === 'rejected') {
+        const outcome = await (picker ? switchForSession(picker) : dispatchCommand(command))
+        if (outcome === false || outcome === 'rejected') {
           return false
         }
         if (id !== 'model') {
@@ -270,19 +279,18 @@ export function useMobileNativeChatSessionOptions(args: {
             return true
           }
         }
-        if (id === 'model') {
-          if (typeof value === 'string' && previousModelId !== value) {
-            // Why: switching models can reset effort/toggles for the destination model.
-            delete record.valuesByModel[value]
-          }
+        if (id === 'model' && typeof value === 'string' && previousModelId !== value) {
+          // Why: switching models can reset effort/toggles for the destination model.
+          delete record.valuesByModel[value]
         }
-        // Why: flip-only never heals via agent report — track as applied best-known.
-        setTrackedSessionOption(record, id, value, flipOnly ? 'applied' : 'dispatched')
+        // Why: flip-only never heals via agent report — track as applied best-known. A picker
+        // switch read the row off the screen and pressed 's', so it is confirmed, not just sent.
+        setTrackedSessionOption(record, id, value, flipOnly || picker ? 'applied' : 'dispatched')
         bump()
         return true
       })
     },
-    [agent, bump, catalog, dispatchCommand, identity, runSerialized, scopeKey]
+    [agent, bump, catalog, dispatchCommand, identity, runSerialized, scopeKey, switchForSession]
   )
 
   const invokeAction = useCallback(

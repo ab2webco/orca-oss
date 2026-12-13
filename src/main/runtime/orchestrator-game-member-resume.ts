@@ -1,7 +1,8 @@
-import type {
-  GameMemberResumeOutcome,
-  GameMemberResumeTarget,
-  GameMemberSession
+import {
+  hasUnreadableMcpGrant,
+  type GameMemberResumeOutcome,
+  type GameMemberResumeTarget,
+  type GameMemberSession
 } from '../../shared/orchestrator-game-member-sessions'
 import type { GameMemberSessionStore } from './orchestrator-game-member-session-store'
 import type { GameAdoptedResume } from '../../shared/orchestrator-game-adopted-members'
@@ -37,7 +38,8 @@ const targetOf = (member: GameMemberSession, retryOf: string | null): GameMember
   agent: member.agent,
   accountId: member.accountId,
   account: member.account,
-  ...(retryOf ? { retryOf } : {})
+  ...(retryOf ? { retryOf } : {}),
+  ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {})
 })
 
 // Why: worker-start takes a ready task, or a failed or blocked one as a retry of its latest dispatch.
@@ -91,6 +93,14 @@ export class GameMemberResume {
       ...saved,
       worktreeId: saved.worktreeId ?? this.deps.worktreeOfTask(saved.taskId)
     }
+    // Why refused: a saved grant this Orca cannot read comes back as none, which would widen the member to every server.
+    const unreadableGrant: GameMemberResumeOutcome | null = hasUnreadableMcpGrant(read.kept, ticket)
+      ? {
+          outcome: 'missing',
+          ticket,
+          reason: `${ticket}'s saved MCP grant was written by a newer Orca or is damaged, and resuming would start it on every server; update Orca, or free it with \`orca game resume-members ${ticket} --discard\``
+        }
+      : null
     const status = this.deps.statusOf(member.taskId)
     const done = status.task === 'completed' || status.latestDispatch === 'completed'
     if (member.adoptedPaneKey) {
@@ -99,6 +109,9 @@ export class GameMemberResume {
         await this.deps.store.remove(projectKey, [ticket])
         return { outcome: 'finished', ticket }
       }
+      if (unreadableGrant) {
+        return unreadableGrant
+      }
       if (done) {
         return this.resumeAdopted(member, member.adoptedPaneKey, null, true)
       }
@@ -106,6 +119,9 @@ export class GameMemberResume {
     if (done) {
       await this.deps.store.remove(projectKey, [ticket])
       return { outcome: 'finished', ticket }
+    }
+    if (unreadableGrant) {
+      return unreadableGrant
     }
     if (status.task === null) {
       return {

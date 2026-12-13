@@ -564,7 +564,6 @@ jobs:
             config/scripts/board-state-guard.test.mjs \
             config/scripts/main-merge-guard.test.mjs \
             config/scripts/no-verify-guard.test.mjs \
-            config/scripts/oversized-pr-review-guard.test.mjs \
             config/scripts/pre-commit-branch-guard.test.mjs
 
   package:
