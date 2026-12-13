@@ -1,4 +1,8 @@
 /* eslint-disable max-lines -- Why: preload is the audited renderer/Electron IPC contract; co-locating the surface eases security and type-drift review. */
+import type {
+  RuntimeUploadFileStreamRequest,
+  StagedRuntimeUploadFileIdentity
+} from '../shared/file-import/runtime-upload-staging-contract'
 import type { AgentPaneLaunchRequest } from '../shared/agent-launch/contracts/agent-pane-launch-request'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
@@ -3715,6 +3719,7 @@ const api = {
     }> => ipcRenderer.invoke('fs:importExternalPaths', args),
     stageExternalPathsForRuntimeUpload: (args: {
       sourcePaths: string[]
+      nameExtensionlessImages?: boolean
     }): Promise<{
       sources: (
         | {
@@ -3724,7 +3729,11 @@ const api = {
             kind: 'file' | 'directory'
             entries: (
               | { relativePath: string; kind: 'directory' }
-              | { relativePath: string; kind: 'file'; contentBase64: string }
+              | ({
+                  relativePath: string
+                  kind: 'file'
+                  contentBase64: string
+                } & StagedRuntimeUploadFileIdentity)
             )[]
           }
         | {
@@ -3739,6 +3748,10 @@ const api = {
           }
       )[]
     }> => ipcRenderer.invoke('fs:stageExternalPathsForRuntimeUpload', args),
+    uploadExternalFileToRuntime: (
+      args: RuntimeUploadFileStreamRequest
+    ): Promise<{ byteLength: number }> =>
+      ipcRenderer.invoke('fs:uploadExternalFileToRuntime', args),
     resolveDroppedPathsForAgent: (
       args: {
         paths: string[]

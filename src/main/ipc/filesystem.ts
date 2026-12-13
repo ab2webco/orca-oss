@@ -97,6 +97,7 @@ import { resolveAuthorizedPath, authorizeExternalPath } from './filesystem-auth'
 import { resolveRegisteredWorktreePath } from './registered-worktree-roots-cache'
 import { validateGitRelativeFilePath, isENOENT } from './filesystem-path-containment'
 import { listQuickOpenFiles } from './filesystem-list-files'
+import { registerRuntimeUploadFileHandler } from './runtime-upload-file-ipc'
 import { registerFilesystemMutationHandlers } from './filesystem-mutations'
 import { searchWithGitGrep } from './filesystem-search-git'
 import {
@@ -931,6 +932,7 @@ export function registerFilesystemHandlers(
   )
 
   registerFilesystemMutationHandlers(store)
+  registerRuntimeUploadFileHandler()
 
   ipcMain.handle('fs:authorizeExternalPath', (_event, args: { targetPath: string }): void => {
     authorizeExternalPath(args.targetPath)

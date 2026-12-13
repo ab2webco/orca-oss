@@ -1,3 +1,7 @@
+import type {
+  RuntimeUploadFileStreamRequest,
+  StagedRuntimeUploadFileIdentity
+} from '../../shared/file-import/runtime-upload-staging-contract'
 import type { SearchOptions, SearchResult } from '../../shared/code-search-types'
 import type {
   DirEntry,
@@ -168,7 +172,11 @@ export type FilesystemApi = {
           }
       )[]
     }>
-    stageExternalPathsForRuntimeUpload: (args: { sourcePaths: string[] }) => Promise<{
+    stageExternalPathsForRuntimeUpload: (args: {
+      sourcePaths: string[]
+      /** Name a dropped extensionless image by its bytes, for Orca-owned destinations. */
+      nameExtensionlessImages?: boolean
+    }) => Promise<{
       sources: (
         | {
             sourcePath: string
@@ -177,7 +185,11 @@ export type FilesystemApi = {
             kind: 'file' | 'directory'
             entries: (
               | { relativePath: string; kind: 'directory' }
-              | { relativePath: string; kind: 'file'; contentBase64: string }
+              | ({
+                  relativePath: string
+                  kind: 'file'
+                  contentBase64: string
+                } & StagedRuntimeUploadFileIdentity)
             )[]
           }
         | {
@@ -192,6 +204,10 @@ export type FilesystemApi = {
           }
       )[]
     }>
+    /** Streams one staged file to a paired host; refused if the source changed since staging. */
+    uploadExternalFileToRuntime: (
+      args: RuntimeUploadFileStreamRequest
+    ) => Promise<{ byteLength: number }>
     /** One page of a local file; a user-named file may lie outside every project. */
     readFileChunk: (args: {
       filePath: string

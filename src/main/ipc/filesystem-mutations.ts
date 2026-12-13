@@ -193,11 +193,15 @@ export function registerFilesystemMutationHandlers(store: Store): void {
     'fs:stageExternalPathsForRuntimeUpload',
     async (
       _event,
-      args: { sourcePaths: string[] }
+      args: { sourcePaths: string[]; nameExtensionlessImages?: boolean }
     ): Promise<{ sources: StagedExternalImportSource[] }> => {
       const sources: StagedExternalImportSource[] = []
       for (const sourcePath of args.sourcePaths) {
-        sources.push(await stageOneSourceForRuntimeUpload(sourcePath))
+        sources.push(
+          await stageOneSourceForRuntimeUpload(sourcePath, {
+            nameExtensionlessImages: args.nameExtensionlessImages === true
+          })
+        )
       }
       return { sources }
     }
