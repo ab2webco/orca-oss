@@ -3317,6 +3317,8 @@ function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notification
   return {
     dispatch: () => Promise.resolve({ delivered: false, reason: 'not-supported' }),
     dismiss: () => Promise.resolve({ dismissed: 0 }),
+    // Why: the browser shows no native notifications, so there are no prompt alerts to retire.
+    settleStructuredPrompts: () => Promise.resolve(),
     openSystemSettings: () => Promise.resolve(),
     getPermissionStatus: () =>
       Promise.resolve({ supported: false, platform: getBrowserPlatform(), requested: false }),
@@ -3398,6 +3400,7 @@ function createAccountsApi(): never {
     cancelPendingLogin: () => Promise.resolve(false),
     reauthenticate: () => Promise.resolve(empty),
     remove: () => Promise.resolve(empty),
+    rename: () => Promise.resolve(empty),
     select: () => Promise.resolve(empty),
     // Why: launch accounts are recorded on the host that owns the PTY, which the
     // web client never is — report no stale panes rather than reject the sweep.

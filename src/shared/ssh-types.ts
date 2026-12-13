@@ -1,6 +1,5 @@
-import type { SshManagedServerStatus } from './remote-runtime/ssh/ssh-types'
 // Why: upstream v1.4.304's type covers ours, so our code and the copied chat code share it (ORCA-1718).
-import type { SshProviderEpoch } from './remote-runtime/ssh/ssh-types'
+import type { SshManagedServerStatus, SshProviderEpoch } from './remote-runtime/ssh/ssh-types'
 // ─── SSH Connection Types ───────────────────────────────────────────
 
 export const MIN_SSH_RELAY_GRACE_PERIOD_SECONDS = 60

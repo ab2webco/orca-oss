@@ -2377,6 +2377,8 @@ const api = {
 
   codexAccounts: {
     list: (): Promise<unknown> => ipcRenderer.invoke('codexAccounts:list'),
+    rename: (args: { accountId: string; displayName: string | null }): Promise<unknown> =>
+      ipcRenderer.invoke('codexAccounts:rename', args),
     add: (args?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null }): Promise<unknown> =>
       ipcRenderer.invoke('codexAccounts:add', args),
     reauthenticate: (args: {
@@ -2410,6 +2412,8 @@ const api = {
 
   claudeAccounts: {
     list: (): Promise<unknown> => ipcRenderer.invoke('claudeAccounts:list'),
+    rename: (args: { accountId: string; displayName: string | null }): Promise<unknown> =>
+      ipcRenderer.invoke('claudeAccounts:rename', args),
     add: (args?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null }): Promise<unknown> =>
       ipcRenderer.invoke('claudeAccounts:add', args),
     addCustomEndpoint: (args: {
@@ -2623,8 +2627,20 @@ const api = {
   notifications: {
     dispatch: (args: Record<string, unknown>): Promise<NotificationDispatchResult> =>
       ipcRenderer.invoke('notifications:dispatch', args),
-    dismiss: (ids: string[]): Promise<NotificationDismissResult> =>
-      ipcRenderer.invoke('notifications:dismiss', ids),
+    dismiss: (
+      ids: string[],
+      paneKeys?: string[],
+      reads?: unknown[]
+    ): Promise<NotificationDismissResult> =>
+      reads === undefined
+        ? ipcRenderer.invoke('notifications:dismiss', ids, paneKeys)
+        : ipcRenderer.invoke('notifications:dismiss', ids, paneKeys, reads),
+    settleStructuredPrompts: (
+      scope: unknown,
+      sessionId: string,
+      executionHost?: string
+    ): Promise<void> =>
+      ipcRenderer.invoke('notifications:settleStructuredPrompts', scope, sessionId, executionHost),
     openSystemSettings: (): Promise<void> => ipcRenderer.invoke('notifications:openSystemSettings'),
     setBadgeCount: (count: number): Promise<void> =>
       ipcRenderer.invoke('notifications:setBadgeCount', count),

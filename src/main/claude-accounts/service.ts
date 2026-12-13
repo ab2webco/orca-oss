@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Why: Claude managed accounts need one audited owner
 for login, credential capture, Keychain storage, selection, and rate-limit refresh. */
 import { createHash, randomUUID } from 'node:crypto'
+import { renameManagedAccount } from '../account-display-name'
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -510,6 +511,20 @@ export class ClaudeAccountService {
         () => this.doRemoveAccount(accountId, reassignTo),
         'account-record'
       )
+    })
+  }
+
+  /** The name shown for this account; null goes back to its email. */
+  async renameAccount(
+    accountId: string,
+    displayName: string | null
+  ): Promise<ClaudeRateLimitAccountsState> {
+    return this.serializeMutation(async () => {
+      const accounts = this.store.getSettings().claudeManagedAccounts
+      this.store.updateSettings({
+        claudeManagedAccounts: renameManagedAccount(accounts, accountId, displayName)
+      })
+      return this.getSnapshot()
     })
   }
 
@@ -1451,6 +1466,7 @@ export class ClaudeAccountService {
     return {
       id: account.id,
       email: account.email,
+      ...(account.displayName ? { displayName: account.displayName } : {}),
       managedAuthRuntime: account.managedAuthRuntime ?? 'host',
       wslDistro: account.wslDistro ?? parseWslUncPath(account.managedAuthPath)?.distro ?? null,
       authMethod: account.authMethod ?? 'unknown',
