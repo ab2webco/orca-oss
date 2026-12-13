@@ -2035,18 +2035,22 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
           }
         }
 
-        const identity = resolveAgentStatusIdentity({
-          existing: existing
-            ? {
-                agentType: existing.agentType,
-                state: existing.state,
-                updatedAt: existing.updatedAt,
-                restoredUnconfirmed: existing.restoredUnconfirmed
-              }
-            : undefined,
-          incoming: payload.agentType,
-          now: updatedAt
-        })
+        // Structured sessions are host-owned rather than terminal PTYs, so provider switches never trigger terminal child suppression.
+        const identity =
+          metadata?.terminalResumeEligible === false && payload.agentType
+            ? { agentType: payload.agentType, inheritedFromActivePane: false }
+            : resolveAgentStatusIdentity({
+                existing: existing
+                  ? {
+                      agentType: existing.agentType,
+                      state: existing.state,
+                      updatedAt: existing.updatedAt,
+                      restoredUnconfirmed: existing.restoredUnconfirmed
+                    }
+                  : undefined,
+                incoming: payload.agentType,
+                now: updatedAt
+              })
         // Why: Command Code has no UserPromptSubmit; a fresh transcript prompt while still `working` is the smart-sort turn boundary.
         const commandCodeNewTurn =
           existing !== undefined &&

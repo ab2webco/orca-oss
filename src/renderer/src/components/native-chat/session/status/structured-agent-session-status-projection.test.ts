@@ -1,4 +1,4 @@
-// ORCA-1718 stand-in: projects through the adapter onto our mounted agent-status batch.
+// ORCA-1718 stand-in: projects through the adapter onto our mounted agent-status batch, and reads our rows where upstream reads its sidebar projection, which our store does not run.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { toUpstreamStatusTransaction } from './structured-status-transaction-adapter'
 import { useAppStore } from '@/store'
@@ -48,9 +48,8 @@ function project(
 }
 
 const sidebarRows = () =>
-  useAppStore
-    .getState()
-    .agentStatusByPaneKey.projection.list(tab.worktreeId)
+  [...useAppStore.getState().agentStatusByPaneKey.values()]
+    .filter((row) => row.worktreeId === tab.worktreeId)
     .map((row) => row.paneKey)
 
 beforeEach(() => {
@@ -106,5 +105,5 @@ it('accepts an authoritative harness switch on reconnect within 30 minutes witho
     summary({ agent: 'codex', status: 'idle', latestPrompt: 'hello', updatedAt: openedAt + 5_000 })
   )
   expect(switched.get(paneKey)?.agentType).toBe('codex')
-  expect(switched.projection.tabBar().tabAgentTypesByTabId[tab.id]).toBe('codex')
+  expect([...switched.values()].find((row) => row.tabId === tab.id)?.agentType).toBe('codex')
 })

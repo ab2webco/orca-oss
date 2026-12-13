@@ -3,6 +3,7 @@ import { DndContext } from '@dnd-kit/core'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { stubBots, stubServerBots } from '../../../../component-fixtures/fixture-bots'
 import { publishBots, readBots, setBotHostListing } from '@/lib/bot-catalog-snapshot'
+import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
@@ -171,7 +172,11 @@ function botChatScene(
       <div style={{ width }}>
         <div className="mb-3 text-xs text-muted-foreground">
           {name} ·{' '}
-          {hostId === 'local' ? 'This computer' : older ? 'Older paired server' : 'Paired server'}
+          {hostId === 'local'
+            ? localHostDisplayLabel()
+            : older
+              ? 'Older paired server'
+              : 'Paired server'}
         </div>
         <DndContext>
           <div className="@container/tab-strip h-8 bg-card">
