@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react'
+import { isArcadeFile } from '@/store/slices/editor/types/our-open-file'
 import { useAppStore } from '@/store'
 import { getConnectionId } from '@/lib/connection-context'
 import { detectLanguage } from '@/lib/language-detect'
@@ -298,7 +299,7 @@ function EditorPanelInner({
   }
   const handleOpenContainingFolder = (): void => {
     // Why: virtual editor tabs use synthetic ids instead of on-disk paths.
-    if (activeFile.mode === 'check-details' || activeFile.mode === 'arcade') {
+    if (activeFile.mode === 'check-details' || isArcadeFile(activeFile)) {
       return
     }
     if (
