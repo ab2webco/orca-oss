@@ -119,6 +119,19 @@ describe("the phone's Claude model switch (ORCA-1720)", () => {
     expect(api!.snapshot[0]!.kind).toMatchObject({ currentValue: 'sonnet' })
   })
 
+  it("shows a switch the picker took as confirmed, not 'Sent to the agent — not confirmed'", async () => {
+    const cli = new FakeClaude(settingsPath)
+    chatPicker(cli)
+
+    await pick('model', 'sonnet')
+    await pick('effort', 'low')
+
+    const effort = api!.snapshot.find((descriptor) => descriptor.id === 'effort')
+    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'applied' })
+    expect(effort).toMatchObject({ valueSource: 'applied' })
+    expect(effort!.kind).toMatchObject({ currentValue: 'low' })
+  })
+
   it("switches in the phone's narrow pane, where Claude wraps the key hint mid-phrase", async () => {
     const cli = new FakeClaude(settingsPath, true, 40)
     chatPicker(cli)

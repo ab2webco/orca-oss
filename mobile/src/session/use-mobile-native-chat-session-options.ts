@@ -283,8 +283,9 @@ export function useMobileNativeChatSessionOptions(args: {
           // Why: switching models can reset effort/toggles for the destination model.
           delete record.valuesByModel[value]
         }
-        // Why: flip-only never heals via agent report — track as applied best-known.
-        setTrackedSessionOption(record, id, value, flipOnly ? 'applied' : 'dispatched')
+        // Why: flip-only never heals via agent report — track as applied best-known. A picker
+        // switch read the row off the screen and pressed 's', so it is confirmed, not just sent.
+        setTrackedSessionOption(record, id, value, flipOnly || picker ? 'applied' : 'dispatched')
         bump()
         return true
       })
