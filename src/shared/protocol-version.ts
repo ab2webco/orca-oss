@@ -258,10 +258,14 @@ export const MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY = 'mobile.new-tab-account
 // imported file; protocol-version.test pins it to upstream's STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY.
 // Paired clients still get terminals: upstream's route also needs client-launch-mode, not advertised.
 export const STRUCTURED_CHAT_RUNTIME_CAPABILITY = 'agent-session.structured.v1' as const
+// Why: our create takes the first message, so upstream sends it inside create instead of a later send.
+export const STRUCTURED_CHAT_CREATE_MESSAGE_RUNTIME_CAPABILITY =
+  'agentSession.create.message.v1' as const
 
 export const RUNTIME_CAPABILITIES = [
   'runtime.status.compat.v1',
   STRUCTURED_CHAT_RUNTIME_CAPABILITY,
+  STRUCTURED_CHAT_CREATE_MESSAGE_RUNTIME_CAPABILITY,
   'runtime.environments.v1',
   REMOTE_RUNTIME_SHARED_CONTROL_CAPABILITY,
   ORCHESTRATION_FEDERATION_RUNTIME_CAPABILITY,

@@ -9,7 +9,12 @@ import {
 } from './agent-launch/choices/structured-native-chat-launch-route'
 import { getDefaultSettings } from './constants'
 import { withTerminalOnlyAgents } from './native-chat-terminal-only-agents'
-import { RUNTIME_CAPABILITIES, STRUCTURED_CHAT_RUNTIME_CAPABILITY } from './protocol-version'
+import { AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY } from './agent-session/lifecycle/operations/agent-session-create-capabilities'
+import {
+  RUNTIME_CAPABILITIES,
+  STRUCTURED_CHAT_CREATE_MESSAGE_RUNTIME_CAPABILITY,
+  STRUCTURED_CHAT_RUNTIME_CAPABILITY
+} from './protocol-version'
 
 const ours = [...RUNTIME_CAPABILITIES]
 
@@ -18,6 +23,13 @@ describe('structured chat on our host', () => {
     expect(STRUCTURED_CHAT_RUNTIME_CAPABILITY).toBe(STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY)
     expect(ours).toContain(STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY)
     expect(ours).not.toContain(STRUCTURED_AGENT_SESSION_CLIENT_LAUNCH_MODE_CAPABILITY)
+  })
+
+  it('tells upstream it may send the first message inside create', () => {
+    expect(STRUCTURED_CHAT_CREATE_MESSAGE_RUNTIME_CAPABILITY).toBe(
+      AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY
+    )
+    expect(ours).toContain(AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY)
   })
 
   it("routes a Claude launch on this desktop to the chat, and keeps a paired host's on its terminal", () => {
