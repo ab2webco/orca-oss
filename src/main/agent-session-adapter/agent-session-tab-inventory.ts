@@ -4,6 +4,21 @@ import type { RuntimeMobileSessionTabsResult } from '../../shared/remote-runtime
 
 /** A chat tab's title until Claude names its conversation. */
 export const DEFAULT_AGENT_SESSION_TAB_TITLE = 'Claude'
+/** A Codex chat tab's title until Codex names its thread. */
+export const DEFAULT_CODEX_SESSION_TAB_TITLE = 'Codex'
+
+export type AgentSessionTabAgent = 'claude' | 'codex'
+
+export function defaultAgentSessionTabTitle(agent: AgentSessionTabAgent): string {
+  return agent === 'codex' ? DEFAULT_CODEX_SESSION_TAB_TITLE : DEFAULT_AGENT_SESSION_TAB_TITLE
+}
+
+/** Whether the tab still shows the title it opened with, before the agent or person named it. */
+export function hasDefaultAgentSessionTabTitle(
+  record: Pick<AgentSessionTabRecord, 'agent' | 'title'>
+): boolean {
+  return record.title === defaultAgentSessionTabTitle(record.agent)
+}
 
 /** One host-owned chat tab: what upstream's renderer mirrors and a restart must list again. */
 export type AgentSessionTabRecord = {
@@ -14,12 +29,13 @@ export type AgentSessionTabRecord = {
   worktreePath: string
   repoId: string
   claudeAccountId?: string | null
-  agent: 'claude'
+  codexAccountId?: string | null
+  agent: AgentSessionTabAgent
   title: string
   /** `'user'` once the person named the chat, so Claude's generated title no longer replaces it. */
   titleSource?: 'user'
   createdAt: number
-  /** Claude's own conversation id, once its first turn started; a restart resumes from it. */
+  /** The agent's own conversation id (Claude's session, Codex's thread); a restart resumes it. */
   providerSessionId?: string | null
 }
 
@@ -41,7 +57,7 @@ function isRecord(value: unknown): value is AgentSessionTabRecord {
     typeof record.worktreeId === 'string' &&
     typeof record.worktreePath === 'string' &&
     typeof record.repoId === 'string' &&
-    record.agent === 'claude' &&
+    (record.agent === 'claude' || record.agent === 'codex') &&
     typeof record.title === 'string' &&
     typeof record.createdAt === 'number'
   )

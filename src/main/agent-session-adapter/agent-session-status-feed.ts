@@ -6,7 +6,7 @@ import type {
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import {
   agentSessionTabs,
-  DEFAULT_AGENT_SESSION_TAB_TITLE,
+  hasDefaultAgentSessionTabTitle,
   type AgentSessionTabInventory
 } from './agent-session-tab-inventory'
 import {
@@ -209,7 +209,7 @@ export class AgentSessionStatusFeed {
       this.registry.get(sessionId)?.claudeSessionId ?? record?.providerSessionId
     if (
       !record ||
-      record.title !== DEFAULT_AGENT_SESSION_TAB_TITLE ||
+      !hasDefaultAgentSessionTabTitle(record) ||
       record.titleSource === 'user' ||
       !claudeSessionId
     ) {
@@ -243,11 +243,11 @@ export class AgentSessionStatusFeed {
     return {
       sessionId,
       workspaceId: record.worktreeId,
-      agent: 'claude',
+      agent: record.agent,
       status,
       latestPrompt: track.latestPrompt,
       ...(track.lastAssistantMessage ? { lastAssistantMessage: track.lastAssistantMessage } : {}),
-      ...(record.title !== DEFAULT_AGENT_SESSION_TAB_TITLE || record.titleSource === 'user'
+      ...(!hasDefaultAgentSessionTabTitle(record) || record.titleSource === 'user'
         ? { conversationName: record.title }
         : {}),
       ...(record.titleSource === 'user' ? { conversationNameSource: 'user' as const } : {}),

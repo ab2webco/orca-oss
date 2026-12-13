@@ -2,7 +2,7 @@ import { normalizeAgentSessionConversationName } from '../../shared/agent-sessio
 import { RenameParams } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-rename-params'
 import { defineMethod, type RpcAnyMethod } from '../runtime/rpc/core'
 import {
-  DEFAULT_AGENT_SESSION_TAB_TITLE,
+  hasDefaultAgentSessionTabTitle,
   type AgentSessionTabInventory,
   type AgentSessionTabRecord
 } from './agent-session-tab-inventory'
@@ -17,7 +17,7 @@ type RenameRequest = {
 }
 
 function savedName(record: AgentSessionTabRecord): string | null {
-  return record.titleSource === 'user' || record.title !== DEFAULT_AGENT_SESSION_TAB_TITLE
+  return record.titleSource === 'user' || !hasDefaultAgentSessionTabTitle(record)
     ? record.title
     : null
 }
