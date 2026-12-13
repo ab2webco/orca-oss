@@ -79,14 +79,14 @@ function TeamInbox({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
           />
         </TabsTrigger>
       </TabsList>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-2 scrollbar-sleek">
-        <TabsContent value="pending">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-2 scrollbar-sleek">
+        <TabsContent value="pending" className="pb-3">
           <TeamInboxPending team={team} inbox={inbox} />
         </TabsContent>
         <TabsContent value="messages" className="flex min-h-0 flex-1 flex-col">
           <TeamInboxMessages team={team} inbox={inbox} focusThread={thread} />
         </TabsContent>
-        <TabsContent value="answered">
+        <TabsContent value="answered" className="pb-3">
           <TeamInboxAnswered inbox={inbox} />
         </TabsContent>
       </div>
