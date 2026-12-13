@@ -2151,7 +2151,7 @@ function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
         throw error
       }
     },
-    listFiles: async ({ rootPath, excludePaths }) => {
+    listFiles: async ({ rootPath, excludePaths, maxResults }) => {
       const file = await resolveRuntimeFilePath(rootPath)
       const result = await callRuntimeResult<{ files: { relativePath: string }[] }>(
         'files.listAll',
@@ -2160,10 +2160,15 @@ function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
           excludePaths
         }
       )
-      return result.files.map((entry) => entry.relativePath)
+      const paths = result.files.map((entry) => entry.relativePath)
+      // Why: files.listAll takes no cap on the wire, so the cap applies to what the caller gets.
+      return maxResults === undefined ? paths : paths.slice(0, Math.max(0, maxResults))
     },
     cancelListFiles: async () => {
       // Why: paired-web lists files over runtime RPC with its own timeout; there's no host-side scan to abort here.
+    },
+    cancelSearch: async () => {
+      // Why: files.search runs over runtime RPC with its own timeout and has no cancel verb to send.
     },
     search: async (args) => {
       const file = await resolveRuntimeFilePath(args.rootPath)

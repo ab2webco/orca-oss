@@ -3638,9 +3638,12 @@ const api = {
       connectionId?: string
       excludePaths?: string[]
       requestToken?: string
+      maxResults?: number
     }): Promise<string[]> => ipcRenderer.invoke('fs:listFiles', args),
     cancelListFiles: (args: { requestToken: string }): Promise<void> =>
       ipcRenderer.invoke('fs:cancelListFiles', args),
+    cancelSearch: (args: { requestToken: string }): Promise<void> =>
+      ipcRenderer.invoke('fs:cancelSearch', args),
     search: (args: {
       query: string
       rootPath: string
@@ -3651,6 +3654,7 @@ const api = {
       excludePattern?: string
       maxResults?: number
       connectionId?: string
+      requestToken?: string
     }): Promise<SearchResult> => ipcRenderer.invoke('fs:search', args),
     importExternalPaths: (
       args: {
