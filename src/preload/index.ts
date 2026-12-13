@@ -103,9 +103,11 @@ import type {
   HostLineageSnapshot,
   ListDesktopLineageForHostArgs
 } from '../shared/host-lineage-contract'
-import type {
-  PluginPanelActionOutcome,
-  PluginPanelEntry
+import {
+  rendererPanelActionOutcome,
+  type PluginPanelActionOutcome,
+  type PluginPanelEntry,
+  type RendererPanelActionOutcome
 } from '../shared/plugins/plugin-panel-bridge'
 import type { PluginConsentRequest } from '../shared/plugins/plugin-consent-request'
 import type { PluginChangeEvent } from '../shared/plugins/plugin-change-event'
@@ -689,7 +691,10 @@ const api = {
       sessionToken: string
       action: string
       params?: unknown
-    }): Promise<PluginPanelActionOutcome> => ipcRenderer.invoke('plugins:panelAction', args),
+    }): Promise<RendererPanelActionOutcome> =>
+      ipcRenderer
+        .invoke('plugins:panelAction', args)
+        .then((outcome: PluginPanelActionOutcome) => rendererPanelActionOutcome(outcome)),
     install: (source: PluginHostInstallSource): Promise<PluginHostInstallResult> =>
       ipcRenderer.invoke('plugins:install', source),
     listMarketplaces: () => ipcRenderer.invoke('plugins:listMarketplaces'),

@@ -112,6 +112,24 @@ describe('native preload chat surface members', () => {
     expect(listener).not.toHaveBeenCalled()
   })
 
+  it("gives the renderer upstream's not_permitted for main's panel_forbidden, and other outcomes as they are", async () => {
+    const api = await loadApi()
+    const call = { sessionToken: 't'.repeat(43), action: 'orca.terminal.send' }
+    invoke.mockResolvedValueOnce({ ok: false, code: 'panel_forbidden', error: 'not for panels' })
+    await expect(api.plugins.panelAction(call)).resolves.toEqual({
+      ok: false,
+      code: 'not_permitted',
+      error: 'not for panels'
+    })
+    invoke.mockResolvedValueOnce({ ok: false, code: 'rate_limited', error: 'slow down' })
+    await expect(api.plugins.panelAction(call)).resolves.toEqual({
+      ok: false,
+      code: 'rate_limited',
+      error: 'slow down'
+    })
+    expect(invoke).toHaveBeenCalledWith('plugins:panelAction', call)
+  })
+
   it('reads the chats this desktop created on paired hosts from main', async () => {
     invoke.mockResolvedValue(['chat-a'])
     const api = await loadApi()
