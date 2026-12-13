@@ -241,6 +241,7 @@ export type WorktreeSlice = {
       status?: 'creating' | 'error'
       startedAt?: number
       error?: string
+      errorHelp?: string
       loaderVisible?: boolean
       request?: PendingWorktreeCreation['request']
       provisioningLog?: string
