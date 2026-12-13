@@ -75,6 +75,8 @@ export type TabsSlice = {
         Tab,
         | 'id'
         | 'entityId'
+        | 'executionHostId'
+        | 'agentSessionAgent'
         | 'label'
         | 'generatedLabel'
         | 'quickCommandLabel'
@@ -101,6 +103,8 @@ export type TabsSlice = {
         Tab,
         | 'id'
         | 'entityId'
+        | 'executionHostId'
+        | 'agentSessionAgent'
         | 'label'
         | 'generatedLabel'
         | 'quickCommandLabel'
@@ -180,6 +184,8 @@ export type TabsSlice = {
         Tab,
         | 'id'
         | 'entityId'
+        | 'executionHostId'
+        | 'agentSessionAgent'
         | 'label'
         | 'generatedLabel'
         | 'quickCommandLabel'
@@ -870,6 +876,10 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
         groupId: group.id,
         worktreeId,
         contentType,
+        ...(init?.executionHostId !== undefined ? { executionHostId: init.executionHostId } : {}),
+        ...(init?.agentSessionAgent !== undefined
+          ? { agentSessionAgent: init.agentSessionAgent }
+          : {}),
         label:
           init?.label ?? (contentType === 'terminal' ? `Terminal ${existingTabs.length + 1}` : id),
         ...(init?.generatedLabel !== undefined ? { generatedLabel: init.generatedLabel } : {}),
@@ -941,6 +951,10 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
         groupId: newGroupId,
         worktreeId,
         contentType,
+        ...(init?.executionHostId !== undefined ? { executionHostId: init.executionHostId } : {}),
+        ...(init?.agentSessionAgent !== undefined
+          ? { agentSessionAgent: init.agentSessionAgent }
+          : {}),
         label:
           init?.label ?? (contentType === 'terminal' ? `Terminal ${existingTabs.length + 1}` : id),
         ...(init?.generatedLabel !== undefined ? { generatedLabel: init.generatedLabel } : {}),
