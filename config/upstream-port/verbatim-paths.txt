@@ -2376,3 +2376,5 @@ src/shared/secure-storage/owned-private-directory.ts
 src/main/ipc/filesystem/access/automatic-load-path-text.ts
 src/main/filesystem/local-file-io/local-regular-file-read.ts
 src/main/filesystem/local-file-io/local-file-range-read.ts
+src/main/window/clipboard/generated-note-image-admission.ts
+src/main/window/clipboard/generated-note-image-admission.test.ts

@@ -21,6 +21,7 @@ import type {
 } from '../../../shared/ai-vault-session-title'
 import type { AiVaultPrepareSessionResumeResult } from '../../../shared/ai-vault-resume-preparation'
 import { buildNativeChatUnsubscribe } from '../../../shared/native-chat-stream-unsubscribe'
+import { generatedNoteImageLayout } from '../../../shared/native-chat/media-notes/generated-note-image'
 import type {
   ComputerUsePermissionSetupResult,
   ComputerUsePermissionStatusResult
@@ -252,7 +253,14 @@ async function convertImageBlobToPng(blob: Blob): Promise<Blob> {
   }
 }
 
-async function readClipboardImagePngBase64(): Promise<string | null> {
+async function readClipboardImagePngBase64(eventImage?: Blob): Promise<string | null> {
+  // Insecure origins have no async clipboard, so a paste event's own picture is the only source.
+  if (eventImage) {
+    assertClipboardImageBlobWithinLimit(eventImage)
+    return blobToBase64(
+      eventImage.type === 'image/png' ? eventImage : await convertImageBlobToPng(eventImage)
+    )
+  }
   const clipboard = navigator.clipboard as
     | (Clipboard & { read?: () => Promise<ClipboardItem[]> })
     | undefined
@@ -2868,14 +2876,21 @@ function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
       ),
     readSelectionClipboardText: () =>
       Promise.reject(new Error('Selection clipboard is unavailable in the web client')),
-    saveClipboardImageAsTempFile: async (args?: {
-      connectionId?: string | null
-      runtimeEnvironmentId?: string | null
-    }) => {
+    saveClipboardImageAsTempFile: async (
+      args?: Parameters<PreloadApi['ui']['saveClipboardImageAsTempFile']>[0]
+    ) => {
       if (!requireActiveEnvironmentOrNull()) {
         return null
       }
-      const contentBase64 = await readClipboardImagePngBase64()
+      if (args?.agentSessionAttachment) {
+        throw new Error('Pasted images for a paired server chat are not available in this build.')
+      }
+      if (args?.png && !generatedNoteImageLayout(args.png)) {
+        throw new Error('Notes image is not a PNG Orca can save.')
+      }
+      const contentBase64 = args?.png
+        ? await blobToBase64(new Blob([new Uint8Array(args.png)], { type: 'image/png' }))
+        : await readClipboardImagePngBase64(args?.eventImage)
       if (!contentBase64) {
         return null
       }

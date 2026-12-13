@@ -2,6 +2,7 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
+import type { AgentSessionAttachmentClipboardTarget } from '../shared/agent-session/agent-session-attachments'
 import {
   chatSurfaceAppBridge,
   chatSurfaceFsBridge,
@@ -4561,6 +4562,11 @@ const api = {
     saveClipboardImageAsTempFile: (args?: {
       connectionId?: string | null
       runtimeEnvironmentId?: string | null
+      agentSessionAttachment?: AgentSessionAttachmentClipboardTarget
+      forNativeChatDraft?: boolean
+      forStructuredChat?: boolean
+      png?: Uint8Array
+      eventImageBytes?: Uint8Array
     }): Promise<string | null> => ipcRenderer.invoke('clipboard:saveImageAsTempFile', args),
     writeClipboardText: (text: string): Promise<void> =>
       ipcRenderer.invoke('clipboard:writeText', text),
