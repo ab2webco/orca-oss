@@ -21,6 +21,7 @@ import { SubscribeParams } from '../../shared/rpc-contract/structured-agent-sess
 import { defineMethod, defineStreamingMethod, type RpcAnyMethod } from '../runtime/rpc/core'
 import { AccountCreateParams } from './agent-session-create-params'
 import { agentSessionCreateSupportMethod } from './agent-session-create-support-method'
+import { agentSessionHoldMethods } from './agent-session-hold-methods'
 import { agentSessionOptionMethods } from './agent-session-option-methods'
 import { agentSessionPromptMethods } from './agent-session-prompt-methods'
 import { agentSessionRenameMethod } from './agent-session-rename-method'
@@ -226,6 +227,7 @@ export function agentSessionRpcMethods(
     ...agentSessionPromptMethods(registry),
     agentSessionRenameMethod(registry, tabs),
     ...agentSessionOptionMethods(registry),
+    ...agentSessionHoldMethods(registry),
     agentSessionCreateSupportMethod(),
     ...agentSessionStatusMethods()
   ]
