@@ -58,6 +58,13 @@ export type NativeChatSubscribeArgs = {
 export type NativeChatApi = {
   /** Upstream's theme for chat-created HTML file guests; this host opens no such guests, so it is absent. */
   publishVisualGuestTheme?: (theme: NativeChatVisualTheme) => void
+  /** Upstream's paused-video frame capture; absent here, where no video note loads (no media URL). */
+  captureFrame?: (rect: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }) => Promise<{ png: Uint8Array; width: number; height: number }>
   /** Read the on-disk transcript for an agent + session id, windowed to the most recent `limit`
    *  turns. `transcriptPath` is the hook-reported authoritative path, preferred over the id glob. */
   readSession: (

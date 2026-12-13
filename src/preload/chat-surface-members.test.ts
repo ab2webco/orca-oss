@@ -84,6 +84,7 @@ describe('native preload chat surface members', () => {
   it("leaves out members whose features this build lacks, so the window's guards skip them", async () => {
     const api = await loadApi()
     expect(api.nativeChat.publishVisualGuestTheme).toBeUndefined()
+    expect(api.nativeChat.captureFrame).toBeUndefined()
     expect(api.repos.listWslMoved).toBeUndefined()
     expect(api.rateLimits.readAntigravityUsageForTarget).toBeUndefined()
     expect(api.runtimeEnvironments.wslHosts).toBeUndefined()

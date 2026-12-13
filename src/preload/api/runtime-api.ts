@@ -77,7 +77,7 @@ export type RuntimeApi = {
     desktopCreatedChatIds?: () => Promise<string[]>
     list: () => Promise<PublicKnownRuntimeEnvironment[]>
     /** Paired machines' own WSL hosts this client reaches through them; absent where none are. */
-    listRelayedWslHosts?: () => Promise<RelayedWslHostMachine[]>
+    listRelayedWslHosts?: (pairedEnvironmentId?: string) => Promise<RelayedWslHostMachine[]>
     addFromPairingCode: (args: {
       name: string
       pairingCode: string
