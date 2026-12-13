@@ -61,7 +61,9 @@ export type NativeChatApi = {
     agent: AgentType,
     sessionId: string,
     limit?: number,
-    transcriptPath?: string
+    transcriptPath?: string,
+    /** wakeWslDistro: this build stops no WSL distro when idle. beforeOffset: a row cursor this host does not stamp. */
+    options?: { wakeWslDistro?: boolean; beforeOffset?: number }
   ) => Promise<NativeChatReadSessionResult>
   /** Live-tail a transcript. The first frame is a bounded race-safe snapshot;
    *  later frames contain only newly appended messages. */

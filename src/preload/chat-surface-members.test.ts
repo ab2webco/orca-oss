@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PreloadApi } from './api-types'
+
+const { exposeInMainWorld, invoke, on, removeListener, send, sendSync } = vi.hoisted(() => ({
+  exposeInMainWorld: vi.fn(),
+  invoke: vi.fn(),
+  on: vi.fn(),
+  removeListener: vi.fn(),
+  send: vi.fn(),
+  sendSync: vi.fn()
+}))
+
+vi.mock('electron', () => ({
+  contextBridge: { exposeInMainWorld },
+  ipcRenderer: { invoke, on, removeListener, send, sendSync },
+  webFrame: {
+    getZoomFactor: vi.fn(() => 1),
+    setZoomFactor: vi.fn(),
+    setVisualZoomLevelLimits: vi.fn()
+  },
+  webUtils: { getPathForFile: vi.fn((file: { name: string }) => `/picked/${file.name}`) }
+}))
+
+vi.mock('@electron-toolkit/preload', () => ({ electronAPI: {} }))
+
+describe('native preload chat surface members', () => {
+  const originalContextIsolated = Object.getOwnPropertyDescriptor(process, 'contextIsolated')
+
+  beforeEach(() => {
+    vi.resetModules()
+    exposeInMainWorld.mockReset()
+    invoke.mockReset()
+    on.mockReset()
+    removeListener.mockReset()
+    send.mockReset()
+    sendSync.mockReset()
+    Object.defineProperty(process, 'contextIsolated', { configurable: true, value: true })
+    vi.stubGlobal('window', {
+      addEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      removeEventListener: vi.fn()
+    })
+    vi.stubGlobal('document', { addEventListener: vi.fn() })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    if (originalContextIsolated) {
+      Object.defineProperty(process, 'contextIsolated', originalContextIsolated)
+    } else {
+      Reflect.deleteProperty(process, 'contextIsolated')
+    }
+  })
+
+  const loadApi = async (): Promise<PreloadApi> => {
+    await import('./index')
+    return exposeInMainWorld.mock.calls.find(([name]) => name === 'api')?.[1] as PreloadApi
+  }
+
+  it('names a dropped or pasted file by its path on this machine', async () => {
+    const api = await loadApi()
+    expect(api.fs.getPathForFile?.({ name: 'shot.png' } as File)).toBe('/picked/shot.png')
+  })
+
+  it('reads a folder workspace by id from main', async () => {
+    invoke.mockResolvedValue({ id: 'fw-1' })
+    const api = await loadApi()
+    await expect(api.folderWorkspaces.get({ folderWorkspaceId: 'fw-1' })).resolves.toEqual({
+      id: 'fw-1'
+    })
+    expect(invoke).toHaveBeenCalledWith('folderWorkspaces:get', { folderWorkspaceId: 'fw-1' })
+  })
+
+  it("passes readSession's options to main", async () => {
+    invoke.mockResolvedValue({ messages: [] })
+    const api = await loadApi()
+    await api.nativeChat.readSession('claude', 'sess-1', 20, undefined, { beforeOffset: 4 })
+    expect(invoke).toHaveBeenCalledWith(
+      'nativeChat:readSession',
+      expect.objectContaining({ sessionId: 'sess-1', limit: 20, beforeOffset: 4 })
+    )
+  })
+})
