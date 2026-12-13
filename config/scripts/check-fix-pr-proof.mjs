@@ -26,7 +26,8 @@ import {
   formatSummary,
   isFixTitle,
   judgeProof,
-  planProof
+  planProof,
+  planVitestRuns
 } from './fix-pr-proof-scope.mjs'
 import { buildProofRecord, compareTests } from './fix-pr-proof-record.mjs'
 import { findWeakenedAssertions, formatWeakened, parseUnifiedDiff } from './weakened-assertions.mjs'
@@ -99,29 +100,35 @@ export function proveFixPr({ cwd, base, runTests }) {
 
 const TEST_STATUS = { passed: 'pass', failed: 'fail' }
 
-/** Runs the files with the repo config and reads each file's and test's status from the JSON report. */
-export function runVitest(cwd, files) {
+/** Runs one suite's files with its config and reads each file's and test's status from the JSON report. */
+function runVitestSuite(cwd, run, statuses) {
+  const suiteCwd = join(cwd, run.dir)
+  const vitest = join(suiteCwd, 'node_modules', 'vitest', 'vitest.mjs')
+  if (!existsSync(vitest)) {
+    throw new Error(`${relative(cwd, vitest)} is missing; install ${run.dir} first`)
+  }
   const dir = mkdtempSync(join(tmpdir(), 'fix-pr-proof-'))
   const outputFile = join(dir, 'report.json')
   try {
-    const run = spawnSync(
+    const result = spawnSync(
       process.execPath,
       [
-        join(cwd, 'node_modules', 'vitest', 'vitest.mjs'),
+        vitest,
         'run',
         '--config',
-        'config/vitest.config.ts',
+        run.config,
         '--reporter=json',
         `--outputFile=${outputFile}`,
-        ...files
+        ...run.files
       ],
-      { cwd, stdio: ['ignore', 'inherit', 'inherit'] }
+      { cwd: suiteCwd, stdio: ['ignore', 'inherit', 'inherit'] }
     )
     if (!existsSync(outputFile)) {
-      throw new Error(`vitest wrote no report (exit ${run.status ?? run.signal})`)
+      throw new Error(
+        `vitest wrote no report in ${run.dir} (exit ${result.status ?? result.signal})`
+      )
     }
     const report = JSON.parse(readFileSync(outputFile, 'utf8'))
-    const statuses = new Map()
     for (const file of report.testResults ?? []) {
       const path = relative(cwd, file.name).split(sep).join('/')
       statuses.set(path, {
@@ -132,10 +139,18 @@ export function runVitest(cwd, files) {
         }))
       })
     }
-    return statuses
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** Runs the files, each with the config of the suite that owns it, keyed by repo-relative path. */
+export function runVitest(cwd, files) {
+  const statuses = new Map()
+  for (const run of planVitestRuns(files)) {
+    runVitestSuite(cwd, run, statuses)
+  }
+  return statuses
 }
 
 function report(text) {
@@ -252,11 +267,12 @@ export async function readPr({
 
 /**
  * Whether the proof will run vitest, so the job installs dependencies only then: a
- * pull_request that adds or changes a vitest file. Reads no API, unlike readPr.
+ * pull_request that adds or changes a vitest file. `mobile` says whether one is a mobile/ test,
+ * which needs mobile's own install too. Reads no API, unlike readPr.
  */
 export function planTestRun({ env = process.env, cwd = process.cwd() } = {}) {
   if ((env.GITHUB_EVENT_NAME ?? '') !== 'pull_request') {
-    return false
+    return { run: false, mobile: false }
   }
   const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))
   const mergeBase = git(cwd, [
@@ -264,7 +280,8 @@ export function planTestRun({ env = process.env, cwd = process.cwd() } = {}) {
     pullRequestBase(cwd, event.pull_request),
     'HEAD'
   ]).trim()
-  return planProof(changedPaths(cwd, mergeBase)).checked.length > 0
+  const runs = planVitestRuns(planProof(changedPaths(cwd, mergeBase)).checked)
+  return { run: runs.length > 0, mobile: runs.some((run) => run.dir === 'mobile') }
 }
 
 function writeRecord(path, record) {
@@ -295,10 +312,10 @@ async function main() {
   const values = parseCliArgs(process.argv.slice(2))
   const cwd = process.cwd()
   if (values.plan) {
-    const run = planTestRun({ cwd })
+    const { run, mobile } = planTestRun({ cwd })
     console.log(run ? 'The PR changes vitest files: run them.' : 'No vitest file to run.')
     if (process.env.GITHUB_OUTPUT) {
-      appendFileSync(process.env.GITHUB_OUTPUT, `run=${run}\n`)
+      appendFileSync(process.env.GITHUB_OUTPUT, `run=${run}\nmobile=${mobile}\n`)
     }
     return
   }

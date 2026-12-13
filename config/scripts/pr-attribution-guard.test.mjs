@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { spawnWithLateStdin } from './late-stdin-spawn.test-support.mjs'
 
 const projectDir = resolve(import.meta.dirname, '../..')
 const hook = join(projectDir, '.claude/hooks/pr-attribution-guard.mjs')
@@ -29,6 +30,20 @@ function bodyFile(name, ...lines) {
 }
 
 describe('pr-attribution-guard', () => {
+  // A loaded machine can start the hook before its input arrives; it must wait, not allow unread.
+  it('denies when its input reaches stdin after the hook started', async () => {
+    const result = await spawnWithLateStdin(
+      [hook],
+      JSON.stringify({
+        tool_name: 'Bash',
+        tool_input: { command: `gh pr create --title "fix: x" --body "${SIGNATURE}"` },
+        cwd
+      })
+    )
+    expect(result.status).toBe(0)
+    expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('deny')
+  })
+
   // #912: the footer lived in a file written by a file tool, so the command text was clean.
   it('denies a --body-file whose contents carry the signature', () => {
     const file = bodyFile('signed.md', SIGNATURE)
