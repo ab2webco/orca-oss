@@ -1,6 +1,7 @@
 // Why: upstream Orca and Orca Lab both wrote ~/.orca/agent-hooks and the same settings.json
 // statusLine, so upstream's forward-only claude-statusline.sh left Lab's line blank (ORCA-1733).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -72,6 +73,21 @@ function writeUpstreamState(): string {
   return settingsPath
 }
 
+// Upstream's boot: it rewrites its forward-only script and, when it claims the statusLine slot
+// (statusline-install.ts at v1.4.309), puts its own command there; a slot it reads as the
+// user's is left alone.
+function bootUpstream(settingsPath: string): void {
+  writeFileSync(
+    join(home, '.orca', 'agent-hooks', STATUSLINE_FILE),
+    UPSTREAM_FORWARD_ONLY_STATUSLINE
+  )
+  const settings = JSON.parse(readFileSync(settingsPath, 'utf-8')) as Settings
+  if (upstreamClaimsCommand(settings.statusLine?.command ?? '')) {
+    settings.statusLine = { type: 'command', command: UPSTREAM_STATUSLINE_COMMAND }
+    writeFileSync(settingsPath, JSON.stringify(settings))
+  }
+}
+
 function allHookCommands(settings: Settings): string[] {
   return Object.values(settings.hooks ?? {}).flatMap((definitions) =>
     definitions.flatMap((definition) =>
@@ -99,6 +115,27 @@ describe('Lab owns its Claude hook and status-line scripts (ORCA-1733)', () => {
       UPSTREAM_FORWARD_ONLY_STATUSLINE
     )
   })
+
+  // Why run the command: the owner's symptom was a blank line, which only the shell output shows.
+  it.skipIf(process.platform === 'win32')(
+    'still prints the status line after upstream boots again',
+    () => {
+      const settingsPath = writeUpstreamState()
+      new ClaudeHookService().install()
+      bootUpstream(settingsPath)
+      const command =
+        (JSON.parse(readFileSync(settingsPath, 'utf-8')) as Settings).statusLine?.command ?? ''
+
+      const output = execFileSync('/bin/sh', ['-c', command], {
+        input: JSON.stringify({ model: { display_name: 'Opus 5.5' } }),
+        env: { HOME: home, PATH: process.env.PATH ?? '/usr/bin:/bin', COLUMNS: '120' },
+        encoding: 'utf-8',
+        timeout: 10_000
+      })
+
+      expect(output).toContain('Opus 5.5')
+    }
+  )
 
   it('replaces upstream hook entries with Lab ones upstream never claims', () => {
     const settingsPath = writeUpstreamState()
