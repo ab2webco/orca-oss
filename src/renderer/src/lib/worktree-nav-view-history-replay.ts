@@ -8,7 +8,9 @@ import {
 } from '@/store/slices/worktree-nav-history'
 
 // Why: page entries replay via setActiveView (not open*Page) so back/forward doesn't mutate previousViewBefore* or duplicate history (see navigateToIndex).
-export function applyWorktreeNavViewEntry(entry: WorktreeNavHistoryViewEntry | string): void {
+export function applyWorktreeNavViewEntry(
+  entry: WorktreeNavHistoryViewEntry | (string & {})
+): void {
   if (isPlaneTaskNavEntry(entry)) {
     const plane = planeTaskForNavEntry(entry as string)
     if (plane) {
@@ -17,7 +19,7 @@ export function applyWorktreeNavViewEntry(entry: WorktreeNavHistoryViewEntry | s
     return
   }
   if (entry === 'automations') {
-    useAppStore.getState().setActiveView(entry)
+    useAppStore.getState().setActiveView('automations')
     return
   }
   if (entry === 'tasks') {

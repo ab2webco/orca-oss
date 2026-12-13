@@ -18769,7 +18769,21 @@
         "indexChanged": "MEMORY.md modificado",
         "noteChanged": "Nota modificada",
         "openMemory": "Abrir memoria",
-        "removed": "Eliminado"
+        "removed": "Eliminado",
+        "summarySeparator": ", ",
+        "title": "Memoria actualizada",
+        "summaryAdded_one": "{{count}} añadida",
+        "summaryAdded_other": "{{count}} añadidas",
+        "summaryChanges_one": "{{count}} cambio",
+        "summaryChanges_other": "{{count}} cambios",
+        "summaryNotesChanged_one": "{{count}} nota modificada",
+        "summaryNotesChanged_other": "{{count}} notas modificadas",
+        "summaryRemoved_one": "{{count}} eliminada",
+        "summaryRemoved_other": "{{count}} eliminadas",
+        "summaryAdded": "{{count}} añadidas",
+        "summaryChanges": "{{count}} cambios",
+        "summaryNotesChanged": "{{count}} notas modificadas",
+        "summaryRemoved": "{{count}} eliminadas"
       },
       "messageNotSent": "Mensaje no enviado",
       "modelDescriptions": {
@@ -19318,7 +19332,10 @@
         "stoppedBeforeReply": "Detenido antes de responder",
         "tokens": "{{value0}} tokens",
         "unnamed": "Subagente",
-        "summaryWithAlert": "{{verdict}} +{{alert}}"
+        "summaryWithAlert": "{{verdict}} +{{alert}}",
+        "role": {
+          "generalPurpose": "Propósito general"
+        }
       },
       "taskList": {
         "added": "Se añadió {{task}}",
@@ -19584,6 +19601,11 @@
         "messageTitle": "¿Enviar este mensaje desde la aplicación {{server}}?",
         "messageSend": "Enviar",
         "messageTrust": "No volver a preguntar por esta aplicación en este chat"
+      },
+      "duration": {
+        "hoursMinutesSeconds": "{{hours}} h {{minutes}} min {{seconds}} s",
+        "minutesSeconds": "{{minutes}} min {{seconds}} s",
+        "seconds": "{{seconds}} s"
       }
     },
     "tab": {
@@ -20886,7 +20908,8 @@
   "statusBar": {
     "usage": {
       "noReadingYet": "Sin lectura aún",
-      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno."
+      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno.",
+      "cursorModelsPool": "Modelos de Cursor"
     },
     "attention": {
       "actionFor": "{{action}}, {{name}}"
@@ -21782,5 +21805,26 @@
   },
   "pullRequestTab": {
     "title": "Pull Request"
+  },
+  "agentOptions": {
+    "modelDescription": {
+      "claudeFable": "El más capaz para las tareas más difíciles y prolongadas",
+      "claudeHaiku": "El más rápido para respuestas breves",
+      "claudeOpus": "El mejor para tareas complejas del día a día",
+      "claudeSonnet": "Eficiente para tareas rutinarias",
+      "grok45": "Un modelo de frontera anterior de xAI",
+      "grok46": "El modelo de frontera anterior de xAI",
+      "grok47": "El último modelo de frontera de xAI"
+    }
+  },
+  "executionHost": {
+    "detail": {
+      "wslHost": "Host WSL"
+    }
+  },
+  "hosts": {
+    "relayedWsl": {
+      "label": "{{distro}} en {{machine}}"
+    }
   }
 }

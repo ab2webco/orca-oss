@@ -18796,7 +18796,21 @@
         "indexChanged": "MEMORY.md changed",
         "noteChanged": "Note changed",
         "openMemory": "Open memory",
-        "removed": "Removed"
+        "removed": "Removed",
+        "summarySeparator": ", ",
+        "title": "Memory updated",
+        "summaryAdded_one": "{{count}} added",
+        "summaryAdded_other": "{{count}} added",
+        "summaryChanges_one": "{{count}} change",
+        "summaryChanges_other": "{{count}} changes",
+        "summaryNotesChanged_one": "{{count}} note changed",
+        "summaryNotesChanged_other": "{{count}} notes changed",
+        "summaryRemoved_one": "{{count}} removed",
+        "summaryRemoved_other": "{{count}} removed",
+        "summaryAdded": "{{count}} added",
+        "summaryChanges": "{{count}} changes",
+        "summaryNotesChanged": "{{count}} notes changed",
+        "summaryRemoved": "{{count}} removed"
       },
       "messageNotSent": "Message not sent",
       "modelDescriptions": {
@@ -19345,7 +19359,10 @@
         "stoppedBeforeReply": "Stopped before replying",
         "tokens": "{{value0}} tokens",
         "unnamed": "Subagent",
-        "summaryWithAlert": "{{verdict}} +{{alert}}"
+        "summaryWithAlert": "{{verdict}} +{{alert}}",
+        "role": {
+          "generalPurpose": "General purpose"
+        }
       },
       "taskList": {
         "added": "Added {{task}}",
@@ -19611,6 +19628,11 @@
         "messageTitle": "Send this message from the {{server}} app?",
         "messageSend": "Send",
         "messageTrust": "Don't ask again for this app in this chat"
+      },
+      "duration": {
+        "hoursMinutesSeconds": "{{hours}}h {{minutes}}m {{seconds}}s",
+        "minutesSeconds": "{{minutes}}m {{seconds}}s",
+        "seconds": "{{seconds}}s"
       }
     },
     "tab": {
@@ -20889,7 +20911,8 @@
   "statusBar": {
     "usage": {
       "noReadingYet": "No reading yet",
-      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn."
+      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn.",
+      "cursorModelsPool": "Cursor Models"
     },
     "attention": {
       "actionFor": "{{action}}, {{name}}"
@@ -21771,5 +21794,26 @@
   },
   "pullRequestTab": {
     "title": "Pull Request"
+  },
+  "agentOptions": {
+    "modelDescription": {
+      "claudeFable": "Most capable for the hardest, longest-running tasks",
+      "claudeHaiku": "Fastest for quick answers",
+      "claudeOpus": "Best for everyday, complex tasks",
+      "claudeSonnet": "Efficient for routine tasks",
+      "grok45": "An earlier xAI frontier model",
+      "grok46": "xAI's previous frontier model",
+      "grok47": "xAI's latest frontier model"
+    }
+  },
+  "executionHost": {
+    "detail": {
+      "wslHost": "WSL host"
+    }
+  },
+  "hosts": {
+    "relayedWsl": {
+      "label": "{{distro}} on {{machine}}"
+    }
   }
 }

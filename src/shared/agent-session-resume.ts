@@ -297,7 +297,20 @@ export function getAgentResumeArgv(
       return providerSession.key === 'session_id'
         ? ['omp', '--resume', ompResumeFilePath?.trim() || id]
         : null
-    default:
+    case 'codebuddy':
+    case 'copilot':
+    case 'cursor':
+    case 'dsh':
+    case 'hermes':
+    case 'jcode':
+    case 'kimi':
+    case 'kiro':
+    case 'muse':
+    case 'opencode2':
+    case 'qoder':
+    case 'qoder-cn':
+    case 'qwen-code':
+    case 'zcode':
       return getUpstreamAgentResumeArgv(agent, providerSession, ompResumeFilePath)
   }
 }
