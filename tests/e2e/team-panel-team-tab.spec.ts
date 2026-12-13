@@ -26,6 +26,8 @@ const COPY = {
     lead: 'Lead',
     open: /^Open (.+'s )?terminal$/,
     awaited: 'Waiting for you',
+    // Why apart: a status reads one word or two in a header; a row says what the agent is doing.
+    asks: 'Waiting for your answer',
     noTeam: 'Your work',
     readError: 'Could not read the team',
     readErrorText: 'Orca is not responding in this project. Try again.',
@@ -39,6 +41,7 @@ const COPY = {
     lead: 'Lead',
     open: /^Abrir (la )?terminal( de .+)?$/,
     awaited: 'Te espera',
+    asks: 'Esperando tu respuesta',
     noTeam: 'Tu trabajo',
     readError: 'No se pudo leer el equipo',
     readErrorText: 'Orca no responde en este proyecto. Vuelve a intentarlo.',
@@ -339,7 +342,7 @@ test('the lead Home and Team view show the live lead and its members from the le
         // The red tone says ORCA-14 needs the user, so its line must say so too; the row never
         // prints its raw ticket id (owner rule, the duplicate guard).
         const asking = cardOf(members[1]!)
-        await expect(asking).toContainText(COPY[language].awaited)
+        await expect(asking).toContainText(COPY[language].asks)
         await expect(asking).not.toContainText(/Working|Trabajando/)
         await expect(asking).not.toContainText('ORCA-14')
       }

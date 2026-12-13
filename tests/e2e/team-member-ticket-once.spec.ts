@@ -4,7 +4,7 @@
  */
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { openLeadHome } from './helpers/agent-home'
+import { openLeadHome, showTeamView } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -139,9 +139,12 @@ test('a member whose name carries its ticket shows the ticket once on the card, 
       const state = window.__store!.getState()
       state.setSidebarOpen(true)
     })
-    // The Team tab's cards are the lead Home's member rows (ORCA-1652).
+    // Why the left Team rows: E2E-802 is paused, and the lead Home's Team now lists working members
+    // only; the left Team view holds every member, and its row opens the member's Home (ORCA-1652).
     const panel = await openLeadHome(orcaPage)
-    const cards = panel.locator('[data-agent-home-member]')
+    const cards = (await showTeamView(orcaPage))
+      .locator('[data-team-sidebar-agent]')
+      .filter({ hasText: /E2E-80[12]/ })
     await expect
       .poll(
         async () => {
@@ -160,7 +163,7 @@ test('a member whose name carries its ticket shows the ticket once on the card, 
     expect(await countOf(row, 'E2E-801'), 'sidebar row').toBe(1)
     await capture(orcaPage, testInfo.outputPath.bind(testInfo), 'ticket-once-panel')
 
-    // Why the icon: a row only opens the member's Home; its header's icon opens the terminal.
+    // Why the icon: a left row only opens the member's Home; its header's icon opens the terminal.
     await cards.filter({ hasText: 'E2E-801' }).click()
     await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
     expect(await countOf(panel.locator('[data-agent-home-title]'), 'E2E-801'), 'member Home').toBe(
