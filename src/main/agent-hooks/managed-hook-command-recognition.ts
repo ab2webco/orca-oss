@@ -1,4 +1,5 @@
 import type { HookCommandConfig, HookDefinition } from './hook-config-types'
+import { LAB_HOOKS_DIR_NAME } from './lab-hooks-dir'
 
 // Why: match by script file name, not exact command, so a fresh install sweeps stale entries from old/parallel installs.
 export function createManagedCommandMatcher(
@@ -6,12 +7,14 @@ export function createManagedCommandMatcher(
 ): (command: string | undefined) => boolean {
   const scriptStem = scriptFileName.replace(/\.(?:cmd|ps1|sh)$/, '')
   // Why: installs use .cmd/.ps1 (Windows) or .sh (SSH/POSIX); match all so a platform switch still sweeps stale hooks.
-  const needles = [
-    `agent-hooks/${scriptFileName}`,
-    `agent-hooks/${scriptStem}.cmd`,
-    `agent-hooks/${scriptStem}.ps1`,
-    `agent-hooks/${scriptStem}.sh`
-  ]
+  // Why both folders: Lab's Claude scripts moved to lab-hooks, and an entry still naming agent-hooks
+  // (an older Lab, or upstream Orca's overwrite) must be swept and replaced (ORCA-1733).
+  const needles = ['agent-hooks', LAB_HOOKS_DIR_NAME].flatMap((dir) => [
+    `${dir}/${scriptFileName}`,
+    `${dir}/${scriptStem}.cmd`,
+    `${dir}/${scriptStem}.ps1`,
+    `${dir}/${scriptStem}.sh`
+  ])
   return (command) => {
     if (!command) {
       return false

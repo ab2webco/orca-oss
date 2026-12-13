@@ -213,7 +213,7 @@ describe('long-lived token containment (ORCA-1039)', () => {
     const rewritten = JSON.parse(readFileSync(join(vaultA, 'settings.json'), 'utf-8'))
     expect(rewritten.statusLine.command).not.toBe('my-line')
     expect(rewritten.env.CLAUDE_CODE_OAUTH_TOKEN).toBe(SENTINEL)
-    expect(filesUnder(join(HOME, '.orca', 'agent-hooks'))).not.toHaveLength(0)
+    expect(filesUnder(join(HOME, '.orca', 'lab-hooks'))).not.toHaveLength(0)
     expect(filesHoldingSentinel(HOME)).toEqual([])
   })
 

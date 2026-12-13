@@ -140,7 +140,7 @@ describe.skipIf(process.platform === 'win32')(
       })
       expect(existsSync(join(fakeHome, '.claude', 'settings.json'))).toBe(true)
       const claudeScript = readFileSync(
-        join(fakeHome, '.orca', 'agent-hooks', 'claude-hook.sh'),
+        join(fakeHome, '.orca', 'lab-hooks', 'claude-hook.sh'),
         'utf8'
       )
       expect(claudeScript).toContain('/hook/claude')
@@ -149,7 +149,7 @@ describe.skipIf(process.platform === 'win32')(
         readFileSync(join(fakeHome, '.claude', 'settings.json'), 'utf8')
       ) as { hooks?: Record<string, { matcher?: string }[]> }
       expect(claudeSettings.hooks?.PreCompact?.[0]?.matcher).toBe('auto')
-      expect(existsSync(join(fakeHome, '.orca', 'agent-hooks', 'claude-precompact-gate.sh'))).toBe(
+      expect(existsSync(join(fakeHome, '.orca', 'lab-hooks', 'claude-precompact-gate.sh'))).toBe(
         true
       )
 
