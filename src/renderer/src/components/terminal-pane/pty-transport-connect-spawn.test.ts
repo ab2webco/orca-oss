@@ -56,6 +56,30 @@ describe('createIpcPtyTransport', () => {
     transport.disconnect()
   })
 
+  // Upstream's host launch queues an agentLaunch, not a command: main builds the command from it.
+  it('forwards a host-built agent launch to the spawn and settles the pane start with its PTY', async () => {
+    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { awaitAgentLaunchPaneStart } =
+      await import('@/lib/agent-session/launch/pane/agent-launch-pane-start')
+    const spawn = window.api.pty.spawn as unknown as ReturnType<typeof vi.fn>
+    const agentLaunch = { launch: { agent: 'claude' }, suppressStartupUpdatePrompt: true } as never
+    const started = awaitAgentLaunchPaneStart('tab-1', 'leaf-1')
+    const transport = createIpcPtyTransport({
+      tabId: 'tab-1',
+      leafId: 'leaf-1',
+      agentLaunch,
+      resumeOrigin: 'saved'
+    })
+
+    await transport.connect({ url: '', callbacks: {} })
+
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({ agentLaunch, resumeOrigin: 'saved' })
+    )
+    await expect(started).resolves.toBe('pty-1')
+    transport.disconnect()
+  })
+
   it('forwards requested environment deletions to the PTY spawn', async () => {
     const { createIpcPtyTransport } = await import('./pty-transport')
     const spawn = window.api.pty.spawn as unknown as ReturnType<typeof vi.fn>

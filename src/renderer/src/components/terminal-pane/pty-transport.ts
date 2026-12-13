@@ -1,4 +1,5 @@
 /* oxlint-disable max-lines -- Why: tightly coupled IPC ↔ xterm data pipeline (lifecycle, data, agent-status, titles) with no clean split point. */
+import { settleAgentLaunchPaneStart } from '@/lib/agent-session/launch/pane/agent-launch-pane-start'
 import {
   detectAgentStatusFromTitle,
   clearWorkingIndicators,
@@ -572,6 +573,8 @@ export function createIpcPtyTransport(opts: IpcPtyTransportOptions = {}): PtyTra
     resumeProviderSession,
     launchToken,
     launchAgent,
+    agentLaunch,
+    resumeOrigin,
     startupCommandDelivery,
     connectionId,
     claudeAccountId,
@@ -846,6 +849,8 @@ export function createIpcPtyTransport(opts: IpcPtyTransportOptions = {}): PtyTra
           ...((options.launchAgent ?? launchAgent)
             ? { launchAgent: options.launchAgent ?? launchAgent }
             : {}),
+          ...(agentLaunch ? { agentLaunch } : {}),
+          ...(resumeOrigin ? { resumeOrigin } : {}),
           ...((options.startupCommandDelivery ?? startupCommandDelivery)
             ? { startupCommandDelivery: options.startupCommandDelivery ?? startupCommandDelivery }
             : {}),
@@ -864,6 +869,7 @@ export function createIpcPtyTransport(opts: IpcPtyTransportOptions = {}): PtyTra
           ...(telemetry ? { telemetry } : {})
         })
         const spawnResult = result as PtyConnectResult & { isReattach?: boolean }
+        settleAgentLaunchPaneStart(tabId, leafId, spawnResult.id)
         const resultLaunchAgent = isTuiAgent(spawnResult.launchAgent)
           ? spawnResult.launchAgent
           : undefined
@@ -955,6 +961,7 @@ export function createIpcPtyTransport(opts: IpcPtyTransportOptions = {}): PtyTra
         }
         return spawnResult.id
       } catch (err) {
+        settleAgentLaunchPaneStart(tabId, leafId, null)
         const msg = extractIpcErrorMessage(err, err instanceof Error ? err.message : String(err))
         if (
           connectionId &&

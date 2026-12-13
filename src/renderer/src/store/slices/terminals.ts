@@ -1,5 +1,6 @@
 /* eslint-disable max-lines */
 import type { StateCreator } from 'zustand'
+import type { SavedResumeStartupSource } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AgentPaneLaunchRequest } from '../../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import { revealNewTerminalOwnerRow } from '@/lib/new-terminal-owner-reveal'
 import type { AppState } from '../types'
@@ -589,6 +590,8 @@ export type TerminalSlice = {
       launchConfig?: SleepingAgentLaunchConfig
       resumeProviderSession?: AgentProviderSessionMetadata
       resumeOrigin?: 'saved'
+      // Why carried unread: upstream's pane checks a saved resume against it; ours launches the resume command only.
+      resumeSource?: SavedResumeStartupSource
       launchToken?: string
       launchAgent?: TuiAgent
       /** The agent launch the pane's own spawn starts, instead of `command`. */
@@ -664,6 +667,10 @@ export type TerminalSlice = {
       initialLeafId?: string
       /** Published atomically with the tab so its first mount cannot spawn a bare shell. */
       pendingStartup?: TerminalSlice['pendingStartupByTabId'][string]
+      /** The pane a host-built agent launch starts in, before its process exists. */
+      agentLaunchPane?: TerminalTab['agentLaunchPane']
+      /** Claims the saved session this tab resumes in the same update that creates the tab. */
+      automaticResumeClaim?: AutomaticAgentResumeClaim
     }
   ) => TerminalTab
   openNewTerminalTabInActiveWorkspace: (groupId: string) => Promise<void>
@@ -1439,6 +1446,7 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
         ...(startupCwd && startupCwd.length > 0 ? { startupCwd } : {}),
         ...(options?.forceHostRuntime ? { forceHostRuntime: true } : {}),
         ...(options?.launchAgent ? { launchAgent: options.launchAgent } : {}),
+        ...(options?.agentLaunchPane ? { agentLaunchPane: options.agentLaunchPane } : {}),
         // Why: mark click-caused (not work-caused) spawns so updateTabPtyId skips the activity/sortEpoch bump that would reorder Recent/Smart on click.
         ...(options?.pendingActivationSpawn ? { pendingActivationSpawn: true } : {})
       }
@@ -1575,6 +1583,14 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
               pendingStartupByTabId: {
                 ...s.pendingStartupByTabId,
                 [tab.id]: withStartupLaunchToken(options.pendingStartup)
+              }
+            }
+          : {}),
+        ...(options?.automaticResumeClaim
+          ? {
+              automaticAgentResumeClaimsByTabId: {
+                ...s.automaticAgentResumeClaimsByTabId,
+                [tab.id]: options.automaticResumeClaim
               }
             }
           : {})

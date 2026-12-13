@@ -3912,6 +3912,11 @@ export function connectPanePty(
     ...(agentLaunchPreferences ? { agentLaunchPreferences } : {}),
     ...(launchToken ? { launchToken } : {}),
     ...(paneStartup?.launchAgent ? { launchAgent: paneStartup.launchAgent } : {}),
+    // Why local only: main builds the command from this launch; a remote runtime's spawn has no such field.
+    ...(runtimeEnvironmentId === null && !connectionId && paneStartup?.agentLaunch
+      ? { agentLaunch: paneStartup.agentLaunch }
+      : {}),
+    ...(paneStartup?.resumeOrigin ? { resumeOrigin: paneStartup.resumeOrigin } : {}),
     ...(paneStartup?.telemetry ? { telemetry: paneStartup.telemetry } : {}),
     onPtyExit: onExit,
     onPtySpawn,
