@@ -3570,9 +3570,12 @@ const api = {
       connectionId?: string
       includeLocalLogMetadata?: boolean
       access?: LocalFileAccess
+      rangePreview?: boolean
+      notebookLimit?: boolean
     }): Promise<{
       content: string
       isBinary: boolean
+      mediaUrl?: string
       isImage?: boolean
       mimeType?: string
       fileIdentity?: string
@@ -3667,8 +3670,11 @@ const api = {
       access?: LocalFileAccess
     }): Promise<{ size: number; isDirectory: boolean; mtime: number }> =>
       ipcRenderer.invoke('fs:stat', args),
-    pathExists: (args: { filePath: string; connectionId?: string }): Promise<boolean> =>
-      ipcRenderer.invoke('fs:pathExists', args),
+    pathExists: (args: {
+      filePath: string
+      connectionId?: string
+      access?: LocalFileAccess
+    }): Promise<boolean> => ipcRenderer.invoke('fs:pathExists', args),
     listFiles: (args: {
       rootPath: string
       connectionId?: string

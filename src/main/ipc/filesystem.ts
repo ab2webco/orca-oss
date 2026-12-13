@@ -2,6 +2,7 @@
 import { isChatImageAccess, resolveReadPathForAccess } from './user-named-file-path'
 import { imageMimeTypeBySignature } from './image-mime-by-signature'
 import type { LocalFileAccess } from '../../shared/file-access/local-file-access'
+import { MAX_NOTEBOOK_FILE_BYTES } from '../../shared/editor/notebooks/notebook-size-limits'
 import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { readdir, readFile, writeFile, stat, lstat, open, rename, rm } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
@@ -594,6 +595,8 @@ export function registerFilesystemHandlers(
         connectionId?: string
         includeLocalLogMetadata?: boolean
         access?: LocalFileAccess
+        rangePreview?: boolean
+        notebookLimit?: boolean
       }
     ): Promise<{
       content: string
@@ -615,7 +618,12 @@ export function registerFilesystemHandlers(
       const mimeType =
         PREVIEWABLE_BINARY_MIME_TYPES[extname(filePath).toLowerCase()] ??
         (isChatImageAccess(args.access) ? await imageMimeTypeBySignature(filePath) : undefined)
-      const sizeLimit = mimeType ? MAX_PREVIEWABLE_BINARY_SIZE : MAX_TEXT_FILE_SIZE
+      const sizeLimit = mimeType
+        ? MAX_PREVIEWABLE_BINARY_SIZE
+        : // Why the requested name: the editor picks its notebook view from it, not from the target.
+          args.notebookLimit === true && /\.ipynb$/i.test(args.filePath)
+          ? MAX_NOTEBOOK_FILE_BYTES
+          : MAX_TEXT_FILE_SIZE
       if (stats.size > sizeLimit) {
         throw new Error(
           `File too large: ${(stats.size / 1024 / 1024).toFixed(1)}MB exceeds ${sizeLimit / 1024 / 1024}MB limit`
@@ -963,14 +971,17 @@ export function registerFilesystemHandlers(
 
   ipcMain.handle(
     'fs:pathExists',
-    async (_event, args: { filePath: string; connectionId?: string }): Promise<boolean> => {
+    async (
+      _event,
+      args: { filePath: string; connectionId?: string; access?: unknown }
+    ): Promise<boolean> => {
       try {
         if (args.connectionId) {
           const provider = requireSshFilesystemProvider(args.connectionId)
           await provider.stat(args.filePath)
           return true
         }
-        const filePath = await resolveAuthorizedPath(args.filePath, store)
+        const filePath = await resolveReadPathForAccess(args.filePath, args.access, store)
         await stat(filePath)
         return true
       } catch (error) {
