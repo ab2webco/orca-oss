@@ -1560,7 +1560,7 @@ export function AccountsPane({
           <p className="text-xs text-muted-foreground">
             {translate(
               'auto.components.settings.AccountsPane.72b36ea174',
-              'Optional. Orca Lab can use your normal Claude login; add accounts only if you want quick switching without moving chat sessions.'
+              'Add each Claude account Orca Lab switches between; chat sessions stay where they are.'
             )}
           </p>
         </div>
@@ -1569,7 +1569,7 @@ export function AccountsPane({
           title={translate('auto.components.settings.AccountsPane.8bbfd74556', 'Claude Accounts')}
           description={translate(
             'auto.components.settings.AccountsPane.79e484c3b2',
-            'Optional account switcher for the shared Claude auth files.'
+            'Account switcher for the shared Claude auth files.'
           )}
           keywords={['claude', 'account', 'rate limit', 'status bar', 'quota']}
           className="space-y-3 py-2"
@@ -2104,7 +2104,7 @@ export function AccountsPane({
           <p className="text-xs text-muted-foreground">
             {translate(
               'auto.components.settings.AccountsPane.cedfab35ab',
-              'Optional. Orca Lab can use your normal Codex login; add accounts only if you want quick switching in Orca Lab.'
+              'Add each Codex account Orca Lab switches between.'
             )}
           </p>
           <p className="text-xs text-muted-foreground">
