@@ -1463,7 +1463,6 @@ src/renderer/src/components/native-chat/usage/native-chat-usage-limit-row-words.
 src/renderer/src/components/native-chat/usage/use-native-chat-account-usage.ts
 src/renderer/src/components/native-chat/usage/use-native-chat-context-usage-summary.ts
 src/renderer/src/components/native-chat/usage/use-native-chat-usage-limit-auto-continue.ts
-src/renderer/src/components/native-chat/usage/use-native-chat-usage-reset-authority.ts
 src/renderer/src/components/native-chat/usage/use-structured-agent-session-context-usage.ts
 src/renderer/src/components/native-chat/usage/use-usage-limit-continue-clock.ts
 src/renderer/src/components/native-chat/use-automation-card-details.ts

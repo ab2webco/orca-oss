@@ -1,4 +1,9 @@
 import type { ClaudeAccountAuthVerdict } from './claude-account-auth-verdict'
+import type {
+  AntigravityAccountUsage,
+  OwnerNotSetUpPlaceholder,
+  UsageReadingAccount
+} from './agent-usage/rate-limits/rate-limit-types'
 
 export type RateLimitWindow = {
   /** Percentage of the window consumed (0–100). */
@@ -47,6 +52,10 @@ export type UsageRateLimitMetadata = {
   retryAtMs?: number
   /** A long-lived-token account none of whose sessions has reported usage yet (ORCA-1713). */
   awaitingLiveReading?: boolean
+  /** Renderer-only (upstream): the remote host that owns this usage cannot vouch for it. */
+  unverifiableOwner?: boolean
+  ownerNotSetUp?: OwnerNotSetUpPlaceholder
+  readingAccount?: UsageReadingAccount
 }
 
 export type ProviderRateLimits = {
@@ -142,4 +151,6 @@ export type RateLimitState = {
   inactiveClaudeAccounts: InactiveAccountUsage[]
   inactiveCodexAccounts: InactiveAccountUsage[]
   claudeAccountAuth?: ClaudeAccountAuthVerdict[]
+  antigravityTarget?: RateLimitRuntimeTarget
+  antigravityAccounts?: AntigravityAccountUsage[]
 }
