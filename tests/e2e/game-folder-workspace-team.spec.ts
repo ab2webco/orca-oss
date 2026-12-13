@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { homeMembers, openLeadHome } from './helpers/agent-home'
+import { homeMembers, openLeadHome, showTeamView } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { enablePluginSystem } from './helpers/game-cycle-contract'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
@@ -240,8 +240,13 @@ for (const [plugins, group] of [false, true].flatMap((one) =>
       await expect(panel.locator('[data-agent-home-header]')).toHaveCount(1)
       const cards = homeMembers(orcaPage)
       await expect(cards).toHaveCount(2, { timeout: 60_000 })
-      // Why its Home: the card's folder line is a fact under the member Home's header now.
-      await panel.locator(`[data-agent-home-member="${memberPane.paneKey}"]`).click()
+      // Why its Home: the card's folder line is a fact under the member Home's header now. Why the
+      // left row: a Team now row expands in place (7feededaee2); the left Team row opens the Home.
+      await (
+        await showTeamView(orcaPage)
+      )
+        .locator(`[data-team-sidebar-agent="${memberPane.paneKey}"]`)
+        .click()
       await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
       await expect(panel.locator('[data-agent-home-meta]')).toContainText(
         'In the folder, no worktree'
