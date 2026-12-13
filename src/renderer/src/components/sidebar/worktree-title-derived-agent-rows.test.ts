@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { applyAgentRowLineage } from '@/components/dashboard/agent-row-lineage'
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { TuiAgent } from '../../../../shared/tui-agent'
-import { terminalTabLaunchAgentFields } from '../../../../shared/terminal-tab-launch-agent'
 import { makePaneKey } from '../../../../shared/stable-pane-id'
 import { buildWorktreeAgentRows } from './worktree-agent-rows'
 
@@ -352,7 +351,7 @@ describe('buildTitleDerivedAgentRows', () => {
   it('still resolves Claude from a title that presents Claude, owner or not', () => {
     const rowsFor = (title: string, launchAgent?: TuiAgent) =>
       buildWorktreeAgentRows({
-        tabs: [makeTab('tab-1', terminalTabLaunchAgentFields(launchAgent))],
+        tabs: [makeTab('tab-1', launchAgent ? { launchAgent } : {})],
         entries: [],
         retained: [],
         runtimePaneTitlesByTabId: { 'tab-1': { 1: title } },

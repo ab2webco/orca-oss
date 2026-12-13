@@ -111,7 +111,6 @@ src/renderer/src/components/agent/agent-picker-rail-scroll.ts
 src/renderer/src/components/agent/agent-picker-search-rows.tsx
 src/renderer/src/components/agent/icons/AgentIcon.tsx
 src/renderer/src/components/agent/icons/AgentVariantIcon.tsx
-src/renderer/src/components/agent/icons/agent-favicon-assets.ts
 src/renderer/src/components/agent/icons/agent-icon-glyphs.tsx
 src/renderer/src/components/agent/icons/agent-type-icon.tsx
 src/renderer/src/components/agent/launch-menu/OpenAgentSettingsMenuItem.tsx
@@ -1676,7 +1675,6 @@ src/renderer/src/i18n/ui-language-memo-input.ts
 src/renderer/src/i18n/unassigned-label.ts
 src/renderer/src/i18n/use-translate.ts
 src/renderer/src/i18n/use-ui-language-revision.ts
-src/renderer/src/lib/agent-catalog/agent-catalog-entries-primary.ts
 src/renderer/src/lib/agent-catalog/agent-catalog-entries-secondary.ts
 src/renderer/src/lib/agent-catalog/agent-catalog-entries.ts
 src/renderer/src/lib/agent-catalog/agent-catalog-platform.ts
@@ -1690,12 +1688,14 @@ src/renderer/src/lib/agent-session/identity/pane-tab-conversation-resolution.ts
 src/renderer/src/lib/agent-session/launch/background/agent-background-session-timeout-toast.ts
 src/renderer/src/lib/agent-session/launch/continuation/structured-agent-launch-settlement.ts
 src/renderer/src/lib/agent-session/launch/failure/agent-launch-failure.ts
+src/renderer/src/lib/agent-session/launch/inventory/agent-detection-target-inventory.ts
 src/renderer/src/lib/agent-session/launch/inventory/host-chat-program-acquisition.ts
 src/renderer/src/lib/agent-session/launch/inventory/host-chat-program.ts
 src/renderer/src/lib/agent-session/launch/inventory/local-detection-context-key.ts
 src/renderer/src/lib/agent-session/launch/inventory/observed-agent-targets.ts
 src/renderer/src/lib/agent-session/launch/inventory/use-relayed-wsl-host-unavailable.ts
 src/renderer/src/lib/agent-session/launch/inventory/useAgentDetectionTarget.ts
+src/renderer/src/lib/agent-session/launch/inventory/useDetectedAgents.ts
 src/renderer/src/lib/agent-session/launch/new-tab/launch-agent-execution-context.ts
 src/renderer/src/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-args.ts
 src/renderer/src/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-host-agents.ts
@@ -2673,11 +2673,7 @@ src/shared/agent-journal-orca-card-items.ts
 src/shared/agent-launch/catalog/agent-cli-installation-problem.ts
 src/shared/agent-launch/catalog/agent-host-name.ts
 src/shared/agent-launch/catalog/tui-agent-config-types.ts
-src/shared/agent-launch/catalog/tui-agent-config.ts
-src/shared/agent-launch/catalog/tui-agent-display-names.ts
 src/shared/agent-launch/catalog/tui-agent-favicon-domains.ts
-src/shared/agent-launch/catalog/tui-agent-selection.ts
-src/shared/agent-launch/catalog/tui-agent.ts
 src/shared/agent-launch/choices/agent-choice-args-analysis.ts
 src/shared/agent-launch/choices/agent-choice-args.ts
 src/shared/agent-launch/choices/agent-choice-cli-apply.ts
@@ -3148,7 +3144,6 @@ src/shared/agent-status/contracts/agent-status-serving-readiness.ts
 src/shared/agent-status/contracts/agent-status-subagent-snapshot.ts
 src/shared/agent-status/contracts/agent-status-subject.ts
 src/shared/agent-status/contracts/agent-status-types.ts
-src/shared/agent-status/identity/agent-kind.ts
 src/shared/agent-status/identity/agent-status-terminal-owner.ts
 src/shared/agent-status/identity/agent-status-worktree-attribution.ts
 src/shared/agent-status/identity/pane-agent-evidence-sources.ts
@@ -3179,7 +3174,6 @@ src/shared/agent-status/presentation/agent-row-primary-text.ts
 src/shared/agent-status/presentation/agent-tab-title.ts
 src/shared/agent-status/presentation/agent-tool-preview.ts
 src/shared/agent-status/presentation/agent-turn-lifecycle-text.ts
-src/shared/agent-status/presentation/agent-type-icon-agent.ts
 src/shared/agent-status/presentation/agent-type-label.ts
 src/shared/agent-status/presentation/agents-view-thread-filters.ts
 src/shared/agent-status/presentation/background-tasks/background-task-copy.ts

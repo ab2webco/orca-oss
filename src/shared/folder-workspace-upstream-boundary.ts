@@ -1,7 +1,6 @@
 import type { FolderWorkspace as UpstreamFolderWorkspace } from './folder-workspaces/folder-workspace-types'
 import type { FolderWorkspace } from './folder-workspace-types'
 import type { TaskSourceContext } from './task-source-context'
-import { toUpstreamTuiAgent } from './tui-agent-upstream-boundary'
 import type { TaskSourceContext as UpstreamTaskSourceContext } from './work-items/task-source-context'
 import { isTaskProvider } from './work-items/task-providers'
 
@@ -27,23 +26,19 @@ export function toUpstreamTaskSourceContext(
 function needsUpstreamCopy(workspace: FolderWorkspace): boolean {
   const context = workspace.linkedTaskSourceContext
   return (
-    workspace.createdWithAgent === 'claude-zai' ||
-    (!!context &&
-      (!isTaskProvider(context.provider) || context.providerIdentity?.provider === 'plane'))
+    !!context &&
+    (!isTaskProvider(context.provider) || context.providerIdentity?.provider === 'plane')
   )
 }
 
-/** Our folder workspace for upstream's copied code. The same object unless it carries a Plane link
- *  or claude-zai, so memoized selectors downstream keep their identity. */
+/** Our folder workspace for upstream's copied code. The same object unless it carries a Plane link, so memoized selectors downstream keep their identity. */
 export function toUpstreamFolderWorkspace(workspace: FolderWorkspace): UpstreamFolderWorkspace {
   if (!needsUpstreamCopy(workspace)) {
     return workspace as UpstreamFolderWorkspace
   }
-  const { createdWithAgent } = workspace
   return {
     ...workspace,
-    linkedTaskSourceContext: toUpstreamTaskSourceContext(workspace.linkedTaskSourceContext),
-    createdWithAgent: createdWithAgent ? toUpstreamTuiAgent(createdWithAgent) : createdWithAgent
+    linkedTaskSourceContext: toUpstreamTaskSourceContext(workspace.linkedTaskSourceContext)
   }
 }
 

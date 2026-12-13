@@ -1,6 +1,5 @@
 import { useAppStore } from '@/store'
 import { workspaceKindForWorktreeId } from '../../../shared/agent-launch/contracts/workspace-launch-kind'
-import { toUpstreamTuiAgent } from '../../../shared/tui-agent-upstream-boundary'
 import { resolveAgentLaunchRoute } from '@/lib/agent-session/launch/routing/agent-launch-routing'
 import { buildAgentLaunchRouteInput } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
@@ -30,7 +29,7 @@ export function launchesAsStructuredChat(args: OurLaunchArgs): boolean {
   }
   const store = useAppStore.getState()
   const input = buildAgentLaunchRouteInput(store, {
-    agent: toUpstreamTuiAgent(args.agent),
+    agent: args.agent,
     workspace: {
       kind: workspaceKindForWorktreeId(args.worktreeId),
       worktreeId: args.worktreeId
@@ -58,7 +57,7 @@ export function launchAgentAsStructuredChat(
   }
   return launchAgentInNewTabWithOutcome({
     ...args,
-    agent: toUpstreamTuiAgent(args.agent),
+    agent: args.agent,
     // Upstream re-routes inside; only reached once our route chose chat, so it must not re-read its own default.
     preferredSurface: 'chat',
     onStructuredHostDeclined: onHostDeclined,

@@ -55,14 +55,14 @@ describe('folder workspaces for upstream code', () => {
     expect(toUpstreamFolderWorkspaces(list)).toBe(list)
   })
 
-  it('copies only a workspace with a Plane link or claude-zai, leaving ours untouched', () => {
+  it('copies only a workspace with a Plane link, and keeps claude-zai as upstream now names it', () => {
     const linked = workspace({ linkedTaskSourceContext: plane })
     const zai = workspace({ id: 'f3', createdWithAgent: 'claude-zai' })
     const mapped = toUpstreamFolderWorkspaces([linked, zai])
 
     expect(mapped[0]).not.toBe(linked)
     expect(mapped[0].linkedTaskSourceContext).toBeNull()
-    expect(mapped[1].createdWithAgent).toBe('claude')
+    expect(mapped[1]).toBe(zai)
     expect(linked.linkedTaskSourceContext).toBe(plane)
     expect(zai.createdWithAgent).toBe('claude-zai')
   })

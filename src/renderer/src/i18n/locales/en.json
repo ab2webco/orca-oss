@@ -648,6 +648,7 @@
           "mimo_code_label": "MiMo Code",
           "e585da3bda": "Claude GLM (z.ai)",
           "d443a47995": "Prime Agent",
+          "claude_zai_label": "Claude GLM (z.ai)",
           "codebuddy_label": "CodeBuddy",
           "dsh_label": "DeepSeek Harness",
           "freebuff_label": "Freebuff",

@@ -8,7 +8,6 @@ import { useAppStore } from '@/store'
 import { makePaneKey } from '../../../../shared/stable-pane-id'
 import { isTuiAgent } from '../../../../shared/tui-agent-config'
 import type { TuiAgent } from '../../../../shared/tui-agent'
-import { terminalTabLaunchAgent } from '../../../../shared/terminal-tab-launch-agent'
 import { translate } from '@/i18n/i18n'
 
 type PrepareAgentSessionContinuationFromPaneArgs = {
@@ -38,9 +37,9 @@ function resolveSourceAgent(args: {
   if (isTuiAgent(paneAgent)) {
     return paneAgent
   }
-  const tabAgent = terminalTabLaunchAgent(
-    state.tabsByWorktree[args.worktreeId]?.find((tab) => tab.id === args.tabId)
-  )
+  const tabAgent = state.tabsByWorktree[args.worktreeId]?.find(
+    (tab) => tab.id === args.tabId
+  )?.launchAgent
   return isTuiAgent(tabAgent) ? tabAgent : null
 }
 

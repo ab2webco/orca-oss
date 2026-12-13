@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file plus a Claude GLM (claude-zai) row.
 import type { AgentType } from '../contracts/agent-status-types'
 import type { TerminalAgent } from '../identity/terminal-agent'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
@@ -5,6 +6,7 @@ import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 const ICONABLE_AGENT_TYPES: Record<TerminalAgent, true> = {
   claude: true,
   'claude-agent-teams': true,
+  'claude-zai': true,
   codebuddy: true,
   openclaude: true,
   codex: true,

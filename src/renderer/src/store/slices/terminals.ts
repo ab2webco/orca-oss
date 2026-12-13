@@ -8,7 +8,6 @@ import type { Tab } from '../../../../shared/tab-types'
 import { redactDispatchCapability } from '../../../../shared/dispatch-capability-redaction'
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { TuiAgent } from '../../../../shared/tui-agent'
-import { terminalTabLaunchAgentFields } from '../../../../shared/terminal-tab-launch-agent'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session-state-types'
 import type { SetupSplitDirection } from '../../../../shared/worktree/launch-types'
 import type { Worktree } from '../../../../shared/worktree/types'
@@ -1434,7 +1433,7 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
         ...(createdShellOverride !== undefined ? { shellOverride: createdShellOverride } : {}),
         ...(startupCwd && startupCwd.length > 0 ? { startupCwd } : {}),
         ...(options?.forceHostRuntime ? { forceHostRuntime: true } : {}),
-        ...terminalTabLaunchAgentFields(options?.launchAgent),
+        ...(options?.launchAgent ? { launchAgent: options.launchAgent } : {}),
         // Why: mark click-caused (not work-caused) spawns so updateTabPtyId skips the activity/sortEpoch bump that would reorder Recent/Smart on click.
         ...(options?.pendingActivationSpawn ? { pendingActivationSpawn: true } : {})
       }
@@ -2239,13 +2238,8 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
       if (!currentTab?.launchAgent) {
         return s
       }
-      const {
-        launchAgent: _launchAgent,
-        ownLaunchAgent: _ownLaunchAgent,
-        ...tabWithoutLaunchAgent
-      } = currentTab
+      const { launchAgent: _launchAgent, ...tabWithoutLaunchAgent } = currentTab
       void _launchAgent
-      void _ownLaunchAgent
       const nextTabs = [...tabs]
       nextTabs[tabIndex] = tabWithoutLaunchAgent
       scheduleRuntimeGraphSync()

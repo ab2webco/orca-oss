@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file plus our Claude GLM (claude-zai) entry.
 import { getCatalogPlatform } from './agent-catalog-platform'
 import openClaudeLogoUrl from '../../../../../resources/openclaude-logo.png?url'
 import {
@@ -21,6 +22,12 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
       label: translate('auto.lib.agent.catalog.bf53f09bf8', 'Claude Agent Teams'),
       cmd: getTuiAgentLaunchCommand(TUI_AGENT_CONFIG['claude-agent-teams'], getCatalogPlatform()),
       homepageUrl: 'https://code.claude.com/docs/en/agent-teams'
+    },
+    {
+      id: 'claude-zai',
+      label: translate('auto.lib.agent.catalog.claude_zai_label', 'Claude GLM (z.ai)'),
+      cmd: 'claude-zai',
+      homepageUrl: 'https://docs.z.ai/devpack/tool/claude'
     },
     {
       id: 'openclaude',

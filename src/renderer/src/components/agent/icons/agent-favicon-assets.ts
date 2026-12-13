@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file plus Claude GLM (claude-zai) on Z.ai's mark.
 import qoderUrl from '../../../../../shared/agent-icons/qoder.png?url'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import mimoCodeUrl from '../../../../../shared/agent-icons/mimo-code.png?url'
@@ -27,6 +28,7 @@ import hermesUrl from '../../../../../shared/agent-icons/hermes.png?url'
 import devinUrl from '../../../../../shared/agent-icons/devin.png?url'
 import museUrl from '../../../../../shared/agent-icons/muse.png?url'
 import zcodeUrl from '../../../../../shared/agent-icons/zcode.png?url'
+import claudeZaiUrl from '../../../../../shared/agent-icons/claude-zai.png?url'
 import openclawUrl from '../../../../../shared/agent-icons/openclaw.png?url'
 import dshUrl from '../../../../../shared/agent-icons/dsh.png?url'
 import reasonixUrl from '../../../../../shared/agent-icons/reasonix.png?url'
@@ -66,6 +68,8 @@ export const AGENT_FAVICON_ASSETS: Partial<Record<TuiAgent, string>> = {
   dsh: dshUrl,
   reasonix: reasonixUrl,
   zcode: zcodeUrl,
+  // Claude GLM runs Z.ai's GLM models, so it shows Z.ai's mark.
+  'claude-zai': claudeZaiUrl,
   openclaw: openclawUrl,
   jcode: jcodeUrl,
   codebuddy: codebuddyUrl

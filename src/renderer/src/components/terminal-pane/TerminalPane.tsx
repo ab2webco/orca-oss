@@ -74,7 +74,6 @@ import {
   arePaneTitleOverlayRectsEqual,
   clearPaneTitleOverlayRects
 } from './pane-title-overlay-rects'
-import { toUpstreamTuiAgent } from '../../../../shared/tui-agent-upstream-boundary'
 import { lazyWithRetry as lazyChat } from '@/lib/lazy-with-retry'
 import { nativeChatLeafOwnsTabWideEvidence } from '../native-chat/pane/routing/native-chat-leaf-routing'
 import { readTerminalComposerDraft } from './chat/terminal-composer-draft-read'
@@ -3407,10 +3406,8 @@ function TerminalPane(
                   readTerminalDraft={readNativeChatTerminalDraft}
                   paneKey={makePaneKey(tabId, chatPane.leafId)}
                   targetPtyId={chatPanePtyId}
-                  launchAgent={chatPaneLaunchAgent ? toUpstreamTuiAgent(chatPaneLaunchAgent) : null}
-                  resolvedAgent={
-                    chatPaneResolvedAgent ? toUpstreamTuiAgent(chatPaneResolvedAgent) : null
-                  }
+                  launchAgent={chatPaneLaunchAgent}
+                  resolvedAgent={chatPaneResolvedAgent}
                   onSwitchToTerminal={switchNativeChatToTerminal}
                   contextMenuActions={{
                     onSplitRight: () =>
