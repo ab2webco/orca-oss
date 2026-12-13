@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type { AgentChatPermissionMode } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type {
   AgentSessionHistoryPage,
@@ -6,11 +5,7 @@ import type {
   AgentSessionSlashCommand,
   AgentSessionSubscribeEvent
 } from '../../shared/agent-session/agent-session-wire'
-import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
-import {
-  AGENT_JOURNAL_THREAD_SCOPE,
-  type AgentJournalSubmission
-} from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalSubmission } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { CodexAppServerLaunch } from '../codex/app-server/codex-app-server-connection'
@@ -20,7 +15,7 @@ import { answerCodexSessionPrompt, type CodexPromptOutcome } from './codex-sessi
 import { CodexSessionOptions } from './codex-session-options'
 import { CodexSessionRouting } from './codex-session-routing'
 import type { CodexSendBlock } from './codex-server-requests'
-import { sendCodexTurn } from './codex-session-turns'
+import { codexSendRecords, sendCodexTurn } from './codex-session-turns'
 import { CodexThreadConnection, type OpenCodexConnection } from './codex-thread-connection'
 import { readCodexThreadTurns } from './codex-thread-history'
 
@@ -35,9 +30,16 @@ export type CodexStructuredSessionDeps = {
   onThread?: (threadId: string) => void
   /** Called when Codex names the conversation. */
   onTitle?: (title: string) => void
+  /** False for a chat pinned to one account: an account switch leaves it where it is. */
+  followsAccountSelection?: boolean
 }
 
-export type CodexStructuredSend = { clientMessageId: string; blocks: readonly CodexSendBlock[] }
+/** A send; a caller with only the shown text (as Claude's sends carry) gets it as one block. */
+export type CodexStructuredSend = {
+  clientMessageId: string
+  blocks?: readonly CodexSendBlock[]
+  text?: string
+}
 
 type Listener = (event: AgentSessionSubscribeEvent) => void
 
@@ -57,6 +59,8 @@ export class CodexStructuredSession {
   private permissionMode: AgentChatPermissionMode = 'ask'
   private sending = 0
   private historyRead: Promise<void> | null = null
+  /** Set by an account switch that found the chat mid-turn; its next send reopens. */
+  private accountSwitched = false
 
   constructor(
     readonly sessionId: string,
@@ -161,32 +165,26 @@ export class CodexStructuredSession {
     if (existing) {
       return existing
     }
-    const fingerprint = createHash('sha256').update(JSON.stringify(input.blocks)).digest('hex')
-    const submission: AgentJournalSubmission = {
-      clientMessageId: input.clientMessageId,
-      fence: this.fence,
-      payloadFingerprint: fingerprint,
-      dispatchState: 'accepted',
-      providerItemId: null,
-      reason: null,
-      submittedAt: this.now(),
-      resolvedAt: this.now()
-    }
-    const userRow = {
-      itemId: agentJournalSubmissionKey(input.clientMessageId),
-      body: { kind: 'message' as const, role: 'user' as const, blocks: [...input.blocks] },
-      turnScope: AGENT_JOURNAL_THREAD_SCOPE
-    }
+    const blocks = input.blocks ?? [{ type: 'text' as const, text: input.text ?? '' }]
+    const { submission, userRow } = codexSendRecords(
+      input.clientMessageId,
+      blocks,
+      this.fence,
+      this.now()
+    )
     this.sending += 1
     try {
       this.publish({ batch: this.store.write([userRow]) ?? undefined })
       this.publish({ batch: this.store.recordSubmission(submission) })
+      if (this.accountSwitched && !this.thread?.runningTurnId) {
+        await this.release()
+      }
       const thread = await this.ensureOpen()
       const ran = await sendCodexTurn({
         thread,
         echoes: this.routing.echoes,
         clientMessageId: input.clientMessageId,
-        blocks: input.blocks,
+        blocks,
         permissionMode: this.permissionMode,
         turnOptions: this.options.turnOptions(),
         reported: this.options.reportedSettings(),
@@ -230,12 +228,27 @@ export class CodexStructuredSession {
     })
   }
 
-  /** Lets an idle chat go so its next turn resumes the thread on the account now selected. */
+  /**
+   * After the account selection changed: an idle chat lets its app-server go now and a busy one at
+   * its next send, so that turn resumes the thread on the account now selected.
+   */
   async releaseForAccountSwitch(): Promise<boolean> {
-    const thread = this.thread
-    if (!thread || this.working) {
+    if (this.deps.followsAccountSelection === false || !this.thread) {
       return false
     }
+    if (this.working) {
+      this.accountSwitched = true
+      return false
+    }
+    return this.release()
+  }
+
+  private async release(): Promise<boolean> {
+    const thread = this.thread
+    if (!thread) {
+      return false
+    }
+    this.accountSwitched = false
     this.thread = null
     await thread.close()
     return true

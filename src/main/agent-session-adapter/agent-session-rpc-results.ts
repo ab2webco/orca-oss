@@ -1,6 +1,6 @@
 import type { AgentSessionMutationResult } from '../../shared/agent-session/agent-session-wire'
 import type { AgentSessionWireRefusal } from '../../shared/agent-session/failures/agent-session-wire-refusals'
-import type { ClaudeStructuredSession } from './claude-structured-session'
+import type { StructuredChatSession } from './structured-chat-session'
 
 export type Refused = { ok: false; refusal: AgentSessionWireRefusal }
 
@@ -16,7 +16,7 @@ export function unknownSession(sessionId: string): Refused {
 }
 
 export function done<T>(
-  session: ClaudeStructuredSession,
+  session: StructuredChatSession,
   value: T,
   replayed = false
 ): AgentSessionMutationResult<T> {

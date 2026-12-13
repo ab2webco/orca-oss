@@ -1,3 +1,10 @@
+import { createHash } from 'node:crypto'
+import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import {
+  AGENT_JOURNAL_THREAD_SCOPE,
+  type AgentJournalSubmission
+} from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { ProjectedJournalRow } from './claude-sdk-journal-projection'
 import type { AgentChatPermissionMode } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { readCodexTurnId } from '../codex/app-server/codex-structured-thread-facts'
 import type { CodexDispatchEchoes } from '../codex/structured/turns/codex-structured-dispatch-echo'
@@ -86,5 +93,32 @@ export async function sendCodexTurn(input: {
   } catch (error) {
     echoes.disarm(clientMessageId)
     throw error
+  }
+}
+
+/** A send as the journal keeps it: the accepted submission and the person's own message row. */
+export function codexSendRecords(
+  clientMessageId: string,
+  blocks: readonly CodexSendBlock[],
+  fence: number,
+  now: number
+): { submission: AgentJournalSubmission; userRow: ProjectedJournalRow } {
+  return {
+    submission: {
+      clientMessageId,
+      fence,
+      payloadFingerprint: createHash('sha256').update(JSON.stringify(blocks)).digest('hex'),
+      dispatchState: 'accepted',
+      providerItemId: null,
+      reason: null,
+      submittedAt: now,
+      resolvedAt: now
+    },
+    // Why the host writes it: upstream's translator leaves the live user message to the submission.
+    userRow: {
+      itemId: agentJournalSubmissionKey(clientMessageId),
+      body: { kind: 'message', role: 'user', blocks: [...blocks] },
+      turnScope: AGENT_JOURNAL_THREAD_SCOPE
+    }
   }
 }

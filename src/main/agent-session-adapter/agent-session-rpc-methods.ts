@@ -33,6 +33,8 @@ import { savesClaudeSessionIn } from './agent-session-saved-chats'
 import { agentSessionStatusMethods } from './agent-session-status-method'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
+import { codexSendBlocks, createCodexChat } from './codex-chat-create'
+import { CodexStructuredSession } from './codex-structured-session'
 import { StructuredChatUnavailableError } from './claude-structured-launch'
 import {
   claudeStructuredSessions,
@@ -57,8 +59,19 @@ export function agentSessionRpcMethods(
             'Reopening an earlier Claude conversation as a structured chat is not available yet.'
           )
         }
+        if (params.agent === 'codex') {
+          return createCodexChat({
+            registry,
+            tabs,
+            sessionId: params.envelope.sessionId,
+            tabId: params.tabId,
+            worktree: await runtime.showManagedWorktree(params.worktree),
+            codexAccountId: params.codexAccountId,
+            firstMessage: params.firstMessage
+          })
+        }
         if (params.agent !== 'claude') {
-          return refused(`Structured chats on this host run Claude only, not ${params.agent}.`)
+          return refused(`Structured chats on this host run Claude and Codex, not ${params.agent}.`)
         }
         const worktree = await runtime.showManagedWorktree(params.worktree)
         // Why the pin is the fallback: a caller that names the pane's account wins over the worktree's.
@@ -128,9 +141,14 @@ export function agentSessionRpcMethods(
         }
         const clientMessageId = params.envelope.clientOperationId
         const replayed = session.store.submission(clientMessageId) !== undefined
-        const { text, content } = await claudeSendContent(params.body.blocks)
         try {
-          const submission = await session.send({ clientMessageId, text, content })
+          const submission =
+            session instanceof CodexStructuredSession
+              ? await session.send({ clientMessageId, blocks: codexSendBlocks(params.body.blocks) })
+              : await session.send({
+                  clientMessageId,
+                  ...(await claudeSendContent(params.body.blocks))
+                })
           return done(session, { clientMessageId, submission }, replayed)
         } catch (error) {
           if (error instanceof StructuredChatUnavailableError) {

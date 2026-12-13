@@ -4,6 +4,7 @@ import type {
   AgentSessionSubscribeEvent
 } from '../../shared/agent-session/agent-session-wire'
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { claudeSessionIdOf } from './structured-chat-session'
 import {
   agentSessionTabs,
   hasDefaultAgentSessionTabTitle,
@@ -206,7 +207,7 @@ export class AgentSessionStatusFeed {
   private nameFromTranscript(sessionId: string, retry: boolean): void {
     const record = this.tabs.record(sessionId)
     const claudeSessionId =
-      this.registry.get(sessionId)?.claudeSessionId ?? record?.providerSessionId
+      claudeSessionIdOf(this.registry.get(sessionId)) ?? record?.providerSessionId
     if (
       !record ||
       !hasDefaultAgentSessionTabTitle(record) ||
