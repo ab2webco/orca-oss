@@ -21,6 +21,7 @@ import {
 } from './runtime-environment-request-connections'
 import { attachRemoteControlDiagnostics } from './runtime-environment-status-diagnostics'
 import { runtimeEnvironmentRevisionFailure } from './runtime-environment-revision-guard'
+import type { RuntimeEnvironmentCallOptions } from './runtime-environment-call-options'
 import { withTailscaleHintForResponse } from './runtime-environment-tailscale-response'
 import {
   clearSharedControlSupport,
@@ -86,7 +87,8 @@ export async function callRuntimeEnvironment(
   params: unknown,
   timeoutMs?: number,
   expectedEnvironmentPairingRevision?: number,
-  envelope?: RuntimeOrchestrationEnvelope
+  envelope?: RuntimeOrchestrationEnvelope,
+  options?: RuntimeEnvironmentCallOptions
 ): Promise<RuntimeRpcResponse<unknown>> {
   const environment = resolveEnvironment(userDataPath, selector)
   // Why: connection failures reject (they don't resolve as ok:false), so the
@@ -101,7 +103,8 @@ export async function callRuntimeEnvironment(
       const revisionFailure = runtimeEnvironmentRevisionFailure(
         currentEnvironment,
         expectedEnvironmentPairingRevision,
-        method
+        method,
+        options?.expectedEnvironmentRuntimeId
       )
       if (revisionFailure) {
         return revisionFailure

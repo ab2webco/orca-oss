@@ -323,7 +323,10 @@ import type {
   LocalLogTailReadResult,
   LocalLogTailWatchArgs
 } from '../shared/local-log-tail-types'
-import { subscribeRuntimeEnvironmentFromPreload } from './runtime-environment-subscriptions'
+import {
+  cancelRuntimeEnvironmentSubscriptionFromPreload,
+  subscribeRuntimeEnvironmentFromPreload
+} from './runtime-environment-subscriptions'
 import type { RuntimeEnvironmentSubscriptionHandle } from './runtime-environment-subscriptions'
 import type { HostedReviewForBranchArgs } from '../shared/hosted-review'
 import type { ReadClipboardTextOptions } from '../shared/clipboard-text'
@@ -4929,15 +4932,24 @@ const api = {
       params?: unknown
       timeoutMs?: number
       expectedEnvironmentPairingRevision?: number
+      expectedEnvironmentRuntimeId?: string
+      background?: boolean
+      wake?: boolean
     }): Promise<RuntimeRpcResponse<unknown>> =>
       ipcRenderer.invoke('runtimeEnvironments:call', args),
+    cancelSubscription: (args: { subscriptionId: string }): Promise<void> =>
+      cancelRuntimeEnvironmentSubscriptionFromPreload(ipcRenderer, args.subscriptionId),
     subscribe: async (
       args: {
+        subscriptionId?: string
         selector: string
         method: string
         params?: unknown
         timeoutMs?: number
         expectedEnvironmentPairingRevision?: number
+        expectedEnvironmentRuntimeId?: string
+        background?: boolean
+        wake?: boolean
       },
       callbacks: {
         onResponse: (response: RuntimeRpcResponse<unknown>) => void

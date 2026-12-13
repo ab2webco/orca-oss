@@ -26,4 +26,26 @@ describe('runtimeEnvironmentRevisionFailure', () => {
     expect(runtimeEnvironmentRevisionFailure(environment, undefined, 'repo.list')).toBeNull()
     expect(runtimeEnvironmentRevisionFailure(environment, 20, 'repo.list')).toBeNull()
   })
+
+  it('fails a call pinned to a runtime the pairing no longer reaches', () => {
+    expect(
+      runtimeEnvironmentRevisionFailure(
+        environment,
+        undefined,
+        'files.writeBase64Chunk',
+        'runtime-a'
+      )
+    ).toEqual({
+      id: 'files.writeBase64Chunk',
+      ok: false,
+      error: {
+        code: 'runtime_environment_changed',
+        message: 'Runtime environment identity changed; refresh and try again'
+      },
+      _meta: { runtimeId: 'runtime-b' }
+    })
+    expect(
+      runtimeEnvironmentRevisionFailure(environment, 20, 'files.writeBase64Chunk', 'runtime-b')
+    ).toBeNull()
+  })
 })

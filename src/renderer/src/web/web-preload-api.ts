@@ -1625,18 +1625,56 @@ function createRuntimeEnvironmentsApi(): NonNullable<Partial<PreloadApi>['runtim
       callEnvironmentEnvelope<RuntimeStatus>(selector, 'status.get', undefined, timeoutMs),
     call: ({ selector, method, params, timeoutMs }) =>
       callEnvironmentEnvelope(selector, method, params, timeoutMs),
-    subscribe: async ({ selector, method, params, timeoutMs }, callbacks) => {
+    cancelSubscription: async ({ subscriptionId }) => {
+      const entry = webEnvironmentSubscriptions.get(subscriptionId)
+      webEnvironmentSubscriptions.delete(subscriptionId)
+      if (entry && entry !== 'pending') {
+        entry.unsubscribe()
+      }
+    },
+    subscribe: async ({ subscriptionId, selector, method, params, timeoutMs }, callbacks) => {
       const environment = resolveEnvironment(selector)
       const client = getClientForEnvironment(environment)
-      const subscription = await client.subscribe(method, params, callbacks, { timeoutMs })
+      if (subscriptionId) {
+        if (webEnvironmentSubscriptions.has(subscriptionId)) {
+          throw new Error('Runtime environment subscription id already exists')
+        }
+        webEnvironmentSubscriptions.set(subscriptionId, 'pending')
+      }
+      let subscription: Awaited<ReturnType<typeof client.subscribe>>
+      try {
+        subscription = await client.subscribe(method, params, callbacks, { timeoutMs })
+      } catch (error) {
+        if (subscriptionId) {
+          webEnvironmentSubscriptions.delete(subscriptionId)
+        }
+        throw error
+      }
       if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
         subscription.unsubscribe()
         throw new Error('runtime_manually_disconnected')
       }
-      return subscription
+      if (!subscriptionId) {
+        return subscription
+      }
+      // A cancel while the host was still answering removed the pending entry.
+      if (webEnvironmentSubscriptions.get(subscriptionId) !== 'pending') {
+        subscription.unsubscribe()
+        throw new Error('Runtime environment subscription was cancelled')
+      }
+      webEnvironmentSubscriptions.set(subscriptionId, subscription)
+      return {
+        ...subscription,
+        unsubscribe: () => {
+          webEnvironmentSubscriptions.delete(subscriptionId)
+          subscription.unsubscribe()
+        }
+      }
     }
   }
 }
+
+const webEnvironmentSubscriptions = new Map<string, 'pending' | { unsubscribe: () => void }>()
 
 function createAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault']> {
   return {
