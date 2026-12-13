@@ -342,6 +342,7 @@ import {
 } from '../../../../shared/claude-auth-failure-detection'
 import { notifyClaudeAuthFailure } from './claude-auth-failure-notice'
 import { isTuiAgent, TUI_AGENT_CONFIG } from '../../../../shared/tui-agent-config'
+import { terminalTabLaunchAgent } from '../../../../shared/terminal-tab-launch-agent'
 import { resolveDraftPasteReadyTimeoutMs } from '../../../../shared/draft-paste-ready-timeout'
 import { createDraftPasteReadyScanner } from '../../../../shared/draft-paste-ready-scanner'
 import { sendAgentDraftPasteContent } from '@/lib/agent-draft-paste-content'
@@ -1772,7 +1773,7 @@ export function connectPanePty(
     )
     return (
       resolvePaneAgentOwner({
-        launchAgent: tab?.launchAgent,
+        launchAgent: terminalTabLaunchAgent(tab),
         startupLaunchAgent: paneStartup?.launchAgent,
         initialStatusAgent: paneStartup?.initialAgentStatus?.agent,
         commandInferredAgent: commandInferredPaneAgent,

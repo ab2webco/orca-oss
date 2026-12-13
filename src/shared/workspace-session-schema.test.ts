@@ -197,6 +197,41 @@ describe('parseWorkspaceSession', () => {
     }
   })
 
+  it.each([
+    ['an older build saved it in launchAgent', { launchAgent: 'claude-zai' }],
+    [
+      'this build saved it beside launchAgent',
+      { launchAgent: 'claude', ownLaunchAgent: 'claude-zai' }
+    ]
+  ])('keeps a claude-zai tab as ours beside upstream Claude when %s', (_label, saved) => {
+    const result = parseWorkspaceSession({
+      activeRepoId: null,
+      activeWorktreeId: null,
+      activeTabId: null,
+      tabsByWorktree: {
+        wt: [
+          {
+            id: 'tab1',
+            ptyId: null,
+            worktreeId: 'wt',
+            title: 'glm',
+            customTitle: null,
+            color: null,
+            sortOrder: 0,
+            createdAt: 1,
+            ...saved
+          }
+        ]
+      },
+      terminalLayoutsByTabId: {}
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.tabsByWorktree.wt[0].launchAgent).toBe('claude')
+      expect(result.value.tabsByWorktree.wt[0].ownLaunchAgent).toBe('claude-zai')
+    }
+  })
+
   it('drops a tab where ptyId is a number (schema drift) without failing the session', () => {
     const result = parseWorkspaceSession({
       activeRepoId: null,
