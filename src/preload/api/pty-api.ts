@@ -1,3 +1,4 @@
+import type { PtySessionListScope } from '../../shared/terminal/pty/lifecycle/pty-listed-session'
 import type { TerminalInputKind } from '../../shared/terminal/input/terminal-input-kind'
 import type {
   AgentProviderSessionMetadata,
@@ -165,7 +166,8 @@ export type PtyApi = {
   confirmForegroundProcess: (id: string) => Promise<string | null>
   getCwd: (id: string) => Promise<string>
   getSize: (id: string) => Promise<{ cols: number; rows: number } | null>
-  listSessions: () => Promise<PtyListedSession[]>
+  /** Omitted lists every host; a scope names one (null: this machine) and its failure rejects. */
+  listSessions: (scope?: PtySessionListScope) => Promise<PtyListedSession[]>
   getAuthoritativeBufferSnapshotCapabilities?: (
     ids: string[]
   ) => Promise<{ id: string; authoritative: boolean | null }[]>
