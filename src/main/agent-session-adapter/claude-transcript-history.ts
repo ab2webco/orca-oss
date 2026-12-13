@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { normalizeAgentSessionConversationName } from '../../shared/agent-session/conversation-naming/agent-session-conversation-name'
 import { claudeMessageWithoutSyntheticText } from '../../shared/agent-hook-listener/providers/claude/transcripts/claude-synthetic-message'
 import { isLocalCommandOutputText } from '../../shared/native-chat/tools/native-chat-command-output'
+import { imageSourcePathFromText } from '../../shared/native-chat/transcript/images/native-chat-image-transcript-markers'
 import { parseJsonObject } from '../ai-vault/session-scanner-values'
 import { claudeInterruptedMessageId } from '../native-chat/transcript-turn-markers'
 import type {
@@ -113,6 +114,27 @@ function promptText(record: ClaudeTranscriptRecord, content: unknown): string | 
 
 const STOP_MARKER = /^\[Request interrupted by user/
 
+/** The paths in Claude's "[Image: source: <path>]" record for a prompt's images: its inline copy
+ *  has no path, so this companion is what shows the image again. Keyed by the prompt it follows. */
+function imageSourcesByPrompt(records: readonly ClaudeTranscriptRecord[]): Map<unknown, string[]> {
+  const byPrompt = new Map<unknown, string[]>()
+  for (const record of records) {
+    const content = (record.message as { content?: unknown } | undefined)?.content
+    const texts = Array.isArray(content)
+      ? content.map((block: { type?: unknown; text?: unknown }) =>
+          block.type === 'text' && typeof block.text === 'string' ? block.text : null
+        )
+      : [typeof content === 'string' ? content : null]
+    const paths = texts.map((text) => (text === null ? null : imageSourcePathFromText(text)))
+    if (record.type !== 'user' || record.isMeta !== true || !paths.length || paths.includes(null)) {
+      continue
+    }
+    const key = record.promptId ?? record.parentUuid
+    byPrompt.set(key, [...(byPrompt.get(key) ?? []), ...(paths as string[])])
+  }
+  return byPrompt
+}
+
 /** Claude's record of a Stop: older CLIs name the cut message, newer ones mark the cancel. */
 function isStopMarker(record: ClaudeTranscriptRecord, content: unknown): boolean {
   if (claudeInterruptedMessageId(record) || record.interruptedByCancel === true) {
@@ -133,6 +155,7 @@ export function claudeTranscriptRows(
   records: readonly ClaudeTranscriptRecord[]
 ): ProjectedJournalRow[] {
   const rows: ProjectedJournalRow[] = []
+  const images = imageSourcesByPrompt(records)
   let lastWorkAt: number | undefined
   for (const record of records) {
     const message = record.message as { content?: unknown } | undefined
@@ -163,7 +186,17 @@ export function claudeTranscriptRows(
     } else if (prompt !== null) {
       rows.push(
         ...projector.restoredTurnEnded(lastWorkAt),
-        ...projector.userSent(uuid, [{ type: 'text', text: prompt }], at)
+        ...projector.userSent(
+          uuid,
+          [
+            { type: 'text', text: prompt },
+            ...(images.get(record.promptId ?? record.uuid) ?? []).map((path) => ({
+              type: 'image-ref' as const,
+              path
+            }))
+          ],
+          at
+        )
       )
       lastWorkAt = at
     }

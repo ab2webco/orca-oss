@@ -191,6 +191,36 @@ describe('claudeTranscriptRows', () => {
     })
   })
 
+  it('restores a prompt that carried an image with the image, as a live send journals it', () => {
+    const rows = claudeTranscriptRows(new ClaudeSdkJournalProjector(() => 5), [
+      user(
+        'u1',
+        null,
+        [
+          { type: 'text', text: '[Image #1]  What two colors?' },
+          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } }
+        ],
+        { promptId: 'p1' }
+      ),
+      user('src', 'u1', [{ type: 'text', text: '[Image: source: /pastes/a.png]' }], {
+        promptId: 'p1',
+        isMeta: true
+      }),
+      assistant('a1', 'src', [{ type: 'text', text: 'Red and blue.' }])
+    ])
+
+    const final = new Map(rows.map((row) => [row.itemId, row.body]))
+    expect(final.get('u1')).toEqual({
+      kind: 'message',
+      role: 'user',
+      blocks: [
+        { type: 'text', text: '[Image #1]  What two colors?' },
+        { type: 'image-ref', path: '/pastes/a.png' }
+      ]
+    })
+    expect(final.has('src')).toBe(false)
+  })
+
   it('ends a restored turn at its last reply, not at a local command run before the next prompt', () => {
     const at = (iso: string) => ({ timestamp: `2026-12-13T20:${iso}.000Z` })
     const rows = claudeTranscriptRows(new ClaudeSdkJournalProjector(() => 9e12), [
