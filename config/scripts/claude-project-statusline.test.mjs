@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { spawnWithLateStdin } from './late-stdin-spawn.test-support.mjs'
 
 const projectDir = resolve(import.meta.dirname, '../..')
 const helperScript = join(projectDir, '.claude/helpers/statusline.cjs')
@@ -69,6 +70,16 @@ describe('project Claude statusline', () => {
 
   it.skipIf(process.platform === 'win32')("prints Orca's line when its script is installed", () => {
     const result = run(fixture({ withOrca: true }))
+    expect(result.status).toBe(0)
+    expect(result.stdout).toBe('orca-line {"session_id":"s-1"')
+  })
+
+  // A loaded machine can start the helper before Claude writes its payload; Orca's line still gets it.
+  it('passes the payload on when it reaches stdin after the helper started', async () => {
+    const { helper, home } = fixture({ withOrca: true })
+    const result = await spawnWithLateStdin([helper], payload, {
+      env: { ...process.env, HOME: home, USERPROFILE: home }
+    })
     expect(result.status).toBe(0)
     expect(result.stdout).toBe('orca-line {"session_id":"s-1"')
   })
