@@ -396,13 +396,11 @@ src/renderer/src/components/native-chat/composer/controls/NativeChatComposerGoal
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerModeChip.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerNotices.fixture.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerNotices.tsx
-src/renderer/src/components/native-chat/composer/controls/NativeChatComposerPermissions.fixture.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerPlanChip.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerPrimaryButton.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerTabStrip.fixture.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerTabStrip.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerToolbar.tsx
-src/renderer/src/components/native-chat/composer/controls/NativeChatComposerWorkspace.fixture.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerWorkspace.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatDictationButton.tsx
 src/renderer/src/components/native-chat/composer/controls/native-chat-composer-error-detail.ts
@@ -944,7 +942,6 @@ src/renderer/src/components/native-chat/paired-server-asks/NativeChatPairedServe
 src/renderer/src/components/native-chat/paired-server-asks/use-paired-server-ask-decisions.ts
 src/renderer/src/components/native-chat/pane/actions/NativeChatContextMenuItems.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatCopyOrcaSessionIdMenuItem.tsx
-src/renderer/src/components/native-chat/pane/actions/NativeChatPaneHeader.fixture.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatPaneHeader.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatProviderSessionIdMenuItem.tsx
 src/renderer/src/components/native-chat/pane/actions/NativeChatResumeInCliButton.tsx
@@ -1450,7 +1447,6 @@ src/renderer/src/components/native-chat/usage/NativeChatUsageLimitRowControls.ts
 src/renderer/src/components/native-chat/usage/native-chat-account-usage-modal.ts
 src/renderer/src/components/native-chat/usage/native-chat-context-usage-answer.ts
 src/renderer/src/components/native-chat/usage/native-chat-usage-limit-actions-context.ts
-src/renderer/src/components/native-chat/usage/native-chat-usage-limit-auto-continue-clock.test.tsx
 src/renderer/src/components/native-chat/usage/native-chat-usage-limit-auto-continue-setting.ts
 src/renderer/src/components/native-chat/usage/native-chat-usage-limit-copy-text.ts
 src/renderer/src/components/native-chat/usage/native-chat-usage-limit-dock-focus.ts

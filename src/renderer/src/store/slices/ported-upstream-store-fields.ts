@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
 import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host'
+import type { WorkspaceDocHistoryEntry } from '../../../../shared/workspace-session/workspace-doc-history'
 import type { ClosedTerminalTabTombstonesByTabId } from '../../../../shared/workspace-layout/terminal-surfaces/closed-terminal-tab-tombstones'
 import type { AutomationsPageLocation } from './ui/automations-page-location'
 import type { EditorBufferRecords } from './editor/buffers/editor-buffer-record'
@@ -41,6 +42,7 @@ export type PortedUpstreamStoreFieldsSlice = {
   notificationsMutedByWorktree: Record<string, boolean>
   remoteAgentOrchestrationByHost: Record<string, Record<string, AgentStatusOrchestrationContext>>
   runtimePaneTitleAuthoritativeRevisionByTabId: Record<string, Record<number, number>>
+  workspaceDocHistory?: readonly WorkspaceDocHistoryEntry[]
 }
 
 export const createPortedUpstreamStoreFieldsSlice: StateCreator<

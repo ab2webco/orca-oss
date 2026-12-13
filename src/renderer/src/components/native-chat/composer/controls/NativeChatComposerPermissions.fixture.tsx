@@ -1,5 +1,6 @@
+// ORCA-1718 stand-in: our store's settings start from our defaults.
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '../../../../../../shared/constants'
 import type { UiLanguage } from '../../../../../../shared/i18n/ui-language'
 import type {
   SessionOptionDescriptor,

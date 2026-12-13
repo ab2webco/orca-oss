@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: our TabBar has no agent-session tab list, so this fixture shows the header without its chat tab.
 import { DndContext } from '@dnd-kit/core'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { stubBots, stubServerBots } from '../../../../component-fixtures/fixture-bots'
@@ -176,7 +177,6 @@ function botChatScene(
           <div className="@container/tab-strip h-8 bg-card">
             <TabBar
               tabs={[]}
-              agentSessionTabs={[tab]}
               activeTabId={tab.id}
               activeTabType="agent-session"
               worktreeId={HOME}
@@ -184,7 +184,6 @@ function botChatScene(
               expandedPaneByTabId={{}}
               showAgentLaunchItems={false}
               onActivate={noop}
-              onActivateAgentSession={noop}
               onClose={noop}
               onCloseOthers={noop}
               onCloseToRight={noop}
