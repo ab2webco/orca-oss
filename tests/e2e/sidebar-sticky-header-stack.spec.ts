@@ -162,7 +162,7 @@ test('the pinned host card and project header stack with nothing between or thro
   const failures: { scrollTop: number; probe: StackProbe }[] = []
   let pinnedOffsets = 0
   await installStackProbe(orcaPage)
-  // Why chunks: the CI runner paints a frame in ~0.25 s, so a timeout must still say how far the sweep got.
+  // Why chunks: a timeout must still say how far the sweep got.
   const chunks: { from: number; offsets: number; ms: number }[] = []
   const sweep: { scrollTop: number; probe: StackProbe | null }[] = []
   for (let from = 0; from <= overflow; from += SWEEP_CHUNK_PX) {
@@ -171,10 +171,9 @@ test('the pinned host card and project header stack with nothing between or thro
         const began = performance.now()
         const probes: { scrollTop: number; probe: StackProbe | null }[] = []
         for (let top = start; top < end; top += step) {
+          // Why no frame wait: sticky offsets are layout, which the probe's rect reads force; the
+          // never-shown Linux E2E window delivers almost no animation frames (80 s a chunk on CI).
           element.scrollTop = top
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve))
-          )
           probes.push({
             scrollTop: top,
             probe: (window as ProbeWindow).__e2eProbeStack?.() ?? null
@@ -217,9 +216,8 @@ test('the pinned host card and project header stack with nothing between or thro
   expect(pinnedOffsets, 'the two tiers never pinned together').toBeGreaterThan(5)
   expect(failures, 'offsets where the stack has a gap or a row paints through it').toEqual([])
 
-  await viewport.evaluate(async (element) => {
+  await viewport.evaluate((element) => {
     element.scrollTop = Math.round(element.scrollHeight * 0.3)
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   })
   await expect
     .poll(async () => (await probeStack(orcaPage))?.pinned ?? 0, {

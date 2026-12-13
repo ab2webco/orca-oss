@@ -43,7 +43,21 @@ export function AgentHomeNow({
   const active = activeTeamMembersOf(members)
   return (
     <AgentHomeSection id="now" title={translate('teamSidebar.agent.teamNow', 'Team now')}>
-      {active.length === 0 ? (
+      {active.length === 0 && members.length > 0 ? (
+        // Why no first-ticket offer: the team has members; they rest in the left Team view.
+        <AgentHomeNote>
+          {members.length === 1
+            ? translate(
+                'teamSidebar.agent.teamRestingOne',
+                'No one is working now; 1 member is paused or waiting'
+              )
+            : translate(
+                'teamSidebar.agent.teamResting',
+                'No one is working now; {{count}} members are paused or waiting',
+                { count: members.length }
+              )}
+        </AgentHomeNote>
+      ) : active.length === 0 ? (
         <div
           data-agent-home-empty="members"
           className="flex flex-wrap items-center justify-between gap-2"

@@ -86,7 +86,8 @@ test('a gone lead retires from its card and a kept lead from the + menu, after a
   // The lead's Home: Retire shows only for the unproven lead, asks first, and fits every width.
   const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
   const card = panel.locator('[data-agent-home-header]')
-  const row = card.locator('[data-team-lead-retire]')
+  // Why the Home, not the header: Retire is its own line under the header, kept when the menu is gone.
+  const row = panel.locator('[data-team-lead-retire]')
   await expect(row).toContainText('Orca cannot see this lead running. Retire it if it is gone.', {
     timeout: 60_000
   })

@@ -18354,7 +18354,9 @@
       "teamCrumb": "Team",
       "helpers": "Helpers",
       "noHelpers": "No helpers running",
-      "noSteward": "The steward has not changed the model yet"
+      "noSteward": "The steward has not changed the model yet",
+      "teamResting": "No one is working now; {{count}} members are paused or waiting",
+      "teamRestingOne": "No one is working now; 1 member is paused or waiting"
     },
     "gear": {
       "account": "Orca account"

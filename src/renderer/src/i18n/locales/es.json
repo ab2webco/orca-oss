@@ -17461,7 +17461,9 @@
       "teamCrumb": "Equipo",
       "helpers": "Ayudantes",
       "noHelpers": "Ningún ayudante en marcha",
-      "noSteward": "El steward aún no ha cambiado el modelo"
+      "noSteward": "El steward aún no ha cambiado el modelo",
+      "teamResting": "Nadie trabaja ahora; {{count}} miembros están en pausa o en espera",
+      "teamRestingOne": "Nadie trabaja ahora; 1 miembro está en pausa o en espera"
     },
     "gear": {
       "account": "Cuenta de Orca"

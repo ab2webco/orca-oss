@@ -298,8 +298,9 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
   await expect(card).not.toContainText('Waiting for your answer')
   await expect(rosalina.locator('[data-team-row-part="pr"]')).toHaveAttribute('title', /CI failing/)
   await expect(rosalina).not.toContainText('Done')
-  // Why 2: the member at its prompt and Rosalina on red CI; the merged one is finished.
-  await expect(leadLine).toContainText('Waiting on 2 agents')
+  // Why Ready, not a count: the lead Home's status is one plain word (ORCA-1652); the point of
+  // ORCA-1205 holds, a lead whose members still work never reads Done.
+  await expect(leadLine).toHaveText('Ready')
   await expect(leadLine).not.toContainText('Done')
   await capture(electronApp, orcaPage, panel, 'team-card-permission-prompt', testInfo)
 

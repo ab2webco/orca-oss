@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { agentHome, homeMembers, openLeadHome } from './helpers/agent-home'
+import { agentHome, openLeadHome, showTeamView } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -141,12 +141,15 @@ test('deleting a folder workspace takes its member off the Team panel and keeps 
       })
     }
 
-    // The Team tab's cards are the lead Home's member rows (ORCA-1652).
-    const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
-    const cards = homeMembers(orcaPage)
+    // Why the left Team rows: both members are paused, and the lead Home's Team now lists only
+    // working members (activeTeamMembersOf); the left Team view holds every member (ORCA-1652).
+    await openLeadHome(orcaPage, { timeout: 60_000 })
+    const cards = (await showTeamView(orcaPage))
+      .locator('[data-team-sidebar-agent]')
+      .filter({ hasText: /E2E-81[12]/ })
     await expect(cards).toHaveCount(2, { timeout: 60_000 })
-    await expect(panel).toContainText('E2E-811')
-    await expect(panel).toContainText('E2E-812')
+    await expect(cards.filter({ hasText: 'E2E-811' })).toHaveCount(1)
+    await expect(cards.filter({ hasText: 'E2E-812' })).toHaveCount(1)
     await capture(orcaPage, testInfo.outputPath.bind(testInfo), 'folder-before')
 
     // The person's own delete, from the desktop; the folder itself stays on disk.
