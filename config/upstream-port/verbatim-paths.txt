@@ -2383,3 +2383,4 @@ src/shared/plugins/installation/plugin-git-install-input.ts
 src/shared/plugins/installation/plugin-git-install-input.test.ts
 src/shared/plugins/languages/plugin-language-pack-coverage.ts
 src/shared/plugins/languages/plugin-language-pack-usability.ts
+src/main/ipc/filesystem/access/chat-image-target.ts

@@ -3555,6 +3555,7 @@ const api = {
       filePath: string
       connectionId?: string
       includeLocalLogMetadata?: boolean
+      access?: LocalFileAccess
     }): Promise<{
       content: string
       isBinary: boolean

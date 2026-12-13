@@ -1,5 +1,7 @@
 /* eslint-disable max-lines */
-import { resolveReadPathForAccess } from './user-named-file-path'
+import { isChatImageAccess, resolveReadPathForAccess } from './user-named-file-path'
+import { imageMimeTypeBySignature } from './image-mime-by-signature'
+import type { LocalFileAccess } from '../../shared/file-access/local-file-access'
 import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { readdir, readFile, writeFile, stat, lstat, open, rename, rm } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
@@ -585,7 +587,12 @@ export function registerFilesystemHandlers(
     'fs:readFile',
     async (
       _event,
-      args: { filePath: string; connectionId?: string; includeLocalLogMetadata?: boolean }
+      args: {
+        filePath: string
+        connectionId?: string
+        includeLocalLogMetadata?: boolean
+        access?: LocalFileAccess
+      }
     ): Promise<{
       content: string
       isBinary: boolean
@@ -597,12 +604,15 @@ export function registerFilesystemHandlers(
         const provider = requireSshFilesystemProvider(args.connectionId)
         return provider.readFile(args.filePath)
       }
-      const filePath = await resolveAuthorizedPath(args.filePath, store)
+      const filePath = await resolveReadPathForAccess(args.filePath, args.access, store)
       if (args.includeLocalLogMetadata === true) {
         return readLocalLogSnapshot(filePath)
       }
       const stats = await stat(filePath)
-      const mimeType = PREVIEWABLE_BINARY_MIME_TYPES[extname(filePath).toLowerCase()]
+      // Why by bytes for chat images: Telegram's `.jpg` links lead to extensionless files.
+      const mimeType =
+        PREVIEWABLE_BINARY_MIME_TYPES[extname(filePath).toLowerCase()] ??
+        (isChatImageAccess(args.access) ? await imageMimeTypeBySignature(filePath) : undefined)
       const sizeLimit = mimeType ? MAX_PREVIEWABLE_BINARY_SIZE : MAX_TEXT_FILE_SIZE
       if (stats.size > sizeLimit) {
         throw new Error(

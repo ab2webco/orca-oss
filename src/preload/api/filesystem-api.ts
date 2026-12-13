@@ -35,6 +35,8 @@ export type FilesystemApi = {
       filePath: string
       connectionId?: string
       includeLocalLogMetadata?: boolean
+      /** `chat-image`: an image a chat shows, which may lie outside every project. */
+      access?: LocalFileAccess
     }) => Promise<{
       content: string
       isBinary: boolean
