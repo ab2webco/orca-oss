@@ -72,6 +72,23 @@ describe('CodexStructuredSession on the scripted app-server', () => {
     )
   })
 
+  it('sends an attached image as a local image Codex reads from disk', async () => {
+    const { session } = makeSession()
+    await session.send({
+      clientMessageId: 'c1',
+      blocks: [
+        { type: 'text', text: 'look' },
+        { type: 'image-ref', path: '/tmp/shot.png' }
+      ]
+    })
+    expect(report().turnInputs).toEqual([
+      [
+        { type: 'text', text: 'look' },
+        { type: 'localImage', path: '/tmp/shot.png' }
+      ]
+    ])
+  })
+
   it('answers an approval with the decision the person picked', async () => {
     const { session } = makeSession()
     await session.send({ clientMessageId: 'c1', blocks: [{ type: 'text', text: 'hi' }] })
