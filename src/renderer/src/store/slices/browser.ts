@@ -122,6 +122,8 @@ function sanitizeBrowserPageAnnotation(annotation: BrowserPageAnnotation): Brows
 export type RemoteBrowserPageHandle = {
   environmentId: string
   remotePageId: string
+  /** Optimistically staged by this client; the host has not published the page yet. */
+  staged?: true
 }
 
 export type BrowserCookieImportExecutionResult = BrowserCookieImportResult & {

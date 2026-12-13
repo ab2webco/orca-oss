@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand'
+import type { RuntimeHostStatusSnapshot } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { AppState } from '../types'
 import type { PublicKnownRuntimeEnvironment } from '../../../../shared/runtime-environments'
 import type { RuntimeStatus } from '../../../../shared/runtime-types'
@@ -26,6 +27,8 @@ import {
  * renderer. `status === null` records a probe that failed or timed out so the
  * sidebar can still distinguish "unknown/unreachable" from "never checked". */
 export type RuntimeEnvironmentStatus = {
+  /** The host status snapshot this entry was projected from, when the host published one. */
+  snapshot?: RuntimeHostStatusSnapshot
   status: RuntimeStatus | null
   appVersion?: string | null
   /** When the stored status was last *observed to change*; an unchanged re-probe

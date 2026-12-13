@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: our store holds our settings, so the test seeds our defaults, not upstream's profile defaults.
 // @vitest-environment happy-dom
 // A bot's sidebar headline is bold while its home's workspace flag is up. A tabless thread that
 // settles is delivered but leaves the flag down: no tab can read it.
@@ -21,7 +22,7 @@ import type { AgentSessionStatusSummary } from '../../../../../../shared/agent-s
 import type { BotRowLineChat } from '../../../../../../shared/bots/bot-row-line'
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
-import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '../../../../../../shared/constants'
 import type { NotificationDispatchRequest } from '../../../../../../shared/notifications/notification-settings-types'
 import type { StructuredTab } from '../status/structured-agent-session-tabs'
 import {
@@ -46,12 +47,14 @@ type BotHost = {
   ownChats: Record<string, BotRowLineChat[]>
   recordsOpen: boolean
 }
-const host = vi.hoisted((): BotHost => ({
-  groups: [],
-  sessions: new Map(),
-  ownChats: {},
-  recordsOpen: true
-}))
+const host = vi.hoisted(
+  (): BotHost => ({
+    groups: [],
+    sessions: new Map(),
+    ownChats: {},
+    recordsOpen: true
+  })
+)
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
   callRuntimeRpc: async (_target: unknown, method: string) => {
     if (method === 'bots.groups.list') {
