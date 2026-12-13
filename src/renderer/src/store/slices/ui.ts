@@ -843,6 +843,10 @@ export type UISlice = {
     | 'confirm-non-git-folder'
     | 'confirm-remove-folder'
     | 'add-repo'
+    // Upstream v1.4.304's chat modals, mounted by PortedChatRootModals.
+    | 'agent-cli-update-failed'
+    | 'chat-account-usage'
+    | 'diagram-viewer'
     | 'quick-open'
     | 'worktree-palette'
     | 'workspace-cleanup'

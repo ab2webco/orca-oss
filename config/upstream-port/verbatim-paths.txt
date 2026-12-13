@@ -45,6 +45,7 @@ src/renderer/src/app-shell/platform/paired-web-client-host.ts
 src/renderer/src/app-shell/platform/renderer-app-platform.ts
 src/renderer/src/app-shell/platform/user-agent-platform.ts
 src/renderer/src/app-shell/platform/web-client-location.ts
+src/renderer/src/app-shell/root-surfaces/app-root-surface-boundaries.tsx
 src/renderer/src/app-shell/startup/lazy-chunk-recovery-reload.ts
 src/renderer/src/app-shell/startup/lazy-with-retry.ts
 src/renderer/src/app-shell/storage/indexeddb-connection.ts
@@ -66,10 +67,13 @@ src/renderer/src/component-fixtures/component-fixture.ts
 src/renderer/src/component-fixtures/fixture-bots.ts
 src/renderer/src/components/ConnectorAvatar.tsx
 src/renderer/src/components/agent-cli-update/AgentCliUpdateFailedChip.tsx
+src/renderer/src/components/agent-cli-update/AgentCliUpdateFailedDialog.tsx
+src/renderer/src/components/agent-cli-update/AgentCliUpdateFailedDialogHost.tsx
 src/renderer/src/components/agent-cli-update/agent-cli-product-name.ts
 src/renderer/src/components/agent-cli-update/agent-cli-update-failure-modal.ts
 src/renderer/src/components/agent-cli-update/use-agent-cli-update.ts
 src/renderer/src/components/agent-command-failure/AgentCommandFailedChip.tsx
+src/renderer/src/components/agent-command-failure/AgentCommandFailedDialog.tsx
 src/renderer/src/components/agent-session-continuation/AgentSessionContinuationMenuItem.tsx
 src/renderer/src/components/agent/AgentInstallOffers.tsx
 src/renderer/src/components/agent/AgentLaunchEffortColumn.tsx
@@ -202,6 +206,7 @@ src/renderer/src/components/dictation/dictation-transcript-delivery.ts
 src/renderer/src/components/dictation/use-dictation-queued-send.ts
 src/renderer/src/components/dismiss/confirmation/confirmation-dialog-context.ts
 src/renderer/src/components/editor/check-details/actions/check-run-details-tab.ts
+src/renderer/src/components/editor/diagrams/DiagramViewerModal.tsx
 src/renderer/src/components/editor/diagrams/mermaid-view-epoch.ts
 src/renderer/src/components/editor/diagrams/use-mermaid-diagram-expand.ts
 src/renderer/src/components/editor/document-images/PanZoomImageDialog.tsx
@@ -1572,6 +1577,7 @@ src/renderer/src/components/right-sidebar/ai-vault/panel/agent-session-history-m
 src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-forced-rescan-budget.ts
 src/renderer/src/components/right-sidebar/file-explorer/navigation/file-explorer-operation-owner.ts
 src/renderer/src/components/right-sidebar/layout/right-sidebar-measured-width.ts
+src/renderer/src/components/right-sidebar/source-control/listing/diff-line-counts.tsx
 src/renderer/src/components/settings/chat/native-chat-ci-result-lines-setting-target.ts
 src/renderer/src/components/settings/chat/native-chat-opened-pull-requests-setting-target.ts
 src/renderer/src/components/settings/chat/native-chat-turn-diff-setting-target.ts
@@ -1580,7 +1586,6 @@ src/renderer/src/components/settings/host-scope/settings-host-scope.ts
 src/renderer/src/components/settings/mcp-servers/use-mcp-servers.ts
 src/renderer/src/components/settings/navigation/open-agent-settings.ts
 src/renderer/src/components/settings/navigation/open-mcp-servers-settings.ts
-src/renderer/src/components/settings/navigation/open-plugins-settings.ts
 src/renderer/src/components/sidebar/host-admission/wsl/add-wsl-host-distro.ts
 src/renderer/src/components/sidebar/project-admission/host-selection/wsl-host-offer-actions.ts
 src/renderer/src/components/sidebar/workspace-card/activity/legacy-status-title-row-key.ts
@@ -1642,6 +1647,7 @@ src/renderer/src/components/ui/ButtonKeyHint.tsx
 src/renderer/src/components/ui/LoadingSpinner.tsx
 src/renderer/src/components/ui/ShortcutKeyCombo.tsx
 src/renderer/src/components/ui/activity-portal-container.tsx
+src/renderer/src/components/ui/card.tsx
 src/renderer/src/components/ui/collapse.tsx
 src/renderer/src/components/ui/command-list-variants.ts
 src/renderer/src/components/ui/command-palette-gutter.ts
@@ -1676,8 +1682,10 @@ src/renderer/src/hooks/theme/use-forced-colors-palette.ts
 src/renderer/src/hooks/theme/use-system-prefers-dark.ts
 src/renderer/src/hooks/theme/usePrefersReducedMotion.ts
 src/renderer/src/hooks/use-media-query.ts
+src/renderer/src/i18n/intl-locale-support.ts
 src/renderer/src/i18n/short-time-ago.ts
 src/renderer/src/i18n/translation-resource-version.ts
+src/renderer/src/i18n/ui-intl-formatters.ts
 src/renderer/src/i18n/ui-language-memo-input.ts
 src/renderer/src/i18n/unassigned-label.ts
 src/renderer/src/i18n/use-translate.ts
@@ -3636,6 +3644,7 @@ src/shared/file-preview/media-mime-types.ts
 src/shared/file-preview/raster-image-base64-preview.ts
 src/shared/file-preview/raster-image-dimensions.ts
 src/shared/file-preview/raster-image-preview-limits.ts
+src/shared/file-preview/svg-document.ts
 src/shared/file-review/diff-comment-schema.ts
 src/shared/file-review/diff-comment-types.ts
 src/shared/file-search/code-search-types.ts

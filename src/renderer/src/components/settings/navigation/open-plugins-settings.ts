@@ -1,18 +1,14 @@
+// ORCA-1718 stand-in: upstream's file without togglePluginsSettings, which nothing calls and our settings target cannot express.
 import { useAppStore } from '@/store/index'
-import type { SettingsNavigationTarget } from './settings-navigation-types'
 
-function navigateToPluginsSettings(intent?: SettingsNavigationTarget['intent']): void {
+function navigateToPluginsSettings(): void {
   const state = useAppStore.getState()
-  state.openSettingsTarget({ pane: 'plugins', repoId: null, intent })
+  state.openSettingsTarget({ pane: 'plugins', repoId: null })
   state.openSettingsPage()
 }
 
 export function openPluginsSettings(): void {
   navigateToPluginsSettings()
-}
-
-export function togglePluginsSettings(): void {
-  navigateToPluginsSettings('toggle')
 }
 
 /** Settings > Plugins only switches panes; the rail's Plugins page opens Settings first. */
