@@ -18,7 +18,7 @@ function writeWorking(updatedAt: number, allowOlderTimestamp?: boolean): boolean
         prompt: 'hi',
         agentType: 'claude',
         workingMode: 'monitoring',
-        mainAgent: { state: 'working' }
+        mainAgent: { state: 'working', stateStartedAt: updatedAt }
       },
       timing: { updatedAt, stateStartedAt: updatedAt, allowOlderTimestamp },
       routing: { tabId: 'chat-tab', worktreeId: 'wt-1' },
