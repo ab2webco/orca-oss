@@ -4690,10 +4690,7 @@ src/shared/updater/updater-renderer-events.ts
 src/shared/validation/positive-safe-integer.ts
 src/shared/validation/zod-salvage.ts
 src/shared/work-items/issue-mutation-types.ts
-src/shared/work-items/task-provider-identity.ts
-src/shared/work-items/task-providers.ts
 src/shared/work-items/task-source-context-schema.ts
-src/shared/work-items/task-source-context.ts
 src/shared/work-items/task-source-runtime-capabilities.ts
 src/shared/workspace-attachments/workspace-attachment-capabilities.ts
 src/shared/workspace-attachments/workspace-attachment-legacy.ts
