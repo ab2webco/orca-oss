@@ -41,6 +41,7 @@ function record(value: unknown): Record<string, unknown> | null {
 export class CodexThreadConnection {
   /** Turns Codex reported started and not yet completed, oldest first. */
   readonly activeTurnIds: string[] = []
+  private readonly turnEndWaits = new Map<() => void, string>()
 
   private constructor(
     readonly connection: CodexAppServerConnection,
@@ -63,7 +64,10 @@ export class CodexThreadConnection {
       },
       onServerRequest: input.events.onServerRequest,
       onUnhandledFrame: input.events.onUnhandledFrame,
-      onExit: (error, exit) => input.events.onEnded(error, exit?.expected === true)
+      onExit: (error, exit) => {
+        thread?.releaseTurnEndWaits()
+        input.events.onEnded(error, exit?.expected === true)
+      }
     })
     try {
       const settings = {
@@ -115,10 +119,34 @@ export class CodexThreadConnection {
       this.activeTurnIds.push(turnId)
     } else if (method === 'turn/completed' && at !== -1) {
       this.activeTurnIds.splice(at, 1)
+      this.releaseTurnEndWaits(turnId)
+    }
+  }
+
+  /** Resolves once the turn completed or the app-server ended, as upstream's waitForCodexTurnEnd. */
+  waitForTurnEnd(turnId: string): Promise<void> {
+    if (!this.activeTurnIds.includes(turnId) || this.connection.closed) {
+      return Promise.resolve()
+    }
+    return new Promise((resolve) => {
+      const end = (): void => {
+        this.turnEndWaits.delete(end)
+        resolve()
+      }
+      this.turnEndWaits.set(end, turnId)
+    })
+  }
+
+  private releaseTurnEndWaits(turnId?: string): void {
+    for (const [end, waited] of this.turnEndWaits) {
+      if (turnId === undefined || waited === turnId) {
+        end()
+      }
     }
   }
 
   close(): Promise<boolean> {
+    this.releaseTurnEndWaits()
     return this.connection.close()
   }
 }

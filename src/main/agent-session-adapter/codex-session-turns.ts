@@ -7,6 +7,8 @@ import {
 import type { ProjectedJournalRow } from './claude-sdk-journal-projection'
 import type { AgentChatPermissionMode } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { readCodexTurnId } from '../codex/app-server/codex-structured-thread-facts'
+import { readRecord } from '../codex/app-server/codex-item-field-readers'
+import { isCodexAppServerRequestError } from '../codex/app-server/codex-app-server-request-error'
 import type { CodexDispatchEchoes } from '../codex/structured/turns/codex-structured-dispatch-echo'
 import { codexTurnInput, codexTurnPermission, type CodexSendBlock } from './codex-server-requests'
 import type { CodexThreadConnection } from './codex-thread-connection'
@@ -48,8 +50,12 @@ export async function sendCodexTurn(input: {
         echoes.bindTurn(clientMessageId, threadId, turnId, 'steer', echoes.tick())
         // Why: a steer carries no overrides; they wait for the next start.
         return {}
-      } catch {
-        // The turn ended between the read and the steer; a start opens the next one.
+      } catch (error) {
+        // The turn ended between the read and the steer, or it is a compaction Codex will not
+        // steer and refuses turn/start for until it ends (upstream v1.4.309): a start follows.
+        if (isCompactionRefusal(error)) {
+          await thread.waitForTurnEnd(running)
+        }
       }
     }
     echoes.expect(clientMessageId, threadId, 'start', undefined, [...thread.activeTurnIds])
@@ -94,6 +100,14 @@ export async function sendCodexTurn(input: {
     echoes.disarm(clientMessageId)
     throw error
   }
+}
+
+function isCompactionRefusal(error: unknown): boolean {
+  if (!isCodexAppServerRequestError(error)) {
+    return false
+  }
+  const info = readRecord(readRecord(error.data).codexErrorInfo)
+  return readRecord(info.activeTurnNotSteerable).turnKind === 'compact'
 }
 
 /** A send as the journal keeps it: the accepted submission and the person's own message row. */
