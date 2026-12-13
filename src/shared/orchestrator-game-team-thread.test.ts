@@ -153,6 +153,50 @@ describe('gameTeamThreadOf', () => {
     expect(posts[2]?.subject).toBe('')
   })
 
+  it("shows the lead's relay of the person's words as one line naming every recipient, not the lead's instruction", () => {
+    sequence = 0
+    const instruction =
+      'Message from the person in the Team thread: "pause the arcade". Reply to your lead confirming you saw it.'
+    const rows = [
+      mail('term_lead', 'owner', {
+        type: 'escalation',
+        payload: JSON.stringify({ ownerPost: true, text: 'pause the arcade', ticket: null })
+      }),
+      mail('term_1', 'term_lead', { subject: 'From the person', body: instruction }),
+      // Why a terminal outside the member's addresses: the lead's send names the ticket by its dispatch.
+      mail('term_9', 'term_lead', {
+        subject: 'From the person',
+        body: instruction,
+        payload: JSON.stringify({ dispatchId: 'd2' })
+      }),
+      mail('term_1', 'term_lead', { subject: 'Re: rebase', body: 'Rebase before the PR.' })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(posts.map((post) => [post.id, post.kind, post.body, post.relayTo ?? null])).toEqual([
+      ['msg_1', 'note', 'pause the arcade', null],
+      ['msg_2', 'note', '', ['ORCA-1', 'ORCA-2']],
+      ['msg_4', 'note', 'Rebase before the PR.', null]
+    ])
+    expect(posts[1].subject).toBe('')
+  })
+
+  it('keeps the same words sent to two members as two posts, one per recipient', () => {
+    sequence = 0
+    const rows = [
+      mail('term_1', 'term_lead', { subject: 'Keep going', body: 'same words' }),
+      mail('term_2', 'term_lead', { subject: 'Keep going', body: 'same words' })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(posts.map((post) => [post.id, post.ticket])).toEqual([
+      ['msg_1', 'ORCA-1'],
+      ['msg_2', 'ORCA-2']
+    ])
+  })
+
   it('marks a question that still waits, even one older than the mail window, so the person can answer it inline', () => {
     sequence = 0
     const old = mail('run:run_1', 'dispatch:d2', { type: 'question', body: 'Old question?' })

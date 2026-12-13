@@ -15874,14 +15874,15 @@
           "started": "{{who}} empezó {{ticket}}",
           "inReplyTo": "Re: {{subject}}",
           "empty": "Nadie del equipo ha escrito todavía.",
-          "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo."
+          "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo.",
+          "relayed": "Reenvió tu mensaje a {{tickets}}"
         },
         "GameTeamThreadTab": {
           "filter": "Mostrar mensajes sobre",
           "all": "Todo el equipo",
-          "postLabel": "Tu mensaje al equipo",
-          "post": "Escribe al equipo",
-          "postAbout": "Escribe sobre {{ticket}}"
+          "postLabel": "Tu mensaje al lead, que lo reenvía",
+          "post": "Escribe al lead",
+          "postAbout": "Al lead: {{ticket}}"
         },
         "gameInboxThreadsClient": {
           "postUnavailable": "El Orca de este host todavía no recibe mensajes al equipo; actualízalo."

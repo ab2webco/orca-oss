@@ -331,7 +331,11 @@ describe("Inbox tab: the lead's mail", () => {
       )
     const view = renderSheet(undefined, [], THREADS, undefined, undefined, onPost)
     tab(view, /Thread/)
-    const box = view.getByRole('textbox', { name: 'Your message to the team' })
+    // Why the lead: the post is mail to the lead, who relays it; the box must not promise the team.
+    const box = view.getByRole('textbox', {
+      name: 'Your message to the lead, who passes it on'
+    })
+    expect(box.getAttribute('placeholder')).toBe('Write to the lead')
 
     fireEvent.change(box, { target: { value: 'Pause ORCA-12 until the release.' } })
     act(() => fireEvent.click(view.getByRole('button', { name: 'Send' })))
@@ -407,6 +411,36 @@ describe("Inbox tab: the lead's mail", () => {
     expect(card.textContent).toContain('4 files')
     expect(within(post).queryByText(url)).toBeNull()
     expect(within(post).getByText('notes.md')).toBeTruthy()
+  })
+
+  it("shows the lead's relay of the person's words as one line naming who got them", () => {
+    const view = renderSheet(undefined, [], {
+      ...THREADS,
+      team: {
+        fromThreads: false,
+        posts: [
+          {
+            id: 'relay1',
+            at: AN_HOUR_AGO,
+            author: { kind: 'lead' },
+            ticket: 'ORCA-12',
+            kind: 'note',
+            subject: '',
+            body: '',
+            waiting: false,
+            replyTo: null,
+            failure: null,
+            prs: [],
+            relayTo: ['ORCA-12', 'ORCA-14']
+          }
+        ]
+      }
+    })
+    tab(view, /Thread/)
+    const relay = view.getByTestId('game-team-post-relay1')
+
+    expect(relay.getAttribute('data-team-post-relay')).toBe('ORCA-12 ORCA-14')
+    expect(relay.textContent).toContain('Passed your message to ORCA-12, ORCA-14')
   })
 
   it("shows a lesson Orca kept as a memory chip on the member's line, with how often it was seen", () => {

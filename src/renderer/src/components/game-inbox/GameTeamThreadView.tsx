@@ -112,8 +112,13 @@ function QuietPost({
   post: GameTeamPost
   people: GameTeamThreadPeople
 }): React.JSX.Element {
-  const text =
-    post.kind === 'started'
+  const text = post.relayTo
+    ? translate(
+        'auto.components.game-inbox.GameTeamThreadView.relayed',
+        'Passed your message to {{tickets}}',
+        { tickets: post.relayTo.join(', ') }
+      )
+    : post.kind === 'started'
       ? translate(
           'auto.components.game-inbox.GameTeamThreadView.started',
           '{{who}} started {{ticket}}',
@@ -124,9 +129,19 @@ function QuietPost({
     <div
       data-testid={`game-team-post-${post.id}`}
       data-team-post-kind={post.kind}
+      data-team-post-relay={post.relayTo?.join(' ')}
       className="flex min-w-0 items-center gap-2 px-4 py-1 font-mono text-[11px] text-muted-foreground"
     >
-      <span className={cn('min-w-0 truncate', post.failure && 'text-destructive')}>{text}</span>
+      {/* Why wrap a relay: its recipients are the point, a cut list hides who got the words. */}
+      <span
+        className={cn(
+          'min-w-0',
+          post.relayTo ? 'break-words' : 'truncate',
+          post.failure && 'text-destructive'
+        )}
+      >
+        {text}
+      </span>
       <span className="ml-auto shrink-0">{formatUiRelativeTimeFromDate(post.at)}</span>
     </div>
   )
@@ -143,7 +158,7 @@ function Post({
   answered: GameTeamPost | undefined
   onReply: (reply: GameMemberReply) => Promise<void>
 }): React.JSX.Element {
-  if (post.kind === 'started' || post.kind === 'system') {
+  if (post.kind === 'started' || post.kind === 'system' || post.relayTo) {
     return <QuietPost post={post} people={people} />
   }
   if (post.kind === 'memory') {

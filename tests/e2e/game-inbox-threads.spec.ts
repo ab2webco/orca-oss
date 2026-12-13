@@ -305,7 +305,9 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     ).toBeVisible()
 
     // The person writes to the whole team: it is mail to the lead, and the lead's reply shows here.
-    const composer = teamInbox(orcaPage).getByRole('textbox', { name: 'Your message to the team' })
+    const composer = teamInbox(orcaPage).getByRole('textbox', {
+      name: 'Your message to the lead, who passes it on'
+    })
     // Why: like a chat, the composer sits on the panel's bottom with the thread filling the space above.
     const gapUnder = await composer.evaluate((node) => {
       // Why Bandeja's root: its bottom is the panel's bottom bar (ORCA-1652).
@@ -340,6 +342,28 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
       .poll(() => thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
       .toBeLessThan(4)
     await captureEveryWidth('thread-post')
+
+    // The lead relays the person's words to two members: one quiet line naming both, never its instruction.
+    const relay =
+      'Message from the person in the Team thread: "Pause the arcade until the release." Reply to your lead confirming.'
+    await send(lead, busy.handle, 'status', 'From the person', relay)
+    await send(lead, asking.handle, 'status', 'From the person', relay)
+    const relayLine = thread.locator('[data-team-post-relay]')
+    await expect(relayLine).toHaveCount(1)
+    await expect(relayLine).toHaveAttribute('data-team-post-relay', 'ORCA-12 ORCA-14')
+    await expect(thread.getByText(/Reply to your lead confirming/)).toHaveCount(0)
+    // The Thread in Spanish, as the person reads it.
+    await writeSettings(orcaPage, { uiLanguage: 'es' })
+    await expect(relayLine).toContainText('Reenvió tu mensaje a ORCA-12, ORCA-14')
+    await expect(
+      teamInbox(orcaPage).getByRole('textbox', { name: 'Tu mensaje al lead, que lo reenvía' })
+    ).toBeVisible()
+    await orcaPage.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath('thread-relay-es-dark.png')
+    })
+    await writeSettings(orcaPage, { uiLanguage: 'en' })
+    await expect(relayLine).toContainText('Passed your message to ORCA-12, ORCA-14')
     // Why after the captures: each one changed the panel's width, and the thread must keep its end in sight.
     await expect
       .poll(() => thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))

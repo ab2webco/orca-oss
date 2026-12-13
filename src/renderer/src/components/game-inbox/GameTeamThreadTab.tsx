@@ -88,14 +88,14 @@ export function GameTeamThreadTab({
           ticket={ticket === ALL ? '' : ticket}
           label={translate(
             'auto.components.game-inbox.GameTeamThreadTab.postLabel',
-            'Your message to the team'
+            'Your message to the lead, who passes it on'
           )}
           placeholder={
             ticket === ALL
-              ? translate('auto.components.game-inbox.GameTeamThreadTab.post', 'Write to the team')
+              ? translate('auto.components.game-inbox.GameTeamThreadTab.post', 'Write to the lead')
               : translate(
                   'auto.components.game-inbox.GameTeamThreadTab.postAbout',
-                  'Write about {{ticket}}',
+                  'To the lead: {{ticket}}',
                   { ticket }
                 )
           }
