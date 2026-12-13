@@ -3331,6 +3331,7 @@ function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notification
     dismiss: () => Promise.resolve({ dismissed: 0 }),
     // Why: the browser shows no native notifications, so there are no prompt alerts to retire.
     settleStructuredPrompts: () => Promise.resolve(),
+    structuredChatClosed: () => Promise.resolve(),
     openSystemSettings: () => Promise.resolve(),
     getPermissionStatus: () =>
       Promise.resolve({ supported: false, platform: getBrowserPlatform(), requested: false }),

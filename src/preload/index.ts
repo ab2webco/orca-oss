@@ -2657,6 +2657,8 @@ const api = {
       executionHost?: string
     ): Promise<void> =>
       ipcRenderer.invoke('notifications:settleStructuredPrompts', scope, sessionId, executionHost),
+    structuredChatClosed: (paneKey: string): Promise<void> =>
+      ipcRenderer.invoke('notifications:structuredChatClosed', paneKey),
     openSystemSettings: (): Promise<void> => ipcRenderer.invoke('notifications:openSystemSettings'),
     setBadgeCount: (count: number): Promise<void> =>
       ipcRenderer.invoke('notifications:setBadgeCount', count),
