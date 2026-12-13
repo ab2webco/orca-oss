@@ -26,6 +26,8 @@ import { isServerDriveListRequest, listWindowsDrives } from './windows-drive-lis
 import { findCodexReadyPromptIndex } from './codex-ready-prompt'
 import {
   codexHooksReviewStatusChange,
+  newCodexHooksReviewWatch,
+  type CodexHooksReviewWatch,
   isScreenReadAgentStatus,
   findCodexHooksReviewIndex
 } from './codex-hooks-review-signal'
@@ -3787,6 +3789,7 @@ export class OrcaRuntimeService {
       appended: string
       keywordCarry: string
       timer: ReturnType<typeof setTimeout> | null
+      hooksReview: CodexHooksReviewWatch
     }
   >()
 
@@ -11623,7 +11626,14 @@ export class OrcaRuntimeService {
   private scheduleWaitBlockedCheck(ptyId: string, appendedText: string, at: number): void {
     let state = this.waitBlockedCheckStateByPtyId.get(ptyId)
     if (!state) {
-      state = { lastAt: 0, lastWaitState: null, appended: '', keywordCarry: '', timer: null }
+      state = {
+        lastAt: 0,
+        lastWaitState: null,
+        appended: '',
+        keywordCarry: '',
+        timer: null,
+        hooksReview: newCodexHooksReviewWatch()
+      }
       this.waitBlockedCheckStateByPtyId.set(ptyId, state)
     }
     const appendedLower = appendedText.toLowerCase()
@@ -11660,6 +11670,7 @@ export class OrcaRuntimeService {
       appended: string
       keywordCarry: string
       timer: ReturnType<typeof setTimeout> | null
+      hooksReview: CodexHooksReviewWatch
     },
     at: number
   ): void {
@@ -11682,8 +11693,9 @@ export class OrcaRuntimeService {
       pty.waitBlockedAt = at
     }
     const hooksReviewStatus = codexHooksReviewStatusChange(
-      previousWaitState.signal,
-      nextWaitState.signal
+      state.hooksReview,
+      nextWaitState.signal,
+      state.appended
     )
     if (
       hooksReviewStatus &&
@@ -11708,7 +11720,14 @@ export class OrcaRuntimeService {
     }
     let state = this.waitBlockedCheckStateByPtyId.get(ptyId)
     if (!state) {
-      state = { lastAt: 0, lastWaitState: null, appended: '', keywordCarry: '', timer: null }
+      state = {
+        lastAt: 0,
+        lastWaitState: null,
+        appended: '',
+        keywordCarry: '',
+        timer: null,
+        hooksReview: newCodexHooksReviewWatch()
+      }
       this.waitBlockedCheckStateByPtyId.set(ptyId, state)
     }
     if (state.lastWaitState === null) {
@@ -19724,7 +19743,9 @@ export class OrcaRuntimeService {
     const ptyId = this.getTerminalAgentStatusPtyId(handle)
     const terminal = this.getTerminalAgentStatusSnapshot(handle, ptyId)
     const explicitStatus = this.getFreshExplicitAgentStatusForHandle(handle)
-    const blockedByWaitText = detectTerminalWaitBlockedReason(terminal.waitText)
+    const blockedByWaitText =
+      detectTerminalWaitBlockedReason(terminal.waitText) ??
+      (this.isCodexHooksReviewOpen(ptyId) ? 'codex-hooks-review-prompt' : null)
     const liveTitleClearsBlockedText =
       terminal.titleStatusIsLive &&
       terminal.titleStatus !== null &&
@@ -19860,10 +19881,25 @@ export class OrcaRuntimeService {
     try {
       const ptyId = this.getTerminalAgentStatusPtyId(handle)
       const { waitText } = this.getTerminalAgentStatusSnapshot(handle, ptyId)
-      return detectTerminalWaitBlockedReason(waitText) === 'codex-hooks-review-prompt'
+      return (
+        detectTerminalWaitBlockedReason(waitText) === 'codex-hooks-review-prompt' ||
+        this.isCodexHooksReviewOpen(ptyId)
+      )
     } catch {
       return false
     }
+  }
+
+  // Why: the dialog stays up until Codex draws its composer, even when a repaint drops it from the tail.
+  private isCodexHooksReviewOpen(ptyId: string): boolean {
+    const state = this.waitBlockedCheckStateByPtyId.get(ptyId)
+    if (state?.timer) {
+      // Why: a read must see output that is still waiting on the check's throttle.
+      clearTimeout(state.timer)
+      state.timer = null
+      this.runWaitBlockedCheck(ptyId, state, Date.now())
+    }
+    return state?.hooksReview.open === true
   }
 
   private getTerminalAgentStatusPtyId(handle: string): string {

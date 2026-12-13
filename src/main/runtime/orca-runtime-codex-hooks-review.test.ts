@@ -115,4 +115,31 @@ describe('a Codex pane on "Hooks need review" (ORCA-1734)', () => {
       sessionBoundary: true
     })
   })
+
+  // Why: a full repaint can blank the dialog's rows in the line tail; reading "done" there showed a
+  // member on the dialog as finished (flaky E2E, 4 of 12 runs). Only Codex's composer answers it.
+  it('stays on the dialog when a repaint drops it from the tail, until Codex draws its composer', async () => {
+    const statuses: RuntimeTerminalAgentStatusEvent['payload'][] = []
+    const { runtime, handle } = await codexPane(undefined, (event) => statuses.push(event.payload))
+    runtime.onPtyData('pty-1', screens.hooksReview, 1)
+
+    runtime.onPtyData('pty-1', ERASE_DIALOG_ROWS, 200)
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    expect(statuses.map((status) => status.state)).toEqual(['blocked'])
+    expect(runtime.isTerminalOnCodexHooksReview(handle)).toBe(true)
+    await expect(runtime.getTerminalAgentStatus(handle)).resolves.toMatchObject({
+      status: 'permission'
+    })
+
+    runtime.onPtyData('pty-1', screens.afterContinue, 400)
+    await vi.waitFor(() =>
+      expect(statuses.map((status) => status.state)).toEqual(['blocked', 'done'])
+    )
+    expect(runtime.isTerminalOnCodexHooksReview(handle)).toBe(false)
+  })
 })
+
+// The start of a repaint: Codex clears the dialog's rows before it draws them again.
+const ERASE_DIALOG_ROWS = Array.from({ length: 12 }, (_, row) => `\x1b[${row + 1};1H\x1b[2K`).join(
+  ''
+)

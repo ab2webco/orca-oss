@@ -78,30 +78,49 @@ function lastMatchEnd(pattern: RegExp, text: string): number {
 }
 
 const HOOKS_REVIEW_REASON = 'codex-hooks-review-prompt'
+// Enough of the previous check's text to catch a composer split across two checks.
+const COMPOSER_CARRY_CHARS = 64
+
+/** Whether a pane's hooks review is up, carried between the runtime's wait checks. */
+export type CodexHooksReviewWatch = { open: boolean; carry: string }
+
+export function newCodexHooksReviewWatch(): CodexHooksReviewWatch {
+  return { open: false, carry: '' }
+}
 
 /**
  * The status a pane reports when the dialog comes or goes. Why: Codex runs no hook until its first
  * prompt, so without this a member on the dialog reports nothing and no one sees it (ORCA-1734).
+ * Why the composer: a full repaint can leave the dialog's rows blank in the line tail, so losing
+ * the dialog from the wait text never answers it; only Codex drawing its composer after it does.
  */
 export function codexHooksReviewStatusChange(
-  previous: { reason: string } | null,
-  next: { reason: string } | null
+  watch: CodexHooksReviewWatch,
+  next: { reason: string } | null,
+  appendedText: string
 ): ParsedAgentStatusPayload | null {
-  const was = previous?.reason === HOOKS_REVIEW_REASON
+  const seen = `${watch.carry}${appendedText.toLowerCase()}`
+  watch.carry = seen.slice(-COMPOSER_CARRY_CHARS)
   if (next?.reason === HOOKS_REVIEW_REASON) {
-    return was
-      ? null
-      : screenRead({
-          state: 'blocked',
-          prompt: '',
-          agentType: 'codex',
-          toolName: 'Hooks need review'
-        })
+    if (watch.open) {
+      return null
+    }
+    watch.open = true
+    // Why: a composer drawn before the dialog (Codex draws it first) must not answer it.
+    watch.carry = ''
+    return screenRead({
+      state: 'blocked',
+      prompt: '',
+      agentType: 'codex',
+      toolName: 'Hooks need review'
+    })
   }
+  if (!watch.open || lastMatchEnd(CODEX_COMPOSER, seen) === -1) {
+    return null
+  }
+  watch.open = false
   // Why a boundary: answering the dialog finishes no turn, so nothing may read it as one.
-  return was && next === null
-    ? screenRead({ state: 'done', prompt: '', agentType: 'codex', sessionBoundary: true })
-    : null
+  return screenRead({ state: 'done', prompt: '', agentType: 'codex', sessionBoundary: true })
 }
 
 const screenReadStatuses = new WeakSet<ParsedAgentStatusPayload>()

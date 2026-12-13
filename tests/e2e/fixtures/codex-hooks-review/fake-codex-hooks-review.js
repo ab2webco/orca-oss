@@ -1,5 +1,7 @@
 // A stand-in for Codex 0.177.4 on "Hooks need review": prints the bytes the real one printed, then
 // answers the keys the dialog reads (digit, ↑/↓, Enter), so a spec can drive it from the chat card.
+// Why only those keys: Codex reads the terminal's replies to its own queries (focus, DA, cursor,
+// colors) without repainting; a stand-in repainting on them made the spec flaky (ORCA-1734).
 const { readFileSync, appendFileSync } = require('node:fs')
 const path = require('node:path')
 
@@ -20,40 +22,52 @@ const CHOICES = [
 ]
 let selected = 0
 
-function drawDialog() {
-  const rows = CHOICES.map(
-    (label, index) => `${index === selected ? '›' : ' '} ${index + 1}. ${label}`
-  )
+// Why positioned rows: Codex paints each row at its own cell, never with CR/LF after a clear, and the
+// real bytes above only redraw the cells that changed, so they alone leave the dialog unreadable.
+function paint(rows) {
   process.stdout.write(
-    [
-      '\x1b[H\x1b[2J',
-      '  Hooks need review',
-      '  2 hooks are new or changed.',
-      '  Hooks can run outside the sandbox after you trust them.',
-      '',
-      ...rows,
-      '',
-      '  enter confirm · esc skip'
-    ].join('\r\n')
+    `\x1b[?2026h\x1b[1;1H\x1b[J${rows.map((row, index) => `\x1b[${index + 2};1H${row}`).join('')}\x1b[?2026l`
   )
+}
+
+function drawDialog() {
+  paint([
+    '  Hooks need review',
+    '  2 hooks are new or changed.',
+    '  Hooks can run outside the sandbox after you trust them.',
+    '',
+    ...CHOICES.map((label, index) => `${index === selected ? '›' : ' '} ${index + 1}. ${label}`),
+    '',
+    '  enter confirm · esc skip'
+  ])
 }
 
 process.stdin.setRawMode(true)
 process.stdin.resume()
 process.stdout.write(fixture.hooksReview)
+drawDialog()
+// The choice a key moves to, or null for input the dialog does not read.
+function selectionFor(keys) {
+  if (keys === '\x1b[B') {
+    return Math.min(CHOICES.length - 1, selected + 1)
+  }
+  if (keys === '\x1b[A') {
+    return Math.max(0, selected - 1)
+  }
+  return /^[1-3]$/.test(keys) ? Number(keys) - 1 : null
+}
+
 process.stdin.on('data', (data) => {
   const keys = data.toString('utf8')
   appendFileSync(log, `${JSON.stringify(keys)}\n`)
-  if (keys === '\x1b[B') {
-    selected = Math.min(CHOICES.length - 1, selected + 1)
-  } else if (keys === '\x1b[A') {
-    selected = Math.max(0, selected - 1)
-  } else if (/^[1-3]$/.test(keys)) {
-    selected = Number(keys) - 1
-  } else if (keys === '\r') {
+  if (keys === '\r') {
     appendFileSync(log, `chose ${CHOICES[selected]}\n`)
-    process.stdout.write('\x1b[H\x1b[2J› Ask Codex to do anything\r\n\r\n  ? for shortcuts')
+    paint(['› Ask Codex to do anything', '', '  ? for shortcuts'])
     return
   }
-  drawDialog()
+  const next = selectionFor(keys)
+  if (next !== null) {
+    selected = next
+    drawDialog()
+  }
 })

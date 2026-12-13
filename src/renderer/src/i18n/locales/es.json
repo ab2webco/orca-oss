@@ -16194,7 +16194,15 @@
         "pickerUnreachable": "Ese modelo o esfuerzo no se puede elegir en el menú /model de Claude. Abre la terminal para elegirlo."
       },
       "tuiDialog": {
-        "reviewHooksInTerminal": "Revisar en la terminal"
+        "reviewHooksInTerminal": "Revisar en la terminal",
+        "codexHooks": {
+          "title": "Los hooks necesitan revisión",
+          "newOrChanged_one": "{{count}} hook es nuevo o cambió.",
+          "newOrChanged_other": "{{count}} hooks son nuevos o cambiaron.",
+          "outsideSandbox": "Los hooks pueden ejecutarse fuera del entorno aislado una vez que confíes en ellos.",
+          "trustAll": "Confiar en todos y continuar",
+          "continueWithoutTrust": "Continuar sin confiar (los hooks no se ejecutarán)"
+        }
       },
       "tuiPanel": {
         "back": "Atrás",
