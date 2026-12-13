@@ -1,4 +1,8 @@
 import { useAppStore } from '@/store'
+import {
+  launchAgentAsStructuredChat,
+  launchesAsStructuredChat
+} from '@/lib/launch-agent-structured-route'
 import type { AgentStartupPlan } from '@/lib/tui-agent-startup'
 import { planLaunchAgentStartupPrompt } from '@/lib/launch-agent-startup-prompt-plan'
 import { CLIENT_PLATFORM } from '@/lib/new-workspace'
@@ -59,7 +63,7 @@ export type LaunchAgentInNewTabArgs = {
 
 export type LaunchAgentInNewTabResult = {
   tabId: string | null
-  startupPlan: AgentStartupPlan
+  startupPlan?: AgentStartupPlan
   pasteDraftAfterLaunch: boolean
   promptDeliveryResult?: Promise<{ delivered: boolean; failureNotified: boolean }>
 } | null
@@ -75,6 +79,19 @@ export type LaunchAgentInNewTabResult = {
  * Returns `null` when no startup plan can be built (e.g. a whitespace-only prompt).
  */
 export function launchAgentInNewTab(args: LaunchAgentInNewTabArgs): LaunchAgentInNewTabResult {
+  if (launchesAsStructuredChat(args)) {
+    const outcome = launchAgentAsStructuredChat(args)
+    if (!outcome || 'refused' in outcome) {
+      return null
+    }
+    return {
+      tabId: null,
+      pasteDraftAfterLaunch: outcome.pasteDraftAfterLaunch,
+      ...(outcome.promptDeliveryResult
+        ? { promptDeliveryResult: outcome.promptDeliveryResult }
+        : {})
+    }
+  }
   const {
     agent,
     worktreeId,
