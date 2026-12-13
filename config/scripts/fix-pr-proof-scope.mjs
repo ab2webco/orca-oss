@@ -13,6 +13,17 @@ export const VITEST_INCLUDE = [
   'resources/claude-plugins/*/tests/**/*.spec.ts'
 ]
 
+// Mirrors the node project's `test.include` in mobile/vitest.config.ts with the `mobile/` prefix;
+// its render project's `*.render.test.tsx` falls under the second glob.
+export const MOBILE_VITEST_INCLUDE = ['mobile/src/**/*.test.ts', 'mobile/src/**/*.test.tsx']
+
+// Why a suite per directory: mobile/ is its own pnpm project, so its tests need its install
+// and its config, run from there.
+export const VITEST_SUITES = [
+  { dir: '.', config: 'config/vitest.config.ts', include: VITEST_INCLUDE },
+  { dir: 'mobile', config: 'vitest.config.ts', include: MOBILE_VITEST_INCLUDE }
+]
+
 export const EXEMPTION_LABEL = 'Fix-proof exemption:'
 
 function globToRegExp(glob) {
@@ -23,7 +34,7 @@ function globToRegExp(glob) {
   return new RegExp(`^${source}$`)
 }
 
-const CHECKED = VITEST_INCLUDE.map(globToRegExp)
+const SUITE_PATTERNS = VITEST_SUITES.map((suite) => suite.include.map(globToRegExp))
 const E2E_SPEC = /^tests\/e2e\/.*\.spec\.ts$/
 // Why broad: a helper misread as product code is reverted, its test breaks on the base and
 // reads as a regression test; a product file misread as a helper only costs an exemption.
@@ -47,9 +58,28 @@ export function findExemption(body) {
   return null
 }
 
+function suiteIndexOf(path) {
+  return SUITE_PATTERNS.findIndex((patterns) => patterns.some((pattern) => pattern.test(path)))
+}
+
+/**
+ * The vitest runs for the checked files: each suite's files, relative to its directory.
+ * @param {string[]} files repo-relative test paths
+ */
+export function planVitestRuns(files) {
+  const runs = VITEST_SUITES.map((suite) => ({ dir: suite.dir, config: suite.config, files: [] }))
+  for (const file of files) {
+    const run = runs[suiteIndexOf(file)]
+    if (run) {
+      run.files.push(run.dir === '.' ? file : file.slice(run.dir.length + 1))
+    }
+  }
+  return runs.filter((run) => run.files.length > 0)
+}
+
 /** @returns {'checked' | 'e2e' | 'support' | 'source'} */
 export function classifyPath(path) {
-  if (CHECKED.some((pattern) => pattern.test(path))) {
+  if (suiteIndexOf(path) !== -1) {
     return 'checked'
   }
   if (E2E_SPEC.test(path)) {
