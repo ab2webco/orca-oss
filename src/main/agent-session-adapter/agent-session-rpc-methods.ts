@@ -33,6 +33,7 @@ import {
   type RpcContext
 } from '../runtime/rpc/core'
 import { AccountCreateParams } from './agent-session-create-params'
+import { agentSessionCreateSupportMethod } from './agent-session-create-support-method'
 import { agentSessionOptionMethods } from './agent-session-option-methods'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
@@ -264,6 +265,7 @@ export function agentSessionRpcMethods(
       // Why a no-op: a subscription ends when its stream's signal aborts.
       handler: async () => ({ ok: true })
     }),
-    ...agentSessionOptionMethods(registry)
+    ...agentSessionOptionMethods(registry),
+    agentSessionCreateSupportMethod()
   ]
 }
