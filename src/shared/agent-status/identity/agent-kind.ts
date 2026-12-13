@@ -9,8 +9,7 @@ type ConcreteAgentKind = Exclude<AgentKind, 'other'>
 const TUI_AGENT_KIND_BY_AGENT = {
   claude: 'claude-code',
   'claude-agent-teams': 'claude-agent-teams',
-  // Upstream's telemetry enum has no GLM kind; it counts as Claude Code there.
-  'claude-zai': 'claude-code',
+  'claude-zai': 'claude-zai',
   codebuddy: 'codebuddy',
   openclaude: 'openclaude',
   codex: 'codex',
@@ -65,9 +64,7 @@ export function tuiAgentToAgentKind(agent: TuiAgent): AgentKind {
 
 // Initial-workspace launches carry only agent_kind; reverse-map it to stamp the tab's launch agent.
 const AGENT_BY_TUI_AGENT_KIND: Partial<Record<AgentKind, TuiAgent>> = Object.fromEntries(
-  Object.entries(TUI_AGENT_KIND_BY_AGENT)
-    .filter(([agent]) => agent !== 'claude-zai')
-    .map(([agent, kind]) => [kind, agent as TuiAgent])
+  Object.entries(TUI_AGENT_KIND_BY_AGENT).map(([agent, kind]) => [kind, agent as TuiAgent])
 )
 
 export function agentKindToTuiAgent(kind: AgentKind | null | undefined): TuiAgent | null {

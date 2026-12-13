@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file plus Claude GLM (claude-zai) resumed through its wrapper.
 import type {
   AgentProviderSessionMetadata,
   ResumableTuiAgent
@@ -19,6 +20,16 @@ export function getAgentResumeArgv(
       return providerSession.key === 'session_id'
         ? [
             'claude',
+            ...(providerSession.effort ? ['--effort', providerSession.effort] : []),
+            '--resume',
+            id
+          ]
+        : null
+    // Claude GLM: our claude-zai wrapper takes Claude's resume flags.
+    case 'claude-zai':
+      return providerSession.key === 'session_id'
+        ? [
+            'claude-zai',
             ...(providerSession.effort ? ['--effort', providerSession.effort] : []),
             '--resume',
             id

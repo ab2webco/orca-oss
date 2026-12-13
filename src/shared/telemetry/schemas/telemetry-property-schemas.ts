@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file; Claude GLM (claude-zai) is its own agent kind, as in ours.
 import * as z from 'zod'
 import {
   FEATURE_WALL_EXIT_ACTIONS,
@@ -12,6 +13,7 @@ import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 export const AGENT_KIND_VALUES = [
   'claude-code',
   'claude-agent-teams',
+  'claude-zai',
   'codebuddy',
   'openclaude',
   'codex',

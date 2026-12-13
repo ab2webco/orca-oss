@@ -202,6 +202,12 @@ export const launchSourceSchema = z.enum([
   'conflict_resolution',
   'source_control_recovery',
   'terminal_context_menu',
+  // Upstream v1.4.304's launch sources, so its copied launch code's events validate here too.
+  'native_chat',
+  'explain_commit',
+  'cli',
+  'mobile',
+  'orchestration',
   'unknown'
 ])
 export type LaunchSource = z.infer<typeof launchSourceSchema>
