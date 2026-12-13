@@ -95,6 +95,22 @@ describe('fix PR proof against a fixture repo', () => {
     expect(verdict.ok).toBe(true)
   })
 
+  // Why: mobile/ tests run under mobile's own vitest config; read as support, a phone-only fix
+  // had no test to prove it (ORCA-1727).
+  it('proves a phone-only fix with its mobile/ test', () => {
+    const cwd = fixtureRepo(
+      { 'mobile/src/math.ts': BUGGY_ADD },
+      {
+        'mobile/src/math.ts': FIXED_ADD,
+        'mobile/src/math.test.ts': ADD_TEST.replace('./math.mjs', './math.ts')
+      }
+    )
+    const { proof, verdict } = prove(cwd)
+    expect(proof.results).toEqual([{ path: 'mobile/src/math.test.ts', head: 'pass', base: 'fail' }])
+    expect(proof.revert).toEqual([{ status: 'M', path: 'mobile/src/math.ts' }])
+    expect(verdict.ok).toBe(true)
+  })
+
   it('fails a fix PR whose new test is green on the base', () => {
     const cwd = fixtureRepo(
       { 'config/scripts/math.mjs': FIXED_ADD },
@@ -261,7 +277,22 @@ describe('planTestRun', () => {
       { 'config/scripts/math.mjs': BUGGY_ADD },
       { 'config/scripts/math.mjs': FIXED_ADD, 'config/scripts/math.test.mjs': ADD_TEST }
     )
-    expect(planTestRun({ cwd, env: eventEnv('pull_request', pullRequestFor(cwd)) })).toBe(true)
+    expect(planTestRun({ cwd, env: eventEnv('pull_request', pullRequestFor(cwd)) })).toEqual({
+      run: true,
+      mobile: false
+    })
+  })
+
+  // Why: the job installs mobile/ only when a mobile/ test will run.
+  it('asks for the mobile install when the PR changes a mobile/ test', () => {
+    const cwd = fixtureRepo(
+      { 'mobile/src/math.ts': BUGGY_ADD },
+      { 'mobile/src/math.ts': FIXED_ADD, 'mobile/src/math.test.ts': ADD_TEST }
+    )
+    expect(planTestRun({ cwd, env: eventEnv('pull_request', pullRequestFor(cwd)) })).toEqual({
+      run: true,
+      mobile: true
+    })
   })
 
   it('skips a PR with no vitest file and the merge queue', () => {
@@ -269,8 +300,9 @@ describe('planTestRun', () => {
       { 'config/scripts/math.mjs': BUGGY_ADD },
       { 'config/scripts/math.mjs': FIXED_ADD, 'tests/e2e/math.spec.ts': 'spec\n' }
     )
-    expect(planTestRun({ cwd, env: eventEnv('pull_request', pullRequestFor(cwd)) })).toBe(false)
-    expect(planTestRun({ cwd, env: { GITHUB_EVENT_NAME: 'merge_group' } })).toBe(false)
+    const skip = { run: false, mobile: false }
+    expect(planTestRun({ cwd, env: eventEnv('pull_request', pullRequestFor(cwd)) })).toEqual(skip)
+    expect(planTestRun({ cwd, env: { GITHUB_EVENT_NAME: 'merge_group' } })).toEqual(skip)
   })
 })
 
