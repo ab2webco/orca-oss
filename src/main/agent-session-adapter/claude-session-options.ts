@@ -1,0 +1,144 @@
+import type { EffortLevel, ModelInfo, Options } from '@anthropic-ai/claude-agent-sdk'
+import type { AgentSessionModelCatalogResult } from '../../shared/agent-session/agent-session-wire'
+import { AGENT_SESSION_FAILURE_COPY } from '../../shared/agent-session/failures/agent-session-failure-copy'
+import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
+import { decodeStructuredAgentSessionOptionValue } from '../../shared/agent-session/options/selection/structured-agent-session-option-codec'
+import type { ClaudeSdkControl } from '../claude/claude-sdk-connection'
+import {
+  listedModels,
+  matchListedModel,
+  type ListedModel
+} from '../claude/structured/launch/claude-structured-model-catalog'
+
+const EFFORTS: readonly EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max']
+
+/** A pick the chat cannot take; nothing changed in the running Claude. */
+export class ClaudeOptionRejectedError extends Error {}
+
+type Picks = { model?: string; effort?: EffortLevel; fastMode?: boolean }
+
+type OptionPick =
+  | { key: 'model'; value: string }
+  | { key: 'effort'; value: EffortLevel }
+  | { key: 'fastMode'; value: boolean }
+
+function parsePick(key: string, value: string): OptionPick {
+  if (key === 'model') {
+    if (!value.trim()) {
+      throw new ClaudeOptionRejectedError('Pick a model for Claude.')
+    }
+    return { key, value }
+  }
+  if (key === 'effort') {
+    const effort = EFFORTS.find((level) => level === value)
+    if (!effort) {
+      throw new ClaudeOptionRejectedError(AGENT_SESSION_FAILURE_COPY.claudeEffortInvalid)
+    }
+    return { key, value: effort }
+  }
+  if (key === 'fastMode') {
+    const fastMode = decodeStructuredAgentSessionOptionValue('fastMode', value)
+    if (typeof fastMode !== 'boolean') {
+      throw new ClaudeOptionRejectedError('Claude fast mode must be true or false.')
+    }
+    return { key, value: fastMode }
+  }
+  throw new ClaudeOptionRejectedError(`Claude has no session option named ${key}.`)
+}
+
+function applyLive(control: ClaudeSdkControl, pick: OptionPick): Promise<void> {
+  if (pick.key === 'model') {
+    return control.setModel(pick.value)
+  }
+  return pick.key === 'effort'
+    ? control.applyFlagSettings({ effortLevel: pick.value })
+    : control.applyFlagSettings({ fastMode: pick.value })
+}
+
+/** A Claude chat's model, effort and Fast picks, and the models its account lists. */
+export class ClaudeSessionOptions {
+  private picks: Picks = {}
+  private reportedModel: string | undefined
+  private reportedPermissionMode: string | undefined
+  private listing: { models: ListedModel[]; fetchedAt: number } | null = null
+
+  constructor(private readonly now: () => number) {}
+
+  /** What a Claude that has not started yet launches with. */
+  launchOptions(): Pick<Options, 'model' | 'effort' | 'settings'> {
+    return {
+      ...(this.picks.model ? { model: this.picks.model } : {}),
+      ...(this.picks.effort ? { effort: this.picks.effort } : {}),
+      ...(this.picks.fastMode !== undefined ? { settings: { fastMode: this.picks.fastMode } } : {})
+    }
+  }
+
+  /** Applies a pick to the running Claude, or keeps it for launch; refuses before changing anything. */
+  async set(
+    control: ClaudeSdkControl | null,
+    key: string,
+    value: string
+  ): Promise<Record<string, string>> {
+    const pick = parsePick(key, value)
+    if (control) {
+      try {
+        await applyLive(control, pick)
+      } catch (error) {
+        throw new ClaudeOptionRejectedError(error instanceof Error ? error.message : String(error))
+      }
+    }
+    this.picks = { ...this.picks, [pick.key]: pick.value }
+    if (pick.key === 'model') {
+      this.reportedModel = undefined
+    }
+    return this.values()
+  }
+
+  values(): Record<string, string> {
+    return {
+      ...(this.picks.model ? { model: this.picks.model } : {}),
+      ...(this.picks.effort ? { effort: this.picks.effort } : {}),
+      ...(this.picks.fastMode !== undefined ? { fastMode: String(this.picks.fastMode) } : {})
+    }
+  }
+
+  observeInit(init: { model: string; permissionMode: string }): void {
+    this.reportedModel = init.model
+    this.reportedPermissionMode = init.permissionMode
+  }
+
+  async refreshListing(control: ClaudeSdkControl): Promise<void> {
+    const models: ModelInfo[] = await control.supportedModels()
+    this.listing = { models: listedModels({ models }), fetchedAt: this.now() }
+  }
+
+  catalog(): AgentSessionModelCatalogResult {
+    return this.listing
+      ? { origin: 'live-session', models: this.listing.models, fetchedAt: this.listing.fetchedAt }
+      : { origin: 'unknown' }
+  }
+
+  read(): Omit<AgentSessionOptionsResult, 'sessionNeverStarted'> {
+    const models = this.listing?.models ?? []
+    const reported = this.reportedModel
+      ? (matchListedModel(models, this.reportedModel)?.id ?? this.reportedModel)
+      : undefined
+    const model = this.picks.model ?? reported
+    return {
+      models,
+      ...(this.listing
+        ? { listedModelIds: models.map((row) => row.id) }
+        : { modelsKnown: false as const }),
+      acceptsImages: true,
+      current: {
+        ...(model ? { model } : {}),
+        ...(this.picks.effort ? { effort: this.picks.effort } : {}),
+        ...(this.picks.fastMode !== undefined ? { fastMode: this.picks.fastMode } : {}),
+        ...(this.reportedPermissionMode
+          ? { reportedPermissionMode: this.reportedPermissionMode }
+          : {}),
+        confirmed: !this.picks.model && reported ? ['model'] : []
+      }
+    }
+  }
+}

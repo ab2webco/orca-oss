@@ -2323,6 +2323,8 @@ src/shared/agent-session/orchestration-mail.test-fixture.ts
 src/shared/native-chat/find/native-chat-find-text.ts
 src/shared/markdown/markdown-html-comment-guard.ts
 src/shared/native-chat/find/native-chat-find-match-count.ts
+src/main/claude/structured/launch/claude-structured-model-catalog.test.ts
+src/main/claude/structured/launch/claude-structured-model-catalog.ts
 src/main/filesystem/asar-transparent-fs.ts
 src/main/host/electron-app-environment.ts
 src/main/link-preview/link-preview-address-guard.test.ts

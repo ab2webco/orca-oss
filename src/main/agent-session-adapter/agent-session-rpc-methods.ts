@@ -9,7 +9,6 @@ import {
   type AgentSessionPromptResult,
   type AgentSessionSendResult
 } from '../../shared/agent-session/agent-session-wire'
-import type { AgentSessionWireRefusal } from '../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { AgentJournalItemBody } from '../../shared/agent-session/journal/agent-session-journal-types'
 import {
   legacyAgentSessionQuestionAnswers,
@@ -34,22 +33,14 @@ import {
   type RpcAnyMethod,
   type RpcContext
 } from '../runtime/rpc/core'
+import { agentSessionOptionMethods } from './agent-session-option-methods'
+import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
 import { StructuredChatUnavailableError } from './claude-structured-launch'
-import type { ClaudeStructuredSession } from './claude-structured-session'
 import {
   claudeStructuredSessions,
   type ClaudeStructuredSessionRegistry
 } from './claude-structured-session-registry'
-
-type Refused = { ok: false; refusal: AgentSessionWireRefusal }
-
-function refused(
-  message: string,
-  code: AgentSessionWireRefusal['code'] = 'structured_agent_session_unsupported'
-): Refused {
-  return { ok: false, refusal: { code, message } as AgentSessionWireRefusal }
-}
 
 const PROMPT_REFUSALS = {
   'unknown-item': ['agent_session_operation_invalid', 'That question is not open in this chat.'],
@@ -58,21 +49,10 @@ const PROMPT_REFUSALS = {
   'already-resolved': ['agent_session_already_resolved', 'The question was already answered.']
 } as const
 
-function done<T>(
-  session: ClaudeStructuredSession,
-  value: T,
-  replayed = false
-): AgentSessionMutationResult<T> {
-  return { ok: true, replayed, fence: session.fence, cursor: session.store.cursor, value }
-}
-
 /** The agentSession.* methods upstream's chat UI calls, served by our structured Claude sessions. */
 export function agentSessionRpcMethods(
   registry: ClaudeStructuredSessionRegistry = claudeStructuredSessions
 ): readonly RpcAnyMethod[] {
-  const unknownSession = (sessionId: string): Refused =>
-    refused(`No structured chat ${sessionId} is open on this host.`)
-
   const respondToPrompt = async (
     params: { envelope: { sessionId: string }; itemId: string; expectedRevision: number },
     kind: 'approval' | 'question',
@@ -278,6 +258,7 @@ export function agentSessionRpcMethods(
       params: UnsubscribeParams,
       // Why a no-op: a subscription ends when its stream's signal aborts.
       handler: async () => ({ ok: true })
-    })
+    }),
+    ...agentSessionOptionMethods(registry)
   ]
 }

@@ -1,0 +1,99 @@
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { describe, expect, it, vi } from 'vitest'
+import type {
+  ClaudeSdkConnection,
+  ClaudeSdkConnectionLaunch
+} from '../claude/claude-sdk-connection'
+import { ClaudeStructuredSession } from './claude-structured-session'
+
+function chat() {
+  let onMessage: (message: SDKMessage) => void = () => {}
+  const control = {
+    interrupt: vi.fn(async () => undefined),
+    setModel: vi.fn(async () => undefined),
+    applyFlagSettings: vi.fn(async () => undefined),
+    supportedModels: vi.fn(async () => [
+      {
+        value: 'default',
+        displayName: 'Default',
+        description: '',
+        resolvedModel: 'claude-sonnet-5'
+      }
+    ])
+  }
+  const open = vi.fn(
+    async (_launch: ClaudeSdkConnectionLaunch, handlers: { onMessage: typeof onMessage }) => {
+      onMessage = handlers.onMessage
+      return {
+        send: vi.fn(),
+        sendContent: vi.fn(),
+        control,
+        close: vi.fn(async () => ({ kind: 'closed' as const })),
+        ended: new Promise(() => {})
+      } as unknown as ClaudeSdkConnection
+    }
+  )
+  const session = new ClaudeStructuredSession('chat-1', {
+    open,
+    launch: async () => ({
+      cwd: '/w',
+      env: {},
+      pathToClaudeCodeExecutable: 'claude',
+      options: { model: 'from-settings' }
+    }),
+    now: () => 3
+  })
+  return {
+    session,
+    open,
+    control,
+    deliver: (message: unknown) => onMessage(message as SDKMessage)
+  }
+}
+
+const hello = {
+  clientMessageId: 'm1',
+  text: 'hi',
+  content: [{ type: 'text' as const, text: 'hi' }]
+}
+
+describe('ClaudeStructuredSession options', () => {
+  it('launches Claude with the model and effort picked before the first message', async () => {
+    const { session, open, control } = chat()
+    await session.setOption('model', 'claude-opus-5-5')
+    await session.setOption('effort', 'high')
+    expect(control.setModel).not.toHaveBeenCalled()
+
+    await session.send(hello)
+
+    expect(open.mock.calls[0][0].options).toMatchObject({
+      model: 'claude-opus-5-5',
+      effort: 'high'
+    })
+  })
+
+  it('changes a running chat through the SDK and reports what Claude started with', async () => {
+    const { session, control, deliver } = chat()
+    expect(session.readOptions()).toMatchObject({ sessionNeverStarted: true, modelsKnown: false })
+
+    await session.send(hello)
+    deliver({
+      type: 'system',
+      subtype: 'init',
+      session_id: 'claude-1',
+      slash_commands: [],
+      model: 'default',
+      permissionMode: 'acceptEdits'
+    })
+    await vi.waitFor(() => expect(session.modelCatalog().origin).toBe('live-session'))
+    expect(session.readOptions()).toMatchObject({
+      sessionNeverStarted: false,
+      listedModelIds: ['claude-sonnet-5'],
+      current: { model: 'claude-sonnet-5', reportedPermissionMode: 'acceptEdits' }
+    })
+
+    await session.setOption('model', 'claude-opus-5-5')
+    expect(control.setModel).toHaveBeenCalledWith('claude-opus-5-5')
+    expect(session.readOptions().current.model).toBe('claude-opus-5-5')
+  })
+})

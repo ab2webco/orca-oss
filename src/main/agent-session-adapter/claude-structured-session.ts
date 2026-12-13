@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
   AgentSessionHistoryPage,
+  AgentSessionModelCatalogResult,
   AgentSessionSlashCommand,
   AgentSessionSubscribeEvent
 } from '../../shared/agent-session/agent-session-wire'
 import type { AgentJournalSubmission } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type {
   ClaudeSdkConnection,
@@ -14,6 +16,7 @@ import type {
   ClaudeSdkUserContent
 } from '../claude/claude-sdk-connection'
 import { AgentSessionJournalStore, type JournalPageRequest } from './agent-session-journal-store'
+import { ClaudeSessionOptions } from './claude-session-options'
 import { ClaudeToolPrompts, type ToolPromptOutcome } from './claude-tool-prompts'
 import { ClaudeSdkJournalProjector } from './claude-sdk-journal-projection'
 
@@ -45,6 +48,7 @@ export class ClaudeStructuredSession {
   readonly fence = 1
   private readonly projector: ClaudeSdkJournalProjector
   private readonly prompts: ClaudeToolPrompts
+  private readonly options: ClaudeSessionOptions
   private readonly listeners = new Set<Listener>()
   private readonly now: () => number
   private connection: ClaudeSdkConnection | null = null
@@ -65,6 +69,7 @@ export class ClaudeStructuredSession {
       () => this.projector.currentScope(),
       this.now
     )
+    this.options = new ClaudeSessionOptions(this.now)
   }
 
   get claudeSessionId(): string | null {
@@ -86,10 +91,19 @@ export class ClaudeStructuredSession {
     this.opening ??= (async () => {
       const launch = await this.deps.launch()
       const connection = await this.deps.open(
-        { ...launch, options: { ...launch.options, canUseTool: this.prompts.canUseTool } },
+        {
+          ...launch,
+          options: {
+            ...launch.options,
+            ...this.options.launchOptions(),
+            canUseTool: this.prompts.canUseTool
+          }
+        },
         { onMessage: (message) => this.onMessage(message) }
       )
       this.connection = connection
+      // Why caught: a CLI too old to list models keeps the picker's static seed.
+      void this.options.refreshListing(connection.control).catch(() => {})
       void connection.ended.then((end) => this.onEnd(end))
       return connection
     })()
@@ -99,6 +113,7 @@ export class ClaudeStructuredSession {
   private onMessage(message: SDKMessage): void {
     if (message.type === 'system' && message.subtype === 'init') {
       this.providerSessionId = message.session_id
+      this.options.observeInit(message)
       this.commands = slashCommandsOf(message.slash_commands)
       this.emit({
         type: 'batch',
@@ -218,6 +233,20 @@ export class ClaudeStructuredSession {
     })
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** Applies a model, effort or Fast pick now, or at launch when Claude has not started yet. */
+  async setOption(key: string, value: string): Promise<Record<string, string>> {
+    const connection = this.connection ?? (this.opening ? await this.opening : null)
+    return this.options.set(connection?.control ?? null, key, value)
+  }
+
+  readOptions(): AgentSessionOptionsResult {
+    return { ...this.options.read(), sessionNeverStarted: this.providerSessionId === null }
+  }
+
+  modelCatalog(): AgentSessionModelCatalogResult {
+    return this.options.catalog()
   }
 
   commandCatalog(): AgentSessionSlashCommand[] | null {
