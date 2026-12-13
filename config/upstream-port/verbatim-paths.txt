@@ -1613,6 +1613,7 @@ src/renderer/src/components/tab-group/workspace-model/useTabGroupTabCloseCommand
 src/renderer/src/components/terminal-pane/agent-status/input-inference/agent-question-answered-inference.ts
 src/renderer/src/components/terminal-pane/agent-status/stale-agent-row.ts
 src/renderer/src/components/terminal-pane/appearance/pane-top-banner/PaneTopWarningBanner.tsx
+src/renderer/src/components/terminal-pane/chat/terminal-composer-draft-read.ts
 src/renderer/src/components/terminal-pane/clipboard/AgentSessionContextCopyMenuItem.tsx
 src/renderer/src/components/terminal-pane/host-state/terminal-pane-wsl-distro.ts
 src/renderer/src/components/terminal-pane/input/focus/focused-pane-rim-flash.ts
@@ -4603,9 +4604,14 @@ src/shared/terminal/images/terminal-image-protocol.ts
 src/shared/terminal/images/terminal-image-viewer-capability.ts
 src/shared/terminal/images/terminal-kitty-file.ts
 src/shared/terminal/input/agent-draft-paste-chunks.ts
+src/shared/terminal/input/dsh-composer-draft.ts
 src/shared/terminal/input/image-paste-following-text.ts
 src/shared/terminal/input/image-path-paste.ts
 src/shared/terminal/input/terminal-bracketed-paste-text.ts
+src/shared/terminal/input/terminal-composer-draft.ts
+src/shared/terminal/input/terminal-composer-stock-placeholder.ts
+src/shared/terminal/input/terminal-cursor-line-context.ts
+src/shared/terminal/input/terminal-grid-cursor-line-context.ts
 src/shared/terminal/input/terminal-input-kind.ts
 src/shared/terminal/input/terminal-input.ts
 src/shared/terminal/input/terminal-ordered-input.ts
@@ -4655,6 +4661,7 @@ src/shared/terminal/runtime/runtime-terminal-contracts.ts
 src/shared/terminal/runtime/runtime-terminal-create-contract.ts
 src/shared/terminal/runtime/runtime-terminal-send-contract.ts
 src/shared/terminal/terminal-handle-prefix.ts
+src/shared/terminal/viewport/terminal-line-applied-columns.ts
 src/shared/text-generation/launch/claude-background-run-isolation.ts
 src/shared/text-generation/output/agent-output-failure-copy.ts
 src/shared/text-generation/text-generation-client-timeout.ts
