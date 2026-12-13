@@ -2566,7 +2566,6 @@ src/shared/agent-accounts/codex/codex-reset-credit-scope.ts
 src/shared/agent-accounts/codex/codex-selection-lane.ts
 src/shared/agent-accounts/host-account-sign-in-types.ts
 src/shared/agent-accounts/managed-account-display-names.ts
-src/shared/agent-accounts/managed-account-types.ts
 src/shared/agent-accounts/provider-account-order.ts
 src/shared/agent-accounts/usage-credentials/zcode-plan-sites.ts
 src/shared/agent-dot-state.ts

@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import * as settingsUpdate from './settings-update-shape'
 import { toast } from 'sonner'
 import {
   clearRuntimeCompatibilityCache,
@@ -43,15 +44,11 @@ export type SettingsSlice = SettingsSearchState & {
   worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId: string | null
   fetchSettings: (options?: ownerHydration.FetchSettingsOptions) => Promise<void>
   awaitOwnerWorktreeVisibilityDefaultsHydration: () => Promise<void>
-  updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
+  updateSettings: (updates: settingsUpdate.GlobalSettingsUpdate) => Promise<void>
   /** Remembers the Orca repo a Plane project was launched into so the composer pre-selects it next time; no-op when the link is unchanged. */
   setPlaneProjectRepoLink: (planeProjectId: string, repoId: string) => void
-  updateSettingsOrThrow: (updates: Partial<GlobalSettings>) => Promise<void>
+  updateSettingsOrThrow: (updates: settingsUpdate.GlobalSettingsUpdate) => Promise<void>
   setActiveRuntimeEnvironmentPreference: (environmentId: string | null) => Promise<boolean>
-}
-
-type LegacyTerminalScrollbackSettingsUpdate = Partial<GlobalSettings> & {
-  terminalScrollbackBytes?: unknown
 }
 
 function normalizeRuntimeEnvironmentId(value: string | null | undefined): string | null {
@@ -71,7 +68,7 @@ function normalizeSettingsUpdates(
   currentSettings: GlobalSettings | null
 ): Partial<GlobalSettings> {
   const { terminalScrollbackBytes: _legacyScrollbackBytes, ...sanitizedUpdates } =
-    updates as LegacyTerminalScrollbackSettingsUpdate
+    updates as settingsUpdate.LegacyTerminalScrollbackSettingsUpdate
   void _legacyScrollbackBytes
   if ('terminalQuickCommands' in updates) {
     sanitizedUpdates.terminalQuickCommands = normalizeTerminalQuickCommands(
@@ -208,7 +205,8 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
   awaitOwnerWorktreeVisibilityDefaultsHydration: () =>
     ownerHydration.awaitOwnerWorktreeVisibilityDefaultsHydration(get),
 
-  updateSettings: async (updates) => {
+  updateSettings: async (rawUpdates) => {
+    const updates = settingsUpdate.toOwnSettingsUpdate(rawUpdates)
     const shouldPublish = ownerHydration.createSettingsPublicationFence(
       'activeRuntimeEnvironmentId' in updates || 'worktreeVisibilityDefaults' in updates
     )
@@ -241,7 +239,8 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
     const next = { ...current, [planeProjectId]: repoId }
     void get().updateSettings({ planeProjectRepoLinks: next })
   },
-  updateSettingsOrThrow: async (updates) => {
+  updateSettingsOrThrow: async (rawUpdates) => {
+    const updates = settingsUpdate.toOwnSettingsUpdate(rawUpdates)
     const shouldPublish = ownerHydration.createSettingsPublicationFence(
       'activeRuntimeEnvironmentId' in updates || 'worktreeVisibilityDefaults' in updates
     )
