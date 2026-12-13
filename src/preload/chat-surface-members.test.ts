@@ -130,6 +130,49 @@ describe('native preload chat surface members', () => {
     expect(invoke).toHaveBeenCalledWith('plugins:panelAction', call)
   })
 
+  it("serves our marketplace preview as is and upstream's with the manifest in upstream's shape", async () => {
+    const manifest = {
+      manifestVersion: 1,
+      id: 'worklog',
+      publisher: 'acme',
+      name: 'Worklog',
+      version: '1.2.0',
+      engines: { orca: '>=1.0.0' },
+      pluginApi: 1,
+      contributes: {
+        panels: [],
+        commands: [],
+        events: [],
+        languagePacks: [],
+        keybindings: [],
+        vmRecipes: [],
+        agents: [],
+        automations: [],
+        skills: [],
+        gameScenes: [],
+        settings: []
+      },
+      capabilities: [{ kind: 'storage' }]
+    }
+    const preview = { pluginKey: 'acme.worklog', manifest, official: false, bundled: false }
+    invoke.mockResolvedValue(preview)
+    const api = await loadApi()
+    const args = { marketplaceSourceId: 'community', pluginKey: 'acme.worklog' }
+
+    await expect(api.plugins.previewMarketplaceInstall(args)).resolves.toBe(preview)
+    const shown = await api.plugins.previewMarketplacePlugin(args)
+    expect(shown.pluginKey).toBe('acme.worklog')
+    expect(shown.manifest.capabilities).toEqual([{ kind: 'storage:own' }])
+    expect(shown.manifest.contributes).not.toHaveProperty('agents')
+    const update = await api.plugins.previewMarketplaceUpdate({ pluginKey: 'acme.worklog' })
+    expect(update.manifest.capabilities).toEqual([{ kind: 'storage:own' }])
+    expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
+      'plugins:previewMarketplacePlugin',
+      'plugins:previewMarketplacePlugin',
+      'plugins:previewMarketplaceUpdate'
+    ])
+  })
+
   it('reads the chats this desktop created on paired hosts from main', async () => {
     invoke.mockResolvedValue(['chat-a'])
     const api = await loadApi()

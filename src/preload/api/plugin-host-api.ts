@@ -203,6 +203,8 @@ type UpstreamPluginAutoUpdateApi = Pick<
   | 'resolveGitSource'
   | 'getRollbackVersion'
   | 'getInstalledManifest'
+  | 'previewMarketplacePlugin'
+  | 'previewMarketplaceUpdate'
 > &
   Partial<Pick<UpstreamPluginsApi, 'takeRequiredPluginFailures'>>
 
@@ -242,7 +244,8 @@ export type PluginsApi = UpstreamPluginAutoUpdateApi & {
   removeMarketplace: (args: { sourceId: string }) => Promise<PluginMarketplaceHostSourceState[]>
   refreshMarketplaces: (args?: { sourceId?: string }) => Promise<PluginMarketplaceHostSourceState[]>
   listMarketplacePlugins: () => Promise<PluginMarketplaceHostListing[]>
-  previewMarketplacePlugin: (args: {
+  /** Our preview, with our manifest; upstream's `previewMarketplacePlugin` converts it for display. */
+  previewMarketplaceInstall: (args: {
     marketplaceSourceId: string
     pluginKey: string
   }) => Promise<PluginMarketplaceHostInstallPreview>
@@ -252,7 +255,7 @@ export type PluginsApi = UpstreamPluginAutoUpdateApi & {
       'marketplaceSourceId' | 'marketplaceCommit' | 'pluginKey' | 'resolvedCommit'
     >
   ) => Promise<PluginHostInstallResult>
-  previewMarketplaceUpdate: (args: {
+  previewMarketplaceInstallUpdate: (args: {
     pluginKey: string
   }) => Promise<PluginMarketplaceHostInstallPreview>
   rollbackMarketplacePlugin: (args: { pluginKey: string }) => Promise<PluginHostInstallResult>

@@ -14,6 +14,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
 import { agentCliAutoUpdateApi } from './api/agent-cli-auto-update-api'
+import { pluginMarketplacePreviewBridge } from './api/plugin-marketplace-preview-bridge'
 import type { NotificationSoundResult } from '../shared/notifications/notification-settings-types'
 import {
   chatSurfaceAppBridge,
@@ -702,12 +703,9 @@ const api = {
     removeMarketplace: (args) => ipcRenderer.invoke('plugins:removeMarketplace', args),
     refreshMarketplaces: (args = {}) => ipcRenderer.invoke('plugins:refreshMarketplaces', args),
     listMarketplacePlugins: () => ipcRenderer.invoke('plugins:listMarketplacePlugins'),
-    previewMarketplacePlugin: (args) =>
-      ipcRenderer.invoke('plugins:previewMarketplacePlugin', args),
+    ...pluginMarketplacePreviewBridge,
     installMarketplacePlugin: (preview) =>
       ipcRenderer.invoke('plugins:installMarketplacePlugin', preview),
-    previewMarketplaceUpdate: (args) =>
-      ipcRenderer.invoke('plugins:previewMarketplaceUpdate', args),
     rollbackMarketplacePlugin: (args) =>
       ipcRenderer.invoke('plugins:rollbackMarketplacePlugin', args),
     remove: (args: { pluginKey: string }): Promise<PluginHostListEntry[]> =>
