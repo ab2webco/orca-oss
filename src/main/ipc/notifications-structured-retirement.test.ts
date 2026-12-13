@@ -124,12 +124,12 @@ describe('a closed structured chat', () => {
   })
 
   async function show(id: string, extra: Record<string, unknown>): Promise<void> {
-    await expect(
-      getDispatchHandler()(
-        {},
-        { source: 'agent-task-complete', notificationId: id, terminalTitle: id, ...extra }
-      )
-    ).resolves.toEqual({ delivered: true })
+    // Why await, not .resolves: the handler answers synchronously where the platform need not wait.
+    const result = await getDispatchHandler()(
+      {},
+      { source: 'agent-task-complete', notificationId: id, terminalTitle: id, ...extra }
+    )
+    expect(result).toEqual({ delivered: true })
   }
 
   it('closes only the prompt alerts its pane raised, phones included', async () => {

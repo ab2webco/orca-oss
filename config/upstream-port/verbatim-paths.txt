@@ -5058,3 +5058,4 @@ src/shared/wsl-move/wsl-move-renderer-rewrite-types.ts
 src/shared/wsl-move/wsl-move-request.ts
 src/shared/wsl-move/wsl-moved-project.ts
 src/shared/wsl-move/wsl-worktree-repair-types.ts
+src/main/claude/structured/launch/claude-structured-catalog-listing.ts

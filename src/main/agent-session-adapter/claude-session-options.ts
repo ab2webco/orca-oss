@@ -4,6 +4,8 @@ import { AGENT_SESSION_FAILURE_COPY } from '../../shared/agent-session/failures/
 import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
 import { decodeStructuredAgentSessionOptionValue } from '../../shared/agent-session/options/selection/structured-agent-session-option-codec'
 import type { ClaudeSdkControl } from '../claude/claude-sdk-connection'
+import { claudeFastModeSupport } from '../claude/structured/launch/claude-structured-catalog-listing'
+import { claudeModelCatalogResult } from './claude-model-catalog-result'
 import {
   listedModels,
   matchListedModel,
@@ -114,7 +116,7 @@ export class ClaudeSessionOptions {
 
   catalog(): AgentSessionModelCatalogResult {
     return this.listing
-      ? { origin: 'live-session', models: this.listing.models, fetchedAt: this.listing.fetchedAt }
+      ? claudeModelCatalogResult('live-session', this.listing.models, this.listing.fetchedAt)
       : { origin: 'unknown' }
   }
 
@@ -124,11 +126,13 @@ export class ClaudeSessionOptions {
       ? (matchListedModel(models, this.reportedModel)?.id ?? this.reportedModel)
       : undefined
     const model = this.picks.model ?? reported
+    const fastModeSupport = claudeFastModeSupport(models)
     return {
       models,
       ...(this.listing
         ? { listedModelIds: models.map((row) => row.id) }
         : { modelsKnown: false as const }),
+      ...(fastModeSupport ? { fastModeSupport } : {}),
       acceptsImages: true,
       current: {
         ...(model ? { model } : {}),

@@ -130,6 +130,78 @@ describe('native preload chat surface members', () => {
     expect(invoke).toHaveBeenCalledWith('plugins:panelAction', call)
   })
 
+  it("serves our marketplace preview as is and upstream's with the manifest in upstream's shape", async () => {
+    const manifest = {
+      manifestVersion: 1,
+      id: 'worklog',
+      publisher: 'acme',
+      name: 'Worklog',
+      version: '1.2.0',
+      engines: { orca: '>=1.0.0' },
+      pluginApi: 1,
+      contributes: {
+        panels: [],
+        commands: [],
+        events: [],
+        languagePacks: [],
+        keybindings: [],
+        vmRecipes: [],
+        agents: [],
+        automations: [],
+        skills: [],
+        gameScenes: [],
+        settings: []
+      },
+      capabilities: [{ kind: 'storage' }]
+    }
+    const preview = { pluginKey: 'acme.worklog', manifest, official: false, bundled: false }
+    invoke.mockResolvedValue(preview)
+    const api = await loadApi()
+    const args = { marketplaceSourceId: 'community', pluginKey: 'acme.worklog' }
+
+    await expect(api.plugins.previewMarketplaceInstall(args)).resolves.toBe(preview)
+    const shown = await api.plugins.previewMarketplacePlugin(args)
+    expect(shown.pluginKey).toBe('acme.worklog')
+    expect(shown.manifest.capabilities).toEqual([{ kind: 'storage:own' }])
+    expect(shown.manifest.contributes).not.toHaveProperty('agents')
+    const update = await api.plugins.previewMarketplaceUpdate({ pluginKey: 'acme.worklog' })
+    expect(update.manifest.capabilities).toEqual([{ kind: 'storage:own' }])
+    expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
+      'plugins:previewMarketplacePlugin',
+      'plugins:previewMarketplacePlugin',
+      'plugins:previewMarketplaceUpdate'
+    ])
+  })
+
+  it("writes a plugin setting upstream's way: ok or the error, and only values our settings store", async () => {
+    const api = await loadApi()
+    const setting = { pluginKey: 'acme.worklog', key: 'token-label' }
+
+    invoke.mockResolvedValueOnce([])
+    await expect(api.plugins.setSetting({ ...setting, value: 'work' })).resolves.toEqual({
+      ok: true
+    })
+    expect(invoke).toHaveBeenCalledWith('plugins:setSetting', { ...setting, value: 'work' })
+
+    invoke.mockRejectedValueOnce(
+      new Error(
+        "Error invoking remote method 'plugins:setSetting': Error: plugin acme.worklog does not declare setting token-label"
+      )
+    )
+    await expect(api.plugins.setSetting({ ...setting, value: 3 })).resolves.toEqual({
+      ok: false,
+      error: 'plugin acme.worklog does not declare setting token-label'
+    })
+
+    invoke.mockClear()
+    for (const value of [null, ['a'], { nested: true }]) {
+      await expect(api.plugins.setSetting({ ...setting, value })).resolves.toMatchObject({
+        ok: false
+      })
+    }
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
   it('reads the chats this desktop created on paired hosts from main', async () => {
     invoke.mockResolvedValue(['chat-a'])
     const api = await loadApi()
