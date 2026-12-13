@@ -107,9 +107,19 @@ export function denyReason(command, cwd, readFile) {
   )
 }
 
-function main() {
+// Why async: readFileSync(0) throws EAGAIN on a pipe whose writer has not written yet, and the
+// silent catch then allowed the command unread (and the late writer hit EPIPE).
+async function readStdin() {
+  const chunks = []
+  for await (const chunk of process.stdin) {
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+async function main() {
   try {
-    const input = JSON.parse(readFileSync(0, 'utf8'))
+    const input = JSON.parse(await readStdin())
     const command = input.tool_input?.command ?? ''
     const reason = denyReason(command, input.cwd ?? process.cwd())
     if (reason !== null) {
@@ -130,5 +140,5 @@ function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main()
+  void main()
 }
