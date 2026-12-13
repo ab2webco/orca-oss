@@ -1,3 +1,4 @@
+import type { SshManagedServerStatus } from './remote-runtime/ssh/ssh-types'
 // Why: upstream v1.4.304's type covers ours, so our code and the copied chat code share it (ORCA-1718).
 import type { SshProviderEpoch } from './remote-runtime/ssh/ssh-types'
 // ─── SSH Connection Types ───────────────────────────────────────────
@@ -204,6 +205,8 @@ export type SshConnectionState = {
   supportsFolderDownload?: boolean
   /** Remote OS detected by the SSH relay once available. */
   remotePlatform?: SshRemotePlatform
+  /** Upstream's managed-server phase; this build deploys only the relay, so main never sets it. */
+  managedServer?: SshManagedServerStatus
 }
 
 /** Non-secret mutation provenance. Both fields are required when an SSH provider is selected. */

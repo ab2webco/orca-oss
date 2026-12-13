@@ -16,9 +16,10 @@ import type {
   NotificationDismissResult,
   NotificationDispatchRequest,
   NotificationDispatchResult,
-  NotificationPermissionStatusResult,
-  NotificationSoundResult
+  NotificationPermissionStatusResult
 } from '../../shared/notification-settings-types'
+// Upstream's result, whose 'focus-active' this build never reports: it does not read macOS Focus.
+import type { NotificationSoundResult } from '../../shared/notifications/notification-settings-types'
 
 export type NotificationsApi = {
   dispatch: (args: NotificationDispatchRequest) => Promise<NotificationDispatchResult>

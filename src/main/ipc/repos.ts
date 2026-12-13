@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- Why: repo IPC is centralized so SSH routing, clone lifecycle, and store persistence stay behind one audited boundary. */
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
+import { folderWorkspaceById } from './folder-workspace-lookup'
 import { dialog, ipcMain } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -1316,6 +1317,7 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
   ipcMain.removeHandler('projectGroups:cancelNestedScan')
   ipcMain.removeHandler('projectGroups:importNested')
   ipcMain.removeHandler('folderWorkspaces:list')
+  ipcMain.removeHandler('folderWorkspaces:get')
   ipcMain.removeHandler('folderWorkspaces:create')
   ipcMain.removeHandler('folderWorkspaces:update')
   ipcMain.removeHandler('folderWorkspaces:delete')
@@ -1499,6 +1501,9 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
   ipcMain.handle('projectGroups:list', () => store.getProjectGroups())
 
   ipcMain.handle('folderWorkspaces:list', (): FolderWorkspace[] => store.getFolderWorkspaces())
+  ipcMain.handle('folderWorkspaces:get', (_event, rawArgs: unknown) =>
+    folderWorkspaceById(store, rawArgs)
+  )
 
   ipcMain.handle('folderWorkspaces:getPathStatus', async (_event, rawArgs: unknown) => {
     const args = parseProjectGroupIpcArgs(

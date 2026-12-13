@@ -4,6 +4,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
 import type { AgentSessionAttachmentClipboardTarget } from '../shared/agent-session/agent-session-attachments'
+import type { NotificationSoundResult } from '../shared/notifications/notification-settings-types'
 import {
   chatSurfaceAppBridge,
   chatSurfaceFsBridge,
@@ -131,7 +132,6 @@ import type {
   NotificationPermissionStatusResult,
   NotificationSoundDataResult,
   NotificationSoundPathResult,
-  NotificationSoundResult,
   NestedRepoScanResult,
   OnboardingState,
   PersistedUIState,
@@ -831,6 +831,7 @@ const api = {
 
   folderWorkspaces: {
     list: () => ipcRenderer.invoke('folderWorkspaces:list'),
+    get: (args) => ipcRenderer.invoke('folderWorkspaces:get', args),
     getPathStatus: (args) => ipcRenderer.invoke('folderWorkspaces:getPathStatus', args),
     create: (args) => ipcRenderer.invoke('folderWorkspaces:create', args),
     update: (args) => ipcRenderer.invoke('folderWorkspaces:update', args),
@@ -1508,6 +1509,7 @@ const api = {
     workItemByOwnerRepo: (args: {
       repoPath: string
       repoId?: string
+      sourceContext?: unknown
       owner: string
       repo: string
       host?: string
@@ -3640,7 +3642,9 @@ const api = {
       excludePaths?: string[]
       requestToken?: string
       maxResults?: number
+      searchQuery?: string
     }): Promise<string[]> => ipcRenderer.invoke('fs:listFiles', args),
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file),
     cancelListFiles: (args: { requestToken: string }): Promise<void> =>
       ipcRenderer.invoke('fs:cancelListFiles', args),
     cancelSearch: (args: { requestToken: string }): Promise<void> =>
@@ -4751,9 +4755,17 @@ const api = {
       agent: AgentType,
       sessionId: string,
       limit?: number,
-      transcriptPath?: string
+      transcriptPath?: string,
+      options?: { wakeWslDistro?: boolean; beforeOffset?: number }
     ): Promise<NativeChatReadSessionResult> =>
-      ipcRenderer.invoke('nativeChat:readSession', { agent, sessionId, limit, transcriptPath }),
+      ipcRenderer.invoke('nativeChat:readSession', {
+        agent,
+        sessionId,
+        limit,
+        transcriptPath,
+        wakeWslDistro: options?.wakeWslDistro,
+        beforeOffset: options?.beforeOffset
+      }),
     /** Start live tailing; onAppended fires with only newly-appended messages. Returns an unsubscribe fn that closes the watcher. */
     subscribe: (
       args: {

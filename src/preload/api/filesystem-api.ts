@@ -127,7 +127,11 @@ export type FilesystemApi = {
       excludePaths?: string[]
       requestToken?: string
       maxResults?: number
+      /** What the quick-open box holds; a paired host may narrow by it, this one lists all and the caller filters. */
+      searchQuery?: string
     }) => Promise<string[]>
+    /** The file's path on this machine, or '' for a picture with no file behind it; desktop only. */
+    getPathForFile?: (file: File) => string
     cancelListFiles: (args: { requestToken: string }) => Promise<void>
     /** Stops the search started with this `requestToken`; one already settled is left as it is. */
     cancelSearch: (args: { requestToken: string }) => Promise<void>
