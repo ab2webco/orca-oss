@@ -4,7 +4,8 @@ import type { AppState } from '../types'
 import { normalizeRightSidebarRoute } from '../right-sidebar-route'
 import {
   findPrevLiveNonTaskStackHistoryIndex,
-  findPrevLiveWorktreeHistoryIndex
+  findPrevLiveWorktreeHistoryIndex,
+  isTaskStackNavEntry
 } from './worktree-nav-history'
 import type {
   ChangelogData,
@@ -1374,23 +1375,17 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
                 issue: data.openJiraIssue,
                 sourceContext: data.openJiraSourceContext
               } as const)
-            : data.openPlaneWorkItem
-              ? ({
-                  kind: 'task-detail',
-                  source: 'plane',
-                  item: data.openPlaneWorkItem,
-                  sourceContext: data.openPlaneSourceContext
-                } as const)
-              : null
+            : null
     const currentEntry = get().worktreeNavHistory[get().worktreeNavHistoryIndex]
-    const currentIsTaskStack =
-      currentEntry === 'tasks' ||
-      (typeof currentEntry === 'object' && currentEntry.kind === 'task-detail')
-    if (!detailEntry || !currentIsTaskStack) {
+    const currentIsTaskStack = isTaskStackNavEntry(currentEntry)
+    const planeDetail = !detailEntry && data.openPlaneWorkItem
+    if ((!detailEntry && !planeDetail) || !currentIsTaskStack) {
       get().recordViewVisit('tasks')
     }
     if (detailEntry) {
       get().recordViewVisit(detailEntry)
+    } else if (data.openPlaneWorkItem) {
+      get().recordPlaneTaskVisit(data.openPlaneWorkItem, data.openPlaneSourceContext)
     }
     set((state) => ({
       activeView: 'tasks',
