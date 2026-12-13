@@ -2026,6 +2026,15 @@ function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
         relativePath: file.relativePath
       })
     },
+    readFileChunk: async ({ filePath, offset, length }) => {
+      const file = await resolveRuntimeFilePath(filePath)
+      return callRuntimeResult('files.readChunk', {
+        worktree: toRuntimeWorktreeSelector(file.worktree.id),
+        relativePath: file.relativePath,
+        offset,
+        length
+      })
+    },
     readFile: async ({ filePath }) => {
       const file = await resolveRuntimeFilePath(filePath)
       return callRuntimeResult('files.readPreview', {

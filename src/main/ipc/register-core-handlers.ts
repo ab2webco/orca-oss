@@ -1,3 +1,4 @@
+import { registerFileChunkReadHandler } from './file-chunk-read-ipc'
 import { registerChatAttachmentHandlers } from '../native-chat/attachments/chat-attachment-ipc-handlers'
 import { app } from 'electron'
 import { registerAppHandlers } from './app'
@@ -253,6 +254,7 @@ export function registerCoreHandlers(
   registerClipboardHandlers(store)
   registerChatPasteHandlers()
   registerChatAttachmentHandlers()
+  registerFileChunkReadHandler(store)
   registerChatSurfaceAppHandlers()
   registerUpdaterHandlers(store)
   registerSpeechHandlers(store)

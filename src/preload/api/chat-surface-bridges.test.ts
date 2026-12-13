@@ -14,13 +14,15 @@ describe("the chat composer's attachment members", () => {
     await chatSurfaceFsBridge.saveConvertedImage({ name: 'a.heic', bytes, destination: 'temp' })
     await chatSurfaceFsBridge.discardConvertedImages(['/tmp/a.jpg'])
     await chatSurfaceFsBridge.prepareDroppedPaths({ consumer: 'local-chat', paths: ['/a.png'] })
+    await chatSurfaceFsBridge.readFileChunk({ filePath: '/a.heic', offset: 0, length: 8 })
 
     expect(invoke.mock.calls).toEqual([
       ['clipboard:readPasteContent', { imageProbe: 'always' }],
       ['shell:pickAttachments'],
       ['fs:saveConvertedImage', { name: 'a.heic', bytes, destination: 'temp' }],
       ['fs:discardConvertedImages', ['/tmp/a.jpg']],
-      ['fs:prepareDroppedPaths', { consumer: 'local-chat', paths: ['/a.png'] }]
+      ['fs:prepareDroppedPaths', { consumer: 'local-chat', paths: ['/a.png'] }],
+      ['fs:readFileChunk', { filePath: '/a.heic', offset: 0, length: 8 }]
     ])
   })
 })
