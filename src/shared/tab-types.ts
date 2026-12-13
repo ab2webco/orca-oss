@@ -19,7 +19,12 @@ export type TabGroupLayoutNode =
 // ─── Unified Tab ────────────────────────────────────────────────────
 export type { TabContentType }
 
-export type WorkspaceVisibleTabType = 'terminal' | 'editor' | 'browser' | 'simulator'
+export type WorkspaceVisibleTabType =
+  | 'terminal'
+  | 'editor'
+  | 'browser'
+  | 'simulator'
+  | 'agent-session'
 export type CtrlTabOrderMode = 'mru' | 'sequential'
 
 export type Tab = {

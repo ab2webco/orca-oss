@@ -161,15 +161,16 @@ export function renderTabBarItems({
         />
       )
     }
-    if (item.type === 'simulator') {
-      const simulatorLabel = item.data.label || 'Mobile Emulator'
+    if (item.type === 'simulator' || item.type === 'agent-session') {
+      const simulatorLabel =
+        item.data.label || (item.type === 'agent-session' ? 'Chat' : 'Mobile Emulator')
       const simulatorFile: OpenFile & { tabId: string } = {
         id: item.id,
         tabId: item.id,
         filePath: simulatorLabel,
         relativePath: simulatorLabel,
         worktreeId,
-        language: 'simulator',
+        language: item.type,
         isPreview: false,
         isDirty: false,
         mode: 'edit'
@@ -178,7 +179,11 @@ export function renderTabBarItems({
         <EditorFileTab
           key={item.id}
           file={simulatorFile}
-          isActive={activeTabType === 'simulator' && item.id === activeSimulatorTabId}
+          isActive={
+            item.type === 'agent-session'
+              ? activeTabType === 'agent-session' && item.id === activeTabId
+              : activeTabType === 'simulator' && item.id === activeSimulatorTabId
+          }
           isPinned={item.isPinned}
           hasTabsToRight={index < items.length - 1}
           hasTabsToLeft={index > 0}

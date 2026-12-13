@@ -58,6 +58,7 @@ import {
   useAnyBrowserGuestNeedsPaint,
   useWorktreeBrowserPageIds
 } from './browser-pane/browser-guest-paint-retention'
+import { StructuredChatLayerMount } from './native-chat/StructuredChatLayerMount'
 import TerminalPaneOverlayLayer from './terminal-pane/TerminalPaneOverlayLayer'
 import {
   collectBrowserWebviewIds,
@@ -2816,6 +2817,7 @@ const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
       {isVisible || backgroundMountTabIds === null ? (
         <EmulatorPaneOverlayLayer worktreeId={worktreeId} isWorktreeActive={isVisible} />
       ) : null}
+      <StructuredChatLayerMount worktreeId={worktreeId} isWorktreeActive={isVisible} />
       <AiVaultSessionDropLayer worktreeId={worktreeId} enabled={isVisible} />
     </div>
   )

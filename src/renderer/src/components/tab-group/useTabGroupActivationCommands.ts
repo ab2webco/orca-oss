@@ -97,7 +97,9 @@ export function useTabGroupActivationCommands({
       }
       focusGroup(worktreeId, groupId)
       activateTab(item.id)
-      if (item.contentType === 'simulator') {
+      if (item.contentType === 'agent-session') {
+        setActiveTabType('agent-session')
+      } else if (item.contentType === 'simulator') {
         setActiveTabType('simulator')
         // simulator has no editor file entity
       } else {
