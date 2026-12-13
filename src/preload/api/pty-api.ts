@@ -1,3 +1,4 @@
+import type { AgentPaneLaunchRequest } from '../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { PtySessionListScope } from '../../shared/terminal/pty/lifecycle/pty-listed-session'
 import type { TerminalInputKind } from '../../shared/terminal/input/terminal-input-kind'
 import type {
@@ -21,6 +22,8 @@ import type { PtyManagementApi } from './pty-management-api'
 
 export type PtyApi = {
   spawn: (opts: {
+    /** The pane's agent, whose command the host plans; `command` is then empty. */
+    agentLaunch?: AgentPaneLaunchRequest
     cols: number
     rows: number
     cwd?: string

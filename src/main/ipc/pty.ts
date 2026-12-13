@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- Why: PTY IPC is centralized in one main-process module so spawn env scoping, lifecycle cleanup, process inspection, and renderer IPC stay behind one audited boundary. */
 import { parsePtySessionListScope } from './pty-session-list-scope'
+import { withPlannedAgentLaunch } from './pty-spawn-agent-launch'
 import { join, delimiter } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
@@ -6790,7 +6791,9 @@ export function registerPtyHandlers(
     'pty:spawn',
     async (
       _event,
-      args: {
+      spawnArgs: {
+        /** Upstream's pane agent launch, planned here into `command`; see pty-spawn-agent-launch.ts. */
+        agentLaunch?: unknown
         cols: number
         rows: number
         cwd?: string
@@ -6832,6 +6835,11 @@ export function registerPtyHandlers(
         }
       }
     ) => {
+      // Why: a spawn without a launch must reach provider.spawn without an extra yield, as before.
+      let args: Omit<typeof spawnArgs, 'agentLaunch'> =
+        spawnArgs.agentLaunch === undefined
+          ? spawnArgs
+          : await withPlannedAgentLaunch(spawnArgs, runtime)
       const codexHomeLaunchStartedAt = !args.connectionId ? new Date() : undefined
       const codexHomeLaunchStartedSequence = !args.connectionId ? ++ptyLifecycleSequence : undefined
       const initialLeafId =

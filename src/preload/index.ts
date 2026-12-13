@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: preload is the audited renderer/Electron IPC contract; co-locating the surface eases security and type-drift review. */
+import type { AgentPaneLaunchRequest } from '../shared/agent-launch/contracts/agent-pane-launch-request'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
@@ -1023,6 +1024,8 @@ const api = {
 
   pty: {
     spawn: (opts: {
+      /** The pane's agent, whose command the host plans; `command` is then empty. */
+      agentLaunch?: AgentPaneLaunchRequest
       cols: number
       rows: number
       cwd?: string
