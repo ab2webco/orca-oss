@@ -11158,8 +11158,8 @@
             "eventsSubscribe": "Recibir avisos cuando se creen o eliminen worktrees y cuando cambie el estado de un agente",
             "settingsOwn": "Leer y cambiar la configuración propia del plugin",
             "notificationsObserve": "Recibir una copia de las notificaciones que genera Orca Lab, incluso las que este equipo no muestra, con su texto, que puede citar respuestas de agentes, entradas de herramientas y títulos de terminal",
-            "processSpawn": "Iniciar programas como tú. Los programas que inicia no están limitados por los permisos de archivos ni de red del worker de este plugin.",
-            "skillsContribute": "Enseñar a todos los agentes, en todos los proyectos, a usar este plugin: sus instrucciones de skill se entregan a cualquier agente que las pida"
+            "processSpawn": "Iniciar programas como tú. Los programas que inicia no están restringidos por los permisos de archivos o red del worker del plugin.",
+            "skillsContribute": "Enseñar a cualquier agente, en cualquier proyecto, cómo usar este plugin: sus instrucciones de skill se entregan a cualquier agente que las pida"
           },
           "decisionFailed": "No se pudo guardar la decisión sobre los permisos. Inténtalo de nuevo.",
           "workerSandboxWarning": "Este worker puede leer los archivos del plugin y los archivos que Orca Lab concede a su entorno de ejecución. El proceso padre de Orca Lab aún puede actuar sobre llamadas de API aprobadas.",
@@ -11767,13 +11767,13 @@
           "reauthTitle": "Volver a autenticar en {{server}}",
           "reauthDescription": "Esto actualiza la cuenta que ya existe en el servidor y conserva sus worktrees fijados. Inicia sesión con la misma cuenta: otra distinta se rechaza.",
           "title": "Iniciar sesión en {{server}}",
-          "description": "La cuenta se crea en el servidor, no en este equipo. Abre la página de abajo, inicia sesión y trae el código aquí.",
-          "open": "Abrir la página de inicio de sesión",
+          "description": "La cuenta se crea en el servidor, no en este equipo. Abre la página de abajo, inicia sesión y trae el código de vuelta aquí.",
+          "open": "Abrir página de inicio de sesión",
           "copyUrl": "Copiar enlace",
-          "deviceCode": "Escribe este código en esa página:",
+          "deviceCode": "Introduce este código en esa página:",
           "codeLabel": "Código de esa página",
           "cancel": "Cancelar",
-          "finish": "Terminar inicio de sesión"
+          "finish": "Finalizar inicio de sesión"
         },
         "OrchestratorGameSetting": {
           "title": "Juego de Agent Teams",
