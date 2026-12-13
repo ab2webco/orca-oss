@@ -243,6 +243,11 @@ async function startWorker(
         Math.min(AGENT_COMPOSER_READY_TIMEOUT_MS, readinessDeadline - Date.now())
       )
     })
+    // Why: Codex draws "Hooks need review" seconds after its composer; a brief written into it is
+    // dropped and its Enter picks "Review hooks" (ORCA-1734).
+    if (runtime.isTerminalOnCodexHooksReview(terminalHandle)) {
+      throw new Error(describeAgentStartupBlocked('codex-hooks-review-prompt'))
+    }
     const terminalAuthority = requireWorkerAuthority(runtime, terminalHandle)
     const capability = db.prepareStartingWorkerAuthority({
       dispatchId: started.dispatch.id,
