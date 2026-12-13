@@ -14,6 +14,7 @@ import {
   MOBILE_PLUGIN_PANELS_RUNTIME_CAPABILITY,
   MOBILE_REMOTE_UPDATE_INSTALL_RUNTIME_CAPABILITY,
   MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY,
+  MOBILE_TEAM_THREAD_RUNTIME_CAPABILITY,
   MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY,
   MOBILE_TEAM_SCENE_RUNTIME_CAPABILITY,
   RUNTIME_CAPABILITIES
@@ -182,7 +183,7 @@ describe('mobile RPC allowlist', () => {
     ])
   })
 
-  it("allows exactly the Inbox, the Team panel's reads and the lead's reopen on the phone", () => {
+  it("allows exactly the Inbox, the Team panel's reads, the lead's reopen and the Team thread's posts on the phone", () => {
     // Why exact: member actions, the STOP switch and the lead's own board stay desktop decisions.
     const gameMethods = [...mobileRpcAllowlist()]
       .filter((method) => method.startsWith('game.'))
@@ -195,11 +196,22 @@ describe('mobile RPC allowlist', () => {
       'game.leadStored',
       'game.leads',
       'game.ownerAnswer',
+      'game.ownerPost',
       'game.ownerQuestionsAll',
+      'game.ownerReplyToMember',
       'game.paneAdvisors',
       'game.sceneArt',
       'game.state'
     ])
+  })
+
+  it("opens the Team thread's answers and composer to the phone as one advertised capability", () => {
+    // Why: an older host refuses these at dispatch, so the phone's Thread stays read-only without it.
+    const allowed = mobileRpcAllowlist()
+    expect(RUNTIME_CAPABILITIES).toContain(MOBILE_TEAM_THREAD_RUNTIME_CAPABILITY)
+    expect(
+      ['game.ownerReplyToMember', 'game.ownerPost'].filter((method) => !allowed.has(method))
+    ).toEqual([])
   })
 
   it('opens the lead reads and reopen to the phone as one advertised capability', () => {

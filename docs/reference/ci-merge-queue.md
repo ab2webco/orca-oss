@@ -38,7 +38,8 @@ dependencies only when the PR changes one. Each run lists every test red on the 
 (ORCA-1596). A
 `Fix-proof exemption: <reason>` line in the PR body excuses both; re-run the job after adding it,
 since the script reads the body from the API rather than the push's payload, which a re-run reuses
-(ORCA-1571). E2E specs are listed as not checked. In the merge queue it
+(ORCA-1571). Tests under `mobile/src` run from `mobile/` with its own vitest config, and the job
+installs `mobile/` only when the PR changes one (ORCA-1727). E2E specs are listed as not checked. In the merge queue it
 runs only the scan, because the PR's own push already ran the proof (ORCA-1511).
 
 `packaged-plugin-seal.yml` now runs on `merge_group` (and `workflow_dispatch`). A merge group

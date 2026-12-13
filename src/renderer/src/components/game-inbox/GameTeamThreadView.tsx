@@ -17,6 +17,7 @@ import { GameTeamMemoryChip } from './GameTeamMemoryChip'
 import type { TeamPrRow } from '../../../../shared/team-panel-model-types'
 import { GameMemberReplyForm } from './GameMemberReplyForm'
 import type { GameMemberReply } from './game-inbox-threads-client'
+import { gameTeamPostSubjectOf } from '../../../../shared/orchestrator-game-team-post-subject'
 
 /** Who the lead and each ticket's member are, so a post shows its author's face and name. */
 export type GameTeamThreadPeople = {
@@ -33,17 +34,6 @@ const TAG_KIND: Partial<Record<GameTeamPostKind, string>> = {
   question: 'question',
   blocked: 'escalation'
 }
-
-// Why: Orca's own subjects that only name the kind; the badge already says it (ORCA-1702 review).
-const KIND_ONLY_SUBJECTS: ReadonlySet<string> = new Set([
-  'question',
-  'decision',
-  'escalation',
-  'report',
-  'status',
-  'merge ready',
-  'handoff'
-])
 
 function authorName(author: GameTeamAuthor, people: GameTeamThreadPeople): string {
   switch (author.kind) {
@@ -83,14 +73,6 @@ function Face({
     </span>
   )
   return who ? <TeamCardFace who={who} size={28} fallback={icon} /> : icon
-}
-
-// Why: members prefix subjects with their ticket, which the post already names.
-function subjectWithoutTicket(subject: string, ticket: string | null): string {
-  const trimmed = subject.trim()
-  return ticket && trimmed.toUpperCase().startsWith(`${ticket.toUpperCase()}:`)
-    ? trimmed.slice(ticket.length + 1).trimStart()
-    : trimmed
 }
 
 function failureText(post: GameTeamPost): string | null {
@@ -164,13 +146,8 @@ function Post({
       : undefined
   const refs = post.prs.filter((ref) => ref !== card?.url && ref !== card?.label)
   const name = authorName(post.author, people)
-  const subject = subjectWithoutTicket(post.subject, post.ticket)
-  // Why: a reply's "Re: …" subject repeats the line that quotes what it answers.
-  const showSubject =
-    subject !== '' &&
-    subject !== post.body.trim() &&
-    !(answered && /^re:/i.test(subject)) &&
-    !KIND_ONLY_SUBJECTS.has(subject.toLowerCase())
+  // Why the reply flag: a reply's "Re: …" subject repeats the line that quotes what it answers.
+  const subject = gameTeamPostSubjectOf(post, answered !== undefined)
   return (
     <article
       data-testid={`game-team-post-${post.id}`}
@@ -198,7 +175,7 @@ function Post({
             )}
           </p>
         ) : null}
-        {showSubject ? <p className="text-[13px] font-medium break-words">{subject}</p> : null}
+        {subject ? <p className="text-[13px] font-medium break-words">{subject}</p> : null}
         {post.body ? (
           <p className="line-clamp-8 text-[13px] break-words whitespace-pre-wrap">{post.body}</p>
         ) : null}

@@ -2,14 +2,23 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
+  MOBILE_VITEST_INCLUDE,
   VITEST_INCLUDE,
   classifyPath,
   findExemption,
   formatSummary,
   isFixTitle,
   judgeProof,
-  planProof
+  planProof,
+  planVitestRuns
 } from './fix-pr-proof-scope.mjs'
+
+function readInclude(configPath) {
+  const config = readFileSync(fileURLToPath(new URL(configPath, import.meta.url)), 'utf8')
+  const start = config.indexOf('include: [')
+  const block = config.slice(start, config.indexOf(']', start))
+  return [...block.matchAll(/'([^']+)'/g)].map((match) => match[1])
+}
 
 describe('fix PR proof scope', () => {
   it('judges only conventional fix titles', () => {
@@ -33,15 +42,30 @@ describe('fix PR proof scope', () => {
 
   // Why: a test file vitest collects but this list misses would be reverted as source code.
   it('mirrors test.include in config/vitest.config.ts', () => {
-    const config = readFileSync(
-      fileURLToPath(new URL('../vitest.config.ts', import.meta.url)),
-      'utf8'
+    expect(readInclude('../vitest.config.ts')).toEqual(VITEST_INCLUDE)
+  })
+
+  // Why: the same for mobile/, whose node project is the first include in its config.
+  it('mirrors test.include in mobile/vitest.config.ts under mobile/', () => {
+    expect(readInclude('../../mobile/vitest.config.ts').map((glob) => `mobile/${glob}`)).toEqual(
+      MOBILE_VITEST_INCLUDE
     )
-    const block = config.slice(
-      config.indexOf('include: ['),
-      config.indexOf(']', config.indexOf('include: ['))
-    )
-    expect([...block.matchAll(/'([^']+)'/g)].map((match) => match[1])).toEqual(VITEST_INCLUDE)
+    for (const glob of readInclude('../../mobile/vitest.render.config.ts')) {
+      expect(classifyPath(`mobile/${glob.replace('**/*', 'components/a')}`)).toBe('checked')
+    }
+  })
+
+  it('runs each suite with its own config from its own directory', () => {
+    expect(
+      planVitestRuns(['src/a.test.ts', 'mobile/src/b.test.ts', 'mobile/src/c.render.test.tsx'])
+    ).toEqual([
+      { dir: '.', config: 'config/vitest.config.ts', files: ['src/a.test.ts'] },
+      {
+        dir: 'mobile',
+        config: 'vitest.config.ts',
+        files: ['src/b.test.ts', 'src/c.render.test.tsx']
+      }
+    ])
   })
 
   it('tells checked tests, E2E specs, test support and source apart', () => {
@@ -50,6 +74,9 @@ describe('fix PR proof scope', () => {
     expect(classifyPath('config/scripts/c.test.mjs')).toBe('checked')
     expect(classifyPath('tests/e2e/wire/d.unit.test.ts')).toBe('checked')
     expect(classifyPath('resources/claude-plugins/orca-game/tests/e.spec.ts')).toBe('checked')
+    expect(classifyPath('mobile/src/f.test.ts')).toBe('checked')
+    expect(classifyPath('mobile/src/components/g.render.test.tsx')).toBe('checked')
+    expect(classifyPath('mobile/src/components/g.tsx')).toBe('source')
     expect(classifyPath('tests/e2e/sidebar.spec.ts')).toBe('e2e')
     expect(classifyPath('src/cli/index-test-harness.ts')).toBe('support')
     expect(classifyPath('src/main/agent-hooks/server.test-fixtures.ts')).toBe('support')

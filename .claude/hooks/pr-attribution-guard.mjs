@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { findAiAttribution } from '../../config/scripts/check-ai-attribution.mjs'
+import { readStdinText } from '../../config/scripts/read-stdin-text.mjs'
 
 const PR_WRITE = /\bgh\b[^\n;|&]*\bpr\b[^\n;|&]*\b(?:create|edit)\b/
 const TEXT_FLAGS = new Set(['-t', '--title', '-b', '--body'])
@@ -107,19 +108,9 @@ export function denyReason(command, cwd, readFile) {
   )
 }
 
-// Why async: readFileSync(0) throws EAGAIN on a pipe whose writer has not written yet, and the
-// silent catch then allowed the command unread (and the late writer hit EPIPE).
-async function readStdin() {
-  const chunks = []
-  for await (const chunk of process.stdin) {
-    chunks.push(chunk)
-  }
-  return Buffer.concat(chunks).toString('utf8')
-}
-
 async function main() {
   try {
-    const input = JSON.parse(await readStdin())
+    const input = JSON.parse(await readStdinText())
     const command = input.tool_input?.command ?? ''
     const reason = denyReason(command, input.cwd ?? process.cwd())
     if (reason !== null) {

@@ -5,9 +5,9 @@ import type { TeamCardWords } from './team-card-words'
 import type { TeamSheetWork } from './team-sheet-work'
 import type { TeamWorkWords } from './team-work-words'
 
-export type TeamTab = 'team' | 'inbox' | 'prs' | 'hosts'
+export type TeamTab = 'team' | 'inbox' | 'thread' | 'prs' | 'hosts'
 
-/** Team and Inbox always; PRs and Hosts only when the host publishes them. */
+/** Team, Inbox and Thread always; PRs and Hosts only when the host publishes them. */
 export function TeamSheetTabBar({
   active,
   inboxCount,
@@ -26,6 +26,7 @@ export function TeamSheetTabBar({
   const tabs: { tab: TeamTab; label: string }[] = [
     { tab: 'team', label: words.team },
     { tab: 'inbox', label: words.inbox },
+    { tab: 'thread', label: words.thread },
     ...(work.prs || work.queue ? [{ tab: 'prs' as const, label: workWords.prs }] : []),
     ...(work.machines ? [{ tab: 'hosts' as const, label: workWords.hosts }] : [])
   ]
@@ -68,8 +69,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle
   },
+  // Why sized by label: five equal tabs cut "Bandeja" and its count at 390 pt (ORCA-1702).
   tab: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    paddingHorizontal: spacing.xs,
     minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
