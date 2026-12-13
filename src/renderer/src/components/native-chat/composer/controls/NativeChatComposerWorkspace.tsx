@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: the folder chip copies the full path, as the owner expects, not the label.
 import { useMemo } from 'react'
 import { Folder, GitBranch, GitCommitHorizontal, Server } from 'lucide-react'
 import { useShallow } from '@/store/shallow'
@@ -83,13 +84,19 @@ export function NativeChatComposerWorkspace({
           )
         : undefined
   const identityCopyValue = identity?.kind === 'branch' ? identity.branchName : head
-  const copyValue = async (value: string | undefined): Promise<void> => {
+  const copyValue = async (value: string | undefined, named = false): Promise<void> => {
     if (!value) {
       return
     }
     try {
       await window.api.ui.writeClipboardText(value)
-      toast.success(t('components.native-chat.copyMessage.copied', 'Copied'))
+      toast.success(
+        named
+          ? t('components.native-chat.composerWorkspace.copiedValue', 'Copied {{value0}}', {
+              value0: value
+            })
+          : t('components.native-chat.copyMessage.copied', 'Copied')
+      )
     } catch {
       toast.error(t('components.native-chat.composerWorkspace.copyFailed', 'Failed to copy'))
     }
@@ -168,9 +175,9 @@ export function NativeChatComposerWorkspace({
               aria-label={t(
                 'components.native-chat.composerWorkspace.copyIdentity',
                 'Copy {{value0}}',
-                { value0: checkout }
+                { value0: path ?? checkout }
               )}
-              onClick={() => void copyValue(checkout)}
+              onClick={() => void copyValue(path ?? checkout, true)}
             >
               <Folder className="size-3" aria-hidden />
               <span className={FOOTER_TEXT}>{checkout}</span>

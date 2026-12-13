@@ -442,7 +442,6 @@ src/renderer/src/components/native-chat/composer/controls/NativeChatComposerPrim
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerTabStrip.fixture.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerTabStrip.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerToolbar.tsx
-src/renderer/src/components/native-chat/composer/controls/NativeChatComposerWorkspace.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatDictationButton.tsx
 src/renderer/src/components/native-chat/composer/controls/native-chat-composer-error-detail.ts
 src/renderer/src/components/native-chat/composer/controls/native-chat-composer-notice.ts

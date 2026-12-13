@@ -18323,7 +18323,8 @@
         "detachedCommit": "Commit {{head}} (no es una rama)",
         "mainCheckout": "Checkout principal",
         "turnWorking": "Espera a que termine este turno.",
-        "worktree": "Worktree"
+        "worktree": "Worktree",
+        "copiedValue": "Se copió {{value0}}"
       },
       "connectorOffer": {
         "addOrg": "Agregar organización",

@@ -18350,7 +18350,8 @@
         "detachedCommit": "Commit {{head}} (not a branch)",
         "mainCheckout": "Main checkout",
         "turnWorking": "Wait for this chat's turn to finish.",
-        "worktree": "Worktree"
+        "worktree": "Worktree",
+        "copiedValue": "Copied {{value0}}"
       },
       "connectorOffer": {
         "addOrg": "Add org",

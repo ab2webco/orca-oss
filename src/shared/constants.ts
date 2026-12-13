@@ -290,6 +290,8 @@ export function getDefaultSettings(homedir: string): GlobalSettings {
     openAgentTabsInChatByDefault: false,
     experimentalNativeChat: false,
     nativeChatSessionOptions: {},
+    // Upstream v1.4.309 shows the composer's folder and branch row on new and existing profiles.
+    nativeChatComposerDetails: true,
     openInApplications: [...DEFAULT_OPEN_IN_APPLICATIONS],
     rightSidebarOpenByDefault: true,
     showGitIgnoredFiles: true,
