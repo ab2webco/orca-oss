@@ -13,7 +13,14 @@ import {
 } from './team-drawer-model'
 import { gameCharacterLevelOf } from '../../../src/shared/orchestrator-game-characters'
 import { getRepoIdFromWorktreeId } from '../../../src/shared/worktree/id'
-import { readLeadGameState, readLeadInboxThreads, readLeadXp } from './team-drawer-rpc'
+import {
+  postInTeamThread,
+  readLeadGameState,
+  readLeadInboxThreads,
+  readLeadXp,
+  replyInTeamThread,
+  type TeamThreadReply
+} from './team-drawer-rpc'
 import { useTeamSceneArt } from './use-team-scene-art'
 import { useHostTeamTones } from './use-host-team-tones'
 import { sendTeamLeadTurn, type TeamTurnResult } from './team-lead-turn-send'
@@ -32,9 +39,11 @@ export function useTeamDrawer(args: {
   levelSupported: boolean
   /** The host advertises MOBILE_TEAM_SCENE_CAPABILITY. */
   sceneArtSupported: boolean
+  /** The host advertises MOBILE_TEAM_THREAD_CAPABILITY. */
+  threadWriteSupported: boolean
 }): TeamDrawerData {
   const { client, connected, worktreeId, terminalHandle, paneKey, levelSupported } = args
-  const { sceneArtSupported } = args
+  const { sceneArtSupported, threadWriteSupported } = args
   const [focused, setFocused] = useState(false)
   useFocusEffect(
     useCallback(() => {
@@ -92,7 +101,7 @@ export function useTeamDrawer(args: {
           if (generationRef.current === generation) {
             const inbox: TeamInbox =
               threads.status === 'ok'
-                ? { kind: 'ready', threads: threads.threads }
+                ? { kind: 'ready', threads: threads.threads, team: threads.team }
                 : { kind: 'unavailable' }
             setInboxRead({ key: terminalKey, inbox })
           }
@@ -199,6 +208,23 @@ export function useTeamDrawer(args: {
     [inboxAnswer, own.worktreeId]
   )
 
+  const thread = useMemo(() => {
+    if (!threadWriteSupported || !client || !terminalHandle) {
+      return { reply: null, post: null }
+    }
+    const caller = { worktreeId, terminalHandle }
+    return {
+      reply: async (reply: TeamThreadReply): Promise<void> => {
+        await replyInTeamThread(client, caller, reply)
+        refreshNowRef.current?.()
+      },
+      post: async (post: { text: string; ticket?: string }): Promise<void> => {
+        await postInTeamThread(client, caller, post)
+        refreshNowRef.current?.()
+      }
+    }
+  }, [client, terminalHandle, threadWriteSupported, worktreeId])
+
   return {
     view,
     questions: view ? own.questions : [],
@@ -208,6 +234,7 @@ export function useTeamDrawer(args: {
     level: view && xp !== null ? gameCharacterLevelOf(xp) : null,
     sceneArt,
     sendAction,
-    tones
+    tones,
+    ...thread
   }
 }
