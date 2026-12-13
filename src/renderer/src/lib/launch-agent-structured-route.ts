@@ -13,6 +13,10 @@ export function launchesAsStructuredChat(args: OurLaunchArgs): boolean {
   if (args.agent === 'claude-zai') {
     return false
   }
+  // A hand-picked account only reaches a terminal launch until agentSession.create carries it.
+  if (args.claudeAccountId !== undefined || args.codexAccountId !== undefined) {
+    return false
+  }
   const store = useAppStore.getState()
   const input = buildAgentLaunchRouteInput(store, {
     agent: toUpstreamTuiAgent(args.agent),
