@@ -787,6 +787,7 @@ src/renderer/src/components/native-chat/media/text/NativeChatTextAttachments.tsx
 src/renderer/src/components/native-chat/media/text/native-chat-attachment-click.ts
 src/renderer/src/components/native-chat/media/text/native-chat-text-attachment-error.ts
 src/renderer/src/components/native-chat/media/text/native-chat-text-attachment-read.ts
+src/renderer/src/components/native-chat/media/visuals/NativeChatInlineVisual.tsx
 src/renderer/src/components/native-chat/media/visuals/NativeChatVisualFrame.tsx
 src/renderer/src/components/native-chat/media/visuals/NativeChatVisualGuestThemePublisher.tsx
 src/renderer/src/components/native-chat/media/visuals/native-chat-hidden-visuals.performance.test.tsx

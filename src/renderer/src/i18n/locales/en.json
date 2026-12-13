@@ -16893,6 +16893,7 @@
         "expired": "Link expired",
         "expires": "Link expires {{when}}",
         "ArtifactPublishButton": {
+          "shareAnyway": "Share anyway",
           "a4a49da6af": "Share as artifact",
           "confirmTitle": "Share as artifact",
           "confirmDescription": "This uploads the current file to {{host}} and creates a link anyone with the URL can view.",

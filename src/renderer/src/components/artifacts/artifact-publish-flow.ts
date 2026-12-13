@@ -43,8 +43,12 @@ export function validateArtifactPublishRequest(
   return request
 }
 
+export type ArtifactRequestSource = () => Promise<ArtifactWriteRequest | PreparedArtifactRequest>
+
+/** A request that carries a notice goes to `hold` for the sharer to confirm; without one it is not published. */
 export async function publishArtifactFromSurface(
-  createRequest: () => Promise<ArtifactWriteRequest | PreparedArtifactRequest>
+  createRequest: ArtifactRequestSource,
+  hold?: (prepared: PreparedArtifactRequest) => void
 ): Promise<ArtifactPublishResult | null> {
   try {
     if (!(await ensureArtifactAccountConnected())) {
@@ -52,10 +56,14 @@ export async function publishArtifactFromSurface(
     }
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const created = await createRequest()
-      // Our button has no notice step, so a prepared request publishes like upstream's without a hold.
       const request = validateArtifactPublishRequest(
         'notice' in created ? created.request : created
       )
+      // A noticed request never goes out from here: the sharer confirms it, then it is sent as a plain request.
+      if ('notice' in created) {
+        hold?.({ request, notice: created.notice })
+        return null
+      }
       const result = await callRuntimeRpc<ArtifactCloudOperation<ArtifactPublishResult>>(
         LOCAL_RUNTIME,
         'artifacts.publish',

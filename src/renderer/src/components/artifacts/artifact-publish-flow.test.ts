@@ -107,4 +107,20 @@ describe('artifact publish flow', () => {
 
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Artifact shared')
   })
+
+  it('holds a request that carries a notice instead of publishing it', async () => {
+    const hold = vi.fn()
+    const createRequest = vi.fn().mockResolvedValue({ request, notice: 'Images stay out.' })
+
+    await expect(publishArtifactFromSurface(createRequest, hold)).resolves.toBeNull()
+    expect(hold).toHaveBeenCalledWith({ request, notice: 'Images stay out.' })
+    expect(mocks.callRuntimeRpc).not.toHaveBeenCalled()
+  })
+
+  it('never publishes a noticed request when no one can confirm it', async () => {
+    const createRequest = vi.fn().mockResolvedValue({ request, notice: 'Images stay out.' })
+
+    await expect(publishArtifactFromSurface(createRequest)).resolves.toBeNull()
+    expect(mocks.callRuntimeRpc).not.toHaveBeenCalled()
+  })
 })
