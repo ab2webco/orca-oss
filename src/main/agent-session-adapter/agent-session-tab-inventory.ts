@@ -16,6 +16,8 @@ export type AgentSessionTabRecord = {
   claudeAccountId?: string | null
   agent: 'claude'
   title: string
+  /** `'user'` once the person named the chat, so Claude's generated title no longer replaces it. */
+  titleSource?: 'user'
   createdAt: number
   /** Claude's own conversation id, once its first turn started; a restart resumes from it. */
   providerSessionId?: string | null
@@ -96,14 +98,18 @@ export class AgentSessionTabInventory {
 
   update(
     sessionId: string,
-    patch: Partial<Pick<AgentSessionTabRecord, 'title' | 'providerSessionId'>>
+    patch: Partial<Pick<AgentSessionTabRecord, 'title' | 'titleSource' | 'providerSessionId'>>
   ): void {
     const record = this.records.get(sessionId)
     if (!record) {
       return
     }
     const next = { ...record, ...patch }
-    if (next.title === record.title && next.providerSessionId === record.providerSessionId) {
+    if (
+      next.title === record.title &&
+      next.titleSource === record.titleSource &&
+      next.providerSessionId === record.providerSessionId
+    ) {
       return
     }
     this.records.set(sessionId, next)

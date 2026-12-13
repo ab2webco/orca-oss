@@ -23,6 +23,7 @@ import { AccountCreateParams } from './agent-session-create-params'
 import { agentSessionCreateSupportMethod } from './agent-session-create-support-method'
 import { agentSessionOptionMethods } from './agent-session-option-methods'
 import { agentSessionPromptMethods } from './agent-session-prompt-methods'
+import { agentSessionRenameMethod } from './agent-session-rename-method'
 import {
   agentSessionTabs,
   DEFAULT_AGENT_SESSION_TAB_TITLE,
@@ -214,6 +215,7 @@ export function agentSessionRpcMethods(
       handler: async () => ({ ok: true })
     }),
     ...agentSessionPromptMethods(registry),
+    agentSessionRenameMethod(registry, tabs),
     ...agentSessionOptionMethods(registry),
     agentSessionCreateSupportMethod(),
     ...agentSessionStatusMethods()

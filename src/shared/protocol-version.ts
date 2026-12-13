@@ -261,6 +261,11 @@ export const STRUCTURED_CHAT_RUNTIME_CAPABILITY = 'agent-session.structured.v1' 
 // Why: our create takes the first message, so upstream sends it inside create instead of a later send.
 export const STRUCTURED_CHAT_CREATE_MESSAGE_RUNTIME_CAPABILITY =
   'agentSession.create.message.v1' as const
+// Why: these let upstream's window save a chat's name on this host, compare-and-set when it knows the name it saw.
+export const STRUCTURED_CHAT_RENAME_RUNTIME_CAPABILITY =
+  'agent-session.structured.rename.v1' as const
+export const STRUCTURED_CHAT_RENAME_EXPECTED_NAME_RUNTIME_CAPABILITY =
+  'agent-session.rename.expected-name.v1' as const
 // Why: an older host strips `screen` from terminal.read and answers with the tail alone, so the
 // phone drives Claude's /model picker only where this is advertised (ORCA-1720).
 export const TERMINAL_READ_SCREEN_RUNTIME_CAPABILITY = 'terminal.read-screen.v1' as const
@@ -269,6 +274,8 @@ export const RUNTIME_CAPABILITIES = [
   'runtime.status.compat.v1',
   STRUCTURED_CHAT_RUNTIME_CAPABILITY,
   STRUCTURED_CHAT_CREATE_MESSAGE_RUNTIME_CAPABILITY,
+  STRUCTURED_CHAT_RENAME_RUNTIME_CAPABILITY,
+  STRUCTURED_CHAT_RENAME_EXPECTED_NAME_RUNTIME_CAPABILITY,
   'runtime.environments.v1',
   REMOTE_RUNTIME_SHARED_CONTROL_CAPABILITY,
   ORCHESTRATION_FEDERATION_RUNTIME_CAPABILITY,

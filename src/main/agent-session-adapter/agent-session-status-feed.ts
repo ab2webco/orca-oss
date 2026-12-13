@@ -207,7 +207,12 @@ export class AgentSessionStatusFeed {
     const record = this.tabs.record(sessionId)
     const claudeSessionId =
       this.registry.get(sessionId)?.claudeSessionId ?? record?.providerSessionId
-    if (!record || record.title !== DEFAULT_AGENT_SESSION_TAB_TITLE || !claudeSessionId) {
+    if (
+      !record ||
+      record.title !== DEFAULT_AGENT_SESSION_TAB_TITLE ||
+      record.titleSource === 'user' ||
+      !claudeSessionId
+    ) {
       return
     }
     if (this.titling.has(sessionId)) {
@@ -242,9 +247,10 @@ export class AgentSessionStatusFeed {
       status,
       latestPrompt: track.latestPrompt,
       ...(track.lastAssistantMessage ? { lastAssistantMessage: track.lastAssistantMessage } : {}),
-      ...(record.title !== DEFAULT_AGENT_SESSION_TAB_TITLE
+      ...(record.title !== DEFAULT_AGENT_SESSION_TAB_TITLE || record.titleSource === 'user'
         ? { conversationName: record.title }
         : {}),
+      ...(record.titleSource === 'user' ? { conversationNameSource: 'user' as const } : {}),
       forkedFrom: null,
       updatedAt: track.updatedAt
     }
