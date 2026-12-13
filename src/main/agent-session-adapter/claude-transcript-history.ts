@@ -165,9 +165,14 @@ export function claudeTranscriptRows(
         ...projector.restoredTurnEnded(lastWorkAt),
         ...projector.userSent(uuid, [{ type: 'text', text: prompt }], at)
       )
+      lastWorkAt = at
     }
-    lastWorkAt = at ?? lastWorkAt
-    rows.push(...projector.projectToolResults(message.content))
+    const results = projector.projectToolResults(message.content)
+    if (results.length > 0) {
+      // Why only results: a local command or meta record between turns is not the turn's work.
+      lastWorkAt = at ?? lastWorkAt
+    }
+    rows.push(...results)
   }
   rows.push(...projector.restoredTurnEnded(lastWorkAt))
   return [...rows, ...unfinishedToolCalls(rows)]

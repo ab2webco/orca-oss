@@ -191,6 +191,26 @@ describe('claudeTranscriptRows', () => {
     })
   })
 
+  it('ends a restored turn at its last reply, not at a local command run before the next prompt', () => {
+    const at = (iso: string) => ({ timestamp: `2026-12-13T20:${iso}.000Z` })
+    const rows = claudeTranscriptRows(new ClaudeSdkJournalProjector(() => 9e12), [
+      user('u1', null, 'Reply with one word: pong', at('06:48')),
+      { ...assistant('a1', 'u1', [{ type: 'text', text: 'pong' }]), ...at('06:52') },
+      user('caveat', 'a1', '<local-command-caveat>Ran locally</local-command-caveat>', {
+        isMeta: true,
+        ...at('10:11')
+      }),
+      user('cmd', 'caveat', '<local-command-stdout>Set model</local-command-stdout>', at('10:11')),
+      user('u2', 'cmd', 'Which model?', at('11:22')),
+      { ...assistant('a2', 'u2', [{ type: 'text', text: 'Sonnet' }]), ...at('11:24') }
+    ])
+
+    const final = new Map(rows.map((row) => [row.itemId, row.body]))
+    expect(final.get('turn:u1')).toMatchObject({
+      completedAt: Date.parse('2026-12-13T20:06:52.000Z')
+    })
+  })
+
   it("reads a turn stopped with this CLI's cancel marker as interrupted, without its repair reply", () => {
     const at = (iso: string) => ({ timestamp: `2026-12-13T20:${iso}.000Z` })
     const rows = claudeTranscriptRows(new ClaudeSdkJournalProjector(() => 9e12), [
