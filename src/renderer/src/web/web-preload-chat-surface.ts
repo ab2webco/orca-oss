@@ -70,10 +70,15 @@ export const webChatSurfaceShellApi = {
 } satisfies Pick<PreloadApi['shell'], 'pickAttachments'>
 
 export const webChatSurfaceFsApi = {
+  prepareDroppedPaths: () =>
+    Promise.reject(new Error('Preparing dropped file paths is not supported in the web client')),
   saveConvertedImage: () =>
     Promise.reject(new Error('Converted images are not saved in the web client')),
   discardConvertedImages: async () => {}
-} satisfies Pick<PreloadApi['fs'], 'saveConvertedImage' | 'discardConvertedImages'>
+} satisfies Pick<
+  PreloadApi['fs'],
+  'prepareDroppedPaths' | 'saveConvertedImage' | 'discardConvertedImages'
+>
 
 export const webSkillDeletionApi = {
   deleteSupported: async () => false,

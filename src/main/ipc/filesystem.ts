@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { resolveReadPathForAccess } from './user-named-file-path'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { readdir, readFile, writeFile, stat, lstat, open, rename, rm } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
@@ -929,14 +930,14 @@ export function registerFilesystemHandlers(
     'fs:stat',
     async (
       _event,
-      args: { filePath: string; connectionId?: string }
+      args: { filePath: string; connectionId?: string; access?: unknown }
     ): Promise<{ size: number; isDirectory: boolean; mtime: number }> => {
       if (args.connectionId) {
         const provider = requireSshFilesystemProvider(args.connectionId)
         const s = await provider.stat(args.filePath)
         return { size: s.size, isDirectory: s.type === 'directory', mtime: s.mtime }
       }
-      const filePath = await resolveAuthorizedPath(args.filePath, store)
+      const filePath = await resolveReadPathForAccess(args.filePath, args.access, store)
       const stats = await stat(filePath)
       return {
         size: stats.size,

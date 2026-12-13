@@ -67,6 +67,10 @@ export const chatSurfaceShellBridge = {
 } satisfies Pick<ShellApi, 'pickAttachments'>
 
 export const chatSurfaceFsBridge = {
+  prepareDroppedPaths: (args) => ipcRenderer.invoke('fs:prepareDroppedPaths', args),
   saveConvertedImage: (args) => ipcRenderer.invoke('fs:saveConvertedImage', args),
   discardConvertedImages: (paths) => ipcRenderer.invoke('fs:discardConvertedImages', paths)
-} satisfies Pick<FilesystemApi['fs'], 'saveConvertedImage' | 'discardConvertedImages'>
+} satisfies Pick<
+  FilesystemApi['fs'],
+  'prepareDroppedPaths' | 'saveConvertedImage' | 'discardConvertedImages'
+>

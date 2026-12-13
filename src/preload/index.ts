@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Why: preload is the audited renderer/Electron IPC contract; co-locating the surface eases security and type-drift review. */
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { LocalFileAccess } from '../shared/file-access/local-file-access'
 import {
   chatSurfaceAppBridge,
   chatSurfaceFsBridge,
@@ -3621,6 +3622,7 @@ const api = {
     stat: (args: {
       filePath: string
       connectionId?: string
+      access?: LocalFileAccess
     }): Promise<{ size: number; isDirectory: boolean; mtime: number }> =>
       ipcRenderer.invoke('fs:stat', args),
     pathExists: (args: { filePath: string; connectionId?: string }): Promise<boolean> =>
