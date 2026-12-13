@@ -92,6 +92,26 @@ describe('native preload chat surface members', () => {
     expect(api.runtimeEnvironments.listRelayedWslHosts).toBeUndefined()
   })
 
+  it('answers no preview URL and an idle CLI auto-update, without asking main', async () => {
+    const api = await loadApi()
+    await expect(
+      api.fs.grantRuntimeFilePreview({
+        environmentId: 'env-1',
+        worktree: 'id:wt-1',
+        relativePath: 'clip.mp4'
+      })
+    ).resolves.toBeNull()
+    await expect(api.agentCliAutoUpdate.getState()).resolves.toEqual({
+      agent: 'claude',
+      status: 'idle'
+    })
+    await expect(api.agentCliAutoUpdate.claimPrompt()).resolves.toEqual({ claimed: false })
+    const listener = vi.fn()
+    api.agentCliAutoUpdate.onChanged(listener)()
+    expect(invoke).not.toHaveBeenCalled()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
   it('reads the chats this desktop created on paired hosts from main', async () => {
     invoke.mockResolvedValue(['chat-a'])
     const api = await loadApi()

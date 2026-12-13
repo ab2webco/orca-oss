@@ -2437,3 +2437,4 @@ src/shared/updater/agent-cli-update-mode.ts
 src/shared/wsl-move/wsl-mapped-drive-share-path.ts
 src/shared/connector-asker-prompt.test.ts
 src/shared/editor/notebooks/notebook-size-limits.ts
+src/shared/file-preview/remote-file-preview-address.ts

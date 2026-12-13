@@ -919,6 +919,12 @@ function createWebPreloadApi(): Partial<PreloadApi> {
     preflight: createPreflightApi(),
     notifications: createNotificationsApi(),
     rateLimits: createRateLimitsApi(),
+    agentCliAutoUpdate: {
+      getState: () => Promise.resolve({ agent: 'claude', status: 'idle' }),
+      evaluate: () => Promise.resolve(),
+      claimPrompt: () => Promise.resolve({ claimed: false }),
+      onChanged: () => noopUnsubscribe
+    },
     minimaxCredentials: createMiniMaxCredentialsApi(),
     grokAccounts: createGrokAccountsApi(),
     codexAccounts: createAccountsApi(),
@@ -2069,6 +2075,8 @@ function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees']> {
 function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
   return {
     ...webChatSurfaceFsApi,
+    // Why: a browser serves no orca-media URLs, so viewers read the file whole.
+    grantRuntimeFilePreview: () => Promise.resolve(null),
     readDir: async ({ dirPath }) => {
       const file = await resolveRuntimeFilePath(dirPath)
       return callRuntimeResult<DirEntry[]>('files.readDir', {

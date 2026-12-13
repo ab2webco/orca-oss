@@ -13,6 +13,7 @@ import type { AgentPaneLaunchRequest } from '../shared/agent-launch/contracts/ag
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
+import { agentCliAutoUpdateApi } from './api/agent-cli-auto-update-api'
 import type { NotificationSoundResult } from '../shared/notifications/notification-settings-types'
 import {
   chatSurfaceAppBridge,
@@ -3678,6 +3679,7 @@ const api = {
       connectionId?: string
       access?: LocalFileAccess
     }): Promise<boolean> => ipcRenderer.invoke('fs:pathExists', args),
+    grantRuntimeFilePreview: () => Promise.resolve(null),
     listFiles: (args: {
       rootPath: string
       connectionId?: string
@@ -5048,6 +5050,7 @@ const api = {
       subscribeRuntimeEnvironmentFromPreload(ipcRenderer, args, callbacks)
   },
 
+  agentCliAutoUpdate: agentCliAutoUpdateApi,
   rateLimits: {
     get: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:get'),
     refresh: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:refresh'),
