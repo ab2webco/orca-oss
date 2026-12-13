@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: upstream's file without browserImportStateForHostUpdate, which only its unmounted browser slice called; ours has its own.
 import type { AppState } from '../../../types'
 import type {
   BrowserCookieImportResult,
@@ -199,14 +200,6 @@ export function updateDefaultBrowserProfileForHost(
     })
   })
   return defaultProfileWrites
-}
-
-export function browserImportStateForHostUpdate(
-  state: AppState,
-  hostId: ExecutionHostId,
-  browserSessionImportState: BrowserSlice['browserSessionImportState']
-): Partial<BrowserSlice> {
-  return getBrowserSettingsHostId(state) === hostId ? { browserSessionImportState } : state
 }
 
 export function getFallbackTabTypeForWorktree(

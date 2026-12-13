@@ -15,6 +15,7 @@ import type {
   AgentProviderSessionMetadata,
   SleepingAgentLaunchConfig
 } from '../../../../shared/agent-session-resume'
+import { isResumableTuiAgent } from '../../../../shared/agent-session-resume'
 import type { DirectSshAuthority } from '../../../../shared/ssh-types'
 import { parseAppSshPtyId } from '../../../../shared/ssh-pty-id'
 import {
@@ -1958,11 +1959,12 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
       // by paneKey by then. Re-check ownership at delete time: a reused paneKey with a fresh
       // record must never be clobbered by a check that started against the old one.
       void resolveRetirableSleepingAgentPaneKeys(
-        sleepingAgentSessionsPendingCloseCheck.map(({ paneKey, record }) => ({
-          paneKey,
-          agent: record.agent,
-          providerSession: record.providerSession
-        })),
+        // Why: the host's log reader knows only our agents; others keep their record.
+        sleepingAgentSessionsPendingCloseCheck.flatMap(({ paneKey, record }) =>
+          isResumableTuiAgent(record.agent)
+            ? [{ paneKey, agent: record.agent, providerSession: record.providerSession }]
+            : []
+        ),
         window.api.agentSessionLog?.readForIdentity
       ).then((retirablePaneKeys) => {
         if (retirablePaneKeys.size === 0) {
