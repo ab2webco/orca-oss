@@ -80,7 +80,11 @@ export type LaunchAgentInNewTabResult = {
  */
 export function launchAgentInNewTab(args: LaunchAgentInNewTabArgs): LaunchAgentInNewTabResult {
   if (launchesAsStructuredChat(args)) {
-    const outcome = launchAgentAsStructuredChat(args)
+    // A host that declines the chat gets our terminal launch, which carries the agent's command.
+    const outcome = launchAgentAsStructuredChat(args, () => {
+      const terminal = launchAgentInNewTerminalTab(args)
+      return terminal?.tabId ? { opened: true, tabId: terminal.tabId } : { opened: false }
+    })
     if (!outcome || 'refused' in outcome) {
       return null
     }
@@ -92,6 +96,10 @@ export function launchAgentInNewTab(args: LaunchAgentInNewTabArgs): LaunchAgentI
         : {})
     }
   }
+  return launchAgentInNewTerminalTab(args)
+}
+
+function launchAgentInNewTerminalTab(args: LaunchAgentInNewTabArgs): LaunchAgentInNewTabResult {
   const {
     agent,
     worktreeId,

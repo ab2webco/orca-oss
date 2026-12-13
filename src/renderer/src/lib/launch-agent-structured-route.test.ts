@@ -28,7 +28,10 @@ describe('structured launch route accounts', () => {
   })
 
   it('arms a hand-picked account before upstream creates the session', () => {
-    launchAgentAsStructuredChat({ agent: 'claude', worktreeId: 'w1', claudeAccountId: 'acc' })
+    launchAgentAsStructuredChat(
+      { agent: 'claude', worktreeId: 'w1', claudeAccountId: 'acc' },
+      () => ({ opened: false })
+    )
     expect(arm).toHaveBeenCalledWith({
       worktreeId: 'w1',
       claudeAccountId: 'acc',

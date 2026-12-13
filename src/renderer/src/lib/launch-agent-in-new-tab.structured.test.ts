@@ -34,7 +34,8 @@ describe('launchAgentInNewTab structured route', () => {
       claudeAccountId: 'acc'
     })
     expect(route.launch).toHaveBeenCalledWith(
-      expect.objectContaining({ agent: 'claude', claudeAccountId: 'acc' })
+      expect.objectContaining({ agent: 'claude', claudeAccountId: 'acc' }),
+      expect.any(Function)
     )
     expect(createTab).not.toHaveBeenCalled()
     expect(result).toEqual({ tabId: null, pasteDraftAfterLaunch: false })

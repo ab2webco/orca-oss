@@ -1,6 +1,7 @@
 /** Fences text Orca quotes into a prompt but did not write: tickets, PR and bot comments, CI logs, reports (ORCA-1598). */
 
-import { createHash } from 'node:crypto'
+// Why namespace: the renderer loads this file for the one-argument fence; a named import trips Vite's browser stub at load.
+import * as nodeCrypto from 'node:crypto'
 import { QUOTED_TEXT_UNSAFE_CHARS } from './quoted-text-rule'
 
 export const QUOTED_TEXT_TOKEN_LENGTH = 20
@@ -11,7 +12,8 @@ const blockTextOf = (text: string): string =>
 
 /** First 20 hex of the text's sha256: the text cannot carry its own end line without a hash fixed point. */
 export const quotedTextTokenOf = (text: string): string =>
-  createHash('sha256')
+  nodeCrypto
+    .createHash('sha256')
     .update(blockTextOf(text), 'utf8')
     .digest('hex')
     .slice(0, QUOTED_TEXT_TOKEN_LENGTH)
