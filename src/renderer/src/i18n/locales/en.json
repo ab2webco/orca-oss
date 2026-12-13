@@ -17058,6 +17058,10 @@
         },
         "GameTeamPrCard": {
           "files": "{{count}} files"
+        },
+        "GameTeamMemoryChip": {
+          "saved": "Saved to memory",
+          "seen": "seen {{count}} times"
         }
       },
       "team-scene": {

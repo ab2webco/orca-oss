@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest'
+import {
+  AgentSessionTabInventory,
+  type AgentSessionTabPersistence,
+  type AgentSessionTabRecord
+} from './agent-session-tab-inventory'
+
+function chat(sessionId: string, worktreeId = 'r1::/wt'): AgentSessionTabRecord {
+  return {
+    tabId: `tab-${sessionId}`,
+    sessionId,
+    worktreeId,
+    worktreePath: '/wt',
+    repoId: 'r1',
+    agent: 'claude',
+    title: 'Claude',
+    createdAt: 1
+  }
+}
+
+function disk(
+  initial: string | null = null
+): AgentSessionTabPersistence & { contents: string | null } {
+  const file = {
+    contents: initial,
+    read: () => file.contents,
+    write: (next: string) => {
+      file.contents = next
+    }
+  }
+  return file
+}
+
+describe('AgentSessionTabInventory', () => {
+  it("publishes a worktree's chats as upstream agent-session tabs, a newer version per change", () => {
+    const inventory = new AgentSessionTabInventory()
+    inventory.add(chat('s1'))
+    const first = inventory.snapshot('r1::/wt')
+    inventory.add(chat('s2'))
+    inventory.add(chat('s3', 'r2::/other'))
+    const second = inventory.snapshot('r1::/wt')
+
+    expect(first.tabs).toEqual([
+      {
+        type: 'agent-session',
+        id: 'tab-s1',
+        title: 'Claude',
+        sessionId: 's1',
+        agent: 'claude',
+        appendToGroup: true,
+        isActive: false
+      }
+    ])
+    expect(second.tabs.map((tab) => tab.id)).toEqual(['tab-s1', 'tab-s2'])
+    expect(second.snapshotVersion).toBeGreaterThan(first.snapshotVersion)
+    expect(second.publicationEpoch).toBe(first.publicationEpoch)
+  })
+
+  it('keeps publishing a worktree whose last chat closed, as an empty list', () => {
+    const inventory = new AgentSessionTabInventory()
+    inventory.add(chat('s1'))
+    expect(inventory.remove('s1')).toBe(true)
+    expect(inventory.remove('s1')).toBe(false)
+
+    expect(inventory.snapshots()).toEqual([
+      expect.objectContaining({ worktree: 'r1::/wt', tabs: [], snapshotVersion: 2 })
+    ])
+  })
+
+  it('tells listeners which worktree changed, and only on a real change', () => {
+    const inventory = new AgentSessionTabInventory()
+    const changed: string[] = []
+    inventory.onChanged((worktreeId) => changed.push(worktreeId))
+    inventory.add(chat('s1'))
+    inventory.add(chat('s1'))
+    inventory.update('s1', { providerSessionId: 'claude-1' })
+    inventory.update('s1', { providerSessionId: 'claude-1' })
+
+    expect(changed).toEqual(['r1::/wt', 'r1::/wt'])
+  })
+
+  it('saves every change and lists what an earlier run saved under a new epoch', () => {
+    const file = disk()
+    const before = new AgentSessionTabInventory()
+    before.attachPersistence(file)
+    before.add(chat('s1'))
+    before.update('s1', { providerSessionId: 'claude-1' })
+
+    const after = new AgentSessionTabInventory()
+    after.attachPersistence(file)
+
+    expect(after.record('s1')).toEqual({ ...chat('s1'), providerSessionId: 'claude-1' })
+    expect(after.snapshot('r1::/wt').tabs).toEqual([expect.objectContaining({ sessionId: 's1' })])
+    expect(after.snapshot('r1::/wt').publicationEpoch).not.toBe(
+      before.snapshot('r1::/wt').publicationEpoch
+    )
+  })
+
+  it('starts empty from a damaged or foreign file instead of failing', () => {
+    const damaged = new AgentSessionTabInventory()
+    damaged.attachPersistence(disk('{not json'))
+    const foreign = new AgentSessionTabInventory()
+    foreign.attachPersistence(disk(JSON.stringify([{ sessionId: 's1' }, chat('s2')])))
+
+    expect(damaged.saved()).toEqual([])
+    expect(foreign.saved().map((record) => record.sessionId)).toEqual(['s2'])
+  })
+})

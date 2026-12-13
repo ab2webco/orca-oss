@@ -16176,6 +16176,10 @@
         },
         "GameTeamPrCard": {
           "files": "{{count}} archivos"
+        },
+        "GameTeamMemoryChip": {
+          "saved": "Guardado en memoria",
+          "seen": "visto {{count}} veces"
         }
       },
       "terminal-pane": {

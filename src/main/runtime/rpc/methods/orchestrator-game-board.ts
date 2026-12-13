@@ -99,8 +99,6 @@ const GameInboxParams = z
   .optional()
 
 // Why opt-in: only the Team thread view asks for it; an older host strips `team` and sends none.
-const GameInboxThreadsParams = z.object({ ...Caller, team: z.boolean().optional() }).optional()
-
 const GameOwnerReplyToMemberParams = z.object({
   ...Caller,
   id: z.string().min(1).max(80),
@@ -241,16 +239,6 @@ export const ORCHESTRATOR_GAME_BOARD_METHODS: RpcMethod[] = [
         ticket: params?.ticket,
         unread: params?.unread,
         markRead: params?.markRead
-      })
-  }),
-  defineMethod({
-    name: 'game.inboxThreads',
-    params: GameInboxThreadsParams,
-    handler: async (params, { runtime }) =>
-      runtime.getGameBoard().inboxThreads({
-        worktreeId: params?.worktreeId,
-        terminalHandle: params?.terminalHandle,
-        team: params?.team
       })
   }),
   defineMethod({
