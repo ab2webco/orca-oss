@@ -1,4 +1,5 @@
 import type { Notification } from 'electron'
+import type { ShownNotificationSubject } from './notification-retirement'
 
 const NOTIFICATION_DISPLAY_CONFIRMATION_TIMEOUT_MS = 2500
 const NOTIFICATION_RELEASE_FALLBACK_MS = 5 * 60 * 1000
@@ -7,7 +8,7 @@ const NOTIFICATION_RELEASE_FALLBACK_MS = 5 * 60 * 1000
 export const activeNotifications = new Set<Notification>()
 export const activeNotificationsById = new Map<
   string,
-  { notification: Notification; release: () => void }
+  { notification: Notification; release: () => void; subject?: ShownNotificationSubject }
 >()
 
 export function retainNotificationUntilRelease(

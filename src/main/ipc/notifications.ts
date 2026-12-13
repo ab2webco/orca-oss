@@ -13,6 +13,7 @@ import { readNotificationAuthorizationStatus } from './notification-authorizatio
 import { setTrayAttention } from '../tray/system-tray'
 import { isMainWindowVisible } from '../window/main-window-visibility'
 import { activeNotificationsById } from './native-notification-lifecycle'
+import { retireShownNotifications } from './notification-retirement'
 import { deliverNativeNotification } from './native-notification-delivery'
 import {
   REPEATED_COMPLETION_WINDOW_MS,
@@ -91,21 +92,45 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
   )
 
   ipcMain.removeHandler('notifications:dismiss')
-  ipcMain.handle('notifications:dismiss', (_event, ids: string[]): NotificationDismissResult => {
-    const uniqueIds = Array.from(
-      new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0))
-    )
-    let dismissed = 0
-    for (const id of uniqueIds) {
-      const entry = activeNotificationsById.get(id)
-      if (entry) {
-        entry.notification.close()
-        entry.release()
-        dismissed += 1
+  ipcMain.handle(
+    'notifications:dismiss',
+    (_event, ids: string[], paneKeys?: unknown): NotificationDismissResult => {
+      const uniqueIds = Array.from(
+        new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0))
+      )
+      let dismissed = 0
+      for (const id of uniqueIds) {
+        const entry = activeNotificationsById.get(id)
+        if (entry) {
+          entry.notification.close()
+          entry.release()
+          dismissed += 1
+        }
+        runtime?.dismissMobileNotification(id)
       }
-      runtime?.dismissMobileNotification(id)
+      // Upstream's reads (third argument) retire runtime attention records, which this build keeps none of.
+      const panes = new Set(
+        Array.isArray(paneKeys) ? paneKeys.filter((key) => typeof key === 'string') : []
+      )
+      if (panes.size > 0) {
+        dismissed += retireShownNotifications(
+          (subject) => subject.paneKey !== undefined && panes.has(subject.paneKey),
+          (id) => runtime?.dismissMobileNotification(id)
+        )
+      }
+      return { dismissed }
     }
-    return { dismissed }
+  )
+  ipcMain.removeHandler('notifications:settleStructuredPrompts')
+  // A chat with no prompt left open retires the alerts that announced its prompts.
+  ipcMain.handle('notifications:settleStructuredPrompts', (_event, _scope, sessionId: unknown) => {
+    if (typeof sessionId !== 'string' || !sessionId) {
+      return
+    }
+    retireShownNotifications(
+      (subject) => subject.promptSessionId === sessionId,
+      (id) => runtime?.dismissMobileNotification(id)
+    )
   })
 
   ipcMain.removeHandler('notifications:dispatch')
