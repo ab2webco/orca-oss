@@ -3154,7 +3154,8 @@ export function useIpcEvents(): void {
           store
         const target = resolveZoomTarget({
           activeView,
-          activeTabType,
+          // An agent-session chat zooms like a terminal pane: its own view owns the text size.
+          activeTabType: activeTabType === 'agent-session' ? 'terminal' : activeTabType,
           activeElement: document.activeElement
         })
         if (target === 'terminal') {
