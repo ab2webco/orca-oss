@@ -2,12 +2,14 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
+import type { AgentSessionAttachmentClipboardTarget } from '../shared/agent-session/agent-session-attachments'
 import {
   chatSurfaceAppBridge,
   chatSurfaceFsBridge,
   chatSurfaceShellBridge,
   chatSurfaceSpeechBridge,
   chatSurfaceUiBridge,
+  chatSurfaceWorktreesBridge,
   linkPreviewBridge
 } from './api/chat-surface-bridges'
 import { subscribeLocalRuntime } from './api/local-runtime-subscribe-bridge'
@@ -321,7 +323,10 @@ import type {
   LocalLogTailReadResult,
   LocalLogTailWatchArgs
 } from '../shared/local-log-tail-types'
-import { subscribeRuntimeEnvironmentFromPreload } from './runtime-environment-subscriptions'
+import {
+  cancelRuntimeEnvironmentSubscriptionFromPreload,
+  subscribeRuntimeEnvironmentFromPreload
+} from './runtime-environment-subscriptions'
 import type { RuntimeEnvironmentSubscriptionHandle } from './runtime-environment-subscriptions'
 import type { HostedReviewForBranchArgs } from '../shared/hosted-review'
 import type { ReadClipboardTextOptions } from '../shared/clipboard-text'
@@ -847,6 +852,7 @@ const api = {
   } satisfies PreloadApi['sparsePresets'],
 
   worktrees: {
+    ...chatSurfaceWorktreesBridge,
     list: (args) => ipcRenderer.invoke('worktrees:list', args),
     listRetiredNames: (args) => ipcRenderer.invoke('worktrees:listRetiredNames', args),
 
@@ -4559,6 +4565,11 @@ const api = {
     saveClipboardImageAsTempFile: (args?: {
       connectionId?: string | null
       runtimeEnvironmentId?: string | null
+      agentSessionAttachment?: AgentSessionAttachmentClipboardTarget
+      forNativeChatDraft?: boolean
+      forStructuredChat?: boolean
+      png?: Uint8Array
+      eventImageBytes?: Uint8Array
     }): Promise<string | null> => ipcRenderer.invoke('clipboard:saveImageAsTempFile', args),
     writeClipboardText: (text: string): Promise<void> =>
       ipcRenderer.invoke('clipboard:writeText', text),
@@ -4921,15 +4932,24 @@ const api = {
       params?: unknown
       timeoutMs?: number
       expectedEnvironmentPairingRevision?: number
+      expectedEnvironmentRuntimeId?: string
+      background?: boolean
+      wake?: boolean
     }): Promise<RuntimeRpcResponse<unknown>> =>
       ipcRenderer.invoke('runtimeEnvironments:call', args),
+    cancelSubscription: (args: { subscriptionId: string }): Promise<void> =>
+      cancelRuntimeEnvironmentSubscriptionFromPreload(ipcRenderer, args.subscriptionId),
     subscribe: async (
       args: {
+        subscriptionId?: string
         selector: string
         method: string
         params?: unknown
         timeoutMs?: number
         expectedEnvironmentPairingRevision?: number
+        expectedEnvironmentRuntimeId?: string
+        background?: boolean
+        wake?: boolean
       },
       callbacks: {
         onResponse: (response: RuntimeRpcResponse<unknown>) => void

@@ -21,6 +21,7 @@ import type {
 } from '../../../shared/ai-vault-session-title'
 import type { AiVaultPrepareSessionResumeResult } from '../../../shared/ai-vault-resume-preparation'
 import { buildNativeChatUnsubscribe } from '../../../shared/native-chat-stream-unsubscribe'
+import { generatedNoteImageLayout } from '../../../shared/native-chat/media-notes/generated-note-image'
 import type {
   ComputerUsePermissionSetupResult,
   ComputerUsePermissionStatusResult
@@ -167,6 +168,7 @@ import {
   webChatSurfaceFsApi,
   webChatSurfaceShellApi,
   webChatSurfaceUiApi,
+  webChatSurfaceWorktreesApi,
   webSkillDeletionApi
 } from './web-preload-chat-surface'
 
@@ -251,7 +253,14 @@ async function convertImageBlobToPng(blob: Blob): Promise<Blob> {
   }
 }
 
-async function readClipboardImagePngBase64(): Promise<string | null> {
+async function readClipboardImagePngBase64(eventImage?: Blob): Promise<string | null> {
+  // Insecure origins have no async clipboard, so a paste event's own picture is the only source.
+  if (eventImage) {
+    assertClipboardImageBlobWithinLimit(eventImage)
+    return blobToBase64(
+      eventImage.type === 'image/png' ? eventImage : await convertImageBlobToPng(eventImage)
+    )
+  }
   const clipboard = navigator.clipboard as
     | (Clipboard & { read?: () => Promise<ClipboardItem[]> })
     | undefined
@@ -1616,18 +1625,56 @@ function createRuntimeEnvironmentsApi(): NonNullable<Partial<PreloadApi>['runtim
       callEnvironmentEnvelope<RuntimeStatus>(selector, 'status.get', undefined, timeoutMs),
     call: ({ selector, method, params, timeoutMs }) =>
       callEnvironmentEnvelope(selector, method, params, timeoutMs),
-    subscribe: async ({ selector, method, params, timeoutMs }, callbacks) => {
+    cancelSubscription: async ({ subscriptionId }) => {
+      const entry = webEnvironmentSubscriptions.get(subscriptionId)
+      webEnvironmentSubscriptions.delete(subscriptionId)
+      if (entry && entry !== 'pending') {
+        entry.unsubscribe()
+      }
+    },
+    subscribe: async ({ subscriptionId, selector, method, params, timeoutMs }, callbacks) => {
       const environment = resolveEnvironment(selector)
       const client = getClientForEnvironment(environment)
-      const subscription = await client.subscribe(method, params, callbacks, { timeoutMs })
+      if (subscriptionId) {
+        if (webEnvironmentSubscriptions.has(subscriptionId)) {
+          throw new Error('Runtime environment subscription id already exists')
+        }
+        webEnvironmentSubscriptions.set(subscriptionId, 'pending')
+      }
+      let subscription: Awaited<ReturnType<typeof client.subscribe>>
+      try {
+        subscription = await client.subscribe(method, params, callbacks, { timeoutMs })
+      } catch (error) {
+        if (subscriptionId) {
+          webEnvironmentSubscriptions.delete(subscriptionId)
+        }
+        throw error
+      }
       if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
         subscription.unsubscribe()
         throw new Error('runtime_manually_disconnected')
       }
-      return subscription
+      if (!subscriptionId) {
+        return subscription
+      }
+      // A cancel while the host was still answering removed the pending entry.
+      if (webEnvironmentSubscriptions.get(subscriptionId) !== 'pending') {
+        subscription.unsubscribe()
+        throw new Error('Runtime environment subscription was cancelled')
+      }
+      webEnvironmentSubscriptions.set(subscriptionId, subscription)
+      return {
+        ...subscription,
+        unsubscribe: () => {
+          webEnvironmentSubscriptions.delete(subscriptionId)
+          subscription.unsubscribe()
+        }
+      }
     }
   }
 }
+
+const webEnvironmentSubscriptions = new Map<string, 'pending' | { unsubscribe: () => void }>()
 
 function createAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault']> {
   return {
@@ -1828,6 +1875,7 @@ function createReposApi(): NonNullable<Partial<PreloadApi>['repos']> {
 
 function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees']> {
   return {
+    ...webChatSurfaceWorktreesApi,
     list: async ({ repoId }) => {
       const owned = await callRuntimeResultWithOwner<{ worktrees: Worktree[] }>('worktree.list', {
         repo: repoId,
@@ -2866,14 +2914,21 @@ function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
       ),
     readSelectionClipboardText: () =>
       Promise.reject(new Error('Selection clipboard is unavailable in the web client')),
-    saveClipboardImageAsTempFile: async (args?: {
-      connectionId?: string | null
-      runtimeEnvironmentId?: string | null
-    }) => {
+    saveClipboardImageAsTempFile: async (
+      args?: Parameters<PreloadApi['ui']['saveClipboardImageAsTempFile']>[0]
+    ) => {
       if (!requireActiveEnvironmentOrNull()) {
         return null
       }
-      const contentBase64 = await readClipboardImagePngBase64()
+      if (args?.agentSessionAttachment) {
+        throw new Error('Pasted images for a paired server chat are not available in this build.')
+      }
+      if (args?.png && !generatedNoteImageLayout(args.png)) {
+        throw new Error('Notes image is not a PNG Orca can save.')
+      }
+      const contentBase64 = args?.png
+        ? await blobToBase64(new Blob([new Uint8Array(args.png)], { type: 'image/png' }))
+        : await readClipboardImagePngBase64(args?.eventImage)
       if (!contentBase64) {
         return null
       }

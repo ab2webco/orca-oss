@@ -20,6 +20,7 @@ import {
   subscribeRuntimeEnvironment
 } from './runtime-environment-transport-routing'
 import { RUNTIME_ENVIRONMENT_HANDLER_CHANNELS } from './runtime-environment-handler-channels'
+import type { RuntimeEnvironmentCallOptions } from './runtime-environment-call-options'
 
 type RetainedRemoteRuntimeSubscription = RemoteRuntimeSubscription & {
   environmentId: string
@@ -28,6 +29,10 @@ type RetainedRemoteRuntimeSubscription = RemoteRuntimeSubscription & {
   notifyClosed: () => void
 }
 const remoteRuntimeSubscriptions = new Map<string, RetainedRemoteRuntimeSubscription>()
+const pendingRuntimeSubscriptions = new Map<
+  string,
+  { ownerWebContentsId: number; close: () => void }
+>()
 const getUserDataPath = (): string => app.getPath('userData')
 
 function closeSubscriptionsForEnvironment(environmentId: string): void {
@@ -90,13 +95,16 @@ export function registerRuntimeEnvironmentHandlers(store: Store): void {
         timeoutMs?: number
         subscriptionId?: string
         expectedEnvironmentPairingRevision?: number
-      }
+      } & RuntimeEnvironmentCallOptions
     ): Promise<{ subscriptionId: string; requestId: string }> => {
       const subscriptionId =
         typeof args.subscriptionId === 'string' && args.subscriptionId.length > 0
           ? args.subscriptionId
           : randomUUID()
-      if (remoteRuntimeSubscriptions.has(subscriptionId)) {
+      if (
+        remoteRuntimeSubscriptions.has(subscriptionId) ||
+        pendingRuntimeSubscriptions.has(subscriptionId)
+      ) {
         throw new Error('Runtime environment subscription id already exists')
       }
       const environment = resolveEnvironment(getUserDataPath(), args.selector)
@@ -109,6 +117,12 @@ export function registerRuntimeEnvironmentHandlers(store: Store): void {
         pairingRevision !== args.expectedEnvironmentPairingRevision
       ) {
         throw new Error('Runtime environment pairing changed; refresh and try again')
+      }
+      if (
+        args.expectedEnvironmentRuntimeId !== undefined &&
+        environment.runtimeId !== args.expectedEnvironmentRuntimeId
+      ) {
+        throw new Error('Runtime environment identity changed; refresh and try again')
       }
       const transportGeneration = getRuntimeEnvironmentTransportGeneration(environment.id)
       const transportIsCurrent = (): boolean =>
@@ -153,6 +167,14 @@ export function registerRuntimeEnvironmentHandlers(store: Store): void {
       }
       sender.once('destroyed', closeSubscription)
       destroyedListenerAttached = true
+      // A cancel can arrive while the host is still answering; it closes the subscription once open.
+      let cancelled = false
+      pendingRuntimeSubscriptions.set(subscriptionId, {
+        ownerWebContentsId,
+        close: () => {
+          cancelled = true
+        }
+      })
       try {
         subscription = await subscribeRuntimeEnvironment(
           getUserDataPath(),
@@ -185,6 +207,13 @@ export function registerRuntimeEnvironmentHandlers(store: Store): void {
       } catch (error) {
         removeDestroyedListener()
         throw error
+      } finally {
+        pendingRuntimeSubscriptions.delete(subscriptionId)
+      }
+      if (cancelled) {
+        removeDestroyedListener()
+        subscription.close()
+        throw new Error('Runtime environment subscription was cancelled')
       }
       let pairingIsCurrent = false
       try {
@@ -222,6 +251,11 @@ export function registerRuntimeEnvironmentHandlers(store: Store): void {
   ipcMain.handle(
     'runtimeEnvironments:unsubscribe',
     (event, args: { subscriptionId: string }): { unsubscribed: boolean } => {
+      const pending = pendingRuntimeSubscriptions.get(args.subscriptionId)
+      if (pending?.ownerWebContentsId === event.sender.id) {
+        pending.close()
+        return { unsubscribed: true }
+      }
       const subscription = remoteRuntimeSubscriptions.get(args.subscriptionId)
       if (!subscription || subscription.ownerWebContentsId !== event.sender.id) {
         return { unsubscribed: false }
