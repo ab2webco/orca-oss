@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store'
 import { ArtifactPublishedLinkPanel } from './ArtifactPublishedLinkPanel'
 import { getPublishedArtifactLink } from './artifact-published-link-client'
-import { publishArtifactFromSurface } from './artifact-publish-flow'
+import { publishArtifactFromSurface, type PreparedArtifactRequest } from './artifact-publish-flow'
 
 type PublishedLinkLookup = {
   key: string
@@ -25,7 +25,7 @@ export function ArtifactPublishButton({
   disabled
 }: {
   sourceKey: string
-  createRequest: () => Promise<ArtifactWriteRequest>
+  createRequest: () => Promise<ArtifactWriteRequest | PreparedArtifactRequest>
   className?: string
   disabled?: boolean
 }): React.JSX.Element {

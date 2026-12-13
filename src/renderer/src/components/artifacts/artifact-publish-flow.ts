@@ -21,6 +21,7 @@ export type ArtifactPublishPreparationErrorCode =
   | 'empty'
   | 'too-large'
   | 'unreadable'
+  | 'visual-unreadable'
   | 'unsupported'
   | 'binary'
 
@@ -43,14 +44,18 @@ export function validateArtifactPublishRequest(
 }
 
 export async function publishArtifactFromSurface(
-  createRequest: () => Promise<ArtifactWriteRequest>
+  createRequest: () => Promise<ArtifactWriteRequest | PreparedArtifactRequest>
 ): Promise<ArtifactPublishResult | null> {
   try {
     if (!(await ensureArtifactAccountConnected())) {
       return null
     }
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const request = validateArtifactPublishRequest(await createRequest())
+      const created = await createRequest()
+      // Our button has no notice step, so a prepared request publishes like upstream's without a hold.
+      const request = validateArtifactPublishRequest(
+        'notice' in created ? created.request : created
+      )
       const result = await callRuntimeRpc<ArtifactCloudOperation<ArtifactPublishResult>>(
         LOCAL_RUNTIME,
         'artifacts.publish',
@@ -132,6 +137,11 @@ function artifactPreparationErrorDescription(code: ArtifactPublishPreparationErr
       return translate(
         'auto.components.artifacts.artifact-publish-flow.e2ed5acd8c',
         "Orca Lab couldn't read this file. Open it from a workspace and try again."
+      )
+    case 'visual-unreadable':
+      return translate(
+        'auto.components.artifacts.artifact-publish-flow.visualUnreadable',
+        "Couldn't read this visual to share it."
       )
     case 'unsupported':
       return translate(

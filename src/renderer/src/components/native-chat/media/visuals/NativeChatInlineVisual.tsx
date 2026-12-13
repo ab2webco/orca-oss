@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: shares through our ArtifactPublishButton, which has no variant, size or controlled popover.
 import { useAppStore } from '@/store/index'
 import { captureLinkOpenIntent } from '@/lib/links/placement/link-open-intent'
 import { beginLinkOpenRequest } from '@/lib/links/link-open-request'
@@ -107,7 +108,8 @@ export function NativeChatInlineVisual({
   )
   const [retired, setRetired] = useState(false)
   // Share's popover is portalled, so hover and focus-within can't keep the toolbar shown.
-  const [shareOpen, setShareOpen] = useState(false)
+  // Our share button owns its popover, so the toolbar never pins open for it.
+  const shareOpen = false
   const isVisible = useNativeChatPaneVisible()
   const forwardGesture = useContext(NativeChatForwardedGestureContext)
   const state = useNativeChatVisualDocument(
@@ -158,12 +160,8 @@ export function NativeChatInlineVisual({
               </TooltipContent>
             </Tooltip>
             <ArtifactPublishButton
-              variant="outline"
-              size="icon-xs"
               sourceKey={nativeChatVisualShareKey(owner, state.document.path)}
               createRequest={() => readNativeChatVisualShareRequest(owner, file)}
-              open={shareOpen}
-              onOpenChange={setShareOpen}
             />
           </div>
           <NativeChatVisualFrame

@@ -9,6 +9,7 @@ import type {
   WorkspaceLinkedItem,
   WorktreeStartupLaunch
 } from '../../../shared/types'
+import type { ExecutionHostId } from '../../../shared/execution-host'
 import type { AgentStartupPlan } from '@/lib/tui-agent-startup'
 import type { AgentStartedTelemetry } from '@/lib/worktree-activation'
 import type { TaskSourceContext, WorkspaceRunContext } from '../../../shared/task-source-context'
@@ -32,6 +33,8 @@ export type WorktreeCreationProgressMode = 'stepped' | 'indeterminate'
  */
 export type WorktreeCreationRequest = {
   repoId: string
+  /** Upstream's execution owner kept across retries; our creation flow leaves it unset. */
+  executionHostId?: ExecutionHostId
   /** Source host/account that produced the linked task. Kept separate from the
    *  run context so Retry does not infer provider ownership from the run host. */
   taskSourceContext?: TaskSourceContext | null
