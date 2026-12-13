@@ -64,3 +64,15 @@ overrides:
   undici@^6: 6.29.1
   # GHSA-xjj6-f33q-929c, GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-2m5v-pch6-74hx, GHSA-4w7w-5xrc-9h26
   undici@^7: 7.30.1
+
+# Orca runs the user's own Claude CLI through pathToClaudeCodeExecutable; skip the SDK's bundled
+# CLIs (~95 MB per platform) so that path stays mandatory (ORCA-1718).
+ignoredOptionalDependencies:
+  - '@anthropic-ai/claude-agent-sdk-darwin-arm64'
+  - '@anthropic-ai/claude-agent-sdk-darwin-x64'
+  - '@anthropic-ai/claude-agent-sdk-linux-arm64'
+  - '@anthropic-ai/claude-agent-sdk-linux-arm64-musl'
+  - '@anthropic-ai/claude-agent-sdk-linux-x64'
+  - '@anthropic-ai/claude-agent-sdk-linux-x64-musl'
+  - '@anthropic-ai/claude-agent-sdk-win32-arm64'
+  - '@anthropic-ai/claude-agent-sdk-win32-x64'

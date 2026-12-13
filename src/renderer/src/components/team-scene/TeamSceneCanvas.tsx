@@ -194,6 +194,10 @@ export function TeamSceneCanvas({
       if (canvas.parentElement && canvas.parentElement.dataset.sceneSeats !== seats) {
         canvas.parentElement.dataset.sceneSeats = seats
       }
+      const stewardStage = world.bodies.has('steward') ? world.stewardVisit.stage : ''
+      if (canvas.parentElement && canvas.parentElement.dataset.sceneSteward !== stewardStage) {
+        canvas.parentElement.dataset.sceneSteward = stewardStage
+      }
       // Why keyed, and by a few px: the overlay re-renders only when a line, size or speaker moves,
       // so a walking lead's bubble follows it without a render every frame.
       const key = `${width}|${advisor}|${steward}|${leadAttends}|${[...anchors]

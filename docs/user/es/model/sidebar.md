@@ -70,21 +70,25 @@ Las marcas de estado y de no leído siempre se muestran. Si nunca cambiaste tus 
 estos valores por defecto; un perfil que personalizaste conserva sus elecciones.
 
 ## El menú +
-<!-- sourceHash: 0395aa87abb57ce1 -->
+<!-- sourceHash: 23bd624c681bd48d -->
 
-**+** (**New tab**) abre un menú con hasta tres grupos:
+**+** (**New tab**) abre un menú que se lee de arriba abajo:
 
-- **Team**, solo en un proyecto que tiene líder:
-  - Con el líder en marcha: **Go to lead** abre la sesión del líder, y **Add member…** lista el To Do
-    del proyecto con un selector **Member account**. Elegir un ticket pide al líder que inicie un
+- Un campo de búsqueda de pestañas abiertas, archivos, URL y agentes.
+- Una fila de iconos: **New Terminal** (y cada shell de Windows), **New Browser Tab**, los archivos
+  Markdown y el emulador móvil, y al final un engranaje que abre los ajustes de atajos. Pasa el
+  puntero o el foco por un icono para ver su nombre y su atajo; Izquierda y Derecha recorren la fila.
+- **Team**, solo en un proyecto que tiene lead:
+  - Con el lead en marcha: **Go to lead** abre la sesión del lead, y **Add member…** lista el To Do
+    del proyecto con un selector **Member account**. Elegir un ticket pide al lead que inicie un
     miembro para él.
-  - Con el líder cerrado pero conservado: **Reopen team** recupera al líder en su cuenta, y **Start
-    fresh lead…** pide confirmación y luego inicia un líder nuevo (`/orca-game:lead fresh`) en la
-    cuenta que elijas.
-- **Terminal**: **New Terminal** (y cada shell de Windows), **New Browser Tab**, el emulador móvil y
-  los archivos Markdown.
-- **Agents**: cada agente que Orca Lab detectó. **Claude Agent Teams** sale de esta lista mientras el
-  proyecto tiene líder, para que no inicies un segundo.
+  - Con el lead cerrado pero guardado: **Reopen team** recupera al lead en su cuenta (pasa el puntero
+    para ver cuál). **Start a new lead…** abre la lista de cuentas; elegir una pide confirmación y
+    luego inicia un lead nuevo (`/orca-game:lead fresh`) en ella. **Retire saved lead…** pregunta
+    antes y luego olvida la conversación guardada.
+- Cada agente que Orca Lab detectó, y luego **Agent settings…**. La flecha junto a un agente elige la
+  cuenta con la que arranca. **Claude Agent Teams** sale de esta lista mientras el proyecto tiene
+  lead, para que no inicies un segundo.
 
 El To Do de **Add member…** sale de cada tracker vinculado al proyecto: la entrada
 `orchestratorGame.todo` de `orca.yaml`, el proyecto de Plane vinculado, la clave de Jira o Linear del

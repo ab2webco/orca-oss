@@ -74,6 +74,12 @@ export const styles = StyleSheet.create({
     fontSize: MONO_SIZE,
     fontWeight: '700'
   },
+  relayLabel: {
+    color: colors.textMuted,
+    fontFamily: typography.monoFamily,
+    fontSize: MONO_SIZE,
+    fontWeight: '700'
+  },
   toolRunLabel: {
     flex: 1,
     color: colors.textMuted,

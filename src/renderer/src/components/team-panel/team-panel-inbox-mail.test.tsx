@@ -3,8 +3,13 @@
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GameInboxThreads } from '../../../../shared/orchestrator-game-inbox-threads'
+import { gameTeamThreadFromThreads } from '../../../../shared/orchestrator-game-team-thread'
 import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
-import type { GameMemberReply } from '@/components/game-inbox/game-inbox-threads-client'
+import type {
+  GameInboxThreadsWithTeam,
+  GameMemberReply
+} from '@/components/game-inbox/game-inbox-threads-client'
+import type { GameTeamThreadPeople } from '@/components/game-inbox/GameTeamThreadView'
 import { TeamInboxView } from './team-panel-inbox-tab'
 
 // Moved from GameInboxSheet.test.tsx when the Inbox tab replaced the Sheet (ORCA-1072).
@@ -28,7 +33,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 const AN_HOUR_AGO = new Date(Date.now() - 60 * 60 * 1000).toISOString()
 
-const THREADS: GameInboxThreads = {
+const MAIL: GameInboxThreads = {
   threads: [
     {
       ticket: 'ORCA-12',
@@ -84,6 +89,13 @@ const THREADS: GameInboxThreads = {
   ]
 }
 
+// Why merged threads: the Team thread an older host gives is enough to drive the view.
+const withTeam = (threads: GameInboxThreads): GameInboxThreadsWithTeam => ({
+  ...threads,
+  team: { ...gameTeamThreadFromThreads(threads), fromThreads: false }
+})
+const THREADS = withTeam(MAIL)
+
 afterEach(() => {
   cleanup()
 })
@@ -91,8 +103,10 @@ afterEach(() => {
 function renderSheet(
   onReply: (reply: GameMemberReply) => Promise<void> = async () => {},
   undelivered: GameOwnerQuestion[] = [],
-  threads: GameInboxThreads = THREADS,
-  onDismiss: (settle: { id: string; note: string }) => Promise<void> = async () => {}
+  threads: GameInboxThreadsWithTeam = THREADS,
+  onDismiss: (settle: { id: string; note: string }) => Promise<void> = async () => {},
+  people: GameTeamThreadPeople = { lead: null, byTicket: new Map() },
+  onPost: (post: { text: string; ticket?: string }) => Promise<void> = async () => {}
 ) {
   return render(
     <TeamInboxView
@@ -111,6 +125,8 @@ function renderSheet(
       agentAnswers={[]}
       onOpenAgent={() => {}}
       memberNames={new Map()}
+      people={people}
+      onPost={onPost}
     />
   )
 }
@@ -215,26 +231,216 @@ describe("Inbox tab: the lead's mail", () => {
     )
   })
 
-  it("opens a ticket's thread from Threads: typed messages in order and the failure shown", () => {
+  it('shows the team in one Thread: work started as a quiet line, the report with its failure', () => {
     const view = renderSheet()
-    tab(view, /Threads/)
+    tab(view, /Thread/)
 
-    expect(view.getByTestId('game-inbox-thread-ORCA-14')).toBeTruthy()
-    act(() => fireEvent.click(view.getByTestId('game-inbox-thread-ORCA-12')))
-
-    const messages = view.getAllByTestId(/^game-inbox-message-/)
-    expect(messages.map((one) => one.getAttribute('data-testid'))).toEqual([
-      'game-inbox-message-m1',
-      'game-inbox-message-m2'
+    const posts = view.getAllByTestId(/^game-team-post-/)
+    expect(posts.map((one) => one.getAttribute('data-team-post-kind'))).toEqual([
+      'started',
+      'report'
     ])
-    expect(within(messages[0]!).getByText('Dispatch')).toBeTruthy()
-    expect(within(messages[1]!).getByText('Report')).toBeTruthy()
-    expect(within(messages[1]!).getByRole('alert').textContent).toMatch(
-      /Rejected: summary is empty/
-    )
+    expect(posts[0]!.textContent).toMatch(/Lead started ORCA-12/)
+    expect(within(posts[1]!).getByText('Report')).toBeTruthy()
+    expect(within(posts[1]!).getByRole('alert').textContent).toMatch(/Rejected: summary is empty/)
+  })
 
-    act(() => fireEvent.click(view.getByRole('button', { name: /All threads/ })))
-    expect(view.getByTestId('game-inbox-thread-ORCA-14')).toBeTruthy()
+  it('drops a title that only names the kind, so a question reads as its badge and its text', () => {
+    const ask = {
+      id: 'k1',
+      at: AN_HOUR_AGO,
+      from: 'ORCA-14',
+      to: 'lead',
+      kind: 'question',
+      subject: 'Question',
+      body: 'Which port?',
+      failure: null
+    }
+    const view = renderSheet(
+      undefined,
+      [],
+      withTeam({
+        ...MAIL,
+        threads: [{ ticket: 'ORCA-14', last: AN_HOUR_AGO, waiting: 0, messages: [ask] }]
+      })
+    )
+    tab(view, /Thread/)
+    const post = view.getByTestId('game-team-post-k1')
+
+    // Why one: the badge says Question; no title line repeats it.
+    expect(within(post).getAllByText(/^Question$/)).toHaveLength(1)
+    expect(within(post).getByText('Which port?')).toBeTruthy()
+  })
+
+  it("answers a member's waiting question in place, through the lead's run", async () => {
+    const onReply = vi.fn(async (_reply: GameMemberReply) => {})
+    const gate = {
+      id: 'g1',
+      at: AN_HOUR_AGO,
+      from: 'ORCA-14',
+      to: 'lead',
+      kind: 'decision_gate',
+      subject: 'Ship now?',
+      body: 'Ship in lab.111?',
+      failure: null
+    }
+    const view = renderSheet(
+      onReply,
+      [],
+      withTeam({
+        ...MAIL,
+        threads: [{ ticket: 'ORCA-14', last: AN_HOUR_AGO, waiting: 1, messages: [gate] }],
+        waiting: [{ ...MAIL.waiting[0]!, id: 'g1', ticket: 'ORCA-14', kind: 'decision_gate' }]
+      })
+    )
+    tab(view, /Thread/)
+
+    const post = view.getByTestId('game-team-post-g1')
+    fireEvent.change(within(post).getByRole('textbox'), { target: { value: 'Wait for lab.112' } })
+    act(() => fireEvent.click(within(post).getByRole('button', { name: 'Send' })))
+
+    await waitFor(() =>
+      expect(onReply).toHaveBeenCalledWith({
+        id: 'g1',
+        text: 'Wait for lab.112',
+        ticket: 'ORCA-14'
+      })
+    )
+  })
+
+  it("shows each author's name from the team, and a name-only post when the team is unknown", () => {
+    const view = renderSheet(undefined, [], THREADS, undefined, {
+      lead: { role: 'lead', key: 'lead', characterKey: null, name: 'Alfred' },
+      byTicket: new Map([
+        ['ORCA-12', { role: 'member', key: 'p1', characterKey: null, name: 'Sabio' }]
+      ])
+    })
+    tab(view, /Thread/)
+
+    expect(
+      within(view.getByTestId('game-team-post-m1')).getByText(/Alfred started ORCA-12/)
+    ).toBeTruthy()
+    expect(within(view.getByTestId('game-team-post-m2')).getByText('Sabio')).toBeTruthy()
+  })
+
+  it('writes to the whole team from the Thread, and says why when the host refused it', async () => {
+    const onPost = vi
+      .fn(async (_post: { text: string; ticket?: string }) => {})
+      .mockRejectedValueOnce(
+        new Error("This host's Orca cannot take messages to the team yet; update it.")
+      )
+    const view = renderSheet(undefined, [], THREADS, undefined, undefined, onPost)
+    tab(view, /Thread/)
+    const box = view.getByRole('textbox', { name: 'Your message to the team' })
+
+    fireEvent.change(box, { target: { value: 'Pause ORCA-12 until the release.' } })
+    act(() => fireEvent.click(view.getByRole('button', { name: 'Send' })))
+    expect(
+      await view.findByText("This host's Orca cannot take messages to the team yet; update it.")
+    ).toHaveProperty('role', 'alert')
+    expect((box as HTMLInputElement).value).toBe('Pause ORCA-12 until the release.')
+
+    act(() => fireEvent.click(view.getByRole('button', { name: 'Send' })))
+    await waitFor(() => expect((box as HTMLInputElement).value).toBe(''))
+    expect(onPost).toHaveBeenLastCalledWith({ text: 'Pause ORCA-12 until the release.' })
+  })
+
+  it("shows a ready post's PR as a card with its repo and size, linked to it, and drops the ref the card names", () => {
+    const url = 'https://github.com/o/r/pull/41'
+    const view = renderSheet(
+      undefined,
+      [],
+      {
+        ...THREADS,
+        team: {
+          fromThreads: false,
+          posts: [
+            {
+              id: 'r1',
+              at: AN_HOUR_AGO,
+              author: { kind: 'member', ticket: 'ORCA-12' },
+              ticket: 'ORCA-12',
+              kind: 'ready',
+              subject: 'PR #41 ready',
+              body: 'Ready for review',
+              waiting: false,
+              replyTo: null,
+              failure: null,
+              prs: [url, 'notes.md']
+            }
+          ]
+        }
+      },
+      undefined,
+      {
+        lead: null,
+        byTicket: new Map(),
+        prByTicket: new Map([
+          [
+            'ORCA-12',
+            {
+              label: '#41',
+              number: 41,
+              title: 'The Thread shows PR cards',
+              url,
+              status: 'done',
+              reason: 'ready',
+              memberKey: 'p12',
+              diff: { additions: 12, deletions: 3, files: 4 },
+              repo: 'o/r'
+            }
+          ]
+        ])
+      }
+    )
+    tab(view, /Thread/)
+    const post = view.getByTestId('game-team-post-r1')
+    const card = within(post).getByRole('link')
+
+    expect(card.getAttribute('href')).toBe(url)
+    expect(card.textContent).toContain('#41')
+    expect(card.textContent).toContain('The Thread shows PR cards')
+    expect(card.textContent).toContain('Ready')
+    expect(card.textContent).toContain('o/r')
+    expect(card.textContent).toContain('+12')
+    expect(card.textContent).toContain('−3')
+    expect(card.textContent).toContain('4 files')
+    expect(within(post).queryByText(url)).toBeNull()
+    expect(within(post).getByText('notes.md')).toBeTruthy()
+  })
+
+  it("shows a lesson Orca kept as a memory chip on the member's line, with how often it was seen", () => {
+    const view = renderSheet(undefined, [], {
+      ...THREADS,
+      team: {
+        fromThreads: false,
+        posts: [
+          {
+            id: 'lesson:achievement:merged',
+            at: AN_HOUR_AGO,
+            author: { kind: 'member', ticket: 'ORCA-12' },
+            ticket: 'ORCA-12',
+            kind: 'memory',
+            subject: '',
+            body: 'Merged: PR #41 merged',
+            waiting: false,
+            replyTo: null,
+            failure: null,
+            prs: [],
+            lesson: { kind: 'achievement', count: 3 }
+          }
+        ]
+      }
+    })
+    tab(view, /Thread/)
+    const chip = view.getByTestId('game-team-post-lesson:achievement:merged')
+
+    expect(chip.getAttribute('data-team-post-kind')).toBe('memory')
+    expect(chip.tagName).not.toBe('ARTICLE')
+    expect(chip.textContent).toContain('ORCA-12')
+    expect(chip.textContent).toContain('Saved to memory')
+    expect(within(chip).getByTitle('Merged: PR #41 merged')).toBeTruthy()
+    expect(chip.textContent).toContain('seen 3 times')
   })
 
   it('audits under Answered what the lead answered and when', () => {

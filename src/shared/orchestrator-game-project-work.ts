@@ -52,6 +52,10 @@ export type GameProjectList = {
   groups?: Partial<Record<GameStatusGroup, number>>
   /** The `game.state` action the PRs tab's View all runs instead of opening `url`; PRs only. */
   actionId?: string
+  /** Head branch of every open PR read, not only `items`; GitHub only, absent from an older host (ORCA-1700). */
+  heads?: string[]
+  /** Current head sha of every open PR read, by url; a member's review at another head is stale (ORCA-1700). */
+  headShas?: Record<string, string>
 }
 
 /** One pull request waiting to merge; `position` 1 is next. */

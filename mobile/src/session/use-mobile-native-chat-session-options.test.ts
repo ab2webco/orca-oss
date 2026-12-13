@@ -1,7 +1,6 @@
 import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MobileNativeChatSendOutcome } from './mobile-native-chat-send'
 import {
   clearMobileSessionOptionRecordsForTests,
   useMobileNativeChatSessionOptions,
@@ -15,6 +14,7 @@ describe('useMobileNativeChatSessionOptions', () => {
   let api: MobileNativeChatSessionOptionsController | null = null
   let hookArgs: HookArgs
   const dispatchCommand = vi.fn<HookArgs['dispatchCommand']>()
+  const switchForSession = vi.fn<HookArgs['switchForSession']>()
   const onAgentPicker = vi.fn()
 
   function Probe(): null {
@@ -28,6 +28,7 @@ describe('useMobileNativeChatSessionOptions', () => {
       scopeKey: 'host\0worktree\0tab',
       reportedModel: null,
       dispatchCommand,
+      switchForSession,
       onAgentPicker,
       ...overrides
     }
@@ -47,6 +48,8 @@ describe('useMobileNativeChatSessionOptions', () => {
     clearMobileSessionOptionRecordsForTests()
     dispatchCommand.mockReset()
     dispatchCommand.mockResolvedValue('accepted')
+    switchForSession.mockReset()
+    switchForSession.mockResolvedValue(true)
     onAgentPicker.mockReset()
   })
   afterEach(() => {
@@ -73,21 +76,25 @@ describe('useMobileNativeChatSessionOptions', () => {
     expect(api!.snapshot).toEqual([])
   })
 
-  it('applies a model pick through the catalog modelApply command', async () => {
+  it("applies a Claude model pick in the session-only picker, never as the typed /model that saves the account's default", async () => {
     mount()
     let applied: boolean | undefined
     await act(async () => {
       applied = await api!.setOption('model', 'opus')
     })
     expect(applied).toBe(true)
-    expect(dispatchCommand).toHaveBeenCalledWith('/model opus')
+    expect(switchForSession).toHaveBeenCalledWith({
+      model: { id: 'opus', label: expect.stringMatching(/opus/i) },
+      effort: null
+    })
+    expect(dispatchCommand).not.toHaveBeenCalled()
     const model = api!.snapshot[0]!
-    expect(model).toMatchObject({ valueSource: 'dispatched' })
+    expect(model).toMatchObject({ valueSource: 'applied' })
     expect(model.kind).toMatchObject({ currentValue: 'opus' })
   })
 
-  it('keeps tracked truth when the dispatch is rejected', async () => {
-    dispatchCommand.mockResolvedValue('rejected')
+  it('keeps tracked truth when the session switch fails', async () => {
+    switchForSession.mockResolvedValue(false)
     mount()
     let applied: boolean | undefined
     await act(async () => {
@@ -137,16 +144,17 @@ describe('useMobileNativeChatSessionOptions', () => {
     await act(async () => {
       await api!.setOption('effort', 'low')
     })
-    expect(dispatchCommand).toHaveBeenCalledWith('/effort low')
+    expect(switchForSession).toHaveBeenCalledWith({ model: null, effort: 'low' })
+    expect(dispatchCommand).not.toHaveBeenCalled()
     const effort = api!.snapshot.find((descriptor) => descriptor.id === 'effort')
-    expect(effort).toMatchObject({ valueSource: 'dispatched' })
+    expect(effort).toMatchObject({ valueSource: 'applied' })
     expect(effort!.kind).toMatchObject({ currentValue: 'low' })
   })
 
   it('does not file an option under a model that changed mid-dispatch', async () => {
-    const resolvers: ((outcome: MobileNativeChatSendOutcome) => void)[] = []
-    dispatchCommand.mockImplementation(
-      () => new Promise<MobileNativeChatSendOutcome>((resolve) => resolvers.push(resolve))
+    const resolvers: ((outcome: boolean) => void)[] = []
+    switchForSession.mockImplementation(
+      () => new Promise<boolean>((resolve) => resolvers.push(resolve))
     )
     mount({ reportedModel: 'claude-sonnet-5' })
     let applied!: Promise<boolean>
@@ -154,10 +162,10 @@ describe('useMobileNativeChatSessionOptions', () => {
       applied = api!.setOption('effort', 'low')
       await Promise.resolve()
     })
-    // A report lands while `/effort low` is still in flight and moves the model.
+    // A report lands while the effort switch is still in flight and moves the model.
     update({ reportedModel: 'claude-opus-5' })
     await act(async () => {
-      resolvers[0]!('accepted')
+      resolvers[0]!(true)
       await applied
     })
     // The effort must not be recorded against Opus — it was sent for Sonnet.
@@ -175,7 +183,7 @@ describe('useMobileNativeChatSessionOptions', () => {
     // which cannot have observed the `/model opus` sent after it.
     update({ scopeKey: 'host\0worktree\0other' })
     update({ scopeKey: 'host\0worktree\0tab' })
-    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'dispatched' })
+    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'applied' })
     expect(api!.snapshot[0]!.kind).toMatchObject({ currentValue: 'opus' })
   })
 
@@ -200,15 +208,15 @@ describe('useMobileNativeChatSessionOptions', () => {
       update({ scopeKey: `host\0worktree\0overflow-${index}` })
       update({ scopeKey: 'host\0worktree\0tab' })
     }
-    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'dispatched' })
+    expect(api!.snapshot[0]).toMatchObject({ valueSource: 'applied' })
     expect(api!.snapshot[0]!.kind).toMatchObject({ currentValue: 'opus' })
   })
 
   it('keeps the latest queued operation pending until it settles', async () => {
-    const resolvers: ((outcome: MobileNativeChatSendOutcome) => void)[] = []
-    dispatchCommand.mockImplementation(
+    const resolvers: ((outcome: boolean) => void)[] = []
+    switchForSession.mockImplementation(
       () =>
-        new Promise<MobileNativeChatSendOutcome>((resolve) => {
+        new Promise<boolean>((resolve) => {
           resolvers.push(resolve)
         })
     )
@@ -222,23 +230,23 @@ describe('useMobileNativeChatSessionOptions', () => {
     })
     expect(api!.pendingId).toBe('model')
     await act(async () => {
-      resolvers[0]!('accepted')
+      resolvers[0]!(true)
       await Promise.resolve()
     })
-    expect(dispatchCommand).toHaveBeenCalledTimes(2)
+    expect(switchForSession).toHaveBeenCalledTimes(2)
     expect(api!.pendingId).toBe('model')
     await act(async () => {
-      resolvers[1]!('accepted')
+      resolvers[1]!(true)
       await Promise.all([first, second])
     })
     expect(api!.pendingId).toBeNull()
   })
 
   it('does not dispatch a queued option into a newly active tab', async () => {
-    let resolveFirst!: (outcome: MobileNativeChatSendOutcome) => void
-    dispatchCommand.mockImplementationOnce(
+    let resolveFirst!: (outcome: boolean) => void
+    switchForSession.mockImplementationOnce(
       () =>
-        new Promise<MobileNativeChatSendOutcome>((resolve) => {
+        new Promise<boolean>((resolve) => {
           resolveFirst = resolve
         })
     )
@@ -252,18 +260,18 @@ describe('useMobileNativeChatSessionOptions', () => {
     })
     update({ scopeKey: 'host\0worktree\0other-tab' })
     await act(async () => {
-      resolveFirst('accepted')
+      resolveFirst(true)
       await first
     })
     await expect(queued).resolves.toBe(false)
-    expect(dispatchCommand).toHaveBeenCalledTimes(1)
+    expect(switchForSession).toHaveBeenCalledTimes(1)
   })
 
   it('does not dispatch queued work after unmount', async () => {
-    let resolveFirst!: (outcome: MobileNativeChatSendOutcome) => void
-    dispatchCommand.mockImplementationOnce(
+    let resolveFirst!: (outcome: boolean) => void
+    switchForSession.mockImplementationOnce(
       () =>
-        new Promise<MobileNativeChatSendOutcome>((resolve) => {
+        new Promise<boolean>((resolve) => {
           resolveFirst = resolve
         })
     )
@@ -279,9 +287,9 @@ describe('useMobileNativeChatSessionOptions', () => {
       renderer!.unmount()
     })
     renderer = null
-    resolveFirst('accepted')
+    resolveFirst(true)
     await expect(first).resolves.toBe(true)
     await expect(queued).resolves.toBe(false)
-    expect(dispatchCommand).toHaveBeenCalledTimes(1)
+    expect(switchForSession).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GameInboxThreads } from '../../../../shared/orchestrator-game-inbox-threads'
 import {
+  postToGameTeam,
   readGameInboxThreads,
+  type GameInboxThreadsWithTeam,
   replyToGameMember,
   settleGameInboxRow,
   type GameMemberReply
@@ -9,20 +10,27 @@ import {
 import type { GameInboxScope } from './game-owner-questions-client'
 import { onGameInboxChanged } from './game-inbox-signal'
 
-const NO_THREADS: GameInboxThreads = { threads: [], waiting: [], answered: [] }
+const NO_THREADS: GameInboxThreadsWithTeam = {
+  threads: [],
+  waiting: [],
+  answered: [],
+  team: { posts: [], fromThreads: false }
+}
 
 /** The project's threads, reread on pushed mail while the Inbox is open or the project has no team yet; pass a memoized scope. */
 export function useGameInboxThreads(
   scope: GameInboxScope | null,
   open: boolean
-): GameInboxThreads & {
+): GameInboxThreadsWithTeam & {
   reload: () => Promise<void>
   reply: (message: GameMemberReply) => Promise<void>
   dismiss: (settle: { id: string; note: string }) => Promise<void>
+  post: (post: { text: string; ticket?: string }) => Promise<void>
 } {
-  const [loaded, setLoaded] = useState<{ scope: GameInboxScope; threads: GameInboxThreads } | null>(
-    null
-  )
+  const [loaded, setLoaded] = useState<{
+    scope: GameInboxScope
+    threads: GameInboxThreadsWithTeam
+  } | null>(null)
   // Why: a slower earlier read must not overwrite a later one.
   const readSeq = useRef(0)
 
@@ -90,5 +98,16 @@ export function useGameInboxThreads(
     [scope, read]
   )
 
-  return { ...current, reload, reply, dismiss }
+  const post = useCallback(
+    async (message: { text: string; ticket?: string }) => {
+      if (!scope) {
+        return
+      }
+      await postToGameTeam(scope, message)
+      await read(scope)
+    },
+    [scope, read]
+  )
+
+  return { ...current, reload, reply, dismiss, post }
 }

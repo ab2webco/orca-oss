@@ -227,26 +227,27 @@ function QuickLaunchAgentMenuItemsInner({
               providers: agentAccounts.providers
             })
           : null
+        const launchTitle = translate(
+          'auto.components.tab.bar.QuickLaunchButton.ec2adf093e',
+          'Launch {{value0}} in a new terminal',
+          { value0: label }
+        )
+        // Why on hover only: account text on each row was noise beside upstream's plain list (ORCA-1701).
+        const loginHint =
+          account?.kind === 'own-login'
+            ? translate('newTabMenu.account.ownLogin', 'Own login')
+            : account?.kind === 'host-login'
+              ? translate('newTabMenu.account.hostLogin', 'Host login')
+              : null
         const launchItem = (
           <DropdownMenuItem
             key={agent}
             onSelect={() => runLaunch(agent)}
             className="min-w-0 flex-1 gap-2 rounded-[7px] px-2 py-1.5 text-[12px] leading-5 font-medium"
-            title={translate(
-              'auto.components.tab.bar.QuickLaunchButton.ec2adf093e',
-              'Launch {{value0}} in a new terminal',
-              { value0: label }
-            )}
+            title={loginHint ? `${launchTitle} · ${loginHint}` : launchTitle}
           >
             <AgentIcon agent={agent} size={14} />
             <span className="flex-1 truncate">{label}</span>
-            {account?.kind === 'own-login' || account?.kind === 'host-login' ? (
-              <span className="text-[11px] font-normal text-muted-foreground">
-                {account.kind === 'own-login'
-                  ? translate('newTabMenu.account.ownLogin', 'Own login')
-                  : translate('newTabMenu.account.hostLogin', 'Host login')}
-              </span>
-            ) : null}
             {showsDefaultAgentShortcut ? (
               <DropdownMenuShortcut>{newAgentShortcut}</DropdownMenuShortcut>
             ) : null}
@@ -255,7 +256,7 @@ function QuickLaunchAgentMenuItemsInner({
         if (account?.kind !== 'picker' || !agentAccounts) {
           return launchItem
         }
-        // Why two targets: the agent name launches in one click; the account beside it opens the picker.
+        // Why two targets: the agent name launches in one click; the chevron beside it opens the picker.
         return (
           <div key={agent} className="flex items-center">
             {launchItem}
@@ -265,6 +266,7 @@ function QuickLaunchAgentMenuItemsInner({
                 value: label
               })}
               triggerLabel={agentAccounts.labelOf(account.provider, account.checkedId)}
+              trigger="chevron"
               rows={account.rows}
               checkedId={account.checkedId}
               labelOf={(row) => agentAccounts.labelOf(account.provider, row.id)}

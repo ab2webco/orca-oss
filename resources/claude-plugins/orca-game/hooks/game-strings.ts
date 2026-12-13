@@ -24,6 +24,8 @@ export type TextStrings = {
   needsYou: string
   /** Orca's one-line dispatch brief, drawn as a block in the member's transcript. */
   briefReceived: string
+  /** The one line the lead's transcript shows per watch delivery; the lines go as hidden context (ORCA-1696). */
+  leadWatchNotices: (reports: number, alerts: number) => string
   teammates: (count: number) => string
   working: (count: number) => string
   idle: (count: number) => string
@@ -107,6 +109,11 @@ const EN: GameStrings = {
     lead: 'lead',
     needsYou: 'Needs you:',
     briefReceived: 'Brief received',
+    leadWatchNotices: (reports, alerts) =>
+      `Orca team: ${[
+        ...(reports > 0 ? [`${reports} report${reports === 1 ? '' : 's'}`] : []),
+        ...(alerts > 0 ? [`${alerts} alert${alerts === 1 ? '' : 's'}`] : [])
+      ].join(', ')}`,
     teammates: (count) => `Team ${count} teammate${count === 1 ? '' : 's'}`,
     working: (count) => `${count} working`,
     idle: (count) => `${count} idle`,

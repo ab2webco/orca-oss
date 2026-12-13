@@ -6,5 +6,22 @@
     "name": "Jucer Orozco and Orca Lab"
   },
   "skills": "./skills/",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "contextSteward": {
+      "type": "string",
+      "title": "Context steward",
+      "description": "Compacts a member's conversation when a turn closes a task past the threshold, or past 80% of the window: active compacts, measure only logs what it would do, off does nothing. Set per account.",
+      "options": ["active", "measure", "off"],
+      "default": "active"
+    },
+    "contextThresholdK": {
+      "type": "number",
+      "title": "Context steward threshold (thousands of tokens)",
+      "description": "Context size, in thousands of tokens, past which a closed task compacts (40 to 900).",
+      "default": 120,
+      "min": 40,
+      "max": 900
+    }
+  }
 }

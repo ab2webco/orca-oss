@@ -83,6 +83,27 @@ describe('teamPrSectionOf', () => {
     })
   })
 
+  it("carries a PR's size and repo from its own review read, and none from a host that sent no size (ORCA-1702)", () => {
+    const sized = {
+      url: 'https://example.test/1',
+      diff: { additions: 12, deletions: 3, files: 4 },
+      repo: 'o/r'
+    } as GameReview
+    const state = stateOf({
+      agents: [{ review: sized }] as GameAgent[],
+      project: { reviews: list([pr('#1'), pr('#2')]), todo: null }
+    })
+
+    const rows = Object.fromEntries(ready(state).rows.map((row) => [row.label, row]))
+
+    expect(rows['#1']).toMatchObject({
+      diff: { additions: 12, deletions: 3, files: 4 },
+      repo: 'o/r'
+    })
+    expect(rows['#2']).not.toHaveProperty('diff')
+    expect(rows['#2']).not.toHaveProperty('repo')
+  })
+
   it('names each PR by what stops it, the most urgent first', () => {
     const items = [
       pr('#1', { status: 'success' }),

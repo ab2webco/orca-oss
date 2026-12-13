@@ -21,9 +21,8 @@ Copy each line into your todo list. Keep it, or mark it `skip: <reason>` ([how](
 - [ ] **Prove the test fails without the fix**: revert the source to the base commit, run it, and see
       it fail ([trap 4](../agent-verification-traps.md#4-a-new-test-proves-a-fix-only-if-it-fails-without-it)).
       _Unenforced._
-- [ ] **Estimate the diff before the first commit.** When it passes about 400 lines outside tests,
-      send your lead a split plan first. _Enforced late_: the `test vs non-test LoC` job counts the
-      lines on the PR, and `oversized-pr-review-guard.py` reports the size at merge.
+- [ ] **One topic per PR**, opened from `main` and never stacked on another open PR. A PR has no
+      size limit (ORCA-1725). _Unenforced._
 - [ ] **A changed English doc the site publishes gets its `es` pair and a stamp**: run
       `pnpm translations check` in `site/` before you push, update each `es/` file it lists and
       stamp it with `pnpm translations stamp <es file>`. _Enforced_ by the `Site check` workflow.

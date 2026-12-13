@@ -5,6 +5,11 @@ import type { AgentTurnAcceptance } from '../agent-composer-readiness'
 import type { AgentPromptSubmitProbe } from '../agent-prompt-submit-probe'
 import { buildDispatchPreamble } from './preamble'
 import { reconcileLifecycleMessage } from './lifecycle-reconciliation'
+import {
+  openDecisionGateFromMessage,
+  reblockTasksWithPendingGates
+} from './coordinator-decision-gates'
+import { applyEscalationToDispatch } from './coordinator-escalation-triage'
 import { DISPATCH_STALE_THRESHOLD_MS } from './dispatch-lifecycle-deadline'
 import { recordTurnAcceptanceInBackground } from './dispatch-turn-acceptance'
 
@@ -310,66 +315,14 @@ export class Coordinator {
   private handleEscalation(msg: MessageRow): void {
     this.opts.onLog(`Escalation from ${msg.from_handle}: ${msg.subject}`)
     this.state.escalations.push(msg)
-
-    let taskId: string | undefined
-    if (msg.payload) {
-      try {
-        const payload = JSON.parse(msg.payload)
-        taskId = payload.taskId
-      } catch {
-        // Escalation without structured payload — log subject as context
-      }
-    }
-
-    if (!taskId) {
-      return
-    }
-
-    const task = this.db.getTask(taskId)
-    if (!task || task.status === 'completed' || task.status === 'failed') {
-      return
-    }
-
-    const dispatch = this.db.getDispatchContext(taskId)
-    if (!dispatch) {
-      return
-    }
-
-    // Why: fail the dispatch to increment the circuit breaker; under threshold the task returns to 'pending' for re-dispatch next tick.
-    const updated = this.db.failDispatch(dispatch.id, msg.subject)
-    if (updated?.status === 'circuit_broken') {
-      this.opts.onLog(`Task ${taskId} circuit broken after repeated failures`)
-      this.db.updateTaskStatus(taskId, 'failed', `Circuit broken: ${msg.subject}`)
-      this.state.failedTasks.push(taskId)
-    } else {
-      this.opts.onLog(`Task ${taskId} will be retried (failure ${updated?.failure_count ?? 0}/3)`)
+    const brokenTaskId = applyEscalationToDispatch(this.db, msg, this.opts.onLog)
+    if (brokenTaskId) {
+      this.state.failedTasks.push(brokenTaskId)
     }
   }
 
   private handleDecisionGateMessage(msg: MessageRow): void {
-    this.opts.onLog(`Decision gate from ${msg.from_handle}: ${msg.subject}`)
-
-    let payload: { taskId?: string; question?: string; options?: string[] } = {}
-    if (msg.payload) {
-      try {
-        payload = JSON.parse(msg.payload)
-      } catch {
-        return
-      }
-    }
-
-    if (!payload.taskId || !payload.question) {
-      this.opts.onLog(`Warning: decision_gate missing taskId or question`)
-      return
-    }
-
-    this.db.createGate({
-      taskId: payload.taskId,
-      question: payload.question,
-      options: payload.options
-    })
-
-    this.opts.onLog(`Task ${payload.taskId} blocked on decision gate`)
+    openDecisionGateFromMessage(this.db, msg, this.opts.onLog)
   }
 
   private processEscalations(): void {
@@ -377,15 +330,7 @@ export class Coordinator {
   }
 
   private processDecisionGates(): void {
-    // Why: the coordinator never auto-resolves gates (humans do, via orchestration.gateResolve) — that would defeat them as approval checkpoints.
-    const pendingGates = this.db.listGates({ status: 'pending' })
-    for (const gate of pendingGates) {
-      const task = this.db.getTask(gate.task_id)
-      if (task && task.status !== 'blocked') {
-        // Why: gate exists but task isn't blocked — re-block to restore the invariant.
-        this.db.updateTaskStatus(gate.task_id, 'blocked')
-      }
-    }
+    reblockTasksWithPendingGates(this.db)
   }
 
   private async dispatchReadyTasks(): Promise<void> {

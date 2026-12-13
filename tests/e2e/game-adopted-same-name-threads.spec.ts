@@ -168,9 +168,15 @@ test('two adopted agents that share a worktree name get their own names and thre
 
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
     const { inbox } = await openTeamInbox(orcaPage)
-    await inbox.getByRole('tab', { name: /Threads/ }).click()
-    await expect(inbox.getByTestId('game-inbox-thread-e2e-secondary')).toContainText('1 message')
-    await expect(inbox.getByTestId('game-inbox-thread-e2e-secondary 2')).toContainText('1 message')
+    // One Team thread; the filter tells the two same-named agents apart (ORCA-1702).
+    await inbox.getByRole('tab', { name: /Thread/ }).click()
+    const thread = inbox.getByTestId('game-team-thread')
+    await expect(thread.getByText('report 1')).toBeVisible()
+    await expect(thread.getByText('report 2')).toBeVisible()
+    await inbox.getByTestId('game-team-thread-filter').click()
+    await orcaPage.getByRole('option', { name: 'e2e-secondary 2', exact: true }).click()
+    await expect(thread.getByText('report 2')).toBeVisible()
+    await expect(thread.getByText('report 1')).toHaveCount(0)
     await orcaPage.screenshot({ path: testInfo.outputPath('two-threads.png') })
   } finally {
     agents.forEach((one) => one.dispose())

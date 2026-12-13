@@ -510,7 +510,7 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
       const asked = panel.locator('[data-team-inbox-project="active"]')
       await expect(asked.getByText(/Ship it in 2\.3/)).toBeVisible({ timeout: 15_000 })
       // Each sub-tab carries its count in the same element: "For you 1".
-      for (const label of ['For you', 'Waiting', 'Threads', 'Answered']) {
+      for (const label of ['For you', 'Waiting', 'Thread', 'Answered']) {
         await expect.soft(panel.getByText(new RegExp(`^${label}\\s*\\d+$`)).first()).toBeVisible()
       }
       await expect.soft(asked.getByRole('button', { name: 'Ship in 2.3' })).toBeVisible()

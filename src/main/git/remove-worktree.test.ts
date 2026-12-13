@@ -222,6 +222,9 @@ branch refs/heads/main
       // The cleanliness probe that decides whether the checkout may be renamed aside.
       'git status --porcelain --untracked-files=all',
       'git worktree remove /repo-feature',
+      // The default/base-branch guard reads config and remote HEADs before `branch -d`.
+      'git config -z --list',
+      'git for-each-ref --format=%(refname)%00%(symref) refs/remotes',
       'git branch -d -- feature/test',
       'git worktree prune',
       'git branch -d -- feature/test'

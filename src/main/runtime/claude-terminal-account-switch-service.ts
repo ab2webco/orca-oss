@@ -1,9 +1,13 @@
-import type {
-  ClaudeTerminalAccountSwitchAcceptance,
-  ClaudeTerminalAccountSwitchFailureReason,
-  ClaudeTerminalAccountSwitchRequest,
-  ClaudeTerminalAccountSwitchResult,
-  ClaudeTerminalSwitchReadiness
+import {
+  claudeTerminalAccountSwitchFailureMessage,
+  describeClaudeTerminalAccountSwitchFailure,
+  isClaudeTerminalAccountSwitchCommitted,
+  isSettledClaudeTerminalAccountSwitchResult,
+  type ClaudeTerminalAccountSwitchAcceptance,
+  type ClaudeTerminalAccountSwitchFailureReason,
+  type ClaudeTerminalAccountSwitchRequest,
+  type ClaudeTerminalAccountSwitchResult,
+  type ClaudeTerminalSwitchReadiness
 } from '../../shared/claude-terminal-account-switch'
 import type { SleepingAgentLaunchConfig } from '../../shared/agent-session-resume'
 import type { ClaudeTerminalSwitchCapture } from '../claude-accounts/atomic-terminal-account-switch'
@@ -192,6 +196,16 @@ export async function startClaudeTerminalAccountSwitch(
     throw new ClaudeTerminalAccountSwitchRefusal(preflight.reason)
   }
   const { services: ready, target, sourceAccountId, sessionId, cwd, launchConfig } = preflight
+  // Why before any Ctrl+C: a second switch would interrupt the session the first is
+  // resuming. A host's own limit switch and a client window can both ask (ORCA-1683).
+  if (
+    [...operations.values()].some(
+      (one) =>
+        one.result.ptyId === target.ptyId && !isSettledClaudeTerminalAccountSwitchResult(one.result)
+    )
+  ) {
+    throw new ClaudeTerminalAccountSwitchRefusal('concurrent')
+  }
 
   const capture: ClaudeTerminalSwitchCapture = {
     operationId: `claude-switch-${++operationSeq}-${Date.now()}`,
@@ -281,6 +295,39 @@ export async function startClaudeTerminalAccountSwitch(
   void record.settled.then(leavePreflight)
 
   return { acceptance, settled: record.settled, pastPreflight }
+}
+
+/** Runs one switch to its end for a caller with no one to answer mid-way: the limit auto-switch. */
+export async function runClaudeTerminalAccountSwitchToEnd(
+  runtime: OrcaRuntimeService,
+  args: { terminal: string; targetAccountId: string }
+): Promise<{ ok: true } | { ok: false; message: string; concurrent?: true }> {
+  try {
+    const { settled } = await startClaudeTerminalAccountSwitch(runtime, {
+      target: { kind: 'handle', terminal: args.terminal },
+      targetAccountId: args.targetAccountId
+    })
+    const result = await settled
+    if (isClaudeTerminalAccountSwitchCommitted(result)) {
+      return { ok: true }
+    }
+    return {
+      ok: false,
+      message: result.failure
+        ? describeClaudeTerminalAccountSwitchFailure(result.failure)
+        : `it ended in ${result.state}`,
+      ...(result.failure?.reason === 'concurrent' && { concurrent: true as const })
+    }
+  } catch (error) {
+    if (error instanceof ClaudeTerminalAccountSwitchRefusal) {
+      return {
+        ok: false,
+        message: claudeTerminalAccountSwitchFailureMessage(error.reason),
+        ...(error.reason === 'concurrent' && { concurrent: true as const })
+      }
+    }
+    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+  }
 }
 
 export function getClaudeTerminalAccountSwitchStatus(

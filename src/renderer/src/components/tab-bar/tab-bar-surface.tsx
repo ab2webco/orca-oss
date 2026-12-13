@@ -68,12 +68,7 @@ export function renderTabBarSurface({
     showMobileEmulatorIntroCallout,
     windowsTerminalCapabilities,
     defaultWindowsPowerShellImplementation,
-    agentLaunchOptions,
-    newTerminalShortcut,
-    newBrowserShortcut,
-    newSimulatorShortcut,
-    newFileShortcut,
-    openMarkdownShortcut
+    agentLaunchOptions
   } = runtime
   const {
     newTabMenuOpen,
@@ -112,12 +107,8 @@ export function renderTabBarSurface({
     windowsShellEntries,
     defaultWindowsPowerShellImplementation,
     pwshAvailable: windowsTerminalCapabilities.pwshAvailable,
-    newTerminalShortcut,
-    newBrowserShortcut,
-    newSimulatorShortcut,
-    newFileShortcut,
-    openMarkdownShortcut,
-    queueNewActiveTerminalFocusAfterNewTabMenuClose
+    queueNewActiveTerminalFocusAfterNewTabMenuClose,
+    closeMenu: () => setNewTabMenuOpen(false)
   })
 
   return (

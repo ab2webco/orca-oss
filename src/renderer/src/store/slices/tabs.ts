@@ -1307,7 +1307,13 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
           (terminal) => terminal.id === found.tab.entityId
         )?.launchAgent ?? null
       toggled = { from: fromMode, to: nextMode, agent }
-      return patchTab(state.unifiedTabsByWorktree, tabId, { viewMode: nextMode }) ?? {}
+      // Why remember only the user's toggle: Default view: Chat must not undo their choice of terminal.
+      return (
+        patchTab(state.unifiedTabsByWorktree, tabId, {
+          viewMode: nextMode,
+          keepTerminalView: nextMode === 'terminal' ? true : undefined
+        }) ?? {}
+      )
     })
     // Why: emit after the state write so the event reflects the committed mode.
     const committed = toggled as {

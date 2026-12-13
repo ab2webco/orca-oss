@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
-import { DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
-import { translate } from '@/i18n/i18n'
+import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import type { TuiAgent } from '../../../../shared/tui-agent'
 import { agentRowAccountOf } from './new-tab-agent-row-account'
 import { NewTabTeamMenuItems } from './NewTabTeamMenuItems'
@@ -13,15 +12,17 @@ type NewTabMenuSectionsProps = {
   worktreeId: string
   groupId: string
   onFocusTerminal: (tabId: string) => void
-  /** The terminal, browser, markdown and emulator rows the tab bar already builds. */
+  /** The row of terminal, browser, markdown and emulator icons the tab bar builds. */
   children: React.ReactNode
 }
 
-const HEADING = 'px-2 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground'
 const NO_HIDDEN: readonly TuiAgent[] = []
 const TEAM_COVERED: readonly TuiAgent[] = ['claude-agent-teams']
 
-/** The + menu as V10 groups it: Team, Terminal, Agents; mounts only while the menu is open (ORCA-717). */
+/**
+ * The + menu below its search, as upstream 1.4.304 lays it out: the icon row, the project's team,
+ * then one plain agent list (ORCA-1701); mounts only while the menu is open (ORCA-717).
+ */
 export function NewTabMenuSections(props: NewTabMenuSectionsProps): React.JSX.Element {
   const { worktreeId, groupId, onFocusTerminal } = props
   const agentAccounts = useNewTabAgentAccounts(worktreeId)
@@ -44,6 +45,8 @@ export function NewTabMenuSections(props: NewTabMenuSectionsProps): React.JSX.El
 
   return (
     <>
+      {props.children}
+      <DropdownMenuSeparator />
       {team ? (
         <>
           <NewTabTeamMenuItems
@@ -57,14 +60,6 @@ export function NewTabMenuSections(props: NewTabMenuSectionsProps): React.JSX.El
           <DropdownMenuSeparator />
         </>
       ) : null}
-      <DropdownMenuLabel className={HEADING}>
-        {translate('newTabMenu.group.terminal', 'Terminal')}
-      </DropdownMenuLabel>
-      {props.children}
-      <DropdownMenuSeparator />
-      <DropdownMenuLabel className={HEADING}>
-        {translate('newTabMenu.group.agents', 'Agents')}
-      </DropdownMenuLabel>
       <QuickLaunchAgentMenuItems
         worktreeId={worktreeId}
         groupId={groupId}

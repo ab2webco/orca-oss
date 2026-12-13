@@ -17,7 +17,7 @@ monta en un proyecto nuevo, paso a paso.
 </figure>
 
 ## 1. Inicia un líder
-<!-- sourceHash: eabf0aa86285ab0f -->
+<!-- sourceHash: 61815ac07abb34e9 -->
 
 1. Abre el proyecto y elige **+** al final de la barra de pestañas. En **Agents**, elige
    **Claude Agent Teams**. Si no aparece, ponlo en **Enabled** en **Settings > Agents**.
@@ -30,13 +30,13 @@ monta en un proyecto nuevo, paso a paso.
 Las reglas de base hacen que el líder vuelva a armar su única vigilancia, `orca game watch --lead`,
 en cada inicio, reanudación o compactación (en un líder de Claude Agent Teams la corre el mod
 orca-game y le entrega sus líneas entre turnos, así que el líder no arma ninguna), planifique
-carriles en paralelo según los archivos que tocan, pida a los miembros un plan de división antes de
-un primer commit grande y dé un pull request por terminado solo cuando se mergea. Las `orchestratorGame.orchestrator.rules` de tu proyecto en
+carriles en paralelo según los archivos que tocan, mantenga un tema por pull request, sin límite de
+tamaño y ninguno apilado sobre otro, y dé un pull request por terminado solo cuando se mergea. Las `orchestratorGame.orchestrator.rules` de tu proyecto en
 `orca.yaml` se imprimen después, sin cambios, y ganan donde difieren.
 
 Un proyecto tiene un solo líder. Cuando ya lo tiene, **+** muestra un grupo **Team** en lugar de una
 segunda entrada **Claude Agent Teams**: **Go to lead** y **Add member…** mientras el líder corre,
-**Reopen team** y **Start fresh lead…** después de cerrarlo. `/orca-game:lead fresh`
+**Reopen team**, **Start a new lead…** y **Retire saved lead…** después de cerrarlo. `/orca-game:lead fresh`
 (`orca game lead --fresh`) inicia una conversación de líder nueva en lugar de reabrir la anterior,
 y sus miembros siguen reportando al líder nuevo.
 

@@ -66,7 +66,10 @@ import { stripSshReconnectOwnedErrorLines, TerminalErrorToast } from './Terminal
 import { TerminalSessionStateSaveFailureDialog } from './TerminalSessionStateSaveFailureDialog'
 import TerminalContextMenu from './TerminalContextMenu'
 import TerminalPaneHeaderOverlay, { type PaneTitleOverlayRect } from './TerminalPaneHeaderOverlay'
-import { resolveTerminalPaneActionsPosition } from '../../../../shared/terminal-pane-actions-position'
+import {
+  resolveTerminalPaneActionsPosition,
+  terminalPaneActionsPositionForView
+} from '../../../../shared/terminal-pane-actions-position'
 import {
   arePaneTitleOverlayRectsEqual,
   clearPaneTitleOverlayRects
@@ -201,6 +204,10 @@ import { TerminalSshReconnectOverlay } from './TerminalSshReconnectOverlay'
 import { CodexResumeBlockedTranscript } from './CodexResumeBlockedTranscript'
 import { TerminalRemoteRuntimeReconnectBanner } from './TerminalRemoteRuntimeReconnectBanner'
 import { selectTerminalTabAgentTypesByLeaf } from './terminal-tab-agent-type-index'
+import {
+  noticeNativeChatExit,
+  type NativeChatExitReason
+} from '../native-chat/native-chat-exit-notice'
 import type { AutoSwitchRateLimitAgent } from '../../../../shared/agent-rate-limit-detection'
 import {
   normalizeAgentProviderSession,
@@ -678,16 +685,20 @@ function TerminalPane(
     ]
   )
   const applyNativeChatLeafRoute = useCallback(
-    (route: NativeChatLeafRoute): void => {
+    (route: NativeChatLeafRoute, reason: NativeChatExitReason): void => {
       if (route.chatLeafId !== chatLeafId) {
         setChatLeafId(route.chatLeafId)
       }
       if (route.exitChat && unifiedTabId) {
         // Why: event/effect replay must not flip terminal mode back to chat.
         setTabViewMode(unifiedTabId, 'terminal')
+        // Why: with the chat setting off every chat tab returns to terminal; nothing to explain.
+        if (nativeChatEnabled) {
+          noticeNativeChatExit(unifiedTabId, reason)
+        }
       }
     },
-    [chatLeafId, setTabViewMode, unifiedTabId]
+    [chatLeafId, nativeChatEnabled, setTabViewMode, unifiedTabId]
   )
   const handleConfirmedAgentExit = useCallback(
     (leafId: string): void => {
@@ -704,7 +715,8 @@ function TerminalPane(
           chatLeafStillMounted: panes.some((pane) => pane.leafId === chatLeafId),
           activeLeafIsEligible: isChatEligibleForLeaf(activeLeafId),
           chatLeafHasConfirmedAgentExit: true
-        })
+        }),
+        'agent-exited'
       )
     },
     [applyNativeChatLeafRoute, chatLeafId, isChatEligibleForLeaf, isChatViewMode]
@@ -1061,7 +1073,7 @@ function TerminalPane(
             )
             return
           }
-          if (result.reason === 'disabled') {
+          if (result.reason === 'disabled' || result.reason === 'runtime-owned') {
             return
           }
           const toastFn =
@@ -3141,7 +3153,7 @@ function TerminalPane(
       chatLeafStillMounted,
       activeLeafIsEligible: isChatEligibleForLeaf(activeLeafId)
     })
-    applyNativeChatLeafRoute(route)
+    applyNativeChatLeafRoute(route, 'no-chat-agent')
   }, [
     isChatViewMode,
     chatLeafId,
@@ -3496,7 +3508,10 @@ function TerminalPane(
         panes={managedPanes}
         paneTitles={paneTitles}
         paneTitleOverlayRects={paneTitleOverlayRects}
-        actionsPosition={paneActionsPosition}
+        actionsPosition={terminalPaneActionsPositionForView(
+          paneActionsPosition,
+          effectiveChatViewMode
+        )}
         renamingPaneId={renamingPaneId}
         renameValue={renameValue}
         renameInputRef={renameInputRef}

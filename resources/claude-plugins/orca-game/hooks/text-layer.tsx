@@ -10,6 +10,8 @@ import { headingNameOf } from './message-heading'
 import { messageHeadingWords } from './message-heading-words'
 import { currentScene, gameConfig, quest, ready, shownPhase } from './quest-runtime'
 import { shownSpeaker } from './quest-state'
+import { stewardMarkOf } from './steward-mark'
+import { runtime as steward } from './steward-runtime'
 import { terminalPalette, type TerminalPalette } from './terminal-palette'
 
 const liveColorOf = (state: LiveState, palette: TerminalPalette): string =>
@@ -47,6 +49,7 @@ async function liveRow(
   const color = liveColorOf(status.state, palette)
   const head = ` ${line.verb} ${line.time}`
   const room = e.props.bodyColumns - cellWidthOf(`${line.glyph} ${line.name}${head} · `)
+  const mark = stewardMarkOf(steward.decisions, await $.clock.now(), gameConfig().timezone)
   const { Box, Text } = $.ui.resolve(e)
   return [
     <Box key="live" flexDirection="row">
@@ -61,6 +64,7 @@ async function liveRow(
       {line.step === '' || room < 4 ? null : (
         <Text color={palette.dim} wrap="truncate-end">{` · ${fitCells(line.step, room)}`}</Text>
       )}
+      {mark === null ? null : <Text color={palette.dim} wrap="truncate-end">{`  ${mark}`}</Text>}
     </Box>
   ]
 }

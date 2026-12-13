@@ -101,7 +101,8 @@ describe('ClaudeStatusLineItemsSetting', () => {
       'account',
       'fiveHourQuota',
       'sevenDayQuota',
-      'cost'
+      'cost',
+      'steward'
     ]
     const element = ClaudeStatusLineItemsSetting({
       settings: { ...getDefaultSettings('/tmp'), claudeStatusLineItemOrder: order },
@@ -136,6 +137,7 @@ describe('ClaudeStatusLineItemsSetting', () => {
         'model',
         'project',
         'context',
+        'steward',
         'account',
         'fiveHourQuota',
         'sevenDayQuota',

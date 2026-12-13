@@ -38,6 +38,22 @@ describe('reopenTeamLead', () => {
     })
   })
 
+  it('keeps the typed reason a newer host sends, and drops one it cannot word', async () => {
+    const failure = { kind: 'exited', account: null, said: null }
+    const typed = vi.fn(async () => ({ resumeError: 'x', resumeFailure: failure }))
+    const unknown = vi.fn(async () => ({ resumeError: 'x', resumeFailure: { kind: 'later' } }))
+
+    await expect(reopenTeamLead(target, CALL, typed)).resolves.toEqual({
+      kind: 'failed',
+      reason: 'x',
+      failure
+    })
+    await expect(reopenTeamLead(target, CALL, unknown)).resolves.toEqual({
+      kind: 'failed',
+      reason: 'x'
+    })
+  })
+
   it('reads a host older than game.leadReopen as unsupported', async () => {
     const call = vi.fn(async () => {
       throw Object.assign(new Error('method_not_found'), { code: 'method_not_found' })

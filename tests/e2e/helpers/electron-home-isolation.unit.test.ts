@@ -62,6 +62,26 @@ describe('createElectronHomeIsolation', () => {
     ).not.toThrow()
   })
 
+  it("never hands the app the runner's Claude home, but keeps one a spec sets itself (ORCA-1715)", () => {
+    const ambient = createElectronHomeIsolation({
+      inheritedEnv: { CLAUDE_CONFIG_DIR: '/real/claude-accounts/a/auth', PATH: '/bin' },
+      launchEnv: {},
+      extraEnv: {},
+      userDataDir: createUserDataDir(),
+      realHome: '/real/home'
+    })
+    expect(ambient.env.CLAUDE_CONFIG_DIR).toBeUndefined()
+
+    const own = createElectronHomeIsolation({
+      inheritedEnv: { CLAUDE_CONFIG_DIR: '/real/claude-accounts/a/auth' },
+      launchEnv: {},
+      extraEnv: { CLAUDE_CONFIG_DIR: '/tmp/e2e-claude' },
+      userDataDir: createUserDataDir(),
+      realHome: '/real/home'
+    })
+    expect(own.env.CLAUDE_CONFIG_DIR).toBe('/tmp/e2e-claude')
+  })
+
   it('pins the app locale to English over a host in another language', () => {
     const isolation = createElectronHomeIsolation({
       inheritedEnv: { LANG: 'es_ES.UTF-8', LC_ALL: 'es_ES.UTF-8', LANGUAGE: 'es_CO:es' },

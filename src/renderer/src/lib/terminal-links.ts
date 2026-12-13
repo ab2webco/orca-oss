@@ -10,6 +10,12 @@ import {
   type DetectedTerminalFileLinkRange
 } from './terminal-file-link-detection-ranges'
 import { detectTerminalFileUriLinks } from './terminal-file-uri-link'
+import { withTerminalLinkLineSuffix } from './terminal-link-line-suffix'
+import {
+  hasSpacedPathExtension,
+  trimSpacedPathTrailingProse
+} from './terminal-spaced-path-prose-trim'
+import { LINE_HASH_FRAGMENT_PATTERN } from '../../../shared/file-link-location'
 
 export type ParsedTerminalFileLink = {
   pathText: string
@@ -30,11 +36,13 @@ export type ResolvedTerminalFileLink = Pick<ParsedTerminalFileLink, 'line' | 'co
 // filename tokens that only become links if they resolve against the cwd.
 
 // Matches a path with at least one `/` separator, optionally followed by
-// `:line` and `:col` suffixes (e.g. `src/foo.ts:12:3`, `./bin`, `/abs/path`).
+// `:line` and `:col` suffixes or a `#L10` fragment (e.g. `src/foo.ts:12:3`, `src/foo.ts#L12`, `/abs/path`).
 // Why: framework route files commonly use punctuation segments like
 // `app/(shop)/products/[id]/page.tsx`; keep those links whole.
-const LOCAL_PATH_REGEX =
-  /(?:~[\\/]|[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/]|[A-Za-z0-9._-]+[\\/])[A-Za-z0-9._~\-/%+@\\()[\]]*(?::\d+)?(?::\d+)?/g
+const LOCAL_PATH_REGEX = new RegExp(
+  String.raw`(?:~[\\/]|[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/]|[A-Za-z0-9._-]+[\\/])[A-Za-z0-9._~\-/%+@\\()[\]]*(?::\d+)?(?::\d+)?(?:${LINE_HASH_FRAGMENT_PATTERN})?`,
+  'g'
+)
 
 // Matches separator paths whose file or folder names include spaces. This runs
 // before LOCAL_PATH_REGEX so `/Users/A/Foo Bar/file.ts` is claimed as one link
@@ -87,16 +95,6 @@ function isAtTrimmedLineEnd(lineText: string, endIndex: number): boolean {
   return lineText.slice(endIndex).trim().length === 0
 }
 
-function hasSpacedPathExtension(text: string): boolean {
-  const trimmedRange = trimSpacedPathTrailingProse({
-    text,
-    startIndex: 0,
-    endIndex: text.length
-  })
-  const trimmedText = trimmedRange.text.trimEnd()
-  return /\s/.test(trimmedText) && /\.[A-Za-z0-9_+-]+(?::\d+)?(?::\d+)?$/.test(trimmedText)
-}
-
 function getImmediateUriPrefix(lineText: string, endIndex: number): string {
   let start = endIndex
   while (start > 0 && URI_PREFIX_CHAR_PATTERN.test(lineText[start - 1])) {
@@ -113,50 +111,6 @@ function isInsideUriScheme(lineText: string, range: DetectedTerminalFileLinkRang
     (/[A-Za-z][A-Za-z0-9+.-]*:(?:\/\/)?$/.test(prefix) &&
       (prefix.endsWith('://') || range.text.startsWith('//')))
   )
-}
-
-function trimSpacedPathTrailingProse(
-  range: DetectedTerminalFileLinkRange
-): DetectedTerminalFileLinkRange {
-  // Why: keep one extension-terminated path, but drop trailing prose or a
-  // second unrelated path that the broad spaced-path scan also captured. A
-  // line-end extension token only extends the span when the added segment is
-  // path-like (contains a separator) — "v1.2 reports/result.json" extends,
-  // prose like "failed to start app.py" must not be swallowed.
-  let selected: string | null = null
-  const extensionPrefixPattern = /\.[A-Za-z0-9_+-]+(?::\d+)?(?::\d+)?(?=\s+|$)/g
-  let match: RegExpExecArray | null
-  while ((match = extensionPrefixPattern.exec(range.text)) !== null) {
-    const end = match.index + match[0].length
-    const text = range.text.slice(0, end)
-    if (countPathStarts(text) > 1) {
-      continue
-    }
-    if (
-      end < range.text.length ||
-      selected === null ||
-      /[\\/]/.test(range.text.slice(selected.length, end))
-    ) {
-      selected = text
-    }
-  }
-  if (!selected) {
-    return range
-  }
-  return {
-    text: selected,
-    startIndex: range.startIndex,
-    endIndex: range.startIndex + selected.length
-  }
-}
-
-function countPathStarts(text: string): number {
-  let count = 0
-  for (const match of text.matchAll(/(?:^|\s)(?:~[\\/]|[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/])/g)) {
-    void match
-    count += 1
-  }
-  return count
 }
 
 function trimTrailingWhitespace(
@@ -292,7 +246,7 @@ function assembleFileLinks(
   for (const link of wordLinks) {
     explicitLinks.push(link)
   }
-  return explicitLinks
+  return explicitLinks.map((link) => withTerminalLinkLineSuffix(link, lineText))
 }
 
 export function extractTerminalFileLinks(lineText: string): ParsedTerminalFileLink[] {

@@ -1,0 +1,167 @@
+/**
+ * ORCA-1687: under the chat composer one row shows machine and folder chips, a context meter and
+ * the 5h/7d quota bars; at a narrow width the labels drop to icons and the row never wraps.
+ * The pane's own process reports context and quota through its status line, so the spec posts
+ * the same request the managed status line script sends, from inside the PTY.
+ */
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import type { ElectronApplication, Page } from '@stablyai/playwright-test'
+import { test, expect } from './helpers/orca-app'
+import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import {
+  execInTerminal,
+  waitForActivePaneHookDescriptor,
+  waitForActivePanePtyId,
+  waitForActiveTerminalManager
+} from './helpers/terminal'
+import { writeSettings } from './helpers/settings-write'
+
+// Why from inside the PTY: only its env carries the hook port, token and pane key of this pane.
+const REPORTER = `
+const env = process.env
+const percent = Number(process.argv[2])
+const payload = JSON.stringify({
+  model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' },
+  context_window: { used_percentage: percent },
+  rate_limits: {
+    five_hour: { used_percentage: 42, resets_at: 4102444800 },
+    seven_day: { used_percentage: 9.6, resets_at: 4102444800 }
+  }
+})
+fetch('http://127.0.0.1:' + env.ORCA_AGENT_HOOK_PORT + '/statusline/claude', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    'X-Orca-Agent-Hook-Token': env.ORCA_AGENT_HOOK_TOKEN
+  },
+  body: new URLSearchParams({
+    paneKey: env.ORCA_PANE_KEY,
+    configDir: env.CLAUDE_CONFIG_DIR || '',
+    env: env.ORCA_AGENT_HOOK_ENV || '',
+    version: env.ORCA_AGENT_HOOK_VERSION || '',
+    payload
+  })
+}).catch(() => {})
+`
+
+async function showChat(page: Page, args: { worktreeId: string; tabId: string }): Promise<void> {
+  await page.evaluate(({ worktreeId, tabId }) => {
+    const state = window.__store!.getState()
+    const unified = (state.unifiedTabsByWorktree[worktreeId] ?? []).find(
+      (one) => one.contentType === 'terminal' && one.entityId === tabId
+    )
+    if (!unified) {
+      throw new Error('unified terminal tab not found')
+    }
+    state.toggleTabViewMode(unified.id)
+  }, args)
+}
+
+async function setWindowWidth(app: ElectronApplication, page: Page, width: number): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, size) => {
+    const window_ = BrowserWindow.getAllWindows()[0]
+    window_?.setMinimumSize(320, 400)
+    window_?.setSize(size, 900)
+  }, width)
+  await expect.poll(async () => page.evaluate(() => window.innerWidth)).toBe(width)
+}
+
+async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
+  await writeSettings(page, { theme })
+  await expect
+    .poll(async () =>
+      page.evaluate(() => (document.documentElement.classList.contains('dark') ? 'dark' : 'light'))
+    )
+    .toBe(theme)
+}
+
+test.describe('Chat composer footer (ORCA-1687)', () => {
+  test('shows machine and folder at once, then the pane’s live context and quota', async ({
+    electronApp,
+    orcaPage
+  }) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'orca-e2e-statusline-'))
+    const script = path.join(dir, 'report.js')
+    writeFileSync(script, REPORTER)
+    try {
+      await waitForSessionReady(orcaPage)
+      const worktreeId = await waitForActiveWorktree(orcaPage)
+      await ensureTerminalVisible(orcaPage)
+      await waitForActiveTerminalManager(orcaPage, 30_000)
+      await writeSettings(orcaPage, { experimentalNativeChat: true })
+      const descriptor = await waitForActivePaneHookDescriptor(orcaPage)
+      const tabId = descriptor.paneKey.split(':')[0]
+      const ptyId = await waitForActivePanePtyId(orcaPage)
+      await orcaPage.evaluate(
+        ({ paneKey, worktreeId }) => {
+          window.__store
+            ?.getState()
+            .setAgentStatus(
+              paneKey,
+              { state: 'done', prompt: '', agentType: 'claude' },
+              'Claude',
+              undefined,
+              { worktreeId }
+            )
+        },
+        { paneKey: descriptor.paneKey, worktreeId }
+      )
+      const screenshotDir = path.join(
+        process.cwd(),
+        'validation-screenshots',
+        'native-chat-composer-footer'
+      )
+      mkdirSync(screenshotDir, { recursive: true })
+
+      await showChat(orcaPage, { worktreeId, tabId })
+      await expect(orcaPage.locator('[data-native-chat-root="true"]:visible')).toHaveCount(1, {
+        timeout: 15_000
+      })
+      const footer = orcaPage.locator('[data-native-chat-composer-footer]:visible')
+      await expect(footer).toContainText('This computer', { timeout: 15_000 })
+      await expect(footer).not.toContainText('ctx')
+      await orcaPage.screenshot({ path: path.join(screenshotDir, '01-machine-and-folder.png') })
+
+      await execInTerminal(orcaPage, ptyId, `node ${JSON.stringify(script)} 35`)
+      await expect(footer).toContainText('35%', { timeout: 15_000 })
+      await expect(footer.getByLabel('Context used: 35%')).toBeVisible()
+      await expect(
+        footer.getByLabel('5-hour limit: 42% used · 7-day limit: 10% used')
+      ).toBeVisible()
+      // C3: the composer's model pill names the model the pane reported, not a generic "Model".
+      const pill = orcaPage.locator('[data-native-chat-root="true"]:visible')
+      await expect(pill.getByText('Opus 5.5', { exact: true })).toBeVisible({ timeout: 15_000 })
+
+      await execInTerminal(orcaPage, ptyId, `node ${JSON.stringify(script)} 61`)
+      await expect(footer).toContainText('61%', { timeout: 15_000 })
+
+      const composer = orcaPage.locator('[data-native-chat-root="true"]:visible').last()
+      for (const theme of ['dark', 'light'] as const) {
+        await setTheme(orcaPage, theme)
+        for (const [name, width] of [
+          ['narrow', 960],
+          ['minimum', 760],
+          ['default', 1280],
+          ['wide', 1800]
+        ] as const) {
+          await setWindowWidth(electronApp, orcaPage, width)
+          const row = await footer.boundingBox()
+          // Why: one row at every width; a wrapped footer is taller than its 20 px row.
+          expect(row?.height ?? 0).toBeLessThanOrEqual(21)
+          const chat = await composer.boundingBox()
+          if (row && chat) {
+            await orcaPage.screenshot({
+              path: path.join(screenshotDir, `footer-${name}-${theme}.png`),
+              clip: { x: chat.x, y: row.y - 110, width: chat.width, height: 140 }
+            })
+          }
+        }
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

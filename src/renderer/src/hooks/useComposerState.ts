@@ -215,6 +215,12 @@ import { resolveJiraSourceHostId } from '@/lib/jira-source-host'
 import { buildTrustedComposerIssueCommand } from '@/lib/composer-issue-command'
 import { settleComposerSubmit } from '@/lib/composer-submit-cancellation'
 import { buildHostDisplayRegistry } from '../lib/local-host-display-label'
+import {
+  getDefaultWorkspaceHostId,
+  getWorkspaceCreationHostPreference,
+  initialTargetYieldsToDefaultHost,
+  preferDefaultWorkspaceHost
+} from '../lib/default-workspace-host'
 
 const NEVER_CANCEL_COMPOSER_SUBMIT = (): boolean => false
 
@@ -685,6 +691,11 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
   const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
   const runtimeStatusByEnvironmentId = useAppStore((s) => s.runtimeStatusByEnvironmentId)
   const workspaceHostScope = useAppStore((s) => s.workspaceHostScope)
+  const defaultWorkspaceHostId = getDefaultWorkspaceHostId(settings)
+  const workspaceCreationHostPreference = getWorkspaceCreationHostPreference(
+    workspaceHostScope,
+    defaultWorkspaceHostId
+  )
   const eligibleRepos = useMemo(() => getComposerEligibleRepos(repos), [repos])
   const hostOptions = useMemo(
     () =>
@@ -747,7 +758,7 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
   const prefersInitialRepo = Boolean(
     initialRepoId && eligibleRepos.some((repo) => repo.id === initialRepoId)
   )
-  const resolvedInitialWorkspaceTarget = resolveWorkspaceCreationTarget({
+  const seededInitialWorkspaceTarget = resolveWorkspaceCreationTarget({
     eligibleRepos,
     projects,
     projectHostSetups,
@@ -757,9 +768,21 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
     projectId: prefersInitialRepo ? undefined : initialRunSeed.projectId,
     hostId: prefersInitialRepo ? undefined : initialRunSeed.hostId,
     projectHostSetupId: prefersInitialRepo ? undefined : initialRunSeed.projectHostSetupId,
-    focusedHostScope: workspaceHostScope,
+    focusedHostScope: workspaceCreationHostPreference,
     actionableHostIds
   })
+  const resolvedInitialWorkspaceTarget = initialTargetYieldsToDefaultHost({
+    draftRepoId,
+    prefersInitialRepo,
+    runSeed: initialRunSeed,
+    sidebarScope: workspaceHostScope
+  })
+    ? preferDefaultWorkspaceHost(
+        seededInitialWorkspaceTarget,
+        { eligibleRepos, projects, projectHostSetups, actionableHostIds },
+        defaultWorkspaceHostId
+      )
+    : seededInitialWorkspaceTarget
   const resolvedInitialRepoId =
     resolvedInitialWorkspaceTarget.status === 'ready'
       ? resolvedInitialWorkspaceTarget.target.repoId
@@ -866,7 +889,7 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
         projectHostSetups,
         draftRepoId: repoId,
         projectHostSetupId: selectedProjectHostSetupOverrideId,
-        focusedHostScope: workspaceHostScope,
+        focusedHostScope: workspaceCreationHostPreference,
         actionableHostIds
       }),
     [
@@ -876,7 +899,7 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
       projects,
       repoId,
       selectedProjectHostSetupOverrideId,
-      workspaceHostScope
+      workspaceCreationHostPreference
     ]
   )
   const selectedRepo =
@@ -2886,7 +2909,7 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
         projects,
         projectHostSetups,
         projectId,
-        focusedHostScope: preferredHostId ?? workspaceHostScope,
+        focusedHostScope: preferredHostId ?? workspaceCreationHostPreference,
         actionableHostIds
       })
       if (!nextRepoId) {
@@ -2906,7 +2929,7 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
       repos,
       setRepoId,
       selectedWorkspaceTarget,
-      workspaceHostScope
+      workspaceCreationHostPreference
     ]
   )
   const selectAddedProjectRepo = useCallback(

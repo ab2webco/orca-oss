@@ -64,19 +64,23 @@ defaults; a profile you customized keeps its choices.
 
 ## The + menu
 
-**+** (**New tab**) opens a menu with up to three groups:
+**+** (**New tab**) opens a menu that reads top to bottom:
 
+- A search field for open tabs, files, URLs and agents.
+- One row of icons: **New Terminal** (and each Windows shell), **New Browser Tab**, the Markdown
+  files and the mobile emulator, then a gear that opens the shortcut settings. Hover or focus an
+  icon to see its name and shortcut; Left and Right move along the row.
 - **Team**, only in a project that has a lead:
   - With the lead running: **Go to lead** opens the lead's session, and **Add member…** lists the
     project's To Do with a **Member account** picker. Picking a ticket asks the lead to start a
     member for it.
-  - With the lead closed but kept: **Reopen team** brings the lead back on its account, and
-    **Start fresh lead…** asks to confirm, then starts a new lead (`/orca-game:lead fresh`) on the
-    account you pick.
-- **Terminal**: **New Terminal** (and each Windows shell), **New Browser Tab**, the mobile emulator
-  and Markdown files.
-- **Agents**: every agent Orca Lab detected. **Claude Agent Teams** leaves this list while the
-  project has a lead, so you do not start a second one.
+  - With the lead closed but saved: **Reopen team** brings the lead back on its account (hover it to
+    see which). **Start a new lead…** opens the list of accounts; picking one asks to confirm, then
+    starts a new lead (`/orca-game:lead fresh`) on it. **Retire saved lead…** asks first, then
+    forgets the saved conversation.
+- Every agent Orca Lab detected, then **Agent settings…**. The chevron beside an agent picks the
+  account it launches on. **Claude Agent Teams** leaves this list while the project has a lead, so
+  you do not start a second one.
 
 The To Do in **Add member…** comes from every tracker linked to the project: the
 `orchestratorGame.todo` entry in `orca.yaml`, the linked Plane project, the Jira or Linear key of the

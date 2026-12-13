@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ClaudeManagedAccountSummary, ClaudeRateLimitAccountsState, CodexRateLimitAccountsState } from '../../../shared/types'
-import type { ClaudeLivePtyAccountInfo, ClaudeSessionFailoverCopyResult } from '../../../shared/managed-account-types'
+import type {
+  ClaudeManagedAccountSummary,
+  ClaudeRateLimitAccountsState,
+  CodexRateLimitAccountsState
+} from '../../../shared/types'
+import type {
+  ClaudeLivePtyAccountInfo,
+  ClaudeSessionFailoverCopyResult
+} from '../../../shared/managed-account-types'
 import type { PreloadApi } from '../../../preload/api-types'
 import type { RateLimitState, ProviderRateLimits } from '../../../shared/rate-limit-types'
 
@@ -14,6 +21,10 @@ const deliverLaunchPromptToAgentTab = vi.fn<(...args: unknown[]) => Promise<bool
   async () => true
 )
 const appendTabToWorktreeOrder = vi.fn<(...args: unknown[]) => void>()
+// Why default false: these cases cover the window's own path, which a failover config still takes.
+const isLimitSwitchDrivenByRuntime = vi.fn<(...args: unknown[]) => Promise<boolean>>(
+  async () => false
+)
 type BeginClaudeAccountSwitch = PreloadApi['pty']['beginClaudeAccountSwitch']
 const beginClaudeAccountSwitch = vi.fn<BeginClaudeAccountSwitch>(async () => ({
   ok: true,
@@ -70,6 +81,9 @@ vi.mock('@/lib/agent-rate-limit-terminal-control', () => ({
   stopForegroundAgent: (...args: unknown[]) => stopForegroundAgent(...args),
   waitForResumedAgent: (...args: unknown[]) => waitForResumedAgent(...args),
   waitForAgentReadyInput: (...args: unknown[]) => waitForAgentReadyInput(...args)
+}))
+vi.mock('./agent-rate-limit-runtime-owner', () => ({
+  isLimitSwitchDrivenByRuntime: (...args: unknown[]) => isLimitSwitchDrivenByRuntime(...args)
 }))
 vi.mock('./agent-rate-limit-resume-platform', () => ({
   resolveAgentRateLimitResumePlatform: async () => 'darwin' as NodeJS.Platform
@@ -275,6 +289,22 @@ beforeEach(() => {
   }))
   deliverLaunchPromptToAgentTab.mockResolvedValue(true)
   ;(globalThis as { window?: unknown }).window = { api } as unknown as typeof window
+})
+
+describe('runAgentRateLimitAutoSwitch — runtime-owned panes', () => {
+  it('stays out of a pane its runtime moves at turn end, touching nothing', async () => {
+    isLimitSwitchDrivenByRuntime.mockResolvedValueOnce(true)
+
+    const result = await runClaudeAutoSwitch()
+
+    expect(result).toEqual({ ok: false, reason: 'runtime-owned', message: '' })
+    expect(isLimitSwitchDrivenByRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({ agent: 'claude', ptyId: 'pty-1', connectionId: null })
+    )
+    expect(api.rateLimits.refresh).not.toHaveBeenCalled()
+    expect(callRuntimeRpc).not.toHaveBeenCalled()
+    expect(stopForegroundAgent).not.toHaveBeenCalled()
+  })
 })
 
 describe('runAgentRateLimitAutoSwitch — custom-endpoint session guard', () => {

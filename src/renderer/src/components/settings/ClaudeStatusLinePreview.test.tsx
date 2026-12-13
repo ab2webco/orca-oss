@@ -3,7 +3,10 @@ import {
   normalizeClaudeStatusLineItemOrder,
   normalizeClaudeStatusLineItems
 } from '../../../../shared/claude-statusline-items'
-import { composeStatusLine } from '../../../../shared/claude-statusline-line-model'
+import {
+  CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE,
+  composeStatusLine
+} from '../../../../shared/claude-statusline-line-model'
 import { ClaudeStatusLinePreview } from './ClaudeStatusLinePreview'
 
 type ReactElementLike = {
@@ -40,17 +43,19 @@ describe('ClaudeStatusLinePreview', () => {
       const element = ClaudeStatusLinePreview({ items, order, variant })
       const text: string[] = []
       collectText(element, text)
-      expect(text).toContain(composeStatusLine(items, order, variant))
+      expect(text).toContain(
+        composeStatusLine(items, order, variant, CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE)
+      )
     }
   })
 
   it('recomposes when an item flips, so the preview is live by construction', () => {
-    const withoutCost = normalizeClaudeStatusLineItems({ cost: false })
+    const withoutSteward = normalizeClaudeStatusLineItems({ ...items, steward: false })
     const before: string[] = []
     const after: string[] = []
     collectText(ClaudeStatusLinePreview({ items, order, variant: 'posix' }), before)
-    collectText(ClaudeStatusLinePreview({ items: withoutCost, order, variant: 'posix' }), after)
-    expect(before.join('')).toContain('$3.42')
-    expect(after.join('')).not.toContain('$3.42')
+    collectText(ClaudeStatusLinePreview({ items: withoutSteward, order, variant: 'posix' }), after)
+    expect(before.join('')).toContain('St↑ high')
+    expect(after.join('')).not.toContain('St↑ high')
   })
 })

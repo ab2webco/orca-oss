@@ -73,6 +73,39 @@ describe('KeepControlInPlace (ORCA-1112 d)', () => {
     view.unmount()
   })
 
+  it('still holds the control when a busy renderer commits the change seconds after the press', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const view = await mount()
+    try {
+      view.button.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      vi.advanceTimersByTime(2500)
+      await act(async () => view.button.click())
+      await settle()
+      expect(view.scrollBy).toHaveBeenCalledWith({ top: -ROW })
+    } finally {
+      view.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('lets go a second after the change lands, so a late image load does not pull the page', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const view = await mount()
+    try {
+      view.button.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      await act(async () => view.button.click())
+      await settle()
+      expect(view.scrollBy).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1100)
+      await act(async () => view.button.click())
+      await settle()
+      expect(view.scrollBy).toHaveBeenCalledTimes(1)
+    } finally {
+      view.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('holds the menu trigger when an option in its portal is picked', async () => {
     const view = await mount()
     const option = document.body.querySelector<HTMLElement>('[role="option"]')!

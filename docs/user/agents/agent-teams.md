@@ -27,15 +27,15 @@ step by step.
 
 The built-in rules have the lead re-arm its one watch, `orca game watch --lead`, on every start,
 resume or compaction (in a Claude Agent Teams lead the orca-game mod runs it and hands its lines to
-the lead between turns, so the lead arms none), plan parallel lanes by the files they touch, ask
-members for a split plan before a large first commit, and treat a pull request as done only once it
-merges. Your project's
+the lead between turns, so the lead arms none), plan parallel lanes by the files they touch, keep
+one topic per pull request with no size limit and none stacked on another, and treat a pull request
+as done only once it merges. Your project's
 `orchestratorGame.orchestrator.rules` in `orca.yaml` print after them, unchanged, and win wherever
 they differ.
 
 A project has one lead. Once it has one, **+** shows a **Team** group instead of a second
 **Claude Agent Teams** entry: **Go to lead** and **Add member…** while the lead runs, **Reopen
-team** and **Start fresh lead…** after you close it. `/orca-game:lead fresh` (`orca game lead
+team**, **Start a new lead…** and **Retire saved lead…** after you close it. `/orca-game:lead fresh` (`orca game lead
 --fresh`) starts a new lead conversation instead of reopening the old one, and its members keep
 reporting to the new lead.
 

@@ -130,6 +130,12 @@ test('the Inbox dismisses a wait no reply can settle, with a note, at every pane
   expect((await leadInbox()).messages.map((one) => one.body)).toContainEqual(
     `Settled ${stuckId} without a reply (inbox): Sender is gone; noted on ORCA-1482`
   )
-  // Why the panel: with nothing left in any list the Inbox shows its empty state, not the tabs.
-  await capture('settled', panel, panel.getByText('Nothing waits for you'))
+  // Why not the empty state: since ORCA-1702 the Thread keeps the mail as history, so the tabs stay.
+  await capture('settled', inbox, inbox.getByText('No member is waiting for an answer.'))
+  await inbox.getByRole('tab', { name: /Thread/ }).click()
+  await expect(
+    inbox
+      .getByTestId('game-team-thread')
+      .getByText(`Settled ${stuckId} without a reply (inbox): Sender is gone; noted on ORCA-1482`)
+  ).toBeVisible()
 })

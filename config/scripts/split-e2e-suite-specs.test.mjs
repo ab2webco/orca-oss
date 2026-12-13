@@ -17,6 +17,7 @@ import {
   main,
   planSuiteShards,
   readDurations,
+  readFigureFiles,
   refreshDurations
 } from './split-e2e-suite-specs.mjs'
 
@@ -74,7 +75,16 @@ describe('planSuiteShards', () => {
   // A spec on a PR's changed list gets its figure from that run's e2e-json-report-changed-* reports;
   // one that only runs @headful or @ondemand never runs in the suite's shards, so its figure is 0.
   it('has a figure for every spec on disk', () => {
-    expect(specsOnDisk.filter((file) => !(file in durations))).toEqual([])
+    expect(
+      specsOnDisk.filter((file) => !(file in durations)),
+      'add config/e2e-spec-durations/<spec name>.json with { "seconds": N, "source": "<run or local>" }'
+    ).toEqual([])
+  })
+
+  it('names a spec on disk and a source in every figure file', () => {
+    const figures = Object.entries(readFigureFiles())
+    expect(figures.filter(([spec]) => !specsOnDisk.includes(spec))).toEqual([])
+    expect(figures.filter(([, figure]) => !(figure.source?.trim().length > 0))).toEqual([])
   })
 
   it('weighs a spec the map has no figure for by its size', () => {
@@ -158,6 +168,45 @@ describe('durationsFromReports', () => {
   })
 })
 
+describe('readDurations', () => {
+  let dir = ''
+  afterEach(() => {
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true })
+      dir = ''
+    }
+  })
+
+  // Why: PRs that each appended a figure and a source note to the record conflicted on it (ORCA-1711).
+  it('reads a figure file per spec over the record', () => {
+    dir = mkdtempSync(join(tmpdir(), 'e2e-durations-'))
+    const mapFile = join(dir, 'durations.json')
+    writeFileSync(
+      mapFile,
+      JSON.stringify({
+        seconds: { 'tests/e2e/tabs.spec.ts': 10, 'tests/e2e/worktree.spec.ts': 50 }
+      })
+    )
+    mkdirSync(join(dir, 'durations'))
+    writeFileSync(join(dir, 'durations', 'tabs.json'), '{ "seconds": 12, "source": "run 2" }\n')
+    writeFileSync(join(dir, 'durations', 'new-pane.json'), '{ "seconds": 7, "source": "run 3" }\n')
+    expect(readDurations(mapFile)).toEqual({
+      'tests/e2e/new-pane.spec.ts': 7,
+      'tests/e2e/tabs.spec.ts': 12,
+      'tests/e2e/worktree.spec.ts': 50
+    })
+  })
+
+  it('refuses a figure file without a number of seconds', () => {
+    dir = mkdtempSync(join(tmpdir(), 'e2e-durations-'))
+    const mapFile = join(dir, 'durations.json')
+    writeFileSync(mapFile, JSON.stringify({ seconds: {} }))
+    mkdirSync(join(dir, 'durations'))
+    writeFileSync(join(dir, 'durations', 'tabs.json'), '{ "seconds": "12", "source": "run 2" }\n')
+    expect(() => readDurations(mapFile)).toThrow(/tabs\.json/)
+  })
+})
+
 describe('refreshDurations', () => {
   let dir = ''
   afterEach(() => {
@@ -192,6 +241,27 @@ describe('refreshDurations', () => {
       source: 'run 1',
       seconds: { 'tests/e2e/tabs.spec.ts': 77, 'tests/e2e/worktree.spec.ts': 50 }
     })
+  })
+
+  it('folds the figure files into the record and removes them', () => {
+    dir = mkdtempSync(join(tmpdir(), 'e2e-durations-'))
+    const mapFile = join(dir, 'durations.json')
+    writeFileSync(mapFile, JSON.stringify({ seconds: { 'tests/e2e/tabs.spec.ts': 10 } }))
+    mkdirSync(join(dir, 'durations'))
+    writeFileSync(join(dir, 'durations', 'worktree.json'), '{ "seconds": 50, "source": "run 2" }\n')
+    writeFileSync(join(dir, 'durations', 'tabs.json'), '{ "seconds": 12, "source": "run 2" }\n')
+    const reportDir = join(dir, 'e2e-json-report-1-of-12-attempt-1')
+    mkdirSync(reportDir)
+    writeFileSync(
+      join(reportDir, 'e2e-report.json'),
+      JSON.stringify(report([spec('tabs.spec.ts', 77_000)]))
+    )
+    refreshDurations({ reportsDir: dir, mapFile, source: 'run 3' })
+    expect(JSON.parse(readFileSync(mapFile, 'utf8')).seconds).toEqual({
+      'tests/e2e/tabs.spec.ts': 77,
+      'tests/e2e/worktree.spec.ts': 50
+    })
+    expect(readdirSync(join(dir, 'durations'))).toEqual([])
   })
 })
 

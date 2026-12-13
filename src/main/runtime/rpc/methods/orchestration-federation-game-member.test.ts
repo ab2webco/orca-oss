@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { liveInjectedClaudePtyAccounts } from '../../../claude-accounts/live-pty-account-state'
 import type { RuntimeRpcResponse } from '../../../../shared/runtime-rpc-envelope'
 import {
+  GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_PUSH_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_MEMBER_RUNTIME_CAPABILITY,
@@ -301,6 +302,34 @@ describe('federated game members across versions', () => {
     expect(workerRuntime.createManagedWorktree).toHaveBeenCalledWith(
       expect.objectContaining({ orchestrationGameMember: true })
     )
+  })
+
+  it("carries a member's MCP grant to a host that applies it (ORCA-1669)", async () => {
+    const response = await homeDispatcher.dispatch(
+      startRequest(createHomeTask().id, { game: true, mcpGrant: ['plane'] })
+    )
+
+    expect(response).toMatchObject({ ok: true, result: { state: 'ready' } })
+    expect(attachParams[0]).toMatchObject({ game: true, mcpGrant: ['plane'] })
+    expect(workerRuntime.createManagedWorktree).toHaveBeenCalledWith(
+      expect.objectContaining({ orchestrationGameMember: true, memberMcpGrant: ['plane'] })
+    )
+  })
+
+  it('refuses an MCP grant for a host older than grants, rather than start it on every server', async () => {
+    workerCapabilities = workerCapabilities.filter(
+      (capability) => capability !== GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY
+    )
+    const task = createHomeTask()
+
+    const response = await homeDispatcher.dispatch(
+      startRequest(task.id, { game: true, mcpGrant: [] })
+    )
+
+    expect(response).toMatchObject({ ok: false, error: { code: 'capability_unsupported' } })
+    expect(JSON.stringify(response)).toContain(GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY)
+    expect(attachParams).toHaveLength(0)
+    expect(workerRuntime.createManagedWorktree).not.toHaveBeenCalled()
   })
 
   // ORCA-1543: the host's own Claude settings named a deleted script, failing every member Bash call.

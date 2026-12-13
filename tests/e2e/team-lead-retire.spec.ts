@@ -37,10 +37,11 @@ async function openMenu(page: Page): Promise<ReturnType<Page['getByRole']>> {
   const menu = page.getByRole('menu').first()
   // Why a retry: a settings write re-renders the tab bar, and a click in that frame can miss.
   await expect(async () => {
-    if (!(await menu.getByText('Agents', { exact: true }).isVisible())) {
+    const anchor = menu.getByRole('menuitem', { name: 'Agent settings…' })
+    if (!(await anchor.isVisible())) {
       await page.getByRole('button', { name: 'New tab' }).first().click()
     }
-    await expect(menu.getByText('Agents', { exact: true })).toBeVisible({ timeout: 2_000 })
+    await expect(anchor).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: 30_000 })
   return menu
 }
@@ -154,14 +155,16 @@ test('a gone lead retires from its card and a kept lead from the + menu, after a
   )
   const menu = await openMenu(orcaPage)
   await expect(menu.getByRole('menuitem', { name: /Reopen team/ })).toBeVisible()
-  await menu.getByRole('menuitem', { name: 'Retire kept lead…' }).click()
-  await expect(menu.getByText('Retire the kept lead? Orca forgets its conversation.')).toBeVisible()
+  await menu.getByRole('menuitem', { name: 'Retire saved lead…' }).click()
+  await expect(
+    menu.getByText('Retire the saved lead? Orca forgets its conversation.')
+  ).toBeVisible()
   await menu.screenshot({
     animations: 'disabled',
     path: testInfo.outputPath('new-tab-retire-confirm.png')
   })
   await menu.getByRole('menuitem', { name: 'Retire', exact: true }).click()
-  await expect(orcaPage.getByText('Kept lead retired')).toBeVisible()
+  await expect(orcaPage.getByText('Saved lead retired')).toBeVisible()
   const after = await openMenu(orcaPage)
   await expect(after.getByRole('menuitem', { name: /Reopen team/ })).toHaveCount(0)
   await after.screenshot({

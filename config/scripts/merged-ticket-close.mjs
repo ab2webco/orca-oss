@@ -2,9 +2,9 @@
 // The coordinator sweep pipes its GitHub, board and terminal reads in as JSON on stdin and prints the
 // `board-closed:… | board-drift:…` part of its line, so this adds no GitHub call of its own.
 import { execFile } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { readAll, unfinishedPlans } from './release-check-plane.mjs'
 import { isMainModule } from './merged-worktree-close.mjs'
+import { readStdinText } from './read-stdin-text.mjs'
 
 export const PROJECT_ID = 'e665c0d5-22e7-495e-9ecf-3effee3ae370'
 const TICKET = /\bORCA-\d+\b/gi
@@ -181,8 +181,10 @@ export async function closeMergedTickets({ input, runOrca, now = Date.now(), sle
           '--to',
           'Done'
         ])
-      } catch {
-        drift.push(`${one.id}(move-failed)`)
+      } catch (error) {
+        // Why named apart: the close gate (ORCA-1667) refused, so the ticket still has live work.
+        const gated = /Orca will not move/.test(String(error?.message ?? ''))
+        drift.push(`${one.id}(${gated ? 'close-gate' : 'move-failed'})`)
         continue
       }
       closed.push(`${one.id}(#${one.fix.pr})`)
@@ -219,7 +221,7 @@ if (isMainModule(process.argv[1], import.meta.filename)) {
   if (!command) {
     process.stdout.write('board-closed:? | board-drift:?\n')
   } else {
-    const input = JSON.parse(readFileSync(0, 'utf8'))
+    const input = JSON.parse(await readStdinText())
     const line = await closeMergedTickets({ input, runOrca: orcaRunner(command) })
     process.stdout.write(`${line}\n`)
   }

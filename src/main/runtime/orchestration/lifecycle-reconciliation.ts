@@ -14,6 +14,7 @@ import {
   isFederatedRelayImport
 } from './lifecycle-authority'
 import { reviveInferenceFailedDispatch } from './dispatch-inference-revival'
+import { parseObjectPayload } from './message-object-payload'
 
 export type { LifecycleRejectionCode, LifecycleRejectionResult }
 export { hasLifecycleAuthority } from './lifecycle-authority'
@@ -29,24 +30,6 @@ export type LifecycleReconciliationResult =
   | { action: 'failed'; taskId: string; dispatchId: string }
   // `reopened` marks a beat that also undid a false first-signal expiry (ORCA-299).
   | { action: 'heartbeat_recorded'; dispatchId: string; reopened?: true }
-
-function parseObjectPayload(msg: MessageRow, onInvalidJson: () => void): Record<string, unknown> {
-  if (!msg.payload) {
-    return {}
-  }
-
-  try {
-    const parsed: unknown = JSON.parse(msg.payload)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
-    }
-    onInvalidJson()
-    return {}
-  } catch {
-    onInvalidJson()
-    return {}
-  }
-}
 
 function getPersistedLifecycleRejection(
   payload: Record<string, unknown>

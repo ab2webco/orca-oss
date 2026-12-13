@@ -92,3 +92,24 @@ describe('scrapeNativeChatSession', () => {
     expect(session.messages).toEqual([])
   })
 })
+
+describe('stripScrollbackAnsi hyperlinks', () => {
+  // Why (ORCA-1687, S3b): the greedy OSC body ran from the first link to the last terminator on
+  // screen and took the dialog's choices with it.
+  it('keeps the text of each link and every row after it', () => {
+    const link = (url: string, text: string): string =>
+      `${ESC}]8;;${url}${ESC}\\${text}${ESC}]8;;${ESC}\\`
+    const raw = [
+      `  security risks ${link('https://a.example', 'https://a.example')}`,
+      '',
+      '  ❯ No, disable external imports',
+      `  Learn more: ${link('https://b.example', 'docs')}`
+    ].join('\r\n')
+    expect(stripScrollbackAnsi(raw).split('\n')).toEqual([
+      '  security risks https://a.example',
+      '',
+      '  ❯ No, disable external imports',
+      '  Learn more: docs'
+    ])
+  })
+})

@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../../store'
 import { sendRuntimePtyInput } from '@/runtime/runtime-terminal-inspection'
+import { agentTypeToIconAgent } from '@/lib/agent-status'
 import { getSettingsForAgentTabRuntimeOwner } from '@/lib/agent-paste-draft'
 import {
   sendNativeChatMessage,
@@ -9,16 +10,13 @@ import {
   submitNativeChatPrompt
 } from './native-chat-runtime-send'
 import type { NativeChatSendHandle } from './native-chat-runtime-send'
+import { NativeChatComposerLeadingControls } from './NativeChatComposerLeadingControls'
 import { resolveNativeChatLaunchDraftSend } from './native-chat-launch-draft-send'
 import { getVerifiedNativeChatCommands } from '../../../../shared/native-chat-agent-profiles'
 import { isSlashCommandDraft } from '../../../../shared/native-chat-slash-commands'
 import { emitNativeChatMessageSent } from '@/lib/native-chat-telemetry'
-import {
-  applyMentionSuggestion,
-  EMPTY_HISTORY,
-  pushHistory,
-  type HistoryState
-} from './native-chat-composer-state'
+import { acceptNativeChatMention } from './native-chat-mention-accept'
+import { EMPTY_HISTORY, pushHistory, type HistoryState } from './native-chat-composer-state'
 import { readNativeChatDraftCache } from './native-chat-draft-cache'
 import { useNativeChatDraft } from './use-native-chat-draft'
 import { useNativeChatLaunchDraftAdoption } from './use-native-chat-launch-draft-adoption'
@@ -39,6 +37,7 @@ import { useNativeChatSessionOptionCommand } from './use-native-chat-session-opt
 import { useNativeChatPickerState } from './use-native-chat-picker-state'
 import { useNativeChatPickerCommandDispatch } from './use-native-chat-picker-command-dispatch'
 import { useNativeChatTypedInsertion } from './use-native-chat-typed-insertion'
+import { useNativeChatReportedModelSnapshot } from './native-chat-reported-model'
 import type {
   NativeChatComposerHandle,
   NativeChatComposerProps
@@ -79,7 +78,8 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
       onSwitchToTerminal,
       readTerminalScreen,
       launchDraft,
-      launchDraftResolved = false
+      launchDraftResolved = false,
+      footer
     },
     ref
   ): React.JSX.Element {
@@ -223,18 +223,20 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         disabled,
         onSlashCommand,
         resolveTarget,
-        setHistory
-      })
-
-    const { surface: sessionOptionsSurface, snapshot: sessionOptionsSnapshot } =
-      useNativeChatSessionOptions({
-        agent,
-        terminalTabId,
-        targetPtyId,
-        dispatchCommand: dispatchSessionOptionCommand,
-        onAgentPicker: onSwitchToTerminal,
+        setHistory,
         readTerminalScreen
       })
+
+    const { surface: sessionOptionsSurface, snapshot: orcaSnapshot } = useNativeChatSessionOptions({
+      agent,
+      terminalTabId,
+      targetPtyId,
+      dispatchCommand: dispatchSessionOptionCommand,
+      onAgentPicker: onSwitchToTerminal,
+      readTerminalScreen,
+      paneKey
+    })
+    const sessionOptionsSnapshot = useNativeChatReportedModelSnapshot(paneKey, orcaSnapshot)
 
     const send = useCallback(() => {
       const text = draft
@@ -428,17 +430,9 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         pickerListboxId={picker.listboxId}
         onChoosePickerItem={completeItem}
         onRetrySkills={picker.retrySkills}
-        onAcceptMention={() => {
-          if (autocomplete.mode !== 'mention') {
-            return
-          }
-          const result = applyMentionSuggestion(draft, caret, autocomplete.query)
-          setDraft(result.draft)
-          setCaret(result.caret)
-          const textarea = textareaRef.current
-          textarea?.focus()
-          requestAnimationFrame(() => textarea?.setSelectionRange(result.caret, result.caret))
-        }}
+        onAcceptMention={() =>
+          acceptNativeChatMention({ autocomplete, draft, caret, textareaRef, setDraft, setCaret })
+        }
         onRemoveImageAttachment={(id) => removeImageAttachment(id)}
         onAttach={pickAttachment}
         onDictationToggle={toggleDictation}
@@ -446,8 +440,14 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         onDictationHoldEnd={stopHoldDictation}
         onSend={send}
         onStop={interrupt}
-        sessionOptionsSurface={sessionOptionsSurface}
-        sessionOptionsSnapshot={sessionOptionsSnapshot}
+        {...{ sessionOptionsSurface, sessionOptionsSnapshot, footer }}
+        agent={agentTypeToIconAgent(agent)}
+        modeControl={
+          <NativeChatComposerLeadingControls
+            {...{ agent, terminalTabId, targetPtyId, readTerminalScreen, isWorking, disabled }}
+            onCommand={dispatchPickerCommand}
+          />
+        }
       />
     )
   }

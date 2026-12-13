@@ -1,3 +1,4 @@
+import type { GameLeadResumeFailure } from '../../shared/game-lead-resume-failure'
 import type { GameBoardCaller, GameBoardProject } from './orchestrator-game-board'
 import type { GameLeadRecord } from './orchestrator-game-lead-roster'
 
@@ -70,6 +71,8 @@ export type GameLeadRegistration = {
   resumed?: { handle: string }
   /** Why the stored conversation did not reopen, so the caller became a new lead. */
   resumeError?: string
+  /** The same reason typed, which a newer client words in its own language (ORCA-1686). */
+  resumeFailure?: GameLeadResumeFailure
   /** The outgoing lead's Run a fresh lead took over, so its members report to it (ORCA-1338). */
   boundRun?: string
 }

@@ -222,10 +222,12 @@ describe('orca game launch', () => {
   })
 
   // Why: the 2026-11-14 lead audits (ORCA-1214): late splits, resent worker_done, idle on a red PR.
-  it('tells the member to plan a split, report once and never go idle on red CI', () => {
+  it('tells the member to keep one topic per PR, report once and never go idle on red CI', () => {
     expect(GAME_MEMBER_REPORT_RULES).toContain(
-      'when it will pass about 400 lines outside tests, send your lead a split plan'
+      'One topic per PR, opened from main and never stacked on another open PR; a PR has no size limit.'
     )
+    // Why: the owner dropped the PR size limit on 2026-12-12 (ORCA-1725).
+    expect(GAME_MEMBER_REPORT_RULES).not.toMatch(/split plan|400 lines/)
     expect(GAME_MEMBER_REPORT_RULES).toContain(
       'Send worker_done once, with `--dispatch-capability`'
     )
@@ -344,6 +346,8 @@ describe('orca game launch', () => {
           accountId: 'acct_ana',
           account: 'ana@example.com',
           lastState: 'launching',
+          // ORCA-1669: a launch without --mcp drops any grant an earlier launch of the ticket saved.
+          mcpGrant: null,
           // ORCA-1603: on a runtime that cannot pick its model too, the member starts with a plan.
           effortPlan: gameKindEffortPlanOf('implement')
         }

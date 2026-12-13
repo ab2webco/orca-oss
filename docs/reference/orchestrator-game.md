@@ -497,6 +497,24 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   effort", and hide it while the steward stands down. `orca game steward-log` prints it per
   decision, with the turns each phase it left really took.
 
+**The context steward (ORCA-1714).** Claude compacts only near the end of the window, so members
+re-read hundreds of thousands of tokens long after the task that read them closed (one host, one
+week: 10 compactions in 124 member sessions, all automatic, at a mean 334k). In a member's pane the
+mod compacts the main conversation with the engine's `$.session.compact`, 1.5 s after a turn ends,
+when the turn closed a task (a successful `orca orchestration send --type worker_done` or
+`merge_ready`, or `gh pr create`) past the account's threshold (120k by default), or at any turn end
+past 80 % of the window. Never mid-task below that, an interrupted turn, a subagent, the lead (see
+`compactionLimit`) or a nested `claude`. The summary keeps the ticket, the brief's path, ids and
+`orca orchestration` commands, the branch, commits, PRs with the report sent for each, decisions and
+what is left. It re-reads the context first and steps back when another steward or the person
+compacted already. The status line says `context 140k → 12k (task closed)`; the last 50 moves are
+in the mod's store key `contextSteward` (the transcript writes them as `trigger` `manual`). A
+headless member (`claude -p`, SDK) cannot compact from a mod yet: it logs `failed` with the reason.
+
+The mod's options, kept per account in its Claude settings (`/config` or `pluginConfigs`), choose
+`contextSteward` (`active` by default, `measure` to only log and say what it would do, or `off`) and
+`contextThresholdK` (40 to 900, thousands of tokens).
+
 `rewardWeights` merges key by key like `orchestrator`: the project can lower one reward in
 `orca.yaml` while a dev turns another off in the project's Settings JSON. Like the lists below it
 has no Settings editor.
@@ -697,6 +715,11 @@ Where the To Do comes from, first match wins:
 
 A provider that fails costs only its own list.
 
+The same source scopes the Tasks page opened while the project is active (ORCA-1688): Tasks starts
+on that provider, and on Plane on that workspace and project, before the project picked earlier in
+the session or Settings' default. **All projects** stays a choice in the switcher. Launching one of
+that project's tickets preselects the project.
+
 ## Actions: buttons and slash commands
 
 A project gives its lead up to 6 buttons ([`orchestrator-game-actions.ts`](../../src/shared/orchestrator-game-actions.ts)).
@@ -800,6 +823,7 @@ orchestratorGame:
     memberGame: false # optional: launch members as plain Claude, without the game (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
+    memberMcp: { default: [plane], roles: { review: [sonar], audit: none } } # optional: the only MCP servers a Claude member loads, by its ticket kind
     memberRepos: [github.com/koombea/cineco-frontend] # optional: other repos members may work in
     playbooks: docs/playbooks # optional: a repo folder with one playbook per task kind, linked from each brief
     mergePolicy: # optional: who approves a member's PR after an independent review (unset: the brief states no policy)
@@ -928,6 +952,20 @@ when the host cannot tell: a Codex member, an SSH repo, a WSL vault, or a paired
 predates `game.member-mcp-servers.v1`, or, with an `accounts` list, `game.member-mcp-servers-allowed.v1`,
 or, for a reviewer, `game.member-mcp-servers-account-inputs.v1`.
 `--skip-mcp-check` launches without reading anything.
+
+A Claude member loads only the MCP servers it is granted (ORCA-1669): `game launch --mcp plane,tambora`
+names them and `--mcp none` gives it none. It starts with `--mcp-config <file> --strict-mcp-config`, so
+no other source (the account, a plugin, the repo's `.mcp.json`) adds a server. Without `--mcp`,
+`memberMcp` in `orca.yaml` gives the grant: `roles` is keyed by the ticket kind the launch derives
+(`audit`, `implement`, `review` or `captures`, from `--kind` or the ticket title; a reviewer launch is
+`review`), and `default` covers a kind with no role. An entry is a list of names, or `none` (or `[]`)
+for no server. The order is `--mcp`, then the role, then `default`, then every server, as before.
+A name the member's host and account lack is refused at launch, naming the `memberMcp` key
+(`mcp_grant_refused`), never launched on every server. `memberMcp` fails closed: a value `orca.yaml` cannot
+read (a misspelled key, an unknown role, a wrong type) refuses the launch with `mcp_grant_refused`,
+naming the key, and never launches the member on every server; an explicit `--mcp` still chooses. A Codex
+member is not narrowed. The grant is saved on the member's record, so a relaunch or a resume applies it
+again; `game.memberMcpGrant` reads and sets it.
 
 A lead launches members only into its own project (ORCA-1156): its own repo, or a repo whose git
 remote `memberRepos` lists (a URL or `host/org/repo`). `game launch --repo`, `game wave --repo` and a
@@ -1412,7 +1450,15 @@ state the bar:
   shows, and the sweep does not alert it again, so a host that drops out and comes back does not
   repeat it (ORCA-1664). Red CI alerts only while the PR is out of the merge queue and
   GitHub's merge state is not `clean` or `unstable` (both mean only checks no rule requires are red);
-  idle with no PR is skipped while an open or queued PR names the ticket; an owner answer stops once
+  idle with no PR is skipped while an open or queued PR names the ticket, while an open PR heads the
+  branch the member has checked out (a member that switches branches per fix, ORCA-1700), and while
+  the member's own message waits on the lead (its report line brought it; past the reply budget it
+  alerts as waiting on you). Red CI and ready-to-merge lines wait while the project's PR list names
+  another head than the member's review read, so a push in between alerts once at the new head
+  (ORCA-1700). The merged line follows the member's ticket: in a review-group state
+  (Pending for Deployment, QA) it says the ticket has a step after the merge and keeps the member;
+  already done, it does not ask for the move (ORCA-1700). A steward that leaves a member's plan is no alert: the steward acts on
+  it itself, and `game steward-log` and the member card record it. An owner answer stops once
   the lead acks its delivery or replies to it. An alert that clears and comes back prints again,
   except a ready-to-merge line for a PR the watch saw queued at that head (ORCA-1616): its keys stay
   held, quiet, in the cursor, so a read that misses the queue does not make it news again; a push
@@ -1468,11 +1514,18 @@ state the bar:
   project's lead (it ran `game lead`, or came back as the lead), the orca-game mod runs
   `game watch --lead` itself for the session's life
   ([`lead-watch-delivery.ts`](../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
-  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It submits the
-  `alert` and `report` lines to the lead as one prompt (`$.prompt.submit`, at most 40 lines, 2 s
-  after a burst). Only the session's first prompt, and the first after a compaction, opens with the
-  three-line preamble (the mod runs the watch, act on each line, how to read a report whole); the
-  rest carry the lines alone (ORCA-1664). It submits only while the lead is idle at its prompt: never during a turn or an open
+  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It hands the
+  `alert` and `report` lines to the lead in one delivery (at most 40 lines, 2 s after a burst): a
+  hidden user row with the lines (`$.session.append`, stored `isMeta`, which the model reads and
+  neither the terminal nor Orca's chat draws), then one prompt that only counts them
+  (`$.prompt.submit`, `Orca team: 2 reports, 1 alert`, in the person's language), so each delivery
+  is one row in the lead's terminal: the mod draws the count line itself, one dim `▸` line like a
+  tool call's, with no "Prompt from the plugin" header (ctrl+o shows the engine's row; ORCA-1696,
+  ORCA-1700). A plugin that refuses the row gets the lines in
+  the prompt, as before; a prompt the engine drops is submitted again as the count alone, so the
+  model never reads the lines twice. Only the session's first row, and the first after a compaction,
+  opens with the three-line preamble (the mod runs the watch, act on each line, how to read a report
+  whole); the rest open with one lead-in line (ORCA-1664). It submits only while the lead is idle at its prompt: never during a turn or an open
   question, and never while the person has text typed in the prompt box (it checks again every
   15 s). While it runs, a Bash or Monitor call that starts `game watch --lead` is refused with the
   reason, since two watches split the lead's reports, and the compaction brief says the mod runs it.
@@ -1494,15 +1547,21 @@ state the bar:
 - **Done means merged.** The lead acts on each merge-queue drop, red queue run or stuck entry, and
   after each merge moves the ticket to done, removes its worktree and branch, and frees the member.
   It closes every sweep line itself (leftover worktrees, board drift, unverified PRs).
+- **The close gate.** `orca plane status set` and `plane save-issue --state` refuse a Done or
+  Cancelled move while the ticket has an open PR (a member's, the project's open list or its merge
+  queue), a live or queued member, or a pending wait (a member's question to the lead, an unanswered
+  owner question). A merged member does not hold its ticket. `--force --reason` closes it anyway and
+  writes the reason to the decision log
+  ([`ticket-close-gate.ts`](../../src/shared/ticket-close-gate.ts), ORCA-1667).
 - **Lanes and placement.** Before parallel lanes the lead lists the files each touches, docs and
-  locales included, and serializes overlaps; it asks a member for a split plan when a ticket looks
-  over 400 lines. It launches on a free paired host when this one is busy, and tells the person once
-  when every `--on` is refused. It checks where config is read (a local, untracked `orca.yaml`, the
+  locales included, and serializes overlaps; it keeps one topic per PR, never stacked on another
+  open PR, and a PR has no size limit (ORCA-1725). It launches on a free paired host when this one
+  is busy, and tells the person once when every `--on` is refused. It checks where config is read (a local, untracked `orca.yaml`, the
   host registry) before it says a fix is needed.
 - **Members** get the same lessons with their ticket (`GAME_MEMBER_REPORT_RULES` in
-  [`orchestrator-game-member-notes.ts`](../../src/shared/orchestrator-game-member-notes.ts)): a
-  split plan before a first commit over about 400 lines, worker_done sent once after the last PR, a
-  red CI outside their change named (job, run id, cause, who fixes it) instead of going idle, and
+  [`orchestrator-game-member-notes.ts`](../../src/shared/orchestrator-game-member-notes.ts)): one
+  topic per PR, opened from main and never stacked, with no size limit, worker_done sent once after
+  the last PR, a red CI outside their change named (job, run id, cause, who fixes it) instead of going idle, and
   waits on one blocking command or an ended turn instead of a `sleep` or status read repeated turn
   after turn (ORCA-1661).
 - **Project rules win.** `orchestrator.rules` print after these under `## Project rules`, unchanged,

@@ -83,22 +83,16 @@ describe('session route offline-compose wiring', () => {
   })
 
   it('keeps the buffered command box editable offline while the live capture stays send-gated', () => {
-    const bufferedInput = routeSlice(
-      'ref={commandInputRef}',
-      'onSubmitEditing={() => void handleSend()}'
-    )
-    expect(bufferedInput).toContain('editable={canCompose}')
+    // The bar maps canCompose to the field and canSend to the send button (MobileTerminalCommandInputBar.render.test.tsx).
+    const bufferedBar = routeSlice('<MobileTerminalCommandInputBar', 'onSend=')
+    expect(bufferedBar).toContain('canCompose={canCompose}')
+    expect(bufferedBar).toContain('canSend={canSend}')
 
     const liveCapture = routeSlice('ref={liveInputRef}', 'importantForAutofill="no"')
     expect(liveCapture).toContain('editable={canSend}')
   })
 
-  it('keeps the send button connection-gated so held text cannot fire into a dead link', () => {
-    const sendButton = routeSlice('styles.sendButton,', 'accessibilityLabel="Send command"')
-    expect(sendButton).toContain('disabled={!canSend}')
-  })
-
-  it('holds composed text when the return key submits offline', () => {
+  it('holds composed text when send is tapped offline', () => {
     const handleSend = routeSlice('async function handleSend()', 'sendingRef.current = true')
     expect(handleSend).toContain('!canSend')
   })

@@ -105,6 +105,23 @@ describe('layoutTeamSceneBubbles', () => {
     expect(box!.left + box!.tailX).toBe(380)
   })
 
+  // ORCA-1692, measured at Figures 219 px: the steward by a member at the stage's right edge spoke
+  // at x 207, and its line got no spot at all, as the tail kept 10 px inside a bubble kept 6 px in.
+  it('shows a speaker by or past either edge, its tail still inside its bubble', () => {
+    for (const x of [207, 213, 217, 6, 12, 2]) {
+      const [box] = layoutTeamSceneBubbles(
+        [{ key: 'steward', anchor: { x, top: 145 }, width: 146, height: 53, yields: true }],
+        { width: 219, height: 220 }
+      )
+      expect(box, `x ${x}`).toBeDefined()
+      expect(box!.left).toBeGreaterThanOrEqual(6)
+      expect(box!.left + box!.width).toBeLessThanOrEqual(219 - 6)
+      expect(box!.left + box!.tailX).toBe(Math.max(6, Math.min(213, x)))
+      expect(box!.tailX).toBeGreaterThanOrEqual(0)
+      expect(box!.tailX).toBeLessThanOrEqual(box!.width)
+    }
+  })
+
   it("fits the lead's and advisor's bubbles on every style's real stage, down to the 219 px panel", () => {
     // Why every pairing: the advisor's line is often long and the lead's a short tool name.
     const sizes = (heights: number[]) =>

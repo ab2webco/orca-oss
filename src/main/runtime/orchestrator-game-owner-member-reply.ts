@@ -1,34 +1,69 @@
 import type { OrchestrationDb } from './orchestration/db'
+import type { FederatedDispatchRow } from './orchestration/types'
+import type { FederatedControlMail } from './rpc/methods/orchestration-federated-control-mail'
 import type { GameBoardLead, GameLeadNote } from './orchestrator-game-board'
 import { gameAnswerRecordLine } from '../../shared/orchestrator-game-owner-answer-note'
 
 export type OwnerMemberReplyDb = Pick<
   OrchestrationDb,
-  'getCurrentRunForPane' | 'getMessageById' | 'getQuestion' | 'answerQuestion' | 'insertMessage'
+  | 'getCurrentRunForPane'
+  | 'getMessageById'
+  | 'getQuestion'
+  | 'answerQuestion'
+  | 'insertMessage'
+  | 'getFederatedDispatch'
+  | 'getWorkerDispatch'
+  | 'enqueueFederationRelay'
 >
+
+export type OwnerMemberReplyDeps = {
+  notify: (handle: string, type: string) => void
+  /** Queues mail for a member on a paired host, as the lead's own reply does; throws why it could not. */
+  relayMail: (
+    target: FederatedDispatchRow,
+    mail: FederatedControlMail,
+    runId: string
+  ) => Promise<unknown>
+  /** Starts the relay that carries a queued answer to the member's host. */
+  ensureRelay: (runId: string) => void
+}
 
 /** `answered` a waiting question, `override` one the lead had answered, `reply` a gate or other mail. */
 export type OwnerMemberReplyMode = 'answered' | 'override' | 'reply'
 
 export type OwnerMemberReply = { mode: OwnerMemberReplyMode; question: string }
 
-/** The person speaks to a member as the lead does: through the lead's run, so the member treats it as its lead's word. */
-export function replyToMemberAsLead(
-  db: OwnerMemberReplyDb,
-  notify: (handle: string, type: string) => void,
+export type ReplyToMember = (
   lead: GameBoardLead,
   args: { id: string; text: string }
-): OwnerMemberReply {
+) => Promise<OwnerMemberReply>
+
+/** The person speaks to a member as the lead does: through the lead's run, so the member treats it as its lead's word. */
+export async function replyToMemberAsLead(
+  db: OwnerMemberReplyDb,
+  deps: OwnerMemberReplyDeps,
+  lead: GameBoardLead,
+  args: { id: string; text: string }
+): Promise<OwnerMemberReply> {
   const run = lead.paneKey ? db.getCurrentRunForPane(lead.paneKey) : undefined
   const message = db.getMessageById(args.id)
   if (!run || !message || message.run_id !== run.id) {
     throw new Error(`Message ${args.id} is not in this lead's run.`)
   }
-  const owner = JSON.stringify({ from: 'owner', replyTo: args.id, text: args.text })
+  const owner = JSON.stringify({
+    from: 'owner',
+    replyTo: args.id,
+    text: args.text
+  })
   const question = db.getQuestion(args.id)
   if (question?.status === 'closed') {
     throw new Error('Its member is gone, so the reply was not sent.')
   }
+  const to = question ? `dispatch:${question.dispatch_id}` : message.from_handle
+  // Why (ORCA-1717): a paired-host member's mail lives at home as dispatch:<id>; written only here, it never reaches the member.
+  const federated = to.startsWith('dispatch:')
+    ? db.getFederatedDispatch(to.slice('dispatch:'.length))
+    : undefined
   if (question?.status === 'pending') {
     const answered = db.answerQuestion({
       messageId: args.id,
@@ -37,25 +72,45 @@ export function replyToMemberAsLead(
       body: args.text,
       payload: owner
     })
-    notify(answered.message.to_handle, answered.message.type)
+    if (federated) {
+      db.enqueueFederationRelay({
+        dispatchId: federated.dispatch_id,
+        direction: 'to_worker',
+        kind: 'reply',
+        payload: JSON.stringify({
+          questionId: args.id,
+          answerMessageId: answered.message.id,
+          body: args.text
+        })
+      })
+      deps.ensureRelay(run.id)
+    } else {
+      deps.notify(answered.message.to_handle, answered.message.type)
+    }
     return { mode: 'answered', question: message.body }
   }
   const override = question?.status === 'answered'
-  const sent = db.insertMessage({
+  const mail = {
     from: lead.handle,
-    to: question ? `dispatch:${question.dispatch_id}` : message.from_handle,
     subject: override ? `Override: ${message.subject}` : `Re: ${message.subject}`,
     // Why name the earlier answer: the member already acted on it and must know what changed.
     body: override
       ? `The person overrides your lead's answer "${question.answer_body ?? ''}": ${args.text}`
       : args.text,
-    type: 'status',
-    priority: 'high',
+    type: 'status' as const,
+    priority: 'high' as const,
     threadId: args.id,
-    runId: run.id,
     payload: owner
-  })
-  notify(sent.to_handle, sent.type)
+  }
+  // Why live only: like the lead's reply, words for a settled member stay at home and reopen nothing.
+  const state = federated && db.getWorkerDispatch(federated.dispatch_id)?.state
+  if (federated && (state === 'ready' || state === 'starting')) {
+    await deps.relayMail(federated, mail, run.id)
+  }
+  const sent = db.insertMessage({ ...mail, to, runId: run.id })
+  if (!federated) {
+    deps.notify(sent.to_handle, sent.type)
+  }
   return { mode: override ? 'override' : 'reply', question: message.body }
 }
 

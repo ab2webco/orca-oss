@@ -32,6 +32,21 @@ export function hasPrNamingTicket(state: GameLeadAlertInput, ticket: string | nu
   return [...queued, ...open].some((one) => named.test(one.title))
 }
 
+// Why (ORCA-1700): the member's own read keeps a fresh branch's "no PR" for 15 min after its PR opens.
+export function hasPrOnBranch(state: GameLeadAlertInput, branch: string | null): boolean {
+  const name = branch?.replace(/^refs\/heads\//, '')
+  return !!name && (state.project?.reviews?.heads ?? []).includes(name)
+}
+
+// Why (ORCA-1700): the member's review read is cached apart from the PR list; after a push it still names the old head.
+export function isStaleHead(
+  state: GameLeadAlertInput,
+  review: { url: string; headSha?: string } | null | undefined
+): boolean {
+  const current = review ? state.project?.reviews?.headShas?.[review.url] : undefined
+  return !!review?.headSha && !!current && current !== review.headSha
+}
+
 /** What the idle-with-no-PR line read, so the lead can tell a missing PR from a missed one. */
 export function noPrEvidenceOf(state: GameLeadAlertInput, row: GameFleetRow): string {
   const branch = row.branch ? `none for ${row.branch}` : 'no branch read'
@@ -42,4 +57,18 @@ export function noPrEvidenceOf(state: GameLeadAlertInput, row: GameFleetRow): st
   const named =
     row.ticket && lists.length > 0 ? `, none naming ${row.ticket} in ${lists.join(' or ')}` : ''
   return `${branch}${named}`
+}
+
+// Why (ORCA-1700): a project may move a merged ticket to a deploy or QA state first; freeing the member then drops that step.
+export function mergedLineOf(
+  review: string,
+  status: string | null,
+  group: string | undefined,
+  next: string
+): string {
+  if (group === 'review') {
+    return `PR ${review}: ticket is ${status}, a step after the merge. Keep the member until it is done, then remove its worktree and branch and free it (${next}).`
+  }
+  const ticket = group === 'done' ? 'ticket already done' : 'ticket to done with a comment'
+  return `PR ${review}: ${ticket}, remove its worktree and branch, free it (${next}).`
 }

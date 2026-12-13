@@ -62,9 +62,11 @@ import { registerAgentSessionLogPaneHandlers } from './agent-session-log-panes'
 import { registerCodexConfigSyncHandlers } from './codex-config-sync'
 import { getPtyIdForPaneKey } from './pty'
 import { registerAgentTrustHandlers } from './agent-trust'
+import { registerAgentMcpServersHandlers } from './agent-mcp-servers'
 import { registerClaudeAccountHandlers } from './claude-accounts'
 import { registerMiniMaxCredentialsHandlers } from './minimax-credentials'
 import { registerGrokAccountHandlers } from './grok-accounts'
+import { registerOrcaMcpServersHandlers } from './orca-mcp-servers'
 import { registerUpdaterHandlers } from '../window/attach-main-window-services'
 import {
   registerClipboardHandlers,
@@ -149,9 +151,11 @@ export function registerCoreHandlers(
   registerAgentSessionLogPaneHandlers()
   registerCodexConfigSyncHandlers(codexAccounts.runtimeHomeService)
   registerAgentTrustHandlers()
+  registerAgentMcpServersHandlers()
   registerClaudeAccountHandlers(claudeAccounts, store)
   registerMiniMaxCredentialsHandlers(rateLimits)
   registerGrokAccountHandlers()
+  registerOrcaMcpServersHandlers()
   registerRateLimitHandlers(rateLimits, codexAccounts)
   registerGitHubHandlers(store, stats)
   registerGitLabHandlers(store)

@@ -3,7 +3,7 @@ import {
   formatNativeChatEmptyStateCopy,
   type NativeChatEmptyStateCopy
 } from '../../../src/shared/native-chat-empty-state'
-import { stripNoiseMessages } from '../../../src/shared/native-chat-noise'
+import { visibleNativeChatMessages } from '../../../src/shared/native-chat-relay-turns'
 import { foldToolMessages } from '../../../src/shared/native-chat-tool-fold'
 import { isImageRefBlock, type NativeChatMessage } from '../../../src/shared/native-chat-types'
 import { normalizeImageTranscriptMessages } from './mobile-native-chat-image-transcript-markers'
@@ -45,8 +45,9 @@ export type MobileNativeChatPendingItem = {
 
 export function foldMobileNativeChatMessages(messages: NativeChatMessage[]): NativeChatMessage[] {
   // Normalize first (desktop assembler parity): image marker turns fold into
-  // image-ref blocks instead of rendering as raw `[Image: …]` text.
-  return foldToolMessages(stripNoiseMessages(normalizeImageTranscriptMessages(messages)))
+  // image-ref blocks instead of rendering as raw `[Image: …]` text. Orca's and
+  // plugins' turns stay in, as relay rows (ORCA-1687).
+  return foldToolMessages(visibleNativeChatMessages(normalizeImageTranscriptMessages(messages)))
 }
 
 /** Assemble the list data the chat renders: the folded transcript, then a

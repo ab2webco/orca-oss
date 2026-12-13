@@ -3,6 +3,7 @@ import type {
   NativeChatMessage,
   NativeChatTurnLifecycle
 } from '../../shared/native-chat-types'
+import type { NativeChatPaneStatusLine } from '../../shared/native-chat-pane-status-line'
 
 // notFound marks a not-yet-on-disk miss (retry-worthy) vs a real read/parse error (#8401).
 export type NativeChatReadSessionResult =
@@ -68,4 +69,7 @@ export type NativeChatApi = {
     args: NativeChatSubscribeArgs,
     onFrame: (frame: NativeChatSubscriptionFrame) => void
   ) => () => void
+  /** Each pane's newest status-line report, for the chat footer (ORCA-1687). */
+  paneStatusLines: () => Promise<NativeChatPaneStatusLine[]>
+  onPaneStatusLine: (callback: (line: NativeChatPaneStatusLine) => void) => () => void
 }

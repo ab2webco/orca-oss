@@ -40,7 +40,7 @@ import type {
   GameMemberWhere,
   WorkerStartResult
 } from './orchestrator-game-launch-types'
-import { checkGameMemberMcpServers } from './orchestrator-game-launch-mcp'
+import { checkGameMemberMcpServers, gameLaunchMcpGrantOf } from './orchestrator-game-launch-mcp'
 import { memberWorktreeParamsOf } from './orchestrator-game-launch-worktree'
 import { checkGameMemberRepoScope } from './orchestrator-game-launch-repo-scope'
 import { forgetOnRefusal } from './orchestrator-game-launch-refusal'
@@ -119,7 +119,8 @@ async function startGameMember(
       })
   refuseAuthorAccount(review, memberAccount.account)
   const excluded = review?.authorAccount ? [review.authorAccount.email] : []
-  await checkGameMemberMcpServers({
+  const overrides = args.overrides ?? {}
+  const mcp = await checkGameMemberMcpServers({
     client,
     state,
     ticket,
@@ -129,11 +130,18 @@ async function startGameMember(
     repo,
     remote: args.remote ?? null,
     account: memberAccount.account,
-    excluded
+    excluded,
+    ...gameLaunchMcpGrantOf({
+      lead,
+      agent: choice.agent,
+      overrides,
+      kind: review ? 'review' : null,
+      itemTitle: item?.title ?? '',
+      ticket
+    })
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)
   const capabilities = await runtimeCapabilitiesOf(client)
-  const overrides = args.overrides ?? {}
   const itemTitle = item?.title ?? ''
   const model = gameMemberModelParamsOf(choice, overrides, itemTitle, capabilities)
   const seed = gameKindEffortPlanSeedOf(choice.agent, model, overrides, itemTitle, args.leadPlan)
@@ -178,6 +186,8 @@ async function startGameMember(
     accountId: memberAccount.account?.id,
     account: memberAccount.account?.email,
     lastState: 'launching',
+    // Why null without --mcp: a relaunch of the ticket must not keep an earlier launch's grant.
+    mcpGrant: mcp ? mcp.granted : null,
     ...seed
   })
   const createsWorktree = where.worktree === 'new-child' || where.worktree === 'new-top-level'
@@ -201,6 +211,7 @@ async function startGameMember(
     from,
     devMode: isDevCliInvocation(),
     ...setupAdmissionOf(capabilities),
+    ...(mcp ? { mcpGrant: mcp.granted } : {}),
     game: true
   }
   start.asked = true
@@ -239,6 +250,7 @@ async function startGameMember(
     ...(hostAccount ? { account: hostAccount.email } : {}),
     ...(args.remote && hostGlobalLogin ? remoteGlobalLoginOf(args.remote.on, hostGlobalLogin) : {}),
     ...(folder ? { folder } : {}),
+    ...(mcp ? { mcp } : {}),
     ...started
   }
   return recordGameStartOutcome(client, launched, args.remote?.on ?? null)

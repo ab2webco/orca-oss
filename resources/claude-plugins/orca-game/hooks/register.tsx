@@ -6,6 +6,8 @@ import { POLL_EVERY_MS, refresh, refreshSoon } from './fleet-sync'
 import { watchFleet } from './fleet-watch'
 import { questSessionStart, registerQuest } from './quest'
 import { registerStewardCompact } from './steward-step'
+import { noteContextToolCall, noteContextTurnEnd, setContextStewardConfig } from './steward-context'
+import { contextStewardConfigOf } from './steward-context-rules'
 import { registerPaneSession } from './pane-session'
 import { markLeadStarted, startOrRearmLead, unmarkLeadStarted } from './lead-autostart'
 import { registerLeadBrief } from './lead-brief'
@@ -20,7 +22,8 @@ import { bumpLive, liveAsk, liveTurnEnd, liveTurnStart } from './live-turn'
 import { gameToolDenyOf } from './tool-guards'
 import { noteLeadWatchTurnEnd, noteLeadWatchTurnStart, syncLeadWatch } from './lead-watch-delivery'
 
-export const register: Register = (on) => {
+export const register: Register = (on, options) => {
+  setContextStewardConfig(contextStewardConfigOf(options))
   registerQuest(on)
   registerStewardCompact(on)
   registerPaneSession(on)
@@ -61,6 +64,7 @@ export const register: Register = (on) => {
   on('turn.complete', async ($, e, next) => {
     questTurnComplete(e.agentId)
     noteStewardTurnComplete($, e.agentId)
+    noteContextTurnEnd($, e)
     if (e.agentId === undefined) {
       noteLeadWatchTurnEnd($)
       liveTurnEnd(e, await $.clock.now())
@@ -79,6 +83,7 @@ export const register: Register = (on) => {
       const refusal = await gameToolDenyOf($, input)
       const answered = refusal === null ? await next(input) : { deny: refusal }
       noteStewardToolCall($, e, answered)
+      noteContextToolCall(e, answered)
       return answered
     }
     questToolCall(String(e.tool), e, e.agentId)

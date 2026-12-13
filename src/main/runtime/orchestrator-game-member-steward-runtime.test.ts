@@ -1,4 +1,8 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { statuslineStewardMarkPath } from '../claude/statusline-steward-mark'
 import { OrcaRuntimeService } from './orca-runtime'
 
 const agentRow = (paneKey: string, parentPaneKey: string | null) => ({
@@ -106,6 +110,31 @@ describe("a member pane's steward report through the runtime (ORCA-1242)", () =>
     expect(lead.agents.find((agent) => agent.paneKey === 'tab-4:member')).not.toHaveProperty(
       'steward'
     )
+  })
+})
+
+describe("a member's steward report and its pane's status line mark (ORCA-1692)", () => {
+  it("game.state with the pane key writes that pane's mark file, and only that one", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orca-steward-mark-'))
+    for (const name of ['TMPDIR', 'TEMP', 'TMP']) {
+      vi.stubEnv(name, dir)
+    }
+    try {
+      const { runtime } = runtimeWithMember()
+      await runtime.getOrchestratorGameState({
+        paneKey: 'tab-4:member',
+        steward: report('ORCA-12', [{ ...decision, at: Date.now() }])
+      })
+      const file = statuslineStewardMarkPath('tab-4:member')!
+      expect(file.startsWith(dir)).toBe(true)
+      expect(readFileSync(file, 'utf8')).toMatch(
+        /^\d+ \d+ St(↑ Opus 5\.5 · |\+ Opus 5\.5, )high \d\d:\d\d\r?\n$/
+      )
+      expect(existsSync(statuslineStewardMarkPath('tab-1:lead')!)).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

@@ -32,7 +32,7 @@ Never add a `max-lines` disable (eslint or oxlint, file or line), and never add 
 ## Members of a lead
 
 - If a lead launched you, your brief (`.orca/briefs/…`) is the contract: report only through the `orca orchestration` commands it lists.
-- Read CI from `orca game state --json`, not by polling `gh`; send a split plan before a first commit past ~400 lines.
+- Read CI from `orca game state --json`, not by polling `gh`. One topic per PR, never stacked on another open PR; a PR has no size limit.
 - The lead's own rules print from `orca game lead`, not here: [`orchestrator-game.md`](./docs/reference/orchestrator-game.md#the-project-lead-orchestratorgameorchestrator).
 
 ## Verification

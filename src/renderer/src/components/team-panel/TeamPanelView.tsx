@@ -175,10 +175,15 @@ function TeamPanelTabs({ model }: { model: TeamPanelModel }): React.JSX.Element 
         </TabsList>
         <TabStripEdgeCues overflow={overflow} />
       </div>
-      {/* Why: the floating trigger covers this corner; the last row must scroll clear of it. */}
+      {/* Why: the floating trigger covers this corner; the last row must scroll clear of it. The
+          Inbox scrolls its own lists, so its Thread can pin the composer to the bottom (ORCA-1702). */}
       <TabsContent
         value={active.id}
-        className="min-h-0 flex-1 overflow-y-auto pb-24 scrollbar-sleek"
+        className={
+          active.id === 'inbox'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            : 'min-h-0 flex-1 overflow-y-auto pb-24 scrollbar-sleek'
+        }
       >
         {/* Why not Team: V28 draws it under the lead, and that tab places it there. */}
         {active.id === 'team' ? null : <TeamReadNotice />}

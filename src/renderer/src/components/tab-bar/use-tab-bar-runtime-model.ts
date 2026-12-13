@@ -14,7 +14,6 @@ import { getLocalProjectExecutionRuntimeContext } from '@/lib/local-preflight-co
 import { isNativeChatTranscriptLocalReadable } from '@/lib/native-chat-transcript-readability'
 import { getRuntimeEnvironmentIdForWorktree } from '@/lib/worktree-runtime-owner'
 import { getActiveRuntimeTarget } from '@/runtime/runtime-rpc-client'
-import { useOptionalShortcutLabel, useShortcutLabel } from '@/hooks/useShortcutLabel'
 import {
   getWindowsTerminalCapabilityOwnerKey,
   useWindowsTerminalCapabilities,
@@ -57,11 +56,6 @@ export function resolveWindowsPowerShellImplementationSetting(settings: GlobalSe
 }
 
 export type TabBarRuntimeModel = {
-  newTerminalShortcut: string
-  newBrowserShortcut: string
-  newSimulatorShortcut: string
-  newFileShortcut: string
-  openMarkdownShortcut: string | null
   generatedTabTitlesEnabled: boolean
   mobileEmulatorEnabled: boolean
   showMobileEmulatorIntroCallout: boolean
@@ -93,11 +87,6 @@ export function useTabBarRuntimeModel({
   worktreeId: string
   groupId?: string
 }): TabBarRuntimeModel {
-  const newTerminalShortcut = useShortcutLabel('tab.newTerminal')
-  const newBrowserShortcut = useShortcutLabel('tab.newBrowser')
-  const newSimulatorShortcut = useShortcutLabel('tab.newSimulator')
-  const newFileShortcut = useShortcutLabel('tab.newMarkdown')
-  const openMarkdownShortcut = useOptionalShortcutLabel('tab.openMarkdown')
   const generatedTabTitlesEnabled = useAppStore((s) => s.settings?.tabAutoGenerateTitle === true)
   const mobileEmulatorEnabled = useAppStore((s) => s.settings?.mobileEmulatorEnabled !== false)
   const persistedUIReady = useAppStore((s) => s.persistedUIReady)
@@ -250,11 +239,6 @@ export function useTabBarRuntimeModel({
   )
 
   return {
-    newTerminalShortcut,
-    newBrowserShortcut,
-    newSimulatorShortcut,
-    newFileShortcut,
-    openMarkdownShortcut,
     generatedTabTitlesEnabled,
     mobileEmulatorEnabled,
     showMobileEmulatorIntroCallout,

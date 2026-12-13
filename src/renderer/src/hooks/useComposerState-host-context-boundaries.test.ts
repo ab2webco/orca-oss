@@ -564,7 +564,9 @@ describe('useComposerState host-context boundaries', () => {
       'const handleProjectChange = useCallback',
       'const handleSmartGitHubItemSelect'
     )
-    expect(handleProjectChange).toContain('focusedHostScope: preferredHostId ?? workspaceHostScope')
+    expect(handleProjectChange).toContain(
+      'focusedHostScope: preferredHostId ?? workspaceCreationHostPreference'
+    )
     expect(handleProjectChange).not.toContain('hostId: preferredHostId')
   })
 

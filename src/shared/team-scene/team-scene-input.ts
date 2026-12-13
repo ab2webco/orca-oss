@@ -98,6 +98,9 @@ export function teamSceneInputOf(
     lead: agentOf(model.lead, model.lead.liveAction?.kind === 'question'),
     advisor: model.advisor ? { line: model.advisor.line } : null,
     ...(model.stopped ? { stopped: true as const } : {}),
+    ...(model.lead.steward || model.members.some((m) => m.steward)
+      ? { steward: true as const }
+      : {}),
     members: model.members.map((m) => ({
       ...agentOf(m, m.needsYou),
       reportId: m.summary,

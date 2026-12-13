@@ -423,6 +423,27 @@ describe('TeamSheet', () => {
     expect(document.body.querySelector('[aria-label="Stop every member"]')).toBeNull()
   })
 
+  it("pins the team composer under the Thread in the dock's place, only when the host takes posts (ORCA-1702)", () => {
+    const sendAction = vi.fn(async () => ({ outcome: 'sent' as const }))
+    show(teamWith({ questions: [], sendAction, post: vi.fn(async () => {}) }))
+    const composer = (): Element | null =>
+      document.body.querySelector('[aria-label="Your message to the team"]')
+    const dock = (): Element | null =>
+      document.body.querySelector('[data-testid="team-sheet-dock"]')
+    expect(composer()).toBeNull()
+    expect(dock()).not.toBeNull()
+
+    act(() => button('Thread').click())
+    expect(button('Thread').getAttribute('aria-selected')).toBe('true')
+    expect(composer()).not.toBeNull()
+    expect(dock()).toBeNull()
+
+    show(teamWith({ questions: [], sendAction, post: null }))
+    act(() => button('Thread').click())
+    expect(composer()).toBeNull()
+    expect(dock()).not.toBeNull()
+  })
+
   it('takes a waiting card to the Inbox in one tap', () => {
     show(teamWith())
     act(() => button('Team').click())
@@ -445,7 +466,7 @@ describe('TeamSheet', () => {
     show(teamWith({}, leader, gamePanel('figures')))
     const stage = container.querySelector('[data-testid="team-scene-webview"]')
     expect(stage).not.toBeNull()
-    for (const tab of ['Team', 'Inbox', 'PRs', 'Machines', 'Team']) {
+    for (const tab of ['Team', 'Inbox', 'Thread', 'PRs', 'Machines', 'Team']) {
       act(() => button(tab).click())
       expect(container.querySelector('[data-testid="team-scene-webview"]')).toBe(stage)
     }

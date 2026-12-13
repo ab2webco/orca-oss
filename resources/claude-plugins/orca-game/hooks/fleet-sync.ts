@@ -32,6 +32,7 @@ import { earnedRewardsOf } from './fleet-rewards'
 import { RECENT_KEY, recentRewardsOf, withRecent } from './recent-rewards'
 import { awardXp, hostTeamXpOf, signedXpOf, xpLedgerOf, type Reward } from './rewards'
 import { setContributedScenes } from './scenes/index'
+import { syncLeadWatch } from './lead-watch-delivery'
 
 export const POLL_EVERY_MS = 30000
 const STUCK_MS = 60000
@@ -233,6 +234,9 @@ export async function refresh($: EngineInterface): Promise<void> {
     await migrateKeptArcadeOffers($, next, (offers) => sendKeptOffers($, offers)).catch(
       () => undefined
     )
+    // Why on the read: a sync beside the poll read the last poll's state, so another pane taking the
+    // lead stopped this pane's watch a poll later, and a push stopped it not at all (ORCA-1700).
+    void syncLeadWatch($).catch(() => undefined)
   }
 }
 

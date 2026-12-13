@@ -75,7 +75,9 @@ describe('orca plane write target project resolution', () => {
       callMock,
       okFixture('req0', workItem()),
       okFixture('req1', [{ id: 's1', name: 'Done', group: 'completed' }]),
-      okFixture('req2', { ok: true })
+      okFixture('req2', { agents: [] }),
+      okFixture('req3', { questions: [], open: 0 }),
+      okFixture('req4', { ok: true })
     )
     await main(['plane', 'status', 'set', 'ORCA-834', '--to', 'Done', '--json'], '/tmp/repo')
     expect(callMock).toHaveBeenNthCalledWith(1, 'plane.getWorkItem', {
@@ -88,7 +90,7 @@ describe('orca plane write target project resolution', () => {
       workspaceId: undefined
     })
     expect(callMock).toHaveBeenNthCalledWith(
-      3,
+      5,
       'plane.updateWorkItem',
       {
         projectId: PROJECT_UUID,

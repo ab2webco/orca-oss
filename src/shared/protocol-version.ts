@@ -115,6 +115,8 @@ export const GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY =
 // Why: an older host's game.memberMcpServers strips a reviewer's exclusion and the home's readings, so its `auto` names another account (ORCA-1624).
 export const GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY =
   'game.member-mcp-servers-account-inputs.v1' as const
+// Why: an older runtime strips `mcpGrant` from a start, so its member would load every server it has (ORCA-1669).
+export const GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY = 'game.member-mcp-grant.v1' as const
 // Why: an older host's strict worker_done envelope refuses a reviewer's `review` field (ORCA-1516).
 export const ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY =
   'orchestration.worker-done-review.v1' as const
@@ -244,6 +246,8 @@ export const MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY = 'mobile.team-control.v1' a
 export const MOBILE_TEAM_SCENE_RUNTIME_CAPABILITY = 'mobile.team-scene.v1' as const
 // Why: older hosts refuse game.characters from a phone, so its Team sheet shows no level bar (ORCA-1197).
 export const MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY = 'mobile.team-level.v1' as const
+// Why: older hosts refuse game.ownerReplyToMember and game.ownerPost from a phone, so its Team thread is read-only (ORCA-1702).
+export const MOBILE_TEAM_THREAD_RUNTIME_CAPABILITY = 'mobile.team-thread.v1' as const
 // Why: settings.update is strict, so an older host rejects agentTeamsPanel and statusColors (ORCA-1183).
 export const MOBILE_AGENT_TEAMS_SETTINGS_RUNTIME_CAPABILITY =
   'mobile.agent-teams-settings.v1' as const
@@ -251,6 +255,10 @@ export const MOBILE_AGENT_TEAMS_SETTINGS_RUNTIME_CAPABILITY =
 export const MOBILE_AGENT_TEAMS_NAMES_RUNTIME_CAPABILITY = 'mobile.agent-teams-names.v1' as const
 // Why: an older host strips claudeAccountId/codexAccountId from session.tabs.createTerminal, so the phone hides its account choice (ORCA-1592).
 export const MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY = 'mobile.new-tab-account.v1' as const
+
+// Why: an older host strips `screen` from terminal.read and answers with the tail alone, so the
+// phone drives Claude's /model picker only where this is advertised (ORCA-1720).
+export const TERMINAL_READ_SCREEN_RUNTIME_CAPABILITY = 'terminal.read-screen.v1' as const
 
 export const RUNTIME_CAPABILITIES = [
   'runtime.status.compat.v1',
@@ -279,6 +287,7 @@ export const RUNTIME_CAPABILITIES = [
   GAME_MEMBER_MCP_SERVERS_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY,
+  GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY,
   ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY,
   ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,
   BROWSER_SCREENCAST_RUNTIME_CAPABILITY,
@@ -335,7 +344,9 @@ export const RUNTIME_CAPABILITIES = [
   MOBILE_AGENT_TEAMS_SETTINGS_RUNTIME_CAPABILITY,
   MOBILE_AGENT_TEAMS_NAMES_RUNTIME_CAPABILITY,
   MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY,
-  MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY
+  MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY,
+  TERMINAL_READ_SCREEN_RUNTIME_CAPABILITY,
+  MOBILE_TEAM_THREAD_RUNTIME_CAPABILITY
 ] as const
 
 export type RuntimeCapability = (typeof RUNTIME_CAPABILITIES)[number] | (string & {})

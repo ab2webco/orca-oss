@@ -47,6 +47,7 @@ type Words = {
   noMembers: string
   team: string
   inbox: string
+  thread: string
   openTeam: (peek: string) => string
   closeTeam: (peek: string) => string
   members: (count: number) => string
@@ -128,6 +129,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     noMembers: 'No members running',
     team: 'Team',
     inbox: 'Inbox',
+    thread: 'Thread',
     openTeam: (peek) => `Open Team, ${peek}`,
     closeTeam: (peek) => `Close Team, ${peek}`,
     members: (count) => `Members (${count})`,
@@ -206,6 +208,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     noMembers: 'Ningún miembro en marcha',
     team: 'Equipo',
     inbox: 'Bandeja',
+    thread: 'Hilo',
     openTeam: (peek) => `Abrir Equipo, ${peek}`,
     closeTeam: (peek) => `Cerrar Equipo, ${peek}`,
     members: (count) => `Miembros (${count})`,

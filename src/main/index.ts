@@ -320,6 +320,8 @@ import {
 } from './claude-accounts/live-pty-drain-listeners'
 import { registerLiveTranscriptPathsProvider } from './claude-accounts/shared-transcript-store'
 import { publishStatuslineResetCountdown } from './claude/statusline-reset-countdown'
+import { publishNativeChatPaneStatusLine } from './native-chat/publish-pane-status-line'
+import { routeClaudeStatusLine } from './claude/route-claude-status-line'
 import { StarNagService } from './star-nag/service'
 import { createMemoryPressureService } from './memory/memory-pressure-service'
 import { createMemoryPressurePopupLog } from './memory/memory-pressure-popup-log'
@@ -2751,13 +2753,19 @@ void app.whenReady().then(async () => {
     getSelectedClaudeAccountIdForTarget(store!.getSettings(), target)
   )
   // Why: live Claude sessions stream usage windows through their statusLine command; feeding them here avoids OAuth usage-endpoint polling (and its 429s).
-  agentHookServer.setClaudeStatusLineListener((event) => {
-    // Why here: this is the only wall-clock the status line gets — its script runs on builtins
-    // alone and cannot shell out to `date` to turn resets_at into a duration.
-    publishStatuslineResetCountdown(event)
-    rateLimits?.ingestLiveClaudeRateLimits(event)
-    runtime?.noteClaudePaneStatusLine(event, getClaudeManagedAccountsRoot())
-  })
+  agentHookServer.setClaudeStatusLineListener((event) =>
+    routeClaudeStatusLine(event, {
+      // Why here: this is the only wall-clock the status line gets — its script runs on builtins
+      // alone and cannot shell out to `date` to turn resets_at into a duration.
+      usage: (line) => {
+        publishStatuslineResetCountdown(line)
+        rateLimits?.ingestLiveClaudeRateLimits(line)
+        runtime?.noteClaudePaneStatusLine(line, getClaudeManagedAccountsRoot())
+      },
+      chat: (line) =>
+        publishNativeChatPaneStatusLine(line, getClaudeManagedAccountsRoot(), mainWindow)
+    })
+  )
   rateLimits.setOpenCodeGoConfigResolver(() => {
     const settings = store!.getSettings()
     return {

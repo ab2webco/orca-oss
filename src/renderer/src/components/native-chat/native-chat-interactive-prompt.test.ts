@@ -110,6 +110,36 @@ describe('parseApprovalFromStatus', () => {
   })
 })
 
+describe('parseApprovalFromStatus for a plan', () => {
+  const envelope = JSON.stringify({
+    approval: {
+      tool: 'ExitPlanMode',
+      summary: '{"plan":"## Plan',
+      plan: '## Plan\n\n1. Edit README.md'
+    }
+  })
+
+  it('asks to approve the plan and carries its text instead of "Allow ExitPlanMode?"', () => {
+    const approval = parseApprovalFromStatus(envelope)
+    expect(approval?.title).toBe('Approve this plan?')
+    expect(approval?.plan).toBe('## Plan\n\n1. Edit README.md')
+    expect(approval?.detail).toBeUndefined()
+  })
+
+  it('falls back to approve / keep planning when the menu cannot be read from the screen', () => {
+    expect(parseApprovalFromStatus(envelope)?.options).toEqual([
+      { label: 'Approve plan', send: '1' },
+      { label: 'Keep planning', send: ESC }
+    ])
+  })
+
+  it('leaves other tools without a plan', () => {
+    expect(
+      parseApprovalFromStatus(JSON.stringify({ approval: { tool: 'Bash', summary: 'ls' } }))?.plan
+    ).toBeUndefined()
+  })
+})
+
 describe('parseInteractivePrompt', () => {
   it('returns a question card, with question taking precedence', () => {
     const card = parseInteractivePrompt(

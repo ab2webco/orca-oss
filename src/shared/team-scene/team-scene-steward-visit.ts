@@ -4,38 +4,53 @@ import { teamSceneArrived as near } from './team-scene-motion'
 import type {
   TeamSceneEvent,
   TeamSceneGesture,
+  TeamSceneInput,
   TeamSceneSpot,
   TeamSceneStewardMove
 } from './team-scene-types'
 
-// The Orca steward (ORCA-1242) is on stage only while it visits a member whose model it moved: in
-// from the nearer edge, a raise or lower at the member's shoulder with its reason, then a puff.
+// The Orca steward (ORCA-1242) keeps a post at the back left while the team has one (ORCA-1692):
+// it walks down to the moved member's shoulder, shows the raise or lower with its reason, and
+// walks back, so the owner sees one named figure come and go rather than one pop out of nowhere.
 
 const KEY = 'steward'
-const EDGE_X = 0.04
+// Why back left: the lead and the advisor hold the right, and the first desk starts past it.
+export const STEWARD_POST: TeamSceneSpot = { x: 0.05, depth: 0.08 }
 const TELL_SECONDS = 3.2
 // Why a few: moves ride a 30 s poll, so an older one waiting longer is no longer news.
 const QUEUE_MAX = 3
 // Why quicker than the advisor: it crosses half the stage, and the card has already changed.
 const SPEED_PX = 96
+const SETTLED = 0.02
 
 type Call = { key: string; move: TeamSceneStewardMove }
 
+/** `down`: along the post's column to the member's row; `over`: along the row to its shoulder. */
 export type TeamSceneStewardVisit = {
-  stage: 'away' | 'walk' | 'tell'
+  stage: 'post' | 'down' | 'over' | 'tell' | 'back' | 'up'
   queue: Call[]
   call: Call | null
   at: number
+  /** The row it walked down to, kept for the way back if the member leaves meanwhile. */
+  row: number
 }
 
 export const createStewardVisit = (): TeamSceneStewardVisit => ({
-  stage: 'away',
+  stage: 'post',
   queue: [],
   call: null,
-  at: 0
+  at: 0,
+  row: STEWARD_POST.depth
 })
 
-export function queueStewardVisits(world: TeamSceneWorld, events: TeamSceneEvent[]): void {
+/** Stands it at its post while the team has a steward, and queues a visit for each move. */
+export function applyStewardInput(
+  world: TeamSceneWorld,
+  input: Pick<TeamSceneInput, 'steward'>,
+  events: TeamSceneEvent[],
+  make: (spot: TeamSceneSpot) => TeamSceneBody
+): void {
+  syncStewardBody(world, input, make)
   const { queue } = world.stewardVisit
   for (const event of events) {
     if (event.kind === 'stewarded') {
@@ -43,6 +58,20 @@ export function queueStewardVisits(world: TeamSceneWorld, events: TeamSceneEvent
     }
   }
   queue.splice(0, Math.max(0, queue.length - QUEUE_MAX))
+}
+
+/** Stands it at its post while the team has a steward; out of a visit, takes it off otherwise. */
+function syncStewardBody(
+  world: TeamSceneWorld,
+  input: Pick<TeamSceneInput, 'steward'>,
+  make: (spot: TeamSceneSpot) => TeamSceneBody
+): void {
+  const body = world.bodies.get(KEY)
+  if (input.steward && !body) {
+    world.bodies.set(KEY, { ...make(STEWARD_POST), name: TEAM_STEWARD_NAME, speed: SPEED_PX })
+  } else if (!input.steward && body && world.stewardVisit.stage === 'post') {
+    world.bodies.delete(KEY)
+  }
 }
 
 // Why in front, half a body aside: from the back aisle or a gap beside the desk, the member hid
@@ -54,58 +83,65 @@ function shoulderOf(world: TeamSceneWorld, seat: TeamSceneSpot, width: number): 
   return { x: seat.x + (side * ASIDE_PX) / width, depth: Math.min(1, seat.depth + FRONT_DEPTH) }
 }
 
-const puff = (world: TeamSceneWorld, { x, depth }: TeamSceneSpot): void => {
-  world.effects.push({ kind: 'burst', key: KEY, reason: 'puff', at: { x, depth } })
-}
+const settled = (body: TeamSceneBody, width: number): boolean =>
+  near(body, width) && Math.abs(body.depth - body.target.depth) < SETTLED
 
-function leave(world: TeamSceneWorld): void {
+/** Reduced motion: it stands at its post, and no visit waits to show. */
+export function endStewardVisit(world: TeamSceneWorld): void {
   const body = world.bodies.get(KEY)
   if (body) {
-    puff(world, body)
+    Object.assign(body, { x: STEWARD_POST.x, depth: STEWARD_POST.depth, v: 0 })
+    body.target = STEWARD_POST
   }
-  world.bodies.delete(KEY)
-  Object.assign(world.stewardVisit, { stage: 'away', call: null })
-}
-
-/** Reduced motion: no visit shows, and none waits to. */
-export function endStewardVisit(world: TeamSceneWorld): void {
-  world.bodies.delete(KEY)
   world.stewardVisit = createStewardVisit()
 }
 
-export function stepStewardVisit(
-  world: TeamSceneWorld,
-  width: number,
-  make: (spot: TeamSceneSpot) => TeamSceneBody
-): void {
+function turnBack(world: TeamSceneWorld, body: TeamSceneBody): void {
+  body.target = { x: STEWARD_POST.x, depth: world.stewardVisit.row }
+  Object.assign(world.stewardVisit, { stage: 'back', call: null })
+}
+
+export function stepStewardVisit(world: TeamSceneWorld, width: number): void {
   const visit = world.stewardVisit
-  if (visit.stage === 'away') {
-    const call = visit.queue.shift()
-    const seat = call && world.bodies.get(call.key)
-    if (call && seat) {
-      const { depth } = shoulderOf(world, seat.home, width)
-      const spot = { x: seat.home.x < 0.5 ? EDGE_X : 1 - EDGE_X, depth }
-      world.bodies.set(KEY, { ...make(spot), name: TEAM_STEWARD_NAME, speed: SPEED_PX })
-      puff(world, spot)
-      Object.assign(visit, { stage: 'walk', call })
-    }
+  const body = world.bodies.get(KEY)
+  if (!body) {
+    visit.queue.length = 0
     return
   }
-  const body = world.bodies.get(KEY)
   const seat = visit.call && world.bodies.get(visit.call.key)
-  if (!body || !seat || seat.plan.kind === 'leave') {
-    leave(world)
-  } else if (visit.stage === 'walk') {
+  const gone = !seat || seat.plan.kind === 'leave'
+  if (visit.stage === 'post') {
+    const call = visit.queue.shift()
+    const at = call && world.bodies.get(call.key)
+    if (call && at) {
+      const row = shoulderOf(world, at.home, width).depth
+      body.target = { x: STEWARD_POST.x, depth: row }
+      Object.assign(visit, { stage: 'down', call, row })
+    }
+  } else if ((visit.stage === 'down' || visit.stage === 'over') && gone) {
+    turnBack(world, body)
+  } else if (visit.stage === 'down' && settled(body, width)) {
+    visit.stage = 'over'
+  } else if (visit.stage === 'over' && seat) {
     body.target = shoulderOf(world, seat.home, width)
     // Why the depth too: stepping in front, it would speak while still behind the member.
-    if (near(body, width) && Math.abs(body.depth - body.target.depth) < 0.02) {
+    if (settled(body, width)) {
       Object.assign(visit, { stage: 'tell', at: world.t })
     }
-  } else {
-    body.facing = seat.x < body.x ? -1 : 1
-    if (world.t - visit.at >= TELL_SECONDS) {
-      leave(world)
+  } else if (visit.stage === 'tell') {
+    if (seat) {
+      body.facing = seat.x < body.x ? -1 : 1
     }
+    if (gone || world.t - visit.at >= TELL_SECONDS) {
+      turnBack(world, body)
+    }
+  } else if (visit.stage === 'back' && settled(body, width)) {
+    body.target = STEWARD_POST
+    visit.stage = 'up'
+  } else if (visit.stage === 'up' && settled(body, width)) {
+    body.facing = 1
+    visit.stage = 'post'
+    syncStewardBody(world, world.last ?? {}, () => body)
   }
 }
 

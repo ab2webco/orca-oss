@@ -7,6 +7,7 @@ import { translate } from '@/i18n/i18n'
 import { gameInboxTargetOf } from '@/components/game-inbox/game-owner-questions-client'
 import { toRuntimeExecutionHostId } from '../../../../shared/execution-host'
 import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import { showTeamPanesAsChat } from './team-chat-view-sync'
 import type { TeamSessionRef } from '../../../../shared/team-panel-model-types'
 
 const OPEN_TIMEOUT_MS = 15_000
@@ -31,6 +32,8 @@ function focusLoadedPane(ref: TeamSessionRef): boolean {
     flashFocusedPane: true,
     scrollToBottomIfOutputSinceLastView: true
   })
+  // Why here too: with the sidebar closed no roster feeds TeamChatViewModeSync.
+  showTeamPanesAsChat([ref])
   return true
 }
 

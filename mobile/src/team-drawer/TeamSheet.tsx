@@ -24,6 +24,8 @@ import { PeekBar, TEAM_PEEK_HEIGHT } from './TeamPeekBar'
 import { TeamSheetTabBar, type TeamTab } from './TeamSheetTabBar'
 import { TeamHostsTab } from './TeamHostsTab'
 import { TeamPrsTab } from './TeamPrsTab'
+import { TeamThreadComposer, TeamThreadTab } from './TeamThreadTab'
+import { teamThreadWordsOf } from './team-thread-words'
 import { teamWorkWordsOf } from './team-work-words'
 import { TeamLevelRow } from './TeamLevelRow'
 import { TeamSceneBand } from './TeamSceneBand'
@@ -104,10 +106,13 @@ export function TeamSheet({
   const sceneBand = useTeamSceneBandShown(scrollY)
   const scrollRef = useRef<Animated.ScrollView>(null)
   const parked = drag.resting
+  // Why: the Thread reads like a chat, so it opens on its newest post until the person scrolls.
+  const followEnd = useRef(false)
   // Why scroll, not a key: a keyed ScrollView remounted the stage's WebView on every switch (ORCA-1307).
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false })
     scrollY.value = 0
+    followEnd.current = tab === 'thread'
   }, [tab, scrollY, parked])
   useEffect(() => {
     if (!open) {
@@ -172,6 +177,10 @@ export function TeamSheet({
                   bounces={false}
                   onScroll={drag.scrollHandler}
                   scrollEventThrottle={16}
+                  onScrollBeginDrag={() => (followEnd.current = false)}
+                  onContentSizeChange={() =>
+                    followEnd.current && scrollRef.current?.scrollToEnd({ animated: false })
+                  }
                   contentContainerStyle={[
                     styles.content,
                     { paddingBottom: insets.bottom + spacing.lg }
@@ -220,6 +229,15 @@ export function TeamSheet({
                       hostName={hostName}
                       locale={view.locale}
                       words={workWords}
+                    />
+                  ) : tab === 'thread' ? (
+                    <TeamThreadTab
+                      team={team}
+                      view={view}
+                      now={now}
+                      words={teamThreadWordsOf(view.locale)}
+                      workWords={workWords}
+                      onOpenLink={onOpenLink}
                     />
                   ) : tab === 'inbox' ? (
                     <TeamInboxTab
@@ -286,8 +304,17 @@ export function TeamSheet({
               </GestureDetector>
             </View>
           </GestureDetector>
-          {!parked && team.sendAction ? (
-            <View style={{ paddingBottom: insets.bottom }}>
+          {!parked && tab === 'thread' && team.post ? (
+            <TeamThreadComposer
+              words={teamThreadWordsOf(view.locale)}
+              bottomInset={insets.bottom}
+              onPost={async (text) => {
+                await team.post?.({ text })
+                followEnd.current = true
+              }}
+            />
+          ) : !parked && team.sendAction ? (
+            <View testID="team-sheet-dock" style={{ paddingBottom: insets.bottom }}>
               <TeamActionDock
                 control={view.control}
                 memberCount={view.members.length}

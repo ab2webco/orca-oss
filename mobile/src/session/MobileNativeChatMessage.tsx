@@ -12,6 +12,7 @@ import {
   summarizeToolRun,
   truncateToolDetail
 } from '../../../src/shared/native-chat-tool-summary'
+import { nativeChatRelayTurnOf } from '../../../src/shared/native-chat-relay-turns'
 import { isImageRefBlock, isTextBlock } from '../../../src/shared/native-chat-types'
 import type { NativeChatBlock, NativeChatMessage } from '../../../src/shared/native-chat-types'
 import { MobileMarkdown } from '../components/MobileMarkdown'
@@ -19,6 +20,7 @@ import { colors } from '../theme/mobile-theme'
 import { isRenderableImageUri } from './mobile-native-chat-image-preview'
 import { styles, TEXT_SIZE } from './mobile-native-chat-message-styles'
 import { nativeChatMessageText } from './mobile-native-chat-message-text'
+import { MobileNativeChatRelayRow } from './MobileNativeChatRelayRow'
 
 const MAX_VISIBLE_TOOL_PAIRS = 6
 const MAX_TOOL_RUN_DIFF_ROWS = 240
@@ -307,6 +309,10 @@ function MobileNativeChatMessageImpl({
     },
     []
   )
+  const relay = nativeChatRelayTurnOf(message)
+  if (relay) {
+    return <MobileNativeChatRelayRow relay={relay} />
+  }
   // Separate the agent's words from its tool activity: prose renders first, the
   // tool calls fold into a collapsible run beneath. The user's own messages get
   // an inverted (filled accent) bubble so they stand apart from agent prose.

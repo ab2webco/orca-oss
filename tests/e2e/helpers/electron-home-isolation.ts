@@ -54,9 +54,16 @@ function assertOverlayDoesNotReplaceIsolation(
   }
 }
 
+// Why apart from RESTRICTED_ENV_KEYS: a spec may set its own Claude home, but the runner's is an
+// Orca account vault, and an app that writes .claude.json there overwrites a real account (ORCA-1715).
+const AMBIENT_ONLY_ENV_KEYS = new Set(['CLAUDE_CONFIG_DIR'])
+
 function stripAmbientHomeAndCodexEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(
-    Object.entries(env).filter(([key]) => !RESTRICTED_ENV_KEYS.has(key.toUpperCase()))
+    Object.entries(env).filter(([key]) => {
+      const upper = key.toUpperCase()
+      return !RESTRICTED_ENV_KEYS.has(upper) && !AMBIENT_ONLY_ENV_KEYS.has(upper)
+    })
   )
 }
 

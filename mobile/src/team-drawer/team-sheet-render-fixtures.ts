@@ -171,13 +171,16 @@ export function teamWith(
     answerWorktreeId: 'repo::/main',
     inbox: {
       kind: 'ready',
-      threads: { threads: [thread], waiting: [waiting], answered: [answered] }
+      threads: { threads: [thread], waiting: [waiting], answered: [answered] },
+      team: { posts: [], fromThreads: false }
     },
     answer: vi.fn(async () => {}),
     level: null,
     sceneArt: null,
     sendAction: null,
     tones: TEAM_TONE_DEFAULTS,
+    reply: null,
+    post: null,
     ...over
   }
 }

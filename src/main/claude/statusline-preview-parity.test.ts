@@ -15,11 +15,13 @@ import {
 } from '../../shared/claude-statusline-items'
 import {
   CLAUDE_STATUSLINE_PREVIEW_SAMPLE,
+  CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE,
   composeStatusLine,
   deriveStatusLineBarCells,
   resolveStatusLineWidthBudget,
   statuslineBarLevelsAscii
 } from '../../shared/claude-statusline-line-model'
+import { teamStewardStatusMarkText } from '../../shared/team-steward-recent'
 import { getManagedStatusLineScript } from './statusline-script'
 import { getWindowsManagedStatusLineScript } from './statusline-script-windows'
 import { windowsGaugeTableLine } from './statusline-usage-gauge'
@@ -56,7 +58,8 @@ describe.skipIf(process.platform === 'win32')('statusline preview parity (posix)
   // (sample email) and reset countdown file (sample value).
   function makeSteadyStateHarness(
     items?: Partial<ClaudeStatusLineItems>,
-    order?: readonly ClaudeStatusLineItemKey[]
+    order?: readonly ClaudeStatusLineItemKey[],
+    withMark = false
   ): { scriptPath: string; dir: string; configDir: string } {
     const sample = CLAUDE_STATUSLINE_PREVIEW_SAMPLE
     const dir = mkdtempSync(join(tmpdir(), 'orca-statusline-parity-'))
@@ -72,6 +75,17 @@ describe.skipIf(process.platform === 'win32')('statusline preview parity (posix)
     )
     writeFileSync(join(dir, `orca-claude-statusline-acct-${ACCOUNT_KEY}`), sample.accountEmail)
     writeFileSync(join(dir, `orca-claude-statusline-reset-${ACCOUNT_KEY}`), sample.resetCountdown)
+    if (withMark) {
+      // ORCA-1692: a fresh mark, as Orca writes it: expiry, columns, text.
+      const mark = teamStewardStatusMarkText(
+        CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE.stewardMark!,
+        false
+      )
+      writeFileSync(
+        join(dir, `orca-claude-statusline-steward-${PANE_UUID}`),
+        `${Math.floor(Date.now() / 1000) + 300} ${mark.columns} ${mark.text}\n`
+      )
+    }
     return { scriptPath, dir, configDir }
   }
 
@@ -116,15 +130,16 @@ describe.skipIf(process.platform === 'win32')('statusline preview parity (posix)
   async function expectParity(
     items?: Partial<ClaudeStatusLineItems>,
     order?: readonly ClaudeStatusLineItemKey[],
-    columns?: string
+    columns?: string,
+    withMark = false
   ): Promise<string> {
-    const { scriptPath, dir, configDir } = makeSteadyStateHarness(items, order)
+    const { scriptPath, dir, configDir } = makeSteadyStateHarness(items, order, withMark)
     const stdout = await runScript(scriptPath, dir, configDir, columns)
     const composed = composeStatusLine(
       normalizeClaudeStatusLineItems(items),
       normalizeClaudeStatusLineItemOrder(order),
       'posix',
-      CLAUDE_STATUSLINE_PREVIEW_SAMPLE,
+      withMark ? CLAUDE_STATUSLINE_PREVIEW_STEWARD_SAMPLE : CLAUDE_STATUSLINE_PREVIEW_SAMPLE,
       resolveStatusLineWidthBudget(columns)
     )
     expect(stdout.trimEnd()).toBe(composed)
@@ -188,6 +203,23 @@ describe.skipIf(process.platform === 'win32')('statusline preview parity (posix)
     for (const malformed of ['0', '040', '40x', 'abc', '']) {
       expect(await expectParity(undefined, undefined, malformed)).toBe(wide)
     }
+  })
+
+  // ORCA-1692: the steward mark sits after the context and never blocks the fields behind it.
+  it('matches the script with a fresh steward mark, after the context', async () => {
+    const line = await expectParity(undefined, undefined, '120', true)
+    expect(line).toContain('42% ↑ · St↑ high 08:20 · @alex')
+  })
+
+  it('skips the mark where it does not fit, while the quotas behind it still print', async () => {
+    // 54 columns: project · model · ctx = 34, the mark (12 + 3) would make 49 and leave no room
+    // for the account at 8 more; at 44 the mark does not fit, the account does.
+    const narrow = await expectParity(undefined, undefined, '44', true)
+    expect(narrow).toContain('@alex')
+    expect(narrow).not.toContain('08:20')
+    const mid = await expectParity(undefined, undefined, '60', true)
+    expect(mid).toContain('St↑ high 08:20')
+    expect(mid).not.toContain('5h')
   })
 })
 

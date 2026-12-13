@@ -45,6 +45,16 @@ describe('canToggleNativeChat', () => {
     ).toBe(true)
   })
 
+  it('allows an Agent Teams lead before its first hook names it claude (ORCA-1687)', () => {
+    expect(
+      canToggleNativeChat({
+        experimentalNativeChatEnabled: true,
+        contentType: 'terminal',
+        launchAgent: 'claude-agent-teams'
+      })
+    ).toBe(true)
+  })
+
   it('allows an existing chat view to toggle back after live signals are gone', () => {
     expect(
       canToggleNativeChat({

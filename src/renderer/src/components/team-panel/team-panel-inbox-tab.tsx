@@ -3,7 +3,6 @@ import type {
   GameOwnerQuestion,
   GameOwnerReply
 } from '../../../../shared/orchestrator-game-owner-questions'
-import type { GameInboxThreads } from '../../../../shared/orchestrator-game-inbox-threads'
 import type { TeamInboxCounts } from '../../../../shared/team-panel-model-types'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TabStripEdgeCues, useTabStripCue } from './team-panel-tab-strip-cue'
@@ -13,10 +12,17 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { teamPanelScopeKeyNow } from './use-team-panel-model'
 import { GameOwnerQuestionCard } from '@/components/game-inbox/GameOwnerQuestionCard'
-import { GameInboxThreadsView } from '@/components/game-inbox/GameInboxThreadsView'
+import {
+  GameTeamThreadTab,
+  gameTeamThreadTicketsOf
+} from '@/components/game-inbox/GameTeamThreadTab'
+import type { GameTeamThreadPeople } from '@/components/game-inbox/GameTeamThreadView'
 import { GameInboxUndelivered } from '@/components/game-inbox/GameInboxUndelivered'
 import { GameMemberOverride } from '@/components/game-inbox/GameMemberReplyForm'
-import type { GameMemberReply } from '@/components/game-inbox/game-inbox-threads-client'
+import type {
+  GameInboxThreadsWithTeam,
+  GameMemberReply
+} from '@/components/game-inbox/game-inbox-threads-client'
 import {
   gameInboxTargetOf,
   type GameInboxScope
@@ -43,6 +49,7 @@ import {
 } from './team-panel-inbox-items'
 import { TeamInboxGroupLabel, TeamInboxOtherProjects } from './team-panel-inbox-other-projects'
 import { TeamInboxDismiss } from './team-panel-inbox-dismiss'
+import { teamThreadPeopleOf } from './team-thread-people'
 import {
   recordTeamInboxAgentAnswer,
   useTeamInboxAgentAnswersHere,
@@ -53,7 +60,8 @@ type InboxSubTab = 'for-you' | 'waiting' | 'threads' | 'answered'
 
 const SUB_TAB =
   'h-[26px] flex-none rounded-md font-medium transition-colors data-[state=active]:bg-muted data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-muted'
-const LIST = 'mt-0 px-3 pb-4'
+// Why pb-24: each list scrolls itself and its last row must clear the floating trigger.
+const LIST = 'mt-0 min-h-0 flex-1 overflow-y-auto px-3 pb-24 scrollbar-sleek'
 
 export type TeamInboxViewProps = {
   projectName: string
@@ -64,7 +72,7 @@ export type TeamInboxViewProps = {
   undelivered: GameOwnerQuestion[]
   onAnswer: (id: string, reply: GameOwnerReply) => Promise<void>
   otherGroups: GameInboxQuestionGroup[]
-  threads: GameInboxThreads
+  threads: GameInboxThreadsWithTeam
   onReply: (reply: GameMemberReply) => Promise<void>
   /** Settles a waiting row no reply can settle, with the person's note. */
   onDismiss: (settle: { id: string; note: string }) => Promise<void>
@@ -79,6 +87,9 @@ export type TeamInboxViewProps = {
   answerAgentOf: (question: TeamInboxAgentQuestion) => ((optionIndex: number) => boolean) | null
   /** Each member's character name by ticket, so a waiting question says who asks. */
   memberNames: ReadonlyMap<string, string>
+  /** Faces and names for the Team thread's posts. */
+  people: GameTeamThreadPeople
+  onPost: (post: { text: string; ticket?: string }) => Promise<void>
 }
 
 /** The full questions live only here: For you across projects and hosts, then the lead's mail. */
@@ -90,7 +101,7 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
   const forYou = agentQuestions.length + questions.length
   const elsewhere = otherGroups.some((group) => group.questions.length > 0)
   const forYouLabel = translate('teamPanel.inbox.forYou', 'For you')
-  const threadsLabel = translate('teamPanel.inbox.threads', 'Threads')
+  const threadsLabel = translate('teamPanel.inbox.thread', 'Thread')
   // Each sub-tab's full label, its short one, and its count.
   const subTabs: [InboxSubTab, string, string, number][] = [
     ['for-you', forYouLabel, forYouLabel, forYou],
@@ -100,7 +111,7 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
       translate('teamPanel.inbox.waitingShort', 'Waiting'),
       threads.waiting.length
     ],
-    ['threads', threadsLabel, threadsLabel, threads.threads.length],
+    ['threads', threadsLabel, threadsLabel, gameTeamThreadTicketsOf(threads.team.posts).length],
     [
       'answered',
       translate('teamPanel.inbox.answered', 'Answered'),
@@ -121,7 +132,10 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
     />
   )
   const nothing =
-    subTabs.every(([, , , count]) => count === 0) && props.undelivered.length === 0 && !elsewhere
+    subTabs.every(([, , , count]) => count === 0) &&
+    threads.team.posts.length === 0 &&
+    props.undelivered.length === 0 &&
+    !elsewhere
   const empty = nothing && !props.projectUnread
   // Why empty in the key: the strip mounts when the first item arrives, with the same tab selected.
   const cue = useTabStripCue(tab, empty ? '' : subTabs.flat().join(), 4)
@@ -141,7 +155,7 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
     <Tabs
       value={tab}
       onValueChange={(value) => setTab(value as InboxSubTab)}
-      className="flex h-full min-h-0 flex-col gap-0"
+      className="flex min-h-0 flex-1 flex-col gap-0"
       data-testid="team-panel-inbox"
     >
       {/* Why one line: V28 keeps the sub-tabs on one row; a narrow panel shortens labels, then drops zero counts, then all; the Inbox tab still shows For you's. */}
@@ -238,7 +252,12 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
         />
       </TabsContent>
       <TabsContent value="threads" className="mt-0 flex min-h-0 flex-1 flex-col">
-        <GameInboxThreadsView threads={threads.threads} />
+        <GameTeamThreadTab
+          team={threads.team}
+          people={props.people}
+          onReply={onReply}
+          onPost={props.onPost}
+        />
       </TabsContent>
       <TabsContent value="answered" className={LIST}>
         <TeamInboxAnsweredRows
@@ -333,6 +352,7 @@ export function TeamPanelInboxTab({
       ),
     [model]
   )
+  const people = React.useMemo(() => teamThreadPeopleOf(model), [model])
   return (
     <TeamInboxView
       projectName={model.kind === 'team' ? model.projectName : projectName}
@@ -350,6 +370,8 @@ export function TeamPanelInboxTab({
       onOpenAgent={openTeamInboxAgent}
       answerAgentOf={answerTeamInboxAgentOf}
       memberNames={memberNames}
+      people={people}
+      onPost={threads.post}
     />
   )
 }

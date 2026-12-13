@@ -14,6 +14,9 @@ export type CatalogMidSessionApply =
       build: (value: SessionOptionValue) => string
       pickerCommand?: string
       detectAgentInteraction?: CatalogAgentInteractionDetection
+      /** Applied through Claude's /model picker for this session only, never the typed command,
+       *  which saves the pick as the account default (ORCA-1719). */
+      sessionOnlyPicker?: true
     }
   | { kind: 'toggle-command'; command: string }
   | { kind: 'agent-picker'; command: string; delivery?: CatalogCommandDelivery }

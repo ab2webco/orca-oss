@@ -64,13 +64,12 @@ function renderSections(): void {
   )
 }
 
-// Why from the text: the headings in the order the menu draws them.
-const headings = (): string[] => {
-  const text = document.body.textContent ?? ''
-  return ['Team', 'Terminal', 'Agents']
-    .filter((name) => screen.queryByText(name) !== null)
-    .toSorted((a, b) => text.indexOf(a) - text.indexOf(b))
-}
+// Why from the document: the menu's parts in the order it draws them.
+const order = (): string[] =>
+  screen
+    .getAllByRole('menuitem')
+    .map((one) => one.textContent ?? '')
+    .filter((text) => ['New terminal', 'Go to lead · Alfred', 'Claude'].includes(text))
 
 beforeEach(() => {
   teamState = { kind: 'no-team' }
@@ -78,22 +77,23 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-// Why (ORCA-717): the + menu reads Team, Terminal, Agents, and never offers a second team.
+// Why (ORCA-1701): upstream 1.4.304's order below the search, with no second team (ORCA-717).
 describe('NewTabMenuSections', () => {
-  it("keeps today's menu, under Terminal and Agents headings, for a project with no team", () => {
+  it('draws the icon row, then the agents, with no Terminal or Agents heading', () => {
     renderSections()
 
-    expect(headings()).toEqual(['Terminal', 'Agents'])
-    expect(screen.getByRole('menuitem', { name: 'New terminal' })).toBeTruthy()
+    expect(order()).toEqual(['New terminal', 'Claude'])
+    expect(screen.queryByText('Terminal')).toBeNull()
+    expect(screen.queryByText('Agents')).toBeNull()
     expect(hiddenAgentsSeen.at(-1)).toEqual([])
   })
 
-  it('puts the Team group first and drops Claude Agent Teams while a lead is live', () => {
+  it('puts the Team group between the icon row and the agents, without Claude Agent Teams', () => {
     teamState = LIVE
     renderSections()
 
-    expect(headings()).toEqual(['Team', 'Terminal', 'Agents'])
-    expect(screen.getByRole('menuitem', { name: 'Go to lead · Alfred' })).toBeTruthy()
+    expect(order()).toEqual(['New terminal', 'Go to lead · Alfred', 'Claude'])
+    expect(screen.getByText('Team')).toBeTruthy()
     expect(hiddenAgentsSeen.at(-1)).toEqual(['claude-agent-teams'])
   })
 
@@ -101,7 +101,8 @@ describe('NewTabMenuSections', () => {
     teamState = { kind: 'pending' }
     renderSections()
 
-    expect(headings()).toEqual(['Terminal', 'Agents'])
+    expect(order()).toEqual(['New terminal', 'Claude'])
+    expect(screen.queryByText('Team')).toBeNull()
     expect(hiddenAgentsSeen.at(-1)).toEqual(['claude-agent-teams'])
   })
 })

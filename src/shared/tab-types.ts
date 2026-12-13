@@ -49,6 +49,8 @@ export type Tab = {
    *  underneath; `'terminal'` (the default for legacy/missing) shows the raw
    *  xterm. Optional so sessions persisted before this field hydrate cleanly. */
   viewMode?: 'terminal' | 'chat'
+  /** The user toggled this tab back to terminal; Default view: Chat never switches it again (ORCA-1687). */
+  keepTerminalView?: boolean
 }
 
 export type TabGroup = {

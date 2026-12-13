@@ -24,7 +24,7 @@ import {
   SHOWCASE_LEAD_WORKTREE,
   SHOWCASE_METRICS_MERGED
 } from './mock-server-showcase-scenario'
-import { createShowcaseInboxThreads } from './mock-server-showcase-inbox'
+import { handleMockTeamThreadRequest } from './mock-server-showcase-thread'
 import {
   answerShowcaseQuestion,
   showcaseLeadQuestionCount,
@@ -271,9 +271,7 @@ export function handleMockGameTeamRequest(
     respond(success(request.id, leadState(request.params?.worktreeId)))
     return true
   }
-  if (request.method === 'game.inboxThreads') {
-    const empty = { threads: [], waiting: [], answered: [] }
-    respond(success(request.id, isShowcaseScenario ? createShowcaseInboxThreads() : empty))
+  if (handleMockTeamThreadRequest(request, respond, success)) {
     return true
   }
   if (request.method === 'game.ownerQuestionsAll') {

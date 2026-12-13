@@ -51,7 +51,8 @@ export function resolveNativeChatSession(
     return null
   }
   return {
-    agent,
+    // Why: Claude's hooks name an Agent Teams pane 'claude'; resolve the same before they arrive.
+    agent: agent === 'claude-agent-teams' ? 'claude' : agent,
     sessionId: input.agentStatusEntry?.providerSession?.id ?? null,
     transcriptPath: input.agentStatusEntry?.providerSession?.transcriptPath ?? null,
     ptyId: input.ptyId,

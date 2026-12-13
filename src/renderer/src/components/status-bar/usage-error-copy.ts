@@ -83,6 +83,9 @@ export function getProviderUsageStatusLabel(p: ProviderRateLimits): string {
   if (delegatedCliProvider === 'kimi') {
     return translate('auto.components.status.bar.tooltip.f90b3d7a16', 'Run Kimi to refresh')
   }
+  if (p.usageMetadata?.awaitingLiveReading) {
+    return translate('statusBar.usage.noReadingYet', 'No reading yet')
+  }
   if (p.provider === 'claude') {
     switch (p.usageMetadata?.failureKind) {
       case 'deferred-by-live-session':
@@ -136,6 +139,13 @@ export function getProviderUsageErrorMessage(p: ProviderRateLimits): string {
     return translate(
       'auto.components.status.bar.tooltip.a37e8c15d4',
       'Run kimi in a terminal on the computer running Orca Lab and wait for it to start, then retry usage.'
+    )
+  }
+  if (p.usageMetadata?.awaitingLiveReading) {
+    // Why: a long-lived token cannot read the usage endpoint (403, missing user:profile scope).
+    return translate(
+      'statusBar.usage.noReadingYetDetail',
+      'This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn.'
     )
   }
   if (p.provider === 'claude') {

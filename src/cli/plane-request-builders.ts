@@ -29,6 +29,8 @@ export type PlaneWriteTarget = {
   workItemId: string
   projectId: string
   workspaceId: string | undefined
+  /** The ticket id people read (`ORCA-12`), which the close gate matches members and PRs by. */
+  identifier: string
 }
 
 // Builds the resolution hints for `--current`. Mirrors buildLinearCurrentContext:
@@ -98,7 +100,8 @@ export async function resolvePlaneWriteTarget(args: {
     return {
       workItemId: resolved.workItem.id,
       projectId: resolvePlaneWriteProjectId(resolved.workItem, project),
-      workspaceId: workspaceId ?? resolved.workspaceId
+      workspaceId: workspaceId ?? resolved.workspaceId,
+      identifier: resolved.workItem.identifier
     }
   }
   const requestedId = getRequiredStringFlag(flags, 'id')
@@ -106,7 +109,8 @@ export async function resolvePlaneWriteTarget(args: {
   return {
     workItemId: workItem.id,
     projectId: resolvePlaneWriteProjectId(workItem, project),
-    workspaceId
+    workspaceId,
+    identifier: workItem.identifier
   }
 }
 

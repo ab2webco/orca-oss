@@ -159,6 +159,10 @@ export type GameReview = {
   ready?: GameMergeReady
   /** `game red-check`'s result from CI at this head; only a lead's state has it (ORCA-1596). */
   redCheck?: GameRedCheckSummary
+  /** Lines added and removed and files changed; GitHub only, absent from older hosts (ORCA-1702). */
+  diff?: { additions: number; deletions: number; files: number }
+  /** `owner/name` of the repository the PR is in; GitHub only (ORCA-1702). */
+  repo?: string
 }
 
 export type GameReviewHeadCi = { headSha: string; ci: CheckStatus }
@@ -337,6 +341,10 @@ export function gameReviewOf(
     commentCount?: number
     reopenCount?: number
     ciWaiting?: readonly string[]
+    additions?: number
+    deletions?: number
+    changedFiles?: number
+    githubRepository?: { owner: string; repo: string }
   } | null
 ): GameReview | null {
   if (!review || review.provider === 'unsupported') {
@@ -353,7 +361,21 @@ export function gameReviewOf(
     ...(review.mergeStateStatus
       ? { mergeState: gameReviewMergeStateOf(review.mergeStateStatus) }
       : {}),
-    ...(review.headSha ? { headSha: review.headSha } : {})
+    ...(review.headSha ? { headSha: review.headSha } : {}),
+    ...(review.additions !== undefined &&
+    review.deletions !== undefined &&
+    review.changedFiles !== undefined
+      ? {
+          diff: {
+            additions: review.additions,
+            deletions: review.deletions,
+            files: review.changedFiles
+          }
+        }
+      : {}),
+    ...(review.githubRepository
+      ? { repo: `${review.githubRepository.owner}/${review.githubRepository.repo}` }
+      : {})
   }
   const { ciHistory, commentCount, reopenCount } = review
   if (ciHistory === undefined || commentCount === undefined || reopenCount === undefined) {

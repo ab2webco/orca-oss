@@ -564,7 +564,6 @@ jobs:
             config/scripts/board-state-guard.test.mjs \
             config/scripts/main-merge-guard.test.mjs \
             config/scripts/no-verify-guard.test.mjs \
-            config/scripts/oversized-pr-review-guard.test.mjs \
             config/scripts/pre-commit-branch-guard.test.mjs
 
   package:
@@ -978,6 +977,14 @@ jobs:
       - name: Install Electron package binary for tests
         if: steps.plan.outputs.run == 'true'
         run: node config/scripts/install-electron-package-binary.mjs
+
+      # Why: mobile/ is its own pnpm project, so its tests resolve vitest and their deps from
+      # mobile/node_modules; the root install above serves its imports from ../src/shared.
+      - name: Install mobile dependencies
+        if: steps.plan.outputs.mobile == 'true'
+        uses: ./.github/actions/pnpm-install
+        with:
+          working-directory: mobile
 
       - name: Scan for weakened assertions and run the PR's tests on the base
         env:

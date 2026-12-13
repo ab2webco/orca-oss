@@ -1,4 +1,5 @@
 import type { CheckStatus } from '../../../src/shared/github/pull-request-types'
+import type { TeamStewardMove } from '../../../src/shared/team-steward-recent'
 import type { HostedReviewState } from '../../../src/shared/hosted-review'
 import type {
   GameOwnerQuestion,
@@ -29,6 +30,7 @@ import { teamSheetControlOf, type TeamSheetControl } from './team-sheet-control'
 import { teamHeldMemberRowsOf } from './team-held-members'
 import type { TeamAction } from '../../../src/shared/team-panel-actions'
 import type { TeamTurnResult } from './team-lead-turn-send'
+import type { TeamThreadRead, TeamThreadReply } from './team-drawer-rpc'
 import { normalizeSupportedUiLocale, type SupportedUiLocale } from '../../../src/shared/ui-locale'
 
 export type TeamMemberRow = {
@@ -43,6 +45,8 @@ export type TeamMemberRow = {
   host: string | null
   agent: string | null
   model: string | null
+  /** The steward's last move that changed its pick (ORCA-1692); the card shows it while recent. */
+  steward?: TeamStewardMove
   pr: {
     number: number
     url: string
@@ -102,7 +106,7 @@ export type TeamLeadView = {
 export type TeamInbox =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
-  | { kind: 'ready'; threads: GameInboxThreads }
+  | { kind: 'ready'; threads: GameInboxThreads; team: TeamThreadRead }
 
 export type TeamDrawerData = {
   /** null: this terminal is not a live lead, or the host cannot say. */
@@ -120,6 +124,10 @@ export type TeamDrawerData = {
   sendAction: ((action: TeamAction) => Promise<TeamTurnResult>) | null
   /** The status colours, with the person's Settings > Agent Teams overrides. */
   tones: TeamTones
+  /** Answers a member's waiting question in the Thread; null on a host without MOBILE_TEAM_THREAD_CAPABILITY. */
+  reply: ((reply: TeamThreadReply) => Promise<void>) | null
+  /** Writes to the team in the Thread; null on a host without MOBILE_TEAM_THREAD_CAPABILITY. */
+  post: ((post: { text: string; ticket?: string }) => Promise<void>) | null
 }
 
 type Rec = Record<string, unknown>

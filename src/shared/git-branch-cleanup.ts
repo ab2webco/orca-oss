@@ -7,6 +7,8 @@ export type GitBranchCleanupExec = (
 ) => Promise<{ stdout: string }>
 
 const SQUASH_PATCH_SCAN_LIMIT = 200
+const SQUASH_SCAN_PATHSPEC_LIMIT = 100
+const SQUASH_SCAN_PATHSPEC_CHARS = 8_000
 
 function isLocalTargetRef(ref: string): boolean {
   return ref === 'HEAD' || ref.startsWith('refs/heads/') || ref.startsWith('refs/tags/')
@@ -175,6 +177,32 @@ async function computeStablePatchId(
   )
 }
 
+async function readSquashScanPathspec(
+  runGit: GitBranchCleanupExec,
+  mergeBase: string,
+  branchRef: string
+): Promise<string[]> {
+  const stdout = await readOptionalGitRawStdout(runGit, [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '-z',
+    mergeBase,
+    branchRef
+  ])
+  const paths = (stdout ?? '').split('\0').filter(Boolean)
+  // Why: a squash commit touches exactly the branch's paths, so limiting the scan to them keeps the
+  // cap from expiring once main moves on; a long list would overflow the Windows command line instead.
+  if (
+    paths.length === 0 ||
+    paths.length > SQUASH_SCAN_PATHSPEC_LIMIT ||
+    paths.reduce((total, path) => total + path.length, 0) > SQUASH_SCAN_PATHSPEC_CHARS
+  ) {
+    return []
+  }
+  return ['--full-history', '--', ...paths.map((path) => `:(literal)${path}`)]
+}
+
 async function branchNetPatchMatchesTargetSquashCommit(
   runGit: GitBranchCleanupExec,
   targetOid: string,
@@ -199,7 +227,8 @@ async function branchNetPatchMatchesTargetSquashCommit(
       'rev-list',
       '--ancestry-path',
       `--max-count=${SQUASH_PATCH_SCAN_LIMIT + 1}`,
-      `${mergeBase}..${targetOid}`
+      `${mergeBase}..${targetOid}`,
+      ...(await readSquashScanPathspec(runGit, mergeBase, branchRef))
     ])
   )
     ?.split(/\r?\n/)
@@ -242,15 +271,15 @@ export async function branchHasNoUnmergedChangesOnAnyTarget(
     if (await branchMergesWithoutTreeChanges(runGit, targetOid, branchRef, capabilities)) {
       return true
     }
-    if (await hasBranchOnlyMergeCommits(runGit, targetOid, branchRef)) {
-      if (
-        await branchNetPatchMatchesTargetSquashCommit(runGit, targetOid, branchRef, capabilities)
-      ) {
-        return true
-      }
-      continue
+    if (
+      !(await hasBranchOnlyMergeCommits(runGit, targetOid, branchRef)) &&
+      (await branchOnlyCommitsArePatchEquivalent(runGit, targetOid, branchRef))
+    ) {
+      return true
     }
-    if (await branchOnlyCommitsArePatchEquivalent(runGit, targetOid, branchRef)) {
+    // Why: a squash of several commits matches no single branch commit, and once main edits the
+    // same lines the tree merge above conflicts; the squash commit itself is still provable.
+    if (await branchNetPatchMatchesTargetSquashCommit(runGit, targetOid, branchRef, capabilities)) {
       return true
     }
   }

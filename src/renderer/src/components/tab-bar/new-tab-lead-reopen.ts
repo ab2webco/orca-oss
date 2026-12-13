@@ -1,12 +1,16 @@
 import { callRuntimeRpc, type RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
 import { hasRuntimeRpcErrorCode } from '@/runtime/runtime-rpc-result'
+import {
+  gameLeadResumeFailureOf,
+  type GameLeadResumeFailure
+} from '../../../../shared/game-lead-resume-failure'
 
 // Why longer than a read: the host waits out a restoring lead before it reopens the conversation.
 const REOPEN_TIMEOUT_MS = 45_000
 
 export type TeamLeadReopen =
   | { kind: 'lead'; handle: string }
-  | { kind: 'failed'; reason: string }
+  | { kind: 'failed'; reason: string; failure?: GameLeadResumeFailure }
   | { kind: 'nothing-kept' }
   | { kind: 'unsupported' }
 
@@ -26,7 +30,12 @@ export async function reopenTeamLead(
   args: { worktreeId: string; project: string },
   call: CallRpc = callReopen
 ): Promise<TeamLeadReopen> {
-  let result: { resumed?: unknown; live?: unknown; resumeError?: unknown } | null
+  let result: {
+    resumed?: unknown
+    live?: unknown
+    resumeError?: unknown
+    resumeFailure?: unknown
+  } | null
   try {
     result = (await call(target, 'game.leadReopen', { ...args, label: '' })) as typeof result
   } catch (error) {
@@ -39,7 +48,10 @@ export async function reopenTeamLead(
   if (handle) {
     return { kind: 'lead', handle }
   }
-  return typeof result?.resumeError === 'string'
-    ? { kind: 'failed', reason: result.resumeError }
-    : { kind: 'nothing-kept' }
+  if (typeof result?.resumeError !== 'string') {
+    return { kind: 'nothing-kept' }
+  }
+  // Why optional: an older host sends only its English sentence.
+  const failure = gameLeadResumeFailureOf(result.resumeFailure)
+  return { kind: 'failed', reason: result.resumeError, ...(failure ? { failure } : {}) }
 }

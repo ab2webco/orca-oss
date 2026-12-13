@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { findAiAttribution } from '../../config/scripts/check-ai-attribution.mjs'
+import { readStdinText } from '../../config/scripts/read-stdin-text.mjs'
 
 const PR_WRITE = /\bgh\b[^\n;|&]*\bpr\b[^\n;|&]*\b(?:create|edit)\b/
 const TEXT_FLAGS = new Set(['-t', '--title', '-b', '--body'])
@@ -107,9 +108,9 @@ export function denyReason(command, cwd, readFile) {
   )
 }
 
-function main() {
+async function main() {
   try {
-    const input = JSON.parse(readFileSync(0, 'utf8'))
+    const input = JSON.parse(await readStdinText())
     const command = input.tool_input?.command ?? ''
     const reason = denyReason(command, input.cwd ?? process.cwd())
     if (reason !== null) {
@@ -130,5 +131,5 @@ function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main()
+  void main()
 }

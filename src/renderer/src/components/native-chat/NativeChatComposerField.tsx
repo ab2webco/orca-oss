@@ -2,11 +2,13 @@ import type {
   ClipboardEventHandler,
   CompositionEventHandler,
   KeyboardEventHandler,
+  ReactNode,
   RefObject
 } from 'react'
 import { Image as ImageIcon, ImageOff, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
+import type { TuiAgent } from '../../../../shared/types'
 import { NATIVE_FILE_DROP_TARGET } from '../../../../shared/native-file-drop'
 import { basename } from '@/lib/path'
 import { isNativeChatPastedImagePath } from './native-chat-image-paste'
@@ -14,6 +16,7 @@ import type { ComposerAutocomplete, NativeChatPickerItem } from './native-chat-c
 import { NativeChatMentionHint, NativeChatPickerMenu } from './NativeChatAutocompleteMenus'
 import { NativeChatComposerActions } from './NativeChatComposerActions'
 import { nativeChatComposerPlaceholder } from './native-chat-composer-target'
+import { useNativeChatNarrowField } from './use-native-chat-narrow-field'
 import type {
   SessionOptionDescriptor,
   SessionOptionsSurface
@@ -54,6 +57,9 @@ export type NativeChatComposerFieldProps = {
   onStop?: () => void
   sessionOptionsSurface: SessionOptionsSurface | null
   sessionOptionsSnapshot: SessionOptionDescriptor[]
+  agent?: TuiAgent | null
+  footer?: ReactNode
+  modeControl?: ReactNode
 }
 
 export type NativeChatComposerImageAttachment = {
@@ -95,8 +101,12 @@ export function NativeChatComposerField({
   onSend,
   onStop,
   sessionOptionsSurface,
-  sessionOptionsSnapshot
+  sessionOptionsSnapshot,
+  agent,
+  footer,
+  modeControl
 }: NativeChatComposerFieldProps): React.JSX.Element {
+  const narrowField = useNativeChatNarrowField(textareaRef)
   return (
     <div className="shrink-0 bg-background">
       {/* Extra bottom padding keeps the input box off the window rim. */}
@@ -185,7 +195,7 @@ export function NativeChatComposerField({
                   ? `${pickerListboxId}-option-${Math.min(activeSuggestion, autocomplete.items.length - 1)}`
                   : undefined
               }
-              placeholder={nativeChatComposerPlaceholder(hasPty, canSend)}
+              placeholder={nativeChatComposerPlaceholder(hasPty, canSend, narrowField)}
               // Why: coarse-pointer min-height follows the app's touch target convention.
               // field-sizing:content grows the field with the draft; the 8lh cap (plus
               // py-1) turns further growth into internal scrolling, and scrollbar-sleek
@@ -213,9 +223,12 @@ export function NativeChatComposerField({
                 onStop={onStop}
                 sessionOptionsSurface={sessionOptionsSurface}
                 sessionOptionsSnapshot={sessionOptionsSnapshot}
+                agent={agent}
+                modeControl={modeControl}
               />
             </div>
           </div>
+          {footer}
         </div>
       </div>
     </div>

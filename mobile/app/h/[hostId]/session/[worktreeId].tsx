@@ -24,7 +24,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
   AlertTriangle,
-  ArrowUp,
   Bot,
   ChevronLeft,
   Copy,
@@ -134,10 +133,7 @@ import {
   buildTerminalSendParams,
   TERMINAL_INPUT_SEND_OPTIONS
 } from '../../../../src/terminal/terminal-send-request'
-import {
-  getTerminalCommandKeyboardType,
-  getTerminalLiveInputKeyboardType
-} from '../../../../src/terminal/terminal-keyboard-type'
+import { getTerminalLiveInputKeyboardType } from '../../../../src/terminal/terminal-keyboard-type'
 import { normalizeTerminalTextInput } from '../../../../src/terminal/terminal-text-input-normalization'
 import {
   appendBufferedDictation,
@@ -195,6 +191,7 @@ import { useMobileAttachmentInputLeaseGate } from '../../../../src/session/use-m
 import { useMobileTerminalPaste } from '../../../../src/session/use-mobile-terminal-paste'
 import { useTerminalLiveInputModePreference } from '../../../../src/session/use-terminal-live-input-mode-preference'
 import { MobileTerminalLiveInputStatus } from '../../../../src/session/MobileTerminalLiveInputStatus'
+import { MobileTerminalCommandInputBar } from '../../../../src/session/MobileTerminalCommandInputBar'
 import { MobileTerminalInputActions } from '../../../../src/session/MobileTerminalInputActions'
 import { resolveMobileFileTabDoc } from '../../../../src/files/mobile-file-tab-doc'
 import { captureMobileFileMutationOwnership } from '../../../../src/files/mobile-file-mutation-ownership'
@@ -285,7 +282,10 @@ import { leadMemberRoute, leadPaneKeyOf } from '../../../../src/session/lead-mem
 import { LeadMembersStrip } from '../../../../src/session/LeadMembersStrip'
 import { useLeadMembers } from '../../../../src/session/use-lead-members'
 import { useTeamDrawer } from '../../../../src/team-drawer/use-team-drawer'
-import { MOBILE_TEAM_LEVEL_CAPABILITY } from '../../../../src/team-drawer/team-drawer-rpc'
+import {
+  MOBILE_TEAM_LEVEL_CAPABILITY,
+  MOBILE_TEAM_THREAD_CAPABILITY
+} from '../../../../src/team-drawer/team-drawer-rpc'
 import { MOBILE_TEAM_SCENE_CAPABILITY } from '../../../../src/team-drawer/team-scene-art-rpc'
 import { TEAM_PEEK_HEIGHT, TeamSheet } from '../../../../src/team-drawer/TeamSheet'
 import { useNewTabTeam } from '../../../../src/new-tab-team/use-new-tab-team'
@@ -1040,6 +1040,7 @@ export default function SessionScreen() {
   const [quickCommandsSupported, setQuickCommandsSupported] = useState<boolean | null>(null)
   const [teamLevelSupported, setTeamLevelSupported] = useState(false)
   const [teamSceneArtSupported, setTeamSceneArtSupported] = useState(false)
+  const [teamThreadWriteSupported, setTeamThreadWriteSupported] = useState(false)
   // Why: stable callbacks (handleFileTap) read the live value via this ref, since
   // the capability probe resolves after the callbacks are created.
   const browserScreencastSupportedRef = useRef(browserScreencastSupported)
@@ -2382,6 +2383,7 @@ export default function SessionScreen() {
       hostQueryReplyInputSupportedRef.current = false
       setTeamLevelSupported(false)
       setTeamSceneArtSupported(false)
+      setTeamThreadWriteSupported(false)
       return
     }
     // Why: a client swap can keep the route connected while moving to an older
@@ -2395,6 +2397,7 @@ export default function SessionScreen() {
     hostQueryReplyInputSupportedRef.current = false
     setTeamLevelSupported(false)
     setTeamSceneArtSupported(false)
+    setTeamThreadWriteSupported(false)
     // Why: the probe retries — a relay→direct cutover or request timeout rejects
     // status.get without changing connState, which used to latch these hidden.
     return startRuntimeCapabilityProbe(client, (capabilities) => {
@@ -2405,6 +2408,7 @@ export default function SessionScreen() {
       setNewTabAccountSupported(capabilities.includes(MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY))
       setTeamLevelSupported(capabilities.includes(MOBILE_TEAM_LEVEL_CAPABILITY))
       setTeamSceneArtSupported(capabilities.includes(MOBILE_TEAM_SCENE_CAPABILITY))
+      setTeamThreadWriteSupported(capabilities.includes(MOBILE_TEAM_THREAD_CAPABILITY))
       // Why: hosts without this capability strip inputKind from terminal.send,
       // so a forwarded xterm reply would become floor-stealing shell input.
       hostQueryReplyInputSupportedRef.current = capabilities.includes(
@@ -2970,7 +2974,8 @@ export default function SessionScreen() {
     terminalHandle: activeHandle,
     paneKey: activeLeadPaneKey,
     levelSupported: teamLevelSupported,
-    sceneArtSupported: teamSceneArtSupported
+    sceneArtSupported: teamSceneArtSupported,
+    threadWriteSupported: teamThreadWriteSupported
   })
   const [teamOpen, setTeamOpen] = useState(false)
   const teamReady = team.view !== null
@@ -4905,38 +4910,15 @@ export default function SessionScreen() {
                     />
                   </View>
                 ) : (
-                  <View style={styles.inputBar}>
-                    <TextInput
-                      ref={commandInputRef}
-                      // Why: Android caches IME inputType at mount, so toggling autocomplete must remount there; iOS updates in place.
-                      key={
-                        Platform.OS === 'android'
-                          ? autocompleteEnabled
-                            ? 'cmd-input-ac-on'
-                            : 'cmd-input-ac-off'
-                          : 'cmd-input'
-                      }
-                      style={styles.textInput}
-                      value={input}
-                      // Why: iOS kills active dictation/IME if JS writes a value differing from native text; store raw, normalize at send.
-                      onChangeText={setInput}
-                      placeholder="Type a command…"
-                      placeholderTextColor={colors.textMuted}
-                      autoCapitalize="none"
-                      autoCorrect={autocompleteEnabled}
-                      spellCheck={autocompleteEnabled}
-                      smartInsertDelete={false}
-                      // Why: not autofill content, but keyboard must stay default so non-Latin IMEs remain selectable.
-                      autoComplete="off"
-                      keyboardType={getTerminalCommandKeyboardType(
-                        Platform.OS,
-                        autocompleteEnabled
-                      )}
-                      returnKeyType="send"
-                      // Why: composing is local — an outage must not lock the field or discard typed text (#6713).
-                      editable={canCompose}
-                      onSubmitEditing={() => void handleSend()}
-                    />
+                  <MobileTerminalCommandInputBar
+                    inputRef={commandInputRef}
+                    value={input}
+                    onChangeText={setInput}
+                    canCompose={canCompose}
+                    canSend={canSend}
+                    autocompleteEnabled={autocompleteEnabled}
+                    onSend={() => void handleSend()}
+                  >
                     <MobileTerminalInputActions
                       canSend={canSend}
                       isAttaching={isAttaching}
@@ -4952,15 +4934,7 @@ export default function SessionScreen() {
                       onDictationPressOut={handleDictationPressOut}
                       onDictationCancel={cancelDictation}
                     />
-                    <Pressable
-                      style={[styles.sendButton, !canSend && styles.sendButtonDisabled]}
-                      disabled={!canSend}
-                      onPress={() => void handleSend()}
-                      accessibilityLabel="Send command"
-                    >
-                      <ArrowUp size={18} color={colors.textSecondary} strokeWidth={2.5} />
-                    </Pressable>
-                  </View>
+                  </MobileTerminalCommandInputBar>
                 )}
               </View>
             )}

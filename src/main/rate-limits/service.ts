@@ -61,6 +61,7 @@ import {
   type NormalizedCodexAccountSelectionTarget
 } from '../codex-accounts/runtime-selection'
 import { ClaudeOauthRefreshCooldownStore } from './claude-oauth-refresh-cooldown'
+import { ClaudeLiveUsageReadingStore, settleTokenAccountUsage } from './claude-token-account-usage'
 import type { CodexRateLimitHomeResolution } from '../codex-accounts/runtime-home-service'
 import { hasLiveDirectedCodexPtyForAccount } from '../codex/directed-codex-pty-binding'
 import { hasCodexPaneOnAccount } from '../codex/codex-pane-account-registry'
@@ -375,10 +376,18 @@ export class RateLimitService {
   // keeps the account throttled; this store pauses rotation per account and
   // persists so an app restart doesn't restart the refresh storm.
   private claudeOauthRefreshCooldowns: ClaudeOauthRefreshCooldownStore
+  private claudeLiveUsageReadings: ClaudeLiveUsageReadingStore
 
-  constructor(options: { claudeOauthRefreshCooldowns?: ClaudeOauthRefreshCooldownStore } = {}) {
+  constructor(
+    options: {
+      claudeOauthRefreshCooldowns?: ClaudeOauthRefreshCooldownStore
+      claudeLiveUsageReadings?: ClaudeLiveUsageReadingStore
+    } = {}
+  ) {
     this.claudeOauthRefreshCooldowns =
       options.claudeOauthRefreshCooldowns ?? new ClaudeOauthRefreshCooldownStore()
+    this.claudeLiveUsageReadings =
+      options.claudeLiveUsageReadings ?? new ClaudeLiveUsageReadingStore()
   }
 
   onStateChange(listener: (state: RateLimitState) => void): () => void {
@@ -893,7 +902,13 @@ export class RateLimitService {
           this.recordClaudeAuthVerdict(account.id, fresh, rejectionRevision)
           this.inactiveClaudeCache.set(
             account.id,
-            this.applyStalePolicy(this.recordClaudeRefreshThrottle(account.id, fresh), cached)
+            this.applyStalePolicy(
+              this.settleClaudeTokenAccountUsage(
+                account.id,
+                this.recordClaudeRefreshThrottle(account.id, fresh)
+              ),
+              cached
+            )
           )
         } catch (error) {
           // Why: per-account try/catch keeps one Keychain/network error from aborting the remaining accounts in the batch.
@@ -905,6 +920,7 @@ export class RateLimitService {
             this.inactiveClaudeCache.delete(account.id)
           } else if (!signal.aborted) {
             this.recordClaudeAuthVerdictFromError(account.id, error, rejectionRevision)
+            this.settleThrownClaudeTokenAccountUsage(account.id, error)
             // Why: this path used to fail silently, so a per-account usage fetch
             // error (e.g. missing managed credentials, an unrefreshable OAuth
             // token) was invisible — surface it so the worktree usage meter's
@@ -1086,11 +1102,20 @@ export class RateLimitService {
         const cached = this.inactiveClaudeCache.get(accountId) ?? null
         this.inactiveClaudeCache.set(
           accountId,
-          this.applyStalePolicy(this.recordClaudeRefreshThrottle(accountId, fresh), cached)
+          this.applyStalePolicy(
+            this.settleClaudeTokenAccountUsage(
+              accountId,
+              this.recordClaudeRefreshThrottle(accountId, fresh)
+            ),
+            cached
+          )
         )
       }
     } catch (error) {
       this.recordClaudeAuthVerdictFromError(accountId, error, rejectionRevision)
+      if (this.isCurrentInactiveClaudeAccount(accountId)) {
+        this.settleThrownClaudeTokenAccountUsage(accountId, error)
+      }
     } finally {
       const token = await tokenCheck
       if (token) {
@@ -2001,7 +2026,8 @@ export class RateLimitService {
 
   private resolveClaudeFetchApply(
     fresh: ProviderRateLimits,
-    previous: ProviderRateLimits | null
+    previous: ProviderRateLimits | null,
+    accountId: string | null
   ): ProviderRateLimits {
     // Why: a live statusline post can land while an OAuth cycle is in flight; a failed fetch must not
     // roll the bar back to the pre-cycle snapshot or flip the just-refreshed live data to error.
@@ -2009,7 +2035,34 @@ export class RateLimitService {
     if (fresh.status !== 'ok' && current && this.isLiveClaudeUsageFresh(current)) {
       return current
     }
-    return this.applyStalePolicy(fresh, previous)
+    return this.applyStalePolicy(this.settleClaudeTokenAccountUsage(accountId, fresh), previous)
+  }
+
+  private settleClaudeTokenAccountUsage(
+    accountId: string | null,
+    fresh: ProviderRateLimits
+  ): ProviderRateLimits {
+    if (!accountId || !managedAccountLaunchesOnLongLivedToken(accountId)) {
+      return fresh
+    }
+    return settleTokenAccountUsage(fresh, this.claudeLiveUsageReadings.get(accountId))
+  }
+
+  /** A thrown read left a token account with no entry at all, which drew no bars (ORCA-1713). */
+  private settleThrownClaudeTokenAccountUsage(accountId: string, error: unknown): void {
+    const thrown: ProviderRateLimits = {
+      provider: 'claude',
+      session: null,
+      weekly: null,
+      updatedAt: Date.now(),
+      error: error instanceof Error ? error.message : String(error),
+      status: 'error'
+    }
+    const settled = this.settleClaudeTokenAccountUsage(accountId, thrown)
+    if (settled !== thrown) {
+      const cached = this.inactiveClaudeCache.get(accountId) ?? null
+      this.inactiveClaudeCache.set(accountId, this.applyStalePolicy(settled, cached))
+    }
   }
 
   private rememberClaudeAuthSnapshot(
@@ -2067,6 +2120,7 @@ export class RateLimitService {
     if (!session && !weekly) {
       return
     }
+    this.claudeLiveUsageReadings.record(accountId, { session, weekly, updatedAt: Date.now() })
     const previous = this.inactiveClaudeCache.get(accountId) ?? null
     this.inactiveClaudeCache.set(accountId, {
       provider: 'claude',
@@ -2110,6 +2164,14 @@ export class RateLimitService {
     const freshWeekly = mapClaudeUsageWindow(event.sevenDay ?? undefined, 10080)
     if (!freshSession && !freshWeekly) {
       return
+    }
+    const selectedAccountId = this.claudeAccountIdResolver?.(this.claudeFetchTarget) ?? null
+    if (selectedAccountId) {
+      this.claudeLiveUsageReadings.record(selectedAccountId, {
+        session: freshSession,
+        weekly: freshWeekly,
+        updatedAt: Date.now()
+      })
     }
     const previous = this.state.claude
     // Why: statusline payloads can carry a single window; an absent one means "no update", not "cleared" — keep the other bar populated.
@@ -2524,7 +2586,7 @@ export class RateLimitService {
     this.updateState({
       ...this.state,
       claude: shouldApplyClaude
-        ? this.resolveClaudeFetchApply(claudeToApply, previousState.claude)
+        ? this.resolveClaudeFetchApply(claudeToApply, previousState.claude, claudeAccountId)
         : this.state.claude,
       codex: shouldApplyCodex
         ? this.applyStalePolicy(codex, previousState.codex)
@@ -2713,7 +2775,7 @@ export class RateLimitService {
     this.updateState({
       ...this.state,
       claude: shouldApplyClaude
-        ? this.resolveClaudeFetchApply(appliedLimits, previousState.claude)
+        ? this.resolveClaudeFetchApply(appliedLimits, previousState.claude, claudeAccountId)
         : this.state.claude
     })
   }

@@ -18,7 +18,9 @@ import { assembleNativeChatSession } from './native-chat-session-assembler'
 // patterns: CSI sequences, OSC sequences, and stray single-char escapes.
 const ESC = String.fromCharCode(27)
 const ANSI_ESCAPE_PATTERN = new RegExp(`${ESC}\\[[0-?]*[ -/]*[@-~]`, 'g')
-const OSC_SEQUENCE_PATTERN = new RegExp(`${ESC}\\][^\\u0007]*(?:\\u0007|${ESC}\\\\)`, 'g')
+// Why no ESC inside: a hyperlink is two OSCs around its text, and a greedy body ran from the first
+// to the last terminator on screen, taking the rows between with it (ORCA-1687, S3b).
+const OSC_SEQUENCE_PATTERN = new RegExp(`${ESC}\\][^\\u0007${ESC}]*(?:\\u0007|${ESC}\\\\)`, 'g')
 const SINGLE_ESCAPE_PATTERN = new RegExp(`${ESC}(?:[@-Z\\\\-_]|[()*+\\-./][0-~]|c)`, 'g')
 
 function stripUnsupportedControlCharacters(value: string): string {

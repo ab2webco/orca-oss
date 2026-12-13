@@ -12,12 +12,14 @@ import {
 } from './orchestrator-game-queue-departure'
 import { GAME_LEAD_REPLY_ALERT_MINUTES, leadWaitAlertsOf } from './orchestrator-game-lead-wait'
 import type { OrchestratorGameState } from './orchestrator-game-state'
-import { stewardOffPlanAlertsOf } from './orchestrator-game-steward-alerts'
 import { readyToMergeAlertsOf, rememberQueuedHeads } from './orchestrator-game-ready-alerts'
 import { startFailedAlertsOf } from './orchestrator-game-start-failed-alerts'
 import {
   ciRedLineOf,
   hasPrNamingTicket,
+  hasPrOnBranch,
+  isStaleHead,
+  mergedLineOf,
   noPrEvidenceOf
 } from './orchestrator-game-member-pr-alerts'
 import {
@@ -74,6 +76,18 @@ const minutesOf = (ms: number): number => Math.floor(ms / 60_000)
 function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, now: number) {
   const fleet = gameFleetReportOf(state, now)
   const queued = mergeQueuedOf(state)
+  // Why: its message reached the lead as a report line, and leadWaitAlertsOf names it past the budget (ORCA-1700).
+  const waitingOnLead = new Set(
+    state.inboxes?.find((inbox) => inbox.key === 'lead')?.waiting.map((one) => one.from)
+  )
+  const reviewOf = new Map(
+    state.agents.flatMap((one) => (one.review ? [[one.review.url, one.review] as const] : []))
+  )
+  const workOf = new Map(
+    state.agents.flatMap((one) =>
+      one.review && one.workItem ? [[one.review.url, one.workItem.statusGroup] as const] : []
+    )
+  )
   const alerts: GameLeadAlert[] = []
   const add = (who: string, kind: string, line: string): void => {
     alerts.push({ key: `${kind}:${who}`, line: `${who} ${line}` })
@@ -90,7 +104,7 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
       add(
         who,
         'merged',
-        `PR ${review}: ticket to done with a comment, remove its worktree and branch, free it (${row.next}).`
+        mergedLineOf(review, row.ticketStatus, workOf.get(row.reviewUrl ?? ''), row.next)
       )
     } else if (row.found && (row.leftover || !row.stateKnown)) {
       // Why one key: a found pane turns idle, leftover or silent as its host answers, each once its own alert (ORCA-1664).
@@ -105,12 +119,14 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     } else if (
       row.phase === 'idle' &&
       row.review === null &&
-      !hasPrNamingTicket(state, row.ticket)
+      !waitingOnLead.has(row.ticket ?? row.name) &&
+      !hasPrNamingTicket(state, row.ticket) &&
+      !hasPrOnBranch(state, row.branch)
     ) {
       add(who, 'idle-no-pr', `idle with no PR (${noPrEvidenceOf(state, row)}): ${row.next}`)
     }
     const ciRed = ciRedLineOf(row, queued)
-    if (ciRed) {
+    if (ciRed && !isStaleHead(state, reviewOf.get(row.reviewUrl ?? ''))) {
       add(who, `ci-red:${review}`, ciRed)
     }
     if (isStoppedLeftover(row, memory.members.stopped, now)) {
@@ -290,7 +306,6 @@ export function gameLeadAlertsOf(
     ...startFailedAlertsOf(state),
     ...memberAlertsOf(state, memory, now),
     ...readyToMergeAlertsOf(state, memory.queuedHeads),
-    ...stewardOffPlanAlertsOf(state),
     ...undeliveredMailAlertsOf(state, now),
     ...prCapAlertsOf(state),
     ...leadWaitAlertsOf(

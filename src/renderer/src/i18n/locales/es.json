@@ -1083,7 +1083,9 @@
         "planeTitle": "Plane",
         "planeDescription": "Da a los agentes la habilidad para leer y actualizar tus elementos de trabajo de Plane.",
         "accountSwitchTitle": "Cambio de cuenta",
-        "accountSwitchDescription": "Permite que los agentes cambien esta terminal a otra cuenta de Claude sin perder la conversación."
+        "accountSwitchDescription": "Permite que los agentes cambien esta terminal a otra cuenta de Claude sin perder la conversación.",
+        "mcpServersTitle": "Servidores MCP",
+        "mcpServersDescription": "Servidores que tus agentes pueden usar. Los cambios se aplican a las sesiones nuevas."
       },
       "useAppMenuPaste": {
         "pasteTooLarge": "El contenido pegado es demasiado grande."
@@ -8964,7 +8966,9 @@
             "4880297fec": "z.ai",
             "71bf3d35f5": "glm",
             "externalWorktrees": "Worktrees externos",
-            "externalWorktreesDescription": "Elige si los worktrees creados fuera de Orca Lab aparecen de forma predeterminada."
+            "externalWorktreesDescription": "Elige si los worktrees creados fuera de Orca Lab aparecen de forma predeterminada.",
+            "defaultWorkspaceHost": "Host predeterminado para nuevos espacios de trabajo",
+            "defaultWorkspaceHostDescription": "Elige este equipo, un servidor de Orca emparejado o un host SSH para los nuevos espacios de trabajo."
           }
         },
         "git": {
@@ -10964,6 +10968,8 @@
           "costDescription": "The API cost the session has accumulated, in USD.",
           "reset": "Reset countdown",
           "resetDescription": "Time remaining until the quota window resets.",
+          "steward": "Cambio del administrador",
+          "stewardDescription": "El último cambio de modelo o esfuerzo del administrador de Orca, durante cinco minutos. Se muestra en los paneles de este equipo.",
           "previewLabel": "Preview",
           "previewNote": "Rendered with stable example data — your terminals show live values.",
           "moveUp": "Move {{value0}} earlier in the line",
@@ -11333,6 +11339,60 @@
         },
         "GameStatusColorsRow": {
           "change": "Cambiar colores de estado"
+        },
+        "DefaultWorkspaceHostSetting": {
+          "title": "Host predeterminado para nuevos espacios de trabajo",
+          "searchDescription": "Elige este equipo, un servidor de Orca emparejado o un host SSH para los nuevos espacios de trabajo.",
+          "description": "Los nuevos espacios de trabajo se abren en este host cuando su proyecto está configurado ahí. Si la barra lateral muestra un solo host, ese host manda.",
+          "automatic": "Automático",
+          "missingHost": "{{host}} (no disponible)"
+        },
+        "mcpServers": {
+          "host": "Host",
+          "inYourAgents": "En tus agentes",
+          "loading": "Leyendo la configuración de tus agentes…",
+          "found": "Servidores encontrados en {{value0}}",
+          "none": "No se encontraron servidores en tus agentes.",
+          "unreadable": "no se pudo leer la configuración:",
+          "agentOnlyIn": "{{value0}} · Solo en {{value1}}",
+          "title": "Servidores MCP",
+          "description": "Servidores que tus agentes pueden usar. Los cambios se aplican a las sesiones nuevas.",
+          "searchDescription": "Servidores MCP que figuran en la configuración de Claude y Codex, en este equipo o en un host SSH.",
+          "editTitle": "Editar servidor",
+          "addTitle": "Añadir un servidor",
+          "formHint": "Se aplica a las sesiones nuevas. Los tokens guardados no se vuelven a mostrar.",
+          "name": "Nombre",
+          "transport": "Tipo",
+          "stdio": "Comando",
+          "http": "URL",
+          "url": "URL",
+          "headers": "Cabeceras (Nombre: valor, una por línea)",
+          "command": "Comando",
+          "args": "Argumentos (uno por línea)",
+          "env": "Entorno (CLAVE=valor, una por línea)",
+          "cancel": "Cancelar",
+          "save": "Guardar",
+          "removeTitle": "¿Quitar «{{value0}}»?",
+          "removeBody": "Las sesiones nuevas ya no recibirán este servidor.",
+          "remove": "Quitar",
+          "yours": "Tuyos",
+          "refresh": "Actualizar",
+          "actions": "Acciones de {{value0}}",
+          "edit": "Editar",
+          "add": "Añadir un servidor",
+          "moveTitle": "¿Mover {{value0}} a Orca?",
+          "moveBody": "Orca los guarda y se los da a las sesiones nuevas. Se quitan de la configuración de {{value0}}, después de guardar una copia de seguridad junto a ella.",
+          "moveConfirm": "Mover a Orca",
+          "moved": "Movidos: {{value0}}. Se guardó una copia de seguridad de cada configuración junto a ella.",
+          "moveAll": "Mover todo a Orca",
+          "moveOne": "Mover a Orca",
+          "moveCount": "{{value0}} servidores",
+          "agentOwn": "{{value0}}",
+          "showBackups": "Mostrar copias de seguridad",
+          "copyBackups": "Copiar rutas de las copias",
+          "copied": "Copiado",
+          "backupOf": "Copia de seguridad de {{value0}}",
+          "notMoved": "{{value0}} no se movió: {{value1}}"
         }
       },
       "right": {
@@ -15797,15 +15857,6 @@
           "answeredAt": "respondida {{when}}",
           "overridden": "La reemplazaste: {{text}}"
         },
-        "GameInboxThreadsView": {
-          "rejected": "Rechazado",
-          "failed": "Falló",
-          "back": "Todos los hilos",
-          "empty": "Ningún miembro ha hablado con el lead todavía.",
-          "waiting": "{{count}} esperando",
-          "messageOne": "1 mensaje",
-          "messageMany": "{{count}} mensajes"
-        },
         "GameMemberReplyForm": {
           "failed": "La respuesta no se envió.",
           "label": "Tu respuesta para {{ticket}}",
@@ -15815,6 +15866,33 @@
         },
         "GameInboxUndelivered": {
           "title": "Tu respuesta aún no le llegó al lead. Orca la entrega en cuanto un lead la tome."
+        },
+        "GameTeamThreadView": {
+          "lead": "Lead",
+          "you": "Tú",
+          "rejected": "Rechazado",
+          "failed": "Falló",
+          "started": "{{who}} empezó {{ticket}}",
+          "inReplyTo": "Re: {{subject}}",
+          "empty": "Nadie del equipo ha escrito todavía.",
+          "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo."
+        },
+        "GameTeamThreadTab": {
+          "filter": "Mostrar mensajes sobre",
+          "all": "Todo el equipo",
+          "postLabel": "Tu mensaje al equipo",
+          "post": "Escribe al equipo",
+          "postAbout": "Escribe sobre {{ticket}}"
+        },
+        "gameInboxThreadsClient": {
+          "postUnavailable": "El Orca de este host todavía no recibe mensajes al equipo; actualízalo."
+        },
+        "GameTeamPrCard": {
+          "files": "{{count}} archivos"
+        },
+        "GameTeamMemoryChip": {
+          "saved": "Guardado en memoria",
+          "seen": "visto {{count}} veces"
         }
       },
       "terminal-pane": {
@@ -15952,7 +16030,7 @@
         "send": "Enviar",
         "noPty": "No hay terminal activa: vuelva a alternar para volver a conectarse.",
         "locked": "La entrada está retenida por otro dispositivo.",
-        "placeholder": "Enviar un mensaje…",
+        "placeholder": "Pregunta lo que quieras, @ para referenciar archivos, / para comandos",
         "mentionHint": "Archivo de referencia:",
         "attach": "Adjuntar archivo",
         "startDictation": "Iniciar dictado",
@@ -16004,7 +16082,18 @@
         "skillScopeBuiltIn": "Integrado",
         "skillScopePlugin": "Plugin",
         "skillsLoaded": "Habilidades cargadas",
-        "noCommands": "No hay comandos coincidentes"
+        "noCommands": "No hay comandos coincidentes",
+        "history": "Conversaciones anteriores",
+        "placeholderShort": "Pregunta algo",
+        "footer": {
+          "machine": "Equipo: {{name}}",
+          "context": "Contexto usado: {{percent}}%",
+          "contextShort": "ctx",
+          "fiveHour": "Límite de 5 horas: {{percent}}% usado",
+          "sevenDay": "Límite de 7 días: {{percent}}% usado"
+        },
+        "searchModels": "Buscar modelos…",
+        "noModelsMatch": "Ningún modelo coincide con la búsqueda."
       },
       "tool": {
         "running": "Ejecutando…",
@@ -16017,6 +16106,19 @@
       "toggle": {
         "showTerminal": "Mostrar terminal",
         "showChat": "Mostrar vista de chat"
+      },
+      "exitNotice": {
+        "agentExited": "El agente terminó, así que esta pestaña muestra su terminal.",
+        "noChatAgent": "Este panel no ejecuta un agente que el chat pueda mostrar, así que la pestaña muestra su terminal."
+      },
+      "relay": {
+        "dispatchBrief": "Tarea del líder",
+        "backgroundTask": "Tarea en segundo plano",
+        "backgroundTaskFailed": "Tarea en segundo plano fallida",
+        "backgroundTaskKilled": "Tarea en segundo plano detenida",
+        "namedPlugin": "Plugin {{value0}}",
+        "plugin": "Plugin",
+        "system": "Sistema"
       },
       "state": {
         "loading": {
@@ -16058,9 +16160,61 @@
       "approval": {
         "title": "¿Permitir {{value0}}?",
         "allow": "Permitir",
-        "deny": "Denegar"
+        "deny": "Denegar",
+        "planTitle": "¿Aprobar este plan?",
+        "approvePlan": "Aprobar plan",
+        "keepPlanning": "Seguir planificando",
+        "requestChanges": "Pedir cambios",
+        "approveClearAccept": "Aprobar, limpiar el contexto y aceptar ediciones",
+        "approveAuto": "Aprobar y usar el modo automático",
+        "approveManual": "Aprobar y revisar cada edición",
+        "approveAccept": "Aprobar y aceptar ediciones",
+        "feedbackPlaceholder": "¿Qué debería cambiar en el plan?",
+        "sendFeedback": "Enviar comentarios",
+        "back": "Volver"
       },
-      "launchPromptNotDelivered": "No entregado — revisa la terminal"
+      "launchPromptNotDelivered": "No entregado — revisa la terminal",
+      "permissionMode": {
+        "ask": "Preguntar",
+        "acceptEdits": "Aceptar ediciones",
+        "plan": "Plan",
+        "auto": "Auto",
+        "bypass": "Omitir permisos",
+        "askHint": "Pregunta antes de editar y ejecutar comandos",
+        "acceptEditsHint": "Edita archivos sin preguntar",
+        "planHint": "Planifica primero y no cambia nada",
+        "autoHint": "Decide qué acciones necesitan aprobación",
+        "bypassHint": "Omite todas las solicitudes de permiso",
+        "label": "Modo de permisos: {{value0}}",
+        "unavailable": "Esta sesión no puede cambiar a ese modo.",
+        "unreadable": "Responde primero a la solicitud abierta y luego cambia el modo."
+      },
+      "sessionSwitch": {
+        "noSessionOnlyPicker": "Este Claude Code guarda el modelo elegido como predeterminado para todas las sesiones nuevas, así que el chat no cambió. Actualiza Claude Code para cambiar solo este chat.",
+        "pickerDidNotOpen": "El menú /model de Claude no se abrió. Abre la terminal para revisar el modelo.",
+        "pickerUnreachable": "Ese modelo o esfuerzo no se puede elegir en el menú /model de Claude. Abre la terminal para elegirlo."
+      },
+      "tuiPanel": {
+        "back": "Atrás",
+        "close": "Cerrar",
+        "search": "Buscar sesiones",
+        "unreachable": "Esa fila no se puede elegir desde el chat. Abre la terminal para elegirla.",
+        "status": {
+          "attention": "Requiere atención",
+          "connected": "Conectado",
+          "disabled": "Desactivado",
+          "failed": "Con error"
+        },
+        "showMore": "Mostrar {{count}} más",
+        "login": {
+          "cancel": "Cancelar",
+          "codePlaceholder": "Pega el código de la página de inicio de sesión",
+          "openPage": "Abrir la página de inicio de sesión",
+          "sendCode": "Iniciar sesión",
+          "signIn": "Iniciar sesión",
+          "signedOut": "Claude no tiene sesión iniciada en este panel."
+        }
+      }
     },
     "tab": {
       "bar": {
@@ -16894,7 +17048,6 @@
       "forYou": "Para ti",
       "waiting": "Esperando",
       "waitingShort": "Espera",
-      "threads": "Hilos",
       "answered": "Respondidas",
       "answeredShort": "Hechas",
       "thisProject": "este proyecto",
@@ -16918,7 +17071,8 @@
       "dismissFailed": "No se descartó.",
       "stuckLegacyRun": "Ninguna respuesta le llega: está en un Run antiguo.",
       "stuckRemintedLead": "Ninguna respuesta le llega: fue a la terminal antigua del lead.",
-      "stuckGoneSender": "Ninguna respuesta le llega: quien lo envió ya no está."
+      "stuckGoneSender": "Ninguna respuesta le llega: quien lo envió ya no está.",
+      "thread": "Hilo"
     },
     "actions": {
       "label": "Acciones",
@@ -17051,8 +17205,8 @@
       "timing": "Un modelo nuevo aplica desde el siguiente paso, un esfuerzo nuevo desde el siguiente turno.",
       "notApplied": "no aplicado",
       "notServed": "eligió {{model}}, no se sirve: otro plugin puede saltarse sus hooks ({{steward}})",
-      "raised": "Sube a {{to}}: {{reason}}",
-      "lowered": "Baja a {{to}}: {{reason}}",
+      "raised": "{{arrow}} Sube a {{to}}",
+      "lowered": "{{arrow}} Baja a {{to}}",
       "cache": {
         "line": "{{time}} la caché estaba {{state}} · {{ttl}} · {{tokens}} tokens: {{why}}",
         "unknown": "{{time}} la caché aún no se había leído, contaba como caliente: {{why}}",
@@ -17137,9 +17291,8 @@
       "codexAccounts": "Cuentas de Codex",
       "manage": "Administrar cuentas…"
     },
-    "group": {
-      "terminal": "Terminal",
-      "agents": "Agentes"
+    "createRow": {
+      "shortcuts": "Editar atajos…"
     },
     "team": {
       "group": "Equipo",
@@ -17149,6 +17302,7 @@
       "memberAccount": "Cuenta del miembro",
       "todoEmpty": "To Do está vacío",
       "reopen": "Reabrir el equipo",
+      "reopenOn": "Se reabre en {{value}}",
       "startFresh": "Empezar un lead nuevo…",
       "chooseLead": "Elegir la cuenta del lead",
       "startFreshConfirm": "¿Empezar un lead nuevo?",
@@ -17158,10 +17312,15 @@
       "reopenFailed": "No se pudo reabrir el equipo: {{value}}",
       "reopenNothingKept": "No hay un lead guardado para reabrir",
       "reopenUnsupported": "Este host no puede reabrir el equipo",
-      "retireConfirm": "¿Retirar el líder guardado? Orca olvida su conversación.",
+      "reopenOnAccount": " en la cuenta {{account}}",
+      "reopenMissing": "No se pudo reabrir el equipo: Orca no encontró la conversación del lead en ninguna cuenta de Claude. Empieza un lead nuevo desde el menú +.",
+      "reopenNotStarted": "No se pudo reabrir el equipo: Claude no arrancó{{on}} antes de que Orca dejara de esperar. Vuelve a probar con Reabrir el equipo; si sigue sin arrancar, empieza un lead nuevo desde el menú +.",
+      "reopenExitedSaid": "No se pudo reabrir el equipo: Claude se cerró{{on}} en vez de reabrir la conversación. Claude dijo: “{{said}}”. Vuelve a probar con Reabrir el equipo o empieza un lead nuevo desde el menú +.",
+      "reopenExitedSilent": "No se pudo reabrir el equipo: Claude se cerró{{on}} justo al arrancar, sin decir por qué. Abre una pestaña nueva de Claude con la misma cuenta para ver qué pide y vuelve a probar con Reabrir el equipo.",
+      "retireConfirm": "¿Retirar el lead guardado? Orca olvida su conversación.",
       "retire": "Retirar",
-      "retireKept": "Retirar líder guardado…",
-      "retired": "Líder guardado retirado"
+      "retireKept": "Retirar el lead guardado…",
+      "retired": "Lead guardado retirado"
     }
   },
   "ssh": {
@@ -17174,6 +17333,12 @@
       "refuse": "Cancelar",
       "accept": "Confiar y conectar",
       "answerFailed": "No se pudo responder a la solicitud de clave de host"
+    }
+  },
+  "statusBar": {
+    "usage": {
+      "noReadingYet": "Sin lectura aún",
+      "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno."
     }
   }
 }

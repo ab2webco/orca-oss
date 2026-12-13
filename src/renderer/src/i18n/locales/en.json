@@ -1183,7 +1183,9 @@
         "artifactsDescription": "Share HTML and Markdown files with your team and manage their public links.",
         "automationsTitle": "Automations",
         "automationsDescription": "Schedule agent work and choose whether Automations appears in the sidebar.",
-        "floatingWorkspaceWebDescription": "Global terminal and markdown tabs."
+        "floatingWorkspaceWebDescription": "Global terminal and markdown tabs.",
+        "mcpServersTitle": "MCP servers",
+        "mcpServersDescription": "Servers your agents can use. Changes apply to new sessions."
       },
       "useAppMenuPaste": {
         "pasteTooLarge": "Paste is too large."
@@ -9338,7 +9340,9 @@
             "4880297fec": "z.ai",
             "71bf3d35f5": "glm",
             "externalWorktrees": "External worktrees",
-            "externalWorktreesDescription": "Choose whether worktrees created outside Orca Lab appear by default."
+            "externalWorktreesDescription": "Choose whether worktrees created outside Orca Lab appear by default.",
+            "defaultWorkspaceHost": "Default Host for New Workspaces",
+            "defaultWorkspaceHostDescription": "Choose this computer, a paired Orca server or an SSH host for new workspaces."
           }
         },
         "git": {
@@ -11347,7 +11351,9 @@
           "ownershipVaultLocation": "Account vault: {{value0}}",
           "ownershipConfirm": "Replace",
           "ownershipCancel": "Cancel",
-          "ownershipFailure": "{{value0}} location(s) could not be updated — they keep their current statusLine."
+          "ownershipFailure": "{{value0}} location(s) could not be updated — they keep their current statusLine.",
+          "steward": "Steward move",
+          "stewardDescription": "The Orca steward's last model or effort change, for five minutes after it. Shown on this machine's panes."
         },
         "RuntimeHostAccessForm": {
           "getLink": "Get an access link from the other host",
@@ -11890,6 +11896,60 @@
         },
         "GameStatusColorsRow": {
           "change": "Change status colors"
+        },
+        "DefaultWorkspaceHostSetting": {
+          "title": "Default Host for New Workspaces",
+          "searchDescription": "Choose this computer, a paired Orca server or an SSH host for new workspaces.",
+          "description": "New workspaces open on this host when their project is set up there. A sidebar narrowed to one host still wins.",
+          "automatic": "Automatic",
+          "missingHost": "{{host}} (not available)"
+        },
+        "mcpServers": {
+          "host": "Host",
+          "inYourAgents": "In your agents",
+          "loading": "Reading your agents’ configs…",
+          "found": "Servers found in {{value0}}",
+          "none": "No servers found in your agents.",
+          "unreadable": "config could not be read:",
+          "agentOnlyIn": "{{value0}} · Only in {{value1}}",
+          "title": "MCP servers",
+          "description": "Servers your agents can use. Changes apply to new sessions.",
+          "searchDescription": "MCP servers found in the config of Claude and Codex, on this computer or an SSH host.",
+          "editTitle": "Edit server",
+          "addTitle": "Add a server",
+          "formHint": "Applies to new sessions. Saved tokens are never shown again.",
+          "name": "Name",
+          "transport": "Type",
+          "stdio": "Command",
+          "http": "URL",
+          "url": "URL",
+          "headers": "Headers (Name: value, one per line)",
+          "command": "Command",
+          "args": "Arguments (one per line)",
+          "env": "Environment (KEY=value, one per line)",
+          "cancel": "Cancel",
+          "save": "Save",
+          "removeTitle": "Remove \"{{value0}}\"?",
+          "removeBody": "New sessions will no longer get this server.",
+          "remove": "Remove",
+          "yours": "Yours",
+          "refresh": "Refresh",
+          "actions": "Actions for {{value0}}",
+          "edit": "Edit",
+          "add": "Add a server",
+          "moveAll": "Move all to Orca",
+          "moveOne": "Move to Orca",
+          "moveTitle": "Move {{value0}} to Orca?",
+          "moveBody": "Orca keeps them and gives them to new sessions. They are removed from {{value0}} config, after a backup is saved next to it.",
+          "moveConfirm": "Move to Orca",
+          "moved": "Moved {{value0}}. A backup of each config was saved next to it.",
+          "moveCount": "{{value0}} servers",
+          "copied": "Copied",
+          "copyBackups": "Copy backup paths",
+          "showBackups": "Show backups",
+          "backupOf": "{{value0}} backup",
+          "notMoved": "{{value0}} was not moved: {{value1}}",
+          "agentOwn": "{{value0}}'s"
         }
       },
       "right": {
@@ -16681,15 +16741,6 @@
           "answeredAt": "answered {{when}}",
           "overridden": "You replaced it: {{text}}"
         },
-        "GameInboxThreadsView": {
-          "rejected": "Rejected",
-          "failed": "Failed",
-          "back": "All threads",
-          "empty": "No member has talked with the lead yet.",
-          "waiting": "{{count}} waiting",
-          "messageOne": "1 message",
-          "messageMany": "{{count}} messages"
-        },
         "GameMemberReplyForm": {
           "failed": "The reply was not sent.",
           "label": "Your answer to {{ticket}}",
@@ -16699,6 +16750,33 @@
         },
         "GameInboxUndelivered": {
           "title": "Your answer has not reached the lead yet. Orca delivers it as soon as a lead takes it."
+        },
+        "GameTeamThreadView": {
+          "lead": "Lead",
+          "you": "You",
+          "rejected": "Rejected",
+          "failed": "Failed",
+          "started": "{{who}} started {{ticket}}",
+          "inReplyTo": "Re: {{subject}}",
+          "empty": "Nobody on the team has written yet.",
+          "olderHost": "This host's Orca shows only the members' mail here; update it to see the whole team."
+        },
+        "GameTeamThreadTab": {
+          "filter": "Show posts about",
+          "all": "Whole team",
+          "postLabel": "Your message to the team",
+          "post": "Write to the team",
+          "postAbout": "Write about {{ticket}}"
+        },
+        "gameInboxThreadsClient": {
+          "postUnavailable": "This host's Orca cannot take messages to the team yet; update it."
+        },
+        "GameTeamPrCard": {
+          "files": "{{count}} files"
+        },
+        "GameTeamMemoryChip": {
+          "saved": "Saved to memory",
+          "seen": "seen {{count}} times"
         }
       },
       "team-scene": {
@@ -16823,7 +16901,7 @@
         "send": "Send",
         "noPty": "No live terminal — toggle back to reconnect.",
         "locked": "Input is held by another device.",
-        "placeholder": "Send a message…",
+        "placeholder": "Ask anything, @ to reference files, / for commands",
         "mentionHint": "Referencing file:",
         "attach": "Attach file",
         "startDictation": "Start dictation",
@@ -16875,7 +16953,18 @@
           "ultra": "Ultra",
           "on": "On",
           "off": "Off"
-        }
+        },
+        "history": "Past conversations",
+        "placeholderShort": "Ask anything",
+        "footer": {
+          "machine": "Machine: {{name}}",
+          "context": "Context used: {{percent}}%",
+          "contextShort": "ctx",
+          "fiveHour": "5-hour limit: {{percent}}% used",
+          "sevenDay": "7-day limit: {{percent}}% used"
+        },
+        "searchModels": "Search models…",
+        "noModelsMatch": "No models match your search."
       },
       "tool": {
         "running": "Running…",
@@ -16890,6 +16979,19 @@
       "toggle": {
         "showTerminal": "Show terminal",
         "showChat": "Show chat view"
+      },
+      "exitNotice": {
+        "agentExited": "The agent exited, so this tab shows its terminal.",
+        "noChatAgent": "This pane runs no agent the chat can show, so the tab shows its terminal."
+      },
+      "relay": {
+        "dispatchBrief": "Task from the lead",
+        "backgroundTask": "Background task",
+        "backgroundTaskFailed": "Background task failed",
+        "backgroundTaskKilled": "Background task stopped",
+        "namedPlugin": "{{value0}} plugin",
+        "plugin": "Plugin",
+        "system": "System"
       },
       "state": {
         "loading": {
@@ -16931,9 +17033,61 @@
       "approval": {
         "title": "Allow {{value0}}?",
         "allow": "Allow",
-        "deny": "Deny"
+        "deny": "Deny",
+        "planTitle": "Approve this plan?",
+        "approvePlan": "Approve plan",
+        "keepPlanning": "Keep planning",
+        "requestChanges": "Request changes",
+        "approveClearAccept": "Approve, clear context and accept edits",
+        "approveAuto": "Approve and use auto mode",
+        "approveManual": "Approve, then review each edit",
+        "approveAccept": "Approve and accept edits",
+        "feedbackPlaceholder": "What should change in the plan?",
+        "sendFeedback": "Send feedback",
+        "back": "Back"
       },
-      "launchPromptNotDelivered": "Not delivered — check the terminal"
+      "launchPromptNotDelivered": "Not delivered — check the terminal",
+      "permissionMode": {
+        "ask": "Ask",
+        "acceptEdits": "Accept edits",
+        "plan": "Plan",
+        "auto": "Auto",
+        "bypass": "Skip permissions",
+        "askHint": "Asks before edits and commands",
+        "acceptEditsHint": "Edits files without asking",
+        "planHint": "Plans first, changes nothing",
+        "autoHint": "Decides which actions need approval",
+        "bypassHint": "Skips every permission prompt",
+        "label": "Permission mode: {{value0}}",
+        "unavailable": "This session can't switch to that mode.",
+        "unreadable": "Answer the open prompt first, then change the mode."
+      },
+      "sessionSwitch": {
+        "noSessionOnlyPicker": "This Claude Code saves a model pick as the default for every new session, so the chat didn't switch. Update Claude Code to switch only this chat.",
+        "pickerDidNotOpen": "Claude's /model menu did not open. Open the terminal to check the model.",
+        "pickerUnreachable": "That model or effort can't be picked in Claude's /model menu. Open the terminal to pick it."
+      },
+      "tuiPanel": {
+        "back": "Back",
+        "close": "Close",
+        "search": "Search sessions",
+        "unreachable": "That row can't be picked from the chat. Open the terminal to pick it.",
+        "status": {
+          "attention": "Needs attention",
+          "connected": "Connected",
+          "disabled": "Disabled",
+          "failed": "Failed"
+        },
+        "showMore": "Show {{count}} more",
+        "login": {
+          "cancel": "Cancel",
+          "codePlaceholder": "Paste the code from the sign-in page",
+          "openPage": "Open the sign-in page",
+          "sendCode": "Sign in",
+          "signIn": "Sign in",
+          "signedOut": "Claude isn't signed in in this pane."
+        }
+      }
     },
     "tab": {
       "bar": {
@@ -17787,7 +17941,6 @@
       "forYou": "For you",
       "waiting": "Waiting",
       "waitingShort": "Waiting",
-      "threads": "Threads",
       "answered": "Answered",
       "answeredShort": "Done",
       "thisProject": "this project",
@@ -17811,7 +17964,8 @@
       "dismissFailed": "It was not dismissed.",
       "stuckLegacyRun": "No reply can reach it: it is in an old Run.",
       "stuckRemintedLead": "No reply can reach it: it went to the lead's old terminal.",
-      "stuckGoneSender": "No reply can reach it: its sender is gone."
+      "stuckGoneSender": "No reply can reach it: its sender is gone.",
+      "thread": "Thread"
     },
     "actions": {
       "label": "Actions",
@@ -17944,8 +18098,8 @@
       "timing": "A new model applies from the next step, a new effort from the next turn.",
       "notApplied": "not applied",
       "notServed": "picked {{model}}, not served: another plugin may skip its hooks ({{steward}})",
-      "raised": "Up to {{to}}: {{reason}}",
-      "lowered": "Down to {{to}}: {{reason}}",
+      "raised": "{{arrow}} Up to {{to}}",
+      "lowered": "{{arrow}} Down to {{to}}",
       "cache": {
         "line": "{{time}} the cache was {{state}} · {{ttl}} · {{tokens}} tokens: {{why}}",
         "unknown": "{{time}} the cache was not read yet, counted warm: {{why}}",
@@ -18030,9 +18184,8 @@
       "codexAccounts": "Codex accounts",
       "manage": "Manage accounts…"
     },
-    "group": {
-      "terminal": "Terminal",
-      "agents": "Agents"
+    "createRow": {
+      "shortcuts": "Edit shortcuts…"
     },
     "team": {
       "group": "Team",
@@ -18042,19 +18195,25 @@
       "memberAccount": "Member account",
       "todoEmpty": "To Do is empty",
       "reopen": "Reopen team",
-      "startFresh": "Start fresh lead…",
+      "reopenOn": "Reopens on {{value}}",
+      "startFresh": "Start a new lead…",
       "chooseLead": "Choose the lead's account",
-      "startFreshConfirm": "Start a fresh lead?",
+      "startFreshConfirm": "Start a new lead?",
       "start": "Start",
       "cancel": "Cancel",
       "leadFallback": "the lead",
       "reopenFailed": "Could not reopen the team: {{value}}",
       "reopenNothingKept": "No kept lead to reopen",
       "reopenUnsupported": "This host cannot reopen the team",
-      "retireConfirm": "Retire the kept lead? Orca forgets its conversation.",
+      "reopenOnAccount": " on account {{account}}",
+      "reopenMissing": "Could not reopen the team: Orca found its lead's conversation in no Claude account. Start a fresh lead from the + menu.",
+      "reopenNotStarted": "Could not reopen the team: Claude did not start{{on}} before Orca stopped waiting. Try Reopen team again; if it still does not start, start a fresh lead from the + menu.",
+      "reopenExitedSaid": "Could not reopen the team: Claude closed{{on}} instead of reopening the conversation. Claude said: “{{said}}”. Try Reopen team again, or start a fresh lead from the + menu.",
+      "reopenExitedSilent": "Could not reopen the team: Claude closed{{on}} right after it started, without saying why. Open a new Claude tab on the same account to see what it asks for, then try Reopen team again.",
+      "retireConfirm": "Retire the saved lead? Orca forgets its conversation.",
       "retire": "Retire",
-      "retireKept": "Retire kept lead…",
-      "retired": "Kept lead retired"
+      "retireKept": "Retire saved lead…",
+      "retired": "Saved lead retired"
     }
   },
   "ssh": {
@@ -18067,6 +18226,12 @@
       "refuse": "Cancel",
       "accept": "Trust and connect",
       "answerFailed": "Failed to answer the host key prompt"
+    }
+  },
+  "statusBar": {
+    "usage": {
+      "noReadingYet": "No reading yet",
+      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn."
     }
   }
 }

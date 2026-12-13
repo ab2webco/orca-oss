@@ -20,7 +20,7 @@ import {
 } from './orchestrator-game-review-blocks'
 
 type PullRequest = Pick<GitHubWorkItem, 'number' | 'title' | 'url' | 'headSha' | 'prRepo'> &
-  Partial<Pick<GitHubWorkItem, 'state'>>
+  Partial<Pick<GitHubWorkItem, 'state' | 'branchName'>>
 
 /** The provider calls the project's PR list needs; each one may throw. */
 export type GameProjectReviewsPort = {
@@ -74,12 +74,20 @@ export async function readGitHubReviews(
       }
     })
   )
-  return gameProjectListOf(
-    'github',
-    items,
-    reviewsListUrlOf({ provider: 'github', repo, repos: found.repos }),
-    prs.length
+  const headShas = Object.fromEntries(
+    prs.flatMap((pr) => (pr.headSha ? [[pr.url, pr.headSha]] : []))
   )
+  const heads = prs.flatMap((pr) => (pr.branchName ? [pr.branchName] : []))
+  return {
+    ...gameProjectListOf(
+      'github',
+      items,
+      reviewsListUrlOf({ provider: 'github', repo, repos: found.repos }),
+      prs.length
+    ),
+    ...(heads.length > 0 ? { heads } : {}),
+    ...(Object.keys(headShas).length > 0 ? { headShas } : {})
+  }
 }
 
 /** GitHub only: GitLab merge trains are another model, and their tab reads as unavailable. */

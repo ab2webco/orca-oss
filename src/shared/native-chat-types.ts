@@ -64,6 +64,14 @@ export type NativeChatBlock =
   | NativeChatToolResultBlock
   | NativeChatImageRefBlock
 
+/** Who started a user turn, as Claude's transcript records it (`origin.kind`: `human`,
+ *  `plugin` with the plugin's `name`, `task-notification`, …). Other agents and older hosts
+ *  send none, so readers fall back to the turn's text. */
+export type NativeChatTurnOrigin = {
+  kind: string
+  name?: string
+}
+
 export type NativeChatMessage = {
   /** Stable across re-reads/appends so the assembler and the renderer list can
    *  dedup and key by it. */
@@ -77,6 +85,8 @@ export type NativeChatMessage = {
   /** Optional explicit turn key. When present, two messages with the same
    *  `turnId` are treated as the same turn for dedup regardless of `id`. */
   turnId?: string
+  /** Set on user turns whose transcript names their origin (ORCA-1687). */
+  origin?: NativeChatTurnOrigin
 }
 
 export const NATIVE_CHAT_TURN_LIFECYCLE_STATES = ['working', 'completed', 'interrupted'] as const

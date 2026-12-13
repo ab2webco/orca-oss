@@ -7,6 +7,8 @@ export const NATIVE_CHAT_SUPPORTED_AGENTS: ReadonlySet<string> = new Set([
   // Why: claude-zai runs the real claude CLI, so transcripts are Claude-format
   // and the hook-reported transcript_path locates them under its config dir.
   'claude-zai',
+  // Why: Agent Teams wraps the real claude CLI (the lead's tab), so it writes the Claude transcript.
+  'claude-agent-teams',
   'codex',
   'grok',
   'omp'
@@ -40,7 +42,12 @@ export function resolveNativeChatTranscriptAgent(
 ): NativeChatTranscriptAgent | null {
   // Why: OpenClaude and claude-zai write the Claude transcript format and layout
   // even though Orca preserves their distinct agent identities for launch and UI.
-  if (agent === 'claude' || agent === 'openclaude' || agent === 'claude-zai') {
+  if (
+    agent === 'claude' ||
+    agent === 'openclaude' ||
+    agent === 'claude-zai' ||
+    agent === 'claude-agent-teams'
+  ) {
     return 'claude'
   }
   if (agent === 'codex' || agent === 'grok' || agent === 'omp') {

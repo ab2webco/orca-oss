@@ -14,6 +14,7 @@ import { useMobileNativeChatMessageSend } from './use-mobile-native-chat-message
 import { mobileNativeChatScopeKey } from './mobile-native-chat-scope-key'
 import { useMobileNativeChatSession } from './use-mobile-native-chat-session'
 import { useMobileNativeChatSessionOptions } from './use-mobile-native-chat-session-options'
+import { useMobileClaudeSessionSwitch } from './mobile-claude-model-session-switch'
 import { useMobileNativeChatPrompts } from './use-mobile-native-chat-prompts'
 import { useMobileNativeChatStop } from './use-mobile-native-chat-stop'
 import { useNativeChatAcceptedAction } from './use-native-chat-action-outcomes'
@@ -235,11 +236,20 @@ export function useMobileNativeChatController(args: {
     }
   }, [activeSessionTabId, isTabChatView, toggleTabChatView])
 
+  const sessionSwitch = useMobileClaudeSessionSwitch({
+    client,
+    enabled: inputSendable,
+    handleRef: activeHandleRef,
+    deviceTokenRef,
+    typeCommand: handleNativeChatDispatchCommand
+  })
+
   const sessionOptions = useMobileNativeChatSessionOptions({
     agent: activeChatResolution?.agent ?? null,
     scopeKey: mobileNativeChatScopeKey(hostId, worktreeId, activeSessionTabId),
     reportedModel: activeSessionTab?.agentStatus?.model ?? null,
     dispatchCommand: handleNativeChatDispatchCommand,
+    switchForSession: sessionSwitch.switchForSession,
     onAgentPicker: handleAgentPicker
   })
   useLayoutEffect(() => {
@@ -282,7 +292,12 @@ export function useMobileNativeChatController(args: {
     readSeededLaunchDraft,
     nativeChatSessionOptions:
       sessionOptions.snapshot.length > 0
-        ? { controller: sessionOptions, isWorking: nativeChatAgentWorking }
+        ? {
+            controller: sessionOptions,
+            isWorking: nativeChatAgentWorking,
+            failure: sessionSwitch.failure,
+            onDismissFailure: sessionSwitch.dismissFailure
+          }
         : null
   }
 }

@@ -61,6 +61,8 @@ export type GlobalSettings = SplitOutSettings & {
    *  host-varying setting is `host override ?? client default`. */
   hostSettingOverrides?: Partial<Record<ExecutionHostId, HostSettingOverrides>>
   nestWorkspaces: boolean
+  /** Host a new workspace opens on when the sidebar shows every host; unset follows the active project. */
+  defaultWorkspaceHostId?: ExecutionHostId | null
   workspaceDirHistory?: OrcaWorkspaceLayout[]
   refreshLocalBaseRefOnWorktreeCreate: boolean
   /** Set once the user dismisses the "local main is behind" suggestion toast, so

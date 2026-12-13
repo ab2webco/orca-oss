@@ -3,7 +3,8 @@
 import {
   NATIVE_CHAT_INTERRUPTED_STATUS_TEXT,
   type NativeChatBlock,
-  type NativeChatMessage
+  type NativeChatMessage,
+  type NativeChatTurnOrigin
 } from '../../shared/native-chat-types'
 import {
   asRecord,
@@ -56,13 +57,28 @@ export function decodeClaudeTranscriptLine(
     return null
   }
   const messageId = extractString(record.uuid) ?? extractString(message?.id)
+  const messageRole = claudeMessageRole(role, blocks)
+  const origin = messageRole === 'user' ? claudeTurnOrigin(record.origin) : null
   return {
     id: messageId ?? fallbackId,
-    role: claudeMessageRole(role, blocks),
+    role: messageRole,
     blocks,
     timestamp,
-    source: 'transcript'
+    source: 'transcript',
+    ...(origin ? { origin } : {})
   }
+}
+
+// Why: Claude records who started a turn (a plugin's prompt, a background task's notice), so chat
+// can fold them without guessing from the text.
+function claudeTurnOrigin(value: unknown): NativeChatTurnOrigin | null {
+  const origin = asRecord(value)
+  const kind = extractString(origin?.kind)
+  if (!kind) {
+    return null
+  }
+  const name = extractString(origin?.name)
+  return name ? { kind, name } : { kind }
 }
 
 // Claude marks reasoning via `thinking` content blocks; when a message is made

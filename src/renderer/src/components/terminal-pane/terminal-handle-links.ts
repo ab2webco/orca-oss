@@ -20,6 +20,7 @@ import {
   type TerminalLinkActionContext
 } from './terminal-link-action-request'
 import { translate } from '@/i18n/i18n'
+import { toRuntimeExecutionHostId } from '../../../../shared/execution-host'
 
 export { extractOrchestrationTaskLinks } from './terminal-orchestration-task-links'
 export type { ParsedOrchestrationTaskLink } from './terminal-orchestration-task-links'
@@ -141,7 +142,14 @@ export function focusRendererTerminalHandle(
     return false
   }
 
-  store.setActiveWorktree(target.worktreeId)
+  const environmentId = runtimeEnvironmentId?.trim()
+  if (environmentId) {
+    // Why the host: without it a paired host's worktree reads as this computer's, and its Team
+    // panel asks this computer for the lead (ORCA-1694).
+    store.setActiveWorktree(target.worktreeId, toRuntimeExecutionHostId(environmentId))
+  } else {
+    store.setActiveWorktree(target.worktreeId)
+  }
   store.markWorktreeVisited(target.worktreeId)
   store.setActiveView('terminal')
   store.setActiveTabType('terminal')

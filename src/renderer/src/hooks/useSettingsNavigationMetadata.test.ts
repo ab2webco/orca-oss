@@ -34,8 +34,9 @@ function ids(
 
 describe('settings navigation metadata', () => {
   it('puts AI capability panes at the top on desktop', () => {
-    expect(ids().slice(0, 11)).toEqual([
+    expect(ids().slice(0, 12)).toEqual([
       'agents',
+      'mcp-servers',
       'accounts',
       'orchestration',
       'account-switch',

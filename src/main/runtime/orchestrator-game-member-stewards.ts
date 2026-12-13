@@ -3,6 +3,7 @@ import {
   type GameMemberSteward
 } from '../../shared/orchestrator-game-member-steward'
 import { GAME_MEMBER_ADVISOR_PANES_MAX } from '../../shared/orchestrator-game-member-advisor'
+import { publishStatuslineStewardMark } from '../claude/statusline-steward-mark'
 import { GAME_MEMBER_ADVISOR_TTL_MS } from './orchestrator-game-member-advisors'
 
 type Held = { steward: GameMemberSteward; at: number }
@@ -32,6 +33,8 @@ export class GameMemberStewards {
     if (steward !== null) {
       this.byPane.set(paneKey, { steward, at: now })
     }
+    // Why on every report: the status line's mark follows the pane's last move and clears with it.
+    publishStatuslineStewardMark(paneKey, steward, now)
     for (const stale of this.byPane.keys()) {
       if (this.byPane.size <= this.maxPanes) {
         break

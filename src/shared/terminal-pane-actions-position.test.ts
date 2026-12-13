@@ -4,7 +4,8 @@ import {
   DEFAULT_TERMINAL_PANE_ACTIONS_POSITION,
   composeTerminalPaneActionsPosition,
   resolveTerminalPaneActionsPosition,
-  splitTerminalPaneActionsPosition
+  splitTerminalPaneActionsPosition,
+  terminalPaneActionsPositionForView
 } from './terminal-pane-actions-position'
 
 describe('terminal pane actions position', () => {
@@ -38,5 +39,17 @@ describe('terminal pane actions position', () => {
       align: 'center'
     })
     expect(composeTerminalPaneActionsPosition('bottom', 'left')).toBe('bottom-left')
+  })
+})
+
+describe('terminalPaneActionsPositionForView (ORCA-1687)', () => {
+  it('moves a bottom cluster to the top edge while chat shows, keeping its alignment', () => {
+    expect(terminalPaneActionsPositionForView('bottom-right', true)).toBe('top-right')
+    expect(terminalPaneActionsPositionForView('bottom-left', true)).toBe('top-left')
+    expect(terminalPaneActionsPositionForView('top-center', true)).toBe('top-center')
+  })
+
+  it('keeps the setting in the terminal view', () => {
+    expect(terminalPaneActionsPositionForView('bottom-right', false)).toBe('bottom-right')
   })
 })

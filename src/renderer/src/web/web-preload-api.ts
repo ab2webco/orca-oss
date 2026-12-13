@@ -1429,7 +1429,10 @@ function createNativeChatApi(): NativeChatApi {
         cancelled = true
         handle?.unsubscribe()
       }
-    }
+    },
+    // Why: the status line posts to the host's own hook server, so a web client's footer shows machine and folder only.
+    paneStatusLines: () => Promise.resolve([]),
+    onPaneStatusLine: () => () => {}
   }
 }
 

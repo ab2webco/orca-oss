@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseClaudeStatusLineBody } from './claude-statusline-rate-limits'
+import {
+  isWindowlessClaudeStatusLine,
+  parseClaudeStatusLineBody
+} from './claude-statusline-rate-limits'
 
 function formBody(payload: unknown, configDir?: string): Record<string, string> {
   return {
@@ -26,8 +29,31 @@ describe('parseClaudeStatusLineBody', () => {
       fiveHour: { used_percentage: 23.5, resets_at: 1738425600 },
       sevenDay: { used_percentage: 41.2, resets_at: 1712059200 },
       model: null,
+      effort: null,
       paneKey: null
     })
+  })
+
+  it('extracts the effort level the session runs at', () => {
+    const parsed = parseClaudeStatusLineBody(
+      formBody({ rate_limits: { five_hour: { used_percentage: 1 } }, effort: { level: 'high' } })
+    )
+    expect(parsed?.effort).toBe('high')
+    const missing = parseClaudeStatusLineBody(
+      formBody({ rate_limits: { five_hour: { used_percentage: 1 } }, effort: 'high' })
+    )
+    expect(missing?.effort).toBeNull()
+  })
+
+  it('extracts fast mode only when the CLI states it', () => {
+    const on = parseClaudeStatusLineBody(
+      formBody({ rate_limits: { five_hour: { used_percentage: 1 } }, fast_mode: true })
+    )
+    expect(on?.fastMode).toBe(true)
+    const missing = parseClaudeStatusLineBody(
+      formBody({ rate_limits: { five_hour: { used_percentage: 1 } }, fast_mode: 'yes' })
+    )
+    expect(missing).not.toHaveProperty('fastMode')
   })
 
   it('extracts the active model label, preferring display_name over id', () => {
@@ -51,6 +77,25 @@ describe('parseClaudeStatusLineBody', () => {
       formBody({ rate_limits: { five_hour: { used_percentage: 10 } } })
     )
     expect(noModel?.model).toBeNull()
+  })
+
+  // Why (ORCA-1687): the chat footer shows the context the running Claude itself reports.
+  it('keeps the context window share the session reported, and omits it when absent', () => {
+    const withContext = parseClaudeStatusLineBody(
+      formBody({
+        context_window: { used_percentage: 35.4, context_window_size: 200000 },
+        rate_limits: { five_hour: { used_percentage: 10 } }
+      })
+    )
+    expect(withContext?.contextPercent).toBe(35.4)
+
+    const malformed = parseClaudeStatusLineBody(
+      formBody({
+        context_window: { used_percentage: 'lots' },
+        rate_limits: { five_hour: { used_percentage: 10 } }
+      })
+    )
+    expect(malformed && 'contextPercent' in malformed).toBe(false)
   })
 
   // Why (ORCA-907): the pane names which member's running process reported this config dir.
@@ -98,7 +143,20 @@ describe('parseClaudeStatusLineBody', () => {
     expect(parsed?.sevenDay).toEqual({ used_percentage: 8, resets_at: undefined })
   })
 
-  it('returns null when rate_limits is absent or empty', () => {
+  it('parses a model-only line from before the first reply, with no usage windows', () => {
+    const parsed = parseClaudeStatusLineBody(
+      formBody({ model: { display_name: 'Opus 5.5' }, effort: { level: 'high' } })
+    )
+    expect(parsed).toMatchObject({
+      model: 'Opus 5.5',
+      effort: 'high',
+      fiveHour: null,
+      sevenDay: null
+    })
+    expect(isWindowlessClaudeStatusLine(parsed!)).toBe(true)
+  })
+
+  it('returns null when it has neither usage windows nor a model', () => {
     expect(
       parseClaudeStatusLineBody(formBody({ context_window: { used_percentage: 8 } }))
     ).toBeNull()

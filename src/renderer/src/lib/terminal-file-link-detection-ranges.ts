@@ -1,3 +1,4 @@
+import { splitPathLineHash } from '../../../shared/file-link-location'
 import { parseExplicitFileLinkTarget } from './explicit-file-link-target'
 import type { ParsedTerminalFileLink } from './terminal-links'
 
@@ -111,14 +112,17 @@ export function insertTerminalFileLinkClaimedRange(
 export function toParsedTerminalFileLink(
   range: DetectedTerminalFileLinkRange
 ): ParsedTerminalFileLink | null {
-  const parsed = parseExplicitFileLinkTarget(range.text)
+  const lineHash = splitPathLineHash(range.text)
+  const parsed = parseExplicitFileLinkTarget(lineHash?.pathText ?? range.text)
   if (!parsed) {
     return null
   }
+  // Why: a line-less fragment (`#L0`, overflow) must not hide a valid `:10` suffix.
+  const location = lineHash?.line == null ? parsed : lineHash
   return {
     pathText: parsed.pathText,
-    line: parsed.line,
-    column: parsed.column,
+    line: location.line,
+    column: location.column,
     startIndex: range.startIndex,
     endIndex: range.endIndex,
     displayText: range.text

@@ -211,10 +211,13 @@ export function office3dGhost(g: THREE.Object3D): void {
 
 // Why from the lift side: the steward is no member, so it comes out of the floor's lift door.
 const STEWARD_APPROACH = 1.8
+// Why by the call panel, toward the front: off the lead's aisle, the first thing past the lift.
+const STEWARD_POST: readonly [number, number] = [0.35, 4.9]
 
 /**
- * The Orca steward's visits (ORCA-1386): along the member's floor's aisle to where the lead stands
- * to talk with it, so it walks the lead's tested path and is never drawn over its sitter.
+ * The Orca steward (ORCA-1386): at its post by the lead floor's lift while the team has one, it
+ * walks the lead's aisle to a member there and back (ORCA-1692), so it walks the lead's tested path
+ * and is never drawn over its sitter; to another floor's member it comes out of that floor's lift.
  */
 export function office3dSteward(
   world: THREE.Object3D,
@@ -223,19 +226,38 @@ export function office3dSteward(
 ): ReturnType<typeof scene3dStewardActor> {
   const figure = office3dDev('steward', 'steward')
   world.add(figure.g)
-  return scene3dStewardActor(figure, visits, (key) => {
-    const floor = layout.floors.find((f) => f.reachable && f.seats.some((s) => s.key === key))
-    const seat = floor?.seats.find((s) => s.key === key)
-    if (!floor || !seat) {
-      return null
-    }
-    const stand = office3dStandBehind(seat)
-    const from = Math.max(OFFICE3D_EXIT[0], stand[0] - STEWARD_APPROACH)
-    return {
-      path: [[from, OFFICE3D_AISLE_Z], [stand[0], OFFICE3D_AISLE_Z], stand],
-      face: [seat.x, OFFICE3D_SEAT_Z],
-      y: floor.y,
-      scale: floor.scale
-    }
-  })
+  const postFloor = layout.floors.find((f) => f.lead && f.reachable)
+  return scene3dStewardActor(
+    figure,
+    visits,
+    (key) => {
+      const floor = layout.floors.find((f) => f.reachable && f.seats.some((s) => s.key === key))
+      const seat = floor?.seats.find((s) => s.key === key)
+      if (!floor || !seat) {
+        return null
+      }
+      const stand = office3dStandBehind(seat)
+      const along: [number, number][] = [[stand[0], OFFICE3D_AISLE_Z], stand]
+      if (floor === postFloor) {
+        const path = [STEWARD_POST, [STEWARD_POST[0], OFFICE3D_AISLE_Z] as const, ...along]
+        return {
+          path,
+          face: [seat.x, OFFICE3D_SEAT_Z],
+          y: floor.y,
+          scale: floor.scale,
+          fromPost: true
+        }
+      }
+      const from = Math.max(OFFICE3D_EXIT[0], stand[0] - STEWARD_APPROACH)
+      return {
+        path: [[from, OFFICE3D_AISLE_Z], ...along],
+        face: [seat.x, OFFICE3D_SEAT_Z],
+        y: floor.y,
+        scale: floor.scale
+      }
+    },
+    postFloor
+      ? { at: STEWARD_POST, face: [4, OFFICE3D_SEAT_Z], y: postFloor.y, scale: postFloor.scale }
+      : null
+  )
 }

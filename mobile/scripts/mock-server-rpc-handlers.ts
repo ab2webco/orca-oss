@@ -1,13 +1,7 @@
 import type { WebSocket } from 'ws'
 import {
   DESKTOP_PROTOCOL_VERSION,
-  MIN_COMPATIBLE_MOBILE_VERSION,
-  MOBILE_AGENT_TEAMS_NAMES_RUNTIME_CAPABILITY,
-  MOBILE_AGENT_TEAMS_SETTINGS_RUNTIME_CAPABILITY,
-  MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY,
-  MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY,
-  MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY,
-  MOBILE_TEAM_SCENE_RUNTIME_CAPABILITY
+  MIN_COMPATIBLE_MOBILE_VERSION
 } from '../../src/shared/protocol-version'
 import {
   applyTerminalQuickCommandMutation,
@@ -30,24 +24,12 @@ import {
   SHOWCASE_REPOS
 } from './mock-server-showcase-scenario'
 import { handleMockTerminalRequest } from './mock-server-terminal-stream'
+import { mobileTeamCapabilities } from './mock-server-team-capabilities'
 import { createMockRepos, createMockWorktrees, readScenarioNumber } from './mobile-lag-scenario'
 
 const MOCK_REPO_COUNT = readScenarioNumber('MOCK_REPO_COUNT', 2)
 const MOCK_WORKTREE_COUNT = readScenarioNumber('MOCK_WORKTREE_COUNT', 2)
 const MOCK_RPC_DELAY_MS = readScenarioNumber('MOCK_RPC_DELAY_MS', 0)
-
-// MOCK_NO_TEAM_CONTROL=1 plays a host older than the phone's Agent Teams controls.
-const mobileTeamCapabilities = () =>
-  process.env.MOCK_NO_TEAM_CONTROL
-    ? []
-    : [
-        MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY,
-        MOBILE_TEAM_SCENE_RUNTIME_CAPABILITY,
-        MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY,
-        MOBILE_AGENT_TEAMS_SETTINGS_RUNTIME_CAPABILITY,
-        MOBILE_AGENT_TEAMS_NAMES_RUNTIME_CAPABILITY,
-        MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY
-      ]
 
 const FAKE_REPOS = isShowcaseScenario ? SHOWCASE_REPOS : createMockRepos(MOCK_REPO_COUNT)
 let fakeWorktrees = isShowcaseScenario

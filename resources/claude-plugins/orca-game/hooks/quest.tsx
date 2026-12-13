@@ -9,6 +9,7 @@ import {
   gameCommandOf,
   type GameCommand
 } from './game-commands'
+import { isLeadWatchCountLine } from './lead-watch-lines'
 import { activityOf, cardKeyOf, isHumanOrigin, isWorkingNote, noteKey } from './quest-policy'
 import {
   headingNameOf,
@@ -266,6 +267,16 @@ const registerCards = (on: On) => {
   })
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
     await ready($)
+    const { origin, text, isExpanded } = e.props
+    // Why before the quest switch: the delivery row is the watch's, not the game look's; one dim line like a tool row, whole under ctrl+o (ORCA-1700).
+    if (
+      origin.kind === 'plugin' &&
+      origin.name === 'orca-game' &&
+      !isExpanded &&
+      isLeadWatchCountLine(text)
+    ) {
+      return toolLine($, e, text)
+    }
     if (isOff()) {
       return next(e)
     }

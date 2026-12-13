@@ -4,6 +4,7 @@ import {
   ticketOfMember,
   type GameFleetInput
 } from './orchestrator-game-fleet-verbs'
+import { isStaleHead } from './orchestrator-game-member-pr-alerts'
 import type { OrchestratorGameState } from './orchestrator-game-state'
 
 type ReadyAlert = { key: string; line: string; quiet?: true }
@@ -63,7 +64,7 @@ export function readyToMergeAlertsOf(
       }))
     }
     const ready = review.ready
-    if (!ready || ready.verdict === 'blocked') {
+    if (!ready || ready.verdict === 'blocked' || isStaleHead(state, review)) {
       return []
     }
     const who = ticketOfMember(agent) ?? agent.displayName ?? agent.paneKey

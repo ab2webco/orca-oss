@@ -1,7 +1,10 @@
 import type { WorkerReportOutcome } from './types'
 import { OrchestrationError } from './orchestration-error'
 
-export function parseFederatedWorkerReportPayload(payload: string | null): {
+export function parseFederatedWorkerReportPayload(
+  payload: string | null,
+  pulledFor: { taskId: string; dispatchId: string }
+): {
   taskId: string
   dispatchId: string
   outcome: WorkerReportOutcome
@@ -18,7 +21,13 @@ export function parseFederatedWorkerReportPayload(payload: string | null): {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new OrchestrationError('invalid_argument', 'Federated worker report is invalid.')
   }
-  const report = parsed as Record<string, unknown>
+  // Why (ORCA-1704): an older member host relays the ids only when the member typed them, and the
+  // Dispatch this report was pulled for already names them; a typed id that differs still refuses.
+  const report: Record<string, unknown> = {
+    taskId: pulledFor.taskId,
+    dispatchId: pulledFor.dispatchId,
+    ...(parsed as Record<string, unknown>)
+  }
   if (
     typeof report.taskId !== 'string' ||
     typeof report.dispatchId !== 'string' ||
