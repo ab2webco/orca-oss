@@ -86,6 +86,26 @@ describe('native preload chat surface members', () => {
     expect(api.nativeChat.publishVisualGuestTheme).toBeUndefined()
     expect(api.repos.listWslMoved).toBeUndefined()
     expect(api.rateLimits.readAntigravityUsageForTarget).toBeUndefined()
+    expect(api.runtimeEnvironments.wslHosts).toBeUndefined()
+    expect(api.runtimeEnvironments.listRelayedWslHosts).toBeUndefined()
+  })
+
+  it('reads the chats this desktop created on paired hosts from main', async () => {
+    invoke.mockResolvedValue(['chat-a'])
+    const api = await loadApi()
+    await expect(api.runtimeEnvironments.desktopCreatedChatIds?.()).resolves.toEqual(['chat-a'])
+    expect(invoke).toHaveBeenCalledWith('runtimeEnvironments:desktopCreatedChatIds')
+  })
+
+  it('keeps browser pages on the server, since this desktop hosts none for a paired host', async () => {
+    const api = await loadApi()
+    await expect(
+      api.runtimeEnvironments.prepareBrowserClientHostPlacement({ selector: 'desk' })
+    ).resolves.toEqual({ kind: 'server' })
+    expect(invoke).not.toHaveBeenCalledWith(
+      'runtimeEnvironments:prepareBrowserClientHostPlacement',
+      expect.anything()
+    )
   })
 
   it("answers empty for plugin contributions this build's plugins cannot make", async () => {

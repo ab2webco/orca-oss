@@ -4929,6 +4929,10 @@ const api = {
   },
 
   runtimeEnvironments: {
+    desktopCreatedChatIds: (): Promise<string[]> =>
+      ipcRenderer.invoke('runtimeEnvironments:desktopCreatedChatIds'),
+    // This desktop hosts no browser pages for a paired host; its pages stay on the server.
+    prepareBrowserClientHostPlacement: async () => ({ kind: 'server' as const }),
     list: (): Promise<PublicKnownRuntimeEnvironment[]> =>
       ipcRenderer.invoke('runtimeEnvironments:list'),
     addFromPairingCode: (args: {

@@ -2384,3 +2384,5 @@ src/shared/plugins/installation/plugin-git-install-input.test.ts
 src/shared/plugins/languages/plugin-language-pack-coverage.ts
 src/shared/plugins/languages/plugin-language-pack-usability.ts
 src/main/ipc/filesystem/access/chat-image-target.ts
+src/preload/api/wsl/wsl-hosts-api.ts
+src/shared/remote-runtime/wsl-hosts/wsl-host-internal-gate.ts

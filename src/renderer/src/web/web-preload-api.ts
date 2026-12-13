@@ -1474,6 +1474,8 @@ function createRuntimeApi(): NonNullable<Partial<PreloadApi>['runtime']> {
 
 function createRuntimeEnvironmentsApi(): NonNullable<Partial<PreloadApi>['runtimeEnvironments']> {
   return {
+    // The web client hosts no browser pages; they stay on the server.
+    prepareBrowserClientHostPlacement: async () => ({ kind: 'server' }),
     list: async () => {
       const environment = requireActiveEnvironmentOrNull()
       return environment ? [redactStoredWebRuntimeEnvironment(environment)] : []
