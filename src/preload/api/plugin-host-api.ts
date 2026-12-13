@@ -206,6 +206,7 @@ type UpstreamPluginAutoUpdateApi = Pick<
   | 'previewMarketplacePlugin'
   | 'previewMarketplaceUpdate'
 > &
+  Required<Pick<UpstreamPluginsApi, 'setSetting'>> &
   Partial<Pick<UpstreamPluginsApi, 'takeRequiredPluginFailures'>>
 
 export type PluginsApi = UpstreamPluginAutoUpdateApi & {

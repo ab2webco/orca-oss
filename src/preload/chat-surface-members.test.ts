@@ -173,6 +173,35 @@ describe('native preload chat surface members', () => {
     ])
   })
 
+  it("writes a plugin setting upstream's way: ok or the error, and only values our settings store", async () => {
+    const api = await loadApi()
+    const setting = { pluginKey: 'acme.worklog', key: 'token-label' }
+
+    invoke.mockResolvedValueOnce([])
+    await expect(api.plugins.setSetting({ ...setting, value: 'work' })).resolves.toEqual({
+      ok: true
+    })
+    expect(invoke).toHaveBeenCalledWith('plugins:setSetting', { ...setting, value: 'work' })
+
+    invoke.mockRejectedValueOnce(
+      new Error(
+        "Error invoking remote method 'plugins:setSetting': Error: plugin acme.worklog does not declare setting token-label"
+      )
+    )
+    await expect(api.plugins.setSetting({ ...setting, value: 3 })).resolves.toEqual({
+      ok: false,
+      error: 'plugin acme.worklog does not declare setting token-label'
+    })
+
+    invoke.mockClear()
+    for (const value of [null, ['a'], { nested: true }]) {
+      await expect(api.plugins.setSetting({ ...setting, value })).resolves.toMatchObject({
+        ok: false
+      })
+    }
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
   it('reads the chats this desktop created on paired hosts from main', async () => {
     invoke.mockResolvedValue(['chat-a'])
     const api = await loadApi()

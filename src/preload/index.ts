@@ -15,6 +15,7 @@ import { electronAPI } from '@electron-toolkit/preload'
 import type { LocalFileAccess } from '../shared/file-access/local-file-access'
 import { agentCliAutoUpdateApi } from './api/agent-cli-auto-update-api'
 import { pluginMarketplacePreviewBridge } from './api/plugin-marketplace-preview-bridge'
+import { setPluginSetting } from './api/plugin-setting-write-bridge'
 import type { NotificationSoundResult } from '../shared/notifications/notification-settings-types'
 import {
   chatSurfaceAppBridge,
@@ -715,6 +716,7 @@ const api = {
       key: string
       value: string | number | boolean
     }): Promise<PluginHostListEntry[]> => ipcRenderer.invoke('plugins:setSetting', args),
+    setSetting: setPluginSetting,
     getLogs: (args: { pluginKey: string }): Promise<PluginHostLogLine[]> =>
       ipcRenderer.invoke('plugins:getLogs', args),
     refresh: (): Promise<PluginHostListEntry[]> => ipcRenderer.invoke('plugins:refresh'),
