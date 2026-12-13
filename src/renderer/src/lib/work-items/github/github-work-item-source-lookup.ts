@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: our store has no githubTaskCache slice.
 import {
   capturePRCheckContract,
   type PRCheckContract
@@ -69,6 +70,11 @@ function runtimeRepoId(args: Pick<GitHubWorkItemLookupArgs, 'repoId' | 'sourceCo
   return getGitHubRuntimeRepoId(args.sourceContext, args.repoId)
 }
 
+type TaskRecordCache = {
+  capture: (repo: unknown, sourceContext: unknown) => unknown
+  acceptSearch: (rows: GitHubWorkItem[], binding: unknown) => GitHubWorkItem[]
+}
+
 /** Issue readings feed the shared task records; pull requests never have one, so their lookups skip it. */
 async function captureTaskRecords(args: GitHubWorkItemLookupArgs) {
   if (args.type === 'pr') {
@@ -76,7 +82,8 @@ async function captureTaskRecords(args: GitHubWorkItemLookupArgs) {
   }
   const { useAppStore } = await import('@/store/index')
   const state = useAppStore.getState()
-  const cache = state.githubTaskCache
+  // Our store keeps no shared GitHub task records, so lookups skip the capture.
+  const cache = (state as { githubTaskCache?: TaskRecordCache }).githubTaskCache
   const repo = getWorkItemRepo(state.repos ?? [], {
     repoId: args.repoId,
     repoHostId: args.sourceContext?.hostId

@@ -25,12 +25,19 @@ export type CappedPaletteSection<T> = {
 
 export function capPaletteSection<T>(
   items: readonly T[],
-  cap: number = PALETTE_SECTION_RENDER_CAP
+  cap: number = PALETTE_SECTION_RENDER_CAP,
+  retain?: (item: T) => boolean
 ): CappedPaletteSection<T> {
   if (!Number.isFinite(cap) || cap < 0 || items.length <= cap) {
     return { visible: items, overflowCount: 0 }
   }
-  return { visible: items.slice(0, cap), overflowCount: items.length - cap }
+  const visible = items.slice(0, cap)
+  // Keep the selected match visible after reranking without increasing the DOM row cap.
+  const retained = retain ? items.slice(cap).find(retain) : undefined
+  if (retained !== undefined && cap > 0) {
+    visible.splice(cap - 1, 1, retained)
+  }
+  return { visible, overflowCount: items.length - visible.length }
 }
 
 /**

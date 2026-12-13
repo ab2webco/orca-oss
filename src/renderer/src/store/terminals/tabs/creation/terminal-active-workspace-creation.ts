@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: our createTab has no split option, so a local split opens its group here first.
 import type { TabSplitTarget } from '../../../slices/tabs/tabs-slice-contract'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
@@ -78,7 +79,13 @@ export async function openNewTerminalTabInWorkspace(
   if (isWebClientLocation() && worktreeId !== FLOATING_TERMINAL_WORKTREE_ID) {
     return
   }
-  const terminal = get().createTab(worktreeId, groupId, undefined, split ? { split } : undefined)
+  const localSplitGroupId = split
+    ? state.createEmptySplitGroup(worktreeId, split.sourceGroupId, split.splitDirection)
+    : null
+  if (split && !localSplitGroupId) {
+    return
+  }
+  const terminal = get().createTab(worktreeId, localSplitGroupId ?? groupId)
   // Switch point: main-first split creation selects and focuses once main's frame draws the tab.
   if (
     ORCA_LAYOUT_OWNER_IS_MAIN &&

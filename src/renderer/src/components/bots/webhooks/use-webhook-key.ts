@@ -45,3 +45,11 @@ export function useWebhookKey({ target, botName }: WebhookKeySource): WebhookKey
     }
   }
 }
+
+export async function copyWebhookUrl(
+  { target, botName }: WebhookKeySource,
+  _options?: { quiet?: boolean }
+): Promise<boolean> {
+  toast.error(webhookErrorMessage('webhooks_unavailable', botName, target))
+  return false
+}

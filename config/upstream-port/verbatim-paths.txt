@@ -2016,7 +2016,6 @@ src/renderer/src/lib/window-activity/viewport-size-change-listener.ts
 src/renderer/src/lib/window-activity/window-park-visibility.ts
 src/renderer/src/lib/window-activity/window-visibility-interval.ts
 src/renderer/src/lib/work-items/github/github-source-runtime-context.ts
-src/renderer/src/lib/work-items/github/github-work-item-source-lookup.ts
 src/renderer/src/lib/work-items/github/github-work-item-target-request.ts
 src/renderer/src/lib/work-items/linear/linear-issue-workspace-attachment.ts
 src/renderer/src/lib/work-items/linked-work-item-context.ts
@@ -2521,7 +2520,6 @@ src/renderer/src/store/terminals/quick-commands/terminal-quick-command-hosts.ts
 src/renderer/src/store/terminals/retirement/paired-terminal-tab-close-intent-actions.ts
 src/renderer/src/store/terminals/retirement/terminal-tab-retirement.ts
 src/renderer/src/store/terminals/sleep/sleeping-agent-record-index.ts
-src/renderer/src/store/terminals/tabs/creation/terminal-active-workspace-creation.ts
 src/renderer/src/store/terminals/tabs/creation/terminal-created-shell.ts
 src/renderer/src/store/terminals/tabs/creation/terminal-workspace-routing.ts
 src/renderer/src/store/terminals/tabs/presentation/renderer-owned-pane-title.ts

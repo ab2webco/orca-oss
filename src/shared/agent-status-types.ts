@@ -4,6 +4,7 @@
 
 import type { AgentProviderSessionMetadata } from './agent-session-resume'
 import type { UpstreamOnlyAgentStatusFields } from './agent-status-upstream-only-fields'
+import type { AgentStatusEntry as UpstreamAgentStatusRow } from './agent-status/contracts/agent-status-types'
 import type { AgentSubagentSnapshot } from './agent-status/contracts/agent-status-subagent-snapshot'
 import type { AgentStateHistoryEntry, AgentToolStep } from './agent-state-history'
 import type { AgentStatusOrchestrationLiveness } from './agent-status-orchestration-liveness'
@@ -173,6 +174,8 @@ export type AgentStatusPayload = {
   /** Claude's turn ended and only a background shell or session cron keeps this pane `working`,
    *  so the agent sits at its prompt (ORCA-1618). Only meaningful on `working`; older hosts omit it. */
   backgroundOnly?: boolean
+  /** Upstream's observation stamp on renderer-owned seeds; our store does not read it yet. */
+  observation?: UpstreamAgentStatusRow['observation']
 }
 
 /**
