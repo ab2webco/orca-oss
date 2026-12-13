@@ -35,8 +35,13 @@ import {
 import { AccountCreateParams } from './agent-session-create-params'
 import { agentSessionCreateSupportMethod } from './agent-session-create-support-method'
 import { agentSessionOptionMethods } from './agent-session-option-methods'
-import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
+import {
+  agentSessionTabs,
+  DEFAULT_AGENT_SESSION_TAB_TITLE,
+  type AgentSessionTabInventory
+} from './agent-session-tab-inventory'
 import { savesClaudeSessionIn } from './agent-session-saved-chats'
+import { agentSessionStatusMethod } from './agent-session-status-method'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
 import { StructuredChatUnavailableError } from './claude-structured-launch'
@@ -128,7 +133,7 @@ export function agentSessionRpcMethods(
             repoId: worktree.repoId,
             claudeAccountId,
             agent: 'claude',
-            title: 'Claude',
+            title: DEFAULT_AGENT_SESSION_TAB_TITLE,
             createdAt: Date.now()
           })
         }
@@ -288,6 +293,7 @@ export function agentSessionRpcMethods(
       handler: async () => ({ ok: true })
     }),
     ...agentSessionOptionMethods(registry),
-    agentSessionCreateSupportMethod()
+    agentSessionCreateSupportMethod(),
+    agentSessionStatusMethod()
   ]
 }

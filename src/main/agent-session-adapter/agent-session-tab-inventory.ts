@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto'
 import type { RuntimeMobileSessionAgentTab } from '../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionTabsResult } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
 
+/** A chat tab's title until Claude names its conversation. */
+export const DEFAULT_AGENT_SESSION_TAB_TITLE = 'Claude'
+
 /** One host-owned chat tab: what upstream's renderer mirrors and a restart must list again. */
 export type AgentSessionTabRecord = {
   tabId: string

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { getSharedClaudeTranscriptsRoot } from '../claude-accounts/shared-transcript-store'
 import { writeFileAtomically } from '../codex-accounts/fs-utils'
 import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
+import { agentSessionStatus } from './agent-session-status-method'
 import { readClaudeTranscript, type ClaudeTranscriptRecord } from './claude-transcript-history'
 import {
   claudeStructuredSessions,
@@ -57,4 +58,6 @@ export function attachSavedChats(userDataPath: string): void {
     write: (contents) => writeFileAtomically(filePath, contents)
   })
   restoreSavedChats()
+  // Why now: a chat's name is read and saved even before a window subscribes.
+  agentSessionStatus.start()
 }

@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { normalizeAgentSessionConversationName } from '../../shared/agent-session/conversation-naming/agent-session-conversation-name'
 import { isLocalCommandOutputText } from '../../shared/native-chat/tools/native-chat-command-output'
 import { parseJsonObject } from '../ai-vault/session-scanner-values'
 import { claudeInterruptedMessageId } from '../native-chat/transcript-turn-markers'
@@ -12,11 +13,7 @@ export type ClaudeTranscriptRecord = Record<string, unknown>
 
 const CLAUDE_SESSION_ID = /^[\w-]+$/
 
-/**
- * The conversation Claude saved as `<projects>/<project>/<session>.jsonl`, as the chain of records
- * that ends at its newest message: a rewound branch or a sidechain is not part of it.
- */
-export async function readClaudeTranscript(
+async function readTranscriptRecords(
   projectsRoot: string,
   claudeSessionId: string
 ): Promise<ClaudeTranscriptRecord[]> {
@@ -30,15 +27,41 @@ export async function readClaudeTranscript(
       'utf8'
     ).catch(() => null)
     if (text !== null) {
-      return activeChain(
-        text.split('\n').flatMap((line): ClaudeTranscriptRecord[] => {
-          const record = parseJsonObject(line)
-          return record ? [record] : []
-        })
-      )
+      return text.split('\n').flatMap((line): ClaudeTranscriptRecord[] => {
+        const record = parseJsonObject(line)
+        return record ? [record] : []
+      })
     }
   }
   return []
+}
+
+/**
+ * The conversation Claude saved as `<projects>/<project>/<session>.jsonl`, as the chain of records
+ * that ends at its newest message: a rewound branch or a sidechain is not part of it.
+ */
+export async function readClaudeTranscript(
+  projectsRoot: string,
+  claudeSessionId: string
+): Promise<ClaudeTranscriptRecord[]> {
+  return activeChain(await readTranscriptRecords(projectsRoot, claudeSessionId))
+}
+
+/** The name the person gave the conversation, else the newest one Claude generated for it. */
+export async function readClaudeTranscriptTitle(
+  projectsRoot: string,
+  claudeSessionId: string
+): Promise<string | null> {
+  let custom: string | null = null
+  let generated: string | null = null
+  for (const record of await readTranscriptRecords(projectsRoot, claudeSessionId)) {
+    if (record.type === 'custom-title') {
+      custom = normalizeAgentSessionConversationName(record.customTitle) ?? custom
+    } else if (record.type === 'ai-title') {
+      generated = normalizeAgentSessionConversationName(record.aiTitle) ?? generated
+    }
+  }
+  return custom ?? generated
 }
 
 function isConversationRecord(record: ClaudeTranscriptRecord): boolean {

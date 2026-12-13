@@ -6,6 +6,7 @@ import { ClaudeSdkJournalProjector } from './claude-sdk-journal-projection'
 import {
   claudeTranscriptRows,
   readClaudeTranscript,
+  readClaudeTranscriptTitle,
   type ClaudeTranscriptRecord
 } from './claude-transcript-history'
 
@@ -68,6 +69,25 @@ describe('readClaudeTranscript', () => {
     await expect(readClaudeTranscript(root, 'claude-missing')).resolves.toEqual([])
     await expect(readClaudeTranscript(root, '../-repo-wt/claude-2')).resolves.toEqual([])
     await expect(readClaudeTranscript(join(root, 'absent'), 'claude-2')).resolves.toEqual([])
+  })
+})
+
+describe('readClaudeTranscriptTitle', () => {
+  it("reads the person's rename over Claude's newest generated title", async () => {
+    const generated = projectsWith('claude-3', [
+      user('u1', null, 'hi'),
+      { type: 'ai-title', aiTitle: 'First guess' },
+      { type: 'ai-title', aiTitle: '  Better title  ' }
+    ])
+    const renamed = projectsWith('claude-4', [
+      { type: 'custom-title', customTitle: 'My name' },
+      { type: 'ai-title', aiTitle: 'Generated later' }
+    ])
+    const untitled = projectsWith('claude-5', [user('u1', null, 'hi')])
+
+    await expect(readClaudeTranscriptTitle(generated, 'claude-3')).resolves.toBe('Better title')
+    await expect(readClaudeTranscriptTitle(renamed, 'claude-4')).resolves.toBe('My name')
+    await expect(readClaudeTranscriptTitle(untitled, 'claude-5')).resolves.toBeNull()
   })
 })
 
