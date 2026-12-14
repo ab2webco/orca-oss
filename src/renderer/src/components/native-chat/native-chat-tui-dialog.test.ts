@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import overlays from './__fixtures__/claude-2.1.345-overlays.json'
+import codexScreens from './__fixtures__/codex-0.177.4-hooks-review.json'
 import { readTuiScreen } from './native-chat-tui-dialog'
 
 // Why (ORCA-1687, S3b): Claude asks these before the first prompt, and in the chat view the
@@ -63,5 +64,27 @@ describe('readTuiScreen', () => {
     expect(readTuiScreen(overlays.mcpServers)?.kind).toBe('mcpServers')
     expect(readTuiScreen(overlays.idle)).toBeNull()
     expect(readTuiScreen(null)).toBeNull()
+  })
+})
+
+// Why (ORCA-1734): Codex 0.177.4 asks this when its CODEX_HOME holds a hook no one trusted, and in
+// the chat view the terminal that shows it is hidden, so a member sat on it unseen.
+describe('readTuiScreen: Codex "Hooks need review"', () => {
+  it('reads the dialog, its text and its three choices with the selected one', () => {
+    const panel = readTuiScreen(codexScreens.hooksReview)
+    expect(panel).toMatchObject({ kind: 'codexHooksDialog', title: 'Hooks need review' })
+    expect(panel?.body).toEqual([
+      '2 hooks are new or changed.',
+      'Hooks can run outside the sandbox after you trust them.'
+    ])
+    expect(panel?.rows.map((row) => [row.label, row.selected])).toEqual([
+      ['Review hooks', true],
+      ['Trust all and continue', false],
+      ["Continue without trusting (hooks won't run)", false]
+    ])
+  })
+
+  it('reads nothing once the dialog is answered and the composer is back', () => {
+    expect(readTuiScreen(codexScreens.afterContinue)).toBeNull()
   })
 })

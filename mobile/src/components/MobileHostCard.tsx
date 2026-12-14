@@ -16,6 +16,8 @@ import {
 import type { HostAccountLine } from '../hosts/host-account-line'
 import { usageColorOf } from './usage-color'
 import { StatusDot } from './StatusDot'
+import { deviceUiLocale } from '../locale/device-ui-locale'
+import { homeWordsOf } from '../locale/home-words'
 
 export function MobileHostCard(props: {
   host: HostProfile | HostCatalogEntry
@@ -36,6 +38,8 @@ export function MobileHostCard(props: {
   onLongPress: () => void
   onOpenActions: () => void
 }) {
+  const locale = deviceUiLocale()
+  const words = homeWordsOf(locale)
   const credentialUnavailable = props.credentialStatus === 'temporarily-unavailable'
   const credentialMissing = props.credentialStatus === 'missing'
   const connected = props.state === 'connected' && !credentialUnavailable && !credentialMissing
@@ -47,41 +51,39 @@ export function MobileHostCard(props: {
   const isError =
     credentialMissing || ['warning', 'unreachable', 'auth-failed'].includes(props.verdict.kind)
   const statusLabel = credentialMissing
-    ? 'Pairing invalid'
+    ? words.pairingInvalid
     : credentialUnavailable
-      ? 'Pairing temporarily unavailable'
-      : verdictDisplayLabel(props.verdict)
+      ? words.pairingUnavailable
+      : verdictDisplayLabel(props.verdict, locale)
   const statusVerdict: ConnectionVerdict = credentialMissing
     ? { kind: 'auth-failed', label: statusLabel }
     : credentialUnavailable
       ? { kind: 'warning', label: statusLabel }
       : props.verdict
-  const worktreeSummary = homeHostWorktreeSummary(props.worktreeInfo)
+  const worktreeSummary = homeHostWorktreeSummary(props.worktreeInfo, Date.now(), locale)
   // Why only while connected: a team count from a host the phone cannot reach would be a guess.
   // Why: a dropped host keeps the last team it proved, labelled as such, and never claims a live "needs you".
   const teamLine = props.teamLine ?? null
   const teamPartsOf = connected ? hostTeamLineParts : hostLastKnownTeamParts
-  const teamParts = teamLine ? teamPartsOf(teamLine) : null
+  const teamParts = teamLine ? teamPartsOf(teamLine, locale) : null
   const needsYouText =
-    connected && teamLine && teamLine.needsYou > 0 ? `${teamLine.needsYou} needs you` : null
+    connected && teamLine && teamLine.needsYou > 0 ? words.needsYou(teamLine.needsYou) : null
   const accountLine = connected ? (props.account ?? null) : null
   const connectionPathLabel =
     !credentialMissing && !credentialUnavailable && (connected || dialingPath)
-      ? mobileConnectionPathLabel(props.path)
+      ? mobileConnectionPathLabel(props.path, locale)
       : null
   const discoveryHint =
-    props.verdict.kind === 'unreachable' && !props.host.relay
-      ? 'Update desktop Orca Lab and sign in to connect from anywhere'
-      : null
+    props.verdict.kind === 'unreachable' && !props.host.relay ? words.updateDesktopHint : null
   const credentialHint = credentialMissing
-    ? 'Tap to re-pair with your desktop'
+    ? words.rePairHint
     : credentialUnavailable
-      ? 'Unlock your phone, then tap to retry'
+      ? words.unlockHint
       : null
   const accessibilityLabel = [
-    `Open ${props.host.name}`,
+    words.openHost(props.host.name),
     statusLabel,
-    connectionPathLabel?.replace(' · ', ' via '),
+    connectionPathLabel?.replace(' · ', ` ${words.via} `),
     connected ? worktreeSummary?.replace(' · ', ', ') : null,
     needsYouText,
     teamParts?.join(', '),
@@ -177,7 +179,7 @@ export function MobileHostCard(props: {
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Actions for ${props.host.name}`}
+        accessibilityLabel={words.actionsFor(props.host.name)}
         hitSlop={8}
         style={({ pressed }) => [styles.actionButton, pressed && styles.actionButtonPressed]}
         onPress={props.onOpenActions}

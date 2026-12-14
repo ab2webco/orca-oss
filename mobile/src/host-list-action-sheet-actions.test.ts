@@ -118,4 +118,20 @@ describe('getHostListActionSheetActions', () => {
     const { actions } = build({ state: 'disconnected' })
     expect(actions.some((action) => action.label === 'Accounts')).toBe(false)
   })
+
+  it("speaks the phone's language when it is Spanish", () => {
+    const labels = getHostListActionSheetActions({
+      host: HOST,
+      state: 'connected',
+      hasEverConnected: true,
+      onDismiss: vi.fn(),
+      onReconnect: vi.fn(),
+      onDisconnect: vi.fn(),
+      onOpenAccounts: vi.fn(),
+      onEdit: vi.fn(),
+      onRemove: vi.fn(),
+      locale: 'es'
+    }).map((action) => action.label)
+    expect(labels).toEqual(['Reconectar', 'Desconectar', 'Cuentas', 'Editar host', 'Quitar'])
+  })
 })

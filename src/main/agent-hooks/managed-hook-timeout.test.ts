@@ -111,7 +111,8 @@ const JSON_INSTALLERS = [
   }
 ] as const
 
-const MANAGED_HOOKS_DIR_NEEDLE = '/.orca/agent-hooks/'
+// Why both: Claude's scripts live in Lab's own folder (ORCA-1733), the rest in agent-hooks.
+const MANAGED_HOOKS_DIR_NEEDLES = ['/.orca/agent-hooks/', '/.orca/lab-hooks/']
 // Why: statusLine is not a hook — Claude's schema has no timeout field (type/command/padding/refreshInterval), and a slow statusline can't block agent turns.
 const STATUSLINE_SCRIPT_NEEDLE = '-statusline.'
 
@@ -126,7 +127,7 @@ function countManagedCarriersWithTimeout(
   isManagedCarrier = (value: string): boolean => {
     const normalized = value.replaceAll('\\', '/')
     return (
-      normalized.includes(MANAGED_HOOKS_DIR_NEEDLE) &&
+      MANAGED_HOOKS_DIR_NEEDLES.some((needle) => normalized.includes(needle)) &&
       !normalized.includes(STATUSLINE_SCRIPT_NEEDLE)
     )
   }
@@ -198,7 +199,9 @@ describe('managed agent hook timeouts', () => {
         config,
         MANAGED_HOOK_TIMEOUT_SECONDS,
         (command) =>
-          command.replaceAll('\\', '/').includes(MANAGED_HOOKS_DIR_NEEDLE) ||
+          MANAGED_HOOKS_DIR_NEEDLES.some((needle) =>
+            command.replaceAll('\\', '/').includes(needle)
+          ) ||
           (process.platform === 'win32' && command.includes('-EncodedCommand'))
       )
       expect(carriers).toBeGreaterThan(0)

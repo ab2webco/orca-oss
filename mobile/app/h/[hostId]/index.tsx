@@ -38,6 +38,7 @@ import {
   type ConnectionVerdict
 } from '../../../src/transport/connection-health'
 import type { RpcSuccess } from '../../../src/transport/types'
+import type { GameOwnerQuestionProject } from '../../../../src/shared/orchestrator-game-owner-questions'
 import { StatusDot } from '../../../src/components/StatusDot'
 import { NewWorktreeModalController } from '../../../src/components/NewWorktreeModalController'
 import { NewWorkspaceFab, FAB_SIZE } from '../../../src/components/NewWorkspaceFab'
@@ -101,9 +102,23 @@ import { DEFAULT_MOBILE_WORKSPACE_STATUSES } from '../../../src/worktree/mobile-
 import { HostPluginPanelsRow } from '../../../src/plugin-panels/HostPluginPanelsRow'
 import { HostRemoteUpdateRow } from '../../../src/remote-update/HostRemoteUpdateRow'
 import { GameInboxList } from '../../../src/game-inbox/GameInboxList'
-import { openOwnerQuestionCount } from '../../../src/game-inbox/game-owner-questions-rpc'
+import { hostAskCountOf, hostNeedsYouOf } from '../../../src/host-team/host-team-model'
+import { HostNeedsYouLine } from '../../../src/host-team/HostNeedsYouLine'
 import { HostViewSegments } from '../../../src/host-team/HostViewSegments'
-import { useHostQuestions } from '../../../src/host-team/use-host-questions'
+import { HostHeaderActions } from '../../../src/host-team/HostHeaderActions'
+import { useGameOwnerQuestions } from '../../../src/game-inbox/use-game-owner-questions'
+import { useHostScreenShown } from '../../../src/host-team/use-host-screen-shown'
+import { useHostLeads } from '../../../src/host-team/use-host-leads'
+import { HostTeamLeads } from '../../../src/host-team/HostTeamLeads'
+import {
+  hostLeadSessionPath,
+  hostMemberTerminalPath,
+  pairedHostTerminalPath
+} from '../../../src/host-team/host-team-routes'
+import { usePairedHostsByFingerprint } from '../../../src/host-team/use-paired-hosts'
+import { HostTeamMembers } from '../../../src/host-team/HostTeamMembers'
+import { hostPortraitSceneOf } from '../../../src/host-team/host-team-portrait'
+import { hostMemberGroupsOf } from '../../../src/host-team/host-member-groups'
 import { useHostView } from '../../../src/host-team/use-host-view'
 import { openMobilePrUrl } from '../../../src/components/mobile-pr-url'
 
@@ -112,6 +127,7 @@ function isErrorVerdict(v: ConnectionVerdict): boolean {
 }
 
 const REPO_METADATA_REFRESH_MS = 60_000
+const NO_PROJECTS: GameOwnerQuestionProject[] = []
 
 type HostScreenProps = {
   // When true, rendered as the persistent tablet sidebar by the host layout, not as its own routed screen.
@@ -675,9 +691,20 @@ export function HostScreen({
   )
   const pluginsRow = { hostId, client, connState, open: navigateFromHostList }
   const [hostView, setHostView] = useHostView(hostId, params.view)
-  const questions = useHostQuestions(client, connState === 'connected', embedded)
-  const questionCount =
-    questions.state.kind === 'ready' ? openOwnerQuestionCount(questions.state.projects) : 0
+  const screenShown = useHostScreenShown(embedded)
+  const connected = connState === 'connected'
+  const questions = useGameOwnerQuestions(client, connected, connected && screenShown)
+  const projects = questions.state.kind === 'ready' ? questions.state.projects : NO_PROJECTS
+  const leads = useHostLeads({
+    client,
+    hostId,
+    // Why both views: the Team count names members waiting in their terminals too.
+    active: connected && screenShown,
+    projects
+  })
+  const firstLead = leads.entries[0] ?? null
+  const needsYou = useMemo(() => hostNeedsYouOf(projects), [projects])
+  const pairedHosts = usePairedHostsByFingerprint()
 
   const openWorktreeSession = useCallback(
     (item: Worktree) => {
@@ -873,24 +900,26 @@ export function HostScreen({
               </>
             )
           })()}
-          {!embedded && floatingWorkspaceEnabled ? (
-            <Pressable
-              style={[
-                styles.floatingWorkspaceHeaderButton,
-                connState !== 'connected' && styles.toolbarIconDisabled
-              ]}
-              onPress={openFloatingWorkspace}
-              disabled={connState !== 'connected'}
-              accessibilityRole="button"
-              accessibilityLabel="Floating Workspace"
-              hitSlop={8}
-            >
-              <SquareTerminal
-                size={18}
-                color={connState === 'connected' ? colors.textPrimary : colors.textMuted}
-              />
-            </Pressable>
-          ) : null}
+          {embedded ? null : (
+            <HostHeaderActions
+              connected={connState === 'connected'}
+              onOpenFloating={floatingWorkspaceEnabled ? openFloatingWorkspace : null}
+              team={
+                hostView === 'team'
+                  ? {
+                      onAddMember: firstLead
+                        ? () => router.push(hostLeadSessionPath(hostId, firstLead, 'add'))
+                        : null,
+                      onStartFreshLead: () => setHostView('workspaces'),
+                      onNewWorkspace: openNewWorktreeModal,
+                      onOpenPlugins: () => navigateFromHostList(`/h/${hostId}/plugins`),
+                      onOpenTasks: () => navigateFromHostList(`/h/${hostId}/tasks`),
+                      onOpenAccounts: () => navigateFromHostList(`/h/${hostId}/accounts`)
+                    }
+                  : null
+              }
+            />
+          )}
           {embedded && onHideSidebar ? (
             <Pressable
               style={styles.sidebarCollapseButton}
@@ -904,7 +933,11 @@ export function HostScreen({
           ) : null}
         </View>
 
-        <HostViewSegments active={hostView} needsYou={questionCount} onSelect={setHostView} />
+        <HostViewSegments
+          active={hostView}
+          needsYou={hostAskCountOf(leads.entries, needsYou)}
+          onSelect={setHostView}
+        />
 
         {/* Filter/sort/group toolbar */}
         {hostView === 'team' ? null : embedded ? (
@@ -1087,7 +1120,43 @@ export function HostScreen({
           onRefresh={() => void questions.reload()}
           onAnswer={questions.answer}
           onOpenLink={openMobilePrUrl}
-        />
+          listed={false}
+        >
+          <HostNeedsYouLine
+            count={hostAskCountOf(leads.entries, needsYou)}
+            locale={leads.entries[0]?.view.locale ?? 'en'}
+            onOpen={() => navigateFromHostList(`/h/${hostId}/inbox`)}
+          />
+          <HostTeamLeads
+            leads={leads}
+            connected={connected}
+            hostName={hostName}
+            now={now}
+            onOpenLead={(entry) =>
+              hostId && navigateFromHostList(hostLeadSessionPath(hostId, entry))
+            }
+            onShowWorkspaces={() => setHostView('workspaces')}
+          />
+          {leads.entries[0] ? (
+            <HostTeamMembers
+              groups={hostMemberGroupsOf(leads.entries)}
+              portraitScene={hostPortraitSceneOf(leads.entries[0].view.scene, now)}
+              hostName={hostName}
+              now={now}
+              locale={leads.entries[0].view.locale}
+              onAnswer={() => navigateFromHostList(`/h/${hostId}/inbox`)}
+              onOpenLink={openMobilePrUrl}
+              onOpenTerminal={(target) =>
+                hostId && navigateFromHostList(hostMemberTerminalPath(hostId, target))
+              }
+              pairedHosts={pairedHosts}
+              onOpenPaired={(otherHostId, remote) =>
+                navigateFromHostList(pairedHostTerminalPath(otherHostId, remote))
+              }
+              onPair={() => router.push('/pair-scan')}
+            />
+          ) : null}
+        </GameInboxList>
       ) : null}
 
       {/* Search bar */}
@@ -1520,13 +1589,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textSecondary
   },
-  floatingWorkspaceHeaderButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: spacing.xs
-  },
+
   embeddedToolbarIconButton: {
     flex: 1,
     height: 28,

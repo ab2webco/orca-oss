@@ -43,7 +43,8 @@ export function NativeChatInteractiveCard({
   transcriptSettled,
   onShowingQuestionChange,
   answerInputRef,
-  readTerminalScreen
+  readTerminalScreen,
+  onSwitchToTerminal
 }: {
   paneKey: string
   send: NativeChatInteractiveSend
@@ -60,6 +61,8 @@ export function NativeChatInteractiveCard({
   answerInputRef?: React.RefObject<HTMLInputElement | null>
   /** Reads the pane's screen: plan approval menu rows and /resume and /mcp overlays. */
   readTerminalScreen?: () => string | null
+  /** Shows the pane's terminal, for a dialog choice the chat cannot drive. */
+  onSwitchToTerminal?: () => void
 }): React.JSX.Element | null {
   const interactivePrompt = useAppStore(
     (s) => s.agentStatusByPaneKey[paneKey]?.interactivePrompt ?? null
@@ -143,7 +146,7 @@ export function NativeChatInteractiveCard({
       return <NativeChatTuiLoginCard control={tuiPanel} />
     }
     return isTuiDialogKind(tuiPanel.panel.kind) ? (
-      <NativeChatTuiDialogCard control={tuiPanel} />
+      <NativeChatTuiDialogCard control={tuiPanel} onSwitchToTerminal={onSwitchToTerminal} />
     ) : (
       <NativeChatTuiPanelCard control={tuiPanel} />
     )

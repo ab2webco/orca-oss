@@ -211,9 +211,9 @@ test.describe('Install: accounts', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: /^AI Provider Accounts/ })
     ).toBeVisible({ timeout: 15_000 })
-    // Why this line: ORCA-1732 (#1904) made accounts required and replaced the 'Optional…' claim.
+    // The install page's claim: you add each account Orca Lab switches between (ORCA-1732).
     await expect
-      .soft(page.getByText(/The provider accounts Orca Lab switches between/).first())
+      .soft(page.getByText(/Add each Claude account Orca Lab switches between/).first())
       .toBeVisible()
     const claude = page.getByText('Claude', { exact: true }).first()
     await expect(claude).toBeVisible()

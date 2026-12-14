@@ -9,6 +9,8 @@ type Words = {
   phase: Record<TeamFlowPhase, string>
   waitingForAnswer: string
   permissionPrompt: (tool: string | null) => string
+  /** The few words a compact row says for it. */
+  permissionShort: string
   answerInTerminal: string
   waitingOn: (count: number) => string
   loggedOut: string
@@ -23,7 +25,9 @@ type Words = {
   reviewGate: Record<GameReviewGate, string>
   answerInInbox: string
   openTerminal: string
+  terminal: string
   terminalOnHost: (host: string) => string
+  pair: string
   condition: Record<TeamCondition, string>
   lead: string
   orchestrating: (action: string) => string
@@ -70,6 +74,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     waitingForAnswer: 'Waiting for your answer',
     permissionPrompt: (tool) =>
       tool ? `Permission prompt: ${tool}` : 'Permission prompt in its terminal',
+    permissionShort: 'Permission prompt',
     answerInTerminal: 'Answer in its terminal',
     waitingOn: (count) => `Waiting on ${count} agent${count === 1 ? '' : 's'}`,
     loggedOut: 'Logged out',
@@ -88,7 +93,9 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     },
     answerInInbox: 'Answer in Inbox',
     openTerminal: 'Open terminal',
+    terminal: 'Terminal',
     terminalOnHost: (host) => `Its terminal is on ${host}`,
+    pair: 'Pair',
     condition: {
       working: 'Working',
       waiting: 'Waiting for you',
@@ -145,6 +152,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     waitingForAnswer: 'Esperando tu respuesta',
     permissionPrompt: (tool) =>
       tool ? `Permiso pendiente: ${tool}` : 'Permiso pendiente en su terminal',
+    permissionShort: 'Pide permiso',
     answerInTerminal: 'Responder en su terminal',
     waitingOn: (count) => `Esperando a ${count} agente${count === 1 ? '' : 's'}`,
     loggedOut: 'Sesión cerrada en la cuenta',
@@ -163,7 +171,9 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     },
     answerInInbox: 'Responder en Bandeja',
     openTerminal: 'Abrir terminal',
+    terminal: 'Terminal',
     terminalOnHost: (host) => `Su terminal está en ${host}`,
+    pair: 'Emparejar',
     condition: {
       working: 'Trabajando',
       waiting: 'Esperándote',

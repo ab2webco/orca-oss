@@ -98,7 +98,13 @@ describe("a lead's game state lists its project's agents running on a paired hos
 
     expect(
       state.agents.filter((agent) => agent.found).map((agent) => [agent.displayName, agent.remote])
-    ).toEqual([['orca-915', { host: 'm1', environmentId: 'env_m1', stateKnown: true }]])
+    ).toEqual([
+      // Why the fingerprint: a phone paired with m1 matches it to open the agent there (ORCA-1673).
+      [
+        'orca-915',
+        { host: 'm1', environmentId: 'env_m1', stateKnown: true, peerFingerprint: 'fp_m1' }
+      ]
+    ])
   })
 })
 

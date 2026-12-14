@@ -1487,7 +1487,9 @@ export const TERMINAL_METHODS: RpcAnyMethod[] = [
         params.enter === true &&
         params.interrupt !== true &&
         typeof params.text === 'string' &&
-        params.text.length > 0
+        params.text.length > 0 &&
+        // Why: the dialog drops a paste, then its Enter picks "Review hooks" (ORCA-1734).
+        runtime.isTerminalOnCodexHooksReview?.(params.terminal) !== true
           ? params.text
           : null
       if (params.agentPrompt === true && mobileFloorClientId) {

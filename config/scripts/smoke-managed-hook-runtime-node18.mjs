@@ -43,9 +43,10 @@ try {
   const codexHooks = await readFile(join(home, '.codex', 'hooks.json'), 'utf8')
   const claudeSettings = await readFile(join(home, '.claude', 'settings.json'), 'utf8')
   assert.match(codexHooks, /\.orca\/agent-hooks\/codex-hook\.sh/)
-  assert.match(claudeSettings, /\.orca\/agent-hooks\/claude-hook\.sh/)
+  // Claude's scripts live in Lab's own folder, which upstream Orca never writes (ORCA-1733).
+  assert.match(claudeSettings, /\.orca\/lab-hooks\/claude-hook\.sh/)
   await access(join(home, '.orca', 'agent-hooks', 'codex-hook.sh'), constants.X_OK)
-  await access(join(home, '.orca', 'agent-hooks', 'claude-hook.sh'), constants.X_OK)
+  await access(join(home, '.orca', 'lab-hooks', 'claude-hook.sh'), constants.X_OK)
 } finally {
   if (originalHome === undefined) {
     delete process.env.HOME

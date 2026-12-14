@@ -17066,6 +17066,17 @@
         "pickerDidNotOpen": "Claude's /model menu did not open. Open the terminal to check the model.",
         "pickerUnreachable": "That model or effort can't be picked in Claude's /model menu. Open the terminal to pick it."
       },
+      "tuiDialog": {
+        "reviewHooksInTerminal": "Review in terminal",
+        "codexHooks": {
+          "title": "Hooks need review",
+          "newOrChanged_one": "{{count}} hook is new or changed.",
+          "newOrChanged_other": "{{count}} hooks are new or changed.",
+          "outsideSandbox": "Hooks can run outside the sandbox after you trust them.",
+          "trustAll": "Trust all and continue",
+          "continueWithoutTrust": "Continue without trusting (hooks won't run)"
+        }
+      },
       "tuiPanel": {
         "back": "Back",
         "close": "Close",

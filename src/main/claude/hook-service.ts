@@ -12,6 +12,7 @@ import {
   writeHooksJsonRemote,
   writeManagedScriptRemote
 } from '../agent-hooks/installer-utils-remote'
+import { getRemoteLabManagedScriptPath } from '../agent-hooks/lab-hooks-dir'
 import { getManagedScript } from './managed-hook-script'
 import { refreshManagedScriptIfPresent } from '../agent-hooks/managed-hook-script-refresh'
 import { getManagedStatusLineScript } from './statusline-script'
@@ -31,7 +32,7 @@ import {
   getPosixManagedScriptFileName,
   getRemoteConfigPath,
   getRemoteManagedCommand,
-  getStatusLineInstallMarkerPath,
+  getStatusLineInstallMarkerPaths,
   getStatusLineScriptFileName,
   getStatusLineScriptPath,
   hasSameManagedHookInvocation,
@@ -275,7 +276,7 @@ export class ClaudeHookService {
     // Why: remote Windows is unsupported; local process.platform cannot identify the remote OS.
     const remoteConfigPath = getRemoteConfigPath(remoteHome, this.options.settings)
     const remoteScriptFileName = getPosixManagedScriptFileName(this.options.settings)
-    const remoteScriptPath = `${remoteHome.replace(/\/$/, '')}/.orca/agent-hooks/${remoteScriptFileName}`
+    const remoteScriptPath = getRemoteLabManagedScriptPath(remoteHome, remoteScriptFileName)
     // Why: surface fallible SFTP installs as structured errors.
     try {
       const config = await readHooksJsonRemote(sftp, remoteConfigPath)
@@ -348,7 +349,9 @@ export class ClaudeHookService {
     if (this.options.agent === 'claude') {
       try {
         // Why: an Orca-level uninstall resets the opt-out memory so a later re-enable installs the statusline again.
-        rmSync(getStatusLineInstallMarkerPath(this.options.settings), { force: true })
+        for (const markerPath of getStatusLineInstallMarkerPaths(this.options.settings)) {
+          rmSync(markerPath, { force: true })
+        }
       } catch {
         // ignore — marker cleanup is best-effort
       }

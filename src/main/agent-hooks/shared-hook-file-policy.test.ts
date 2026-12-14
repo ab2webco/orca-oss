@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type * as NodeOs from 'node:os'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const { homedirMock, grantMock } = vi.hoisted(() => ({
   homedirMock: vi.fn<() => string>(),
@@ -57,7 +57,7 @@ function codexHooksPath(): string {
 
 function writeInstalledStatusLine(): string {
   const scriptPath = getStatusLineScriptPath()
-  mkdirSync(join(fakeHome, '.orca', 'agent-hooks'), { recursive: true })
+  mkdirSync(dirname(scriptPath), { recursive: true })
   writeFileSync(scriptPath, INSTALLED_ORCA_STATUSLINE, { mode: 0o755 })
   return scriptPath
 }

@@ -2,6 +2,8 @@ import { StyleSheet, View } from 'react-native'
 import type { HomeStatsSummary } from '../stats/home-stats-total'
 import { colors, spacing } from '../theme/mobile-theme'
 import { Text } from '../theme/dynamic-type-text'
+import { deviceUiLocale } from '../locale/device-ui-locale'
+import { homeWordsOf } from '../locale/home-words'
 
 type Props = {
   stats: Pick<HomeStatsSummary, 'totalAgentsSpawned' | 'totalAgentTimeMs' | 'totalPRsCreated'>
@@ -23,6 +25,7 @@ function formatDuration(ms: number): string {
 }
 
 export function HomeStatsRow({ stats }: Props) {
+  const words = homeWordsOf(deviceUiLocale())
   return (
     <View style={styles.statsRow}>
       <View style={styles.statCard}>
@@ -30,17 +33,17 @@ export function HomeStatsRow({ stats }: Props) {
         <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
           {stats.totalAgentsSpawned.toLocaleString()}
         </Text>
-        <Text style={styles.statLabel}>Agents spawned</Text>
+        <Text style={styles.statLabel}>{words.agentsSpawned}</Text>
       </View>
       <View style={styles.statCard}>
         <Text style={styles.statValue}>{formatDuration(stats.totalAgentTimeMs)}</Text>
-        <Text style={styles.statLabel}>Agent time</Text>
+        <Text style={styles.statLabel}>{words.agentTime}</Text>
       </View>
       <View style={styles.statCard}>
         <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
           {stats.totalPRsCreated.toLocaleString()}
         </Text>
-        <Text style={styles.statLabel}>PRs created</Text>
+        <Text style={styles.statLabel}>{words.prsCreated}</Text>
       </View>
     </View>
   )

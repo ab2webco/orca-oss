@@ -6,6 +6,8 @@ import type { HostProfile } from '../transport/types'
 import { hostEndpointLabel } from '../transport/host-endpoint-label'
 import { colors, radii, spacing } from '../theme/mobile-theme'
 import { PickerModal } from './PickerModal'
+import { deviceUiLocale } from '../locale/device-ui-locale'
+import { homeWordsOf } from '../locale/home-words'
 
 type Props = {
   connectedHosts: HostProfile[]
@@ -34,6 +36,7 @@ function hostPickerOptions(hosts: HostProfile[]) {
 }
 
 export function MobileHomeQuickActions(props: Props) {
+  const words = homeWordsOf(deviceUiLocale())
   const [hostPickerForHostSet, setHostPickerForHostSet] = useState<string | null>(null)
   const pendingHostIdRef = useRef<string | null>(null)
   const canCreateWorkspace = props.connectedHosts.length > 0
@@ -70,7 +73,7 @@ export function MobileHomeQuickActions(props: Props) {
 
   return (
     <>
-      <Text style={styles.sectionHeading}>Quick Actions</Text>
+      <Text style={styles.sectionHeading}>{words.quickActions}</Text>
       <View style={[styles.quickActions, compact && styles.quickActionsStacked]}>
         <Pressable
           accessibilityRole="button"
@@ -84,7 +87,7 @@ export function MobileHomeQuickActions(props: Props) {
           <View style={styles.quickActionIcon}>
             <QrCode size={16} color={colors.textSecondary} />
           </View>
-          <Text style={styles.quickActionLabel}>Pair Desktop</Text>
+          <Text style={styles.quickActionLabel}>{words.pairDesktop}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -101,12 +104,12 @@ export function MobileHomeQuickActions(props: Props) {
           <View style={styles.quickActionIcon}>
             <Plus size={16} color={colors.textSecondary} />
           </View>
-          <Text style={styles.quickActionLabel}>New Workspace</Text>
+          <Text style={styles.quickActionLabel}>{words.newWorkspace}</Text>
         </Pressable>
       </View>
       <PickerModal
         visible={hostPickerVisible}
-        title="Create Workspace On"
+        title={words.createWorkspaceOn}
         options={hostPickerOptions(props.connectedHosts)}
         selected=""
         onSelect={handleHostSelect}

@@ -119,7 +119,7 @@ describe("TeamSheet in the person's status colours from Settings > Agent Teams",
     expect(paints(button('#415 Rate limit dashboard, Check failed'))).toContain(
       paint(tones.attention)
     )
-    act(() => button('Hosts').click())
+    act(() => button('Machines').click())
     const imac = paints(lineOf('imac').parentElement!)
     expect(imac).toContain(paint(tones.warning))
     expect(imac).not.toContain(paint(colors.statusAmber))

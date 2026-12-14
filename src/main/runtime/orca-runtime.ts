@@ -24,6 +24,13 @@ import {
 } from './terminal-agent-session-log-state'
 import { isServerDriveListRequest, listWindowsDrives } from './windows-drive-listing'
 import { findCodexReadyPromptIndex } from './codex-ready-prompt'
+import {
+  codexHooksReviewStatusChange,
+  newCodexHooksReviewWatch,
+  type CodexHooksReviewWatch,
+  isScreenReadAgentStatus,
+  findCodexHooksReviewIndex
+} from './codex-hooks-review-signal'
 import { extractLastOsc7Uri, extractOscScanTail } from '../daemon/osc7-uri-extraction'
 import { parseFileUriPathParts } from '../daemon/osc7-file-uri'
 import type { AgentStatus } from '../../shared/agent-detection'
@@ -203,6 +210,7 @@ import {
   remoteGameMembersOf,
   type RemoteGameMemberShow
 } from './orchestrator-game-remote-members'
+import { withRemotePeerFingerprints } from './orchestrator-game-remote-peer'
 import { remoteMemberWorktreesOf } from './orchestrator-game-remote-member-worktrees'
 import { STOPPED_MEMBER_RELEASE_GRACE_MS } from '../../shared/orchestrator-game-stopped-members'
 import { remoteAsleepShowOf } from './orchestrator-game-remote-asleep-show'
@@ -719,6 +727,7 @@ import type {
 } from '../providers/types'
 import { ClaudeAgentTeamsService } from './claude-agent-teams-service'
 import { GH_PR_CAP_MEMBER_ENV } from '../pty/gh-pr-cap-shim'
+import { ORCA_MEMBER_LAUNCH_ENV } from '../codex/codex-member-launch-hooks'
 import type {
   AgentTeamsTmuxCompatRequest,
   AgentTeamsTmuxCompatResponse
@@ -3782,6 +3791,7 @@ export class OrcaRuntimeService {
       appended: string
       keywordCarry: string
       timer: ReturnType<typeof setTimeout> | null
+      hooksReview: CodexHooksReviewWatch
     }
   >()
 
@@ -5987,6 +5997,15 @@ export class OrcaRuntimeService {
 
   getRuntimeId(): string {
     return this.runtimeId
+  }
+
+  /** Null when the environment is gone or this runtime cannot resolve paired servers. */
+  private remotePeerFingerprintOf(environmentId: string): string | null {
+    try {
+      return this.resolveOrchestrationWorkerServer(environmentId).peerFingerprint
+    } catch {
+      return null
+    }
   }
 
   resolveOrchestrationWorkerServer(selector: string): OrchestrationWorkerServer {
@@ -11618,7 +11637,14 @@ export class OrcaRuntimeService {
   private scheduleWaitBlockedCheck(ptyId: string, appendedText: string, at: number): void {
     let state = this.waitBlockedCheckStateByPtyId.get(ptyId)
     if (!state) {
-      state = { lastAt: 0, lastWaitState: null, appended: '', keywordCarry: '', timer: null }
+      state = {
+        lastAt: 0,
+        lastWaitState: null,
+        appended: '',
+        keywordCarry: '',
+        timer: null,
+        hooksReview: newCodexHooksReviewWatch()
+      }
       this.waitBlockedCheckStateByPtyId.set(ptyId, state)
     }
     const appendedLower = appendedText.toLowerCase()
@@ -11655,6 +11681,7 @@ export class OrcaRuntimeService {
       appended: string
       keywordCarry: string
       timer: ReturnType<typeof setTimeout> | null
+      hooksReview: CodexHooksReviewWatch
     },
     at: number
   ): void {
@@ -11676,6 +11703,17 @@ export class OrcaRuntimeService {
     if (tailGainedNewerBlockedReason(previousWaitState, nextWaitState, state.appended)) {
       pty.waitBlockedAt = at
     }
+    const hooksReviewStatus = codexHooksReviewStatusChange(
+      state.hooksReview,
+      nextWaitState.signal,
+      state.appended
+    )
+    if (
+      hooksReviewStatus &&
+      this.emitTerminalAgentStatusEvents(ptyId, { cleanData: '', payloads: [hooksReviewStatus] })
+    ) {
+      this.touchMobileSessionSnapshotsForPty(ptyId)
+    }
     state.lastAt = at
     state.lastWaitState = nextWaitState
     state.appended = ''
@@ -11693,7 +11731,14 @@ export class OrcaRuntimeService {
     }
     let state = this.waitBlockedCheckStateByPtyId.get(ptyId)
     if (!state) {
-      state = { lastAt: 0, lastWaitState: null, appended: '', keywordCarry: '', timer: null }
+      state = {
+        lastAt: 0,
+        lastWaitState: null,
+        appended: '',
+        keywordCarry: '',
+        timer: null,
+        hooksReview: newCodexHooksReviewWatch()
+      }
       this.waitBlockedCheckStateByPtyId.set(ptyId, state)
     }
     if (state.lastWaitState === null) {
@@ -19709,7 +19754,9 @@ export class OrcaRuntimeService {
     const ptyId = this.getTerminalAgentStatusPtyId(handle)
     const terminal = this.getTerminalAgentStatusSnapshot(handle, ptyId)
     const explicitStatus = this.getFreshExplicitAgentStatusForHandle(handle)
-    const blockedByWaitText = detectTerminalWaitBlockedReason(terminal.waitText)
+    const blockedByWaitText =
+      detectTerminalWaitBlockedReason(terminal.waitText) ??
+      (this.isCodexHooksReviewOpen(ptyId) ? 'codex-hooks-review-prompt' : null)
     const liveTitleClearsBlockedText =
       terminal.titleStatusIsLive &&
       terminal.titleStatus !== null &&
@@ -19838,6 +19885,32 @@ export class OrcaRuntimeService {
     } catch {
       return false
     }
+  }
+
+  /** True while the pane shows Codex's "Hooks need review" dialog, which takes keys, never a pasted prompt (ORCA-1734). */
+  isTerminalOnCodexHooksReview(handle: string): boolean {
+    try {
+      const ptyId = this.getTerminalAgentStatusPtyId(handle)
+      const { waitText } = this.getTerminalAgentStatusSnapshot(handle, ptyId)
+      return (
+        detectTerminalWaitBlockedReason(waitText) === 'codex-hooks-review-prompt' ||
+        this.isCodexHooksReviewOpen(ptyId)
+      )
+    } catch {
+      return false
+    }
+  }
+
+  // Why: the dialog stays up until Codex draws its composer, even when a repaint drops it from the tail.
+  private isCodexHooksReviewOpen(ptyId: string): boolean {
+    const state = this.waitBlockedCheckStateByPtyId.get(ptyId)
+    if (state?.timer) {
+      // Why: a read must see output that is still waiting on the check's throttle.
+      clearTimeout(state.timer)
+      state.timer = null
+      this.runWaitBlockedCheck(ptyId, state, Date.now())
+    }
+    return state?.hooksReview.open === true
   }
 
   private getTerminalAgentStatusPtyId(handle: string): string {
@@ -20243,7 +20316,10 @@ export class OrcaRuntimeService {
 
     if (paneKey) {
       const retained = this.latestAgentStatusByPaneKey.get(paneKey)
-      consider(retained?.payload.state, retained?.updatedAt)
+      // Why: a row read off the screen is no fresher evidence than the screen and title this reads itself.
+      if (!retained || !isScreenReadAgentStatus(retained.payload)) {
+        consider(retained?.payload.state, retained?.updatedAt)
+      }
     }
 
     for (const entry of this.getAgentStatusSnapshotFn?.() ?? []) {
@@ -29707,7 +29783,9 @@ export class OrcaRuntimeService {
           paneKey,
           tabId,
           {
-            ...(opts.orchestrationWorker ? this.orchestrationMemberGameEnv(workspace) : {}),
+            ...(opts.orchestrationWorker
+              ? { ...this.orchestrationMemberGameEnv(workspace), [ORCA_MEMBER_LAUNCH_ENV]: '1' }
+              : {}),
             // Why local only: a remote member's relay already puts its gh wrapper beside its orca.
             ...(opts.orchestrationGameMember && !workspace.connectionId
               ? { [GH_PR_CAP_MEMBER_ENV]: '1' }
@@ -34146,9 +34224,12 @@ export class OrcaRuntimeService {
         return null
       }
     })
-    const withRemote = await this.withRemoteFoundSessions(
-      await this.withRemoteGameMembers(state, args.paneKey, worktree, worktreesById),
-      worktree
+    const withRemote = withRemotePeerFingerprints(
+      await this.withRemoteFoundSessions(
+        await this.withRemoteGameMembers(state, args.paneKey, worktree, worktreesById),
+        worktree
+      ),
+      (environmentId) => this.remotePeerFingerprintOf(environmentId)
     )
     const withPaused = await this.withPausedGameMembers(withRemote, {
       repoId: args.paneKey ? worktree?.repoId : undefined,
@@ -44074,7 +44155,7 @@ export class OrcaRuntimeService {
 const WAIT_BLOCKED_CHECK_MIN_INTERVAL_MS = 50
 // Why: chunks that could complete an actionable prompt bypass the throttle so blocked stamps stay immediate; scanned over the new chunk + short carry, never the whole window.
 const WAIT_BLOCKED_KEYWORD_PATTERN =
-  /press enter|press t to trust|do you trust|trust this|trusted workspace|update available|choose working directory|codex just got an upgrade|hooks need review/
+  /press enter|press t to trust|do you trust|trust this|trusted workspace|update available|choose working directory|codex just got an upgrade|hooks need review|continue\s*without\s*trusting/
 const WAIT_BLOCKED_KEYWORD_CARRY_CHARS = 31
 const MAX_TAIL_LINES = 2000
 const MAX_TAIL_CHARS = 256 * 1024
@@ -45571,7 +45652,7 @@ function isTerminalWaitWhitespace(value: string, index: number): boolean {
 }
 
 const TERMINAL_WAIT_BLOCKED_SENTINEL_RE =
-  /update available|choose working directory to|codex just got an upgrade|hooks need review|do you trust|trust this|trusted workspace|press enter to (?:confirm|continue|view|insert)|press t to trust|permission required|requires permission|allow once|allow always|accessing workspace:|bypass permissions mode|choose the text style/i
+  /update available|choose working directory to|codex just got an upgrade|hooks need review|continue\s*without\s*trusting|trust\s*all\s*and\s*continue|do you trust|trust this|trusted workspace|press enter to (?:confirm|continue|view|insert)|press t to trust|permission required|requires permission|allow once|allow always|accessing workspace:|bypass permissions mode|choose the text style/i
 
 function findTerminalWaitBlockedSignal(
   normalized: string
@@ -45597,8 +45678,8 @@ function findTerminalWaitBlockedSignal(
   ) {
     candidates.push({ reason: 'codex-model-migration-prompt', index: modelMigrationIndex })
   }
-  const hooksIndex = normalized.lastIndexOf('hooks need review')
-  if (hooksIndex !== -1 && normalized.includes('press enter to confirm', hooksIndex)) {
+  const hooksIndex = findCodexHooksReviewIndex(normalized)
+  if (hooksIndex !== -1) {
     candidates.push({ reason: 'codex-hooks-review-prompt', index: hooksIndex })
   }
   const trustIndex = Math.max(

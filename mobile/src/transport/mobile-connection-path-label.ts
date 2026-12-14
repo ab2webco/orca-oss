@@ -1,8 +1,13 @@
+import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
+import { connectionLabelOf } from '../locale/home-words'
 import type { MobileConnectionPath } from './stable-logical-rpc-client'
 
-export function mobileConnectionPathLabel(path: MobileConnectionPath): string {
+export function mobileConnectionPathLabel(
+  path: MobileConnectionPath,
+  locale: SupportedUiLocale = 'en'
+): string {
   if (path === 'relay') {
-    return 'Orca Relay'
+    return connectionLabelOf('Orca Relay', locale)
   }
-  return path === 'tailscale' ? 'Direct · Tailscale' : 'Direct · LAN'
+  return connectionLabelOf(path === 'tailscale' ? 'Direct · Tailscale' : 'Direct · LAN', locale)
 }
