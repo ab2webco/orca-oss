@@ -125,7 +125,7 @@ function fakeHost(departures: Record<number, Departure> = {}) {
       output.push(line)
     })
     // Why loaded here: on code without the command, the watch tests above still run and fail alone.
-    const { ORCHESTRATOR_GAME_SETTLE_HANDLERS } = await import('./orchestrator-game-settle')
+    const { ORCHESTRATOR_GAME_SETTLE_HANDLERS } = await import('./orchestrator-game-settle.js')
     try {
       await ORCHESTRATOR_GAME_SETTLE_HANDLERS['game settle']({
         flags: new Map<string, string | boolean>([
