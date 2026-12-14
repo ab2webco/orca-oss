@@ -65,7 +65,7 @@ export function NativeChatComposerFooterMeters({
   return (
     <span
       data-native-chat-footer-meters=""
-      className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums"
+      className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-medium text-chat-foreground-faint tabular-nums [text-box:trim-both_cap_alphabetic]"
     >
       {model.contextPercent !== null ? (
         <FooterTip
@@ -112,7 +112,7 @@ export function NativeChatComposerFooterMeters({
         <FooterTip tip={model.account.email}>
           <span
             data-native-chat-footer-account=""
-            className="flex size-4 shrink-0 items-center justify-center rounded-full bg-muted-foreground/20 text-[8px] font-medium text-foreground"
+            className="flex size-3 shrink-0 items-center justify-center rounded-full bg-muted-foreground/20 text-[6px] font-normal leading-none text-chat-foreground-faint"
           >
             {model.account.initials}
           </span>
