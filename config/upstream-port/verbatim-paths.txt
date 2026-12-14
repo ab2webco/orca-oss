@@ -971,7 +971,6 @@ src/renderer/src/components/native-chat/messages/rows/NativeChatBotUpdateFold.ts
 src/renderer/src/components/native-chat/messages/rows/NativeChatFoldedMailCard.tsx
 src/renderer/src/components/native-chat/messages/rows/NativeChatFoldedMailIcons.tsx
 src/renderer/src/components/native-chat/messages/rows/NativeChatMessageRow.fixture.tsx
-src/renderer/src/components/native-chat/messages/rows/NativeChatMessageRow.tsx
 src/renderer/src/components/native-chat/messages/rows/NativeChatMessageTimestamp.tsx
 src/renderer/src/components/native-chat/messages/rows/NativeChatQuietAnswerRow.fixture.tsx
 src/renderer/src/components/native-chat/messages/rows/NativeChatReplyGap.fixture.tsx
