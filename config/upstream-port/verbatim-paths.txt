@@ -341,7 +341,6 @@ src/renderer/src/components/native-chat/NativeChatMessageList.tsx
 src/renderer/src/components/native-chat/NativeChatMessageList.waiting.test.tsx
 src/renderer/src/components/native-chat/NativeChatOfferActions.tsx
 src/renderer/src/components/native-chat/NativeChatPickerGroupHeading.tsx
-src/renderer/src/components/native-chat/NativeChatResolvedView.tsx
 src/renderer/src/components/native-chat/NativeChatSignInOffer.tsx
 src/renderer/src/components/native-chat/NativeChatStructuredSession.tsx
 src/renderer/src/components/native-chat/NativeChatSurface.tsx

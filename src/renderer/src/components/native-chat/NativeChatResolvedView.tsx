@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: shows main's terminal dialog card (Codex hooks review, ORCA-1734), which upstream lacks.
 import { useAgentStatus } from '@/runtime/agent-status/use-agent-status'
 import { useNativeChatDeliveryProjection } from './session/terminal/delivery/use-native-chat-delivery-projection'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -18,6 +19,7 @@ import { useNativeChatCanSend } from './host-access/use-native-chat-can-send'
 import { NativeChatInteractiveCard } from './prompts/NativeChatInteractiveCard'
 import type { NativeChatComposerHandle } from './composer/native-chat-composer-types'
 import { nativeChatAskRequiresTerminal } from '../../../../shared/native-chat/native-chat-agent-support'
+import { NativeChatTerminalDialogSlot } from '../terminal-chat/NativeChatTerminalDialogSlot'
 import { useNativeChatTerminalPromptCard } from './prompts/use-native-chat-interactive-prompt-card'
 import { NativeChatPromptStrip } from './prompts/NativeChatPromptCollapse'
 import { NativeChatEmptyState } from './host-access/NativeChatEmptyState'
@@ -100,7 +102,7 @@ export function NativeChatResolvedView({
   const { messageListRef, revealLatest } = useNativeChatRevealLatest()
   const interactiveSend = useNativeChatInteractiveSendReveal(send, targetPtyId, revealLatest)
   const [workingInterrupted, setWorkingInterrupted] = useState(false)
-  const previousWorkingEpochRef = useRef<number | null>(null)
+  const [previousWorkingEpoch, setPreviousWorkingEpoch] = useState<number | null>(null)
   const composerRef = useRef<NativeChatComposerHandle>(null)
   // Keep Paste targeted while the question card replaces the composer.
   const questionAnswerInputRef = useRef<HTMLTextAreaElement>(null)
@@ -217,24 +219,26 @@ export function NativeChatResolvedView({
   const viewState = selectNativeChatViewState(sessionWithPending)
 
   const isConversation = viewState.kind === 'ready'
-  useEffect(() => {
-    if (
-      shouldClearNativeChatWorkingSuppression({
-        working: liveWorking,
-        interrupted: workingInterrupted,
-        workingEpoch,
-        previousWorkingEpoch: previousWorkingEpochRef.current
-      })
-    ) {
-      setWorkingInterrupted(false)
-    }
-    if (liveWorking && workingEpoch != null) {
-      previousWorkingEpochRef.current = workingEpoch
-    }
-    if (!liveWorking) {
-      previousWorkingEpochRef.current = null
-    }
-  }, [liveWorking, workingInterrupted, workingEpoch])
+  // Why during render: an effect would show the stale interrupted state for a frame.
+  if (
+    workingInterrupted &&
+    shouldClearNativeChatWorkingSuppression({
+      working: liveWorking,
+      interrupted: workingInterrupted,
+      workingEpoch,
+      previousWorkingEpoch
+    })
+  ) {
+    setWorkingInterrupted(false)
+  }
+  const nextPreviousWorkingEpoch = liveWorking
+    ? workingEpoch != null
+      ? workingEpoch
+      : previousWorkingEpoch
+    : null
+  if (nextPreviousWorkingEpoch !== previousWorkingEpoch) {
+    setPreviousWorkingEpoch(nextPreviousWorkingEpoch)
+  }
   const { isWorking, turnActive, awaitingInput } = resolveNativeChatTerminalTurn({
     isConversation,
     working: liveWorking,
@@ -309,6 +313,11 @@ export function NativeChatResolvedView({
           )}
         </NativeChatDockTranscript>
         <NativeChatDock active={isVisible}>
+          <NativeChatTerminalDialogSlot
+            enabled={canSend && mountedPromptCard === null}
+            sendRaw={send.sendRaw}
+            onSwitchToTerminal={onSwitchToTerminal}
+          />
           {/* A collapsed card stays mounted but hidden, so a partly answered question survives. */}
           {mountedPromptCard ? (
             <div
