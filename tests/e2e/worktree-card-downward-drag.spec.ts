@@ -114,7 +114,7 @@ async function sampleMountedPreviewOffsets(
       throw new Error('Worktree sidebar is not available')
     }
     const samples: PreviewOffsetSample[][] = []
-    for (let frame = 0; frame < 20; frame++) {
+    for (let frame = 0; frame < 40; frame++) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
       if (document.querySelector(`[data-worktree-drag-id=${JSON.stringify(draggedId)}]`)) {
         continue
@@ -122,6 +122,11 @@ async function sampleMountedPreviewOffsets(
       const frameSamples = [
         ...document.querySelectorAll<HTMLElement>('[data-worktree-virtual-row]')
       ].flatMap((row) => {
+        // Why at rest only: a row moving with the 150 ms drag transition reads its start position, and a
+        // never-shown CI window ticks that transition so rarely that it reads as a whole-stride jump.
+        if (row.getAnimations().some((animation) => animation.playState === 'running')) {
+          return []
+        }
         const rowRect = row.getBoundingClientRect()
         const scrollerRect = scroller.getBoundingClientRect()
         if (rowRect.bottom <= scrollerRect.top || rowRect.top >= scrollerRect.bottom) {
@@ -152,6 +157,21 @@ async function sampleMountedPreviewOffsets(
 test('dragging a virtualized worktree downward keeps rows stable', async ({ orcaPage }) => {
   await waitForSessionReady(orcaPage)
   await orcaPage.setViewportSize({ width: 1_000, height: 620 })
+  // Why: the sidebar panel takes its width from the window's resize event, which a never-shown CI
+  // window can deliver mid-drag; a late narrowing re-measures every row under the drag.
+  await orcaPage.evaluate(() => window.dispatchEvent(new Event('resize')))
+  const sidebarWidth = (): Promise<number> =>
+    orcaPage.evaluate(
+      () => document.querySelector('[data-worktree-sidebar]')?.getBoundingClientRect().width ?? 0
+    )
+  let settledWidth = -1
+  await expect
+    .poll(async () => {
+      const previous = settledWidth
+      settledWidth = await sidebarWidth()
+      return settledWidth > 0 && settledWidth === previous
+    })
+    .toBe(true)
   const { sourceId, nextId, idPrefix } = await seedVirtualizedManualWorktrees(orcaPage)
   const scroller = orcaPage.locator('[data-worktree-sidebar]')
   const source = orcaPage.locator(

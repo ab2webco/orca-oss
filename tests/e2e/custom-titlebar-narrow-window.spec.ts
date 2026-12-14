@@ -75,6 +75,13 @@ for (const [platform, userAgent] of Object.entries(CUSTOM_TITLEBAR_USER_AGENTS))
     for (const width of [390, 320]) {
       await orcaPage.setViewportSize({ width, height: 844 })
       await expect(orcaPage.locator('.xterm-screen:visible').first()).toBeVisible()
+      // Why a poll: the sidebar narrows on the window's resize event, which a never-shown CI window delivers late.
+      await expect
+        .poll(async () => (await readNarrowChrome(orcaPage)).controls.every((one) => one.hit), {
+          timeout: 10_000
+        })
+        .toBe(true)
+        .catch(() => undefined)
       const chrome = await readNarrowChrome(orcaPage)
       expect
         .soft(chrome.terminals, `no terminal at ${width}, so the toggle check proves nothing`)

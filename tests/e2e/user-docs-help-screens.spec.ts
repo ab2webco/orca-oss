@@ -84,12 +84,12 @@ test.describe('User docs links from the Help menu', () => {
   }) => {
     await recordOpenedUrls(electronApp)
 
-    await orcaPage.getByRole('button', { name: 'Help', exact: true }).click()
+    await orcaPage.getByRole('button', { name: 'Settings', exact: true }).click()
     await orcaPage.getByRole('menuitem', { name: 'Docs', exact: true }).click()
     await expect.poll(() => readOpenedUrls(electronApp)).toEqual([ORCA_DOCS_INDEX_URL])
     await expect(orcaPage.getByRole('menuitem', { name: 'Docs', exact: true })).toHaveCount(0)
 
-    await orcaPage.getByRole('button', { name: 'Help', exact: true }).click()
+    await orcaPage.getByRole('button', { name: 'Settings', exact: true }).click()
     await orcaPage.getByRole('menuitem', { name: 'Changelog', exact: true }).click()
     await expect
       .poll(() => readOpenedUrls(electronApp))
@@ -105,7 +105,7 @@ test.describe('User docs links from the Help menu', () => {
       for (const width of WIDTHS) {
         await setWindowWidth(electronApp, orcaPage, width)
 
-        await orcaPage.getByRole('button', { name: 'Help', exact: true }).click()
+        await orcaPage.getByRole('button', { name: 'Settings', exact: true }).click()
         const helpMenu = orcaPage.getByRole('menu')
         await expect(helpMenu).toBeVisible()
         await expect(helpMenu.getByRole('menuitem', { name: 'Docs', exact: true })).toBeVisible()
