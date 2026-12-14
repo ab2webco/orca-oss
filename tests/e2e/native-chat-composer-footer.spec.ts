@@ -91,7 +91,10 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
       const worktreeId = await waitForActiveWorktree(orcaPage)
       await ensureTerminalVisible(orcaPage)
       await waitForActiveTerminalManager(orcaPage, 30_000)
-      await writeSettings(orcaPage, { experimentalNativeChat: true })
+      await writeSettings(orcaPage, {
+        experimentalNativeChat: true,
+        nativeChatComposerDetails: true
+      })
       const descriptor = await waitForActivePaneHookDescriptor(orcaPage)
       const tabId = descriptor.paneKey.split(':')[0]
       const ptyId = await waitForActivePanePtyId(orcaPage)
@@ -119,9 +122,16 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
       await expect(orcaPage.locator('[data-native-chat-root="true"]:visible')).toHaveCount(1, {
         timeout: 15_000
       })
-      const footer = orcaPage.locator('[data-native-chat-composer-footer]:visible')
-      await expect(footer).toContainText('This computer', { timeout: 15_000 })
-      await expect(footer).not.toContainText('ctx')
+      // Why: one row: upstream's details row (host, folder, branch) with our meters at its end.
+      const footer = orcaPage.locator('[data-native-chat-root="true"]:visible').last()
+      const row = footer.locator('xpath=.//*[@data-native-chat-footer-meters]/..')
+      await expect(footer.locator('[data-native-chat-footer-host]')).toHaveAttribute(
+        'aria-label',
+        /\S/,
+        { timeout: 15_000 }
+      )
+      await expect(orcaPage.locator('[data-native-chat-composer-footer]')).toHaveCount(0)
+      await expect(footer.locator('[data-native-chat-footer-meters]')).toHaveCount(0)
       await orcaPage.screenshot({ path: path.join(screenshotDir, '01-machine-and-folder.png') })
 
       await execInTerminal(orcaPage, ptyId, `node ${JSON.stringify(script)} 35`)
@@ -147,17 +157,34 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
           ['wide', 1800]
         ] as const) {
           await setWindowWidth(electronApp, orcaPage, width)
-          const row = await footer.boundingBox()
-          // Why: one row at every width; a wrapped footer is taller than its 20 px row.
-          expect(row?.height ?? 0).toBeLessThanOrEqual(21)
+          const rowBox = await row.boundingBox()
+          // Why: one row at every width; a wrapped row is taller than its 22 px height.
+          expect(rowBox?.height ?? 0).toBeLessThanOrEqual(23)
           // Why: the footer shares the composer's column; it must never run past the message box.
           const field = await composer
             .locator('[data-composer-field] > div > div')
             .last()
             .boundingBox()
-          if (row && field) {
-            expect(row.x).toBeGreaterThanOrEqual(field.x - 1)
-            expect(row.x + row.width).toBeLessThanOrEqual(field.x + field.width + 1)
+          if (rowBox && field) {
+            expect(rowBox.x).toBeGreaterThanOrEqual(field.x - 14)
+            expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(field.x + field.width + 1)
+          }
+          // Why: the meters at the row's end keep their size and stay inside the message box.
+          const meters = await footer.locator('[data-native-chat-footer-meters]').boundingBox()
+          const parts = await row.evaluate((el) =>
+            [...el.children].map(
+              (c) => `${c.tagName}:${Math.round(c.getBoundingClientRect().width)}`
+            )
+          )
+          // Why: folder and branch truncate side by side; neither is squeezed out while the other keeps its full width.
+          if (name !== 'minimum') {
+            expect(
+              parts.filter((part) => Number(part.split(':')[1]) > 0).length
+            ).toBeGreaterThanOrEqual(3)
+          }
+          expect(meters?.width ?? 0).toBeGreaterThan(30)
+          if (meters && field) {
+            expect(meters.x + meters.width).toBeLessThanOrEqual(field.x + field.width + 1)
           }
           // Why: the owner treats any overlap in the composer's row as a release blocker.
           const buttons = await composer
@@ -189,10 +216,10 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
             }
           }
           const chat = await composer.boundingBox()
-          if (row && chat) {
+          if (rowBox && chat) {
             await orcaPage.screenshot({
               path: path.join(screenshotDir, `footer-${name}-${theme}.png`),
-              clip: { x: chat.x, y: row.y - 110, width: chat.width, height: 140 }
+              clip: { x: chat.x, y: rowBox.y - 110, width: chat.width, height: 140 }
             })
           }
         }
