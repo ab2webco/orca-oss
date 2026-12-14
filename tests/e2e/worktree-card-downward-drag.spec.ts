@@ -152,6 +152,21 @@ async function sampleMountedPreviewOffsets(
 test('dragging a virtualized worktree downward keeps rows stable', async ({ orcaPage }) => {
   await waitForSessionReady(orcaPage)
   await orcaPage.setViewportSize({ width: 1_000, height: 620 })
+  // Why: the sidebar panel takes its width from the window's resize event, which a never-shown CI
+  // window can deliver mid-drag; a late narrowing re-measures every row under the drag.
+  await orcaPage.evaluate(() => window.dispatchEvent(new Event('resize')))
+  const sidebarWidth = (): Promise<number> =>
+    orcaPage.evaluate(
+      () => document.querySelector('[data-worktree-sidebar]')?.getBoundingClientRect().width ?? 0
+    )
+  let settledWidth = -1
+  await expect
+    .poll(async () => {
+      const previous = settledWidth
+      settledWidth = await sidebarWidth()
+      return settledWidth > 0 && settledWidth === previous
+    })
+    .toBe(true)
   const { sourceId, nextId, idPrefix } = await seedVirtualizedManualWorktrees(orcaPage)
   const scroller = orcaPage.locator('[data-worktree-sidebar]')
   const source = orcaPage.locator(

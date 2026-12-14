@@ -191,7 +191,8 @@ async function placeCaretAtHeadingStart(
 
 test.describe('Markdown prose reflow', () => {
   test.beforeEach(async ({ orcaPage }) => {
-    await orcaPage.setViewportSize({ width: 1440, height: 900 })
+    // Why +40: the fixture is sized for the editor width before the 40px rail (TEAM_SIDEBAR_RAIL_WIDTH_PX).
+    await orcaPage.setViewportSize({ width: 1480, height: 900 })
     await waitForSessionReady(orcaPage)
     await waitForActiveWorktree(orcaPage)
   })
