@@ -124,11 +124,11 @@ export function NativeChatComposerToolbar({
   useLayoutEffect(() => measure(), [open])
   useLayoutEffect(() => {
     const bar = root.current
-    if (!bar) {
-      return undefined
-    }
     const resize = new ResizeObserver(() => measure())
-    const observe = (): void => {
+    if (!bar) {
+      return () => resize.disconnect()
+    }
+    const trackLayout = (): void => {
       resize.disconnect()
       resize.observe(bar)
       const host = bar.closest('[data-composer-field]')
@@ -146,7 +146,7 @@ export function NativeChatComposerToolbar({
       }
       measure()
     }
-    const mutations = new MutationObserver(observe)
+    const mutations = new MutationObserver(trackLayout)
     mutations.observe(bar, {
       childList: true,
       subtree: true,
@@ -154,12 +154,15 @@ export function NativeChatComposerToolbar({
       attributes: true,
       attributeFilter: ['aria-expanded']
     })
-    document.fonts?.addEventListener('loadingdone', observe)
-    observe()
+    const fonts = document.fonts as FontFaceSet | undefined
+    fonts?.addEventListener('loadingdone', trackLayout)
+    // First pass from a frame: the cleanup cancels it with the observers.
+    const first = requestAnimationFrame(trackLayout)
     return () => {
+      cancelAnimationFrame(first)
       resize.disconnect()
       mutations.disconnect()
-      document.fonts?.removeEventListener('loadingdone', observe)
+      fonts?.removeEventListener('loadingdone', trackLayout)
     }
   }, [])
 
