@@ -157,16 +157,13 @@ test.describe('Desktop chat AskUserQuestion card (#11761)', () => {
       await expect(chatRoot.getByRole('button', { name: /Spaces/ })).toBeVisible()
       await orcaPage.screenshot({ path: path.join(screenshotDir, '01-question-card.png') })
 
-      // The submit button reads "Skip" until an option is chosen; picking one is
-      // what proves the card is answerable rather than merely rendered.
+      // Why: upstream's single-select card submits 200 ms after a pick, so picking is the answer;
+      // a slow capture in between (Linux CI) used to let it go before a Submit click could land.
       await chatRoot.getByRole('button', { name: /Spaces/ }).click()
-      await expect(chatRoot.getByRole('button', { name: 'Submit' })).toBeVisible()
-      await orcaPage.screenshot({ path: path.join(screenshotDir, '02-option-selected.png') })
-
-      await chatRoot.getByRole('button', { name: 'Submit' }).click()
-      // The card owns the composer slot, so its disappearance is the visible
-      // signal that the answer was accepted and chat input came back.
+      await orcaPage.waitForTimeout(1000)
+      // The card leaves only after the answer's write was acknowledged, and the composer comes back.
       await expect(cardTitle).toHaveCount(0, { timeout: 20_000 })
+      await expect(chatRoot.getByRole('textbox', { name: /Ask anything/ })).toBeVisible()
       await orcaPage.screenshot({ path: path.join(screenshotDir, '03-answered.png') })
     } finally {
       rmSync(scratchDir, { recursive: true, force: true })

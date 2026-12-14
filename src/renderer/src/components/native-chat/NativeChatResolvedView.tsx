@@ -16,7 +16,6 @@ import {
 import { useNativeChatLaunchPromptDeliveryNotice } from './session/terminal/delivery/use-native-chat-launch-prompt-delivery-notice'
 import { NativeChatComposer } from './composer/NativeChatComposer'
 import { useNativeChatCanSend } from './host-access/use-native-chat-can-send'
-import { nativeChatTranscriptSettled } from './native-chat-transcript-settled'
 import { NativeChatInteractiveCard } from './prompts/NativeChatInteractiveCard'
 import type { NativeChatComposerHandle } from './composer/native-chat-composer-types'
 import { nativeChatAskRequiresTerminal } from '../../../../shared/native-chat/native-chat-agent-support'
@@ -183,10 +182,7 @@ export function NativeChatResolvedView({
     sessionId,
     transcriptPath: transcriptPath ?? null,
     messages: sessionAfterCommandBoundaries.messages,
-    transcriptSettled: nativeChatTranscriptSettled(
-      session.readPhase,
-      sessionAfterCommandBoundaries.messages.length
-    ),
+    transcriptSettled: session.readPhase === 'ready',
     canSend
   })
   const { card: shownPromptCard, collapsedCard } = promptCardPresentation
