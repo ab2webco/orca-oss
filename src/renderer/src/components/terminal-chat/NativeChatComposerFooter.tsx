@@ -89,82 +89,95 @@ export function NativeChatComposerFooter({
   // Why: labels drop to icons in a narrow chat so the row never wraps.
   const label = 'hidden truncate @[26rem]/footer:inline'
   return (
-    <div className="@container/footer mt-1.5 min-w-0">
-      <div
-        data-native-chat-composer-footer=""
-        className="flex h-5 min-w-0 items-center gap-2 overflow-hidden @[20rem]/footer:gap-3 whitespace-nowrap px-1 text-[11px] text-muted-foreground tabular-nums"
-      >
-        {model.hostLabel ? (
-          <FooterTip
-            tip={translate('components.native-chat.composer.footer.machine', 'Machine: {{name}}', {
-              name: model.hostLabel
-            })}
+    // Same gutter and max width as the docked composer, so the row never runs past it.
+    <div
+      className="@container shrink-0 bg-chat-pane"
+      // The gutter's width reads this var, which upstream sets only on its composer field.
+      style={{ '--composer-atomic-width': 'calc(var(--spacing) * 10)' } as React.CSSProperties}
+    >
+      <div className="native-chat-composer-gutter -mt-3 pb-2">
+        <div className="@container/footer mx-auto min-w-0 max-w-(--chat-content-max-width)">
+          <div
+            data-native-chat-composer-footer=""
+            className="flex h-5 min-w-0 items-center gap-2 overflow-hidden @[20rem]/footer:gap-3 whitespace-nowrap px-1 text-[11px] text-muted-foreground tabular-nums"
           >
-            <Monitor className="size-3 shrink-0" aria-hidden />
-            <span className={`${label} max-w-[10rem]`}>{model.hostLabel}</span>
-          </FooterTip>
-        ) : null}
-        {model.folderName ? (
-          <FooterTip tip={model.folderPath ?? model.folderName}>
-            <Folder className="size-3 shrink-0" aria-hidden />
-            <span className={`${label} max-w-[10rem]`}>{model.folderName}</span>
-          </FooterTip>
-        ) : null}
-        <span className="ml-auto" />
-        {model.contextPercent !== null ? (
-          <FooterTip
-            tip={translate(
-              'components.native-chat.composer.footer.context',
-              'Context used: {{percent}}%',
-              { percent: model.contextPercent }
-            )}
-          >
-            <span className="hidden @[20rem]/footer:inline">
-              {translate('components.native-chat.composer.footer.contextShort', 'ctx')}
-            </span>
-            <Meter percent={model.contextPercent} width="w-6" />
-            <span>{model.contextPercent}%</span>
-          </FooterTip>
-        ) : null}
-        {model.quota.length > 0 ? (
-          <FooterTip
-            tip={model.quota
-              .map((window) =>
-                window.key === '5h'
-                  ? translate(
-                      'components.native-chat.composer.footer.fiveHour',
-                      '5-hour limit: {{percent}}% used',
-                      { percent: window.percent }
-                    )
-                  : translate(
-                      'components.native-chat.composer.footer.sevenDay',
-                      '7-day limit: {{percent}}% used',
-                      { percent: window.percent }
-                    )
-              )
-              .join(' · ')}
-          >
-            {model.quota.map((window) => (
-              <span
-                key={window.key}
-                className="hidden items-center gap-1 @[15rem]/footer:inline-flex"
+            {model.hostLabel ? (
+              <FooterTip
+                tip={translate(
+                  'components.native-chat.composer.footer.machine',
+                  'Machine: {{name}}',
+                  {
+                    name: model.hostLabel
+                  }
+                )}
               >
-                <span className="hidden @[20rem]/footer:inline">{window.key}</span>
-                <Meter percent={window.percent} width="w-4" />
-              </span>
-            ))}
-          </FooterTip>
-        ) : null}
-        {model.account ? (
-          <FooterTip tip={model.account.email}>
-            <span
-              data-native-chat-footer-account=""
-              className="flex size-4 shrink-0 items-center justify-center rounded-full bg-muted-foreground/20 text-[8px] font-medium text-foreground"
-            >
-              {model.account.initials}
-            </span>
-          </FooterTip>
-        ) : null}
+                <Monitor className="size-3 shrink-0" aria-hidden />
+                <span className={`${label} max-w-[10rem]`}>{model.hostLabel}</span>
+              </FooterTip>
+            ) : null}
+            {model.folderName ? (
+              <FooterTip tip={model.folderPath ?? model.folderName}>
+                <Folder className="size-3 shrink-0" aria-hidden />
+                <span className={`${label} max-w-[10rem]`}>{model.folderName}</span>
+              </FooterTip>
+            ) : null}
+            <span className="ml-auto" />
+            {model.contextPercent !== null ? (
+              <FooterTip
+                tip={translate(
+                  'components.native-chat.composer.footer.context',
+                  'Context used: {{percent}}%',
+                  { percent: model.contextPercent }
+                )}
+              >
+                <span className="hidden @[20rem]/footer:inline">
+                  {translate('components.native-chat.composer.footer.contextShort', 'ctx')}
+                </span>
+                <Meter percent={model.contextPercent} width="w-6" />
+                <span>{model.contextPercent}%</span>
+              </FooterTip>
+            ) : null}
+            {model.quota.length > 0 ? (
+              <FooterTip
+                tip={model.quota
+                  .map((window) =>
+                    window.key === '5h'
+                      ? translate(
+                          'components.native-chat.composer.footer.fiveHour',
+                          '5-hour limit: {{percent}}% used',
+                          { percent: window.percent }
+                        )
+                      : translate(
+                          'components.native-chat.composer.footer.sevenDay',
+                          '7-day limit: {{percent}}% used',
+                          { percent: window.percent }
+                        )
+                  )
+                  .join(' · ')}
+              >
+                {model.quota.map((window) => (
+                  <span
+                    key={window.key}
+                    className="hidden items-center gap-1 @[15rem]/footer:inline-flex"
+                  >
+                    <span className="hidden @[20rem]/footer:inline">{window.key}</span>
+                    <Meter percent={window.percent} width="w-4" />
+                  </span>
+                ))}
+              </FooterTip>
+            ) : null}
+            {model.account ? (
+              <FooterTip tip={model.account.email}>
+                <span
+                  data-native-chat-footer-account=""
+                  className="flex size-4 shrink-0 items-center justify-center rounded-full bg-muted-foreground/20 text-[8px] font-medium text-foreground"
+                >
+                  {model.account.initials}
+                </span>
+              </FooterTip>
+            ) : null}
+          </div>
+        </div>
       </div>
     </div>
   )

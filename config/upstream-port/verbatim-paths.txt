@@ -429,7 +429,6 @@ src/renderer/src/components/native-chat/composer/NativeChatComposer.tsx
 src/renderer/src/components/native-chat/composer/NativeChatComposerPane.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatActionButton.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatAttachButton.tsx
-src/renderer/src/components/native-chat/composer/controls/NativeChatComposerActions.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerBranchPicker.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerDetails.tsx
 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerGoalChip.tsx

@@ -150,6 +150,15 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
           const row = await footer.boundingBox()
           // Why: one row at every width; a wrapped footer is taller than its 20 px row.
           expect(row?.height ?? 0).toBeLessThanOrEqual(21)
+          // Why: the footer shares the composer's column; it must never run past the message box.
+          const field = await composer
+            .locator('[data-composer-field] > div > div')
+            .last()
+            .boundingBox()
+          if (row && field) {
+            expect(row.x).toBeGreaterThanOrEqual(field.x - 1)
+            expect(row.x + row.width).toBeLessThanOrEqual(field.x + field.width + 1)
+          }
           const chat = await composer.boundingBox()
           if (row && chat) {
             await orcaPage.screenshot({
