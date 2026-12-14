@@ -82,6 +82,28 @@ function createSnapshot(totalTokens: number, scanState = createScanState()): Cod
   }
 }
 
+// Why a median of fresh runs: one sample on a loaded CI runner caught a GC pause (12.8 ms) against a ~0.4 ms path.
+const CACHED_RENDER_SAMPLES = 7
+
+async function measureCachedRenderMs(): Promise<number> {
+  vi.stubGlobal('window', {
+    api: {
+      codexUsage: {
+        getScanState: vi.fn(() => Promise.resolve(createScanState())),
+        getSnapshot: vi.fn().mockResolvedValue(createSnapshot(100)),
+        refresh: vi.fn(() => createDeferred<CodexUsageScanState>().promise),
+        setEnabled: vi.fn()
+      }
+    }
+  })
+  const store = createCodexOnlyStore()
+  const startedAt = performance.now()
+  void store.getState().fetchCodexUsage()
+  await flushImmediatePromises()
+  expect(store.getState().codexUsageSummary?.totalTokens).toBe(100)
+  return performance.now() - startedAt
+}
+
 describe('Codex usage cached snapshot benchmark', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -111,14 +133,11 @@ describe('Codex usage cached snapshot benchmark', () => {
     })
 
     const store = createCodexOnlyStore()
-    const startedAt = performance.now()
     const fetchPromise = store.getState().fetchCodexUsage()
 
     await flushImmediatePromises()
     expect(store.getState().codexUsageSummary?.totalTokens).toBe(100)
-    const cachedRenderMs = performance.now() - startedAt
 
-    expect(cachedRenderMs).toBeLessThan(10)
     expect(refresh).toHaveBeenCalledTimes(1)
     expect(getSnapshot).toHaveBeenCalledTimes(1)
 
@@ -131,5 +150,14 @@ describe('Codex usage cached snapshot benchmark', () => {
     expect(window.api.codexUsage.getDaily).not.toHaveBeenCalled()
     expect(window.api.codexUsage.getBreakdown).not.toHaveBeenCalled()
     expect(window.api.codexUsage.getRecentSessions).not.toHaveBeenCalled()
+  })
+
+  it('renders cached usage within 10 ms at the median of fresh stores', async () => {
+    const samples: number[] = []
+    for (let i = 0; i < CACHED_RENDER_SAMPLES; i++) {
+      samples.push(await measureCachedRenderMs())
+    }
+    samples.sort((a, b) => a - b)
+    expect(samples[Math.floor(samples.length / 2)]).toBeLessThan(10)
   })
 })
