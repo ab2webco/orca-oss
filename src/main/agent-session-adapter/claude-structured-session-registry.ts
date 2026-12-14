@@ -9,10 +9,11 @@ import {
 } from './claude-structured-session'
 import type { StructuredChatSession } from './structured-chat-session'
 
-/** What a chat carries beyond its worktree: the conversation it resumes and who hears its id. */
+/** What a chat carries beyond its worktree: the conversation it resumes, its saved picks, and who
+ *  hears its id and picks. */
 export type ClaudeStructuredSessionContinuity = Pick<
   ClaudeStructuredSessionDeps,
-  'resumeFrom' | 'onClaudeSession'
+  'resumeFrom' | 'onClaudeSession' | 'picks' | 'onPicks' | 'accountModels'
 >
 
 export type MakeClaudeStructuredSession = (

@@ -159,7 +159,8 @@ describe('TeamDisplayCarousel', () => {
     expect(title(container)).toBe('Delivery')
     await press(container, 'Resume the carousel')
     await advance(TEAM_DISPLAY_PAGE_MS)
-    expect(title(container)).toBe('Quality')
+    // Why Machines: this team has no CI reading, so Quality, an empty page, is left out (ORCA-1652).
+    expect(title(container)).toBe('Machines')
   })
 })
 

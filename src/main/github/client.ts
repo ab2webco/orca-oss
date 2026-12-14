@@ -545,16 +545,21 @@ export async function getAuthenticatedViewer(): Promise<GitHubViewer | null> {
   try {
     const { stdout } = await execFileAsync(
       'gh',
-      ['api', 'user', '--jq', '{login: .login, email: .email}'],
+      ['api', 'user', '--jq', '{login: .login, email: .email, avatarUrl: .avatar_url}'],
       { encoding: 'utf-8' }
     )
-    const viewer = JSON.parse(stdout) as { login?: string; email?: string | null }
+    const viewer = JSON.parse(stdout) as {
+      login?: string
+      email?: string | null
+      avatarUrl?: string | null
+    }
     if (!viewer.login?.trim()) {
       return null
     }
     return {
       login: viewer.login.trim(),
-      email: viewer.email?.trim() || null
+      email: viewer.email?.trim() || null,
+      avatarUrl: viewer.avatarUrl?.trim() || null
     }
   } catch {
     return null

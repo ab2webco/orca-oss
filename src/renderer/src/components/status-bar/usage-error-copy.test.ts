@@ -4,7 +4,12 @@ vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string) => fallback
 }))
 
-import { getProviderDisplayName } from './usage-error-copy'
+import type { ProviderRateLimits } from '../../../../shared/rate-limit-types'
+import {
+  getProviderDisplayName,
+  getProviderUsageErrorMessage,
+  getProviderUsageStatusLabel
+} from './usage-error-copy'
 
 describe('getProviderDisplayName', () => {
   it('returns the Antigravity brand name', () => {
@@ -28,5 +33,29 @@ describe('getProviderDisplayName', () => {
     // Why: provider id is a closed union, but TypeScript may not enforce
     // exhaustiveness on dynamic callers. Fallback keeps logging safe.
     expect(getProviderDisplayName('unknown-provider' as never)).toBe('unknown-provider')
+  })
+})
+
+const claudeStale = (authProvenance: string): ProviderRateLimits => ({
+  provider: 'claude',
+  session: null,
+  weekly: null,
+  updatedAt: 1,
+  error: 'OAuth access token has expired. Re-authenticate to continue.',
+  status: 'error',
+  usageMetadata: { failureKind: 'stale-token', authProvenance }
+})
+
+describe('an expired machine-wide Claude login', () => {
+  // Why: the owner saw 'Refreshing sign-in' for hours; Orca never refreshes the system login.
+  it('reads Session expired with the fix in its tooltip, never Refreshing', () => {
+    expect(getProviderUsageStatusLabel(claudeStale('system'))).toBe('Session expired')
+    expect(getProviderUsageErrorMessage(claudeStale('system'))).toBe(
+      'The Claude login on this computer expired. Run claude login in a terminal, or pick an account in Settings > Accounts.'
+    )
+  })
+
+  it('keeps Refreshing sign-in for a managed account Orca refreshes itself', () => {
+    expect(getProviderUsageStatusLabel(claudeStale('managed'))).toBe('Refreshing sign-in')
   })
 })

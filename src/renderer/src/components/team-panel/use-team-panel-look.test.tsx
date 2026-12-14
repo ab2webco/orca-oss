@@ -155,6 +155,25 @@ describe('useTeamPanelLook', () => {
     await act(async () => sidebarRoot.unmount())
   })
 
+  // ORCA-1652: a terminal's member header stays mounted while the right sidebar closes and reopens.
+  it('reads orca.yaml again when the panel reopens while a member header keeps the project open', async () => {
+    yaml({ panel: { look: 'display' } })
+    const header: string[] = []
+    function Header(): null {
+      header.push(useTeamPanelLook())
+      return null
+    }
+    const headerRoot = createRoot(document.createElement('div'))
+    await act(async () => headerRoot.render(<Header />))
+    await act(async () => {})
+    expect(header.at(-1)).toBe('display')
+
+    yaml({ panel: { look: 'plain' } })
+    expect(await looks()).toEqual(['plain'])
+    expect(header.at(-1)).toBe('plain')
+    await act(async () => headerRoot.unmount())
+  })
+
   // Why: a folder project has no orca.yaml to read.
   it('never reads orca.yaml for a folder project', async () => {
     repo = { id: 'repo-1', kind: 'folder', connectionId: null }

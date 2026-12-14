@@ -60,7 +60,7 @@ describe('PreCompact gate install (ORCA-1030, Claude Code 2.1.325 contract)', ()
     expect(entries[0].matcher).toBe('auto')
     expect(entries[0].hooks).toHaveLength(1)
     expect(entries[0].hooks[0].timeout).toBe(5)
-    expect(existsSync(join(home, '.orca', 'agent-hooks', GATE_FILE))).toBe(true)
+    expect(existsSync(join(home, '.orca', 'lab-hooks', GATE_FILE))).toBe(true)
   })
 
   it('keeps the status hook off PreCompact, so the gate is the only PreCompact command Orca owns', () => {
@@ -102,11 +102,11 @@ describe('PreCompact gate install (ORCA-1030, Claude Code 2.1.325 contract)', ()
     expect(entries).toHaveLength(1)
     expect(entries[0].matcher).toBe('auto')
     expect(entries[0].hooks[0].command).toContain(
-      '"$HOME/.orca/agent-hooks/claude-precompact-gate.sh"'
+      '"$HOME/.orca/lab-hooks/claude-precompact-gate.sh"'
     )
-    const script = fs.files.get('/home/dev/.orca/agent-hooks/claude-precompact-gate.sh')
+    const script = fs.files.get('/home/dev/.orca/lab-hooks/claude-precompact-gate.sh')
     expect(script?.startsWith('#!/bin/sh')).toBe(true)
-    expect(fs.modes.get('/home/dev/.orca/agent-hooks/claude-precompact-gate.sh')).toBe(0o755)
+    expect(fs.modes.get('/home/dev/.orca/lab-hooks/claude-precompact-gate.sh')).toBe(0o755)
   })
 
   it('leaves an unprobed remote without the gate', async () => {
@@ -114,7 +114,7 @@ describe('PreCompact gate install (ORCA-1030, Claude Code 2.1.325 contract)', ()
     await service('2.1.325').installRemote(sftp, '/home/dev', null)
     const remote = JSON.parse(fs.files.get('/home/dev/.claude/settings.json')!) as Settings
     expect(remote.hooks?.PreCompact).toBeUndefined()
-    expect(fs.files.has('/home/dev/.orca/agent-hooks/claude-precompact-gate.sh')).toBe(false)
+    expect(fs.files.has('/home/dev/.orca/lab-hooks/claude-precompact-gate.sh')).toBe(false)
   })
 
   it.skipIf(process.platform === 'win32')(

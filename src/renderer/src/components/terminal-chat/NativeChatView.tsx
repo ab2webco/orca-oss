@@ -159,7 +159,7 @@ function NativeChatResolvedView({
   // stop (Stop sends ESC, the agent-TUI interrupt key).
   const interactiveSend = useNativeChatInteractiveSend(terminalTabId, paneKey, targetPtyId, agent)
   const [workingInterrupted, setWorkingInterrupted] = useState(false)
-  const previousWorkingEpochRef = useRef<number | null>(null)
+  const [previousWorkingEpoch, setPreviousWorkingEpoch] = useState<number | null>(null)
   // True while a question card owns the input region, so the composer is hidden.
   const [questionActive, setQuestionActive] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -204,16 +204,20 @@ function NativeChatResolvedView({
   // often learns its provider session id after the first send; clearing pending
   // on that transition briefly flashes the empty state before the transcript
   // user turn lands.
-  useEffect(() => {
+  const [seenPendingScope, setSeenPendingScope] = useState(pendingScope)
+  if (seenPendingScope !== pendingScope) {
+    setSeenPendingScope(pendingScope)
     setPending(readPendingSendCache(pendingScope))
     setWorkingInterrupted(false)
-  }, [pendingScope])
+  }
   // Command markers are session-scoped because slash commands like /clear are
   // local feedback for a specific transcript boundary.
-  useEffect(() => {
+  const [seenCommandMarkerScope, setSeenCommandMarkerScope] = useState(commandMarkerScope)
+  if (seenCommandMarkerScope !== commandMarkerScope) {
+    setSeenCommandMarkerScope(commandMarkerScope)
     setCommandMarkers(readCommandMarkerCache(commandMarkerScope))
     setWorkingInterrupted(false)
-  }, [commandMarkerScope])
+  }
   // Prune echoes whose real user turn is now in the transcript.
   useEffect(() => {
     setPending((prev) =>
@@ -321,24 +325,25 @@ function NativeChatResolvedView({
   const viewState = selectNativeChatViewState(sessionWithPending)
 
   const isConversation = viewState.kind === 'ready'
-  useEffect(() => {
-    if (
-      shouldClearNativeChatWorkingSuppression({
-        working: liveWorking,
-        interrupted: workingInterrupted,
-        workingEpoch: hookWorkingEpoch,
-        previousWorkingEpoch: previousWorkingEpochRef.current
-      })
-    ) {
-      setWorkingInterrupted(false)
-    }
-    if (liveWorking && hookWorkingEpoch != null) {
-      previousWorkingEpochRef.current = hookWorkingEpoch
-    }
-    if (!liveWorking) {
-      previousWorkingEpochRef.current = null
-    }
-  }, [liveWorking, workingInterrupted, hookWorkingEpoch])
+  if (
+    workingInterrupted &&
+    shouldClearNativeChatWorkingSuppression({
+      working: liveWorking,
+      interrupted: workingInterrupted,
+      workingEpoch: hookWorkingEpoch,
+      previousWorkingEpoch
+    })
+  ) {
+    setWorkingInterrupted(false)
+  }
+  const nextWorkingEpoch = !liveWorking
+    ? null
+    : hookWorkingEpoch != null
+      ? hookWorkingEpoch
+      : previousWorkingEpoch
+  if (nextWorkingEpoch !== previousWorkingEpoch) {
+    setPreviousWorkingEpoch(nextWorkingEpoch)
+  }
   const isWorking = shouldShowNativeChatWorking({
     isConversation,
     working: liveWorking,

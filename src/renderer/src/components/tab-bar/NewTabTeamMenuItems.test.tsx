@@ -26,6 +26,8 @@ const row = (id: string, over: Partial<NewTabAccountRow> = {}): NewTabAccountRow
   inUseBy: [],
   otherModel: false,
   usedPercent: 10,
+  sessionPercent: 10,
+  weeklyPercent: null,
   ...over
 })
 

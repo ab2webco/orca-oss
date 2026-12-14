@@ -9,11 +9,18 @@ describe('normalizeRightSidebarRoute', () => {
     })
   })
 
-  it('preserves the Team panel route', () => {
+  it("reads an older build's Team tab as the lead's Home (ORCA-1652)", () => {
     expect(normalizeRightSidebarRoute('team')).toEqual({
-      rightSidebarTab: 'team',
+      rightSidebarTab: 'agent',
       rightSidebarExplorerView: 'files'
     })
+  })
+
+  it("preserves the selected agent's Home and Connectors routes", () => {
+    expect(normalizeRightSidebarRoute('agent').rightSidebarTab).toBe('agent')
+    expect(normalizeRightSidebarRoute('agent-connectors').rightSidebarTab).toBe('agent-connectors')
+    expect(normalizeRightSidebarRoute('agent-inbox').rightSidebarTab).toBe('agent-inbox')
+    expect(normalizeRightSidebarRoute('agent-prs').rightSidebarTab).toBe('agent-prs')
   })
 
   it('still normalizes invalid tabs to Explorer files', () => {

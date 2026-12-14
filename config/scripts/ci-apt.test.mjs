@@ -5,13 +5,32 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const script = resolve(import.meta.dirname, 'ci-apt.sh')
+const MICROSOFT_AND_PPA = [
+  'deb [arch=amd64,armhf,arm64] https://packages.microsoft.com/ubuntu/24.04/prod noble main',
+  'deb https://ppa.launchpadcontent.net/fish-shell/release-4/ubuntu noble main',
+  ''
+].join('\n')
+const MIXED_DEB822 = [
+  'Types: deb',
+  'URIs: https://packages.microsoft.com/repos/azure-cli/',
+  'Suites: noble',
+  'Components: main',
+  'Enabled: yes',
+  '',
+  'Types: deb',
+  'URIs: http://archive.ubuntu.com/ubuntu/',
+  'Suites: noble',
+  'Components: main universe',
+  ''
+].join('\n')
 
 function runApt(
   result,
   args = ['install', '-y', 'build-essential', 'python3'],
   timeoutOverride = '',
   installed = '',
-  ubuntuCodename = ''
+  ubuntuCodename = '',
+  sources = {}
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'orca-ci-apt-'))
   const makeCommand = (name, body) =>
@@ -33,10 +52,16 @@ case "$CI_APT_RESULT" in
   partial-uris) [ "$(wc -l < "$CI_APT_CALL_LOG")" -eq 1 ] && { echo stale.deb; exit 100; } || { echo current.deb; exit 0; } ;;
   timeout) exit 124 ;;
   fail) exit 100 ;;
+  microsoft-403) grep -qsE '^[[:space:]]*deb.*packages[.]microsoft[.]com' "$CI_APT_ROOT"/etc/apt/sources.list.d/*.list &&
+    { echo 'E: Failed to fetch https://packages.microsoft.com/ubuntu/24.04/prod/dists/noble/InRelease  403  Forbidden' >&2; exit 100; }
+    exit 0 ;;
 esac`
   )
   const mirrorList = join(dir, 'etc/apt/apt-mirrors.txt')
-  mkdirSync(join(dir, 'etc/apt'), { recursive: true })
+  mkdirSync(join(dir, 'etc/apt/sources.list.d'), { recursive: true })
+  for (const [name, body] of Object.entries(sources)) {
+    writeFileSync(join(dir, 'etc/apt/sources.list.d', name), body)
+  }
   writeFileSync(mirrorList, 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\n')
   if (ubuntuCodename) {
     writeFileSync(join(dir, 'etc/os-release'), `UBUNTU_CODENAME=${ubuntuCodename}\n`)
@@ -69,6 +94,7 @@ esac`
     calls: lines(callLog),
     timeouts: lines(timeoutLog),
     mirrors: readFileSync(mirrorList, 'utf8'),
+    source: (name) => readFileSync(join(dir, 'etc/apt/sources.list.d', name), 'utf8'),
     addedSource: (() => {
       try {
         return readFileSync(addedSource, 'utf8')
@@ -144,6 +170,53 @@ describe('bounded CI apt', () => {
       'build-essential'
     ])
     expect(result.stderr).toContain('no Ubuntu apt source on this image; added')
+  })
+
+  // Why (2026-12-13): packages.microsoft.com answered 403 to both updates of merge-queue run
+  // 49153652159, and the mirror fallback leaves that source in place.
+  it('retries an update without packages.microsoft.com when that source is refused', () => {
+    const result = runApt('microsoft-403', ['update'], '', '', '', {
+      'microsoft-prod.list': MICROSOFT_AND_PPA
+    })
+    expect(result.status).toBe(0)
+    expect(result.calls).toHaveLength(2)
+    expect(result.source('microsoft-prod.list')).toBe(
+      [
+        '# deb [arch=amd64,armhf,arm64] https://packages.microsoft.com/ubuntu/24.04/prod noble main',
+        'deb https://ppa.launchpadcontent.net/fish-shell/release-4/ubuntu noble main',
+        ''
+      ].join('\n')
+    )
+    expect(result.stderr).toContain('disabled packages.microsoft.com in ')
+  })
+
+  it('disables only the packages.microsoft.com stanza of a deb822 source', () => {
+    const result = runApt('fail-once', ['update'], '', '', '', {
+      'mixed.sources': MIXED_DEB822
+    })
+    expect(result.status).toBe(0)
+    expect(result.source('mixed.sources')).toBe(
+      [
+        'Enabled: no',
+        'Types: deb',
+        'URIs: https://packages.microsoft.com/repos/azure-cli/',
+        'Suites: noble',
+        'Components: main',
+        '',
+        'Types: deb',
+        'URIs: http://mirrors.edge.kernel.org/ubuntu/',
+        'Suites: noble',
+        'Components: main universe',
+        ''
+      ].join('\n')
+    )
+  })
+
+  it('keeps packages.microsoft.com when the first attempt succeeds', () => {
+    const result = runApt('success', ['update'], '', '', '', {
+      'microsoft-prod.list': MICROSOFT_AND_PPA
+    })
+    expect(result.source('microsoft-prod.list')).toBe(MICROSOFT_AND_PPA)
   })
 
   it('adds no Ubuntu source when the first attempt succeeds', () => {

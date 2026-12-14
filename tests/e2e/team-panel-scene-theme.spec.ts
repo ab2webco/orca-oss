@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome } from './helpers/agent-home'
 import { setTheme, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam } from './helpers/team-office-seed'
@@ -37,7 +38,7 @@ test("a project's chosen scene theme repaints Pixel, and unset keeps the day's p
   try {
     const repoId = await orcaPage.evaluate(() => window.__store!.getState().repos[0]?.id ?? '')
     expect(repoId, 'the fixture seeds a repo').not.toBe('')
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     const scene = panel.locator('[data-team-scene="pixel"]')
     await writeSettings(orcaPage, {
       orchestratorGame: { scene: 'quest', timezone: 'UTC', panel: { look: 'game', style: 'pixel' } }

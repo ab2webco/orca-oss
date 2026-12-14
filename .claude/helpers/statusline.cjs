@@ -5,10 +5,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 
-let input = '';
-try { input = fs.readFileSync(0, 'utf8'); } catch { /* no stdin */ }
+// Why async: readFileSync(0) throws EAGAIN on a pipe whose writer has not written yet.
+async function readInput() {
+  const chunks = [];
+  try { for await (const chunk of process.stdin) { chunks.push(chunk); } } catch { /* no stdin */ }
+  return Buffer.concat(chunks).toString('utf8');
+}
 
-function orcaLine() {
+function orcaLine(input) {
   const hooks = path.join(os.homedir(), '.orca', 'agent-hooks');
   const win = process.platform === 'win32';
   const script = path.join(hooks, win ? 'claude-statusline.cmd' : 'claude-statusline.sh');
@@ -19,4 +23,4 @@ function orcaLine() {
   return result.status === 0 ? (result.stdout || '').trimEnd() : '';
 }
 
-process.stdout.write(orcaLine());
+void readInput().then((input) => process.stdout.write(orcaLine(input)));

@@ -66,7 +66,7 @@ export type WorktreeNavHistorySlice = {
 }
 
 type ActivateFn = (worktreeId: string) => unknown
-type ViewActivateFn = (entry: WorktreeNavHistoryViewEntry | string) => void
+type ViewActivateFn = (entry: WorktreeNavHistoryViewEntry | (string & {})) => void
 
 // Why: injected via setWorktreeNavActivator to avoid an import cycle (activation imports the store).
 let activator: ActivateFn | null = null
@@ -100,7 +100,7 @@ export function isTaskStackNavEntry(entry: WorktreeNavHistoryEntry | undefined):
 
 function getHistoryEntryKey(entry: WorktreeNavHistoryEntry): string {
   if (isPlaneTaskNavEntry(entry)) {
-    return `view:task-detail:${entry}`
+    return `view:task-detail:${entry as string}`
   }
   if (typeof entry === 'string') {
     return SIMPLE_VIEW_ENTRIES.includes(entry) ? `view:${entry}` : `worktree:${entry}`

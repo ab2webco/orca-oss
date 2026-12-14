@@ -90,12 +90,19 @@ type ProbeProps = {
   paneKey: string | null
   levelSupported?: boolean
   sceneArtSupported?: boolean
+  threadWriteSupported?: boolean
 }
-function Probe({ levelSupported = false, sceneArtSupported = false, ...props }: ProbeProps) {
+function Probe({
+  levelSupported = false,
+  sceneArtSupported = false,
+  threadWriteSupported = false,
+  ...props
+}: ProbeProps) {
   team = useTeamDrawer({
     ...props,
     levelSupported,
     sceneArtSupported,
+    threadWriteSupported,
     connected: true,
     worktreeId: 'repo::/lead'
   })
@@ -139,11 +146,40 @@ describe('useTeamDrawer', () => {
 
     expect(sendRequest).toHaveBeenCalledWith('game.inboxThreads', {
       worktreeId: 'repo::/lead',
-      terminalHandle: 'term_1'
+      terminalHandle: 'term_1',
+      team: true,
+      memory: true
     })
-    expect(team?.inbox).toEqual({
+    // Why fromThreads: this host sends no Team thread, so the phone merges the members' threads.
+    expect(team?.inbox).toMatchObject({
       kind: 'ready',
-      threads: { threads: [], waiting: [waiting], answered: [] }
+      threads: { threads: [], waiting: [waiting], answered: [] },
+      team: { posts: [], fromThreads: true }
+    })
+  })
+
+  it("writes to the team through the lead's terminal only on a host that takes posts (ORCA-1702)", async () => {
+    const sendRequest = hostReplying(leadState)
+    const client = { sendRequest } as unknown as RpcClient
+
+    await render({ client, terminalHandle: 'term_1', paneKey: 'tab:leaf' })
+    expect(team?.post).toBeNull()
+    expect(team?.reply).toBeNull()
+
+    await render({
+      client,
+      terminalHandle: 'term_1',
+      paneKey: 'tab:leaf',
+      threadWriteSupported: true
+    })
+    await act(async () => {
+      await team?.post?.({ text: 'Pause the arcade' })
+    })
+
+    expect(sendRequest).toHaveBeenCalledWith('game.ownerPost', {
+      worktreeId: 'repo::/lead',
+      terminalHandle: 'term_1',
+      text: 'Pause the arcade'
     })
   })
 

@@ -30,6 +30,7 @@ import { teamSheetControlOf, type TeamSheetControl } from './team-sheet-control'
 import { teamHeldMemberRowsOf } from './team-held-members'
 import type { TeamAction } from '../../../src/shared/team-panel-actions'
 import type { TeamTurnResult } from './team-lead-turn-send'
+import type { TeamThreadRead, TeamThreadReply } from './team-drawer-rpc'
 import { normalizeSupportedUiLocale, type SupportedUiLocale } from '../../../src/shared/ui-locale'
 
 export type TeamMemberRow = {
@@ -67,6 +68,8 @@ export type TeamMemberRow = {
   summary: string | null
   /** The session tab on this host; null for a member on a paired host. */
   terminal: TerminalOpenTarget | null
+  /** On a paired host: its terminal there and that host's key fingerprint; null on this host or an older desktop. */
+  remoteTerminal?: { peerFingerprint: string; handle: string; worktreeId: string | null } | null
   /** `usedPercent` is the 5 h window, `weeklyPercent` the 7 d one. */
   account: { email: string; usedPercent: number | null; weeklyPercent: number | null } | null
   limit: { resetsAt: number | null; loggedOut: boolean } | null
@@ -103,7 +106,7 @@ export type TeamLeadView = {
 export type TeamInbox =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
-  | { kind: 'ready'; threads: GameInboxThreads }
+  | { kind: 'ready'; threads: GameInboxThreads; team: TeamThreadRead }
 
 export type TeamDrawerData = {
   /** null: this terminal is not a live lead, or the host cannot say. */
@@ -121,6 +124,10 @@ export type TeamDrawerData = {
   sendAction: ((action: TeamAction) => Promise<TeamTurnResult>) | null
   /** The status colours, with the person's Settings > Agent Teams overrides. */
   tones: TeamTones
+  /** Answers a member's waiting question in the Thread; null on a host without MOBILE_TEAM_THREAD_CAPABILITY. */
+  reply: ((reply: TeamThreadReply) => Promise<void>) | null
+  /** Writes to the team in the Thread; null on a host without MOBILE_TEAM_THREAD_CAPABILITY. */
+  post: ((post: { text: string; ticket?: string }) => Promise<void>) | null
 }
 
 type Rec = Record<string, unknown>
@@ -209,6 +216,15 @@ export function leadOwnerQuestionsOf(
 
 export type TeamPeek = { tone: 'question' | 'working' | 'idle'; text: string }
 
+/** Waiting members whose ticket has no open question: a waiting member with one is that one ask. */
+export function teamWaitingUnaskedOf(
+  members: readonly TeamMemberRow[],
+  questionTickets: Iterable<string>
+): TeamMemberRow[] {
+  const asked = new Set(questionTickets)
+  return members.filter((one) => one.state === 'waiting' && !(one.ticket && asked.has(one.ticket)))
+}
+
 /** The sheet's collapsed line: who needs you, else who works. */
 export function teamPeekOf(
   view: TeamLeadView,
@@ -216,12 +232,7 @@ export function teamPeekOf(
   questionTickets: readonly string[] = [],
   words: Pick<TeamCardWords, 'needYou' | 'workingOf' | 'noMembers'> = teamCardWordsOf('en')
 ): TeamPeek {
-  const asked = new Set(questionTickets)
-  // Why: a waiting member whose ticket already has an open question is that one ask.
-  const waiting = view.members.filter(
-    (one) => one.state === 'waiting' && !(one.ticket && asked.has(one.ticket))
-  ).length
-  const need = openQuestions + waiting
+  const need = openQuestions + teamWaitingUnaskedOf(view.members, questionTickets).length
   if (need > 0) {
     return { tone: 'question', text: words.needYou(need) }
   }

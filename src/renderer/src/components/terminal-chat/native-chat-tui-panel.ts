@@ -16,7 +16,9 @@ export type ChatTuiPanelKind =
   | 'signedOut'
   | ChatTuiDialogKind
 /** Claude Code's first-run dialogs (2.1.345): asked once, before the first prompt. */
-export type ChatTuiDialogKind = 'trustDialog' | 'mcpjsonDialog' | 'importsDialog' | 'bypassDialog'
+type ClaudeTuiDialogKind = 'trustDialog' | 'mcpjsonDialog' | 'importsDialog' | 'bypassDialog'
+/** Plus Codex's "Hooks need review" (0.177), asked at start for a new or changed hook (ORCA-1734). */
+export type ChatTuiDialogKind = ClaudeTuiDialogKind | 'codexHooksDialog'
 export type ChatTuiPanelStatus = 'connected' | 'disabled' | 'failed' | 'attention'
 
 export type ChatTuiPanelRow = {

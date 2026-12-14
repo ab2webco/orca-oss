@@ -40,6 +40,8 @@ export type AgentSessionTabRecord = {
   createdAt: number
   /** The agent's own conversation id (Claude's session, Codex's thread); a restart resumes it. */
   providerSessionId?: string | null
+  /** The model, effort and Fast the person picked, as the chat's options read them back. */
+  picks?: Record<string, string>
 }
 
 export type AgentSessionTabPersistence = {
@@ -142,6 +144,16 @@ export class AgentSessionTabInventory {
     this.changed(record.worktreeId)
   }
 
+  /** Saves the chat's picks for the next run; the window's tab list does not change. */
+  savePicks(sessionId: string, picks: Record<string, string>): void {
+    const record = this.records.get(sessionId)
+    if (!record) {
+      return
+    }
+    this.records.set(sessionId, { ...record, picks })
+    this.persist()
+  }
+
   remove(sessionId: string): boolean {
     const record = this.records.get(sessionId)
     if (!record) {
@@ -190,17 +202,21 @@ export class AgentSessionTabInventory {
     return [...this.versions.keys()].map((worktreeId) => this.snapshot(worktreeId))
   }
 
+  private persist(): void {
+    try {
+      this.persistence.write(JSON.stringify([...this.records.values()]))
+    } catch (error) {
+      console.warn('[agent-session] saving the chat tab list failed:', error)
+    }
+  }
+
   private bump(worktreeId: string): void {
     this.versions.set(worktreeId, (this.versions.get(worktreeId) ?? 0) + 1)
   }
 
   private changed(worktreeId: string): void {
     this.bump(worktreeId)
-    try {
-      this.persistence.write(JSON.stringify([...this.records.values()]))
-    } catch (error) {
-      console.warn('[agent-session] saving the chat tab list failed:', error)
-    }
+    this.persist()
     for (const listener of this.listeners) {
       listener(worktreeId)
     }

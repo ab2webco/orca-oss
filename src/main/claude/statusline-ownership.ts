@@ -31,7 +31,7 @@ import {
 import { claudeHookService, type ClaudeHookService } from './hook-service'
 import {
   getConfigPath,
-  getStatusLineInstallMarkerPath,
+  getStatusLineInstallMarkerPaths,
   getStatusLineScriptFileName,
   getStatusLineSlotState
 } from './hook-settings'
@@ -79,7 +79,9 @@ function adoptUserOwnedHomeStatusLine(service: ClaudeHookService): void {
   if (!config || getStatusLineSlotState(config, getStatusLineScriptFileName()) !== 'user') {
     return
   }
-  rmSync(getStatusLineInstallMarkerPath(), { force: true })
+  for (const markerPath of getStatusLineInstallMarkerPaths()) {
+    rmSync(markerPath, { force: true })
+  }
   const next = { ...config }
   delete next.statusLine
   writeHooksJson(configPath, next)

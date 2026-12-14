@@ -251,7 +251,7 @@ describe('TeamSheet', () => {
 
   it('lists each host with its agents and memory, naming this desktop, and an offline one', () => {
     show(teamWith({ questions: [] }, null, work))
-    act(() => button('Hosts').click())
+    act(() => button('Machines').click())
     const shown = texts()
     expect(shown).toContain('m1')
     expect(shown).toContain('2 of 5 agents')
@@ -287,7 +287,7 @@ describe('TeamSheet', () => {
       { ...idle, host: 'older', availableMemory: 30e9, loadAverage1m: 1 }
     ]
     show(teamWith({ questions: [] }, null, { ...work, hostCapacity }))
-    act(() => button('Hosts').click())
+    act(() => button('Machines').click())
     const shown = texts()
     expect(shown).toContain('Not registered')
     expect(shown).toContain(
@@ -319,7 +319,7 @@ describe('TeamSheet', () => {
       launch
     }
     show(teamWith({ questions: [] }, null, { ...work, hostCapacity: [koombea] }))
-    act(() => button('Hosts').click())
+    act(() => button('Machines').click())
     expect(texts()).toContain(
       "orca-oss on koombea has no remote identity yet, so Orca cannot tell whether it is orca-oss's clone. See ORCA-1250."
     )
@@ -332,7 +332,7 @@ describe('TeamSheet', () => {
     act(() => button('PRs').click())
     expect(texts()).toContain('Cola de merge')
     expect(texts()).toContain('Check falló')
-    act(() => button('Hosts').click())
+    act(() => button('Máquinas').click())
     expect(texts()).toContain('Poca memoria · 1 agente')
     expect(texts()).toContain('2 de 16 GB libres')
   })
@@ -341,7 +341,7 @@ describe('TeamSheet', () => {
     show(teamWith({ questions: [] }))
     act(() => button('PRs').click())
     expect(texts()).toContain('This Orca host does not publish it yet.')
-    act(() => button('Hosts').click())
+    act(() => button('Machines').click())
     expect(texts()).toContain('This Orca host does not publish it yet.')
   })
 
@@ -423,6 +423,27 @@ describe('TeamSheet', () => {
     expect(document.body.querySelector('[aria-label="Stop every member"]')).toBeNull()
   })
 
+  it("pins the team composer under the Thread in the dock's place, only when the host takes posts (ORCA-1702)", () => {
+    const sendAction = vi.fn(async () => ({ outcome: 'sent' as const }))
+    show(teamWith({ questions: [], sendAction, post: vi.fn(async () => {}) }))
+    const composer = (): Element | null =>
+      document.body.querySelector('[aria-label="Your message to the team"]')
+    const dock = (): Element | null =>
+      document.body.querySelector('[data-testid="team-sheet-dock"]')
+    expect(composer()).toBeNull()
+    expect(dock()).not.toBeNull()
+
+    act(() => button('Thread').click())
+    expect(button('Thread').getAttribute('aria-selected')).toBe('true')
+    expect(composer()).not.toBeNull()
+    expect(dock()).toBeNull()
+
+    show(teamWith({ questions: [], sendAction, post: null }))
+    act(() => button('Thread').click())
+    expect(composer()).toBeNull()
+    expect(dock()).not.toBeNull()
+  })
+
   it('takes a waiting card to the Inbox in one tap', () => {
     show(teamWith())
     act(() => button('Team').click())
@@ -445,7 +466,7 @@ describe('TeamSheet', () => {
     show(teamWith({}, leader, gamePanel('figures')))
     const stage = container.querySelector('[data-testid="team-scene-webview"]')
     expect(stage).not.toBeNull()
-    for (const tab of ['Team', 'Inbox', 'PRs', 'Hosts', 'Team']) {
+    for (const tab of ['Team', 'Inbox', 'Thread', 'PRs', 'Machines', 'Team']) {
       act(() => button(tab).click())
       expect(container.querySelector('[data-testid="team-scene-webview"]')).toBe(stage)
     }

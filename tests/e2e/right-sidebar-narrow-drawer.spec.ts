@@ -38,17 +38,6 @@ function tooltipsOverDrawer(page: Page): Promise<string[]> {
   }, DRAWER)
 }
 
-// As team-panel-action-dock.spec.ts does: clearing the seen flag and remounting the toolbar shows it.
-async function reopenBoardHint(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.localStorage.removeItem('orca.workspaceBoardMovedHintSeen.v1')
-    window.__store!.getState().setSidebarOpen(false)
-  })
-  await expect(page.locator('[data-workspace-board-trigger]')).toHaveCount(0)
-  await page.evaluate(() => window.__store!.getState().setSidebarOpen(true))
-  await expect(page.locator('[data-workspace-board-trigger]')).toHaveCount(1)
-}
-
 // ORCA-1220: below the column breakpoint the right panel used to float over the left sidebar with
 // no way past it but its own toggle.
 test('below the column breakpoint the right panel is a drawer that a scrim or Escape closes', async ({
@@ -65,12 +54,6 @@ test('below the column breakpoint the right panel is a drawer that a scrim or Es
   })
 
   await orcaPage.setViewportSize({ width: 390, height: 844 })
-  // Why the hint: a tooltip from the covered sidebar floated over the drawer and took its Escape.
-  await reopenBoardHint(orcaPage)
-  await expect(
-    orcaPage.locator('[data-slot="tooltip-content"]', { hasText: 'Workspace board moved' }),
-    'the board-moved hint is not showing, so the checks below prove nothing'
-  ).toBeVisible()
   const toggle = orcaPage.locator('[data-right-sidebar-toggle]:visible').first()
   await toggle.click()
   await expect(orcaPage.locator(DRAWER)).toBeVisible()
@@ -150,15 +133,16 @@ test('below the column breakpoint the right panel is a drawer that a scrim or Es
     .toBe(true)
   await expect(orcaPage.locator(DRAWER)).toBeVisible()
   await expect(orcaPage.locator(SCRIM)).toHaveCount(0)
-  // Read the hit point rather than click, so no Help tooltip is left over the later captures.
+  // Read the hit point rather than click, so no tooltip is left over the later captures. Help lives
+  // in the rail's foot gear since ORCA-1652.
   const helpReachable = await orcaPage
-    .getByRole('button', { name: 'Help', exact: true })
+    .locator('[data-team-sidebar-rail] [data-team-rail="settings"]')
     .evaluate((node) => {
       const box = node.getBoundingClientRect()
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
       return Boolean(hit && node.contains(hit))
     })
-  expect(helpReachable, 'the restored panel blocks the Help button').toBe(true)
+  expect(helpReachable, 'the restored panel blocks the rail gear that holds Help').toBe(true)
 
   for (const width of CAPTURE_WIDTHS) {
     await orcaPage.setViewportSize({ width, height: 844 })

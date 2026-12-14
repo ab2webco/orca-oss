@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { expect, test } from './helpers/orca-app'
+import { railMoreEntry } from './helpers/team-rail-more'
 import { writeSettings } from './helpers/settings-write'
 
 /** Declares a hardcoded brand colour and a fixed pixel size on purpose: both
@@ -151,8 +152,9 @@ test('badges a nav entry from plugin storage and paints the plugin own icon', as
     })
 
     // --- Nav entries: one badged, one control that never is ---
-    const messages = orcaPage.getByRole('button', { name: /^Messages/ })
-    const quiet = orcaPage.getByRole('button', { name: /^Quiet hours/ })
+    // Why More: plugin pages live in the rail's More menu, which stays open while the badge changes (ORCA-1652).
+    const messages = await railMoreEntry(orcaPage, /^Messages/)
+    const quiet = await railMoreEntry(orcaPage, /^Quiet hours/)
     await expect(messages).toBeVisible({ timeout: 15_000 })
     await expect(quiet).toBeVisible()
     expect(await messages.textContent()).toBe('Messages')

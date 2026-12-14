@@ -443,7 +443,7 @@ describe('the terminal band group', () => {
       expect(band?.querySelector('h3')?.textContent).toBe('Terminal band')
       // ORCA-1203: the band's preview is not the Team panel, which follows Panel look.
       expect(band?.textContent).toContain(
-        'How Agent Teams terminal panes start; they draw no scene since the Team panel, which uses Panel look.'
+        "How Agent Teams terminal panes start; they draw no scene since the lead's Home band, which uses Panel look."
       )
       expect(hasSceneSelect(band)).toBe(false)
       expect(drawnRows(band).some(Boolean)).toBe(false)

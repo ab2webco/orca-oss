@@ -5,6 +5,7 @@ import { writeFileAtomically } from '../codex-accounts/fs-utils'
 import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
 import { agentSessionStatus } from './agent-session-status-method'
 import { makeCodexStructuredSession } from './codex-chat-create'
+import { claudeModelCatalogProbe } from './claude-model-catalog-probe'
 import { readClaudeTranscript, type ClaudeTranscriptRecord } from './claude-transcript-history'
 import {
   claudeStructuredSessions,
@@ -16,6 +17,13 @@ export function savesClaudeSessionIn(
   sessionId: string
 ): (claudeSessionId: string) => void {
   return (claudeSessionId) => tabs.update(sessionId, { providerSessionId: claudeSessionId })
+}
+
+export function savesPicksIn(
+  tabs: AgentSessionTabInventory,
+  sessionId: string
+): (picks: Record<string, string>) => void {
+  return (picks) => tabs.savePicks(sessionId, picks)
 }
 
 type ReadClaudeTranscript = (claudeSessionId: string) => Promise<ClaudeTranscriptRecord[]>
@@ -63,7 +71,10 @@ export function restoreSavedChats(
       },
       {
         resumeFrom: record.providerSessionId ?? null,
-        onClaudeSession: savesClaudeSessionIn(tabs, record.sessionId)
+        onClaudeSession: savesClaudeSessionIn(tabs, record.sessionId),
+        ...(record.picks ? { picks: record.picks } : {}),
+        onPicks: savesPicksIn(tabs, record.sessionId),
+        accountModels: () => claudeModelCatalogProbe.savedListing()
       }
     )
     // Why caught: an unreadable transcript leaves the chat empty, and it still resumes on send.

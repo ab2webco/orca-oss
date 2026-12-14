@@ -1,6 +1,6 @@
 /**
  * ORCA-1402: `orca game state` from a live lead's pane listed its members and no leader, so the Team
- * panel showed the no-team hint. The host files a lead's agent row under its tab's worktree and read
+ * panel showed the no-team hint (now the left Team view and the lead's Home). The host files a lead's agent row under its tab's worktree and read
  * only the worktree the caller named; when the two differed, the lead was in neither.
  */
 
@@ -12,8 +12,8 @@ import { createRestartSession } from './helpers/orca-restart'
 import { emitClaudeHookPayload, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import {
   createFakeClaude,
-  expectTeamTabs,
-  openTeamPanel,
+  expectTeamShown,
+  openTeamView,
   startIdleLead
 } from './helpers/idle-lead-restart'
 
@@ -80,8 +80,8 @@ test('game.state from a lead pane names it leader when its row is filed under an
 
     expect(await leaderOf(other)).toMatchObject({ paneKey: lead.paneKey, state: 'working' })
 
-    await openTeamPanel(page)
-    await expectTeamTabs(page)
+    await expectTeamShown(page)
+    await openTeamView(page)
     await page.screenshot({ path: testInfo.outputPath('lead-row-other-worktree-team.png') })
   } finally {
     if (app) {

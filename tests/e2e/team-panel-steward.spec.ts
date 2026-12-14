@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome, openMemberHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -267,27 +268,32 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
       to: opus
     })
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const cards = panel.locator('[data-team-card="member"]')
+    // The Team tab's cards are the lead Home's member rows; a card's model and detail are on the
+    // member's Home (ORCA-1652), so each card below is that Home, opened from the lead's.
+    const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+    const cards = homeMembers(orcaPage)
     await expect(cards).toHaveCount(3, { timeout: 90_000 })
-    const raisedCard = cards.filter({ hasText: 'ORCA-9101' })
-    const routedCard = cards.filter({ hasText: 'ORCA-9102' })
-    const pinnedCard = cards.filter({ hasText: 'ORCA-9103' })
-    await expect(raisedCard.locator('[data-team-model]')).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
-    await expect(routedCard.locator('[data-team-model]')).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
-    await expect(pinnedCard.locator('[data-team-model]')).toHaveText('Sonnet 5.5 · medium')
-    // ORCA-1692: a raise a minute ago shows on its row as the shared mark; a hold or a kept pick does not.
-    await expect(raisedCard.locator('[data-team-steward-mark]')).toHaveText('↑ Steward')
-    await expect(routedCard.locator('[data-team-steward-mark]')).toHaveCount(0)
-    await expect(pinnedCard.locator('[data-team-steward-mark]')).toHaveCount(0)
+    // Why by key: a member row never prints its raw ticket id (owner rule, the duplicate guard).
+    const openCard = async (one: { paneKey: string }) => {
+      await openLeadHome(orcaPage)
+      return openMemberHome(orcaPage, { paneKey: one.paneKey })
+    }
+    const model = panel.locator('[data-agent-home-meta] [data-team-model]')
+    // ORCA-1692: a raise a minute ago shows beside the model as the shared mark; a hold or a kept pick does not.
+    const mark = panel.locator('[data-agent-home-meta] [data-team-steward-mark]')
+    await openCard(raised)
+    await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
+    await expect(mark).toHaveText('↑ Steward')
+    await openCard(routed)
+    await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
+    await expect(mark).toHaveCount(0)
+    await openCard(pinned)
+    await expect(model).toHaveText('Sonnet 5.5 · medium')
+    await expect(mark).toHaveCount(0)
+    await openLeadHome(orcaPage)
 
     await orcaPage.addStyleTag({
-      content: '[role="tabpanel"] { scrollbar-width: auto; scrollbar-color: auto }'
+      content: '[data-agent-home] { scrollbar-width: auto; scrollbar-color: auto }'
     })
     const capture = async (name: string, height: number, target?: () => Promise<void>) => {
       await report()
@@ -301,7 +307,8 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
           const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
           expect(overflow, `panel overflows: ${where}`).toBeLessThanOrEqual(0)
           const listOverflow = await panel
-            .getByRole('tabpanel')
+            .locator('[data-agent-home-section="now"], [data-agent-home-section="work"]')
+            .first()
             .evaluate((node: HTMLElement) => node.scrollWidth - node.clientWidth)
           expect(listOverflow, `list scrolls sideways: ${where}`).toBeLessThanOrEqual(0)
           await panel.screenshot({
@@ -313,20 +320,29 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     }
     await capture('list', 720)
 
-    // The detail says why: the steward's reason, its plan line, its moves and when they apply.
-    await pinnedCard.locator('button[aria-expanded]').first().click()
+    // The detail says why: the steward's reason, and folded under one line its plan and moves.
+    const pinnedCard = await openCard(pinned)
     await expect(pinnedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'kept the model pinned at launch (Orca steward)'
     )
-    await routedCard.locator('button[aria-expanded]').first().click()
+    const routedCard = await openCard(routed)
     await expect(routedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'code floor (Jev: code)'
     )
-    await raisedCard.locator('button[aria-expanded]').first().click()
-    const detail = raisedCard.locator('[data-team-detail="steward"] dd')
+    const raisedCard = await openCard(raised)
     await expect(raisedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'editing code (Orca steward)'
     )
+    // The member Home folds the steward to one line; a click opens its moves in place (ORCA-1652).
+    const fold = raisedCard.locator('[data-team-steward-fold]')
+    await expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await expect(fold).toContainText('Opus 5.5 · high')
+    await expect(raisedCard.locator('[data-team-steward-step]')).toHaveCount(0)
+    await capture('card-folded', 900, async () => {
+      await raisedCard.evaluate((node) => node.scrollIntoView({ block: 'start' }))
+    })
+    await fold.click()
+    const detail = raisedCard.locator('[data-team-steward-folded="open"]')
     await expect(detail.locator('[data-team-steward-plan]')).toHaveText(
       "Following the lead's plan · implement"
     )
@@ -337,7 +353,7 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     await expect(detail.locator('[data-team-steward-cache="warm"]')).toHaveText(
       /^\S.* the cache was warm · 1 h · 120k tokens: the work needed a bigger model$/
     )
-    await expect(detail).toContainText('a new effort from the next turn')
+    await expect(detail).not.toContainText('a new effort from the next turn')
     await capture('card', 900, async () => {
       await raisedCard.evaluate((node) => node.scrollIntoView({ block: 'start' }))
     })
@@ -359,6 +375,7 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     await writeSettings(orcaPage, { uiLanguage: 'en' })
 
     // Opening the card opens the member's terminal, whose header says the same.
+    await raisedCard.locator('[data-agent-home-header] [data-team-open-terminal]').click()
     const header = orcaPage.locator(
       `[data-terminal-overlay-tab-id="${raised.paneKey.split(':')[0]}"] [data-team-member-header]`
     )

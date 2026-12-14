@@ -124,6 +124,41 @@ describe('ClaudeStructuredSession', () => {
   })
 })
 
+describe('ClaudeStructuredSession sent message', () => {
+  it('journals the blocks the person sent, so an attached image shows as an image', async () => {
+    const stub = stubConnection()
+    const chat = session(stub)
+    const blocks = [
+      { type: 'text' as const, text: '[Image #1] which colors?' },
+      { type: 'image-ref' as const, path: '/pastes/a.png' }
+    ]
+    await chat.send({ ...send('m1', '[Image #1] which colors?\n[image: /pastes/a.png]'), blocks })
+
+    const user = chat
+      .history({ direction: 'tail', limit: 50 })
+      .items.find((item) => item.itemId === 'm1')
+    expect(user?.body).toEqual({ kind: 'message', role: 'user', blocks })
+  })
+
+  it('ends a stopped turn as a cancellation when the CLI reports the abort as an error', async () => {
+    const stub = stubConnection()
+    const chat = session(stub)
+    await chat.send(send('m1', 'long job'))
+    await chat.cancel()
+    stub.deliver({
+      type: 'result',
+      subtype: 'error_during_execution',
+      is_error: true,
+      duration_ms: 3000
+    })
+
+    const turn = chat
+      .history({ direction: 'tail', limit: 50 })
+      .items.find((item) => item.body.kind === 'turn')
+    expect(turn?.body).toMatchObject({ state: 'interrupted', outcome: 'cancellation' })
+  })
+})
+
 describe('ClaudeStructuredSession tool approvals', () => {
   it("cancels an open ask when the chat's process ends", async () => {
     const stub = stubConnection()

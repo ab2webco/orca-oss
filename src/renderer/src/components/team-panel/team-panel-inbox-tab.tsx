@@ -28,6 +28,7 @@ import {
   type GameInboxScope
 } from '@/components/game-inbox/game-owner-questions-client'
 import { useGameOwnerQuestions } from '@/components/game-inbox/useGameOwnerQuestions'
+import { useGitHubViewerAvatar } from '@/components/game-inbox/use-github-viewer-avatar'
 import { useGameInboxThreads } from '@/components/game-inbox/useGameInboxThreads'
 import {
   useOtherGameInboxGroups,
@@ -352,7 +353,11 @@ export function TeamPanelInboxTab({
       ),
     [model]
   )
-  const people = React.useMemo(() => teamThreadPeopleOf(model), [model])
+  const ownerAvatarUrl = useGitHubViewerAvatar()
+  const people = React.useMemo(
+    () => ({ ...teamThreadPeopleOf(model), ownerAvatarUrl }),
+    [model, ownerAvatarUrl]
+  )
   return (
     <TeamInboxView
       projectName={model.kind === 'team' ? model.projectName : projectName}

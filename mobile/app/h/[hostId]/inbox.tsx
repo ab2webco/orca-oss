@@ -12,10 +12,13 @@ import { useNow } from '../../../src/hooks/use-now'
 import { openMobilePrUrl } from '../../../src/components/mobile-pr-url'
 import { GameInboxList } from '../../../src/game-inbox/GameInboxList'
 import { useGameOwnerQuestions } from '../../../src/game-inbox/use-game-owner-questions'
+import { deviceUiLocale } from '../../../src/locale/device-ui-locale'
+import { hostScreenWordsOf } from '../../../src/locale/host-screen-words'
 
 export default function GameInboxScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const words = hostScreenWordsOf(deviceUiLocale())
   const { hostId } = useLocalSearchParams<{ hostId: string }>()
   const { client, state: connState } = useHostClient(hostId)
   const connected = connState === 'connected'
@@ -55,12 +58,12 @@ export default function GameInboxScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={words.back}
         >
           <ChevronLeft size={22} color={colors.textPrimary} />
         </Pressable>
         <View style={styles.titleWrap}>
-          <Text style={styles.heading}>Inbox</Text>
+          <Text style={styles.heading}>{words.inbox}</Text>
           {hostName ? (
             <Text style={styles.subheading} numberOfLines={1}>
               {hostName}
@@ -72,7 +75,7 @@ export default function GameInboxScreen() {
           onPress={() => void reload()}
           disabled={!connected || inbox.refreshing}
           accessibilityRole="button"
-          accessibilityLabel="Refresh questions"
+          accessibilityLabel={words.refreshQuestions}
         >
           {inbox.refreshing ? (
             <ActivityIndicator size="small" color={colors.textSecondary} />

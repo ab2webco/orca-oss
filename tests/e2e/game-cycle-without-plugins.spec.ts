@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { test, expect } from './helpers/orca-app'
+import { advisorMark, hoverAdvisor, openLeadHome } from './helpers/agent-home'
 import {
   copyInstalledPlugin,
   enablePluginSystem,
@@ -153,18 +154,17 @@ for (const [index, one] of CASES.entries()) {
         expect(actions.filter((one) => one.off === null).map((one) => one.orca)).toEqual(
           expect.arrayContaining(['status', 'stop'])
         )
-        await orcaPage.evaluate(() => {
-          const store = window.__store!.getState()
-          store.setRightSidebarOpen(true)
-          store.setRightSidebarTab('team')
-        })
-        const panel = orcaPage.getByTestId('team-panel')
-        await expect(panel.locator('[data-team-card="lead"]')).toBeVisible({ timeout: 90_000 })
+        // The lead's Home opens; a member that reported is a row in the left Team view, since the
+        // Home's Team now lists only members at work (ORCA-1652).
+        const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+        await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
         await expect(
-          panel.locator('[data-team-card="member"]').filter({ hasText: ticket(2) })
+          orcaPage.locator('[data-team-sidebar] [data-team-sidebar-agent]').filter({
+            hasText: ticket(2)
+          })
         ).toHaveCount(1, { timeout: 60_000 })
         // Why the row is absent: with no Jev report there is nothing to show, and nothing breaks.
-        await expect(panel.locator('[data-team-card="advisor"]')).toHaveCount(0)
+        await expect(advisorMark(orcaPage)).toHaveCount(0)
         await orcaPage.screenshot({ path: testInfo.outputPath('team-no-report.png') })
 
         // A report in Jev's shape reaches game.state either way; the panel draws it only with
@@ -173,18 +173,23 @@ for (const [index, one] of CASES.entries()) {
         expect(reported.agents.find((one) => one.isLeader)?.advisor?.line).toBe(
           'Keeps the lead on Sonnet for review work'
         )
-        const advisor = panel.locator('[data-team-card="advisor"]')
+        // The advisor is a mark in the lead's header now; its line is the mark's tooltip (ORCA-1652).
+        const advisor = advisorMark(orcaPage)
         if (one.system) {
-          await expect(advisor).toContainText('Keeps the lead on Sonnet for review work', {
+          await expect(advisor).toBeVisible({ timeout: 60_000 })
+          const tip = await hoverAdvisor(orcaPage)
+          await expect(tip).toContainText('Keeps the lead on Sonnet for review work', {
             timeout: 60_000
           })
           // Why no model line: V28's advisor row has none; Jev's sentence names the model (ORCA-1094).
-          await expect(advisor).not.toContainText('Sonnet 5.5')
+          await expect(tip).not.toContainText('Sonnet 5.5')
+          await orcaPage.mouse.move(0, 0)
         } else {
           // Why a reread first: the absence must come from the gate, not from a read still to land.
           await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
-          await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
-          await expect(panel.locator('[data-team-card="lead"]')).toBeVisible({ timeout: 30_000 })
+          await expect(panel).toHaveCount(0)
+          await openLeadHome(orcaPage, { timeout: 30_000 })
+          await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
           await expect(advisor).toHaveCount(0)
         }
         await orcaPage.screenshot({ path: testInfo.outputPath('team-jev-shaped-report.png') })

@@ -100,7 +100,10 @@ export const AgentGridCell = memo(function AgentGridCell({
         ) : null}
         {cell.queuedInput > 0 ? (
           <span
-            className={cn('flex shrink-0 items-center gap-0.5', cell.pendingToolName ? '' : 'ml-auto')}
+            className={cn(
+              'flex shrink-0 items-center gap-0.5',
+              cell.pendingToolName ? '' : 'ml-auto'
+            )}
           >
             <Inbox className="size-3" />
             {cell.queuedInput}

@@ -77,6 +77,18 @@ const text = (container: HTMLElement, selector: string): string | null =>
   container.querySelector(selector)?.textContent ?? null
 
 describe('TeamMemberCardDetail', () => {
+  it("shows the whole path a file tool works on, and never a command's text", async () => {
+    const editing = await render(
+      card({ liveAction: { kind: 'tool', tool: 'Edit', detail: 'src/a.ts' } })
+    )
+    expect(text(editing, '[data-team-detail="tool"]')).toContain('src/a.ts')
+    const running = await render(
+      card({ liveAction: { kind: 'tool', tool: 'Bash', detail: 'rm -rf build --json' } })
+    )
+    expect(running.querySelector('[data-team-detail="tool"]')).toBeNull()
+    expect(running.textContent).not.toContain('rm -rf build')
+  })
+
   it("heads the open card with the ticket's title, never the last message's subject", async () => {
     const container = await render(card())
     expect(text(container, '[data-team-card-title]')).toBe('Sign in with SSO')
@@ -90,18 +102,18 @@ describe('TeamMemberCardDetail', () => {
     expect(text(container, '[data-team-card-title]')).toBe('SSO sign-in')
   })
 
-  it('lists only what the card header lacks: the branch in mono, and the last tool', async () => {
+  it('lists only what the card header lacks: the branch in mono, not the tool its status line names', async () => {
     const container = await render(card())
     const facts = [...container.querySelectorAll('[data-team-detail]')].map((one) =>
       one.getAttribute('data-team-detail')
     )
     // Why not model, phase, time or host: the header above already shows each once (owner).
-    expect(facts).toEqual(['branch', 'tool'])
+    expect(facts).toEqual(['branch'])
     expect(container.querySelector('[data-team-detail="branch"] dd code')).toBeTruthy()
-    expect(text(container, '[data-team-detail="tool"] dd')).toContain('pnpm test')
+    expect(container.textContent).not.toContain('pnpm test')
   })
 
-  it("shows the Orca steward's credit, its plan line and latest moves (ORCA-1242)", async () => {
+  it("shows the Orca steward's credit, and its plan and latest moves folded under one line (ORCA-1242)", async () => {
     const container = await render(
       card({
         model: {
@@ -145,6 +157,12 @@ describe('TeamMemberCardDetail', () => {
     expect(text(container, '[data-team-detail="modelChoice"] dd')).toBe(
       'editing code (Orca steward)'
     )
+    // Folded by default to one line with the last change; the log opens in place (owner, ORCA-1652).
+    const fold = container.querySelector<HTMLButtonElement>('[data-team-steward-fold]')
+    expect(fold?.getAttribute('aria-expanded')).toBe('false')
+    expect(fold?.textContent).toContain('Opus 5.5 · high')
+    expect(container.querySelectorAll('[data-team-steward-step]')).toHaveLength(0)
+    await act(async () => fold?.click())
     expect(text(container, '[data-team-steward-plan]')).toBe('Off the plan · implement')
     const steps = [...container.querySelectorAll('[data-team-steward-step]')].map(
       (one) => one.textContent
@@ -154,7 +172,8 @@ describe('TeamMemberCardDetail', () => {
     expect(steps[1]).toMatch(
       /editing code · Sonnet 5\.5 · medium → Opus 5\.5 · high \(not applied\)$/
     )
-    expect(text(container, '[data-team-detail="steward"] dd')).toContain('next turn')
+    // The Home's folded log carries no explainer.
+    expect(container.textContent).not.toContain('next turn')
   })
 
   it('cuts a long branch in the middle, keeping the ticket part whole', async () => {

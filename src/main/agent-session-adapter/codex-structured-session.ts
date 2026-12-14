@@ -324,6 +324,11 @@ export class CodexStructuredSession {
     return this.options.set(key, value)
   }
 
+  /** Codex lists an account's models once its app-server runs, so there is nothing to seed first. */
+  currentOptions(): Promise<AgentSessionOptionsResult> {
+    return Promise.resolve(this.readOptions())
+  }
+
   readOptions(): AgentSessionOptionsResult {
     return codexSessionOptionsResult(this.options.read(), this.permissionMode, !this.threadId)
   }
@@ -338,11 +343,6 @@ export class CodexStructuredSession {
 
   /** Names the Codex thread as the person named the chat. */
   async renameThread(name: string): Promise<void> {
-    if (this.thread) {
-      await this.thread.connection.request('thread/name/set', {
-        threadId: this.thread.threadId,
-        name
-      })
-    }
+    await this.thread?.rename(name)
   }
 }

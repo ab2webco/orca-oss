@@ -1,6 +1,6 @@
 /**
- * ORCA-1130 D7: a lead idle at its prompt never reports agent status, and the Team panel still
- * shows the team after Orca restarts, with no prompt to wake it.
+ * ORCA-1130 D7: a lead idle at its prompt never reports agent status, and the left Team view and
+ * the lead's Home still show the team after Orca restarts, with no prompt to wake it.
  *
  * Why a copied `sleep` named `claude`: the host restores a lead from the process in its pane, and
  * this one never sends a hook, so nothing but persisted state can name the lead.
@@ -14,8 +14,8 @@ import { createRestartSession } from './helpers/orca-restart'
 import { waitForSessionReady } from './helpers/store'
 import {
   createFakeClaude,
-  expectTeamTabs,
-  openTeamPanel,
+  expectTeamShown,
+  openTeamView,
   readPanelStates,
   recordPanelStates,
   startIdleLead
@@ -23,7 +23,7 @@ import {
 
 type Leads = { leads: { handle: string; paneKey?: string }[] }
 
-test('the Team panel shows an idle lead’s team before and after Orca restarts', async ({
+test('the Team view shows an idle lead’s team before and after Orca restarts', async ({
   flushRendererRecoveryEvidenceQueue
 }, testInfo) => {
   void flushRendererRecoveryEvidenceQueue
@@ -54,8 +54,8 @@ test('the Team panel shows an idle lead’s team before and after Orca restarts'
     ])
 
     // The lead never reported a status, so no agent status entry can name it.
-    await openTeamPanel(first.page)
-    await expectTeamTabs(first.page)
+    await expectTeamShown(first.page)
+    await openTeamView(first.page)
     await first.page.screenshot({ path: testInfo.outputPath('idle-lead-team-before.png') })
 
     await session.close(first.app)
@@ -66,12 +66,13 @@ test('the Team panel shows an idle lead’s team before and after Orca restarts'
     secondApp = second.app
     await recordPanelStates(second.page)
     await waitForSessionReady(second.page)
-    await expectTeamTabs(second.page)
+    await expectTeamShown(second.page)
     const seen = await readPanelStates(second.page)
     testInfo.annotations.push({ type: 'panel states after restart', description: seen.join(' > ') })
     expect(seen).not.toContain('solo')
     expect(seen).not.toContain('unavailable')
     expect(seen.at(-1)).toBe('team')
+    await openTeamView(second.page)
     await second.page.screenshot({ path: testInfo.outputPath('idle-lead-team-after.png') })
   } finally {
     if (secondApp) {

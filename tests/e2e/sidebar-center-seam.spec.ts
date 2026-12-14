@@ -9,12 +9,14 @@ import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 
 // Why: MIN_WIDTH and MAX_WIDTH in components/sidebar/index.tsx, and the store default.
 const NARROWEST = 220
 const WIDEST = 500
 const DEFAULT_WIDTH = 280
+// Why: the Team rail (ORCA-1652) sits left of the sidebar, so the sidebar's right edge is its
+// width plus the rail's; TEAM_SIDEBAR_RAIL_WIDTH_PX in team-sidebar-rail-width.ts.
+const RAIL = 40
 
 type Seam = { sidebarRight: number; columnRight: number; centerLeft: number }
 
@@ -86,7 +88,6 @@ test.describe('sidebar meets the center panel (ORCA-1244)', () => {
   test.beforeEach(async ({ orcaPage }) => {
     await waitForSessionReady(orcaPage)
     await waitForActiveWorktree(orcaPage)
-    await dismissWorkspaceBoardMovedHint(orcaPage)
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
   })
 
@@ -100,19 +101,19 @@ test.describe('sidebar meets the center panel (ORCA-1244)', () => {
 
     await dragSidebarEdge(orcaPage, 0)
     const narrow = await expectNoStrip(orcaPage, 'dragged narrowest')
-    expect(narrow.sidebarRight).toBe(NARROWEST)
+    expect(narrow.sidebarRight).toBe(RAIL + NARROWEST)
     // The header gives way inside the column instead: Back and Forward stay on screen.
     for (const name of ['Go back', 'Go forward']) {
       const button = await orcaPage.getByRole('button', { name, exact: true }).boundingBox()
       expect(button, `${name} is drawn`).not.toBeNull()
       expect(button!.x + button!.width, `${name} stays inside the sidebar`).toBeLessThanOrEqual(
-        NARROWEST
+        RAIL + NARROWEST
       )
     }
 
     await dragSidebarEdge(orcaPage, 1000)
     const wide = await expectNoStrip(orcaPage, 'dragged widest')
-    expect(wide.sidebarRight).toBe(WIDEST)
+    expect(wide.sidebarRight).toBe(RAIL + WIDEST)
 
     await dragSidebarEdge(orcaPage, 300)
     await expectNoStrip(orcaPage, 'dragged back between')

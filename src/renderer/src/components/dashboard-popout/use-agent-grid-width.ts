@@ -82,8 +82,7 @@ export function useAgentGridAvailableHeight(
     }
     measure()
     window.addEventListener('resize', measure)
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     observer?.observe(document.documentElement)
     return () => {
       window.removeEventListener('resize', measure)

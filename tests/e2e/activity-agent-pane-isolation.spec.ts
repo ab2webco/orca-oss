@@ -52,8 +52,9 @@ const test = base.extend<{ lifecycle: ContextLifecycleRecorder }>({
   }
 })
 
+// Why the rail: the Agents feed's entry is the rail's Activity item since ORCA-1652.
 function agentsSidebarButton(page: Page) {
-  return page.getByRole('button', { name: /^Agents(?:\s+\d+)?$/ }).first()
+  return page.locator('[data-team-rail="activity"]')
 }
 
 async function seedActivityThread(
@@ -364,7 +365,7 @@ test.describe('Activity Agent Pane Isolation', () => {
       now - 5_000
     )
 
-    await expect(agentsSidebarButton(orcaPage)).toHaveAccessibleName(/^Agents\s+1$/)
+    await expect(agentsSidebarButton(orcaPage)).toHaveAccessibleName(/^Activity\s+1$/)
 
     await orcaPage.evaluate((paneKey) => {
       const store = window.__store
@@ -374,7 +375,7 @@ test.describe('Activity Agent Pane Isolation', () => {
       store.getState().acknowledgeAgents([paneKey])
     }, thread.paneKey)
 
-    await expect(agentsSidebarButton(orcaPage)).toHaveAccessibleName(/^Agents$/)
+    await expect(agentsSidebarButton(orcaPage)).toHaveAccessibleName(/^Activity$/)
     await expect(orcaPage.getByRole('button', { name: /^Agents\s+1$/ })).toHaveCount(0)
   })
 

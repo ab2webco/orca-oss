@@ -157,6 +157,29 @@ describe('gameInboxThreadsOf', () => {
     expect(answered).toEqual([])
   })
 
+  it('keeps the options a member asked with, so the Inbox answers in one click (ORCA-1652)', () => {
+    sequence = 0
+    const ask = mail('term_lead', 'term_1', {
+      type: 'question',
+      payload: JSON.stringify({ question: 'Which port?', options: ['3000', '8080', 42] })
+    })
+    const gate = mail('term_lead', 'term_2', {
+      type: 'decision_gate',
+      payload: JSON.stringify({ question: 'Ship it?', options: ['Yes', 'No'] })
+    })
+    const plain = mail('term_lead', 'term_1', { type: 'question' })
+
+    const { waiting } = gameInboxThreadsOf(
+      source([ask, gate, plain], { pendingQuestions: [ask, plain] })
+    )
+
+    expect(waiting.map((one) => [one.id, one.options])).toEqual([
+      [ask.id, ['3000', '8080']],
+      [gate.id, ['Yes', 'No']],
+      [plain.id, undefined]
+    ])
+  })
+
   it("does not list a released member's open gate as Waiting (ORCA-1267)", () => {
     sequence = 0
     const gate = mail('term_lead', 'term_1', { type: 'decision_gate' })

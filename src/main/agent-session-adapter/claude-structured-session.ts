@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto'
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { ModelInfo, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
   AgentSessionHistoryPage,
   AgentSessionModelCatalogResult,
   AgentSessionSlashCommand,
   AgentSessionSubscribeEvent
 } from '../../shared/agent-session/agent-session-wire'
-import type { AgentJournalSubmission } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalMessageItem,
+  AgentJournalSubmission
+} from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type {
@@ -33,12 +36,20 @@ export type ClaudeStructuredSessionDeps = {
   resumeFrom?: string | null
   /** Called when Claude names its conversation, so a restart can resume it. */
   onClaudeSession?: (claudeSessionId: string) => void
+  /** Model, effort and Fast an earlier run saved; Claude launches with them. */
+  picks?: Record<string, string>
+  /** Called with every pick the person makes, so a restart keeps it. */
+  onPicks?: (picks: Record<string, string>) => void
+  /** The account's saved model listing, which a restored chat shows until its Claude restarts. */
+  accountModels?: () => Promise<{ models: ModelInfo[]; fetchedAt: number } | null>
 }
 
 export type ClaudeStructuredSend = {
   clientMessageId: string
   text: string
   content: ClaudeSdkUserContent
+  /** The body as the person sent it, so an attached image shows as one; defaults to `text`. */
+  blocks?: AgentJournalMessageItem['blocks']
 }
 
 type Listener = (event: AgentSessionSubscribeEvent) => void
@@ -74,7 +85,7 @@ export class ClaudeStructuredSession {
       () => this.projector.currentScope(),
       this.now
     )
-    this.options = new ClaudeSessionOptions(this.now)
+    this.options = new ClaudeSessionOptions(this.now, deps.picks)
   }
 
   get claudeSessionId(): string | null {
@@ -117,6 +128,7 @@ export class ClaudeStructuredSession {
   }
 
   private onMessage(message: SDKMessage): void {
+    this.options.observeFastModeState(message as { fast_mode_state?: unknown })
     if (message.type === 'system' && message.subtype === 'init') {
       if (this.providerSessionId !== message.session_id) {
         this.providerSessionId = message.session_id
@@ -181,7 +193,12 @@ export class ClaudeStructuredSession {
       submittedAt: this.now(),
       resolvedAt: this.now()
     }
-    this.publish(this.projector.userSent(input.clientMessageId, input.text))
+    this.publish(
+      this.projector.userSent(
+        input.clientMessageId,
+        input.blocks ?? [{ type: 'text', text: input.text }]
+      )
+    )
     const batch = this.store.recordSubmission(submission)
     this.emit({ type: 'batch', sessionId: this.sessionId, batch, fence: this.fence })
     const connection = await this.ensureOpen()
@@ -194,6 +211,7 @@ export class ClaudeStructuredSession {
     if (!this.connection || !this.working) {
       return false
     }
+    this.projector.stopRequested()
     await this.connection.control.interrupt()
     return true
   }
@@ -243,7 +261,7 @@ export class ClaudeStructuredSession {
   }
 
   history(request: JournalPageRequest): AgentSessionHistoryPage {
-    return { ...this.store.page(request), working: this.working }
+    return { ...this.store.page(request), working: this.working, fence: this.fence }
   }
 
   /** Sends the current state first, then every later batch, until the returned function runs. */
@@ -262,11 +280,27 @@ export class ClaudeStructuredSession {
   /** Applies a model, effort or Fast pick now, or at launch when Claude has not started yet. */
   async setOption(key: string, value: string): Promise<Record<string, string>> {
     const connection = this.connection ?? (this.opening ? await this.opening : null)
-    return this.options.set(connection?.control ?? null, key, value)
+    const picks = await this.options.set(connection?.control ?? null, key, value)
+    this.deps.onPicks?.(picks)
+    return picks
+  }
+
+  /** The options, with a restored chat's models listed before its Claude restarts: it is no new
+   *  chat, so the window applies its picks to it instead of holding them for a launch. */
+  async currentOptions(): Promise<AgentSessionOptionsResult> {
+    if (this.deps.resumeFrom && !this.connection && !this.options.hasListing) {
+      const listing = await this.deps.accountModels?.().catch(() => null)
+      if (listing) {
+        this.options.seedListing(listing.models, listing.fetchedAt)
+      }
+    }
+    return this.readOptions()
   }
 
   readOptions(): AgentSessionOptionsResult {
-    return { ...this.options.read(), sessionNeverStarted: this.providerSessionId === null }
+    // Why resumeFrom: a restored chat has a saved conversation, so its picks apply now, not as a new chat's.
+    const started = this.providerSessionId !== null || Boolean(this.deps.resumeFrom)
+    return { ...this.options.read(), sessionNeverStarted: !started }
   }
 
   modelCatalog(): AgentSessionModelCatalogResult {

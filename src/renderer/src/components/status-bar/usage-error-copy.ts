@@ -75,6 +75,15 @@ function getDelegatedCliRefreshProvider(
   return p.provider === 'grok' || p.provider === 'kimi' ? p.provider : null
 }
 
+/** Orca refreshes a managed account itself; an expired machine-wide login waits for the user. */
+function isExpiredSystemLogin(p: ProviderRateLimits): boolean {
+  return (
+    p.provider === 'claude' &&
+    p.usageMetadata?.failureKind === 'stale-token' &&
+    p.usageMetadata?.authProvenance === 'system'
+  )
+}
+
 export function getProviderUsageStatusLabel(p: ProviderRateLimits): string {
   const delegatedCliProvider = getDelegatedCliRefreshProvider(p)
   if (delegatedCliProvider === 'grok') {
@@ -85,6 +94,9 @@ export function getProviderUsageStatusLabel(p: ProviderRateLimits): string {
   }
   if (p.usageMetadata?.awaitingLiveReading) {
     return translate('statusBar.usage.noReadingYet', 'No reading yet')
+  }
+  if (isExpiredSystemLogin(p)) {
+    return translate('statusBar.usage.sessionExpired', 'Session expired')
   }
   if (p.provider === 'claude') {
     switch (p.usageMetadata?.failureKind) {
@@ -146,6 +158,12 @@ export function getProviderUsageErrorMessage(p: ProviderRateLimits): string {
     return translate(
       'statusBar.usage.noReadingYetDetail',
       'This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn.'
+    )
+  }
+  if (isExpiredSystemLogin(p)) {
+    return translate(
+      'statusBar.usage.sessionExpiredDetail',
+      'The Claude login on this computer expired. Run claude login in a terminal, or pick an account in Settings > Accounts.'
     )
   }
   if (p.provider === 'claude') {

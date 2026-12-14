@@ -89,7 +89,7 @@ export const getAccountsClaudeSearchEntries = createLocalizedCatalog(() => [
     title: translate('auto.components.settings.accounts.search.75682e1b62', 'Claude Accounts'),
     description: translate(
       'auto.components.settings.accounts.search.dd75a73991',
-      'Optional account switching for Claude while preserving shared chat context.'
+      'Account switching for Claude while preserving shared chat context.'
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.accounts.search.e14049e1a8', 'claude'),
@@ -120,7 +120,7 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
     title: translate('auto.components.settings.accounts.search.17c5d244eb', 'Codex Accounts'),
     description: translate(
       'auto.components.settings.accounts.search.b40d5b6570',
-      'Optional account switching for Codex and live rate limit fetching.'
+      'Account switching for Codex and live rate limit fetching.'
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.accounts.search.70d1b8def5', 'codex'),
@@ -150,7 +150,7 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
     title: translate('auto.components.settings.accounts.search.a4bcfd6f86', 'Active Codex Account'),
     description: translate(
       'auto.components.settings.accounts.search.87a4a8584e',
-      'Choose which optional saved Codex account powers live quota reads.'
+      'Choose which saved Codex account powers live quota reads.'
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.accounts.search.70d1b8def5', 'codex'),

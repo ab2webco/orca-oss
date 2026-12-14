@@ -62,7 +62,7 @@ import {
 import RightSidebar from './components/right-sidebar'
 import { MobileInstallRequestDialog } from './components/MobileInstallRequestDialog'
 import { GameOwnerQuestionsWatcher } from './components/game-inbox/GameOwnerQuestionsWatcher'
-import { TeamTabAutoOpen } from './components/team-panel/TeamTabAutoOpen'
+import { LeadHomeAutoOpen } from './components/team-sidebar/LeadHomeAutoOpen'
 import { StarNagCard } from './components/StarNagCard'
 import { MemoryPressureWarningCard } from './components/memory-pressure/MemoryPressureWarningCard'
 import { StarNagAgentValueMomentObserver } from './components/star-nag/StarNagAgentValueMomentObserver'
@@ -241,7 +241,9 @@ import {
   refreshTerminalProviderSnapshotCapabilities
 } from './components/terminal/terminal-provider-snapshot-capability'
 import { useLocalStructuredSessionTabsSync } from './runtime/local-structured-session-tabs-sync/use-local-structured-session-tabs-sync'
+import { useNativeChatDraftLoad } from './app-shell/startup/use-native-chat-draft-load'
 import { useRemoteRuntimeRecoveryTriggers } from './runtime/use-remote-runtime-recovery-triggers'
+import { persistableRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 
 // Why: bound the resume-record loss window on a hard kill to ~1 min; capture skips unchanged records so per-tick cost is negligible.
 const SLEEPING_AGENT_RESUME_CAPTURE_INTERVAL_MS = 60_000
@@ -797,6 +799,7 @@ function App(): React.JSX.Element {
   // Subscribe to IPC push events
   useIpcEvents()
   useRemoteRuntimeRecoveryTriggers()
+  useNativeChatDraftLoad()
   useLocalStructuredSessionTabsSync()
   useAutomationDispatchEvents()
   useAgentStallTimers()
@@ -1442,7 +1445,8 @@ function App(): React.JSX.Element {
     const write: Partial<PersistedUIState> = {
       sidebarWidth,
       rightSidebarOpen,
-      rightSidebarTab,
+      // Why: the agent tabs follow a live selection that does not survive a restart (ORCA-1652).
+      rightSidebarTab: persistableRightSidebarTab(rightSidebarTab),
       rightSidebarExplorerView,
       rightSidebarWidth,
       markdownTocPanelWidth,
@@ -2431,7 +2435,7 @@ function App(): React.JSX.Element {
                               </div>
                             </div>
                           )}
-                        <div className="flex flex-1 min-w-0 min-h-0 flex-col">
+                        <div data-orca-main="" className="flex flex-1 min-w-0 min-h-0 flex-col">
                           {shouldMountTerminalWorkbench ? (
                             <div
                               className={
@@ -2887,7 +2891,7 @@ function App(): React.JSX.Element {
       <Toaster closeButton toastOptions={{ className: 'font-sans text-sm' }} />
       <SkillFreshnessNudge />
       <GameOwnerQuestionsWatcher />
-      <TeamTabAutoOpen />
+      <LeadHomeAutoOpen />
       <WorktreeBaseFallbackDialog />
       <PinnedTabCloseDialog />
       <RunningTerminalCloseDialog />

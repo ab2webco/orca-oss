@@ -1,4 +1,5 @@
 import { test, expect } from './helpers/orca-app'
+import { agentHome } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam, type SeededMember } from './helpers/team-office-seed'
@@ -21,7 +22,7 @@ test('Pixel draws a team on three machines as a floor per machine', async ({
   test.setTimeout(300_000)
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: team })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     await writeSettings(orcaPage, {
       orchestratorGame: { scene: 'quest', panel: { look: 'game', style: 'pixel' } }
     })
@@ -35,7 +36,7 @@ test('Pixel draws a team on three machines as a floor per machine', async ({
       await orcaPage.evaluate((wide) => {
         const s = window.__store!.getState()
         s.setRightSidebarOpen(true)
-        s.setRightSidebarTab('team')
+        s.setRightSidebarTab('agent')
         if (wide) {
           s.setRightSidebarWidth(350)
         }

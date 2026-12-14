@@ -17,6 +17,7 @@ import { GameTeamMemoryChip } from './GameTeamMemoryChip'
 import type { TeamPrRow } from '../../../../shared/team-panel-model-types'
 import { GameMemberReplyForm } from './GameMemberReplyForm'
 import type { GameMemberReply } from './game-inbox-threads-client'
+import { gameTeamPostSubjectOf } from '../../../../shared/orchestrator-game-team-post-subject'
 
 /** Who the lead and each ticket's member are, so a post shows its author's face and name. */
 export type GameTeamThreadPeople = {
@@ -24,6 +25,8 @@ export type GameTeamThreadPeople = {
   byTicket: ReadonlyMap<string, TeamScenePortraitSubject>
   /** Each ticket's PR as the PRs tab reads it, for a report's or a ready post's card. */
   prByTicket?: ReadonlyMap<string, TeamPrRow>
+  /** The person's GitHub avatar for their own posts; null without GitHub sign-in. */
+  ownerAvatarUrl?: string | null
 }
 
 // Why the mail kinds: the tag reads the same here as in the per-ticket threads.
@@ -33,17 +36,6 @@ const TAG_KIND: Partial<Record<GameTeamPostKind, string>> = {
   question: 'question',
   blocked: 'escalation'
 }
-
-// Why: Orca's own subjects that only name the kind; the badge already says it (ORCA-1702 review).
-const KIND_ONLY_SUBJECTS: ReadonlySet<string> = new Set([
-  'question',
-  'decision',
-  'escalation',
-  'report',
-  'status',
-  'merge ready',
-  'handoff'
-])
 
 function authorName(author: GameTeamAuthor, people: GameTeamThreadPeople): string {
   switch (author.kind) {
@@ -82,15 +74,34 @@ function Face({
       <Icon className="size-4" />
     </span>
   )
+  if (author.kind === 'owner' && people.ownerAvatarUrl) {
+    return <OwnerAvatar url={people.ownerAvatarUrl} fallback={icon} />
+  }
   return who ? <TeamCardFace who={who} size={28} fallback={icon} /> : icon
 }
 
-// Why: members prefix subjects with their ticket, which the post already names.
-function subjectWithoutTicket(subject: string, ticket: string | null): string {
-  const trimmed = subject.trim()
-  return ticket && trimmed.toUpperCase().startsWith(`${ticket.toUpperCase()}:`)
-    ? trimmed.slice(ticket.length + 1).trimStart()
-    : trimmed
+/** The person's GitHub face; the plain icon when it cannot load (offline, revoked, moved). */
+function OwnerAvatar({
+  url,
+  fallback
+}: {
+  url: string
+  fallback: React.JSX.Element
+}): React.JSX.Element {
+  const [failed, setFailed] = React.useState(false)
+  if (failed) {
+    return fallback
+  }
+  return (
+    <img
+      data-team-owner-avatar=""
+      src={url}
+      alt=""
+      aria-hidden
+      className="size-7 shrink-0 rounded-[7px] bg-muted object-cover"
+      onError={() => setFailed(true)}
+    />
+  )
 }
 
 function failureText(post: GameTeamPost): string | null {
@@ -112,8 +123,13 @@ function QuietPost({
   post: GameTeamPost
   people: GameTeamThreadPeople
 }): React.JSX.Element {
-  const text =
-    post.kind === 'started'
+  const text = post.relayTo
+    ? translate(
+        'auto.components.game-inbox.GameTeamThreadView.relayed',
+        'Passed your message to {{tickets}}',
+        { tickets: post.relayTo.join(', ') }
+      )
+    : post.kind === 'started'
       ? translate(
           'auto.components.game-inbox.GameTeamThreadView.started',
           '{{who}} started {{ticket}}',
@@ -124,9 +140,19 @@ function QuietPost({
     <div
       data-testid={`game-team-post-${post.id}`}
       data-team-post-kind={post.kind}
+      data-team-post-relay={post.relayTo?.join(' ')}
       className="flex min-w-0 items-center gap-2 px-4 py-1 font-mono text-[11px] text-muted-foreground"
     >
-      <span className={cn('min-w-0 truncate', post.failure && 'text-destructive')}>{text}</span>
+      {/* Why wrap a relay: its recipients are the point, a cut list hides who got the words. */}
+      <span
+        className={cn(
+          'min-w-0',
+          post.relayTo ? 'break-words' : 'truncate',
+          post.failure && 'text-destructive'
+        )}
+      >
+        {text}
+      </span>
       <span className="ml-auto shrink-0">{formatUiRelativeTimeFromDate(post.at)}</span>
     </div>
   )
@@ -143,7 +169,7 @@ function Post({
   answered: GameTeamPost | undefined
   onReply: (reply: GameMemberReply) => Promise<void>
 }): React.JSX.Element {
-  if (post.kind === 'started' || post.kind === 'system') {
+  if (post.kind === 'started' || post.kind === 'system' || post.relayTo) {
     return <QuietPost post={post} people={people} />
   }
   if (post.kind === 'memory') {
@@ -164,13 +190,8 @@ function Post({
       : undefined
   const refs = post.prs.filter((ref) => ref !== card?.url && ref !== card?.label)
   const name = authorName(post.author, people)
-  const subject = subjectWithoutTicket(post.subject, post.ticket)
-  // Why: a reply's "Re: …" subject repeats the line that quotes what it answers.
-  const showSubject =
-    subject !== '' &&
-    subject !== post.body.trim() &&
-    !(answered && /^re:/i.test(subject)) &&
-    !KIND_ONLY_SUBJECTS.has(subject.toLowerCase())
+  // Why the reply flag: a reply's "Re: …" subject repeats the line that quotes what it answers.
+  const subject = gameTeamPostSubjectOf(post, answered !== undefined)
   return (
     <article
       data-testid={`game-team-post-${post.id}`}
@@ -198,7 +219,7 @@ function Post({
             )}
           </p>
         ) : null}
-        {showSubject ? <p className="text-[13px] font-medium break-words">{subject}</p> : null}
+        {subject ? <p className="text-[13px] font-medium break-words">{subject}</p> : null}
         {post.body ? (
           <p className="line-clamp-8 text-[13px] break-words whitespace-pre-wrap">{post.body}</p>
         ) : null}

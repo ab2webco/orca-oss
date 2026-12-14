@@ -296,7 +296,8 @@ function removeCodexPluginEnvironmentCommands(definitions: HookDefinition[]): Ho
 function getRuntimeHooksWithSystemUserHooks(
   runtimeHooks: Record<string, HookDefinition[]> | undefined,
   isManagedCommand: (command: string | undefined) => boolean,
-  runtimeConfigPath: string = getConfigPath()
+  runtimeConfigPath: string = getConfigPath(),
+  options: CodexRuntimeHookOptions = {}
 ): {
   hooks: Record<string, HookDefinition[]>
   trustEntries: MirroredRuntimeUserHookTrustEntry[]
@@ -322,9 +323,17 @@ function getRuntimeHooksWithSystemUserHooks(
       continue
     }
 
-    const systemUserDefinitions = removeCodexPluginEnvironmentCommands(
+    const userDefinitions = removeCodexPluginEnvironmentCommands(
       removeManagedCommands(systemDefinitions, isManagedCommand)
     )
+    const systemUserDefinitions = options.reviewedUserHooksOnly
+      ? keepReviewedUserHooks(
+          systemConfigPath,
+          eventName,
+          userDefinitions,
+          trustedSystemHookSignatures
+        )
+      : userDefinitions
     if (systemUserDefinitions.length === 0) {
       continue
     }
@@ -342,6 +351,37 @@ function getRuntimeHooksWithSystemUserHooks(
       isManagedCommand
     )
   }
+}
+
+export type CodexRuntimeHookOptions = {
+  /** Copy only the system hooks the user reviewed (trusted or turned off) in ~/.codex (ORCA-1734). */
+  reviewedUserHooksOnly?: boolean
+}
+
+// Why: Codex stops on "Hooks need review" for any other hook before its first prompt, and skips that
+// hook until it is trusted anyway; an Orca-launched member has no one at its pane to answer.
+function keepReviewedUserHooks(
+  systemConfigPath: string,
+  eventName: string,
+  definitions: readonly HookDefinition[],
+  reviewed: ReadonlyMap<string, TrustedSystemHookSignatureState>
+): HookDefinition[] {
+  return definitions.flatMap((definition, groupIndex) => {
+    const hooks = (Array.isArray(definition.hooks) ? definition.hooks : []).filter(
+      (hook, handlerIndex) => {
+        const entry = createCodexHookTrustEntry(
+          systemConfigPath,
+          eventName,
+          groupIndex,
+          handlerIndex,
+          definition,
+          hook
+        )
+        return entry !== null && reviewed.has(getCodexHookTrustSignature(entry))
+      }
+    )
+    return hooks.length > 0 ? [{ ...definition, hooks }] : []
+  })
 }
 
 type TrustedSystemHookSignatureState = {
@@ -1263,7 +1303,10 @@ export class CodexHookService {
   // Why: runtimeHomePath defaults to the shared managed mirror, but a managed
   // account launching against its own self-contained CODEX_HOME passes that
   // per-account home so hooks.json/config.toml/trust land where codex reads.
-  install(runtimeHomePath: string = getOrcaManagedCodexHomePath()): AgentHookInstallStatus {
+  install(
+    runtimeHomePath: string = getOrcaManagedCodexHomePath(),
+    options: CodexRuntimeHookOptions = {}
+  ): AgentHookInstallStatus {
     const configPath = getConfigPath(runtimeHomePath)
     const scriptPath = getManagedScriptPath()
     // Why: must run before this install rewrites hooks.json/config.toml —
@@ -1285,7 +1328,12 @@ export class CodexHookService {
     // Why: match by script filename (not exact command) so a fresh install sweeps stale entries from older builds or a different userData path.
     const isManagedCommand = createManagedCommandMatcher(getCodexManagedScriptFileName())
     const command = getManagedCommand(scriptPath)
-    const hookPlan = getRuntimeHooksWithSystemUserHooks(config.hooks, isManagedCommand, configPath)
+    const hookPlan = getRuntimeHooksWithSystemUserHooks(
+      config.hooks,
+      isManagedCommand,
+      configPath,
+      options
+    )
     const nextHooks = hookPlan.hooks
     const managedEvents = new Set<string>(CODEX_EVENTS)
 
@@ -1515,7 +1563,8 @@ export class CodexHookService {
   }
 
   refreshRuntimeUserHooks(
-    runtimeHomePath: string = getOrcaManagedCodexHomePath()
+    runtimeHomePath: string = getOrcaManagedCodexHomePath(),
+    options: CodexRuntimeHookOptions = {}
   ): AgentHookInstallStatus {
     const configPath = getConfigPath(runtimeHomePath)
     // Why: same as install() — capture in-Orca approvals before this refresh
@@ -1535,7 +1584,12 @@ export class CodexHookService {
     }
 
     const isManagedCommand = createManagedCommandMatcher(getCodexManagedScriptFileName())
-    const hookPlan = getRuntimeHooksWithSystemUserHooks(config.hooks, isManagedCommand, configPath)
+    const hookPlan = getRuntimeHooksWithSystemUserHooks(
+      config.hooks,
+      isManagedCommand,
+      configPath,
+      options
+    )
     config.hooks = hookPlan.hooks
     writeCodexHooksJson(configPath, hookPlan.hooks)
 

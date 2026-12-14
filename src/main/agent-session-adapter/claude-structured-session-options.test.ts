@@ -96,4 +96,79 @@ describe('ClaudeStructuredSession options', () => {
     expect(control.setModel).toHaveBeenCalledWith('claude-opus-5-5')
     expect(session.readOptions().current.model).toBe('claude-opus-5-5')
   })
+
+  it("lists a restored chat's models from the account before Claude restarts, so its picks apply", async () => {
+    const accountModels = vi.fn(async () => ({
+      models: [
+        {
+          value: 'claude-opus-5-5',
+          displayName: 'Opus 5.5',
+          description: '',
+          supportsFastMode: true
+        }
+      ],
+      fetchedAt: 2
+    }))
+    const restored = new ClaudeStructuredSession('chat-2', {
+      open: vi.fn(),
+      launch: vi.fn(),
+      resumeFrom: 'claude-9',
+      picks: { fastMode: 'true' },
+      accountModels
+    })
+
+    const options = await restored.currentOptions()
+
+    expect(options).toMatchObject({
+      sessionNeverStarted: false,
+      listedModelIds: ['claude-opus-5-5'],
+      fastModeSupport: { supported: true },
+      current: { fastMode: true }
+    })
+    expect(restored.modelCatalog()).toMatchObject({ origin: 'probe', fetchedAt: 2 })
+  })
+
+  it('leaves a new chat to the launch catalog, as before', async () => {
+    const accountModels = vi.fn(async () => null)
+    const fresh = new ClaudeStructuredSession('chat-3', {
+      open: vi.fn(),
+      launch: vi.fn(),
+      accountModels
+    })
+
+    expect(await fresh.currentOptions()).toMatchObject({
+      sessionNeverStarted: true,
+      modelsKnown: false
+    })
+    expect(accountModels).not.toHaveBeenCalled()
+  })
+
+  it('reports the Fast mode state Claude restates on its frames, as upstream does', async () => {
+    const { session, deliver } = chat()
+    await session.send(hello)
+    expect(session.readOptions().current).not.toHaveProperty('fastModeState')
+
+    deliver({
+      type: 'system',
+      subtype: 'init',
+      session_id: 'claude-1',
+      slash_commands: [],
+      model: 'claude-opus-5-5',
+      permissionMode: 'default',
+      fast_mode_state: 'off'
+    })
+    expect(session.readOptions().current.fastModeState).toBe('off')
+
+    deliver({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      duration_ms: 5,
+      fast_mode_state: 'cooldown'
+    })
+    expect(session.readOptions().current.fastModeState).toBe('cooldown')
+
+    deliver({ type: 'result', subtype: 'success', is_error: false, fast_mode_state: 'turbo' })
+    expect(session.readOptions().current.fastModeState).toBe('cooldown')
+  })
 })

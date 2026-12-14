@@ -14,8 +14,7 @@ import {
   resetWebSessionTabsSnapshotFreshnessForTests,
   type WebSessionTabsSyncState
 } from './web-session-tabs-sync'
-import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
-import { agentStatusRecord } from '../store/slices/agent-statuses-by-pane-key'
+import { agentStatusesFrom, agentStatusRecord } from '../store/slices/agent-statuses-by-pane-key'
 
 // Why: status maps are owner instances with lazy caches; compare and clone their rows.
 const comparable = <T extends { agentStatusByPaneKey?: ReadonlyMap<string, unknown> }>(

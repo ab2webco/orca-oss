@@ -73,6 +73,7 @@ describe('TeamMemberCancelLaunchAction', () => {
 
   it("names the queued card's place and what holds it in its line", () => {
     const line = teamMemberCardLine({
+      status: 'idle',
       needsYou: false,
       ask: null,
       condition: 'queued',

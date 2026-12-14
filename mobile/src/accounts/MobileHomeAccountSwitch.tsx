@@ -1,3 +1,4 @@
+import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
 import { ChevronRight } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../theme/dynamic-type-text'
@@ -5,6 +6,8 @@ import type { AccountsSnapshot, ProviderKey } from '../components/account-usage-
 import { ClaudeIcon, OpenAIIcon } from '../components/AgentIcons'
 import type { HostProfile } from '../transport/types'
 import { colors, radii, spacing } from '../theme/mobile-theme'
+import { deviceUiLocale } from '../locale/device-ui-locale'
+import { homeWordsOf } from '../locale/home-words'
 
 type Props = {
   connectedHosts: HostProfile[]
@@ -18,18 +21,24 @@ export type AccountSwitchRow = {
   subtitle: string
 }
 
-function activeEmail(snapshot: AccountsSnapshot, provider: ProviderKey): string {
+function activeEmail(
+  snapshot: AccountsSnapshot,
+  provider: ProviderKey,
+  systemDefault: string
+): string {
   const section = snapshot[provider]
   const active = section.accounts.find((account) => account.id === section.activeAccountId)
-  return active?.email ?? 'System default'
+  return active?.email ?? systemDefault
 }
 
 /** Why Codex only as a fallback: this row advertises the Claude switch the user could not find,
  *  so a Claude-less host still gets a truthful label instead of an empty one. */
 export function accountSwitchRows(
   connectedHosts: HostProfile[],
-  accountsByHost: Partial<Record<string, AccountsSnapshot>>
+  accountsByHost: Partial<Record<string, AccountsSnapshot>>,
+  locale: SupportedUiLocale = 'en'
 ): AccountSwitchRow[] {
+  const words = homeWordsOf(locale)
   const showHostName = connectedHosts.length > 1
   return connectedHosts.map((host) => {
     const snapshot = accountsByHost[host.id]
@@ -39,7 +48,9 @@ export function accountSwitchRows(
         : 'claude'
     // Why not "System default" here: with no snapshot (or a rejected one) nothing is known,
     // and naming a login the host never reported is the blind switch this series is correcting.
-    const account = snapshot ? activeEmail(snapshot, provider) : 'Choose an account'
+    const account = snapshot
+      ? activeEmail(snapshot, provider, words.systemDefault)
+      : words.chooseAccount
     return {
       hostId: host.id,
       provider,
@@ -49,18 +60,20 @@ export function accountSwitchRows(
 }
 
 export function MobileHomeAccountSwitch(props: Props) {
-  const rows = accountSwitchRows(props.connectedHosts, props.accountsByHost)
+  const locale = deviceUiLocale()
+  const words = homeWordsOf(locale)
+  const rows = accountSwitchRows(props.connectedHosts, props.accountsByHost, locale)
   if (rows.length === 0) {
     return null
   }
   return (
     <>
-      <Text style={styles.sectionHeading}>Accounts</Text>
+      <Text style={styles.sectionHeading}>{words.accounts}</Text>
       {rows.map((row) => (
         <Pressable
           key={row.hostId}
           accessibilityRole="button"
-          accessibilityLabel={`Switch account — ${row.subtitle}`}
+          accessibilityLabel={words.switchAccountFor(row.subtitle)}
           style={({ pressed }) => [styles.switchCard, pressed && styles.switchCardPressed]}
           onPress={() => props.onOpenAccounts(row.hostId)}
         >
@@ -72,7 +85,7 @@ export function MobileHomeAccountSwitch(props: Props) {
             )}
           </View>
           <View style={styles.switchInfo}>
-            <Text style={styles.switchLabel}>Switch account</Text>
+            <Text style={styles.switchLabel}>{words.switchAccount}</Text>
             <Text style={styles.switchSubtitle} numberOfLines={1}>
               {row.subtitle}
             </Text>

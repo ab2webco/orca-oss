@@ -1,3 +1,4 @@
+import { sameWorktrees } from './team-panel-scope-worktrees'
 import type { RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
 import type { TeamPanelModelReads } from './team-panel-model-of'
 import type { CrashReportBreadcrumbData } from '../../../../shared/crash-reporting'
@@ -324,6 +325,10 @@ export function createTeamPanelModelPoller(deps: TeamPanelPollDeps, intervalMs: 
           opening: true,
           timer: setInterval(() => void refresh(), intervalMs)
         }
+        void refresh()
+      } else if (!sameWorktrees(active.scope.worktreeIds, scope.worktreeIds)) {
+        // Why: after a reload the project's worktrees load after its scope, under the same key (ORCA-1652).
+        active.scope = scope
         void refresh()
       } else if (shows && active.shown === 0 && active.refs > 0) {
         restart(active)

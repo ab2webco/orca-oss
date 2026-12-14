@@ -5,6 +5,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { expectPlaceholdersFit } from './helpers/placeholder-fit'
 import { openTeamInbox, postLeadAgentRow } from './helpers/team-panel-inbox'
+import { openTeamInbox as openBandeja, teamInbox } from './helpers/agent-home'
 import { waitForRuntimeWorktree } from './helpers/game-cycle-contract'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
@@ -19,6 +20,20 @@ const PANEL_WIDTHS = [
 
 const PR_URL = 'https://github.com/o/r/pull/41'
 type RuntimeCall = (event: unknown, args: { method: string }) => Promise<{ result?: object }>
+
+/**
+ * Signs the e2e app in to GitHub as far as the Team thread asks: `gh:viewer` with an avatar. The
+ * e2e host has no gh login; a data URL keeps the face offline.
+ */
+async function giveGitHubViewer(electronApp: ElectronApplication): Promise<void> {
+  await electronApp.evaluate(({ ipcMain }) => {
+    const face = `data:image/svg+xml,${encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><rect width="28" height="28" fill="#2f6feb"/><circle cx="14" cy="11" r="5" fill="#fff"/><rect x="6" y="18" width="16" height="8" rx="4" fill="#fff"/></svg>'
+    )}`
+    ipcMain.removeHandler('gh:viewer')
+    ipcMain.handle('gh:viewer', () => ({ login: 'e2e-owner', email: null, avatarUrl: face }))
+  })
+}
 
 /**
  * Lays ORCA-12's open PR over the real game.state, as a GitHub read would give it: the member's
@@ -228,7 +243,7 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     const renameAsk = ask('May I rename the Inbox tab to Mail?')
     const renameQuestion = await pendingQuestion('rename the Inbox')
 
-    // Since ORCA-1072 the Inbox is the Team panel's tab; it finds the lead through its agent row.
+    // Since ORCA-1652 the Inbox is Bandeja, the lead's tab; it finds the lead through its agent row.
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
     // Why each member's row too: game.state lists a member, and the painter its character, only once
     // its pane's hooks report, as a real launch's agent does; the stdin stand-in never posts.
@@ -243,9 +258,11 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
       })
     }
     await giveOrca12APr(electronApp)
-    const { inboxTab, inbox } = await openTeamInbox(orcaPage)
+    await giveGitHubViewer(electronApp)
+    const { home, needsYou: inbox, count } = await openTeamInbox(orcaPage)
     // The team's mail lands, but nothing is for the person, so no count.
-    await expect(inboxTab).toHaveText('Inbox')
+    await expect(home).toBeVisible()
+    await expect(count).toHaveCount(0)
     // Every Inbox screen at the panel's minimum, default and maximum width, in both themes.
     const captureEveryWidth = async (name: string): Promise<void> => {
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
@@ -256,7 +273,8 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
         )
         for (const theme of ['dark', 'light'] as const) {
           await setTheme(orcaPage, theme)
-          await expectPlaceholdersFit(inbox, `in ${name} at the ${label} panel width ${theme}`)
+          // Why all of Bandeja: the part on screen changes as the spec walks its tabs.
+          await expectPlaceholdersFit(teamInbox(orcaPage), `in ${name} at ${width}px ${theme}`)
           await orcaPage.screenshot({
             animations: 'disabled',
             path: testInfo.outputPath(`${name}-panel-${label}-${theme}.png`)
@@ -265,20 +283,17 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
       }
       await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(280))
     }
-    await expect(inbox.getByRole('tab', { name: /Waiting/ })).toContainText('2')
-
-    await inbox.getByRole('tab', { name: /Waiting/ }).click()
-    await expect(inbox.locator('[data-testid^="team-inbox-waiting-"]')).toHaveCount(2)
+    const waiting = inbox.locator('[data-agent-home-waiting] [data-testid^="team-inbox-waiting-"]')
+    await expect(waiting).toHaveCount(2)
     await captureEveryWidth('waiting')
 
-    await inbox.getByRole('tab', { name: /Answered/ }).click()
-    const answered = inbox.locator('[data-testid^="team-inbox-answered-"]')
+    await openBandeja(orcaPage, 'answered')
+    const answered = home.locator('[data-testid^="team-inbox-answered-"]')
     await expect(answered).toHaveCount(1)
     await expect(answered).toContainText('8080')
 
-    // The Team thread (ORCA-1702): the lead's and every member's mail as one chat.
-    await inbox.getByRole('tab', { name: /Thread/ }).click()
-    const thread = inbox.getByTestId('game-team-thread')
+    // The Team thread (ORCA-1702) is Bandeja's Messages: the lead's and every member's mail as one chat.
+    const thread = (await openBandeja(orcaPage, 'messages')).getByTestId('game-team-thread')
     await expect(thread.getByText('Ship the arcade in lab.111, or wait for lab.112?')).toBeVisible()
     await expect(thread.getByText('Rebase before the PR.')).toBeVisible()
     // A screenshot of a list that does not scroll proves nothing about the rows above the fold.
@@ -305,13 +320,13 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     ).toBeVisible()
 
     // The person writes to the whole team: it is mail to the lead, and the lead's reply shows here.
-    const composer = inbox.getByRole('textbox', { name: 'Your message to the team' })
+    const composer = teamInbox(orcaPage).getByRole('textbox', {
+      name: 'Your message to the lead, who passes it on'
+    })
     // Why: like a chat, the composer sits on the panel's bottom with the thread filling the space above.
     const gapUnder = await composer.evaluate((node) => {
-      // Why the Inbox's parent: the panel's own scroller, whose bottom is the panel's bottom bar.
-      const panelBottom = node
-        .closest('[data-testid="team-panel-inbox"]')!
-        .parentElement!.getBoundingClientRect().bottom
+      // Why Bandeja's root: its bottom is the panel's bottom bar (ORCA-1652).
+      const panelBottom = node.closest('[data-team-inbox]')!.getBoundingClientRect().bottom
       return panelBottom - node.closest('form')!.getBoundingClientRect().bottom
     })
     expect(gapUnder).toBeLessThan(16)
@@ -331,6 +346,19 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
       })
       .toBeTruthy()
     await expect(thread.getByText('Pause the arcade until the release.')).toBeVisible()
+    // The person's own posts carry their GitHub face, not the plain icon.
+    const ownPost = thread
+      .locator('[data-testid^="game-team-post-"]')
+      .filter({ hasText: 'Pause the arcade until the release.' })
+      .last()
+    await expect(ownPost.locator('img[data-team-owner-avatar]')).toBeVisible()
+    await expect
+      .poll(() =>
+        ownPost
+          .locator('img[data-team-owner-avatar]')
+          .evaluate((img) => (img as HTMLImageElement).naturalWidth)
+      )
+      .toBeGreaterThan(0)
     await client.call('orchestration.reply', {
       id: postId!,
       body: 'Paused; ORCA-12 waits for the release.',
@@ -342,6 +370,28 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
       .poll(() => thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
       .toBeLessThan(4)
     await captureEveryWidth('thread-post')
+
+    // The lead relays the person's words to two members: one quiet line naming both, never its instruction.
+    const relay =
+      'Message from the person in the Team thread: "Pause the arcade until the release." Reply to your lead confirming.'
+    await send(lead, busy.handle, 'status', 'From the person', relay)
+    await send(lead, asking.handle, 'status', 'From the person', relay)
+    const relayLine = thread.locator('[data-team-post-relay]')
+    await expect(relayLine).toHaveCount(1)
+    await expect(relayLine).toHaveAttribute('data-team-post-relay', 'ORCA-12 ORCA-14')
+    await expect(thread.getByText(/Reply to your lead confirming/)).toHaveCount(0)
+    // The Thread in Spanish, as the person reads it.
+    await writeSettings(orcaPage, { uiLanguage: 'es' })
+    await expect(relayLine).toContainText('Reenvió tu mensaje a ORCA-12, ORCA-14')
+    await expect(
+      teamInbox(orcaPage).getByRole('textbox', { name: 'Tu mensaje al lead, que lo reenvía' })
+    ).toBeVisible()
+    await orcaPage.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath('thread-relay-es-dark.png')
+    })
+    await writeSettings(orcaPage, { uiLanguage: 'en' })
+    await expect(relayLine).toContainText('Passed your message to ORCA-12, ORCA-14')
     // Why after the captures: each one changed the panel's width, and the thread must keep its end in sight.
     await expect
       .poll(() => thread.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
@@ -384,17 +434,14 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     await captureEveryWidth('thread-memory')
 
     // One ticket's posts only, from the filter.
-    await inbox.getByTestId('game-team-thread-filter').click()
+    await orcaPage.getByTestId('game-team-thread-filter').click()
     await orcaPage.getByRole('option', { name: 'ORCA-14' }).click()
     await expect(thread.getByText('Keep Inbox')).toBeVisible()
     await expect(thread.getByText('Blocked on CI')).toHaveCount(0)
     await captureEveryWidth('thread-ticket')
-    await inbox.getByRole('tab', { name: /Answered/ }).click()
-    await expect(inbox.getByRole('tab', { name: /Answered/ })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
+    await openBandeja(orcaPage, 'answered')
     await captureEveryWidth('answered')
+    await openBandeja(orcaPage, 'pending')
 
     // The person answers a member for the lead: the member's blocked ask returns their words.
     const leadMail = async () =>
@@ -404,12 +451,12 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
         })
       ).result.inbox.messages.map((one) => one.subject)
     // Why 2: the gate and the CI escalation still wait on the lead, as game watch --lead alerts (ORCA-1482).
-    await expect(inbox.getByRole('tab', { name: /Waiting/ })).toContainText('2')
+    await expect(waiting).toHaveCount(2)
     await expect.poll(leadMail).toContainEqual(expect.stringContaining('Owner answered ORCA-14'))
 
     // And overrides an answer the lead gave: the member hears it on that question's thread.
-    await inbox.getByRole('tab', { name: /Answered/ }).click()
-    const portRow = inbox.getByTestId(`team-inbox-answered-${portQuestion}`)
+    await openBandeja(orcaPage, 'answered')
+    const portRow = home.getByTestId(`team-inbox-answered-${portQuestion}`)
     await portRow.getByRole('button', { name: 'Override' }).click()
     await portRow.getByRole('textbox', { name: 'Your answer to ORCA-14' }).fill('Use 3000')
     await captureEveryWidth('override')

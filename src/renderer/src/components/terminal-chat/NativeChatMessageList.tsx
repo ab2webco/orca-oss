@@ -46,9 +46,17 @@ function ImageAttachmentRefs({ blocks }: { blocks: NativeChatBlock[] }): React.J
   if (images.length === 0) {
     return null
   }
+  // Why: the same image can be attached twice; its source plus its repeat count keeps keys unique.
+  const seen = new Map<string, number>()
+  const keyed = images.map((image) => {
+    const source = image.path ?? image.url ?? image.alt ?? 'image'
+    const repeat = seen.get(source) ?? 0
+    seen.set(source, repeat + 1)
+    return { image, key: `${source}#${repeat}` }
+  })
   return (
     <div className="mb-2 flex flex-wrap gap-1.5">
-      {images.map((image, index) => {
+      {keyed.map(({ image, key }) => {
         const label = image.alt ?? image.path ?? image.url ?? 'Image'
         const name =
           image.path && isNativeChatPastedImagePath(image.path)
@@ -58,7 +66,7 @@ function ImageAttachmentRefs({ blocks }: { blocks: NativeChatBlock[] }): React.J
               : label
         return (
           <div
-            key={`${label}-${index}`}
+            key={key}
             className="flex max-w-full items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1 text-xs text-muted-foreground"
             title={label}
           >

@@ -1,4 +1,5 @@
 import { test, expect } from './helpers/orca-app'
+import { agentHome } from './helpers/agent-home'
 import { setTheme, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
 import { openOfficeTeam } from './helpers/team-office-seed'
@@ -20,7 +21,7 @@ test("Pixel's sky follows the project's zone and turns with the clock", async ({
     members: [{ name: 'Ada · ORCA-401 Build', state: 'working' }]
   })
   try {
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     const scene = panel.locator('[data-team-scene="pixel"]')
     await writeSettings(orcaPage, {
       orchestratorGame: {

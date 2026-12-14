@@ -8,7 +8,7 @@ vi.mock('@/i18n/i18n', () => ({
   getIntlLocale: () => 'en'
 }))
 
-let sidebar = { rightSidebarOpen: true, rightSidebarTab: 'team' }
+let sidebar = { rightSidebarOpen: true, rightSidebarTab: 'agent' }
 let memberOfTab: TeamMemberCard | null = null
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: typeof sidebar) => unknown) => selector(sidebar)
@@ -17,6 +17,9 @@ const memberHook = vi.hoisted(() => vi.fn())
 const lookHook = vi.hoisted(() => vi.fn(() => 'game'))
 vi.mock('./use-team-panel-model', () => ({ useTeamMemberOfTab: memberHook }))
 vi.mock('./use-team-panel-look', () => ({ useTeamPanelLook: lookHook }))
+vi.mock('@/components/team-sidebar/use-team-model-shown', () => ({
+  useTeamModelShown: () => sidebar.rightSidebarOpen
+}))
 
 const { TeamMemberPaneHeader } = await import('./TeamMemberPaneHeader')
 
@@ -59,7 +62,7 @@ const render = (): string => renderToStaticMarkup(<TeamMemberPaneHeader tabId="t
 
 describe('TeamMemberPaneHeader', () => {
   beforeEach(() => {
-    sidebar = { rightSidebarOpen: true, rightSidebarTab: 'team' }
+    sidebar = { rightSidebarOpen: true, rightSidebarTab: 'agent' }
     memberOfTab = member()
     memberHook.mockReset()
     memberHook.mockImplementation(() => memberOfTab)
@@ -113,14 +116,14 @@ describe('TeamMemberPaneHeader', () => {
 
   // Why: the model is read only while the panel is open; a closed panel would leave it stale.
   it('draws nothing once the Team panel is closed', () => {
-    sidebar = { rightSidebarOpen: false, rightSidebarTab: 'team' }
+    sidebar = { rightSidebarOpen: false, rightSidebarTab: 'agent' }
 
     expect(render()).toBe('')
   })
 
   // Why: every terminal tab mounts the header; reading while closed would pin the orca.yaml read open.
   it('reads neither the member nor the panel settings while the Team panel is closed', () => {
-    sidebar = { rightSidebarOpen: false, rightSidebarTab: 'team' }
+    sidebar = { rightSidebarOpen: false, rightSidebarTab: 'agent' }
     render()
 
     expect(memberHook).not.toHaveBeenCalled()

@@ -2,6 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome, expandHomeScene, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -193,12 +194,10 @@ test("Pixel draws Quest's sword for Quest only, and a scene file's own prop or n
       .toBe('working')
 
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const scene = orcaPage.getByTestId('team-panel').locator('[data-team-scene="pixel"]')
+    // The scene lives on the lead's Home, opened to its full height (ORCA-1652).
+    await openLeadHome(orcaPage)
+    await expandHomeScene(orcaPage)
+    const scene = agentHome(orcaPage).locator('[data-team-scene="pixel"]')
     for (const { name, prop } of SCENES) {
       const sceneFile = name === null ? undefined : `.orca/scenes/${name}`
       await writeSettings(orcaPage, {

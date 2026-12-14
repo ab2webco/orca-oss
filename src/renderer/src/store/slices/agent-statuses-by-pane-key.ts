@@ -11,12 +11,10 @@ export type AgentStatusReplacement = readonly [paneKey: string, entry: AgentStat
 
 /** Takes ownership of `rows`: the caller must not change the map afterwards. */
 export function agentStatusesOwning(rows: Map<string, AgentStatusEntry>): AgentStatusesByPaneKey {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: upstream's owner stores the rows as given and returns them unchanged; its entry type differs from ours only until src/shared re-exports upstream's.
   return new AcceptedAgentStatuses(rows as never) as unknown as AgentStatusesByPaneKey
 }
 
 function ownRows(rows: Map<string, unknown>): AgentStatusesByPaneKey {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the loose test overloads pass rows that are not AgentStatusEntry; the owner never reads their fields.
   return agentStatusesOwning(rows as Map<string, AgentStatusEntry>)
 }
 

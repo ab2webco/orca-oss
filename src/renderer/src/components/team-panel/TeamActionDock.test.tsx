@@ -120,6 +120,29 @@ describe('TeamActionDock', () => {
     expect(props.onOpenLead).toHaveBeenCalled()
   })
 
+  it('in a header, puts every action in the slot menu and shows only the run line under it', async () => {
+    const slot = document.createElement('span')
+    document.body.appendChild(slot)
+    const { container, props, draw } = await render({ menuSlot: slot })
+    expect(buttons(container)).toEqual([])
+    expect(container.querySelector('[aria-label="Stop every member"]')).toBeNull()
+    expect(container.querySelector('section')?.childElementCount).toBe(0)
+    const trigger = slot.querySelector<HTMLButtonElement>('[aria-label="All actions"]')
+    expect(trigger).not.toBeNull()
+    await click(trigger)
+    const row = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((one) =>
+      one.textContent?.startsWith('Release')
+    )
+    const now = Date.now()
+    await click(row)
+    expect(props.onRun).toHaveBeenCalledWith(ACTIONS[4])
+    expect(container.querySelector('[data-team-action-running]')?.textContent).toBe(
+      'Running Release…'
+    )
+    await draw({ lead: { state: 'done', stateStartedAt: now + 2000, reply: 'Shipped.' } })
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Release: Shipped.')
+  })
+
   it('asks before Stop, inline, and sends it only on confirm', async () => {
     const { container, props } = await render()
     await click(container.querySelector('[aria-label="Stop every member"]'))

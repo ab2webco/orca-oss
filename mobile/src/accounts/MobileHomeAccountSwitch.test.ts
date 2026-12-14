@@ -4,7 +4,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { decodeAccountsSnapshot, type AccountsSnapshot } from '../components/account-usage-state'
 import type { HostProfile } from '../transport/types'
-import { MobileHomeAccountSwitch } from './MobileHomeAccountSwitch'
+import { accountSwitchRows, MobileHomeAccountSwitch } from './MobileHomeAccountSwitch'
 
 const homeSource = readFileSync(new URL('../../app/index.tsx', import.meta.url), 'utf8')
 
@@ -135,6 +135,12 @@ describe('MobileHomeAccountSwitch', () => {
     act(() => switchRows()[0].props.onPress())
 
     expect(callbacks.onOpenAccounts).toHaveBeenCalledWith('desk')
+  })
+
+  it("names an unknown account in the phone's language", () => {
+    expect(accountSwitchRows([host('desk', 'Desk')], {}, 'es')[0]?.subtitle).toBe(
+      'Elige una cuenta'
+    )
   })
 
   it('falls back to the Codex identity when the host manages no Claude account', async () => {

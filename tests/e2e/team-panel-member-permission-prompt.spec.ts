@@ -12,6 +12,7 @@ import { test as base, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { seededReview, seedRendererGameState } from './helpers/game-state-renderer-seed'
 import { setTheme, setWindowWidth, THEMES, WIDTHS } from './helpers/settings-window'
+import { needsYou, openLeadHome, openTeamInbox, teamInbox, teamView } from './helpers/agent-home'
 import { writeSettings } from './helpers/settings-write'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -286,33 +287,39 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
   await emitCodexHookStatus(endpoint, { paneKey: pane.paneKey, worktreeId, state: 'done' })
 
   await setLook(orcaPage, 'plain')
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const card = panel.locator(`[data-team-card="member"][data-pane-key="${memberPaneKey}"]`)
-  const rosalina = panel.locator('[data-team-card="member"][data-pane-key="seed:1198"]')
-  const leadCard = panel.locator('[data-team-card="lead"]')
+  // The Team tab's cards are the left Team view's rows and the Homes they open (ORCA-1652).
+  const panel = await openLeadHome(orcaPage)
+  const card = teamView(orcaPage).locator(`[data-team-sidebar-agent="${memberPaneKey}"]`)
+  const rosalina = teamView(orcaPage).locator('[data-team-sidebar-agent="seed:1198"]')
+  const leadLine = panel.locator('[data-agent-home-header] [data-agent-home-line]')
   await expect(card).toBeVisible({ timeout: 90_000 })
 
   await expect(card).toContainText('Permission prompt: Bash', { timeout: 30_000 })
   await expect(card).not.toContainText('Waiting for your answer')
-  await expect(card.getByRole('button', { name: 'Answer in Inbox' })).toHaveCount(0)
-  await expect(rosalina).toContainText('CI failing')
+  await expect(rosalina.locator('[data-team-row-part="pr"]')).toHaveAttribute('title', /CI failing/)
   await expect(rosalina).not.toContainText('Done')
-  // Why 2: the member at its prompt and Rosalina on red CI; the merged one is finished.
-  await expect(leadCard).toContainText('Waiting on 2 agents')
-  await expect(leadCard).not.toContainText('Done')
+  // Why Ready, not a count: the lead Home's status is one plain word (ORCA-1652); the point of
+  // ORCA-1205 holds, a lead whose members still work never reads Done.
+  await expect(leadLine).toHaveText('Ready')
+  await expect(leadLine).not.toContainText('Done')
   await capture(electronApp, orcaPage, panel, 'team-card-permission-prompt', testInfo)
 
-  // The Inbox holds no question for it, and says so.
-  const inboxTab = panel.getByRole('tab', { name: /Inbox/ })
-  await inboxTab.click()
-  await expect(panel.getByText('Nothing waits for you')).toBeVisible()
-  await capture(electronApp, orcaPage, panel, 'inbox-with-permission-prompt', testInfo)
-  await panel.getByRole('tab', { name: /^Team/ }).click()
+  // Bandeja's Pending holds no question for it, and the lead Home no line pointing there.
+  await expect(panel.locator('[data-agent-home-needs-you-line]')).toHaveCount(0)
+  await openTeamInbox(orcaPage, 'pending')
+  await expect(needsYou(orcaPage).locator('[data-team-inbox-empty]')).toBeVisible()
+  await capture(
+    electronApp,
+    orcaPage,
+    teamInbox(orcaPage),
+    'inbox-with-permission-prompt',
+    testInfo
+  )
+
+  await card.click()
+  await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+  await expect(panel.getByRole('button', { name: 'Answer in Inbox' })).toHaveCount(0)
+  await openLeadHome(orcaPage)
 
   for (const style of ['office', 'pixel'] as const) {
     await setLook(orcaPage, 'game', style)
@@ -324,8 +331,10 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
   }
   await setLook(orcaPage, 'plain')
 
-  const answer = card.getByRole('button', { name: 'Answer in its terminal' })
-  await answer.click()
+  await card.click()
+  await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+  // Why the header's icon: it is the member Home's one way into the terminal (ORCA-1652).
+  await panel.locator('[data-agent-home-header] [data-team-open-terminal]').click()
   await expect
     .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeTabId))
     .toBe(shown.result.terminal.tabId)
@@ -345,6 +354,7 @@ test("a member's permission prompt opens its pane, and leaves its card once canc
     )
     .not.toContain('Permission prompt')
   await expect(card).toContainText('Idle')
-  await expect(card.getByRole('button', { name: 'Answer in its terminal' })).toHaveCount(0)
+  await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+  await expect(panel.locator('[data-team-open-terminal]')).toHaveCount(1)
   await capture(electronApp, orcaPage, panel, 'team-card-after-cancel', testInfo)
 })

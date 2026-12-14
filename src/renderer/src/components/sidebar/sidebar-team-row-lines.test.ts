@@ -73,7 +73,7 @@ function member(overrides: Partial<TeamMemberCard> = {}): TeamMemberCard {
 
 const ALL: WorktreeCardProperty[] = ['inline-agents', 'ports', 'account', 'model']
 const base = {
-  teamTabOpen: false,
+  leadHomeOpen: false,
   properties: ALL,
   flat: false,
   ports: [],
@@ -83,7 +83,7 @@ const base = {
 describe('sidebarTeamRowLines (V30 drawLeft)', () => {
   it('prints what a member does now while the Team tab is closed', () => {
     expect(sidebarTeamRowLines({ role: 'member', card: member() }, base).activity).toEqual({
-      text: 'Edit · tooltip.tsx',
+      text: 'Editing tooltip.tsx',
       asks: false
     })
   })
@@ -93,7 +93,7 @@ describe('sidebarTeamRowLines (V30 drawLeft)', () => {
       { role: 'member', card: member() },
       {
         ...base,
-        teamTabOpen: true
+        leadHomeOpen: true
       }
     )
     expect(lines.activity).toBeNull()
@@ -189,10 +189,10 @@ describe('sidebarTeamRowLines (V30 drawLeft)', () => {
     })
   })
 
-  it("leads the lead's line with its verb and never adds an extra line", () => {
+  it('names what the lead does in words, never its command, and adds no extra line', () => {
     const lines = sidebarTeamRowLines({ role: 'lead', card: lead }, { ...base, flat: true })
     expect(lines.activity).toEqual({
-      text: 'Orchestrating · Bash · gh pr checks 912',
+      text: 'Running a command',
       asks: false
     })
     expect(lines.extra).toBeNull()

@@ -8,8 +8,13 @@ import type { TeamAction } from '../../../../shared/team-panel-actions'
 import { TeamActionIcon } from './team-action-icons'
 import { teamActionHint, teamActionLabel, teamActionOffText } from './team-action-words'
 
+/** An entry about the lead itself, above the project's actions: Resume launches, Name your lead. */
+export type TeamLeadMenuItem = { id: string; label: string; onSelect: () => void }
+
 export type TeamActionMenuProps = {
   actions: TeamAction[]
+  /** The lead's own entries, first; they never run through the lead's prompt. */
+  leadItems?: readonly TeamLeadMenuItem[]
   /** While the lead works on a run, nothing else may start. */
   disabled: boolean
   onRun: (action: TeamAction) => void
@@ -20,7 +25,11 @@ export type TeamActionMenuProps = {
   onEditActions: (() => void) | null
   /** The dock, which the menu spans; the trigger when absent. */
   anchor?: React.RefObject<HTMLElement | null>
+  /** Top over the dock; bottom under a header's trigger. */
+  side?: 'top' | 'bottom'
 }
+
+const NO_LEAD_ITEMS: readonly TeamLeadMenuItem[] = []
 
 const ROW =
   'flex min-h-[30px] w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12.5px] hover:bg-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent'
@@ -64,12 +73,14 @@ function MenuRow({
 
 export function TeamActionMenu({
   actions,
+  leadItems = NO_LEAD_ITEMS,
   disabled,
   onRun,
   onStop,
   onNewAction,
   onEditActions,
-  anchor
+  anchor,
+  side = 'top'
 }: TeamActionMenuProps): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -87,6 +98,7 @@ export function TeamActionMenu({
       actions.filter((one) => one.orca !== null && !one.now && hit(one))
     ]
   ]
+  const shownLeadItems = leadItems.filter((one) => !q || one.label.toLowerCase().includes(q))
   const pick = (one: TeamAction): void => {
     setOpen(false)
     if (one.orca === 'stop') {
@@ -124,7 +136,8 @@ export function TeamActionMenu({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        side="top"
+        side={side}
+        align={side === 'bottom' ? 'end' : 'center'}
         sideOffset={6}
         role="menu"
         aria-label={label}
@@ -136,7 +149,10 @@ export function TeamActionMenu({
             setQuery('')
           }
         }}
-        className="flex max-h-[min(440px,62vh)] w-[calc(var(--radix-popper-anchor-width)-16px)] min-w-[200px] flex-col p-0"
+        className={cn(
+          'flex max-h-[min(440px,62vh)] min-w-[200px] flex-col p-0',
+          anchor ? 'w-[calc(var(--radix-popper-anchor-width)-16px)]' : 'w-64'
+        )}
       >
         <input
           type="search"
@@ -148,7 +164,26 @@ export function TeamActionMenu({
           className="mx-2 mb-1 mt-2 flex-none rounded-md border border-border bg-background px-2 py-1.5 text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         />
         <div className="min-h-0 flex-1 overflow-auto px-2 pb-1.5 scrollbar-sleek">
-          {groups.every(([, list]) => list.length === 0) ? (
+          {shownLeadItems.length > 0 ? (
+            <div data-team-lead-menu="">
+              <h4 className="mx-2 mb-1 mt-2 text-[11.5px] font-medium text-muted-foreground/70">
+                {translate('teamPanel.lead.badge', 'Lead')}
+              </h4>
+              {shownLeadItems.map((one) => (
+                <button
+                  key={one.id}
+                  type="button"
+                  role="menuitem"
+                  data-team-lead-menu-item={one.id}
+                  className={ROW}
+                  onClick={leave(one.onSelect)}
+                >
+                  <span className="min-w-0 truncate">{one.label}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {shownLeadItems.length === 0 && groups.every(([, list]) => list.length === 0) ? (
             <p className="mx-2 my-3 text-xs text-muted-foreground">
               {translate('teamPanel.actions.menu.none', 'No action with that name.')}
             </p>

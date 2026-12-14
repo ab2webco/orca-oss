@@ -111,6 +111,59 @@ describe('CodexHookService', () => {
     expect(runtimeToml).not.toContain(hookTrustHeader(`${systemHooksPath}:stop:0:0`, true))
   })
 
+  // Why (ORCA-1734): an unreviewed hook makes Codex stop on "Hooks need review" before its first
+  // prompt, where an unattended member waits unseen; Codex skips such a hook until it is trusted.
+  it("copies only reviewed system hooks for a member launch, and every hook for a person's pane", () => {
+    const systemCodexHome = join(homes.tmpHome, '.codex')
+    const systemHooksPath = join(systemCodexHome, 'hooks.json')
+    mkdirSync(systemCodexHome, { recursive: true })
+    writeFileSync(
+      systemHooksPath,
+      `${JSON.stringify({
+        hooks: {
+          Stop: [
+            { hooks: [{ type: 'command', command: 'user-hook' }] },
+            { hooks: [{ type: 'command', command: 'foreign-notify.sh' }] }
+          ]
+        }
+      })}\n`,
+      'utf-8'
+    )
+    writeFileSync(
+      join(systemCodexHome, 'config.toml'),
+      upsertHookTrustEntriesInContent('', [
+        {
+          sourcePath: systemHooksPath,
+          eventLabel: 'stop',
+          groupIndex: 0,
+          handlerIndex: 0,
+          command: 'user-hook'
+        }
+      ]),
+      'utf-8'
+    )
+    const managedHooksPath = join(homes.userDataDir, 'codex-runtime-home', 'home', 'hooks.json')
+    const runtimeUserCommands = (): string[] =>
+      Object.values(
+        (
+          JSON.parse(readFileSync(managedHooksPath, 'utf-8')) as {
+            hooks: Record<string, { hooks?: { command?: string }[] }[]>
+          }
+        ).hooks
+      )
+        .flat()
+        .flatMap((definition) => definition.hooks ?? [])
+        .map((hook) => hook.command ?? '')
+        .filter((command) => !isCodexManagedCommand(command))
+
+    const service = new CodexHookService()
+    expect(service.install(undefined, { reviewedUserHooksOnly: true }).state).toBe('installed')
+    expect(runtimeUserCommands()).toEqual(['user-hook'])
+
+    expect(service.install().state).toBe('installed')
+    expect(runtimeUserCommands()).toEqual(['user-hook', 'foreign-notify.sh'])
+  })
+
   it('runs managed PostToolUse status before mirrored user hooks', () => {
     const systemCodexHome = join(homes.tmpHome, '.codex')
     const systemHooksPath = join(systemCodexHome, 'hooks.json')

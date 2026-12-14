@@ -49,6 +49,11 @@ export type KeybindingActionId =
   | 'sidebar.ports.toggle'
   | 'sidebar.sleepingWorkspaces.toggle'
   | 'sidebar.focusWorktreeList'
+  | 'team.showTeam'
+  | 'team.showWorkspaces'
+  | 'team.goToLead'
+  | 'team.answerNeedsYou'
+  | 'team.nextNeedsYou'
   | 'floatingTerminal.toggle'
   | 'floatingWorkspace.maximize'
   | 'floatingWorkspace.minimize'
@@ -439,6 +444,52 @@ export const KEYBINDING_DEFINITIONS: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'sidebar', 'worktree', 'focus'],
     // Why: keep zoom.reset on the browser-standard Mod+0; this chord was unreachable while it shared that default (#8584).
     defaultBindings: platformBindings(['Mod+Shift+0'])
+  },
+  {
+    id: 'team.showTeam',
+    title: 'Show Team',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'team', 'lead', 'members', 'rail', 'sidebar'],
+    defaultBindings: platformBindings(['Mod+Shift+H']),
+    allowInTerminal: true
+  },
+  {
+    id: 'team.showWorkspaces',
+    title: 'Show Workspaces',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'workspaces', 'projects', 'rail', 'sidebar'],
+    defaultBindings: platformBindings(['Mod+Shift+K']),
+    allowInTerminal: true
+  },
+  {
+    id: 'team.goToLead',
+    title: 'Go to Lead',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'team', 'lead', 'orchestrator'],
+    defaultBindings: platformBindings(['Mod+Shift+L']),
+    allowInTerminal: true
+  },
+  {
+    id: 'team.answerNeedsYou',
+    title: 'Answer Needs You',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'team', 'needs you', 'question', 'answer', 'owner'],
+    // Why focus only: the chord moves to the first answer; sending one stays a deliberate key press.
+    defaultBindings: platformBindings(['Mod+Shift+Y']),
+    allowInTerminal: true
+  },
+  {
+    id: 'team.nextNeedsYou',
+    title: 'Next Member Needing You',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'team', 'member', 'next', 'needs you', 'attention'],
+    defaultBindings: platformBindings(['Mod+Shift+X']),
+    allowInTerminal: true
   },
   {
     id: 'floatingTerminal.toggle',

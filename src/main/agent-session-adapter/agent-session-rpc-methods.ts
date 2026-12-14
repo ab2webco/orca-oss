@@ -21,6 +21,7 @@ import { SubscribeParams } from '../../shared/rpc-contract/structured-agent-sess
 import { defineMethod, defineStreamingMethod, type RpcAnyMethod } from '../runtime/rpc/core'
 import { AccountCreateParams } from './agent-session-create-params'
 import { agentSessionCreateSupportMethod } from './agent-session-create-support-method'
+import { agentSessionHoldMethods } from './agent-session-hold-methods'
 import { agentSessionOptionMethods } from './agent-session-option-methods'
 import { agentSessionPromptMethods } from './agent-session-prompt-methods'
 import { agentSessionRenameMethod } from './agent-session-rename-method'
@@ -29,7 +30,7 @@ import {
   DEFAULT_AGENT_SESSION_TAB_TITLE,
   type AgentSessionTabInventory
 } from './agent-session-tab-inventory'
-import { savesClaudeSessionIn } from './agent-session-saved-chats'
+import { savesClaudeSessionIn, savesPicksIn } from './agent-session-saved-chats'
 import { agentSessionStatusMethods } from './agent-session-status-method'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
@@ -81,7 +82,10 @@ export function agentSessionRpcMethods(
         const { session, created } = registry.create(
           sessionId,
           { ...worktree, claudeAccountId },
-          { onClaudeSession: savesClaudeSessionIn(tabs, sessionId) }
+          {
+            onClaudeSession: savesClaudeSessionIn(tabs, sessionId),
+            onPicks: savesPicksIn(tabs, sessionId)
+          }
         )
         if (created) {
           tabs.add({
@@ -103,7 +107,8 @@ export function agentSessionRpcMethods(
             firstMessage = await session.send({
               clientMessageId: params.firstMessage.clientMessageId,
               text,
-              content
+              content,
+              blocks: params.firstMessage.body.blocks
             })
           } catch (error) {
             tabs.remove(session.sessionId)
@@ -152,7 +157,8 @@ export function agentSessionRpcMethods(
                 })
               : await session.send({
                   clientMessageId,
-                  ...(await claudeSendContent(params.body.blocks))
+                  ...(await claudeSendContent(params.body.blocks)),
+                  blocks: params.body.blocks
                 })
           return done(session, { clientMessageId, submission }, replayed)
         } catch (error) {
@@ -241,6 +247,7 @@ export function agentSessionRpcMethods(
     agentSessionRenameMethod(registry, tabs),
     agentSessionConversationCommandMethod(registry),
     ...agentSessionOptionMethods(registry),
+    ...agentSessionHoldMethods(registry),
     agentSessionCreateSupportMethod(),
     ...agentSessionStatusMethods()
   ]

@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome, showTeamView } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -112,16 +113,15 @@ test('removing a paused member’s worktree takes it off the Team panel, from th
     })
   }
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const cards = panel.locator('[data-team-card="member"]')
+  // Why the left Team rows: these members are paused, and the lead Home's Team now lists working
+  // members only; the left Team view holds every member (ORCA-1652).
+  await openLeadHome(orcaPage, { timeout: 60_000 })
+  const cards = (await showTeamView(orcaPage))
+    .locator('[data-team-sidebar-agent]')
+    .filter({ hasText: /E2E-80[123]/ })
   await expect(cards).toHaveCount(TICKETS.length, { timeout: 60_000 })
   for (const ticket of TICKETS) {
-    await expect(panel).toContainText(ticket)
+    await expect(cards.filter({ hasText: ticket })).toHaveCount(1)
   }
   await capture(orcaPage, testInfo.outputPath.bind(testInfo), 'paused-before')
 
@@ -134,6 +134,8 @@ test('removing a paused member’s worktree takes it off the Team panel, from th
   await orcaPage.evaluate(async (id) => {
     await window.__store!.getState().removeWorktree(id, true)
   }, worktreeOf['E2E-802'])
+  // Why again: removing a workspace can move the active one, which lets the lead Home go.
+  await openLeadHome(orcaPage)
 
   // Why count the cards: a panel between reads holds no text, so 'not.toContainText' passes on it.
   await expect(cards).toHaveCount(1, { timeout: 60_000 })

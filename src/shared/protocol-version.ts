@@ -246,6 +246,8 @@ export const MOBILE_TEAM_CONTROL_RUNTIME_CAPABILITY = 'mobile.team-control.v1' a
 export const MOBILE_TEAM_SCENE_RUNTIME_CAPABILITY = 'mobile.team-scene.v1' as const
 // Why: older hosts refuse game.characters from a phone, so its Team sheet shows no level bar (ORCA-1197).
 export const MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY = 'mobile.team-level.v1' as const
+// Why: older hosts refuse game.ownerReplyToMember and game.ownerPost from a phone, so its Team thread is read-only (ORCA-1702).
+export const MOBILE_TEAM_THREAD_RUNTIME_CAPABILITY = 'mobile.team-thread.v1' as const
 // Why: settings.update is strict, so an older host rejects agentTeamsPanel and statusColors (ORCA-1183).
 export const MOBILE_AGENT_TEAMS_SETTINGS_RUNTIME_CAPABILITY =
   'mobile.agent-teams-settings.v1' as const
@@ -359,7 +361,8 @@ export const RUNTIME_CAPABILITIES = [
   MOBILE_AGENT_TEAMS_NAMES_RUNTIME_CAPABILITY,
   MOBILE_TEAM_LEVEL_RUNTIME_CAPABILITY,
   MOBILE_NEW_TAB_ACCOUNT_RUNTIME_CAPABILITY,
-  TERMINAL_READ_SCREEN_RUNTIME_CAPABILITY
+  TERMINAL_READ_SCREEN_RUNTIME_CAPABILITY,
+  MOBILE_TEAM_THREAD_RUNTIME_CAPABILITY
 ] as const
 
 export type RuntimeCapability = (typeof RUNTIME_CAPABILITIES)[number] | (string & {})

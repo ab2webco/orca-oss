@@ -14,7 +14,7 @@ import {
 } from './team-card-text'
 import { TeamHostName } from './TeamHostName'
 import { teamStepText } from './team-step-text'
-import { teamAdvisorSourceText } from './TeamTabContent'
+import { teamAdvisorSourceText } from './TeamAdvisorCardRow'
 
 function Fact({
   label,

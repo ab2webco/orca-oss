@@ -145,6 +145,11 @@ export class CodexThreadConnection {
     }
   }
 
+  /** Names Codex's thread, as `codex resume` lists it. */
+  async rename(name: string): Promise<void> {
+    await this.connection.request('thread/name/set', { threadId: this.threadId, name })
+  }
+
   close(): Promise<boolean> {
     this.releaseTurnEndWaits()
     return this.connection.close()

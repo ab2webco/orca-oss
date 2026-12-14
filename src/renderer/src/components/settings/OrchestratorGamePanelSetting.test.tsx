@@ -41,12 +41,6 @@ function press(container: HTMLElement, group: string, label: string): void {
   act(() => target?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
 }
 
-function toggle(container: HTMLElement, label: string): void {
-  const target = container.querySelector<HTMLElement>(`[role="switch"][aria-label="${label}"]`)
-  expect(target, label).toBeTruthy()
-  act(() => target?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-}
-
 const segments = (container: HTMLElement, group: string): string[] =>
   Array.from(container.querySelectorAll(`[aria-label="${group}"] [role="radio"]`)).map(
     (entry) => entry.textContent?.trim() ?? ''
@@ -92,7 +86,7 @@ describe('GamePanelSetting', () => {
     view.unmount()
   })
 
-  it('is the global Panel section the gear targets, with look, style, PRs and Machines, no Queue', () => {
+  it('is the global Panel section the gear targets, with look and style, no PRs, Machines or Queue', () => {
     const updates: Partial<GlobalSettings>[] = []
     const view = render(
       <GamePanelSetting
@@ -103,21 +97,18 @@ describe('GamePanelSetting', () => {
 
     expect(view.container.querySelector('#agents-game-panel')).toBeTruthy()
     expect(view.container.textContent).toContain('Same data and actions in all three.')
-    // ORCA-1203: the look is the Team panel's, apart from the terminal's Default view.
+    // ORCA-1203, ORCA-1652: the look is the lead Home band's, apart from the terminal's Default view.
     expect(view.container.textContent).toContain(
-      'The Team panel in the right sidebar; Default view sets the terminal panes.'
+      "The band on the lead's Home in the right sidebar; Default view sets the terminal panes."
     )
     expect(view.container.textContent).not.toContain('Advisor')
     expect(view.container.textContent).not.toContain('Arcade')
     press(view.container, 'Scene style', 'Figures')
     expect(view.container.querySelector('[aria-label="Show Queue"]')).toBeNull()
-    toggle(view.container, 'Show Machines')
-    expect(updates).toEqual([
-      { orchestratorGame: { scene: 'quest', panel: { style: 'figures' } } },
-      {
-        orchestratorGame: { scene: 'quest', panel: { tabs: { machines: false } } }
-      }
-    ])
+    // ORCA-1652: the Team tab's PRs and Machines are gone, so are their switches.
+    expect(view.container.querySelector('[aria-label="Show Machines"]')).toBeNull()
+    expect(view.container.querySelector('[aria-label="Show PRs"]')).toBeNull()
+    expect(updates).toEqual([{ orchestratorGame: { scene: 'quest', panel: { style: 'figures' } } }])
     view.unmount()
   })
 
@@ -205,11 +196,11 @@ describe('ProjectGamePanelRows', () => {
 
   it('says what each row resolves to and which layer set it', () => {
     const view = projectRows(
-      { orchestratorGame: { panel: { tabs: { prs: false } } } },
+      { orchestratorGame: { panel: { advisor: false } } },
       { panel: { look: 'game', style: 'office' } }
     )
 
-    expect(view.container.textContent).toContain('Team panel: Game · from orca.yaml')
+    expect(view.container.textContent).toContain('Lead Home band: Game · from orca.yaml')
     expect(view.container.textContent).toContain('Office · from orca.yaml')
     expect(view.container.textContent).toContain('Off · global setting')
     expect(view.container.textContent).toContain('Row under the lead.')

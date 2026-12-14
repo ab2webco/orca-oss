@@ -4,6 +4,7 @@ import {
   applyManagedStatusLine,
   getManagedCommand,
   getStatusLineInstallMarkerPath,
+  getStatusLineInstallMarkerPaths,
   getStatusLineScriptFileName,
   getStatusLineScriptPath,
   getStatusLineSlotState,
@@ -41,7 +42,8 @@ export function installManagedStatusLine(
   // through their pinned accounts.
   const statusLineScriptPath = getStatusLineScriptPath(settingsPath)
   writeManagedScript(statusLineScriptPath, getManagedStatusLineScript('local'))
-  if (slot === 'user' || (slot === 'empty' && existsSync(markerPath))) {
+  const optedOut = getStatusLineInstallMarkerPaths(settingsPath).some((path) => existsSync(path))
+  if (slot === 'user' || (slot === 'empty' && optedOut)) {
     return config
   }
   const next = applyManagedStatusLine(
