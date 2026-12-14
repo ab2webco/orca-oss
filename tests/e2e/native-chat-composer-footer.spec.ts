@@ -159,6 +159,35 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
             expect(row.x).toBeGreaterThanOrEqual(field.x - 1)
             expect(row.x + row.width).toBeLessThanOrEqual(field.x + field.width + 1)
           }
+          // Why: the owner treats any overlap in the composer's row as a release blocker.
+          const buttons = await composer
+            .locator('[data-composer-field] button:visible')
+            .evaluateAll((nodes) =>
+              nodes.map((node) => {
+                const r = node.getBoundingClientRect()
+                return {
+                  name: node.getAttribute('aria-label') ?? node.textContent ?? '',
+                  x: r.x,
+                  y: r.y,
+                  w: r.width,
+                  h: r.height
+                }
+              })
+            )
+          for (const [i, a] of buttons.entries()) {
+            for (const b of buttons.slice(i + 1)) {
+              const overlap =
+                a.w > 0 &&
+                b.w > 0 &&
+                a.x + 1 < b.x + b.w &&
+                b.x + 1 < a.x + a.w &&
+                a.y + 1 < b.y + b.h &&
+                b.y + 1 < a.y + a.h
+              expect(overlap, `${name}: ${JSON.stringify(a)} overlaps ${JSON.stringify(b)}`).toBe(
+                false
+              )
+            }
+          }
           const chat = await composer.boundingBox()
           if (row && chat) {
             await orcaPage.screenshot({
