@@ -680,7 +680,7 @@ seconds per repo and source, so polling never multiplies GitHub or tracker calls
   searched with its `upstream` remote, since own work lives on the fork and contributions upstream.
   The first 5 get their CI (one checks call each, cached 60 seconds by `gh`). On GitLab it is the
   project's open merge requests. The Team panel's **PRs** tab lists them, each with what it waits
-  for ([`team-panel-prs-tab.tsx`](../../src/renderer/src/components/team-panel/team-panel-prs-tab.tsx)),
+  for,
   and `game handoff` and the lead's open-PR alerts read it too.
 - **To Do** (`project.todo`): my open tickets, done and cancelled left out. It fills the ticket list
   of **+ > Add member…** in the tab bar's **Team** group and the tickets `game wave` launches.
@@ -795,7 +795,7 @@ project Settings edits all but the two prompts, `rules`, `memberRules`, `mcpServ
 
 With no lead running, the native Team panel opens as **Your work** and heads it with **Start a team**:
 run `/orca-game:setup` in a Claude session there, then `/orca-game:lead`, and give the lead a ticket
-([`team-panel-first-run-hint.tsx`](../../src/renderer/src/components/team-panel/team-panel-first-run-hint.tsx), ORCA-1304).
+(ORCA-1304).
 
 ```yaml
 # orca.yaml

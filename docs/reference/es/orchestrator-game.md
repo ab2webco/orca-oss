@@ -722,7 +722,7 @@ todavía lee una vez por proyecto las secciones que guardó en `$.store` bajo `p
 PRs oculto ahí sigue oculto en la pestaña PRs del panel Team.
 
 ## My PRs y To Do
-<!-- sourceHash: a9da9377ba381000 -->
+<!-- sourceHash: 70bac44272b4009c -->
 
 Dos listas de todo el proyecto van en `game state` como `project` (el estado de un miembro no tiene
 ninguna), para que un líder en `main` sin PR propio siga sabiendo el trabajo abierto del equipo.
@@ -734,8 +734,7 @@ así que el sondeo nunca multiplica las llamadas a GitHub o al tracker
   busca con su remoto `upstream`, ya que el trabajo propio vive en el fork y las contribuciones en
   upstream. Los 5 primeros reciben su CI (una llamada de checks cada uno, en caché 60 segundos por
   `gh`). En GitLab son los merge requests abiertos del proyecto. La pestaña **PRs** del panel de
-  Equipo los lista, cada uno con lo que espera
-  ([`team-panel-prs-tab.tsx`](../../../src/renderer/src/components/team-panel/team-panel-prs-tab.tsx)),
+  Equipo los lista, cada uno con lo que espera,
   y también la leen `game handoff` y las alertas de PRs abiertos del líder.
 - **To Do** (`project.todo`): mis tickets abiertos, sin los hechos ni los cancelados. Llena la lista
   de tickets de **+ > Add member…** en el grupo **Team** de la barra de pestañas y los tickets que
@@ -843,7 +842,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: d1bb418e930df6b7 -->
+<!-- sourceHash: 12b64b38d5204cec -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -854,7 +853,7 @@ los Settings del proyecto editan todas salvo los dos prompts, `rules`, `memberRu
 
 Sin un líder en marcha, el panel Team nativo se abre como **Your work** y lo encabeza **Start a team**:
 correr `/orca-game:setup` en una sesión de Claude ahí, después `/orca-game:lead`, y darle un ticket al
-líder ([`team-panel-first-run-hint.tsx`](../../../src/renderer/src/components/team-panel/team-panel-first-run-hint.tsx), ORCA-1304).
+líder (ORCA-1304).
 
 ```yaml
 # orca.yaml
