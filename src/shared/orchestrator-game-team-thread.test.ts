@@ -234,6 +234,49 @@ describe('gameTeamThreadOf', () => {
     ])
   })
 
+  it("credits the lead's mail from a terminal handle it no longer answers to: a reminted, rotated or closed pane (ORCA-1742)", () => {
+    sequence = 0
+    const rows = [
+      // The person's post went to a handle the lead had then; the pane now answers as term_lead.
+      mail('term_old_lead', 'owner', {
+        type: 'escalation',
+        subject: 'Owner in the Team thread: Pause the arcade',
+        payload: JSON.stringify({ ownerPost: true, text: 'Pause the arcade', ticket: null })
+      }),
+      mail('owner', 'term_32692a4a', {
+        subject: 'Re: Owner in the Team thread: Pause the arcade',
+        body: 'Paused.',
+        reply_to: 'msg_1'
+      }),
+      mail('dispatch:d1', 'term_old_lead', { body: 'Rebase on main.' }),
+      mail('term_1', 'term_retired_lead', { body: 'Stop and wait.' })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(posts.map((post) => [post.id, post.author])).toEqual([
+      ['msg_1', { kind: 'owner' }],
+      ['msg_2', { kind: 'lead' }],
+      ['msg_3', { kind: 'lead' }],
+      ['msg_4', { kind: 'lead' }]
+    ])
+  })
+
+  it('keeps a peer lead and a known member as themselves, not as the lead', () => {
+    sequence = 0
+    const rows = [
+      mail('owner', 'term_peer', { subject: 'Re: Owner answered: Ship?' }),
+      mail('owner', 'term_1', { subject: 'Re: Owner in the Team thread: Ship?' })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows, { peerLeads: { term_peer: 'site' } }))
+
+    expect(posts.map((post) => post.author)).toEqual([
+      { kind: 'other', label: 'lead site' },
+      { kind: 'member', ticket: 'ORCA-1' }
+    ])
+  })
+
   it(`keeps the newest ${GAME_TEAM_POSTS_MAX} posts`, () => {
     sequence = 0
     const rows = Array.from({ length: GAME_TEAM_POSTS_MAX + 5 }, () => mail('term_lead', 'term_1'))

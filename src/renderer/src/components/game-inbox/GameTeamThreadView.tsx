@@ -17,7 +17,11 @@ import { GameTeamMemoryChip } from './GameTeamMemoryChip'
 import type { TeamPrRow } from '../../../../shared/team-panel-model-types'
 import { GameMemberReplyForm } from './GameMemberReplyForm'
 import type { GameMemberReply } from './game-inbox-threads-client'
-import { gameTeamPostSubjectOf } from '../../../../shared/orchestrator-game-team-post-subject'
+import {
+  gameTeamOwnerQuoteOf,
+  gameTeamPostSubjectOf
+} from '../../../../shared/orchestrator-game-team-post-subject'
+import { gameTeamAuthorOf } from '../../../../shared/orchestrator-game-team-author'
 
 /** Who the lead and each ticket's member are, so a post shows its author's face and name. */
 export type GameTeamThreadPeople = {
@@ -37,7 +41,8 @@ const TAG_KIND: Partial<Record<GameTeamPostKind, string>> = {
   blocked: 'escalation'
 }
 
-function authorName(author: GameTeamAuthor, people: GameTeamThreadPeople): string {
+function authorName(sent: GameTeamAuthor, people: GameTeamThreadPeople): string {
+  const author = gameTeamAuthorOf(sent)
   switch (author.kind) {
     case 'lead':
       return (
@@ -53,12 +58,13 @@ function authorName(author: GameTeamAuthor, people: GameTeamThreadPeople): strin
 }
 
 function Face({
-  author,
+  author: sent,
   people
 }: {
   author: GameTeamAuthor
   people: GameTeamThreadPeople
 }): React.JSX.Element {
+  const author = gameTeamAuthorOf(sent)
   const who =
     author.kind === 'lead'
       ? people.lead
@@ -190,6 +196,7 @@ function Post({
       : undefined
   const refs = post.prs.filter((ref) => ref !== card?.url && ref !== card?.label)
   const name = authorName(post.author, people)
+  const quote = gameTeamOwnerQuoteOf(post, answered)
   // Why the reply flag: a reply's "Re: …" subject repeats the line that quotes what it answers.
   const subject = gameTeamPostSubjectOf(post, answered !== undefined)
   return (
@@ -202,13 +209,24 @@ function Post({
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
           <span className="shrink-0 text-[13px] font-medium text-foreground">{name}</span>
-          {post.ticket && post.author.kind !== 'other' && post.ticket !== name ? (
+          {post.ticket && gameTeamAuthorOf(post.author).kind !== 'other' && post.ticket !== name ? (
             <span className="shrink-0 font-mono">{post.ticket}</span>
           ) : null}
           {tag ? <GameInboxKindTag kind={tag} failed={failure !== null} /> : null}
           <span className="ml-auto shrink-0">{formatUiRelativeTimeFromDate(post.at)}</span>
         </div>
-        {answered ? (
+        {quote !== null ? (
+          <p
+            data-team-post-quote=""
+            className="truncate border-l-2 border-border pl-2 text-xs text-muted-foreground"
+          >
+            {translate(
+              'auto.components.game-inbox.GameTeamThreadView.ownerQuote',
+              'You wrote: “{{words}}”',
+              { words: quote }
+            )}
+          </p>
+        ) : answered ? (
           <p className="truncate text-xs text-muted-foreground">
             {translate(
               'auto.components.game-inbox.GameTeamThreadView.inReplyTo',
