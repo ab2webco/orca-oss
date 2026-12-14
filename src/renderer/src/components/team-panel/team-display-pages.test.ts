@@ -70,8 +70,16 @@ const page = <K extends TeamDisplayPage['id']>(pages: TeamDisplayPage[], id: K) 
   pages.find((one): one is Extract<TeamDisplayPage, { id: K }> => one.id === id)
 
 describe('teamDisplayPagesOf', () => {
-  it("draws V28's five pages in order", () => {
+  it("draws V28's pages in order, leaving out one Orca has no data for", () => {
+    // Why: the owner saw Quality as a big empty digit over 'No data' (ORCA-1652).
     expect(teamDisplayPagesOf(model()).map((one) => one.id)).toEqual([
+      'summary',
+      'delivery',
+      'machines',
+      'usage'
+    ])
+    const withCi = model({ metrics: { kind: 'ready', value: { ...metrics, ciGreenPercent: 92 } } })
+    expect(teamDisplayPagesOf(withCi).map((one) => one.id)).toEqual([
       'summary',
       'delivery',
       'quality',
@@ -142,7 +150,7 @@ describe('teamDisplayPagesOf', () => {
     })
   })
 
-  it('invents nothing when the host publishes no metrics or a tab is off', () => {
+  it('invents nothing when the host publishes no metrics or a tab is off: only the summary is left', () => {
     const pages = teamDisplayPagesOf(
       model({
         metrics: { kind: 'unavailable' },
@@ -152,24 +160,12 @@ describe('teamDisplayPagesOf', () => {
       })
     )
 
+    expect(pages.map((one) => one.id)).toEqual(['summary'])
     expect(page(pages, 'summary')).toMatchObject({
       alerts: null,
       queued: null,
       mergedToday: null,
       meters: { ciGreenPercent: null, sessionPercent: null, weeklyPercent: null }
     })
-    expect(page(pages, 'delivery')).toMatchObject({
-      merged7d: null,
-      days: [],
-      leadTimeMedianMs: null
-    })
-    expect(page(pages, 'quality')).toEqual({
-      id: 'quality',
-      ciGreenPercent: null,
-      ciGreenPerDay: null,
-      flakyChecks: null
-    })
-    expect(page(pages, 'machines')).toEqual({ id: 'machines', rows: null })
-    expect(page(pages, 'usage')).toEqual({ id: 'usage', costPerDay: null, accounts: null })
   })
 })

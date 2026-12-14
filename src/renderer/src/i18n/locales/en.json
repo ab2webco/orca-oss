@@ -4927,7 +4927,6 @@
           "b7e4d2a19c": "Onboarding"
         },
         "SidebarToolbar": {
-          "87d0064026": "Workspace board moved to the bottom bar",
           "a30e34eb5c": "Close workspace board",
           "49f62c5665": "Workspace board",
           "19e32d0e5f": "Open folder picker to add a project",
@@ -11708,7 +11707,7 @@
           "terminalBand": "Terminal band",
           "band": "Show the band",
           "bandDescription": "Off, Agent Teams panes run flat with the HUD off. On, they take the mode and HUD set here.",
-          "terminalBandDescription": "How Agent Teams terminal panes start; they draw no scene since the Team panel, which uses Panel look."
+          "terminalBandDescription": "How Agent Teams terminal panes start; they draw no scene since the lead's Home band, which uses Panel look."
         },
         "OrchestratorGameLeadSetting": {
           "cap": "Member cap",
@@ -11809,7 +11808,7 @@
           "show": "Show the game",
           "view": "Default view",
           "showDescription": "Off starts Agent Teams panes as plain Claude and keeps the default view for when it is back on.",
-          "viewDescription": "How Agent Teams terminal panes draw the game, with what it costs. The Team panel follows it until you pick a Panel look. Each project can change it, and one pane with /orca-game:view."
+          "viewDescription": "How Agent Teams terminal panes draw the game, with what it costs. The lead's Home band follows it until you pick a Panel look. Each project can change it, and one pane with /orca-game:view."
         },
         "OrchestratorGamePanelSetting": {
           "advisor": "Advisor",
@@ -11818,7 +11817,7 @@
           "arcadeDescription": "A perfect merge saves a game.",
           "description": "The right sidebar panel for your agents. Each project can change it in its own settings.",
           "look": "Panel look",
-          "lookDescription": "The Team panel in the right sidebar; Default view sets the terminal panes. Same data and actions in all three.",
+          "lookDescription": "The band on the lead's Home in the right sidebar; Default view sets the terminal panes. Same data and actions in all three.",
           "lookDisplay": "Display",
           "lookGame": "Game",
           "lookPlain": "Plain",
@@ -11833,7 +11832,7 @@
           "styleOffice": "Office",
           "stylePixel": "Pixel",
           "title": "Panel",
-          "teamPanelLook": "Team panel: {{look}}"
+          "teamPanelLook": "Lead Home band: {{look}}"
         },
         "orchestrator-game-style-fallback-note": {
           "fixed": "{{style}} always draws Orca's own art; this scene changes Pixel only."
@@ -16758,14 +16757,15 @@
           "started": "{{who}} started {{ticket}}",
           "inReplyTo": "Re: {{subject}}",
           "empty": "Nobody on the team has written yet.",
-          "olderHost": "This host's Orca shows only the members' mail here; update it to see the whole team."
+          "olderHost": "This host's Orca shows only the members' mail here; update it to see the whole team.",
+          "relayed": "Passed your message to {{tickets}}"
         },
         "GameTeamThreadTab": {
           "filter": "Show posts about",
           "all": "Whole team",
-          "postLabel": "Your message to the team",
-          "post": "Write to the team",
-          "postAbout": "Write about {{ticket}}"
+          "postLabel": "Your message to the lead, who passes it on",
+          "post": "Write to the lead",
+          "postAbout": "To the lead: {{ticket}}"
         },
         "gameInboxThreadsClient": {
           "postUnavailable": "This host's Orca cannot take messages to the team yet; update it."
@@ -16986,11 +16986,11 @@
       "relay": {
         "dispatchBrief": "Task from the lead",
         "backgroundTask": "Background task",
-        "backgroundTaskFailed": "Background task failed",
-        "backgroundTaskKilled": "Background task stopped",
         "namedPlugin": "{{value0}} plugin",
         "plugin": "Plugin",
-        "system": "System"
+        "system": "System",
+        "backgroundTaskFailed": "Background task failed",
+        "backgroundTaskKilled": "Background task stopped"
       },
       "state": {
         "loading": {
@@ -17785,7 +17785,8 @@
       "code": "Coding",
       "tests": "Testing",
       "pr": "In PR",
-      "merge": "Merging"
+      "merge": "Merging",
+      "merged": "Merged"
     },
     "card": {
       "merged": "Merged",
@@ -17820,7 +17821,8 @@
         "tool": "Last tool",
         "modelChoice": "Model choice",
         "hostWorktreeMissing": "Add the host's repository to this window to open its terminal.",
-        "steward": "Steward"
+        "steward": "Steward",
+        "file": "File"
       },
       "usage": {
         "session": "5 h",
@@ -17837,7 +17839,9 @@
       "queuedOn": "Queued #{{position}} · waiting on {{reason}}",
       "cancelLaunch": "Cancel launch",
       "cancelLaunchConfirm": "Cancel the launch of {{name}}? It leaves the queue and never starts; launch it again later if needed.",
-      "cancelLaunchKeep": "Keep it queued"
+      "cancelLaunchKeep": "Keep it queued",
+      "pausedNoTerminal": "Paused: its terminal closed. Resume it to open one.",
+      "openTerminalOf": "Open {{name}}'s terminal"
     },
     "activity": {
       "state": "State",
@@ -17903,7 +17907,9 @@
       "retireFailed": "Could not retire the lead: {{value}}",
       "retireRunning": "The lead still runs, so it stays",
       "retireRestoring": "The lead is still being restored after the restart. Try again in a minute.",
-      "retireNotFound": "Orca found no single lead to retire"
+      "retireNotFound": "Orca found no single lead to retire",
+      "ready": "Ready",
+      "notSeenRunning": "Not seen running"
     },
     "advisor": {
       "label": "Advisor",
@@ -17929,12 +17935,15 @@
       }
     },
     "stopped": {
-      "by": "Stopped by {{by}}",
-      "plain": "Stopped",
       "paused": "Launches and pushes paused",
       "resume": "Resume",
       "resumeHint": "Lets launches, waves and pushes run again; queued starts begin",
-      "resumeFailed": "Could not clear the STOP"
+      "resumeFailed": "Could not clear the STOP",
+      "launchesPaused": "Launches paused",
+      "holds": "New launches, waves and pushes wait until you resume",
+      "holdsBy": "New launches, waves and pushes wait until you resume · set by {{by}}",
+      "pausedBy": "{{paused}} · by {{by}}",
+      "pausedByAt": "{{paused}} · by {{by}}, {{time}}"
     },
     "dropped": {
       "title": "Dropped · {{count}}",
@@ -18012,7 +18021,8 @@
         "new": "New action",
         "edit": "Edit",
         "noSettings": "A folder workspace has no project settings. Add its actions to orca.yaml in the folder."
-      }
+      },
+      "running": "Running {{action}}…"
     },
     "display": {
       "label": "Team metrics",
@@ -18105,7 +18115,6 @@
       "followingDefault": "Following the default plan · {{phase}}",
       "deviatedLead": "Off the lead's plan · {{phase}}",
       "deviatedDefault": "Off the default plan · {{phase}}",
-      "timing": "A new model applies from the next step, a new effort from the next turn.",
       "notApplied": "not applied",
       "notServed": "picked {{model}}, not served: another plugin may skip its hooks ({{steward}})",
       "raised": "{{arrow}} Up to {{to}}",
@@ -18128,12 +18137,13 @@
           "paysBack": "the switch pays for its cache rewrite",
           "upward": "the work needed a bigger model"
         }
-      }
+      },
+      "noChange": "no change yet"
     },
     "firstRun": {
       "title": "Start a team",
-      "setup": "in a Claude session here names your lead and sets up the project's game.",
-      "lead": "starts the lead. Give it a ticket: it launches one member per ticket."
+      "startLead": "Start the lead",
+      "setUp": "Set up the project"
     },
     "leadNotice": {
       "title": "{{project}} has a team.",
@@ -18142,6 +18152,17 @@
       "liveIn": "Its lead is in tab “{{tab}}” of {{worktree}}.",
       "live": "Its lead is live in another pane.",
       "dismiss": "Dismiss"
+    },
+    "status": {
+      "command": "Running a command",
+      "delegating": "Delegating to a subagent",
+      "editing": "Editing files",
+      "editingFile": "Editing {{file}}",
+      "questionOn": "Question on {{ticket}}",
+      "reading": "Reading files",
+      "readingFile": "Reading {{file}}",
+      "searching": "Searching the code",
+      "web": "Reading the web"
     }
   },
   "claudeDeadHooks": {
@@ -18194,9 +18215,6 @@
       "codexAccounts": "Codex accounts",
       "manage": "Manage accounts…"
     },
-    "createRow": {
-      "shortcuts": "Edit shortcuts…"
-    },
     "team": {
       "group": "Team",
       "goToLeadUnnamed": "Go to lead",
@@ -18205,7 +18223,6 @@
       "memberAccount": "Member account",
       "todoEmpty": "To Do is empty",
       "reopen": "Reopen team",
-      "reopenOn": "Reopens on {{value}}",
       "startFresh": "Start a new lead…",
       "chooseLead": "Choose the lead's account",
       "startFreshConfirm": "Start a new lead?",
@@ -18223,7 +18240,11 @@
       "retireConfirm": "Retire the saved lead? Orca forgets its conversation.",
       "retire": "Retire",
       "retireKept": "Retire saved lead…",
-      "retired": "Saved lead retired"
+      "retired": "Saved lead retired",
+      "reopenOn": "Reopens on {{value}}"
+    },
+    "createRow": {
+      "shortcuts": "Edit shortcuts…"
     }
   },
   "ssh": {
@@ -18238,10 +18259,293 @@
       "answerFailed": "Failed to answer the host key prompt"
     }
   },
+  "teamSidebar": {
+    "add": {
+      "label": "New",
+      "fromTicket": "Start from a ticket"
+    },
+    "loading": "Reading the team…",
+    "error": {
+      "title": "The team could not be read",
+      "retry": "Retry"
+    },
+    "empty": {
+      "title": "No lead in this project"
+    },
+    "rail": {
+      "team": "Team",
+      "label": "Navigation",
+      "workspaces": "Workspaces",
+      "more": "More",
+      "activity": "Activity",
+      "customize": "On the rail",
+      "offRail": "Open",
+      "machines": "Machines"
+    },
+    "needsYou": {
+      "placeholder": "Answer"
+    },
+    "host": {
+      "offline": "Offline",
+      "menu": "Host options",
+      "openMachine": "Open {{name}} in Machines"
+    },
+    "projects": {
+      "title": "Projects"
+    },
+    "leads": {
+      "unproven": "Not shown running",
+      "title": "Leads"
+    },
+    "member": {
+      "stop": "Stop and remove",
+      "stopOffline": "Its host is offline; Orca cannot reach it.",
+      "openPr": "Open {{pr}}"
+    },
+    "shortcut": {
+      "answer": "Answer the first question",
+      "next": "Next member needing you",
+      "lead": "Go to the lead",
+      "noQuestion": "Nothing needs you right now",
+      "noMember": "No member needs you right now",
+      "noLead": "No lead is running"
+    },
+    "agent": {
+      "home": "Home",
+      "connectors": "Connectors",
+      "chats": "Chats",
+      "files": "Files",
+      "none": "Select the lead or a member in Team.",
+      "connectorsReading": "Reading what {{name}} loads…",
+      "connectorsUnreadWhy": "Orca could not read {{name}}'s connectors: {{reason}}.",
+      "connectorsUnread": "Orca could not read {{name}}'s connectors.",
+      "mcpServers": "MCP servers",
+      "noneLoaded": "None.",
+      "claudeConnectors": "claude.ai connectors",
+      "connectorsAccount": "Read for {{account}}.",
+      "project": "Project",
+      "projectUnknown": "This window does not hold this agent's project.",
+      "automations": "Project's automations",
+      "automationsLoading": "Reading…",
+      "automationsUnavailable": "This project's automations cannot be read here.",
+      "automationsEmpty": "None yet",
+      "automationsOpen": "Automations",
+      "members": "Members",
+      "work": "Work",
+      "loading": "Reading the team…",
+      "gone": "This agent is no longer on the team.",
+      "scopeMissing": "{{name}} works on {{host}}, and this window does not hold its workspace, so its files and chats are not here.",
+      "scopeChats": "Chats in {{name}}'s workspace",
+      "scopeFiles": "Files of {{name}}'s workspace",
+      "settings": "Team settings",
+      "latestReport": "Latest report",
+      "workEmpty": "No report or PR yet",
+      "answerInNeedsYou": "Answer in Needs you",
+      "back": "Back to {{name}}",
+      "bandMenu": "Scene options",
+      "breadcrumb": "Breadcrumb",
+      "lookDisplay": "Display",
+      "lookScene": "Scene",
+      "messages": "Messages",
+      "advisorMark": "{{name}}, advisor ({{source}})",
+      "now": "Now",
+      "teamNow": "Team now",
+      "needsYouOne": "1 needs you",
+      "needsYouMany": "{{count}} need you",
+      "queueLine": "Queued: {{count}} · next {{pr}}",
+      "answerInInbox": "Answer in Inbox",
+      "openHome": "Open its Home",
+      "machine": "Machine",
+      "ticket": "Ticket",
+      "doing": "Doing",
+      "pr": "PR",
+      "model": "Model",
+      "elapsed": "Elapsed",
+      "openPage": "Open {{name}}",
+      "teamCrumb": "Team",
+      "helpers": "Helpers",
+      "noHelpers": "No helpers running",
+      "noSteward": "The steward has not changed the model yet",
+      "teamResting": "No one is working now; {{count}} members are paused or waiting",
+      "teamRestingOne": "No one is working now; 1 member is paused or waiting"
+    },
+    "gear": {
+      "account": "Orca account"
+    },
+    "hosts": {
+      "open": "Machines…"
+    },
+    "queue": {
+      "title": "Merge queue"
+    },
+    "inbox": {
+      "pending": "Pending",
+      "noAnswered": "Nothing answered yet"
+    },
+    "prs": {
+      "actions": "Actions for {{pr}}",
+      "open": "Open the PR",
+      "openMember": "Open {{name}}",
+      "copyLink": "Copy link",
+      "noMember": "No member",
+      "queued": "Queue #{{position}}",
+      "unavailable": "This project has no PRs to show."
+    },
+    "noLead": {
+      "unnamed": "The lead",
+      "leadOn": "{{name}} · {{host}}",
+      "title": "No lead in {{project}}",
+      "line": "A lead runs the team and reports to you.",
+      "start": "Start lead",
+      "setUp": "Set up project",
+      "projectLead": "Project lead"
+    },
+    "startLead": {
+      "pickTitle": "Start the lead on",
+      "quota": "5h {{session}} · 7d {{weekly}}"
+    },
+    "machines": {
+      "menu": "Actions for {{name}}",
+      "settings": "Host settings…",
+      "forget": "Forget this machine…",
+      "pair": "Pair a machine",
+      "loading": "Reading the machines"
+    },
+    "leadStart": {
+      "starting": "Starting the lead…",
+      "startingLine": "Claude is opening in a new tab with the lead command.",
+      "failed": "The lead did not start",
+      "failedLine": "Its Claude tab opened but never registered as the lead. Check that tab, then try again."
+    },
+    "noProject": {
+      "title": "No projects yet",
+      "add": "Add project"
+    }
+  },
+  "rightSidebar": {
+    "sessions": "Sessions"
+  },
+  "sidebar": {
+    "teamCount": {
+      "one": "1 member · Team",
+      "other": "{{count}} members · Team"
+    }
+  },
+  "onboarding": {
+    "check": {
+      "reason": {
+        "noProject": "No project yet",
+        "noWorkspace": "No workspace open",
+        "signedOut": "Signed out",
+        "limited": "Usage limit reached",
+        "noUsableAccount": "No account can start now",
+        "trackerSignedOut": "Not connected",
+        "leadDidNotStart": "The lead did not start"
+      },
+      "unknown": "Couldn't check",
+      "checking": "Checking…",
+      "retry": "Retry"
+    },
+    "project": {
+      "open": "Open a workspace",
+      "add": "Add a project",
+      "label": "Project",
+      "ok": "Workspace open",
+      "another": "Add another"
+    },
+    "account": {
+      "ok": "Ready; pick the account when the lead starts",
+      "label": "Agent account",
+      "fix": "Open accounts",
+      "add": "Add account",
+      "remoteName": "This project’s machine"
+    },
+    "tracker": {
+      "connected": "{{name}} connected",
+      "none": "None set; the lead works from what you ask it",
+      "label": "Tracker",
+      "fix": "Connect",
+      "add": "Connect one"
+    },
+    "guided": {
+      "eyebrow": "Welcome to Orca Lab",
+      "readyTitle": "All set",
+      "readySubtitle": "Every step checked. Your lead is running and ready for work.",
+      "customize": "Customize",
+      "later": "Finish later",
+      "done": "Start working",
+      "counter": "{{current}} of {{total}}",
+      "counterDone": "Done",
+      "back": "Back",
+      "next": "Next"
+    },
+    "lead": {
+      "label": "Lead",
+      "ok": "Running",
+      "on": "On {{account}}",
+      "start": "Start lead"
+    },
+    "customize": {
+      "finish": "Done",
+      "continue": "Continue"
+    },
+    "extras": {
+      "title": "Customize",
+      "subtitle": "All optional. Settings holds the same choices whenever you want to change them.",
+      "scene": "Team scene",
+      "view": "Agent view",
+      "machines": "Machines",
+      "machinesText": "Pair another computer to run members there too.",
+      "pair": "Pair a machine",
+      "more": "More",
+      "steps": "Default agent, theme, task sources and notifications",
+      "back": "Back to setup",
+      "model": "Lead model",
+      "modelText": "The model the lead starts with. Empty uses the agent's own default."
+    },
+    "step": {
+      "project": {
+        "title": "Which project will the team work on?",
+        "text": "Members work in their own workspace of this project, one per task."
+      },
+      "account": {
+        "title": "Which account runs the lead?",
+        "text": "The lead talks with you and launches members. Pick the account with the most room."
+      },
+      "tracker": {
+        "title": "Where does the work come from?",
+        "text": "With a tracker the lead takes tickets from its board. It is optional."
+      },
+      "lead": {
+        "title": "Start your lead",
+        "text": "It opens in the Team panel and waits for what you want done."
+      }
+    },
+    "preview": {
+      "project": "Your project",
+      "projectEmpty": "Your project’s files show here.",
+      "noReading": "No reading",
+      "used": "{{value}}% used",
+      "account": "Lead account",
+      "session": "5-hour window",
+      "weekly": "7-day window",
+      "tracker": "Tracker",
+      "trackerNone": "No tracker: you tell the lead what to work on, and it opens one member per task.",
+      "trackerLinked": "The lead reads its work from {{name}} and moves each ticket as members finish.",
+      "leadRunning": "Running",
+      "leadStarting": "Starting…",
+      "leadStopped": "Did not start",
+      "leadIdle": "Not started",
+      "team": "Team",
+      "members": "Members show here as the lead launches them, one per task."
+    }
+  },
   "statusBar": {
     "usage": {
       "noReadingYet": "No reading yet",
-      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn."
+      "noReadingYetDetail": "This account runs on a long-lived token, so its usage shows after one of its Claude sessions answers a turn.",
+      "sessionExpired": "Session expired",
+      "sessionExpiredDetail": "The Claude login on this computer expired. Run claude login in a terminal, or pick an account in Settings > Accounts."
     }
   }
 }

@@ -26,6 +26,7 @@ const { WorktreeCardRowContent, WorktreeCardTeamChildren } =
   await import('./worktree-card-row-content')
 const { TooltipProvider } = await import('@/components/ui/tooltip')
 const { useSidebarTeamRosterStore, useSidebarTeamCard } = await import('./sidebar-team-roster')
+const { useTeamSidebarStore } = await import('@/components/team-sidebar/team-sidebar-store')
 
 const roots: ReturnType<typeof createRoot>[] = []
 afterEach(async () => {
@@ -109,24 +110,27 @@ describe('WorktreeCardRowContent', () => {
     expect(host.querySelector('[data-sidebar-team-row]')).toBeNull()
   })
 
-  it("draws V30's lead row for the lead's worktree, with its members below", async () => {
+  it("draws V30's lead row for the lead's worktree, with its members folded into a count", async () => {
     useSidebarTeamRosterStore.setState({ model: { lead, members: [] } })
     const host = await render(cardOf('wt-main', { lineageChildren: <div data-member-child="" /> }))
 
     expect(host.querySelector('[data-sidebar-team-row="lead"]')).not.toBeNull()
     expect(host.querySelector('[data-classic-card-content]')).toBeNull()
-    expect(host.querySelector('[data-member-child]')).not.toBeNull()
+    // Why a count: the Team view is the roster's one home (ORCA-1652); Workspaces points at it.
+    expect(host.querySelector('[data-member-child]')).toBeNull()
+    expect(host.querySelector('[data-sidebar-team-count]')!.textContent).toContain('1 member')
   })
 
-  it('keeps the show-children control only while the lead is collapsed', async () => {
+  it('draws no show-children control, since the members fold into the count', async () => {
     useSidebarTeamRosterStore.setState({ model: { lead, members: [] } })
-    const expanded = await render(cardOf('wt-main', { showLineageChildChip: true }))
-    expect(expanded.querySelector('[aria-expanded]')).toBeNull()
-
     const collapsed = await render(
-      cardOf('wt-main', { showLineageChildChip: true, lineageCollapsed: true })
+      cardOf('wt-main', {
+        showLineageChildChip: true,
+        lineageCollapsed: true,
+        lineageChildren: <div data-member-child="" />
+      })
     )
-    expect(collapsed.querySelector('[aria-expanded="false"]')).not.toBeNull()
+    expect(collapsed.querySelector('[aria-expanded]')).toBeNull()
   })
 
   it("gives the lead its own pane's age when game.state sends no stateSince", async () => {
@@ -137,7 +141,7 @@ describe('WorktreeCardRowContent', () => {
     expect(host.querySelector('[data-team-row-part="age"]')!.textContent).toBe('2 h')
   })
 
-  it('draws the members inside the lead as child rows', async () => {
+  it('opens the Team view from the count, with the members listed there', async () => {
     const squire = {
       ...lead,
       paneKey: 'p-m',
@@ -152,16 +156,20 @@ describe('WorktreeCardRowContent', () => {
       found: false
     }
     useSidebarTeamRosterStore.setState({ model: { lead, members: [squire] } })
-    const host = await render(cardOf('wt-main', { lineageChildren: contentOf(cardOf('wt-m')) }))
+    useTeamSidebarStore.setState({ view: 'workspaces' })
+    const host = await render(
+      cardOf('wt-main', {
+        lineageChildren: [
+          <div key="a" data-worktree-id="wt-m" />,
+          <div key="b" data-worktree-id="wt-n" />
+        ]
+      })
+    )
 
-    const children = host.querySelector('[data-sidebar-team-children]')!
-    expect(
-      children
-        .querySelector('[data-sidebar-team-row="member"]')!
-        .hasAttribute('data-team-row-child')
-    ).toBe(true)
-    expect(
-      host.querySelector('[data-sidebar-team-row="lead"]')!.hasAttribute('data-team-row-child')
-    ).toBe(false)
+    const count = host.querySelector<HTMLButtonElement>('[data-sidebar-team-count]')!
+    expect(count.textContent).toContain('2 members')
+    expect(host.querySelector('[data-sidebar-team-row="member"]')).toBeNull()
+    await act(async () => count.click())
+    expect(useTeamSidebarStore.getState().view).toBe('team')
   })
 })

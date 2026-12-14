@@ -61,30 +61,8 @@ export function remapLegacyOnboardingLastCompletedStep(
   if (raw.outcome === 'completed' && lastCompletedStep >= 4) {
     return ONBOARDING_FINAL_STEP
   }
-  // Why: v3 (pre-Windows-terminal-page) step 4 already meant notifications, so resume there, not the inserted Windows step.
-  if (raw.flowVersion === 3) {
-    return Math.min(4, lastCompletedStep)
-  }
-  // Why: v2's five-step flow had step 4 = removed agent setup, not completed integrations.
-  if (raw.flowVersion === 2) {
-    if (lastCompletedStep === 3) {
-      return 2
-    }
-    if (lastCompletedStep >= 4) {
-      return 3
-    }
-    return lastCompletedStep
-  }
-  if (lastCompletedStep === 3) {
-    return 2
-  }
-  if (lastCompletedStep === 4) {
-    return 2
-  }
-  if (lastCompletedStep >= 5) {
-    return 3
-  }
-  return lastCompletedStep
+  // Why: the guided flow's steps (project, account, tracker, lead) mean something else, so unfinished older progress starts over (ORCA-1652).
+  return -1
 }
 
 export function sanitizeOnboardingUpdate(

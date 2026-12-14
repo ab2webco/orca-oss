@@ -1,0 +1,143 @@
+import React, { useState } from 'react'
+import { Ellipsis, Gamepad2 } from 'lucide-react'
+import { useAppStore } from '@/store'
+import { translate } from '@/i18n/i18n'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { TeamXpRow } from '@/components/team-panel/TeamXpRow'
+import { TeamArcadeSection } from '@/components/team-panel/TeamArcadeSection'
+import { useTeamArcadeActions } from '@/components/team-panel/use-team-arcade-actions'
+import { withGamePanelField, type GamePanelLook } from '../../../../shared/orchestrator-game-panel'
+import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
+
+/**
+ * The scene on the lead's Home opens as a short strip and the person drags its bottom edge taller;
+ * the dragged height is kept on this machine under its own key (ORCA-1652).
+ */
+export const AGENT_HOME_SCENE_HEIGHT = {
+  key: 'orca.agentHome.sceneHeight',
+  initial: 120,
+  min: 88
+} as const
+
+function savedPlaysText(count: number): string {
+  return count === 1
+    ? translate('teamPanel.arcade.savedOne', '1 saved play')
+    : translate('teamPanel.arcade.savedMany', '{{count}} saved plays', { count })
+}
+
+/** This machine's look for the project, written where Settings writes it. */
+function useSetProjectLook(repoId: string): (look: GamePanelLook) => void {
+  const settings = useAppStore((s) => s.settings)
+  const updateSettings = useAppStore((s) => s.updateSettings)
+  return (look) => {
+    const local = settings?.orchestratorGameProjects?.[repoId]
+    void updateSettings({
+      orchestratorGameProjects: {
+        ...settings?.orchestratorGameProjects,
+        [repoId]: withGamePanelField(local, 'look', look)
+      }
+    })
+  }
+}
+
+/**
+ * The band's own row on the lead's Home: the team's level, the way to open or shrink the scene, and a
+ * menu for the look and a saved play, which the Team tab's header and arcade row carried (ORCA-1652).
+ */
+export function AgentHomeBandBar({
+  team,
+  look
+}: {
+  team: TeamPanelGameModel
+  look: Extract<GamePanelLook, 'game' | 'display'>
+}): React.JSX.Element {
+  const setLook = useSetProjectLook(team.repoId)
+  const arcadeActions = useTeamArcadeActions(team)
+  const [busy, setBusy] = useState(false)
+  const credits = team.arcade?.credits ?? 0
+  const menuLabel = translate('teamSidebar.agent.bandMenu', 'Scene options')
+  const play = async (): Promise<void> => {
+    if (!arcadeActions || busy) {
+      return
+    }
+    setBusy(true)
+    try {
+      await arcadeActions.play()
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <div
+        data-agent-home-band-bar=""
+        className="flex shrink-0 items-center gap-1.5 px-3 pb-1.5 pt-2"
+      >
+        {look === 'game' && team.xp ? (
+          // Why the old row: it plays each gain, its level-up and what is left (ORCA-1264).
+          <div data-agent-home-xp="" className="min-w-0 flex-1">
+            <TeamXpRow xp={team.xp} className="px-0 pb-0" />
+          </div>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              data-agent-home-band-menu=""
+              aria-label={menuLabel}
+              className="text-muted-foreground"
+            >
+              <Ellipsis className="size-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuRadioGroup
+              value={look}
+              onValueChange={(value) => setLook(value as GamePanelLook)}
+            >
+              <DropdownMenuRadioItem value="game">
+                {translate('teamSidebar.agent.lookScene', 'Scene')}
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="display">
+                {translate('teamSidebar.agent.lookDisplay', 'Display')}
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+            {arcadeActions && credits > 0 ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  data-agent-home-play=""
+                  disabled={busy}
+                  onSelect={() => void play()}
+                >
+                  <Gamepad2 className="size-3.5" />
+                  {translate('teamPanel.arcade.play', 'Play')}
+                  <span className="ml-auto text-[11px] text-muted-foreground">
+                    {savedPlaysText(credits)}
+                  </span>
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {/* Why only the offer: a kept play is the menu's Play; a fresh win still asks Play or Keep. */}
+      {look === 'game' && team.arcade && team.arcade.offerLabel !== null && arcadeActions ? (
+        <TeamArcadeSection arcade={team.arcade} actions={arcadeActions} />
+      ) : null}
+    </>
+  )
+}

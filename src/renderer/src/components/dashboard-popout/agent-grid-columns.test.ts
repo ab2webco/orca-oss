@@ -8,7 +8,6 @@ import {
 } from './agent-grid-columns'
 
 describe('resolveAgentGridColumns', () => {
-
   it('never opens more tracks than there are cards', () => {
     // A single agent in a wide pop-out is where the tail is least readable.
     expect(resolveAgentGridColumns(1400, 1)).toBe(1)

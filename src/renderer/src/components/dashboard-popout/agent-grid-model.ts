@@ -80,7 +80,8 @@ export function buildAgentGridCell(
   const logState = session?.read === true ? session.state : null
   const activity = session?.read === true ? session.activity : undefined
   const logText = activity?.lastAssistantText ?? null
-  const hookText = nonBlank(card.askSummary) ?? nonBlank(card.lastAgentMessage) ?? nonBlank(card.task)
+  const hookText =
+    nonBlank(card.askSummary) ?? nonBlank(card.lastAgentMessage) ?? nonBlank(card.task)
   const activityText = logText ?? hookText ?? null
   return {
     card,

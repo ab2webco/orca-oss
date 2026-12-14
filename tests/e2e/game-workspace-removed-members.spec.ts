@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome, openLeadHome, showTeamView } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -30,7 +31,7 @@ const WINDOW = { width: 1440, height: 900 }
 const SIDEBAR_WIDTHS = { min: 220, default: 350, max: WINDOW.width - 320 }
 
 async function capture(page: Page, outputPath: (name: string) => string, name: string) {
-  const panel = page.getByTestId('team-panel')
+  const panel = agentHome(page)
   await page.setViewportSize(WINDOW)
   for (const [label, width] of Object.entries(SIDEBAR_WIDTHS)) {
     await page.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
@@ -140,16 +141,15 @@ test('deleting a folder workspace takes its member off the Team panel and keeps 
       })
     }
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const cards = panel.locator('[data-team-card="member"]')
+    // Why the left Team rows: both members are paused, and the lead Home's Team now lists only
+    // working members (activeTeamMembersOf); the left Team view holds every member (ORCA-1652).
+    await openLeadHome(orcaPage, { timeout: 60_000 })
+    const cards = (await showTeamView(orcaPage))
+      .locator('[data-team-sidebar-agent]')
+      .filter({ hasText: /E2E-81[12]/ })
     await expect(cards).toHaveCount(2, { timeout: 60_000 })
-    await expect(panel).toContainText('E2E-811')
-    await expect(panel).toContainText('E2E-812')
+    await expect(cards.filter({ hasText: 'E2E-811' })).toHaveCount(1)
+    await expect(cards.filter({ hasText: 'E2E-812' })).toHaveCount(1)
     await capture(orcaPage, testInfo.outputPath.bind(testInfo), 'folder-before')
 
     // The person's own delete, from the desktop; the folder itself stays on disk.
@@ -159,6 +159,8 @@ test('deleting a folder workspace takes its member off the Team panel and keeps 
         folderWorkspaceId
       )
     ).toBe(true)
+    // Why again: removing a workspace can move the active one, which lets the lead Home go.
+    await openLeadHome(orcaPage)
 
     // Why count the cards: a panel between reads holds no text, so 'not.toContainText' passes on it.
     await expect(cards).toHaveCount(1, { timeout: 60_000 })

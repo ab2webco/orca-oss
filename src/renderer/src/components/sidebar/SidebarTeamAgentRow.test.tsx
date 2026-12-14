@@ -225,6 +225,25 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     expect(name.querySelector('[data-team-row-ticket]')).toBeNull()
   })
 
+  // Why: a long name that only mentions its ticket at the end is still a name, never cut to the ticket.
+  it('keeps a long name that mentions its ticket at the end', async () => {
+    const card = member({
+      name: 'Kaelthas Sunstrider Keeper ORCA-957',
+      ticket: { identifier: 'ORCA-957', title: null, url: null, statusGroup: null }
+    })
+    const host = await render(
+      <SidebarTeamAgentRow
+        row={{ role: 'member', card }}
+        look="game"
+        showPr
+        now={NOW}
+        since={null}
+      />
+    )
+    const name = host.querySelector('[data-team-row-part="name"]')!
+    expect(name.querySelector('b')!.textContent).toBe('Kaelthas Sunstrider Keeper ORCA-957')
+  })
+
   it('marks a member that needs you with the question glyph', async () => {
     const host = await render(
       <SidebarTeamAgentRow

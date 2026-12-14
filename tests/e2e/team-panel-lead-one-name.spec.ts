@@ -1,4 +1,5 @@
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -64,13 +65,9 @@ test('the lead keeps the name it first had when the scene and the language chang
     ).result
 
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const leadCard = panel.locator('[data-team-card="lead"]')
+  // The Team tab's lead card is the lead's Home header (ORCA-1652).
+  const panel = await openLeadHome(orcaPage)
+  const leadCard = panel.locator('[data-agent-home-header]')
   await expect(leadCard).toContainText('Lead', { timeout: 90_000 })
   expect((await stateOf()).leadName).toBe('Lead')
 
@@ -87,9 +84,9 @@ test('the lead keeps the name it first had when the scene and the language chang
     expect((await stateOf()).leadName, `${step.label}: game.state renamed the lead`).toBe('Lead')
     await orcaPage.waitForTimeout(REFRESH_WAIT_MS)
     await expect(
-      leadCard.locator('[data-team-lead-unnamed]'),
-      `${step.label}: the card renamed the lead`
-    ).toBeVisible()
+      panel.locator('[data-agent-home-title]'),
+      `${step.label}: the Home renamed the lead`
+    ).toHaveText('Lead')
     await expect(leadCard).not.toContainText(/Elaine|Cipher|Vigía/)
   }
 

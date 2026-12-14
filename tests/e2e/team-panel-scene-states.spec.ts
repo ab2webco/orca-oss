@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome, expandHomeScene, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { seedRendererGameState } from './helpers/game-state-renderer-seed'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
@@ -274,12 +275,10 @@ test('every Team scene style draws idle, working, waiting and done apart, as V28
     // Why midday: near dusk Pixel relights the land each quarter hour, which a held pose would show.
     await seedRendererGameState(electronApp, { config: { timezone: middayZone() } })
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
+    // The scene lives on the lead's Home, opened to its full height (ORCA-1652).
+    await openLeadHome(orcaPage)
+    await expandHomeScene(orcaPage)
+    const panel = agentHome(orcaPage)
     const seen = new Map<string, Set<string>>()
     // Why: the panel reads game.state every 20 s (TEAM_REFRESH_MS), and on the first round the
     // member also walks in and greets the lead before it sits.
@@ -383,7 +382,7 @@ test('every Team scene style draws idle, working, waiting and done apart, as V28
     await expect.poll(() => agentState(false)).toBe('done')
     await expect.poll(() => agentState(true)).toBe('working')
     await expect(
-      panel.locator('[data-team-card="member"] [data-status-tone="success"]').first()
+      panel.locator('[data-agent-home-member] [data-status-tone="success"]').first()
     ).toBeVisible({ timeout: 30_000 })
     settleMs = REFRESH_WAIT_MS
     await capture({ lead: 'working', member: 'done' })

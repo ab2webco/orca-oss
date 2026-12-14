@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { persistableRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../store'
 
@@ -15,7 +16,7 @@ export function usePersistedUIWriter(): void {
     useShallow((s) => ({
       sidebarWidth: s.sidebarWidth,
       rightSidebarOpen: s.rightSidebarOpen,
-      rightSidebarTab: s.rightSidebarTab,
+      rightSidebarTab: persistableRightSidebarTab(s.rightSidebarTab),
       rightSidebarExplorerView: s.rightSidebarExplorerView,
       rightSidebarWidth: s.rightSidebarWidth,
       markdownTocPanelWidth: s.markdownTocPanelWidth,

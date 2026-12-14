@@ -106,6 +106,8 @@ export type IssueInfo = {
 export type GitHubViewer = {
   login: string
   email: string | null
+  /** The user's GitHub avatar; optional so an older main process still fits. */
+  avatarUrl?: string | null
 }
 
 export type GitHubAssignableUser = {

@@ -39,8 +39,12 @@ vi.mock('./SidebarHeader', () => ({
   default: () => <div data-testid="sidebar-header" />
 }))
 
-vi.mock('./SidebarNav', () => ({
-  default: () => <div data-testid="sidebar-nav" />
+vi.mock('@/components/team-sidebar/TeamSidebarRail', () => ({
+  TeamSidebarRail: () => <nav data-testid="team-sidebar-rail" />
+}))
+
+vi.mock('@/components/team-sidebar/TeamSidebarBody', () => ({
+  TeamSidebarBody: () => <div data-testid="team-sidebar-body" />
 }))
 
 vi.mock('./SetupScriptPromptCard', () => ({
@@ -49,10 +53,6 @@ vi.mock('./SetupScriptPromptCard', () => ({
 
 vi.mock('./WorktreeList', () => ({
   default: () => <div data-testid="worktree-list" />
-}))
-
-vi.mock('./SidebarToolbar', () => ({
-  default: () => <div data-testid="sidebar-toolbar" />
 }))
 
 vi.mock('./SidebarTeamRosterSync', () => ({
@@ -106,6 +106,10 @@ function setSidebarState(settings: GlobalSettings, statusBarVisible = true): voi
     setAgentDashboardDrawerOpen: vi.fn(),
     fetchAllWorktrees: vi.fn(),
     repos: [],
+    runtimeEnvironments: [],
+    runtimeStatusByEnvironmentId: new Map(),
+    sshConnectionStates: new Map(),
+    sshTargetLabels: new Map(),
     setSidebarWidth: vi.fn(),
     settings,
     sidebarOpen: true,
@@ -138,13 +142,12 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Sidebar', () => {
-  it('anchors the setup script popup to the bottom toolbar', () => {
+  it('anchors the setup script popup to the sidebar foot, with no toolbar strip left there', () => {
     setSidebarState(getDefaultSettings(tmpdir()))
     const view = render(sidebarElement())
     const prompt = view.getByTestId('setup-script-prompt-card')
-    const toolbar = view.getByTestId('sidebar-toolbar')
 
-    expect(prompt.parentElement).toBe(toolbar.parentElement)
+    expect(prompt.parentElement?.children).toHaveLength(1)
     expect(prompt.parentElement?.classList.contains('relative')).toBe(true)
     expect(prompt.parentElement?.classList.contains('shrink-0')).toBe(true)
   })

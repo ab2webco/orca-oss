@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { agentHome } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { openOfficeTeam, type SeededMember } from './helpers/team-office-seed'
 
@@ -48,14 +49,17 @@ test('the Office building resizes to every floor, and a character names its agen
   const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: MEMBERS })
   try {
     const out = (name: string) => testInfo.outputPath(name)
-    const panel = orcaPage.getByTestId('team-panel')
+    const panel = agentHome(orcaPage)
     const building = panel.locator('[data-team-building]')
     const scroller = building.locator('[data-team-floors-scroll]')
     const handle = building.getByRole('separator', { name: 'Resize building' })
     await expect(building.locator('[data-team-floor]')).toHaveCount(5, { timeout: 60_000 })
     await orcaPage.waitForTimeout(6000)
 
-    // At its minimum the building shows two whole floors and scrolls.
+    // Why reset first: the Office helper opened the Home's scene to its full height; reset, it is
+    // the Home's opening strip (8979d075ffa, ORCA-1652), which still scrolls its floors.
+    await handle.dblclick()
+    // At its opening height the building shows part of its floors and scrolls.
     const floorsShown = () =>
       scroller.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }))
     const atMin = await floorsShown()
@@ -108,15 +112,16 @@ test('the Office building resizes to every floor, and a character names its agen
       const label = floor.locator(`[data-scene-who="${key}"]`)
       await expect(label, `no label over ${name}`).toBeVisible({ timeout: 10_000 })
       await expect(label).toContainText(name)
-      await expect(
-        panel.locator(`[data-team-card="member"][data-pane-key="${key}"]`)
-      ).toHaveAttribute('data-team-card-lit', '')
+      await expect(panel.locator(`[data-agent-home-member="${key}"]`)).toHaveAttribute(
+        'data-team-card-lit',
+        ''
+      )
       await building.screenshot({ path: out(`hover-${floorKey || 'local'}.png`) })
     }
 
     // And back: hovering a row lights its character in the scene.
     await orcaPage.mouse.move(0, 0)
-    const row = panel.locator('[data-team-card="member"][data-pane-key="office:1"]')
+    const row = panel.locator('[data-agent-home-member="office:1"]')
     await row.scrollIntoViewIfNeeded()
     await row.hover()
     await expect(building.locator('[data-scene-who="office:1"]')).toBeVisible({ timeout: 10_000 })

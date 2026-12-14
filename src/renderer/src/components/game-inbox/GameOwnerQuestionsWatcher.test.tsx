@@ -4,8 +4,16 @@ import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { useGameInboxAppState } from './game-inbox-app-state'
-import { useTeamPanelTabStore } from '@/components/team-panel/team-panel-tab-store'
+import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
 import { GameOwnerQuestionsWatcher } from './GameOwnerQuestionsWatcher'
+
+const activate = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/worktree-activation', () => ({ activateAndRevealWorktree: activate }))
+const lead = vi.hoisted(() => ({ now: null as { paneKey: string; worktreeId: string } | null }))
+vi.mock('@/components/team-panel/use-team-panel-model', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  teamPanelLeadNow: () => lead.now
+}))
 
 const question = (id: string) => ({
   id,
@@ -32,6 +40,8 @@ const dispatch = vi.fn(async () => ({ delivered: true }))
 const setBadgeCount = vi.fn(async () => undefined)
 
 beforeEach(() => {
+  lead.now = null
+  useTeamSidebarStore.setState({ selection: null })
   projects = []
   call.mockClear()
   dispatch.mockClear()
@@ -67,7 +77,8 @@ afterEach(() => {
   cleanup()
   useAppStore.setState(useAppStore.getInitialState(), true)
   useGameInboxAppState.setState({ hosts: [] })
-  useTeamPanelTabStore.setState({ selected: null })
+  useTeamSidebarStore.setState({ view: null })
+  activate.mockClear()
   Reflect.deleteProperty(window, 'api')
 })
 
@@ -83,7 +94,7 @@ describe('GameOwnerQuestionsWatcher', () => {
   })
 
   // Why the Team panel: the Inbox tab replaced the sidebar entry and its Sheet (ORCA-1072).
-  it('announces a question asked in another project and opens its Inbox on click', async () => {
+  it('announces a question asked in another project and opens Needs you on click', async () => {
     render(<GameOwnerQuestionsWatcher />)
     await waitFor(() => expect(setBadgeCount).toHaveBeenLastCalledWith(0))
 
@@ -104,16 +115,19 @@ describe('GameOwnerQuestionsWatcher', () => {
     )
     expect(setBadgeCount).toHaveBeenLastCalledWith(1)
 
+    // ORCA-1652: with a team shown, the lead's Bandeja opens, the one home of questions, which lists
+    // other projects too.
+    lead.now = { paneKey: 'pane-lead', worktreeId: 'active::/w' }
     useAppStore.setState({ rightSidebarOpen: false, rightSidebarTab: 'explorer' })
     openInbox?.({ environmentId: null, worktreeId: 'r1::/w' })
 
     expect(useAppStore.getState().rightSidebarOpen).toBe(true)
-    expect(useAppStore.getState().rightSidebarTab).toBe('team')
-    expect(useTeamPanelTabStore.getState().selected).toBe('inbox')
+    expect(useAppStore.getState().rightSidebarTab).toBe('agent-inbox')
+    expect(useTeamSidebarStore.getState().selection).toMatchObject({ kind: 'lead' })
   })
 
   // Why: full-page views suppress the right sidebar, and the Sheet used to open over them.
-  it('leaves a full-page view for the Inbox when the question has no workspace to open', async () => {
+  it('leaves a full-page view for Needs you when the question has no workspace to open', async () => {
     render(<GameOwnerQuestionsWatcher />)
     await waitFor(() => expect(setBadgeCount).toHaveBeenLastCalledWith(0))
 
@@ -121,7 +135,28 @@ describe('GameOwnerQuestionsWatcher', () => {
     openInbox?.({ environmentId: null, worktreeId: null })
 
     expect(useAppStore.getState().activeView).toBe('terminal')
-    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
-    expect(useTeamPanelTabStore.getState().selected).toBe('inbox')
+    expect(useAppStore.getState().sidebarOpen).toBe(true)
+    expect(useTeamSidebarStore.getState().view).toBe('team')
+  })
+
+  // ORCA-1652: Needs you, at the top of the Team view, is the one home of an open question.
+  it("opens the question's project on the Team view, where Needs you shows it", async () => {
+    render(<GameOwnerQuestionsWatcher />)
+    await waitFor(() => expect(setBadgeCount).toHaveBeenLastCalledWith(0))
+
+    useAppStore.setState({
+      activeView: 'tasks',
+      sidebarOpen: false,
+      rightSidebarOpen: false,
+      getKnownWorktreeById: (id: string) => (id === 'r1::/w' ? ({ id } as never) : undefined)
+    })
+    useTeamSidebarStore.setState({ view: 'workspaces' })
+    openInbox?.({ environmentId: null, worktreeId: 'r1::/w' })
+
+    expect(activate).toHaveBeenCalledWith('r1::/w', undefined)
+    expect(useAppStore.getState().activeView).toBe('terminal')
+    expect(useAppStore.getState().sidebarOpen).toBe(true)
+    expect(useTeamSidebarStore.getState().view).toBe('team')
+    expect(useAppStore.getState().rightSidebarTab).not.toBe('team')
   })
 })

@@ -235,16 +235,7 @@ const sectionGapsOf = (panel: Locator) =>
     }
   })
 
-const PANEL_ROWS = [
-  'look',
-  'style',
-  'stylePreview',
-  'scene',
-  'prs',
-  'machines',
-  'timezone',
-  'statusColors'
-]
+const PANEL_ROWS = ['look', 'style', 'stylePreview', 'scene', 'timezone', 'statusColors']
 const RUNNING_ROWS = ['show', 'view', 'hud', 'rewards', 'openLinks', 'tracker']
 const BAND_ROWS = ['band']
 const DIORAMA_ROWS = [
@@ -261,7 +252,7 @@ const CHOICES = [
   {
     name: 'flat',
     layer: { mode: 'flat' },
-    rows: ['look', 'prs', 'machines', 'statusColors', ...RUNNING_ROWS]
+    rows: ['look', 'statusColors', ...RUNNING_ROWS]
   },
   {
     name: 'pixel',

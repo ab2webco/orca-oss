@@ -9,6 +9,7 @@ import {
   launchPairedElectronClient,
   type PairedElectronClient
 } from './helpers/paired-electron-client'
+import { agentHome, homeMembers, openLeadHome, showTeamView } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -101,6 +102,21 @@ function focusOn(userDataDir: string, handle: string, environmentId: string) {
 
 // ORCA-1694: a lead that runs on a paired host draws its members in this window's Team scene, from
 // the host's workspace in the sidebar and from the lead's own tab opened here.
+/** Opens the host's lead's Home once the host reports its team; the hooks keep that team working. */
+async function openHostLeadHome(page: Page, postHooks: () => Promise<void>): Promise<void> {
+  const view = await showTeamView(page)
+  await expect
+    .poll(
+      async () => {
+        await postHooks()
+        return view.locator('[data-team-sidebar-agent]').count()
+      },
+      { timeout: 90_000, message: "the host's team never reached this window's Team view" }
+    )
+    .toBeGreaterThan(0)
+  await openLeadHome(page)
+}
+
 test("a paired host's lead shows its members in this window's Team scene", async ({
   electronApp,
   orcaPage,
@@ -248,26 +264,22 @@ test("a paired host's lead shows its members in this window's Team scene", async
       { id: remoteWorktreeId, hostId: `runtime:${environmentId}` as ExecutionHostId }
     )
     await ensureTerminalVisible(page, 30_000)
-    await page.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = page.getByTestId('team-panel')
-    const members = panel.locator('[data-team-card="member"]')
+    await openHostLeadHome(page, postHooks)
+    const panel = agentHome(page)
+    const members = homeMembers(page)
     // The lead and both members as the host shows them: working, never an idle lead alone.
     const expectHostTeam = async (where: string): Promise<void> => {
       await expect
         .poll(
           async () => {
             await postHooks()
-            const cards = panel.locator('[data-team-card="lead"], [data-team-card="member"]')
-            const texts = await cards.allInnerTexts()
+            const texts = await members.allInnerTexts()
             return texts.map((text) => /Working/.test(text))
           },
           { timeout: 90_000, message: `the scene lost the host's team from ${where}` }
         )
-        .toEqual([true, true, true])
+        .toEqual([true, true])
+      await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
       await expect(panel.locator('[data-team-scene]')).toBeVisible()
       for (const name of MEMBERS) {
         await expect(members.filter({ hasText: name.split(' · ')[0] })).toHaveCount(1)
@@ -293,11 +305,7 @@ test("a paired host's lead shows its members in this window's Team scene", async
         { timeout: 30_000 }
       )
       .toBe(true)
-    await page.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
+    await openHostLeadHome(page, postHooks)
     // Why the panel's own 20 s poll: a read after the lead's tab opened here is the one under test.
     const before = (await gameStatePanesOf(app)).length
     await expect

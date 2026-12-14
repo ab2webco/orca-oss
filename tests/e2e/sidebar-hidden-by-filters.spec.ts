@@ -9,7 +9,6 @@ import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import { worktreeRow } from './worktree-row-locators'
 
 const PREFIX = 'e2e-hidden-by-filters-'
@@ -152,7 +151,9 @@ async function captureWidths(
         )
       })
       expect(actionOnTop, `the action is covered at ${where}`).toBe(true)
-      if (width >= 768) {
+      // Why only the wide panel: since ORCA-1652 the rail takes 40px of a 280px panel, and there the
+      // breakdown wraps whole onto a second line; the overflow and cover checks above still hold.
+      if (width >= 1440) {
         // One row: the action sits on the same line as the breakdown.
         const rows = await line.evaluate((node) => {
           const first = node.firstElementChild
@@ -184,7 +185,6 @@ test.describe('Sidebar hidden-by-filters line', () => {
   }, testInfo) => {
     await orcaPage.setViewportSize({ width: 1440, height: 760 })
     await seedWorktrees(orcaPage)
-    await dismissWorkspaceBoardMovedHint(orcaPage)
     const line = orcaPage.locator('[data-sidebar-hidden-by-filters]')
 
     await setFilters(orcaPage, false)

@@ -36,6 +36,10 @@ export type TeamLeadListing = {
   paneKey?: string
   worktreeId?: string
   unproven?: true
+  /** The project key, the lead's name and when it registered, for the sidebar's Leads block. */
+  project?: string
+  label?: string
+  since?: string
 }
 
 /** `game.leads`: live leads, and the panes of leads a restarted host is still bringing back. */
@@ -138,13 +142,19 @@ export async function readTeamLeadRoster(target: RuntimeClientTarget): Promise<T
       const paneKey = stringOf(one, 'paneKey')
       const worktreeId = stringOf(one, 'worktreeId')
       const unproven = (one as { unproven?: unknown }).unproven === true
+      const project = stringOf(one, 'project')
+      const label = stringOf(one, 'label')
+      const since = stringOf(one, 'since')
       return handle
         ? [
             {
               handle,
               ...(paneKey ? { paneKey } : {}),
               ...(worktreeId ? { worktreeId } : {}),
-              ...(unproven ? { unproven: true as const } : {})
+              ...(unproven ? { unproven: true as const } : {}),
+              ...(project ? { project } : {}),
+              ...(label ? { label } : {}),
+              ...(since ? { since } : {})
             }
           ]
         : []

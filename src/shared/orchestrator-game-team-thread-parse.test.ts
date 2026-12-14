@@ -51,6 +51,22 @@ describe('parseGameTeamThread', () => {
     ])
   })
 
+  it("reads a lead relay's recipients, and drops only an odd list", () => {
+    const parsed = parseGameTeamThread({
+      team: {
+        posts: [
+          post({ id: 'r1', author: { kind: 'lead' }, kind: 'note', relayTo: ['ORCA-1', 'ORCA-2'] }),
+          post({ id: 'r2', author: { kind: 'lead' }, kind: 'note', relayTo: 'ORCA-1' as never })
+        ]
+      }
+    })
+
+    expect(parsed.posts.map((one) => [one.id, one.relayTo])).toEqual([
+      ['r1', ['ORCA-1', 'ORCA-2']],
+      ['r2', undefined]
+    ])
+  })
+
   it('merges the per-ticket threads when an older host sends no Team thread', () => {
     const parsed = parseGameTeamThread({
       threads: [

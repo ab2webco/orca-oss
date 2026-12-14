@@ -3,9 +3,10 @@ import { RuntimeClient } from '../../../src/cli/runtime-client'
 import { expect } from './orca-app'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './terminal'
+import { openLeadHome } from './agent-home'
 
-/** Registers the active pane as a live lead and opens the Team panel on its team. */
-export async function openTeamPanelWithLead(
+/** Registers the active pane as a live lead and opens its Home in the right sidebar. */
+export async function openLeadHomeWithLead(
   electronApp: ElectronApplication,
   page: Page
 ): Promise<{ worktreeId: string; repoId: string }> {
@@ -37,14 +38,10 @@ export async function openTeamPanelWithLead(
       return registered.result.registered
     })
     .toBe(true)
-  const repoId = await page.evaluate((id) => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-    return state.getKnownWorktreeById(id)?.repoId ?? ''
-  }, worktreeId)
-  await expect(page.getByTestId('team-panel')).toHaveAttribute('data-team-panel-state', 'team', {
-    timeout: 60_000
-  })
+  const repoId = await page.evaluate(
+    (id) => window.__store!.getState().getKnownWorktreeById(id)?.repoId ?? '',
+    worktreeId
+  )
+  await openLeadHome(page, { timeout: 60_000 })
   return { worktreeId, repoId }
 }

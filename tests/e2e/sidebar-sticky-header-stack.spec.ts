@@ -8,7 +8,6 @@ import { PNG } from 'pngjs'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import {
   seedPairedHostSidebar,
   setSeededHostConnection,
@@ -151,8 +150,6 @@ test('the pinned host card and project header stack with nothing between or thro
     leftSidebarAppearanceMode: 'match-terminal',
     terminalBackgroundOpacity: 0.8
   })
-  // Why before seeding: it remounts the sidebar, and its bubble covered the last row in the capture.
-  await dismissWorkspaceBoardMovedHint(orcaPage)
   await seedTwoHosts(orcaPage)
 
   const viewport = orcaPage.locator('[data-worktree-sidebar]')
@@ -165,7 +162,7 @@ test('the pinned host card and project header stack with nothing between or thro
   const failures: { scrollTop: number; probe: StackProbe }[] = []
   let pinnedOffsets = 0
   await installStackProbe(orcaPage)
-  // Why chunks: the CI runner paints a frame in ~0.25 s, so a timeout must still say how far the sweep got.
+  // Why chunks: a timeout must still say how far the sweep got.
   const chunks: { from: number; offsets: number; ms: number }[] = []
   const sweep: { scrollTop: number; probe: StackProbe | null }[] = []
   for (let from = 0; from <= overflow; from += SWEEP_CHUNK_PX) {
@@ -174,10 +171,18 @@ test('the pinned host card and project header stack with nothing between or thro
         const began = performance.now()
         const probes: { scrollTop: number; probe: StackProbe | null }[] = []
         for (let top = start; top < end; top += step) {
+          // Why no frame wait: the never-shown Linux E2E window delivers almost no animation frames
+          // (80 s a chunk on CI). Chromium hands out scroll events on frames, so dispatch one, and
+          // let React commit the pinned headers on its own MessageChannel ticks.
           element.scrollTop = top
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve))
-          )
+          element.dispatchEvent(new Event('scroll'))
+          for (let tick = 0; tick < 2; tick += 1) {
+            await new Promise<void>((resolve) => {
+              const channel = new MessageChannel()
+              channel.port1.onmessage = () => resolve()
+              channel.port2.postMessage(null)
+            })
+          }
           probes.push({
             scrollTop: top,
             probe: (window as ProbeWindow).__e2eProbeStack?.() ?? null
@@ -220,9 +225,9 @@ test('the pinned host card and project header stack with nothing between or thro
   expect(pinnedOffsets, 'the two tiers never pinned together').toBeGreaterThan(5)
   expect(failures, 'offsets where the stack has a gap or a row paints through it').toEqual([])
 
-  await viewport.evaluate(async (element) => {
+  await viewport.evaluate((element) => {
     element.scrollTop = Math.round(element.scrollHeight * 0.3)
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    element.dispatchEvent(new Event('scroll'))
   })
   await expect
     .poll(async () => (await probeStack(orcaPage))?.pinned ?? 0, {

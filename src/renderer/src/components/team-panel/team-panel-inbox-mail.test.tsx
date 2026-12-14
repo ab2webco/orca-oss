@@ -323,6 +323,41 @@ describe("Inbox tab: the lead's mail", () => {
     expect(within(view.getByTestId('game-team-post-m2')).getByText('Sabio')).toBeTruthy()
   })
 
+  it("shows the person's own GitHub avatar on their posts, and the icon when there is none or it fails", () => {
+    const owner = {
+      id: 'mine',
+      at: AN_HOUR_AGO,
+      author: { kind: 'owner' as const },
+      ticket: null,
+      kind: 'note' as const,
+      subject: '',
+      body: 'Pause the arcade.',
+      waiting: false,
+      replyTo: null,
+      failure: null,
+      prs: []
+    }
+    const withPosts = { ...THREADS, team: { fromThreads: false, posts: [owner] } }
+    const view = renderSheet(undefined, [], withPosts, undefined, {
+      lead: null,
+      byTicket: new Map(),
+      ownerAvatarUrl: 'https://avatars.githubusercontent.com/u/1?v=4'
+    })
+    tab(view, /Thread/)
+    const post = view.getByTestId('game-team-post-mine')
+    const avatar = post.querySelector('img[data-team-owner-avatar]')
+
+    expect(avatar?.getAttribute('src')).toBe('https://avatars.githubusercontent.com/u/1?v=4')
+    act(() => fireEvent.error(avatar!))
+    expect(post.querySelector('img[data-team-owner-avatar]')).toBeNull()
+    expect(post.querySelector('svg')).not.toBeNull()
+    cleanup()
+
+    const plain = renderSheet(undefined, [], withPosts)
+    tab(plain, /Thread/)
+    expect(plain.getByTestId('game-team-post-mine').querySelector('img')).toBeNull()
+  })
+
   it('writes to the whole team from the Thread, and says why when the host refused it', async () => {
     const onPost = vi
       .fn(async (_post: { text: string; ticket?: string }) => {})
@@ -331,7 +366,11 @@ describe("Inbox tab: the lead's mail", () => {
       )
     const view = renderSheet(undefined, [], THREADS, undefined, undefined, onPost)
     tab(view, /Thread/)
-    const box = view.getByRole('textbox', { name: 'Your message to the team' })
+    // Why the lead: the post is mail to the lead, who relays it; the box must not promise the team.
+    const box = view.getByRole('textbox', {
+      name: 'Your message to the lead, who passes it on'
+    })
+    expect(box.getAttribute('placeholder')).toBe('Write to the lead')
 
     fireEvent.change(box, { target: { value: 'Pause ORCA-12 until the release.' } })
     act(() => fireEvent.click(view.getByRole('button', { name: 'Send' })))
@@ -407,6 +446,36 @@ describe("Inbox tab: the lead's mail", () => {
     expect(card.textContent).toContain('4 files')
     expect(within(post).queryByText(url)).toBeNull()
     expect(within(post).getByText('notes.md')).toBeTruthy()
+  })
+
+  it("shows the lead's relay of the person's words as one line naming who got them", () => {
+    const view = renderSheet(undefined, [], {
+      ...THREADS,
+      team: {
+        fromThreads: false,
+        posts: [
+          {
+            id: 'relay1',
+            at: AN_HOUR_AGO,
+            author: { kind: 'lead' },
+            ticket: 'ORCA-12',
+            kind: 'note',
+            subject: '',
+            body: '',
+            waiting: false,
+            replyTo: null,
+            failure: null,
+            prs: [],
+            relayTo: ['ORCA-12', 'ORCA-14']
+          }
+        ]
+      }
+    })
+    tab(view, /Thread/)
+    const relay = view.getByTestId('game-team-post-relay1')
+
+    expect(relay.getAttribute('data-team-post-relay')).toBe('ORCA-12 ORCA-14')
+    expect(relay.textContent).toContain('Passed your message to ORCA-12, ORCA-14')
   })
 
   it("shows a lesson Orca kept as a memory chip on the member's line, with how often it was seen", () => {

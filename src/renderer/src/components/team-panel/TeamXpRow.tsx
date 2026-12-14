@@ -75,7 +75,13 @@ const levelUpText = (level: number): string =>
   translate('teamPanel.xp.levelUp', 'Level {{level}}!', { level })
 
 /** The team's level and XP bar under the project name; it plays each gain the poll brings. */
-export function TeamXpRow({ xp }: { xp: TeamXp }): React.JSX.Element {
+export function TeamXpRow({
+  xp,
+  className
+}: {
+  xp: TeamXp
+  className?: string
+}): React.JSX.Element {
   const { motion, left } = useTeamXpMotion(xp)
   const gainRef = useRef<HTMLSpanElement>(null)
   const sweepRef = useRef<HTMLSpanElement>(null)
@@ -121,7 +127,11 @@ export function TeamXpRow({ xp }: { xp: TeamXp }): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div data-team-xp="" tabIndex={0} className="@container/xp px-3 pb-1.5 outline-none">
+        <div
+          data-team-xp=""
+          tabIndex={0}
+          className={cn('@container/xp px-3 pb-1.5 outline-none', className)}
+        >
           <div className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground @max-[17rem]/xp:gap-1.5">
             <span
               ref={chipRef}
@@ -135,9 +145,10 @@ export function TeamXpRow({ xp }: { xp: TeamXp }): React.JSX.Element {
               {up ? <Sparkles className="size-3" aria-hidden /> : null}
               {translate('teamPanel.xp.level', 'Lv {{level}}', { level })}
             </span>
-            <span className="relative h-1.5 min-w-24 flex-1 rounded-full bg-muted">
+            <span className="relative h-1.5 min-w-24 flex-1 rounded-full bg-muted @max-[17rem]/xp:min-w-10">
               <span className="absolute inset-0 overflow-hidden rounded-full">
                 <span
+                  data-team-xp-fill=""
                   className="absolute inset-y-0 left-0 bg-foreground/60"
                   style={{ width: `${bar.base * 100}%` }}
                 />

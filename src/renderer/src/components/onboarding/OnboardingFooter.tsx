@@ -6,6 +6,8 @@ type OnboardingFooterProps = {
   busyLabel: string | null
   onSkipToRepo: () => void
   stepIndex: number
+  /** Back on the first step too, as Customize's way back to the guided setup. */
+  backOnFirstStep?: boolean
   onBack: () => void
   showPrimary: boolean
   primaryBusy: boolean
@@ -19,6 +21,7 @@ export function OnboardingFooter({
   busyLabel,
   onSkipToRepo,
   stepIndex,
+  backOnFirstStep = false,
   onBack,
   showPrimary,
   primaryBusy,
@@ -43,7 +46,7 @@ export function OnboardingFooter({
         <span />
       )}
       <div className="flex items-center gap-2">
-        {stepIndex > 0 && (
+        {(stepIndex > 0 || backOnFirstStep) && (
           <button
             className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-3 py-2 text-sm text-foreground hover:bg-muted disabled:opacity-60"
             disabled={Boolean(busyLabel)}

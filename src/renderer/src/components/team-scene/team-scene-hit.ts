@@ -77,16 +77,39 @@ export function drawTeamSceneHighlight(
 export const TEAM_ROW_LIT_CLASS =
   'bg-status-info/15 hover:bg-status-info/15 shadow-[inset_3px_0_0_var(--status-info)]'
 
+/** Whether `el`'s nearest scrolling box also holds a team scene, so scrolling it would move the scene. */
+function scrollsWithScene(el: HTMLElement): boolean {
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) {
+      return box.querySelector('[data-team-scene]') !== null
+    }
+  }
+  return false
+}
+
 /** A Team row's half of the link: lit while its figure is pointed at, and lighting it on hover. */
-export function useTeamSceneHoverRow(key: string) {
+export function useTeamSceneHoverRow<T extends HTMLElement = HTMLElement>(key: string) {
   const lit = useTeamSceneHover((s) => s.key === key)
   const litByScene = useTeamSceneHover((s) => s.key === key && s.fromScene)
   const set = useTeamSceneHover((s) => s.set)
-  const row = useRef<HTMLElement | null>(null)
+  const row = useRef<T | null>(null)
+  const hovered = useRef(false)
+  // Why: a row unmounted under the pointer (a Now row that opens its member's Home) gets no
+  // pointerleave, so its key stayed lit on the new Home's header and the left row (ORCA-1652).
+  useEffect(
+    () => () => {
+      if (hovered.current && useTeamSceneHover.getState().key === key) {
+        set(null)
+      }
+    },
+    [key, set]
+  )
   // Why: with seven rows the lit one sat below the fold, so a figure lit a row nobody saw (ORCA-1358).
+  // Why not when the scene scrolls with it: on a Home that moved the scene out from under the pointer (ORCA-1652).
   useEffect(() => {
-    if (litByScene) {
-      row.current?.scrollIntoView?.({ block: 'nearest' })
+    const el = row.current
+    if (litByScene && el && !scrollsWithScene(el)) {
+      el.scrollIntoView?.({ block: 'nearest' })
     }
   }, [litByScene])
   return {
@@ -94,8 +117,16 @@ export function useTeamSceneHoverRow(key: string) {
     rowProps: {
       ref: row,
       'data-team-card-lit': lit ? '' : undefined,
-      onPointerEnter: () => set(key),
-      onPointerLeave: () => useTeamSceneHover.getState().key === key && set(null)
+      onPointerEnter: () => {
+        hovered.current = true
+        set(key)
+      },
+      onPointerLeave: () => {
+        hovered.current = false
+        if (useTeamSceneHover.getState().key === key) {
+          set(null)
+        }
+      }
     }
   }
 }

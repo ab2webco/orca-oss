@@ -30,6 +30,7 @@ const Post: z.ZodType<GameTeamPost> = z.object({
     .object({ kind: z.enum(['rejected', 'failed']), reason: z.string().nullable() })
     .nullable(),
   prs: z.array(z.string()).catch([]),
+  relayTo: z.array(z.string()).min(1).optional().catch(undefined),
   lesson: z
     .object({
       kind: z.enum(['failure', 'achievement']),

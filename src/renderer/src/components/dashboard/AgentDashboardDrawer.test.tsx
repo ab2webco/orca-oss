@@ -62,7 +62,6 @@ afterEach(() => {
 })
 
 describe('AgentDashboardDrawer', () => {
-
   it('derives no dashboard snapshot while closed', () => {
     render(<AgentDashboardDrawer statusBarVisible />)
 

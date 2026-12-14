@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: runtime graph sync and mobile session-tab publication share the same injected renderer state and terminal registry. Keeping them together prevents a second store/registry reader from drifting. */
+import { noteRuntimeGraphPublished } from './runtime-graph-published'
 import {
   collectLeafIdsInOrder,
   serializePaneTree,
@@ -843,6 +844,7 @@ async function syncRuntimeGraph(): Promise<void> {
 
   try {
     const result = await window.api.runtime.syncWindowGraph(graph)
+    noteRuntimeGraphPublished()
     // Why: only an acknowledged publication may be treated as delivered. A throw
     // leaves the memo behind, so the retry resends every worktree in full.
     commitMobileSessionPublication(mobileSessionTabs, result?.mobileSessionResyncWorktrees)

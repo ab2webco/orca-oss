@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome, showTeamView } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { enablePluginSystem } from './helpers/game-cycle-contract'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
@@ -37,7 +38,7 @@ async function clickPastAppCards(page: Page, target: Locator): Promise<void> {
   await target.click()
 }
 
-/** ORCA-1348: a folder group has no settings pane, so the dock's menu says so instead of opening none. */
+/** ORCA-1348: a folder group has no settings pane, so the lead header's actions menu says so instead of opening none. */
 async function expectMenuSaysNoSettings(
   page: Page,
   panel: Locator,
@@ -47,7 +48,7 @@ async function expectMenuSaysNoSettings(
   const label = language === 'en' ? 'All actions' : 'Todas las acciones'
   await clickPastAppCards(
     page,
-    panel.locator('[data-team-action-dock]').getByRole('button', { name: label })
+    panel.locator('[data-agent-home-menu-slot]').getByRole('button', { name: label })
   )
   const menu = page.getByRole('menu', { name: label })
   await expect(menu.locator('[data-team-actions-no-settings]')).toHaveText(NO_SETTINGS[language])
@@ -234,18 +235,23 @@ for (const [plugins, group] of [false, true].flatMap((one) =>
         )
         .toEqual({ members: [memberPane.paneKey], found: [otherPane.paneKey] })
 
-      await orcaPage.evaluate(() => {
-        const state = window.__store!.getState()
-        state.setRightSidebarOpen(true)
-        state.setRightSidebarTab('team')
-      })
-      const panel = orcaPage.getByTestId('team-panel')
-      await expect(panel.locator('[data-team-card="lead"]')).toHaveCount(1, { timeout: 60_000 })
-      const cards = panel.locator('[data-team-card="member"]')
+      // The Team tab's cards are the lead's Home and its member rows (ORCA-1652).
+      const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
+      await expect(panel.locator('[data-agent-home-header]')).toHaveCount(1)
+      const cards = homeMembers(orcaPage)
       await expect(cards).toHaveCount(2, { timeout: 60_000 })
-      await expect(
-        panel.locator(`[data-team-card="member"][data-pane-key="${memberPane.paneKey}"]`)
-      ).toContainText('In the folder, no worktree')
+      // Why its Home: the card's folder line is a fact under the member Home's header now. Why the
+      // left row: a Team now row expands in place (7feededaee2); the left Team row opens the Home.
+      await (
+        await showTeamView(orcaPage)
+      )
+        .locator(`[data-team-sidebar-agent="${memberPane.paneKey}"]`)
+        .click()
+      await expect(panel).toHaveAttribute('data-agent-home-role', 'member')
+      await expect(panel.locator('[data-agent-home-meta]')).toContainText(
+        'In the folder, no worktree'
+      )
+      await openLeadHome(orcaPage)
 
       for (const width of WIDTHS) {
         await orcaPage.setViewportSize({ width, height: 900 })

@@ -49,6 +49,8 @@ export type GameTeamPost = {
   failure: GameMessageFailure | null
   /** PR refs (links or numbers) a report named in its envelope. */
   prs: string[]
+  /** The lead passing the person's words on: the tickets it sent them to, in place of its own note. */
+  relayTo?: string[]
   /** A `memory` post's lesson: what Orca kept from this member's outcome. */
   lesson?: GameTeamLesson
 }
@@ -115,6 +117,17 @@ function memberKindOf(type: string, subject: string, notice: boolean): GameTeamP
   }
 }
 
+// Why both: the lead words its relay freely; it either quotes the person or says where it came from.
+const RELAY_MARK = /\b(message|words|note) from the (person|owner)\b/i
+
+/** A lead's mail to a member that passes on what the person wrote in the Team thread. */
+function isOwnerRelay(body: string, ownerWords: readonly string[]): boolean {
+  return (
+    RELAY_MARK.test(body) ||
+    ownerWords.some((words) => words.trim().length >= 8 && body.includes(words.trim()))
+  )
+}
+
 /** Every post of the team, oldest first like a chat; mail that is only liveness or bookkeeping stays out. */
 export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
   const { lead, ticketOf, label, memberOf } = gameInboxAddressesOf(source)
@@ -130,6 +143,8 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
   const rows = [...byId.values()].sort((a, b) => a.sequence - b.sequence)
   const seen = new Set<string>()
   const posts: GameTeamPost[] = []
+  const relays = new Map<string, GameTeamPost & { relayTo: string[] }>()
+  const ownerWords: string[] = []
   for (const row of rows) {
     const payload = payloadOf(row.payload)
     const failure = failureOf(row)
@@ -141,14 +156,46 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
     if (row.from_handle === GAME_OWNER_HANDLE && payload.ownerMemberReply !== undefined) {
       continue
     }
-    // Why: a retried send or a watcher repeats the same words; the chat shows them once.
-    const repeat = `${row.from_handle}\u0000${row.type}\u0000${row.subject}\u0000${row.body}`
+    // Why the recipient: the same words to two members are two posts; a retry to one is one.
+    const repeat = `${row.from_handle}\u0000${row.to_handle}\u0000${row.type}\u0000${row.subject}\u0000${row.body}`
     if (seen.has(repeat)) {
       continue
     }
     seen.add(repeat)
     const member = memberOf(row)
     const toTicket = ticketOf.get(row.to_handle) ?? null
+    // Why the member too: a lead's send to a member's terminal names its ticket by the dispatch.
+    const recipient = toTicket ?? member ?? textOf(payload.ticket)
+    if (lead.has(row.from_handle) && row.type !== 'dispatch' && recipient !== null) {
+      if (isOwnerRelay(row.body, ownerWords)) {
+        // Why one line: the lead's note is its instruction to the member, not words for the person.
+        const key = `${row.from_handle}\u0000${row.subject}\u0000${row.body}`
+        const known = relays.get(key)
+        if (known) {
+          if (!known.relayTo.includes(recipient)) {
+            known.relayTo.push(recipient)
+          }
+          continue
+        }
+        const post = {
+          id: row.id,
+          at: row.created_at,
+          ticket: recipient,
+          subject: '',
+          replyTo: null,
+          failure: failureOf(row),
+          waiting: false,
+          prs: [],
+          author: { kind: 'lead' } as const,
+          kind: 'note' as const,
+          body: '',
+          relayTo: [recipient]
+        }
+        relays.set(key, post)
+        posts.push(post)
+        continue
+      }
+    }
     const ticket = member ?? toTicket ?? textOf(payload.ticket)
     const base = {
       id: row.id,
@@ -160,16 +207,19 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
       waiting: waiting.has(row.id),
       prs: [] as string[]
     }
-    const ownerWords =
+    const ownerWords_ =
       row.from_handle === GAME_OWNER_HANDLE
         ? (textOf(payload.text) ?? textOf(payload.answer) ?? row.body)
         : payload.from === 'owner'
           ? textOf(payload.text)
           : null
-    if (ownerWords !== null) {
+    if (ownerWords_ !== null) {
+      if (row.from_handle === GAME_OWNER_HANDLE && payload.ownerPost === true) {
+        ownerWords.push(ownerWords_)
+      }
       // Why no subject from the owner handle: it was written for the lead ("Owner answered …").
       const subject = row.from_handle === GAME_OWNER_HANDLE ? '' : row.subject
-      posts.push({ ...base, subject, author: { kind: 'owner' }, kind: 'note', body: ownerWords })
+      posts.push({ ...base, subject, author: { kind: 'owner' }, kind: 'note', body: ownerWords_ })
       continue
     }
     if (lead.has(row.from_handle)) {

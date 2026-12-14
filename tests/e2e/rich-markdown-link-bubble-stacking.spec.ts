@@ -34,7 +34,8 @@ type OverlapHitTest = {
 
 test.describe('Rich markdown link bubble stacking', () => {
   test('link actions stay above the right Explorer', async ({ orcaPage }, testInfo) => {
-    await orcaPage.setViewportSize({ width: 1920, height: 1080 })
+    // Why +40: the fixture is sized for the editor width before the 40px rail (TEAM_SIDEBAR_RAIL_WIDTH_PX).
+    await orcaPage.setViewportSize({ width: 1960, height: 1080 })
     await waitForSessionReady(orcaPage)
     await waitForActiveWorktree(orcaPage)
 

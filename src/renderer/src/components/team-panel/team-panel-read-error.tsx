@@ -1,7 +1,8 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import { Loader2 } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { TeamPanelMessageState } from './team-panel-section-state'
+import { useTeamPanelModel } from './use-team-panel-model'
 
 /** How the last read went while the panel shows the last team; null while it reads fine. */
 export type TeamReadStatus = { kind: 'failed'; retry: () => void } | { kind: 'updating' }
@@ -53,4 +54,15 @@ export function TeamReadNotice(): React.JSX.Element | null {
       <TeamReadError retry={status.retry} />
     </div>
   ) : null
+}
+
+/** The read notice with its status taken from the team model, for views outside the Team tab. */
+export function TeamReadNoticeConnected(): React.JSX.Element | null {
+  const source = useTeamPanelModel()
+  const status = useMemo(() => teamReadStatusOf(source), [source])
+  return (
+    <TeamReadStatusContext.Provider value={status}>
+      <TeamReadNotice />
+    </TeamReadStatusContext.Provider>
+  )
 }

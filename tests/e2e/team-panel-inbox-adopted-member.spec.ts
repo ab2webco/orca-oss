@@ -6,6 +6,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { openTeamInbox, postLeadAgentRow } from './helpers/team-panel-inbox'
+import { openTeamInbox as openBandeja } from './helpers/agent-home'
 import { runOrcaCli } from './helpers/orca-cli-process'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
@@ -220,7 +221,7 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
     )
 
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
-    const { inbox } = await openTeamInbox(orcaPage)
+    const { home, needsYou: inbox } = await openTeamInbox(orcaPage)
     const captureEveryWidth = async (shot: string): Promise<void> => {
       for (const width of WIDTHS) {
         await orcaPage.setViewportSize({ width, height: 900 })
@@ -235,29 +236,30 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
     }
 
-    await inbox.getByRole('tab', { name: /Waiting/ }).click()
+    // Bandeja's Pending holds what the member asks the lead (ORCA-1652).
+    await expect(inbox.locator('[data-agent-home-waiting]')).toBeVisible()
     const row = inbox.getByTestId(`team-inbox-waiting-${questionId}`)
     await expect(row).toContainText(`${name}: Which scene should I polish first?`)
     await expect(row).not.toContainText('ctx_')
     await captureEveryWidth('adopted-waiting')
 
     // The Team thread keys an adopted member's posts by its name, like its ticket (ORCA-1702).
-    await inbox.getByRole('tab', { name: /Thread/ }).click()
-    const thread = inbox.getByTestId('game-team-thread')
+    const thread = (await openBandeja(orcaPage, 'messages')).getByTestId('game-team-thread')
     await expect(thread).toContainText('member ready')
     await expect(thread).toContainText(name!)
     await expect(thread).not.toContainText('ctx_')
+    await captureEveryWidth('adopted-threads')
     await captureEveryWidth('adopted-thread')
 
     // The person answers it: the member's ask returns their words, and Answered says so.
-    await inbox.getByRole('tab', { name: /Waiting/ }).click()
+    await openBandeja(orcaPage, 'pending')
     await row.getByRole('button', { name: 'Answer' }).click()
     const box = row.getByRole('textbox')
     await box.fill('The harbor first')
     await box.press('Enter')
     expect(JSON.stringify(await ask)).toContain('The harbor first')
-    await inbox.getByRole('tab', { name: /Answered/ }).click()
-    const answered = inbox.getByTestId(`team-inbox-answered-${questionId}`)
+    await openBandeja(orcaPage, 'answered')
+    const answered = home.getByTestId(`team-inbox-answered-${questionId}`)
     await expect(answered).toContainText('You answered: The harbor first')
     await expect(answered).not.toContainText('The lead answered')
     await captureEveryWidth('adopted-answered')

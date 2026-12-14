@@ -1,32 +1,21 @@
-import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
+import type { ElementHandle, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { setTheme, THEMES, WIDTHS } from './helpers/settings-window'
-import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
-import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
-import { RuntimeClient } from '../../src/cli/runtime-client'
 import { writeSettings } from './helpers/settings-write'
+import { closeTeamHosts, openTeamHosts } from './helpers/agent-home'
+import { openHostsBoard } from './helpers/team-machines-seed'
 
-const GB = 1024 ** 3
 const LANGUAGES = ['en', 'es'] as const
 // Why: the full capture matrix outruns the CI test budget; ORCA_CAPTURE_EVIDENCE=1 runs it locally.
 const CAPTURE_EVIDENCE = process.env.ORCA_CAPTURE_EVIDENCE === '1'
 const CHECK_WIDTHS = CAPTURE_EVIDENCE ? WIDTHS : ([1440, 320] as const)
 const CHECK_THEMES = CAPTURE_EVIDENCE ? THEMES : (['dark'] as const)
-// Why 2000 for max: the panel clamps it to the widest this window allows.
-const PANEL_WIDTHS = [
-  ['min', 220],
-  ['default', 350],
-  ['max', 2000]
-] as const
 // Why tall: the board must be captured whole, not cut at the panel's fold.
 const CAPTURE_HEIGHT = 2200
 
 const COPY = {
   en: {
-    tab: 'Machines',
-    team: 'Team',
     busy: 'Busy',
     unknown: 'Unknown',
     lastSignal: /^Last signal \d+ min ago$/,
@@ -35,8 +24,6 @@ const COPY = {
     advisorIdle: 'Advisor not routing: router off, no Agent hooks'
   },
   es: {
-    tab: 'Máquinas',
-    team: 'Equipo',
     busy: 'Ocupada',
     unknown: 'Desconocida',
     lastSignal: /^Última señal hace \d+ min$/,
@@ -47,109 +34,10 @@ const COPY = {
   }
 } as const
 
-const reading = (
-  cores: number,
-  totalGb: number,
-  freeGb: number,
-  load: number,
-  cpu: number,
-  diskGb: [number, number]
-) => ({
-  status: 'ok',
-  cpuCoreCount: cores,
-  totalMemory: totalGb * GB,
-  availableMemory: freeGb * GB,
-  loadAverage1m: load,
-  cpuUsagePercent: cpu,
-  workspaceDiskTotal: diskGb[0] * GB,
-  workspaceDiskFree: diskGb[1] * GB
-})
-
-const READY = { launch: { kind: 'ready' } }
-
-// Made-up hosts only: no capture may carry a real machine, user or address.
-const HOSTS = [
-  {
-    host: 'local',
-    running: 2,
-    cap: 4,
-    ...reading(12, 32, 18, 3.1, 38, [512, 210]),
-    // ORCA-1606: Jev's switches are per host; this one was turned off while studio still routes.
-    advisor: { installed: true, router: 'off', hooks: 'none' }
-  },
-  {
-    host: 'studio',
-    running: 1,
-    cap: 4,
-    ...READY,
-    ...reading(10, 64, 51, 1.2, 12, [1000, 640]),
-    // Its router was turned off too, but the Agent hooks stayed in its accounts' settings.
-    advisor: { installed: true, router: 'off', hooks: 'accounts' }
-  },
-  {
-    host: 'buildbox',
-    running: 2,
-    cap: 3,
-    ...READY,
-    ...reading(8, 16, 1.2, 9.4, 96, [460, 140]),
-    advisor: { installed: false, router: 'active', hooks: 'none' }
-  },
-  {
-    host: 'atelier',
-    running: 0,
-    cap: 4,
-    ...reading(8, 32, 20, 0.4, 7, [500, 320]),
-    launch: { kind: 'unregistered', project: 'e2e', reason: 'not on atelier' }
-  },
-  // An Orca older than ORCA-1252: memory and load, no CPU use or disk, no launch state.
-  {
-    host: 'veteran',
-    running: 0,
-    cap: 2,
-    status: 'ok',
-    cpuCoreCount: 4,
-    totalMemory: 8 * GB,
-    availableMemory: 5 * GB,
-    loadAverage1m: 0.6
-  },
-  {
-    host: 'nas-02',
-    running: 0,
-    cap: 2,
-    status: 'unreachable',
-    // ORCA-1148 (P7): when it last answered, as the lead's reader publishes it.
-    lastSeenAt: Date.now() - 4 * 60_000,
-    launch: { kind: 'unanswered' }
-  }
-]
-
-type RigGlobal = typeof globalThis & { __machinesBoard?: unknown[] }
-type RuntimeCall = (event: unknown, args: { method: string }) => Promise<{ result?: object }>
-
-/** Serves the panel's `game.state` through the real handler with the made-up hosts laid over it. */
-async function seedHosts(electronApp: ElectronApplication): Promise<void> {
-  await electronApp.evaluate(({ ipcMain }, hosts) => {
-    ;(globalThis as RigGlobal).__machinesBoard = hosts
-    const { _invokeHandlers: handlers } = ipcMain as unknown as {
-      _invokeHandlers: Map<string, RuntimeCall>
-    }
-    const real = handlers.get('runtime:call')!
-    ipcMain.removeHandler('runtime:call')
-    ipcMain.handle('runtime:call', async (event, args: { method: string }) => {
-      const response = await real(event, args)
-      if (args.method !== 'game.state') {
-        return response
-      }
-      const hostCapacity = (globalThis as RigGlobal).__machinesBoard
-      return { ...response, result: { ...response.result, hostCapacity } }
-    })
-  }, HOSTS)
-}
-
-// Why through another tab: the panel re-reads on mount, far sooner than its 20 s poll.
+// Why leave and come back: the hosts section re-reads on mount, far sooner than its 20 s poll.
 async function rereadPanel(page: Page): Promise<void> {
-  await page.evaluate(() => window.__store!.getState().setRightSidebarTab('explorer'))
-  await page.evaluate(() => window.__store!.getState().setRightSidebarTab('team'))
+  await closeTeamHosts(page)
+  await openTeamHosts(page)
 }
 
 // Why two frames: a check read right after a resize can still see the wider layout.
@@ -161,57 +49,6 @@ const settleLayout = (page: Page): Promise<void> =>
       )
   )
 
-/** A registered lead with the made-up hosts, and the Team panel open in the right sidebar. */
-async function openTeamPanel(
-  electronApp: ElectronApplication,
-  orcaPage: Page,
-  agentCommand: string
-): Promise<Locator> {
-  await waitForSessionReady(orcaPage)
-  const worktreeId = await waitForActiveWorktree(orcaPage)
-  await ensureTerminalVisible(orcaPage)
-  await waitForActivePanePtyId(orcaPage)
-  const pane = await waitForActivePaneHookDescriptor(orcaPage)
-  const userDataDir = await electronApp.evaluate(({ app }) => app.getPath('userData'))
-  const client = new RuntimeClient(userDataDir, 30_000, null, null)
-  const lead = (
-    await client.call<{ terminal: { handle: string } }>('terminal.resolvePane', {
-      paneKey: pane.paneKey
-    })
-  ).result.terminal.handle
-  await client.call('terminal.send', {
-    terminal: lead,
-    text: agentCommand,
-    enter: true
-  })
-  await seedHosts(electronApp)
-  await expect
-    .poll(async () => {
-      const registered = await client.call<{ registered: boolean }>('game.leadRegister', {
-        terminalHandle: lead,
-        project: 'e2e',
-        label: 'Alfred'
-      })
-      return registered.result.registered
-    })
-    .toBe(true)
-  await emitCodexHookStatus(await readHookEndpoint(electronApp), {
-    paneKey: pane.paneKey,
-    worktreeId,
-    state: 'working',
-    prompt: 'Lead the team'
-  })
-  await expect(orcaPage.getByText('Workspace board moved to the bottom bar').first()).toBeHidden({
-    timeout: 15_000
-  })
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  return orcaPage.getByTestId('team-panel')
-}
-
 test('the Machines board draws each host collapsed with its CPU, memory and disk, opens a busy one, and keeps a choice (ORCA-1252)', async ({
   electronApp,
   orcaPage
@@ -219,7 +56,7 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
   test.setTimeout(CAPTURE_EVIDENCE ? 1_200_000 : 600_000)
   const agent = createStdinLoggingAgent()
   try {
-    const panel = await openTeamPanel(electronApp, orcaPage, agent.command)
+    const panel = await openHostsBoard(electronApp, orcaPage, agent.command)
     const row = (name: string) => panel.locator(`[data-team-machine="${name}"]`)
 
     for (const language of LANGUAGES) {
@@ -227,7 +64,6 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       await writeSettings(orcaPage, { uiLanguage: language })
       await orcaPage.setViewportSize({ width: 1440, height: CAPTURE_HEIGHT })
       await rereadPanel(orcaPage)
-      await panel.getByRole('tab', { name: words.tab }).click({ timeout: 30_000 })
       await expect(row('buildbox')).toBeVisible({ timeout: 30_000 })
 
       await expect(row('studio')).toHaveAttribute('data-state', 'closed')
@@ -267,7 +103,6 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       await expect(figure('agents')).toContainText(/6 (slots free|lugares libres)/)
       await expect(figure('warned')).toHaveText(/1.*buildbox$/)
 
-      await panel.getByRole('tab', { name: words.tab }).click()
       await orcaPage.mouse.move(0, 0)
       for (const width of CHECK_WIDTHS) {
         await orcaPage.setViewportSize({ width, height: CAPTURE_HEIGHT })
@@ -331,27 +166,11 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
       }
     }
 
-    // The user's open or closed choice outlives a tab switch while the panel stays open.
+    // The user's open or closed choice outlives leaving Settings and coming back.
     await orcaPage.setViewportSize({ width: 1440, height: CAPTURE_HEIGHT })
-    if (CAPTURE_EVIDENCE) {
-      // Why by panel width: a desktop window stays wide; the person resizes the panel (min, default, max).
-      for (const [name, width] of PANEL_WIDTHS) {
-        await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
-        for (const theme of THEMES) {
-          await setTheme(orcaPage, theme)
-          await settleLayout(orcaPage)
-          await panel.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath(`machines-${name}-${theme}.png`)
-          })
-        }
-      }
-      await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(350))
-    }
     await row('studio').getByRole('button').first().click()
     await row('buildbox').getByRole('button').first().click()
-    await panel.getByRole('tab', { name: COPY.es.team }).click()
-    await panel.getByRole('tab', { name: COPY.es.tab }).click()
+    await rereadPanel(orcaPage)
     await expect(row('studio')).toHaveAttribute('data-state', 'open')
     await expect(row('buildbox')).toHaveAttribute('data-state', 'closed')
     await expect(row('studio').locator('[data-team-machine-readout="disk"]')).toContainText('%')
@@ -372,10 +191,12 @@ test('the Machines board draws each host collapsed with its CPU, memory and disk
  * its number over its label, lets text leave the tile, or splits "N of M".
  * Why in one evaluate: a sidebar resize and a round trip per width ran past the CI test budget.
  */
-function sweepStrip(strip: HTMLElement, [from, to]: [number, number]): string[] {
+function sweepStrip(
+  strip: HTMLElement,
+  { range: [from, to], panel }: { range: [number, number]; panel: HTMLElement }
+): string[] {
   const container = strip.parentElement!
-  const panel = strip.closest<HTMLElement>('[data-testid="team-panel"]')!
-  // Why an offset: the container sits inside the panel's padding and scrollbar.
+  // Why an offset: the container sits inside the section's padding and border.
   const inset = panel.getBoundingClientRect().width - container.getBoundingClientRect().width
   const textBox = (node: Element): DOMRect => {
     const range = document.createRange()
@@ -424,7 +245,7 @@ test('the summary strip keeps each number clear of its label at every sidebar wi
   test.setTimeout(CAPTURE_EVIDENCE ? 600_000 : 180_000)
   const agent = createStdinLoggingAgent()
   try {
-    const panel = await openTeamPanel(electronApp, orcaPage, agent.command)
+    const panel = await openHostsBoard(electronApp, orcaPage, agent.command)
     const strip = panel.locator('[data-team-machines-summary]')
     // Why a wide window: the sidebar is clamped to the room the window leaves it.
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
@@ -436,10 +257,15 @@ test('the summary strip keeps each number clear of its label at every sidebar wi
     for (const language of LANGUAGES) {
       await writeSettings(orcaPage, { uiLanguage: language })
       await rereadPanel(orcaPage)
-      await panel.getByRole('tab', { name: COPY[language].tab }).click({ timeout: 30_000 })
       await expect(strip).toBeVisible({ timeout: 30_000 })
       const started = Date.now()
-      const faults = await strip.evaluate(sweepStrip, [219, 600] as [number, number])
+      // Why the board's own element: openTeamHosts is the one place that knows where it lives.
+      const board = (await panel.elementHandle()) as ElementHandle<HTMLElement>
+      const faults = await strip.evaluate(sweepStrip, {
+        range: [219, 600] as [number, number],
+        panel: board
+      })
+      await board.dispose()
       testInfo.annotations.push({
         type: 'sweep',
         description: `${language}: 382 widths in ${Date.now() - started} ms`

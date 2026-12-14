@@ -11,6 +11,7 @@ import { expect, type Page } from '@stablyai/playwright-test'
 import { ensureTerminalVisible, waitForSessionReady } from './store'
 import { attachRepoAndOpenTerminal } from './orca-restart'
 import { execInTerminal, waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './terminal'
+import { openLeadHome, showTeamView } from './agent-home'
 import { RuntimeClient } from '../../../src/cli/runtime-client'
 import type { AgentHookEndpoint } from '../../../src/shared/agent-hook-endpoint-file'
 
@@ -88,20 +89,17 @@ export async function startIdleLead(args: {
   return { paneKey, worktreeId, handle, client }
 }
 
-export async function openTeamPanel(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
+/** Opens the lead's Home from the left Team view, where the Team tab's lead card went (ORCA-1652). */
+export async function openTeamView(page: Page): Promise<void> {
+  await openLeadHome(page)
 }
 
-export async function expectTeamTabs(page: Page): Promise<void> {
-  const panel = page.getByTestId('team-panel')
-  for (const name of ['Team', 'PRs']) {
-    await expect(panel.getByRole('tab', { name })).toBeVisible({ timeout: 30_000 })
-  }
-  await expect(panel).toHaveAttribute('data-team-panel-state', 'team')
+/** The left Team view shows the team: its lead row, with no loading, no-lead or error form. */
+export async function expectTeamShown(page: Page): Promise<void> {
+  const left = await showTeamView(page)
+  await expect(left.locator('[data-team-sidebar-agent]').first()).toBeVisible({ timeout: 30_000 })
+  await expect(left.locator('[data-team-sidebar-loading]')).toHaveCount(0)
+  await expect(left.locator('[data-team-sidebar-notice]')).toHaveCount(0)
 }
 
 // Why an observer: the no-team form can flash between loading and the team, and a poll misses it.
@@ -109,10 +107,21 @@ export async function recordPanelStates(page: Page): Promise<void> {
   await page.evaluate(() => {
     const log: string[] = []
     ;(globalThis as StateLog).__teamPanelStates = log
+    const stateOf = (left: Element): string | null => {
+      if (left.querySelector('[data-team-sidebar-agent]')) {
+        return 'team'
+      }
+      if (left.querySelector('[data-team-sidebar-loading]')) {
+        return 'loading'
+      }
+      if (left.querySelector('[data-team-sidebar-solo]')) {
+        return 'solo'
+      }
+      return left.querySelector('[data-team-sidebar-notice]') ? 'unavailable' : null
+    }
     const note = (): void => {
-      const state = document
-        .querySelector('[data-testid="team-panel"]')
-        ?.getAttribute('data-team-panel-state')
+      const left = document.querySelector('[data-team-sidebar]')
+      const state = left ? stateOf(left) : null
       if (state && log.at(-1) !== state) {
         log.push(state)
       }
@@ -120,9 +129,7 @@ export async function recordPanelStates(page: Page): Promise<void> {
     note()
     new MutationObserver(note).observe(document.documentElement, {
       subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['data-team-panel-state']
+      childList: true
     })
   })
 }

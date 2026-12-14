@@ -30,15 +30,18 @@ export function GameTeamThreadTab({
   team,
   people,
   onReply,
-  onPost
+  onPost,
+  initialTicket = null
 }: {
   team: { posts: readonly GameTeamPost[]; fromThreads: boolean }
   people: GameTeamThreadPeople
   onReply: (reply: GameMemberReply) => Promise<void>
   /** The person's words to the lead, about the ticket the filter shows when one is picked. */
   onPost: (post: { text: string; ticket?: string }) => Promise<void>
+  /** A ticket to open filtered on, as when a member's Home opens its mail (ORCA-1652). */
+  initialTicket?: string | null
 }): React.JSX.Element {
-  const [ticket, setTicket] = React.useState(ALL)
+  const [ticket, setTicket] = React.useState(initialTicket ?? ALL)
   const tickets = React.useMemo(() => gameTeamThreadTicketsOf(team.posts), [team.posts])
   const shown = React.useMemo(
     () => (ticket === ALL ? team.posts : team.posts.filter((post) => post.ticket === ticket)),
@@ -85,14 +88,14 @@ export function GameTeamThreadTab({
           ticket={ticket === ALL ? '' : ticket}
           label={translate(
             'auto.components.game-inbox.GameTeamThreadTab.postLabel',
-            'Your message to the team'
+            'Your message to the lead, who passes it on'
           )}
           placeholder={
             ticket === ALL
-              ? translate('auto.components.game-inbox.GameTeamThreadTab.post', 'Write to the team')
+              ? translate('auto.components.game-inbox.GameTeamThreadTab.post', 'Write to the lead')
               : translate(
                   'auto.components.game-inbox.GameTeamThreadTab.postAbout',
-                  'Write about {{ticket}}',
+                  'To the lead: {{ticket}}',
                   { ticket }
                 )
           }

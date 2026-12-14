@@ -262,10 +262,11 @@ describe("the lead's Delivered group", () => {
       (node) => node.getAttribute('data-worktree-id')!
     )
 
-  it('lists live members first, then Delivered newest first, folding rows past 24 h', async () => {
+  it('counts live members first, then lists Delivered newest first, folding rows past 24 h', async () => {
     const host = await renderTeam()
 
-    expect(order(host, '[data-sidebar-team-children]')).toEqual(['wt-live'])
+    // Why a count: live members' home is the Team view (ORCA-1652); Delivered stays listed here.
+    expect(text(host.querySelector('[data-sidebar-team-count]'))).toBe('1 member · Team')
     const header = host.querySelector('[data-sidebar-delivered-header]')!
     expect(text(header.querySelector('[data-delivered-label]'))).toBe('Delivered')
     // Every row the group lists, folded ones included.
@@ -330,6 +331,6 @@ describe("the lead's Delivered group", () => {
     const host = await render(cardOf('wt-lead', { lineageChildren: [childRow(cardOf('wt-live'))] }))
 
     expect(host.querySelector('[data-sidebar-delivered-header]')).toBeNull()
-    expect(order(host, '[data-sidebar-team-children]')).toEqual(['wt-live'])
+    expect(text(host.querySelector('[data-sidebar-team-count]'))).toBe('1 member · Team')
   })
 })
