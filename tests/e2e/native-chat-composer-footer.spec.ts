@@ -183,6 +183,25 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
             ).toBeGreaterThanOrEqual(3)
           }
           expect(meters?.width ?? 0).toBeGreaterThan(30)
+          // Why: the meters read at the details row's type size, weight, color and icon height.
+          const type = await row.evaluate((el) => {
+            const m = el.querySelector('[data-native-chat-footer-meters]') as HTMLElement
+            const badge = m.querySelector('[data-native-chat-footer-account]')
+            const icon = el.querySelector('svg')
+            const label = el.querySelector('button span.text-ellipsis') as HTMLElement
+            const pct = [...m.querySelectorAll('span')].find((n) =>
+              (n.textContent ?? '').endsWith('%')
+            )
+            const cs = (n: Element) => getComputedStyle(n)
+            return {
+              row: [cs(label).fontSize, cs(label).fontWeight, cs(label).color],
+              meters: pct ? [cs(pct).fontSize, cs(pct).fontWeight, cs(pct).color] : [],
+              badgeH: badge?.getBoundingClientRect().height ?? 0,
+              iconH: icon?.getBoundingClientRect().height ?? 0
+            }
+          })
+          expect(type.meters).toEqual(type.row)
+          expect(type.badgeH).toBeLessThanOrEqual(type.iconH + 0.5)
           if (meters && field) {
             expect(meters.x + meters.width).toBeLessThanOrEqual(field.x + field.width + 1)
           }
