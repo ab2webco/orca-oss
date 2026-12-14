@@ -5,7 +5,7 @@
  */
 import type { ElectronApplication } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { homeMembers, openLeadHome } from './helpers/agent-home'
+import { homeMembers, openLeadHome, openTeamInbox } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -118,13 +118,19 @@ test('the lead Home lists the sessions the lead dropped, apart from its members,
   })
   await withDropped(electronApp, { members: [MEMBER], dropped: DROPPED })
 
-  // Dropped members are at the end of the lead's Home (ORCA-1652).
-  const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
+  // The lead's Home keeps its one member; the dropped sessions sit at the end of Bandeja's Pending
+  // (3da83296bfd, ORCA-1652).
+  await openLeadHome(orcaPage, { timeout: 60_000 })
+  await expect(homeMembers(orcaPage)).toHaveCount(1, { timeout: 60_000 })
+  // Why by key: a member row shows its character name, never its raw ticket id (owner rule).
+  await expect(homeMembers(orcaPage).first()).toHaveAttribute(
+    'data-agent-home-member',
+    MEMBER.paneKey
+  )
+  const panel = await openTeamInbox(orcaPage, 'pending')
   const section = panel.locator('[data-team-dropped-section]')
   await expect(section).toBeVisible({ timeout: 60_000 })
   await expect(section).toContainText('Dropped · 2')
-  await expect(homeMembers(orcaPage)).toHaveCount(1)
-  await expect(homeMembers(orcaPage)).toContainText('E2E-1484')
   const remote = section.locator(`[data-team-dropped="${DROPPED[0].paneKey}"]`)
   await expect(remote).toContainText('Merlin')
   await expect(remote).toContainText('ORCA-1485')

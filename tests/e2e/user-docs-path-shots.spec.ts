@@ -211,9 +211,9 @@ test.describe('Install: accounts', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: /^AI Provider Accounts/ })
     ).toBeVisible({ timeout: 15_000 })
-    // The install page's claim: an existing login needs no setup.
+    // Why this line: ORCA-1732 (#1904) made accounts required and replaced the 'Optional…' claim.
     await expect
-      .soft(page.getByText(/Orca Lab works with your existing provider logins/).first())
+      .soft(page.getByText(/The provider accounts Orca Lab switches between/).first())
       .toBeVisible()
     const claude = page.getByText('Claude', { exact: true }).first()
     await expect(claude).toBeVisible()

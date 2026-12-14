@@ -4,7 +4,7 @@
  */
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { homeMembers, openLeadHome } from './helpers/agent-home'
+import { openLeadHome, showTeamView } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -94,9 +94,12 @@ test('a closed remote session is no needs-you question; a failed start stays red
     remoteMember('E2E-902', { startFailed: true })
   ])
 
-  // The Team tab's cards are the lead Home's member rows (ORCA-1652).
+  // Why the left Team rows: a closed session is not in the lead Home's Team now (it lists working
+  // members only); the left Team view holds every member with its status mark (ORCA-1652).
   const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
-  const cardOf = (ticket: string) => homeMembers(orcaPage, ticket)
+  const team = await showTeamView(orcaPage)
+  const cardOf = (ticket: string) =>
+    team.locator('[data-team-sidebar-agent]').filter({ hasText: ticket })
   await expect(cardOf('E2E-901')).toBeVisible({ timeout: 60_000 })
   await expect(cardOf('E2E-902')).toBeVisible()
 
@@ -111,6 +114,9 @@ test('a closed remote session is no needs-you question; a failed start stays red
   )
   await expect(
     panel.locator('[data-agent-home-member] [data-status-glyph="question"]')
+  ).toHaveCount(0)
+  await expect(
+    team.locator('[data-team-sidebar-agent] [data-status-glyph="question"]')
   ).toHaveCount(0)
   await capture(orcaPage, testInfo.outputPath.bind(testInfo), 'closed-session-card')
 })

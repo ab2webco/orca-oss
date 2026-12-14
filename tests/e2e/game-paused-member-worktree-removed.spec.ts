@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
-import { homeMembers, openLeadHome } from './helpers/agent-home'
+import { openLeadHome, showTeamView } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -113,12 +113,15 @@ test('removing a paused member’s worktree takes it off the Team panel, from th
     })
   }
 
-  // The Team tab's cards are the lead Home's member rows (ORCA-1652).
-  const panel = await openLeadHome(orcaPage, { timeout: 60_000 })
-  const cards = homeMembers(orcaPage)
+  // Why the left Team rows: these members are paused, and the lead Home's Team now lists working
+  // members only; the left Team view holds every member (ORCA-1652).
+  await openLeadHome(orcaPage, { timeout: 60_000 })
+  const cards = (await showTeamView(orcaPage))
+    .locator('[data-team-sidebar-agent]')
+    .filter({ hasText: /E2E-80[123]/ })
   await expect(cards).toHaveCount(TICKETS.length, { timeout: 60_000 })
   for (const ticket of TICKETS) {
-    await expect(panel).toContainText(ticket)
+    await expect(cards.filter({ hasText: ticket })).toHaveCount(1)
   }
   await capture(orcaPage, testInfo.outputPath.bind(testInfo), 'paused-before')
 

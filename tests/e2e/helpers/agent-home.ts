@@ -5,6 +5,7 @@
 
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { expect } from '@stablyai/playwright-test'
+import { clickWithoutFrameDependency } from './frame-independent-ui'
 
 export const rightSidebar = (page: Page): Locator => page.locator('[data-right-sidebar-root]')
 export const teamView = (page: Page): Locator => page.locator('[data-team-sidebar]')
@@ -123,7 +124,9 @@ export async function openLeadHome(
   const timeout = options.timeout ?? 90_000
   const role = await homeRoleViaTab(page)
   if (role === 'member') {
-    await agentHome(page).locator('[data-agent-home-back]').click()
+    // Why no frame wait: the never-shown Linux E2E window may paint no frame for Playwright's
+    // stability check (seen on CI: 30 s on a resolved, enabled Back).
+    await clickWithoutFrameDependency(agentHome(page).locator('[data-agent-home-back]'), page)
     await expect(agentHome(page)).toHaveAttribute('data-agent-home-role', 'lead', { timeout })
     return agentHome(page)
   }
