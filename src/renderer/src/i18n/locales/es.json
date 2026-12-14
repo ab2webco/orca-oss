@@ -15872,6 +15872,7 @@
           "failed": "Falló",
           "started": "{{who}} empezó {{ticket}}",
           "inReplyTo": "Re: {{subject}}",
+          "ownerQuote": "Escribiste: «{{words}}»",
           "empty": "Nadie del equipo ha escrito todavía.",
           "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo.",
           "relayed": "Reenvió tu mensaje a {{tickets}}"

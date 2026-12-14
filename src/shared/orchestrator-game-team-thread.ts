@@ -13,6 +13,7 @@ import {
   type GameInboxThreads,
   type GameMessageFailure
 } from './orchestrator-game-inbox-threads'
+import { gameTeamLeadSenderOf } from './orchestrator-game-team-author'
 
 export const GAME_TEAM_POST_KINDS = [
   'report',
@@ -141,6 +142,12 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
     byId.set(row.id, row)
   }
   const rows = [...byId.values()].sort((a, b) => a.sequence - b.sequence)
+  const peers = new Set(Object.keys(source.peerLeads ?? {}))
+  const byLead = gameTeamLeadSenderOf({
+    rows,
+    lead,
+    isOtherAgent: (handle) => ticketOf.has(handle) || peers.has(handle)
+  })
   const seen = new Set<string>()
   const posts: GameTeamPost[] = []
   const relays = new Map<string, GameTeamPost & { relayTo: string[] }>()
@@ -166,7 +173,7 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
     const toTicket = ticketOf.get(row.to_handle) ?? null
     // Why the member too: a lead's send to a member's terminal names its ticket by the dispatch.
     const recipient = toTicket ?? member ?? textOf(payload.ticket)
-    if (lead.has(row.from_handle) && row.type !== 'dispatch' && recipient !== null) {
+    if (byLead(row) && row.type !== 'dispatch' && recipient !== null) {
       if (isOwnerRelay(row.body, ownerWords)) {
         // Why one line: the lead's note is its instruction to the member, not words for the person.
         const key = `${row.from_handle}\u0000${row.subject}\u0000${row.body}`
@@ -222,7 +229,7 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
       posts.push({ ...base, subject, author: { kind: 'owner' }, kind: 'note', body: ownerWords_ })
       continue
     }
-    if (lead.has(row.from_handle)) {
+    if (byLead(row)) {
       const kind = row.type === 'dispatch' ? 'started' : 'note'
       // Why no body: a dispatch carries the whole brief; the chat says only that work started.
       posts.push({

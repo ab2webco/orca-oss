@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameTeamPost } from './orchestrator-game-team-thread'
-import { gameTeamPostSubjectOf } from './orchestrator-game-team-post-subject'
+import { gameTeamOwnerQuoteOf, gameTeamPostSubjectOf } from './orchestrator-game-team-post-subject'
 
 const post = (subject: string, body = 'Ready for review.'): GameTeamPost => ({
   id: 'msg_1',
@@ -27,5 +27,45 @@ describe('gameTeamPostSubjectOf', () => {
     expect(gameTeamPostSubjectOf(post('  '), false)).toBeNull()
     expect(gameTeamPostSubjectOf(post('Re: Which port?'), true)).toBeNull()
     expect(gameTeamPostSubjectOf(post('Re: Which port?'), false)).toBe('Re: Which port?')
+  })
+
+  it("drops the internal prefix of a reply to the person's Team thread post, answered post in the thread or not (ORCA-1742)", () => {
+    expect(
+      gameTeamPostSubjectOf(
+        post('Re: Owner in the Team thread: Pause the arcade', 'Paused.'),
+        false
+      )
+    ).toBeNull()
+    expect(
+      gameTeamPostSubjectOf(post('Re: Owner in the Team thread on ORCA-12: Pause it', 'Ok.'), true)
+    ).toBeNull()
+  })
+})
+
+describe('gameTeamOwnerQuoteOf', () => {
+  const owner = (body: string): GameTeamPost => ({
+    ...post('', body),
+    author: { kind: 'owner' },
+    kind: 'note'
+  })
+
+  it("quotes the person's words from the post it answers, or from the reply's subject when that post is gone", () => {
+    expect(gameTeamOwnerQuoteOf(post('Re: anything', 'Paused.'), owner('Pause the arcade'))).toBe(
+      'Pause the arcade'
+    )
+    expect(
+      gameTeamOwnerQuoteOf(post('Re: Owner in the Team thread: Pause the arcade', 'Ok.'), undefined)
+    ).toBe('Pause the arcade')
+    expect(
+      gameTeamOwnerQuoteOf(
+        post('Re: Re: Owner in the Team thread on ORCA-12: Ship it today', 'Ok.'),
+        undefined
+      )
+    ).toBe('Ship it today')
+  })
+
+  it('quotes nothing for a reply to a member or a post that answers nobody', () => {
+    expect(gameTeamOwnerQuoteOf(post('Re: Which port?'), post('Which port?'))).toBeNull()
+    expect(gameTeamOwnerQuoteOf(post('PR #41 ready'), undefined)).toBeNull()
   })
 })

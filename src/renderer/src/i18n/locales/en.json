@@ -16756,6 +16756,7 @@
           "failed": "Failed",
           "started": "{{who}} started {{ticket}}",
           "inReplyTo": "Re: {{subject}}",
+          "ownerQuote": "You wrote: “{{words}}”",
           "empty": "Nobody on the team has written yet.",
           "olderHost": "This host's Orca shows only the members' mail here; update it to see the whole team.",
           "relayed": "Passed your message to {{tickets}}"
