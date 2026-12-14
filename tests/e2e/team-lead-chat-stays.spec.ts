@@ -204,14 +204,22 @@ test.describe('A lead tab keeps its chat (ORCA-1687)', () => {
       const notice = orcaPage.getByText(NO_CHAT_AGENT_NOTICE)
       await expect(notice).toHaveCount(1, { timeout: 10_000 })
       // Why: the toast slides in; a capture taken mid-transition shows it faded and cut off.
+      // A never-shown window does not advance CSS animations, so wait on the box holding still in timer time instead.
       await expect
         .poll(() =>
           notice.evaluate(
             (el) =>
-              (el.closest('[data-sonner-toast]') ?? el).getAnimations({ subtree: true }).length
+              new Promise<boolean>((resolve) => {
+                const box = (): string => {
+                  const r = (el.closest('[data-sonner-toast]') ?? el).getBoundingClientRect()
+                  return [r.x, r.y, r.width, r.height].join()
+                }
+                const before = box()
+                setTimeout(() => resolve(el.isConnected && box() === before), 400)
+              })
           )
         )
-        .toBe(0)
+        .toBe(true)
       await orcaPage.screenshot({ path: path.join(screenshotDir, '03-shell-says-why.png') })
     } finally {
       rmSync(scratchDir, { recursive: true, force: true })
