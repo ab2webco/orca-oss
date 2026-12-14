@@ -217,3 +217,33 @@ describe('game.memberRepoScope for a fork lead (ORCA-1198)', () => {
     expect(detectGitOwnRemoteKey).not.toHaveBeenCalled()
   })
 })
+
+describe('game.memberRepoScope on a host whose fork clone names its upstream (ORCA-1743)', () => {
+  const leadFork = record('r_orca', 'orca-oss', 'github.com/stablyai/orca', 'upstream')
+  // What imac's repo.list sends: the identity names upstream, the own remote is its origin.
+  const imacFork = {
+    ...record('h_orca', 'orca-oss', 'github.com/stablyai/orca', 'upstream'),
+    gitOwnRemoteKey: 'github.com/ab2webco/orca-oss'
+  }
+
+  it('keeps the own remote the host read for its listed and shown repos', async () => {
+    vi.mocked(detectGitOwnRemoteKey).mockResolvedValue('github.com/ab2webco/orca-oss')
+    const send = dispatcherWith({
+      showRepo: async () => leadFork,
+      resolveOrchestrationWorkerServer: () => ({ environmentId: 'env_imac', name: 'imac' }),
+      callOrchestrationWorkerServer: async (_env: string, method: string) =>
+        method === 'repo.list' ? { repos: [imacFork] } : { repo: imacFork }
+    })
+
+    await expect(
+      send({ leadRepo: 'r_orca', repo: 'name:orca-oss', on: 'imac' })
+    ).resolves.toMatchObject({
+      result: {
+        repo: { id: 'h_orca', ownRemoteKey: 'github.com/ab2webco/orca-oss' },
+        repos: [{ id: 'h_orca', ownRemoteKey: 'github.com/ab2webco/orca-oss' }]
+      }
+    })
+    // Why once: the lead's own read is local; the host's remotes are read on the host.
+    expect(detectGitOwnRemoteKey).toHaveBeenCalledTimes(1)
+  })
+})

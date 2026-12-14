@@ -4,6 +4,7 @@ import { OptionalFiniteNumber, OptionalString, requiredString } from '../schemas
 import { PROJECT_RUNTIME_METHODS } from './project-runtime-rpc-methods'
 import { FOLDER_WORKSPACE_METHODS } from './folder-workspace'
 import { createRepoUpdateSchema } from './repo-update-schema'
+import { withOwnRemoteKey } from '../../../repo-own-remote-key'
 import {
   projectRepoResultVisibilityForClient,
   projectRepoVisibilityForClient
@@ -112,12 +113,14 @@ export const REPO_METHODS: RpcMethod[] = [
   defineMethod({
     name: 'repo.list',
     params: null,
-    handler: (_params, context) => {
+    handler: async (_params, context) => {
       context.runtime.enrichMissingRepoGitRemoteIdentities?.()
       return {
-        repos: context.runtime
-          .listRepos()
-          .map((repo) => projectRepoVisibilityForClient(repo, context))
+        repos: await Promise.all(
+          context.runtime
+            .listRepos()
+            .map((repo) => withOwnRemoteKey(projectRepoVisibilityForClient(repo, context)))
+        )
       }
     }
   }),
@@ -223,7 +226,9 @@ export const REPO_METHODS: RpcMethod[] = [
     name: 'repo.show',
     params: RepoSelector,
     handler: async (params, context) => ({
-      repo: projectRepoVisibilityForClient(await context.runtime.showRepo(params.repo), context)
+      repo: await withOwnRemoteKey(
+        projectRepoVisibilityForClient(await context.runtime.showRepo(params.repo), context)
+      )
     })
   }),
   defineMethod({
