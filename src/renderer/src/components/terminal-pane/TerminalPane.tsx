@@ -3177,13 +3177,20 @@ function TerminalPane(
   const chatPanePtyId = chatPane
     ? (paneTransportsRef.current.get(chatPane.id)?.getPtyId() ?? null)
     : null
-  const chatPaneResolvedAgent = chatPane ? resolveTitleAgentForLeaf(chatPane.leafId) : null
-  const chatPaneLaunchAgent = nativeChatLaunchAgentForLeaf({
-    launchAgent: terminalTab?.launchAgent,
-    launchAgentLeafId: getTabWideAgentHintLeafId(),
-    leafId: chatPane?.leafId ?? null,
-    leafIds: getNativeChatLeafIds()
-  })
+  // Why: Claude's hooks name an Agent Teams pane 'claude', and upstream's chat gate only knows that name.
+  const asChatAgent = <T extends string | null>(agent: T): T | 'claude' =>
+    agent === 'claude-agent-teams' ? 'claude' : agent
+  const chatPaneResolvedAgent = asChatAgent(
+    chatPane ? resolveTitleAgentForLeaf(chatPane.leafId) : null
+  )
+  const chatPaneLaunchAgent = asChatAgent(
+    nativeChatLaunchAgentForLeaf({
+      launchAgent: terminalTab?.launchAgent,
+      launchAgentLeafId: getTabWideAgentHintLeafId(),
+      leafId: chatPane?.leafId ?? null,
+      leafIds: getNativeChatLeafIds()
+    })
+  )
   const activePaneIsChatLeaf = Boolean(
     isChatViewMode && activePane?.leafId && activePane.leafId === chatLeafId
   )

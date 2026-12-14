@@ -21,7 +21,7 @@ async function waitForBlockedStatus(page: Page, paneKey: string): Promise<void> 
     .poll(
       () =>
         page.evaluate((paneKey) => {
-          const entry = window.__store?.getState().agentStatusByPaneKey[paneKey]
+          const entry = window.__store?.getState().agentStatusByPaneKey.get(paneKey)
           return entry ? `${entry.state}:${entry.agentType}:${entry.toolName}` : null
         }, paneKey),
       { timeout: 15_000 }
