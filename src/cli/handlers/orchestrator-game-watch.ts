@@ -3,9 +3,10 @@ import type { RuntimeClient } from '../runtime-client'
 import {
   emptyGameLeadAlertMemory,
   gameLeadAlertsOf,
-  queueLeftOf,
   type GameLeadAlertMemory
 } from '../../shared/orchestrator-game-lead-alerts'
+import { queueLeftOf } from '../../shared/orchestrator-game-queue-alerts'
+import { gameLeadSubjectStatesOf } from '../../shared/orchestrator-game-lead-subjects'
 import type { GameQueueDeparture } from '../../shared/orchestrator-game-queue-departure'
 import type { OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { readCallerGameState } from './orchestrator-game-board-call'
@@ -16,8 +17,10 @@ import {
   forgetUnquietedAlerts,
   freshLeadAlertsOf,
   LEAD_WATCH_SETTLE_MS,
+  readLeadSettles,
   readLeadWatchCursor,
   realLeadWatchDeps,
+  settledLeadAlertsOf,
   sweepAlertsOf,
   watchLeadFleet,
   type LeadWatchCursor,
@@ -92,7 +95,8 @@ function leadTick(
   client: RuntimeClient,
   autoReview: AutoReview,
   cursor: LeadWatchCursor,
-  deps: LeadWatchDeps
+  deps: LeadWatchDeps,
+  key: string | undefined
 ): FleetTick {
   const memory = emptyGameLeadAlertMemory()
   memory.members.stopped = cursor.stopped
@@ -118,13 +122,19 @@ function leadTick(
     await readQueueDepartures(client, state.result, memory)
     // Why first: it updates the members the sweep alerts read.
     const leadAlerts = gameLeadAlertsOf(state.result, memory, now)
-    const alerts = [
-      ...leadAlerts,
-      ...sweepAlertsOf(state.result, memory.members.stopped, now),
-      ...compactionLimitAlertsOf(state.result, cursor.printed)
-    ]
+    const states = gameLeadSubjectStatesOf(state.result, now)
+    const alerts = settledLeadAlertsOf(
+      [
+        ...leadAlerts,
+        ...sweepAlertsOf(state.result, memory.members.stopped, now),
+        ...compactionLimitAlertsOf(state.result, cursor.printed)
+      ],
+      await readLeadSettles(client, key),
+      states
+    )
     forgetUnquietedAlerts(alerts, cursor.printed, quietKeys)
-    for (const alert of freshLeadAlertsOf(alerts, cursor.printed, now < settleUntil)) {
+    const fresh = freshLeadAlertsOf(alerts, cursor.printed, now < settleUntil, cursor.told, states)
+    for (const alert of fresh) {
       if (!isCompactionLimitAlert(alert)) {
         deps.print(`alert ${alert.line}`)
         continue
@@ -169,7 +179,10 @@ const startSecondReviewOf =
     const out = await startGameCodexReview({ client, cwd, flags }, gameCodexReviewDepsOf(), true)
     return out.kind === 'unrisky'
       ? null
-      : { where: out.reviewed.where, single: out.kind === 'single' ? out.why : null }
+      : {
+          where: out.reviewed.where,
+          single: out.kind === 'single' ? out.why : null
+        }
   }
 
 /** The lead's watch: through a lost runtime, and never repeating an alert the lead was told (ORCA-1338). */
@@ -180,7 +193,7 @@ export async function watchAsLead(
 ): Promise<never> {
   const key = process.env.ORCA_PANE_KEY || process.env.ORCA_TERMINAL_HANDLE || undefined
   const cursor = await readLeadWatchCursor(client, key)
-  return watchLeadFleet(client, leadTick(client, autoReview, cursor, deps), deps)
+  return watchLeadFleet(client, leadTick(client, autoReview, cursor, deps, key), deps)
 }
 
 export const ORCHESTRATOR_GAME_WATCH_HANDLERS: Record<string, CommandHandler> = {

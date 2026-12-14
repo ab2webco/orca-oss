@@ -1,5 +1,15 @@
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
-import { newGameLeadAlertsOf, type GameLeadAlert } from '../../shared/orchestrator-game-lead-alerts'
+import {
+  newGameLeadAlertsOf,
+  type GameLeadAlert,
+  type GameLeadTold
+} from '../../shared/orchestrator-game-lead-alerts'
+import {
+  gameLeadSettleKeyOf,
+  liveGameLeadSettlesOf,
+  parseGameLeadSettles,
+  type GameLeadSettle
+} from '../../shared/orchestrator-game-lead-subjects'
 import { gameSweepOf } from '../../shared/orchestrator-game-sweep'
 import { isStoppedLeftover } from '../../shared/orchestrator-game-stopped-members'
 import type { GameFleetInput } from '../../shared/orchestrator-game-fleet-verbs'
@@ -56,21 +66,30 @@ export type LeadWatchCursor = {
   printed: Set<string>
   quiet: Set<string>
   stopped: Map<string, number>
+  /** Each told `held` key's subject and state, so a restart keeps it told while that state holds (ORCA-1740). */
+  told: GameLeadTold
   save: () => Promise<void>
 }
 
 // Why NUL-led entries in the alert list: an older host stores them as is, and an older watch drops them.
 const QUIET_ENTRY = '\0quiet\0'
 const STOPPED_ENTRY = '\0stopped\0'
+const TOLD_ENTRY = '\0told\0'
 
 function cursorOf(alerts: readonly string[]): Omit<LeadWatchCursor, 'save'> {
   const cursor = {
     printed: new Set<string>(),
     quiet: new Set<string>(),
-    stopped: new Map<string, number>()
+    stopped: new Map<string, number>(),
+    told: new Map<string, { subject: string; state: string }>()
   }
   for (const entry of alerts) {
-    if (entry.startsWith(QUIET_ENTRY)) {
+    if (entry.startsWith(TOLD_ENTRY)) {
+      const [key, subject, state] = entry.slice(TOLD_ENTRY.length).split('\0')
+      if (key && subject && state !== undefined) {
+        cursor.told.set(key, { subject, state })
+      }
+    } else if (entry.startsWith(QUIET_ENTRY)) {
       cursor.quiet.add(entry.slice(QUIET_ENTRY.length))
     } else if (entry.startsWith(STOPPED_ENTRY)) {
       const [ticket, since] = entry.slice(STOPPED_ENTRY.length).split('\0')
@@ -87,7 +106,8 @@ function cursorOf(alerts: readonly string[]): Omit<LeadWatchCursor, 'save'> {
 const entriesOf = (cursor: Omit<LeadWatchCursor, 'save'>): string[] => [
   ...cursor.printed,
   ...[...cursor.quiet].map((key) => `${QUIET_ENTRY}${key}`),
-  ...[...cursor.stopped].map(([ticket, since]) => `${STOPPED_ENTRY}${ticket}\0${since}`)
+  ...[...cursor.stopped].map(([ticket, since]) => `${STOPPED_ENTRY}${ticket}\0${since}`),
+  ...[...cursor.told].map(([key, one]) => `${TOLD_ENTRY}${key}\0${one.subject}\0${one.state}`)
 ]
 
 export async function readLeadWatchCursor(
@@ -102,7 +122,10 @@ export async function readLeadWatchCursor(
         .then(({ result }) => result.cursor)
         .catch(() => null)
     : null
-  const cursor: LeadWatchCursor = { ...cursorOf(stored?.alerts ?? []), save: async () => {} }
+  const cursor: LeadWatchCursor = {
+    ...cursorOf(stored?.alerts ?? []),
+    save: async () => {}
+  }
   let saved = JSON.stringify(entriesOf(cursor))
   cursor.save = async () => {
     const alerts = entriesOf(cursor)
@@ -126,14 +149,43 @@ export async function readLeadWatchCursor(
 export function freshLeadAlertsOf(
   alerts: readonly GameLeadAlert[],
   printed: Set<string>,
-  isSettling: boolean
+  isSettling: boolean,
+  told?: GameLeadTold,
+  states?: ReadonlyMap<string, string>
 ): GameLeadAlert[] {
-  const told = isSettling ? [...printed] : []
-  const fresh = newGameLeadAlertsOf(alerts, printed)
-  for (const key of told) {
+  const kept = isSettling ? [...printed] : []
+  const fresh = newGameLeadAlertsOf(alerts, printed, told, states)
+  for (const key of kept) {
     printed.add(key)
   }
   return fresh
+}
+
+/** The lead's holds from `game settle`; none from a host that cannot read them, so nothing is hidden. */
+export async function readLeadSettles(
+  client: RuntimeClient,
+  key: string | undefined
+): Promise<GameLeadSettle[]> {
+  if (!key) {
+    return []
+  }
+  type Stored = { cursor: { alerts: string[] } | null }
+  return client
+    .call<Stored>('game.leadWatchCursor', { key: gameLeadSettleKeyOf(key) })
+    .then(({ result }) => parseGameLeadSettles(result.cursor?.alerts ?? []))
+    .catch(() => [])
+}
+
+/** Each alert about a subject the lead holds, at the state it held it at, turned quiet (ORCA-1740). */
+export function settledLeadAlertsOf(
+  alerts: readonly GameLeadAlert[],
+  settles: readonly GameLeadSettle[],
+  states: ReadonlyMap<string, string>
+): GameLeadAlert[] {
+  const held = new Set(liveGameLeadSettlesOf(settles, states).map((one) => one.subject))
+  return alerts.map((one) =>
+    one.subjects?.some((subject) => held.has(subject)) ? { ...one, quiet: true } : one
+  )
 }
 
 /**
@@ -174,6 +226,7 @@ export function sweepAlertsOf(
           {
             key: `sweep:${entry.row.ticket ?? entry.row.name}`,
             line: `${entry.row.ticket ?? entry.row.name} ${entry.reason}: free it with orca game sweep --close.`,
+            subjects: [entry.row.ticket ?? entry.row.name],
             ...(isStoppedLeftover(entry.row, stopped, now) ? { quiet: true as const } : {})
           }
         ]

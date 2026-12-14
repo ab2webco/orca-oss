@@ -400,7 +400,7 @@ describe('gameLeadBriefOf', () => {
       expect(brief).toContain('one short `report` line per message of your members')
       expect(brief).toContain('read it whole with `orca orchestration inbox --id <id>`')
       expect(brief).toContain('and one `alert` line per member gone from its host')
-      expect(brief).toContain('or is past its budget. Act on each line')
+      expect(brief).toContain('whose run failed a job or stalled. Act on each line')
     })
 
     it('settles each gone-from-host row and never mails a gone session', () => {

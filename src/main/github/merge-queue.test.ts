@@ -133,3 +133,77 @@ describe('mergeQueueDepartureOfResponse (ORCA-1273)', () => {
     })
   })
 })
+
+describe('the merge queue reads for the lead watch (ORCA-1740)', () => {
+  const job = (name: string, more: Record<string, unknown>) => ({
+    name,
+    checkSuite: { workflowRun: { databaseId: 77, workflow: { name: 'Merge queue' } } },
+    ...more
+  })
+
+  it("reads the head commit's merge_group run: its failed jobs and when a job last moved", () => {
+    const headCommit = {
+      statusCheckRollup: {
+        contexts: {
+          nodes: [
+            job('tests', {
+              status: 'COMPLETED',
+              conclusion: 'FAILURE',
+              startedAt: '2026-12-14T10:00:00Z',
+              completedAt: '2026-12-14T10:20:00Z'
+            }),
+            job('e2e', {
+              status: 'IN_PROGRESS',
+              conclusion: null,
+              startedAt: '2026-12-14T10:25:00Z'
+            })
+          ]
+        }
+      }
+    }
+    const [one] =
+      mergeQueueOfResponse(
+        response({ entries: { nodes: [{ ...entry(1, 'AWAITING_CHECKS'), headCommit }] } })
+      ) ?? []
+
+    expect(one?.run).toEqual({
+      failed: [{ name: 'tests', runId: 77 }],
+      progressAt: Date.parse('2026-12-14T10:25:00Z')
+    })
+  })
+
+  it('reads a head commit with no checks yet as a run with no progress, and sends none when not asked', () => {
+    const [started] =
+      mergeQueueOfResponse(
+        response({ entries: { nodes: [{ ...entry(1, 'AWAITING_CHECKS'), headCommit: null }] } })
+      ) ?? []
+    const [older] =
+      mergeQueueOfResponse(response({ entries: { nodes: [entry(1, 'AWAITING_CHECKS')] } })) ?? []
+
+    expect(started?.run).toEqual({ failed: [], progressAt: null })
+    expect(older && 'run' in older).toBe(false)
+  })
+
+  it('reads the gh login it asked as, so the watch knows a dequeue by the lead', () => {
+    const stdout = JSON.stringify({
+      data: {
+        viewer: { login: 'fabolivark' },
+        repository: {
+          pullRequest: {
+            state: 'OPEN',
+            timelineItems: {
+              nodes: [{ reason: 'manually_removed', actor: { login: 'fabolivark' } }]
+            }
+          }
+        }
+      }
+    })
+
+    expect(mergeQueueDepartureOfResponse(stdout)).toEqual({
+      state: 'open',
+      reason: 'manually_removed',
+      actor: 'fabolivark',
+      viewer: 'fabolivark'
+    })
+  })
+})
