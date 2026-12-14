@@ -171,9 +171,18 @@ test('the pinned host card and project header stack with nothing between or thro
         const began = performance.now()
         const probes: { scrollTop: number; probe: StackProbe | null }[] = []
         for (let top = start; top < end; top += step) {
-          // Why no frame wait: sticky offsets are layout, which the probe's rect reads force; the
-          // never-shown Linux E2E window delivers almost no animation frames (80 s a chunk on CI).
+          // Why no frame wait: the never-shown Linux E2E window delivers almost no animation frames
+          // (80 s a chunk on CI). Chromium hands out scroll events on frames, so dispatch one, and
+          // let React commit the pinned headers on its own MessageChannel ticks.
           element.scrollTop = top
+          element.dispatchEvent(new Event('scroll'))
+          for (let tick = 0; tick < 2; tick += 1) {
+            await new Promise<void>((resolve) => {
+              const channel = new MessageChannel()
+              channel.port1.onmessage = () => resolve()
+              channel.port2.postMessage(null)
+            })
+          }
           probes.push({
             scrollTop: top,
             probe: (window as ProbeWindow).__e2eProbeStack?.() ?? null
@@ -218,6 +227,7 @@ test('the pinned host card and project header stack with nothing between or thro
 
   await viewport.evaluate((element) => {
     element.scrollTop = Math.round(element.scrollHeight * 0.3)
+    element.dispatchEvent(new Event('scroll'))
   })
   await expect
     .poll(async () => (await probeStack(orcaPage))?.pinned ?? 0, {
