@@ -114,7 +114,7 @@ async function sampleMountedPreviewOffsets(
       throw new Error('Worktree sidebar is not available')
     }
     const samples: PreviewOffsetSample[][] = []
-    for (let frame = 0; frame < 20; frame++) {
+    for (let frame = 0; frame < 40; frame++) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
       if (document.querySelector(`[data-worktree-drag-id=${JSON.stringify(draggedId)}]`)) {
         continue
@@ -122,6 +122,11 @@ async function sampleMountedPreviewOffsets(
       const frameSamples = [
         ...document.querySelectorAll<HTMLElement>('[data-worktree-virtual-row]')
       ].flatMap((row) => {
+        // Why at rest only: a row moving with the 150 ms drag transition reads its start position, and a
+        // never-shown CI window ticks that transition so rarely that it reads as a whole-stride jump.
+        if (row.getAnimations().some((animation) => animation.playState === 'running')) {
+          return []
+        }
         const rowRect = row.getBoundingClientRect()
         const scrollerRect = scroller.getBoundingClientRect()
         if (rowRect.bottom <= scrollerRect.top || rowRect.top >= scrollerRect.bottom) {
