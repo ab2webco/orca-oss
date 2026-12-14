@@ -10,8 +10,8 @@ import codexScreens from './__fixtures__/codex-0.177.4-hooks-review.json'
 import type { NativeChatInteractiveSend } from './use-native-chat-interactive-send'
 
 vi.mock('../../store', () => ({
-  useAppStore: (selector: (state: { agentStatusByPaneKey: object }) => unknown) =>
-    selector({ agentStatusByPaneKey: {} })
+  useAppStore: (selector: (state: { agentStatusByPaneKey: Map<string, unknown> }) => unknown) =>
+    selector({ agentStatusByPaneKey: new Map() })
 }))
 
 import { NativeChatInteractiveCard } from './NativeChatInteractiveCard'
