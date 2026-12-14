@@ -11,6 +11,7 @@ import {
   type TerminalPasteTextOptions
 } from './terminal-paste-coordinator'
 import { resolveTerminalPasteRuntime } from './terminal-paste-runtime'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const TAB_ID = 'tab-1'
 const AGENT_LEAF = '11111111-1111-4111-8111-111111111111'
@@ -44,7 +45,7 @@ function decide(
   return resolveProtectedMultilinePasteOptionsForPane({
     isWindowsClient: false,
     hostPlatform: 'linux',
-    agentStatusByPaneKey: CODEX_ON_AGENT_LEAF,
+    agentStatusByPaneKey: agentStatusesFrom(CODEX_ON_AGENT_LEAF),
     paneForegroundAgentByPaneKey: {},
     tabId: TAB_ID,
     leafId: AGENT_LEAF,
@@ -66,19 +67,23 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
   })
 
   it('keeps the existing Windows-client behaviour for non-agent panes', () => {
-    expect(decide({ isWindowsClient: true, agentStatusByPaneKey: {}, leafId: SHELL_LEAF })).toEqual(
-      { forceBracketedPasteForMultiline: true }
-    )
+    expect(
+      decide({
+        isWindowsClient: true,
+        agentStatusByPaneKey: agentStatusesFrom({}),
+        leafId: SHELL_LEAF
+      })
+    ).toEqual({ forceBracketedPasteForMultiline: true })
   })
 
   it('ignores a pane whose agentType is not a TUI agent', () => {
     expect(
       decide({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [AGENT_PANE_KEY]: agentEntry({
             agentType: 'not-an-agent' as AgentStatusEntry['agentType']
           })
-        }
+        })
       })
     ).toBeUndefined()
   })
@@ -86,7 +91,7 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
   it('brackets on a process-confirmed agent even with no status row', () => {
     expect(
       decide({
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: agentStatusesFrom({}),
         paneForegroundAgentByPaneKey: {
           [AGENT_PANE_KEY]: foregroundEntry({ agent: 'codex', shellForeground: false })
         }
@@ -97,9 +102,9 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
   it('vetoes a row rehydrated from disk across an app restart', () => {
     expect(
       decide({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [AGENT_PANE_KEY]: agentEntry({ restoredUnconfirmed: true })
-        }
+        })
       })
     ).toBeUndefined()
   })
@@ -110,9 +115,9 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
     // pane that needs it most.
     expect(
       decide({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [AGENT_PANE_KEY]: agentEntry({ state: 'done', updatedAt: 0, stateStartedAt: 0 })
-        }
+        })
       })
     ).toEqual({ forceBracketedPasteForMultiline: true })
   })
@@ -150,9 +155,9 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
     expect(
       decide({
         hostPlatform: 'win32',
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [AGENT_PANE_KEY]: agentEntry({ agentType: 'pi' })
-        }
+        })
       })
     ).toEqual({ forceBracketedPasteForMultiline: true })
   })

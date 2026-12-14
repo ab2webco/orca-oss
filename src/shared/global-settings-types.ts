@@ -1,4 +1,3 @@
-import type { SidebarListSettings } from './sidebar-list-settings-types'
 import type { ExecutionHostId } from './execution-host'
 import type { GitHubProjectSettings } from './github/project-types'
 import type { VoiceSettings } from './speech-types'
@@ -7,7 +6,6 @@ import type { TaskProvider } from './task-providers'
 import type { KeybindingOverrides, TerminalShortcutPolicy } from './keybindings'
 import type { AppIconId } from './app-icon'
 import type { SourceControlAiSettings } from './source-control-ai-types'
-import type { ClaudeAgentTeamsSettings } from './claude-agent-teams-settings-types'
 import type { OrchestratorGameLayer } from './orchestrator-game-config'
 import type { TerminalCustomTheme } from './terminal-custom-themes'
 import type { StatusColorOverrides } from './status-colors'
@@ -25,6 +23,8 @@ import type {
   CodexManagedAccountRuntimeSelection
 } from './managed-account-types'
 import type { NotificationSettings } from './notification-settings-types'
+import type { SplitOutSettings } from './global-settings-split-out-types'
+import type { WithUpstreamGlobalSettings } from './global-settings-upstream-fields'
 import type { CtrlTabOrderMode } from './tab-types'
 import type { TerminalColorOverrides } from './terminal-color-overrides'
 import type { TerminalQuickCommand } from './terminal-quick-command-types'
@@ -51,9 +51,7 @@ import type { WorktreeVisibilityDefaults } from './repo-types'
 
 export type { WorktreeVisibilityDefaults }
 
-// Why the intersection: sidebar list and Agent Teams options live in their own modules to keep this file under max-lines.
-type SplitOutSettings = SidebarListSettings & ClaudeAgentTeamsSettings
-export type GlobalSettings = SplitOutSettings & {
+type OwnGlobalSettings = SplitOutSettings & {
   workspaceDir: string
   /** Host-owned defaults used when a repository has no explicit visibility override. */
   worktreeVisibilityDefaults?: WorktreeVisibilityDefaults
@@ -542,3 +540,5 @@ export type GhosttyImportPreview = {
   unsupportedKeys: string[]
   error?: string
 }
+
+export type GlobalSettings = WithUpstreamGlobalSettings<OwnGlobalSettings>

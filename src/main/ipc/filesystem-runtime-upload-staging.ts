@@ -1,6 +1,7 @@
 import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { detectImageFileSignature } from '../../shared/file-content/image-file-signature'
 import { authorizeExternalPath } from './filesystem-auth'
 import { isENOENT } from './filesystem-path-containment'
 import type {
@@ -13,8 +14,10 @@ const REMOTE_IMPORT_MAX_TOTAL_BYTES = 100 * 1024 * 1024
 
 class RuntimeUploadSymlinkError extends Error {}
 
+/** @param options.nameExtensionlessImages Append a sniffed image suffix to a dropped extensionless file. */
 export async function stageOneSourceForRuntimeUpload(
-  sourcePath: string
+  sourcePath: string,
+  options: { nameExtensionlessImages?: boolean } = {}
 ): Promise<StagedExternalImportSource> {
   const resolvedSource = resolve(sourcePath)
 
@@ -51,15 +54,26 @@ export async function stageOneSourceForRuntimeUpload(
     return { sourcePath, status: 'skipped', reason: 'unsupported' }
   }
   try {
-    const entries = sourceStat.isDirectory()
-      ? await stageDirectoryEntries(resolvedSource)
-      : [(await stageFileEntry(resolvedSource, '')).entry]
+    const sourceName = basename(resolvedSource)
+    if (sourceStat.isDirectory()) {
+      return {
+        sourcePath,
+        status: 'staged',
+        name: sourceName,
+        kind: 'directory',
+        entries: await stageDirectoryEntries(resolvedSource)
+      }
+    }
+    const staged = await stageFileEntry(resolvedSource, '', {
+      detectImageExtension: options.nameExtensionlessImages === true && extname(sourceName) === ''
+    })
     return {
       sourcePath,
       status: 'staged',
-      name: basename(resolvedSource),
-      kind: sourceStat.isDirectory() ? 'directory' : 'file',
-      entries
+      // Extensionless drag images need a suffix for agents to recognize their format.
+      name: staged.imageExtension ? `${sourceName}.${staged.imageExtension}` : sourceName,
+      kind: 'file',
+      entries: [staged.entry]
     }
   } catch (error) {
     if (error instanceof RuntimeUploadSymlinkError) {
@@ -126,8 +140,8 @@ async function stageDirectoryEntries(rootPath: string): Promise<StagedExternalIm
 async function stageFileEntry(
   filePath: string,
   relativePath: string,
-  options?: { rootRealPath?: string; totalBytesBefore?: number }
-): Promise<{ entry: StagedExternalImportEntry; byteLength: number }> {
+  options?: { rootRealPath?: string; totalBytesBefore?: number; detectImageExtension?: boolean }
+): Promise<{ entry: StagedExternalImportEntry; byteLength: number; imageExtension?: string }> {
   const statResult = await lstat(filePath)
   const displayPath = normalizeRelativeUploadPath(relativePath)
   if (statResult.isSymbolicLink()) {
@@ -171,9 +185,16 @@ async function stageFileEntry(
       entry: {
         relativePath: displayPath,
         kind: 'file',
-        contentBase64: buffer.toString('base64')
+        contentBase64: buffer.toString('base64'),
+        byteLength: openedStat.size,
+        inode: openedStat.ino,
+        deviceId: openedStat.dev,
+        modifiedAtMs: openedStat.mtimeMs
       },
-      byteLength: openedStat.size
+      byteLength: openedStat.size,
+      imageExtension: options?.detectImageExtension
+        ? detectImageFileSignature(buffer)?.extension
+        : undefined
     }
   } finally {
     await fileHandle.close()

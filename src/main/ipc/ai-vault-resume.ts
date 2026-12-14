@@ -1,6 +1,8 @@
 import { ipcMain } from 'electron'
+import type { AiVaultPrepareChatForkArgs } from '../../shared/ai-vault/resume/ai-vault-resume-preparation'
 import type {
   AiVaultPrepareSessionResumeArgs,
+  AiVaultPrepareSessionResumeRequest,
   AiVaultPrepareSessionResumeResult,
   AiVaultSessionResumePreparation
 } from '../../shared/ai-vault-resume-preparation'
@@ -12,18 +14,29 @@ export type AiVaultResumeHandlerOptions = {
     environmentId: string,
     args: AiVaultPrepareSessionResumeArgs
   ) => Promise<AiVaultPrepareSessionResumeResult>
+  /** 'Continue in terminal' from a structured chat on this machine. */
+  prepareChatTerminalResume?: (
+    args: AiVaultPrepareChatForkArgs
+  ) => Promise<AiVaultPrepareSessionResumeResult>
 }
 
 export function registerAiVaultResumeHandler(options: AiVaultResumeHandlerOptions): void {
-  ipcMain.handle('aiVault:prepareSessionResume', (_event, args: AiVaultPrepareSessionResumeArgs) =>
-    prepareAiVaultSessionResume(args, options)
+  ipcMain.handle(
+    'aiVault:prepareSessionResume',
+    (_event, args: AiVaultPrepareSessionResumeRequest) => prepareAiVaultSessionResume(args, options)
   )
 }
 
 export async function prepareAiVaultSessionResume(
-  args: AiVaultPrepareSessionResumeArgs,
+  args: AiVaultPrepareSessionResumeRequest,
   options: AiVaultResumeHandlerOptions
 ): Promise<AiVaultPrepareSessionResumeResult> {
+  if ('sourceChat' in args) {
+    if (!options.prepareChatTerminalResume) {
+      throw new Error('This chat cannot be opened in a terminal on this host.')
+    }
+    return options.prepareChatTerminalResume(args)
+  }
   const executionHost = parseExecutionHostId(args.executionHostId)
   if (executionHost?.kind === 'runtime') {
     if (!options.prepareRuntimeSessionResume) {

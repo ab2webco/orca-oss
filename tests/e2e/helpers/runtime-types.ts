@@ -7,6 +7,7 @@ import type { Repo } from '../../../src/shared/repo-types'
 import type { WorkspaceVisibleTabType } from '../../../src/shared/tab-types'
 import type { TerminalTab } from '../../../src/shared/terminal-tab-types'
 import type { Worktree } from '../../../src/shared/worktree/types'
+import type { agentStatusesFrom } from '../../../src/renderer/src/store/slices/agent-statuses-by-pane-key'
 
 // Why the real store type: the app assigns the whole zustand store to
 // window.__store (store/index.ts), so declaring only getState made every spec
@@ -49,6 +50,7 @@ declare global {
   // oxlint-disable-next-line typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface Window {
     __store?: AppStore
+    __agentStatusesFrom?: typeof agentStatusesFrom
   }
 }
 

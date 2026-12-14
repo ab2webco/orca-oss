@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand'
+import type { RuntimeEnvironmentSshBucket } from './ssh/runtime-environment-ssh'
 import type { AppState } from '../types'
 import type {
   SshConnectionState,
@@ -13,15 +14,7 @@ import { sshConnectionStatesEqual, sshTargetLabelsEqual } from './ssh-target-cle
  * machine's targets can never pollute local SSH settings, pickers, or the
  * execution-host registry — and vice versa (STA-1468, desktop topology).
  */
-export type RuntimeEnvironmentSshBucket = {
-  connectionStates: Map<string, SshConnectionState>
-  targetLabels: Map<string, string>
-  removedTargetLabels: Map<string, string>
-  /** Mirrors the local `sshTargetsHydrated` positive-evidence rule: absence
-   * from `targetLabels` only counts as target removal once a target list
-   * actually loaded from that environment (even an empty one). */
-  targetsHydrated: boolean
-}
+export type { RuntimeEnvironmentSshBucket }
 
 export type RuntimeEnvironmentSshSlice = {
   /**
@@ -61,6 +54,7 @@ const EMPTY_BUCKET: RuntimeEnvironmentSshBucket = {
   connectionStates: new Map(),
   targetLabels: new Map(),
   removedTargetLabels: new Map(),
+  targetGenerations: new Map(),
   targetsHydrated: false
 }
 

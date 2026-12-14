@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildMobileSessionTabSnapshots, registerRuntimeTerminalTab } from './sync-runtime-graph'
 import type { AppState } from '../store/types'
+import { agentStatusesFrom, replaceAgentStatuses } from '../store/slices/agent-statuses-by-pane-key'
 
 // Why: getBrowserTabsByWorktree reads this slice once per worktree inside the build loop,
 // so a counting accessor measures per-worktree work deterministically (no timing flake).
@@ -30,7 +31,7 @@ function makeCountingState(worktreeCount: number): {
     openFiles: [],
     editorDrafts: {},
     activeTabId: null,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     get browserTabsByWorktree() {
       reads++
       return {}
@@ -78,7 +79,7 @@ function makeTitleCountingState(worktreeCount: number): {
     }
   }
   const changedPaneKey = `title-term-7:${leafIdFor(7)}`
-  const agentStatusByPaneKey: AppState['agentStatusByPaneKey'] = {
+  const agentStatusByPaneKey: AppState['agentStatusByPaneKey'] = agentStatusesFrom({
     [changedPaneKey]: {
       state: 'working',
       prompt: 'Investigate publication pressure',
@@ -89,7 +90,7 @@ function makeTitleCountingState(worktreeCount: number): {
       terminalTitle: 'codex [working]',
       stateHistory: []
     }
-  }
+  })
 
   const state = {
     tabsByWorktree,
@@ -117,14 +118,16 @@ function makeTitleCountingState(worktreeCount: number): {
     withOneAgentStatusChanged: () =>
       ({
         ...state,
-        agentStatusByPaneKey: {
-          ...agentStatusByPaneKey,
-          [changedPaneKey]: {
-            ...agentStatusByPaneKey[changedPaneKey],
-            state: 'waiting',
-            updatedAt: 1_700_000_001_000
-          }
-        }
+        agentStatusByPaneKey: replaceAgentStatuses(agentStatusByPaneKey, [
+          [
+            changedPaneKey,
+            {
+              ...agentStatusByPaneKey.get(changedPaneKey)!,
+              state: 'waiting',
+              updatedAt: 1_700_000_001_000
+            }
+          ]
+        ])
       }) as unknown as AppState
   }
 }
@@ -257,7 +260,7 @@ function makeMountedState(tabIdPrefix: string): {
     openFiles: [],
     editorDrafts: {},
     activeTabId: null,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     browserTabsByWorktree: {}
   } as unknown as AppState
   return {

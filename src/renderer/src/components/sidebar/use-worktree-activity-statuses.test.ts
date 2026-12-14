@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { shallow } from 'zustand/shallow'
 import { selectWorktreeActivityStatuses } from './use-worktree-activity-statuses'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 type StatusState = Parameters<typeof selectWorktreeActivityStatuses>[0]
 
@@ -12,7 +13,7 @@ function makeStatusState(): StatusState {
     ptyIdsByTabId: {},
     terminalLayoutsByTabId: {},
     agentStatusEpoch: 0,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     migrationUnsupportedByPtyId: {},
     retainedAgentsByPaneKey: {},
     runtimeAgentOrchestrationByPaneKey: {}

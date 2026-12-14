@@ -13,7 +13,7 @@ export type MemoryPressureRowContext = {
   ptyIdsByTabId: Record<string, string[]>
   terminalLayoutsByTabId: Record<string, TerminalLayoutSnapshot>
   deferredSshSessionIdsByTabId: Record<string, string>
-  agentStatusByPaneKey: Record<string, Pick<AgentStatusEntry, 'paneKey' | 'agentType'>>
+  agentStatusByPaneKey: ReadonlyMap<string, Pick<AgentStatusEntry, 'paneKey' | 'agentType'>>
   repoConnectionIdById: ReadonlyMap<string, string | null>
 }
 
@@ -57,7 +57,7 @@ function findAgentType(
   tabId: string | null,
   ctx: MemoryPressureRowContext
 ): AgentType | null {
-  const exact = pane.paneKey ? ctx.agentStatusByPaneKey[pane.paneKey] : undefined
+  const exact = pane.paneKey ? ctx.agentStatusByPaneKey.get(pane.paneKey) : undefined
   if (exact?.agentType) {
     return exact.agentType
   }
@@ -65,7 +65,7 @@ function findAgentType(
     return null
   }
   const prefix = `${tabId}:`
-  const entry = Object.values(ctx.agentStatusByPaneKey).find((candidate) =>
+  const entry = [...ctx.agentStatusByPaneKey.values()].find((candidate) =>
     candidate.paneKey.startsWith(prefix)
   )
   return entry?.agentType ?? null

@@ -9,6 +9,7 @@ import {
   terminalTabActivityToAgentDotState,
   terminalTabHasUnreadActivity
 } from './terminal-tab-activity-status'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const TAB_ID = 'tab-1'
 const FIRST_LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -56,7 +57,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [working.paneKey]: working },
+        agentStatusByPaneKey: agentStatusesFrom({ [working.paneKey]: working }),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('working')
@@ -68,10 +69,10 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [working.paneKey]: working,
           [waiting.paneKey]: waiting
-        },
+        }),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('permission')
@@ -82,7 +83,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [done.paneKey]: done },
+        agentStatusByPaneKey: agentStatusesFrom({ [done.paneKey]: done }),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('done')
@@ -93,7 +94,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [interrupted.paneKey]: interrupted },
+        agentStatusByPaneKey: agentStatusesFrom({ [interrupted.paneKey]: interrupted }),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('done')
@@ -105,7 +106,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: { id: TAB_ID, title: 'Codex working' },
-        agentStatusByPaneKey: { [stale.paneKey]: stale },
+        agentStatusByPaneKey: agentStatusesFrom({ [stale.paneKey]: stale }),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('working')
@@ -116,7 +117,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: { id: TAB_ID, title: 'Codex working' },
-        agentStatusByPaneKey: { [restored.paneKey]: restored },
+        agentStatusByPaneKey: agentStatusesFrom({ [restored.paneKey]: restored }),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('active')
@@ -127,7 +128,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [restored.paneKey]: restored },
+        agentStatusByPaneKey: agentStatusesFrom({ [restored.paneKey]: restored }),
         runtimePaneTitlesByTabId: { [TAB_ID]: { 1: 'Codex working', 2: 'Claude working' } },
         ptyIdsByTabId: LIVE_PTY,
         terminalLayout: {
@@ -153,7 +154,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey,
+        agentStatusByPaneKey: agentStatusesFrom(agentStatusByPaneKey),
         agentStatusEpoch: 0,
         ptyIdsByTabId: LIVE_PTY
       })
@@ -164,7 +165,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey,
+        agentStatusByPaneKey: agentStatusesFrom(agentStatusByPaneKey),
         agentStatusEpoch: 1,
         ptyIdsByTabId: LIVE_PTY
       })
@@ -186,7 +187,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [blocked.paneKey]: blocked },
+        agentStatusByPaneKey: agentStatusesFrom({ [blocked.paneKey]: blocked }),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('permission')
@@ -197,7 +198,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [working.paneKey]: working },
+        agentStatusByPaneKey: agentStatusesFrom({ [working.paneKey]: working }),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('working')

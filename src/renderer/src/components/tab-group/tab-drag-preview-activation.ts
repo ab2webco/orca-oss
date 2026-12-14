@@ -51,6 +51,12 @@ function previewActiveSurfacePatch(
       activeTabTypeByWorktree: nextActiveTabTypeByWorktree('browser')
     }
   }
+  if (unifiedTab.contentType === 'agent-session') {
+    return {
+      activeTabType: 'agent-session',
+      activeTabTypeByWorktree: nextActiveTabTypeByWorktree('agent-session')
+    }
+  }
   if (unifiedTab.contentType === 'simulator') {
     return {
       activeTabType: 'simulator',

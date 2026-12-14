@@ -1,4 +1,5 @@
-import type { AiVaultSessionTitle } from './ai-vault-session-title'
+// Why: upstream v1.4.304's type covers ours, so our code and the copied chat code share it (ORCA-1718).
+import type { TabContentType, Tab as UpstreamTab } from './workspace-layout/tab-groups/tab-types'
 
 // ─── Tab Group Layout ───────────────────────────────────────────────
 export type TabGroupSplitDirection = 'horizontal' | 'vertical'
@@ -15,40 +16,18 @@ export type TabGroupLayoutNode =
     }
 
 // ─── Unified Tab ────────────────────────────────────────────────────
-export type TabContentType =
+export type { TabContentType }
+
+export type WorkspaceVisibleTabType =
   | 'terminal'
   | 'editor'
-  | 'diff'
-  | 'conflict-review'
-  | 'check-details'
   | 'browser'
   | 'simulator'
-
-export type WorkspaceVisibleTabType = 'terminal' | 'editor' | 'browser' | 'simulator'
+  | 'agent-session'
 export type CtrlTabOrderMode = 'mru' | 'sequential'
 
-export type Tab = {
-  id: string // UUID for terminals, filePath for editors (preserves current convention)
-  entityId: string // ID of the backing content (terminal tab ID, file path, browser workspace ID)
-  groupId: string
-  worktreeId: string
-  contentType: TabContentType
-  label: string // display title (auto-derived from PTY or filename)
-  generatedLabel?: string | null
-  /** Stable AI Vault conversation name, bound to its provider session identity. */
-  aiVaultTitle?: AiVaultSessionTitle | null
-  quickCommandLabel?: string | null
-  customLabel: string | null
-  color: string | null
-  sortOrder: number
-  createdAt: number
-  isPreview?: boolean // preview tabs get replaced by next single-click open
-  isPinned?: boolean // pinned tabs survive "close others"
-  /** Why: per-tab rendering mode for coding-agent terminals. `'chat'` shows the
-   *  native chat view as an overlay while the live terminal stays mounted
-   *  underneath; `'terminal'` (the default for legacy/missing) shows the raw
-   *  xterm. Optional so sessions persisted before this field hydrate cleanly. */
-  viewMode?: 'terminal' | 'chat'
+// Why: upstream v1.4.304's Tab (executionHostId, agentSessionAgent, lastFocusedAt) plus our Default view flag (ORCA-1718).
+export type Tab = UpstreamTab & {
   /** The user toggled this tab back to terminal; Default view: Chat never switches it again (ORCA-1687). */
   keepTerminalView?: boolean
 }

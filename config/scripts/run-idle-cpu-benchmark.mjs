@@ -397,10 +397,7 @@ async function main() {
     await page.waitForFunction(
       (expectedAgentRows) => {
         const state = window.__store?.getState()
-        return (
-          state !== undefined &&
-          Object.keys(state.agentStatusByPaneKey ?? {}).length >= expectedAgentRows
-        )
+        return state !== undefined && (state.agentStatusByPaneKey?.size ?? 0) >= expectedAgentRows
       },
       scaleFixtureState.seededAgentRows,
       { timeout: 30_000 }

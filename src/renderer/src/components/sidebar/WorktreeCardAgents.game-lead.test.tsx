@@ -46,7 +46,7 @@ vi.mock('@/store', () => ({
       dropAgentStatus: vi.fn(),
       dismissRetainedAgent: vi.fn(),
       agentSendPopoverTargetMode: null,
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
       tabsByWorktree: {},
       terminalLayoutsByTabId: {},
       sendPromptToSidebarAgentTarget: vi.fn(),

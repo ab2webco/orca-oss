@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: this file is the central main-window IPC wiring point; splitting it during the mobile release compatibility rebase would increase release risk. */
+import { registerChatDroppedPathPreparation } from './file-drop/chat-dropped-path-preparation-ipc'
 import { randomUUID } from 'node:crypto'
 
 import { app, ipcMain } from 'electron'
@@ -189,6 +190,7 @@ export function attachMainWindowServices(
   registerSshHandlers(store, () => mainWindow, runtime)
   registerRemoteWorkspaceHandlers(store, () => mainWindow)
   registerFileDropRelay(mainWindow)
+  registerChatDroppedPathPreparation(mainWindow)
   registerTccPromptNoticeHandlers(mainWindow)
   // Why: setupAutoUpdater sync-require()s electron-updater (slow on cold Windows w/ Defender, #7225), so defer past first paint; timer fallback covers crash-looping renderers.
   let updaterSetupDone = false

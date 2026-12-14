@@ -1,4 +1,10 @@
 import type {
+  BrowserClientHostPlacementPreparationRequest,
+  BrowserPageCreationPlacement
+} from '../../shared/browser/client-hosting/browser-client-host-placement'
+import type { RelayedWslHostMachine } from '../../shared/remote-runtime/relay/relayed-wsl-host-view'
+import type { WslHostsPreloadApi } from './wsl/wsl-hosts-api'
+import type {
   RuntimeBrowserDriverState,
   RuntimeRendererSyncWindowGraph,
   RuntimeStatus,
@@ -20,7 +26,18 @@ export type RuntimeApi = {
       graph: RuntimeRendererSyncWindowGraph
     ) => Promise<RuntimeSyncWindowGraphResult>
     getStatus: () => Promise<RuntimeStatus>
+    /** One-shot account for the next local agentSession.create of this worktree; absent on web. */
+    armStructuredCreateAccount?: (args: {
+      worktreeId: string
+      claudeAccountId?: string
+      codexAccountId?: string
+    }) => void
     call: (args: { method: string; params?: unknown }) => Promise<RuntimeRpcResponse<unknown>>
+    /** This window's own streaming RPCs, such as agentSession.subscribe. */
+    subscribe: (
+      args: { method: string; params?: unknown },
+      callback: (response: RuntimeRpcResponse<unknown>) => void
+    ) => Promise<RuntimeEnvironmentSubscriptionHandle>
     getTerminalFitOverrides: () => Promise<
       { ptyId: string; mode: 'mobile-fit' | 'remote-desktop-fit'; cols: number; rows: number }[]
     >
@@ -62,7 +79,11 @@ export type RuntimeApi = {
     onGameLeadStarted?: (callback: (worktreeId: string) => void) => () => void
   }
   runtimeEnvironments: {
+    /** Chats this desktop created on paired hosts; a remote restart offer lists only these. */
+    desktopCreatedChatIds?: () => Promise<string[]>
     list: () => Promise<PublicKnownRuntimeEnvironment[]>
+    /** Paired machines' own WSL hosts this client reaches through them; absent where none are. */
+    listRelayedWslHosts?: (pairedEnvironmentId?: string) => Promise<RelayedWslHostMachine[]>
     addFromPairingCode: (args: {
       name: string
       pairingCode: string
@@ -93,14 +114,25 @@ export type RuntimeApi = {
       params?: unknown
       timeoutMs?: number
       expectedEnvironmentPairingRevision?: number
+      expectedEnvironmentRuntimeId?: string
+      /** A poll: no use of an idle WSL host, and never wakes one Orca stopped idle. */
+      background?: boolean
+      /** The user asked for it: it may wake a WSL host Orca stopped idle. */
+      wake?: boolean
     }) => Promise<RuntimeRpcResponse<unknown>>
+    /** Cancels a subscribe that has not answered yet, or closes one that has. */
+    cancelSubscription: (args: { subscriptionId: string }) => Promise<void>
     subscribe: (
       args: {
+        subscriptionId?: string
         selector: string
         method: string
         params?: unknown
         timeoutMs?: number
         expectedEnvironmentPairingRevision?: number
+        expectedEnvironmentRuntimeId?: string
+        background?: boolean
+        wake?: boolean
       },
       callbacks: {
         onResponse: (response: RuntimeRpcResponse<unknown>) => void
@@ -109,6 +141,11 @@ export type RuntimeApi = {
         onClose?: () => void
       }
     ) => Promise<RuntimeEnvironmentSubscriptionHandle>
+    prepareBrowserClientHostPlacement: (
+      args: BrowserClientHostPlacementPreparationRequest
+    ) => Promise<BrowserPageCreationPlacement>
+    /** Upstream's WSL hosts; absent here, as upstream's is without its internal gate. */
+    wslHosts?: WslHostsPreloadApi
   }
   wsl: {
     isAvailable: () => Promise<boolean>

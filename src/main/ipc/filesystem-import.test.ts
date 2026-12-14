@@ -514,7 +514,16 @@ describe('fs:importExternalPaths', () => {
         status: 'staged',
         name: 'logo.png',
         kind: 'file',
-        entries: [{ relativePath: '', kind: 'file', contentBase64: 'cG5n' }]
+        entries: [
+          {
+            relativePath: '',
+            kind: 'file',
+            contentBase64: 'cG5n',
+            byteLength: 4,
+            inode: 1,
+            deviceId: 1
+          }
+        ]
       }
     ])
     expect(copyFileMock).not.toHaveBeenCalled()
@@ -597,7 +606,14 @@ describe('fs:importExternalPaths', () => {
         entries: [
           { relativePath: '', kind: 'directory' },
           { relativePath: '..assets', kind: 'directory' },
-          { relativePath: '..assets/icon.txt', kind: 'file', contentBase64: 'aWNvbg==' }
+          {
+            relativePath: '..assets/icon.txt',
+            kind: 'file',
+            contentBase64: 'aWNvbg==',
+            byteLength: 4,
+            inode: 2,
+            deviceId: 1
+          }
         ]
       }
     ])

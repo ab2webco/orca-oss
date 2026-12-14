@@ -76,7 +76,8 @@ describe('main-i18n lazy locale loading', () => {
         resourceLanguage: pluginLanguageResourceId(id),
         pluginKey: 'orca-samples.portuguese',
         locale: 'pt-BR',
-        catalog: { menu: { file: 'Arquivo Orca Lab' } }
+        catalog: { menu: { file: 'Arquivo Orca Lab' } },
+        coverage: 100
       }
     ])
 

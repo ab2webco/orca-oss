@@ -37,7 +37,7 @@ describe('recordAgentProviderSession', () => {
       subagents: [{ id: 'child-1', state: 'waiting', startedAt: 11 }]
     })
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']?.providerSession).toEqual(
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')?.providerSession).toEqual(
       providerSession
     )
   })
@@ -64,7 +64,7 @@ describe('recordAgentProviderSession', () => {
       agentType: 'claude'
     })
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']?.providerSession).toEqual(
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')?.providerSession).toEqual(
       providerSession
     )
   })
@@ -92,7 +92,7 @@ describe('recordAgentProviderSession', () => {
         .setAgentStatus('tab-1:leaf-1', { state: 'done', prompt, agentType: 'claude' })
     }
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']?.providerSession).toEqual(
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')?.providerSession).toEqual(
       providerSession
     )
   })
@@ -119,7 +119,9 @@ describe('recordAgentProviderSession', () => {
       .getState()
       .setAgentStatus('tab-1:leaf-1', { state: 'working', prompt: 'second', agentType: 'claude' })
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']?.providerSession).toBeUndefined()
+    expect(
+      store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')?.providerSession
+    ).toBeUndefined()
   })
 
   it('uses the session file as part of transcript-based resume ownership only', () => {
@@ -198,7 +200,7 @@ describe('recordAgentProviderSession', () => {
         { launchToken: 'pi-launch-1' }
       )
 
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')).toBeUndefined()
     expect(store.getState().retainedAgentsByPaneKey['tab-1:leaf-1']).toBeUndefined()
     expect(store.getState().sleepingAgentSessionsByPaneKey['tab-1:leaf-1']).toMatchObject({
       paneKey: 'tab-1:leaf-1',
@@ -365,7 +367,7 @@ describe('recordAgentProviderSession', () => {
           { providerSession }
         )
 
-      expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']?.state).toBe('done')
+      expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')?.state).toBe('done')
       const liveRecord = store.getState().sleepingAgentSessionsByPaneKey['tab-1:leaf-1']
       expect(liveRecord).toMatchObject({
         agent,
@@ -384,7 +386,7 @@ describe('recordAgentProviderSession', () => {
         sleepingPaneKeys: ['tab-1:leaf-1']
       })
 
-      expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']).toBeUndefined()
+      expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')).toBeUndefined()
       expect(store.getState().sleepingAgentSessionsByPaneKey['tab-1:leaf-1']).toMatchObject({
         agent,
         providerSession,

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AGENT_STATUS_STALE_AFTER_MS } from '../../../../shared/agent-status-types'
 import { flushMicrotasks } from './agent-status-test-harness'
 import { createTestStore } from './store-test-helpers'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 describe('agent status freshness expiry', () => {
   afterEach(() => {
@@ -57,7 +58,7 @@ describe('agent status freshness expiry', () => {
     const now = Date.now()
 
     store.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'working',
@@ -66,7 +67,7 @@ describe('agent status freshness expiry', () => {
           stateStartedAt: now,
           stateHistory: []
         }
-      }
+      })
     })
     store.getState().scheduleAgentStatusFreshness()
     vi.advanceTimersByTime(AGENT_STATUS_STALE_AFTER_MS + 1)
@@ -95,7 +96,7 @@ describe('agent status routing attribution', () => {
       )
 
     expect(
-      store.getState().agentStatusByPaneKey['tab-child:11111111-1111-4111-8111-111111111111']
+      store.getState().agentStatusByPaneKey.get('tab-child:11111111-1111-4111-8111-111111111111')
     ).toMatchObject({
       tabId: 'tab-child',
       worktreeId: 'wt-1',
@@ -115,7 +116,7 @@ describe('agent status stateStartedAt', () => {
 
     const store = createTestStore()
     store.getState().setAgentStatus('tab-1:1', { state: 'working', prompt: 'p1' }, 'claude')
-    const firstStart = store.getState().agentStatusByPaneKey['tab-1:1'].stateStartedAt
+    const firstStart = store.getState().agentStatusByPaneKey.get('tab-1:1')!.stateStartedAt
 
     // Advance 5s and re-ping with same state but different prompt/tool fields
     vi.setSystemTime(new Date('2026-04-09T12:00:05.000Z'))
@@ -123,7 +124,7 @@ describe('agent status stateStartedAt', () => {
       .getState()
       .setAgentStatus('tab-1:1', { state: 'working', prompt: 'p1', toolName: 'Edit' }, 'claude')
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     // Why: stateStartedAt is the invariant we are protecting — it must survive
     // tool/prompt pings within the same state, while updatedAt advances.
     expect(entry.stateStartedAt).toBe(firstStart)
@@ -136,12 +137,12 @@ describe('agent status stateStartedAt', () => {
 
     const store = createTestStore()
     store.getState().setAgentStatus('tab-1:1', { state: 'working', prompt: 'p1' }, 'claude')
-    const workingStart = store.getState().agentStatusByPaneKey['tab-1:1'].stateStartedAt
+    const workingStart = store.getState().agentStatusByPaneKey.get('tab-1:1')!.stateStartedAt
 
     vi.setSystemTime(new Date('2026-04-09T12:00:10.000Z'))
     store.getState().setAgentStatus('tab-1:1', { state: 'done', prompt: 'p1' }, 'claude')
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry.stateStartedAt).toBe(new Date('2026-04-09T12:00:10.000Z').getTime())
     expect(entry.stateStartedAt).not.toBe(workingStart)
     // history should capture the working state's true start
@@ -167,7 +168,7 @@ describe('agent status stateStartedAt', () => {
         }
       )
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry.updatedAt).toBe(new Date('2026-04-09T10:00:00.000Z').getTime())
     expect(entry.stateStartedAt).toBe(new Date('2026-04-09T09:55:00.000Z').getTime())
   })
@@ -192,7 +193,7 @@ describe('agent status stateStartedAt', () => {
         { updatedAt: 1_000, stateStartedAt: 1_000 }
       )
 
-    const entry = store.getState().agentStatusByPaneKey['tab-1:1']
+    const entry = store.getState().agentStatusByPaneKey.get('tab-1:1')!
     expect(entry.state).toBe('working')
     expect(entry.prompt).toBe('fresh')
     expect(entry.updatedAt).toBe(2_000)

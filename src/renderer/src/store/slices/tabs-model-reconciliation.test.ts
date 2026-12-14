@@ -108,6 +108,47 @@ describe('TabsSlice', () => {
       expect(result.renderableTabCount).toBe(1)
     })
 
+    it('keeps a structured chat tab, which has no backing terminal or file record', () => {
+      store.setState({
+        unifiedTabsByWorktree: {
+          [WT]: [
+            {
+              id: 'structured-agent-session-s1',
+              entityId: 's1',
+              groupId: 'g-chat',
+              worktreeId: WT,
+              contentType: 'agent-session',
+              agentSessionAgent: 'claude',
+              label: 'Claude',
+              customLabel: null,
+              color: null,
+              sortOrder: 0,
+              createdAt: 1
+            }
+          ]
+        },
+        groupsByWorktree: {
+          [WT]: [
+            {
+              id: 'g-chat',
+              worktreeId: WT,
+              activeTabId: 'structured-agent-session-s1',
+              tabOrder: ['structured-agent-session-s1']
+            }
+          ]
+        },
+        layoutByWorktree: { [WT]: { type: 'leaf', groupId: 'g-chat' } },
+        activeGroupIdByWorktree: { [WT]: 'g-chat' }
+      })
+
+      const result = store.getState().reconcileWorktreeTabModel(WT)
+
+      expect(result.renderableTabCount).toBe(1)
+      expect(store.getState().unifiedTabsByWorktree[WT].map((tab) => tab.id)).toEqual([
+        'structured-agent-session-s1'
+      ])
+    })
+
     it('keeps simulator tabs because they reconnect their own backing stream', () => {
       const terminalGroupId = 'g-terminal'
       const simulatorGroupId = 'g-simulator'

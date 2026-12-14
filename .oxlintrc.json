@@ -182,6 +182,7 @@
     }
   ],
   "ignorePatterns": [
+    "src/shared/text/prompt-hidden-characters.ts",
     "**/node_modules",
     "**/dist",
     "**/out",

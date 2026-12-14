@@ -49,6 +49,7 @@ vi.mock('@/runtime/runtime-terminal-inspection', () => ({
 }))
 
 import { closeTerminalTab } from './terminal-tab-actions'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 // A non-pinned terminal tab whose PTY has a live child process (e.g. `sleep 300`).
 function stateWithBusyTerminalTab(closeTab: () => void): Record<string, unknown> {
@@ -63,7 +64,7 @@ function stateWithBusyTerminalTab(closeTab: () => void): Record<string, unknown>
     },
     ptyIdsByTabId: { 'tab-busy': ['pty-busy'] },
     terminalLayoutsByTabId: { 'tab-busy': { ptyIdsByLeafId: { leaf: 'pty-busy' } } },
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     openFiles: [],
     browserTabsByWorktree: {},
     activeWorktreeId: 'wt-1',

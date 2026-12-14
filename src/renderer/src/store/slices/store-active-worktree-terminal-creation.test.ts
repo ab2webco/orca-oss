@@ -73,6 +73,28 @@ describe('setActiveWorktree', () => {
     expect(groups[0].tabOrder).toEqual([terminal.id])
   })
 
+  it('publishes a startup command and a fixed first leaf with the new tab', () => {
+    const store = createTestStore()
+    const wt = 'repo1::/path/wt1'
+    seedStore(store, {
+      worktreesByRepo: {
+        repo1: [makeWorktree({ id: wt, repoId: 'repo1', path: '/path/wt1' })]
+      }
+    })
+
+    const terminal = store.getState().createTab(wt, undefined, undefined, {
+      initialLeafId: 'leaf-launch',
+      pendingStartup: { command: 'claude' }
+    })
+    const state = store.getState()
+
+    expect(state.pendingStartupByTabId[terminal.id]).toEqual({ command: 'claude' })
+    expect(state.terminalLayoutsByTabId[terminal.id]).toMatchObject({
+      root: { type: 'leaf', leafId: 'leaf-launch' },
+      activeLeafId: 'leaf-launch'
+    })
+  })
+
   it('moves live PTY ownership when detaching a primary pane to a tab', () => {
     const store = createTestStore()
     const wt = 'repo1::/path/wt1'

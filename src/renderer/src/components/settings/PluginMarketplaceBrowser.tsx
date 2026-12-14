@@ -155,8 +155,8 @@ export function PluginMarketplaceBrowser({
     setError(null)
     try {
       const nextPreview = update
-        ? await window.api.plugins.previewMarketplaceUpdate({ pluginKey: listing.pluginKey })
-        : await window.api.plugins.previewMarketplacePlugin({
+        ? await window.api.plugins.previewMarketplaceInstallUpdate({ pluginKey: listing.pluginKey })
+        : await window.api.plugins.previewMarketplaceInstall({
             marketplaceSourceId: listing.marketplaceSourceId,
             pluginKey: listing.pluginKey
           })

@@ -274,6 +274,28 @@ describe('buildEditableContextMenuTemplate', () => {
   })
 })
 
+describe('plain-text contenteditable targets', () => {
+  it('gives a marked contenteditable the native edit actions, not the markdown ones', () => {
+    const template = buildEditableContextMenuTemplate(
+      contextParams({ misspelledWord: '', dictionarySuggestions: [] }),
+      {
+        replaceMisspelling: vi.fn(),
+        send: vi.fn(),
+        session: { addWordToSpellCheckerDictionary: vi.fn() } as unknown as Electron.Session
+      },
+      { plainText: true }
+    )
+
+    expect(template.map((item) => item.label ?? item.role ?? item.type)).toEqual([
+      'cut',
+      'copy',
+      'Paste',
+      'Paste as plain text',
+      'selectAll'
+    ])
+  })
+})
+
 describe('rich markdown context-menu table targets', () => {
   const target = { cellType: 'body' as const, targetId: 'table-target', x: 12, y: 34 }
 

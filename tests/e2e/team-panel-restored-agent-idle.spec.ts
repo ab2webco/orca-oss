@@ -115,7 +115,7 @@ for (const plugins of ['off', 'on'] as const) {
         .poll(
           () =>
             second.page.evaluate((key) => {
-              const entry = window.__store?.getState().agentStatusByPaneKey[key]
+              const entry = window.__store?.getState().agentStatusByPaneKey.get(key)
               return entry ? { unconfirmed: entry.restoredUnconfirmed, tool: entry.toolName } : null
             }, lead.paneKey),
           { timeout: 30_000 }

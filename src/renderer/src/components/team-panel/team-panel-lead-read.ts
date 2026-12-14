@@ -71,7 +71,7 @@ function hostPaneKeyOf(paneKey: string): string {
 export function findTeamLeadCaller(args: {
   leads: readonly TeamLeadListing[]
   restoring?: readonly string[]
-  entries: Readonly<Record<string, { paneKey: string; terminalHandle?: string }>>
+  entries: ReadonlyMap<string, { paneKey: string; terminalHandle?: string }>
   worktreeIdOfTab: (tabId: string) => string | null
   repoWorktreeIds: ReadonlySet<string>
 }): TeamLeadCaller | 'restoring' | null {
@@ -88,7 +88,7 @@ export function findTeamLeadCaller(args: {
   }
   // Why still read agent status: an older host lists no pane, and a paired host's may not be local.
   const handles = new Set(args.leads.map((lead) => lead.handle))
-  for (const entry of Object.values(args.entries)) {
+  for (const entry of args.entries.values()) {
     if (!entry.terminalHandle || !handles.has(entry.terminalHandle)) {
       continue
     }

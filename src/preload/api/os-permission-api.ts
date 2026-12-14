@@ -1,3 +1,4 @@
+import type { AgentSessionExecutionLocation } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type {
   ComputerUsePermissionId,
   ComputerUsePermissionResetResult,
@@ -16,13 +17,32 @@ import type {
   NotificationDismissResult,
   NotificationDispatchRequest,
   NotificationDispatchResult,
-  NotificationPermissionStatusResult,
-  NotificationSoundResult
+  NotificationPermissionStatusResult
 } from '../../shared/notification-settings-types'
+// Upstream's sound result, whose 'focus-active' this build never reports: it does not read macOS Focus.
+import type {
+  NotificationSoundResult,
+  StructuredNotificationRead
+} from '../../shared/notifications/notification-settings-types'
 
 export type NotificationsApi = {
   dispatch: (args: NotificationDispatchRequest) => Promise<NotificationDispatchResult>
-  dismiss: (ids: string[]) => Promise<NotificationDismissResult>
+  /** Closes these notifications, and with `paneKeys` every one shown for those panes; `reads` are upstream's attention reads, which this host keeps no record of. */
+  dismiss: (
+    ids: string[],
+    paneKeys?: string[],
+    reads?: StructuredNotificationRead[]
+  ) => Promise<NotificationDismissResult>
+  /** The chat has no prompt left open: closes the notifications that announced its prompts. */
+  settleStructuredPrompts: (
+    scope: AgentSessionExecutionLocation,
+    sessionId: string,
+    executionHost?: `runtime:${string}`,
+    /** Upstream's attention-record fence; this host keeps no attention records, so it is not sent. */
+    journalCursor?: unknown
+  ) => Promise<void>
+  /** The chat in this pane closed: closes the prompt alerts it raised. */
+  structuredChatClosed: (paneKey: string) => Promise<void>
   openSystemSettings: () => Promise<void>
   getPermissionStatus: () => Promise<NotificationPermissionStatusResult>
   probeDelivery: (args?: { force?: boolean }) => Promise<NotificationDeliveryProbeResult>

@@ -53,6 +53,7 @@ import {
   resolveAgentPaneAuthorityKey,
   transferAgentPaneAuthorityAlias
 } from './agent-pane-authority'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 const WT = 'repo1::/path/wt1'
 const TAB = 'tab-1'
@@ -75,7 +76,7 @@ function seedPaneState(store: ReturnType<typeof createTestStore>): void {
       repo1: [makeWorktree({ id: WT, repoId: 'repo1', path: '/path/wt1' })]
     },
     tabsByWorktree: { [WT]: [makeTab({ id: TAB, worktreeId: WT })] },
-    agentStatusByPaneKey: { [PANE]: liveEntry(PANE) },
+    agentStatusByPaneKey: agentStatusesFrom({ [PANE]: liveEntry(PANE) }),
     agentLaunchConfigByPaneKey: {
       [PANE]: { launchConfig: {}, registeredAt: 0, identity: {} }
     } as unknown as AppState['agentLaunchConfigByPaneKey'],
@@ -104,7 +105,7 @@ describe('bulk worktree purge evicts pane-scoped agent/unread/input maps (leak r
     store.getState().purgeWorktreeTerminalState([WT])
 
     const s = store.getState()
-    expect(s.agentStatusByPaneKey[PANE]).toBeUndefined()
+    expect(s.agentStatusByPaneKey.get(PANE)).toBeUndefined()
     expect(s.agentStatusEpoch).toBe(epochBefore + 1)
     expect(s.agentLaunchConfigByPaneKey[PANE]).toBeUndefined()
     expect(s.acknowledgedAgentsByPaneKey[PANE]).toBeUndefined()
@@ -132,7 +133,10 @@ describe('bulk worktree purge evicts pane-scoped agent/unread/input maps (leak r
         [WT]: [makeTab({ id: TAB, worktreeId: WT })],
         [OTHER]: [makeTab({ id: OTHER_TAB, worktreeId: OTHER })]
       },
-      agentStatusByPaneKey: { [PANE]: liveEntry(PANE), [OTHER_PANE]: liveEntry(OTHER_PANE) },
+      agentStatusByPaneKey: agentStatusesFrom({
+        [PANE]: liveEntry(PANE),
+        [OTHER_PANE]: liveEntry(OTHER_PANE)
+      }),
       unreadTerminalTabs: { [TAB]: true, [OTHER_TAB]: true },
       lastTerminalInputAtByPaneKey: { [PANE]: 1, [OTHER_PANE]: 2 }
     })
@@ -140,8 +144,8 @@ describe('bulk worktree purge evicts pane-scoped agent/unread/input maps (leak r
     store.getState().purgeWorktreeTerminalState([WT])
 
     const s = store.getState()
-    expect(s.agentStatusByPaneKey[PANE]).toBeUndefined()
-    expect(s.agentStatusByPaneKey[OTHER_PANE]).toBeDefined()
+    expect(s.agentStatusByPaneKey.get(PANE)).toBeUndefined()
+    expect(s.agentStatusByPaneKey.get(OTHER_PANE)).toBeDefined()
     expect(s.unreadTerminalTabs[OTHER_TAB]).toBe(true)
     expect(s.lastTerminalInputAtByPaneKey[OTHER_PANE]).toBe(2)
   })

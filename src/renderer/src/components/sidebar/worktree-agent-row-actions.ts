@@ -44,7 +44,7 @@ export function activateWorktreeAgentTab(worktreeId: string, tabId: string, pane
     })
     return
   }
-  const liveEntry = useAppStore.getState().agentStatusByPaneKey[paneKey]
+  const liveEntry = useAppStore.getState().agentStatusByPaneKey.get(paneKey)
   if (liveEntry?.worktreeId === worktreeId) {
     // Why: orchestration worker status can be worktree-attributed before the renderer knows its tab; keep the live row instead of dismissing as stale.
     return

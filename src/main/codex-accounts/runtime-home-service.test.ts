@@ -66,6 +66,19 @@ function createSettings(overrides: TestSettingsOverrides = {}): GlobalSettings {
   setShellStartupEnvProbeSupportedForTest(overrides.shellStartupEnvProbeSupported ?? false)
   return {
     workspaceDir: testState.fakeHomeDir,
+    claudeCodeThemeSync: false,
+    claudeOAuthUsageEnabled: true,
+    diffShowWhitespace: false,
+    editorInlineBlame: false,
+    editorPreviewTabsEnabled: true,
+    minimaxEndpoint: 'overseas',
+    skipClaudeRateLimitResetConfirm: false,
+    skipDeleteChatConfirm: false,
+    terminalCopyTrimsGutter: true,
+    terminalInlineImages: true,
+    machineName: '',
+    terminalScrollOnUserInput: true,
+    agentWorkspaceTrustEnabled: true,
     nestWorkspaces: false,
     refreshLocalBaseRefOnWorktreeCreate: false,
     localBaseRefSuggestionDismissed: false,
@@ -130,7 +143,11 @@ function createSettings(overrides: TestSettingsOverrides = {}): GlobalSettings {
       suppressWhenFocused: true,
       customSoundId: 'system',
       customSoundPath: null,
-      customSoundVolume: 100
+      customSoundVolume: 100,
+      notifyHiddenWorkspaces: false,
+      agentNeedsInput: true,
+      mutedNotificationSourceIds: [],
+      dockUnreadBadge: false
     },
     promptCacheTimerEnabled: false,
     promptCacheTtlMs: 300_000,

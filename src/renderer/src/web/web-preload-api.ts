@@ -19,11 +19,9 @@ import type {
   AiVaultSessionTitlesArgs,
   AiVaultSessionTitlesResult
 } from '../../../shared/ai-vault-session-title'
-import type {
-  AiVaultPrepareSessionResumeArgs,
-  AiVaultPrepareSessionResumeResult
-} from '../../../shared/ai-vault-resume-preparation'
+import type { AiVaultPrepareSessionResumeResult } from '../../../shared/ai-vault-resume-preparation'
 import { buildNativeChatUnsubscribe } from '../../../shared/native-chat-stream-unsubscribe'
+import { generatedNoteImageLayout } from '../../../shared/native-chat/media-notes/generated-note-image'
 import type {
   ComputerUsePermissionSetupResult,
   ComputerUsePermissionStatusResult
@@ -163,8 +161,16 @@ import { getDefaultCreateProjectParent } from '@/components/sidebar/create-proje
 import {
   parseRuntimeNativeChatReadSessionResult,
   parseRuntimeNativeChatTurnLifecycle
-} from '@/components/native-chat/native-chat-runtime-contract'
+} from '@/components/terminal-chat/native-chat-runtime-contract'
 import { createWebFileMutationMethods } from './web-file-mutation-methods'
+import {
+  webChatSurfaceAppApi,
+  webChatSurfaceFsApi,
+  webChatSurfaceShellApi,
+  webChatSurfaceUiApi,
+  webChatSurfaceWorktreesApi,
+  webSkillDeletionApi
+} from './web-preload-chat-surface'
 
 const SETTINGS_STORAGE_KEY = 'orca.web.settings.v1'
 const UI_STORAGE_KEY = 'orca.web.ui.v1'
@@ -247,7 +253,14 @@ async function convertImageBlobToPng(blob: Blob): Promise<Blob> {
   }
 }
 
-async function readClipboardImagePngBase64(): Promise<string | null> {
+async function readClipboardImagePngBase64(eventImage?: Blob): Promise<string | null> {
+  // Insecure origins have no async clipboard, so a paste event's own picture is the only source.
+  if (eventImage) {
+    assertClipboardImageBlobWithinLimit(eventImage)
+    return blobToBase64(
+      eventImage.type === 'image/png' ? eventImage : await convertImageBlobToPng(eventImage)
+    )
+  }
   const clipboard = navigator.clipboard as
     | (Clipboard & { read?: () => Promise<ClipboardItem[]> })
     | undefined
@@ -557,6 +570,7 @@ function createWebPreloadApi(): Partial<PreloadApi> {
 
   return {
     app: {
+      ...webChatSurfaceAppApi,
       getIdentity: () =>
         Promise.resolve({
           name: 'Orca',
@@ -905,6 +919,12 @@ function createWebPreloadApi(): Partial<PreloadApi> {
     preflight: createPreflightApi(),
     notifications: createNotificationsApi(),
     rateLimits: createRateLimitsApi(),
+    agentCliAutoUpdate: {
+      getState: () => Promise.resolve({ agent: 'claude', status: 'idle' }),
+      evaluate: () => Promise.resolve(),
+      claimPrompt: () => Promise.resolve({ claimed: false }),
+      onChanged: () => noopUnsubscribe
+    },
     minimaxCredentials: createMiniMaxCredentialsApi(),
     grokAccounts: createGrokAccountsApi(),
     codexAccounts: createAccountsApi(),
@@ -1441,6 +1461,11 @@ function createRuntimeApi(): NonNullable<Partial<PreloadApi>['runtime']> {
     syncWindowGraph: async (_graph: RuntimeSyncWindowGraph) => getRemoteRuntimeStatus(),
     getStatus: () => getRemoteRuntimeStatus(),
     call: ({ method, params }) => callRuntimeEnvelope(method, params),
+    // The browser's own runtime is the paired host, so its streams ride that host's socket.
+    subscribe: ({ method, params }, callback) =>
+      getClientForEnvironment(requireActiveEnvironment()).subscribe(method, params, {
+        onResponse: callback
+      }),
     getTerminalFitOverrides: () => Promise.resolve([]),
     getTerminalDrivers: () => Promise.resolve([]),
     getBrowserDrivers: () => Promise.resolve([]),
@@ -1455,6 +1480,8 @@ function createRuntimeApi(): NonNullable<Partial<PreloadApi>['runtime']> {
 
 function createRuntimeEnvironmentsApi(): NonNullable<Partial<PreloadApi>['runtimeEnvironments']> {
   return {
+    // The web client hosts no browser pages; they stay on the server.
+    prepareBrowserClientHostPlacement: async () => ({ kind: 'server' }),
     list: async () => {
       const environment = requireActiveEnvironmentOrNull()
       return environment ? [redactStoredWebRuntimeEnvironment(environment)] : []
@@ -1606,18 +1633,56 @@ function createRuntimeEnvironmentsApi(): NonNullable<Partial<PreloadApi>['runtim
       callEnvironmentEnvelope<RuntimeStatus>(selector, 'status.get', undefined, timeoutMs),
     call: ({ selector, method, params, timeoutMs }) =>
       callEnvironmentEnvelope(selector, method, params, timeoutMs),
-    subscribe: async ({ selector, method, params, timeoutMs }, callbacks) => {
+    cancelSubscription: async ({ subscriptionId }) => {
+      const entry = webEnvironmentSubscriptions.get(subscriptionId)
+      webEnvironmentSubscriptions.delete(subscriptionId)
+      if (entry && entry !== 'pending') {
+        entry.unsubscribe()
+      }
+    },
+    subscribe: async ({ subscriptionId, selector, method, params, timeoutMs }, callbacks) => {
       const environment = resolveEnvironment(selector)
       const client = getClientForEnvironment(environment)
-      const subscription = await client.subscribe(method, params, callbacks, { timeoutMs })
+      if (subscriptionId) {
+        if (webEnvironmentSubscriptions.has(subscriptionId)) {
+          throw new Error('Runtime environment subscription id already exists')
+        }
+        webEnvironmentSubscriptions.set(subscriptionId, 'pending')
+      }
+      let subscription: Awaited<ReturnType<typeof client.subscribe>>
+      try {
+        subscription = await client.subscribe(method, params, callbacks, { timeoutMs })
+      } catch (error) {
+        if (subscriptionId) {
+          webEnvironmentSubscriptions.delete(subscriptionId)
+        }
+        throw error
+      }
       if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
         subscription.unsubscribe()
         throw new Error('runtime_manually_disconnected')
       }
-      return subscription
+      if (!subscriptionId) {
+        return subscription
+      }
+      // A cancel while the host was still answering removed the pending entry.
+      if (webEnvironmentSubscriptions.get(subscriptionId) !== 'pending') {
+        subscription.unsubscribe()
+        throw new Error('Runtime environment subscription was cancelled')
+      }
+      webEnvironmentSubscriptions.set(subscriptionId, subscription)
+      return {
+        ...subscription,
+        unsubscribe: () => {
+          webEnvironmentSubscriptions.delete(subscriptionId)
+          subscription.unsubscribe()
+        }
+      }
     }
   }
 }
+
+const webEnvironmentSubscriptions = new Map<string, 'pending' | { unsubscribe: () => void }>()
 
 function createAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault']> {
   return {
@@ -1655,8 +1720,14 @@ function createAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault']> {
     // settles on its own timeout. The renderer's refreshId guard already drops
     // the late result; this only means web pays for a scan nobody reads.
     cancelListSessions: () => Promise.resolve(),
-    prepareSessionResume: (args: AiVaultPrepareSessionResumeArgs) =>
-      callRuntimeResult<AiVaultPrepareSessionResumeResult>('aiVault.prepareSessionResume', args),
+    prepareSessionResume: (args) =>
+      // Why: the paired host's RPC does not take a chat source yet (ORCA-1718 follow-up).
+      'sourceChat' in args
+        ? Promise.reject(new Error('Opening a chat in a terminal is not available in the browser.'))
+        : callRuntimeResult<AiVaultPrepareSessionResumeResult>(
+            'aiVault.prepareSessionResume',
+            args
+          ),
     // Why: no server-side RPC for subagent transcript listing yet, so report an empty (not erroring) result.
     listSubagentSessions: () => Promise.resolve({ sessions: [], issues: [] }),
     // Why: full first-prompt re-parse is local-FS only; web/runtime falls back to preview text.
@@ -1812,6 +1883,7 @@ function createReposApi(): NonNullable<Partial<PreloadApi>['repos']> {
 
 function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees']> {
   return {
+    ...webChatSurfaceWorktreesApi,
     list: async ({ repoId }) => {
       const owned = await callRuntimeResultWithOwner<{ worktrees: Worktree[] }>('worktree.list', {
         repo: repoId,
@@ -2002,11 +2074,23 @@ function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees']> {
 
 function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
   return {
+    ...webChatSurfaceFsApi,
+    // Why: a browser serves no orca-media URLs, so viewers read the file whole.
+    grantRuntimeFilePreview: () => Promise.resolve(null),
     readDir: async ({ dirPath }) => {
       const file = await resolveRuntimeFilePath(dirPath)
       return callRuntimeResult<DirEntry[]>('files.readDir', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         relativePath: file.relativePath
+      })
+    },
+    readFileChunk: async ({ filePath, offset, length }) => {
+      const file = await resolveRuntimeFilePath(filePath)
+      return callRuntimeResult('files.readChunk', {
+        worktree: toRuntimeWorktreeSelector(file.worktree.id),
+        relativePath: file.relativePath,
+        offset,
+        length
       })
     },
     readFile: async ({ filePath }) => {
@@ -2077,7 +2161,7 @@ function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
         throw error
       }
     },
-    listFiles: async ({ rootPath, excludePaths }) => {
+    listFiles: async ({ rootPath, excludePaths, maxResults }) => {
       const file = await resolveRuntimeFilePath(rootPath)
       const result = await callRuntimeResult<{ files: { relativePath: string }[] }>(
         'files.listAll',
@@ -2086,10 +2170,15 @@ function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
           excludePaths
         }
       )
-      return result.files.map((entry) => entry.relativePath)
+      const paths = result.files.map((entry) => entry.relativePath)
+      // Why: files.listAll takes no cap on the wire, so the cap applies to what the caller gets.
+      return maxResults === undefined ? paths : paths.slice(0, Math.max(0, maxResults))
     },
     cancelListFiles: async () => {
       // Why: paired-web lists files over runtime RPC with its own timeout; there's no host-side scan to abort here.
+    },
+    cancelSearch: async () => {
+      // Why: files.search runs over runtime RPC with its own timeout and has no cancel verb to send.
     },
     search: async (args) => {
       const file = await resolveRuntimeFilePath(args.rootPath)
@@ -2106,6 +2195,16 @@ function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
     },
     importExternalPaths: async () => ({ results: [] }),
     stageExternalPathsForRuntimeUpload: async () => ({ sources: [] }),
+    // A web client's host is this build's own, which offers no chat attachment store to upload to.
+    uploadPathsToAgentSessionAttachments: async () => {
+      throw new Error('Uploading chat attachments is not supported in the web client')
+    },
+    abortAgentSessionAttachmentUpload: async () => {},
+    onAgentSessionAttachmentUploadProgress: () => () => {},
+    // The web client has no local files to stream, so staging never yields one to upload.
+    uploadExternalFileToRuntime: async () => {
+      throw new Error('Uploading local files is not supported in the web client')
+    },
     resolveDroppedPathsForAgent: async () => ({ resolvedPaths: [], skipped: [], failed: [] }),
     watchWorktree: () => Promise.resolve(),
     unwatchWorktree: () => Promise.resolve(),
@@ -2752,6 +2851,7 @@ function createHooksApi(): NonNullable<Partial<PreloadApi>['hooks']> {
 function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
   let zoomLevel = readLocalWebUIState().uiZoomLevel
   return {
+    ...webChatSurfaceUiApi,
     get: async () => {
       try {
         const result = await callRuntimeResult<{ ui: PersistedUIState }>(
@@ -2839,14 +2939,21 @@ function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
       ),
     readSelectionClipboardText: () =>
       Promise.reject(new Error('Selection clipboard is unavailable in the web client')),
-    saveClipboardImageAsTempFile: async (args?: {
-      connectionId?: string | null
-      runtimeEnvironmentId?: string | null
-    }) => {
+    saveClipboardImageAsTempFile: async (
+      args?: Parameters<PreloadApi['ui']['saveClipboardImageAsTempFile']>[0]
+    ) => {
       if (!requireActiveEnvironmentOrNull()) {
         return null
       }
-      const contentBase64 = await readClipboardImagePngBase64()
+      if (args?.agentSessionAttachment) {
+        throw new Error('Pasted images for a paired server chat are not available in this build.')
+      }
+      if (args?.png && !generatedNoteImageLayout(args.png)) {
+        throw new Error('Notes image is not a PNG Orca can save.')
+      }
+      const contentBase64 = args?.png
+        ? await blobToBase64(new Blob([new Uint8Array(args.png)], { type: 'image/png' }))
+        : await readClipboardImagePngBase64(args?.eventImage)
       if (!contentBase64) {
         return null
       }
@@ -2861,9 +2968,8 @@ function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
     performNativePaste: () => {
       document.execCommand?.('paste')
     },
-    performNativeSelectionAction: (action) => {
-      document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll')
-    },
+    performNativeSelectionAction: (action) =>
+      Promise.resolve(document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll') ?? false),
     onExportPdfRequested: () => noopUnsubscribe,
     onAppMenuPaste: () => noopUnsubscribe,
     onAppMenuSelectionAction: () => noopUnsubscribe,
@@ -3200,6 +3306,7 @@ function createComputerUsePermissionsApi(): NonNullable<
 
 function createSkillsApi(): NonNullable<Partial<PreloadApi>['skills']> {
   return {
+    ...webSkillDeletionApi,
     discover: (target) =>
       callRuntimeResult<SkillDiscoveryResult>('skills.discover', target, 15_000),
     // Why: browser clients have no local skill homes; remote-host freshness stays off until its update rail covers it.
@@ -3229,6 +3336,9 @@ function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notification
   return {
     dispatch: () => Promise.resolve({ delivered: false, reason: 'not-supported' }),
     dismiss: () => Promise.resolve({ dismissed: 0 }),
+    // Why: the browser shows no native notifications, so there are no prompt alerts to retire.
+    settleStructuredPrompts: () => Promise.resolve(),
+    structuredChatClosed: () => Promise.resolve(),
     openSystemSettings: () => Promise.resolve(),
     getPermissionStatus: () =>
       Promise.resolve({ supported: false, platform: getBrowserPlatform(), requested: false }),
@@ -3310,6 +3420,7 @@ function createAccountsApi(): never {
     cancelPendingLogin: () => Promise.resolve(false),
     reauthenticate: () => Promise.resolve(empty),
     remove: () => Promise.resolve(empty),
+    rename: () => Promise.resolve(empty),
     select: () => Promise.resolve(empty),
     // Why: launch accounts are recorded on the host that owns the PTY, which the
     // web client never is — report no stale panes rather than reject the sweep.
@@ -3415,6 +3526,7 @@ function createUpdaterApi(): NonNullable<Partial<PreloadApi>['updater']> {
 function createShellApi(): NonNullable<Partial<PreloadApi>['shell']> {
   const openResult = { ok: true } as const
   return {
+    ...webChatSurfaceShellApi,
     openPath: (path) =>
       Promise.resolve(window.open(path, '_blank', 'noopener,noreferrer') as never),
     openInFileManager: () => Promise.resolve(openResult),

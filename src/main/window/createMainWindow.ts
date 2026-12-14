@@ -53,6 +53,8 @@ import {
   type RichMarkdownContextMenuTableTarget
 } from '../../shared/rich-markdown-context-menu'
 import { clearTrustedUIRendererWebContentsId, setTrustedUIRendererWebContentsId } from '../ipc/ui'
+import { installMainWindowActivityRelay } from './main-window/main-window-activity'
+import { trackPlainTextContextMenuTarget } from './plain-text-context-menu-target'
 import { resolveWindowCloseAction } from './window-close-decision'
 import { rectHasVisibleAreaOnAnyDisplay } from './window-bounds-validation'
 import { closeDashboardPopout } from './dashboard-popout-window'
@@ -564,6 +566,8 @@ export function createMainWindow(
     pendingRichMarkdownContextMenuTableTarget = parseRichMarkdownContextMenuTableTarget(value)
   }
   ipcMain.on(richMarkdownContextMenuTargetChannel, onRichMarkdownContextMenuTarget)
+  const plainTextContextMenuTarget = trackPlainTextContextMenuTarget(mainWindow.webContents)
+  const windowActivityRelay = installMainWindowActivityRelay(mainWindow)
   const onMainContextMenu = (_event: Electron.Event, params: Electron.ContextMenuParams): void => {
     const tableTarget = matchingRichMarkdownContextMenuTableTarget(
       params,
@@ -571,7 +575,8 @@ export function createMainWindow(
     )
     pendingRichMarkdownContextMenuTableTarget = null
     const template = buildEditableContextMenuTemplate(params, mainWindow.webContents, {
-      tableTarget
+      tableTarget,
+      plainText: plainTextContextMenuTarget.take()
     })
     if (template.length === 0 || mainWindow.isDestroyed()) {
       return
@@ -585,6 +590,7 @@ export function createMainWindow(
   const resetMarkdownEditorFocus = (): void => {
     markdownEditorFocused = false
     pendingRichMarkdownContextMenuTableTarget = null
+    plainTextContextMenuTarget.reset()
   }
   const resetTerminalInputFocus = (): void => {
     terminalInputFocused = false
@@ -1167,6 +1173,8 @@ export function createMainWindow(
     ipcMain.removeListener(floatingFocusChannel, onFloatingFocus)
     ipcMain.removeListener(shortcutRecorderFocusChannel, onShortcutRecorderFocused)
     ipcMain.removeListener(richMarkdownContextMenuTargetChannel, onRichMarkdownContextMenuTarget)
+    plainTextContextMenuTarget.dispose()
+    windowActivityRelay.dispose()
     // Why: powerMonitor is app-global; without this the resume relay leaks and fires against a destroyed webContents.
     powerMonitor.removeListener('resume', onSystemResume)
     clearTrustedUIRendererWebContentsId(rendererWebContentsId)

@@ -4,7 +4,7 @@ import { getSettingsForAgentTabRuntimeOwner } from '@/lib/agent-paste-draft'
 import {
   sendNativeChatAskAnswer,
   sendNativeChatMessage
-} from '../native-chat/native-chat-runtime-send'
+} from '../terminal-chat/native-chat-runtime-send'
 import { inferQuestionAnsweredFromCurrentStatus } from '../terminal-pane/agent-question-answered-inference'
 import {
   findTerminalHandleTarget,
@@ -57,7 +57,7 @@ function teamAgentQuestionOf(
   state: TeamInboxAgentState
 ): TeamInboxAgentQuestion | null {
   const paneKey = localPaneKeyOf(agent, state)
-  const entry = state.agentStatusByPaneKey[paneKey]
+  const entry = state.agentStatusByPaneKey.get(paneKey)
   const action = entry ? teamLiveActionOfEntry(entry) : null
   return action?.kind === 'question'
     ? {
@@ -119,7 +119,7 @@ export function openTeamInboxAgent(question: TeamInboxAgentQuestion): void {
 
 /** Whether one tap can answer: a single, single-choice question with options. */
 export function isOneTapQuestion(question: TeamInboxAgentQuestion): boolean {
-  const entry = useAppStore.getState().agentStatusByPaneKey[question.paneKey]
+  const entry = useAppStore.getState().agentStatusByPaneKey.get(question.paneKey)
   const ask = entry ? parseAskFromStatus(entry.interactivePrompt, entry.toolName) : null
   return (
     ask?.questions.length === 1 &&
@@ -138,7 +138,7 @@ export function answerTeamInboxAgent(
 ): boolean {
   const state = useAppStore.getState()
   const pane = parsePaneKey(question.paneKey)
-  const entry = state.agentStatusByPaneKey[question.paneKey]
+  const entry = state.agentStatusByPaneKey.get(question.paneKey)
   const ask = entry ? parseAskFromStatus(entry.interactivePrompt, entry.toolName) : null
   const ptyId = pane
     ? (state.terminalLayoutsByTabId[pane.tabId]?.ptyIdsByLeafId?.[pane.leafId] ?? null)

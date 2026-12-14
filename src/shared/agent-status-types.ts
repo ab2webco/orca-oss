@@ -3,6 +3,9 @@
 // a narrow interrupt fallback synthesizes a final `done` when an agent misses its cancellation hook.
 
 import type { AgentProviderSessionMetadata } from './agent-session-resume'
+import type * as UpstreamOnly from './agent-status-upstream-only-fields'
+import type { AgentStatusEntry as UpstreamAgentStatusRow } from './agent-status/contracts/agent-status-types'
+import type { AgentSubagentSnapshot } from './agent-status/contracts/agent-status-subagent-snapshot'
 import type { AgentStateHistoryEntry, AgentToolStep } from './agent-state-history'
 import type { AgentStatusOrchestrationLiveness } from './agent-status-orchestration-liveness'
 import {
@@ -60,86 +63,77 @@ export type AgentStatusOrchestrationContext = AgentStatusOrchestrationLiveness &
   orchestrationRunId?: string
 }
 
-export type AgentSubagentState = 'working' | 'blocked' | 'waiting' | 'idle'
+// Why upstream's: v1.4.304's copied code shares these; its 'unverifiable' child state is a superset of ours.
+export type {
+  AgentSubagentSnapshot,
+  AgentSubagentState
+} from './agent-status/contracts/agent-status-subagent-snapshot'
 
-/** A live in-process child of the pane's provider session. Rendered as an
- *  indented child row with no PTY of its own. */
-export type AgentSubagentSnapshot = {
-  /** Provider-assigned lifecycle id. */
-  id: string
-  agentType?: string
-  /** Provider model used by this child, when exposed by its lifecycle event. */
-  model?: string
-  description?: string
-  state: AgentSubagentState
-  /** Timestamp (ms) when this subagent was first observed. */
-  startedAt: number
-}
-
-export type AgentStatusEntry = Pick<AgentStatusPayload, 'effort'> & {
-  state: AgentStatusState
-  /** The user's most recent prompt. Cached across the turn — later tool-use events
-   *  omit it, so the last value persists until a new prompt or pane reset. Empty when unknown. */
-  prompt: string
-  /** Timestamp (ms) of the last status update. */
-  updatedAt: number
-  /** Timestamp (ms) when the current `state` was first reported.
-   *  Why: separate from updatedAt so tool/prompt pings (which reset updatedAt) don't move it. */
-  stateStartedAt: number
-  agentType?: AgentType
-  /** Provider model currently used by this session. */
-  model?: string
-  /** Composite key: `${tabId}:${leafId}` where leafId is a stable UUID layout leaf. */
-  paneKey: string
-  /** Runtime terminal handle for matching retained parent rows when the parent
-   *  pane key cannot be re-derived after terminal teardown. */
-  terminalHandle?: string
-  /** Worktree attribution stamped by main when a hook resolves there.
-   *  Why: orchestration workers can report before their tab exists in a renderer, so retaining this keeps them attributed instead of dropped. */
-  worktreeId?: string
-  /** Accepted transport authority for this live row; null means local. */
-  connectionId?: string | null
-  /** Tab attribution from the hook IPC payload, when available. */
-  tabId?: string
-  terminalTitle?: string
-  /** Rolling log of previous states, capped at AGENT_STATE_HISTORY_MAX. */
-  stateHistory: AgentStateHistoryEntry[]
-  /** Finished tools, newest last; the renderer keeps them, so a pane seen mid-session starts empty. */
-  toolSteps?: AgentToolStep[]
-  /** Name of the tool the agent is currently using (e.g. "Edit", "Bash"). */
-  toolName?: string
-  /** Short preview of the tool input (e.g. file path, command). */
-  toolInput?: string
-  /** JSON of the AskUserQuestion tool input, captured live; unlike toolInput it's not
-   *  truncated (clients render the full card). Cleared once the agent moves on so a stale prompt can't linger. */
-  interactivePrompt?: string
-  /** Most recent assistant message preview, when the hook carried one. */
-  lastAssistantMessage?: string
-  /** Output of the newest completed (non-boundary) turn, kept across the next `working`.
-   *  Why: batched publications can fold a whole done→working turn into one notification,
-   *  so `lastAssistantMessage` is already cleared by the time a subscriber observes it. */
-  lastCompletedAssistantMessage?: string
-  /** True when this `done` was reached via interrupt, not normal completion
-   *  (agent-reported or Orca's guarded fallback). Undefined otherwise. */
-  interrupted?: boolean
-  /** True when this `done` is a session boundary, not a completed turn. See AgentStatusPayload. */
-  sessionBoundary?: boolean
-  /** Orchestration dispatch context for panes spawned by another agent.
-   *  Why: parent/child hierarchy is pane-level state, not worktree lineage — workers often share the coordinator's worktree. */
-  orchestration?: AgentStatusOrchestrationContext
-  /** Live in-process subagents/teammates of this pane's session. Absent when
-   *  none are tracked; the sidebar derives indented child rows from it. */
-  subagents?: AgentSubagentSnapshot[]
-  /** Provider-owned conversation/session id captured from hook payloads.
-   *  Used only for exact CLI resume; Orca terminal ids are not agent-session ids. */
-  providerSession?: AgentProviderSessionMetadata
-  /** Live-only Command Code turn boundary key; not persisted to last-status.json. */
-  promptInteractionKey?: string
-  /** True for a nonterminal state hydrated from last-status.json with no live hook since:
-   *  the transition may have been missed while no receiver was up, so freshness gates
-   *  treat the row as stale immediately. Cleared by any accepted live event. */
-  restoredUnconfirmed?: boolean
-}
+export type AgentStatusEntry = Pick<AgentStatusPayload, 'effort'> &
+  UpstreamOnly.UpstreamOnlyAgentStatusFields & {
+    state: AgentStatusState
+    /** The user's most recent prompt. Cached across the turn — later tool-use events
+     *  omit it, so the last value persists until a new prompt or pane reset. Empty when unknown. */
+    prompt: string
+    /** Timestamp (ms) of the last status update. */
+    updatedAt: number
+    /** Timestamp (ms) when the current `state` was first reported.
+     *  Why: separate from updatedAt so tool/prompt pings (which reset updatedAt) don't move it. */
+    stateStartedAt: number
+    agentType?: AgentType
+    /** Provider model currently used by this session. */
+    model?: string
+    /** Composite key: `${tabId}:${leafId}` where leafId is a stable UUID layout leaf. */
+    paneKey: string
+    /** Runtime terminal handle for matching retained parent rows when the parent
+     *  pane key cannot be re-derived after terminal teardown. */
+    terminalHandle?: string
+    /** Worktree attribution stamped by main when a hook resolves there.
+     *  Why: orchestration workers can report before their tab exists in a renderer, so retaining this keeps them attributed instead of dropped. */
+    worktreeId?: string
+    /** Accepted transport authority for this live row; null means local. */
+    connectionId?: string | null
+    /** Tab attribution from the hook IPC payload, when available. */
+    tabId?: string
+    terminalTitle?: string
+    /** Rolling log of previous states, capped at AGENT_STATE_HISTORY_MAX. */
+    stateHistory: AgentStateHistoryEntry[]
+    /** Finished tools, newest last; the renderer keeps them, so a pane seen mid-session starts empty. */
+    toolSteps?: AgentToolStep[]
+    /** Name of the tool the agent is currently using (e.g. "Edit", "Bash"). */
+    toolName?: string
+    /** Short preview of the tool input (e.g. file path, command). */
+    toolInput?: string
+    /** JSON of the AskUserQuestion tool input, captured live; unlike toolInput it's not
+     *  truncated (clients render the full card). Cleared once the agent moves on so a stale prompt can't linger. */
+    interactivePrompt?: string
+    /** Most recent assistant message preview, when the hook carried one. */
+    lastAssistantMessage?: string
+    /** Output of the newest completed (non-boundary) turn, kept across the next `working`.
+     *  Why: batched publications can fold a whole done→working turn into one notification,
+     *  so `lastAssistantMessage` is already cleared by the time a subscriber observes it. */
+    lastCompletedAssistantMessage?: string
+    /** True when this `done` was reached via interrupt, not normal completion
+     *  (agent-reported or Orca's guarded fallback). Undefined otherwise. */
+    interrupted?: boolean
+    /** True when this `done` is a session boundary, not a completed turn. See AgentStatusPayload. */
+    sessionBoundary?: boolean
+    /** Orchestration dispatch context for panes spawned by another agent.
+     *  Why: parent/child hierarchy is pane-level state, not worktree lineage — workers often share the coordinator's worktree. */
+    orchestration?: AgentStatusOrchestrationContext
+    /** Live in-process subagents/teammates of this pane's session. Absent when
+     *  none are tracked; the sidebar derives indented child rows from it. */
+    subagents?: AgentSubagentSnapshot[]
+    /** Provider-owned conversation/session id captured from hook payloads.
+     *  Used only for exact CLI resume; Orca terminal ids are not agent-session ids. */
+    providerSession?: AgentProviderSessionMetadata
+    /** Live-only Command Code turn boundary key; not persisted to last-status.json. */
+    promptInteractionKey?: string
+    /** True for a nonterminal state hydrated from last-status.json with no live hook since:
+     *  the transition may have been missed while no receiver was up, so freshness gates
+     *  treat the row as stale immediately. Cleared by any accepted live event. */
+    restoredUnconfirmed?: boolean
+  }
 
 export type MigrationUnsupportedPtyEntry = {
   ptyId: string
@@ -156,7 +150,7 @@ export type MigrationUnsupportedPtyEntry = {
 // ─── Agent status payload shape (what hook receivers send via IPC) ──────────
 // Hook integrations provide only normalized state fields; the renderer fills the rest (updatedAt, paneKey, …) on IPC receipt.
 
-export type AgentStatusPayload = {
+export type AgentStatusPayload = UpstreamOnly.StructuredPayloadFields & {
   state: AgentStatusState
   prompt?: string
   agentType?: AgentType
@@ -180,6 +174,8 @@ export type AgentStatusPayload = {
   /** Claude's turn ended and only a background shell or session cron keeps this pane `working`,
    *  so the agent sits at its prompt (ORCA-1618). Only meaningful on `working`; older hosts omit it. */
   backgroundOnly?: boolean
+  /** Upstream's observation stamp on renderer-owned seeds; our store does not read it yet. */
+  observation?: UpstreamAgentStatusRow['observation']
 }
 
 /**

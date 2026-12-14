@@ -1,9 +1,11 @@
-import type { AiVaultSession } from './ai-vault-types'
+// Why: upstream v1.4.304's type covers ours, so our code and the copied chat code share it (ORCA-1718).
+import type {
+  AiVaultChatForkSource,
+  AiVaultPrepareSessionResumeArgs,
+  AiVaultPrepareSessionResumeRequest
+} from './ai-vault/resume/ai-vault-resume-preparation'
 
-export type AiVaultPrepareSessionResumeArgs = Pick<
-  AiVaultSession,
-  'agent' | 'filePath' | 'codexHome' | 'executionHostId'
->
+export type { AiVaultPrepareSessionResumeArgs, AiVaultPrepareSessionResumeRequest }
 
 /** Which Claude universe owns a transcript being resumed, resolved from the
  *  transcript's own path by the host that owns the file. A launch that targets
@@ -24,6 +26,8 @@ export type AiVaultPrepareSessionResumeResult = {
   // homes, so the owning host repins resume to the selected account's home.
   // Absent (older hosts included) means resume keeps the session's own home.
   substituteCodexHome?: string
+  /** 'Continue in terminal' on a structured chat: the conversation a terminal pane forks. */
+  cliForkSource?: AiVaultChatForkSource
 }
 
 export type AiVaultSessionResumePreparation = (

@@ -74,8 +74,16 @@ import {
   arePaneTitleOverlayRectsEqual,
   clearPaneTitleOverlayRects
 } from './pane-title-overlay-rects'
-import NativeChatView from '../native-chat/NativeChatView'
+import { lazyWithRetry as lazyChat } from '@/lib/lazy-with-retry'
+import { nativeChatLeafOwnsTabWideEvidence } from '../native-chat/pane/routing/native-chat-leaf-routing'
+import { readTerminalComposerDraft } from './chat/terminal-composer-draft-read'
+
+const NativeChatView = lazyChat(() => import('../native-chat/NativeChatView'))
 import { splitTerminalPaneWithInheritedCwd } from './terminal-pane-split-with-inherited-cwd'
+import { NativeChatPaneExtraMenuItemsProvider } from '../native-chat/pane/actions/native-chat-pane-extra-menu-items'
+import { TerminalClaudeAccountSwitchMenu } from './TerminalClaudeAccountSwitchMenu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { GitFork } from 'lucide-react'
 import { TerminalAgentSessionForkDialog } from './TerminalAgentSessionForkDialog'
 import { AgentSessionContinuationDialog } from '@/components/agent-session-continuation/AgentSessionContinuationDialog'
 import { SessionRestoredBannerPortals } from './SessionRestoredBannerPortals'
@@ -116,13 +124,14 @@ import {
 } from '@/lib/pane-manager/mobile-fit-overrides'
 import { shouldShowMobileDriverOverlay } from './mobile-driver-overlay-visibility'
 import { getAllDrivers, getDriverForPty, isPtyLocked } from '@/lib/pane-manager/mobile-driver-state'
-import { shouldChatTakeOverMobileSurface } from '../native-chat/native-chat-send-eligibility'
-import { canToggleNativeChat } from '../native-chat/native-chat-availability'
+import { shouldChatTakeOverMobileSurface } from '../terminal-chat/native-chat-send-eligibility'
+import { canToggleNativeChat } from '../terminal-chat/native-chat-availability'
+import { NativeChatTerminalScreenContext } from '../terminal-chat/native-chat-terminal-screen-context'
 import {
   nativeChatLaunchAgentForLeaf,
   resolveNativeChatLeafRoute,
   type NativeChatLeafRoute
-} from '../native-chat/native-chat-leaf-routing'
+} from '../terminal-chat/native-chat-leaf-routing'
 import { resolvePaneKeyForManager } from '@/lib/pane-manager/pane-key-resolution'
 import { safeFit, safeFitAndThen } from '@/lib/pane-manager/pane-tree-ops'
 import { clearTerminalScrollbackAndFollowOutput } from '@/lib/pane-manager/terminal-scrollback-clear'
@@ -207,7 +216,7 @@ import { selectTerminalTabAgentTypesByLeaf } from './terminal-tab-agent-type-ind
 import {
   noticeNativeChatExit,
   type NativeChatExitReason
-} from '../native-chat/native-chat-exit-notice'
+} from '../terminal-chat/native-chat-exit-notice'
 import type { AutoSwitchRateLimitAgent } from '../../../../shared/agent-rate-limit-detection'
 import {
   normalizeAgentProviderSession,
@@ -398,7 +407,7 @@ function TerminalPane(
   // session — the same context the forward failover used from this tab.
   const getLiveClaudePaneContext = useCallback((): LiveClaudePaneContext | null => {
     for (const pane of managerRef.current?.getPanes() ?? []) {
-      const entry = useAppStore.getState().agentStatusByPaneKey[makePaneKey(tabId, pane.leafId)]
+      const entry = useAppStore.getState().agentStatusByPaneKey.get(makePaneKey(tabId, pane.leafId))
       if (entry?.agentType !== 'claude') {
         continue
       }
@@ -770,6 +779,13 @@ function TerminalPane(
     }
     const pane = managerRef.current?.getPanes().find((candidate) => candidate.leafId === chatLeafId)
     return pane?.serializeAddon.serialize({ scrollback: 0 }) ?? null
+  }, [chatLeafId])
+  const readNativeChatTerminalDraft = useCallback((): string | null => {
+    if (!chatLeafId) {
+      return null
+    }
+    const pane = managerRef.current?.getPanes().find((candidate) => candidate.leafId === chatLeafId)
+    return pane ? readTerminalComposerDraft(pane.terminal) : null
   }, [chatLeafId])
   const setTabLayout = useAppStore((store) => store.setTabLayout)
   const expectedLayoutLeafIdsAttr =
@@ -3169,13 +3185,20 @@ function TerminalPane(
   const chatPanePtyId = chatPane
     ? (paneTransportsRef.current.get(chatPane.id)?.getPtyId() ?? null)
     : null
-  const chatPaneResolvedAgent = chatPane ? resolveTitleAgentForLeaf(chatPane.leafId) : null
-  const chatPaneLaunchAgent = nativeChatLaunchAgentForLeaf({
-    launchAgent: terminalTab?.launchAgent,
-    launchAgentLeafId: getTabWideAgentHintLeafId(),
-    leafId: chatPane?.leafId ?? null,
-    leafIds: getNativeChatLeafIds()
-  })
+  // Why: Claude's hooks name an Agent Teams pane 'claude', and upstream's chat gate only knows that name.
+  const asChatAgent = <T extends string | null>(agent: T): T | 'claude' =>
+    agent === 'claude-agent-teams' ? 'claude' : agent
+  const chatPaneResolvedAgent = asChatAgent(
+    chatPane ? resolveTitleAgentForLeaf(chatPane.leafId) : null
+  )
+  const chatPaneLaunchAgent = asChatAgent(
+    nativeChatLaunchAgentForLeaf({
+      launchAgent: terminalTab?.launchAgent,
+      launchAgentLeafId: getTabWideAgentHintLeafId(),
+      leafId: chatPane?.leafId ?? null,
+      leafIds: getNativeChatLeafIds()
+    })
+  )
   const activePaneIsChatLeaf = Boolean(
     isChatViewMode && activePane?.leafId && activePane.leafId === chatLeafId
   )
@@ -3210,7 +3233,7 @@ function TerminalPane(
       if (!pane) {
         return null
       }
-      const entry = useAppStore.getState().agentStatusByPaneKey[makePaneKey(tabId, pane.leafId)]
+      const entry = useAppStore.getState().agentStatusByPaneKey.get(makePaneKey(tabId, pane.leafId))
       if (entry?.agentType !== 'claude') {
         return null
       }
@@ -3357,51 +3380,93 @@ function TerminalPane(
       {effectiveChatViewMode && chatPane?.container
         ? createPortal(
             <div className="absolute inset-0 z-10 flex min-h-0 min-w-0 bg-background">
-              <NativeChatView
-                terminalTabId={tabId}
-                isVisible={isRendererVisible}
-                paneKey={makePaneKey(tabId, chatPane.leafId)}
-                targetPtyId={chatPanePtyId}
-                launchAgent={chatPaneLaunchAgent}
-                resolvedAgent={chatPaneResolvedAgent}
-                onSwitchToTerminal={switchNativeChatToTerminal}
-                readTerminalScreen={readNativeChatTerminalScreen}
-                contextMenuActions={{
-                  onSplitRight: () => contextMenu.runForPane(chatPane.id, contextMenu.onSplitRight),
-                  onSplitDown: () => contextMenu.runForPane(chatPane.id, contextMenu.onSplitDown),
-                  canEqualizePaneSizes: managedPanes.length > 1 && expandedPaneId === null,
-                  onEqualizePaneSizes: () =>
-                    contextMenu.runForPane(chatPane.id, contextMenu.onEqualizePaneSizes),
-                  canExpandPane: managedPanes.length > 1,
-                  isPaneExpanded: expandedPaneId === chatPane.id,
-                  onToggleExpand: () =>
-                    contextMenu.runForPane(chatPane.id, contextMenu.onToggleExpand),
-                  canContinueAgentSessionInNewSession: canContinueAgentSessionInNewSession(
-                    resolveAgentForLeaf(chatPane.leafId)
-                  ),
-                  onContinueAgentSessionInNewSession: () =>
-                    contextMenu.runForPane(
-                      chatPane.id,
-                      contextMenu.onContinueAgentSessionInNewSession
-                    ),
-                  onForkAgentSession: () =>
-                    void contextMenu.runForPane(chatPane.id, contextMenu.onForkAgentSession),
-                  canSwitchClaudeAccount: resolveAgentForLeaf(chatPane.leafId) === 'claude',
-                  claudeAccountOwnerEnvironmentId: resolvePaneOwnerEnvironmentId(
-                    paneTransportsRef.current,
-                    chatPane.id
-                  ),
-                  onSwitchClaudeAccount: (account) =>
-                    switchClaudeAccount(resolvePaneClaudeContext(chatPane), account),
-                  onSetTitle: () => contextMenu.runForPane(chatPane.id, contextMenu.onSetTitle),
-                  onCopyTerminalId: () =>
-                    void contextMenu.runForPane(chatPane.id, contextMenu.onCopyTerminalId),
-                  onCopyPaneId: () =>
-                    void contextMenu.runForPane(chatPane.id, contextMenu.onCopyPaneId),
-                  canClosePane: managedPanes.length > 1,
-                  onClosePane: () => contextMenu.runForPane(chatPane.id, contextMenu.onClosePane)
-                }}
-              />
+              <NativeChatPaneExtraMenuItemsProvider
+                value={
+                  <>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void contextMenu.runForPane(chatPane.id, contextMenu.onForkAgentSession)
+                      }
+                    >
+                      <GitFork />
+                      {translate(
+                        'auto.components.terminal.pane.TerminalContextMenu.8a7ddb8b8a',
+                        'Fork Agent Session…'
+                      )}
+                    </DropdownMenuItem>
+                    {resolveAgentForLeaf(chatPane.leafId) === 'claude' ? (
+                      <TerminalClaudeAccountSwitchMenu
+                        enabled
+                        ownerEnvironmentId={resolvePaneOwnerEnvironmentId(
+                          paneTransportsRef.current,
+                          chatPane.id
+                        )}
+                        onSwitch={(account) =>
+                          switchClaudeAccount(resolvePaneClaudeContext(chatPane), account)
+                        }
+                      />
+                    ) : null}
+                  </>
+                }
+              >
+                <NativeChatTerminalScreenContext.Provider value={readNativeChatTerminalScreen}>
+                  <NativeChatView
+                    terminalTabId={tabId}
+                    isVisible={isRendererVisible}
+                    isFocusedGroup={isActive && activePaneIsChatLeaf}
+                    ownsTabWideLaunchDraft={nativeChatLeafOwnsTabWideEvidence({
+                      ownerLeafId: getTabWideAgentHintLeafId(),
+                      leafId: chatPane.leafId,
+                      leafIds: getNativeChatLeafIds()
+                    })}
+                    readTerminalDraft={readNativeChatTerminalDraft}
+                    paneKey={makePaneKey(tabId, chatPane.leafId)}
+                    targetPtyId={chatPanePtyId}
+                    launchAgent={chatPaneLaunchAgent}
+                    resolvedAgent={chatPaneResolvedAgent}
+                    onSwitchToTerminal={switchNativeChatToTerminal}
+                    contextMenuActions={{
+                      onSplitRight: () =>
+                        contextMenu.runForPane(chatPane.id, contextMenu.onSplitRight),
+                      onSplitDown: () =>
+                        contextMenu.runForPane(chatPane.id, contextMenu.onSplitDown),
+                      canEqualizePaneSizes: managedPanes.length > 1 && expandedPaneId === null,
+                      onEqualizePaneSizes: () =>
+                        contextMenu.runForPane(chatPane.id, contextMenu.onEqualizePaneSizes),
+                      canExpandPane: managedPanes.length > 1,
+                      isPaneExpanded: expandedPaneId === chatPane.id,
+                      onToggleExpand: () =>
+                        contextMenu.runForPane(chatPane.id, contextMenu.onToggleExpand),
+                      canContinueAgentSessionInNewSession: canContinueAgentSessionInNewSession(
+                        resolveAgentForLeaf(chatPane.leafId)
+                      ),
+                      onContinueAgentSessionInNewSession: () =>
+                        contextMenu.runForPane(
+                          chatPane.id,
+                          contextMenu.onContinueAgentSessionInNewSession
+                        ),
+                      onCopyAgentSessionContext: () =>
+                        void contextMenu.runForPane(
+                          chatPane.id,
+                          contextMenu.onCopyAgentSessionContext
+                        ),
+                      onSetTitle: () => contextMenu.runForPane(chatPane.id, contextMenu.onSetTitle),
+                      canClearPaneTitle: Boolean(paneTitles[chatPane.id]),
+                      onClearPaneTitle: () =>
+                        contextMenu.runForPane(chatPane.id, contextMenu.onClearPaneTitle),
+                      canCopyAgentSessionId: false,
+                      onCopyAgentSessionId: () => {},
+                      onCopyTerminalId: () =>
+                        void contextMenu.runForPane(chatPane.id, contextMenu.onCopyTerminalId),
+                      onCopyPaneId: () =>
+                        void contextMenu.runForPane(chatPane.id, contextMenu.onCopyPaneId),
+                      canClosePane: managedPanes.length > 1,
+                      onClosePane: () =>
+                        contextMenu.runForPane(chatPane.id, contextMenu.onClosePane)
+                    }}
+                  />
+                </NativeChatTerminalScreenContext.Provider>
+              </NativeChatPaneExtraMenuItemsProvider>
             </div>,
             chatPane.container,
             `native-chat-${tabId}-${chatPane.leafId}`

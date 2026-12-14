@@ -299,6 +299,7 @@ describe('RepositoryHostSetupsSection', () => {
               ['jump', 'Jump box']
             ]),
             removedTargetLabels: new Map(),
+            targetGenerations: new Map(),
             targetsHydrated: true
           }
         ]

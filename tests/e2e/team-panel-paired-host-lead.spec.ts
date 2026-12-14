@@ -68,7 +68,7 @@ async function attachClientRows(
       tabs: Object.fromEntries(
         Object.entries(state.tabsByWorktree).map(([id, tabs]) => [id, tabs.map((tab) => tab.id)])
       ),
-      rows: Object.values(state.agentStatusByPaneKey).map((one) => ({
+      rows: [...state.agentStatusByPaneKey.values()].map((one) => ({
         paneKey: one.paneKey,
         terminalHandle: one.terminalHandle ?? null
       }))

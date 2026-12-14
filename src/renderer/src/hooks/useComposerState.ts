@@ -23,8 +23,8 @@ import { buildAgentDraftLaunchPlan, buildAgentStartupPlan } from '@/lib/tui-agen
 import { filterEnabledTuiAgents, isTuiAgentEnabled } from '../../../shared/tui-agent-selection'
 import { repoIsRemote } from '../../../shared/agent-launch-remote'
 import { resolveLocalWindowsAgentStartupShell } from '../../../shared/windows-terminal-shell'
-import { resolveInitialNativeChatSessionOptions } from '@/components/native-chat/native-chat-launch-session-options'
-import { seedNativeChatAppliedSessionOptions } from '@/components/native-chat/native-chat-session-option-cache'
+import { resolveInitialNativeChatSessionOptions } from '@/components/terminal-chat/native-chat-launch-session-options'
+import { seedNativeChatAppliedSessionOptions } from '@/components/terminal-chat/native-chat-session-option-cache'
 import {
   resolveTuiAgentLaunchArgs,
   resolveTuiAgentLaunchEnv

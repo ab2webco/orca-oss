@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Why: OrcaRuntimeService still owns the mutable live graph, PTY handles, waiters, mobile floor/layout state, and managed-worktree reconciliation. Stateless browser and file command adapters live beside it; the remaining split points need state-owner extraction before enforcing max-lines. */
 /* eslint-disable unicorn/no-useless-spread -- Why: waiter sets and handle keys are cloned intentionally before mutation so resolution and rejection can safely remove entries while iterating. */
 /* eslint-disable no-control-regex -- Why: terminal normalization must strip ANSI and OSC control sequences from PTY output before returning bounded text to agents. */
+import { dropStrandedSleepRecord } from './stranded-sleep-record'
 import {
   detectAgentStatusFromTitle,
   isClaudeManagementTitle,
@@ -572,6 +573,7 @@ import {
   isTuiAgent,
   TUI_AGENT_CONFIG
 } from '../../shared/tui-agent-config'
+import { workspaceTrustPreset } from '../../shared/agent-workspace-trust-preset'
 import { createDraftPasteReadyScanner } from '../../shared/draft-paste-ready-scanner'
 import {
   AgentComposerReadinessTracker,
@@ -1868,6 +1870,7 @@ type RuntimeStore = {
     terminalModelQueryAuthority?: GlobalSettings['terminalModelQueryAuthority']
     autoSwitchRateLimitedAccounts?: GlobalSettings['autoSwitchRateLimitedAccounts']
     rateLimitFailoverAccountId?: GlobalSettings['rateLimitFailoverAccountId']
+    agentWorkspaceTrustEnabled?: GlobalSettings['agentWorkspaceTrustEnabled']
   }
   // Why: narrow to `unknown` return so test mocks can return void without
   // a cast. The runtime never reads the return value — the persisted value
@@ -2087,6 +2090,10 @@ type TerminalCreateOptions = {
   /** The only MCP servers a game member's Claude loads (ORCA-1669). */
   memberMcpGrant?: string[]
   launchPreferences?: AgentLaunchPreferences
+  /** A pane launch's own CLI args; null runs none, omission keeps Settings' defaults. */
+  agentArgsOverride?: string | null
+  /** A pane launch's session options as the launch wire carries them. */
+  agentSessionOptions?: Record<string, string>
   terminalColorQueryReplies?: TerminalOscColorQueryReplyColors
   viewMode?: 'terminal' | 'chat'
   startupCommandDelivery?: WorktreeStartupLaunch['startupCommandDelivery']
@@ -3248,6 +3255,14 @@ function labelsForIds(
       ...(label?.color ? { color: label.color } : {})
     }
   })
+}
+
+export type PlannedAgentPaneLaunch = {
+  command: string
+  env?: Record<string, string>
+  launchConfig?: WorktreeStartupLaunch['launchConfig']
+  launchAgent: TuiAgent
+  startupCommandDelivery?: WorktreeStartupLaunch['startupCommandDelivery']
 }
 
 type TerminalWorkspaceLaunchScope = {
@@ -5312,6 +5327,19 @@ export class OrcaRuntimeService {
       console.warn('[orchestration] failed to stage legacy worker resume fence', error)
     }
     return plan
+  }
+
+  /** The window reopened a slept agent whose tab is gone in a fresh tab; its sleep record is spent. */
+  async retireStrandedSleepRecord(worktreeId: string, paneKey: string): Promise<void> {
+    const store = this.store
+    const hostId = this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId)
+    const session = hostId && store?.getWorkspaceSession ? store.getWorkspaceSession(hostId) : null
+    const next = session ? dropStrandedSleepRecord(session, worktreeId, paneKey) : null
+    if (!next || !hostId || !store?.setWorkspaceSession) {
+      return
+    }
+    store.setWorkspaceSession(next, hostId)
+    await this.flushWorkspaceSessionOrThrowAsync()
   }
 
   private async flushWorkspaceSessionOrThrowAsync(): Promise<void> {
@@ -15499,6 +15527,18 @@ export class OrcaRuntimeService {
     return this.requireAccountServices().claudeAccounts.addCustomEndpointAccount(input)
   }
 
+  // Why a remote client may rename: the name is a label on the record, with no path or token in it.
+  renameManagedAccount(
+    agent: 'claude' | 'codex',
+    accountId: string,
+    displayName: string | null
+  ): Promise<ClaudeRateLimitAccountsState | CodexRateLimitAccountsState> {
+    const services = this.requireAccountServices()
+    return agent === 'claude'
+      ? services.claudeAccounts.renameAccount(accountId, displayName)
+      : services.codexAccounts.renameAccount(accountId, displayName)
+  }
+
   // Why these two share that exemption: the read hands back no token and the
   // update names an account id, so neither lets a caller reach a host path.
   getClaudeCustomEndpointAccountConfig(accountId: string): ClaudeCustomEndpointAccountConfig {
@@ -24932,7 +24972,7 @@ export class OrcaRuntimeService {
   }
 
   private markLocalWorkspaceTrustedForAgent(agent: TuiAgent, workspacePath: string): void {
-    const preset = TUI_AGENT_CONFIG[agent].preflightTrust
+    const preset = workspaceTrustPreset(agent, this.store?.getSettings?.())
     if (!preset) {
       return
     }
@@ -24954,7 +24994,7 @@ export class OrcaRuntimeService {
     connectionId: string,
     workspacePath: string
   ): Promise<void> {
-    const preset = TUI_AGENT_CONFIG[agent].preflightTrust
+    const preset = workspaceTrustPreset(agent, this.store?.getSettings?.())
     if (!preset) {
       return
     }
@@ -29043,6 +29083,38 @@ export class OrcaRuntimeService {
     return (await this.buildAgentTerminalCreateOptions(workspace, opts, agent)) ?? opts
   }
 
+  /** Upstream's pane agent launch: the host plans the command a desktop pane's first spawn runs. */
+  async planAgentPaneLaunch(
+    worktreeId: string,
+    request: {
+      agent: TuiAgent
+      agentArgs?: string | null
+      sessionOptions?: Record<string, string>
+    }
+  ): Promise<PlannedAgentPaneLaunch> {
+    const workspace = await this.resolveTerminalWorkspaceLaunchScope(`id:${worktreeId}`)
+    const planned = await this.resolveRequestedAgentTerminalCreateOptions(
+      workspace,
+      {
+        ...(request.agentArgs !== undefined ? { agentArgsOverride: request.agentArgs } : {}),
+        ...(request.sessionOptions ? { agentSessionOptions: request.sessionOptions } : {})
+      },
+      request.agent
+    )
+    if (!planned.command) {
+      throw new Error(`Could not build launch command for ${request.agent}.`)
+    }
+    return {
+      command: planned.command,
+      ...(planned.env ? { env: planned.env } : {}),
+      ...(planned.launchConfig ? { launchConfig: planned.launchConfig } : {}),
+      launchAgent: request.agent,
+      ...(planned.startupCommandDelivery
+        ? { startupCommandDelivery: planned.startupCommandDelivery }
+        : {})
+    }
+  }
+
   /** `--agent` is an explicit request for the configured launch defaults, so an
    *  unusable agent must fail loudly instead of degrading to a bare shell. */
   private async resolveRequestedAgentTerminalCreateOptions(
@@ -29078,12 +29150,16 @@ export class OrcaRuntimeService {
     const platform = this.getAgentLaunchPlatformForWorkspace(workspace)
     // Why: folder workspaces have no repo, so remoteness comes from the connection.
     const isRemote = workspace.repo ? repoIsRemote(workspace.repo) : Boolean(workspace.connectionId)
-    const sessionOptions = this.toAgentSessionOptions(opts.launchPreferences)
+    const sessionOptions =
+      opts.agentSessionOptions ?? this.toAgentSessionOptions(opts.launchPreferences)
     const builtPlan = buildAgentStartupPlan({
       agent,
       prompt: '',
       cmdOverrides: settings.agentCmdOverrides ?? {},
-      agentArgs: resolveTuiAgentLaunchArgs(agent, settings.agentDefaultArgs),
+      agentArgs:
+        opts.agentArgsOverride !== undefined
+          ? (opts.agentArgsOverride ?? '')
+          : resolveTuiAgentLaunchArgs(agent, settings.agentDefaultArgs),
       agentEnv: gameMemberAgentEnvOf(
         agent,
         resolveTuiAgentLaunchEnv(agent, settings.agentDefaultEnv),

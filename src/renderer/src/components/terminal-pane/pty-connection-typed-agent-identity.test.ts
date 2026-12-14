@@ -21,6 +21,8 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -185,7 +187,7 @@ describe('connectPanePty', () => {
     expect(transport.sendInput).toHaveBeenCalledWith('omp\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'OMP ready')
     expect(deps.updateTabTitle).toHaveBeenCalledWith('tab-1', 'OMP ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -222,7 +224,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           agentType: 'omp',
@@ -232,7 +234,7 @@ describe('connectPanePty', () => {
           stateStartedAt: Date.now(),
           stateHistory: []
         }
-      }
+      })
     } as StoreState
     const pane = createPane(1)
     const transport = createMockTransport('pty-omp-gemini-cwd')
@@ -337,7 +339,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           agentType: 'claude',
@@ -347,7 +349,7 @@ describe('connectPanePty', () => {
           stateStartedAt: Date.now(),
           stateHistory: []
         }
-      }
+      })
     } as StoreState
     const pane = createPane(1)
     const transport = createMockTransport('pty-reused-done-row')
@@ -375,7 +377,7 @@ describe('connectPanePty', () => {
     const staleAt = Date.now() - 60 * 60 * 1000
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           agentType: 'claude',
@@ -385,7 +387,7 @@ describe('connectPanePty', () => {
           stateStartedAt: staleAt,
           stateHistory: []
         }
-      }
+      })
     } as StoreState
     const pane = createPane(1)
     const transport = createMockTransport('pty-reused-stale-row')
@@ -438,7 +440,7 @@ describe('connectPanePty', () => {
 
     expect(transport.sendInput).toHaveBeenCalledWith('pi \x17omp\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'OMP ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -477,7 +479,7 @@ describe('connectPanePty', () => {
     expect(transport.sendInput).toHaveBeenCalledWith('pi\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'Pi ready')
     expect(deps.updateTabTitle).toHaveBeenCalledWith('tab-1', 'Pi ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'pi',
       terminalTitle: 'Pi ready'
@@ -489,7 +491,7 @@ describe('connectPanePty', () => {
     enableActiveRuntimeEnvironment()
     const paneKey = makePaneKey('tab-1', LEAF_1)
     const now = Date.now()
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: '',
       agentType: 'pi',
@@ -498,7 +500,7 @@ describe('connectPanePty', () => {
       updatedAt: now,
       stateStartedAt: now,
       stateHistory: []
-    }
+    })
     mockStoreState.runtimePaneTitlesByTabId = { 'tab-1': { 1: 'Pi ready' } }
     const pane = createPane(1)
     const transport = createMockTransport('remote:web-env-1@@pty-pi-prompt')
@@ -527,7 +529,7 @@ describe('connectPanePty', () => {
 
     expect(transport.sendInput).toHaveBeenCalledWith('omp\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'Pi ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'pi',
       terminalTitle: 'Pi ready'
@@ -566,7 +568,7 @@ describe('connectPanePty', () => {
 
     expect(transport.sendInput).toHaveBeenCalledWith('omp\r')
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'Pi ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'pi',
       terminalTitle: 'Pi ready'
@@ -578,7 +580,7 @@ describe('connectPanePty', () => {
     enableActiveRuntimeEnvironment()
     const paneKey = makePaneKey('tab-1', LEAF_1)
     const now = Date.now()
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: '',
       agentType: 'pi',
@@ -587,7 +589,7 @@ describe('connectPanePty', () => {
       updatedAt: now,
       stateStartedAt: now,
       stateHistory: []
-    }
+    })
     const pane = createPane(1)
     const transport = createMockTransport('remote:web-env-1@@pty-stale-done')
     transportFactoryQueue.push(transport)
@@ -614,7 +616,7 @@ describe('connectPanePty', () => {
     })
 
     expect(deps.setRuntimePaneTitle).toHaveBeenCalledWith('tab-1', 1, 'OMP ready')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -651,7 +653,7 @@ describe('connectPanePty', () => {
     })
 
     expect(transport.sendInput).toHaveBeenCalledWith('op\x1b[Dm\r')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -687,7 +689,7 @@ describe('connectPanePty', () => {
       agentType: 'pi'
     })
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -723,7 +725,7 @@ describe('connectPanePty', () => {
       agentType: 'pi'
     })
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'pi',
       terminalTitle: 'Pi ready'
@@ -761,7 +763,7 @@ describe('connectPanePty', () => {
       agentType: 'pi'
     })
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'
@@ -806,7 +808,7 @@ describe('connectPanePty', () => {
       agentType: 'pi'
     })
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       agentType: 'omp',
       terminalTitle: 'OMP ready'

@@ -20,6 +20,7 @@ import {
   makeFolderWorkspacePathStatusState,
   makeRepo
 } from './worktree-list-lineage-card-test-fixtures'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/store', () => createAppStoreModuleMock())
 vi.mock('@tanstack/react-virtual', () => createReactVirtualModuleMock())
@@ -44,7 +45,7 @@ function setEmptyUngroupedProjectState(filterRepoIds: string[] = []): void {
     activeView: 'terminal',
     activeWorktreeId: null,
     agentStatusEpoch: 0,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     browserTabsByWorktree: {},
     clearPendingRevealWorktreeId: vi.fn(),
     collapsedGroups: new Set<string>(),

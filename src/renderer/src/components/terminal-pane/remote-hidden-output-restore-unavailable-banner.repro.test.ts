@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetAgentStartupDelayedDeliveryForTests } from '@/lib/agent-startup-delayed-delivery'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 // Deterministic reproduction for issue2-hidden-output-skip:
 //   "[Orca skipped hidden terminal output because main recovery was unavailable.]"
@@ -532,7 +533,7 @@ describe('remote hidden-output restore abandonment (issue2-hidden-output-skip)',
       consumePendingColdRestore: vi.fn(() => null),
       consumePendingSnapshot: vi.fn(() => null),
       runtimePaneTitlesByTabId: {},
-      agentStatusByPaneKey: {} as Record<string, unknown>,
+      agentStatusByPaneKey: agentStatusesFrom({}) as ReadonlyMap<string, unknown>,
       retainedAgentsByPaneKey: {},
       paneForegroundAgentByPaneKey: {} as Record<string, unknown>,
       sleepingAgentSessionsByPaneKey: {} as Record<string, unknown>,

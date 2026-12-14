@@ -1,6 +1,7 @@
 import type { TuiAgent } from './types'
 import { getOrcaCliCommandNameForPlatform } from './orca-cli-command-name'
 import type { TuiAgentConfig } from './tui-agent-config-types'
+import { UPSTREAM_ONLY_TUI_AGENT_CONFIG } from './tui-agent-config-upstream-agents'
 
 export type {
   AgentPromptInjectionMode,
@@ -10,6 +11,7 @@ export type {
 } from './tui-agent-config-types'
 
 export const TUI_AGENT_CONFIG: Record<TuiAgent, TuiAgentConfig> = {
+  ...UPSTREAM_ONLY_TUI_AGENT_CONFIG,
   claude: {
     detectCmd: 'claude',
     launchCmd: 'claude',

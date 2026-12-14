@@ -17,6 +17,7 @@ import {
 } from './RepositoryPane'
 import { matchesSettingsSearch } from './settings-search'
 import { TooltipProvider } from '../ui/tooltip'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 let container: HTMLDivElement
 let root: Root
@@ -195,9 +196,9 @@ describe('RepositoryPane search entries', () => {
         'tab-1': ['pty-1'],
         'tab-2': ['pty-2']
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-2:0': activeAgent('tab-2:0', worktreeId)
-      }
+      })
     })
 
     act(() => {

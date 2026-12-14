@@ -1,5 +1,6 @@
 import type * as ReactModule from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 describe('useIpcEvents rate-limit hydration', () => {
   beforeEach(() => {
@@ -95,7 +96,7 @@ describe('useIpcEvents rate-limit hydration', () => {
           updateTabTitle: vi.fn(),
           runtimePaneTitlesByTabId: {},
           terminalLayoutsByTabId: {},
-          agentStatusByPaneKey: {},
+          agentStatusByPaneKey: agentStatusesFrom({}),
           recentlyClosedAgentStatusTabIds: {},
           repos: [],
           worktreesByRepo: {},

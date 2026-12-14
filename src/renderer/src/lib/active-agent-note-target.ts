@@ -47,7 +47,7 @@ export type ActiveTerminalNoteTargetState = {
     | undefined
   >
   runtimePaneTitlesByTabId?: Record<string, Record<number, string> | undefined>
-  agentStatusByPaneKey?: Record<string, AgentStatusEntry | undefined>
+  agentStatusByPaneKey?: ReadonlyMap<string, AgentStatusEntry | undefined>
   settings: Parameters<typeof getActiveRuntimeTarget>[0]
 } & Pick<WorktreeRuntimeOwnerState, 'repos' | 'worktreesByRepo'>
 
@@ -93,7 +93,7 @@ export function getActiveAgentNoteTarget(
     return null
   }
 
-  const entry = state.agentStatusByPaneKey?.[makePaneKey(noteTarget.tabId, noteTarget.leafId)]
+  const entry = state.agentStatusByPaneKey?.get(makePaneKey(noteTarget.tabId, noteTarget.leafId))
   if (entry && isExplicitAgentStatusFresh(entry, now, AGENT_STATUS_STALE_AFTER_MS)) {
     return noteTarget
   }

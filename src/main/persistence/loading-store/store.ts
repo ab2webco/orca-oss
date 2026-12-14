@@ -286,6 +286,7 @@ import {
   snapshotPtyAccountBindings
 } from '../leasing-ssh-ptys/managed-account-pty-bindings'
 import { normalizeTaskViewAndFailoverSettings } from '../applying-settings/task-view-and-failover-settings'
+import { withTerminalOnlyAgents } from '../../../shared/native-chat-terminal-only-agents'
 import {
   reassignSshTargetId as reassignSshTargetIdOperation,
   type SshTargetReassignmentOperations
@@ -1347,6 +1348,7 @@ export class Store {
             // Why: persisted settings may be hand-edited or from older builds; keep tray-minimize false unless stored value is true.
             minimizeToTrayOnClose: parsed.settings?.minimizeToTrayOnClose === true,
             ...normalizeTaskViewAndFailoverSettings(parsed.settings),
+            nativeChatProviders: withTerminalOnlyAgents(parsed.settings?.nativeChatProviders),
             // Why: missing means default-on; round-trips unchanged on non-mac since darwin consumers gate the effect.
             showMenuBarIcon: parsed.settings?.showMenuBarIcon !== false,
             uiLanguage: normalizeUiLanguage(parsed.settings?.uiLanguage),

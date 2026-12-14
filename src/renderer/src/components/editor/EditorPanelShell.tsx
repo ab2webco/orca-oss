@@ -1,4 +1,5 @@
 import { Suspense, type JSX, type Ref } from 'react'
+import { isArcadeFile } from '@/store/slices/editor/types/our-open-file'
 import { useAppStore } from '@/store'
 import { findWorktreeById } from '@/store/slices/worktree-helpers'
 import type { OpenFile } from '@/store/slices/editor'
@@ -99,7 +100,7 @@ export function EditorPanelShell({
     <div ref={panelRef} className="flex flex-col flex-1 min-w-0 min-h-0">
       {!model.isCombinedDiff &&
         activeFile.mode !== 'check-details' &&
-        activeFile.mode !== 'arcade' && (
+        !isArcadeFile(activeFile) && (
           <EditorPanelHeader
             activeFile={activeFile}
             copiedPathVisible={copiedPathVisible}

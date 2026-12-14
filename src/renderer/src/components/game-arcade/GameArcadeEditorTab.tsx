@@ -1,11 +1,11 @@
 import { useCallback } from 'react'
 import { useAppStore } from '@/store'
-import type { OpenFile } from '@/store/slices/editor'
+import type { OurOpenFile } from '@/store/slices/editor/types/our-open-file'
 import { ArcadeTab } from './ArcadeTab'
 import { conversationTabOf } from './arcade-conversation-tab'
 
 /** The Arcade tab inside the editor surface: Esc shows Claude again, a finished run closes the tab. */
-export function GameArcadeEditorTab({ file }: { file: OpenFile }): React.JSX.Element {
+export function GameArcadeEditorTab({ file }: { file: OurOpenFile }): React.JSX.Element {
   const backToConversation = useCallback(() => {
     const state = useAppStore.getState()
     const target = conversationTabOf(state.unifiedTabsByWorktree[file.worktreeId] ?? [], file.id)

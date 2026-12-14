@@ -1,10 +1,12 @@
 import React from 'react'
 import { resolveTerminalTabTitle } from '../../../../shared/tab-title-resolution'
 import type { OpenFile } from '../../store/slices/editor'
-import { canToggleNativeChat } from '../native-chat/native-chat-availability'
+import { canToggleNativeChat } from '../terminal-chat/native-chat-availability'
 import { resolveCommittedTitleAgentType } from '@/lib/pane-agent-evidence'
 import SortableTab from './SortableTab'
 import EditorFileTab from './EditorFileTab'
+import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { agentTypeToIconAgent } from '@/lib/agent-status'
 import BrowserTab from './BrowserTab'
 import type { DropIndicator } from './drop-indicator'
 import type { TabDragItemData } from '../tab-group/useTabDragSplit'
@@ -161,15 +163,16 @@ export function renderTabBarItems({
         />
       )
     }
-    if (item.type === 'simulator') {
-      const simulatorLabel = item.data.label || 'Mobile Emulator'
+    if (item.type === 'simulator' || item.type === 'agent-session') {
+      const simulatorLabel =
+        item.data.label || (item.type === 'agent-session' ? 'Chat' : 'Mobile Emulator')
       const simulatorFile: OpenFile & { tabId: string } = {
         id: item.id,
         tabId: item.id,
         filePath: simulatorLabel,
         relativePath: simulatorLabel,
         worktreeId,
-        language: 'simulator',
+        language: item.type,
         isPreview: false,
         isDirty: false,
         mode: 'edit'
@@ -178,7 +181,11 @@ export function renderTabBarItems({
         <EditorFileTab
           key={item.id}
           file={simulatorFile}
-          isActive={activeTabType === 'simulator' && item.id === activeSimulatorTabId}
+          isActive={
+            item.type === 'agent-session'
+              ? activeTabType === 'agent-session' && item.id === activeTabId
+              : activeTabType === 'simulator' && item.id === activeSimulatorTabId
+          }
           isPinned={item.isPinned}
           hasTabsToRight={index < items.length - 1}
           hasTabsToLeft={index > 0}
@@ -195,6 +202,14 @@ export function renderTabBarItems({
           dragData={dragData}
           dropIndicator={dropIndicatorByVisibleId.get(item.id) ?? null}
           includeTopTabBorder={includeTopTabBorder}
+          // Why: upstream's tab row draws a chat tab with its agent's icon, not a file's.
+          leadingIcon={
+            item.type === 'agent-session' ? (
+              <span className="mr-1 inline-flex shrink-0">
+                <AgentIcon agent={agentTypeToIconAgent(item.data.agentSessionAgent)} size={12} />
+              </span>
+            ) : undefined
+          }
         />
       )
     }

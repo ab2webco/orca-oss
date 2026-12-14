@@ -40,6 +40,13 @@ export type TabBarItem =
       isPinned: boolean
       data: Tab
     }
+  | {
+      type: 'agent-session'
+      id: string
+      unifiedTabId: string
+      isPinned: boolean
+      data: Tab
+    }
 
 export function getTabDragLabel(item: TabBarItem, generatedTitlesEnabled: boolean): string {
   if (item.type === 'terminal') {
@@ -50,6 +57,9 @@ export function getTabDragLabel(item: TabBarItem, generatedTitlesEnabled: boolea
   }
   if (item.type === 'simulator') {
     return item.data.label || 'Mobile Emulator'
+  }
+  if (item.type === 'agent-session') {
+    return item.data.label || 'Chat'
   }
   return getEditorDisplayLabel(item.data)
 }
@@ -160,9 +170,12 @@ export function buildOrderedTabItems({
       continue
     }
     const simulatorTab = unifiedTabByVisibleId.get(id)
-    if (simulatorTab?.contentType === 'simulator') {
+    if (
+      simulatorTab?.contentType === 'simulator' ||
+      simulatorTab?.contentType === 'agent-session'
+    ) {
       items.push({
-        type: 'simulator',
+        type: simulatorTab.contentType,
         id,
         unifiedTabId: simulatorTab.id,
         isPinned: simulatorTab.isPinned === true,
@@ -209,6 +222,9 @@ export function findActiveVisibleTabId(
     }
     if (item.type === 'simulator') {
       return active.activeTabType === 'simulator' && item.id === active.activeSimulatorTabId
+    }
+    if (item.type === 'agent-session') {
+      return active.activeTabType === 'agent-session' && item.id === active.activeTabId
     }
     return (
       (active.activeTabType === 'editor' || active.activeTabType === 'simulator') &&

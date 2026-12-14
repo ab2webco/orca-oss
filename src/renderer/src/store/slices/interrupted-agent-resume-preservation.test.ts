@@ -5,6 +5,7 @@ import type { SleepingAgentSessionRecord } from '../../../../shared/agent-sessio
 import { parseWorkspaceSession } from '../../../../shared/workspace-session-schema'
 import { buildWorkspaceSessionPayload } from '@/lib/workspace-session'
 import { createTestStore, makeTab, makeWorktree, seedStore } from './store-test-helpers'
+import { agentStatusesFrom } from './agent-statuses-by-pane-key'
 
 const mockKill = vi.fn().mockResolvedValue(undefined)
 const mockReadSessionLog = vi.fn<(identity: unknown) => Promise<AgentSessionLogReading>>()
@@ -73,7 +74,7 @@ function seedInterruptedWorker(status?: AgentStatusEntry): ReturnType<typeof cre
       }
     },
     sleepingAgentSessionsByPaneKey: { [PANE_KEY]: interruptedWorkerRecord() },
-    ...(status ? { agentStatusByPaneKey: { [PANE_KEY]: status } } : {})
+    ...(status ? { agentStatusByPaneKey: agentStatusesFrom({ [PANE_KEY]: status }) } : {})
   })
   return store
 }

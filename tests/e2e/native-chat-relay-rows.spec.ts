@@ -163,12 +163,13 @@ test.describe("Orca's and plugins' turns fold in the lead's chat (ORCA-1687)", (
       await expect(chatRoot.getByText(OWNER_ASK)).toBeVisible()
 
       const watchRow = chatRoot.locator('[data-native-chat-relay="plugin"]')
+      // Upstream hides Claude's task notifications as harness noise, so no task row shows.
       const taskRow = chatRoot.locator('[data-native-chat-relay="background-task"]')
       await expect(watchRow).toHaveCount(1)
-      await expect(taskRow).toHaveCount(1)
+      await expect(taskRow).toHaveCount(0)
       await expect(watchRow).toContainText('orca-game plugin')
       await expect(watchRow).toContainText(WATCH_LINE)
-      await expect(taskRow).toContainText(TASK_SUMMARY)
+      await expect(chatRoot.getByText(TASK_SUMMARY)).toHaveCount(0)
       // Closed rows keep the plugin's preamble and Claude's wrapper out of the conversation.
       await expect(chatRoot.getByText(WATCH_PREAMBLE)).toHaveCount(0)
       await expect(chatRoot.getByText(/This is how Claude Code surfaces/)).toHaveCount(0)

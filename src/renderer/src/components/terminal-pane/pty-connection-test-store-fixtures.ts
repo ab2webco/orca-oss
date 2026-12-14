@@ -2,6 +2,8 @@ import { vi } from 'vitest'
 import type { PaneForegroundAgentEntry } from '@/store/slices/pane-foreground-agent'
 import { LEAF_1 } from './pty-connection-test-pane-fixtures'
 import type { StoreState } from './pty-connection-test-store-state'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 export function createInitialStoreState(getState: () => StoreState): StoreState {
   return {
@@ -45,7 +47,7 @@ export function createInitialStoreState(getState: () => StoreState): StoreState 
     consumePendingColdRestore: vi.fn(() => null),
     consumePendingSnapshot: vi.fn(() => null),
     runtimePaneTitlesByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     retainedAgentsByPaneKey: {},
     paneForegroundAgentByPaneKey: {},
     sleepingAgentSessionsByPaneKey: {},
@@ -80,7 +82,7 @@ export function createInitialStoreState(getState: () => StoreState): StoreState 
         _timing?: unknown,
         routing?: { connectionId?: string | null }
       ) => {
-        getState().agentStatusByPaneKey[paneKey] = {
+        putAgentStatus(getState(), paneKey, {
           ...payload,
           paneKey,
           ...(terminalTitle ? { terminalTitle } : {}),
@@ -88,7 +90,7 @@ export function createInitialStoreState(getState: () => StoreState): StoreState 
           updatedAt: Date.now(),
           stateStartedAt: Date.now(),
           stateHistory: []
-        }
+        })
       }
     ),
     removeAgentStatus: vi.fn(),

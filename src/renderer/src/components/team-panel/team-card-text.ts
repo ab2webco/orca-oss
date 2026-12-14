@@ -26,6 +26,7 @@ import type {
 } from '../../../../shared/team-panel-model-types'
 import { localHostDisplayLabel } from '../../lib/local-host-display-label'
 import { formatShortActivityAge } from '../sidebar/short-activity-age'
+import { subagentDotState } from '../../../../shared/agent-subagent-dot-state'
 
 const TONE: Record<TeamStatus, StatusTone> = {
   attention: 'attention',
@@ -292,7 +293,7 @@ export function teamHelpersCountText(count: number): string {
 }
 
 export function teamHelperStateText(state: AgentSubagentState): string {
-  switch (state) {
+  switch (subagentDotState(state)) {
     case 'working':
       return translate('teamPanel.card.helper.working', 'Working')
     case 'blocked':

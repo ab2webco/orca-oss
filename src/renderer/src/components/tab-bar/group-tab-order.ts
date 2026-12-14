@@ -3,7 +3,7 @@ import type { AppState } from '../../store/types'
 import { reconcileTabOrder } from './reconcile-order'
 
 export type VisibleTabRef = {
-  type: 'terminal' | 'editor' | 'browser' | 'simulator'
+  type: 'terminal' | 'editor' | 'browser' | 'simulator' | 'agent-session'
   id: string
   tabId?: string
 }
@@ -82,12 +82,12 @@ export function getGroupVisibleTabOrder(
       }
       seenBrowsers.add(tab.entityId)
       result.push({ type: 'browser', id: tab.entityId, tabId: tab.id })
-    } else if (tab.contentType === 'simulator') {
+    } else if (tab.contentType === 'simulator' || tab.contentType === 'agent-session') {
       if (!simulatorTabIds.has(tab.id) || seenSimulators.has(tab.id)) {
         continue
       }
       seenSimulators.add(tab.id)
-      result.push({ type: 'simulator', id: tab.id, tabId: tab.id })
+      result.push({ type: tab.contentType, id: tab.id, tabId: tab.id })
     } else {
       if (!editorEntityIds.has(tab.entityId) || seenEditors.has(tab.id)) {
         continue
@@ -135,7 +135,7 @@ export function getActiveTabNavOrder(
   const simulatorIds =
     ids.simulatorIds ??
     (state.unifiedTabsByWorktree[worktreeId] ?? [])
-      .filter((tab) => tab.contentType === 'simulator')
+      .filter((tab) => tab.contentType === 'simulator' || tab.contentType === 'agent-session')
       .map((tab) => tab.id)
 
   const activeGroupId = state.activeGroupIdByWorktree[worktreeId]
@@ -178,7 +178,10 @@ export function getActiveTabNavOrder(
     } else if (browserIdSet.has(id)) {
       result.push({ type: 'browser', id })
     } else if (simulatorIdSet.has(id)) {
-      result.push({ type: 'simulator', id })
+      const kind = state.unifiedTabsByWorktree[worktreeId]?.find(
+        (tab) => tab.id === id
+      )?.contentType
+      result.push({ type: kind === 'agent-session' ? 'agent-session' : 'simulator', id })
     }
   }
   return result

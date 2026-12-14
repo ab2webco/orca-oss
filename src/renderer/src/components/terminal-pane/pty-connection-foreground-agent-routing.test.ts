@@ -26,6 +26,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -169,7 +170,7 @@ describe('connectPanePty', () => {
     const paneKey = makePaneKey('tab-1', LEAF_1)
     mockStoreState = {
       ...mockStoreState,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'done',
@@ -179,7 +180,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           stateHistory: []
         }
-      }
+      })
     }
 
     const pane = createPane(1)

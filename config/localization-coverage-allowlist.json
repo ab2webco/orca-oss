@@ -117,5 +117,54 @@
     "text": "local",
     "dynamic": false,
     "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/bots/bot-connectors.ts",
+    "kind": "object-property:label",
+    "text": "Slack",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/bots/bot-connectors.ts",
+    "kind": "object-property:label",
+    "text": "Discord",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/bots/bot-connectors.ts",
+    "kind": "object-property:label",
+    "text": "Google",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/bots/bot-connectors.ts",
+    "kind": "object-property:label",
+    "text": "Linear",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/bots/bot-connectors.ts",
+    "kind": "object-property:label",
+    "text": "GitHub",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/bots/webhooks/use-webhook-data.ts",
+    "kind": "object-property:error",
+    "text": "webhooks_unavailable",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/native-chat/surfaces/integration/NativeChatStructuredSession.test-composer.tsx",
+    "kind": "jsx-attribute:aria-label",
+    "text": "Message",
+    "dynamic": false,
+    "count": 1
   }
 ]

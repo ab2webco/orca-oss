@@ -139,6 +139,7 @@ describe('editor file operation owner', () => {
         [
           'hub-a',
           {
+            targetGenerations: new Map(),
             targetsHydrated: true,
             targetLabels: new Map([['private', 'private']]),
             removedTargetLabels: new Map(),

@@ -1,5 +1,7 @@
 /* eslint-disable max-lines */
 import type { StateCreator } from 'zustand'
+import type { SavedResumeStartupSource } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import type { AgentPaneLaunchRequest } from '../../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import { revealNewTerminalOwnerRow } from '@/lib/new-terminal-owner-reveal'
 import type { AppState } from '../types'
 import type { WorkspaceKey } from '../../../../shared/folder-workspace-types'
@@ -15,6 +17,7 @@ import type {
   AgentProviderSessionMetadata,
   SleepingAgentLaunchConfig
 } from '../../../../shared/agent-session-resume'
+import { isResumableTuiAgent } from '../../../../shared/agent-session-resume'
 import type { DirectSshAuthority } from '../../../../shared/ssh-types'
 import { parseAppSshPtyId } from '../../../../shared/ssh-pty-id'
 import {
@@ -59,7 +62,11 @@ import { forgetAgentHibernationTabOutput } from '@/lib/agent-hibernation-output-
 import { forgetForegroundTerminalTabs } from '@/lib/foreground-terminal-tabs'
 import { terminalLayoutEqual } from '@/lib/terminal-layout-equality'
 import { forgetAgentStartupDeliveriesForTabs } from '@/lib/agent-startup-delivery-guards'
-import { clearTransientTerminalState, emptyLayoutSnapshot } from './terminal-helpers'
+import {
+  clearTransientTerminalState,
+  emptyLayoutSnapshot,
+  singlePaneLayoutSnapshot
+} from './terminal-helpers'
 import {
   collectReleasedLeafIds,
   hydrateWorkspaceTerminalRows,
@@ -582,8 +589,13 @@ export type TerminalSlice = {
       envToDelete?: string[]
       launchConfig?: SleepingAgentLaunchConfig
       resumeProviderSession?: AgentProviderSessionMetadata
+      resumeOrigin?: 'saved'
+      // Why carried unread: upstream's pane checks a saved resume against it; ours launches the resume command only.
+      resumeSource?: SavedResumeStartupSource
       launchToken?: string
       launchAgent?: TuiAgent
+      /** The agent launch the pane's own spawn starts, instead of `command`. */
+      agentLaunch?: AgentPaneLaunchRequest
       /** Explicit CLI override for host-owned agent launches; omission uses host settings. */
       agentArgsOverride?: string | null
       /** Launch-scoped Claude account override (transcript-owning universe on
@@ -651,6 +663,14 @@ export type TerminalSlice = {
       viewMode?: Tab['viewMode']
       startupCwd?: string
       forceHostRuntime?: boolean
+      /** Stable leaf identity: an already-live pane's, or a host launch's pane before its process. */
+      initialLeafId?: string
+      /** Published atomically with the tab so its first mount cannot spawn a bare shell. */
+      pendingStartup?: TerminalSlice['pendingStartupByTabId'][string]
+      /** The pane a host-built agent launch starts in, before its process exists. */
+      agentLaunchPane?: TerminalTab['agentLaunchPane']
+      /** Claims the saved session this tab resumes in the same update that creates the tab. */
+      automaticResumeClaim?: AutomaticAgentResumeClaim
     }
   ) => TerminalTab
   openNewTerminalTabInActiveWorkspace: (groupId: string) => Promise<void>
@@ -697,7 +717,11 @@ export type TerminalSlice = {
     title: string | null,
     opts?: { recordInteraction?: boolean }
   ) => void
-  setTabColor: (tabId: string, color: string | null) => void
+  setTabColor: (
+    tabId: string,
+    color: string | null,
+    options?: { recordInteraction?: boolean }
+  ) => void
   updateTabPtyId: (
     tabId: string,
     ptyId: string,
@@ -1422,6 +1446,7 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
         ...(startupCwd && startupCwd.length > 0 ? { startupCwd } : {}),
         ...(options?.forceHostRuntime ? { forceHostRuntime: true } : {}),
         ...(options?.launchAgent ? { launchAgent: options.launchAgent } : {}),
+        ...(options?.agentLaunchPane ? { agentLaunchPane: options.agentLaunchPane } : {}),
         // Why: mark click-caused (not work-caused) spawns so updateTabPtyId skips the activity/sortEpoch bump that would reorder Recent/Smart on click.
         ...(options?.pendingActivationSpawn ? { pendingActivationSpawn: true } : {})
       }
@@ -1549,8 +1574,26 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
         },
         terminalLayoutsByTabId: {
           ...orphanCleanupPatch.terminalLayoutsByTabId,
-          [tab.id]: emptyLayoutSnapshot()
-        }
+          [tab.id]: options?.initialLeafId
+            ? singlePaneLayoutSnapshot(options.initialLeafId, options.initialPtyId)
+            : emptyLayoutSnapshot()
+        },
+        ...(options?.pendingStartup
+          ? {
+              pendingStartupByTabId: {
+                ...s.pendingStartupByTabId,
+                [tab.id]: withStartupLaunchToken(options.pendingStartup)
+              }
+            }
+          : {}),
+        ...(options?.automaticResumeClaim
+          ? {
+              automaticAgentResumeClaimsByTabId: {
+                ...s.automaticAgentResumeClaimsByTabId,
+                [tab.id]: options.automaticResumeClaim
+              }
+            }
+          : {})
       }
     })
     const shouldRecordInteraction =
@@ -1638,7 +1681,7 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
     const sleepingAgentSessionsPendingCloseCheck = retiresAgentSessions
       ? selectSleepingAgentSessionsOwnedByTab(get().sleepingAgentSessionsByPaneKey, tabId).filter(
           ({ paneKey }) => {
-            const liveEntry = get().agentStatusByPaneKey[paneKey]
+            const liveEntry = get().agentStatusByPaneKey.get(paneKey)
             const retainedEntry = get().retainedAgentsByPaneKey[paneKey]?.entry
             const knownDone =
               (liveEntry && isGenuinelyCompletedAgentStatusEntry(liveEntry)) ||
@@ -1936,11 +1979,12 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
       // by paneKey by then. Re-check ownership at delete time: a reused paneKey with a fresh
       // record must never be clobbered by a check that started against the old one.
       void resolveRetirableSleepingAgentPaneKeys(
-        sleepingAgentSessionsPendingCloseCheck.map(({ paneKey, record }) => ({
-          paneKey,
-          agent: record.agent,
-          providerSession: record.providerSession
-        })),
+        // Why: the host's log reader knows only our agents; others keep their record.
+        sleepingAgentSessionsPendingCloseCheck.flatMap(({ paneKey, record }) =>
+          isResumableTuiAgent(record.agent)
+            ? [{ paneKey, agent: record.agent, providerSession: record.providerSession }]
+            : []
+        ),
         window.api.agentSessionLog?.readForIdentity
       ).then((retirablePaneKeys) => {
         if (retirablePaneKeys.size === 0) {
@@ -3818,17 +3862,10 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
   },
 
   queueTabStartupCommand: (tabId, startup) => {
-    // Why: launchToken is only meaningful for tracked launch-config reuse; plain startup commands must not mint a synthetic token.
-    const launchToken = startup.launchConfig
-      ? (startup.launchToken ?? createBrowserUuid())
-      : undefined
     set((s) => ({
       pendingStartupByTabId: {
         ...s.pendingStartupByTabId,
-        [tabId]: {
-          ...startup,
-          ...(launchToken ? { launchToken } : {})
-        }
+        [tabId]: withStartupLaunchToken(startup)
       }
     }))
   },
@@ -4487,3 +4524,13 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
     })
   }
 })
+
+// Why: launchToken is only meaningful for tracked launch-config reuse; plain startup commands must not mint a synthetic token.
+function withStartupLaunchToken(
+  startup: TerminalSlice['pendingStartupByTabId'][string]
+): TerminalSlice['pendingStartupByTabId'][string] {
+  const launchToken = startup.launchConfig
+    ? (startup.launchToken ?? createBrowserUuid())
+    : undefined
+  return { ...startup, ...(launchToken ? { launchToken } : {}) }
+}

@@ -1,5 +1,6 @@
 import type { AgentStatusEntry } from '../../../shared/agent-status-types'
 import type { AppState } from '../store/types'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 export function makeState(overrides: Partial<AppState> = {}): AppState {
   return {
@@ -21,7 +22,7 @@ export function makeState(overrides: Partial<AppState> = {}): AppState {
     openFiles: [],
     editorDrafts: {},
     activeTabId: null,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     ...overrides
   } as AppState

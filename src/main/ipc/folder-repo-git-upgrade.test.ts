@@ -542,6 +542,9 @@ describe('folder repo git upgrade watch', () => {
     await tick()
 
     window.visible = false
+    // Why: a poll that began while visible may still be in its marker stat under load;
+    // let it finish before git init so only the parked loop can see the new repo.
+    await tick()
     gitInit(repoPath)
     statCalls.length = 0
     await tick(3)

@@ -56,7 +56,7 @@ describe('computeAutoAckTargets — codex retain race regression', () => {
       prompt: 'sleep 10 then say hi',
       agentType: 'codex'
     })
-    const liveDone = store.getState().agentStatusByPaneKey[paneKey]
+    const liveDone = store.getState().agentStatusByPaneKey.get(paneKey)!
     expect(liveDone.stateStartedAt).toBeGreaterThan(workingAck)
 
     // 3. The codex TUI title reverts to a plain shell label, so
@@ -70,7 +70,7 @@ describe('computeAutoAckTargets — codex retain race regression', () => {
       startedAt: liveDone.stateStartedAt
     }
     store.getState().removeAgentStatus(paneKey)
-    expect(store.getState().agentStatusByPaneKey[paneKey]).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(paneKey)).toBeUndefined()
     expect(store.getState().acknowledgedAgentsByPaneKey[paneKey]).toBeUndefined()
 
     // 4. The retention sync picks up the live→gone transition and stashes a
@@ -97,7 +97,7 @@ describe('computeAutoAckTargets — codex retain race regression', () => {
       prompt: 'p',
       agentType: 'codex'
     })
-    const doneEntry = store.getState().agentStatusByPaneKey[paneKey]
+    const doneEntry = store.getState().agentStatusByPaneKey.get(paneKey)!
     store.getState().retainAgents([
       {
         entry: doneEntry,
@@ -128,7 +128,7 @@ describe('computeAutoAckTargets — codex retain race regression', () => {
       prompt: 'p',
       agentType: 'codex'
     })
-    const entry = store.getState().agentStatusByPaneKey[paneKey]
+    const entry = store.getState().agentStatusByPaneKey.get(paneKey)!
     store.getState().retainAgents([
       {
         entry,
@@ -185,7 +185,7 @@ describe('computeAutoAckTargets — codex retain race regression', () => {
       prompt: 'p1',
       agentType: 'codex'
     })
-    const liveDone = store.getState().agentStatusByPaneKey[paneKey]
+    const liveDone = store.getState().agentStatusByPaneKey.get(paneKey)!
     store.getState().retainAgents([
       {
         entry: liveDone,

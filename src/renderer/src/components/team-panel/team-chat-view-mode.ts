@@ -1,7 +1,7 @@
 import type { AppState } from '@/store/types'
 import { getConnectionIdFromState } from '@/lib/connection-context'
 import { isNativeChatTranscriptLocalReadable } from '@/lib/native-chat-transcript-readability'
-import { canToggleNativeChat } from '../native-chat/native-chat-availability'
+import { canToggleNativeChat } from '../terminal-chat/native-chat-availability'
 import { findTerminalHandleTarget } from '../terminal-pane/terminal-handle-links'
 import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import type { TeamSessionRef } from '../../../../shared/team-panel-model-types'
@@ -57,7 +57,8 @@ export function teamTabIdsToShowAsChat(
       experimentalNativeChatEnabled: true,
       contentType: 'terminal',
       launchAgent: terminalTab?.launchAgent ?? null,
-      detectedAgent: state.agentStatusByPaneKey[ref.paneKey]?.agentType ?? ref.agentType ?? null,
+      detectedAgent:
+        state.agentStatusByPaneKey.get(ref.paneKey)?.agentType ?? ref.agentType ?? null,
       nativeChatTranscriptIsLocalReadable: isNativeChatTranscriptLocalReadable(
         getConnectionIdFromState(state, target.worktreeId)
       )

@@ -5,6 +5,7 @@ import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { RetainedAgentEntry } from '@/store/slices/agent-status'
 import { buildActivityEvents, buildAgentPaneThreads } from './ActivityPrototypePage'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 export const LEAF_ID = '11111111-1111-4111-8111-111111111111'
 export const LEAF_ID_2 = '22222222-2222-4222-8222-222222222222'
@@ -149,7 +150,7 @@ export function makeActivityResult(args: {
   const tab = args.tab ?? makeTab()
 
   return buildActivityEvents({
-    agentStatusByPaneKey: args.entries ?? {},
+    agentStatusByPaneKey: agentStatusesFrom(args.entries),
     retainedAgentsByPaneKey: args.retained ?? {},
     tabsByWorktree: {
       [worktree.id]: [tab]

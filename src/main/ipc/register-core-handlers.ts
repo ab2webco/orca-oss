@@ -1,3 +1,6 @@
+import { registerFileChunkReadHandler } from './file-chunk-read-ipc'
+import { registerWorktreeSleepRecordHandler } from './worktree-sleep-record-ipc'
+import { registerChatAttachmentHandlers } from '../native-chat/attachments/chat-attachment-ipc-handlers'
 import { app } from 'electron'
 import { registerAppHandlers } from './app'
 import { registerCliHandlers } from './cli'
@@ -63,6 +66,7 @@ import { registerCodexConfigSyncHandlers } from './codex-config-sync'
 import { getPtyIdForPaneKey } from './pty'
 import { registerAgentTrustHandlers } from './agent-trust'
 import { registerAgentMcpServersHandlers } from './agent-mcp-servers'
+import { registerAccountRenameHandlers } from './account-rename-ipc'
 import { registerClaudeAccountHandlers } from './claude-accounts'
 import { registerMiniMaxCredentialsHandlers } from './minimax-credentials'
 import { registerGrokAccountHandlers } from './grok-accounts'
@@ -72,6 +76,12 @@ import {
   registerClipboardHandlers,
   setTrustedClipboardRendererWebContentsId
 } from '../window/clipboard-ipc-handlers'
+import { registerChatPasteHandlers } from '../window/clipboard/chat-paste-ipc-handlers'
+import { prepareClaudeChatTerminalResume } from '../agent-session-adapter/claude-chat-terminal-resume'
+import {
+  registerChatSurfaceAppHandlers,
+  setStructuredSessionsHeldRecipient
+} from './chat-surface-app-handlers'
 import { isDashboardPopoutRenderer } from '../window/dashboard-popout-window'
 import type { ClaudeUsageStore } from '../claude-usage/store'
 import type { CodexUsageStore } from '../codex-usage/store'
@@ -135,6 +145,7 @@ export function registerCoreHandlers(
   // just update the per-window web-contents ID on subsequent calls.
   setTrustedBrowserRendererWebContentsId(mainWindowWebContentsId)
   setTrustedClipboardRendererWebContentsId(mainWindowWebContentsId)
+  setStructuredSessionsHeldRecipient(mainWindowWebContentsId)
   setTrustedUIRendererWebContentsId(mainWindowWebContentsId)
   setAgentBrowserBridgeRef(runtime.getAgentBrowserBridge())
   if (registered) {
@@ -153,6 +164,7 @@ export function registerCoreHandlers(
   registerAgentTrustHandlers()
   registerAgentMcpServersHandlers()
   registerClaudeAccountHandlers(claudeAccounts, store)
+  registerAccountRenameHandlers(claudeAccounts, codexAccounts)
   registerMiniMaxCredentialsHandlers(rateLimits)
   registerGrokAccountHandlers()
   registerOrcaMcpServersHandlers()
@@ -227,6 +239,11 @@ export function registerCoreHandlers(
     getAdditionalCodexHomePaths: lifecycleOptions.getAdditionalAiVaultCodexHomePaths,
     getAdditionalClaudeProjectsPaths: lifecycleOptions.getAdditionalAiVaultClaudeProjectsPaths,
     prepareSessionResume: lifecycleOptions.prepareAiVaultSessionResume,
+    prepareChatTerminalResume: (args) =>
+      prepareClaudeChatTerminalResume(args, {
+        hasClaudeManagedAccount: (accountId) =>
+          store.getSettings().claudeManagedAccounts.some((account) => account.id === accountId)
+      }),
     getActiveRuntimeAiVaultHostInfos: () =>
       getSavedRuntimeAiVaultHostInfos(app.getPath('userData')),
     scanRuntimeAiVaultSessions: async (environmentId, args, options) =>
@@ -238,6 +255,11 @@ export function registerCoreHandlers(
   })
   registerNativeChatHandlers()
   registerClipboardHandlers(store)
+  registerChatPasteHandlers()
+  registerChatAttachmentHandlers()
+  registerFileChunkReadHandler(store)
+  registerWorktreeSleepRecordHandler(runtime)
+  registerChatSurfaceAppHandlers()
   registerUpdaterHandlers(store)
   registerSpeechHandlers(store)
 }

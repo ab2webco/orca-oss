@@ -7,6 +7,7 @@ import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel
 import type { WorktreeCardController } from './use-worktree-card-controller'
 import type { WorktreeCardPresentation } from './worktree-card-presentation'
 import type { DeliveredMember } from './sidebar-delivered-members'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -16,7 +17,7 @@ vi.mock('@/i18n/i18n', () => ({
 vi.mock('./worktree-card-parent-content', () => ({
   WorktreeCardParentContent: () => <div data-classic-card-content="" />
 }))
-const appState = { worktreeCardProperties: ['pr'], agentStatusByPaneKey: {} }
+const appState = { worktreeCardProperties: ['pr'], agentStatusByPaneKey: agentStatusesFrom({}) }
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: typeof appState) => unknown) => selector(appState)
 }))

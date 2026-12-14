@@ -1,3 +1,6 @@
+import type { AgentPaneLaunchRequest } from '../../shared/agent-launch/contracts/agent-pane-launch-request'
+import type { PtySessionListScope } from '../../shared/terminal/pty/lifecycle/pty-listed-session'
+import type { TerminalInputKind } from '../../shared/terminal/input/terminal-input-kind'
 import type {
   AgentProviderSessionMetadata,
   SleepingAgentLaunchConfig
@@ -19,6 +22,10 @@ import type { PtyManagementApi } from './pty-management-api'
 
 export type PtyApi = {
   spawn: (opts: {
+    /** The pane's agent, whose command the host plans; `command` is then empty. */
+    agentLaunch?: AgentPaneLaunchRequest
+    /** `saved`: a resume built from a pane's saved facts. Upstream refuses one a chat owns; this host does not judge it yet. */
+    resumeOrigin?: 'saved'
     cols: number
     rows: number
     cwd?: string
@@ -72,6 +79,14 @@ export type PtyApi = {
   /** Names the renderer source of the next write that carries a submit byte (ORCA-1663). */
   noteInputSource: (id: string, source: 'ime-native-text' | 'ime-composition' | 'shortcut') => void
   writeAccepted: (id: string, data: string) => Promise<boolean>
+  /** Upstream's optional members; absent here, which the copied chat code already handles. */
+  noteUserInput?: () => void
+  evaluateDraftHook?: (
+    id: string,
+    data: string,
+    inputKind: TerminalInputKind,
+    enter: boolean
+  ) => Promise<{ allowed: true; text: string; enter: boolean } | { allowed: false }>
   beginClaudeAccountSwitch: (args: {
     ptyId: string
     sourceAccountId: string
@@ -156,7 +171,8 @@ export type PtyApi = {
   confirmForegroundProcess: (id: string) => Promise<string | null>
   getCwd: (id: string) => Promise<string>
   getSize: (id: string) => Promise<{ cols: number; rows: number } | null>
-  listSessions: () => Promise<PtyListedSession[]>
+  /** Omitted lists every host; a scope names one (null: this machine) and its failure rejects. */
+  listSessions: (scope?: PtySessionListScope) => Promise<PtyListedSession[]>
   getAuthoritativeBufferSnapshotCapabilities?: (
     ids: string[]
   ) => Promise<{ id: string; authoritative: boolean | null }[]>

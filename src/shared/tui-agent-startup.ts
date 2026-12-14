@@ -2,7 +2,7 @@ import { isShellProcess } from './agent-detection'
 import {
   getAgentResumeArgv,
   type AgentProviderSessionMetadata,
-  type ResumableTuiAgent,
+  type SleepableTuiAgent,
   type SleepingAgentLaunchConfig
 } from './agent-session-resume'
 import {
@@ -196,7 +196,7 @@ export function buildAgentStartupPlan(args: {
 }
 
 export function buildAgentResumeStartupPlan(args: {
-  agent: ResumableTuiAgent
+  agent: SleepableTuiAgent
   providerSession: AgentProviderSessionMetadata
   cmdOverrides: Partial<Record<TuiAgent, string>>
   platform: NodeJS.Platform

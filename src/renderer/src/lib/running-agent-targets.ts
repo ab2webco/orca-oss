@@ -36,7 +36,7 @@ export function deriveRunningAgentSendTargets(
   const tabsById = new Map(tabs.map((tab) => [tab.id, tab]))
   const targets: RunningAgentSendTarget[] = []
 
-  for (const [paneKey, entry] of Object.entries(state.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of state.agentStatusByPaneKey) {
     const parsed = parsePaneKey(paneKey)
     if (!parsed) {
       continue

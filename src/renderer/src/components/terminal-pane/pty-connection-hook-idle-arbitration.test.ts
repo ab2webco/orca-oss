@@ -19,6 +19,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -160,7 +161,7 @@ describe('connectPanePty', () => {
     const realDispatchNotification = useNotificationDispatch('wt-1')
     const dispatchNotification = vi.fn((event) => realDispatchNotification(event))
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Fix notification payloads',
       updatedAt: Date.now(),
@@ -174,7 +175,7 @@ describe('connectPanePty', () => {
       toolInput: 'src/main/ipc/notifications.ts',
       lastAssistantMessage: 'Implemented the formatter.',
       interrupted: false
-    }
+    })
     mockStoreState.worktreesByRepo.repo2 = [
       { id: 'wt-2', repoId: 'repo2', path: '/tmp/wt-2', displayName: 'feat/other' }
     ]
@@ -236,7 +237,7 @@ describe('connectPanePty', () => {
     const transport = createMockTransport()
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'still thinking',
       updatedAt: Date.now() - 60_000,
@@ -244,7 +245,7 @@ describe('connectPanePty', () => {
       agentType: 'pi',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -275,7 +276,7 @@ describe('connectPanePty', () => {
     transportFactoryQueue.push(transport)
     vi.useFakeTimers()
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'previous agent state',
       updatedAt: Date.now() - 60_000,
@@ -283,7 +284,7 @@ describe('connectPanePty', () => {
       agentType: 'pi',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -317,7 +318,7 @@ describe('connectPanePty', () => {
     const transport = createMockTransport()
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'still working without a known agent identity',
       updatedAt: Date.now() - 60_000,
@@ -325,7 +326,7 @@ describe('connectPanePty', () => {
       agentType: 'unknown',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -355,7 +356,7 @@ describe('connectPanePty', () => {
     const transport = createMockTransport()
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'working',
       prompt: 'OMP is still working',
       updatedAt: Date.now() - 60_000,
@@ -363,7 +364,7 @@ describe('connectPanePty', () => {
       agentType: 'omp',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)

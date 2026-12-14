@@ -4,15 +4,15 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NativeChatMessage } from '../../../../shared/native-chat-types'
-import type { NativeChatLiveSession } from '../native-chat/use-native-chat-live-session'
+import type { NativeChatLiveSession } from '../terminal-chat/use-native-chat-live-session'
 
 const mockSession: { current: NativeChatLiveSession | null } = { current: null }
 
-vi.mock('../native-chat/use-native-chat-live-session', () => ({
+vi.mock('../terminal-chat/use-native-chat-live-session', () => ({
   useNativeChatLiveSession: () => mockSession.current
 }))
 
-vi.mock('../native-chat/NativeChatMessageList', () => ({
+vi.mock('../terminal-chat/NativeChatMessageList', () => ({
   NativeChatMessageList: () => <div data-testid="native-chat-message-list" />
 }))
 

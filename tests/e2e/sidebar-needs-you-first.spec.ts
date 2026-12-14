@@ -155,10 +155,10 @@ async function seedSignals(page: Page): Promise<void> {
       agent('certified-received-handover', 4, 'working')
     ]
     store.setState((s) => ({
-      agentStatusByPaneKey: {
-        ...s.agentStatusByPaneKey,
+      agentStatusByPaneKey: window.__agentStatusesFrom!({
+        ...Object.fromEntries(s.agentStatusByPaneKey.entries()),
         ...Object.fromEntries(rows.map((row) => [row.paneKey, row]))
-      },
+      }),
       prCache: {
         ...s.prCache,
         [`${prefix}orca-oss::orca-1198`]: {

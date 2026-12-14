@@ -6,6 +6,7 @@ import {
   countRemoteTerminals,
   type MemoryPressureRowContext
 } from './memory-pressure-warning-rows'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const GIB = 1024 ** 3
 
@@ -61,9 +62,9 @@ function context(overrides: Partial<MemoryPressureRowContext> = {}): MemoryPress
       }
     },
     deferredSshSessionIdsByTabId: { 'tab-10': 'pty-10' },
-    agentStatusByPaneKey: {
+    agentStatusByPaneKey: agentStatusesFrom({
       'tab-2:leaf-2': { paneKey: 'tab-2:leaf-2', agentType: 'claude' }
-    },
+    }),
     repoConnectionIdById: new Map([
       ['repo-a', null],
       ['ssh-repo', 'conn-1']

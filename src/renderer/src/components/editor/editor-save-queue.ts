@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand'
 import type { AppState } from '@/store'
-import type { OpenFile } from '@/store/slices/editor'
+import type { OurOpenFile as OpenFile } from '@/store/slices/editor/types/our-open-file'
 import { findWorktreeById } from '@/store/slices/worktree-helpers'
 import { writeRuntimeFile } from '@/runtime/runtime-file-client'
 import { getEditorFileOperationContext } from '@/lib/editor-file-operation-owner'

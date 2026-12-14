@@ -19,6 +19,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -521,7 +522,7 @@ describe('connectPanePty', () => {
       ...mockStoreState,
       tabsByWorktree: { 'wt-1': [{ id: 'tab-1', ptyId: 'restored-session' }] },
       settings: { ...mockStoreState.settings, agentCmdOverrides: {} },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'new live task',
@@ -532,7 +533,7 @@ describe('connectPanePty', () => {
           stateStartedAt: 2,
           stateHistory: []
         }
-      },
+      }),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,

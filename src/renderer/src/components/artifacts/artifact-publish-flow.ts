@@ -14,10 +14,14 @@ import { useAppStore } from '@/store'
 
 const LOCAL_RUNTIME = { kind: 'local' } as const
 
+/** A request with a notice the sharer confirms before it is published (upstream's ported chat). */
+export type PreparedArtifactRequest = { request: ArtifactWriteRequest; notice: string }
+
 export type ArtifactPublishPreparationErrorCode =
   | 'empty'
   | 'too-large'
   | 'unreadable'
+  | 'visual-unreadable'
   | 'unsupported'
   | 'binary'
 
@@ -39,15 +43,27 @@ export function validateArtifactPublishRequest(
   return request
 }
 
+export type ArtifactRequestSource = () => Promise<ArtifactWriteRequest | PreparedArtifactRequest>
+
+/** A request that carries a notice goes to `hold` for the sharer to confirm; without one it is not published. */
 export async function publishArtifactFromSurface(
-  createRequest: () => Promise<ArtifactWriteRequest>
+  createRequest: ArtifactRequestSource,
+  hold?: (prepared: PreparedArtifactRequest) => void
 ): Promise<ArtifactPublishResult | null> {
   try {
     if (!(await ensureArtifactAccountConnected())) {
       return null
     }
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const request = validateArtifactPublishRequest(await createRequest())
+      const created = await createRequest()
+      const request = validateArtifactPublishRequest(
+        'notice' in created ? created.request : created
+      )
+      // A noticed request never goes out from here: the sharer confirms it, then it is sent as a plain request.
+      if ('notice' in created) {
+        hold?.({ request, notice: created.notice })
+        return null
+      }
       const result = await callRuntimeRpc<ArtifactCloudOperation<ArtifactPublishResult>>(
         LOCAL_RUNTIME,
         'artifacts.publish',
@@ -129,6 +145,11 @@ function artifactPreparationErrorDescription(code: ArtifactPublishPreparationErr
       return translate(
         'auto.components.artifacts.artifact-publish-flow.e2ed5acd8c',
         "Orca Lab couldn't read this file. Open it from a workspace and try again."
+      )
+    case 'visual-unreadable':
+      return translate(
+        'auto.components.artifacts.artifact-publish-flow.visualUnreadable',
+        "Couldn't read this visual to share it."
       )
     case 'unsupported':
       return translate(

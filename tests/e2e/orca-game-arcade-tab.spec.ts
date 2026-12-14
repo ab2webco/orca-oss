@@ -121,7 +121,7 @@ async function seedStatuses(page: Page, blockedTab: string | null): Promise<void
       ...extra
     })
     window.__store!.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: window.__agentStatusesFrom!({
         // Why fresh-looking: only the missing live PTY tells this row apart from a real wait.
         'e2e-sleeping-tab:leaf': row('e2e-sleeping-tab:leaf', 'waiting', {
           worktreeId: 'e2e-cronos-netsat'
@@ -133,7 +133,7 @@ async function seedStatuses(page: Page, blockedTab: string | null): Promise<void
               })
             }
           : {})
-      }
+      })
     })
   }, blockedTab)
 }

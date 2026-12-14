@@ -4,7 +4,8 @@ import {
   getRepoIdFromWorktreeId,
   getWorktreePathBasenameFromId,
   splitWorktreeId,
-  splitWorktreeIdForFilesystem
+  splitWorktreeIdForFilesystem,
+  worktreeIdsEqual
 } from './id'
 
 describe('WORKTREE_ID_SEPARATOR', () => {
@@ -117,5 +118,33 @@ describe('getWorktreePathBasenameFromId', () => {
   it('returns null when no worktree path is available', () => {
     expect(getWorktreePathBasenameFromId('repo-123')).toBeNull()
     expect(getWorktreePathBasenameFromId('repo-123::')).toBeNull()
+  })
+})
+
+describe('worktreeIdsEqual', () => {
+  const instance = '0123abcd-0123-4567-89ab-0123456789ab'
+
+  it('matches two spellings of the same Windows checkout path', () => {
+    expect(worktreeIdsEqual('repo::C:\\work\\app', 'repo::c:/work/app')).toBe(true)
+  })
+
+  it('keeps folder-workspace instances on one directory apart', () => {
+    const other = '9999abcd-0123-4567-89ab-0123456789ab'
+    expect(
+      worktreeIdsEqual(
+        `repo::/work/app::workspace:${instance}`,
+        `repo::/work/app::workspace:${other}`
+      )
+    ).toBe(false)
+    expect(
+      worktreeIdsEqual(
+        `repo::/work/app::workspace:${instance}`,
+        `repo::/work/app::workspace:${instance}`
+      )
+    ).toBe(true)
+  })
+
+  it('keeps different repos apart even on the same path', () => {
+    expect(worktreeIdsEqual('repo-a::/work/app', 'repo-b::/work/app')).toBe(false)
   })
 })

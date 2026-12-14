@@ -79,7 +79,7 @@ export function countActivityUnread(
     }
   }
 
-  for (const [paneKey, entry] of Object.entries(source.agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of source.agentStatusByPaneKey) {
     countEntry(entry, source.acknowledgedAgentsByPaneKey[paneKey] ?? 0)
   }
   for (const [paneKey, retained] of Object.entries(source.retainedAgentsByPaneKey)) {

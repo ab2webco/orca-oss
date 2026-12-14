@@ -1,6 +1,40 @@
 /* eslint-disable max-lines -- Why: preload is the audited renderer/Electron IPC contract; co-locating the surface eases security and type-drift review. */
+import { armStructuredCreateAccount, withPendingCreateAccount } from './structured-create-account'
+import type {
+  AgentSessionAttachmentClipboardTarget,
+  AgentSessionAttachmentPathUploadResult,
+  AgentSessionAttachmentUploadProgressEvent,
+  AgentSessionAttachmentUploadTarget
+} from '../shared/agent-session/agent-session-attachments'
+import type {
+  RuntimeUploadFileStreamRequest,
+  StagedRuntimeUploadFileIdentity
+} from '../shared/file-import/runtime-upload-staging-contract'
+import type { AgentPaneLaunchRequest } from '../shared/agent-launch/contracts/agent-pane-launch-request'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { LocalFileAccess } from '../shared/file-access/local-file-access'
+import { agentCliAutoUpdateApi } from './api/agent-cli-auto-update-api'
+import { pluginMarketplacePreviewBridge } from './api/plugin-marketplace-preview-bridge'
+import { setPluginSetting } from './api/plugin-setting-write-bridge'
+import type { NotificationSoundResult } from '../shared/notifications/notification-settings-types'
+import {
+  chatSurfaceAppBridge,
+  chatSurfaceFsBridge,
+  chatSurfaceShellBridge,
+  chatSurfaceSpeechBridge,
+  chatSurfaceUiBridge,
+  chatSurfaceWorktreesBridge,
+  linkPreviewBridge
+} from './api/chat-surface-bridges'
+import { subscribeLocalRuntime } from './api/local-runtime-subscribe-bridge'
+import {
+  pluginAutoUpdatesUnavailable,
+  sharedBotHostsUnavailable,
+  skillDeletionUnavailable,
+  wslDriveProjectUnavailable,
+  wslMoveUnavailable
+} from './api/unavailable-feature-bridges'
 import { preloadE2EConfig } from './e2e-config'
 import { glApi } from './gitlab'
 import type { AppIdentity } from '../shared/app-identity'
@@ -72,9 +106,11 @@ import type {
   HostLineageSnapshot,
   ListDesktopLineageForHostArgs
 } from '../shared/host-lineage-contract'
-import type {
-  PluginPanelActionOutcome,
-  PluginPanelEntry
+import {
+  rendererPanelActionOutcome,
+  type PluginPanelActionOutcome,
+  type PluginPanelEntry,
+  type RendererPanelActionOutcome
 } from '../shared/plugins/plugin-panel-bridge'
 import type { PluginConsentRequest } from '../shared/plugins/plugin-consent-request'
 import type { PluginChangeEvent } from '../shared/plugins/plugin-change-event'
@@ -111,7 +147,6 @@ import type {
   NotificationPermissionStatusResult,
   NotificationSoundDataResult,
   NotificationSoundPathResult,
-  NotificationSoundResult,
   NestedRepoScanResult,
   OnboardingState,
   PersistedUIState,
@@ -129,6 +164,7 @@ import type {
 import type { MemoryPressureState } from '../shared/memory-pressure-types'
 import type { PtyModelRestoreNeededEvent } from '../shared/pty-model-restore-marker'
 import type { PtyListedSession } from '../shared/pty-listed-session'
+import type { PtySessionListScope } from '../shared/terminal/pty/lifecycle/pty-listed-session'
 import type {
   PtyRendererDeliveryHealthReply,
   PtyRendererDeliveryStateReport
@@ -304,7 +340,10 @@ import type {
   LocalLogTailReadResult,
   LocalLogTailWatchArgs
 } from '../shared/local-log-tail-types'
-import { subscribeRuntimeEnvironmentFromPreload } from './runtime-environment-subscriptions'
+import {
+  cancelRuntimeEnvironmentSubscriptionFromPreload,
+  subscribeRuntimeEnvironmentFromPreload
+} from './runtime-environment-subscriptions'
 import type { RuntimeEnvironmentSubscriptionHandle } from './runtime-environment-subscriptions'
 import type { HostedReviewForBranchArgs } from '../shared/hosted-review'
 import type { ReadClipboardTextOptions } from '../shared/clipboard-text'
@@ -527,6 +566,7 @@ ipcRenderer.on('ui:findInBrowserPage', (_event, source: unknown) => {
 // Custom APIs for renderer
 const api = {
   app: {
+    ...chatSurfaceAppBridge,
     getIdentity: (): Promise<AppIdentity> => ipcRenderer.invoke('app:getIdentity'),
     getFeatureWallAssetBaseUrl: (): Promise<string> =>
       ipcRenderer.invoke('app:getFeatureWallAssetBaseUrl'),
@@ -631,6 +671,10 @@ const api = {
   },
 
   plugins: {
+    ...pluginAutoUpdatesUnavailable,
+    resolveGitSource: (args) => ipcRenderer.invoke('plugins:resolveGitSource', args),
+    getRollbackVersion: (args) => ipcRenderer.invoke('plugins:getRollbackVersion', args),
+    getInstalledManifest: (args) => ipcRenderer.invoke('plugins:getInstalledManifest', args),
     list: (): Promise<PluginHostListEntry[]> => ipcRenderer.invoke('plugins:list'),
     listLanguagePacks: () => ipcRenderer.invoke('plugins:listLanguagePacks'),
     consent: (args: PluginConsentRequest): Promise<PluginHostListEntry[]> =>
@@ -650,7 +694,10 @@ const api = {
       sessionToken: string
       action: string
       params?: unknown
-    }): Promise<PluginPanelActionOutcome> => ipcRenderer.invoke('plugins:panelAction', args),
+    }): Promise<RendererPanelActionOutcome> =>
+      ipcRenderer
+        .invoke('plugins:panelAction', args)
+        .then((outcome: PluginPanelActionOutcome) => rendererPanelActionOutcome(outcome)),
     install: (source: PluginHostInstallSource): Promise<PluginHostInstallResult> =>
       ipcRenderer.invoke('plugins:install', source),
     listMarketplaces: () => ipcRenderer.invoke('plugins:listMarketplaces'),
@@ -658,21 +705,19 @@ const api = {
     removeMarketplace: (args) => ipcRenderer.invoke('plugins:removeMarketplace', args),
     refreshMarketplaces: (args = {}) => ipcRenderer.invoke('plugins:refreshMarketplaces', args),
     listMarketplacePlugins: () => ipcRenderer.invoke('plugins:listMarketplacePlugins'),
-    previewMarketplacePlugin: (args) =>
-      ipcRenderer.invoke('plugins:previewMarketplacePlugin', args),
+    ...pluginMarketplacePreviewBridge,
     installMarketplacePlugin: (preview) =>
       ipcRenderer.invoke('plugins:installMarketplacePlugin', preview),
-    previewMarketplaceUpdate: (args) =>
-      ipcRenderer.invoke('plugins:previewMarketplaceUpdate', args),
     rollbackMarketplacePlugin: (args) =>
       ipcRenderer.invoke('plugins:rollbackMarketplacePlugin', args),
     remove: (args: { pluginKey: string }): Promise<PluginHostListEntry[]> =>
       ipcRenderer.invoke('plugins:remove', args),
-    setSetting: (args: {
+    writeSetting: (args: {
       pluginKey: string
       key: string
       value: string | number | boolean
     }): Promise<PluginHostListEntry[]> => ipcRenderer.invoke('plugins:setSetting', args),
+    setSetting: setPluginSetting,
     getLogs: (args: { pluginKey: string }): Promise<PluginHostLogLine[]> =>
       ipcRenderer.invoke('plugins:getLogs', args),
     refresh: (): Promise<PluginHostListEntry[]> => ipcRenderer.invoke('plugins:refresh'),
@@ -806,6 +851,7 @@ const api = {
 
   folderWorkspaces: {
     list: () => ipcRenderer.invoke('folderWorkspaces:list'),
+    get: (args) => ipcRenderer.invoke('folderWorkspaces:get', args),
     getPathStatus: (args) => ipcRenderer.invoke('folderWorkspaces:getPathStatus', args),
     create: (args) => ipcRenderer.invoke('folderWorkspaces:create', args),
     update: (args) => ipcRenderer.invoke('folderWorkspaces:update', args),
@@ -828,6 +874,7 @@ const api = {
   } satisfies PreloadApi['sparsePresets'],
 
   worktrees: {
+    ...chatSurfaceWorktreesBridge,
     list: (args) => ipcRenderer.invoke('worktrees:list', args),
     listRetiredNames: (args) => ipcRenderer.invoke('worktrees:listRetiredNames', args),
 
@@ -993,6 +1040,9 @@ const api = {
 
   pty: {
     spawn: (opts: {
+      /** The pane's agent, whose command the host plans; `command` is then empty. */
+      agentLaunch?: AgentPaneLaunchRequest
+      resumeOrigin?: 'saved'
       cols: number
       rows: number
       cwd?: string
@@ -1175,7 +1225,8 @@ const api = {
     kill: (id: string, opts?: { keepHistory?: boolean }): Promise<void> =>
       ipcRenderer.invoke('pty:kill', { id, keepHistory: opts?.keepHistory ?? false }),
 
-    listSessions: (): Promise<PtyListedSession[]> => ipcRenderer.invoke('pty:listSessions'),
+    listSessions: (scope?: PtySessionListScope): Promise<PtyListedSession[]> =>
+      ipcRenderer.invoke('pty:listSessions', scope),
     getAuthoritativeBufferSnapshotCapabilities: (
       ids: string[]
     ): Promise<{ id: string; authoritative: boolean | null }[]> =>
@@ -1482,6 +1533,7 @@ const api = {
     workItemByOwnerRepo: (args: {
       repoPath: string
       repoId?: string
+      sourceContext?: unknown
       owner: string
       repo: string
       host?: string
@@ -2349,6 +2401,8 @@ const api = {
 
   codexAccounts: {
     list: (): Promise<unknown> => ipcRenderer.invoke('codexAccounts:list'),
+    rename: (args: { accountId: string; displayName: string | null }): Promise<unknown> =>
+      ipcRenderer.invoke('codexAccounts:rename', args),
     add: (args?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null }): Promise<unknown> =>
       ipcRenderer.invoke('codexAccounts:add', args),
     reauthenticate: (args: {
@@ -2382,6 +2436,8 @@ const api = {
 
   claudeAccounts: {
     list: (): Promise<unknown> => ipcRenderer.invoke('claudeAccounts:list'),
+    rename: (args: { accountId: string; displayName: string | null }): Promise<unknown> =>
+      ipcRenderer.invoke('claudeAccounts:rename', args),
     add: (args?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null }): Promise<unknown> =>
       ipcRenderer.invoke('claudeAccounts:add', args),
     addCustomEndpoint: (args: {
@@ -2595,8 +2651,22 @@ const api = {
   notifications: {
     dispatch: (args: Record<string, unknown>): Promise<NotificationDispatchResult> =>
       ipcRenderer.invoke('notifications:dispatch', args),
-    dismiss: (ids: string[]): Promise<NotificationDismissResult> =>
-      ipcRenderer.invoke('notifications:dismiss', ids),
+    dismiss: (
+      ids: string[],
+      paneKeys?: string[],
+      reads?: unknown[]
+    ): Promise<NotificationDismissResult> =>
+      reads === undefined
+        ? ipcRenderer.invoke('notifications:dismiss', ids, paneKeys)
+        : ipcRenderer.invoke('notifications:dismiss', ids, paneKeys, reads),
+    settleStructuredPrompts: (
+      scope: unknown,
+      sessionId: string,
+      executionHost?: string
+    ): Promise<void> =>
+      ipcRenderer.invoke('notifications:settleStructuredPrompts', scope, sessionId, executionHost),
+    structuredChatClosed: (paneKey: string): Promise<void> =>
+      ipcRenderer.invoke('notifications:structuredChatClosed', paneKey),
     openSystemSettings: (): Promise<void> => ipcRenderer.invoke('notifications:openSystemSettings'),
     setBadgeCount: (count: number): Promise<void> =>
       ipcRenderer.invoke('notifications:setBadgeCount', count),
@@ -2829,6 +2899,7 @@ const api = {
   },
 
   shell: {
+    ...chatSurfaceShellBridge,
     openPath: (path: string): Promise<void> => ipcRenderer.invoke('shell:openPath', path),
 
     openInFileManager: (path: string): Promise<ShellOpenLocalPathResult> =>
@@ -2868,6 +2939,7 @@ const api = {
   },
 
   skills: {
+    ...skillDeletionUnavailable,
     discover: (target?: SkillDiscoveryTarget): Promise<SkillDiscoveryResult> =>
       ipcRenderer.invoke('skills:discover', target),
     freshnessInventory: (): Promise<SkillFreshnessInventory> =>
@@ -3497,6 +3569,7 @@ const api = {
   },
 
   fs: {
+    ...chatSurfaceFsBridge,
     readDir: (args: {
       dirPath: string
       connectionId?: string
@@ -3506,9 +3579,13 @@ const api = {
       filePath: string
       connectionId?: string
       includeLocalLogMetadata?: boolean
+      access?: LocalFileAccess
+      rangePreview?: boolean
+      notebookLimit?: boolean
     }): Promise<{
       content: string
       isBinary: boolean
+      mediaUrl?: string
       isImage?: boolean
       mimeType?: string
       fileIdentity?: string
@@ -3600,18 +3677,28 @@ const api = {
     stat: (args: {
       filePath: string
       connectionId?: string
+      access?: LocalFileAccess
     }): Promise<{ size: number; isDirectory: boolean; mtime: number }> =>
       ipcRenderer.invoke('fs:stat', args),
-    pathExists: (args: { filePath: string; connectionId?: string }): Promise<boolean> =>
-      ipcRenderer.invoke('fs:pathExists', args),
+    pathExists: (args: {
+      filePath: string
+      connectionId?: string
+      access?: LocalFileAccess
+    }): Promise<boolean> => ipcRenderer.invoke('fs:pathExists', args),
+    grantRuntimeFilePreview: () => Promise.resolve(null),
     listFiles: (args: {
       rootPath: string
       connectionId?: string
       excludePaths?: string[]
       requestToken?: string
+      maxResults?: number
+      searchQuery?: string
     }): Promise<string[]> => ipcRenderer.invoke('fs:listFiles', args),
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file),
     cancelListFiles: (args: { requestToken: string }): Promise<void> =>
       ipcRenderer.invoke('fs:cancelListFiles', args),
+    cancelSearch: (args: { requestToken: string }): Promise<void> =>
+      ipcRenderer.invoke('fs:cancelSearch', args),
     search: (args: {
       query: string
       rootPath: string
@@ -3622,6 +3709,7 @@ const api = {
       excludePattern?: string
       maxResults?: number
       connectionId?: string
+      requestToken?: string
     }): Promise<SearchResult> => ipcRenderer.invoke('fs:search', args),
     importExternalPaths: (
       args: {
@@ -3653,6 +3741,7 @@ const api = {
     }> => ipcRenderer.invoke('fs:importExternalPaths', args),
     stageExternalPathsForRuntimeUpload: (args: {
       sourcePaths: string[]
+      nameExtensionlessImages?: boolean
     }): Promise<{
       sources: (
         | {
@@ -3662,7 +3751,11 @@ const api = {
             kind: 'file' | 'directory'
             entries: (
               | { relativePath: string; kind: 'directory' }
-              | { relativePath: string; kind: 'file'; contentBase64: string }
+              | ({
+                  relativePath: string
+                  kind: 'file'
+                  contentBase64: string
+                } & StagedRuntimeUploadFileIdentity)
             )[]
           }
         | {
@@ -3677,6 +3770,26 @@ const api = {
           }
       )[]
     }> => ipcRenderer.invoke('fs:stageExternalPathsForRuntimeUpload', args),
+    uploadPathsToAgentSessionAttachments: (
+      args: AgentSessionAttachmentUploadTarget & { paths: string[]; requestId?: string }
+    ): Promise<AgentSessionAttachmentPathUploadResult> =>
+      ipcRenderer.invoke('fs:uploadPathsToAgentSessionAttachments', args),
+    abortAgentSessionAttachmentUpload: (args: { requestId: string }): Promise<void> =>
+      ipcRenderer.invoke('fs:abortAgentSessionAttachmentUpload', args),
+    onAgentSessionAttachmentUploadProgress: (
+      callback: (payload: AgentSessionAttachmentUploadProgressEvent) => void
+    ): (() => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        payload: AgentSessionAttachmentUploadProgressEvent
+      ): void => callback(payload)
+      ipcRenderer.on('agentSessionAttachment:uploadProgress', listener)
+      return () => ipcRenderer.removeListener('agentSessionAttachment:uploadProgress', listener)
+    },
+    uploadExternalFileToRuntime: (
+      args: RuntimeUploadFileStreamRequest
+    ): Promise<{ byteLength: number }> =>
+      ipcRenderer.invoke('fs:uploadExternalFileToRuntime', args),
     resolveDroppedPathsForAgent: (
       args: {
         paths: string[]
@@ -3904,6 +4017,7 @@ const api = {
   },
 
   ui: {
+    ...chatSurfaceUiBridge,
     get: () => ipcRenderer.invoke('ui:get'),
     set: (args) => ipcRenderer.invoke('ui:set', args),
     recordFeatureInteraction: (id) => ipcRenderer.invoke('ui:recordFeatureInteraction', id),
@@ -4535,6 +4649,11 @@ const api = {
     saveClipboardImageAsTempFile: (args?: {
       connectionId?: string | null
       runtimeEnvironmentId?: string | null
+      agentSessionAttachment?: AgentSessionAttachmentClipboardTarget
+      forNativeChatDraft?: boolean
+      forStructuredChat?: boolean
+      png?: Uint8Array
+      eventImageBytes?: Uint8Array
     }): Promise<string | null> => ipcRenderer.invoke('clipboard:saveImageAsTempFile', args),
     writeClipboardText: (text: string): Promise<void> =>
       ipcRenderer.invoke('clipboard:writeText', text),
@@ -4549,9 +4668,8 @@ const api = {
         mode: options?.mode === 'paste-and-match-style' ? 'paste-and-match-style' : 'paste'
       })
     },
-    performNativeSelectionAction: (action: 'copy' | 'select-all'): void => {
-      ipcRenderer.send('ui:performNativeSelectionAction', action)
-    },
+    performNativeSelectionAction: (action: 'copy' | 'select-all'): Promise<boolean> =>
+      ipcRenderer.invoke('ui:performNativeSelectionAction', action),
     writeClipboardFile: (
       args:
         | {
@@ -4711,9 +4829,17 @@ const api = {
       agent: AgentType,
       sessionId: string,
       limit?: number,
-      transcriptPath?: string
+      transcriptPath?: string,
+      options?: { wakeWslDistro?: boolean; beforeOffset?: number }
     ): Promise<NativeChatReadSessionResult> =>
-      ipcRenderer.invoke('nativeChat:readSession', { agent, sessionId, limit, transcriptPath }),
+      ipcRenderer.invoke('nativeChat:readSession', {
+        agent,
+        sessionId,
+        limit,
+        transcriptPath,
+        wakeWslDistro: options?.wakeWslDistro,
+        beforeOffset: options?.beforeOffset
+      }),
     /** Start live tailing; onAppended fires with only newly-appended messages. Returns an unsubscribe fn that closes the watcher. */
     subscribe: (
       args: {
@@ -4748,11 +4874,16 @@ const api = {
   },
 
   runtime: {
+    subscribe: subscribeLocalRuntime,
     syncWindowGraph: (graph: RuntimeSyncWindowGraph): Promise<RuntimeSyncWindowGraphResult> =>
       ipcRenderer.invoke('runtime:syncWindowGraph', graph),
     getStatus: (): Promise<RuntimeStatus> => ipcRenderer.invoke('runtime:getStatus'),
     call: (args: { method: string; params?: unknown }): Promise<RuntimeRpcResponse<unknown>> =>
-      ipcRenderer.invoke('runtime:call', args),
+      ipcRenderer.invoke('runtime:call', {
+        ...args,
+        params: withPendingCreateAccount(args.method, args.params)
+      }),
+    armStructuredCreateAccount,
     getTerminalFitOverrides: (): Promise<
       { ptyId: string; mode: 'mobile-fit' | 'remote-desktop-fit'; cols: number; rows: number }[]
     > => ipcRenderer.invoke('runtime:getTerminalFitOverrides'),
@@ -4857,6 +4988,10 @@ const api = {
   },
 
   runtimeEnvironments: {
+    desktopCreatedChatIds: (): Promise<string[]> =>
+      ipcRenderer.invoke('runtimeEnvironments:desktopCreatedChatIds'),
+    // This desktop hosts no browser pages for a paired host; its pages stay on the server.
+    prepareBrowserClientHostPlacement: async () => ({ kind: 'server' as const }),
     list: (): Promise<PublicKnownRuntimeEnvironment[]> =>
       ipcRenderer.invoke('runtimeEnvironments:list'),
     addFromPairingCode: (args: {
@@ -4896,15 +5031,24 @@ const api = {
       params?: unknown
       timeoutMs?: number
       expectedEnvironmentPairingRevision?: number
+      expectedEnvironmentRuntimeId?: string
+      background?: boolean
+      wake?: boolean
     }): Promise<RuntimeRpcResponse<unknown>> =>
       ipcRenderer.invoke('runtimeEnvironments:call', args),
+    cancelSubscription: (args: { subscriptionId: string }): Promise<void> =>
+      cancelRuntimeEnvironmentSubscriptionFromPreload(ipcRenderer, args.subscriptionId),
     subscribe: async (
       args: {
+        subscriptionId?: string
         selector: string
         method: string
         params?: unknown
         timeoutMs?: number
         expectedEnvironmentPairingRevision?: number
+        expectedEnvironmentRuntimeId?: string
+        background?: boolean
+        wake?: boolean
       },
       callbacks: {
         onResponse: (response: RuntimeRpcResponse<unknown>) => void
@@ -4916,6 +5060,7 @@ const api = {
       subscribeRuntimeEnvironmentFromPreload(ipcRenderer, args, callbacks)
   },
 
+  agentCliAutoUpdate: agentCliAutoUpdateApi,
   rateLimits: {
     get: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:get'),
     refresh: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:refresh'),
@@ -5329,6 +5474,7 @@ const api = {
   },
 
   speech: {
+    ...chatSurfaceSpeechBridge,
     getCatalog: (): Promise<SpeechModelManifest[]> => ipcRenderer.invoke('speech:getCatalog'),
     getModelStates: (): Promise<SpeechModelState[]> => ipcRenderer.invoke('speech:getModelStates'),
     getOpenAiApiKeyStatus: (): Promise<{ configured: boolean }> =>
@@ -5399,7 +5545,11 @@ const api = {
       ipcRenderer.on('speech:error', listener)
       return () => ipcRenderer.removeListener('speech:error', listener)
     }
-  }
+  },
+  linkPreview: linkPreviewBridge,
+  sharedBotHosts: sharedBotHostsUnavailable,
+  wslMove: wslMoveUnavailable,
+  wslDriveProject: wslDriveProjectUnavailable
 }
 
 // Expose Electron APIs via contextBridge when context-isolated, otherwise attach to the DOM global.

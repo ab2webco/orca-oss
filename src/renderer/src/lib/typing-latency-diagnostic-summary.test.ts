@@ -4,6 +4,7 @@ import {
   summarizeTypingScaleCensus,
   summarizeWorktreeNesting
 } from './typing-latency-diagnostic-summary'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 describe('summarizeLatencySamples', () => {
   it('reports null percentiles with no samples', () => {
@@ -84,7 +85,7 @@ describe('summarizeTypingScaleCensus', () => {
         },
         tabsByWorktree: { wt1: [{}, {}], wt2: [{}] },
         unifiedTabsByWorktree: { wt1: [{}] },
-        agentStatusByPaneKey: { 'tab:leaf-1': {}, 'tab:leaf-2': {} },
+        agentStatusByPaneKey: agentStatusesFrom({ 'tab:leaf-1': {}, 'tab:leaf-2': {} }),
         retainedAgentsByPaneKey: { 'tab:leaf-3': {} },
         activeTabId: 'tab',
         activeTabType: 'terminal',

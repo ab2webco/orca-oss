@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager'
 import { buildAgentSessionContinuationPrompt } from '@/lib/agent-session-continuation'
 import { prepareAgentSessionContinuationFromPane } from './terminal-agent-session-continuation'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
 const store = {
-  agentStatusByPaneKey: {} as Record<
+  agentStatusByPaneKey: agentStatusesFrom({}) as ReadonlyMap<
     string,
     {
       agentType?: string
@@ -69,14 +70,14 @@ describe('buildAgentSessionContinuationPrompt', () => {
 describe('prepareAgentSessionContinuationFromPane', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    store.agentStatusByPaneKey = {
+    store.agentStatusByPaneKey = agentStatusesFrom({
       [`tab-1:${LEAF_ID}`]: {
         agentType: 'claude',
         prompt: 'finish the auth refactor',
         lastAssistantMessage: 'The tests still need updating.',
         providerSession: { transcriptPath: '/home/u/.claude/session.jsonl' }
       }
-    }
+    })
     store.tabsByWorktree = { 'wt-1': [{ id: 'tab-1', launchAgent: 'claude' }] }
   })
 
@@ -105,7 +106,7 @@ describe('prepareAgentSessionContinuationFromPane', () => {
   })
 
   it('falls back to terminal capture when the provider transcript path is blank', () => {
-    store.agentStatusByPaneKey[`tab-1:${LEAF_ID}`]!.providerSession = { transcriptPath: '   ' }
+    store.agentStatusByPaneKey.get(`tab-1:${LEAF_ID}`)!.providerSession = { transcriptPath: '   ' }
     const pane = makePane('latest terminal context')
 
     const request = prepareAgentSessionContinuationFromPane({

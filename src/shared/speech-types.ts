@@ -79,4 +79,9 @@ export type VoiceSettings = {
   microphoneDeviceId: string | null
   /** Cached label for display when the preferred device is unplugged */
   microphoneDeviceLabel: string | null
+  /** Upstream v1.4.304's dictation fields, read by its copied chat code only; our engine reads `language`. */
+  dictationLanguage: string
+  dictationHoldToRecord: boolean
+  removeFillerWords: boolean
+  unloadModelAfterMinutes: number | null
 }

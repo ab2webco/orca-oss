@@ -7,6 +7,7 @@ import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import type { Repo } from '../../../../shared/repo-types'
 import type { WorktreeCardProperty } from '../../../../shared/ui-chrome-types'
 import type { Worktree } from '../../../../shared/worktree/types'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -185,7 +186,7 @@ function setFlatWorktreeState(): void {
     activeModal: '',
     activeView: 'terminal',
     activeWorktreeId: null,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     browserTabsByWorktree: {},
     clearPendingRevealWorktreeId: vi.fn(),
@@ -358,7 +359,7 @@ describe('WorktreeCard memo bail-out across epoch bumps', () => {
     }
     mockStore.state = {
       ...mockStore.state,
-      agentStatusByPaneKey: { [paneKey]: working },
+      agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: working }),
       repos: [...(mockStore.state.repos as Repo[])]
     }
     await renderList(root)
@@ -371,9 +372,9 @@ describe('WorktreeCard memo bail-out across epoch bumps', () => {
 
     mockStore.state = {
       ...mockStore.state,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: { ...working, state: 'blocked', stateStartedAt: now + 1, updatedAt: now + 1 }
-      },
+      }),
       repos: [...(mockStore.state.repos as Repo[])]
     }
     await renderList(root)

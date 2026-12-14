@@ -13,6 +13,7 @@ import {
 } from './active-agent-note-send-test-harness'
 import type { AgentStatusEntry } from '../../../shared/agent-status-types'
 import { makePaneKey } from '../../../shared/stable-pane-id'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const NOW = 1_700_000_000_000
 
@@ -200,9 +201,9 @@ describe('active agent note send', () => {
 
   it('offers the active terminal send target when the focused pane is a fresh agent session', () => {
     const paneKey = makePaneKey('tab-1', LEAF_ID)
-    testState.appState.agentStatusByPaneKey = {
+    testState.appState.agentStatusByPaneKey = agentStatusesFrom({
       [paneKey]: agentStatusEntry(paneKey, { updatedAt: NOW })
-    }
+    })
 
     expect(getActiveAgentNoteTarget(testState.appState, 'wt-1', NOW)).toEqual({
       tabId: 'tab-1',
@@ -213,10 +214,10 @@ describe('active agent note send', () => {
   it('does not offer the active terminal send target for stale or unfocused agent status', () => {
     const focusedPaneKey = makePaneKey('tab-1', LEAF_ID)
     const otherPaneKey = makePaneKey('tab-1', OTHER_LEAF_ID)
-    testState.appState.agentStatusByPaneKey = {
+    testState.appState.agentStatusByPaneKey = agentStatusesFrom({
       [focusedPaneKey]: agentStatusEntry(focusedPaneKey, { updatedAt: NOW - 31 * 60 * 1000 }),
       [otherPaneKey]: agentStatusEntry(otherPaneKey, { updatedAt: NOW })
-    }
+    })
 
     expect(getActiveAgentNoteTarget(testState.appState, 'wt-1', NOW)).toBeNull()
   })
@@ -227,9 +228,9 @@ describe('active agent note send', () => {
     testState.appState.terminalLayoutsByTabId = {
       'tab-1': { activeLeafId: LEAF_ID, ptyIdsByLeafId: { [LEAF_ID]: 'pty-1' } }
     }
-    testState.appState.agentStatusByPaneKey = {
+    testState.appState.agentStatusByPaneKey = agentStatusesFrom({
       [paneKey]: agentStatusEntry(paneKey, { updatedAt: NOW })
-    }
+    })
 
     expect(getActiveAgentNoteTarget(testState.appState, 'wt-1', NOW)).toBeNull()
   })

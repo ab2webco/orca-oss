@@ -20,6 +20,7 @@ import {
   makeUnifiedTab,
   makeWorktree
 } from './worktree-jump-palette-test-fixtures'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('react-i18next', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactI18Next>()
@@ -476,9 +477,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
     // Why split hydration: unified tabs can land before tabsByWorktree; without a re-capture every
     // row ranks IDLE. A deliberate second-row highlight must survive that one re-rank.
     const hydrated = makeRecentTabState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-      },
+      }),
       lastVisitedAtByWorktreeId: { 'wt-beta': Date.now() }
     })
     await renderPalette({ ...hydrated, tabsByWorktree: {} })
@@ -505,9 +506,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
       activeTabId: 'term-alpha',
       activeTabIdByWorktree: { 'wt-alpha': 'term-alpha' },
       activeTabTypeByWorktree: { 'wt-alpha': 'terminal' },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-      }
+      })
     })
     await renderPalette({ ...hydrated, tabsByWorktree: {} })
     expect(getTabRowIds()).toEqual(['tab-beta'])
@@ -523,9 +524,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
   it('ranks a blocked agent above a more recently visited idle tab', async () => {
     await renderPalette(
       makeRecentTabState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-        },
+        }),
         lastVisitedAtByWorktreeId: { 'wt-beta': Date.now() }
       })
     )
@@ -544,9 +545,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
 
     await act(async () => {
       useAppStore.setState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-        }
+        })
       } as Partial<AppState>)
     })
     await flushEffects()
@@ -600,9 +601,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
         activeTabId: 'term-alpha',
         activeTabIdByWorktree: { 'wt-alpha': 'term-alpha' },
         activeTabTypeByWorktree: { 'wt-alpha': 'terminal' },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-        },
+        }),
         lastVisitedAtByWorktreeId: { 'wt-beta': Date.now() }
       })
     )
@@ -621,9 +622,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
         activeTabId: 'term-alpha',
         activeTabIdByWorktree: { 'wt-alpha': 'term-alpha' },
         activeTabTypeByWorktree: { 'wt-alpha': 'terminal' },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'working', Date.now())
-        }
+        })
       })
     )
 
@@ -653,9 +654,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
         activeTabId: 'term-alpha',
         activeTabIdByWorktree: { 'wt-alpha': 'term-alpha' },
         activeTabTypeByWorktree: { 'wt-alpha': 'terminal' },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'done', Date.now())
-        }
+        })
       })
     )
 
@@ -667,9 +668,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
   it('still lists a non-current tab whose agent is done', async () => {
     await renderPalette(
       makeRecentTabState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'done', Date.now())
-        }
+        })
       })
     )
 
@@ -749,9 +750,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
     await renderPalette(
       makeRecentTabState({
         worktreesByRepo: { 'repo-1': [alpha, beta] },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-        }
+        })
       })
     )
 
@@ -798,9 +799,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
     await act(async () => {
       useAppStore.setState({
         unreadTerminalTabs: {},
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'working', Date.now())
-        }
+        })
       } as Partial<AppState>)
     })
     await flushEffects()
@@ -820,9 +821,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
         activeTabId: 'term-alpha',
         activeTabIdByWorktree: { 'wt-alpha': 'term-alpha' },
         activeTabTypeByWorktree: { 'wt-alpha': 'terminal' },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'working', Date.now())
-        }
+        })
       })
     )
 
@@ -830,9 +831,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
 
     await act(async () => {
       useAppStore.setState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'done', Date.now())
-        }
+        })
       } as Partial<AppState>)
     })
     await flushEffects()
@@ -892,9 +893,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
   it('keeps the agent badge on an Open Tabs row a query surfaced', async () => {
     await renderPalette(
       makeRecentTabState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'working', Date.now())
-        }
+        })
       })
     )
 

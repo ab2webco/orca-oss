@@ -11,6 +11,7 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
 import { makePaneKey } from '../../../../shared/stable-pane-id'
 import { buildRetainedAgentsSyncSnapshot } from './useRetainedAgents'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const ACTIVE_PANE_KEY = makePaneKey('tab-active', '22222222-2222-4222-8222-222222222222')
 const ARCHIVED_PANE_KEY = makePaneKey('tab-archived', '33333333-3333-4333-8333-333333333333')
@@ -123,7 +124,7 @@ describe('buildRetainedAgentsSyncSnapshot', () => {
         [activeWorktree.id]: [activeTab],
         [archivedWorktree.id]: [archivedTab]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [ACTIVE_PANE_KEY]: makeEntry({
           paneKey: ACTIVE_PANE_KEY,
           state: 'working',
@@ -136,7 +137,7 @@ describe('buildRetainedAgentsSyncSnapshot', () => {
           updatedAt: 20_000,
           stateStartedAt: 20_000
         })
-      },
+      }),
       now: 10_000 + AGENT_STATUS_STALE_AFTER_MS + 1
     })
 
@@ -158,7 +159,7 @@ describe('buildRetainedAgentsSyncSnapshot', () => {
       worktreesByRepo: {},
       folderWorkspaces: [folderWorkspace, archivedFolderWorkspace],
       tabsByWorktree: { [workspaceKey]: [tab], [archivedWorkspaceKey]: [archivedTab] },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [FOLDER_PANE_KEY]: makeEntry({
           paneKey: FOLDER_PANE_KEY,
           state: 'done',
@@ -169,7 +170,7 @@ describe('buildRetainedAgentsSyncSnapshot', () => {
           state: 'done',
           updatedAt: 10_000
         })
-      },
+      }),
       now: 10_000
     })
 

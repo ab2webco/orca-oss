@@ -1,6 +1,7 @@
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import { subagentDotState } from '../../../../shared/agent-subagent-dot-state'
 
 /** Row-identity key for an in-process subagent child row. The NUL separator
  *  cannot appear in real pane keys, so synthetic keys can never collide with
@@ -29,7 +30,8 @@ export function buildSubagentChildRows(args: {
     return []
   }
   return subagents.map((subagent) => {
-    const activeState = args.parentIsFresh && subagent.state !== 'idle' ? subagent.state : undefined
+    const dotState = subagentDotState(subagent.state)
+    const activeState = args.parentIsFresh && dotState !== 'idle' ? dotState : undefined
     const state = activeState ?? 'idle'
     const startedAt = subagent.startedAt > 0 ? subagent.startedAt : args.parentEntry.stateStartedAt
     const paneKey = subagentRowKey(args.parentEntry.paneKey, subagent.id)

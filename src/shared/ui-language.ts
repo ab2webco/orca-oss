@@ -1,3 +1,5 @@
+// Why: upstream v1.4.304's type covers ours, so our code and the copied chat code share it (ORCA-1718).
+import type { UiLanguage } from './i18n/ui-language'
 export const UI_LANGUAGE_SYSTEM = 'system'
 export const UI_LANGUAGE_ENGLISH = 'en'
 export const UI_LANGUAGE_SPANISH = 'es'
@@ -8,7 +10,7 @@ export type BuiltInUiLanguage =
   | typeof UI_LANGUAGE_SPANISH
 
 export type PluginUiLanguage = `plugin:${string}`
-export type UiLanguage = BuiltInUiLanguage | PluginUiLanguage
+export type { UiLanguage }
 
 const UI_LANGUAGE_VALUES = new Set<BuiltInUiLanguage>([
   UI_LANGUAGE_SYSTEM,

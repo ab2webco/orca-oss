@@ -24,6 +24,7 @@ import rovoUrl from '../../../shared/agent-icons/rovo.png?url'
 import hermesUrl from '../../../shared/agent-icons/hermes.png?url'
 import devinUrl from '../../../shared/agent-icons/devin.png?url'
 import openclawUrl from '../../../shared/agent-icons/openclaw.png?url'
+import claudeZaiUrl from '../../../shared/agent-icons/claude-zai.png?url'
 
 // Why: these agents have no hand-authored SVG glyph, so previously their icons
 // loaded live from Google's favicon service. That service is unreachable in some
@@ -34,6 +35,8 @@ import openclawUrl from '../../../shared/agent-icons/openclaw.png?url'
 // files; see mobile/src/components/mobile-agent-icon-assets.ts.
 export const AGENT_FAVICON_ASSETS: Partial<Record<TuiAgent, string>> = {
   grok: grokUrl,
+  // Claude GLM runs Z.ai's GLM models, so it shows Z.ai's mark.
+  'claude-zai': claudeZaiUrl,
   'mimo-code': mimoCodeUrl,
   ante: anteUrl,
   trae: traeUrl,

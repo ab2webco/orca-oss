@@ -370,7 +370,7 @@ describe('terminal tab retirement store boundary', () => {
           { tabId: 'tab-1', worktreeId: 'wt-1' },
           { providerSession }
         )
-      expect(store.getState().agentStatusByPaneKey[paneKey]).toMatchObject({
+      expect(store.getState().agentStatusByPaneKey.get(paneKey)).toMatchObject({
         state: 'done',
         interrupted: true
       })

@@ -138,6 +138,7 @@ import { findIndexedWorktreeOwnerForHost } from '@/lib/worktree-runtime-owner-in
 import { catalogRowsEqual, reuseEqualCatalogRows } from './worktree-catalog-reconciliation'
 import { reuseEqualRecordMap } from './repo-identity-reconcile'
 import { showWorktreeCreateWarningToast } from './worktrees/create/worktree-create-warning-toast'
+import { omitAgentStatuses } from './agent-statuses-by-pane-key'
 export type { WorktreeSlice, WorktreeDeleteState } from './worktree-helpers'
 
 // Why: old runtime servers only have `worktree.list`; preserve the large-list UI hydration parity used before `worktree.detectedList` existed.
@@ -2592,7 +2593,10 @@ function buildWorktreePurgeState(s: AppState, worktreeIds: string[]): Partial<Ap
     }
     return next
   })()
-  const nextAgentStatusByPaneKey = omitByPaneKeyTabPrefix(s.agentStatusByPaneKey)
+  const nextAgentStatusByPaneKey = omitAgentStatuses(s.agentStatusByPaneKey, (paneKey) => {
+    const sep = paneKey.indexOf(':')
+    return sep > 0 && doomedTabIds.has(paneKey.slice(0, sep))
+  })
 
   return {
     // Worktree-scoped terminal/tab state

@@ -30,7 +30,7 @@ describe('dropAgentStatus + retention suppressor', () => {
     store.getState().dropAgentStatus('tab-1:0')
 
     const s = store.getState()
-    expect(s.agentStatusByPaneKey['tab-1:0']).toBeUndefined()
+    expect(s.agentStatusByPaneKey.get('tab-1:0')).toBeUndefined()
     // Why: user-initiated dismissal must plant a one-shot suppressor so the
     // retention sync does not resurrect the row on the next render frame.
     expect(s.retentionSuppressedPaneKeys['tab-1:0']).toBe(true)
@@ -106,7 +106,7 @@ describe('dropAgentStatus + retention suppressor', () => {
     store.getState().retainAgents([retained])
 
     // Sanity-check the precondition: both maps carry the paneKey.
-    expect(store.getState().agentStatusByPaneKey['tab-1:0']).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:0')).toBeDefined()
     expect(store.getState().retainedAgentsByPaneKey['tab-1:0']).toBeDefined()
 
     const agentEpochBefore = store.getState().agentStatusEpoch
@@ -116,7 +116,7 @@ describe('dropAgentStatus + retention suppressor', () => {
 
     const s = store.getState()
     // Both maps drop the paneKey in the combined branch.
-    expect(s.agentStatusByPaneKey['tab-1:0']).toBeUndefined()
+    expect(s.agentStatusByPaneKey.get('tab-1:0')).toBeUndefined()
     expect(s.retainedAgentsByPaneKey['tab-1:0']).toBeUndefined()
     // Why: hasLive=true, so the suppressor IS planted (mirrors the live-only
     // test above). The concurrent retained entry does not change that logic —
@@ -184,14 +184,14 @@ describe('dropAgentStatus + retention suppressor', () => {
 
     const s = store.getState()
     expect(s.tabsByWorktree['wt-1']?.some((tab) => tab.id === 'tab-closed')).toBe(false)
-    expect(s.agentStatusByPaneKey['tab-closed:0']).toBeUndefined()
-    expect(s.agentStatusByPaneKey['tab-orphan:0']).toBeUndefined()
+    expect(s.agentStatusByPaneKey.get('tab-closed:0')).toBeUndefined()
+    expect(s.agentStatusByPaneKey.get('tab-orphan:0')).toBeUndefined()
     // No suppressor for the orphan: its tab is already gone, so retention sync
     // never re-surfaces it and a suppressor would leak permanently.
     expect(s.retentionSuppressedPaneKeys['tab-orphan:0']).toBeUndefined()
-    expect(s.agentStatusByPaneKey['tab-active-child:0']).toBeDefined()
-    expect(s.agentStatusByPaneKey['tab-live:0']).toBeDefined()
-    expect(s.agentStatusByPaneKey['tab-other-orphan:0']).toBeDefined()
+    expect(s.agentStatusByPaneKey.get('tab-active-child:0')).toBeDefined()
+    expect(s.agentStatusByPaneKey.get('tab-live:0')).toBeDefined()
+    expect(s.agentStatusByPaneKey.get('tab-other-orphan:0')).toBeDefined()
   })
 
   it('on a paneKey with neither live nor retained entry: no-op (same state reference, no epoch bumps)', () => {

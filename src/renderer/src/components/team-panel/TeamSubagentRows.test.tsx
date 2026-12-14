@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSubagentSnapshot } from '../../../../shared/agent-status-types'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -25,7 +26,7 @@ afterEach(async () => {
     }
   })
   document.body.innerHTML = ''
-  useAppStore.setState({ agentStatusByPaneKey: {} })
+  useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
 })
 
 async function render(subagents?: AgentSubagentSnapshot[]): Promise<HTMLElement> {
@@ -86,11 +87,11 @@ describe('TeamSubagentRows', () => {
 
   it("reads this window's hooks when game.state carries no subagents, as an older host sends", async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-7:leaf': {
           subagents: [{ id: 'a1', agentType: 'Plan', state: 'working', startedAt: NOW - MINUTE }]
         }
-      } as never
+      }) as never
     })
     const container = await render(undefined)
     expect(rowsOf(container).map((row) => row.type)).toEqual(['Plan'])
@@ -98,9 +99,9 @@ describe('TeamSubagentRows', () => {
 
   it("prefers game.state's list, which a remote member's host relays, over this window's", async () => {
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab-7:leaf': { subagents: [{ id: 'stale', state: 'working', startedAt: 1 }] }
-      } as never
+      }) as never
     })
     const container = await render([
       { id: 'a9', agentType: 'Explore', state: 'blocked', startedAt: NOW - MINUTE }

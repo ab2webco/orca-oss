@@ -20,6 +20,7 @@ import { getWorkspaceDecisionDetails } from './WorkspaceSpaceManagerPanel'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import type { Repo } from '../../../../shared/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 function row(overrides: Partial<WorkspaceSpaceWorktree>): WorkspaceSpaceWorktree {
   return {
@@ -122,7 +123,7 @@ function decisionInputs(
     worktreeMap: new Map([[defaultWorktree.id, defaultWorktree]]),
     tabsByWorktree: {},
     ptyIdsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     migrationUnsupportedByPtyId: {},
     runtimePaneTitlesByTabId: {},
     retainedAgentsByPaneKey: {},
@@ -253,7 +254,7 @@ describe('workspace space presentation helpers', () => {
     const count = countWorkspaceSpaceActiveAgents({
       worktreeId: 'wt',
       tabs: [{ id: 'tab-1', title: 'Codex working' }],
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       migrationUnsupportedByPtyId: {},
       runtimePaneTitlesByTabId: {},
       ptyIdsByTabId: { 'tab-1': ['pty-1'] },
@@ -267,7 +268,7 @@ describe('workspace space presentation helpers', () => {
     const count = countWorkspaceSpaceActiveAgents({
       worktreeId: 'wt',
       tabs: [{ id: 'tab-1', title: 'Codex working' }],
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       migrationUnsupportedByPtyId: {},
       runtimePaneTitlesByTabId: {},
       ptyIdsByTabId: {},
@@ -282,9 +283,9 @@ describe('workspace space presentation helpers', () => {
       countWorkspaceSpaceActiveAgents({
         worktreeId: 'wt',
         tabs: [{ id: 'tab-1', title: 'Terminal' }],
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [activeAgent().paneKey]: activeAgent()
-        },
+        }),
         migrationUnsupportedByPtyId: {},
         runtimePaneTitlesByTabId: {},
         ptyIdsByTabId: {},
@@ -296,9 +297,9 @@ describe('workspace space presentation helpers', () => {
       countWorkspaceSpaceActiveAgents({
         worktreeId: 'wt',
         tabs: [{ id: 'tab-1', title: 'Terminal' }],
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [activeAgent().paneKey]: activeAgent({ updatedAt: 1_000 })
-        },
+        }),
         migrationUnsupportedByPtyId: {},
         runtimePaneTitlesByTabId: {},
         ptyIdsByTabId: {},
@@ -406,7 +407,7 @@ describe('workspace space presentation helpers', () => {
     const count = countWorkspaceSpaceActiveAgents({
       worktreeId: 'wt',
       tabs: [],
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       migrationUnsupportedByPtyId: {
         'pty-1': {
           ptyId: 'pty-1',

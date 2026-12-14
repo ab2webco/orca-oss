@@ -1,6 +1,6 @@
 import type { AgentStatusEntry, AgentType } from '../../../../shared/agent-status-types'
 
-export type TerminalTabAgentTypeState = Record<string, AgentStatusEntry>
+export type TerminalTabAgentTypeState = ReadonlyMap<string, AgentStatusEntry>
 export type TerminalTabAgentTypesByLeaf = Readonly<Record<string, AgentType>>
 
 type SelectorDependencies = {
@@ -35,7 +35,7 @@ export function createTerminalTabAgentTypeSelector(
     if (state !== cachedState) {
       const previousByTabId = cachedByTabId
       const nextByTabId = new Map<string, Record<string, AgentType>>()
-      for (const [paneKey, entry] of Object.entries(state)) {
+      for (const [paneKey, entry] of state) {
         dependencies.onEntryVisited?.(paneKey)
         if (!entry.agentType) {
           continue

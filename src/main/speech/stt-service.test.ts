@@ -349,6 +349,22 @@ describe('SttService', () => {
     expect(sink).toHaveBeenCalledWith({ type: 'stopped' })
   })
 
+  it('cancels dictation without delivering the text it had not returned yet', async () => {
+    const sink = vi.fn()
+    const service = new SttService({
+      getModelState: vi.fn().mockResolvedValue({ id: 'openai-model', status: 'ready' }),
+      getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
+    } as never)
+
+    await service.startDictation('openai-model', sink, undefined, 'desktop')
+    service.feedAudio(new Float32Array([0.25, -0.25]), 48000, 'desktop')
+    await service.cancelDictation('desktop')
+
+    expect(sink).toHaveBeenCalledWith({ type: 'ready' })
+    expect(sink).toHaveBeenCalledWith({ type: 'stopped' })
+    expect(sink).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'final' }))
+  })
+
   it('reads the OpenAI key only when finishing cloud dictation', async () => {
     const service = new SttService({
       getModelState: vi.fn().mockResolvedValue({ id: 'openai-model', status: 'ready' }),

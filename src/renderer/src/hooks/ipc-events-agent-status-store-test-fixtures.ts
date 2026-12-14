@@ -5,6 +5,7 @@ import type {
 } from '../store/slices/agent-status'
 import type { AppState } from '../store/types'
 import { makePaneKey } from '../../../shared/stable-pane-id'
+import { agentStatusesFrom, replaceAgentStatuses } from '../store/slices/agent-statuses-by-pane-key'
 
 export const FUTURE_LEAF_ID = '11111111-1111-4111-8111-111111111111'
 export const STALE_LEAF_ID = '22222222-2222-4222-8222-222222222222'
@@ -69,12 +70,11 @@ export function applyMockAgentStatusUpdate(
   state: StoreLike,
   update: AgentStatusBatchUpdate
 ): boolean {
-  const statuses = state.agentStatusByPaneKey as Record<
+  const statuses = (state.agentStatusByPaneKey ?? new Map()) as ReadonlyMap<
     string,
-    | ({ agentType?: string; state?: string; updatedAt?: number } & Record<string, unknown>)
-    | undefined
+    { agentType?: string; state?: string; updatedAt?: number } & Record<string, unknown>
   >
-  const existing = statuses[update.paneKey]
+  const existing = statuses.get(update.paneKey)
   const updatedAt = update.timing?.updatedAt
   if (
     existing?.updatedAt !== undefined &&
@@ -83,18 +83,19 @@ export function applyMockAgentStatusUpdate(
   ) {
     return false
   }
-  const next = { ...statuses }
-  if (update.kind === 'providerSession') {
-    delete next[update.paneKey]
-  } else {
-    next[update.paneKey] = {
-      ...existing,
-      ...update.payload,
-      updatedAt,
-      providerSession: update.metadata?.providerSession
-    }
-  }
-  state.agentStatusByPaneKey = next
+  state.agentStatusByPaneKey = replaceAgentStatuses(statuses, [
+    [
+      update.paneKey,
+      update.kind === 'providerSession'
+        ? null
+        : {
+            ...existing,
+            ...update.payload,
+            updatedAt,
+            providerSession: update.metadata?.providerSession
+          }
+    ]
+  ])
   return true
 }
 
@@ -104,9 +105,7 @@ export function installMockAgentStatusTransaction(state: StoreLike): void {
   ): Result => {
     const stagedState = {
       ...state,
-      agentStatusByPaneKey: {
-        ...(state.agentStatusByPaneKey as Record<string, unknown>)
-      }
+      agentStatusByPaneKey: state.agentStatusByPaneKey
     }
     const attemptedUpdates: AgentStatusBatchUpdate[] = []
     const effects: (() => void)[] = []
@@ -166,7 +165,7 @@ export function buildStoreState(overrides: StoreLike): StoreLike {
     updateTabTitles: vi.fn(),
     runtimePaneTitlesByTabId: {},
     terminalLayoutsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     setAgentStatuses: vi.fn(() => []),
     recordAgentProviderSession: vi.fn(),
     clearTransientAgentStatuses: vi.fn(),

@@ -14,6 +14,7 @@ import { RuntimeRpcCallQueueOverloadError } from '../../shared/runtime-rpc-call-
 import type { RuntimeRpcFailure, RuntimeRpcResponse } from '../../shared/runtime-rpc-envelope'
 import type { RuntimeStatus } from '../../shared/runtime-types'
 import type { Store } from '../persistence'
+import { desktopChatCreationHistory } from './desktop-chat-creation-history'
 import { verifyAndAddRuntimeEnvironmentFromPairingCode } from './runtime-environment-pairing-verification'
 import { closeRemoteRuntimeRequestConnection } from './runtime-environment-request-connections'
 import {
@@ -21,6 +22,7 @@ import {
   clearSharedControlSupport,
   getRuntimeEnvironmentStatus
 } from './runtime-environment-transport-routing'
+import type { RuntimeEnvironmentCallOptions } from './runtime-environment-call-options'
 
 const manuallyDisconnectedEnvironmentIds = new Set<string>()
 
@@ -53,6 +55,9 @@ export function registerRuntimeEnvironmentConnectivityHandlers({
   getUserDataPath,
   invalidateTransport
 }: ConnectivityHandlerOptions): void {
+  ipcMain.handle('runtimeEnvironments:desktopCreatedChatIds', () =>
+    desktopChatCreationHistory(getUserDataPath()).sessionIds()
+  )
   ipcMain.handle('runtimeEnvironments:list', () =>
     listEnvironments(getUserDataPath()).map(redactRuntimeEnvironment)
   )
@@ -88,6 +93,7 @@ export function registerRuntimeEnvironmentConnectivityHandlers({
         throw new Error('Choose another Active Server in Advanced before removing this server.')
       }
       const removed = removeEnvironment(getUserDataPath(), args.selector)
+      desktopChatCreationHistory(getUserDataPath()).removeEnvironment(removed.id)
       manuallyDisconnectedEnvironmentIds.delete(removed.id)
       invalidateTransport(removed.id)
       closeLegacySelectorTransport(args.selector, removed.id)
@@ -183,12 +189,17 @@ function registerPassiveCallHandler(getUserDataPath: () => string): void {
         params?: unknown
         timeoutMs?: number
         expectedEnvironmentPairingRevision?: number
-      }
+      } & RuntimeEnvironmentCallOptions
     ): Promise<RuntimeRpcResponse<unknown>> => {
       const environment = resolveEnvironment(getUserDataPath(), args.selector)
       if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
         return manuallyDisconnectedResponse(environment)
       }
+      desktopChatCreationHistory(getUserDataPath()).recordCreate(
+        environment.id,
+        args.method,
+        args.params
+      )
       let response: RuntimeRpcResponse<unknown>
       try {
         response = await callRuntimeEnvironment(
@@ -197,7 +208,9 @@ function registerPassiveCallHandler(getUserDataPath: () => string): void {
           args.method,
           args.params,
           args.timeoutMs,
-          args.expectedEnvironmentPairingRevision
+          args.expectedEnvironmentPairingRevision,
+          undefined,
+          { expectedEnvironmentRuntimeId: args.expectedEnvironmentRuntimeId }
         )
       } catch (error) {
         const failure = runtimeEnvironmentCallFailure(environment, args.method, error)

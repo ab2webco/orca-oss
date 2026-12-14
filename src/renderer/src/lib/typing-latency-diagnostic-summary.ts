@@ -94,7 +94,7 @@ export type TypingCensusStoreShape = {
   worktreesByRepo?: Record<string, WorktreeLike[]> | null
   tabsByWorktree?: Record<string, unknown[]> | null
   unifiedTabsByWorktree?: Record<string, unknown[]> | null
-  agentStatusByPaneKey?: CountableRecord
+  agentStatusByPaneKey?: ReadonlyMap<string, unknown> | null
   retainedAgentsByPaneKey?: CountableRecord
   activeTabId?: string | null
   activeTabType?: string | null
@@ -199,7 +199,7 @@ export function summarizeTypingScaleCensus(input: {
   const state = input.state
   const settings = state?.settings ?? null
   const worktreePaths = collectWorktreePaths(state?.worktreesByRepo)
-  const storeLive = countRecord(state?.agentStatusByPaneKey)
+  const storeLive = state?.agentStatusByPaneKey?.size ?? 0
   const storeRetained = countRecord(state?.retainedAgentsByPaneKey)
   return {
     appVersion: input.appVersion,

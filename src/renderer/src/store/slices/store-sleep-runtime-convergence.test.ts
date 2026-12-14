@@ -200,7 +200,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
     ).rejects.toThrow('runtime graph unavailable')
 
     expect(store.getState().ptyIdsByTabId['tab-1']).toEqual(['remote:runtime-1@@pty-1'])
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')).toBeDefined()
     expect(store.getState().suppressedPtyExitIds['remote:runtime-1@@pty-1']).toBeUndefined()
     expect(mockUnregisterPtyDataHandlers).toHaveBeenCalledWith(['remote:runtime-1@@pty-1'])
   })
@@ -693,7 +693,7 @@ describe('shutdownWorktreeTerminals (sleep) — agent status hygiene', () => {
 
     expect(mockRestorePtyDataHandlersAfterFailedShutdown).toHaveBeenCalledWith(handlerSnapshots)
     expect(store.getState().ptyIdsByTabId['tab-1']).toEqual(['pty-1'])
-    expect(store.getState().agentStatusByPaneKey['tab-1:leaf-1']).toBeDefined()
+    expect(store.getState().agentStatusByPaneKey.get('tab-1:leaf-1')).toBeDefined()
     expect(store.getState().suppressedPtyExitIds['pty-1']).toBeUndefined()
   })
 

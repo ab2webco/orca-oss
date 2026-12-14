@@ -90,16 +90,42 @@ export const panelPongSchema = z.object({
   pingId: z.number().int().nonnegative()
 })
 
+/** `panel_forbidden` is ours and the only one plugins see; `not_permitted` is upstream's name for it,
+ *  accepted so upstream's typed code reads ours, and renamed before it reaches a plugin. */
 export type PluginPanelActionErrorCode =
   | 'invalid_request'
   | 'unknown_method'
   | 'capability_denied'
   | 'consent_required'
   | 'panel_forbidden'
+  | 'not_permitted'
   | 'invalid_params'
   | 'rate_limited'
   | 'unavailable'
   | 'action_failed'
+
+/** The codes a plugin can receive: the documented panel-bridge set. */
+export type PluginFacingPanelErrorCode = Exclude<PluginPanelActionErrorCode, 'not_permitted'>
+
+/** A sandboxed panel's refusal reaches a plugin as `panel_forbidden`, whichever name the host used. */
+export function pluginFacingPanelErrorCode(
+  code: PluginPanelActionErrorCode
+): PluginFacingPanelErrorCode {
+  return code === 'not_permitted' ? 'panel_forbidden' : code
+}
+
+/** The renderer's view: upstream's typed plugin API knows the refusal only as `not_permitted`. */
+export type RendererPanelActionOutcome =
+  | { ok: true; value: unknown }
+  | { ok: false; code: Exclude<PluginPanelActionErrorCode, 'panel_forbidden'>; error: string }
+
+export function rendererPanelActionOutcome(
+  outcome: PluginPanelActionOutcome
+): RendererPanelActionOutcome {
+  return outcome.ok || outcome.code !== 'panel_forbidden'
+    ? (outcome as RendererPanelActionOutcome)
+    : { ok: false, code: 'not_permitted', error: outcome.error }
+}
 
 /** Result message posted back into the panel iframe. */
 export type PluginPanelActionResultMessage = {
@@ -107,7 +133,7 @@ export type PluginPanelActionResultMessage = {
   requestId: string
   ok: boolean
   value?: unknown
-  errorCode?: PluginPanelActionErrorCode
+  errorCode?: PluginFacingPanelErrorCode
   error?: string
 }
 

@@ -1,5 +1,10 @@
 import { isWorkItemLinkQueryTooLarge } from './work-item-link-query-bounds'
 
+/** Upstream v1.4.304's incident-route fold, used by the copied workspace-reference code (ORCA-1718). */
+export function toGitLabIssueRoutePath(pathname: string): string {
+  return pathname.replace(/\/-\/issues\/incident\/(?=\d)/, '/-/issues/')
+}
+
 // Why: GitLab project paths can include nested groups, and the host may
 // be self-hosted (gitlab.example.com), so the URL pattern uses the
 // project-internal `/-/` separator as the GitLab-specific signal rather

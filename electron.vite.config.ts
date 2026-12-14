@@ -293,7 +293,9 @@ export const electronViteConfig: UserConfig = {
   preload: {
     build: {
       externalizeDeps: {
-        exclude: ['@electron-toolkit/preload']
+        // Why zod: upstream's plugin schemas reach the preload, and a sandboxed preload cannot
+        // require a package, so it is bundled as upstream bundles every preload dependency.
+        exclude: ['@electron-toolkit/preload', 'zod']
       }
     }
   },

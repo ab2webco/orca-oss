@@ -39,6 +39,8 @@ import type {
 } from '../../shared/types'
 
 export type WorktreeApi = {
+  /** The window reopened a slept agent whose tab is gone in a fresh tab; main drops that sleep record. */
+  retireStrandedSleepRecord: (args: { worktreeId: string; paneKey: string }) => Promise<void>
   list: (args: { repoId: string }) => Promise<Worktree[]>
   listRetiredNames: (args: { repoId: string }) => Promise<RetiredNameRegistry>
   listDetected: {
@@ -137,6 +139,8 @@ export type WorktreeApi = {
 
 export type FolderWorkspacesApi = {
   list: () => Promise<FolderWorkspace[]>
+  /** One folder workspace by id; null when it is gone. */
+  get: (args: { folderWorkspaceId: string }) => Promise<FolderWorkspace | null>
   getPathStatus: (args: FolderWorkspacePathStatusRequest) => Promise<FolderWorkspacePathStatus>
   create: (args: {
     projectGroupId: string

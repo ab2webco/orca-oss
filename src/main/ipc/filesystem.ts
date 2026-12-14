@@ -1,5 +1,9 @@
 /* eslint-disable max-lines */
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { isChatImageAccess, resolveReadPathForAccess } from './user-named-file-path'
+import { imageMimeTypeBySignature } from './image-mime-by-signature'
+import type { LocalFileAccess } from '../../shared/file-access/local-file-access'
+import { MAX_NOTEBOOK_FILE_BYTES } from '../../shared/editor/notebooks/notebook-size-limits'
+import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { readdir, readFile, writeFile, stat, lstat, open, rename, rm } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -94,6 +98,8 @@ import { resolveAuthorizedPath, authorizeExternalPath } from './filesystem-auth'
 import { resolveRegisteredWorktreePath } from './registered-worktree-roots-cache'
 import { validateGitRelativeFilePath, isENOENT } from './filesystem-path-containment'
 import { listQuickOpenFiles } from './filesystem-list-files'
+import { registerRuntimeUploadFileHandler } from './runtime-upload-file-ipc'
+import { registerAgentSessionAttachmentUploadHandlers } from './agent-session-attachment-upload-ipc'
 import { registerFilesystemMutationHandlers } from './filesystem-mutations'
 import { searchWithGitGrep } from './filesystem-search-git'
 import {
@@ -584,7 +590,14 @@ export function registerFilesystemHandlers(
     'fs:readFile',
     async (
       _event,
-      args: { filePath: string; connectionId?: string; includeLocalLogMetadata?: boolean }
+      args: {
+        filePath: string
+        connectionId?: string
+        includeLocalLogMetadata?: boolean
+        access?: LocalFileAccess
+        rangePreview?: boolean
+        notebookLimit?: boolean
+      }
     ): Promise<{
       content: string
       isBinary: boolean
@@ -596,13 +609,21 @@ export function registerFilesystemHandlers(
         const provider = requireSshFilesystemProvider(args.connectionId)
         return provider.readFile(args.filePath)
       }
-      const filePath = await resolveAuthorizedPath(args.filePath, store)
+      const filePath = await resolveReadPathForAccess(args.filePath, args.access, store)
       if (args.includeLocalLogMetadata === true) {
         return readLocalLogSnapshot(filePath)
       }
       const stats = await stat(filePath)
-      const mimeType = PREVIEWABLE_BINARY_MIME_TYPES[extname(filePath).toLowerCase()]
-      const sizeLimit = mimeType ? MAX_PREVIEWABLE_BINARY_SIZE : MAX_TEXT_FILE_SIZE
+      // Why by bytes for chat images: Telegram's `.jpg` links lead to extensionless files.
+      const mimeType =
+        PREVIEWABLE_BINARY_MIME_TYPES[extname(filePath).toLowerCase()] ??
+        (isChatImageAccess(args.access) ? await imageMimeTypeBySignature(filePath) : undefined)
+      const sizeLimit = mimeType
+        ? MAX_PREVIEWABLE_BINARY_SIZE
+        : // Why the requested name: the editor picks its notebook view from it, not from the target.
+          args.notebookLimit === true && /\.ipynb$/i.test(args.filePath)
+          ? MAX_NOTEBOOK_FILE_BYTES
+          : MAX_TEXT_FILE_SIZE
       if (stats.size > sizeLimit) {
         throw new Error(
           `File too large: ${(stats.size / 1024 / 1024).toFixed(1)}MB exceeds ${sizeLimit / 1024 / 1024}MB limit`
@@ -920,6 +941,8 @@ export function registerFilesystemHandlers(
   )
 
   registerFilesystemMutationHandlers(store)
+  registerRuntimeUploadFileHandler()
+  registerAgentSessionAttachmentUploadHandlers()
 
   ipcMain.handle('fs:authorizeExternalPath', (_event, args: { targetPath: string }): void => {
     authorizeExternalPath(args.targetPath)
@@ -929,14 +952,14 @@ export function registerFilesystemHandlers(
     'fs:stat',
     async (
       _event,
-      args: { filePath: string; connectionId?: string }
+      args: { filePath: string; connectionId?: string; access?: unknown }
     ): Promise<{ size: number; isDirectory: boolean; mtime: number }> => {
       if (args.connectionId) {
         const provider = requireSshFilesystemProvider(args.connectionId)
         const s = await provider.stat(args.filePath)
         return { size: s.size, isDirectory: s.type === 'directory', mtime: s.mtime }
       }
-      const filePath = await resolveAuthorizedPath(args.filePath, store)
+      const filePath = await resolveReadPathForAccess(args.filePath, args.access, store)
       const stats = await stat(filePath)
       return {
         size: stats.size,
@@ -948,14 +971,17 @@ export function registerFilesystemHandlers(
 
   ipcMain.handle(
     'fs:pathExists',
-    async (_event, args: { filePath: string; connectionId?: string }): Promise<boolean> => {
+    async (
+      _event,
+      args: { filePath: string; connectionId?: string; access?: unknown }
+    ): Promise<boolean> => {
       try {
         if (args.connectionId) {
           const provider = requireSshFilesystemProvider(args.connectionId)
           await provider.stat(args.filePath)
           return true
         }
-        const filePath = await resolveAuthorizedPath(args.filePath, store)
+        const filePath = await resolveReadPathForAccess(args.filePath, args.access, store)
         await stat(filePath)
         return true
       } catch (error) {
@@ -968,146 +994,171 @@ export function registerFilesystemHandlers(
   )
 
   // ─── Search ────────────────────────────────────────────
+  const searchFiles = async (
+    event: IpcMainInvokeEvent,
+    args: SearchOptions & { connectionId?: string },
+    signal: AbortSignal | undefined
+  ): Promise<SearchResult> => {
+    if (args.connectionId) {
+      const provider = requireSshFilesystemProvider(args.connectionId)
+      return provider.search(args)
+    }
+    const rootPath = await resolveAuthorizedPath(args.rootPath, store)
+    const localGitOptions = getLocalGitOptionsForRegisteredWorktree(store, args.rootPath, rootPath)
+    const maxResults = Math.max(
+      1,
+      Math.min(args.maxResults ?? DEFAULT_SEARCH_MAX_RESULTS, DEFAULT_SEARCH_MAX_RESULTS)
+    )
+    const searchKey = `${event.sender.id}:${rootPath}`
+    // Why: WSL's bash exit 127 is ambiguous with a real executable returning 127.
+    const wslDistroForOutput = parseWslPath(rootPath)?.distro ?? localGitOptions.wslDistro
+
+    if (wslDistroForOutput && !(await checkRgAvailable(rootPath, localGitOptions.wslDistro))) {
+      return searchWithGitGrep(rootPath, args, maxResults, localGitOptions)
+    }
+
+    return new Promise<SearchResult>((resolvePromise) => {
+      const rgArgs = buildRgArgs(args.query, rootPath, args)
+
+      // Why: kill the prior rg so it stops parsing thousands of matches on the main thread (the large-repo freeze) after the UI moved on.
+      const previousChild = activeTextSearches.get(searchKey)
+      if (previousChild) {
+        killSpawnedRipgrepProcess(previousChild)
+      }
+
+      const acc = createAccumulator()
+      let stdoutBuffer = ''
+      let resolved = false
+      let processErrorObserved = false
+      let unavailableExitObserved = false
+      let child: ChildProcess | null = null
+      let killTimeout: ReturnType<typeof setTimeout>
+
+      const transformAbsPath = wslDistroForOutput
+        ? (p: string): string => (p.startsWith('/') ? toWindowsWslPath(p, wslDistroForOutput) : p)
+        : undefined
+
+      const finish = (result: SearchResult | PromiseLike<SearchResult>): void => {
+        if (resolved) {
+          return
+        }
+        resolved = true
+        if (activeTextSearches.get(searchKey) === child) {
+          activeTextSearches.delete(searchKey)
+        }
+        clearTimeout(killTimeout)
+        // Why: child.kill() is advisory; detach our closures so repeated searches don't retain old scans if rg ignores it.
+        child?.stdout?.off('data', handleStdoutData)
+        child?.stderr?.off('data', handleStderrData)
+        child?.off('error', handleError)
+        child?.off('close', handleClose)
+        if (child) {
+          absorbPendingRipgrepSpawnError(child, {
+            errorObserved: processErrorObserved,
+            unavailableExitObserved
+          })
+        }
+        resolvePromise(result)
+      }
+      const resolveOnce = (): void => finish(finalize(acc))
+      const resolveWithoutRipgrep = (): void =>
+        finish(searchWithGitGrep(rootPath, args, maxResults, localGitOptions))
+
+      const processLine = (line: string): void => {
+        const verdict = ingestRgJsonLine(line, rootPath, acc, maxResults, transformAbsPath)
+        if (verdict === 'stop' && child) {
+          killSpawnedRipgrepProcess(child)
+        }
+      }
+
+      const nextChild = wslAwareSpawn('rg', rgArgs, {
+        cwd: rootPath,
+        ...(localGitOptions.wslDistro ? { wslDistro: localGitOptions.wslDistro } : {}),
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+      child = nextChild
+      activeTextSearches.set(searchKey, nextChild)
+
+      const handleStdoutData = (chunk: string): void => {
+        stdoutBuffer += chunk
+        const lines = stdoutBuffer.split('\n')
+        stdoutBuffer = lines.pop() ?? ''
+        for (const line of lines) {
+          processLine(line)
+        }
+      }
+      const handleStderrData = (): void => {
+        // Drain stderr so rg cannot block on a full pipe.
+      }
+      const handleError = (): void => {
+        processErrorObserved = true
+        if (child && isRipgrepUnavailableExit(child, null, null)) {
+          resolveWithoutRipgrep()
+          return
+        }
+        resolveOnce()
+      }
+      const handleClose = (code: number | null, signal: NodeJS.Signals | null): void => {
+        if (
+          child &&
+          isRipgrepUnavailableExit(child, code, signal, {
+            classifyNativeLauncherExit: !wslDistroForOutput
+          })
+        ) {
+          unavailableExitObserved = true
+          resolveWithoutRipgrep()
+          return
+        }
+        if (stdoutBuffer) {
+          processLine(stdoutBuffer)
+        }
+        resolveOnce()
+      }
+
+      nextChild.stdout!.setEncoding('utf-8')
+      nextChild.stdout!.on('data', handleStdoutData)
+      nextChild.stderr!.on('data', handleStderrData)
+      nextChild.once('error', handleError)
+      nextChild.once('close', handleClose)
+      // A cancelled request stops its rg; the matches found so far are returned and dropped.
+      const stopForCancel = (): void => {
+        killSpawnedRipgrepProcess(nextChild)
+        resolveOnce()
+      }
+      if (signal?.aborted) {
+        stopForCancel()
+      }
+      signal?.addEventListener('abort', stopForCancel, { once: true })
+
+      // Why: timeout kills the child mid-scan; mark truncated so the UI shows incomplete results.
+      killTimeout = setTimeout(() => {
+        acc.truncated = true
+        if (child) {
+          killSpawnedRipgrepProcess(child)
+        }
+        resolveOnce()
+      }, SEARCH_TIMEOUT_MS)
+    })
+  }
+  const contentSearchCancellations = createSenderScopedRequestCancellations()
   ipcMain.handle(
     'fs:search',
-    async (event, args: SearchOptions & { connectionId?: string }): Promise<SearchResult> => {
-      if (args.connectionId) {
-        const provider = requireSshFilesystemProvider(args.connectionId)
-        return provider.search(args)
+    async (
+      event,
+      args: SearchOptions & { connectionId?: string; requestToken?: string }
+    ): Promise<SearchResult> => {
+      const { requestToken, ...searchArgs } = args
+      const controller = contentSearchCancellations.begin(event, requestToken)
+      try {
+        return await searchFiles(event, searchArgs, controller?.signal)
+      } finally {
+        contentSearchCancellations.finish(event, requestToken, controller)
       }
-      const rootPath = await resolveAuthorizedPath(args.rootPath, store)
-      const localGitOptions = getLocalGitOptionsForRegisteredWorktree(
-        store,
-        args.rootPath,
-        rootPath
-      )
-      const maxResults = Math.max(
-        1,
-        Math.min(args.maxResults ?? DEFAULT_SEARCH_MAX_RESULTS, DEFAULT_SEARCH_MAX_RESULTS)
-      )
-      const searchKey = `${event.sender.id}:${rootPath}`
-      // Why: WSL's bash exit 127 is ambiguous with a real executable returning 127.
-      const wslDistroForOutput = parseWslPath(rootPath)?.distro ?? localGitOptions.wslDistro
-
-      if (wslDistroForOutput && !(await checkRgAvailable(rootPath, localGitOptions.wslDistro))) {
-        return searchWithGitGrep(rootPath, args, maxResults, localGitOptions)
-      }
-
-      return new Promise<SearchResult>((resolvePromise) => {
-        const rgArgs = buildRgArgs(args.query, rootPath, args)
-
-        // Why: kill the prior rg so it stops parsing thousands of matches on the main thread (the large-repo freeze) after the UI moved on.
-        const previousChild = activeTextSearches.get(searchKey)
-        if (previousChild) {
-          killSpawnedRipgrepProcess(previousChild)
-        }
-
-        const acc = createAccumulator()
-        let stdoutBuffer = ''
-        let resolved = false
-        let processErrorObserved = false
-        let unavailableExitObserved = false
-        let child: ChildProcess | null = null
-        let killTimeout: ReturnType<typeof setTimeout>
-
-        const transformAbsPath = wslDistroForOutput
-          ? (p: string): string => (p.startsWith('/') ? toWindowsWslPath(p, wslDistroForOutput) : p)
-          : undefined
-
-        const finish = (result: SearchResult | PromiseLike<SearchResult>): void => {
-          if (resolved) {
-            return
-          }
-          resolved = true
-          if (activeTextSearches.get(searchKey) === child) {
-            activeTextSearches.delete(searchKey)
-          }
-          clearTimeout(killTimeout)
-          // Why: child.kill() is advisory; detach our closures so repeated searches don't retain old scans if rg ignores it.
-          child?.stdout?.off('data', handleStdoutData)
-          child?.stderr?.off('data', handleStderrData)
-          child?.off('error', handleError)
-          child?.off('close', handleClose)
-          if (child) {
-            absorbPendingRipgrepSpawnError(child, {
-              errorObserved: processErrorObserved,
-              unavailableExitObserved
-            })
-          }
-          resolvePromise(result)
-        }
-        const resolveOnce = (): void => finish(finalize(acc))
-        const resolveWithoutRipgrep = (): void =>
-          finish(searchWithGitGrep(rootPath, args, maxResults, localGitOptions))
-
-        const processLine = (line: string): void => {
-          const verdict = ingestRgJsonLine(line, rootPath, acc, maxResults, transformAbsPath)
-          if (verdict === 'stop' && child) {
-            killSpawnedRipgrepProcess(child)
-          }
-        }
-
-        const nextChild = wslAwareSpawn('rg', rgArgs, {
-          cwd: rootPath,
-          ...(localGitOptions.wslDistro ? { wslDistro: localGitOptions.wslDistro } : {}),
-          stdio: ['ignore', 'pipe', 'pipe']
-        })
-        child = nextChild
-        activeTextSearches.set(searchKey, nextChild)
-
-        const handleStdoutData = (chunk: string): void => {
-          stdoutBuffer += chunk
-          const lines = stdoutBuffer.split('\n')
-          stdoutBuffer = lines.pop() ?? ''
-          for (const line of lines) {
-            processLine(line)
-          }
-        }
-        const handleStderrData = (): void => {
-          // Drain stderr so rg cannot block on a full pipe.
-        }
-        const handleError = (): void => {
-          processErrorObserved = true
-          if (child && isRipgrepUnavailableExit(child, null, null)) {
-            resolveWithoutRipgrep()
-            return
-          }
-          resolveOnce()
-        }
-        const handleClose = (code: number | null, signal: NodeJS.Signals | null): void => {
-          if (
-            child &&
-            isRipgrepUnavailableExit(child, code, signal, {
-              classifyNativeLauncherExit: !wslDistroForOutput
-            })
-          ) {
-            unavailableExitObserved = true
-            resolveWithoutRipgrep()
-            return
-          }
-          if (stdoutBuffer) {
-            processLine(stdoutBuffer)
-          }
-          resolveOnce()
-        }
-
-        nextChild.stdout!.setEncoding('utf-8')
-        nextChild.stdout!.on('data', handleStdoutData)
-        nextChild.stderr!.on('data', handleStderrData)
-        nextChild.once('error', handleError)
-        nextChild.once('close', handleClose)
-
-        // Why: timeout kills the child mid-scan; mark truncated so the UI shows incomplete results.
-        killTimeout = setTimeout(() => {
-          acc.truncated = true
-          if (child) {
-            killSpawnedRipgrepProcess(child)
-          }
-          resolveOnce()
-        }, SEARCH_TIMEOUT_MS)
-      })
     }
   )
+  ipcMain.handle('fs:cancelSearch', (event, args: { requestToken: string }): void => {
+    contentSearchCancellations.cancel(event, args.requestToken)
+  })
 
   // ─── List all files (for quick-open) ─────────────────────
   // Why #7721: token-keyed so a workspace switch aborts the prior full-tree scan (SSH otherwise stacks scans past the 30s timeout).
@@ -1121,6 +1172,7 @@ export function registerFilesystemHandlers(
         connectionId?: string
         excludePaths?: string[]
         requestToken?: string
+        maxResults?: number
       }
     ): Promise<string[]> => {
       const controller = listFilesCancellations.begin(event, args.requestToken)
@@ -1134,10 +1186,17 @@ export function registerFilesystemHandlers(
           // Why: forward excludePaths or nested linked worktrees get double-scanned over SSH, causing timeout-induced partial results.
           return await provider.listFiles(args.rootPath, {
             excludePaths: args.excludePaths,
-            signal: controller?.signal
+            signal: controller?.signal,
+            maxResults: args.maxResults
           })
         }
-        return await listQuickOpenFiles(args.rootPath, store, args.excludePaths, controller?.signal)
+        return await listQuickOpenFiles(
+          args.rootPath,
+          store,
+          args.excludePaths,
+          controller?.signal,
+          args.maxResults
+        )
       } finally {
         listFilesCancellations.finish(event, args.requestToken, controller)
       }

@@ -19,6 +19,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -322,7 +323,7 @@ describe('connectPanePty', () => {
     expect(capturedDataCallback.current).not.toBeNull()
 
     capturedDataCallback.current?.('❯ say hi\r\n✻ Thinking...')
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'working',
       prompt: 'say hi',
       agentType: 'command-code'
@@ -332,14 +333,14 @@ describe('connectPanePty', () => {
       '\r\n✻ Thought for 1 second\r\n:: Hi! How can I help you today?\r\n❯ Ask your question...'
     )
     vi.advanceTimersByTime(1499)
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'working',
       prompt: 'say hi',
       agentType: 'command-code'
     })
 
     vi.advanceTimersByTime(1)
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'done',
       prompt: 'say hi',
       agentType: 'command-code'
@@ -377,7 +378,7 @@ describe('connectPanePty', () => {
     capturedDataCallback.current?.('\r\n✧ Investigating... esc to interrupt')
     vi.advanceTimersByTime(500)
 
-    expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
       state: 'working',
       prompt: 'Run a slow command',
       agentType: 'command-code'
@@ -402,7 +403,7 @@ describe('connectPanePty', () => {
       }
     })
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       paneKey,
       state: 'done',
       prompt: 'Fix the spinner',
@@ -410,7 +411,7 @@ describe('connectPanePty', () => {
       updatedAt: Date.now(),
       stateStartedAt: Date.now(),
       stateHistory: []
-    }
+    })
 
     connectPanePty(pane as never, manager as never, deps as never)
     await flushAsyncTicks()
@@ -420,7 +421,7 @@ describe('connectPanePty', () => {
     capturedDataCallback.current?.('❯ Fix the spinner\r\n\x1b[35m✻ Threading...\x1b[0m')
 
     expect(mockStoreState.setAgentStatus).not.toHaveBeenCalled()
-    expect((mockStoreState.agentStatusByPaneKey[paneKey] as { state?: unknown })?.state).toBe(
+    expect((mockStoreState.agentStatusByPaneKey.get(paneKey) as { state?: unknown })?.state).toBe(
       'done'
     )
   })
@@ -443,7 +444,7 @@ describe('connectPanePty', () => {
       }
     })
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       paneKey,
       state: 'done',
       prompt: 'Fix the spinner',
@@ -451,7 +452,7 @@ describe('connectPanePty', () => {
       updatedAt: Date.now(),
       stateStartedAt: Date.now(),
       stateHistory: []
-    }
+    })
 
     connectPanePty(pane as never, manager as never, deps as never)
     await flushAsyncTicks()

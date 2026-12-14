@@ -68,12 +68,12 @@ export function activateCyclableTab(store: AppStoreState, next: TypeCyclableTab)
       store.activateTab?.(next.tabId)
     }
     store.setActiveTabType('browser')
-  } else if (next.type === 'simulator') {
+  } else if (next.type === 'simulator' || next.type === 'agent-session') {
     store.setActiveTab(next.tabId ?? next.id)
     if (next.tabId) {
       store.activateTab?.(next.tabId)
     }
-    store.setActiveTabType('simulator')
+    store.setActiveTabType(next.type)
   } else {
     // Why: `setActiveFile` targets the file entity (its implicit activateTab
     // picks the first matching tab in the active group); `activateTab(tabId)`

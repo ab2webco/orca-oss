@@ -3,6 +3,7 @@ import { buildMobileSessionTabSnapshots, registerRuntimeTerminalTab } from './sy
 import { makeAgentStatusEntry, makeState } from './sync-runtime-graph-test-harness'
 import { getDefaultSettings } from '../../../shared/constants'
 import type { AppState } from '../store/types'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 function registerMobileTestSurface(args: {
   tabId: string
@@ -184,13 +185,13 @@ describe('buildMobileSessionTabSnapshots', () => {
         runtimePaneTitlesByTabId: {
           'term-1': { 1: 'Codex working', 2: 'zsh' }
         },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [`term-1:${agentLeafId}`]: makeAgentStatusEntry({
             paneKey: `term-1:${agentLeafId}`,
             agentType: 'codex',
             terminalTitle: 'Codex working'
           })
-        },
+        }),
         nativeChatLaunchDraftByTabId: {
           'term-1': {
             tabId: 'term-1',
@@ -315,12 +316,12 @@ describe('buildMobileSessionTabSnapshots', () => {
         runtimePaneTitlesByTabId: {
           'term-reorder': { 1: 'Codex working', 2: 'fish' }
         },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [`term-reorder:${agentLeafId}`]: makeAgentStatusEntry({
             paneKey: `term-reorder:${agentLeafId}`,
             terminalTitle: 'Codex working'
           })
-        }
+        })
       })
 
       const tabs = buildMobileSessionTabSnapshots(state)[0]?.tabs ?? []
@@ -357,7 +358,7 @@ describe('buildMobileSessionTabSnapshots', () => {
         }
       } as AppState['terminalLayoutsByTabId'],
       settings: { ...getDefaultSettings('/tmp'), tabAutoGenerateTitle: true },
-      agentStatusByPaneKey: {}
+      agentStatusByPaneKey: agentStatusesFrom({})
     })
 
     expect(buildMobileSessionTabSnapshots(state)[0]?.tabs).toEqual([
@@ -385,7 +386,7 @@ describe('buildMobileSessionTabSnapshots', () => {
           ptyIdsByLeafId: { [leafId]: 'pty-1' }
         }
       } as AppState['terminalLayoutsByTabId'],
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'fix parity',
@@ -396,7 +397,7 @@ describe('buildMobileSessionTabSnapshots', () => {
           terminalTitle: 'codex [working]',
           stateHistory: []
         }
-      }
+      })
     })
 
     expect(buildMobileSessionTabSnapshots(state)[0]?.tabs).toMatchObject([
@@ -429,7 +430,7 @@ describe('buildMobileSessionTabSnapshots', () => {
           ptyIdsByLeafId: { [leafId]: 'pty-1' }
         }
       } as AppState['terminalLayoutsByTabId'],
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'stale task',
@@ -440,7 +441,7 @@ describe('buildMobileSessionTabSnapshots', () => {
           terminalTitle: 'claude working',
           stateHistory: []
         }
-      }
+      })
     })
 
     const [tab] = buildMobileSessionTabSnapshots(state)[0]?.tabs ?? []

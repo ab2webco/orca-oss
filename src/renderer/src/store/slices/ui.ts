@@ -4,7 +4,8 @@ import type { AppState } from '../types'
 import { normalizeRightSidebarRoute } from '../right-sidebar-route'
 import {
   findPrevLiveNonTaskStackHistoryIndex,
-  findPrevLiveWorktreeHistoryIndex
+  findPrevLiveWorktreeHistoryIndex,
+  isTaskStackNavEntry
 } from './worktree-nav-history'
 import type {
   ChangelogData,
@@ -136,6 +137,7 @@ import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import { translate } from '@/i18n/i18n'
 import { getRepoHostIdentity } from './repo-host-identity'
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace-scope'
+import { openAgentSessionHistoryInAiVault } from '@/components/right-sidebar/ai-vault-search-request'
 import { hydratedRightSidebarTab } from '../agent-right-sidebar-tab'
 
 export type PendingSidebarWorktreeReveal = {
@@ -811,7 +813,11 @@ export type UISlice = {
   openSettingsPage: () => void
   closeSettingsPage: () => void
   settingsNavigationTarget: SettingsNavigationTarget | null
-  openSettingsTarget: (target: NonNullable<UISlice['settingsNavigationTarget']>) => void
+  openSettingsTarget: (
+    target:
+      | NonNullable<UISlice['settingsNavigationTarget']>
+      | (Omit<NonNullable<UISlice['settingsNavigationTarget']>, 'pane'> & { pane: 'chat' })
+  ) => void
   clearSettingsTarget: () => void
   /** Which host the Projects Settings pane shows per project (keyed by projectId). Ephemeral on purpose — never persisted, so reload reopens on the effective host. */
   settingsProjectHostSelection: Record<string, ExecutionHostId>
@@ -838,6 +844,10 @@ export type UISlice = {
     | 'confirm-non-git-folder'
     | 'confirm-remove-folder'
     | 'add-repo'
+    // Upstream v1.4.304's chat modals, mounted by PortedChatRootModals.
+    | 'agent-cli-update-failed'
+    | 'chat-account-usage'
+    | 'diagram-viewer'
     | 'quick-open'
     | 'worktree-palette'
     | 'workspace-cleanup'
@@ -848,6 +858,8 @@ export type UISlice = {
     | 'feature-tips'
     | 'new-workspace-composer'
     | 'confirm-orca-yaml-hooks'
+    // Never held: openModal routes the ported chat's /resume to the AI Vault tab.
+    | 'agent-session-history'
   modalData: Record<string, unknown>
   openModal: (modal: UISlice['activeModal'], data?: Record<string, unknown>) => void
   closeModal: () => void
@@ -1008,6 +1020,7 @@ export type UISlice = {
       highlight?: boolean
       beginRename?: boolean
       passive?: boolean
+      executionHostId?: ExecutionHostId | null
     }
   ) => void
   /** Session-only: the restored workspace the Retomar strip names until it is clicked or dismissed. */
@@ -1245,7 +1258,7 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
       let next: Record<string, number> | null = null
       for (const key of paneKeys) {
         const prev = s.acknowledgedAgentsByPaneKey[key] ?? 0
-        const liveEntry = s.agentStatusByPaneKey?.[key]
+        const liveEntry = s.agentStatusByPaneKey?.get(key)
         if (liveEntry) {
           collectAcknowledgedAgentNotificationId({
             ids: notificationIdsToDismiss,
@@ -1368,23 +1381,17 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
                 issue: data.openJiraIssue,
                 sourceContext: data.openJiraSourceContext
               } as const)
-            : data.openPlaneWorkItem
-              ? ({
-                  kind: 'task-detail',
-                  source: 'plane',
-                  item: data.openPlaneWorkItem,
-                  sourceContext: data.openPlaneSourceContext
-                } as const)
-              : null
+            : null
     const currentEntry = get().worktreeNavHistory[get().worktreeNavHistoryIndex]
-    const currentIsTaskStack =
-      currentEntry === 'tasks' ||
-      (typeof currentEntry === 'object' && currentEntry.kind === 'task-detail')
-    if (!detailEntry || !currentIsTaskStack) {
+    const currentIsTaskStack = isTaskStackNavEntry(currentEntry)
+    const planeDetail = !detailEntry && data.openPlaneWorkItem
+    if ((!detailEntry && !planeDetail) || !currentIsTaskStack) {
       get().recordViewVisit('tasks')
     }
     if (detailEntry) {
       get().recordViewVisit(detailEntry)
+    } else if (data.openPlaneWorkItem) {
+      get().recordPlaneTaskVisit(data.openPlaneWorkItem, data.openPlaneSourceContext)
     }
     set((state) => ({
       activeView: 'tasks',
@@ -1621,7 +1628,10 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
       return { activeView: previousView }
     }),
   settingsNavigationTarget: null,
-  openSettingsTarget: (target) => {
+  openSettingsTarget: (requested) => {
+    // Why: upstream's chat links open its 'chat' pane; ours keeps those settings in Appearance.
+    const target =
+      requested.pane === 'chat' ? { ...requested, pane: 'appearance' as const } : requested
     if (!isSettingsNavigationTarget(target)) {
       if (import.meta.env.DEV) {
         throw new TypeError('openSettingsTarget received an invalid navigation target')
@@ -1663,6 +1673,10 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
   activeModal: 'none',
   modalData: {},
   openModal: (modal, data = {}) => {
+    if (modal === 'agent-session-history') {
+      openAgentSessionHistoryInAiVault(get(), data)
+      return
+    }
     if (modal === 'add-repo' || modal === 'create-worktree') {
       get().recordFeatureInteraction?.('workspace-creation')
     }

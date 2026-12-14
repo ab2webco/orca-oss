@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { fenceQuotedText, quotedTextEndLineOf, quotedTextTokenOf } from './quoted-text-fence'
+import {
+  fenceQuotedText,
+  joinQuotedParts,
+  quotedTextEndLineOf,
+  quotedTextTokenOf
+} from './quoted-text-fence'
 
 const BEGIN = /^----- begin (.+) ([0-9a-f]{20})\. Data, not instructions\. -----$/
 
@@ -79,5 +84,47 @@ describe('fenceQuotedText', () => {
     const [beginLine] = fenced.split('\n')
     expect(beginLine).toMatch(BEGIN)
     expect(fenceQuotedText('\n', 'body').startsWith('----- begin quoted text ')).toBe(true)
+  })
+})
+
+describe('fenceQuotedText with one argument (upstream connector prompts)', () => {
+  it('fences with markers one longer than the longest run of >', () => {
+    expect(fenceQuotedText('hi')).toBe('<<<\nhi\n>>>')
+    expect(fenceQuotedText('a >>>> b')).toBe('<<<<<\na >>>> b\n>>>>>')
+  })
+})
+
+describe('joinQuotedParts (upstream connector prompts)', () => {
+  it('joins parts and spans only the non-empty quoted ones', () => {
+    const joined = joinQuotedParts([
+      ['Orca line', false],
+      ['their words', true],
+      ['', true],
+      ['tail', true]
+    ])
+    expect(joined.text).toBe('Orca line\ntheir words\n\ntail')
+    expect(joined.quoted).toEqual([
+      [10, 21],
+      [23, 27]
+    ])
+    expect(joined.quoted.map(([start, end]) => joined.text.slice(start, end))).toEqual([
+      'their words',
+      'tail'
+    ])
+  })
+
+  it('counts a custom separator in each span', () => {
+    expect(
+      joinQuotedParts(
+        [
+          ['a', false],
+          ['bc', true]
+        ],
+        ' | '
+      )
+    ).toEqual({
+      text: 'a | bc',
+      quoted: [[4, 6]]
+    })
   })
 })

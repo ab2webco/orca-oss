@@ -44,6 +44,7 @@ vi.mock('@/runtime/runtime-terminal-inspection', () => ({
 
 import { useRunningTerminalCloseConfirmStore } from '@/store/running-terminal-close-confirm'
 import { closeTerminalTab } from './terminal-tab-actions'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const LEAF = '33333333-3333-4333-8333-333333333333'
 
@@ -67,7 +68,7 @@ function busyTabState(overrides: Record<string, unknown> = {}): Record<string, u
     },
     ptyIdsByTabId: { 'tab-busy': ['pty-busy'] },
     terminalLayoutsByTabId: { 'tab-busy': { ptyIdsByLeafId: { [LEAF]: 'pty-busy' } } },
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     openFiles: [],
     browserTabsByWorktree: {},
     activeWorktreeId: 'wt-1',
@@ -252,7 +253,9 @@ describe('closeTerminalTab running-process confirmation', () => {
 
   it('picks the agent copy for a busy agent pane', async () => {
     getStateMock.mockReturnValue(
-      busyTabState({ agentStatusByPaneKey: { [`tab-busy:${LEAF}`]: { agentType: 'claude' } } })
+      busyTabState({
+        agentStatusByPaneKey: agentStatusesFrom({ [`tab-busy:${LEAF}`]: { agentType: 'claude' } })
+      })
     )
 
     closeTerminalTab('tab-busy')

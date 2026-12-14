@@ -76,6 +76,8 @@ export type CreateWorktreeArgs = {
    *  name. Used when creating from an existing branch whose local branch name
    *  legitimately contains `/` while the worktree directory must not. */
   branchNameOverride?: string
+  /** Upstream's create intent; hosts that predate it ignore it. */
+  branchIntent?: 'open-existing' | 'open-existing-v2' | 'create-new' | 'create-exact'
   setupDecision?: SetupDecision
   sparseCheckout?: CreateSparseCheckoutRequest
   linkedIssue?: number
@@ -186,4 +188,14 @@ export type RemoveWorktreeResult = {
 
 export type ForceDeleteWorktreeBranchResult = {
   deleted: true
+}
+
+/** Upstream v1.4.304's setup-trust prompt payload, read by the copied launch-intent types (ORCA-1718). */
+export type SetupTrustMismatch = { contentHash: string; scriptContent: string }
+
+/** Upstream v1.4.304's checkout progress, read by the copied create-progress views (ORCA-1718). */
+export type WorktreeCheckoutProgress = {
+  percent: number
+  completed: number
+  total: number
 }

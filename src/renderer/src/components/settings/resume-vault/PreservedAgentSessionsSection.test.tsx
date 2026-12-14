@@ -9,6 +9,7 @@ import { TEST_REPO, makeWorktree } from '@/store/slices/store-test-helpers'
 import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session-resume'
 import type { AgentStatusEntry } from '../../../../../shared/agent-status-types'
 import { PreservedAgentSessionsSection } from './PreservedAgentSessionsSection'
+import { agentStatusesFrom } from '../../../store/slices/agent-statuses-by-pane-key'
 
 const confirmMock = vi.fn()
 
@@ -162,7 +163,9 @@ describe('PreservedAgentSessionsSection', () => {
       repos: [{ ...TEST_REPO, executionHostId: 'local' }],
       worktreesByRepo: { repo1: [worktree] },
       sleepingAgentSessionsByPaneKey: { [record.paneKey]: record },
-      agentStatusByPaneKey: { [record.paneKey]: makeAgentStatusEntry({ state: 'working' }) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [record.paneKey]: makeAgentStatusEntry({ state: 'working' })
+      })
     })
 
     render(<PreservedAgentSessionsSection />)

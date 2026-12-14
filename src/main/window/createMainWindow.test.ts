@@ -9,6 +9,10 @@ vi.mock('@electron-toolkit/utils', async () =>
 vi.mock('./macos-tahoe-release', async () =>
   (await import('./createMainWindow-test-harness')).macosTahoeReleaseMock()
 )
+// Why: the activity relay listens to the same window events; these tests count the repaint's own.
+vi.mock('./main-window/main-window-activity', () => ({
+  installMainWindowActivityRelay: () => ({ dispose: () => {} })
+}))
 vi.mock('../app-icon', async () => (await import('./createMainWindow-test-harness')).appIconMock())
 vi.mock('../browser/browser-manager', async () =>
   (await import('./createMainWindow-test-harness')).browserManagerMock()

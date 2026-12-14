@@ -1,4 +1,5 @@
 export const RUNTIME_ENVIRONMENT_HANDLER_CHANNELS = [
+  'runtimeEnvironments:desktopCreatedChatIds',
   'runtimeEnvironments:list',
   'runtimeEnvironments:addFromPairingCode',
   'runtimeEnvironments:verifyAndAddFromPairingCode',

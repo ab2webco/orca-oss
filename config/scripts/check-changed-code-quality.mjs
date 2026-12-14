@@ -4,6 +4,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { resolvePullRequestDiffBase } from './git-pull-request-diff-base.mjs'
+import { proveVerbatimPaths } from './upstream-verbatim.mjs'
+import { renamesSinceBase } from './git-renames-since-base.mjs'
 
 const SOURCE_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/
 export const OXLINT_SCANS = [
@@ -88,12 +90,22 @@ export function collectAddedLineRanges(root, requestedBase) {
     runGit(root, ['ls-files', '--others', '--exclude-standard', '-z'])
   )
   const rangesByFile = new Map()
+  const renames = renamesSinceBase(root, comparisonBase)
 
   for (const file of changedFiles) {
     if (!SOURCE_FILE_PATTERN.test(file) || !existsSync(path.join(root, file))) {
       continue
     }
-    const diff = runGit(root, ['diff', '--unified=0', '--no-color', comparisonBase, '--', file])
+    if (renames.exact.has(file)) {
+      continue
+    }
+    const oldPath = renames.partial.get(file)
+    const diff = runGit(root, [
+      'diff',
+      '--unified=0',
+      '--no-color',
+      ...(oldPath ? ['-M', comparisonBase, '--', oldPath, file] : [comparisonBase, '--', file])
+    ])
     const ranges = parseAddedLineRanges(diff)
     if (ranges.length > 0) {
       rangesByFile.set(file, ranges)
@@ -182,11 +194,33 @@ function runOxlintScan(root, scan, files) {
   return parseOxlintOutput(result.stdout, scan.label).diagnostics ?? []
 }
 
+// Why: upstream code passes upstream's own lint, not ours; a copy is skipped only while git proves
+// its blob still equals the pinned upstream tree, so an edited copy is checked like any other file.
+export function excludeProvenVerbatimFiles(root, rangesByFile, prove = proveVerbatimPaths) {
+  const { proven, available, paths } = prove(root)
+  if (paths.length > 0 && !available) {
+    console.log('Changed-code quality gate: upstream commit unavailable, so no copy is skipped.')
+  }
+  let skipped = 0
+  for (const file of proven) {
+    if (rangesByFile.delete(file)) {
+      skipped += 1
+    }
+  }
+  if (skipped > 0) {
+    console.log(
+      `Changed-code quality gate skips ${skipped} file(s) proven byte-identical to upstream.`
+    )
+  }
+  return skipped
+}
+
 export function main(
   root = process.cwd(),
   requestedBase = process.argv.slice(2).find((argument) => argument !== '--')
 ) {
   const { comparisonBase, rangesByFile } = collectAddedLineRanges(root, requestedBase)
+  excludeProvenVerbatimFiles(root, rangesByFile)
   // Why print the resolved ref and not the requested one: a caller that computes
   // the base separately prints one ref while this measures another, which is how
   // a base fix read as landed for a full sync cycle without effect (ORCA-202).

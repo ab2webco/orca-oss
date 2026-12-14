@@ -1,4 +1,5 @@
 import type { AppState } from '@/store/types'
+import { EMPTY_AGENT_STATUSES } from '../store/slices/agent-statuses-by-pane-key'
 
 export type PaletteStatusInputsState = Pick<
   AppState,
@@ -26,7 +27,7 @@ export type PaletteIndexStatusSnapshot = Pick<
 >
 
 const EMPTY_PALETTE_INDEX_STATUS: PaletteIndexStatusSnapshot = Object.freeze({
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: EMPTY_AGENT_STATUSES,
   runtimePaneTitlesByTabId: {},
   unreadTerminalTabs: {},
   unreadAgentCompletionPanes: {}

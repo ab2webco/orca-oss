@@ -8,11 +8,19 @@ const OWNER = join('lib', 'local-host-display-label.ts')
 const SHARED_LABELS =
   /\b(getLocalExecutionHostLabel|getExecutionHostLabel|buildExecutionHostRegistry)\b/
 const LITERAL_LABEL = /'This computer'/
+// Why: a verbatim upstream copy cannot change; the routing rule covers the code we write.
+const VERBATIM = new Set(
+  readFileSync(resolve(rendererDir, '../../../config/upstream-port/verbatim-paths.txt'), 'utf8')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('src/renderer/src/'))
+    .map((line) => line.slice('src/renderer/src/'.length))
+)
 
 function sources(): string[] {
   return readdirSync(rendererDir, { recursive: true, encoding: 'utf8' })
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$|test-fixtures/.test(file))
-    .filter((file) => file !== OWNER)
+    .filter((file) => file !== OWNER && !VERBATIM.has(file.split('\\').join('/')))
 }
 
 // Why (ORCA-1149): every surface must show the local machine through one translated label.

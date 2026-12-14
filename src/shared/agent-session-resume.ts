@@ -1,6 +1,8 @@
 import type { AgentHookSource } from './agent-hook-relay'
 import type { AgentStatusState } from './agent-status-types'
 import type { TuiAgent } from './tui-agent'
+import type { ResumableTuiAgent as UpstreamResumableTuiAgent } from './agent-session/lifecycle/agent-session-resume'
+import { getAgentResumeArgv as getUpstreamAgentResumeArgv } from './agent-launch/startup/agent-resume-argv'
 
 export const RESUMABLE_TUI_AGENTS = [
   'claude',
@@ -21,6 +23,9 @@ export const RESUMABLE_TUI_AGENTS = [
 ] as const satisfies readonly TuiAgent[]
 
 export type ResumableTuiAgent = (typeof RESUMABLE_TUI_AGENTS)[number]
+
+/** Ours, or an agent only upstream v1.4.304's copied resume path knows; those resume by its argv. */
+export type SleepableTuiAgent = ResumableTuiAgent | UpstreamResumableTuiAgent
 
 export type AgentProviderSessionKey = 'session_id' | 'conversation_id'
 
@@ -57,7 +62,8 @@ export type SleepingAgentSessionRecord = {
   paneKey: string
   tabId?: string
   worktreeId: string
-  agent: ResumableTuiAgent
+  /** Ours, or an agent only upstream v1.4.304's copied resume path knows (it resumes those). */
+  agent: SleepableTuiAgent
   providerSession: AgentProviderSessionMetadata
   prompt: string
   state: AgentStatusState
@@ -253,7 +259,7 @@ export function extractAgentProviderSession(
 }
 
 export function getAgentResumeArgv(
-  agent: ResumableTuiAgent,
+  agent: SleepableTuiAgent,
   providerSession: AgentProviderSessionMetadata,
   ompResumeFilePath?: string | null
 ): string[] | null {
@@ -291,5 +297,20 @@ export function getAgentResumeArgv(
       return providerSession.key === 'session_id'
         ? ['omp', '--resume', ompResumeFilePath?.trim() || id]
         : null
+    case 'codebuddy':
+    case 'copilot':
+    case 'cursor':
+    case 'dsh':
+    case 'hermes':
+    case 'jcode':
+    case 'kimi':
+    case 'kiro':
+    case 'muse':
+    case 'opencode2':
+    case 'qoder':
+    case 'qoder-cn':
+    case 'qwen-code':
+    case 'zcode':
+      return getUpstreamAgentResumeArgv(agent, providerSession, ompResumeFilePath)
   }
 }

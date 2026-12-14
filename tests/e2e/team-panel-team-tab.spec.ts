@@ -551,10 +551,10 @@ test('the lead Home and Team view show the live lead and its members from the le
     // Subagents are helpers inside the member's session: a live count on its row, a nested row each.
     await orcaPage.evaluate((paneKey) => {
       window.__store!.setState((state) => ({
-        agentStatusByPaneKey: {
-          ...state.agentStatusByPaneKey,
+        agentStatusByPaneKey: window.__agentStatusesFrom!({
+          ...Object.fromEntries(state.agentStatusByPaneKey.entries()),
           [paneKey]: {
-            ...state.agentStatusByPaneKey[paneKey],
+            ...state.agentStatusByPaneKey.get(paneKey)!,
             subagents: [
               { id: 'a1', description: 'Map sidebar rows', state: 'working', startedAt: 1 },
               {
@@ -566,7 +566,7 @@ test('the lead Home and Team view show the live lead and its members from the le
               { id: 'a3', agentType: 'Explore', state: 'idle', startedAt: 3 }
             ]
           }
-        }
+        })
       }))
     }, members[1].paneKey)
     await captureEvery(

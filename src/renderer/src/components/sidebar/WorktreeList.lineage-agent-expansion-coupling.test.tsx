@@ -26,6 +26,10 @@ import type { WorktreeCardProperty } from '../../../../shared/ui-chrome-types'
 import type { WorktreeLineage } from '../../../../shared/worktree/lineage-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { clearWorktreeAgentExpansionStateForTests } from './worktree-card-agents-expansion-state'
+import {
+  agentStatusesFrom,
+  replaceAgentStatuses
+} from '../../store/slices/agent-statuses-by-pane-key'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -262,16 +266,18 @@ function setAgentLineageState(options: {
     branch: 'child-branch',
     sortOrder: 10
   })
-  const agentStatusByPaneKey: Record<string, AgentStatusEntry> = {
+  let agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> = agentStatusesFrom({
     [PANE_ROOT]: makeAgentEntry(PANE_ROOT, 'PARENT_AGENT_PROMPT'),
     [PANE_CHILD]: makeAgentEntry(PANE_CHILD, 'CHILD_AGENT_PROMPT', {
       taskId: 't1',
       dispatchId: 'd1',
       parentPaneKey: PANE_ROOT
     })
-  }
+  })
   if (options.secondRootAgent) {
-    agentStatusByPaneKey[PANE_ROOT_2] = makeAgentEntry(PANE_ROOT_2, 'SECOND_ROOT_PROMPT')
+    agentStatusByPaneKey = replaceAgentStatuses(agentStatusByPaneKey, [
+      [PANE_ROOT_2, makeAgentEntry(PANE_ROOT_2, 'SECOND_ROOT_PROMPT')]
+    ])
   }
 
   mockStore.state = {

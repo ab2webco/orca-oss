@@ -5,6 +5,7 @@ import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
 import { teamSoloSessionsOf, type TeamSoloSessionsState } from './team-panel-solo-sessions'
 import { teamPanelSoloModelFrom } from './use-team-panel-solo-model'
 import { toRemoteRuntimePtyId } from '@/runtime/runtime-terminal-stream'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const repo = { id: 'repo-1', path: '/r', displayName: 'orca-oss' } as Repo
 
@@ -44,7 +45,7 @@ function entry(overrides: Partial<AgentStatusEntry>): AgentStatusEntry {
 
 function state(overrides: Partial<TeamSoloSessionsState>): TeamSoloSessionsState {
   return {
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     tabsByWorktree: {},
     worktreesByRepo: { 'repo-1': [worktree({})] },
     repos: [repo],
@@ -81,7 +82,7 @@ describe("teamSoloSessionsOf on each session's own host (ORCA-1129)", () => {
   const paired = state({
     worktreesByRepo: { 'repo-1': [worktree({ hostId: 'runtime:env-mini' } as Partial<Worktree>)] },
     runtimeEnvironments: [{ id: 'env-mini', name: 'mini' }] as never,
-    agentStatusByPaneKey: { [`tab-1:${LEAF}`]: entry({}) },
+    agentStatusByPaneKey: agentStatusesFrom({ [`tab-1:${LEAF}`]: entry({}) }),
     terminalLayoutsByTabId: {
       'tab-1': { ptyIdsByLeafId: { [LEAF]: toRemoteRuntimePtyId('term_lead', 'env-mini') } }
     } as never
@@ -103,7 +104,9 @@ describe('teamSoloSessionsOf', () => {
   it('names each session after its workspace and project and reads its ticket and note', () => {
     const [session] = teamSoloSessionsOf(
       state({
-        agentStatusByPaneKey: { 'tab-1:11111111-1111-4111-8111-111111111111': entry({}) },
+        agentStatusByPaneKey: agentStatusesFrom({
+          'tab-1:11111111-1111-4111-8111-111111111111': entry({})
+        }),
         worktreesByRepo: {
           'repo-1': [
             worktree({
@@ -129,9 +132,9 @@ describe('teamSoloSessionsOf', () => {
   it('finds the workspace from the pane tab when the entry carries no worktree id', () => {
     const sessions = teamSoloSessionsOf(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:11111111-1111-4111-8111-111111111111': entry({ worktreeId: undefined })
-        },
+        }),
         tabsByWorktree: { 'repo-1::/r/wt': [{ id: 'tab-1' }] } as never
       })
     )
@@ -140,14 +143,18 @@ describe('teamSoloSessionsOf', () => {
 
   it('drops a pane whose workspace Orca does not know', () => {
     const sessions = teamSoloSessionsOf(
-      state({ agentStatusByPaneKey: { x: entry({ paneKey: 'x', worktreeId: 'gone' }) } })
+      state({
+        agentStatusByPaneKey: agentStatusesFrom({ x: entry({ paneKey: 'x', worktreeId: 'gone' }) })
+      })
     )
     expect(sessions).toEqual([])
   })
 
   it('honours promptCacheTimerEnabled for the cache countdown', () => {
     const base = {
-      agentStatusByPaneKey: { 'tab-1:11111111-1111-4111-8111-111111111111': entry({}) },
+      agentStatusByPaneKey: agentStatusesFrom({
+        'tab-1:11111111-1111-4111-8111-111111111111': entry({})
+      }),
       cacheTimerByKey: { 'tab-1:11111111-1111-4111-8111-111111111111': 1_000 }
     }
     const off = teamSoloSessionsOf(
@@ -169,7 +176,9 @@ describe('teamSoloSessionsOf', () => {
   it('names an SSH workspace by its target label', () => {
     const [session] = teamSoloSessionsOf(
       state({
-        agentStatusByPaneKey: { 'tab-1:11111111-1111-4111-8111-111111111111': entry({}) },
+        agentStatusByPaneKey: agentStatusesFrom({
+          'tab-1:11111111-1111-4111-8111-111111111111': entry({})
+        }),
         repos: [{ ...repo, connectionId: 'target-1' }],
         sshTargetLabels: new Map([['target-1', 'build server']])
       })
@@ -189,7 +198,7 @@ describe('teamSoloSessionsOf hosts and accounts', () => {
   it('names a paired host by its environment, not its id', () => {
     const [session] = teamSoloSessionsOf(
       state({
-        agentStatusByPaneKey: live,
+        agentStatusByPaneKey: agentStatusesFrom(live),
         repos: [{ ...repo, executionHostId: 'runtime:env-1' } as Repo],
         runtimeEnvironments: [{ id: 'env-1', name: 'imac' }] as never
       })
@@ -203,18 +212,22 @@ describe('teamSoloSessionsOf hosts and accounts', () => {
   })
 
   it('shows the same account the sidebar chip would', () => {
-    const [session] = teamSoloSessionsOf(state({ agentStatusByPaneKey: live, ...claudeRoster }))
+    const [session] = teamSoloSessionsOf(
+      state({ agentStatusByPaneKey: agentStatusesFrom(live), ...claudeRoster })
+    )
     expect(session?.account?.email).toBe('dev@example.com')
   })
 
   it('says System default like the hover card when no managed account is active', () => {
-    const [session] = teamSoloSessionsOf(state({ agentStatusByPaneKey: live }))
+    const [session] = teamSoloSessionsOf(state({ agentStatusByPaneKey: agentStatusesFrom(live) }))
     expect(session?.account?.email).toBe('System default')
   })
 
   it('never names an account on a web client, where the sidebar hides it too', () => {
     mocks.webClient = true
-    const [session] = teamSoloSessionsOf(state({ agentStatusByPaneKey: live, ...claudeRoster }))
+    const [session] = teamSoloSessionsOf(
+      state({ agentStatusByPaneKey: agentStatusesFrom(live), ...claudeRoster })
+    )
     expect(session?.account).toBeNull()
   })
 })
@@ -240,9 +253,9 @@ describe('teamSoloSessionsOf workspace kinds', () => {
     const key = folderWorkspaceKey(folder.id)
     const [session] = teamSoloSessionsOf(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:11111111-1111-4111-8111-111111111111': entry({ worktreeId: key })
-        },
+        }),
         folderWorkspaces: [folder],
         ...claudeRoster
       })
@@ -262,9 +275,9 @@ describe('teamSoloSessionsOf workspace kinds', () => {
     const key = folderWorkspaceKey(folder.id)
     const [session] = teamSoloSessionsOf(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:11111111-1111-4111-8111-111111111111': entry({ worktreeId: key })
-        },
+        }),
         folderWorkspaces: [{ ...folder, connectionId: 'target-1' }],
         sshTargetLabels: new Map([['target-1', 'build server']])
       })
@@ -276,14 +289,14 @@ describe('teamSoloSessionsOf workspace kinds', () => {
     const live = { 'tab-1:11111111-1111-4111-8111-111111111111': entry({}) }
     const gitlab = teamSoloSessionsOf(
       state({
-        agentStatusByPaneKey: live,
+        agentStatusByPaneKey: agentStatusesFrom(live),
         worktreesByRepo: { 'repo-1': [worktree({ linkedGitLabIssue: 42 })] }
       })
     )
     expect(gitlab[0]?.ticket?.identifier).toBe('#42')
     const jira = teamSoloSessionsOf(
       state({
-        agentStatusByPaneKey: live,
+        agentStatusByPaneKey: agentStatusesFrom(live),
         worktreesByRepo: {
           'repo-1': [
             worktree({
@@ -308,13 +321,13 @@ describe('teamPanelSoloModelFrom', () => {
   it('counts only the questions the Inbox can list', () => {
     const model = teamPanelSoloModelFrom({
       ...state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:11111111-1111-4111-8111-111111111111': entry({
             state: 'blocked',
             toolName: 'Bash',
             toolInput: 'rm -rf dist'
           })
-        }
+        })
       }),
       ptyIdsByTabId: {},
       terminalLayoutsByTabId: {},
@@ -330,7 +343,7 @@ describe('teamPanelSoloModelFrom', () => {
   it('puts a blocked session first, opens on the focused pane and counts it in Inbox', () => {
     const model = teamPanelSoloModelFrom({
       ...state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           'tab-1:11111111-1111-4111-8111-111111111111': entry({}),
           'tab-1:22222222-2222-4222-8222-222222222222': entry({
             paneKey: 'tab-1:22222222-2222-4222-8222-222222222222',
@@ -342,7 +355,7 @@ describe('teamPanelSoloModelFrom', () => {
               ]
             })
           })
-        }
+        })
       }),
       ptyIdsByTabId: {},
       terminalLayoutsByTabId: {},

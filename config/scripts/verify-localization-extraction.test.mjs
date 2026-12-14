@@ -45,4 +45,27 @@ describe('verify-localization-extraction', () => {
     expect(result.missingFromEnglish).toEqual(['menu.missing'])
     expect(result.placeholderMismatches).toEqual(['menu.open'])
   })
+
+  it('ignores the empty key a <Trans defaults> without an i18nKey extracts as', () => {
+    const result = compareExtraction({ '': '', menu: { open: 'Open' } }, { menu: { open: 'Open' } })
+
+    expect(result.missingFromEnglish).toEqual([])
+  })
+
+  it('reads a default equal to its own key as dynamic, and no other default', () => {
+    const result = compareExtraction(
+      { chat: { count: 'chat.count', other: 'chat.count', plain: 'Plain' } },
+      { chat: { count: '{{count}} chats', other: '{{count}} others', plain: '{{name}} plain' } }
+    )
+
+    expect(result.dynamicDefaults).toEqual(['chat.count'])
+    expect(result.fallbackDrift).toEqual(['chat.other', 'chat.plain'])
+    expect(result.placeholderMismatches).toEqual(['chat.other', 'chat.plain'])
+  })
+
+  it('still rejects an undeclared key whose default is its own key', () => {
+    expect(compareExtraction({ chat: { count: 'chat.count' } }, {}).missingFromEnglish).toEqual([
+      'chat.count'
+    ])
+  })
 })

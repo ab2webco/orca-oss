@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WorktreeCardController } from './use-worktree-card-controller'
 import type { WorktreeCardPresentation } from './worktree-card-presentation'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -16,8 +17,8 @@ vi.mock('./worktree-card-parent-content', () => ({
 }))
 const appState: {
   worktreeCardProperties: string[]
-  agentStatusByPaneKey: Record<string, { stateStartedAt: number }>
-} = { worktreeCardProperties: ['pr'], agentStatusByPaneKey: {} }
+  agentStatusByPaneKey: ReadonlyMap<string, { stateStartedAt: number }>
+} = { worktreeCardProperties: ['pr'], agentStatusByPaneKey: agentStatusesFrom({}) }
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: typeof appState) => unknown) => selector(appState)
 }))
@@ -36,7 +37,7 @@ afterEach(async () => {
     }
   })
   useSidebarTeamRosterStore.setState({ model: null, look: 'game' })
-  appState.agentStatusByPaneKey = {}
+  appState.agentStatusByPaneKey = agentStatusesFrom({})
 })
 
 function cardOf(
@@ -135,7 +136,9 @@ describe('WorktreeCardRowContent', () => {
 
   it("gives the lead its own pane's age when game.state sends no stateSince", async () => {
     useSidebarTeamRosterStore.setState({ model: { lead, members: [] } })
-    appState.agentStatusByPaneKey = { 'p-lead': { stateStartedAt: Date.now() - 2 * 3_600_000 } }
+    appState.agentStatusByPaneKey = agentStatusesFrom({
+      'p-lead': { stateStartedAt: Date.now() - 2 * 3_600_000 }
+    })
     const host = await render(cardOf('wt-main'))
 
     expect(host.querySelector('[data-team-row-part="age"]')!.textContent).toBe('2 h')

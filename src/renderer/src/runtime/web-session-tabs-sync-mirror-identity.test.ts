@@ -10,6 +10,7 @@ import {
   resetWebSessionTabsSnapshotFreshnessForTests,
   type WebSessionTabsSyncState
 } from './web-session-tabs-sync'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const ENVIRONMENT_ID = 'web-env-1'
 const NOW = 1_700_000_000_000
@@ -42,7 +43,7 @@ function makeState(overrides: Partial<WebSessionTabsSyncState> = {}): WebSession
     activeTabType: 'terminal',
     activeTabTypeByWorktree: {},
     activeWorktreeId: null,
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     browserCertificateFailuresByPageId: {},
     browserPagesByWorkspace: {},

@@ -1,4 +1,6 @@
 import type { UpdateStatus } from './update-status-types'
+// Why: upstream v1.4.304's type covers ours, so our code and the copied chat code share it (ORCA-1718).
+import type { RemoteServerUpdateSupport } from './remote-runtime/host-catalog/remote-server-update'
 
 export const REMOTE_SERVER_UPDATE_CAPABILITY = 'updater.remote-control.v1' as const
 
@@ -7,15 +9,7 @@ export type RemoteServerUpdateInstallMode =
   | 'supervised-headless-serve'
   | 'unsupported-headless-serve'
 
-export type RemoteServerUpdateSupport = {
-  installMode: RemoteServerUpdateInstallMode
-  automatic: boolean
-  reason:
-    | 'available'
-    | 'manual-service-update-required'
-    | 'unpackaged-build'
-    | 'updater-unavailable'
-}
+export type { RemoteServerUpdateSupport }
 
 export type MobileInstallBlockingAgent = {
   paneKey: string

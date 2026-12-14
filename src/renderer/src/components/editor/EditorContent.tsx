@@ -29,6 +29,7 @@ import {
 import { getDiffContentSignature } from './diff-content-signature'
 import { translate } from '@/i18n/i18n'
 import { CheckRunDetailsPanel } from './CheckRunDetailsPanel'
+import { isArcadeFile, type OurOpenFile } from '@/store/slices/editor/types/our-open-file'
 import { GameArcadeEditorTab } from '../game-arcade/GameArcadeEditorTab'
 import { ExternalFileChangeBanner } from './ExternalFileChangeBanner'
 
@@ -616,8 +617,13 @@ export function EditorContent({
     )
   }
 
-  if (activeFile.mode === 'arcade') {
-    return <GameArcadeEditorTab key={activeFile.arcadeRunId} file={activeFile} />
+  if (isArcadeFile(activeFile)) {
+    return (
+      <GameArcadeEditorTab
+        key={(activeFile as OurOpenFile).arcadeRunId}
+        file={activeFile as OurOpenFile}
+      />
+    )
   }
 
   if (activeFile.mode === 'check-details') {

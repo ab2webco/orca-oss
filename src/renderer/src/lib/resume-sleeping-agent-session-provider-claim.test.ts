@@ -3,6 +3,7 @@ import type { SleepingAgentSessionRecord } from '../../../shared/agent-session-r
 import { makePaneKey } from '../../../shared/stable-pane-id'
 import { useAppStore } from '@/store'
 import { resumeSleepingAgentSessionsForWorktree } from './resume-sleeping-agent-session'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppStoreState = useAppStore.getState()
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -92,7 +93,9 @@ describe('resume sleeping agent provider claims', () => {
     useAppStore.setState({
       ...makePreservedPaneState(record),
       tabsByWorktree: { 'wt-1': [makeTerminalTab('tab-1')] },
-      agentStatusByPaneKey: { [paneKey]: makeWorkingStatus(paneKey, 'tab-1', record) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [paneKey]: makeWorkingStatus(paneKey, 'tab-1', record)
+      })
     } as never)
 
     expect(resumeSleepingAgentSessionsForWorktree('wt-1')).toBe(0)
@@ -111,9 +114,9 @@ describe('resume sleeping agent provider claims', () => {
       tabsByWorktree: {
         'wt-1': [makeTerminalTab('tab-1'), makeTerminalTab('tab-2')]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [otherPaneKey]: makeWorkingStatus(otherPaneKey, 'tab-2', record)
-      }
+      })
     } as never)
 
     expect(resumeSleepingAgentSessionsForWorktree('wt-1')).toBe(0)
@@ -132,7 +135,9 @@ describe('resume sleeping agent provider claims', () => {
       activeTabId: null,
       activeTabIdByWorktree: {},
       tabsByWorktree: { 'wt-1': [makeTerminalTab('tab-1')] },
-      agentStatusByPaneKey: { [paneKey]: makeWorkingStatus(paneKey, 'tab-1', record) }
+      agentStatusByPaneKey: agentStatusesFrom({
+        [paneKey]: makeWorkingStatus(paneKey, 'tab-1', record)
+      })
     } as never)
 
     expect(resumeSleepingAgentSessionsForWorktree('wt-1')).toBe(0)

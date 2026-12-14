@@ -10,6 +10,7 @@ import {
   deriveNotesSendAgentTargets,
   type NotesSendAgentTargetState
 } from './notes-send-agent-targets'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const WORKTREE_ID = 'wt-1'
 const STATUS_TAB_ID = 'tab-status'
@@ -80,7 +81,7 @@ function splitLayout(
 
 function state(
   overrides: Partial<{
-    agentStatusByPaneKey: Record<string, AgentStatusEntry>
+    agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
     tabsByWorktree: Record<string, TerminalTab[]>
     terminalLayoutsByTabId: Record<string, TerminalLayoutSnapshot>
     ptyIdsByTabId: Record<string, string[]>
@@ -89,7 +90,7 @@ function state(
 ): NotesSendAgentTargetState {
   const terminalLayoutsByTabId = overrides.terminalLayoutsByTabId ?? {}
   return {
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     tabsByWorktree: { [WORKTREE_ID]: [] },
     terminalLayoutsByTabId,
     ptyIdsByTabId: deriveLivePtyIdsByTabId(terminalLayoutsByTabId),
@@ -114,7 +115,7 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(STATUS_TAB_ID, LEAF_A)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'done') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'done') }),
         tabsByWorktree: { [WORKTREE_ID]: [tab(STATUS_TAB_ID, { title: 'Terminal 1' })] },
         terminalLayoutsByTabId: { [STATUS_TAB_ID]: leafLayout(LEAF_A, 'pty-a') }
       }),
@@ -138,7 +139,7 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(STATUS_TAB_ID, LEAF_A)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'waiting') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'waiting') }),
         tabsByWorktree: { [WORKTREE_ID]: [tab(STATUS_TAB_ID, { title: 'Terminal 1' })] },
         terminalLayoutsByTabId: { [STATUS_TAB_ID]: leafLayout(LEAF_A, 'pty-a') }
       }),
@@ -159,7 +160,7 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(STATUS_TAB_ID, LEAF_A)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'working') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'working') }),
         tabsByWorktree: { [WORKTREE_ID]: [tab(STATUS_TAB_ID, { title: 'Codex working' })] },
         terminalLayoutsByTabId: { [STATUS_TAB_ID]: leafLayout(LEAF_A, 'pty-a') },
         runtimePaneTitlesByTabId: { [STATUS_TAB_ID]: { 1: 'Codex - action required' } }
@@ -395,7 +396,7 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(LAUNCH_TAB_ID, LEAF_A)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'working') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'working') }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(LAUNCH_TAB_ID, { title: 'Codex', launchAgent: 'codex' })]
         },
@@ -420,7 +421,7 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(MANUAL_TAB_ID, LEAF_A)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'working') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'working') }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(MANUAL_TAB_ID, { title: 'Codex ready' })]
         },
@@ -445,9 +446,9 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(LAUNCH_TAB_ID, LEAF_B)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: entry(paneKey, 'done', OLD_STATUS_UPDATED_AT)
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [
             tab(LAUNCH_TAB_ID, { title: 'Previous Codex session', launchAgent: 'codex' })
@@ -476,11 +477,11 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(LAUNCH_TAB_ID, LEAF_B)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: entry(paneKey, 'done', OLD_STATUS_UPDATED_AT, {
             agentType: 'unknown'
           })
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(LAUNCH_TAB_ID, { title: 'Codex ready', launchAgent: 'codex' })]
         },
@@ -504,9 +505,9 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(LAUNCH_TAB_ID, LEAF_B)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: entry(paneKey, 'done', OLD_STATUS_UPDATED_AT)
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(LAUNCH_TAB_ID, { title: 'Codex', launchAgent: 'codex' })]
         },
@@ -529,9 +530,9 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(LAUNCH_TAB_ID, LEAF_B)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: entry(paneKey, 'done', OLD_STATUS_UPDATED_AT)
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(LAUNCH_TAB_ID, { title: 'Codex', launchAgent: 'codex' })]
         },
@@ -556,9 +557,9 @@ describe('notes send agent targets', () => {
     const livePaneKey = makePaneKey(LAUNCH_TAB_ID, LEAF_B)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [stalePaneKey]: entry(stalePaneKey, 'done', OLD_STATUS_UPDATED_AT)
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(LAUNCH_TAB_ID, { title: 'Codex ready', launchAgent: 'codex' })]
         },
@@ -588,9 +589,9 @@ describe('notes send agent targets', () => {
     const stalePaneKey = makePaneKey(LAUNCH_TAB_ID, LEAF_A)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [stalePaneKey]: entry(stalePaneKey, 'done', OLD_STATUS_UPDATED_AT)
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(LAUNCH_TAB_ID, { title: 'Codex ready', launchAgent: 'codex' })]
         },
@@ -683,9 +684,9 @@ describe('notes send agent targets', () => {
     const paneKey = makePaneKey(LAUNCH_TAB_ID, LEAF_A)
     const targets = deriveNotesSendAgentTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: entry(paneKey, 'done', OLD_STATUS_UPDATED_AT, { agentType: 'opencode' })
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(LAUNCH_TAB_ID, { title: 'Terminal 1', launchAgent: 'opencode' })]
         },

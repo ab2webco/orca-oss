@@ -6,6 +6,8 @@ packages: []
 
 # Keep every override here: a pnpm.overrides block in package.json replaces this one whole.
 overrides:
+  # One @types/hast: two copies make copied upstream markdown plugins' Element types clash (ORCA-1718).
+  '@types/hast@^3': 3.0.5
   # One katex for every consumer: main.css imports the root's katex.min.css, and 0.18 prefixed its classes (ORCA-994).
   katex: $katex
   # GHSA-hrxw-jjj6-2g2j, GHSA-qm7q-q8h9-jg8q and earlier; matches the app's dompurify (ORCA-1583).

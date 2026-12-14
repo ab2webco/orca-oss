@@ -240,6 +240,8 @@ import {
   collectTerminalProviderSnapshotPtyIds,
   refreshTerminalProviderSnapshotCapabilities
 } from './components/terminal/terminal-provider-snapshot-capability'
+import { useLocalStructuredSessionTabsSync } from './runtime/local-structured-session-tabs-sync/use-local-structured-session-tabs-sync'
+import { useNativeChatDraftLoad } from './app-shell/startup/use-native-chat-draft-load'
 import { useRemoteRuntimeRecoveryTriggers } from './runtime/use-remote-runtime-recovery-triggers'
 import { persistableRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 
@@ -797,6 +799,8 @@ function App(): React.JSX.Element {
   // Subscribe to IPC push events
   useIpcEvents()
   useRemoteRuntimeRecoveryTriggers()
+  useNativeChatDraftLoad()
+  useLocalStructuredSessionTabsSync()
   useAutomationDispatchEvents()
   useAgentStallTimers()
   // Why: one app-scoped watcher feeds the Claude account chip on every sidebar row.

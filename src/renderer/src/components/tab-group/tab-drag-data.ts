@@ -10,7 +10,7 @@ export type TabDragItemData = {
   groupId: string
   unifiedTabId: string
   visibleTabId: string
-  tabType: 'terminal' | 'editor' | 'browser' | 'simulator'
+  tabType: 'terminal' | 'editor' | 'browser' | 'simulator' | 'agent-session'
   label: string
   iconPath?: string
   color?: string | null

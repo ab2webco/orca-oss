@@ -86,8 +86,11 @@ export function CaffeinateStatusSegment({
   const statusText = `${modeLabel(mode)} · ${activityLabel(active)}`
   const ariaLabel = translate(
     'auto.components.status.bar.CaffeinateStatusSegment.ariaLabel',
-    'Caffeinate, {{status}}',
-    { status: statusText }
+    '{{title}}, {{status}}',
+    {
+      title: translate('auto.components.status.bar.CaffeinateStatusSegment.title', 'Caffeinate'),
+      status: statusText
+    }
   )
 
   const setMode = (nextMode: string): void => {

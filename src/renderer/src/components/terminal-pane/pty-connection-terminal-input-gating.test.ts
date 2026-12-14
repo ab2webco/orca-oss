@@ -22,6 +22,8 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -519,7 +521,7 @@ describe('connectPanePty', () => {
       codexRestartNoticeByPtyId: {
         'pty-codex-stale': { previousAccountLabel: 'A', nextAccountLabel: 'B' }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [makePaneKey('tab-1', LEAF_1)]: {
           paneKey: makePaneKey('tab-1', LEAF_1),
           state: 'working',
@@ -529,7 +531,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           stateHistory: []
         }
-      }
+      })
     }
 
     const pane = createPane(1)
@@ -574,7 +576,7 @@ describe('connectPanePty', () => {
         ...mockStoreState,
         tabsByWorktree: { 'wt-1': [{ id: 'tab-1', ptyId }] },
         ptyIdsByTabId: { 'tab-1': [ptyId] },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: {
             paneKey,
             state: 'working',
@@ -584,7 +586,7 @@ describe('connectPanePty', () => {
             agentType: 'codex',
             stateHistory: []
           }
-        }
+        })
       }
 
       const pane = createPane(1)
@@ -708,7 +710,7 @@ describe('connectPanePty', () => {
     transport.sendInput.mockReturnValue(false)
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       paneKey,
       state: 'working',
       prompt: 'disconnected input',
@@ -716,7 +718,7 @@ describe('connectPanePty', () => {
       stateStartedAt: 900,
       agentType: 'codex',
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const terminalTarget = createKeyboardEventTarget()
@@ -749,7 +751,7 @@ describe('connectPanePty', () => {
     transport.sendInputAccepted = vi.fn().mockResolvedValue(false)
     transportFactoryQueue.push(transport)
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       paneKey,
       state: 'working',
       prompt: 'mobile race input',
@@ -757,7 +759,7 @@ describe('connectPanePty', () => {
       stateStartedAt: 900,
       agentType: 'codex',
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const terminalTarget = createKeyboardEventTarget()

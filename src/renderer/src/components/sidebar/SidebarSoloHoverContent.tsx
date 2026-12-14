@@ -43,7 +43,7 @@ export function SidebarSoloHoverContent({
   onOpen?: React.ComponentProps<typeof SidebarSoloHoverDetails>['onOpen']
 }): React.JSX.Element | null {
   const inputs = useAppStore(useShallow(sessionInputsOf))
-  const entry = inputs.agentStatusByPaneKey[paneKey]
+  const entry = inputs.agentStatusByPaneKey.get(paneKey)
   const hover = useMemo(
     () =>
       entry

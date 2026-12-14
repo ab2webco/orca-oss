@@ -6,6 +6,7 @@ import {
   resolveDashboardCardTerminalInput,
   type DashboardCardTerminalInputState
 } from './dashboard-card-terminal-input'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const MAC_ARGS = {
   ptyId: 'pty-1',
@@ -147,7 +148,7 @@ describe('resolveDashboardCardTerminalInput', () => {
         runtimeStatusByEnvironmentId: new Map([
           ['windows-box', { status: { hostPlatform: 'win32' } }]
         ]),
-        agentStatusByPaneKey: { [MAC_ARGS.paneKey]: codexEntry() }
+        agentStatusByPaneKey: agentStatusesFrom({ [MAC_ARGS.paneKey]: codexEntry() })
       } as unknown as Partial<DashboardCardTerminalInputState>),
       { ...MAC_ARGS, ptyId: 'remote:windows-box@@pty-1' }
     )
@@ -159,7 +160,7 @@ describe('resolveDashboardCardTerminalInput', () => {
   it('relays bracketed multiline paste for a confirmed non-Windows Codex pane', () => {
     const profile = resolveDashboardCardTerminalInput(
       stateWith({
-        agentStatusByPaneKey: { [MAC_ARGS.paneKey]: codexEntry() }
+        agentStatusByPaneKey: agentStatusesFrom({ [MAC_ARGS.paneKey]: codexEntry() })
       }),
       MAC_ARGS
     )
@@ -174,9 +175,9 @@ describe('resolveDashboardCardTerminalInput', () => {
         runtimeStatusByEnvironmentId: new Map([
           ['windows-box', { status: { hostPlatform: 'win32' } }]
         ]),
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [MAC_ARGS.paneKey]: codexEntry({ restoredUnconfirmed: true })
-        }
+        })
       } as unknown as Partial<DashboardCardTerminalInputState>),
       { ...MAC_ARGS, ptyId: 'remote:windows-box@@pty-1' }
     )

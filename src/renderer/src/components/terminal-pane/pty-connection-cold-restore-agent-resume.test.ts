@@ -17,6 +17,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -166,7 +167,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'finish the task',
@@ -181,7 +182,7 @@ describe('connectPanePty', () => {
             transcriptPath: '/Users/example/.codex/sessions/2026/07/20/rollout-session.jsonl'
           }
         }
-      }
+      })
     } as StoreState
 
     const pane = createPane(1)
@@ -261,7 +262,7 @@ describe('connectPanePty', () => {
           }
         ]
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: {
           state: 'working',
           prompt: 'finish the task',
@@ -272,7 +273,7 @@ describe('connectPanePty', () => {
           stateHistory: [],
           providerSession: { key: 'session_id', id: "codex-session-1's" }
         }
-      }
+      })
     } as StoreState
 
     const pane = createPane(1)
@@ -330,7 +331,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -419,7 +420,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [paneKey]: {
           paneKey,
@@ -474,7 +475,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [legacyPaneKey]: {
           paneKey: legacyPaneKey,
@@ -551,7 +552,7 @@ describe('connectPanePty', () => {
         ...mockStoreState.settings,
         agentCmdOverrides: {}
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       sleepingAgentSessionsByPaneKey: {
         [firstLegacyPaneKey]: {
           paneKey: firstLegacyPaneKey,

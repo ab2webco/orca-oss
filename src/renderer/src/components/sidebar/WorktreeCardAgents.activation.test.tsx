@@ -50,7 +50,7 @@ function mockAgent({
 let mockAgents: DashboardAgentRowData[] = []
 let mockAgentActivityDisplayMode: 'compact' | 'full' | undefined
 let mockTabsByWorktree: Record<string, { id: string }[]> = {}
-let mockAgentStatusByPaneKey: Record<string, { worktreeId?: string }> = {}
+let mockAgentStatusByPaneKey: ReadonlyMap<string, { worktreeId?: string }> = new Map()
 let mockActiveTabId: string | null = null
 let mockActiveTabType: string = 'editor'
 const mockSetActiveTab = vi.fn((tabId: string) => {
@@ -154,7 +154,7 @@ describe('WorktreeCardAgents activation', () => {
     mockAgents = []
     mockAgentActivityDisplayMode = undefined
     mockTabsByWorktree = {}
-    mockAgentStatusByPaneKey = {}
+    mockAgentStatusByPaneKey = new Map()
     mockActiveTabId = null
     mockActiveTabType = 'editor'
     capturedRowActivations = []
@@ -173,7 +173,7 @@ describe('WorktreeCardAgents activation', () => {
         worktreeId: 'wt-1'
       })
     ]
-    mockAgentStatusByPaneKey = { [paneKey]: { worktreeId: 'wt-1' } }
+    mockAgentStatusByPaneKey = new Map([[paneKey, { worktreeId: 'wt-1' }]])
     // Why: activation must use the post-reveal store snapshot, matching tab
     // hydration that arrives while a background worker is being opened.
     activationMocks.activateAndRevealWorktree.mockImplementation(() => {
@@ -208,7 +208,7 @@ describe('WorktreeCardAgents activation', () => {
       })
     ]
     mockTabsByWorktree = { 'wt-1': [{ id: tabId }] }
-    mockAgentStatusByPaneKey = { [paneKey]: { worktreeId: 'wt-1' } }
+    mockAgentStatusByPaneKey = new Map([[paneKey, { worktreeId: 'wt-1' }]])
     const actualActivation = await vi.importActual<typeof ActivateTabAndFocusPaneModule>(
       '@/lib/activate-tab-and-focus-pane'
     )
@@ -247,7 +247,7 @@ describe('WorktreeCardAgents activation', () => {
         worktreeId: 'wt-1'
       })
     ]
-    mockAgentStatusByPaneKey = { [paneKey]: { worktreeId: 'wt-1' } }
+    mockAgentStatusByPaneKey = new Map([[paneKey, { worktreeId: 'wt-1' }]])
     const { default: WorktreeCardAgents } = await import('./WorktreeCardAgents')
 
     renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-1" />)
@@ -273,7 +273,7 @@ describe('WorktreeCardAgents activation', () => {
         worktreeId: 'wt-1'
       })
     ]
-    mockAgentStatusByPaneKey = { [paneKey]: { worktreeId: 'wt-1' } }
+    mockAgentStatusByPaneKey = new Map([[paneKey, { worktreeId: 'wt-1' }]])
     // Why: activation may create/select a different terminal before the
     // automation worker hydrates; the row must only pane-focus its exact tab.
     activationMocks.activateAndRevealWorktree.mockImplementation(() => {
@@ -358,7 +358,7 @@ describe('WorktreeCardAgents activation', () => {
         worktreeId: 'wt-1'
       })
     ]
-    mockAgentStatusByPaneKey = { [paneKey]: { worktreeId: 'wt-2' } }
+    mockAgentStatusByPaneKey = new Map([[paneKey, { worktreeId: 'wt-2' }]])
     const { default: WorktreeCardAgents } = await import('./WorktreeCardAgents')
 
     renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-1" />)
@@ -383,7 +383,7 @@ describe('WorktreeCardAgents activation', () => {
         worktreeId: 'wt-1'
       })
     ]
-    mockAgentStatusByPaneKey = { [paneKey]: { worktreeId: 'wt-1' } }
+    mockAgentStatusByPaneKey = new Map([[paneKey, { worktreeId: 'wt-1' }]])
     // Why: compact rows share the same activation contract as full rows, so
     // this keeps the test pinned to reveal-time tab hydration.
     activationMocks.activateAndRevealWorktree.mockImplementation(() => {

@@ -3,6 +3,7 @@ import {
   resolveWindowsShiftEnterEncoding,
   resolveWindowsShiftEnterEncodingForPane
 } from './terminal-windows-shift-enter'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 describe('resolveWindowsShiftEnterEncoding', () => {
   it('uses CSI-u only for trusted Droid process evidence', () => {
@@ -98,9 +99,9 @@ describe('resolveWindowsShiftEnterEncoding', () => {
   it('does not let hook status route bytes without a pane title or process proof', () => {
     const state = {
       paneForegroundAgentByPaneKey: {},
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         'tab:pane': { agentType: 'droid' as const }
-      },
+      }),
       agentLaunchConfigByPaneKey: {}
     }
 

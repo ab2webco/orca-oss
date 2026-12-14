@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { LucideProps } from 'lucide-react'
 import type { SettingsSearchEntry } from '@/components/settings/settings-search'
 import { parseExecutionHostId, type ExecutionHostId } from '../../../shared/execution-host'
+import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type SettingsNavIcon = ComponentType<LucideProps>
 export type SettingsNavInstallStatus =
@@ -53,7 +54,10 @@ const SETTINGS_NAV_TARGETS = [
 const SETTINGS_NAV_INTENTS = [
   'add-quick-command',
   'add-remote-orca-server',
-  'add-ssh-host'
+  'add-ssh-host',
+  'enter-mcp-key',
+  // Upstream's ported chat asks for its account list; our Accounts pane opens as it is.
+  'native-accounts'
 ] as const
 
 const SETTINGS_NAV_TARGET_SET: ReadonlySet<string> = new Set(SETTINGS_NAV_TARGETS)
@@ -70,6 +74,9 @@ export type SettingsNavigationTarget = {
   hostId?: ExecutionHostId
   sectionId?: string
   intent?: (typeof SETTINGS_NAV_INTENTS)[number]
+  // Why: upstream's ported chat names a host and a focus wish; our settings are this computer's.
+  hostScope?: RuntimeClientTarget
+  focusFirstControl?: boolean
 }
 
 export function isSettingsNavigationTarget(value: unknown): value is SettingsNavigationTarget {

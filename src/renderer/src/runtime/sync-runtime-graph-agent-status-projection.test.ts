@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { AppState } from '@/store/types'
+import type { AgentStatusEntry } from '../../../shared/agent-status-types'
 import {
   AGENT_STATUS_SYNC_UPDATED_AT_BUCKET_MS_FOR_TESTS,
   buildRuntimeMobileAgentStatusProjectionForTests,
   resetRuntimeMobileAgentStatusProjectionCacheForTests
 } from './sync-runtime-graph'
+import { agentStatusesFrom, replaceAgentStatuses } from '../store/slices/agent-statuses-by-pane-key'
 
 // Reference: the pre-change whole-array serialization, kept verbatim. The bucket
 // width is read from the module under test so a drifted constant cannot make this
@@ -12,7 +14,7 @@ import {
 const BUCKET_MS = AGENT_STATUS_SYNC_UPDATED_AT_BUCKET_MS_FOR_TESTS
 function referenceProjection(map: AppState['agentStatusByPaneKey']): string {
   return JSON.stringify(
-    Object.entries(map)
+    [...map]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([paneKey, entry]) => ({
         paneKey,
@@ -63,31 +65,36 @@ describe('mobile agent-status projection equivalence', () => {
   it('matches the whole-array serialization across shapes and cache reuse', () => {
     resetRuntimeMobileAgentStatusProjectionCacheForTests()
     const shapes: AppState['agentStatusByPaneKey'][] = []
-    shapes.push({})
-    shapes.push({ 'tab-0:leaf-0': makeEntry(0) })
-    const many: AppState['agentStatusByPaneKey'] = {}
+    shapes.push(agentStatusesFrom({}))
+    shapes.push(agentStatusesFrom({ 'tab-0:leaf-0': makeEntry(0) }))
+    const manyRows: Record<string, AgentStatusEntry> = {}
     for (let index = 0; index < 12; index += 1) {
-      many[`tab-${index}:leaf-0`] = makeEntry(index)
+      manyRows[`tab-${index}:leaf-0`] = makeEntry(index)
     }
+    const many = agentStatusesFrom(manyRows)
     shapes.push(many)
     // Optional fields absent entirely, which the ?? null fallbacks must cover.
-    shapes.push({
-      'tab-9:leaf-1': makeEntry(9, {
-        agentType: undefined,
-        terminalTitle: undefined,
-        toolName: undefined,
-        toolInput: undefined,
-        interactivePrompt: undefined,
-        lastAssistantMessage: undefined,
-        interrupted: undefined
+    shapes.push(
+      agentStatusesFrom({
+        'tab-9:leaf-1': makeEntry(9, {
+          agentType: undefined,
+          terminalTitle: undefined,
+          toolName: undefined,
+          toolInput: undefined,
+          interactivePrompt: undefined,
+          lastAssistantMessage: undefined,
+          interrupted: undefined
+        })
       })
-    })
+    )
     // Keys deliberately out of insertion order to pin the sort.
-    shapes.push({
-      'tab-z:leaf-0': makeEntry(2),
-      'tab-a:leaf-0': makeEntry(1),
-      'tab-m:leaf-0': makeEntry(3)
-    })
+    shapes.push(
+      agentStatusesFrom({
+        'tab-z:leaf-0': makeEntry(2),
+        'tab-a:leaf-0': makeEntry(1),
+        'tab-m:leaf-0': makeEntry(3)
+      })
+    )
 
     for (const [index, shape] of shapes.entries()) {
       expect({
@@ -102,15 +109,17 @@ describe('mobile agent-status projection equivalence', () => {
     // stale-entry reuse bug would slip through.
     let current = many
     for (let round = 0; round < 4; round += 1) {
-      current = {
-        ...current,
-        'tab-0:leaf-0': makeEntry(0, {
-          updatedAt: 1740000000000 + BUCKET_MS * 3 * (round + 1),
-          state: round % 2 === 0 ? 'done' : 'working',
-          prompt: `changed prompt round ${round}`,
-          lastAssistantMessage: `answer round ${round}`
-        })
-      }
+      current = replaceAgentStatuses(current, [
+        [
+          'tab-0:leaf-0',
+          makeEntry(0, {
+            updatedAt: 1740000000000 + BUCKET_MS * 3 * (round + 1),
+            state: round % 2 === 0 ? 'done' : 'working',
+            prompt: `changed prompt round ${round}`,
+            lastAssistantMessage: `answer round ${round}`
+          })
+        ]
+      ])
       expect({
         round,
         projection: buildRuntimeMobileAgentStatusProjectionForTests(current)

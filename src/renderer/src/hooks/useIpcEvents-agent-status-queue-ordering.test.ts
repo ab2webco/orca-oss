@@ -15,6 +15,7 @@ import {
   stubReactSyncEffect,
   stubAuxiliaryModules
 } from './ipc-events-agent-status-window-test-fixtures'
+import { agentStatusRecord, replaceAgentStatuses } from '../store/slices/agent-statuses-by-pane-key'
 
 describe('useIpcEvents agent status snapshot integration', () => {
   beforeEach(() => {
@@ -30,10 +31,10 @@ describe('useIpcEvents agent status snapshot integration', () => {
       payload: { state: string },
       timing: { updatedAt?: number } | undefined
     ): void => {
-      storeState.agentStatusByPaneKey = {
-        ...(storeState.agentStatusByPaneKey as Record<string, unknown>),
-        [paneKey]: { ...payload, updatedAt: timing?.updatedAt }
-      }
+      storeState.agentStatusByPaneKey = replaceAgentStatuses(
+        (storeState.agentStatusByPaneKey ?? new Map()) as ReadonlyMap<string, unknown>,
+        [[paneKey, { ...payload, updatedAt: timing?.updatedAt }]]
+      )
     }
     const setAgentStatus = vi.fn(
       (
@@ -52,9 +53,10 @@ describe('useIpcEvents agent status snapshot integration', () => {
       return updates.map(() => true)
     })
     const removeAgentStatus = vi.fn((paneKey: string) => {
-      const next = { ...(storeState.agentStatusByPaneKey as Record<string, unknown>) }
-      delete next[paneKey]
-      storeState.agentStatusByPaneKey = next
+      storeState.agentStatusByPaneKey = replaceAgentStatuses(
+        (storeState.agentStatusByPaneKey ?? new Map()) as ReadonlyMap<string, unknown>,
+        [[paneKey, null]]
+      )
     })
     const onSetListenerRef: { current: ((data: AgentStatusSetData) => void) | null } = {
       current: null
@@ -131,12 +133,16 @@ describe('useIpcEvents agent status snapshot integration', () => {
 
       onClearListenerRef.current({ paneKey: FUTURE_PANE_KEY })
       expect(removeAgentStatus).toHaveBeenCalledWith(FUTURE_PANE_KEY)
-      expect(storeState.agentStatusByPaneKey).toEqual({})
+      expect(
+        agentStatusRecord(storeState.agentStatusByPaneKey as ReadonlyMap<string, unknown>)
+      ).toEqual({})
 
       vi.advanceTimersByTime(40)
       expect(setAgentStatus).toHaveBeenCalledTimes(1)
       expect(setAgentStatuses).toHaveBeenCalledTimes(1)
-      expect(storeState.agentStatusByPaneKey).toEqual({})
+      expect(
+        agentStatusRecord(storeState.agentStatusByPaneKey as ReadonlyMap<string, unknown>)
+      ).toEqual({})
 
       emit(1_700_000_000_002, 'task')
       emit(1_700_000_000_003, 'task', 'done')
@@ -150,7 +156,9 @@ describe('useIpcEvents agent status snapshot integration', () => {
         expect.objectContaining({ payload: expect.objectContaining({ state: 'done' }) })
       )
       expect(removeAgentStatus).toHaveBeenCalledTimes(1)
-      expect(storeState.agentStatusByPaneKey).toEqual({
+      expect(
+        agentStatusRecord(storeState.agentStatusByPaneKey as ReadonlyMap<string, unknown>)
+      ).toEqual({
         [FUTURE_PANE_KEY]: expect.objectContaining({ state: 'done' })
       })
       vi.advanceTimersByTime(40)
@@ -183,10 +191,10 @@ describe('useIpcEvents agent status snapshot integration', () => {
       // Why: mirror Zustand — a state mutation notifies subscribers synchronously.
       setAgentStatus: (paneKey: string, entry: unknown) => {
         setAgentStatusCalls += 1
-        storeState.agentStatusByPaneKey = {
-          ...(storeState.agentStatusByPaneKey as Record<string, unknown>),
-          [paneKey]: entry
-        }
+        storeState.agentStatusByPaneKey = replaceAgentStatuses(
+          (storeState.agentStatusByPaneKey ?? new Map()) as ReadonlyMap<string, unknown>,
+          [[paneKey, entry]]
+        )
         notify()
       },
       workspaceSessionReady: true,

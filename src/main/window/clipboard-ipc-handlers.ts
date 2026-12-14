@@ -1,5 +1,4 @@
 import {
-  app,
   clipboard,
   ipcMain,
   nativeImage,
@@ -7,7 +6,7 @@ import {
   type WebContents
 } from 'electron'
 import { spawn } from 'node:child_process'
-import { open, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import type { Store } from '../persistence'
 import { PATH_ACCESS_DENIED_MESSAGE, resolveAuthorizedPath } from '../ipc/filesystem-auth'
 import { isENOENT } from '../ipc/filesystem-path-containment'
@@ -16,10 +15,7 @@ import {
   assertClipboardTextWithinLimitWithYield,
   type ReadClipboardTextOptions
 } from '../../shared/clipboard-text'
-import {
-  saveClipboardImageBufferAsTempFile,
-  type SaveClipboardImageAsTempFileArgs
-} from './clipboard-image-temp-file'
+import type { SaveClipboardImageAsTempFileArgs } from './clipboard-image-temp-file'
 import {
   assertClipboardImageBase64LengthWithinLimit,
   assertClipboardImageByteLengthWithinLimit,
@@ -35,8 +31,7 @@ import {
   scheduleLegacyRemoteClipboardFileCleanup,
   writeRemoteFileToClipboard
 } from './clipboard-remote-file-copy'
-import { saveClipboardImageBufferInRuntime } from './clipboard-runtime-image-upload'
-import { readWindowsClipboardImageFileAsPng } from './clipboard-windows-image-file'
+import { saveRequestedClipboardImage } from './clipboard/chat-clipboard-image-save'
 import { writeClipboardTextAndVerify } from './clipboard-text-write-verify'
 import { isDashboardPopoutRenderer } from './dashboard-popout-window'
 
@@ -45,18 +40,6 @@ let trustedClipboardRendererWebContentsId: number | null = null
 type ClipboardWriteFileRequest = {
   filePath: string
   connectionId?: string
-}
-
-async function saveClipboardImageBufferForTarget(
-  buffer: Buffer,
-  args?: SaveClipboardImageAsTempFileArgs
-): Promise<string> {
-  assertClipboardImageByteLengthWithinLimit(buffer.byteLength)
-  const runtimeEnvironmentId = args?.runtimeEnvironmentId?.trim()
-  if (runtimeEnvironmentId && !args?.connectionId) {
-    return saveClipboardImageBufferInRuntime(app.getPath('userData'), runtimeEnvironmentId, buffer)
-  }
-  return saveClipboardImageBufferAsTempFile(buffer, args)
 }
 
 export function setTrustedClipboardRendererWebContentsId(webContentsId: number | null): void {
@@ -107,25 +90,7 @@ export function registerClipboardHandlers(store: Store): void {
     'clipboard:saveImageAsTempFile',
     async (event, args?: SaveClipboardImageAsTempFileArgs) => {
       assertTrustedClipboardSender(event)
-      const image = clipboard.readImage()
-      if (image.isEmpty()) {
-        if (process.platform !== 'win32') {
-          return null
-        }
-        const copiedFilePng = await readWindowsClipboardImageFileAsPng(
-          {
-            fileNameW: clipboard.readBuffer('FileNameW'),
-            shellIdListArray: clipboard.readBuffer('Shell IDList Array')
-          },
-          {
-            createImageFromBuffer: (buffer) => nativeImage.createFromBuffer(buffer),
-            openFile: (filePath) => open(filePath, 'r')
-          }
-        )
-        return copiedFilePng ? saveClipboardImageBufferForTarget(copiedFilePng, args) : null
-      }
-      assertClipboardImageDimensionsWithinLimit(image.getSize())
-      return saveClipboardImageBufferForTarget(image.toPNG(), args)
+      return saveRequestedClipboardImage(args)
     }
   )
   // Why: copy the actual file to the OS clipboard so pasting in Finder/Explorer
@@ -243,13 +208,13 @@ function makeClipboardFileDeps(
   }
 }
 
-function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
+export function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
   if (!isTrustedClipboardRenderer(event.sender)) {
     throw new Error('Unauthorized clipboard IPC sender')
   }
 }
 
-function assertTrustedClipboardTextSender(event: IpcMainInvokeEvent): void {
+export function assertTrustedClipboardTextSender(event: IpcMainInvokeEvent): void {
   // Why: terminal copy/paste runs in the exact dashboard popout window, but its
   // clipboard authority must not extend to image, file, or remote operations.
   if (!isTrustedClipboardRenderer(event.sender) && !isDashboardPopoutRenderer(event.sender)) {
@@ -257,7 +222,7 @@ function assertTrustedClipboardTextSender(event: IpcMainInvokeEvent): void {
   }
 }
 
-function isTrustedClipboardRenderer(sender: WebContents): boolean {
+export function isTrustedClipboardRenderer(sender: WebContents): boolean {
   if (sender.isDestroyed() || sender.getType() !== 'window') {
     return false
   }

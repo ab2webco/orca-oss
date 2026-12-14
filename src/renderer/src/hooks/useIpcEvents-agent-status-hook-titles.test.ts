@@ -21,6 +21,7 @@ import {
   stubReactSyncEffect,
   stubAuxiliaryModules
 } from './ipc-events-agent-status-window-test-fixtures'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 describe('useIpcEvents agent status snapshot integration', () => {
   beforeEach(() => {
@@ -125,7 +126,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
       setAgentStatus,
       workspaceSessionReady: true,
       settings: { terminalFontSize: 13, notifications: { enabled: true, agentTaskComplete: true } },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [FUTURE_PANE_KEY]: {
           state: 'working',
           prompt: 'parent codex',
@@ -135,7 +136,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
           paneKey: FUTURE_PANE_KEY,
           stateHistory: []
         }
-      },
+      }),
       tabsByWorktree: {
         'wt-1': [{ id: 'tab-future', ptyId: 'pty-1', worktreeId: 'wt-1', title: 'Codex' }]
       },
@@ -623,7 +624,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
     useIpcEvents()
 
     await vi.waitFor(() => {
-      expect(store.getState().agentStatusByPaneKey[FUTURE_PANE_KEY]).toMatchObject({
+      expect(store.getState().agentStatusByPaneKey.get(FUTURE_PANE_KEY)).toMatchObject({
         state: 'done',
         sessionBoundary: true
       })

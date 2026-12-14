@@ -2,8 +2,25 @@ import {
   getTerminalQuickCommandScope,
   isTerminalAgentQuickCommand
 } from '../../../../shared/terminal-quick-commands'
-import type { TerminalQuickCommand } from '../../../../shared/terminal-quick-command-types'
+import type {
+  TerminalQuickCommand,
+  TerminalQuickCommandScope
+} from '../../../../shared/terminal-quick-command-types'
+import { createBrowserUuid } from '@/lib/browser-uuid'
 import type { TuiAgent } from '../../../../shared/tui-agent'
+
+/** A blank global quick command, as upstream's ported chat menu starts one. */
+export function createTerminalQuickCommandDraft(
+  scope: TerminalQuickCommandScope = { type: 'global' }
+): TerminalQuickCommand {
+  return {
+    id: `quick-command-${createBrowserUuid()}`,
+    label: '',
+    command: '',
+    appendEnter: true,
+    scope
+  }
+}
 
 export type TerminalQuickCommandDialogAction = 'terminal-command' | 'agent-prompt'
 

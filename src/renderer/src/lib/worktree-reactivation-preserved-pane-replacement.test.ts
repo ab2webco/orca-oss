@@ -4,6 +4,7 @@ import { useAppStore, type AppState } from '@/store'
 import { activateAndRevealWorktree } from './worktree-activation'
 import { makeCreatedAgentWorktree as makeWorktree } from '@/lib/worktree-activation-created-agent-test-state'
 import { makePaneKey } from '../../../shared/stable-pane-id'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 // Pins the activation contract behind the run6-review-pr-11959 incident shape:
 // a persisted (husk) tab whose pane cannot resume in place gets ONE appended
@@ -43,7 +44,7 @@ function baseState(worktree: ReturnType<typeof makeWorktree>): Partial<AppState>
     tabBarOrderByWorktree: {},
     pendingStartupByTabId: {},
     automaticAgentResumeClaimsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     sleepingAgentSessionsByPaneKey: {},
     ptyIdsByTabId: {},
     terminalLayoutsByTabId: {},

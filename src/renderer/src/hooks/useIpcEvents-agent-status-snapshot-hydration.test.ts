@@ -432,7 +432,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
     resolveSnapshot?.(snapshot)
 
     await vi.waitFor(() => {
-      expect(Object.keys(store.getState().agentStatusByPaneKey)).toHaveLength(paneCount)
+      expect(store.getState().agentStatusByPaneKey.size).toBe(paneCount)
       expect(store.getState().tabsByWorktree['wt-snapshot-99']?.[0]?.title).toBe(
         'Pi - action required'
       )
@@ -534,7 +534,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
     resolveSnapshot(snapshot)
 
     await vi.waitFor(() => {
-      expect(Object.keys(store.getState().agentStatusByPaneKey)).toHaveLength(paneCount)
+      expect(store.getState().agentStatusByPaneKey.size).toBe(paneCount)
     })
     expect(tabIdLookupCount).toBe(1)
     expect(leafIdLookupCount).toBe(paneCount)
@@ -640,7 +640,7 @@ describe('useIpcEvents agent status snapshot integration', () => {
     resolveSnapshot(snapshot)
 
     await vi.waitFor(() => {
-      expect(Object.keys(store.getState().agentStatusByPaneKey)).toHaveLength(paneCount)
+      expect(store.getState().agentStatusByPaneKey.size).toBe(paneCount)
     })
     expect(tabIdLookupCount).toBe(paneCount)
     expect(getMigrationUnsupportedSnapshot).toHaveBeenCalledTimes(1)

@@ -50,7 +50,7 @@ vi.mock('../../store', async () => {
   return { useAppStore }
 })
 
-vi.mock('../native-chat/use-native-chat-toggle-shortcut', () => ({
+vi.mock('../terminal-chat/use-native-chat-toggle-shortcut', () => ({
   useNativeChatToggleShortcut: () => {}
 }))
 

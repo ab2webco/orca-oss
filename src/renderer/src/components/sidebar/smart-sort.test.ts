@@ -15,6 +15,7 @@ import {
   type AgentStatusEntry
 } from '../../../../shared/agent-status-types'
 import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 const NOW = new Date('2026-03-27T12:00:00.000Z').getTime()
 const LEAF_ID_1 = '11111111-1111-4111-8111-111111111111'
@@ -115,7 +116,7 @@ function sortSmartAt(
   now: number,
   worktrees: Worktree[],
   tabsByWorktree: Record<string, TerminalTab[]>,
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
 ): Worktree[] {
   const attention = buildAttentionByWorktree(
     worktrees,
@@ -131,7 +132,7 @@ function sortSmartAt(
 function sortSmart(
   worktrees: Worktree[],
   tabsByWorktree: Record<string, TerminalTab[]>,
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>
 ): Worktree[] {
   return sortSmartAt(NOW, worktrees, tabsByWorktree, agentStatusByPaneKey)
 }
@@ -160,7 +161,7 @@ describe('smart sort — class invariants', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const sorted = sortSmart([done, blocked], tabs, entries)
+    const sorted = sortSmart([done, blocked], tabs, agentStatusesFrom(entries))
     expect(sorted.map((w) => w.id)).toEqual(['blocked', 'done'])
   })
 
@@ -186,7 +187,7 @@ describe('smart sort — class invariants', () => {
         updatedAt: NOW - 500
       })
     }
-    const sorted = sortSmart([working, done], tabs, entries)
+    const sorted = sortSmart([working, done], tabs, agentStatusesFrom(entries))
     expect(sorted.map((w) => w.id)).toEqual(['done', 'working'])
   })
 
@@ -211,7 +212,7 @@ describe('smart sort — class invariants', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const sorted = sortSmart([idle, working], tabs, entries)
+    const sorted = sortSmart([idle, working], tabs, agentStatusesFrom(entries))
     expect(sorted.map((w) => w.id)).toEqual(['working', 'idle'])
   })
 })
@@ -238,7 +239,7 @@ describe('smart sort — within-class recency', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const sorted = sortSmart([older, newer], tabs, entries)
+    const sorted = sortSmart([older, newer], tabs, agentStatusesFrom(entries))
     expect(sorted.map((w) => w.id)).toEqual(['newer', 'older'])
   })
 
@@ -267,7 +268,7 @@ describe('smart sort — within-class recency', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const sorted = sortSmart([fresh, withHistory], tabs, entries)
+    const sorted = sortSmart([fresh, withHistory], tabs, agentStatusesFrom(entries))
     expect(sorted.map((w) => w.id)).toEqual(['with-history', 'fresh'])
   })
 
@@ -296,7 +297,7 @@ describe('smart sort — within-class recency', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const sorted = sortSmart([onlyInterrupted, fresh], tabs, entries)
+    const sorted = sortSmart([onlyInterrupted, fresh], tabs, agentStatusesFrom(entries))
     // fresh has newer current stateStartedAt and onlyInterrupted's history is
     // skipped, so fresh wins on within-class recency.
     expect(sorted.map((w) => w.id)).toEqual(['fresh', 'only-interrupted'])
@@ -330,7 +331,7 @@ describe('smart sort — interrupted and stale handling', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const sorted = sortSmart([interrupted, realDone], tabs, entries)
+    const sorted = sortSmart([interrupted, realDone], tabs, agentStatusesFrom(entries))
     expect(sorted.map((w) => w.id)).toEqual(['real-done', 'interrupted'])
   })
 
@@ -359,7 +360,7 @@ describe('smart sort — interrupted and stale handling', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const sorted = sortSmart([stale, fresh], tabs, entries)
+    const sorted = sortSmart([stale, fresh], tabs, agentStatusesFrom(entries))
     // fresh is Class 2; stale falls to Class 4.
     expect(sorted.map((w) => w.id)).toEqual(['fresh', 'stale'])
   })
@@ -406,7 +407,7 @@ describe('smart sort — completed-agent eligibility clock', () => {
 
   it('ranks the two spinners above the 32-minute-old completion', () => {
     const { worktrees, tabs, entries } = capturedFixture()
-    const sorted = sortSmartAt(SCREENSHOT_AT, worktrees, tabs, entries)
+    const sorted = sortSmartAt(SCREENSHOT_AT, worktrees, tabs, agentStatusesFrom(entries))
     expect(sorted.map((w) => w.id)).toEqual([
       'allow-editing',
       'resume-terminal',
@@ -416,7 +417,7 @@ describe('smart sort — completed-agent eligibility clock', () => {
 
   it('still ranks that completion above the spinners inside its own window', () => {
     const { worktrees, tabs, entries } = capturedFixture(at('21:39:50'))
-    const sorted = sortSmartAt(at('21:40:00'), worktrees, tabs, entries)
+    const sorted = sortSmartAt(at('21:40:00'), worktrees, tabs, agentStatusesFrom(entries))
     expect(sorted[0].id).toBe('fix-linear-persistent')
   })
 })
@@ -437,7 +438,7 @@ describe('smart sort — Class 4 ordering', () => {
       [recentlyActive.id]: [makeTab({ id: 'tab-r', worktreeId: recentlyActive.id })],
       [lessRecentlyActive.id]: [makeTab({ id: 'tab-o', worktreeId: lessRecentlyActive.id })]
     }
-    const sorted = sortSmart([lessRecentlyActive, recentlyActive], tabs, {})
+    const sorted = sortSmart([lessRecentlyActive, recentlyActive], tabs, agentStatusesFrom({}))
     // Both Class 4, recency wins despite alphabetical ordering being inverted.
     expect(sorted.map((w) => w.id)).toEqual(['recently-active', 'older'])
   })
@@ -457,7 +458,7 @@ describe('smart sort — Class 4 ordering', () => {
       [a.id]: [makeTab({ id: 'tab-a', worktreeId: a.id })],
       [b.id]: [makeTab({ id: 'tab-b', worktreeId: b.id })]
     }
-    const sorted = sortSmart([b, a], tabs, {})
+    const sorted = sortSmart([b, a], tabs, agentStatusesFrom({}))
     expect(sorted.map((w) => w.id)).toEqual(['a', 'b'])
   })
 
@@ -477,7 +478,7 @@ describe('smart sort — Class 4 ordering', () => {
       [fresh.id]: [makeTab({ id: 'tab-fresh', worktreeId: fresh.id })],
       [bumped.id]: [makeTab({ id: 'tab-bumped', worktreeId: bumped.id })]
     }
-    const sorted = sortSmart([bumped, fresh], tabs, {})
+    const sorted = sortSmart([bumped, fresh], tabs, agentStatusesFrom({}))
     // Grace floor (createdAt + 5min) lifts fresh above the slightly-newer bump.
     expect(sorted.map((w) => w.id)).toEqual(['fresh', 'bumped'])
   })
@@ -511,7 +512,7 @@ describe('smart sort — multi-pane resolution', () => {
         updatedAt: NOW - 1_000
       })
     }
-    const sorted = sortSmart([otherDone, splitWorktree], tabs, entries)
+    const sorted = sortSmart([otherDone, splitWorktree], tabs, agentStatusesFrom(entries))
     expect(sorted.map((w) => w.id)).toEqual(['split', 'other-done'])
   })
 })
@@ -521,7 +522,7 @@ describe('sortWorktreesSmart — cold start fallback', () => {
     const a = makeWorktree({ id: 'a', displayName: 'A', sortOrder: 1 })
     const b = makeWorktree({ id: 'b', displayName: 'B', sortOrder: 2 })
     // No tabs, no PTYs — cold start path.
-    const sorted = sortWorktreesSmart([a, b], {}, repoMap, {}, {}, {})
+    const sorted = sortWorktreesSmart([a, b], {}, repoMap, agentStatusesFrom({}), {}, {})
     // Higher sortOrder wins on cold start.
     expect(sorted.map((w) => w.id)).toEqual(['b', 'a'])
   })
@@ -545,7 +546,14 @@ describe('sortWorktreesSmart — cold start fallback', () => {
       })
     }
 
-    const sorted = sortWorktreesSmart([persistedFirst, blocked], {}, repoMap, entries, {}, {})
+    const sorted = sortWorktreesSmart(
+      [persistedFirst, blocked],
+      {},
+      repoMap,
+      agentStatusesFrom(entries),
+      {},
+      {}
+    )
 
     expect(sorted.map((worktree) => worktree.id)).toEqual(['blocked', 'persisted-first'])
   })
@@ -574,7 +582,7 @@ describe('sortWorktreesSmart — cold start fallback', () => {
       [persistedFirst, blocked],
       tabsByWorktree,
       repoMap,
-      entries,
+      agentStatusesFrom(entries),
       {},
       {}
     )
@@ -593,7 +601,14 @@ describe('sortWorktreesSmart — cold start fallback', () => {
     } as unknown as Worktree
     const named = makeWorktree({ id: 'named', displayName: 'Zulu', sortOrder: 1 })
 
-    const sorted = sortWorktreesSmart([named, missingDisplayName], {}, repoMap, {}, {}, {})
+    const sorted = sortWorktreesSmart(
+      [named, missingDisplayName],
+      {},
+      repoMap,
+      agentStatusesFrom({}),
+      {},
+      {}
+    )
 
     expect(sorted.map((w) => w.id)).toEqual(['missing-display-name', 'named'])
   })
@@ -608,7 +623,14 @@ describe('sortWorktreesSmart — cold start fallback', () => {
       [a.id]: [makeTab({ id: 'ta', worktreeId: a.id, ptyId: 'wake-hint' })]
     }
     // ptyIdsByTabId is empty — slept tab has wake-hint ptyId but no live entry.
-    const sorted = sortWorktreesSmart([a, b], tabsByWorktree, repoMap, {}, {}, {})
+    const sorted = sortWorktreesSmart(
+      [a, b],
+      tabsByWorktree,
+      repoMap,
+      agentStatusesFrom({}),
+      {},
+      {}
+    )
     expect(sorted.map((w) => w.id)).toEqual(['b', 'a'])
   })
 
@@ -637,7 +659,7 @@ describe('sortWorktreesSmart — cold start fallback', () => {
       [done, blocked],
       tabsByWorktree,
       repoMap,
-      entries,
+      agentStatusesFrom(entries),
       {},
       ptyMapForTabs(tabsByWorktree)
     )
@@ -657,7 +679,7 @@ describe('sortWorktreesSmart — palette caller regression', () => {
       [blocked.id]: [makeTab({ id: 'tab-blocked', worktreeId: blocked.id })],
       [working.id]: [makeTab({ id: 'tab-working', worktreeId: working.id })]
     }
-    const agentStatusByPaneKey: Record<string, AgentStatusEntry> = {
+    const agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> = agentStatusesFrom({
       [paneKey('tab-blocked', '1')]: makeEntry({
         paneKey: paneKey('tab-blocked', '1'),
         state: 'blocked',
@@ -671,7 +693,7 @@ describe('sortWorktreesSmart — palette caller regression', () => {
         stateStartedAt: NOW - 1_000,
         updatedAt: NOW - 500
       })
-    }
+    })
     const sorted = sortWorktreesSmart(
       [working, blocked],
       tabsByWorktree,

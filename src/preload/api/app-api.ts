@@ -22,6 +22,11 @@ export type AppApi = {
   /** Restarts Orca through the normal quit pipeline so daemon-backed terminal
    *  sessions survive and can reattach after the new process starts. */
   restart: () => Promise<void>
+  /** Whether the installed app bundle differs from the one this process launched from. */
+  isInstalledBundleReplaced: () => Promise<boolean>
+  /** Whether this machine's runtime holds a structured chat, saved or live. */
+  holdsStructuredAgentSessions: () => Promise<boolean>
+  onStructuredAgentSessionsHeldChanged: (callback: (held: boolean) => void) => () => void
   /** Reloads the current app renderer through main so expected renderer
    *  teardown can be classified before Electron emits process-gone events. */
   reload: () => Promise<void>

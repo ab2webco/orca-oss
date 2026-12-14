@@ -3,7 +3,7 @@ import type { TerminalLayoutSnapshot } from '../../../../shared/terminal-tab-typ
 import {
   isNativeChatTabWideFallbackSafe,
   resolveNativeChatActiveLayoutLeafId
-} from '../native-chat/native-chat-leaf-routing'
+} from '../terminal-chat/native-chat-leaf-routing'
 
 type TabBarAgentProjectionSelectorDependencies = {
   onStatusEntryVisited?: (paneKey: string) => void
@@ -12,7 +12,7 @@ type TabBarAgentProjectionSelectorDependencies = {
 }
 
 export type TabBarAgentProjectionState = {
-  agentStatusByPaneKey?: Record<string, AgentStatusEntry>
+  agentStatusByPaneKey?: ReadonlyMap<string, AgentStatusEntry>
   terminalLayoutsByTabId?: Record<string, TerminalLayoutSnapshot>
   settings?: { experimentalNativeChat?: boolean } | null
 }
@@ -23,7 +23,7 @@ export type TabBarAgentProjections = {
   nativeChatTabWideFallbackUnsafeTabsById: Record<string, true>
 }
 
-const EMPTY_AGENT_STATUS_BY_PANE_KEY: Record<string, AgentStatusEntry> = Object.freeze({})
+const EMPTY_AGENT_STATUS_BY_PANE_KEY: ReadonlyMap<string, AgentStatusEntry> = new Map()
 const EMPTY_TERMINAL_LAYOUTS_BY_TAB_ID: Record<string, TerminalLayoutSnapshot> = Object.freeze({})
 const EMPTY_TAB_AGENT_TYPES_BY_TAB_ID: Record<string, AgentType> = Object.freeze({})
 const EMPTY_UNSAFE_TABS_BY_ID: Record<string, true> = Object.freeze({})
@@ -48,7 +48,7 @@ function reuseRecordIfEqual<T>(
 }
 
 function projectTabAgentTypesByTabId(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   terminalLayoutsByTabId: Record<string, TerminalLayoutSnapshot>,
   dependencies?: TabBarAgentProjectionSelectorDependencies
 ): Record<string, AgentType> {
@@ -64,12 +64,12 @@ function projectTabAgentTypesByTabId(
     if (!activeLeafId) {
       continue
     }
-    const entry = agentStatusByPaneKey[`${tabId}:${activeLeafId}`]
+    const entry = agentStatusByPaneKey.get(`${tabId}:${activeLeafId}`)
     if (entry?.agentType != null) {
       byTabId[tabId] = entry.agentType
     }
   }
-  for (const [paneKey, entry] of Object.entries(agentStatusByPaneKey)) {
+  for (const [paneKey, entry] of agentStatusByPaneKey) {
     dependencies?.onStatusEntryVisited?.(paneKey)
     const colon = paneKey.indexOf(':')
     if (colon <= 0) {
@@ -119,7 +119,7 @@ function projectNativeChatTabWideFallbackUnsafeTabsById(
  * the legacy lookup behavior (tab ids are colon-free by construction).
  */
 export function selectTabAgentTypesByTabId(
-  agentStatusByPaneKey: Record<string, AgentStatusEntry>,
+  agentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry>,
   terminalLayoutsByTabId: Record<string, TerminalLayoutSnapshot> = {}
 ): Record<string, AgentType> {
   return projectTabAgentTypesByTabId(agentStatusByPaneKey, terminalLayoutsByTabId)
@@ -134,7 +134,7 @@ export function selectNativeChatTabWideFallbackUnsafeTabsById(
 export function createTabBarAgentProjectionSelector(
   dependencies?: TabBarAgentProjectionSelectorDependencies
 ): (state: TabBarAgentProjectionState) => TabBarAgentProjections {
-  let cachedAgentStatusByPaneKey: Record<string, AgentStatusEntry> | null = null
+  let cachedAgentStatusByPaneKey: ReadonlyMap<string, AgentStatusEntry> | null = null
   let cachedAgentTypeLayoutsByTabId: Record<string, TerminalLayoutSnapshot> | null = null
   let cachedAgentTypesByTabId = EMPTY_TAB_AGENT_TYPES_BY_TAB_ID
   let cachedUnsafeLayoutsByTabId: Record<string, TerminalLayoutSnapshot> | null = null

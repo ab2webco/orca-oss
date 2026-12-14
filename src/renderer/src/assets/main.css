@@ -6,6 +6,7 @@
 @import './markdown-preview.css';
 @import './terminal.css';
 @import './mobile-page.css';
+@import './ported-chat-tokens.css';
 
 @font-face {
   font-family: 'Geist';
@@ -53,6 +54,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-quiet-banner-surface: var(--quiet-banner-surface);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -173,6 +175,7 @@
   --secondary-foreground: #171717;
   --muted: #f5f5f5;
   --muted-foreground: #737373;
+  --quiet-banner-surface: color-mix(in srgb, var(--muted) 70%, transparent);
   --accent: #f5f5f5;
   --accent-foreground: #171717;
   --destructive: #e40014;
@@ -305,6 +308,7 @@
   --secondary-foreground: #fafafa;
   --muted: #262626;
   --muted-foreground: #a1a1a1;
+  --quiet-banner-surface: color-mix(in srgb, var(--muted) 36%, var(--background));
   --accent: #404040;
   --accent-foreground: #fafafa;
   --destructive: #ff6568;
@@ -409,6 +413,7 @@
   --secondary-foreground: var(--orca-security-secondary-foreground);
   --muted: var(--orca-security-muted);
   --muted-foreground: var(--orca-security-muted-foreground);
+  --quiet-banner-surface: color-mix(in srgb, var(--muted) 36%, var(--background));
   --accent: var(--orca-security-accent);
   --accent-foreground: var(--orca-security-accent-foreground);
   --border: var(--orca-security-border);
@@ -1608,8 +1613,60 @@ html.native-shell .app-layout {
   animation: agent-spinner-rotate 1s steps(12, end) infinite;
 }
 
+/* Offscreen subtrees pause their loops; spinners drop their animation instead so reveal re-anchors phase. */
+[data-animation-offscreen],
+[data-animation-offscreen] * {
+  animation-play-state: paused;
+}
+
+.agent-working-spinner[data-animation-offscreen],
+.loading-spinner[data-animation-offscreen],
+[data-animation-offscreen] .stale-review-shimmer {
+  animation: none;
+}
+
+/* The worker chip's running dot grid: an opacity-only wave (compositor), each cell delayed by its diagonal. */
+@keyframes worker-dock-dot-wave {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  25% {
+    opacity: 0.9;
+  }
+}
+
+.worker-dock-dot-grid > * {
+  opacity: 0.9;
+  animation: worker-dock-dot-wave 2s ease-in-out infinite both;
+}
+
+/* Offscreen, the cells drop the wave instead of pausing it, so the reveal re-anchors their phase. */
+.worker-dock-dot-grid[data-animation-offscreen] > * {
+  animation: none;
+}
+
+/* Virtual-list rows outside the viewport (overscan included) pause only endless loops; finite animations still finish. */
+[data-row-offscreen] .animate-spin,
+[data-row-offscreen] .animate-pulse,
+[data-row-offscreen] .shimmer:not(.shimmer-once) {
+  animation-play-state: paused;
+}
+
+/* Generic spinners and pulses hold still under reduced motion even where a caller forgot motion-reduce:. */
 @media (prefers-reduced-motion: reduce) {
   .agent-working-spinner {
+    animation: none;
+  }
+
+  .loading-spinner,
+  .animate-spin,
+  .animate-pulse {
+    animation: none;
+  }
+
+  .worker-dock-dot-grid > * {
     animation: none;
   }
 }

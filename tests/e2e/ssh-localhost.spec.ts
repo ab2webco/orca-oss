@@ -347,7 +347,7 @@ test.describe('Localhost SSH', () => {
           orcaPage.evaluate(
             ({ paneKey, prompt, targetId, worktreeId }) => {
               const state = window.__store?.getState()
-              const entries = Object.values(state?.agentStatusByPaneKey ?? {})
+              const entries = [...(state?.agentStatusByPaneKey.values() ?? [])]
               return entries.some(
                 (entry) =>
                   entry.paneKey === paneKey &&
@@ -383,7 +383,7 @@ test.describe('Localhost SSH', () => {
       await orcaPage.evaluate(
         ({ paneKey, prompt, targetId, worktreeId }) => {
           const state = window.__store?.getState()
-          const entry = state?.agentStatusByPaneKey[paneKey]
+          const entry = state?.agentStatusByPaneKey.get(paneKey)
           const events =
             (
               window as unknown as {
@@ -430,7 +430,7 @@ test.describe('Localhost SSH', () => {
         () =>
           orcaPage.evaluate(
             ({ paneKey }) => {
-              const entry = window.__store?.getState().agentStatusByPaneKey[paneKey]
+              const entry = window.__store?.getState().agentStatusByPaneKey.get(paneKey)
               return {
                 state: entry?.state,
                 interrupted: entry?.interrupted,
@@ -456,7 +456,7 @@ test.describe('Localhost SSH', () => {
     expect(
       await orcaPage.evaluate(
         ({ paneKey }) => {
-          const entry = window.__store?.getState().agentStatusByPaneKey[paneKey]
+          const entry = window.__store?.getState().agentStatusByPaneKey.get(paneKey)
           return {
             state: entry?.state,
             interrupted: entry?.interrupted,

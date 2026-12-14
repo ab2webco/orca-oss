@@ -187,6 +187,20 @@ vi.mock('./speech', () => ({
   registerSpeechHandlers: registerSpeechHandlersMock
 }))
 
+vi.mock('./chat-surface-app-handlers', () => ({
+  registerChatSurfaceAppHandlers: vi.fn(),
+  setStructuredSessionsHeldRecipient: vi.fn()
+}))
+
+vi.mock('../window/clipboard/chat-paste-ipc-handlers', () => ({
+  registerChatPasteHandlers: vi.fn()
+}))
+vi.mock('../native-chat/attachments/chat-attachment-ipc-handlers', () => ({
+  registerChatAttachmentHandlers: vi.fn()
+}))
+vi.mock('./file-chunk-read-ipc', () => ({ registerFileChunkReadHandler: vi.fn() }))
+vi.mock('./worktree-sleep-record-ipc', () => ({ registerWorktreeSleepRecordHandler: vi.fn() }))
+
 vi.mock('./cli', () => ({
   registerCliHandlers: registerCliHandlersMock
 }))
@@ -349,6 +363,10 @@ vi.mock('./orca-mcp-servers', () => ({
 
 vi.mock('./claude-accounts', () => ({
   registerClaudeAccountHandlers: registerClaudeAccountHandlersMock
+}))
+
+vi.mock('./account-rename-ipc', () => ({
+  registerAccountRenameHandlers: vi.fn()
 }))
 
 vi.mock('./minimax-credentials', () => ({

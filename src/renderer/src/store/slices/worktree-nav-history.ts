@@ -1,9 +1,7 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
 import { findWorktreeById } from './worktree-helpers'
-import type { GitHubWorkItem, JiraIssue, LinearIssue } from '../../../../shared/types'
 import type { PlaneWorkItem } from '../../../../shared/plane-types'
-import type { GitLabWorkItem } from '../../../../shared/gitlab-types'
 import {
   getTaskSourceCacheScope,
   type TaskSourceContext
@@ -13,44 +11,44 @@ import { parseWorkspaceKey } from '../../../../shared/workspace-scope'
 // Why: bound per-session history growth; 50 keeps goBack/goForward's linear scans cheap yet is never hit in normal use.
 const MAX_HISTORY = 50
 
-// Why: entries may be page sentinels, not just worktree IDs; names keep the "worktree" prefix for call-site stability.
-export type WorktreeNavHistorySimpleViewEntry = 'tasks' | 'automations'
-export type WorktreeNavHistoryTaskDetailEntry =
-  | {
-      kind: 'task-detail'
-      source: 'github'
-      workItem: GitHubWorkItem
-      sourceContext?: TaskSourceContext | null
-      initialTab?: 'conversation' | 'checks' | 'files'
-    }
-  | {
-      kind: 'task-detail'
-      source: 'linear'
-      issue: LinearIssue
-      sourceContext?: TaskSourceContext | null
-    }
-  | {
-      kind: 'task-detail'
-      source: 'gitlab'
-      workItem: GitLabWorkItem
-      sourceContext?: TaskSourceContext | null
-    }
-  | {
-      kind: 'task-detail'
-      source: 'jira'
-      issue: JiraIssue
-      sourceContext?: TaskSourceContext | null
-    }
-  | {
-      kind: 'task-detail'
-      source: 'plane'
-      item: PlaneWorkItem
-      sourceContext?: TaskSourceContext | null
-    }
-export type WorktreeNavHistoryViewEntry =
-  | WorktreeNavHistorySimpleViewEntry
-  | WorktreeNavHistoryTaskDetailEntry
-export type WorktreeNavHistoryEntry = (string & {}) | WorktreeNavHistoryViewEntry
+// Why: the entry types are upstream's exactly so its code reads our history; a Plane task detail, which upstream has no entry for, is a string key into planeTaskNavEntries below.
+import type {
+  WorktreeNavHistoryEntry,
+  WorktreeNavHistoryViewEntry
+} from './ui/workspace-navigation-history'
+export type {
+  WorktreeNavHistoryEntry,
+  WorktreeNavHistorySimpleViewEntry,
+  WorktreeNavHistoryTaskDetailEntry,
+  WorktreeNavHistoryViewEntry
+} from './ui/workspace-navigation-history'
+
+const PLANE_TASK_ENTRY_PREFIX = 'plane-task:'
+const planeTaskNavEntries = new Map<
+  string,
+  { item: PlaneWorkItem; sourceContext?: TaskSourceContext | null }
+>()
+
+export function isPlaneTaskNavEntry(entry: unknown): boolean {
+  return typeof entry === 'string' && planeTaskNavEntries.has(entry)
+}
+
+export function planeTaskForNavEntry(
+  entry: string
+): { item: PlaneWorkItem; sourceContext?: TaskSourceContext | null } | null {
+  return planeTaskNavEntries.get(entry) ?? null
+}
+
+export function planeTaskNavEntryOf(
+  item: PlaneWorkItem,
+  sourceContext?: TaskSourceContext | null
+): string {
+  const scope =
+    sourceContext?.provider === 'plane' ? getTaskSourceCacheScope(sourceContext) : 'legacy'
+  const key = `${PLANE_TASK_ENTRY_PREFIX}${scope}:${item.workspaceId ?? 'selected'}:${item.identifier}`
+  planeTaskNavEntries.set(key, { item, sourceContext })
+  return key
+}
 
 export type WorktreeNavHistorySlice = {
   // Linear history, oldest -> newest.
@@ -62,12 +60,13 @@ export type WorktreeNavHistorySlice = {
 
   recordWorktreeVisit: (worktreeId: string) => void
   recordViewVisit: (entry: WorktreeNavHistoryViewEntry) => void
+  recordPlaneTaskVisit: (item: PlaneWorkItem, sourceContext?: TaskSourceContext | null) => void
   goBackWorktree: () => void
   goForwardWorktree: () => void
 }
 
 type ActivateFn = (worktreeId: string) => unknown
-type ViewActivateFn = (entry: WorktreeNavHistoryViewEntry) => void
+type ViewActivateFn = (entry: WorktreeNavHistoryViewEntry | (string & {})) => void
 
 // Why: injected via setWorktreeNavActivator to avoid an import cycle (activation imports the store).
 let activator: ActivateFn | null = null
@@ -82,18 +81,32 @@ export function setWorktreeNavViewActivator(fn: ViewActivateFn | null): void {
   viewActivator = fn
 }
 
+const SIMPLE_VIEW_ENTRIES = ['tasks', 'automations', 'artifacts', 'skills']
+
 // Why: view entries count as live unconditionally — findWorktreeById can't resolve page sentinels.
 function isViewEntry(entry: WorktreeNavHistoryEntry): entry is WorktreeNavHistoryViewEntry {
-  return entry === 'tasks' || entry === 'automations' || typeof entry === 'object'
+  return (
+    (typeof entry === 'string' && SIMPLE_VIEW_ENTRIES.includes(entry)) || typeof entry === 'object'
+  )
 }
 
-function isTaskStackEntry(entry: WorktreeNavHistoryEntry): boolean {
-  return entry === 'tasks' || (typeof entry === 'object' && entry.kind === 'task-detail')
+export function isTaskStackNavEntry(entry: WorktreeNavHistoryEntry | undefined): boolean {
+  return (
+    entry === 'tasks' ||
+    isPlaneTaskNavEntry(entry) ||
+    (typeof entry === 'object' && entry.kind === 'task-detail')
+  )
 }
 
 function getHistoryEntryKey(entry: WorktreeNavHistoryEntry): string {
+  if (isPlaneTaskNavEntry(entry)) {
+    return `view:task-detail:${entry as string}`
+  }
   if (typeof entry === 'string') {
-    return entry === 'tasks' || entry === 'automations' ? `view:${entry}` : `worktree:${entry}`
+    return SIMPLE_VIEW_ENTRIES.includes(entry) ? `view:${entry}` : `worktree:${entry}`
+  }
+  if (entry.kind === 'automations-page') {
+    return `view:automations-page:${JSON.stringify(entry.location)}`
   }
   if (entry.source === 'github') {
     const sourceScope =
@@ -116,13 +129,6 @@ function getHistoryEntryKey(entry: WorktreeNavHistoryEntry): string {
         : 'legacy'
     return `view:task-detail:jira:${sourceScope}:${entry.issue.siteId ?? 'selected'}:${entry.issue.key}`
   }
-  if (entry.source === 'plane') {
-    const sourceScope =
-      entry.sourceContext?.provider === 'plane'
-        ? getTaskSourceCacheScope(entry.sourceContext)
-        : 'legacy'
-    return `view:task-detail:plane:${sourceScope}:${entry.item.workspaceId ?? 'selected'}:${entry.item.identifier}`
-  }
   const sourceScope =
     entry.sourceContext?.provider === 'linear'
       ? getTaskSourceCacheScope(entry.sourceContext)
@@ -131,7 +137,7 @@ function getHistoryEntryKey(entry: WorktreeNavHistoryEntry): string {
 }
 
 function isLiveEntry(entry: WorktreeNavHistoryEntry, state: AppState): boolean {
-  if (isViewEntry(entry)) {
+  if (isViewEntry(entry) || isPlaneTaskNavEntry(entry)) {
     return true
   }
   const workspaceScope = parseWorkspaceKey(entry)
@@ -183,7 +189,7 @@ export function findPrevLiveWorktreeHistoryIndex(state: AppState): number | null
 export function findPrevLiveNonTaskStackHistoryIndex(state: AppState): number | null {
   for (let i = state.worktreeNavHistoryIndex - 1; i >= 0; i--) {
     const entry = state.worktreeNavHistory[i]
-    if (!isTaskStackEntry(entry) && isLiveEntry(entry, state)) {
+    if (!isTaskStackNavEntry(entry) && isLiveEntry(entry, state)) {
       return i
     }
   }
@@ -225,6 +231,11 @@ export const createWorktreeNavHistorySlice: StateCreator<
     set((s) => appendHistoryEntry(s, entry))
   },
 
+  recordPlaneTaskVisit: (item, sourceContext) => {
+    const key = planeTaskNavEntryOf(item, sourceContext)
+    set((s) => appendHistoryEntry(s, key))
+  },
+
   goBackWorktree: () => {
     navigateToIndex(get, set, 'back')
   },
@@ -262,7 +273,7 @@ function navigateToIndex(
   const prevNavigating = get().isNavigatingHistory
   set({ isNavigatingHistory: true } as Partial<AppState>)
   try {
-    if (isViewEntry(targetEntry)) {
+    if (isViewEntry(targetEntry) || isPlaneTaskNavEntry(targetEntry)) {
       if (!viewActivator) {
         // Why: warn (not a silent no-op) so a page-entry chord isn't a broken-looking no-op.
         console.warn(

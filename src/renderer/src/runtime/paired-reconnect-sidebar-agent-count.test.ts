@@ -346,7 +346,7 @@ describe('STA-3107: sidebar agent rows survive a paired-client sleep/wake reconn
       wakeAt
     )
 
-    expect(store.getState().agentStatusByPaneKey[mirrorPaneKey(unwritten)]).toBeUndefined()
+    expect(store.getState().agentStatusByPaneKey.get(mirrorPaneKey(unwritten))).toBeUndefined()
   })
 
   it('releases authority on pane teardown so the host can retire the row', () => {
@@ -365,7 +365,7 @@ describe('STA-3107: sidebar agent rows survive a paired-client sleep/wake reconn
     )
 
     for (const pane of CLIENT_OWNED_PANES) {
-      expect(store.getState().agentStatusByPaneKey[mirrorPaneKey(pane)]).toBeUndefined()
+      expect(store.getState().agentStatusByPaneKey.get(mirrorPaneKey(pane))).toBeUndefined()
     }
   })
 })

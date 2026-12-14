@@ -1,5 +1,7 @@
 /* eslint-disable max-lines -- main-process entry point; owns app lifecycle, service wiring, window creation, and hook/daemon startup with no cleaner split seam. */
 import { existsSync, statSync } from 'node:fs'
+import { setAppEnvironment } from '../shared/app-lifecycle/app-environment'
+import { ElectronAppEnvironment } from './host/electron-app-environment'
 import { basename, isAbsolute, join } from 'node:path'
 import os from 'node:os'
 import { getManagedClaudeProjectsPathsForSessionDiscovery } from './claude-accounts/managed-projects-session-discovery'
@@ -299,6 +301,8 @@ import { collectWorktreeTrashSweepRoots, sweepStaleWorktreeTrash } from './workt
 import { ClaudeAccountService } from './claude-accounts/service'
 import { notifyWorktreesChanged } from './ipc/worktree-remote'
 import { attachClaudeTerminalAccountSwitchServices } from './runtime/claude-terminal-account-switch-service'
+import { attachAgentSessionAdapterServices } from './agent-session-adapter/claude-structured-launch'
+import { attachSavedChats } from './agent-session-adapter/agent-session-saved-chats'
 import { ClaudeRuntimeAuthService } from './claude-accounts/runtime-auth-service'
 import { configureLegacyClaudeKeychainSlotWarning } from './claude-accounts/claude-legacy-keychain-slot-warning'
 import { isClaudeMachineWideSlotUnusedByOrca } from './claude-accounts/claude-legacy-keychain-slot-use'
@@ -857,6 +861,8 @@ configurePackagedLinuxUserDataPath()
 // mueve ~/Library/Application Support/Orca en el primero que mergee.
 configurePackagedMacosUserDataPath()
 configureOrcaUserDataPathEnv()
+// Why right after userData is chosen: upstream v1.4.304's copied main code resolves paths through it.
+setAppEnvironment(new ElectronAppEnvironment())
 dropInheritedPaneCliEnv()
 installServeSupervisorDisconnectQuit(isServeMode)
 
@@ -2988,6 +2994,16 @@ void app.whenReady().then(async () => {
   // answered `runtime-unavailable` for every terminal on a server — the switch
   // was not unfinishable there, it was simply never wired. This bootstrap runs
   // in both modes, which is also where the auth service it needs already lives.
+  attachAgentSessionAdapterServices(
+    store
+      ? {
+          prepareClaudeAuth: (target) => claudeRuntimeAuth!.prepareForClaudeLaunch(target),
+          repoConnectionId: (repoId) => store!.getRepo(repoId)?.connectionId ?? null,
+          claudeCommandOverride: () => store!.getSettings().agentCmdOverrides?.claude ?? null
+        }
+      : null
+  )
+  attachSavedChats(getCanonicalUserDataPath())
   attachClaudeTerminalAccountSwitchServices(
     store
       ? {

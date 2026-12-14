@@ -24,6 +24,7 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -638,7 +639,7 @@ describe('connectPanePty', () => {
     idleHandler('* Codex done')
     expect(window.api.notifications.dispatch).not.toHaveBeenCalled()
 
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Use delayed hook status in notification',
       updatedAt: Date.now(),
@@ -648,7 +649,7 @@ describe('connectPanePty', () => {
       terminalTitle: '* Codex done',
       stateHistory: [],
       lastAssistantMessage: 'Delayed status arrived.'
-    }
+    })
 
     vi.advanceTimersByTime(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS)
     await flushAsyncTicks()
@@ -695,7 +696,7 @@ describe('connectPanePty', () => {
     expect(window.api.notifications.dispatch).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(100)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Use the late hook status in notification',
       updatedAt: Date.now(),
@@ -705,7 +706,7 @@ describe('connectPanePty', () => {
       terminalTitle: '* Codex done',
       stateHistory: [],
       lastAssistantMessage: 'Late status arrived.'
-    }
+    })
     notifyStoreSubscribers()
     await flushAsyncTicks()
     vi.advanceTimersByTime(AGENT_TASK_COMPLETE_NOTIFICATION_MAX_WAIT_MS - 350)
@@ -735,7 +736,7 @@ describe('connectPanePty', () => {
     vi.setSystemTime(1_000_000)
     const dispatchNotification = useNotificationDispatch('wt-1')
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Previous task that must not leak',
       updatedAt: Date.now() - 15_000,
@@ -745,7 +746,7 @@ describe('connectPanePty', () => {
       terminalTitle: '* Codex done',
       stateHistory: [],
       lastAssistantMessage: 'Old response'
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)
@@ -789,7 +790,7 @@ describe('connectPanePty', () => {
 
     const dispatchNotification = useNotificationDispatch('wt-1')
     const paneKey = makePaneKey('tab-1', LEAF_1)
-    mockStoreState.agentStatusByPaneKey[paneKey] = {
+    putAgentStatus(mockStoreState, paneKey, {
       state: 'done',
       prompt: 'Should not leak into BEL',
       updatedAt: Date.now(),
@@ -797,7 +798,7 @@ describe('connectPanePty', () => {
       agentType: 'codex',
       paneKey,
       stateHistory: []
-    }
+    })
 
     const pane = createPane(1)
     const manager = createManager(1)

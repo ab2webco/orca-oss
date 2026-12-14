@@ -1,3 +1,4 @@
+import type { AntigravityTargetUsageRead } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { ClaudeUsageBreakdownKind, ClaudeUsageSnapshot } from '../../shared/claude-usage-types'
 import type { CodexUsageBreakdownKind, CodexUsageSnapshot } from '../../shared/codex-usage-types'
 import type {
@@ -45,6 +46,11 @@ export type CodexUsageApi = UsageProviderApi<CodexUsageSnapshot, CodexUsageBreak
 export type OpenCodeUsageApi = UsageProviderApi<OpenCodeUsageSnapshot, OpenCodeUsageBreakdownKind>
 
 export type RateLimitsApi = {
+  /** Antigravity usage read inside a WSL distro; this build reads no Antigravity usage, so it is absent. */
+  readAntigravityUsageForTarget?: (
+    target: RateLimitRuntimeTarget,
+    explicit?: boolean
+  ) => Promise<AntigravityTargetUsageRead | null>
   recheckClaudeAccountAuth: (accountId: string) => Promise<RateLimitState>
   recordClaudeCredentialRejection: (accountId: string) => Promise<RateLimitState>
   get: () => Promise<RateLimitState>

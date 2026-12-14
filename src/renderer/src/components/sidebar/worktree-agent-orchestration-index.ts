@@ -1,6 +1,7 @@
 import type { AppState } from '@/store/types'
 import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status-types'
 import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import { EMPTY_AGENT_STATUSES } from '@/store/slices/agent-statuses-by-pane-key'
 
 type OrchestrationIndexState = Pick<
   AppState,
@@ -136,7 +137,7 @@ function buildIndex(
     }
     // Why exact runtime keys: this preserves early SSH attribution and ignores
     // stale entry.paneKey fields carried by a live or retained row.
-    const liveWorktreeId = agentStatusByPaneKey[paneKey]?.worktreeId
+    const liveWorktreeId = agentStatusByPaneKey.get(paneKey)?.worktreeId
     if (typeof liveWorktreeId === 'string') {
       targets.add(liveWorktreeId)
     }
@@ -203,7 +204,7 @@ export function selectWorktreeAgentOrchestrationIndex(
   }
 
   const tabsByWorktree = state.tabsByWorktree ?? EMPTY_SOURCE
-  const agentStatusByPaneKey = state.agentStatusByPaneKey ?? EMPTY_SOURCE
+  const agentStatusByPaneKey = state.agentStatusByPaneKey ?? EMPTY_AGENT_STATUSES
   const retainedAgentsByPaneKey = state.retainedAgentsByPaneKey ?? EMPTY_SOURCE
   if (
     orchestrationIndexCache?.runtimeSource === runtimeAgentOrchestrationByPaneKey &&

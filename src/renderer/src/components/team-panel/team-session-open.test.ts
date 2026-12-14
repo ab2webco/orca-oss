@@ -21,7 +21,7 @@ vi.mock('@/store', () => ({
       unifiedTabsByWorktree: {
         'wt-7': [{ id: 'u-7', entityId: 'tab-7', contentType: 'terminal', worktreeId: 'wt-7' }]
       },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
       repos: [],
       worktreesByRepo: {},
       setTabViewMode: calls.setTabViewMode

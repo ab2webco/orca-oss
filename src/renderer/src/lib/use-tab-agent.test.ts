@@ -9,6 +9,7 @@ import { makePaneKey } from '../../../shared/stable-pane-id'
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../shared/terminal-tab-types'
 import type { TuiAgent } from '../../../shared/tui-agent'
 import { resolveTabAgentFromSignals, useTabAgent } from './use-tab-agent'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const initialAppState = useAppStore.getInitialState()
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -562,7 +563,7 @@ describe('useTabAgent', () => {
     useAppStore.setState(initialAppState, true)
     useAppStore.setState({
       ptyIdsByTabId: { 'tab-1': ['pty-1'] },
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: agentStatusesFrom({}),
       terminalLayoutsByTabId: {},
       clearTabLaunchAgent
     })
@@ -595,9 +596,9 @@ describe('useTabAgent', () => {
           ptyIdsByLeafId: { [LEAF_ID]: 'pty-1' }
         }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: workingAgentStatus(paneKey)
-      }
+      })
     })
 
     const root = await renderHookProbe(baseTab)
@@ -619,9 +620,9 @@ describe('useTabAgent', () => {
           ptyIdsByLeafId: { [LEAF_ID]: 'pty-1' }
         }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: workingAgentStatus(paneKey)
-      }
+      })
     })
 
     await renderHookProbe({ ...baseTab, title: 'zsh' })
@@ -641,9 +642,9 @@ describe('useTabAgent', () => {
           ptyIdsByLeafId: { [LEAF_ID]: 'pty-1' }
         }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: workingAgentStatus(paneKey)
-      }
+      })
     })
 
     const root = await renderHookProbe(baseTab)
@@ -653,7 +654,7 @@ describe('useTabAgent', () => {
 
     // Why: crash/kill exits drop the live row without a completed hook.
     await act(async () => {
-      useAppStore.setState({ agentStatusByPaneKey: {} })
+      useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
     })
     await rerenderHookProbe(root, { ...baseTab, title: 'zsh' })
 
@@ -663,9 +664,9 @@ describe('useTabAgent', () => {
   it('uses completed local hook status as launch lifecycle evidence after remount', async () => {
     const paneKey = makePaneKey('tab-1', LEAF_ID)
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: completedAgentStatus(paneKey)
-      }
+      })
     })
 
     await renderHookProbe({ ...baseTab, title: 'zsh' })
@@ -679,9 +680,9 @@ describe('useTabAgent', () => {
     const paneKey = makePaneKey('tab-1', LEAF_ID)
     useAppStore.setState({
       ptyIdsByTabId: { 'tab-1': ['remote:web-env-1@@terminal-1'] },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: completedAgentStatus(paneKey)
-      }
+      })
     })
 
     await renderHookProbe({
@@ -700,9 +701,9 @@ describe('useTabAgent', () => {
     useAppStore.setState({
       ptyIdsByTabId: { 'tab-1': ['pty-shell', 'pty-agent'] },
       terminalLayoutsByTabId: {},
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: workingAgentStatus(paneKey)
-      }
+      })
     })
 
     await renderHookProbe({
@@ -720,9 +721,9 @@ describe('useTabAgent', () => {
     useAppStore.setState({
       ptyIdsByTabId: { 'tab-1': ['pty-focus', 'pty-sibling'] },
       terminalLayoutsByTabId: { 'tab-1': twoPaneLayout() },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [siblingPaneKey]: completedAgentStatus(siblingPaneKey)
-      }
+      })
     })
 
     await renderHookProbe({
@@ -750,9 +751,9 @@ describe('useTabAgent', () => {
           ptyIdsByLeafId: { [LEAF_ID]: remotePtyId }
         }
       },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: workingAgentStatus(paneKey)
-      }
+      })
     })
     const remoteTab = { ...baseTab, ptyId: remotePtyId, launchAgent: 'claude' as const }
 
@@ -761,7 +762,7 @@ describe('useTabAgent', () => {
     // Why: remote rows also drop on transport blips (reconnect, snapshot gaps)
     // that say nothing about the process — only a completed hook may clear.
     await act(async () => {
-      useAppStore.setState({ agentStatusByPaneKey: {} })
+      useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
     })
     await rerenderHookProbe(root, { ...remoteTab, title: 'zsh' })
 
@@ -775,10 +776,10 @@ describe('useTabAgent', () => {
     useAppStore.setState({
       ptyIdsByTabId: { 'tab-1': ['pty-focus', 'pty-sibling'] },
       terminalLayoutsByTabId: { 'tab-1': twoPaneLayout() },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [focusedPaneKey]: workingAgentStatus(focusedPaneKey),
         [siblingPaneKey]: workingAgentStatus(siblingPaneKey)
-      }
+      })
     })
     const splitTab = { ...baseTab, ptyId: 'pty-focus', launchAgent: 'claude' as const }
 
@@ -787,14 +788,16 @@ describe('useTabAgent', () => {
     // Focused row drops but the sibling agent still runs: no exit evidence yet.
     await act(async () => {
       useAppStore.setState({
-        agentStatusByPaneKey: { [siblingPaneKey]: workingAgentStatus(siblingPaneKey) }
+        agentStatusByPaneKey: agentStatusesFrom({
+          [siblingPaneKey]: workingAgentStatus(siblingPaneKey)
+        })
       })
     })
     await rerenderHookProbe(root, { ...splitTab, title: 'zsh' })
     expect(clearTabLaunchAgent).not.toHaveBeenCalled()
 
     await act(async () => {
-      useAppStore.setState({ agentStatusByPaneKey: {} })
+      useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom({}) })
     })
     await rerenderHookProbe(root, { ...splitTab, title: 'zsh' })
     expect(clearTabLaunchAgent).toHaveBeenCalledWith('tab-1')
@@ -803,9 +806,9 @@ describe('useTabAgent', () => {
   it('clears launch identity at the neutral default title after a completed hook', async () => {
     const paneKey = makePaneKey('tab-1', LEAF_ID)
     useAppStore.setState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: completedAgentStatus(paneKey)
-      }
+      })
     })
 
     // Why: the inferred-interrupt flow resets titles to the tab's default
@@ -833,9 +836,9 @@ describe('useTabAgent', () => {
     useAppStore.setState({
       ptyIdsByTabId: { 'tab-1': ['pty-focus', 'pty-sibling'] },
       terminalLayoutsByTabId: {},
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [siblingPaneKey]: completedAgentStatus(siblingPaneKey)
-      }
+      })
     })
 
     await renderHookProbe({ ...baseTab, ptyId: 'pty-focus', title: 'zsh', launchAgent: 'claude' })
@@ -853,7 +856,7 @@ describe('useTabAgent', () => {
     }
     useAppStore.setState({
       terminalLayoutsByTabId: { 'tab-1': boundLayout },
-      agentStatusByPaneKey: { [paneKey]: workingAgentStatus(paneKey) }
+      agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: workingAgentStatus(paneKey) })
     })
 
     const root = await renderHookProbe(baseTab)
@@ -867,7 +870,7 @@ describe('useTabAgent', () => {
         terminalLayoutsByTabId: {
           'tab-1': { ...boundLayout, ptyIdsByLeafId: { [LEAF_ID]: 'pty-2' } }
         },
-        agentStatusByPaneKey: {}
+        agentStatusByPaneKey: agentStatusesFrom({})
       })
     })
     await rerenderHookProbe(root, { ...baseTab, title: 'zsh' })

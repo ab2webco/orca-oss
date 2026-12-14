@@ -247,71 +247,10 @@ export type CombinedDiffSkippedConflict = {
 // OpenFile is one type (not a `mode` union); consumers reading `filePath` must check `mode` first — conflict-review tabs use the worktree root, not a real file.
 // `skippedConflicts` lives on the tab so the combined-diff exclusion notice stays stable; live status changing between polls would make it flicker.
 // `branchEntriesSnapshot` keeps a combined-branch tab's file list known after switching away from an inactive worktree whose compare data is stale.
-export type OpenFile = {
-  id: string // use filePath as unique key
-  filePath: string // absolute path
-  relativePath: string // relative to worktree root
-  worktreeId: string
-  language: string
-  isDirty: boolean
-  // Why: remote untitled cleanup must target the creating environment even if the user later switches runtime.
-  runtimeEnvironmentId?: string | null
-  /** SSH target that owns an absolute path outside the worktree. */
-  externalSshTargetId?: string
-  /** Host provenance captured when the tab opened; mutations reject replacement owners. */
-  operationProvenance?: EditorFileOperationProvenance
-  /** Why: preview tabs mirror a source file's live draft; storing its ID lets the preview follow unsaved edits without becoming editable. */
-  markdownPreviewSourceFileId?: string
-  /** Hash fragment to reveal when a preview tab opens from a link (`./guide.md#setup`); kept on tab state so repeat opens can retarget it. */
-  markdownPreviewAnchor?: string
-  diffSource?: DiffSource
-  branchCompare?: BranchCompareSnapshot
-  commitCompare?: CommitCompareSnapshot
-  branchOldPath?: string
-  combinedAlternate?: CombinedDiffAlternate
-  combinedAreaFilter?: string // filter combined diff to a specific area (e.g. 'staged', 'unstaged', 'untracked')
-  branchEntriesSnapshot?: GitBranchChangeEntry[]
-  commitEntriesSnapshot?: GitBranchChangeEntry[]
-  /** Why: snapshot uncommitted entries at tab-open so a later commit can't yank them out from under the combined diff (rebuild + lost scroll). */
-  uncommittedEntriesSnapshot?: GitStatusEntry[]
-  conflict?: OpenConflictMetadata
-  skippedConflicts?: CombinedDiffSkippedConflict[]
-  conflictReview?: ConflictReviewState
-  /** Renewed by every saved play, so the Arcade tab remounts with a fresh run. */
-  arcadeRunId?: number
-  /** The built-in game this play runs, picked at random per play. */
-  arcadeEngine?: OrchestratorGameArcadeEngine
-  isPreview?: boolean // preview tabs are replaced when another file is single-clicked
-  isUntitled?: boolean // true for files created via "New Markdown" that haven't been renamed yet
-  // Why: templated New Markdown files have real content at creation, unlike blank placeholders that can be discarded.
-  deleteUntouchedOnClose?: boolean
-  // Why: external delete/rename of an open file keeps the tab (strikethrough label); 'changed' = rewritten on disk under unsaved edits → changed-on-disk banner (#7265).
-  externalMutation?: 'deleted' | 'renamed' | 'changed'
-  /** Signature of the disk content this tab's edits are based on; persisted so a restore detects a changed-on-disk conflict before autosave clobbers an agent write. */
-  lastKnownDiskSignature?: string
-  /** Why: gates autosave for restored dirty tabs until the conflict scan compares disk vs baseline, else a slow SSH read loses the race. Not persisted. */
-  pendingDiskBaselineVerification?: boolean
-  /** Why: gates autosave during a live self-move echo's disk verification; separate flag from the restored scan's so the two can't clear each other's gate. Not persisted. */
-  pendingLiveDiskVerification?: boolean
-  /** Blocks saves while a restored tab's filesystem authority is being replaced. */
-  pendingOwnerMigration?: boolean
-  /** Why: routes an Orca-owned move's destination-watcher echo into content verification. On the tab so it survives the atomic rekey; operationId supersedes a stale verification on re-move. Not persisted. */
-  pendingSelfMoveEcho?: { operationId: string; targetPath: string }
-  /** Why: diff bodies are cached in EditorPanel; bump this on re-select so the panel refetches instead of reusing a stale snapshot. */
-  diffContentReloadNonce?: number
-  /** Why: bumping refetches clean tabs — the user's manual recovery when a remote watcher misses an external write. */
-  fileContentReloadNonce?: number
-  /** Why: CI check-details tabs are virtual editor tabs backed by fetched PR check-run metadata, not a file on disk. */
-  checkRunDetails?: OpenCheckRunDetailsState
-  /** Why: web-client tab mirrored from the host snapshot; only mirrored tabs may be culled when they vanish, locally-opened tabs must survive. */
-  mirroredFromRuntimeSession?: boolean
-  /** Why: orthogonal to `mode` — an edit-mode tab that must never accept edits/autosave/rename (AI Vault View Log). Persisted only when true. */
-  readOnly?: boolean
-  /** Why: explicit live tail, only meaningful for a read-only local log. */
-  liveTail?: boolean
-  /** Why 'arcade': a saved play of the game's runner beside Claude; transient, never persisted. */
-  mode: 'edit' | 'diff' | 'conflict-review' | 'markdown-preview' | 'check-details' | 'arcade'
-}
+export type { OpenFile } from './editor/types/open-file'
+import type { OpenFile } from './editor/types/open-file'
+import type { OurOpenFile } from './editor/types/our-open-file'
+export type { OurOpenFile } from './editor/types/our-open-file'
 
 export type ActivityBarPosition = 'top' | 'side'
 
@@ -496,16 +435,17 @@ export type EditorSlice = {
   clearPendingExplorerReveal: () => void
 
   // Open files / editor tabs
-  openFiles: OpenFile[]
+  openFiles: OurOpenFile[]
   activeFileId: string | null
   activeFileIdByWorktree: Record<string, string | null> // worktreeId -> last active file
   activeTabTypeByWorktree: Record<string, WorkspaceVisibleTabType> // worktreeId -> last active tab type
   activeTabType: WorkspaceVisibleTabType
-  setActiveTabType: (type: WorkspaceVisibleTabType) => void
+  /** With `worktreeId`, upstream's form: a worktree other than the viewed one only remembers it. */
+  setActiveTabType: (type: WorkspaceVisibleTabType, worktreeId?: string | null) => void
   /** Stamps one worktree's remembered tab type; only touches the visible pane when that worktree is the viewed one. */
   setActiveTabTypeForWorktree: (worktreeId: string, type: WorkspaceVisibleTabType) => void
   openFile: (
-    file: Omit<OpenFile, 'id' | 'isDirty'>,
+    file: Omit<OurOpenFile, 'id' | 'isDirty'>,
     options?: {
       preview?: boolean
       targetGroupId?: string
@@ -1733,7 +1673,11 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
   activeTabTypeByWorktree: {},
   activeTabType: 'terminal',
   recentlyClosedEditorTabsByWorktree: {},
-  setActiveTabType: (type) =>
+  setActiveTabType: (type, targetWorktreeId) => {
+    if (targetWorktreeId && targetWorktreeId !== get().activeWorktreeId) {
+      get().setActiveTabTypeForWorktree(targetWorktreeId, type)
+      return
+    }
     set((s) => {
       const worktreeId = s.activeWorktreeId
       return {
@@ -1742,7 +1686,8 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
           ? { ...s.activeTabTypeByWorktree, [worktreeId]: type }
           : s.activeTabTypeByWorktree
       }
-    }),
+    })
+  },
 
   setActiveTabTypeForWorktree: (worktreeId, type) =>
     set((s) => {
@@ -3870,7 +3815,8 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
               worktreeId,
               language: 'plaintext',
               isDirty: false,
-              mode: 'arcade' as const,
+              mode: 'edit' as const,
+              arcade: true as const,
               arcadeRunId,
               arcadeEngine: engine
             }
@@ -5101,7 +5047,7 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
       }
       addAdditionalValidWorkspaceKeys(validWorktreeIds, options)
 
-      const openFiles: OpenFile[] = []
+      const openFiles: OurOpenFile[] = []
       const editorDrafts: Record<string, string> = {}
       const usedOpenFileIds = new Set<string>()
       const legacyHydratedOpenFiles: LegacyHydratedEditorFile[] = []

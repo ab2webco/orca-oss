@@ -53,7 +53,18 @@ export const SKILLS_CLI_AGENT_KEY_BY_TUI_AGENT = {
   devin: 'devin',
   ante: null,
   // Why: Orca detects trae by `traecli`, an alias only TRAE CN ships.
-  trae: 'trae-cn'
+  trae: 'trae-cn',
+  codebuddy: 'codebuddy',
+  opencode2: 'opencode',
+  'minimax-code': null,
+  qoder: 'qoder',
+  'qoder-cn': 'qoder-cn',
+  freebuff: null,
+  muse: null,
+  zcode: 'zcode',
+  dsh: null,
+  reasonix: null,
+  jcode: null
 } satisfies Record<TuiAgent, string | null>
 
 /**

@@ -328,7 +328,7 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
     expect(state.tabBarOrderByWorktree[WORKTREE]).toEqual([tabId])
     expect(state.activeTabIdByWorktree[WORKTREE]).toBe(tabId)
     expect(state.groupsByWorktree[WORKTREE]?.flatMap((group) => group.tabOrder)).toEqual([tabId])
-    expect(state.agentStatusByPaneKey[paneKey]?.state).toBe('working')
+    expect(state.agentStatusByPaneKey.get(paneKey)?.state).toBe('working')
     hook.unmount()
   })
 

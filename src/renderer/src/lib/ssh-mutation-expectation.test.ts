@@ -35,6 +35,7 @@ function stateWithGenerations(): Pick<AppState, 'sshConnectionStates' | 'sshStat
           targets: [],
           targetLabels: new Map(),
           removedTargetLabels: new Map(),
+          targetGenerations: new Map(),
           targetsHydrated: true
         }
       ]

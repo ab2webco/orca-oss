@@ -2,7 +2,7 @@ import type { BrowserPage, BrowserWorkspace } from '../../../shared/browser-work
 import type { Worktree } from '../../../shared/worktree/types'
 import type { SearchableBrowserPage } from './browser-palette-search'
 
-type BrowserPaletteActiveTabType = 'browser' | 'editor' | 'terminal' | 'simulator'
+type BrowserPaletteActiveTabType = 'browser' | 'editor' | 'terminal' | 'simulator' | 'agent-session'
 
 export type BuildSearchableBrowserPagesOptions = {
   worktrees: readonly Worktree[]

@@ -7,9 +7,20 @@ import type {
   GitPushTarget,
   LinkedPlaneWorkItem,
   WorkspaceCreatorProvenance,
+  WorkspaceAttachment,
+  WorkspaceBotOwner,
   WorkspaceLinkedItem,
   WorkspaceStatus
 } from './types'
+import type { SmartTier } from '../sidebar-list/sorting/sort-stamps'
+import type { ExternalConversationLink } from '../connectors/external-conversation-link'
+import type { TaskFolderMemberCheckout } from '../project/task-folder/task-folder-types'
+
+export type ArchivedCheckout = {
+  branch: string
+  archivedAt: number
+  wasArchived?: boolean
+}
 import type { TuiAgent } from '../tui-agent'
 import type { OrcaWorkspaceLayout } from '../global-settings-types'
 import type { DiffComment, MobileDiffReviewState } from '../diff-comment-types'
@@ -99,4 +110,19 @@ export type WorktreeMeta = {
   automationProvenance?: AutomationWorkspaceProvenance
   /** System-owned provenance for workspaces created via `orca worktree create`. */
   cliProvenance?: CliWorkspaceProvenance
+  // Why optional and unwritten by our hosts: upstream v1.4.304 fields the copied chat code reads (ORCA-1718).
+  taskFolderId?: string
+  taskFolderMemberId?: string
+  taskFolderRoot?: string
+  taskFolderMembers?: TaskFolderMemberCheckout[]
+  displayNameIsPinned?: boolean
+  suppressedGitHubPR?: number | null
+  linkedItems?: WorkspaceAttachment[]
+  archivedCheckout?: ArchivedCheckout
+  smartTier?: SmartTier
+  smartAt?: number
+  lastTerminalUseAt?: number
+  branchNameIsUserChosen?: boolean
+  botOwner?: WorkspaceBotOwner
+  externalConversations?: ExternalConversationLink[]
 }

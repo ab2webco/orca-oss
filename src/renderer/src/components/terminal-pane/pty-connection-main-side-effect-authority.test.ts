@@ -21,6 +21,8 @@ import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
 } from './pty-connection-test-environment'
+import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
+import { putAgentStatus } from '../../store/slices/agent-status-test-writes'
 
 const {
   resetAndRefreshAllTerminalWebglAtlases,
@@ -365,7 +367,7 @@ describe('connectPanePty', () => {
       const transport = createMockTransport()
       transportFactoryQueue.push(transport)
       const paneKey = makePaneKey('tab-1', LEAF_1)
-      mockStoreState.agentStatusByPaneKey = {
+      mockStoreState.agentStatusByPaneKey = agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'done',
@@ -375,7 +377,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           stateHistory: []
         }
-      }
+      })
 
       connectPanePty(createPane(1) as never, createManager(1) as never, createDeps() as never)
       const onPtySpawn = createdTransportOptions[0]?.onPtySpawn as (ptyId: string) => void
@@ -429,7 +431,7 @@ describe('connectPanePty', () => {
       )
       transportFactoryQueue.push(transport)
       const paneKey = makePaneKey('tab-1', LEAF_1)
-      mockStoreState.agentStatusByPaneKey = {
+      mockStoreState.agentStatusByPaneKey = agentStatusesFrom({
         [paneKey]: {
           paneKey,
           state: 'done',
@@ -439,7 +441,7 @@ describe('connectPanePty', () => {
           agentType: 'codex',
           stateHistory: []
         }
-      }
+      })
 
       connectPanePty(createPane(1) as never, createManager(1) as never, createDeps() as never)
       await flushAsyncTicks()
@@ -470,7 +472,7 @@ describe('connectPanePty', () => {
         seq: 1,
         facts: [{ kind: 'command-code-working', prompt: 'say hi' }]
       })
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
         state: 'working',
         prompt: 'say hi',
         agentType: 'command-code'
@@ -483,9 +485,9 @@ describe('connectPanePty', () => {
         facts: [{ kind: 'command-code-done', prompt: 'say hi' }]
       })
       vi.advanceTimersByTime(1499)
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({ state: 'working' })
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({ state: 'working' })
       vi.advanceTimersByTime(1)
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
         state: 'done',
         prompt: 'say hi',
         agentType: 'command-code'
@@ -512,7 +514,7 @@ describe('connectPanePty', () => {
       mockStoreState.tabsByWorktree = {
         'wt-1': [{ id: 'tab-1', ptyId: null, launchAgent: 'claude' }]
       }
-      mockStoreState.agentStatusByPaneKey[paneKey] = claudeStatus
+      putAgentStatus(mockStoreState, paneKey, claudeStatus)
       mockStoreState.paneForegroundAgentByPaneKey[paneKey] = {
         agent: 'claude',
         shellForeground: false
@@ -534,7 +536,7 @@ describe('connectPanePty', () => {
       vi.advanceTimersByTime(2000)
 
       expect(mockStoreState.setAgentStatus).not.toHaveBeenCalled()
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toBe(claudeStatus)
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toBe(claudeStatus)
     })
 
     it('rejects Command Code facts when retained Claude identity owns the pane', async () => {
@@ -555,7 +557,7 @@ describe('connectPanePty', () => {
         stateHistory: []
       }
       mockStoreState.retainedAgentsByPaneKey[paneKey] = { agentType: 'claude' }
-      mockStoreState.agentStatusByPaneKey[paneKey] = unknownStatus
+      putAgentStatus(mockStoreState, paneKey, unknownStatus)
 
       connectPanePty(createPane(1) as never, createManager(1) as never, createDeps() as never)
       const onPtySpawn = createdTransportOptions[0]?.onPtySpawn as (ptyId: string) => void
@@ -573,7 +575,7 @@ describe('connectPanePty', () => {
       vi.advanceTimersByTime(2000)
 
       expect(mockStoreState.setAgentStatus).not.toHaveBeenCalled()
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toBe(unknownStatus)
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toBe(unknownStatus)
     })
 
     it('keeps Command Code working when a working fact lands before the done settles', async () => {
@@ -608,7 +610,7 @@ describe('connectPanePty', () => {
       })
       vi.advanceTimersByTime(2000)
 
-      expect(mockStoreState.agentStatusByPaneKey[paneKey]).toMatchObject({
+      expect(mockStoreState.agentStatusByPaneKey.get(paneKey)).toMatchObject({
         state: 'working',
         prompt: 'Run a slow command',
         agentType: 'command-code'

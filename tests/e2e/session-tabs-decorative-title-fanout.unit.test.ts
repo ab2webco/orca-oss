@@ -16,6 +16,7 @@ import {
   resetWebSessionTabsSnapshotFreshnessForTests,
   type WebSessionTabsSyncState
 } from '../../src/renderer/src/runtime/web-session-tabs-sync'
+import { agentStatusesFrom } from '../../src/renderer/src/store/slices/agent-statuses-by-pane-key'
 
 vi.mock('../../src/renderer/src/store', () => ({
   useAppStore: {
@@ -59,7 +60,7 @@ function makeViewerState(): WebSessionTabsSyncState {
     activeTabType: 'terminal',
     activeTabTypeByWorktree: {},
     activeWorktreeId: 'workspace-0',
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0,
     browserCertificateFailuresByPageId: {},
     browserPagesByWorkspace: {},
@@ -403,7 +404,7 @@ describe('real PTY decorative session-tabs fanout', () => {
     vi.advanceTimersByTime(SESSION_TABS_AGENT_STATUS_HEARTBEAT_SPACING_MS * WORKTREE_COUNT + 50)
     expect(publications).toHaveLength(WORKTREE_COUNT)
     expect(Date.now() - firstWorkingTitleAt).toBeGreaterThan(AGENT_STATUS_STALE_AFTER_MS)
-    const viewerAgentStatuses = Object.values(viewerState.agentStatusByPaneKey)
+    const viewerAgentStatuses = [...viewerState.agentStatusByPaneKey.values()]
     expect(viewerAgentStatuses).toHaveLength(WORKTREE_COUNT)
     expect(
       viewerAgentStatuses.every(
@@ -501,7 +502,7 @@ describe('real PTY decorative session-tabs fanout', () => {
     const acknowledgedAt = initialAgentStatus!.updatedAt + 1
     expect(acknowledgedAt).toBeGreaterThanOrEqual(finalAgentStatus!.stateStartedAt)
     expect(Date.now() - firstWorkingTitleAt).toBeGreaterThan(AGENT_STATUS_STALE_AFTER_MS)
-    const viewerAgentStatus = Object.values(viewerState.agentStatusByPaneKey)[0]
+    const viewerAgentStatus = [...viewerState.agentStatusByPaneKey.values()][0]
     expect(viewerAgentStatus?.state).toBe('working')
     expect(
       isExplicitAgentStatusFresh(viewerAgentStatus!, Date.now(), AGENT_STATUS_STALE_AFTER_MS)
@@ -762,7 +763,7 @@ describe('real PTY decorative session-tabs fanout', () => {
     expect(titleOnlyStatus?.updatedAt).toBeGreaterThan(refreshedStatus!.updatedAt)
     expect(titleOnlyStatus?.stateStartedAt).toBe(initialStatus?.stateStartedAt)
     expect(Date.now() - initialStatus!.updatedAt).toBeGreaterThan(AGENT_STATUS_STALE_AFTER_MS)
-    const viewerStatus = Object.values(viewerState.agentStatusByPaneKey)[0]
+    const viewerStatus = [...viewerState.agentStatusByPaneKey.values()][0]
     expect(viewerStatus?.prompt).toBe('')
     expect(isExplicitAgentStatusFresh(viewerStatus!, Date.now(), AGENT_STATUS_STALE_AFTER_MS)).toBe(
       true

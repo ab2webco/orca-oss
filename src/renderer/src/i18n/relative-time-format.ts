@@ -7,8 +7,9 @@ import { getIntlLocale } from './i18n'
 // and cache per resolved locale rather than freezing one formatter at module scope.
 let cached: { locale: string; formatter: Intl.RelativeTimeFormat } | null = null
 
-export function getUiRelativeTimeFormatter(): Intl.RelativeTimeFormat {
-  const locale = getIntlLocale()
+export function getUiRelativeTimeFormatter(
+  locale: string = getIntlLocale()
+): Intl.RelativeTimeFormat {
   if (!cached || cached.locale !== locale) {
     cached = { locale, formatter: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }) }
   }
@@ -36,4 +37,22 @@ export function formatUiRelativeTimeFromDate(input: string, fallback = 'recently
     return fallback
   }
   return formatUiRelativeTime(date.getTime() - Date.now())
+}
+
+type NarrowTimeUnit = 'second' | 'minute' | 'hour' | 'day'
+const narrowDurationCache = new Map<string, Intl.NumberFormat>()
+
+/** Compact duration ("5m", "3h") in the UI language. */
+export function formatUiNarrowDuration(
+  value: number,
+  unit: NarrowTimeUnit,
+  intlLocale: string = getIntlLocale()
+): string {
+  const key = `${intlLocale}\0${unit}`
+  let formatter = narrowDurationCache.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(intlLocale, { style: 'unit', unit, unitDisplay: 'narrow' })
+    narrowDurationCache.set(key, formatter)
+  }
+  return formatter.format(value)
 }

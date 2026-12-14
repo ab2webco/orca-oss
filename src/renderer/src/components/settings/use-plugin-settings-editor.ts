@@ -78,7 +78,7 @@ export function usePluginSettingsEditor(
     markSaving(pluginKey, key, true)
     setSaveError(pluginKey, key, null)
     void window.api.plugins
-      .setSetting({ pluginKey, key, value })
+      .writeSetting({ pluginKey, key, value })
       .then((nextPlugins: PluginHostListEntry[]) => {
         // Why: the returned list is authoritative — adopting it is what proves
         // the write landed, instead of trusting the call not to have thrown.

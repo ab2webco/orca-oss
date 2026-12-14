@@ -21,7 +21,7 @@ export function TeamActionDockConnected({
 }): React.JSX.Element | null {
   const send = useTeamLeadPrompt()
   const { lead } = model
-  const entry = useAppStore((s) => s.agentStatusByPaneKey[lead.paneKey])
+  const entry = useAppStore((s) => s.agentStatusByPaneKey.get(lead.paneKey))
   const turn = useMemo(() => teamLeadTurnOf(entry), [entry])
   // Why hidden: with no lead pane to write to, nothing in the dock could run.
   if (!send) {

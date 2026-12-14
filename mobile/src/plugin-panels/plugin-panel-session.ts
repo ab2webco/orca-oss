@@ -47,9 +47,13 @@ function readOutcome(result: unknown): PluginPanelActionOutcome {
     return { ok: true, value: outcome.value }
   }
   if (outcome?.ok === false && typeof outcome.error === 'string') {
-    const code = ERROR_CODES.has(outcome.code as PluginPanelActionErrorCode)
-      ? (outcome.code as PluginPanelActionErrorCode)
-      : 'action_failed'
+    // Why: a host may name a panel refusal upstream's way; the plugin keeps seeing panel_forbidden.
+    const code =
+      outcome.code === 'not_permitted'
+        ? 'panel_forbidden'
+        : ERROR_CODES.has(outcome.code as PluginPanelActionErrorCode)
+          ? (outcome.code as PluginPanelActionErrorCode)
+          : 'action_failed'
     return { ok: false, code, error: outcome.error }
   }
   return { ok: false, code: 'action_failed', error: 'Orca returned an unreadable answer.' }

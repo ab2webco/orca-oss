@@ -7,6 +7,7 @@ import {
   deriveRunningAgentSendTargets,
   resolveRunningAgentSendTarget
 } from './running-agent-targets'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 const WORKTREE_ID = 'wt-1'
 const OTHER_WORKTREE_ID = 'wt-2'
@@ -64,7 +65,7 @@ function state(
 ) {
   const terminalLayoutsByTabId = overrides.terminalLayoutsByTabId ?? {}
   return {
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     tabsByWorktree: {
       [WORKTREE_ID]: [tab(TAB_ID)],
       [OTHER_WORKTREE_ID]: [tab(OTHER_TAB_ID, OTHER_WORKTREE_ID)]
@@ -99,7 +100,7 @@ describe('running agent send targets', () => {
     const paneKey = makePaneKey(TAB_ID, LEFT_LEAF_ID)
     const targets = deriveRunningAgentSendTargets(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'done') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'done') }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: { type: 'leaf', leafId: LEFT_LEAF_ID },
@@ -123,11 +124,11 @@ describe('running agent send targets', () => {
     const blockedPaneKey = makePaneKey(OTHER_TAB_ID, OTHER_LEAF_ID)
     const targets = deriveRunningAgentSendTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [workingPaneKey]: entry(workingPaneKey, 'working'),
           [waitingPaneKey]: entry(waitingPaneKey, 'waiting'),
           [blockedPaneKey]: entry(blockedPaneKey, 'blocked')
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [tab(TAB_ID), tab(OTHER_TAB_ID, WORKTREE_ID)]
         },
@@ -179,7 +180,7 @@ describe('running agent send targets', () => {
     const paneKey = makePaneKey(TAB_ID, LEFT_LEAF_ID)
     const targets = deriveRunningAgentSendTargets(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'working') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'working') }),
         tabsByWorktree: { [WORKTREE_ID]: [tab(TAB_ID, WORKTREE_ID, 'pty-left')] },
         terminalLayoutsByTabId: {
           [TAB_ID]: {
@@ -209,9 +210,9 @@ describe('running agent send targets', () => {
     const stalePaneKey = makePaneKey(TAB_ID, RIGHT_LEAF_ID)
     const target = resolveRunningAgentSendTarget(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [stalePaneKey]: entry(stalePaneKey, 'waiting', NOW - 31 * 60 * 1000)
-        },
+        }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: { type: 'leaf', leafId: RIGHT_LEAF_ID },
@@ -238,9 +239,9 @@ describe('running agent send targets', () => {
     const stalePaneKey = makePaneKey(TAB_ID, RIGHT_LEAF_ID)
     const target = resolveRunningAgentSendTarget(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [stalePaneKey]: entry(stalePaneKey, 'done', NOW - 31 * 60 * 1000)
-        },
+        }),
         tabsByWorktree: { [WORKTREE_ID]: [{ ...tab(TAB_ID), title: 'Codex' }] },
         terminalLayoutsByTabId: {
           [TAB_ID]: {
@@ -268,9 +269,9 @@ describe('running agent send targets', () => {
     const stalePaneKey = makePaneKey(TAB_ID, RIGHT_LEAF_ID)
     const target = resolveRunningAgentSendTarget(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [stalePaneKey]: entry(stalePaneKey, 'done', NOW - 31 * 60 * 1000)
-        },
+        }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: { type: 'leaf', leafId: RIGHT_LEAF_ID },
@@ -298,9 +299,9 @@ describe('running agent send targets', () => {
     const paneKey = makePaneKey(TAB_ID, RIGHT_LEAF_ID)
     const target = resolveRunningAgentSendTarget(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: { ...entry(paneKey, 'working'), restoredUnconfirmed: true }
-        },
+        }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: { type: 'leaf', leafId: RIGHT_LEAF_ID },
@@ -328,9 +329,9 @@ describe('running agent send targets', () => {
     const paneKey = makePaneKey(TAB_ID, RIGHT_LEAF_ID)
     const target = resolveRunningAgentSendTarget(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: entry(paneKey, 'done')
-        },
+        }),
         tabsByWorktree: {
           [WORKTREE_ID]: [{ ...tab(TAB_ID), title: undefined } as unknown as TerminalTab]
         },
@@ -359,9 +360,9 @@ describe('running agent send targets', () => {
     const stalePaneKey = makePaneKey(TAB_ID, RIGHT_LEAF_ID)
     const target = resolveRunningAgentSendTarget(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [stalePaneKey]: entry(stalePaneKey, 'waiting', NOW - 31 * 60 * 1000)
-        },
+        }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: { type: 'leaf', leafId: RIGHT_LEAF_ID },
@@ -389,7 +390,7 @@ describe('running agent send targets', () => {
     const paneKey = makePaneKey(TAB_ID, RIGHT_LEAF_ID)
     const target = resolveRunningAgentSendTarget(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'blocked') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'blocked') }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: {
@@ -422,7 +423,7 @@ describe('running agent send targets', () => {
     const paneKey = makePaneKey(TAB_ID, LEFT_LEAF_ID)
     const target = resolveRunningAgentSendTarget(
       state({
-        agentStatusByPaneKey: { [paneKey]: entry(paneKey, 'done') },
+        agentStatusByPaneKey: agentStatusesFrom({ [paneKey]: entry(paneKey, 'done') }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: { type: 'leaf', leafId: LEFT_LEAF_ID },
@@ -450,10 +451,10 @@ describe('running agent send targets', () => {
     const localPaneKey = makePaneKey(TAB_ID, LEFT_LEAF_ID)
     const remotePaneKey = makePaneKey(OTHER_TAB_ID, OTHER_LEAF_ID)
     const base = state({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [localPaneKey]: entry(localPaneKey, 'waiting'),
         [remotePaneKey]: entry(remotePaneKey, 'waiting')
-      },
+      }),
       terminalLayoutsByTabId: {
         [TAB_ID]: {
           root: { type: 'leaf', leafId: LEFT_LEAF_ID },
@@ -485,12 +486,12 @@ describe('running agent send targets', () => {
     const validPaneKey = makePaneKey(TAB_ID, RIGHT_LEAF_ID)
     const targets = deriveRunningAgentSendTargets(
       state({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [missingTabPaneKey]: entry(missingTabPaneKey, 'done'),
           'tab-1:1': entry('tab-1:1', 'done'),
           'not-a-pane-key': entry('not-a-pane-key', 'done'),
           [validPaneKey]: entry(validPaneKey, 'done')
-        },
+        }),
         terminalLayoutsByTabId: {
           [TAB_ID]: {
             root: { type: 'leaf', leafId: RIGHT_LEAF_ID },

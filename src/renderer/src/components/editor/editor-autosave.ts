@@ -1,5 +1,6 @@
 import { joinPath } from '@/lib/path'
 import type { OpenFile } from '@/store/slices/editor'
+import type { OurOpenFile } from '@/store/slices/editor/types/our-open-file'
 import { areLocalWindowsWslPathAliases } from '../../../../shared/cross-platform-path'
 import { isLocalWindowsDesktopClient } from '@/lib/desktop-window-chrome'
 import {
@@ -98,7 +99,7 @@ export function canAutoSaveOpenFile(file: OpenFile): boolean {
 // One predicate so the save-queue gate and the timer scheduler cannot drift.
 export function isAutosaveSuspendedForFile(
   file: Pick<
-    OpenFile,
+    OurOpenFile,
     | 'externalMutation'
     | 'pendingDiskBaselineVerification'
     | 'pendingLiveDiskVerification'

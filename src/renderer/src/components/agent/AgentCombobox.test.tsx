@@ -186,13 +186,12 @@ describe('AgentCombobox', () => {
     expect(markup).not.toContain('<svg')
   })
 
-  it('reuses the Claude brand mark for claude-zai', () => {
+  it('shows Z.ai’s mark for claude-zai, not Claude’s', () => {
     const markup = renderToStaticMarkup(<AgentIcon agent="claude-zai" />)
 
-    // Why: the wrapper runs the real claude CLI, so it keeps the Claude glyph.
-    expect(markup).toContain('<svg')
-    expect(markup).toContain('#D97757')
-    expect(markup).not.toContain('<img')
+    // Why: the tab runs GLM, so it must not read as a Claude tab.
+    expect(markup).toContain('/shared/agent-icons/claude-zai.png')
+    expect(markup).not.toContain('#D97757')
   })
 
   it('uses the official OpenCode SVG mark instead of a remote favicon', () => {

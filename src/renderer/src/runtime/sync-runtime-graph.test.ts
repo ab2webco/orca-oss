@@ -7,6 +7,7 @@ import {
 import { makeAgentStatusEntry, makeState } from './sync-runtime-graph-test-harness'
 import { getDefaultSettings } from '../../../shared/constants'
 import type { AppState } from '../store/types'
+import { agentStatusesFrom } from '../store/slices/agent-statuses-by-pane-key'
 
 // Why: the comparator at `runtimeMobileSessionSyncKeysEqual` checks
 // `terminalLayoutsByTabId`, `runtimePaneTitlesByTabId`, `groupsByWorktree`,
@@ -36,7 +37,7 @@ function makeSharedOverrides(): Partial<AppState> {
     browserCertificateFailuresByPageId: {},
     openFiles: [],
     editorDrafts: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: agentStatusesFrom({}),
     agentStatusEpoch: 0
   }
 }
@@ -414,14 +415,14 @@ describe('getRuntimeMobileSessionSyncKey', () => {
     const before = getRuntimeMobileSessionSyncKey(
       makeState({
         ...sharedOverrides,
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: agentStatusesFrom({}),
         agentStatusEpoch: 0
       })
     )
     const after = getRuntimeMobileSessionSyncKey(
       makeState({
         ...sharedOverrides,
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: agentStatusesFrom({}),
         agentStatusEpoch: 1
       })
     )
@@ -442,14 +443,14 @@ describe('getRuntimeMobileSessionSyncKey', () => {
     const before = getRuntimeMobileSessionSyncKey(
       makeState({
         ...sharedOverrides,
-        agentStatusByPaneKey: beforeAgentStatusByPaneKey,
+        agentStatusByPaneKey: agentStatusesFrom(beforeAgentStatusByPaneKey),
         agentStatusEpoch: 1
       })
     )
     const after = getRuntimeMobileSessionSyncKey(
       makeState({
         ...sharedOverrides,
-        agentStatusByPaneKey: afterAgentStatusByPaneKey,
+        agentStatusByPaneKey: agentStatusesFrom(afterAgentStatusByPaneKey),
         agentStatusEpoch: 1
       })
     )
@@ -463,18 +464,18 @@ describe('getRuntimeMobileSessionSyncKey', () => {
     const before = getRuntimeMobileSessionSyncKey(
       makeState({
         ...sharedOverrides,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: makeAgentStatusEntry({ paneKey, updatedAt: 30_000_000 })
-        },
+        }),
         agentStatusEpoch: 1
       })
     )
     const after = getRuntimeMobileSessionSyncKey(
       makeState({
         ...sharedOverrides,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: makeAgentStatusEntry({ paneKey, updatedAt: 30_001_000 })
-        },
+        }),
         agentStatusEpoch: 1
       })
     )
@@ -488,18 +489,18 @@ describe('getRuntimeMobileSessionSyncKey', () => {
     const before = getRuntimeMobileSessionSyncKey(
       makeState({
         ...sharedOverrides,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: makeAgentStatusEntry({ paneKey, updatedAt: 30_000_000 })
-        },
+        }),
         agentStatusEpoch: 1
       })
     )
     const after = getRuntimeMobileSessionSyncKey(
       makeState({
         ...sharedOverrides,
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: agentStatusesFrom({
           [paneKey]: makeAgentStatusEntry({ paneKey, updatedAt: 30_030_000 })
-        },
+        }),
         agentStatusEpoch: 1
       })
     )
@@ -512,16 +513,16 @@ describe('getRuntimeMobileSessionSyncKey', () => {
     const paneKey = 'term-1:11111111-1111-4111-8111-111111111111'
     const before = makeState({
       ...sharedOverrides,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: makeAgentStatusEntry({ paneKey, prompt: 'fix parity' })
-      },
+      }),
       agentStatusEpoch: 1
     })
     const after = makeState({
       ...sharedOverrides,
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: agentStatusesFrom({
         [paneKey]: makeAgentStatusEntry({ paneKey, prompt: 'continue parity' })
-      },
+      }),
       agentStatusEpoch: 1
     })
 

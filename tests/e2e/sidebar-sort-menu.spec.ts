@@ -120,10 +120,10 @@ async function seedSignals(page: Page): Promise<void> {
     })
     const rows = [agent('Bravo', 1, 'waiting'), agent('charlie', 2, 'working')]
     store.setState((s) => ({
-      agentStatusByPaneKey: {
-        ...s.agentStatusByPaneKey,
+      agentStatusByPaneKey: window.__agentStatusesFrom!({
+        ...Object.fromEntries(s.agentStatusByPaneKey.entries()),
         ...Object.fromEntries(rows.map((row) => [row.paneKey, row]))
-      },
+      }),
       sortEpoch: s.sortEpoch + 1,
       agentStatusEpoch: s.agentStatusEpoch + 1
     }))
