@@ -239,12 +239,6 @@ async function rereadHome(page: Page): Promise<Locator> {
   return openLeadHome(page, { timeout: 30_000 })
 }
 
-// Why through Workspaces: the left Team view re-reads when it mounts again.
-async function rereadTeamView(page: Page): Promise<Locator> {
-  await page.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
-  return showTeamView(page)
-}
-
 async function expectNoSidewaysScroll(box: Locator, label: string): Promise<void> {
   const overflow = await box.evaluate((node) => node.scrollWidth - node.clientWidth)
   expect(overflow, `overflows sideways: ${label}`).toBeLessThanOrEqual(0)
@@ -333,8 +327,9 @@ test('the merge queue, the Team hosts board, To Do and Actions draw every state 
       await orcaPage.setViewportSize({ width, height: 900 })
       for (const theme of CHECK_THEMES) {
         await setTheme(orcaPage, theme)
-        // Why: a fresh read per capture keeps each one inside the 15 s request timeout.
-        const left = await rereadTeamView(orcaPage)
+        // Why no re-read: the held read is one run that ends in an error at the 15 s request deadline, and
+        // remounting does not restart it; two rail clicks per capture (2 s each on CI) outlast that deadline.
+        const left = await showTeamView(orcaPage)
         await expect(loading).toBeVisible()
         if (CAPTURE_EVIDENCE) {
           await left.screenshot({
