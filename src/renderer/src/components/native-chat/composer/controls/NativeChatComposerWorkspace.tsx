@@ -1,4 +1,4 @@
-// ORCA-1718 stand-in: the folder chip copies the full path, as the owner expects, not the label.
+// ORCA-1718 stand-in: the folder chip copies the full path; one row at every width (folder and branch truncate, never hide) with our context, quota and account meters at its end.
 import { useMemo } from 'react'
 import { Folder, GitBranch, GitCommitHorizontal, Server } from 'lucide-react'
 import { useShallow } from '@/store/shallow'
@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { hostDisplayLabel } from '@/lib/local-host-display-label'
 import { useTranslate } from '@/i18n/use-translate'
 import { usePublishedMachineName } from '@/components/machine-identity/use-published-machine-name'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
@@ -17,6 +18,8 @@ import {
 } from './native-chat-composer-workspace'
 import { NativeChatComposerBranchPicker } from './NativeChatComposerBranchPicker'
 import { NativeChatSlackMirrorItem } from '../../slack-mirror/NativeChatSlackMirrorItem'
+import { useNativeChatFooterPane } from '../../../terminal-chat/native-chat-footer-pane-context'
+import { NativeChatComposerFooterMeters } from '../../../terminal-chat/NativeChatComposerFooterMeters'
 import { NativeChatAntigravityAuthChip } from '../../antigravity-auth/NativeChatAntigravityAuthChip'
 
 // Trim to cap height so flex centering aligns glyphs with icons; clip x only to keep descenders.
@@ -35,6 +38,7 @@ export function NativeChatComposerWorkspace({
   isWorking?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const footerPane = useNativeChatFooterPane()
   const { worktreeId, runtimeEnvironmentId } = structuredTransport ?? {}
   const creationId = pendingCreationId ?? structuredTransport?.pendingCreationId
   const hasTransport = structuredTransport !== undefined
@@ -70,6 +74,8 @@ export function NativeChatComposerWorkspace({
       ? (probedMachineName ?? machine)
       : machine
 
+  // Why: the chip may show only its icon, so its tooltip always names the machine.
+  const machineTip = displayedMachine?.trim() || (hostId ? hostDisplayLabel(hostId) : '')
   const identity = getWorktreeGitIdentityDisplay({ branch, head })
   const label =
     identity?.kind === 'branch'
@@ -141,24 +147,28 @@ export function NativeChatComposerWorkspace({
     ) : null
 
   return (
-    <div className="@container mt-1 flex h-5.5 shrink-0 min-w-0 items-center gap-1.5 px-3 text-2xs text-chat-foreground-faint">
+    <div className="@container mt-1 flex h-5.5 shrink-0 min-w-0 items-center gap-0.5 overflow-hidden px-1 @[12rem]:gap-1.5 @[12rem]:px-3 text-2xs text-chat-foreground-faint">
       {hostId && (
-        <span
-          className={
-            identity
-              ? 'hidden min-w-0 max-w-40 shrink items-center gap-1 @lg:flex'
-              : 'hidden min-w-0 max-w-40 shrink items-center gap-1 @sm:flex'
-          }
-        >
-          <Server className="size-3 shrink-0" aria-hidden />
-          {hostId === 'local' ? (
-            <LocalMachineName name={displayedMachine ?? ''} />
-          ) : (
-            <span className={FOOTER_TEXT} title={displayedMachine}>
-              {displayedMachine}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              data-native-chat-footer-host=""
+              tabIndex={0}
+              aria-label={machineTip}
+              className="flex min-w-0 max-w-40 shrink items-center gap-1 overflow-hidden"
+            >
+              <Server className="size-3 shrink-0" aria-hidden />
+              {hostId === 'local' ? (
+                <LocalMachineName name={displayedMachine ?? ''} />
+              ) : (
+                <span className={FOOTER_TEXT}>{displayedMachine}</span>
+              )}
             </span>
-          )}
-        </span>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={4}>
+            {machineTip}
+          </TooltipContent>
+        </Tooltip>
       )}
       {checkout && (
         <Tooltip>
@@ -167,11 +177,7 @@ export function NativeChatComposerWorkspace({
               type="button"
               variant="ghost"
               size="xs"
-              className={
-                identity
-                  ? 'hidden h-5.5 min-w-0 max-w-56 shrink justify-start @sm:flex'
-                  : 'h-5.5 min-w-0 max-w-56 shrink justify-start'
-              }
+              className="h-5.5 min-w-0 max-w-56 shrink justify-start overflow-hidden [&>svg]:shrink"
               aria-label={t(
                 'components.native-chat.composerWorkspace.copyIdentity',
                 'Copy {{value0}}',
@@ -183,7 +189,7 @@ export function NativeChatComposerWorkspace({
               <span className={FOOTER_TEXT}>{checkout}</span>
               {kindLabel && (
                 <span
-                  className={`${FOOTER_TEXT} max-w-[max(0px,calc(100%_-_var(--spacing)*5))] shrink-0 font-normal text-chat-foreground-faint`}
+                  className={`${FOOTER_TEXT} max-w-[max(0px,calc(100%_-_var(--spacing)*5))] shrink font-normal text-chat-foreground-faint`}
                 >
                   · {kindLabel}
                 </span>
@@ -197,7 +203,7 @@ export function NativeChatComposerWorkspace({
       )}
       <NativeChatSlackMirrorItem />
       {identity && (
-        <div className="flex min-w-[min(100%,calc(var(--spacing)*18))] flex-1 items-center">
+        <div className="flex min-w-0 shrink items-center overflow-hidden @[12rem]:min-w-14">
           {identity.kind === 'branch' &&
           rowWorktreeId &&
           repoId &&
@@ -224,6 +230,7 @@ export function NativeChatComposerWorkspace({
       <span className="ml-auto flex min-w-0 shrink items-center empty:hidden">
         <NativeChatAntigravityAuthChip textClassName={FOOTER_TEXT} />
       </span>
+      {footerPane ? <NativeChatComposerFooterMeters paneKey={footerPane} /> : null}
     </div>
   )
 }
