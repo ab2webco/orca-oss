@@ -575,14 +575,15 @@ describe('Store', () => {
     expect(persisted.ui.setupGuideSidebarDismissed).toBe(true)
   })
 
+  // ORCA-1652: the guided flow's steps mean something else, so unfinished older progress starts over.
   it.each([
-    [3, 2],
-    [4, 2],
-    [5, 3],
-    [6, 3],
-    [9, 3]
+    [3, -1],
+    [4, -1],
+    [5, -1],
+    [6, -1],
+    [9, -1]
   ])(
-    'migrates unversioned seven-step onboarding progress %i before applying the current step bound',
+    'starts unversioned seven-step onboarding progress %i over on the guided flow',
     async (legacyStep, expectedStep) => {
       writeDataFile({
         onboarding: {
@@ -604,12 +605,12 @@ describe('Store', () => {
   )
 
   it.each([
-    [3, 2],
-    [4, 3],
-    [5, 3],
-    [9, 3]
+    [3, -1],
+    [4, -1],
+    [5, -1],
+    [9, -1]
   ])(
-    'migrates versioned five-step onboarding progress %i before applying the current step bound',
+    'starts versioned five-step onboarding progress %i over on the guided flow',
     async (legacyStep, expectedStep) => {
       writeDataFile({
         onboarding: {
@@ -632,11 +633,11 @@ describe('Store', () => {
   )
 
   it.each([
-    [3, 3],
-    [4, 4],
-    [9, 4]
+    [3, -1],
+    [4, -1],
+    [9, -1]
   ])(
-    'migrates versioned four-step onboarding progress %i around the inserted Windows step',
+    'starts versioned four-step onboarding progress %i over on the guided flow',
     async (legacyStep, expectedStep) => {
       writeDataFile({
         onboarding: {
@@ -696,7 +697,8 @@ describe('Store', () => {
 
   it.each([
     [{ outcome: 'completed', lastCompletedStep: 7 }, 'completed', ONBOARDING_FINAL_STEP],
-    [{ closedAt: null, outcome: 'dismissed', lastCompletedStep: 2 }, 'dismissed', 2],
+    // A dismissed older flow stays closed; its progress starts over on the guided flow (ORCA-1652).
+    [{ closedAt: null, outcome: 'dismissed', lastCompletedStep: 2 }, 'dismissed', -1],
     [
       { closedAt: 'invalid', outcome: 'completed', lastCompletedStep: 7 },
       'completed',

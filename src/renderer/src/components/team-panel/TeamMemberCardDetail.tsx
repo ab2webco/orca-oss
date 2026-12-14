@@ -18,13 +18,12 @@ import {
   statusToneOfCi,
   teamBranchParts,
   teamCiText,
-  teamLiveText,
   teamModelCreditText,
   teamPrNumberText,
   teamUsageBarClass
 } from './team-card-text'
 import { teamAccountWindowsOf } from './team-account-usage'
-import { TeamStewardSteps } from './TeamStewardSteps'
+import { TeamStewardFold } from './TeamStewardFold'
 import { TeamReviewGateBadge } from './TeamReviewGateBadge'
 
 /** `wraps`: a sentence that must read whole at 320, where a path or tool may be cut. */
@@ -41,13 +40,19 @@ export function BranchText({ branch }: { branch: string }): React.JSX.Element {
   )
 }
 
-// Why only these: the header above already shows model, phase, time in state and host (owner).
+const FILE_TOOLS = new Set(['Read', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
+
+/** The file a reading or editing tool works on, whole; null for any other action. */
+export function teamLiveFileOf(action: TeamMemberCard['liveAction']): string | null {
+  return action?.kind === 'tool' && FILE_TOOLS.has(action.tool) && action.detail
+    ? action.detail
+    : null
+}
+
+// Why only these: the header above already shows what it does now, model, phase, time in state and host (owner).
 function factsOf(card: TeamMemberCard): TeamFact[] {
-  const tool =
-    card.liveAction && card.liveAction.kind !== 'question'
-      ? teamLiveText(card.liveAction, card.condition)
-      : null
   const credit = teamModelCreditText(card.model)
+  const file = teamLiveFileOf(card.liveAction)
   const facts: (TeamFact | null)[] = [
     card.branch
       ? {
@@ -56,22 +61,19 @@ function factsOf(card: TeamMemberCard): TeamFact[] {
           value: <BranchText branch={card.branch} />
         }
       : null,
-    tool
-      ? { key: 'tool', label: translate('teamPanel.card.detail.tool', 'Last tool'), value: tool }
+    // Why the path only: the header names the file; the whole path is the detail, never a command.
+    file
+      ? {
+          key: 'tool',
+          label: translate('teamPanel.card.detail.file', 'File'),
+          value: <code className="break-all font-mono text-[11.5px]">{file}</code>
+        }
       : null,
     credit
       ? {
           key: 'modelChoice',
           label: translate('teamPanel.card.detail.modelChoice', 'Model choice'),
           value: credit,
-          wraps: true as const
-        }
-      : null,
-    card.steward
-      ? {
-          key: 'steward',
-          label: translate('teamPanel.card.detail.steward', 'Steward'),
-          value: <TeamStewardSteps row={card.steward} />,
           wraps: true as const
         }
       : null
@@ -231,6 +233,12 @@ export function TeamMemberCardDetail({
         </p>
       ) : null}
       <TeamFactsGrid facts={factsOf(card)} />
+      {card.steward ? (
+        // Why folded: the Home shows what things are; the log is one click away (owner, ORCA-1652).
+        <div className="-mx-3">
+          <TeamStewardFold row={card.steward} foldKey={`member:${card.paneKey}`} />
+        </div>
+      ) : null}
       {hostWorktreeMissing ? (
         <p data-team-card-host-hint="" className="break-words text-muted-foreground">
           {translate(

@@ -1,5 +1,11 @@
-import type { Page } from '@stablyai/playwright-test'
+import type { Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import {
+  actionsMenuTrigger,
+  closeActionsMenu,
+  openActionsMenu,
+  openLeadHome
+} from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -141,27 +147,29 @@ test('a launch STOP keeps Stop enabled and never reads stopped while a member ru
     await client.call('game.stopSwitch', { terminalHandle: lead, set: true })
     expect((await gameState()).stopped).toMatchObject({ by: 'lead' })
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const dock = panel.locator('[data-team-action-dock]')
-    await expect(panel.getByRole('region', { name: 'Actions' })).toBeVisible({ timeout: 90_000 })
+    // STOP sits on the lead's Home under its header; the actions are the header's menu (ORCA-1652).
+    const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+    await expect(actionsMenuTrigger(orcaPage)).toBeVisible({ timeout: 90_000 })
+    const pushRow = (menu: Locator): Locator =>
+      menu.getByRole('menuitem', { name: /^(Push|Reactivar)/ })
 
+    // Why the status line: the STOP banner left the Home; the lead's line says the launches are
+    // paused, by whom and when (3da83296bfd, 244d747d030, ORCA-1652).
+    const leadLine = panel.locator('[data-agent-home-header] [data-agent-home-line]')
     for (const [width, theme, language, paused, stop] of [
-      [1440, 'dark', 'en', 'Launches and pushes paused', 'Stop every member'],
-      [320, 'light', 'es', 'Lanzamientos y pushes en pausa', 'Detener a todos']
+      [1440, 'dark', 'en', /^Launches paused · by Lead\b/, /^Stop.*\/stop$/],
+      [320, 'light', 'es', /^Lanzamientos en pausa · por Lead\b/, /^Detener.*\/stop$/]
     ] as const) {
       await writeSettings(orcaPage, { uiLanguage: language })
       await setTheme(orcaPage, theme)
       await orcaPage.setViewportSize({ width, height: 900 })
-      await expect(panel).toContainText(paused, { timeout: 30_000 })
+      await expect(leadLine).toHaveText(paused, { timeout: 30_000 })
       await expect(panel).not.toContainText(/Stopped by|Detenido por/)
-      await expect(dock.getByRole('button', { name: stop })).toBeEnabled()
-      // Why: `game push` refuses while STOP is set, so the dock does not offer it.
-      await expect(dock.locator('[data-team-action]')).toHaveCount(0)
+      const menu = await openActionsMenu(orcaPage)
+      await expect(menu.getByRole('menuitem', { name: stop })).toBeEnabled()
+      // Why: `game push` refuses while STOP is set, so the menu does not offer it.
+      await expect(pushRow(menu).and(orcaPage.locator(':enabled'))).toHaveCount(0)
+      await closeActionsMenu(orcaPage)
       await dismissAppCards(orcaPage)
       await orcaPage.mouse.move(0, 0)
       await orcaPage.screenshot({
@@ -192,17 +200,20 @@ test('a launch STOP keeps Stop enabled and never reads stopped while a member ru
     await electronApp.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('runtime:gameAdvisorChanged'))
     )
-    await expect(panel).toContainText('Stopped by lead', { timeout: 30_000 })
-    await expect(dock.getByRole('button', { name: 'Already stopped' })).toBeDisabled()
+    // The lead's line names who set it; the banner and its "what waits" line left the Home
+    // (3da83296bfd, ORCA-1652).
+    await expect(leadLine).toHaveText(/^Launches paused · by Lead\b/, { timeout: 30_000 })
+    const idleMenu = await openActionsMenu(orcaPage)
+    await expect(idleMenu.getByRole('menuitem', { name: /^Stop.*Already stopped$/ })).toBeDisabled()
+    await closeActionsMenu(orcaPage)
     await orcaPage.mouse.move(0, 0)
     await orcaPage.screenshot({
       animations: 'disabled',
       path: testInfo.outputPath('idle-en-1440-dark.png')
     })
 
-    // The banner's Resume clears it as `game resume` does (ORCA-1484), at every panel width.
-    const banner = panel.locator('[data-team-stop]')
-    const resume = banner.getByRole('button', { name: 'Resume' })
+    // Resume clears it as `game resume` does (ORCA-1484), at every panel width; it is the lead's
+    // first action in the header menu now that the banner left the Home (3da83296bfd, ORCA-1652).
     // Why read once: the window caps the panel, and the max is what that cap leaves.
     const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
     for (const [label, width] of [
@@ -211,29 +222,35 @@ test('a launch STOP keeps Stop enabled and never reads stopped while a member ru
       ['max', 4000]
     ] as const) {
       await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
+      const menu = await openActionsMenu(orcaPage)
+      const resume = menu.getByRole('menuitem', { name: 'Resume' })
       await expect(resume).toBeVisible()
       const fit = await resume.evaluate((node) => {
         const box = node.getBoundingClientRect()
-        const bannerBox = node.closest('[data-team-stop]')!.getBoundingClientRect()
+        const menuBox = node.closest('[role="menu"]')!.getBoundingClientRect()
         return {
-          inside: box.left >= bannerBox.left && box.right <= bannerBox.right + 0.5,
+          inside: box.left >= menuBox.left && box.right <= menuBox.right + 0.5,
           overflow: node.scrollWidth - node.clientWidth
         }
       })
-      expect(fit.inside, `${label}: Resume sits outside the banner`).toBe(true)
+      expect(fit.inside, `${label}: Resume sits outside the menu`).toBe(true)
       expect(fit.overflow, `${label}: Resume cuts its label`).toBeLessThanOrEqual(0)
-      await panel.screenshot({
+      await orcaPage.screenshot({
         animations: 'disabled',
         path: testInfo.outputPath(`stop-resume-${label}.png`)
       })
+      await closeActionsMenu(orcaPage)
     }
     await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), defaultWidth)
-    await resume.click()
+    const resumeMenu = await openActionsMenu(orcaPage)
+    await resumeMenu.getByRole('menuitem', { name: 'Resume' }).click()
     await expect.poll(async () => (await gameState()).stopped).toBeNull()
-    await expect(panel).not.toContainText('Stopped by lead', { timeout: 30_000 })
-    await expect(banner).toHaveCount(0)
-    await expect(dock.locator('[data-team-action]')).toHaveText(['Push2'])
-    await expect(dock.getByRole('button', { name: 'Stop every member' })).toBeEnabled()
+    await expect(leadLine).not.toContainText('Launches paused', { timeout: 30_000 })
+    const resumed = await openActionsMenu(orcaPage)
+    await expect(pushRow(resumed)).toBeEnabled()
+    await expect(pushRow(resumed)).toContainText('2 stopped')
+    await expect(resumed.getByRole('menuitem', { name: /^Stop.*\/stop$/ })).toBeEnabled()
+    await closeActionsMenu(orcaPage)
   } finally {
     agent.dispose()
   }

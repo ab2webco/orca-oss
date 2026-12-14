@@ -9,6 +9,8 @@ const row = (patch: Partial<NewTabAccountRow> = {}): NewTabAccountRow => ({
   inUseBy: [],
   otherModel: false,
   usedPercent: 37,
+  sessionPercent: 37,
+  weeklyPercent: null,
   ...patch
 })
 

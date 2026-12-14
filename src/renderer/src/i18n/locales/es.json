@@ -1304,8 +1304,7 @@
         "b35e92364b": "Computer Use",
         "cd50cec5d7": "Coordina múltiples coding agents a través de Orca Lab.",
         "58a868e8e4": "Orquestación",
-        "7c79d3b7bf": "Opcional",
-        "b1c2f8b0ac": "Configuración opcional de cuentas y uso para Claude, Codex, Gemini, OpenCode Go, MiniMax y Grok.",
+        "b1c2f8b0ac": "Cambio de cuentas y configuración de uso para Claude, Codex, Gemini, OpenCode Go, MiniMax y Grok.",
         "f70ac54d38": "Cuentas de proveedores de IA",
         "4121f7a0a2": "Administra agentes de IA, define uno predeterminado y personaliza comandos.",
         "b49abbd2f7": "Agentes",
@@ -5107,7 +5106,6 @@
         "SidebarToolbar": {
           "19e32d0e5f": "Abrir el selector de carpetas para agregar un proyecto",
           "abc62b6328": "Agregar proyecto",
-          "87d0064026": "El tablero de espacios de trabajo se movió a la barra inferior",
           "a30e34eb5c": "Cerrar tablero de espacios de trabajo",
           "49f62c5665": "Tablero de espacios de trabajo"
         },
@@ -6322,14 +6320,14 @@
           "d0d53b7eb0": "Administra qué cuenta de Codex usa Orca Lab para obtener rate limits en vivo.",
           "3180536c7a": "Cuentas de Codex",
           "340d6f7a85": "Cada cuenta mantiene su propio contexto de login local en Orca Lab. La autenticación de la cuenta permanece en este dispositivo.",
-          "cedfab35ab": "Opcional. Orca Lab puede usar tu login normal de Codex; agrega cuentas solo si quieres cambiar rápido en Orca Lab.",
+          "cedfab35ab": "Agrega cada cuenta de Codex entre las que cambia Orca Lab.",
           "ef91cfa06b": "Codex",
           "3fe7862418": "No hay cuentas de Claude gestionadas para {{value0}}. Orca Lab usará el login predeterminado de Claude del sistema de ese entorno hasta que agregues una aquí.",
           "3455cf43fa": "Login de Claude.",
           "codexSystemDefaultLogin": "Usa el inicio de sesión de Codex en {{value0}}.",
-          "79e484c3b2": "Switcher de cuenta opcional para los archivos de autenticación compartidos de Claude.",
+          "79e484c3b2": "Selector de cuenta para los archivos de autenticación compartidos de Claude.",
           "8bbfd74556": "Cuentas de Claude",
-          "72b36ea174": "Opcional. Orca Lab puede usar tu login normal de Claude; agrega cuentas solo si quieres cambiar rápido sin mover sesiones de chat.",
+          "72b36ea174": "Agrega cada cuenta de Claude entre las que cambia Orca Lab; las sesiones de chat se quedan donde están.",
           "26ef4b55be": "Claude",
           "2743cdc0af": "Error al actualizar la cuenta de Claude.",
           "b15ce90870": "{{value0}} -> {{value1}}. Reinicia los terminales Claude activos antes de continuar sesiones antiguas.",
@@ -8127,7 +8125,7 @@
           "c9841721cb": "Computer Use",
           "475980f53d": "Coordina varios agentes de codificación a través de Orca Lab.",
           "00c3a7950d": "Orquestación",
-          "21f09426ea": "Opcional. Orca Lab funciona con tus inicios de sesión de proveedores existentes; agrega cuentas solo si quieres que Orca Lab te ayude a cambiar entre ellas.",
+          "21f09426ea": "Las cuentas de proveedores entre las que cambia Orca Lab, y el uso de cada una.",
           "ad6c529693": "Cuentas de proveedores de IA",
           "ec1ba547f7": "Administra agentes de IA, define uno predeterminado y personaliza comandos.",
           "8afa676615": "Agentes",
@@ -8799,16 +8797,16 @@
             "5b3f18ef4a": "cambiar",
             "06662af91e": "cuenta",
             "70d1b8def5": "codex",
-            "87a4a8584e": "Elija qué cuenta Codex guardada opcional impulsa las lecturas de cuotas en vivo.",
+            "87a4a8584e": "Elige qué cuenta de Codex guardada alimenta las lecturas de cuota en vivo.",
             "a4bcfd6f86": "Cuenta activa de Codex",
             "042885c07c": "desactualizado",
             "02c438bc7b": "caducado",
             "77e32a2ad3": "volver a autenticar",
             "c759741d77": "cuota",
-            "b40d5b6570": "Cambio de cuenta opcional para Codex y obtención de límites de uso en vivo.",
+            "b40d5b6570": "Cambio de cuenta para Codex y obtención de límites de uso en vivo.",
             "17c5d244eb": "Cuentas de Codex",
             "e14049e1a8": "claude",
-            "dd75a73991": "Cambio de cuenta opcional para Claude preservando el contexto de chat compartido.",
+            "dd75a73991": "Cambio de cuenta para Claude preservando el contexto de chat compartido.",
             "75682e1b62": "Cuentas de Claude",
             "e02c136ad0": "autenticación",
             "9f70aa706c": "proveedor",
@@ -11822,7 +11820,7 @@
           "terminalBand": "Banda del terminal",
           "band": "Mostrar la banda",
           "bandDescription": "Apagada, los paneles de Agent Teams van en modo flat y sin HUD. Encendida, toman el modo y el HUD de aquí.",
-          "terminalBandDescription": "Cómo arrancan los paneles de terminal de Agent Teams; no dibujan escena desde el panel Team, que usa la Apariencia del panel."
+          "terminalBandDescription": "Cómo arrancan los paneles de terminal de Agent Teams; no dibujan escena desde la banda del Inicio del lead, que usa la Apariencia del panel."
         },
         "OrchestratorGameMemberNamesRow": {
           "label": "Nombres de los miembros",
@@ -11923,7 +11921,7 @@
           "show": "Mostrar el juego",
           "view": "Vista por defecto",
           "showDescription": "Apagado abre los paneles de Agent Teams como Claude normal y guarda la vista por defecto para cuando vuelva a encenderse.",
-          "viewDescription": "Cómo dibujan el juego los paneles de terminal de Agent Teams y lo que cuesta. El panel Team la sigue hasta que eliges una Apariencia del panel. Cada proyecto puede cambiarla, y un panel con /orca-game:view."
+          "viewDescription": "Cómo dibujan el juego los paneles de terminal de Agent Teams y lo que cuesta. La banda del Inicio del lead la sigue hasta que eliges una Apariencia del panel. Cada proyecto puede cambiarla, y un panel con /orca-game:view."
         },
         "OrchestratorGamePanelSetting": {
           "advisor": "Advisor",
@@ -11932,7 +11930,7 @@
           "arcadeDescription": "Un merge perfecto guarda una partida.",
           "description": "El panel de la barra derecha para tus agentes. Cada proyecto puede cambiarlo en sus propios ajustes.",
           "look": "Apariencia del panel",
-          "lookDescription": "El panel Team de la barra derecha; la Vista por defecto define los paneles de terminal. Los mismos datos y acciones en las tres.",
+          "lookDescription": "La banda del Inicio del lead en la barra derecha; la Vista por defecto define los paneles de terminal. Los mismos datos y acciones en las tres.",
           "lookDisplay": "Display",
           "lookGame": "Juego",
           "lookPlain": "Sobrio",
@@ -11947,7 +11945,7 @@
           "styleOffice": "Oficina",
           "stylePixel": "Pixel",
           "title": "Panel",
-          "teamPanelLook": "Panel Team: {{look}}"
+          "teamPanelLook": "Banda del Inicio del lead: {{look}}"
         },
         "orchestrator-game-style-fallback-note": {
           "fixed": "{{style}} siempre usa el arte de Orca; esta escena solo cambia Pixel."
@@ -17010,14 +17008,15 @@
           "started": "{{who}} empezó {{ticket}}",
           "inReplyTo": "Re: {{subject}}",
           "empty": "Nadie del equipo ha escrito todavía.",
-          "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo."
+          "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo.",
+          "relayed": "Reenvió tu mensaje a {{tickets}}"
         },
         "GameTeamThreadTab": {
           "filter": "Mostrar mensajes sobre",
           "all": "Todo el equipo",
-          "postLabel": "Tu mensaje al equipo",
-          "post": "Escribe al equipo",
-          "postAbout": "Escribe sobre {{ticket}}"
+          "postLabel": "Tu mensaje al lead, que lo reenvía",
+          "post": "Escribe al lead",
+          "postAbout": "Al lead: {{ticket}}"
         },
         "gameInboxThreadsClient": {
           "postUnavailable": "El Orca de este host todavía no recibe mensajes al equipo; actualízalo."
@@ -19606,6 +19605,17 @@
         "hoursMinutesSeconds": "{{hours}} h {{minutes}} min {{seconds}} s",
         "minutesSeconds": "{{minutes}} min {{seconds}} s",
         "seconds": "{{seconds}} s"
+      },
+      "tuiDialog": {
+        "reviewHooksInTerminal": "Revisar en la terminal",
+        "codexHooks": {
+          "title": "Los hooks necesitan revisión",
+          "newOrChanged_one": "{{count}} hook es nuevo o cambió.",
+          "newOrChanged_other": "{{count}} hooks son nuevos o cambiaron.",
+          "outsideSandbox": "Los hooks pueden ejecutarse fuera del entorno aislado una vez que confíes en ellos.",
+          "trustAll": "Confiar en todos y continuar",
+          "continueWithoutTrust": "Continuar sin confiar (los hooks no se ejecutarán)"
+        }
       }
     },
     "tab": {
@@ -20433,7 +20443,7 @@
     },
     "condition": {
       "working": "Trabajando",
-      "waiting": "Esperándote",
+      "waiting": "Te espera",
       "idle": "En reposo",
       "done": "Terminado",
       "starting": "Arrancando",
@@ -20452,7 +20462,8 @@
       "code": "Programando",
       "tests": "Probando",
       "pr": "En PR",
-      "merge": "En merge"
+      "merge": "En merge",
+      "merged": "Fusionado"
     },
     "card": {
       "merged": "Mergeado",
@@ -20487,7 +20498,8 @@
         "tool": "Última herramienta",
         "modelChoice": "Elección del modelo",
         "hostWorktreeMissing": "Agrega el repositorio del host a esta ventana para abrir su terminal.",
-        "steward": "Administrador"
+        "steward": "Steward",
+        "file": "Archivo"
       },
       "usage": {
         "session": "5 h",
@@ -20504,7 +20516,9 @@
       "queuedOn": "En cola #{{position}} · esperando a {{reason}}",
       "cancelLaunch": "Cancelar lanzamiento",
       "cancelLaunchConfirm": "¿Cancelar el lanzamiento de {{name}}? Sale de la cola y nunca arranca; lánzalo de nuevo más tarde si hace falta.",
-      "cancelLaunchKeep": "Dejarlo en cola"
+      "cancelLaunchKeep": "Dejarlo en cola",
+      "pausedNoTerminal": "En pausa: su terminal se cerró. Reanúdalo para abrir uno.",
+      "openTerminalOf": "Abrir la terminal de {{name}}"
     },
     "activity": {
       "state": "Estado",
@@ -20570,7 +20584,9 @@
       "retireFailed": "No se pudo retirar al líder: {{value}}",
       "retireRunning": "El líder sigue corriendo, así que se queda",
       "retireRestoring": "El líder todavía se está restaurando tras el reinicio. Intenta de nuevo en un minuto.",
-      "retireNotFound": "Orca no encontró un único líder para retirar"
+      "retireNotFound": "Orca no encontró un único líder para retirar",
+      "ready": "Listo",
+      "notSeenRunning": "No se ve corriendo"
     },
     "advisor": {
       "label": "Advisor",
@@ -20596,12 +20612,15 @@
       }
     },
     "stopped": {
-      "by": "Detenido por {{by}}",
-      "plain": "Detenido",
       "paused": "Lanzamientos y pushes en pausa",
       "resume": "Reanudar",
       "resumeHint": "Permite de nuevo lanzamientos, oleadas y pushes; los inicios en cola arrancan",
-      "resumeFailed": "No se pudo quitar el STOP"
+      "resumeFailed": "No se pudo quitar el STOP",
+      "launchesPaused": "Lanzamientos en pausa",
+      "holds": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes",
+      "holdsBy": "Los nuevos lanzamientos, oleadas y pushes esperan hasta que reanudes · activado por {{by}}",
+      "pausedBy": "{{paused}} · por {{by}}",
+      "pausedByAt": "{{paused}} · por {{by}}, {{time}}"
     },
     "dropped": {
       "title": "Descartados · {{count}}",
@@ -20679,7 +20698,8 @@
         "new": "Nueva acción",
         "edit": "Editar",
         "noSettings": "Un espacio de trabajo de carpeta no tiene ajustes de proyecto. Agrega sus acciones a orca.yaml en la carpeta."
-      }
+      },
+      "running": "Ejecutando {{action}}…"
     },
     "display": {
       "label": "Métricas del equipo",
@@ -20772,7 +20792,6 @@
       "followingDefault": "Sigue el plan por defecto · {{phase}}",
       "deviatedLead": "Fuera del plan del lead · {{phase}}",
       "deviatedDefault": "Fuera del plan por defecto · {{phase}}",
-      "timing": "Un modelo nuevo aplica desde el siguiente paso, un esfuerzo nuevo desde el siguiente turno.",
       "notApplied": "no aplicado",
       "notServed": "eligió {{model}}, no se sirve: otro plugin puede saltarse sus hooks ({{steward}})",
       "raised": "{{arrow}} Sube a {{to}}",
@@ -20795,12 +20814,13 @@
           "paysBack": "el cambio paga la reescritura de su caché",
           "upward": "el trabajo pedía un modelo mayor"
         }
-      }
+      },
+      "noChange": "sin cambios aún"
     },
     "firstRun": {
       "title": "Arma un equipo",
-      "setup": "en una sesión de Claude aquí le pone nombre a tu lead y configura el juego del proyecto.",
-      "lead": "inicia el lead. Dale un ticket: lanza un member por ticket."
+      "startLead": "Inicia el lead",
+      "setUp": "Configura el proyecto"
     },
     "leadNotice": {
       "title": "{{project}} tiene un equipo.",
@@ -20809,6 +20829,17 @@
       "liveIn": "Su lead está en la pestaña “{{tab}}” de {{worktree}}.",
       "live": "Su lead está activo en otro panel.",
       "dismiss": "Descartar"
+    },
+    "status": {
+      "command": "Ejecutando un comando",
+      "delegating": "Delegando en un subagente",
+      "editing": "Editando archivos",
+      "editingFile": "Editando {{file}}",
+      "questionOn": "Pregunta sobre {{ticket}}",
+      "reading": "Leyendo archivos",
+      "readingFile": "Leyendo {{file}}",
+      "searching": "Buscando en el código",
+      "web": "Leyendo la web"
     }
   },
   "claudeDeadHooks": {
@@ -20909,7 +20940,9 @@
     "usage": {
       "noReadingYet": "Sin lectura aún",
       "noReadingYetDetail": "Esta cuenta usa un token de larga duración, así que su uso aparece cuando una de sus sesiones de Claude responde un turno.",
-      "cursorModelsPool": "Modelos de Cursor"
+      "cursorModelsPool": "Modelos de Cursor",
+      "sessionExpired": "Sesión expirada",
+      "sessionExpiredDetail": "El inicio de sesión de Claude en este equipo expiró. Ejecuta claude login en una terminal o elige una cuenta en Ajustes > Cuentas."
     },
     "attention": {
       "actionFor": "{{action}}, {{name}}"
@@ -21428,6 +21461,10 @@
       "addErrors": {
         "sshManaged": "{{distro}} ya ejecuta el servidor Orca de «{{server}}», al que este equipo accede por SSH. Elimina primero ese servidor; aún no se admite moverlo a un host WSL."
       }
+    },
+    "teamCount": {
+      "one": "1 miembro · Equipo",
+      "other": "{{count}} miembros · Equipo"
     }
   },
   "accounts": {
@@ -21825,6 +21862,281 @@
   "hosts": {
     "relayedWsl": {
       "label": "{{distro}} en {{machine}}"
+    }
+  },
+  "teamSidebar": {
+    "add": {
+      "label": "Nuevo",
+      "fromTicket": "Empezar desde un ticket"
+    },
+    "loading": "Leyendo el equipo…",
+    "error": {
+      "title": "No se pudo leer el equipo",
+      "retry": "Reintentar"
+    },
+    "empty": {
+      "title": "No hay lead en este proyecto"
+    },
+    "rail": {
+      "team": "Equipo",
+      "label": "Navegación",
+      "workspaces": "Workspaces",
+      "more": "Más",
+      "activity": "Actividad",
+      "customize": "En el riel",
+      "offRail": "Abrir",
+      "machines": "Máquinas"
+    },
+    "needsYou": {
+      "placeholder": "Responder"
+    },
+    "host": {
+      "offline": "Sin conexión",
+      "menu": "Opciones del host",
+      "openMachine": "Abrir {{name}} en Máquinas"
+    },
+    "projects": {
+      "title": "Proyectos"
+    },
+    "leads": {
+      "unproven": "No se ve en ejecución",
+      "title": "Leads"
+    },
+    "member": {
+      "stop": "Detener y quitar",
+      "stopOffline": "Su host está desconectado; Orca no puede alcanzarlo.",
+      "openPr": "Abrir {{pr}}"
+    },
+    "shortcut": {
+      "answer": "Responder la primera pregunta",
+      "next": "Siguiente miembro que te necesita",
+      "lead": "Ir al lead",
+      "noQuestion": "Nada te necesita ahora",
+      "noMember": "Ningún miembro te necesita ahora",
+      "noLead": "No hay ningún lead en marcha"
+    },
+    "agent": {
+      "home": "Inicio",
+      "connectors": "Conectores",
+      "chats": "Chats",
+      "files": "Archivos",
+      "none": "Selecciona el lead o un miembro en Equipo.",
+      "connectorsReading": "Leyendo lo que carga {{name}}…",
+      "connectorsUnreadWhy": "Orca no pudo leer los conectores de {{name}}: {{reason}}.",
+      "connectorsUnread": "Orca no pudo leer los conectores de {{name}}.",
+      "mcpServers": "Servidores MCP",
+      "noneLoaded": "Ninguno.",
+      "claudeConnectors": "Conectores de claude.ai",
+      "connectorsAccount": "Leído para {{account}}.",
+      "project": "Proyecto",
+      "projectUnknown": "Esta ventana no tiene el proyecto de este agente.",
+      "automations": "Automatizaciones del proyecto",
+      "automationsLoading": "Leyendo…",
+      "automationsUnavailable": "No se pueden leer aquí las automatizaciones de este proyecto.",
+      "automationsEmpty": "Ninguna todavía",
+      "automationsOpen": "Automatizaciones",
+      "members": "Miembros",
+      "work": "Trabajo",
+      "loading": "Leyendo el equipo…",
+      "gone": "Este agente ya no está en el equipo.",
+      "scopeMissing": "{{name}} trabaja en {{host}} y esta ventana no tiene su espacio de trabajo, así que sus archivos y chats no están aquí.",
+      "scopeChats": "Chats en el espacio de trabajo de {{name}}",
+      "scopeFiles": "Archivos del espacio de trabajo de {{name}}",
+      "settings": "Ajustes del equipo",
+      "latestReport": "Último reporte",
+      "workEmpty": "Aún sin reporte ni PR",
+      "answerInNeedsYou": "Responder en Te necesita",
+      "back": "Volver a {{name}}",
+      "bandMenu": "Opciones de la escena",
+      "breadcrumb": "Ruta",
+      "lookDisplay": "Display",
+      "lookScene": "Escena",
+      "messages": "Mensajes",
+      "advisorMark": "{{name}}, advisor ({{source}})",
+      "now": "Ahora",
+      "teamNow": "Equipo ahora",
+      "needsYouOne": "1 te necesita",
+      "needsYouMany": "{{count}} te necesitan",
+      "queueLine": "En cola: {{count}} · siguiente {{pr}}",
+      "answerInInbox": "Responder en la Bandeja",
+      "openHome": "Abrir su Inicio",
+      "machine": "Máquina",
+      "ticket": "Ticket",
+      "doing": "Haciendo",
+      "pr": "PR",
+      "model": "Modelo",
+      "elapsed": "Tiempo",
+      "openPage": "Abrir {{name}}",
+      "teamCrumb": "Equipo",
+      "helpers": "Ayudantes",
+      "noHelpers": "Ningún ayudante en marcha",
+      "noSteward": "El steward aún no ha cambiado el modelo",
+      "teamResting": "Nadie trabaja ahora; {{count}} miembros están en pausa o en espera",
+      "teamRestingOne": "Nadie trabaja ahora; 1 miembro está en pausa o en espera"
+    },
+    "gear": {
+      "account": "Cuenta de Orca"
+    },
+    "hosts": {
+      "open": "Máquinas…"
+    },
+    "queue": {
+      "title": "Cola de merge"
+    },
+    "inbox": {
+      "pending": "Pendientes",
+      "noAnswered": "Aún no hay nada respondido"
+    },
+    "prs": {
+      "actions": "Acciones de {{pr}}",
+      "open": "Abrir el PR",
+      "openMember": "Abrir a {{name}}",
+      "copyLink": "Copiar enlace",
+      "noMember": "Sin miembro",
+      "queued": "Cola #{{position}}",
+      "unavailable": "Este proyecto no tiene PRs que mostrar."
+    },
+    "noLead": {
+      "unnamed": "El lead",
+      "leadOn": "{{name}} · {{host}}",
+      "title": "Sin lead en {{project}}",
+      "line": "Un lead dirige al equipo y te reporta.",
+      "start": "Iniciar lead",
+      "setUp": "Configurar proyecto",
+      "projectLead": "Lead del proyecto"
+    },
+    "startLead": {
+      "pickTitle": "Iniciar el lead con",
+      "quota": "5h {{session}} · 7d {{weekly}}"
+    },
+    "machines": {
+      "menu": "Acciones de {{name}}",
+      "settings": "Ajustes del host…",
+      "forget": "Olvidar esta máquina…",
+      "pair": "Emparejar una máquina",
+      "loading": "Leyendo las máquinas"
+    },
+    "leadStart": {
+      "starting": "Iniciando el lead…",
+      "startingLine": "Claude se abre en una pestaña nueva con el comando del lead.",
+      "failed": "El lead no arrancó",
+      "failedLine": "Su pestaña de Claude se abrió pero nunca se registró como lead. Revisa esa pestaña y vuelve a intentarlo."
+    },
+    "noProject": {
+      "title": "Aún no hay proyectos",
+      "add": "Agregar proyecto"
+    }
+  },
+  "rightSidebar": {
+    "sessions": "Sesiones"
+  },
+  "onboarding": {
+    "check": {
+      "reason": {
+        "noProject": "Aún no hay proyecto",
+        "noWorkspace": "No hay un espacio de trabajo abierto",
+        "signedOut": "Sesión cerrada",
+        "limited": "Límite de uso alcanzado",
+        "noUsableAccount": "Ninguna cuenta puede iniciar ahora",
+        "trackerSignedOut": "Sin conectar",
+        "leadDidNotStart": "El lead no arrancó"
+      },
+      "unknown": "No se pudo comprobar",
+      "checking": "Comprobando…",
+      "retry": "Reintentar"
+    },
+    "project": {
+      "open": "Abrir un espacio de trabajo",
+      "add": "Añadir un proyecto",
+      "label": "Proyecto",
+      "ok": "Espacio de trabajo abierto",
+      "another": "Añadir otro"
+    },
+    "account": {
+      "ok": "Lista; elige la cuenta al iniciar el lead",
+      "label": "Cuenta del agente",
+      "fix": "Abrir cuentas",
+      "add": "Añadir cuenta",
+      "remoteName": "La máquina de este proyecto"
+    },
+    "tracker": {
+      "connected": "{{name}} conectado",
+      "none": "Sin tracker; el lead trabaja con lo que le pidas",
+      "label": "Tracker",
+      "fix": "Conectar",
+      "add": "Conectar uno"
+    },
+    "guided": {
+      "eyebrow": "Te damos la bienvenida a Orca Lab",
+      "readyTitle": "Todo listo",
+      "readySubtitle": "Todo comprobado. Tu lead está en marcha y listo para trabajar.",
+      "customize": "Personalizar",
+      "later": "Terminar después",
+      "done": "Empezar",
+      "counter": "{{current}} de {{total}}",
+      "counterDone": "Listo",
+      "back": "Atrás",
+      "next": "Siguiente"
+    },
+    "lead": {
+      "label": "Lead",
+      "ok": "En marcha",
+      "on": "Con {{account}}",
+      "start": "Iniciar lead"
+    },
+    "customize": {
+      "finish": "Listo",
+      "continue": "Continuar"
+    },
+    "extras": {
+      "title": "Personalizar",
+      "subtitle": "Todo es opcional. Ajustes guarda las mismas opciones para cuando quieras cambiarlas.",
+      "scene": "Escena del equipo",
+      "view": "Vista del agente",
+      "machines": "Máquinas",
+      "machinesText": "Empareja otro equipo para que también ejecute miembros.",
+      "pair": "Emparejar una máquina",
+      "more": "Más",
+      "steps": "Agente predeterminado, tema, fuentes de tareas y notificaciones",
+      "back": "Volver a la configuración",
+      "model": "Modelo del lead",
+      "modelText": "El modelo con el que arranca el lead. Vacío usa el del agente."
+    },
+    "step": {
+      "project": {
+        "title": "¿En qué proyecto trabajará el equipo?",
+        "text": "Cada miembro trabaja en su propio workspace de este proyecto, uno por tarea."
+      },
+      "account": {
+        "title": "¿Qué cuenta usará el lead?",
+        "text": "El lead habla contigo y lanza a los miembros. Elige la cuenta con más margen."
+      },
+      "tracker": {
+        "title": "¿De dónde sale el trabajo?",
+        "text": "Con un tracker, el lead toma los tickets de su tablero. Es opcional."
+      },
+      "lead": {
+        "title": "Inicia tu lead",
+        "text": "Se abre en el panel Equipo y espera lo que quieras hacer."
+      }
+    },
+    "preview": {
+      "project": "Tu proyecto",
+      "projectEmpty": "Aquí aparecen los archivos de tu proyecto.",
+      "noReading": "Sin lectura",
+      "used": "{{value}}% usado",
+      "account": "Cuenta del lead",
+      "session": "Ventana de 5 horas",
+      "weekly": "Ventana de 7 días",
+      "tracker": "Tracker",
+      "trackerNone": "Sin tracker: le dices al lead qué hacer y abre un miembro por tarea.",
+      "trackerLinked": "El lead toma su trabajo de {{name}} y mueve cada ticket cuando un miembro termina.",
+      "leadRunning": "En marcha",
+      "leadStarting": "Arrancando…",
+      "leadStopped": "No arrancó",
+      "leadIdle": "Sin iniciar",
+      "team": "Equipo",
+      "members": "Los miembros aparecen aquí a medida que el lead los lanza, uno por tarea."
     }
   }
 }

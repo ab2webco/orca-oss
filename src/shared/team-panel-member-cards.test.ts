@@ -424,7 +424,7 @@ describe('teamCardsOf', () => {
     expect(run('c', 'Herrero')).toBe('herrero')
   })
 
-  it('keys a paused member to its character and leaves a nameless one unkeyed', () => {
+  it('keys a paused member to its character and gives a nameless one a free roster character', () => {
     const cards = cardsOf([], {
       pausedMembers: [
         {
@@ -439,9 +439,29 @@ describe('teamCardsOf', () => {
           since: '1970-01-01T00:00:00.007Z'
         }
       ],
-      queuedMembers: [{ ticket: 'ORCA-6', name: null, position: 1, waitingOn: 'ORCA-4' }]
+      queuedMembers: [
+        { ticket: 'ORCA-6', name: null, position: 1, waitingOn: 'ORCA-4' },
+        // Why: a STOP's record can keep the ticket as the name; that is no character either.
+        { ticket: 'ORCA-7', name: 'ORCA-7', position: 2, waitingOn: 'ORCA-4' },
+        // Why: the record keeps the pane's shown name, `<name> · <ticket> <title>`; its name is the character.
+        {
+          ticket: 'ORCA-8',
+          name: 'Gawain · ORCA-8 Fix the login',
+          position: 3,
+          waitingOn: 'ORCA-4'
+        }
+      ]
     })
-    expect(cards?.members.map((one) => one.characterKey)).toEqual(['arthur', null])
+    const [paused, queued, recordedAsTicket] = cards?.members ?? []
+    expect(recordedAsTicket?.name).not.toBe('ORCA-7')
+    expect(recordedAsTicket?.name).not.toBe(queued?.name)
+    expect(cards?.members[3]?.name).toBe('Gawain')
+    expect(paused?.characterKey).toBe('arthur')
+    // Why: the owner reads a member by its character; the ticket stays its secondary line.
+    expect(queued?.name).not.toBe('ORCA-6')
+    expect(queued?.name).not.toBe(paused?.name)
+    expect(queued?.characterKey).toBe(queued?.name.toLowerCase())
+    expect(queued?.ticket?.identifier).toBe('ORCA-6')
   })
 
   it('names the lead after the Lead name setting, else the plain word, never a roster character or its worktree', () => {

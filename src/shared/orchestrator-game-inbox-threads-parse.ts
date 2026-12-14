@@ -33,7 +33,9 @@ const Waiting: z.ZodType<GameWaitingItem> = z.object({
   at: z.string(),
   answerer: z.string(),
   // Why catch: a newer host's reason this build does not know still shows the row, without Dismiss.
-  stuck: z.enum(['legacy_run', 'reminted_lead', 'gone_sender']).optional().catch(undefined)
+  stuck: z.enum(['legacy_run', 'reminted_lead', 'gone_sender']).optional().catch(undefined),
+  // Why catch: malformed options from another build cost the buttons, never the row.
+  options: z.array(z.string()).optional().catch(undefined)
 })
 
 const Answered: z.ZodType<GameAnsweredItem> = z.object({

@@ -142,10 +142,6 @@ test('shows a Plane project as a board with its states as columns', async ({
   for (const workItem of ITEMS) {
     await expect(orcaPage.getByText(workItem.title)).toBeInViewport()
   }
-  // A first-run sidebar hint stays open for 12 s.
-  await expect(orcaPage.getByText('Workspace board moved to the bottom bar')).toBeHidden({
-    timeout: 20_000
-  })
 
   await expect(orcaPage.getByLabel('Drag to scroll board columns')).toHaveCount(0)
   await showPointer(orcaPage, WINDOW_WIDTH * 0.6, WINDOW_HEIGHT * 0.75)

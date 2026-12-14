@@ -150,7 +150,7 @@ describe('ClaudeRuntimeAuthService managed compaction for a WSL vault (ORCA-1595
     expect(gate?.matcher).toBe('auto')
     const hook = gate?.hooks[0]
     // Why: Claude runs in the guest, so the entry must resolve the guest $HOME's POSIX script.
-    expect(hook?.command).toContain('"$HOME/.orca/agent-hooks/claude-precompact-gate.sh"')
+    expect(hook?.command).toContain('"$HOME/.orca/lab-hooks/claude-precompact-gate.sh"')
     expect(hook?.args).toBeUndefined()
   })
 

@@ -8,6 +8,7 @@ import {
 import { TEAM_ADVISOR_NAME } from '../../../../shared/team-model-advisor-words'
 import type { GameTicketKind } from '../../../../shared/orchestrator-game-ticket-kind'
 import type { AgentSubagentState } from '../../../../shared/agent-status-types'
+import type { HostedReviewState } from '../../../../shared/hosted-review'
 import { translate } from '@/i18n/i18n'
 import { teamStewardCreditText } from './team-steward-text'
 import type { StatusTone } from '@/components/status-tone'
@@ -18,14 +19,12 @@ import type {
   TeamHost,
   TeamLiveAction,
   TeamMemberAsk,
-  TeamMemberCard,
   TeamModel,
   TeamPullRequest,
   TeamStatus,
   TeamTicket
 } from '../../../../shared/team-panel-model-types'
 import { localHostDisplayLabel } from '../../lib/local-host-display-label'
-import { teamIdleCiOf } from '../../../../shared/team-member-shown-state'
 import { formatShortActivityAge } from '../sidebar/short-activity-age'
 import { subagentDotState } from '../../../../shared/agent-subagent-dot-state'
 
@@ -110,26 +109,6 @@ export function teamSessionStateText(condition: TeamCondition): string {
     : teamConditionText(condition)
 }
 
-/** The lead's line: what it does now, led by V30's verb while it works on something. */
-export function teamLeadLiveText(
-  action: TeamLiveAction | null,
-  condition: TeamCondition,
-  waitingOn = 0
-): string {
-  // Why (ORCA-1205): a lead whose turn ended still coordinates while members work.
-  if (!action && waitingOn > 0 && (condition === 'idle' || condition === 'done')) {
-    return waitingOn === 1
-      ? translate('teamPanel.lead.waitingOnOne', 'Waiting on 1 agent')
-      : translate('teamPanel.lead.waitingOnMany', 'Waiting on {{count}} agents', {
-          count: waitingOn
-        })
-  }
-  const text = teamLiveText(action, condition)
-  return condition === 'working' && action !== null && action.kind !== 'question'
-    ? translate('teamPanel.lead.orchestrating', 'Orchestrating · {{action}}', { action: text })
-    : text
-}
-
 /** What a tool works on, named as every tool label is: `Bash · gh pr checks 924`; alone, as words. */
 export const teamToolText = (tool: string, detail: string | null): string =>
   detail ? `${tool} · ${detail}` : toolDisplayWords(tool)
@@ -167,26 +146,12 @@ export function teamAskText(ask: TeamMemberAsk | null | undefined): string {
   }
 }
 
-/** A member's line: what it does now, or the CI a stopped member's open PR waits on (ORCA-1205). */
-export function teamMemberLiveText(
-  card: Pick<TeamMemberCard, 'condition' | 'liveAction' | 'pr'>
-): string {
-  switch (teamIdleCiOf(card)) {
-    case 'failure':
-      return translate('teamPanel.card.ciFailed', 'CI failing')
-    case 'pending':
-      return translate('teamPanel.card.ciRunning', 'CI running')
-    case null:
-      return teamLiveText(card.liveAction, card.condition)
-  }
-}
-
 /** GitLab numbers a merge request !12; every other provider says #12. */
 export function teamPrNumberText(pr: Pick<TeamPullRequest, 'provider' | 'number'>): string {
   return pr.provider === 'gitlab' ? `!${pr.number}` : `#${pr.number}`
 }
 
-export function teamPhaseText(phase: TeamFlowPhase): string {
+export function teamPhaseText(phase: TeamFlowPhase, prState?: HostedReviewState): string {
   switch (phase) {
     case 'plan':
       return translate('teamPanel.phase.plan', 'Planning')
@@ -199,7 +164,9 @@ export function teamPhaseText(phase: TeamFlowPhase): string {
     case 'pr':
       return translate('teamPanel.phase.pr', 'In PR')
     case 'merge':
-      return translate('teamPanel.phase.merge', 'Merging')
+      return prState === 'merged'
+        ? translate('teamPanel.phase.merged', 'Merged')
+        : translate('teamPanel.phase.merge', 'Merging')
   }
 }
 

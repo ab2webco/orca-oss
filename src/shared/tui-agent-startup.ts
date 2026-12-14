@@ -52,11 +52,17 @@ export function buildAgentStartupPlan(args: {
   /** Why: SSH remotes deploy the CLI shim as plain `orca`, so the Linux-only
    * `orca-ide` rename must be skipped for remote launches. */
   isRemote?: boolean
+  /** Folds the prompt into argv even for an agent that types it after start, so it is submitted
+   * as the first message for sure: the lead's start (ORCA-1652). */
+  promptOnArgv?: boolean
 }): AgentStartupPlan | null {
   const { agent, prompt, cmdOverrides, platform, allowEmptyPromptLaunch = false } = args
   const shell = resolveStartupShell(platform, args.shell)
   const trimmedPrompt = prompt.trim()
-  const config = TUI_AGENT_CONFIG[agent]
+  const agentConfig = TUI_AGENT_CONFIG[agent]
+  const config = args.promptOnArgv
+    ? { ...agentConfig, promptInjectionMode: 'argv' as const }
+    : agentConfig
   const usesQuery = config.promptInjectionMode === 'hermes-query' && Boolean(trimmedPrompt)
   const baseCommand = resolveAgentLaunchCommand({
     agent,

@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import type { TeamPrRow } from '../../../../shared/team-panel-model-types'
 import { teamStatusTone } from '@/components/team-panel/team-card-text'
-import { teamPrReasonText } from '@/components/team-panel/team-panel-prs-tab'
+import { teamPrReasonText } from '@/components/team-sidebar/AgentPrsPanel'
 import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 
 /** A member's PR in its post, like upstream's thread card: repo, number, title, size and where it stands. */

@@ -2,6 +2,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Locator, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -74,10 +75,10 @@ async function addEarnedOffer(dir: string, number: number): Promise<void> {
   throw new Error('the host wrote no project file with paid offers')
 }
 
-// ORCA-1053: the Team tab spends the lead project's saved plays the host keeps. The credits come
+// ORCA-1053: the lead Home spends the lead project's saved plays the host keeps. The credits come
 // from game.arcade migrate, the path the mod uses for the offers its old countdown kept, and nothing
 // is seeded into the panel. Only the offer is written into the host's file (see addEarnedOffer).
-test('the Team tab shows the saved plays and the offer, and Play and Keep settle on the host', async ({
+test('the lead Home shows the saved plays and the offer, and Play and Keep settle on the host', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -127,28 +128,45 @@ test('the Team tab shows the saved plays and the offer, and Play and Keep settle
   })
   expect(paid.result).toMatchObject({ paid: 2, arcade: { credits: 2 } })
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const saved = panel.locator('[data-arcade-credits]')
+  // The saved plays are the lead Home band menu's Play; a fresh offer shows under the band (ORCA-1652).
+  const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+  const menuButton = panel.locator('[data-agent-home-band-menu]')
+  const menu = orcaPage.getByRole('menu')
+  const saved = menu.locator('[data-agent-home-play]')
+  const openMenu = async (): Promise<void> => {
+    if (!(await menu.isVisible())) {
+      await menuButton.click()
+    }
+    await expect(menu.getByRole('menuitemradio').first()).toBeVisible()
+  }
+  const closeMenu = async (): Promise<void> => {
+    if (await menu.isVisible()) {
+      await orcaPage.keyboard.press('Escape')
+    }
+    await expect(menu).toHaveCount(0)
+  }
+  await openMenu()
   await expect(saved).toContainText(COPY.en.two, { timeout: 90_000 })
+  await closeMenu()
   // No perfect merge waits on the person, so no offer card.
   await expect(panel.locator('[data-arcade-offer]')).toHaveCount(0)
 
   await everyScreen(orcaPage, testInfo, 'saved', saved, async (language) => {
+    await openMenu()
     await expect(saved).toContainText(COPY[language].two)
-    await expect(saved.getByRole('button', { name: COPY[language].play })).toBeVisible()
+    await expect(saved).toContainText(COPY[language].play)
   })
 
   // Play spends one credit on the host and opens the run in the center, beside the panel.
   await writeSettings(orcaPage, { uiLanguage: 'en' })
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
-  await saved.getByRole('button', { name: COPY.en.play }).click()
+  await openMenu()
+  await expect(saved).toContainText(COPY.en.play)
+  await saved.click()
   await expect(orcaPage.locator('[data-arcade-tab]').first()).toBeVisible({ timeout: 15_000 })
+  await openMenu()
   await expect(saved).toContainText(COPY.en.one, { timeout: 15_000 })
+  await closeMenu()
   const left = await client.call<{ arcade: { credits: number } }>('game.arcade', {
     worktreeId,
     terminalHandle: lead
@@ -172,7 +190,9 @@ test('the Team tab shows the saved plays and the offer, and Play and Keep settle
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
   await offer.getByRole('button', { name: 'Keep' }).click()
   await expect(offer).toHaveCount(0, { timeout: 15_000 })
+  await openMenu()
   await expect(saved).toContainText(COPY.en.two, { timeout: 15_000 })
+  await closeMenu()
 
   // The panel's arcade setting hides the saved plays; the host keeps them.
   const game = await orcaPage.evaluate(
@@ -181,6 +201,7 @@ test('the Team tab shows the saved plays and the offer, and Play and Keep settle
   await writeSettings(orcaPage, {
     orchestratorGame: { ...game, panel: { ...game.panel, arcade: false } }
   } as never)
+  await openMenu()
   await expect(saved).toHaveCount(0)
   await orcaPage.screenshot({
     animations: 'disabled',

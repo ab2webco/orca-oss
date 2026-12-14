@@ -58,8 +58,19 @@ export function buildLocalNotificationData(
 export type NotificationNavigationTarget = Readonly<{
   hostId: string
   routeTarget: HostStackRouteTarget | null
+  /** The host screen's view to open on, when the target is the host itself. */
+  hostView?: 'team'
   credentialRecovery?: 'retry' | 're-pair'
 }>
+
+const recoveryOf = (
+  status: string | undefined
+): Pick<NotificationNavigationTarget, 'credentialRecovery'> =>
+  status === 'missing'
+    ? { credentialRecovery: 're-pair' }
+    : status === 'temporarily-unavailable'
+      ? { credentialRecovery: 'retry' }
+      : {}
 
 export function notificationCredentialRecoveryRoute(
   target: NotificationNavigationTarget
@@ -89,26 +100,14 @@ export function getNotificationNavigationTarget(
 
   const worktreeId = readNonEmptyString(record.worktreeId)
   const credentialStatus = options.credentialStatusByHostId?.get(hostId)
-  const terminal = readNonEmptyString(record.terminal)
-  // Why by source: an owner question opens its lead's Team drawer, else the host-wide Inbox.
-  const routeTarget: HostStackRouteTarget | null =
-    record.source === 'game-owner-question'
-      ? worktreeId && terminal
-        ? {
-            name: '[hostId]/session/[worktreeId]',
-            params: { hostId, worktreeId, terminal, team: 'open' }
-          }
-        : { name: '[hostId]/inbox', params: { hostId } }
-      : worktreeId
-        ? mobileSessionRouteTarget({ hostId, worktreeId })
-        : null
+  // Why: an owner question lands on the host's Team view, whose Needs you answers it in place.
+  if (record.source === 'game-owner-question') {
+    return { hostId, routeTarget: null, hostView: 'team', ...recoveryOf(credentialStatus) }
+  }
+  const routeTarget = worktreeId ? mobileSessionRouteTarget({ hostId, worktreeId }) : null
   return {
     hostId,
     routeTarget,
-    ...(credentialStatus === 'missing'
-      ? { credentialRecovery: 're-pair' as const }
-      : credentialStatus === 'temporarily-unavailable'
-        ? { credentialRecovery: 'retry' as const }
-        : {})
+    ...recoveryOf(credentialStatus)
   }
 }

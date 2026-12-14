@@ -39,6 +39,31 @@ describe('parseGameInboxThreads', () => {
     })
   })
 
+  it("keeps a waiting question's options and still shows a row whose options are malformed", () => {
+    const waiting = {
+      id: 'msg_3',
+      ticket: 'ORCA-1',
+      kind: 'question',
+      subject: 'Port',
+      body: 'Which port?',
+      at: '2026-10-29T10:00:00Z',
+      answerer: 'lead'
+    }
+    expect(
+      parseGameInboxThreads({
+        threads: [],
+        waiting: [
+          { ...waiting, options: ['3000', '8080'] },
+          { ...waiting, id: 'msg_4', options: 'nope' }
+        ],
+        answered: []
+      }).waiting
+    ).toEqual([
+      { ...waiting, options: ['3000', '8080'] },
+      { ...waiting, id: 'msg_4' }
+    ])
+  })
+
   it('reads a non-object result as an empty Inbox', () => {
     expect(parseGameInboxThreads(null)).toEqual({ threads: [], waiting: [], answered: [] })
   })

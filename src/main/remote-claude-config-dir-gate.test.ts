@@ -69,7 +69,7 @@ describe('ensureRemoteConfigDirPreCompactGate (ORCA-1595)', () => {
     expect(settings.theme).toBe('dark')
     expect(gateOf(settings)?.matcher).toBe('auto')
     expect(gateOf(settings)?.hooks[0]?.command).toContain(
-      '"$HOME/.orca/agent-hooks/claude-precompact-gate.sh"'
+      '"$HOME/.orca/lab-hooks/claude-precompact-gate.sh"'
     )
     expect(settings.modelSettings).toBeUndefined()
   })

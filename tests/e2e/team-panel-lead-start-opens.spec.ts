@@ -36,6 +36,9 @@ const sidebarOf = (page: Page) =>
     return { open: state.rightSidebarOpen, tab: state.rightSidebarTab }
   })
 
+const leadHome = (page: Page) =>
+  page.locator('[data-right-sidebar-root] [data-agent-home][data-agent-home-role="lead"]')
+
 const focusInTerminal = (page: Page) =>
   page.evaluate(() => document.activeElement?.closest('.xterm') !== null)
 
@@ -80,8 +83,9 @@ test('a lead start opens Team once, keeps terminal focus, and respects a later t
       ...(fresh ? { fresh: true } : {})
     })
   await expect.poll(async () => (await register()).result.registered).toBe(true)
-  await expect.poll(() => sidebarOf(orcaPage)).toEqual({ open: true, tab: 'team' })
-  await expect(orcaPage.getByTestId('team-panel')).toBeVisible()
+  await expect.poll(() => sidebarOf(orcaPage)).toEqual({ open: true, tab: 'agent' })
+  // A lead start opens the lead's Home, the Team tab's successor (ORCA-1652).
+  await expect(leadHome(orcaPage)).toBeVisible()
   expect(await focusInTerminal(orcaPage), 'the open stole the terminal focus').toBe(true)
 
   // Why the sidebar's widths: on desktop the window stays put and the person drags the sidebar.
@@ -89,7 +93,7 @@ test('a lead start opens Team once, keeps terminal focus, and respects a later t
   for (const [name, width] of SIDEBAR_WIDTHS) {
     await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
     // Why the panel's left edge: the clip keeps the tab strip, so Team's place in it shows too.
-    const left = async () => (await orcaPage.getByTestId('team-panel').boundingBox())?.x ?? 0
+    const left = async () => (await leadHome(orcaPage).boundingBox())?.x ?? 0
     await expect.poll(async () => Math.abs(1440 - (await left()) - width) <= 2).toBe(true)
     for (const theme of THEMES) {
       await setTheme(orcaPage, theme)
@@ -115,7 +119,7 @@ test('a lead start opens Team once, keeps terminal focus, and respects a later t
 
   // A fresh lead in the same pane is a new start.
   expect((await register(true)).result.registered).toBe(true)
-  await expect.poll(() => sidebarOf(orcaPage)).toEqual({ open: true, tab: 'team' })
+  await expect.poll(() => sidebarOf(orcaPage)).toEqual({ open: true, tab: 'agent' })
 })
 
 test('a lead start does not open Team where the sidebar would overlay the left sidebar', async ({
@@ -181,7 +185,7 @@ test('a lead start does not open Team where the sidebar would overlay the left s
   // Where the sidebar docks, the next start opens it.
   await setWindowWidth(electronApp, orcaPage, 1440)
   expect((await register(true)).result.registered).toBe(true)
-  await expect.poll(() => sidebarOf(orcaPage)).toEqual({ open: true, tab: 'team' })
+  await expect.poll(() => sidebarOf(orcaPage)).toEqual({ open: true, tab: 'agent' })
 })
 
 test('a lead start in a folder workspace opens its Team panel', async ({
@@ -234,7 +238,7 @@ test('a lead start in a folder workspace opens its Team panel', async ({
           ).result.registered
       )
       .toBe(true)
-    await expect.poll(() => sidebarOf(orcaPage)).toEqual({ open: true, tab: 'team' })
+    await expect.poll(() => sidebarOf(orcaPage)).toEqual({ open: true, tab: 'agent' })
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }

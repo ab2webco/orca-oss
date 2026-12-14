@@ -1,8 +1,9 @@
 import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
-import { expect } from '@stablyai/playwright-test'
 import { emitCodexHookStatus, readHookEndpoint } from './agent-hook-endpoint'
+import { openLeadNeedsYou, rightSidebar, teamRailBadge } from './agent-home'
 
-export type TeamInbox = { panel: Locator; inboxTab: Locator; inbox: Locator }
+/** The right sidebar holding Bandeja, its Pending part and the Team rail's count (ORCA-1652). */
+export type TeamInbox = { home: Locator; needsYou: Locator; count: Locator }
 
 /**
  * Posts the lead pane's agent row the way Orca's hooks do. The Team panel finds its lead through
@@ -16,17 +17,9 @@ export async function postLeadAgentRow(
   await emitCodexHookStatus(endpoint, { ...lead, state: 'working', prompt: 'Lead the team' })
 }
 
-/** Opens the Team panel on its Inbox tab, where every question for the person lives. */
+/** Opens the lead's Bandeja on Pending, where every question for the person lives (ORCA-1652). */
 export async function openTeamInbox(page: Page): Promise<TeamInbox> {
-  await page.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarTab('team')
-    state.setRightSidebarOpen(true)
-  })
-  const panel = page.getByTestId('team-panel')
-  const inboxTab = panel.getByRole('tab', { name: /Inbox|Bandeja/ })
-  await expect(inboxTab).toBeVisible({ timeout: 90_000 })
-  await inboxTab.click()
-  await expect(inboxTab).toHaveAttribute('aria-selected', 'true')
-  return { panel, inboxTab, inbox: panel.getByTestId('team-panel-inbox') }
+  const { needsYou } = await openLeadNeedsYou(page)
+  // Why the whole sidebar: Bandeja's parts and threads live in its tab, not on the Home it hides.
+  return { home: rightSidebar(page), needsYou, count: teamRailBadge(page) }
 }

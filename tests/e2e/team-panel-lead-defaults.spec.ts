@@ -1,5 +1,6 @@
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { closeActionsMenu, openActionsMenu, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -103,44 +104,34 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
     })
     await expect(orcaPage.getByText(/worker-task_/)).toHaveCount(0)
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const leadCard = panel.locator('[data-team-card="lead"]')
-    // ORCA-1304: no Lead name, so plain "Lead" and the setup that names it; never a roster
-    // character or the worktree's name.
-    const unnamed = leadCard.locator('[data-team-lead-unnamed]')
-    await expect(unnamed.getByRole('button', { name: 'Name your lead' })).toBeVisible({
-      timeout: 90_000
-    })
+    // The Team tab's lead card is the lead's Home header; its XP row is the band's level chip (ORCA-1652).
+    const panel = await openLeadHome(orcaPage)
+    const leadCard = panel.locator('[data-agent-home-header]')
+    // ORCA-1304: no Lead name, so plain "Lead"; never a roster character or the worktree's name.
     // Why no name: "Lead" is what the crown badge already says.
-    await expect(leadCard.locator('[data-team-name]')).toHaveCount(0)
+    await expect(panel.locator('[data-agent-home-title]')).toHaveText('Lead', { timeout: 90_000 })
     await expect(leadCard).not.toContainText(/Elaine|^(main|master)/)
-    // Why the side panel's widths: the card's room is the panel's, not the window's (219 clamps to 220).
-    const sidebarWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
-    for (const sidebar of [220, 320, 350, 640]) {
-      await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), sidebar)
-      for (const theme of ['dark', 'light'] as const) {
-        await setTheme(orcaPage, theme)
-        await expect(unnamed).toBeVisible()
-        await leadCard.screenshot({
-          animations: 'disabled',
-          path: testInfo.outputPath(`unnamed-lead-${sidebar}-${theme}.png`)
-        })
-      }
-    }
-    await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), sidebarWidth)
 
     // Row 2: a merged task pays its character 100 XP, the real path `orca game free` takes.
-    const xp = panel.locator('[data-team-xp]')
-    const level = xp.locator('[data-team-xp-level]')
-    // Why exact: '190 XP to Lv 3' contains '90 XP to Lv 3'.
-    const left = xp.locator('[data-team-xp-left]')
+    const xp = panel.locator('[data-agent-home-xp]')
+    // The band's level: "Lv n", a bar to the next level and what is left, with into/need on hover.
+    const level = xp.locator('span').first()
+    const tip = orcaPage.locator('[data-slot="tooltip-content"]')
+    // The settled fill, read from its width; a gain plays beside it and then settles into it.
+    const barFill = async (): Promise<number> =>
+      Number.parseFloat(
+        await xp.locator('[data-team-xp-fill]').evaluate((bar: HTMLElement) => bar.style.width)
+      )
+    const expectLeft = async (into: number, need: number, language: 'en' | 'es' = 'en') => {
+      await expect
+        .poll(() => barFill(), { timeout: 60_000 })
+        .toBeCloseTo(Math.min(100, (into / need) * 100), 3)
+      await expect(xp).toContainText(
+        language === 'es' ? `${need - into} XP para Nv` : `${need - into} XP to Lv`
+      )
+    }
     await expect(level).toHaveText('Lv 1', { timeout: 60_000 })
-    await expect(left).toHaveText('100 XP to Lv 2')
+    await expectLeft(0, 100)
     await client.call('game.historyRecord', {
       worktreeId,
       terminalHandle: lead,
@@ -159,7 +150,7 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
     )
     expect(characters.result.characters).toEqual([expect.objectContaining({ xp: 100 })])
     await expect(level).toHaveText('Lv 2', { timeout: 60_000 })
-    await expect(left).toHaveText('200 XP to Lv 3')
+    await expectLeft(0, 200)
 
     // ORCA-1264: a reward the mod toasts moves the bar by its XP, on top of the characters'.
     await client.call('game.xp', {
@@ -169,7 +160,7 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
         { id: 'member-claimed:wt-12', kind: 'member-claimed', xp: 10, label: 'Merlín took ORCA-12' }
       ]
     })
-    await expect(left).toHaveText('190 XP to Lv 3', { timeout: 60_000 })
+    await expectLeft(10, 200)
 
     // ORCA-1264: the bar before and after a merge, then a level-up that keeps the carry-over.
     const award = (reward: { id: string; kind: string; xp: number; label: string }) =>
@@ -200,7 +191,7 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
         () =>
           new Promise<{ floatTop: number | null; titleBottom: number; noteGap: number | null }>(
             (resolve) => {
-              const title = document.querySelector('[data-testid="team-panel"] h2')!
+              const title = document.querySelector('[data-agent-home-band-bar]')!
               let floatTop: number | null = null
               let noteGap: number | null = null
               let seen = false
@@ -220,7 +211,8 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
                 }
                 seen ||= playing !== null
                 if (seen && !playing) {
-                  resolve({ floatTop, titleBottom: title.getBoundingClientRect().bottom, noteGap })
+                  // Why the bar's top: above it is the sidebar's tab strip, which the label must not cross.
+                  resolve({ floatTop, titleBottom: title.getBoundingClientRect().top, noteGap })
                   return
                 }
                 requestAnimationFrame(tick)
@@ -233,20 +225,20 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
     const playAward = async (
       stage: string,
       reward: Parameters<typeof award>[0],
-      settled: string
+      settled: { into: number; need: number }
     ): Promise<void> => {
       await atRest()
       const width = orcaPage.viewportSize()!.width
       const watched = watchPlay()
       await award(reward)
-      await expect(left).toHaveText(settled, { timeout: 60_000 })
+      await expectLeft(settled.into, settled.need)
       await panel.screenshot({ path: testInfo.outputPath(`xp-${stage}-playing-${width}.png`) })
       const { floatTop, titleBottom, noteGap } = await watched
       if (width <= 390) {
         expect(floatTop, `no label floats over the ${width}px bar row`).toBeNull()
       } else {
         expect(floatTop, `the ${stage} label floats`).not.toBeNull()
-        expect(floatTop!, `the ${stage} label stays below the project name`).toBeGreaterThanOrEqual(
+        expect(floatTop!, `the ${stage} label stays below the tab strip`).toBeGreaterThanOrEqual(
           titleBottom
         )
       }
@@ -260,7 +252,7 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
     await playAward(
       'merge',
       { id: 'review-merged:github#13@wt-12', kind: 'review-merged', xp: 100, label: '#13 merged' },
-      '90 XP to Lv 3'
+      { into: 110, need: 200 }
     )
     await captureMatrix('after-merge')
 
@@ -275,12 +267,11 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
         xp: 100,
         label: '#13 perfect merge'
       },
-      '290 XP to Lv 4'
+      { into: 10, need: 300 }
     )
     await expect(level).toHaveText('Lv 3')
     await expect(xp.locator('[data-team-xp-gain]')).toHaveCount(0, { timeout: 10_000 })
-    const fill = await xp.locator('.bg-foreground\\/60').evaluate((bar) => bar.style.width)
-    expect(Number.parseFloat(fill)).toBeCloseTo((10 / 300) * 100, 3)
+    expect(await barFill()).toBeCloseTo((10 / 300) * 100, 3)
     await captureMatrix('after-level-up')
 
     // A second level-up at the narrowest width: Lv 4 starts at 600, 310 XP into Lv 3 keeps 10.
@@ -293,14 +284,13 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
         xp: 300,
         label: 'ORCA-12 Done'
       },
-      '390 XP to Lv 5'
+      { into: 10, need: 400 }
     )
     await expect(level).toHaveText('Lv 4')
 
     // The tooltip says what earns XP and keeps a margin inside a phone-width window.
     await orcaPage.setViewportSize({ width: 390, height: 844 })
     await xp.hover()
-    const tip = orcaPage.locator('[data-slot="tooltip-content"]')
     await expect(tip).toContainText('What earns XP')
     const box = (await tip.boundingBox())!
     expect(box.x, 'the tooltip keeps a left margin').toBeGreaterThanOrEqual(8)
@@ -318,7 +308,8 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
 
     for (const language of ['en', 'es'] as const) {
       await writeSettings(orcaPage, { uiLanguage: language })
-      await expect(xp).toContainText(language === 'es' ? '390 XP para Nv 5' : '390 XP to Lv 5')
+      await expect(level).toHaveText(language === 'es' ? 'Nv 4' : 'Lv 4')
+      await expectLeft(10, 400, language)
       for (const width of WIDTHS) {
         await orcaPage.setViewportSize({ width, height: 900 })
         for (const theme of ['dark', 'light'] as const) {
@@ -332,6 +323,30 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
         }
       }
     }
+
+    // ORCA-1304: the setup that names the lead is the first row of its header menu (3da83296bfd).
+    await writeSettings(orcaPage, { uiLanguage: 'en' })
+    await orcaPage.setViewportSize({ width: 1440, height: 900 })
+    await openLeadHome(orcaPage)
+    // Why the side panel's widths: the menu's room is the panel's, not the window's (219 clamps to 220).
+    const sidebarWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)
+    for (const sidebar of [220, 320, 350, 640]) {
+      await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), sidebar)
+      for (const theme of ['dark', 'light'] as const) {
+        await setTheme(orcaPage, theme)
+        const menu = await openActionsMenu(orcaPage)
+        await expect(menu.locator('[data-team-lead-menu-item="name"]')).toHaveText(
+          'Name your lead',
+          { timeout: 90_000 }
+        )
+        await orcaPage.screenshot({
+          animations: 'disabled',
+          path: testInfo.outputPath(`unnamed-lead-${sidebar}-${theme}.png`)
+        })
+        await closeActionsMenu(orcaPage)
+      }
+    }
+    await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), sidebarWidth)
   } finally {
     agent.dispose()
   }

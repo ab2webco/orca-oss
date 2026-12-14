@@ -1,6 +1,6 @@
 /**
  * ORCA-1216 §8 / ORCA-1192: opening a terminal brings its workspace row into view without taking
- * focus, and after a restore the active workspace is revealed and named on the Retomar strip.
+ * focus, and after a restore the active workspace is revealed in the list.
  */
 
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -11,7 +11,6 @@ import { test, expect } from './helpers/orca-app'
 import { TEST_REPO_PATH_FILE } from './global-setup'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
-import { dismissWorkspaceBoardMovedHint } from './helpers/workspace-board-moved-hint'
 import { attachRepoAndOpenTerminal, createRestartSession } from './helpers/orca-restart'
 import type {
   TerminalAgentQuickCommand,
@@ -266,7 +265,6 @@ test('opening a terminal brings its row into view without taking focus (ORCA-119
   await setTheme(orcaPage, 'dark')
   const { realRepoId } = await seedManyProjects(orcaPage)
   await ensureTerminalVisible(orcaPage)
-  await dismissWorkspaceBoardMovedHint(orcaPage)
 
   const targetGroups = [
     `[data-repo-header-id="${TARGET_REPO}"]`,
@@ -399,7 +397,6 @@ test('an agent or quick command launch brings its row into view (ORCA-1192)', as
   await setTheme(orcaPage, 'dark')
   const { realRepoId } = await seedManyProjects(orcaPage)
   await ensureTerminalVisible(orcaPage)
-  await dismissWorkspaceBoardMovedHint(orcaPage)
   const realHeader = `[data-repo-header-id="${realRepoId}"]`
   const isCollapsed = (key: string): Promise<boolean> =>
     orcaPage.evaluate((k) => window.__store!.getState().collapsedGroups.has(k), key)
@@ -496,7 +493,8 @@ async function activeWorkspace(page: Page): Promise<string | null> {
   })
 }
 
-test('a restore reveals the active workspace and names it on the Retomar strip', async ({
+// ORCA-1652 removed the Retomar strip; back/forward and the palette's recent list reopen the last workspace.
+test('a restore reveals the active workspace in the list', async ({
   flushRendererRecoveryEvidenceQueue
 }, testInfo) => {
   void flushRendererRecoveryEvidenceQueue
@@ -516,30 +514,25 @@ test('a restore reveals the active workspace and names it on the Retomar strip',
     const folders = Array.from({ length: 40 }, (_, n) =>
       mkdtempSync(path.join(folderRoot, `a-carpeta-${String(n).padStart(2, '0')}-`))
     )
-    const fillerId = await page.evaluate(async (dirs) => {
-      let first: string | null = null
+    await page.evaluate(async (dirs) => {
       for (const [n, dir] of dirs.entries()) {
         const name = `a-carpeta-${String(n).padStart(2, '0')}`
         const group = await window.__store!.getState().createProjectGroup(name)
-        const folder = await window.__store!.getState().createFolderWorkspace({
+        await window.__store!.getState().createFolderWorkspace({
           projectGroupId: group!.id,
           name: `${name}-ws`,
           folderPath: dir
         })
-        first ??= `folder:${folder!.id}`
       }
-      return first
     }, folders)
-    const { repoId, display } = await page.evaluate((id) => {
+    const { repoId } = await page.evaluate((id) => {
       const s = window.__store!.getState()
       s.setGroupBy('repo')
       s.setProjectOrderBy('name')
       const worktree = Object.values(s.worktreesByRepo)
         .flat()
         .find((one) => one.id === id)!
-      const repo = s.repos.find((one) => one.id === worktree.repoId)!
-      const name = worktree.displayName || worktree.branch.replace(/^refs\/heads\//, '')
-      return { repoId: repo.id, display: `${repo.displayName} · ${name}` }
+      return { repoId: worktree.repoId }
     }, targetId)
     const [repoKey] = await hideTargets(page, [`[data-repo-header-id="${repoId}"]`])
     expect(await rowFolded(page, targetId)).toBe(true)
@@ -561,11 +554,6 @@ test('a restore reveals the active workspace and names it on the Retomar strip',
     }
 
     page = await relaunch()
-    const strip = page.locator('[data-resume-strip]')
-    await expect(strip).toBeVisible({ timeout: 30_000 })
-    await expect(strip.locator('[data-resume-strip-label]')).toHaveText('Retomar')
-    await expect(strip.locator('[data-resume-strip-target]')).toHaveText(display)
-    await expect(strip.locator('[data-activity-age]')).toBeVisible()
     await expect.poll(() => rowInView(page, targetId), { timeout: 15_000 }).toBe(true)
     // The reveal scrolled past the folder projects and unfolded the repo without focusing the list.
     expect(
@@ -577,22 +565,12 @@ test('a restore reveals the active workspace and names it on the Retomar strip',
     expect(
       await page.evaluate((key) => window.__store!.getState().collapsedGroups.has(key), repoKey)
     ).toBe(false)
-    await dismissWorkspaceBoardMovedHint(page)
 
     for (const width of WIDTHS) {
       await setWidth(page, width)
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(page, theme)
         const where = `${width}px ${theme}`
-        await expect(strip, where).toBeVisible()
-        const fit = await strip.evaluate((node) => {
-          const sidebar = node.closest<HTMLElement>('[data-worktree-sidebar-root]')!
-          const box = node.getBoundingClientRect()
-          const bounds = sidebar.getBoundingClientRect()
-          return { left: box.left - bounds.left, right: bounds.right - box.right }
-        })
-        expect(fit.left, `strip escapes the sidebar at ${where}`).toBeGreaterThanOrEqual(0)
-        expect(fit.right, `strip escapes the sidebar at ${where}`).toBeGreaterThanOrEqual(0)
         // Why: a resize remounts the virtual rows; ask for the same reveal the restore made.
         await page.evaluate(
           (id) => window.__store!.getState().revealWorktreeInSidebar(id, { behavior: 'auto' }),
@@ -611,30 +589,10 @@ test('a restore reveals the active workspace and names it on the Retomar strip',
         await page.mouse.move(width - 5, 700)
         await page.screenshot({
           animations: 'disabled',
-          path: testInfo.outputPath(`retomar-${width}-${theme}.png`)
+          path: testInfo.outputPath(`restore-reveal-${width}-${theme}.png`)
         })
       }
     }
-
-    // Click: from another workspace with the list scrolled away, the strip goes back and goes away.
-    await setWidth(page, 1440)
-    await page.evaluate((id) => window.__store!.getState().setActiveWorktree(id), fillerId!)
-    await expect.poll(() => activeWorkspace(page)).toBe(fillerId)
-    await hideTargets(page, [`[data-repo-header-id="${repoId}"]`])
-    await expect.poll(() => rowInView(page, targetId)).toBe(false)
-    await strip.locator('[data-resume-strip-open]').click()
-    await expect.poll(() => activeWorkspace(page)).toBe(targetId)
-    await expect(strip).toHaveCount(0)
-    await expect.poll(() => rowInView(page, targetId), { timeout: 15_000 }).toBe(true)
-
-    // ×: the next restore shows it again; dismissing it changes nothing else.
-    page = await relaunch()
-    const restoredStrip = page.locator('[data-resume-strip]')
-    await expect(restoredStrip).toBeVisible({ timeout: 30_000 })
-    const activeBefore = await activeWorkspace(page)
-    await restoredStrip.locator('[data-resume-strip-dismiss]').click()
-    await expect(restoredStrip).toHaveCount(0)
-    expect(await activeWorkspace(page)).toBe(activeBefore)
   } finally {
     if (app) {
       await session.close(app)

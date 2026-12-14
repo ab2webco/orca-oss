@@ -14,6 +14,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import type { ElectronApplication } from '@stablyai/playwright-test'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { setTheme, THEMES } from './helpers/settings-window'
@@ -211,14 +212,9 @@ test('a GitHub that hangs, then fails fast in backoff, keeps the review stale in
     }
     expect(Math.max(...reads.map((one) => one.ms))).toBeLessThan(PANEL_READ_TIMEOUT_MS)
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    await expect(panel).toHaveAttribute('data-team-panel-state', 'team', { timeout: 90_000 })
-    await expect(panel.locator('[data-team-card="lead"]')).toBeVisible()
+    // The stale notice sits on the lead's Home, under its header (ORCA-1652).
+    const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+    await expect(panel.locator('[data-agent-home-header]')).toBeVisible()
     await orcaPage.mouse.move(0, 0)
 
     const widths = { min: 220, default: 350, max: 4000 } as const

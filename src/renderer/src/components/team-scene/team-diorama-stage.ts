@@ -196,6 +196,12 @@ export function dioramaStage(
     tower: isl.home ? tower : []
   }))
   const follow = () => {
+    // Why the steward first: while it visits, following frames it, as the Office does, or its line has no head to sit on.
+    const visit = steward?.focus()
+    if (visit) {
+      const keep = dioramaSpanOf([visit.clone(), visit.clone().setY(visit.y + STEWARD_HEIGHT)])
+      return dioramaFollow(fit, visit.clone(), keep, args.width, args.covered ?? 0)
+    }
     const at = lead.figure.g.position
     const on = keeps.find(
       ({ rect }) => Math.abs(at.x - rect.x) <= rect.hw && Math.abs(at.z - rect.z) <= rect.hd
@@ -265,6 +271,7 @@ const VIEW = new THREE.Vector2(1, 1).normalize()
 const ASIDE = 1.1
 const APPROACH = 2
 
+const STEWARD_HEIGHT = 2
 // Why front left of the gate: on the home island, off the lead's road and clear of Jev's tower.
 const STEWARD_POST: DioramaPoint = [-3.6, 4.6]
 const STEWARD_FACES: DioramaPoint = [0.4, 2.6]

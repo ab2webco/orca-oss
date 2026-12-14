@@ -2,15 +2,16 @@ import { useContext, useEffect, useRef } from 'react'
 import { TeamScenePainterContext } from '../team-scene/team-scene-painter-context'
 import type { TeamScenePortraitSubject } from '../team-scene/team-scene-painter'
 
-const SIZE = 38
+const DEFAULT_SIZE = 38
 
 /** V28's card face; `fallback` (or nothing) without a scene painter that can draw one. */
 export function TeamCardFace({
   who,
-  size = SIZE,
+  size = DEFAULT_SIZE,
   fallback = null
 }: {
   who: TeamScenePortraitSubject
+  /** Its side in px; the avatar's scale passes 20, 24 or 40. */
   size?: number
   fallback?: React.ReactNode
 }): React.JSX.Element | null {

@@ -77,7 +77,7 @@ describe('ClaudeRuntimeAuthService vault instrumentation and shared home', () =>
     // Managed hook present on every load-bearing event → Orca learns the session id.
     for (const event of ['UserPromptSubmit', 'Stop', 'PreToolUse']) {
       expect(vaultSettings.hooks?.[event]?.[0]?.hooks?.[0]?.command ?? '').toContain(
-        'agent-hooks/claude-hook'
+        'lab-hooks/claude-hook'
       )
     }
     // Managed statusline present → pinned usage posts.
@@ -137,7 +137,7 @@ describe('ClaudeRuntimeAuthService vault instrumentation and shared home', () =>
       ANTHROPIC_AUTH_TOKEN: 'secret-endpoint-token'
     })
     expect(vaultSettings.hooks?.Stop?.[0]?.hooks?.[0]?.command ?? '').toContain(
-      'agent-hooks/claude-hook'
+      'lab-hooks/claude-hook'
     )
     expect(vaultSettings.statusLine?.command).toContain('claude-statusline')
   })

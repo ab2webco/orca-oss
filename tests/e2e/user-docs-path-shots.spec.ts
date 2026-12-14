@@ -14,7 +14,7 @@ import { attachRepoAndOpenTerminal } from './helpers/orca-restart'
 import { demoMember } from './helpers/game-showcase-demo-party'
 import { seedRendererGameState } from './helpers/game-state-renderer-seed'
 import { DOCS_HOSTS } from './helpers/user-docs-hosts'
-import { openTeamPanelWithLead } from './helpers/team-panel-lead'
+import { openLeadHomeWithLead } from './helpers/team-panel-lead'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import { waitForSessionReady } from './helpers/store'
 import {
@@ -30,8 +30,19 @@ import {
   seedOpenPullRequest,
   seedPullRequestForm
 } from './helpers/user-docs-review-seeds'
+import {
+  agentHome,
+  homeMembers,
+  needsYouCount,
+  openLeadHome,
+  openMemberHome,
+  openTeamHosts,
+  openTeamInbox,
+  teamInbox
+} from './helpers/agent-home'
+import { openOnboardingCustomize } from './helpers/onboarding-guided'
 
-const ONBOARDING_ADVANCE = /^Continue\b|^Add your first project\b/
+const ONBOARDING_ADVANCE = /^Continue\b|^Done\b/
 const OPTIONAL_STEPS = [/Set up GitHub tasks|Connect your task sources/i, /Set Windows terminal/i]
 
 async function visible(page: Page, heading: RegExp): Promise<boolean> {
@@ -56,6 +67,8 @@ test.describe('Get started: first launch to a project', () => {
     test.setTimeout(180_000)
     await waitForSessionReady(page)
     await setWindowSize(electronApp, page)
+    // Why Customize: the original steps sit behind the guided first run (ORCA-1652).
+    await openOnboardingCustomize(page)
     await expect(page.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
       timeout: 15_000
     })
@@ -198,9 +211,9 @@ test.describe('Install: accounts', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: /^AI Provider Accounts/ })
     ).toBeVisible({ timeout: 15_000 })
-    // The install page's claim: an existing login needs no setup.
+    // The install page's claim: you add each account Orca Lab switches between (ORCA-1732).
     await expect
-      .soft(page.getByText(/Orca Lab works with your existing provider logins/).first())
+      .soft(page.getByText(/Add each Claude account Orca Lab switches between/).first())
       .toBeVisible()
     const claude = page.getByText('Claude', { exact: true }).first()
     await expect(claude).toBeVisible()
@@ -441,7 +454,7 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
     const repo = docsRepo()
     try {
       await attachRepoAndOpenTerminal(page, repo)
-      const { worktreeId } = await openTeamPanelWithLead(electronApp, page)
+      const { worktreeId } = await openLeadHomeWithLead(electronApp, page)
       // Why no account: the demo party's account field is an email, which no capture may show.
       await seedRendererGameState(electronApp, {
         agents: [
@@ -475,14 +488,19 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
           w.webContents.send('runtime:gameAdvisorChanged')
         )
       )
-      const panel = page.getByTestId('team-panel')
-      const members = panel.locator('[data-team-card="member"]')
+      // The Team tab is the lead's Home since ORCA-1652: its members, Needs you and band.
+      const panel = agentHome(page)
+      const members = homeMembers(page)
       await expect(members).toHaveCount(3, { timeout: 30_000 })
-      await expect.soft(panel.locator('[data-team-card="lead"]')).toBeVisible()
-      await expect.soft(panel.getByText(/^Lv \d+$/).first()).toBeVisible()
+      await expect.soft(panel.locator('[data-agent-home-header]')).toBeVisible()
+      await expect.soft(panel.locator('[data-agent-home-xp] span').first()).toHaveText(/^Lv \d+$/)
       // A waiting member with no Inbox question is at a permission prompt in its own terminal.
       await expect.soft(panel.getByText('Permission prompt in its terminal').first()).toBeVisible()
-      await expect.soft(panel.getByRole('button', { name: 'Answer in its terminal' })).toBeVisible()
+      await openMemberHome(page, { text: 'LUM-14' })
+      await expect
+        .soft(panel.locator('[data-agent-home-header] [data-team-open-terminal]'))
+        .toBeVisible()
+      await openLeadHome(page)
       const panelBox = async () => (await panel.boundingBox())!
       testInfo.annotations.push({
         type: 'panel-css-px',
@@ -504,18 +522,13 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
         options: ['Ship in 2.3', 'Wait for 2.4'],
         context: 'PR #42 has both builds.'
       })
-      const inboxTab = panel.getByRole('tab', { name: /Inbox/ })
-      await inboxTab.click()
-      await expect(inboxTab).toHaveAttribute('aria-selected', 'true')
-      const asked = panel.locator('[data-team-inbox-project="active"]')
+      // The question lives in Bandeja's Pending since ORCA-1652; the lead Home keeps one line to it.
+      const asked = await openTeamInbox(page, 'pending')
       await expect(asked.getByText(/Ship it in 2\.3/)).toBeVisible({ timeout: 15_000 })
-      // Each sub-tab carries its count in the same element: "For you 1".
-      for (const label of ['For you', 'Waiting', 'Thread', 'Answered']) {
-        await expect.soft(panel.getByText(new RegExp(`^${label}\\s*\\d+$`)).first()).toBeVisible()
-      }
+      await expect.soft(needsYouCount(page)).toHaveText('1')
       await expect.soft(asked.getByRole('button', { name: 'Ship in 2.3' })).toBeVisible()
       await captureBothThemes(page, testInfo, 'inbox', async () => {
-        const box = await panelBox()
+        const box = (await teamInbox(page).boundingBox())!
         const end = (await asked.boundingBox())!
         return { x: box.x, y: box.y, width: box.width, height: end.y + end.height + 12 - box.y }
       })
@@ -527,9 +540,10 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
           w.webContents.send('runtime:gameAdvisorChanged')
         )
       )
-      await panel.getByRole('tab', { name: /^(Machines|Hosts)/ }).click()
-      const host = (name: string) => panel.locator(`[data-team-machine="${name}"]`)
-      const figure = (name: string) => panel.locator(`[data-team-machines-figure="${name}"]`)
+      // The Machines tab is the Machines rail page since ORCA-1652.
+      const hosts = await openTeamHosts(page)
+      const host = (name: string) => hosts.locator(`[data-team-machine="${name}"]`)
+      const figure = (name: string) => hosts.locator(`[data-team-machines-figure="${name}"]`)
       await expect(host('nas-02')).toBeVisible({ timeout: 30_000 })
       await expect.soft(host('local')).toContainText('This computer')
       await expect
@@ -542,26 +556,29 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
       await expect.soft(figure('warned')).toContainText('buildbox')
       // Why 1000: under the scene banner, five hosts run past an 800px window.
       await setWindowSize(electronApp, page, { width: 1280, height: 1000 })
+      // Why 420: the Machines page sits in the left sidebar, whose default width stacks the strip.
+      await page.evaluate(() => window.__store!.getState().setSidebarWidth(420))
       await page.mouse.move(0, 0)
-      // Why wider: the strip goes three-up at a 340px container, and Linux's classic scrollbar
-      // takes its width out of a 349px panel, so it stacked there and ran past the window.
-      const width = await page.evaluate(() => window.__store!.getState().rightSidebarWidth)
-      await page.evaluate(() => window.__store!.getState().setRightSidebarWidth(370))
+      // Why polled together: the strip's layout follows the left panel's width.
       const top = async (name: string) => (await figure(name).boundingBox())!.y
       await expect
-        .poll(async () => (await top('agents')) === (await top('ready')), {
-          message: 'the strip is three-up, the same frame on every platform'
-        })
+        .poll(
+          async () => {
+            const ready = await top('ready')
+            return (await top('agents')) === ready && (await top('warned')) === ready
+          },
+          { message: 'the strip is three-up, the same frame on every platform' }
+        )
         .toBe(true)
-      expect(await top('warned')).toBe(await top('ready'))
       await captureBothThemes(page, testInfo, 'machines', async () => {
-        const box = await panelBox()
+        // Why to the top: the page scrolls under its own header.
+        await hosts.evaluate((node) => node.scrollIntoView({ block: 'start' }))
+        const box = (await hosts.boundingBox())!
         const end = (await host('nas-02').boundingBox())!
         // Why hard: a board taller than the window would be captured cut.
         expect(end.y + end.height).toBeLessThan(1000)
         return { x: box.x, y: box.y, width: box.width, height: end.y + end.height + 4 - box.y }
       })
-      await page.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
     } finally {
       rmSync(repo === DOCS_REPO ? dirname(DOCS_REPO) : repo, { recursive: true, force: true })
     }
@@ -586,7 +603,7 @@ test.describe('Scenes and settings: the Panel group', () => {
     })
     const group = page.locator('#agents-game-panel')
     await expect(group).toBeVisible({ timeout: 15_000 })
-    for (const label of ['Scene', 'Panel look', 'Scene style', 'PRs', 'Machines']) {
+    for (const label of ['Scene', 'Panel look', 'Scene style']) {
       await expect.soft(group.getByText(label, { exact: true }).first()).toBeVisible()
     }
     // Why no Queue row: V30 draws the merge queue at the top of PRs with no switch (ORCA-1112).

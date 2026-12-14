@@ -2,6 +2,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome, openMemberHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { waitForSessionReady } from './helpers/store'
@@ -110,18 +111,17 @@ test('a team in a folder workspace gets its cards, names and faces', async ({
       )
       .toBe(1)
 
-    await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      state.setRightSidebarOpen(true)
-      state.setRightSidebarTab('team')
-    })
-    const panel = orcaPage.getByTestId('team-panel')
-    const card = panel.locator('[data-team-card="member"]')
+    // The Team tab's cards are the lead Home's member rows (ORCA-1652).
+    const panel = await openLeadHome(orcaPage)
+    const card = homeMembers(orcaPage)
     await expect(card).toHaveCount(1, { timeout: 90_000 })
     await expect(card).toContainText('Sabio')
-    await expect(card).toContainText('ORCA-33')
     await expect(card).not.toContainText('Folder look')
     await expect(panel.locator('canvas[data-team-face]')).toHaveCount(2)
+    // Why its Home: a row never prints its raw ticket id (owner rule); the member Home's header does.
+    const memberHome = await openMemberHome(orcaPage, { paneKey: memberPane.paneKey })
+    await expect(memberHome.locator('[data-agent-home-ticket]')).toHaveText('ORCA-33')
+    await openLeadHome(orcaPage)
 
     for (const width of WIDTHS) {
       await orcaPage.setViewportSize({ width, height: 900 })

@@ -1,6 +1,8 @@
 import { Edit3, PowerOff, RefreshCw, Users } from 'lucide-react-native'
 import type { ActionSheetAction } from './components/ActionSheetModal'
 import type { ConnectionState, HostProfile } from './transport/types'
+import type { SupportedUiLocale } from '../../src/shared/ui-locale'
+import { homeWordsOf } from './locale/home-words'
 
 /** Builds the home-screen host long-press menu. Edit and Remove open a second
  *  drawer, so both must defer until this sheet's native Modal has unmounted —
@@ -16,8 +18,10 @@ export function getHostListActionSheetActions(args: {
   onOpenAccounts: (hostId: string) => void
   onEdit: (hostId: string) => void
   onRemove: (host: HostProfile) => void
+  locale?: SupportedUiLocale
 }): ActionSheetAction[] {
   const { host } = args
+  const words = homeWordsOf(args.locale ?? 'en')
   if (!host) {
     return []
   }
@@ -29,7 +33,7 @@ export function getHostListActionSheetActions(args: {
 
   return [
     {
-      label: args.hasEverConnected && isLive ? 'Reconnect' : 'Connect',
+      label: args.hasEverConnected && isLive ? words.reconnect : words.connect,
       icon: RefreshCw,
       onPress: () => {
         args.onDismiss()
@@ -39,7 +43,7 @@ export function getHostListActionSheetActions(args: {
     ...(isLive
       ? [
           {
-            label: 'Disconnect',
+            label: words.disconnect,
             icon: PowerOff,
             onPress: () => {
               args.onDismiss()
@@ -53,7 +57,7 @@ export function getHostListActionSheetActions(args: {
     ...(isLive
       ? [
           {
-            label: 'Accounts',
+            label: words.accounts,
             icon: Users,
             onPress: () => {
               args.onDismiss()
@@ -63,7 +67,7 @@ export function getHostListActionSheetActions(args: {
         ]
       : []),
     {
-      label: 'Edit host',
+      label: words.editHost,
       icon: Edit3,
       closeBeforePress: true,
       onPress: () => {
@@ -72,7 +76,7 @@ export function getHostListActionSheetActions(args: {
       }
     },
     {
-      label: 'Remove',
+      label: words.remove,
       destructive: true,
       closeBeforePress: true,
       onPress: () => {

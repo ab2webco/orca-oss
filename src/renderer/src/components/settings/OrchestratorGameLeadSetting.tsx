@@ -35,6 +35,16 @@ export const leadNameField = (): LeadField => ({
   )
 })
 
+/** The lead's model, which onboarding's Customize edits too (ORCA-1652). */
+export const leadModelField = (): LeadField => ({
+  key: 'model',
+  label: translate('auto.components.settings.OrchestratorGameLeadSetting.model', 'Model'),
+  invalid: translate(
+    'auto.components.settings.OrchestratorGameLeadSetting.modelInvalid',
+    'Use a model id like opus.'
+  )
+})
+
 const fields = (): LeadField[] => [
   {
     key: 'cap',
@@ -53,14 +63,7 @@ const fields = (): LeadField[] => [
       'Use an agent id like claude or codex.'
     )
   },
-  {
-    key: 'model',
-    label: translate('auto.components.settings.OrchestratorGameLeadSetting.model', 'Model'),
-    invalid: translate(
-      'auto.components.settings.OrchestratorGameLeadSetting.modelInvalid',
-      'Use a model id like opus.'
-    )
-  },
+  leadModelField(),
   {
     key: 'effort',
     label: translate('auto.components.settings.OrchestratorGameLeadSetting.effort', 'Effort'),

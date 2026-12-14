@@ -1,3 +1,4 @@
+import { onRuntimeGraphFirstPublished } from '@/runtime/runtime-graph-published'
 import { i18n } from '@/i18n/i18n'
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
@@ -67,6 +68,14 @@ const useTeamPanelModelStore = create<{
 
 export const useTeamPanelScopeKey = (): string | null => useTeamPanelModelStore((s) => s.scopeKey)
 export const teamPanelScopeKeyNow = (): string | null => useTeamPanelModelStore.getState().scopeKey
+
+/** The shown team's lead, read outside React; null with no team. */
+export function teamPanelLeadNow(): { paneKey: string; worktreeId: string | null } | null {
+  const { section } = useTeamPanelModelStore.getState().source
+  return section.kind === 'ready' && section.value.kind === 'team'
+    ? { paneKey: section.value.lead.paneKey, worktreeId: section.value.lead.worktreeId }
+    : null
+}
 
 const NO_MEMBERS: readonly TeamMemberCard[] = []
 const membersOf = (source: TeamPanelModelSource): readonly TeamMemberCard[] =>
@@ -190,6 +199,7 @@ export function useTeamPanelModel(options: { background?: boolean } = {}): TeamP
     return poller.subscribe(scope, { background })
   }, [scope, background])
   // Why: an answer changes the Inbox count, and a Jev line the scene's bubble, now, not at the next 20 s read.
+  // Why the graph: after a reload the host lists the lead only once it has this window's panes again.
   useEffect(() => {
     if (!scope) {
       return
@@ -199,7 +209,8 @@ export function useTeamPanelModel(options: { background?: boolean } = {}): TeamP
       window.api.runtime.onGameOwnerQuestionsChanged?.(refreshNow),
       onGameOwnerQuestionsChanged(refreshNow),
       window.api.runtime.onGameAdvisorChanged?.(refreshNow),
-      onGameAdvisorChanged(refreshNow)
+      onGameAdvisorChanged(refreshNow),
+      onRuntimeGraphFirstPublished(refreshNow)
     ]
     return () => stops.forEach((stop) => stop?.())
   }, [scope])
@@ -301,10 +312,6 @@ export function useTeamPanelMembers(): readonly TeamMemberCard[] {
 /** The member whose pane is in this terminal tab, from the last model the panel read; never polls. */
 export function useTeamMemberOfTab(tabId: string): TeamMemberCard | null {
   const members = useTeamPanelModelStore((s) => membersOf(s.source))
-  const index = useAppStore((s) =>
-    s.rightSidebarOpen && s.rightSidebarTab === 'team'
-      ? members.findIndex((card) => isMemberInTab(card, tabId, s))
-      : -1
-  )
+  const index = useAppStore((s) => members.findIndex((card) => isMemberInTab(card, tabId, s)))
   return members[index] ?? null
 }

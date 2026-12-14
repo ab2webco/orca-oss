@@ -7,10 +7,11 @@ import { useAppStore } from '@/store'
 import OnboardingFlow from './OnboardingFlow'
 import { ONBOARDING_SKIP_CONFIRMATION_COPY } from './OnboardingSkipConfirmationDialog'
 
+// Why customize: these cases cover the original steps, which sit behind Customize since ORCA-1652.
 function renderOnboardingFlow(props: ComponentProps<typeof OnboardingFlow>): string {
   return renderToStaticMarkup(
     <TooltipProvider>
-      <OnboardingFlow {...props} />
+      <OnboardingFlow initialMode="customize" {...props} />
     </TooltipProvider>
   )
 }
@@ -30,6 +31,46 @@ describe('OnboardingFlow', () => {
     vi.unstubAllGlobals()
   })
 
+  it('opens on the guided first run at step 1 of 4, one question with its live preview', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <OnboardingFlow onboarding={getDefaultOnboardingState()} onOnboardingChange={vi.fn()} />
+      </TooltipProvider>
+    )
+
+    expect(html).toContain('data-onboarding-guided')
+    expect(html).toContain('data-onboarding-step="project"')
+    expect(html).toContain('1 of 4')
+    expect(html).toContain('data-onboarding-check="project"')
+    expect(html).toContain('data-onboarding-preview="project"')
+    // One question per screen: the later steps wait behind Next.
+    expect(html).not.toContain('data-onboarding-check="lead"')
+    // No project yet is a red required check, so Next stays shut.
+    expect(html).toMatch(/<button[^>]*data-onboarding-next=""[^>]*disabled=""/)
+    expect(html).toContain('data-onboarding-customize')
+    expect(html).not.toContain('Pick your default agent')
+  })
+
+  it('shows Customize as the optional extras, with the original steps one level further', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <OnboardingFlow
+          initialMode="extras"
+          onboarding={getDefaultOnboardingState()}
+          onOnboardingChange={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+
+    // Why not scene and view: their editors wait for the hydrated settings, which e2e covers.
+    for (const id of ['machines', 'more']) {
+      expect(html).toContain(`data-onboarding-extra="${id}"`)
+    }
+    expect(html).toContain('data-onboarding-extras')
+    expect(html).toContain('data-onboarding-extra-steps')
+    expect(html).not.toContain('Pick your default agent')
+  })
+
   it('does not render the removed agent setup or tour steps', () => {
     const html = renderOnboardingFlow({
       onboarding: {
@@ -43,7 +84,7 @@ describe('OnboardingFlow', () => {
     expect(html).not.toContain('Set up Orca for agents')
     expect(html).not.toContain('Explore Orca')
     expect(html).not.toContain('Take the tour')
-    expect(html).toContain('Add your first project')
+    expect(html).toContain('Done')
     expect(html).not.toContain('Point Orca at some code')
   })
 
@@ -174,7 +215,7 @@ describe('OnboardingFlow', () => {
     })
 
     expect(html).toContain('Set up notifications')
-    expect(html).toContain('Add your first project')
+    expect(html).toContain('Done')
     expect(html).not.toContain('Set up GitHub tasks')
     expect(html).not.toContain('Connect your task sources')
     expect(html).not.toContain('Point Orca at some code')

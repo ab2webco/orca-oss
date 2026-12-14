@@ -1,5 +1,6 @@
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
@@ -77,16 +78,12 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
     prompt: 'Lead the team'
   })
 
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const card = panel.locator('[data-team-card="lead"]')
-  await expect(card).toHaveCount(1, { timeout: 90_000 })
-  await card.locator('button[aria-expanded]').first().click()
-  await expect(card.locator('[data-team-detail="host"]')).toBeVisible()
+  // The Team tab's open lead card is the lead's Home, which has no card to expand (ORCA-1652).
+  const panel = await openLeadHome(orcaPage, { timeout: 90_000 })
+  const card = panel
+  await expect(card.locator('[data-agent-home-header]')).toHaveCount(1)
+  // The host reads in the header's facts line; the Home has no separate host row (ORCA-1652).
+  await expect(card.locator('[data-agent-home-meta]')).toBeVisible()
   await expect(card.locator('[data-team-detail="steward"]')).toHaveCount(0)
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
   await panel.screenshot({ animations: 'disabled', path: testInfo.outputPath('before.png') })
@@ -123,8 +120,27 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
     .poll(async () => (await report()).result.agents.find((one) => one.isLeader)?.steward?.phase)
     .toBe('deciding')
 
-  const detail = card.locator('[data-team-detail="steward"] dd')
-  await expect(detail.locator('[data-team-steward-step]')).toHaveCount(4, { timeout: 30_000 })
+  // Folded by default on the Home: one muted line with the last change, no log, no explainer
+  // (owner, ORCA-1652).
+  const fold = card.locator('[data-agent-home-lead-detail] [data-team-steward-fold]')
+  await expect(fold).toHaveAttribute('aria-expanded', 'false', { timeout: 30_000 })
+  await expect(fold).toContainText('Opus 5.5 · high')
+  await expect(card.locator('[data-team-steward-step]')).toHaveCount(0)
+  await expect(card).not.toContainText('next turn')
+  await orcaPage.mouse.move(0, 0)
+  for (const theme of ['dark', 'light'] as const) {
+    await setTheme(orcaPage, theme)
+    await panel.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath(`folded-${theme}.png`)
+    })
+  }
+
+  // A click opens the latest moves in place.
+  await fold.click()
+  await expect(fold).toHaveAttribute('aria-expanded', 'true')
+  const detail = card.locator('[data-agent-home-lead-detail]')
+  await expect(detail.locator('[data-team-steward-step]')).toHaveCount(4)
   await expect(detail.locator('[data-team-steward-step="lead-decide"]')).toHaveCount(0)
   await expect(detail.locator('[data-team-steward-plan]')).toHaveCount(0)
   await expect(detail.locator('[data-team-steward-step]').first()).toContainText(
@@ -136,6 +152,7 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   await expect(detail.locator('[data-team-steward-step]').last()).toContainText(
     'you asked the lead'
   )
+  await expect(detail).not.toContainText('next turn')
   await orcaPage.mouse.move(0, 0)
   for (const [name, width] of PANEL_WIDTHS) {
     await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), width)
@@ -149,7 +166,7 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
       const panelWidth = Math.round((await panel.boundingBox())!.width)
       await panel.screenshot({
         animations: 'disabled',
-        path: testInfo.outputPath(`after-panel-${name}-${panelWidth}px-${theme}.png`)
+        path: testInfo.outputPath(`expanded-panel-${name}-${panelWidth}px-${theme}.png`)
       })
     }
   }
@@ -159,6 +176,25 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   await expect(detail.locator('[data-team-steward-step]').last()).toContainText(
     'le pediste algo al lead'
   )
-  await panel.screenshot({ animations: 'disabled', path: testInfo.outputPath('after-es.png') })
+  await panel.screenshot({ animations: 'disabled', path: testInfo.outputPath('expanded-es.png') })
   await writeSettings(orcaPage, { uiLanguage: 'en' })
+
+  // The lead's name opens its own page, which keeps the whole log.
+  await card.locator('[data-agent-home-open]').first().click()
+  const leadPage = orcaPage.locator('[data-agent-home-lead-page]')
+  await expect(leadPage).toBeVisible()
+  await expect(leadPage.locator('[data-team-steward-step]')).toHaveCount(4)
+  // No explainer copy anywhere (owner rule).
+  await expect(leadPage).not.toContainText('next turn')
+  for (const theme of ['dark', 'light'] as const) {
+    await setTheme(orcaPage, theme)
+    await panel.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath(`lead-page-${theme}.png`)
+    })
+  }
+  // Back returns to the Home, with the fold as the owner left it.
+  await leadPage.locator('[data-agent-home-back]').click()
+  await expect(leadPage).toHaveCount(0)
+  await expect(fold).toHaveAttribute('aria-expanded', 'true')
 })

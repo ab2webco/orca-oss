@@ -279,3 +279,27 @@ src/renderer/src/components/settings/orchestrator-game-action-drafts.test.ts # t
 # (mobile/src/host-team/HostViewSegments.render.test.tsx) and its list into the Team view, which is
 # GameInboxList and keeps that list's own tests; the Inbox route stays for notifications.
 mobile/src/game-inbox/HostGameInboxRow.test.tsx # the host Inbox row's read on focus, count badge, label and link
+
+# ORCA-1652: the lead-centred Team sidebar and rail replace the old sidebar nav, the Team panel's
+# tabs and its card rows. Their behaviour now lives in team-sidebar/*.test.tsx (rail, Homes,
+# Bandeja, Machines page) and the team-sidebar-* e2e specs.
+src/renderer/src/components/sidebar/SetupGuideSidebarEntry.test.tsx # setup guide entry, now the gear menu's Onboarding
+src/renderer/src/components/sidebar/SidebarNav.test.tsx # old sidebar nav, replaced by the rail
+src/renderer/src/components/sidebar/SidebarResumeStrip.test.tsx # resume strip, replaced by the lead Home
+src/renderer/src/components/sidebar/SidebarSettingsHelpMenu.test.tsx # separate help button, folded into the one gear menu
+src/renderer/src/components/sidebar/SidebarToolbar.test.tsx # old sidebar toolbar, replaced by the rail
+src/renderer/src/components/team-panel/TeamMemberCardRow.ask.test.tsx # member card row, now the lead Home's now-row
+src/renderer/src/components/team-panel/TeamMemberCardRow.move.test.tsx # member card row, now the lead Home's now-row
+src/renderer/src/components/team-panel/TeamMemberCardRow.remote-open.test.tsx # member card row, now the lead Home's now-row
+src/renderer/src/components/team-panel/TeamMemberCardRow.steward-mark.test.tsx # steward mark, now agent-home-now-row.steward-mark.test.tsx
+src/renderer/src/components/team-panel/TeamPanel.test.tsx # old Team panel, replaced by the agent Homes
+src/renderer/src/components/team-panel/TeamPanelView.activity-filter.test.tsx # old Team panel view
+src/renderer/src/components/team-panel/TeamPanelView.test.tsx # old Team panel view
+src/renderer/src/components/team-panel/TeamTabAutoOpen.test.tsx # Team tab auto-open, now LeadHomeAutoOpen.test.tsx
+src/renderer/src/components/team-panel/TeamTabContent.advisor.test.tsx # Team tab content, now the lead Home
+src/renderer/src/components/team-panel/TeamTabContent.done.test.tsx # Team tab content, now the lead Home
+src/renderer/src/components/team-panel/TeamTabContent.dropped.test.tsx # Team tab content, now the lead Home
+src/renderer/src/components/team-panel/TeamTabContent.hover-row.test.tsx # Team tab content, now the lead Home
+src/renderer/src/components/team-panel/TeamTabContent.open.test.tsx # Team tab content, now the lead Home
+src/renderer/src/components/team-panel/TeamTabContent.stop-resume.test.tsx # Team tab content, now the lead Home
+src/renderer/src/components/team-panel/TeamTabContent.test.tsx # Team tab content, now the lead Home

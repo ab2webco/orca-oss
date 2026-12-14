@@ -1313,11 +1313,7 @@ function Settings(): React.JSX.Element {
                   )}
                   description={translate(
                     'auto.components.settings.Settings.21f09426ea',
-                    'Optional. Orca Lab works with your existing provider logins; add accounts only if you want Orca Lab to help switch between them.'
-                  )}
-                  badge={translate(
-                    'auto.hooks.useSettingsNavigationMetadata.7c79d3b7bf',
-                    'Optional'
+                    'The provider accounts Orca Lab switches between, and the usage of each.'
                   )}
                   searchEntries={getSectionSearchEntries('accounts')}
                 >

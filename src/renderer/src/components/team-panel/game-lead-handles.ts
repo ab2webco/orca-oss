@@ -4,6 +4,7 @@ import { useAppStore } from '@/store'
 import type { RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
 import { gameInboxTargetOf } from '@/components/game-inbox/game-owner-questions-client'
 import { readTeamLeads } from './team-panel-lead-read'
+import { onRuntimeGraphFirstPublished } from '@/runtime/runtime-graph-published'
 
 // Why 30 s: game.leads is the host's in-memory lead registry, far cheaper than game.state.
 const LEAD_REFRESH_MS = 30_000
@@ -14,7 +15,12 @@ export function createGameLeadHandlesPoller(
   publish: (handles: ReadonlySet<string>) => void,
   intervalMs: number
 ) {
-  let active: { key: string; refs: number; timer: ReturnType<typeof setInterval> } | null = null
+  let active: {
+    key: string
+    target: RuntimeClientTarget
+    refs: number
+    timer: ReturnType<typeof setInterval>
+  } | null = null
   let generation = 0
 
   const refresh = async (target: RuntimeClientTarget): Promise<void> => {
@@ -30,6 +36,12 @@ export function createGameLeadHandlesPoller(
   }
 
   return {
+    /** Reads the leads now, for the shown host only; nothing runs while no sidebar subscribes. */
+    refresh(): void {
+      if (active) {
+        void refresh(active.target)
+      }
+    },
     subscribe(key: string, target: RuntimeClientTarget): () => void {
       if (active?.key !== key) {
         if (active) {
@@ -37,7 +49,12 @@ export function createGameLeadHandlesPoller(
         }
         generation += 1
         publish(NONE)
-        active = { key, refs: 0, timer: setInterval(() => void refresh(target), intervalMs) }
+        active = {
+          key,
+          target,
+          refs: 0,
+          timer: setInterval(() => void refresh(target), intervalMs)
+        }
         void refresh(target)
       }
       const run = active
@@ -62,9 +79,21 @@ const poller = createGameLeadHandlesPoller(
   LEAD_REFRESH_MS
 )
 
+/** A lead started: the rail's Team view and crowns follow at once rather than on the next 30 s read. */
+export function refreshGameLeadHandles(): void {
+  poller.refresh()
+}
+
 /** Terminal handles of the live game leads on the active workspace's host, for the sidebar crown. */
 export function useGameLeadHandles(): ReadonlySet<string> {
   const hostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
   useEffect(() => poller.subscribe(hostId ?? 'local', gameInboxTargetOf(hostId)), [hostId])
+  // Why: after a reload the host lists the lead only once it has this window's panes again.
+  useEffect(() => onRuntimeGraphFirstPublished(() => poller.refresh()), [])
   return useGameLeadHandlesStore((s) => s.handles)
+}
+
+/** Whether a lead runs on the active host, read from the poller without starting it. */
+export function useHasGameLeadHandle(): boolean {
+  return useGameLeadHandlesStore((s) => s.handles.size > 0)
 }

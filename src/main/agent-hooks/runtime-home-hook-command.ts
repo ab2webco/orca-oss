@@ -3,15 +3,21 @@ import { POSIX_HOOK_STDIN_DRAIN_COMMAND } from './hook-stdin-contract'
 const MANAGED_SCRIPT_BASE_NAME = /^[A-Za-z0-9_-]+$/
 const WINDOWS_GIT_BASH_RUNTIME_HOME_UNSAFE = '*\\&*|*\\^*|*\\(*|*\\)*|*\\;*|*,*|*=*|*%*|*\\!*'
 
-export function wrapRuntimeHomeHookCommand(scriptBaseName: string): string {
+export function wrapRuntimeHomeHookCommand(
+  scriptBaseName: string,
+  hooksDirName = 'agent-hooks'
+): string {
   if (!MANAGED_SCRIPT_BASE_NAME.test(scriptBaseName)) {
     throw new Error(`Invalid managed script base name: ${scriptBaseName}`)
   }
-  const windowsScript = `"$HOME/.orca/agent-hooks/${scriptBaseName}.cmd"`
-  const posixScript = `"$HOME/.orca/agent-hooks/${scriptBaseName}.sh"`
+  if (!MANAGED_SCRIPT_BASE_NAME.test(hooksDirName)) {
+    throw new Error(`Invalid managed hooks directory name: ${hooksDirName}`)
+  }
+  const windowsScript = `"$HOME/.orca/${hooksDirName}/${scriptBaseName}.cmd"`
+  const posixScript = `"$HOME/.orca/${hooksDirName}/${scriptBaseName}.sh"`
   const drain = POSIX_HOOK_STDIN_DRAIN_COMMAND
   const powershell = '"$SYSTEMROOT/System32/WindowsPowerShell/v1.0/powershell.exe"'
-  const powershellCommand = `$homePath = $env:HOME -replace '^/([A-Za-z])/', '$1:/'; $scriptPath = Join-Path $homePath '.orca\\agent-hooks\\${scriptBaseName}.cmd'; if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }; [Console]::In.ReadToEnd() | Out-Null; exit 0`
+  const powershellCommand = `$homePath = $env:HOME -replace '^/([A-Za-z])/', '$1:/'; $scriptPath = Join-Path $homePath '.orca\\${hooksDirName}\\${scriptBaseName}.cmd'; if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }; [Console]::In.ReadToEnd() | Out-Null; exit 0`
   const encodedCommand = Buffer.from(powershellCommand, 'utf16le').toString('base64')
   const powershellInvocation = `${powershell} -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodedCommand}`
   const encodedWindowsBranch = `if [ -f ${powershell} ]; then ${powershellInvocation}; else ${drain}; fi`

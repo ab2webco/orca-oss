@@ -8,6 +8,7 @@ import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ElectronApplication, Locator, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { homeMembers, openLeadHome } from './helpers/agent-home'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { WIDTHS, setTheme, setWindowWidth } from './helpers/settings-window'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
@@ -277,19 +278,6 @@ test('the default button covers no Settings switch or account action at every wi
     )
   }
 
-  await open({ pane: 'agents', repoId: null, sectionId: 'agents-game-panel' })
-  const panelSection = orcaPage.locator('[id="agents-game-panel"]')
-  await expect(panelSection).toBeVisible({ timeout: 15_000 })
-  for (const width of WIDTHS) {
-    await setWindowWidth(electronApp, orcaPage, width)
-    await forEachTheme(orcaPage, (theme) =>
-      expectClearWhileScrolled(orcaPage, panelSection.getByRole('switch'), `Panel ${width}px`, {
-        testInfo,
-        name: `panel-switches-${width}-${theme}`
-      })
-    )
-  }
-
   await open({ pane: 'accounts', repoId: null })
   const second = orcaPage
     .locator('div.rounded-md.border')
@@ -375,28 +363,29 @@ test("the default button covers no terminal row nor a Team card's meta at any wi
     prompt: 'Lead the team'
   })
   await addMembers(electronApp)
-  await orcaPage.evaluate(() => {
-    const state = window.__store!.getState()
-    state.setRightSidebarOpen(true)
-    state.setRightSidebarTab('team')
-  })
-  const panel = orcaPage.getByTestId('team-panel')
-  const members = panel.locator('[data-team-card="member"]')
+  // The Team tab's cards are the lead Home's member rows, and an open card the member's Home (ORCA-1652).
+  await openLeadHome(orcaPage, { timeout: 60_000 })
+  const members = homeMembers(orcaPage)
   await expect(members).toHaveCount(6, { timeout: 60_000 })
-  const meta = panel.locator('[data-team-card] [data-team-meta]')
-  // Why both states: collapsed, the last meta ends the list; opened, the last card's actions do.
+  // Why the whole row: its second line carries what the card's meta line did.
+  const meta = members.locator('[data-agent-home-row-toggle]')
+  // Why both states: the last row ends the list; opened, its detail does.
   const states = [
     { name: 'collapsed', targets: meta },
-    { name: 'open', targets: members.last().locator('[data-team-meta], button') },
+    {
+      name: 'open',
+      targets: members.last().locator('[data-agent-home-row-detail]')
+    },
     { name: 'asked', targets: meta }
   ]
   for (const state of states) {
     if (state.name === 'open') {
-      await members.last().locator('button[aria-expanded]').click()
-      await expect(members.last().locator('button[aria-expanded="true"]')).toBeVisible()
+      // Why in place: a member row opens its detail under it on the lead Home (ORCA-1652).
+      await members.last().locator('[data-agent-home-row-toggle]').click()
+      await expect(members.last()).toHaveAttribute('data-expanded', 'true')
     }
     if (state.name === 'asked') {
-      await members.last().locator('button[aria-expanded]').click()
+      await openLeadHome(orcaPage)
       // Why: a question adds its answer row, so the list's last meta reaches the button.
       await client.call('game.ownerAsk', {
         worktreeId,

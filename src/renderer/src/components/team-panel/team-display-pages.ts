@@ -73,7 +73,30 @@ function machineOf(one: TeamMachine): TeamDisplayMachine {
 }
 
 /** V28's Display pages, in its order, from the Team model only. */
+/** A page with at least one figure Orca read; the summary always counts its active members. */
+function hasData(page: TeamDisplayPage): boolean {
+  switch (page.id) {
+    case 'summary':
+      return true
+    case 'delivery':
+      return page.merged7d !== null || page.leadTimeMedianMs !== null
+    case 'quality':
+      return (
+        page.ciGreenPercent !== null || page.ciGreenPerDay !== null || page.flakyChecks !== null
+      )
+    case 'machines':
+      return (page.rows?.length ?? 0) > 0
+    case 'usage':
+      return (page.costPerDay?.length ?? 0) > 0 || (page.accounts?.length ?? 0) > 0
+  }
+}
+
+/** V28's pages in order, each only when Orca has data for it: an empty page read as a broken one (ORCA-1652). */
 export function teamDisplayPagesOf(model: TeamPanelGameModel): TeamDisplayPage[] {
+  return allDisplayPagesOf(model).filter(hasData)
+}
+
+function allDisplayPagesOf(model: TeamPanelGameModel): TeamDisplayPage[] {
   const metrics: TeamMetrics | null = model.metrics.kind === 'ready' ? model.metrics.value : null
   const week = metrics?.mergedPerDay.slice(-7) ?? []
   // Why the first: the host lists the active account first.

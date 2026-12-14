@@ -45,21 +45,19 @@ function hasManagedCommand(hook: TestHook, matcher: (command: string | undefined
 
 describe('getWindowsManagedLifecycleHook', () => {
   it('resolves the managed script from the runtime Windows profile', () => {
-    const scriptPath = 'C:\\Users\\%name%\\a^b&c\\.orca\\agent-hooks\\claude-hook.cmd'
+    const scriptPath = 'C:\\Users\\%name%\\a^b&c\\.orca\\lab-hooks\\claude-hook.cmd'
     const hook = getWindowsManagedLifecycleHook(scriptPath)
 
     expect(hook.args?.[0]).toBe('--headless')
     expect(hook.args?.[1]).toMatch(/\\System32\\cmd\.exe$/i)
-    expect(hook.args?.at(-1)).toBe('%USERPROFILE%\\.orca\\agent-hooks\\claude-hook.cmd')
+    expect(hook.args?.at(-1)).toBe('%USERPROFILE%\\.orca\\lab-hooks\\claude-hook.cmd')
     expect(hook.args).not.toContain(scriptPath)
   })
 
   // Why here and not only under Windows: this shape is what breaks a command-only
   // recognizer, and a platform-gated assertion never runs on the machines that write it.
   it('is recognized as managed even though its command names conhost, not the script', () => {
-    const hook = getWindowsManagedLifecycleHook(
-      'C:\\Users\\dev\\.orca\\agent-hooks\\claude-hook.cmd'
-    )
+    const hook = getWindowsManagedLifecycleHook('C:\\Users\\dev\\.orca\\lab-hooks\\claude-hook.cmd')
 
     expect(isClaudeManagedCommand(hook.command)).toBe(false)
     expect(hasManagedCommand(hook, isClaudeManagedCommand)).toBe(true)
@@ -237,7 +235,7 @@ describe('ClaudeHookService.install', () => {
         true
       )
       expect(
-        readFileSync(join(tmpHome, '.orca', 'agent-hooks', CLAUDE_SCRIPT_FILE_NAME), 'utf-8')
+        readFileSync(join(tmpHome, '.orca', 'lab-hooks', CLAUDE_SCRIPT_FILE_NAME), 'utf-8')
       ).toContain('DEVIN_PROJECT_DIR')
     } finally {
       vi.unstubAllEnvs()
@@ -257,15 +255,13 @@ describe('ClaudeHookService.install', () => {
       ) as { statusLine?: { type: string; command: string } }
       expect(settings.statusLine?.type).toBe('command')
       expect(settings.statusLine?.command).toContain(
-        '"$HOME/.orca/agent-hooks/claude-statusline.cmd"'
+        '"$HOME/.orca/lab-hooks/claude-statusline.cmd"'
       )
-      expect(settings.statusLine?.command).toContain(
-        '"$HOME/.orca/agent-hooks/claude-statusline.sh"'
-      )
+      expect(settings.statusLine?.command).toContain('"$HOME/.orca/lab-hooks/claude-statusline.sh"')
       expect(settings.statusLine?.command).not.toContain(tmpHome.replaceAll('\\', '/'))
 
       const script = readFileSync(
-        join(tmpHome, '.orca', 'agent-hooks', STATUSLINE_SCRIPT_FILE_NAME),
+        join(tmpHome, '.orca', 'lab-hooks', STATUSLINE_SCRIPT_FILE_NAME),
         'utf-8'
       )
       expect(script).toContain('/statusline/claude')
@@ -291,7 +287,7 @@ describe('ClaudeHookService.install', () => {
       // Freed columns (reset countdown off, project off) must reach the generated bars.
       configureClaudeStatusLineItemsSource(() => ({ project: false, resetCountdown: false }))
       new ClaudeHookService().refreshManagedStatusLineScript()
-      const scriptPath = join(tmpHome, '.orca', 'agent-hooks', STATUSLINE_SCRIPT_FILE_NAME)
+      const scriptPath = join(tmpHome, '.orca', 'lab-hooks', STATUSLINE_SCRIPT_FILE_NAME)
       const script = readFileSync(scriptPath, 'utf-8')
       const eightCellFullBar = process.platform === 'win32' ? '########' : '████████'
       expect(script).toContain(eightCellFullBar)
@@ -365,7 +361,7 @@ describe('ClaudeHookService.install', () => {
       // status line silently stopped their own pinned accounts from ever getting an updated one.
       // Windows writes claude-statusline.cmd, so a literal .sh here asserts a file that platform
       // never creates — the constant keeps its own independent spelling instead of asking production.
-      const scriptPath = join(tmpHome, '.orca', 'agent-hooks', STATUSLINE_SCRIPT_FILE_NAME)
+      const scriptPath = join(tmpHome, '.orca', 'lab-hooks', STATUSLINE_SCRIPT_FILE_NAME)
       expect(existsSync(scriptPath)).toBe(true)
       expect(readFileSync(scriptPath, 'utf-8')).toContain('statusline/claude')
 
@@ -456,11 +452,11 @@ describe('ClaudeHookService.install', () => {
         ) as { hooks: Record<string, { hooks: TestHook[] }[]> }
 
         const system32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
-        const scriptPath = join(tmpHome, '.orca', 'agent-hooks', CLAUDE_SCRIPT_FILE_NAME)
+        const scriptPath = join(tmpHome, '.orca', 'lab-hooks', CLAUDE_SCRIPT_FILE_NAME)
         const runtimeScriptPath = join(
           '%USERPROFILE%',
           '.orca',
-          'agent-hooks',
+          'lab-hooks',
           CLAUDE_SCRIPT_FILE_NAME
         )
 
@@ -490,7 +486,7 @@ describe('ClaudeHookService.install', () => {
       try {
         expect(new ClaudeHookService().install().state).toBe('installed')
         const script = readFileSync(
-          join(tmpHome, '.orca', 'agent-hooks', CLAUDE_SCRIPT_FILE_NAME),
+          join(tmpHome, '.orca', 'lab-hooks', CLAUDE_SCRIPT_FILE_NAME),
           'utf-8'
         )
         expect(script).toContain('%SystemRoot%\\System32\\curl.exe')
@@ -623,8 +619,8 @@ describe('ClaudeHookService.installRemote', () => {
     for (const event of ['UserPromptSubmit', 'Stop', 'SubagentStop', 'PreToolUse', 'PostToolUse']) {
       expect(parsed.hooks[event]).toBeTruthy()
       const cmd = parsed.hooks[event][0].hooks[0].command as string
-      expect(cmd).toContain('"$HOME/.orca/agent-hooks/claude-hook.sh"')
-      expect(cmd).not.toContain('/home/dev/.orca/agent-hooks/claude-hook.sh')
+      expect(cmd).toContain('"$HOME/.orca/lab-hooks/claude-hook.sh"')
+      expect(cmd).not.toContain('/home/dev/.orca/lab-hooks/claude-hook.sh')
     }
     // Gated events are omitted remotely — see the base-set rationale above.
     for (const event of [
@@ -637,7 +633,7 @@ describe('ClaudeHookService.installRemote', () => {
       expect(parsed.hooks[event]).toBeUndefined()
     }
     // Managed script body
-    const script = fs.files.get('/home/dev/.orca/agent-hooks/claude-hook.sh')
+    const script = fs.files.get('/home/dev/.orca/lab-hooks/claude-hook.sh')
     expect(script).toContain('#!/bin/sh')
     expect(script).toContain('DEVIN_PROJECT_DIR')
     // Why: payload is piped to curl via stdin (`payload@-`) so it never lands
@@ -646,11 +642,11 @@ describe('ClaudeHookService.installRemote', () => {
     expect(script).toContain('printf \'%s\' "$payload" | curl')
     expect(script).toContain('--data-urlencode "payload@-"')
     expect(script).not.toContain('--data-urlencode "payload=${payload}"')
-    expect(fs.modes.get('/home/dev/.orca/agent-hooks/claude-hook.sh')).toBe(0o755)
+    expect(fs.modes.get('/home/dev/.orca/lab-hooks/claude-hook.sh')).toBe(0o755)
     // Why: no remote statusLine — this path serves SSH remotes and WSL guests, whose relay
     // listener doesn't route /statusline/claude and whose accounts aren't attributable locally.
     expect(parsed.statusLine).toBeUndefined()
-    expect(fs.files.get('/home/dev/.orca/agent-hooks/claude-statusline.sh')).toBeUndefined()
+    expect(fs.files.get('/home/dev/.orca/lab-hooks/claude-statusline.sh')).toBeUndefined()
   })
 
   it('reports parse error when remote settings.json cannot be parsed', async () => {
@@ -726,15 +722,15 @@ describe('OpenClaudeHookService-compatible install', () => {
       for (const event of ['UserPromptSubmit', 'Stop', 'StopFailure']) {
         const command = parsed.hooks[event][0].hooks[0].command as string
         expect(isOpenClaudeManagedCommand(command)).toBe(true)
-        expect(command).toContain('"$HOME/.orca/agent-hooks/openclaude-hook.cmd"')
-        expect(command).toContain('"$HOME/.orca/agent-hooks/openclaude-hook.sh"')
+        expect(command).toContain('"$HOME/.orca/lab-hooks/openclaude-hook.cmd"')
+        expect(command).toContain('"$HOME/.orca/lab-hooks/openclaude-hook.sh"')
         expect(command).not.toContain(tmpHome.replaceAll('\\', '/'))
       }
       expect(
-        readFileSync(join(tmpHome, '.orca', 'agent-hooks', OPENCLAUDE_SCRIPT_FILE_NAME), 'utf-8')
+        readFileSync(join(tmpHome, '.orca', 'lab-hooks', OPENCLAUDE_SCRIPT_FILE_NAME), 'utf-8')
       ).toContain('/hook/claude')
       expect(
-        readFileSync(join(tmpHome, '.orca', 'agent-hooks', OPENCLAUDE_SCRIPT_FILE_NAME), 'utf-8')
+        readFileSync(join(tmpHome, '.orca', 'lab-hooks', OPENCLAUDE_SCRIPT_FILE_NAME), 'utf-8')
       ).not.toContain('DEVIN_PROJECT_DIR')
       // Why: the statusline usage feed is Claude-only; OpenClaude installs must not set statusLine.
       expect(parsed.statusLine).toBeUndefined()
@@ -757,9 +753,9 @@ describe('OpenClaudeHookService-compatible install', () => {
     })
     const parsed = JSON.parse(fs.files.get('/home/dev/.openclaude/settings.json')!)
     const command = parsed.hooks.StopFailure[0].hooks[0].command as string
-    expect(command).toContain('"$HOME/.orca/agent-hooks/openclaude-hook.sh"')
-    expect(command).not.toContain('/home/dev/.orca/agent-hooks/openclaude-hook.sh')
-    expect(fs.files.get('/home/dev/.orca/agent-hooks/openclaude-hook.sh')).toContain('/hook/claude')
+    expect(command).toContain('"$HOME/.orca/lab-hooks/openclaude-hook.sh"')
+    expect(command).not.toContain('/home/dev/.orca/lab-hooks/openclaude-hook.sh')
+    expect(fs.files.get('/home/dev/.orca/lab-hooks/openclaude-hook.sh')).toContain('/hook/claude')
   })
 })
 
@@ -799,8 +795,8 @@ describe('ClaudeHookService.ensureInjectedVaultInstrumentation', () => {
       expect(hasManagedCommand(parsed.hooks!.Stop[0].hooks[0], isClaudeManagedCommand)).toBe(true)
       expect(parsed.statusLine?.command).toContain('claude-statusline')
       // The shared scripts the vault points at are written under ~/.orca.
-      expect(existsSync(join(tmpHome, '.orca', 'agent-hooks', CLAUDE_SCRIPT_FILE_NAME))).toBe(true)
-      expect(existsSync(join(tmpHome, '.orca', 'agent-hooks', STATUSLINE_SCRIPT_FILE_NAME))).toBe(
+      expect(existsSync(join(tmpHome, '.orca', 'lab-hooks', CLAUDE_SCRIPT_FILE_NAME))).toBe(true)
+      expect(existsSync(join(tmpHome, '.orca', 'lab-hooks', STATUSLINE_SCRIPT_FILE_NAME))).toBe(
         true
       )
     } finally {

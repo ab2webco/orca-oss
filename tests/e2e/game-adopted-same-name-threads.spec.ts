@@ -5,6 +5,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { openTeamInbox, postLeadAgentRow } from './helpers/team-panel-inbox'
+import { openTeamInbox as openBandeja } from './helpers/agent-home'
 import { runOrcaCli } from './helpers/orca-cli-process'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameInboxThreads } from '../../src/shared/orchestrator-game-inbox-threads'
@@ -167,13 +168,12 @@ test('two adopted agents that share a worktree name get their own names and thre
     writeFileSync(testInfo.outputPath('threads.json'), JSON.stringify(threads, null, 2))
 
     await postLeadAgentRow(electronApp, { paneKey: pane.paneKey, worktreeId })
-    const { inbox } = await openTeamInbox(orcaPage)
-    // One Team thread; the filter tells the two same-named agents apart (ORCA-1702).
-    await inbox.getByRole('tab', { name: /Thread/ }).click()
-    const thread = inbox.getByTestId('game-team-thread')
+    // The Inbox's Thread is Bandeja's Messages: one Team chat, filtered by agent (ORCA-1652, ORCA-1702).
+    await openTeamInbox(orcaPage)
+    const thread = (await openBandeja(orcaPage, 'messages')).getByTestId('game-team-thread')
     await expect(thread.getByText('report 1')).toBeVisible()
     await expect(thread.getByText('report 2')).toBeVisible()
-    await inbox.getByTestId('game-team-thread-filter').click()
+    await orcaPage.getByTestId('game-team-thread-filter').click()
     await orcaPage.getByRole('option', { name: 'e2e-secondary 2', exact: true }).click()
     await expect(thread.getByText('report 2')).toBeVisible()
     await expect(thread.getByText('report 1')).toHaveCount(0)

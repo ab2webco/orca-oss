@@ -1,0 +1,173 @@
+import { teamHostText } from '@/components/team-panel/team-card-text'
+import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
+import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome-types'
+import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
+
+export type TeamSidebarHostGroup = {
+  key: string
+  label: string
+  /** False only for a remote host the lead cannot reach. */
+  reachable: boolean
+  members: TeamMemberCard[]
+}
+
+/** Members grouped by the machine they run on: this machine first, then remote hosts by name. */
+export function teamSidebarHostGroups(
+  members: readonly TeamMemberCard[],
+  localHostName: string | null
+): TeamSidebarHostGroup[] {
+  const groups = new Map<string, TeamSidebarHostGroup>()
+  for (const card of members) {
+    const { host } = card
+    const key = host.kind === 'local' ? 'local' : `remote:${host.environmentId ?? host.name}`
+    let group = groups.get(key)
+    if (!group) {
+      group = {
+        key,
+        label: teamHostText(host, localHostName),
+        reachable: host.kind === 'local' || host.reachable,
+        members: []
+      }
+      groups.set(key, group)
+    }
+    group.members.push(card)
+  }
+  return [...groups.values()].sort((a, b) =>
+    a.key === 'local' ? -1 : b.key === 'local' ? 1 : a.label.localeCompare(b.label)
+  )
+}
+
+export function teamSidebarOpenQuestions(
+  questions: readonly GameOwnerQuestion[]
+): GameOwnerQuestion[] {
+  return questions.filter((one) => !one.answer && !one.withdrawn)
+}
+
+export type TeamSidebarProjectRepo = {
+  id: string
+  displayName: string
+  hostId: string
+  hostLabel: string
+  /** This computer; its workspaces open first. */
+  local: boolean
+}
+
+export type TeamSidebarProject = {
+  /** The project's name: the same repo on several hosts folds into one row (ORCA-1652). */
+  key: string
+  /** The repo a click opens: the one holding latestWorktreeId, else this computer's. */
+  repoId: string
+  repoIds: string[]
+  name: string
+  workspaceCount: number
+  /** The workspace a click opens; null when the project has none loaded. */
+  latestWorktreeId: string | null
+  /** One label per host with its workspace count; empty when the project lives on one host. */
+  hosts: { label: string; count: number }[]
+}
+
+type Workspace = { id: string; lastActivityAt: number }
+
+function newestOf(worktrees: readonly Workspace[]): Workspace | null {
+  let latest: Workspace | null = null
+  for (const one of worktrees) {
+    if (!latest || one.lastActivityAt > latest.lastActivityAt) {
+      latest = one
+    }
+  }
+  return latest
+}
+
+function projectOf(
+  name: string,
+  repos: readonly TeamSidebarProjectRepo[],
+  worktreesByRepo: Readonly<Record<string, readonly Workspace[]>>
+): TeamSidebarProject {
+  const pick = (candidates: readonly TeamSidebarProjectRepo[]) => {
+    let best: { repoId: string; worktree: Workspace } | null = null
+    for (const repo of candidates) {
+      const latest = newestOf(worktreesByRepo[repo.id] ?? [])
+      if (latest && (!best || latest.lastActivityAt > best.worktree.lastActivityAt)) {
+        best = { repoId: repo.id, worktree: latest }
+      }
+    }
+    return best
+  }
+  const opened = pick(repos.filter((repo) => repo.local)) ?? pick(repos)
+  const counted = repos.map((repo) => ({
+    repo,
+    count: (worktreesByRepo[repo.id] ?? []).length
+  }))
+  const hosts =
+    new Set(repos.map((repo) => repo.hostId)).size > 1
+      ? [...counted]
+          .sort(
+            (a, b) =>
+              Number(b.repo.local) - Number(a.repo.local) ||
+              b.count - a.count ||
+              a.repo.hostLabel.localeCompare(b.repo.hostLabel)
+          )
+          .map(({ repo, count }) => ({ label: repo.hostLabel, count }))
+      : []
+  return {
+    key: name,
+    repoId: opened?.repoId ?? (repos.find((repo) => repo.local) ?? repos[0]).id,
+    repoIds: repos.map((repo) => repo.id),
+    name,
+    workspaceCount: counted.reduce((sum, one) => sum + one.count, 0),
+    latestWorktreeId: opened?.worktree.id ?? null,
+    hosts
+  }
+}
+
+/** Projects in first-seen order, one row per name, so a repo registered on five hosts reads once. */
+export function teamSidebarProjects(
+  repos: readonly TeamSidebarProjectRepo[],
+  worktreesByRepo: Readonly<Record<string, readonly Workspace[]>>
+): TeamSidebarProject[] {
+  const byName = new Map<string, TeamSidebarProjectRepo[]>()
+  for (const repo of repos) {
+    const group = byName.get(repo.displayName)
+    if (group) {
+      group.push(repo)
+    } else {
+      byName.set(repo.displayName, [repo])
+    }
+  }
+  return [...byName].map(([name, group]) => projectOf(name, group, worktreesByRepo))
+}
+
+export type TeamSidebarSelection =
+  | { kind: 'lead'; paneKey: string; worktreeId: string | null }
+  | { kind: 'member'; paneKey: string; worktreeId: string | null }
+  | { kind: 'project'; repoId: string; worktreeId: string | null }
+
+export type TeamSidebarFollow = {
+  worktreeId: string | null
+  rightTab: ActiveRightSidebarTab
+  /** The member card the Team panel opens expanded. */
+  focusPaneKey: string | null
+}
+
+/** What the right sidebar shows for a selection: the agent's own Home, or the Explorer for a project. */
+export function teamSidebarFollowOf(selection: TeamSidebarSelection): TeamSidebarFollow {
+  return {
+    worktreeId: selection.worktreeId,
+    rightTab: selection.kind === 'project' ? 'explorer' : 'agent',
+    focusPaneKey: selection.kind === 'member' ? selection.paneKey : null
+  }
+}
+
+/** The next member that needs you after the selected one, wrapping; null when none does. */
+export function nextMemberNeedingYou(
+  members: readonly Pick<TeamMemberCard, 'paneKey' | 'needsYou' | 'status'>[],
+  selectedPaneKey: string | null
+): string | null {
+  const needing = members.filter((card) => card.needsYou || card.status === 'attention')
+  if (needing.length === 0) {
+    return null
+  }
+  const at = members.findIndex((card) => card.paneKey === selectedPaneKey)
+  const after = needing.find((card) => members.indexOf(card) > at)
+  return (after ?? needing[0]).paneKey
+}

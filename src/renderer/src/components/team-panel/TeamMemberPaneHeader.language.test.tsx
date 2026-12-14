@@ -28,7 +28,7 @@ vi.mock('@/i18n/i18n', () => ({
 }))
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: Record<string, unknown>) => unknown) =>
-    selector({ rightSidebarOpen: true, rightSidebarTab: 'team' })
+    selector({ rightSidebarOpen: true, rightSidebarTab: 'agent' })
 }))
 const asker = {
   name: 'ORCA-14',
@@ -40,6 +40,7 @@ const asker = {
   needsYou: true
 } as unknown as TeamMemberCard
 vi.mock('./use-team-panel-model', () => ({ useTeamMemberOfTab: () => asker }))
+vi.mock('@/components/team-sidebar/use-team-model-shown', () => ({ useTeamModelShown: () => true }))
 
 const { TeamMemberPaneHeader } = await import('./TeamMemberPaneHeader')
 

@@ -3,11 +3,8 @@ import { useAppStore } from '@/store'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
 import SidebarHeader from './SidebarHeader'
-import { SidebarResumeStrip } from './SidebarResumeStrip'
-import SidebarNav from './SidebarNav'
 import SetupScriptPromptCard from './SetupScriptPromptCard'
 import WorktreeList from './WorktreeList'
-import SidebarToolbar from './SidebarToolbar'
 import WorkspaceKanbanDrawer from './WorkspaceKanbanDrawer'
 import { SidebarTeamRosterSync } from './SidebarTeamRosterSync'
 import { TeamChatViewModeSync } from '@/components/team-panel/team-chat-view-sync'
@@ -19,6 +16,14 @@ import { useWorkspaceBoardPanel } from './useWorkspaceBoardPanel'
 import { resolveLeftSidebarStyleVariables } from '@/lib/left-sidebar-appearance'
 import { useSystemPrefersDark } from '@/components/terminal-pane/use-system-prefers-dark'
 import { lazyWithRetry } from '@/lib/lazy-with-retry'
+import { TeamSidebarRail } from '@/components/team-sidebar/TeamSidebarRail'
+import { WorkspacesLeads } from '@/components/team-sidebar/TeamSidebarLeads'
+import { useTeamSidebarShortcuts } from '@/components/team-sidebar/use-team-sidebar-shortcuts'
+import { TeamMachinesPage } from '@/components/team-sidebar/TeamMachinesPage'
+import { TeamSidebarBody } from '@/components/team-sidebar/TeamSidebarBody'
+import { useTeamSidebarView } from '@/components/team-sidebar/team-sidebar-store'
+import { useTeamSidebarPanelWidthPx } from '@/components/team-sidebar/team-sidebar-rail-width'
+import { useWindowWidth } from '@/components/right-sidebar/use-window-width'
 
 const WorktreeMetaDialog = lazyWithRetry(() => import('./WorktreeMetaDialog'))
 const RemoveFolderDialog = lazyWithRetry(() => import('./RemoveFolderDialog'))
@@ -46,7 +51,6 @@ function Sidebar({
   worktreeScrollAnchorRef
 }: SidebarProps): React.JSX.Element {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
-  const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
   const repos = useAppStore((s) => s.repos)
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
@@ -54,6 +58,8 @@ function Sidebar({
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
   const activeModal = useAppStore((s) => s.activeModal)
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
+  const sidebarView = useTeamSidebarView()
+  const showTeamBody = sidebarView === 'team'
   const systemPrefersDark = useSystemPrefersDark()
   const leftSidebarStyle = useMemo(
     () => resolveLeftSidebarStyleVariables(settings, systemPrefersDark),
@@ -95,9 +101,12 @@ function Sidebar({
     }
   }, [closeWorkspaceBoard, sidebarOpen, workspaceBoardRenderedOpen])
 
+  useTeamSidebarShortcuts()
+  // Why: in a narrow window the rail's width comes out of the panel, not out of the work area.
+  const panelWidth = useTeamSidebarPanelWidthPx(useWindowWidth())
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
-    width: sidebarWidth,
+    width: panelWidth,
     minWidth: MIN_WIDTH,
     maxWidth: MAX_WIDTH,
     deltaSign: 1,
@@ -107,6 +116,8 @@ function Sidebar({
 
   return (
     <TooltipProvider delayDuration={400}>
+      {/* Why outside the container: the rail keeps the panel's own 220/280/500 widths (ORCA-1652). */}
+      {sidebarOpen ? <TeamSidebarRail /> : null}
       <div
         ref={containerRef}
         data-worktree-sidebar-root=""
@@ -119,30 +130,34 @@ function Sidebar({
           <>
             <SidebarTeamRosterSync />
             <TeamChatViewModeSync />
-            {/* Fixed controls */}
-            <SidebarNav />
-            <SidebarHeader onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen} />
-            <SidebarResumeStrip />
+            {sidebarView === 'machines' ? (
+              <TeamMachinesPage />
+            ) : showTeamBody ? (
+              <TeamSidebarBody />
+            ) : (
+              <>
+                <SidebarHeader
+                  onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
+                  workspaceBoardOpen={workspaceBoardOpen}
+                  workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
+                  onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                />
+                <WorkspacesLeads />
 
-            <WorktreeList
-              scrollOffsetRef={worktreeScrollOffsetRef}
-              scrollAnchorRef={worktreeScrollAnchorRef}
-              workspaceBoardOpen={workspaceBoardOpen}
-              onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
-              onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
-              onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
-            />
+                <WorktreeList
+                  scrollOffsetRef={worktreeScrollOffsetRef}
+                  scrollAnchorRef={worktreeScrollAnchorRef}
+                  workspaceBoardOpen={workspaceBoardOpen}
+                  onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
+                  onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
+                  onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
+                />
 
-            <div className="relative shrink-0">
-              <SetupScriptPromptCard />
-
-              {/* Fixed bottom toolbar */}
-              <SidebarToolbar
-                workspaceBoardOpen={workspaceBoardOpen}
-                workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                onWorkspaceBoardToggle={toggleWorkspaceBoard}
-              />
-            </div>
+                <div className="relative mt-auto shrink-0">
+                  <SetupScriptPromptCard />
+                </div>
+              </>
+            )}
           </>
         )}
 

@@ -1,20 +1,40 @@
 import React from 'react'
-import { Crown, GitBranch, GitPullRequest } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import {
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Crown,
+  GitBranch,
+  GitMerge,
+  GitPullRequest
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { branchName } from '@/lib/git-utils'
 import { translate } from '@/i18n/i18n'
 import { statusToneTextClass } from '@/components/status-tone'
-import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
+import { teamAgentToneOf } from '@/components/team-panel/team-agent-status'
+import { AgentAvatar } from '@/components/team-sidebar/AgentAvatar'
 import {
   statusToneOfCi,
   teamAgeLabel,
   teamAgeText,
+  teamCiText,
+  teamPrNumberText,
   teamTicketBesideName
 } from '@/components/team-panel/team-card-text'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
-import { ticketInText } from '../../../../shared/orchestrator-game-ticket-id'
+import { isTicketTitle } from '../../../../shared/team-panel-member-names'
 import type { SidebarTeamRow } from './sidebar-team-roster'
 import type { SidebarTeamRowLines } from './sidebar-team-row-lines'
+import { teamRowPrGlyph, type TeamRowPrGlyph } from './team-row-pr-glyph'
+
+const PR_GLYPH_ICON: Record<TeamRowPrGlyph, typeof CircleCheck> = {
+  merged: GitMerge,
+  failed: CircleX,
+  running: CircleDashed,
+  passed: CircleCheck
+}
 
 type NameParts = { name: string; mono: string | null }
 
@@ -27,8 +47,8 @@ function namePartsOf(row: SidebarTeamRow, game: boolean): NameParts {
   }
   const ticket = row.card.ticket?.identifier ?? null
   // Why: plain mode names a member by its ticket; game mode by its character, with the ticket beside it.
-  // A roster name never parses as a ticket, so a name that does is the ticket and its title: no character.
-  if (!game || (ticket !== null && ticketInText(row.card.name) !== null)) {
+  // A name that starts with its ticket is the ticket and its title, not a character; one that only mentions it is a name.
+  if (!game || (ticket !== null && isTicketTitle(row.card.name))) {
     return { name: ticket ?? row.card.name, mono: null }
   }
   return { name: row.card.name, mono: teamTicketBesideName(row.card, true) }
@@ -46,7 +66,8 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   now,
   since,
   child = false,
-  lines = null
+  lines = null,
+  actionSlot = null
 }: {
   row: SidebarTeamRow
   look: GamePanelLook
@@ -58,13 +79,19 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   child?: boolean
   /** V30's act-lines under the name; none when absent. */
   lines?: SidebarTeamRowLines | null
+  /** Row actions drawn at the end of the activity line, which makes room, so the name, ticket, PR chip and age stay whole. */
+  actionSlot?: 'hover' | 'always' | null
 }): React.JSX.Element {
+  // Why: a memo row whose props stay the same on a language switch must relabel itself.
+  useTranslation()
   const { name, mono } = namePartsOf(row, look === 'game')
   const pr = row.role === 'member' && showPr ? row.card.pr : null
   const ciTone = pr ? statusToneOfCi(pr) : null
   const KindIcon = pr ? GitPullRequest : GitBranch
   const hasLines = Boolean(lines?.activity || lines?.extra)
   const ageLabel = since !== null ? teamAgeLabel(since, now) : undefined
+  const prGlyph = pr ? teamRowPrGlyph(pr) : null
+  const PrGlyphIcon = prGlyph ? PR_GLYPH_ICON[prGlyph] : null
   return (
     <div
       data-sidebar-team-row={row.role}
@@ -78,9 +105,16 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           child && TEAM_CHILD_CONNECTOR_CLASS
         )}
       >
-        <span data-team-row-part="state" className="grid w-3.5 shrink-0 place-items-center">
-          <TeamStatusMark status={row.card.status} />
-        </span>
+        <AgentAvatar
+          who={{
+            role: row.role,
+            key: row.role === 'lead' ? 'lead' : row.card.paneKey,
+            characterKey: row.card.characterKey,
+            name: row.card.name
+          }}
+          status={teamAgentToneOf(row)}
+          size={20}
+        />
         <span
           data-team-row-part="kind"
           data-kind={pr ? 'pr' : 'branch'}
@@ -92,7 +126,11 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
         >
           <KindIcon className="size-3" aria-hidden="true" />
         </span>
-        <span data-team-row-part="name" className="flex min-w-0 flex-1 items-center truncate">
+        {/* Why flex-wrap in a one-line box: a ticket that cannot show "ORCA-…" wraps out of sight instead of leaving a fragment. */}
+        <span
+          data-team-row-part="name"
+          className="flex h-4.5 min-w-0 flex-1 flex-wrap items-center overflow-hidden"
+        >
           {row.role === 'lead' ? (
             <Crown
               data-game-lead-crown=""
@@ -100,16 +138,31 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
               aria-label={translate('teamPanel.lead.badge', 'Lead')}
             />
           ) : null}
-          <b className="truncate font-medium text-foreground">{name}</b>
+          {/* Why the name keeps its width and the ticket truncates: at 220 px the name is what tells rows apart. */}
+          <b className="max-w-full shrink-0 truncate font-medium text-foreground">{name}</b>
           {mono ? (
             <span
               data-team-row-ticket=""
-              className="ml-1.5 shrink-0 font-mono text-[11.5px] text-muted-foreground"
+              className="ml-1.5 min-w-[6ch] flex-1 basis-0 truncate font-mono text-[11.5px] text-muted-foreground"
             >
               {mono}
             </span>
           ) : null}
         </span>
+        {pr ? (
+          <span
+            data-team-row-part="pr"
+            data-pr-glyph={prGlyph ?? undefined}
+            title={[teamPrNumberText(pr), teamCiText(pr)].filter(Boolean).join(' · ')}
+            className={cn(
+              'flex shrink-0 items-center gap-0.5 font-mono text-[11px] tabular-nums',
+              ciTone ? statusToneTextClass(ciTone) : 'text-muted-foreground'
+            )}
+          >
+            {PrGlyphIcon ? <PrGlyphIcon className="size-3" aria-hidden="true" /> : null}
+            {teamPrNumberText(pr)}
+          </span>
+        ) : null}
         <span
           data-team-row-part="age"
           title={ageLabel}
@@ -119,13 +172,15 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           {since !== null ? teamAgeText(since, now) : null}
         </span>
       </div>
-      {/* Why pl-10: V30's act-lines start under the name, past the dot, the icon and their gaps. */}
+      {/* Why pl-[46px]: the act-lines start under the name, past the avatar, the icon and their gaps. */}
       {lines?.activity ? (
         <span
           data-team-row-part="act"
           data-asks={lines.activity.asks ? '' : undefined}
           className={cn(
-            '-mt-1 truncate pl-10 text-[11.5px] leading-4',
+            '-mt-1 truncate pl-[46px] text-[11.5px] leading-4',
+            actionSlot === 'always' && 'pr-16',
+            actionSlot === 'hover' && 'group-focus-within/row:pr-16 group-hover/row:pr-16',
             lines.activity.asks ? 'text-agent-question-text' : 'text-muted-foreground'
           )}
         >
@@ -136,7 +191,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
         <span
           data-team-row-part="extra"
           className={cn(
-            'truncate pl-10 text-[11.5px] leading-4 text-muted-foreground',
+            'truncate pl-[46px] text-[11.5px] leading-4 text-muted-foreground',
             !lines.activity && '-mt-1'
           )}
         >

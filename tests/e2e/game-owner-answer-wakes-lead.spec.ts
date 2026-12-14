@@ -3,6 +3,7 @@ import { test, expect } from './helpers/orca-app'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { openTeamInbox } from './helpers/team-panel-inbox'
+import { teamView } from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { GameOwnerQuestion } from '../../src/shared/orchestrator-game-owner-questions'
 import { writeSettings } from './helpers/settings-write'
@@ -85,7 +86,7 @@ test('an Inbox answer wakes a lead that has no Run, and a held one shows until i
   // Why a settle: the waiter must be parked before the answer, or this proves a plain read.
   await orcaPage.waitForTimeout(1_000)
 
-  const { inbox } = await openTeamInbox(orcaPage)
+  const { needsYou: inbox } = await openTeamInbox(orcaPage)
   const card = inbox.locator(`[data-game-owner-question="${first.id}"]`)
   await card.getByRole('button', { name: 'No' }).click()
   await expect(card).toHaveCount(0)
@@ -96,15 +97,17 @@ test('an Inbox answer wakes a lead that has no Run, and a held one shows until i
   ])
   await expect(inbox.getByTestId('game-inbox-undelivered')).toHaveCount(0)
 
-  // With the lead pane back at its shell, no lead can take an answer: the Inbox says so.
+  // With the lead pane back at its shell, no lead can take an answer: the Inbox says so. With no
+  // lead, the left Team view holds the Inbox (ORCA-1652).
   await client.call('terminal.send', { terminal: lead, text: '\u0003' })
   const second = await ask('Merge #951 now?')
-  await expect(inbox.locator(`[data-game-owner-question="${second.id}"]`)).toBeVisible()
-  await inbox
+  const left = teamView(orcaPage)
+  await expect(left.locator(`[data-game-owner-question="${second.id}"]`)).toBeVisible()
+  await left
     .locator(`[data-game-owner-question="${second.id}"]`)
     .getByRole('button', { name: 'Yes' })
     .click()
-  const notice = inbox.getByTestId('game-inbox-undelivered')
+  const notice = left.getByTestId('game-inbox-undelivered')
   await expect(notice).toBeVisible()
   await expect(notice).toContainText('Merge #951 now?')
   for (const width of WIDTHS) {

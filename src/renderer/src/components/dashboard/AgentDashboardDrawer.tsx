@@ -16,6 +16,10 @@ import { AgentDashboardSettingsMenu } from './AgentDashboardSettingsMenu'
 import { launchDashboardAgent } from './launch-dashboard-agent'
 import { useLiveDashboardSnapshot } from './useLiveDashboardSnapshot'
 import { translate } from '@/i18n/i18n'
+import {
+  useTeamSidebarPanelWidthPx,
+  useTeamSidebarRailOffsetPx
+} from '@/components/team-sidebar/team-sidebar-rail-width'
 
 // Why: Escape should dismiss interactive nested overlays (e.g. the terminal
 // preview dialog) before this companion sheet, which is excluded by its own
@@ -122,7 +126,6 @@ export function AgentDashboardDrawer({
   const open = useAppStore((s) => s.agentDashboardDrawerOpen)
   const setOpen = useAppStore((s) => s.setAgentDashboardDrawerOpen)
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
-  const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const [menuOpen, setMenuOpen] = useState(false)
   // Why: like closeWorkspaceBoard, reset the menu flag on close — Radix never
   // reports close for a menu unmounted with the sheet (e.g. the pop-out
@@ -180,11 +183,14 @@ export function AgentDashboardDrawer({
   }, [close, open])
 
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth)
-  const besideSidebar =
-    sidebarOpen && viewportWidth - sidebarWidth >= SHEET_MIN_WIDTH_BESIDE_SIDEBAR
-  const drawerLeft = besideSidebar ? sidebarWidth : 0
+  // Why the panel's drawn width: in a narrow window it gives the rail its width (ORCA-1652).
+  const panelWidth = useTeamSidebarPanelWidthPx(viewportWidth)
+  const besideSidebar = sidebarOpen && viewportWidth - panelWidth >= SHEET_MIN_WIDTH_BESIDE_SIDEBAR
+  // Why: the Team sidebar's rail sits left of the panel, so the board starts past both (ORCA-1652).
+  const railOffset = useTeamSidebarRailOffsetPx()
+  const drawerLeft = besideSidebar ? panelWidth + railOffset : 0
   const drawerLeftCss = besideSidebar
-    ? `var(--workspace-sidebar-live-width, ${sidebarWidth}px)`
+    ? `calc(var(--workspace-sidebar-live-width, ${panelWidth}px) + ${railOffset}px)`
     : '0px'
   // Why: App reserves a bottom status row while visible; the portalled board
   // must share that viewport bound instead of covering the status controls.

@@ -9,9 +9,9 @@ import { ORCA_CHANGELOG_URL, ORCA_DOCS_INDEX_URL } from '../../src/shared/orca-d
 const SIDEBAR_WIDTHS = [220, 280, 500] as const
 const THEMES = ['light', 'dark'] as const
 const COPY = {
-  en: { help: 'Help', feedback: 'Send Feedback', docs: 'Docs', submit: 'Continue on GitHub' },
+  en: { help: 'Settings', feedback: 'Send Feedback', docs: 'Docs', submit: 'Continue on GitHub' },
   es: {
-    help: 'Ayuda',
+    help: 'Ajustes',
     feedback: 'Enviar comentarios',
     docs: 'Documentación',
     submit: 'Continuar en GitHub'
@@ -67,7 +67,7 @@ async function readOpenedUrls(app: ElectronApplication): Promise<string[]> {
   return app.evaluate(() => (globalThis as OpenedUrlsGlobal).__orcaOpenedUrls ?? [])
 }
 
-test.describe('Help menu links only to this project', () => {
+test.describe('The gear menu links only to this project', () => {
   test.beforeEach(async ({ orcaPage }) => {
     await waitForSessionReady(orcaPage)
   })
@@ -78,7 +78,7 @@ test.describe('Help menu links only to this project', () => {
   }) => {
     await recordOpenedUrls(electronApp)
     for (const label of ['Docs', 'Changelog', 'GitHub']) {
-      await orcaPage.getByRole('button', { name: 'Help', exact: true }).click()
+      await orcaPage.getByRole('button', { name: 'Settings', exact: true }).click()
       await orcaPage.getByRole('menuitem', { name: label, exact: true }).click()
       await expect(orcaPage.getByRole('menu')).toHaveCount(0)
     }

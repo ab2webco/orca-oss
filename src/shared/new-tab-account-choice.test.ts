@@ -136,4 +136,22 @@ describe('newTabAccountChoiceOf', () => {
       ]
     })
   })
+
+  it("carries each account's 5h and 7d use apart, so a lead's picker can show both", () => {
+    const both = usage('acct-both', {
+      session: { usedPercent: 12, resetsAt: null },
+      weekly: { usedPercent: 64, resetsAt: null }
+    })
+    const none = usage('acct-none', { session: null, weekly: null })
+
+    const choice = newTabAccountChoiceOf([option(both), option(none)], now)
+
+    expect(choice).toMatchObject({
+      kind: 'picker',
+      rows: [
+        { id: 'acct-both', sessionPercent: 12, weeklyPercent: 64 },
+        { id: 'acct-none', sessionPercent: null, weeklyPercent: null }
+      ]
+    })
+  })
 })
