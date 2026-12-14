@@ -36,7 +36,12 @@ test('/compact in a Codex chat compacts the thread', async ({ orcaPage }, testIn
   await orcaPage.waitForTimeout(400)
   await orcaPage.screenshot({ path: testInfo.outputPath('01-slash-menu.png') })
   await orcaPage.keyboard.press('Escape')
-  await orcaPage.getByRole('textbox', { name: /^Ask anything/ }).fill('')
+  // The composer is a rich editor: fill('') can leave its state holding '/comp', so clear by keys.
+  const composer = orcaPage.getByRole('textbox', { name: /^Ask anything/ })
+  await composer.click()
+  await orcaPage.keyboard.press('ControlOrMeta+a')
+  await orcaPage.keyboard.press('Backspace')
+  await expect(composer).toHaveText('')
   await sendInCodexChat(orcaPage, '/compact')
 
   await expect(orcaPage.getByText('Context compacted').first()).toBeVisible({ timeout: 30_000 })
