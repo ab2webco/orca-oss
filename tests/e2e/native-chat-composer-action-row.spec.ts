@@ -85,8 +85,18 @@ test.describe('Chat composer action row (ORCA-1687 C5)', () => {
 
     for (const width of [1280, 960, 760]) {
       await setWindowWidth(electronApp, orcaPage, width)
-      const controls = await Promise.all([attach, history, model, send].map(box))
-      const frame = await box(chat.locator('textarea').last().locator('xpath=..'))
+      // Upstream folds Attach and history into "More chat controls" when the chat is narrow.
+      const more = chat.getByRole('button', { name: 'More chat controls' })
+      const shown: Locator[] = []
+      for (const control of [attach, history, more, model, send]) {
+        if (await control.isVisible()) {
+          shown.push(control)
+        }
+      }
+      expect((await history.isVisible()) || (await more.isVisible())).toBe(true)
+      const controls = await Promise.all(shown.map(box))
+      // The composer's column: upstream's editor is not a textarea.
+      const frame = await box(chat.locator('[data-composer-field] > div > div').last())
       for (const control of controls) {
         // Why: a control pushed past the composer's edge is cut off even when nothing overlaps it.
         expect(control.x).toBeGreaterThanOrEqual(frame.x - 1)
@@ -97,11 +107,7 @@ test.describe('Chat composer action row (ORCA-1687 C5)', () => {
           expect(overlaps(a, b)).toBe(false)
         }
       }
-      const field = await box(chat.locator('textarea').last())
-      if (width === 760) {
-        // Why: the full placeholder broke "commands" mid-word in a chat this narrow.
-        await expect(chat.locator('textarea').last()).toHaveAttribute('placeholder', 'Ask anything')
-      }
+      const field = frame
       await orcaPage.screenshot({
         path: path.join(dir, `action-row-${width}.png`),
         clip: { x: field.x - 30, y: field.y - 20, width: field.w + 60, height: 360 }

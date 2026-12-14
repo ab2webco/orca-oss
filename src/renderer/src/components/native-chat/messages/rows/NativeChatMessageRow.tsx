@@ -1,9 +1,12 @@
+// ORCA-1718 stand-in: folds Orca's and plugins' relayed turns into main's closed rows (ORCA-1687).
 import { memo, useRef } from 'react'
 import type { AgentSessionAccountKind } from '../../../../../../shared/agent-session/failures/agent-session-availability'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import type { NativeChatRewindSurface } from '../actions/use-native-chat-rewind-host'
 import type { NativeChatForkRowAction } from '../actions/use-native-chat-fork'
 import { NativeChatUserMessageRow } from './NativeChatUserMessageRow'
+import { NativeChatRelayRow } from '../../../terminal-chat/NativeChatRelayRow'
+import { nativeChatRelayTurnOfUpstream } from '../../../terminal-chat/native-chat-relay-turn-of-upstream'
 import { NativeChatAgentMessageCard } from './NativeChatAgentMessageCard'
 import { NativeChatAssistantMessageRow } from './NativeChatAssistantMessageRow'
 import type {
@@ -353,6 +356,15 @@ function MessageRowContent(props: MessageRowProps): React.JSX.Element | null {
     return (
       <div ref={rowRef}>
         <ProviderFrameRow block={providerFrame} />
+      </div>
+    )
+  }
+
+  const relay = isUser ? nativeChatRelayTurnOfUpstream(message) : null
+  if (relay) {
+    return (
+      <div ref={rowRef}>
+        <NativeChatRelayRow relay={relay} />
       </div>
     )
   }

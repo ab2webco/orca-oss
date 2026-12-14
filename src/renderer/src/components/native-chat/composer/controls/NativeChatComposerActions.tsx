@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: adds main's Past conversations button after Attach in terminal-backed Claude chats.
 import { NativeChatComposerDraftNotSavedIcon } from '../../drafts/NativeChatComposerDraftNotSavedIcon'
 import { NativeChatRoomContext } from '../../native-chat-room-context'
 import { memo, useContext } from 'react'
@@ -23,6 +24,8 @@ import { NativeChatComposerPermissionPicker } from '../../session/options/contro
 import { NativeChatComposerGoalChip } from './NativeChatComposerGoalChip'
 import { NativeChatComposerPrimaryButton } from './NativeChatComposerPrimaryButton'
 import { NativeChatAttachButton } from './NativeChatAttachButton'
+import { NativeChatHistoryButton } from '../../../terminal-chat/NativeChatHistoryButton'
+import { useNativeChatHistoryAction } from '../../../terminal-chat/native-chat-history-action-context'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
@@ -209,6 +212,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     </NativeChatComposerPrimaryButton>
   )
 
+  const openHistory = useNativeChatHistoryAction()
   const attach = <NativeChatAttachButton disabled={attachDisabled} onAttach={onAttach} />
   const dictation = (
     <NativeChatDictationButton
@@ -231,6 +235,15 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
 
   const left: NativeChatComposerControl[] = [
     { id: 'attach', priority: 6, content: attach },
+    ...(openHistory
+      ? [
+          {
+            id: 'history',
+            priority: 5,
+            content: <NativeChatHistoryButton disabled={isWorking} onOpen={openHistory} />
+          }
+        ]
+      : []),
     ...(roomReplies ? [{ id: 'room-replies', priority: 6, content: roomReplies }] : []),
     {
       id: 'permissions',
