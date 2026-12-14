@@ -97,15 +97,14 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
       const ptyId = await waitForActivePanePtyId(orcaPage)
       await orcaPage.evaluate(
         ({ paneKey, worktreeId }) => {
-          window.__store
-            ?.getState()
-            .setAgentStatus(
-              paneKey,
-              { state: 'done', prompt: '', agentType: 'claude' },
-              'Claude',
-              undefined,
-              { worktreeId }
-            )
+          window.__store?.getState().setAgentStatus(
+            paneKey,
+            // Why model here: upstream's pill reads the model Claude's hooks report on the pane's status.
+            { state: 'done', prompt: '', agentType: 'claude', model: 'claude-opus-5-5' },
+            'Claude',
+            undefined,
+            { worktreeId }
+          )
         },
         { paneKey: descriptor.paneKey, worktreeId }
       )

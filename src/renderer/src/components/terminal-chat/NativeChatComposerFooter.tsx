@@ -71,7 +71,10 @@ export function NativeChatComposerFooter({
   terminalTabId: string
   paneKey: string
 }): React.JSX.Element | null {
-  const { hostLabel, folderPath } = useTabHostAndFolder(terminalTabId)
+  const { hostLabel, folderPath: tabFolderPath } = useTabHostAndFolder(terminalTabId)
+  // Why: upstream's details row under the composer already shows the folder when it is on.
+  const detailsShown = useAppStore((s) => s.settings?.nativeChatComposerDetails === true)
+  const folderPath = detailsShown ? null : tabFolderPath
   const live = useNativeChatPaneStatusLine(paneKey)
   const accountLabel = useAppStore((s) =>
     live?.accountId

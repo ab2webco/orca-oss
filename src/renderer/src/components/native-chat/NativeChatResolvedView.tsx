@@ -1,4 +1,4 @@
-// ORCA-1718 stand-in: shows main's terminal dialog card (Codex hooks review, ORCA-1734), which upstream lacks.
+// ORCA-1718 stand-in: keeps main's terminal dialog card (ORCA-1734) and composer footer (machine, context, quota), which upstream lacks.
 import { useAgentStatus } from '@/runtime/agent-status/use-agent-status'
 import { useNativeChatDeliveryProjection } from './session/terminal/delivery/use-native-chat-delivery-projection'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -19,6 +19,7 @@ import { useNativeChatCanSend } from './host-access/use-native-chat-can-send'
 import { NativeChatInteractiveCard } from './prompts/NativeChatInteractiveCard'
 import type { NativeChatComposerHandle } from './composer/native-chat-composer-types'
 import { nativeChatAskRequiresTerminal } from '../../../../shared/native-chat/native-chat-agent-support'
+import { NativeChatComposerFooter } from '../terminal-chat/NativeChatComposerFooter'
 import { NativeChatTerminalDialogSlot } from '../terminal-chat/NativeChatTerminalDialogSlot'
 import { useNativeChatTerminalPromptCard } from './prompts/use-native-chat-interactive-prompt-card'
 import { NativeChatPromptStrip } from './prompts/NativeChatPromptCollapse'
@@ -372,6 +373,7 @@ export function NativeChatResolvedView({
               launchSeed={{ ...launchDraftSignal, ownsTabWideLaunchDraft, readTerminalDraft }}
               recallSource={{ messages: sessionWithPending.messages, commands: commandMarkers }}
             />
+            <NativeChatComposerFooter terminalTabId={terminalTabId} paneKey={paneKey} />
           </div>
         </NativeChatDock>
       </NativeChatSubagentSheetLayer>
