@@ -1,3 +1,4 @@
+// ORCA-1718 stand-in: a folded control and an unused More button hide at once; Button's transition-all kept it drawn over Send for 150 ms.
 import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Ellipsis } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -124,7 +125,7 @@ export function NativeChatComposerToolbar({
   useLayoutEffect(() => {
     const bar = root.current
     if (!bar) {
-      return
+      return undefined
     }
     const resize = new ResizeObserver(() => measure())
     const observe = (): void => {
@@ -170,7 +171,7 @@ export function NativeChatComposerToolbar({
         data-composer-control={item.id}
         aria-hidden={hidden || undefined}
         inert={hidden || undefined}
-        className={`inline-flex w-max shrink-0 ${hidden ? 'pointer-events-none invisible absolute' : ''}`}
+        className={`inline-flex w-max shrink-0 ${hidden ? 'pointer-events-none invisible absolute [&_*]:transition-none' : ''}`}
       >
         {item.content}
       </div>
@@ -197,7 +198,11 @@ export function NativeChatComposerToolbar({
             ref={moreRef}
             inert={!more || undefined}
             aria-hidden={!more || undefined}
-            className={more ? 'inline-flex shrink-0' : 'pointer-events-none invisible absolute'}
+            className={
+              more
+                ? 'inline-flex shrink-0'
+                : 'pointer-events-none invisible absolute [&_*]:transition-none'
+            }
           >
             <PopoverTrigger asChild>
               <Button

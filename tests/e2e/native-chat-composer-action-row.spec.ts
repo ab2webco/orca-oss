@@ -33,6 +33,18 @@ async function setWindowWidth(app: ElectronApplication, page: Page, width: numbe
   await expect.poll(async () => page.evaluate(() => window.innerWidth)).toBe(width)
 }
 
+function toBox(rect: { x: number; y: number; width: number; height: number } | null): {
+  x: number
+  y: number
+  w: number
+  h: number
+} {
+  if (!rect) {
+    throw new Error('control has no layout box')
+  }
+  return { x: rect.x, y: rect.y, w: rect.width, h: rect.height }
+}
+
 async function box(locator: Locator): Promise<{ x: number; y: number; w: number; h: number }> {
   const rect = await locator.boundingBox()
   if (!rect) {
@@ -87,14 +99,20 @@ test.describe('Chat composer action row (ORCA-1687 C5)', () => {
       await setWindowWidth(electronApp, orcaPage, width)
       // Upstream folds Attach and history into "More chat controls" when the chat is narrow.
       const more = chat.getByRole('button', { name: 'More chat controls' })
-      const shown: Locator[] = []
-      for (const control of [attach, history, more, model, send]) {
-        if (await control.isVisible()) {
-          shown.push(control)
+      let controls: Awaited<ReturnType<typeof box>>[] = []
+      // Why: the toolbar re-measures after a resize; read it once it has settled.
+      await expect(async () => {
+        const shown: Locator[] = []
+        for (const control of [attach, history, more, model, send]) {
+          if (await control.isVisible()) {
+            shown.push(control)
+          }
         }
-      }
-      expect((await history.isVisible()) || (await more.isVisible())).toBe(true)
-      const controls = await Promise.all(shown.map(box))
+        expect((await history.isVisible()) || (await more.isVisible())).toBe(true)
+        controls = await Promise.all(
+          shown.map((control) => control.boundingBox({ timeout: 1000 }).then(toBox))
+        )
+      }).toPass({ timeout: 15_000 })
       // The composer's column: upstream's editor is not a textarea.
       const frame = await box(chat.locator('[data-composer-field] > div > div').last())
       for (const control of controls) {
