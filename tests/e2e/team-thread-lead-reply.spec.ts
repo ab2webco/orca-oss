@@ -6,13 +6,17 @@ import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpe
 import { writeSettings } from './helpers/settings-write'
 import { openLeadHome, openTeamInbox } from './helpers/agent-home'
 import { RuntimeClient } from '../../src/cli/runtime-client'
+import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
 import type { GameInboxThreadsRead } from '../../src/shared/orchestrator-game-team-thread'
 
-// Why a handle no address of the lead's names: what a reminted, rotated or closed lead pane signs with.
-const OLD_LEAD_PANE = 'term_32692a4a-acc6-4f6c-92bb-72d7dd99713b'
-const WORDS = 'Pause the arcade until the release ships'
+const FIRST = 'Pause the arcade until the release ships'
+const SECOND = 'Then start ORCA-12 first thing tomorrow'
 const THREAD = { en: 'Thread', es: 'Hilo' } as const
-const QUOTE = { en: `You wrote: “${WORDS}”`, es: `Escribiste: «${WORDS}»` } as const
+const QUOTE = {
+  en: (words: string) => `You wrote: “${words}”`,
+  es: (words: string) => `Escribiste: «${words}»`
+} as const
+const FOREVER = 'node -e "setInterval(() => {}, 1e9)"'
 
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await writeSettings(page, { theme })
@@ -24,7 +28,7 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
 }
 
 // A lead's replies in Bandeja > Hilo read as the lead, quoting the person's words (ORCA-1742).
-test("a lead's reply to the person's Team thread post shows the lead and a quote, never a term_ handle", async ({
+test("a lead's reply from a pane that is no longer the lead shows the lead and a quote, never a term_ handle", async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -36,70 +40,90 @@ test("a lead's reply to the person's Team thread post shows the lead and a quote
   const pane = await waitForActivePaneHookDescriptor(orcaPage)
   const userDataDir = await electronApp.evaluate(({ app }) => app.getPath('userData'))
   const client = new RuntimeClient(userDataDir, 30_000, null, null)
-  const lead = (
+  const endpoint = await readHookEndpoint(electronApp)
+  await writeSettings(orcaPage, { uiLanguage: 'en' })
+
+  const becomeLead = async (handle: string, paneKey: string): Promise<void> => {
+    await expect
+      .poll(async () => {
+        const registered = await client.call<{ registered: boolean }>('game.leadRegister', {
+          terminalHandle: handle,
+          project: 'e2e',
+          label: 'Alfred'
+        })
+        return registered.result.registered
+      })
+      .toBe(true)
+    await emitCodexHookStatus(endpoint, {
+      paneKey,
+      worktreeId,
+      state: 'working',
+      prompt: 'Lead the team'
+    })
+  }
+  const ownerPost = async (text: string): Promise<string> => {
+    // Why a poll: the lead just registered, and the board reads it live only once its status lands.
+    await expect
+      .poll(async () =>
+        client
+          .call('game.ownerPost', { worktreeId, text })
+          .then(() => true)
+          .catch(() => false)
+      )
+      .toBe(true)
+    let id: string | undefined
+    await expect
+      .poll(async () => {
+        const read = await client.call<GameInboxThreadsRead>('game.inboxThreads', {
+          worktreeId,
+          team: true
+        })
+        id = read.result.team?.posts.find(
+          (post) => post.author.kind === 'owner' && post.body === text
+        )?.id
+        return id
+      })
+      .toBeTruthy()
+    return id!
+  }
+
+  // Lead A answers the person with `orchestration reply`, as its brief says.
+  const leadA = (
     await client.call<{ terminal: { handle: string } }>('terminal.resolvePane', {
       paneKey: pane.paneKey
     })
   ).result.terminal.handle
-  await writeSettings(orcaPage, { uiLanguage: 'en' })
   // Why a foreground process: a lead pane back at its shell is not a live lead.
-  await client.call('terminal.send', {
-    terminal: lead,
-    text: 'node -e "setInterval(() => {}, 1e9)"',
-    enter: true
-  })
-  await expect
-    .poll(async () => {
-      const registered = await client.call<{ registered: boolean }>('game.leadRegister', {
-        terminalHandle: lead,
-        project: 'e2e',
-        label: 'Alfred'
-      })
-      return registered.result.registered
-    })
-    .toBe(true)
-  await emitCodexHookStatus(await readHookEndpoint(electronApp), {
-    paneKey: pane.paneKey,
-    worktreeId,
-    state: 'working',
-    prompt: 'Lead the team'
+  await client.call('terminal.send', { terminal: leadA, text: FOREVER, enter: true })
+  await becomeLead(leadA, pane.paneKey)
+  await client.call('orchestration.reply', {
+    id: await ownerPost(FIRST),
+    body: 'Paused: nobody starts it.',
+    from: leadA
   })
 
-  await client.call('game.ownerPost', { worktreeId, text: WORDS })
-  let postId: string | undefined
-  await expect
-    .poll(async () => {
-      const read = await client.call<GameInboxThreadsRead>('game.inboxThreads', {
-        worktreeId,
-        team: true
-      })
-      postId = read.result.team?.posts.find((post) => post.author.kind === 'owner')?.id
-      return postId
+  // Why: A's pane closes and B leads; A's reply now comes from a handle no lead address names.
+  const leadB = (
+    await client.call<{ terminal: { handle: string } }>('terminal.create', {
+      worktree: `id:${worktreeId}`,
+      command: FOREVER
     })
-    .toBeTruthy()
-  // The lead answers as `orca orchestration reply` does, then once more from a pane it left.
+  ).result.terminal.handle
+  const listed = await client.call<RuntimeTerminalListResult>('terminal.list')
+  const b = listed.result.terminals.find((one) => one.handle === leadB)!
+  await client.call('terminal.close', { terminal: leadA })
+  await becomeLead(leadB, `${b.tabId}:${b.leafId}`)
   await client.call('orchestration.reply', {
-    id: postId,
-    body: 'Paused: nobody starts it.',
-    from: lead
-  })
-  await client.call('orchestration.send', {
-    from: OLD_LEAD_PANE,
-    to: 'owner',
-    type: 'status',
-    subject: `Re: Owner in the Team thread: ${WORDS}`,
-    body: 'Done: the arcade is paused until the release.'
+    id: await ownerPost(SECOND),
+    body: 'Queued for tomorrow.',
+    from: leadB
   })
 
   await openLeadHome(orcaPage)
   const thread = (await openTeamInbox(orcaPage, 'messages')).getByTestId('game-team-thread')
-  const moved = thread
-    .locator('[data-team-post-kind="note"]')
-    .filter({ hasText: 'Done: the arcade is paused' })
-  await expect(thread.getByText('Done: the arcade is paused until the release.')).toBeVisible({
-    timeout: 30_000
-  })
-  await expect(thread.getByText('Paused: nobody starts it.')).toBeVisible()
+  const fromA = thread.locator('article').filter({ hasText: 'Paused: nobody starts it.' })
+  await expect(fromA).toBeVisible({ timeout: 30_000 })
+  await expect(thread.getByText('Queued for tomorrow.')).toBeVisible()
 
   for (const language of ['en', 'es'] as const) {
     await writeSettings(orcaPage, { uiLanguage: language })
@@ -110,10 +134,10 @@ test("a lead's reply to the person's Team thread post shows the lead and a quote
       await setTheme(orcaPage, theme)
       await expect(thread).not.toContainText('term_')
       await expect(thread).not.toContainText('Owner in the Team thread')
-      await expect(thread.locator('[data-team-post-quote]')).toHaveCount(2)
-      await expect(thread.locator('[data-team-post-quote]').first()).toHaveText(QUOTE[language])
+      const quotes = thread.locator('[data-team-post-quote]')
+      await expect(quotes).toHaveText([QUOTE[language](FIRST), QUOTE[language](SECOND)])
       // Why the canvas: the lead's sprite face, where the bug drew the generic people icon.
-      await expect(moved.locator('canvas[data-team-face]')).toHaveCount(1)
+      await expect(fromA.locator('canvas[data-team-face]')).toHaveCount(1)
       await orcaPage.screenshot({
         animations: 'disabled',
         path: testInfo.outputPath(`hilo-${language}-${theme}.png`)
