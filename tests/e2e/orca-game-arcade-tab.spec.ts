@@ -7,6 +7,7 @@
  * no game state is seeded here.
  * @headful: the run moves on requestAnimationFrame, which never fires in a window that is never shown.
  */
+import { PNG } from 'pngjs'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import type { OrchestratorGameArcadeEngine } from '../../src/shared/orchestrator-game-arcade-file'
 import { expect, test } from './helpers/orca-app'
@@ -62,6 +63,26 @@ const canvasPixels = (page: Page): Promise<string> =>
     (selector) => (document.querySelector(selector) as HTMLCanvasElement | null)?.toDataURL() ?? '',
     CANVAS
   )
+
+/** Pixels that differ between two canvas frames, beyond the edge smoothing a repaint may shift. */
+function pixelsChanged(a: string, b: string): number {
+  const [one, two] = [a, b].map((url) =>
+    PNG.sync.read(Buffer.from(url.split(',')[1] ?? '', 'base64'))
+  )
+  if (one!.width !== two!.width || one!.height !== two!.height) {
+    return Number.POSITIVE_INFINITY
+  }
+  let changed = 0
+  for (let index = 0; index < one!.data.length; index += 4) {
+    for (let channel = 0; channel < 4; channel += 1) {
+      if (Math.abs(one!.data[index + channel]! - two!.data[index + channel]!) > 8) {
+        changed += 1
+        break
+      }
+    }
+  }
+  return changed
+}
 
 const tabTypeOf = (page: Page, worktreeId: string): Promise<string | undefined> =>
   page.evaluate((id) => window.__store!.getState().activeTabTypeByWorktree[id], worktreeId)
@@ -222,7 +243,12 @@ for (const engine of Object.keys(GAMES) as OrchestratorGameArcadeEngine[]) {
       }, worktreeId)
       await expect(box).toBeVisible()
       await orcaPage.waitForTimeout(400)
-      expect(await canvasPixels(orcaPage), 'Esc keeps the run where it was').toBe(held)
+      // Why not byte-equal: coming back repaints the held frame, and a repaint may shift a few edge
+      // pixels by one shade; a run that moved changes thousands (the snake, the bugs, the score).
+      expect(
+        pixelsChanged(await canvasPixels(orcaPage), held),
+        'Esc keeps the run where it was'
+      ).toBeLessThanOrEqual(64)
       await seedStatuses(orcaPage, null)
 
       // Played out: the runner meets an obstacle, the snake a wall, the bricks lose the ball, the base
