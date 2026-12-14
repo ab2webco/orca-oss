@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   gameHostLaunchOf,
+  gameRepoSummaryOf,
   gameMemberRepoRefusalOf,
   memberRepoKeyOf,
   type GameRepoSummary
@@ -277,5 +278,65 @@ describe('gameHostLaunchOf (ORCA-1207)', () => {
         `${launch.kind === 'ready' ? '' : launch.reason} No worktree was created.`
       )
     }
+  })
+})
+
+describe("a paired host's fork clone named by its upstream (ORCA-1743)", () => {
+  const upstream = 'github.com/stablyai/orca'
+  const leadFork = repo('r_orca', 'orca-oss', upstream, 'github.com/ab2webco/orca-oss')
+  // imac's store: origin ab2webco/orca-oss, upstream stablyai/orca, identity names the upstream.
+  const imacRecord = (gitOwnRemoteKey?: string | null) => ({
+    id: 'h_orca',
+    displayName: 'orca-oss',
+    path: '/Users/me/Projects/orca-oss',
+    connectionId: null,
+    gitRemoteIdentity: {
+      canonicalKey: upstream,
+      remoteName: 'upstream',
+      remoteUrl: 'https://github.com/stablyai/orca'
+    },
+    ...(gitOwnRemoteKey === undefined ? {} : { gitOwnRemoteKey })
+  })
+
+  it("reads the fork's own remote the host sent", () => {
+    expect(gameRepoSummaryOf(imacRecord('github.com/ab2webco/orca-oss'))).toMatchObject({
+      remoteKey: upstream,
+      ownRemoteKey: 'github.com/ab2webco/orca-oss'
+    })
+  })
+
+  it('makes the host ready for launch', () => {
+    const repos = [gameRepoSummaryOf(imacRecord('github.com/ab2webco/orca-oss'))]
+    expect(gameHostLaunchOf({ lead: leadFork, host: 'imac', repos })).toMatchObject({
+      kind: 'ready',
+      repo: { id: 'h_orca' }
+    })
+    expect(
+      gameMemberRepoRefusalOf({
+        read: { host: 'imac', lead: leadFork, repo: repos[0]!, repos },
+        selector: 'name:orca-oss'
+      })
+    ).toBeNull()
+  })
+
+  it('keeps refusing a clone whose only remote is the upstream', () => {
+    const repos = [gameRepoSummaryOf(imacRecord(upstream))]
+    expect(repos[0]!.ownRemoteKey).toBeNull()
+    expect(gameHostLaunchOf({ lead: leadFork, host: 'imac', repos })).toEqual({
+      kind: 'refused',
+      reason: expect.stringMatching(/names github\.com\/stablyai\/orca, the upstream every fork/)
+    })
+  })
+
+  it("keeps refusing an older host's record, which carries no own remote", () => {
+    for (const record of [imacRecord(), imacRecord(null)]) {
+      const repos = [gameRepoSummaryOf(record)]
+      expect(gameHostLaunchOf({ lead: leadFork, host: 'imac', repos }).kind).toBe('refused')
+    }
+  })
+
+  it("keeps refusing another fork's clone", () => {
+    const repos = [gameRepoSummaryOf(imacRecord('github.com/someone/orca'))]
+    expect(gameHostLaunchOf({ lead: leadFork, host: 'imac', repos }).kind).not.toBe('ready')
   })
 })

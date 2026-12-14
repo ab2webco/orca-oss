@@ -17,12 +17,28 @@ export type GameRepoSummary = {
   kind?: RepoKind
 }
 
+/** What a host's `repo.list` and `repo.show` add to a repo whose identity names `upstream`. */
+export type RepoWithOwnRemoteKey = {
+  /** Its own remote (a fork's origin), read on the host; absent from an older host (ORCA-1743). */
+  gitOwnRemoteKey?: string | null
+}
+
 export type GameRepoRecord = Pick<
   Repo,
   'id' | 'displayName' | 'path' | 'gitRemoteIdentity' | 'connectionId' | 'kind'
->
+> &
+  RepoWithOwnRemoteKey
 
-// Why null for upstream: a paired host's repo named by its upstream could be any fork of it (ORCA-1198).
+// Why null without a distinct own remote: a repo named by its upstream could be any fork of it (ORCA-1198).
+const recordOwnRemoteKeyOf = (repo: GameRepoRecord): string | null => {
+  const identity = repo.gitRemoteIdentity
+  if (identity?.remoteName !== 'upstream') {
+    return identity?.canonicalKey ?? null
+  }
+  const own = repo.gitOwnRemoteKey ?? null
+  return own !== null && own.toLowerCase() !== identity.canonicalKey.toLowerCase() ? own : null
+}
+
 export const gameRepoSummaryOf = (repo: GameRepoRecord): GameRepoSummary => {
   const remoteKey = repo.gitRemoteIdentity?.canonicalKey ?? null
   return {
@@ -30,7 +46,7 @@ export const gameRepoSummaryOf = (repo: GameRepoRecord): GameRepoSummary => {
     displayName: repo.displayName,
     path: repo.path,
     remoteKey,
-    ownRemoteKey: repo.gitRemoteIdentity?.remoteName === 'upstream' ? null : remoteKey,
+    ownRemoteKey: recordOwnRemoteKeyOf(repo),
     ...(repo.kind ? { kind: repo.kind } : {})
   }
 }
