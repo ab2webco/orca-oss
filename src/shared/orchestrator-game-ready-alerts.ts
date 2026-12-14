@@ -7,7 +7,13 @@ import {
 import { isStaleHead } from './orchestrator-game-member-pr-alerts'
 import type { OrchestratorGameState } from './orchestrator-game-state'
 
-type ReadyAlert = { key: string; line: string; quiet?: true }
+type ReadyAlert = {
+  key: string
+  line: string
+  quiet?: true
+  subjects?: string[]
+  held?: true
+}
 
 const READY_VERDICTS = ['ready', 'owner'] as const
 
@@ -69,6 +75,14 @@ export function readyToMergeAlertsOf(
     }
     const who = ticketOfMember(agent) ?? agent.displayName ?? agent.paneKey
     const line = ready.verdict === 'ready' ? `${ready.why}: queue it.` : ready.why
-    return [{ key: readyKeyOf(review.url, review.headSha, ready.verdict), line: `${who} ${line}` }]
+    return [
+      {
+        key: readyKeyOf(review.url, review.headSha, ready.verdict),
+        line: `${who} ${line}`,
+        // Why held: a verdict that flaps at one head is no news (ORCA-1740).
+        subjects: [`#${review.number}`, who],
+        held: true
+      }
+    ]
   })
 }

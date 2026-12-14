@@ -5,11 +5,8 @@ import {
   type GameFleetInput
 } from './orchestrator-game-fleet-verbs'
 import type { GameQueueEntry } from './orchestrator-game-project-work'
-import {
-  queueDepartureLineOf,
-  unprovenQueueDepartureLineOf,
-  type GameQueueDeparture
-} from './orchestrator-game-queue-departure'
+import type { GameQueueDeparture } from './orchestrator-game-queue-departure'
+import { GAME_QUEUE_ALERT_BUDGETS_MS, queueAlertsOf } from './orchestrator-game-queue-alerts'
 import { GAME_LEAD_REPLY_ALERT_MINUTES, leadWaitAlertsOf } from './orchestrator-game-lead-wait'
 import type { OrchestratorGameState } from './orchestrator-game-state'
 import { readyToMergeAlertsOf, rememberQueuedHeads } from './orchestrator-game-ready-alerts'
@@ -34,17 +31,26 @@ import {
 export const GAME_LEAD_ALERT_BUDGETS_MS = {
   // Why 4 min: the launch's worker start may take 3 tries of the CLI's 60 s call before it gives up.
   launching: 4 * 60_000,
-  queueEntry: 180 * 60_000,
-  queueRun: 60 * 60_000,
+  ...GAME_QUEUE_ALERT_BUDGETS_MS,
   queuedLaunch: 20 * 60_000,
   undeliveredMail: 10 * 60_000
 } as const
 
-/** `quiet`: a condition the lead already acted on; its key stays held so it is not news again. */
-export type GameLeadAlert = { key: string; line: string; quiet?: true }
+/**
+ * `quiet`: a condition the lead already acted on; its key stays held so it is not news again.
+ * `subjects`: the tickets and PRs (`#1907`) it is about, which `game settle` holds (ORCA-1740).
+ * `held`: its key names its state, so once told it stays told while its first subject's state holds.
+ */
+export type GameLeadAlert = {
+  key: string
+  line: string
+  quiet?: true
+  subjects?: string[]
+  held?: true
+}
 
 export type GameLeadAlertInput = GameFleetInput &
-  Pick<OrchestratorGameState, 'project' | 'duplicateLead'>
+  Pick<OrchestratorGameState, 'project' | 'duplicateLead' | 'stopped'>
 
 /** What one watch remembers between reads: no host keeps these clocks or the previous queue. */
 export type GameLeadAlertMemory = {
@@ -60,6 +66,10 @@ export type GameLeadAlertMemory = {
   queuedHeads: Set<string>
   /** Members of this lead's fleet seen leaving it, whose found leftovers stay quiet (ORCA-1620). */
   members: GameStoppedMembers
+  /** Queue departures this watch already told, by key, with when (ORCA-1740). */
+  leftTold: Map<string, number>
+  /** PRs whose merge the queue's line already told, so the member's own line stays quiet (ORCA-1740). */
+  mergedTold: Set<string>
 }
 
 export const emptyGameLeadAlertMemory = (): GameLeadAlertMemory => ({
@@ -68,7 +78,9 @@ export const emptyGameLeadAlertMemory = (): GameLeadAlertMemory => ({
   queuedSince: new Map(),
   departures: new Map(),
   queuedHeads: new Set(),
-  members: emptyGameStoppedMembers()
+  members: emptyGameStoppedMembers(),
+  leftTold: new Map(),
+  mergedTold: new Set()
 })
 
 const minutesOf = (ms: number): number => Math.floor(ms / 60_000)
@@ -89,13 +101,20 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     )
   )
   const alerts: GameLeadAlert[] = []
-  const add = (who: string, kind: string, line: string): void => {
-    alerts.push({ key: `${kind}:${who}`, line: `${who} ${line}` })
+  const add = (who: string, kind: string, line: string, more: Partial<GameLeadAlert> = {}) => {
+    alerts.push({
+      key: `${kind}:${who}`,
+      line: `${who} ${line}`,
+      subjects: [who],
+      ...more
+    })
   }
   for (const row of fleet.rows) {
     const from = alerts.length
     const who = row.ticket ?? row.name
     const review = row.review ?? 'no PR'
+    const pr = reviewOf.get(row.reviewUrl ?? '')
+    const onPr = pr ? { subjects: [`#${pr.number}`, who], held: true as const } : {}
     if (row.next.startsWith('failed to start on ')) {
       // Alerted per start by startFailedAlertsOf.
     } else if (row.next.startsWith('gone from ')) {
@@ -104,7 +123,8 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
       add(
         who,
         'merged',
-        mergedLineOf(review, row.ticketStatus, workOf.get(row.reviewUrl ?? ''), row.next)
+        mergedLineOf(review, row.ticketStatus, workOf.get(row.reviewUrl ?? ''), row.next),
+        memory.mergedTold.has(row.reviewUrl ?? '') ? { ...onPr, quiet: true } : onPr
       )
     } else if (row.found && (row.leftover || !row.stateKnown)) {
       // Why one key: a found pane turns idle, leftover or silent as its host answers, each once its own alert (ORCA-1664).
@@ -126,8 +146,9 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
       add(who, 'idle-no-pr', `idle with no PR (${noPrEvidenceOf(state, row)}): ${row.next}`)
     }
     const ciRed = ciRedLineOf(row, queued)
-    if (ciRed && !isStaleHead(state, reviewOf.get(row.reviewUrl ?? ''))) {
-      add(who, `ci-red:${review}`, ciRed)
+    if (ciRed && !isStaleHead(state, pr)) {
+      // Why the head: a red that clears and returns on it is no news, a new red head is (ORCA-1740).
+      add(who, `ci-red:${review}@${pr?.headSha ?? ''}`, ciRed, onPr)
     }
     if (isStoppedLeftover(row, memory.members.stopped, now)) {
       for (const one of alerts.slice(from)) {
@@ -147,7 +168,9 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
     add(
       one.ticket,
       'paused',
-      `paused${why}: orca game resume-members ${one.ticket}, or --discard to free it`
+      `paused${why}: orca game resume-members ${one.ticket}, or --discard to free it`,
+      // Why: under the lead's own STOP a paused member is what it asked for (ORCA-1740).
+      state.stopped && !state.stopped.unreadable ? { quiet: true } : {}
     )
   }
   const queuedNow = new Set(fleet.queued.map((one) => one.ticket))
@@ -167,74 +190,6 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
       )
     }
   }
-  return alerts
-}
-
-/** Entries the last read listed that this read does not; none while the queue is unread. */
-export function queueLeftOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory) {
-  const entries = state.project?.queue?.entries
-  const ids = new Set(entries?.map((one) => one.id))
-  return entries ? (memory.queue?.filter((one) => !ids.has(one.id)) ?? []) : []
-}
-
-function leftQueueLineOf(
-  entry: GameQueueEntry,
-  state: GameLeadAlertInput,
-  memory: GameLeadAlertMemory
-): string {
-  const departure = memory.departures.get(entry.id)
-  if (departure) {
-    return queueDepartureLineOf(entry.id, departure)
-  }
-  // Why not "open" too: the cached review still says open after the queue merged it (#1304, #1404).
-  const member = state.agents.find((agent) => agent.review?.url === entry.url)?.review
-  return member?.state === 'merged'
-    ? `${entry.id} merged from the queue: close its ticket and clean up its member.`
-    : unprovenQueueDepartureLineOf(entry.id)
-}
-
-function queueAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, now: number) {
-  const entries = state.project?.queue?.entries
-  // Why: an unread queue (absent, or null on a low budget) says nothing about what left it.
-  if (!entries) {
-    return []
-  }
-  const alerts: GameLeadAlert[] = []
-  for (const gone of queueLeftOf(state, memory)) {
-    // Why the time in the key: the next drop of the same PR is news again.
-    alerts.push({ key: `left:${gone.id}:${now}`, line: leftQueueLineOf(gone, state, memory) })
-  }
-  memory.departures.clear()
-  for (const id of memory.checksSince.keys()) {
-    if (!entries.some((one) => one.id === id && one.state === 'checks')) {
-      memory.checksSince.delete(id)
-    }
-  }
-  for (const entry of entries) {
-    if (entry.state === 'failed') {
-      alerts.push({
-        key: `failed:${entry.id}`,
-        line: `${entry.id} failed in the merge queue: find the cause.`
-      })
-    }
-    if (entry.since !== null && now - entry.since >= GAME_LEAD_ALERT_BUDGETS_MS.queueEntry) {
-      alerts.push({
-        key: `stuck:${entry.id}`,
-        line: `${entry.id} in the merge queue ${minutesOf(now - entry.since)}+ min, past its budget: find why.`
-      })
-    }
-    if (entry.state === 'checks') {
-      const since = memory.checksSince.get(entry.id) ?? now
-      memory.checksSince.set(entry.id, since)
-      if (now - since >= GAME_LEAD_ALERT_BUDGETS_MS.queueRun) {
-        alerts.push({
-          key: `run:${entry.id}`,
-          line: `${entry.id} queue run ${minutesOf(now - since)}+ min, past its budget: check the merge_group run.`
-        })
-      }
-    }
-  }
-  memory.queue = entries
   return alerts
 }
 
@@ -317,20 +272,41 @@ export function gameLeadAlertsOf(
   ]
 }
 
-/** The alerts not printed yet; a cleared alert is forgotten so it prints again when it returns. */
+/** For each told `held` key, the subject and state it was told at (ORCA-1740). */
+export type GameLeadTold = Map<string, { subject: string; state: string }>
+
+/**
+ * The alerts not printed yet; a cleared alert is forgotten so it prints again when it returns,
+ * unless it is `held` and its subject is still at the state it was told at (`told`, `states`).
+ */
 export function newGameLeadAlertsOf(
   alerts: readonly GameLeadAlert[],
-  printed: Set<string>
+  printed: Set<string>,
+  told: GameLeadTold = new Map(),
+  states: ReadonlyMap<string, string> = new Map()
 ): GameLeadAlert[] {
   const holding = new Set(alerts.map((one) => one.key))
-  for (const key of printed) {
-    if (!holding.has(key)) {
-      printed.delete(key)
+  for (const key of told.keys()) {
+    if (!printed.has(key)) {
+      told.delete(key)
     }
+  }
+  for (const key of printed) {
+    const was = told.get(key)
+    if (holding.has(key) || (was && states.get(was.subject) === was.state)) {
+      continue
+    }
+    printed.delete(key)
+    told.delete(key)
   }
   const fresh = alerts.filter((one) => !printed.has(one.key))
   for (const one of fresh) {
     printed.add(one.key)
+    const subject = one.held ? one.subjects?.[0] : undefined
+    const state = subject === undefined ? undefined : states.get(subject)
+    if (subject !== undefined && state !== undefined) {
+      told.set(one.key, { subject, state })
+    }
   }
   // Why held, not printed: a quiet key in the cursor keeps the same alert from returning after a restart.
   return fresh.filter((one) => !one.quiet)

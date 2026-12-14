@@ -680,7 +680,7 @@ seconds per repo and source, so polling never multiplies GitHub or tracker calls
   searched with its `upstream` remote, since own work lives on the fork and contributions upstream.
   The first 5 get their CI (one checks call each, cached 60 seconds by `gh`). On GitLab it is the
   project's open merge requests. The Team panel's **PRs** tab lists them, each with what it waits
-  for ([`team-panel-prs-tab.tsx`](../../src/renderer/src/components/team-panel/team-panel-prs-tab.tsx)),
+  for,
   and `game handoff` and the lead's open-PR alerts read it too.
 - **To Do** (`project.todo`): my open tickets, done and cancelled left out. It fills the ticket list
   of **+ > Add member…** in the tab bar's **Team** group and the tickets `game wave` launches.
@@ -795,7 +795,7 @@ project Settings edits all but the two prompts, `rules`, `memberRules`, `mcpServ
 
 With no lead running, the native Team panel opens as **Your work** and heads it with **Start a team**:
 run `/orca-game:setup` in a Claude session there, then `/orca-game:lead`, and give the lead a ticket
-([`team-panel-first-run-hint.tsx`](../../src/renderer/src/components/team-panel/team-panel-first-run-hint.tsx), ORCA-1304).
+(ORCA-1304).
 
 ```yaml
 # orca.yaml
@@ -1445,7 +1445,7 @@ state the bar:
   background command notifies only when it exits), and re-arms it when it ends. The watch prints `alert <line>` once per condition to act on: a member gone from its host, limited,
   needing you, orphaned, idle with no PR, on red CI, with a merged PR, paused, or with a launch
   queued 20+ min; a member `game sweep` would free; a merge-queue entry that failed, was dropped,
-  merged, waited 3 h or ran its checks 1 h. Each line names its evidence. A found session left on a
+  merged, waited 3 h, or whose merge_group run failed a job or made no job progress for 1 h. Each line names its evidence. A found session left on a
   host (a leftover, or one whose host stops answering) is one alert under one key whatever state it
   shows, and the sweep does not alert it again, so a host that drops out and comes back does not
   repeat it (ORCA-1664). Red CI alerts only while the PR is out of the merge queue and
@@ -1469,6 +1469,25 @@ state the bar:
   mod reads, on each fleet change and at most once a minute otherwise, so it adds no GitHub polling;
   the queue clocks it cannot read from GitHub (a run's checks, a queued launch) start when the watch
   first sees them. After a compaction the lead's context says to re-arm it.
+- **What the lead already handled stays quiet** (ORCA-1740). The watch says nothing new for an
+  unchanged state: CI-red, ready-to-merge and merged lines are keyed by the PR's head, and once told
+  they stay told, in the cursor too, while that PR keeps its head and merge state, so a red or a
+  verdict that clears and returns on one head prints once and a new head prints again. A queue
+  departure is keyed by the entry's enqueue time and outcome, so a read that lists a merged entry again
+  and loses it says nothing; a merge the member's own `merged` line names is not said again by the
+  queue. The lead's own actions are no alert: a dequeue whose actor is the gh login Orca read the
+  departure with (`viewer`, read in the same GraphQL request; an older host sends none and keeps
+  today's line), and a member paused while the project is on the lead's STOP. The queue-run alert
+  reads the merge_group run on the entry's head commit (its checks, in the same queue request): it
+  fires when a job failed, naming it, or when no job started or finished for 1 h; a run whose jobs
+  keep moving never alerts, however long it runs. An older host sends no job times and keeps the 1 h
+  of checks. For a hold on purpose, `orca game settle <ticket|#pr> --reason <why>` (a PR held for
+  captures, a member waiting on another PR, a branch with no PR by design): the watch keeps every
+  alert about that ticket or PR quiet while it is as it was when settled (the PR's head and merge
+  state; for a ticket, its member, whether it has a PR, and whether that member is still there and
+  not limited, needing you or finished). Any change ends the hold. Holds live on the host in the lead
+  watch cursor store under `settled:<lead pane>`, through the same `game.leadWatchCursor` and
+  `game.leadWatchAck` methods, so no new method is needed; `--list` shows them, `--clear` ends one.
 - **Reports ride the same watch** (ORCA-1338). `game watch --lead` also runs the lead's report wait
   ([`orchestrator-game-lead-reports.ts`](../../src/cli/handlers/orchestrator-game-lead-reports.ts)):
   `orchestration check --wait` on the lead's mail for worker_done, merge_ready, escalation, question

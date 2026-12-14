@@ -139,7 +139,13 @@ describe('gameLeadAlertsOf: the merge queue (ORCA-1214)', () => {
 
     const lines = linesOf(stateOf(agents, {}, []), memory, NOW + MIN)
 
-    expect(lines).toContain('#41 merged from the queue: close its ticket and clean up its member.')
+    // Why the member's line, not the queue's: it says the merge once, with its ticket's state (ORCA-1740).
+    expect(lines).toContain(
+      'CIN-1 PR #41 merged: ticket to done with a comment, remove its worktree and branch, free it (wait).'
+    )
+    expect(lines).not.toContain(
+      '#41 merged from the queue: close its ticket and clean up its member.'
+    )
     // Why #42 is not dropped: its cached review said open while #1404 had merged (ORCA-1273).
     expect(lines).toContain(
       "#42 left the merge queue and GitHub's reason was not read: check whether it merged (gh pr view 42)."

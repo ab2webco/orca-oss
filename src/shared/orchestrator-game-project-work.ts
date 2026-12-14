@@ -6,6 +6,7 @@ import {
 } from './orchestrator-game-actions'
 import { isHttpUrl } from './orchestrator-game-integrations'
 import type { GameLinkTone, GameStatusGroup } from './orchestrator-game-state'
+import type { GameQueueFailedCheck } from './orchestrator-game-queue-departure'
 
 /** Project-wide work the band shows next to the worktree's own: my open PRs and my open tickets. */
 
@@ -67,7 +68,11 @@ export type GameQueueEntry = {
   state: 'checks' | 'waiting' | 'failed'
   /** When it entered the queue, ms; null when unknown. */
   since: number | null
+  /** Its merge_group run's failed jobs and last job start or finish (ms); absent from older hosts (ORCA-1740). */
+  run?: GameQueueRun
 }
+
+export type GameQueueRun = { failed: GameQueueFailedCheck[]; progressAt: number | null }
 
 /** `entries` null is a queue Orca knows of but could not read. */
 export type GameProjectQueue = { provider: 'github'; entries: GameQueueEntry[] | null }

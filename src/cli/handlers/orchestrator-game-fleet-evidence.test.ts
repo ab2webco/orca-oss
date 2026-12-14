@@ -177,7 +177,8 @@ describe('a launched remote member whose host does not answer', () => {
     expect(alerts).toEqual([
       {
         key: 'silent-host:CIN-7',
-        line: 'CIN-7 m1 does not answer: orca orchestration worker-show --dispatch ctx_7'
+        line: 'CIN-7 m1 does not answer: orca orchestration worker-show --dispatch ctx_7',
+        subjects: ['CIN-7']
       }
     ])
   })

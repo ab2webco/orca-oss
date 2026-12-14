@@ -1,4 +1,4 @@
-import type { GameQueueEntry } from '../../shared/orchestrator-game-project-work'
+import type { GameQueueEntry, GameQueueRun } from '../../shared/orchestrator-game-project-work'
 import type {
   GameQueueDeparture,
   GameQueueFailedCheck
@@ -11,23 +11,59 @@ import { noteRepositoryRateLimitSpend, repositoryRateLimitGuard } from './rate-l
 
 const ENTRIES_MAX = 20
 
+// The checks on one commit, with when each job last moved (ORCA-1740).
+const CONTEXTS_FIELDS = `contexts(first: 100) {
+  nodes {
+    ... on CheckRun {
+      name
+      status
+      conclusion
+      startedAt
+      completedAt
+      checkSuite { workflowRun { databaseId workflow { name } } }
+    }
+    ... on StatusContext { context state createdAt }
+  }
+}`
+
 // Why no separate "is a queue required" read: `mergeQueue` is null without one, so this query
 // costs what that check alone would. No `branch` argument reads the default branch.
+// Why the head commit's checks in the same read: its merge_group run says whether the entry moves (ORCA-1740).
 const MERGE_QUEUE_QUERY = `query($owner: String!, $repo: String!) {
   repository(owner: $owner, name: $repo) {
     mergeQueue {
       entries(first: ${ENTRIES_MAX}) {
-        nodes { position state enqueuedAt pullRequest { number title url } }
+        nodes {
+          position state enqueuedAt pullRequest { number title url }
+          headCommit { statusCheckRollup { ${CONTEXTS_FIELDS} } }
+        }
       }
     }
   }
 }`
+
+type RawContext = {
+  name?: unknown
+  status?: unknown
+  conclusion?: unknown
+  startedAt?: unknown
+  completedAt?: unknown
+  createdAt?: unknown
+  checkSuite?: { workflowRun?: { databaseId?: unknown; workflow?: { name?: unknown } } } | null
+  context?: unknown
+  state?: unknown
+} | null
+
+type RawRollup = {
+  statusCheckRollup?: { contexts?: { nodes?: RawContext[] | null } | null } | null
+}
 
 type RawEntry = {
   position?: unknown
   state?: unknown
   enqueuedAt?: unknown
   pullRequest?: { number?: unknown; title?: unknown; url?: unknown } | null
+  headCommit?: RawRollup | null
 } | null
 
 function stateOf(state: unknown): GameQueueEntry['state'] {
@@ -55,7 +91,24 @@ function entryOf(raw: RawEntry): GameQueueEntry | null {
     url: pr.url,
     position: typeof raw?.position === 'number' ? raw.position : 0,
     state: stateOf(raw?.state),
-    since: Number.isNaN(since) ? null : since
+    since: Number.isNaN(since) ? null : since,
+    // Why only when asked: a response without the field says nothing about the run.
+    ...(raw && 'headCommit' in raw ? { run: queueRunOf(raw.headCommit ?? null) } : {})
+  }
+}
+
+// Why the latest start or finish of any job: a run whose jobs keep starting and ending is moving.
+function queueRunOf(commit: RawRollup | null): GameQueueRun {
+  const nodes = commit?.statusCheckRollup?.contexts?.nodes ?? []
+  const times = nodes.flatMap((raw) =>
+    [raw?.completedAt, raw?.startedAt, raw?.createdAt].flatMap((at) => {
+      const ms = typeof at === 'string' ? Date.parse(at) : Number.NaN
+      return Number.isNaN(ms) ? [] : [ms]
+    })
+  )
+  return {
+    failed: failedChecksOfContexts(nodes),
+    progressAt: times.length > 0 ? Math.max(...times) : null
   }
 }
 
@@ -111,7 +164,9 @@ export async function getMergeQueueEntries(
   return stdout === null ? null : mergeQueueOfResponse(stdout)
 }
 
+// Why the viewer: a removal by the login the lead's gh runs as is the lead's own (ORCA-1740).
 const DEPARTURE_QUERY = `query($owner: String!, $repo: String!, $pr: Int!) {
+  viewer { login }
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $pr) {
       state
@@ -120,21 +175,7 @@ const DEPARTURE_QUERY = `query($owner: String!, $repo: String!, $pr: Int!) {
           ... on RemovedFromMergeQueueEvent {
             reason
             actor { login }
-            beforeCommit {
-              statusCheckRollup {
-                contexts(first: 100) {
-                  nodes {
-                    ... on CheckRun {
-                      name
-                      status
-                      conclusion
-                      checkSuite { workflowRun { databaseId workflow { name } } }
-                    }
-                    ... on StatusContext { context state }
-                  }
-                }
-              }
-            }
+            beforeCommit { statusCheckRollup { ${CONTEXTS_FIELDS} } }
           }
         }
       }
@@ -148,44 +189,34 @@ const DEPARTURE_STATES: Record<string, GameQueueDeparture['state']> = {
   CLOSED: 'closed'
 }
 
-type RawContext = {
-  name?: unknown
-  status?: unknown
-  conclusion?: unknown
-  checkSuite?: { workflowRun?: { databaseId?: unknown; workflow?: { name?: unknown } } } | null
-  context?: unknown
-  state?: unknown
-} | null
-
 type RawRemoval = {
   reason?: unknown
   actor?: { login?: unknown } | null
-  beforeCommit?: {
-    statusCheckRollup?: { contexts?: { nodes?: RawContext[] | null } | null } | null
-  } | null
+  beforeCommit?: RawRollup | null
 } | null
 
 // Why the removal's commit: for failed_checks it is the merge-group commit whose checks failed.
-function failedChecksOfRemoval(removal: RawRemoval): GameQueueFailedCheck[] {
-  const checks = (removal?.beforeCommit?.statusCheckRollup?.contexts?.nodes ?? []).flatMap(
-    (raw) => {
-      const name = typeof raw?.name === 'string' ? raw.name : raw?.context
-      if (typeof name !== 'string') {
-        return []
-      }
-      const run = raw?.checkSuite?.workflowRun
-      const conclusion = typeof raw?.state === 'string' ? raw.state : raw?.conclusion
-      return [
-        {
-          name,
-          workflowName: typeof run?.workflow?.name === 'string' ? run.workflow.name : undefined,
-          workflowRunId: typeof run?.databaseId === 'number' ? run.databaseId : undefined,
-          status: typeof raw?.status === 'string' ? raw.status : 'COMPLETED',
-          conclusion: typeof conclusion === 'string' ? conclusion : null
-        }
-      ]
+const failedChecksOfRemoval = (removal: RawRemoval): GameQueueFailedCheck[] =>
+  failedChecksOfContexts(removal?.beforeCommit?.statusCheckRollup?.contexts?.nodes ?? [])
+
+function failedChecksOfContexts(nodes: readonly RawContext[]): GameQueueFailedCheck[] {
+  const checks = nodes.flatMap((raw) => {
+    const name = typeof raw?.name === 'string' ? raw.name : raw?.context
+    if (typeof name !== 'string') {
+      return []
     }
-  )
+    const run = raw?.checkSuite?.workflowRun
+    const conclusion = typeof raw?.state === 'string' ? raw.state : raw?.conclusion
+    return [
+      {
+        name,
+        workflowName: typeof run?.workflow?.name === 'string' ? run.workflow.name : undefined,
+        workflowRunId: typeof run?.databaseId === 'number' ? run.databaseId : undefined,
+        status: typeof raw?.status === 'string' ? raw.status : 'COMPLETED',
+        conclusion: typeof conclusion === 'string' ? conclusion : null
+      }
+    ]
+  })
   return latestRunsOfRollup(checks)
     .filter((one) => classifyCheckOutcome(one) === 'failed')
     .map((one) => ({ name: one.name, runId: one.workflowRunId ?? null }))
@@ -195,6 +226,7 @@ function failedChecksOfRemoval(removal: RawRemoval): GameQueueFailedCheck[] {
 export function mergeQueueDepartureOfResponse(stdout: string): GameQueueDeparture | null {
   const parsed = JSON.parse(stdout) as {
     data?: {
+      viewer?: { login?: unknown } | null
       repository?: {
         pullRequest?: {
           state?: unknown
@@ -209,12 +241,14 @@ export function mergeQueueDepartureOfResponse(stdout: string): GameQueueDepartur
     return null
   }
   const removal = pr?.timelineItems?.nodes?.at(-1) ?? null
+  const viewer = parsed.data?.viewer?.login
   const failedChecks = failedChecksOfRemoval(removal)
   return {
     state,
     reason: typeof removal?.reason === 'string' ? removal.reason : null,
     actor: typeof removal?.actor?.login === 'string' ? removal.actor.login : null,
-    ...(failedChecks.length > 0 ? { failedChecks } : {})
+    ...(failedChecks.length > 0 ? { failedChecks } : {}),
+    ...(typeof viewer === 'string' ? { viewer } : {})
   }
 }
 

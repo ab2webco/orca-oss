@@ -722,7 +722,7 @@ todavía lee una vez por proyecto las secciones que guardó en `$.store` bajo `p
 PRs oculto ahí sigue oculto en la pestaña PRs del panel Team.
 
 ## My PRs y To Do
-<!-- sourceHash: a9da9377ba381000 -->
+<!-- sourceHash: 70bac44272b4009c -->
 
 Dos listas de todo el proyecto van en `game state` como `project` (el estado de un miembro no tiene
 ninguna), para que un líder en `main` sin PR propio siga sabiendo el trabajo abierto del equipo.
@@ -734,8 +734,7 @@ así que el sondeo nunca multiplica las llamadas a GitHub o al tracker
   busca con su remoto `upstream`, ya que el trabajo propio vive en el fork y las contribuciones en
   upstream. Los 5 primeros reciben su CI (una llamada de checks cada uno, en caché 60 segundos por
   `gh`). En GitLab son los merge requests abiertos del proyecto. La pestaña **PRs** del panel de
-  Equipo los lista, cada uno con lo que espera
-  ([`team-panel-prs-tab.tsx`](../../../src/renderer/src/components/team-panel/team-panel-prs-tab.tsx)),
+  Equipo los lista, cada uno con lo que espera,
   y también la leen `game handoff` y las alertas de PRs abiertos del líder.
 - **To Do** (`project.todo`): mis tickets abiertos, sin los hechos ni los cancelados. Llena la lista
   de tickets de **+ > Add member…** en el grupo **Team** de la barra de pestañas y los tickets que
@@ -843,7 +842,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: d1bb418e930df6b7 -->
+<!-- sourceHash: 12b64b38d5204cec -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -854,7 +853,7 @@ los Settings del proyecto editan todas salvo los dos prompts, `rules`, `memberRu
 
 Sin un líder en marcha, el panel Team nativo se abre como **Your work** y lo encabeza **Start a team**:
 correr `/orca-game:setup` en una sesión de Claude ahí, después `/orca-game:lead`, y darle un ticket al
-líder ([`team-panel-first-run-hint.tsx`](../../../src/renderer/src/components/team-panel/team-panel-first-run-hint.tsx), ORCA-1304).
+líder (ORCA-1304).
 
 ```yaml
 # orca.yaml
@@ -1526,7 +1525,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: 1bc434e0eaf818ed -->
+<!-- sourceHash: daf7b6d165f649a6 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1561,8 +1560,8 @@ fijan el criterio:
   vuelve a armar cuando termina. Imprime `alert <línea>` una vez por cada situación que pide actuar:
   un miembro que desapareció de su host, limitado, que te necesita, huérfano, inactivo sin PR, con CI
   rojo, con su PR mergeado, en pausa, o con un lanzamiento en cola 20+ min; un miembro que
-  `game sweep` liberaría; una entrada de la merge queue que falló, salió, se mergeó, esperó 3 h o
-  lleva 1 h en checks. Cada línea nombra su evidencia. Una sesión encontrada que quedó en un host
+  `game sweep` liberaría; una entrada de la merge queue que falló, salió, se mergeó, esperó 3 h, o
+  cuya corrida merge_group falló un job o no avanzó ningún job en 1 h. Cada línea nombra su evidencia. Una sesión encontrada que quedó en un host
   (sobrante, o cuyo host deja de responder) es una sola alerta con una sola clave sea cual sea el
   estado que muestre, y el sweep no la alerta otra vez, así que un host que se cae y vuelve no la
   repite (ORCA-1664).
@@ -1590,6 +1589,28 @@ fijan el criterio:
   cambio de la flota y como mucho una vez por minuto si no, así que no agrega sondeo a GitHub; los
   relojes que GitHub no da (los checks de una corrida, un lanzamiento en cola) empiezan cuando la
   vigilancia los ve por primera vez. Tras una compactación su contexto le recuerda volver a armarla.
+- **Lo que el líder ya atendió queda en silencio** (ORCA-1740). La vigilancia no repite un estado
+  que no cambió: las líneas de CI rojo, listo para mergear y merge se indexan por el head del PR, y
+  una vez dichas quedan dichas, también en el cursor, mientras ese PR conserve su head y su estado de
+  merge, así que un rojo o un veredicto que se resuelve y vuelve en un mismo head se imprime una vez
+  y un head nuevo se imprime otra vez. Una salida de la cola se indexa por la hora en que la entrada
+  entró y por su resultado, así que una lectura que vuelve a listar una entrada mergeada y la pierde
+  no dice nada; un merge que ya nombra la línea `merged` del propio miembro la cola no lo repite. Las
+  acciones del propio líder no son alertas: un dequeue cuyo autor es el login de gh con el que Orca
+  leyó la salida (`viewer`, leído en la misma consulta GraphQL; un host anterior no lo manda y
+  conserva la línea de antes), y un miembro en pausa mientras el proyecto está en el STOP del líder.
+  La alerta de corrida en cola lee la corrida merge_group del commit head de la entrada (sus checks,
+  en la misma consulta de la cola): avisa cuando un job falló, nombrándolo, o cuando ningún job
+  empezó ni terminó en 1 h; una corrida cuyos jobs siguen avanzando nunca alerta, dure lo que dure.
+  Un host anterior no manda tiempos de jobs y conserva la hora de checks. Para retener algo a
+  propósito, `orca game settle <ticket|#pr> --reason <por qué>` (un PR retenido para capturas, un
+  miembro que espera otro PR, una rama sin PR por diseño): la vigilancia deja en silencio toda alerta
+  sobre ese ticket o PR mientras siga como estaba al retenerlo (el head y el estado de merge del PR;
+  para un ticket, su miembro, si tiene PR, y si ese miembro sigue ahí sin estar limitado, necesitarte
+  o terminado). Cualquier cambio termina la retención. Las retenciones viven en el host, en el
+  almacén del cursor de la vigilancia bajo `settled:<panel del líder>`, con los mismos métodos
+  `game.leadWatchCursor` y `game.leadWatchAck`, así que no hace falta un método nuevo; `--list` las
+  muestra y `--clear` termina una.
 - **Los reportes van en la misma vigilancia** (ORCA-1338). `game watch --lead` también corre la
   espera de reportes del líder
   ([`orchestrator-game-lead-reports.ts`](../../../src/cli/handlers/orchestrator-game-lead-reports.ts)):

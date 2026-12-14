@@ -53,6 +53,12 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('./handlers/orchestrator-game-watch.js')).ORCHESTRATOR_GAME_WATCH_HANDLERS
   },
   {
+    name: 'orchestrator-game-settle',
+    keys: ['game settle'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-settle.js')).ORCHESTRATOR_GAME_SETTLE_HANDLERS
+  },
+  {
     name: 'orchestrator-game-view',
     keys: ['game view', 'game hide-tab'],
     load: async () =>

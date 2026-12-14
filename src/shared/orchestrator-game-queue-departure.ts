@@ -7,6 +7,8 @@ export type GameQueueDeparture = {
   actor: string | null
   /** The checks that failed on the merge-group commit the removal names; absent from older hosts. */
   failedChecks?: GameQueueFailedCheck[]
+  /** The gh login the host read it with, the lead's own; absent from older hosts (ORCA-1740). */
+  viewer?: string
 }
 
 export type GameQueueFailedCheck = { name: string; runId: number | null }
@@ -15,7 +17,7 @@ export const MERGE_QUEUE_BOT = 'github-merge-queue'
 
 const FAILED_CHECKS_SHOWN = 3
 
-function failedChecksOf(checks: readonly GameQueueFailedCheck[]): string {
+export function failedChecksOf(checks: readonly GameQueueFailedCheck[]): string {
   const names = checks.slice(0, FAILED_CHECKS_SHOWN).map((one) => one.name)
   const more = checks.length - names.length
   const runs = [...new Set(checks.flatMap((one) => (one.runId === null ? [] : [one.runId])))]
@@ -23,6 +25,10 @@ function failedChecksOf(checks: readonly GameQueueFailedCheck[]): string {
     runs.length > 0 ? `; run ${runs.join(', ')}` : ''
   }`
 }
+
+/** The lead's own dequeue: removed, still open, by the login the lead's gh runs as (ORCA-1740). */
+export const isOwnQueueDeparture = (departure: GameQueueDeparture): boolean =>
+  departure.state === 'open' && !!departure.viewer && departure.actor === departure.viewer
 
 /** Unread or unrecorded: the watch cannot tell a merge from a drop, so it says neither (ORCA-1103). */
 export const unprovenQueueDepartureLineOf = (id: string): string =>
