@@ -127,7 +127,7 @@ test('Yours: adds from the catalog and as a custom server, edits and removes, an
   await writeSettings(orcaPage, { theme: 'light' })
   await dialog.getByLabel('Search servers').fill('verc')
   await expect(catalogRow('Notion')).toHaveCount(0)
-  await catalogRow('Vercel').getByRole('button', { name: 'Add' }).click()
+  await catalogRow('Vercel').getByRole('button', { name: 'Add', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(yours.getByText('vercel', { exact: true })).toBeVisible()
   expect(JSON.parse(readFileSync(store, 'utf8')).servers).toEqual([
@@ -136,7 +136,7 @@ test('Yours: adds from the catalog and as a custom server, edits and removes, an
 
   // GitHub takes a token: Custom server opens with its header, hidden until shown.
   await add.click()
-  await catalogRow('GitHub').getByRole('button', { name: 'Add' }).click()
+  await catalogRow('GitHub').getByRole('button', { name: 'Add', exact: true }).click()
   await expect(dialog.getByText('Custom server')).toBeVisible()
   await expect(dialog.getByLabel('Server URL', { exact: true })).toHaveValue(
     'https://api.githubcopilot.com/mcp/'
@@ -150,7 +150,7 @@ test('Yours: adds from the catalog and as a custom server, edits and removes, an
     await orcaPage.screenshot({ path: testInfo.outputPath(`mcp-add-github-${theme}.png`) })
   }
   await writeSettings(orcaPage, { theme: 'light' })
-  await dialog.getByRole('button', { name: 'Add' }).click()
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(yours.getByText('github', { exact: true })).toBeVisible()
   expect(readFileSync(store, 'utf8')).toContain('Bearer ghp_secret-token-0123456789')
 
@@ -165,7 +165,7 @@ test('Yours: adds from the catalog and as a custom server, edits and removes, an
   await dialog.getByLabel('variable value 1').fill('sk-secret-token-0123456789')
   await settled()
   await orcaPage.screenshot({ path: testInfo.outputPath('mcp-add-custom-details.png') })
-  await dialog.getByRole('button', { name: 'Add' }).click()
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(yours.getByText('plane-yours', { exact: true })).toBeVisible()
   await expect(yours.getByText('npx -y plane-mcp')).toBeVisible()
   expect(readFileSync(store, 'utf8')).toContain('sk-secret-token-0123456789')

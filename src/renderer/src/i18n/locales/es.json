@@ -317,7 +317,7 @@
           "addVariable": "+ Agregar variable",
           "secretsHint": "Los valores guardados siguen siendo privados. Deja un valor guardado en blanco para conservarlo, introduce un valor para reemplazarlo o quita su fila para eliminarlo."
         },
-        "sourcePlaceholder": "https://… o npx …",
+        "sourcePlaceholder": "https://… or npx …",
         "addButton": "Agregar"
       }
     }
