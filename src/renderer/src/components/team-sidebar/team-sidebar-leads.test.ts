@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   teamSidebarLeadName,
+  teamSidebarLeadSources,
   teamSidebarLeads,
   teamSidebarLeadStatus,
   workspacesLeadRows,
@@ -128,5 +129,20 @@ describe('workspacesLeadRows', () => {
   it('keeps every lead while no team row draws one', () => {
     const rows = [lead('helpdesk', 'pane-lead'), lead('orca-oss', null)]
     expect(workspacesLeadRows(rows, null)).toEqual(rows)
+  })
+})
+
+describe('teamSidebarLeadSources', () => {
+  it("reads this computer's registry once for local and SSH hosts, and each paired host once", () => {
+    expect(
+      teamSidebarLeadSources([
+        'ssh:a',
+        'local',
+        'runtime:m1',
+        'ssh:b',
+        'runtime:m1',
+        'runtime:imac'
+      ])
+    ).toEqual(['local', 'runtime:imac', 'runtime:m1'])
   })
 })

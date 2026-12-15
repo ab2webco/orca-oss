@@ -1,5 +1,10 @@
 import type { AgentStatusState } from '../../../../shared/agent-status-types'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host'
 
 /** One lead as `game.leads` lists it; a field an older host leaves out stays absent. */
 export type TeamSidebarLeadListing = {
@@ -35,6 +40,17 @@ export type TeamSidebarLeadRow = {
   unproven: boolean
   /** The lead of the project open now. */
   current: boolean
+}
+
+/**
+ * The lead registries to read, once each and sorted: an SSH host's leads register in this computer's,
+ * so reading it per SSH host listed this computer's lead again under that host's name (ORCA-1746).
+ */
+export function teamSidebarLeadSources(hostIds: readonly ExecutionHostId[]): ExecutionHostId[] {
+  const sources = hostIds.map((hostId) =>
+    parseExecutionHostId(hostId)?.kind === 'runtime' ? hostId : LOCAL_EXECUTION_HOST_ID
+  )
+  return [...new Set(sources)].sort()
 }
 
 /** Every host's leads, one row each: the open project's first, then by project name (ORCA-1652). */
