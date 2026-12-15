@@ -1,14 +1,5 @@
 /* eslint-disable max-lines */
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MutableRefObject
-} from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import type { OrcaHooks } from '../../../../shared/orca-yaml-hook-types'
@@ -83,7 +74,11 @@ import { SettingsSetupGuidePane } from './SettingsSetupGuidePane'
 import { ActiveSettingsSectionProvider, SettingsSection } from './SettingsSection'
 import { getSettingsSectionSearchEntries, rankSettingsSearchItems } from './settings-search'
 import { resolveAppearanceAccordionDeepLink } from './appearance-usage-percentage-search'
-import { getSettingsScrollTarget, scrollSubsectionIntoView } from './settings-subsection-scroll'
+import {
+  cancelSubsectionScrollFrame,
+  getSettingsScrollTarget,
+  scrollSubsectionIntoViewTwice
+} from './settings-subsection-scroll'
 import { cn } from '@/lib/utils'
 import { isIntentionalAppRestartInProgress } from '@/lib/updater-beforeunload'
 import { registerWindowCloseGuard } from '../window-close-request-coordinator'
@@ -259,15 +254,6 @@ function hasReadyVoiceModel(
 
 function readSourceControlAiSettings(settings: GlobalSettings): SourceControlAiSettings {
   return normalizeSourceControlAiSettings(settings.sourceControlAi, settings.commitMessageAi)
-}
-
-function cancelPendingSettingsSubsectionScrollFrame(
-  frameRef: MutableRefObject<number | null>
-): void {
-  if (frameRef.current !== null) {
-    cancelAnimationFrame(frameRef.current)
-    frameRef.current = null
-  }
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -446,7 +432,7 @@ function Settings(): React.JSX.Element {
       return
     }
     // Why: cancel pending subsection jumps with the scroll container so a stale deep-link frame can't run after close.
-    cancelPendingSettingsSubsectionScrollFrame(pendingSubsectionScrollFrameRef)
+    cancelSubsectionScrollFrame(pendingSubsectionScrollFrameRef)
   }, [])
 
   useEffect(() => {
@@ -1087,23 +1073,11 @@ function Settings(): React.JSX.Element {
         if (!getSettingsScrollTarget(scrollTargetId, container)) {
           return
         }
-        const scrollToSubsection = (): void => {
-          scrollSubsectionIntoView(scrollTargetId, contentScrollRef.current)
-        }
-        scrollToSubsection()
-        cancelPendingSettingsSubsectionScrollFrame(pendingSubsectionScrollFrameRef)
-        let completed = false
-        let frameId: number | undefined
-        frameId = requestAnimationFrame(() => {
-          completed = true
-          if (pendingSubsectionScrollFrameRef.current === frameId) {
-            pendingSubsectionScrollFrameRef.current = null
-          }
-          scrollToSubsection()
-        })
-        if (!completed) {
-          pendingSubsectionScrollFrameRef.current = frameId
-        }
+        scrollSubsectionIntoViewTwice(
+          scrollTargetId,
+          () => contentScrollRef.current,
+          pendingSubsectionScrollFrameRef
+        )
       }
       setActiveSectionId(pendingNavSectionId)
       pendingNavSectionRef.current = null

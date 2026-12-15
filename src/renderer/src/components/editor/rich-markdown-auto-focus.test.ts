@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import type { Editor } from '@tiptap/react'
+import { Editor as TiptapEditor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { autoFocusRichEditor } from './rich-markdown-auto-focus'
+import { createIsolatedMarkdownExtensionForTests } from './isolated-markdown-extension-for-tests'
 
 function createEditor(
   focus = vi.fn(),
@@ -9,6 +12,7 @@ function createEditor(
 ): Editor {
   return {
     isDestroyed: false,
+    state: { selection: { eq: () => true } },
     commands: { focus },
     view: { dom: { focus: domFocus } }
   } as unknown as Editor
@@ -127,5 +131,32 @@ describe('autoFocusRichEditor', () => {
     runFrame()
 
     expect(focus).not.toHaveBeenCalled()
+  })
+
+  // ORCA-1528: the mount frame ran after a caret was placed at the paragraph end and moved it to
+  // the start, so the next Enter split the paragraph there.
+  it('keeps a caret placed before the frame fires', () => {
+    const element = document.createElement('div')
+    document.body.append(element)
+    const editor = new TiptapEditor({
+      element,
+      extensions: [StarterKit, createIsolatedMarkdownExtensionForTests()],
+      content: 'First line of prose\nsecond line of prose\n\n## Next section',
+      contentType: 'markdown'
+    })
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+
+    autoFocusRichEditor(editor as unknown as Editor, element)
+    const paragraphEnd = editor.state.doc.firstChild!.nodeSize - 1
+    editor.commands.setTextSelection(paragraphEnd)
+    frames.shift()!(0)
+
+    expect(editor.state.selection.from).toBe(paragraphEnd)
+    editor.destroy()
   })
 })
