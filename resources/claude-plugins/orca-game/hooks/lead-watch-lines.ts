@@ -1,19 +1,29 @@
 /** What the mod reads from `orca game watch --lead` and what it submits to the lead (ORCA-1338). */
 
-type WatchLines = { lines: string[]; rest: string }
+type WatchLines = { lines: string[]; rest: string; isTicked: boolean }
 
 // Why only these: the watch's other output (a usage error, a stack) is not the lead's to act on.
 const DELIVERED = /^(alert|report) /
+
+/** What the CLI prints each round when the mod asks with this env, so a watch that stops reading shows (ORCA-1750). */
+export const WATCH_TICKS_ENV = 'ORCA_GAME_WATCH_TICKS'
+const TICK = 'tick'
 
 /** The `alert` and `report` lines in a piece of output, with a line it cut kept for the next piece. */
 export const watchLinesOf = (rest: string, text: string): WatchLines => {
   const lines = `${rest}${text}`.split('\n')
   const cut = lines.pop() ?? ''
+  const whole = lines.map((line) => line.trimEnd())
   return {
-    lines: lines.map((line) => line.trimEnd()).filter((line) => DELIVERED.test(line)),
-    rest: cut
+    lines: whole.filter((line) => DELIVERED.test(line)),
+    rest: cut,
+    isTicked: whole.includes(TICK)
   }
 }
+
+/** The alert the lead reads once the mod restarted a watch that went silent (ORCA-1750). */
+export const leadWatchStalledAlertOf = (seconds: number): string =>
+  `alert lead watch went silent for ${seconds} s (no line, no tick), so the orca-game mod ended and restarted it; reports held meanwhile come with the new watch.`
 
 // Why a cap: one prompt per batch keeps a burst after a reconnect from flooding a single turn.
 export const LINES_PER_PROMPT = 40

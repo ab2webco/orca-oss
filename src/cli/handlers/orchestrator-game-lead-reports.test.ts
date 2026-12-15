@@ -274,3 +274,49 @@ describe('game watch --lead: legacy mail to a lead with no Run (ORCA-1554)', () 
     ])
   })
 })
+
+// Why: the mod held a watch that read no mail for hours and nothing noticed (ORCA-1750).
+describe('game watch --lead ticks for a runner that restarts a silent watch (ORCA-1750)', () => {
+  it('prints a flushed tick after every round, quiet or not, and waits at most 30 s', async () => {
+    const host = fakeHost([
+      { result: report('msg_1', 'dlv_1') },
+      { result: quiet },
+      { error: GONE }
+    ])
+    const { lines, deps } = fakeDeps(host.events)
+
+    await expect(watchLeadReports(host.client, { ...lead, ticks: true }, deps)).rejects.toBe(END)
+
+    expect(lines.filter((line) => line === 'tick')).toHaveLength(4)
+    expect(host.events.slice(0, 7)).toEqual([
+      'check ack=undefined',
+      'print',
+      'flush',
+      'print',
+      'flush',
+      'check ack=dlv_1',
+      'print'
+    ])
+    expect(host.checks.every((check) => check.timeoutMs === 30_000)).toBe(true)
+  })
+
+  it('ticks through a wait another report wait holds, so a held watch never reads as silent', async () => {
+    const held = new RuntimeClientError('waiter_exists', 'another waiter')
+    const host = fakeHost([{ error: held }, { error: held }])
+    const { lines, deps } = fakeDeps(host.events)
+
+    await expect(watchLeadReports(host.client, { ...lead, ticks: true }, deps)).rejects.toBe(END)
+
+    expect(lines.filter((line) => line === 'tick').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('prints no tick and keeps the 15 min wait when its runner does not ask', async () => {
+    const host = fakeHost([{ result: quiet }, { result: quiet }])
+    const { lines, deps } = fakeDeps(host.events)
+
+    await expect(watchLeadReports(host.client, lead, deps)).rejects.toBe(END)
+
+    expect(lines).not.toContain('tick')
+    expect(host.checks.every((check) => check.timeoutMs === 900_000)).toBe(true)
+  })
+})
