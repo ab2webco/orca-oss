@@ -168,7 +168,12 @@ describe("a lead's game state with a member on a paired host (ORCA-824)", () => 
     expect(state.agents.filter((agent) => agent.isMember)).toEqual([
       expect.objectContaining({
         paneKey: `remote:${dispatchId}`,
-        remote: { host: 'imac', environmentId: 'env_imac', stateKnown: false }
+        remote: {
+          host: 'imac',
+          environmentId: 'env_imac',
+          stateKnown: false,
+          readError: 'environment_unavailable'
+        }
       })
     ])
   })

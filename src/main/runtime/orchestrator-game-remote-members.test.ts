@@ -873,6 +873,11 @@ describe('remote members an earlier lead launched (ORCA-793)', () => {
       }
     )
 
-    expect(member.remote).toEqual({ host: 'imac', environmentId: 'env_imac', stateKnown: false })
+    expect(member.remote).toEqual({
+      host: 'imac',
+      environmentId: 'env_imac',
+      stateKnown: false,
+      readError: 'environment offline'
+    })
   })
 })

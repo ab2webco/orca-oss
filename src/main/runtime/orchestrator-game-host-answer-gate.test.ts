@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GameHostAnswerGate, GameHostUnansweredError } from './orchestrator-game-host-answer-gate'
+import {
+  GameHostAnswerGate,
+  GameHostUnansweredError,
+  gameHostReadErrorOf,
+  isGameHostMiss
+} from './orchestrator-game-host-answer-gate'
 
 const never = <T>(): Promise<T> => new Promise<T>(() => {})
 
@@ -103,5 +108,33 @@ describe('GameHostAnswerGate', () => {
     const next = vi.fn(async () => 'ok')
     await expect(gate.call('env_imac', next, 4_000)).rejects.toBeInstanceOf(GameHostUnansweredError)
     expect(next).not.toHaveBeenCalled()
+  })
+
+  // Why (ORCA-1741): one member's slow show must not skip the host while its other reads answer.
+  it('leaves a missed read unmarked when asked, and skips the host once its caller marks it silent', async () => {
+    const gate = new GameHostAnswerGate({ downForMs: 30_000 })
+    const show = gate.call('env_m1', never, 4_000, { marksSilence: false }).catch((e) => e)
+    await vi.advanceTimersByTimeAsync(4_000)
+    const missed = await show
+    expect(isGameHostMiss(missed)).toBe(true)
+    await expect(gate.call('env_m1', async () => 'ok', 4_000)).resolves.toBe('ok')
+
+    gate.markSilent('env_m1')
+    const skipped = await gate.call('env_m1', async () => 'ok', 4_000).catch((e) => e)
+    expect(skipped).toBeInstanceOf(GameHostUnansweredError)
+    expect(isGameHostMiss(skipped)).toBe(false)
+  })
+
+  it('says on one line what a failed read got: no answer, a skip, or the error the host sent', async () => {
+    expect(gameHostReadErrorOf(new GameHostUnansweredError('env_m1', 4_000))).toBe(
+      'no answer in 4 s'
+    )
+    expect(gameHostReadErrorOf(new GameHostUnansweredError('env_m1'))).toMatch(/^skipped: /)
+    expect(
+      gameHostReadErrorOf(
+        Object.assign(new Error('database\n is locked'), { code: 'internal_error' })
+      )
+    ).toBe('internal_error: database is locked')
+    expect(gameHostReadErrorOf(new Error('x'.repeat(400)))).toHaveLength(161)
   })
 })

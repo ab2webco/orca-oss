@@ -11,6 +11,8 @@ import { chosenLaunchSelectionOf, type OrchestrationDb } from './orchestration/d
 import { repoOf } from './orchestrator-game-dispatch-start-repo'
 import { remoteMemberReadingOf } from './orchestrator-game-remote-member-state'
 import { workerReportClaimsOf } from '../../shared/worker-report-claims'
+import { gameHostReadErrorOf } from './orchestrator-game-host-answer-gate'
+import { withHostAnswered } from './orchestrator-game-remote-host-answered'
 
 /** A member the lead's Run placed on a paired host with `worker-start --on`, as the home database records it. */
 export type RemoteGameMemberSource = {
@@ -61,6 +63,8 @@ type RemoteMemberReads = {
     branch: string,
     repo?: string | null
   ) => Promise<Parameters<typeof gameReviewOf>[0] | null>
+  /** Hosts another read of this pass heard from, besides these members' shows (ORCA-1741). */
+  answeringHosts?: () => Promise<ReadonlySet<string>>
 }
 
 const SOURCE_COLUMNS = `f.dispatch_id AS dispatchId, t.task_title AS taskTitle,
@@ -248,13 +252,18 @@ export async function remoteGameMembersOf(
   sources: readonly RemoteGameMemberSource[],
   reads: RemoteMemberReads
 ): Promise<GameAgent[]> {
+  const answering = reads.answeringHosts?.().catch(() => new Set<string>())
+  const heard = new Set<string>()
   const members = await Promise.all(
     oneSourcePerWorktree(sources).map(async (source): Promise<GameAgent | null> => {
       const answer = await reads.showOf(source).then(
-        (show) => ({ answered: true, show }),
-        () => ({ answered: false, show: null })
+        (show) => ({ answered: true, show, readError: null }),
+        (error: unknown) => ({ answered: false, show: null, readError: gameHostReadErrorOf(error) })
       )
       const { show } = answer
+      if (answer.answered) {
+        heard.add(source.environmentId)
+      }
       const { starting, gone, agent, state } = remoteMemberReadingOf(source, answer)
       // Why: an earlier lead's member is only worth listing while its terminal still runs.
       if (source.earlierLead && (show === null || gone)) {
@@ -283,6 +292,7 @@ export async function remoteGameMembersOf(
           host: source.hostName,
           environmentId: source.environmentId,
           stateKnown: answer.answered,
+          ...(answer.readError ? { readError: answer.readError } : {}),
           ...(source.earlierLead ? { earlierLead: true as const } : {}),
           ...(source.ticketDone ? { ticketDone: true as const } : {}),
           ...(gone ? { gone: true as const } : {}),
@@ -332,7 +342,7 @@ export async function remoteGameMembersOf(
       }
     })
   )
-  return members.filter((member): member is GameAgent => member !== null)
+  return withHostAnswered(members, new Set([...heard, ...((await answering) ?? [])]))
 }
 
 function latestActivityOf(dispatchAt: string | null, hookAt: number | undefined): string | null {
