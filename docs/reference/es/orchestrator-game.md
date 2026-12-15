@@ -400,7 +400,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 3b7f44535e07bc97 -->
+<!-- sourceHash: 09c45810b35ddc26 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -546,15 +546,40 @@ una semana: 10 compactaciones en 124 sesiones de miembros, todas automáticas, c
 el pane de un miembro el mod compacta la conversación principal con `$.session.compact` del motor,
 1,5 s después de que termina un turno, cuando el turno cerró una tarea (un `orca orchestration send
 --type worker_done` o `merge_ready` que salió bien, o `gh pr create`) por encima del umbral de la
-cuenta (120k por defecto), o al final de cualquier turno por encima del 80 % de la ventana. Nunca a
-mitad de una tarea por debajo de eso, en un turno interrumpido, un subagente, el líder (ver
-`compactionLimit`) ni un `claude` anidado. El resumen conserva el ticket, la ruta del brief, los ids y
+cuenta (120k por defecto), o al final de cualquier turno por encima del 80 % de la ventana. Desde
+ORCA-1753 el líder y cualquier otro pane que Orca lanzó (define `ORCA_PANE_KEY`) siguen la misma
+regla con sus propios límites de tarea: el del líder es un merge o una cola (`gh pr merge`, `game
+merge`, `game queue`) o un miembro que detuvo o descartó (`game stop`, `game drop`), por encima de
+la mitad de su ventana o del umbral de la cuenta, el mayor, para que gaste `compactionLimit` despacio
+(cada una sigue contando); el de otro pane es `gh pr create` o `gh pr merge`. El resumen del líder
+conserva que es el líder, su watch, cada miembro en curso con sus ids y PR, cada pregunta `oq_` y la
+ruta del handoff. La ventana es aquella con la que compacta Claude (la del desglose de `/context`,
+400k en una cuenta gestionada), no el 1M del modelo. Nunca a mitad de una tarea por debajo del
+límite duro, a mitad de un turno (la compactación corre solo cuando termina un turno principal),
+mientras espera un `orchestration ask` que la sesión mandó al fondo (hasta que llega su notificación
+o pasa su timeout), tras un turno interrumpido, en un subagente ni en un `claude` anidado. Cada fila del
+registro dice su `role`. El resumen de un miembro conserva el ticket, la ruta del brief, los ids y
 comandos `orca orchestration`, la rama, los commits, los PR con el reporte enviado para cada uno, las
 decisiones y lo que falta. Antes vuelve a leer el contexto y se aparta si otro steward o la persona
 ya compactaron. La línea de estado dice `context 140k → 12k (task closed)`; los últimos 50
 movimientos quedan en la clave `contextSteward` del store del mod (el transcript los escribe con
 `trigger` `manual`). Un miembro headless (`claude -p`, SDK) aún no puede compactar desde un mod:
 registra `failed` con el motivo.
+
+**La compuerta PreCompact (ORCA-1030, ORCA-1753).** Toda sesión de Claude en un pane de Orca consulta
+la compuerta de Orca (`claude-precompact-gate.sh`, `.cmd` en Windows, instalada en local y por SSH o
+WSL) antes de una compactación automática; un `/compact` que escribe la persona nunca la consulta.
+La compuerta lee la ventana con la que compacta Claude: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, si no el
+primer archivo de settings que nombra una válida (managed, el `settings.local.json` del proyecto, su
+`settings.json` y luego el del usuario bajo `CLAUDE_CONFIG_DIR`), la entrada del modelo en
+`modelSettings` antes del `autoCompactWindow` de primer nivel del archivo. Sin ninguna, o con
+`"auto"`, Claude puede tomar su ventana de la cuenta, de un experimento o del valor por defecto del
+modelo, que la compuerta no puede leer, así que permite; también permite mientras
+`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` mueve el punto de compactación del propio Claude. Para una ventana W retiene por debajo de W − 33k (donde Claude pide), permite desde
+W − 20k, y en esa franja permite solo mientras la caché del prompt está caliente; con la ventana
+gestionada de 400k eso es de 367k a 380k
+([`precompact-gate-bands.ts`](../../../src/main/claude/precompact-gate-bands.ts)). Un modelo
+desconocido o un archivo de settings que no puede leer permite.
 
 Las opciones del mod, guardadas por cuenta en su configuración de Claude (`/config` o
 `pluginConfigs`), eligen `contextSteward` (`active` por defecto, `measure` para solo registrar y decir

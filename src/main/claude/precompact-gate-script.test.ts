@@ -1,128 +1,43 @@
-import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   cacheEnvOf,
   cacheTtlOf
 } from '../../../resources/claude-plugins/orca-game/hooks/steward-cache'
+import { preCompactGateBandsOf } from './precompact-gate-bands'
 import {
-  getPreCompactGateScript,
-  PRECOMPACT_GATE_CEILING,
-  PRECOMPACT_GATE_DUE
-} from './precompact-gate-script'
+  ALLOW,
+  assistantLine,
+  dir,
+  gate,
+  HOLD,
+  hookInput,
+  MIN,
+  runGate,
+  transcriptOf,
+  type Turn
+} from './precompact-gate-test-harness'
 
-const dir = mkdtempSync(join(tmpdir(), 'orca-precompact-gate-'))
-const isWindows = process.platform === 'win32'
-const scriptPath = join(dir, isWindows ? 'gate.cmd' : 'gate.sh')
-writeFileSync(scriptPath, getPreCompactGateScript('local'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+// The managed account's 400k window (auto-compact-window-seed.ts): due 367k, ceiling 380k.
+const { due: DUE, ceiling: CEILING } = preCompactGateBandsOf(400_000)
+const WARM_BAND = Math.round((DUE + CEILING) / 2)
+const BELOW_DUE = DUE - 50_000
 
-const MIN = 60_000
-const WARM_BAND = Math.round((PRECOMPACT_GATE_DUE + PRECOMPACT_GATE_CEILING) / 2)
-const BELOW_DUE = PRECOMPACT_GATE_DUE - 50_000
-
-type Turn = {
-  model?: string
-  context: number
-  ageMs: number
-  written?: { ephemeral1h: number; ephemeral5m: number }
-  sidechain?: boolean
-}
-
-// Why this shape: a Claude Code 2.1.325 transcript line, keys in its order, with decoy keys in a
-// tool input before the usage and a nested iterations usage after it.
-function assistantLine(turn: Turn): string {
-  const written = turn.written ?? { ephemeral1h: 4000, ephemeral5m: 0 }
-  const creation = written.ephemeral1h + written.ephemeral5m
-  return JSON.stringify({
-    parentUuid: 'p',
-    isSidechain: turn.sidechain ?? false,
-    type: 'assistant',
-    message: {
-      model: turn.model ?? 'claude-opus-5-5',
-      id: 'msg_1',
-      type: 'message',
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          name: 'Agent',
-          input: {
-            model: 'haiku',
-            timestamp: '2001-01-01T00:00:00.000Z',
-            usage: { input_tokens: 1 }
-          }
-        }
-      ],
-      stop_reason: 'tool_use',
-      usage: {
-        input_tokens: 10,
-        cache_creation_input_tokens: creation,
-        cache_read_input_tokens: turn.context - 10 - creation - 50,
-        output_tokens: 50,
-        cache_creation: {
-          ephemeral_5m_input_tokens: written.ephemeral5m,
-          ephemeral_1h_input_tokens: written.ephemeral1h
-        },
-        iterations: [{ input_tokens: 999_999_999, output_tokens: 1 }]
-      }
-    },
-    requestId: 'req_1',
-    uuid: 'u',
-    timestamp: new Date(Date.now() - turn.ageMs).toISOString(),
-    userType: 'external',
-    cwd: '/work',
-    sessionId: 's',
-    version: '2.1.325'
+describe('PreCompact gate bands at the managed 400k window (ORCA-1753)', () => {
+  it('lets a 400k window compact at 380k, warm or cold, where it was held until 637.5k', () => {
+    expect(gate([{ context: 380_000, ageMs: 1 * MIN }])).toBe(ALLOW)
+    expect(gate([{ context: 380_000, ageMs: 120 * MIN }])).toBe(ALLOW)
   })
-}
 
-let fileCount = 0
-function transcriptOf(lines: string[]): string {
-  const path = join(dir, `t${fileCount++}.jsonl`)
-  writeFileSync(path, lines.map((line) => `${line}\n`).join(''))
-  return path
-}
-
-// Why these keys: the PreCompact input Claude Code 2.1.325 sent in the ORCA-1030 probe.
-function hookInput(transcriptPath: string): string {
-  return JSON.stringify({
-    session_id: 's',
-    transcript_path: transcriptPath,
-    cwd: '/work',
-    prompt_id: 'p',
-    hook_event_name: 'PreCompact',
-    trigger: 'auto',
-    custom_instructions: null
+  it('places the due point where Claude Code asks and the ceiling at the window end', () => {
+    expect(preCompactGateBandsOf(400_000)).toEqual({ due: 367_000, ceiling: 380_000 })
   })
-}
 
-function runGate(input: string, env: Record<string, string> = {}): number | null {
-  const [command, args] = isWindows
-    ? ['cmd.exe', ['/d', '/c', scriptPath]]
-    : ['/bin/sh', [scriptPath]]
-  const result = spawnSync(command, args, {
-    input,
-    env: {
-      PATH: process.env.PATH ?? '',
-      SystemRoot: process.env.SystemRoot ?? '',
-      ORCA_PANE_KEY: 'pane',
-      ...env
-    },
-    timeout: 15_000
+  it('keeps the native 1M window below its blocking limit', () => {
+    expect(preCompactGateBandsOf(1_000_000)).toEqual({ due: 967_000, ceiling: 850_000 })
   })
-  return result.status
-}
 
-const gate = (turns: Turn[], env: Record<string, string> = {}): number | null =>
-  runGate(hookInput(transcriptOf(turns.map(assistantLine))), env)
-
-const HOLD = 2
-const ALLOW = 0
-
-describe('PreCompact gate bands (ORCA-1030)', () => {
   it('holds below the due point, even while the cache is warm', () => {
     expect(gate([{ context: BELOW_DUE, ageMs: 1 * MIN }])).toBe(HOLD)
     expect(gate([{ context: BELOW_DUE, ageMs: 120 * MIN }])).toBe(HOLD)
@@ -133,21 +48,17 @@ describe('PreCompact gate bands (ORCA-1030)', () => {
     expect(gate([{ context: WARM_BAND, ageMs: 61 * MIN }])).toBe(HOLD)
   })
 
-  it('always allows at or above the ceiling', () => {
-    expect(gate([{ context: PRECOMPACT_GATE_CEILING, ageMs: 120 * MIN }])).toBe(ALLOW)
-  })
-
-  it('places the ceiling below the 1M blocking limit and the due point at 75% of it', () => {
-    expect(PRECOMPACT_GATE_CEILING).toBe(850_000)
-    expect(PRECOMPACT_GATE_DUE).toBe(637_500)
+  it('always allows at or above the ceiling, a cold cache included', () => {
+    expect(gate([{ context: CEILING, ageMs: 120 * MIN }])).toBe(ALLOW)
+    expect(gate([{ context: 700_000, ageMs: 120 * MIN }])).toBe(ALLOW)
   })
 
   it('judges the last main-thread assistant turn, skipping sidechain and synthetic lines', () => {
     const turns: Turn[] = [
       { context: WARM_BAND, ageMs: 120 * MIN },
       { context: BELOW_DUE, ageMs: 1 * MIN },
-      { context: PRECOMPACT_GATE_CEILING + 1, ageMs: 1 * MIN, sidechain: true },
-      { context: PRECOMPACT_GATE_CEILING + 1, ageMs: 1 * MIN, model: '<synthetic>' }
+      { context: CEILING + 1, ageMs: 1 * MIN, sidechain: true },
+      { context: CEILING + 1, ageMs: 1 * MIN, model: '<synthetic>' }
     ]
     expect(gate(turns)).toBe(HOLD)
   })
