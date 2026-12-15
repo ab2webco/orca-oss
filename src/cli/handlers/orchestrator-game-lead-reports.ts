@@ -26,6 +26,10 @@ export const flushingLeadReportDeps = (deps: LeadWatchDeps): LeadReportDeps => (
 })
 
 const REPORT_WAIT_MS = 900_000
+// Why short with ticks: a hung wait must surface within the mod's stall limit, not after 15 min (ORCA-1750).
+const TICKING_WAIT_MS = 30_000
+/** What the report wait prints each round when its runner asks, so a watch that stops reading mail shows (ORCA-1750). */
+export const LEAD_WATCH_TICK = 'tick'
 // Why slow: another wait holds the Run's mail until it ends, often a lead's old hand-armed report wait.
 const HELD_RETRY_MS = 30_000
 
@@ -54,6 +58,8 @@ export type LeadReportCaller = {
   paneKey: string | undefined
   /** The CLI the lead runs, so the reads a line names are not a bare `orca` that may be another program. */
   cli: string
+  /** Print a flushed `tick` each round, for a runner that restarts a silent watch (the orca-game mod). */
+  ticks?: boolean
 }
 
 /**
@@ -66,7 +72,7 @@ export async function watchLeadReports(
   caller: LeadReportCaller,
   deps: LeadReportDeps
 ): Promise<never> {
-  const { terminal, paneKey, cli } = caller
+  const { terminal, paneKey, cli, ticks = false } = caller
   if (!terminal) {
     deps.print(
       "alert reports are not in this watch: this shell has no Orca terminal handle, so it cannot wait for them. Run it in the lead's pane; alerts keep coming."
@@ -86,7 +92,19 @@ export async function watchLeadReports(
     }
     await deps.flush()
   }
+  // Why flushed: a tick proves the round ran and the reader drains the pipe, as a report needs.
+  const beat = async (): Promise<void> => {
+    if (ticks) {
+      deps.print(LEAD_WATCH_TICK)
+      await deps.flush()
+    }
+  }
+  let isFirstRound = true
   for (;;) {
+    if (!isFirstRound) {
+      await beat()
+    }
+    isFirstRound = false
     try {
       if (isLegacyHeld) {
         // Why peek: the host refuses a consuming read while legacy mail is unread (ORCA-1554).
@@ -106,6 +124,7 @@ export async function watchLeadReports(
           unseen.forEach((message) => shown.add(message.id))
         }
         isLegacyHeld = false
+        await beat()
         await deps.sleep(HELD_RETRY_MS)
         continue
       }
@@ -117,7 +136,7 @@ export async function watchLeadReports(
         compatibilityCliCommand: RPC_CLI_NAMES.has(cli) ? cli : undefined,
         ack,
         wait: true,
-        timeoutMs: REPORT_WAIT_MS
+        timeoutMs: ticks ? TICKING_WAIT_MS : REPORT_WAIT_MS
       })
       ack = undefined
       attempt = 0
@@ -152,6 +171,7 @@ export async function watchLeadReports(
           )
           isHeldReported = true
         }
+        await beat()
         await deps.sleep(HELD_RETRY_MS)
         continue
       }
@@ -165,6 +185,7 @@ export async function watchLeadReports(
         )
         throw error
       }
+      await beat()
       await deps.sleep(RECONNECT_MS[Math.min(attempt, RECONNECT_MS.length - 1)])
       attempt += 1
     }

@@ -1525,7 +1525,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: 9bf8eb7eb71bbcf9 -->
+<!-- sourceHash: 5db2f343b40b3741 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1663,6 +1663,12 @@ fijan el criterio:
   `game watch --lead` por su cuenta durante toda la sesión
   ([`lead-watch-delivery.ts`](../../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
   y la reinicia 5 s después de que termina, así que ningún Monitor que expira deja ciego al líder.
+  También reinicia una vigilancia que deja de leer el correo (ORCA-1750): inicia la CLI con
+  `ORCA_GAME_WATCH_TICKS=1`, así la espera de reportes espera como mucho 30 s por ronda e imprime un
+  `tick` vaciado tras cada una, que el mod nunca entrega; una vigilancia que dio ticks y luego no
+  imprimió nada durante 90 s se termina y se inicia de nuevo, y el líder recibe una sola línea
+  `alert lead watch went silent …`. Una CLI anterior ignora la variable y no imprime ticks, y su
+  vigilancia nunca se reinicia por estar callada.
   Entrega las líneas `alert` y `report` al líder en una sola entrega (hasta 40 líneas, 2 s después
   de una ráfaga): una fila de usuario oculta con las líneas (`$.session.append`, guardada `isMeta`,
   que el modelo lee y que ni la terminal ni el chat de Orca dibujan) y luego un prompt que solo las

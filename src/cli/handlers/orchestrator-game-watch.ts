@@ -212,7 +212,9 @@ export const ORCHESTRATOR_GAME_WATCH_HANDLERS: Record<string, CommandHandler> = 
         {
           terminal: process.env.ORCA_TERMINAL_HANDLE || undefined,
           paneKey: process.env.ORCA_PANE_KEY || undefined,
-          cli: gameLeadCliOf(process.env)
+          cli: gameLeadCliOf(process.env),
+          // Why env, not a flag: an older CLI ignores it, where an unknown flag would end the watch.
+          ticks: process.env.ORCA_GAME_WATCH_TICKS === '1'
         },
         flushingLeadReportDeps(realLeadWatchDeps)
       )

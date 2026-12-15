@@ -20,6 +20,7 @@ const STATE = {
 const REPORT =
   'report worker_done ORCA-12 PR #12@1a2b3c4d5e success, claims 1 unit "PR #12 ready" read: msg_1'
 const ALERT = 'alert Merlin (ORCA-9) is idle with no PR'
+const QUESTION = 'report question ORCA-41 "may I run local E2E on m1?" read: relay_a018cf561db4'
 // Ends the fake watch, as Orca ends the CLI once the mod lets go of it.
 const EXIT = Symbol('exit')
 
@@ -45,6 +46,7 @@ const start = async ($: Engine, on: On, world: World) => {
   const shown: string[] = []
   let rows: string[] = []
   const spawned: string[][] = []
+  const envs: (Record<string, string> | undefined)[] = []
   const ran: string[] = []
   const lines: (string | typeof EXIT)[] = []
   let wake: (() => void) | null = null
@@ -104,6 +106,9 @@ const start = async ($: Engine, on: On, world: World) => {
   }))
   on('process.spawn', async function* (_$, e) {
     spawned.push([...e.argv])
+    if (e.argv.includes('--lead')) {
+      envs.push(e.env)
+    }
     if (!e.argv.includes('--lead')) {
       // The fleet watch: quiet until the test pushes a change.
       for (;;) {
@@ -156,7 +161,7 @@ const start = async ($: Engine, on: On, world: World) => {
     await clock.settle()
   }
   const leadWatches = () => spawned.filter((argv) => argv.includes('--lead'))
-  return { clock, prompts, shown, appended, ran, print, push, exit, leadWatches }
+  return { clock, prompts, shown, appended, ran, print, push, exit, leadWatches, envs }
 }
 
 const TURN_END = { turnId: 't1', answer: 'Done.', reason: 'completed', isAborted: false } as never
@@ -398,5 +403,56 @@ describe("the lead's watch, run by the mod", () => {
     })
     await former.clock.advance(30_000)
     expect(former.leadWatches()).toEqual([])
+  })
+
+  // Why: on 2026-12-15 the mod held a watch that read no mail for hours, and nothing told the lead (ORCA-1750).
+  test('restarts a watch that ticked and then went silent, says so once, and hands over the held question the new watch brings', async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
+    await lead.print('tick\n')
+    await lead.clock.advance(60_000)
+    await lead.clock.settle()
+    expect(lead.leadWatches()).toHaveLength(1)
+
+    await lead.clock.advance(60_000)
+    await lead.clock.settle()
+    expect(lead.leadWatches()).toHaveLength(2)
+
+    // The member's resumed ask is the same question: the new watch's first delivery brings it.
+    await lead.print(`tick\n${QUESTION}\n`)
+    await lead.clock.advance(2000)
+    await lead.clock.settle()
+
+    const read = lead.prompts.join('\n')
+    expect(read.split('lead watch went silent for').length - 1).toBe(1)
+    expect(read).toContain(QUESTION)
+    expect(lead.prompts.some((one) => one.split('\n').includes('tick'))).toBe(false)
+  })
+
+  test('asks the CLI for ticks, and never restarts a watch from a CLI that prints none, however quiet', async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
+    expect(lead.envs[0]).toMatchObject({ ORCA_GAME_WATCH_TICKS: '1' })
+
+    await lead.print(`${REPORT}\n`)
+    await lead.clock.advance(150_000)
+    await lead.clock.settle()
+
+    expect(lead.prompts.join('\n')).not.toContain('went silent')
+    expect(lead.prompts.join('\n')).toContain(REPORT)
+  })
+
+  test('hands a question printed while the lead is busy in a turn over once that turn ends', async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '' })
+    await $.turn.start({ text: 'Review #1920', turnId: 't1' })
+
+    await lead.print(`${QUESTION}\n`)
+    await lead.clock.advance(60_000)
+    await lead.clock.settle()
+    expect(lead.prompts).toEqual([])
+
+    await $.turn.complete(TURN_END)
+    await lead.clock.advance(2000)
+    await lead.clock.settle()
+    expect(lead.prompts).toHaveLength(1)
+    expect(lead.prompts[0]).toContain(QUESTION)
   })
 })

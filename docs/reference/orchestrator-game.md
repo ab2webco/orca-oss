@@ -1537,7 +1537,12 @@ state the bar:
   project's lead (it ran `game lead`, or came back as the lead), the orca-game mod runs
   `game watch --lead` itself for the session's life
   ([`lead-watch-delivery.ts`](../../resources/claude-plugins/orca-game/hooks/lead-watch-delivery.ts))
-  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It hands the
+  and restarts it 5 s after it ends, so no Monitor expiry leaves the lead blind. It also restarts
+  a watch that stops reading mail (ORCA-1750): it starts the CLI with `ORCA_GAME_WATCH_TICKS=1`, so
+  the report wait waits at most 30 s a round and prints a flushed `tick` after each, which the mod
+  never delivers; a watch that ticked and then printed nothing for 90 s is ended and started again,
+  and the lead gets one `alert lead watch went silent …` line. An older CLI ignores the variable and
+  prints no ticks, and its watch is never restarted for being quiet. It hands the
   `alert` and `report` lines to the lead in one delivery (at most 40 lines, 2 s after a burst): a
   hidden user row with the lines (`$.session.append`, stored `isMeta`, which the model reads and
   neither the terminal nor Orca's chat draws), then one prompt that only counts them

@@ -10,8 +10,10 @@ import {
   deliveryTextOf,
   leadWatchFailedPromptOf,
   leadWatchDeliveryOf,
+  leadWatchStalledAlertOf,
   LEAD_WATCH_RUN_BY_MOD,
   LINES_PER_PROMPT,
+  WATCH_TICKS_ENV,
   watchLinesOf
 } from './lead-watch-lines'
 
@@ -27,8 +29,16 @@ const RESTART_MS = 5000
 // Why: a CLI without `--lead` or a bad ORCA_GAME_CLI ends at once; a real watch runs until Orca closes.
 const LIVED_MS = 10_000
 const WHY_MAX = 300
+// Why 90 s: a ticking CLI prints at least every ~60 s (a 30 s wait, its socket cut at 60 s), so this is a dead watch.
+const STALL_MS = 90_000
 
-type Watch = { isStopped: boolean; child?: AsyncGenerator<unknown, unknown> }
+type Watch = {
+  isStopped: boolean
+  child?: AsyncGenerator<unknown, unknown>
+  /** When the watch last printed anything, or started. */
+  heardAt: number
+  isTicked: boolean
+}
 
 // Why session state: the host acked each line once the CLI printed it, so a stop or a reload must keep it.
 const pendingLines = atom({ plugin: 'orca-game', key: 'leadWatchPending' } as const, [] as string[])
@@ -44,6 +54,10 @@ let failure: string | undefined
 let isPreambleTold = false
 // A count line whose lines already sit in the conversation but whose prompt did not enter (ORCA-1696).
 let owedText: string | undefined
+// Why module state: once a watch here ticked, a new one that never prints is as dead as a silent one (ORCA-1750).
+let isTickingCli = false
+// One alert per run of stalls: a watch that ticks again ends the run.
+let isStallTold = false
 
 /** Whether the mod runs the lead's watch now, so a second one the lead arms is refused. */
 export const isLeadWatchRunning = (): boolean => watch !== undefined
@@ -187,21 +201,31 @@ async function runWatch($: EngineInterface, own: Watch): Promise<void> {
       return
     }
     const startedAt = await $.clock.now()
+    own.heardAt = startedAt
     let rest = ''
     let stderr = ''
     try {
-      const child = $.process.spawn({ argv: invocation.argv, env: invocation.env })
+      const child = $.process.spawn({
+        argv: invocation.argv,
+        env: { ...invocation.env, [WATCH_TICKS_ENV]: '1' }
+      })
       own.child = child
       for await (const piece of child) {
         if (own.isStopped) {
           break
         }
+        own.heardAt = await $.clock.now()
         if (piece.stream !== 'stdout') {
           stderr = `${stderr}${piece.text}`.slice(-WHY_MAX * 4)
           continue
         }
         const read = watchLinesOf(rest, piece.text)
         rest = read.rest
+        if (read.isTicked) {
+          own.isTicked = true
+          isTickingCli = true
+          isStallTold = false
+        }
         if (read.lines.length > 0) {
           const lines = read.lines
           await update($, pendingLines, (all) => [...all, ...lines]).catch(() => undefined)
@@ -244,6 +268,24 @@ function stopLeadWatch(): void {
   watch = undefined
 }
 
+/** Ends a watch that ticked and then went silent, and queues the alert that says so (ORCA-1750). */
+async function endStalledWatch($: EngineInterface): Promise<void> {
+  const held = watch
+  if (held === undefined || !(held.isTicked || isTickingCli)) {
+    return
+  }
+  const silentMs = (await $.clock.now()) - held.heardAt
+  if (silentMs <= STALL_MS || watch !== held) {
+    return
+  }
+  stopLeadWatch()
+  if (!isStallTold) {
+    isStallTold = true
+    const alert = leadWatchStalledAlertOf(Math.round(silentMs / 1000))
+    await update($, pendingLines, (all) => [...all, alert]).catch(() => undefined)
+  }
+}
+
 /** Runs the lead's watch while this session is the project's lead, and stops it once it is not. */
 export async function syncLeadWatch($: EngineInterface): Promise<void> {
   const isLead = await isLeadStarted($)
@@ -252,11 +294,12 @@ export async function syncLeadWatch($: EngineInterface): Promise<void> {
     stopLeadWatch()
     return
   }
+  await endStalledWatch($)
   // Why wait for a state: an unread fleet cannot say another pane leads.
   if (state === null || watch !== undefined || hasGivenUp) {
     return
   }
-  const own: Watch = { isStopped: false }
+  const own: Watch = { isStopped: false, heardAt: await $.clock.now(), isTicked: false }
   watch = own
   deliverSoon($, BURST_MS)
   void runWatch($, own)
