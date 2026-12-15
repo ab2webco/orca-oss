@@ -30,6 +30,7 @@ export function McpCustomServerStep({
   initial,
   saved,
   onAdded,
+  onPartlySaved,
   headerPrefixes = NO_PREFIXES,
   onCancel
 }: {
@@ -41,6 +42,8 @@ export function McpCustomServerStep({
   headerPrefixes?: Readonly<Record<string, string>>
   /** The servers saved: one, or every one a paste named; only while the dialog shows. */
   onAdded: (servers: OrcaMcpServer[]) => void
+  /** A paste that stopped on an error after saving some: the list must read the store again. */
+  onPartlySaved?: () => void
   onCancel: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -120,10 +123,17 @@ export function McpCustomServerStep({
         onSaveMany={async (configs) => {
           const added: OrcaMcpServer[] = []
           // One at a time: each save rewrites the store's one list.
-          for (const config of configs) {
-            const server = await add(config)
-            added.push(server)
-            setSavedNames((names) => [...names, server.name])
+          try {
+            for (const config of configs) {
+              const server = await add(config)
+              added.push(server)
+              setSavedNames((names) => [...names, server.name])
+            }
+          } catch (error) {
+            if (added.length > 0 && mounted.current) {
+              onPartlySaved?.()
+            }
+            throw error
           }
           done(added)
         }}

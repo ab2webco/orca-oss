@@ -151,7 +151,7 @@ export function McpServersAddDialog({
   servers: readonly OrcaMcpServer[]
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** After any add, so the list reads the store again. */
+  /** After any add, so the list reads the store again; also when a paste saved only some. */
   onAdded: () => void
   /** A server already in Orca's list, picked from the catalog: its editor opens. */
   onManage: (server: OrcaMcpServer) => void
@@ -231,6 +231,7 @@ export function McpServersAddDialog({
             initial={step.initial}
             headerPrefixes={step.headerPrefixes}
             onAdded={added}
+            onPartlySaved={onAdded}
             onCancel={() => setStep(null)}
           />
         ) : step?.kind === 'variable' ? (

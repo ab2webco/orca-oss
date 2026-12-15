@@ -173,6 +173,48 @@ describe('OrcaMcpServersSection', () => {
     expect(mocks.toast.success).toHaveBeenCalledWith('2 servers added', expect.anything())
   })
 
+  it('names one checked server in the singular', async () => {
+    await openAdd()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Custom server' })[0])
+    fireEvent.change(screen.getByLabelText('Server URL, start command or config'), {
+      target: {
+        value: JSON.stringify({
+          mcpServers: {
+            plane: { command: 'npx', args: ['-y', 'plane-mcp'] },
+            sentry: { url: 'https://mcp.sentry.dev/mcp' }
+          }
+        })
+      }
+    })
+
+    expect(await screen.findByRole('button', { name: 'Add 1 server' })).toBeInTheDocument()
+  })
+
+  it('reads the list again when a paste stops partway, so the servers it saved show', async () => {
+    mocks.save
+      .mockImplementationOnce(async (input) => savedAs(input))
+      .mockResolvedValueOnce({ ok: false, error: 'the disk is full' })
+    await openAdd()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Custom server' })[0])
+    fireEvent.change(screen.getByLabelText('Server URL, start command or config'), {
+      target: {
+        value: JSON.stringify({
+          mcpServers: {
+            sentry: { url: 'https://mcp.sentry.dev/mcp' },
+            files: { command: 'npx', args: ['-y', 'files-mcp'] }
+          }
+        })
+      }
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 2 servers' }))
+
+    expect(await screen.findByText('the disk is full')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+  })
+
   it('edits in the same editor, the saved token kept masked and the id kept', async () => {
     render(<OrcaMcpServersSection />)
     await screen.findByText('plane')

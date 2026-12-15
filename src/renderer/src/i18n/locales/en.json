@@ -240,7 +240,11 @@
       "custom": {
         "noneChecked": "Check a server to add.",
         "addMany": "Add {{count}} servers",
+        "addMany_one": "Add {{count}} server",
+        "addMany_other": "Add {{count}} servers",
         "found": "Found {{count}} servers",
+        "found_one": "Found {{count}} server",
+        "found_other": "Found {{count}} servers",
         "foundTaken": "Already added",
         "foundUrl": "URL · {{line}}",
         "foundCommand": "Command · {{line}}",
@@ -264,6 +268,8 @@
       "toast": {
         "added": "{{name}} added",
         "addedMany": "{{count}} servers added",
+        "addedMany_one": "{{count}} server added",
+        "addedMany_other": "{{count}} servers added",
         "newSessions": "Applies to new sessions"
       },
       "catalogLine": {

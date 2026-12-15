@@ -213,7 +213,11 @@
       "custom": {
         "noneChecked": "Marca un servidor para agregarlo.",
         "addMany": "Agregar selección ({{count}})",
+        "addMany_one": "Agregar {{count}} servidor",
+        "addMany_other": "Agregar {{count}} servidores",
         "found": "Servidores encontrados: {{count}}",
+        "found_one": "{{count}} servidor encontrado",
+        "found_other": "{{count}} servidores encontrados",
         "foundTaken": "Ya agregado",
         "foundUrl": "URL · {{line}}",
         "foundCommand": "Comando · {{line}}",
@@ -237,6 +241,8 @@
       "toast": {
         "added": "{{name}} agregado",
         "addedMany": "Servidores agregados: {{count}}",
+        "addedMany_one": "{{count}} servidor agregado",
+        "addedMany_other": "{{count}} servidores agregados",
         "newSessions": "Se aplica a las sesiones nuevas"
       },
       "catalogLine": {

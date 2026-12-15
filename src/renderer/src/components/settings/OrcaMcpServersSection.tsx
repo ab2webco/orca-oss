@@ -121,7 +121,11 @@ export function OrcaMcpServersSection(): React.JSX.Element {
         open={editing !== null}
         onOpenChange={(open) => (open ? undefined : setEditing(null))}
       >
-        <DialogContent size="flush" aria-describedby={undefined} className="sm:max-w-120">
+        <DialogContent
+          size="flush"
+          aria-describedby={undefined}
+          className="flex max-h-[calc(100vh-4rem)] flex-col overflow-hidden sm:max-w-120"
+        >
           {editing ? (
             <McpCustomServerStep
               servers={servers ?? []}
