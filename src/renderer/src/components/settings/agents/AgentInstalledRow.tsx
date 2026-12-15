@@ -64,6 +64,7 @@ export function AgentRow({
 }: AgentRowProps): React.JSX.Element {
   const envSummary = stringifyAgentDefaultEnvDraft(envOverride)
   const defaultEnvSummary = stringifyAgentDefaultEnvDraft(defaultEnv)
+  const showOpensAs = isDetected && isEnabled && Boolean(opensAs)
   const [cmdOpen, setCmdOpen] = useState(
     Boolean(cmdOverride) || argsOverride !== defaultArgs || envSummary !== defaultEnvSummary
   )
@@ -128,7 +129,7 @@ export function AgentRow({
             data-agent-row-availability=""
             className={cn(
               'flex',
-              isDetected && isEnabled
+              showOpensAs
                 ? '@max-[42rem]/agent-row:basis-full'
                 : '@max-[42rem]/agent-row:min-w-0 @max-[42rem]/agent-row:max-w-[calc(100%-4.25rem)]'
             )}
@@ -140,8 +141,9 @@ export function AgentRow({
             />
           </div>
 
-          {/* Upstream 1.4.309's per-agent choice; the default agent moved to New agents. */}
-          {isDetected && isEnabled && opensAs ? (
+          {/* Upstream 1.4.309's per-agent choice; the default agent moved to New agents. The
+              placeholder hides when wrapping, or its gap pushes the chevron onto its own line. */}
+          {showOpensAs && opensAs ? (
             <div
               data-agent-opens-as={agentId}
               className="flex @max-[42rem]/agent-row:min-w-0 @max-[42rem]/agent-row:max-w-[calc(100%-4.25rem)]"
@@ -160,7 +162,7 @@ export function AgentRow({
               />
             </div>
           ) : isDetected ? (
-            <span aria-hidden />
+            <span aria-hidden className="@max-[42rem]/agent-row:hidden" />
           ) : null}
 
           <a
