@@ -10,7 +10,7 @@ import { writeSettings } from './helpers/settings-write'
 import {
   installFakeCodex,
   openCodexChat,
-  readFakeCodexReport,
+  waitForFakeCodexReport,
   readFakeCodexTurns,
   sendInCodexChat
 } from './helpers/codex-chat-fake'
@@ -71,5 +71,5 @@ test('the effort picked in a Codex chat is the effort its next turn runs with', 
   await sendInCodexChat(orcaPage, 'Again, with more thought.')
   await expect.poll(() => readFakeCodexTurns(fake).length, { timeout: 30_000 }).toBe(2)
   expect(readFakeCodexTurns(fake)[1]).toEqual(expect.objectContaining({ effort: 'high' }))
-  expect(readFakeCodexReport(fake)?.methods).toContain('model/list')
+  expect((await waitForFakeCodexReport(fake)).methods).toContain('model/list')
 })

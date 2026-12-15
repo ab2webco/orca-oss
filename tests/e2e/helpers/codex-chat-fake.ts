@@ -3,11 +3,19 @@
  * the Codex chat specs (ORCA-1728).
  */
 
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { expect } from '@stablyai/playwright-test'
+
+import { readFakeCodexReport, type FakeCodexReport } from './codex-chat-fake-report'
+
+export {
+  readFakeCodexReport,
+  readFakeCodexTurns,
+  type FakeCodexReport
+} from './codex-chat-fake-report'
 
 const SCRIPTED_CLI = path.join(
   process.cwd(),
@@ -25,12 +33,6 @@ export type FakeCodex = {
   turnsPath: string
   /** The launch env that puts the fake first on PATH. */
   env: Record<string, string>
-}
-
-export type FakeCodexReport = {
-  methods: string[]
-  turnInputs: unknown[]
-  approvalResponses: unknown[]
 }
 
 // Why a wrapper named codex on PATH: detection lists Codex in the new-tab menu and the chat's
@@ -52,21 +54,16 @@ export function installFakeCodex(options: { efforts?: boolean } = {}): FakeCodex
   return { binDir, reportPath, turnsPath, env }
 }
 
-/** The model and effort each turn/start carried, oldest first. */
-export function readFakeCodexTurns(fake: FakeCodex): { model?: string; effort?: string }[] {
-  return existsSync(fake.turnsPath)
-    ? readFileSync(fake.turnsPath, 'utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as { model?: string; effort?: string })
-    : []
-}
-
-/** What the latest app-server saw; each app-server starts a fresh report. */
-export function readFakeCodexReport(fake: FakeCodex): FakeCodexReport | null {
-  return existsSync(fake.reportPath)
-    ? (JSON.parse(readFileSync(fake.reportPath, 'utf8')) as FakeCodexReport)
-    : null
+/** The fake's report once it reads whole: the fake rewrites it in place on every message. */
+export async function waitForFakeCodexReport(fake: FakeCodex): Promise<FakeCodexReport> {
+  let report: FakeCodexReport | null = null
+  await expect
+    .poll(() => {
+      report = readFakeCodexReport(fake)
+      return report !== null
+    })
+    .toBe(true)
+  return report as unknown as FakeCodexReport
 }
 
 export async function openCodexChat(page: Page): Promise<void> {

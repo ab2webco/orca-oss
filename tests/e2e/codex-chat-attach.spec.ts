@@ -14,6 +14,7 @@ import {
   installFakeCodex,
   openCodexChat,
   readFakeCodexReport,
+  waitForFakeCodexReport,
   sendInCodexChat
 } from './helpers/codex-chat-fake'
 
@@ -89,7 +90,7 @@ test('an attached image reaches Codex as a local image', async ({
   await expect
     .poll(() => readFakeCodexReport(fake)?.turnInputs.length ?? 0, { timeout: 30_000 })
     .toBe(1)
-  const [input] = readFakeCodexReport(fake)!.turnInputs as Record<string, unknown>[][]
+  const [input] = (await waitForFakeCodexReport(fake)).turnInputs as Record<string, unknown>[][]
   expect(input).toEqual(
     expect.arrayContaining([
       { type: 'localImage', path: expect.stringMatching(/\.png$/) },

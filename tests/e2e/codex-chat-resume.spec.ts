@@ -14,6 +14,7 @@ import {
   installFakeCodex,
   openCodexChat,
   readFakeCodexReport,
+  waitForFakeCodexReport,
   sendInCodexChat
 } from './helpers/codex-chat-fake'
 
@@ -51,7 +52,7 @@ test('a Codex chat resumes its thread after Orca restarts', async ({
     await expect(first.page.getByRole('button', { name: 'Stop the agent' })).toBeHidden({
       timeout: 15_000
     })
-    expect(readFakeCodexReport(fake)?.methods).toContain('thread/start')
+    expect((await waitForFakeCodexReport(fake)).methods).toContain('thread/start')
     await session.close(first.app)
     firstApp = null
 
@@ -66,7 +67,7 @@ test('a Codex chat resumes its thread after Orca restarts', async ({
     await expect
       .poll(() => readFakeCodexReport(fake)?.methods ?? [], { timeout: 30_000 })
       .toContain('thread/resume')
-    expect(readFakeCodexReport(fake)?.methods).not.toContain('thread/start')
+    expect((await waitForFakeCodexReport(fake)).methods).not.toContain('thread/start')
     await expect(second.page.getByRole('textbox', { name: /^Ask anything/ })).toBeVisible({
       timeout: 15_000
     })
@@ -74,7 +75,9 @@ test('a Codex chat resumes its thread after Orca restarts', async ({
 
     await sendInCodexChat(second.page, 'And now?')
     await expect(second.page.getByText('Guest codex reply.')).toBeVisible({ timeout: 30_000 })
-    expect(readFakeCodexReport(fake)?.turnInputs).toEqual([[{ type: 'text', text: 'And now?' }]])
+    expect((await waitForFakeCodexReport(fake)).turnInputs).toEqual([
+      [{ type: 'text', text: 'And now?' }]
+    ])
     await second.page.screenshot({ path: testInfo.outputPath('02-resumed-turn.png') })
   } finally {
     if (secondApp) {

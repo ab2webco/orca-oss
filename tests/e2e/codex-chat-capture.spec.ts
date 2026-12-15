@@ -12,6 +12,7 @@ import {
   installFakeCodex,
   openCodexChat,
   readFakeCodexReport,
+  waitForFakeCodexReport,
   sendInCodexChat
 } from './helpers/codex-chat-fake'
 
@@ -89,7 +90,9 @@ test('a Codex tab opens as a chat and runs a turn on the app-server', async ({
   await expect
     .poll(() => readFakeCodexReport(fake)?.approvalResponses)
     .toEqual([{ decision: 'decline' }])
-  expect(readFakeCodexReport(fake)?.turnInputs).toEqual([[{ type: 'text', text: 'Where am I?' }]])
+  expect((await waitForFakeCodexReport(fake)).turnInputs).toEqual([
+    [{ type: 'text', text: 'Where am I?' }]
+  ])
   await orcaPage.waitForTimeout(800)
   await orcaPage.screenshot({ path: testInfo.outputPath('03-approval-answered.png') })
 
