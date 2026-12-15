@@ -91,11 +91,16 @@ test('Yours: adds from the catalog and as a custom server, edits and removes, an
     .filter({ has: orcaPage.getByRole('heading', { name: 'Yours' }) })
   await expect(yours.getByRole('button', { name: 'Refresh' })).toBeVisible()
   const dialog = orcaPage.getByRole('dialog')
-  // Why: the capture must show the settled dialog, not its zoom-in.
-  const settled = (): Promise<unknown> =>
-    dialog.evaluate((node) =>
+  // Why opacity, not getAnimations(): the capture must show the dialog after its fade-in, and an
+  // animation list read too early is empty.
+  const settled = async (): Promise<void> => {
+    await expect
+      .poll(() => dialog.evaluate((node) => getComputedStyle(node).opacity), { timeout: 5_000 })
+      .toBe('1')
+    await dialog.evaluate((node) =>
       Promise.allSettled(node.getAnimations({ subtree: true }).map((one) => one.finished))
     )
+  }
   const catalogRow = (name: string) =>
     dialog.locator('li').filter({ has: orcaPage.getByText(name, { exact: true }) })
 
@@ -133,7 +138,9 @@ test('Yours: adds from the catalog and as a custom server, edits and removes, an
   await add.click()
   await catalogRow('GitHub').getByRole('button', { name: 'Add' }).click()
   await expect(dialog.getByText('Custom server')).toBeVisible()
-  await expect(dialog.getByLabel('Server URL')).toHaveValue('https://api.githubcopilot.com/mcp/')
+  await expect(dialog.getByLabel('Server URL', { exact: true })).toHaveValue(
+    'https://api.githubcopilot.com/mcp/'
+  )
   const token = dialog.getByLabel('header value 1')
   await token.fill('ghp_secret-token-0123456789')
   await expect(token).toHaveAttribute('type', 'password')
