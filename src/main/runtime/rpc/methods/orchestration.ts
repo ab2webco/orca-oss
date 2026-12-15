@@ -869,6 +869,7 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
           }
         }
         runtime.notifyMessageArrived(to, msg.type)
+        runtime.copyGameMemberMentions(msg)
         return { message: msg }
       }
 
@@ -1424,6 +1425,7 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
         return { message: reply, homeOnly: { dispatchId: federated.dispatch_id } }
       }
       runtime.notifyMessageArrived(original.from_handle, reply.type)
+      runtime.copyGameMemberMentions(reply)
       return { message: reply }
     }
   }),

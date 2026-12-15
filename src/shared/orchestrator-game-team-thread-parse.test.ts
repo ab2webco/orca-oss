@@ -98,3 +98,33 @@ describe('parseGameTeamThread', () => {
     ])
   })
 })
+
+describe('parseGameTeamThread from an older host (ORCA-1754)', () => {
+  it("unflags a member's acknowledgement the host still sends as a waiting escalation", () => {
+    const ack = post({ kind: 'blocked', subject: 'Re: Daily', body: 'no, thanks', waiting: true })
+    const ask = post({ id: 'msg_2', kind: 'blocked', body: 'Which port?', waiting: true })
+
+    const { posts } = parseGameTeamThread({ team: { posts: [ack, ask] } })
+
+    expect(posts.map((one) => [one.id, one.kind, one.waiting])).toEqual([
+      ['msg_1', 'note', false],
+      ['msg_2', 'blocked', true]
+    ])
+  })
+
+  it("reads a newer host's options and @mention targets, and drops malformed ones", () => {
+    const { posts } = parseGameTeamThread({
+      team: {
+        posts: [
+          post({ options: ['a', 'b'], to: ['ORCA-2'] }),
+          { ...post({ id: 'msg_2' }), options: 'a', to: [] }
+        ]
+      }
+    })
+
+    expect(posts.map((one) => [one.options, one.to])).toEqual([
+      [['a', 'b'], ['ORCA-2']],
+      [undefined, undefined]
+    ])
+  })
+})

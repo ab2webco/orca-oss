@@ -1,5 +1,6 @@
 /** `game.inboxThreads`' Team thread as the desktop and the phone read it from any host build. */
 import { z } from 'zod'
+import { gameTeamMailAsks } from './orchestrator-game-team-ask'
 import { parseGameInboxThreads } from './orchestrator-game-inbox-threads-parse'
 import {
   GAME_TEAM_POST_KINDS,
@@ -37,8 +38,27 @@ const Post: z.ZodType<GameTeamPost> = z.object({
       count: z.number().int().min(1)
     })
     .optional()
-    .catch(undefined)
+    .catch(undefined),
+  options: z.array(z.string()).optional().catch(undefined),
+  to: z.array(z.string()).min(1).optional().catch(undefined)
 })
+
+// Why: an older host flags a member's acknowledgement as an escalation that waits (ORCA-1754).
+function askedOf(post: GameTeamPost): GameTeamPost {
+  if (
+    (post.kind !== 'blocked' && !post.waiting) ||
+    post.author.kind !== 'member' ||
+    gameTeamMailAsks({
+      kind: post.kind === 'blocked' ? 'escalation' : 'question',
+      subject: post.subject,
+      body: post.body,
+      options: post.options
+    })
+  ) {
+    return post
+  }
+  return { ...post, kind: post.kind === 'blocked' ? 'note' : post.kind, waiting: false }
+}
 
 /** The host's Team thread, or, from a host too old to send one, its per-ticket threads merged. */
 export function parseGameTeamThread(raw: unknown): GameTeamThread & { fromThreads: boolean } {
@@ -53,7 +73,7 @@ export function parseGameTeamThread(raw: unknown): GameTeamThread & { fromThread
   return {
     posts: posts.flatMap((post: unknown) => {
       const parsed = Post.safeParse(post)
-      return parsed.success ? [parsed.data] : []
+      return parsed.success ? [askedOf(parsed.data)] : []
     }),
     fromThreads: false
   }

@@ -1,4 +1,5 @@
 import type { TeamPrRow } from '../../../src/shared/team-panel-model-types'
+import type { GameTeamMentionable } from '../../../src/shared/orchestrator-game-team-mentions'
 import type { TeamLeadView } from './team-drawer-model'
 import type { TeamThreadPeople } from './TeamThreadPost'
 
@@ -18,4 +19,11 @@ export function teamThreadPeopleOf(view: TeamLeadView): TeamThreadPeople {
     }
   }
   return { lead: view.lead?.name ?? null, byTicket, prByTicket }
+}
+
+/** The members the composer can name with `@`: each with a ticket, by name (ORCA-1754). */
+export function teamThreadMentionablesOf(view: TeamLeadView): GameTeamMentionable[] {
+  return view.members.flatMap((one) =>
+    one.ticket ? [{ ticket: one.ticket, name: one.name || null }] : []
+  )
 }

@@ -30,4 +30,10 @@ describe("this repo's member brief", () => {
           without it."
       `)
   })
+
+  // Why: members can address each other in the Team thread without looping on thanks (ORCA-1754).
+  it('tells a member how to @mention another and never to answer an acknowledgement', () => {
+    expect(GAME_MEMBER_REPORT_RULES).toContain('name them with `@name` or `@ticket`')
+    expect(GAME_MEMBER_REPORT_RULES).toContain('Never answer a thank-you or an acknowledgement')
+  })
 })

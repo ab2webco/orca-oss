@@ -901,6 +901,11 @@ import {
 import { EngramLessonMirror, engramRequestOf } from './orchestrator-game-lesson-engram'
 import { GameMemberSessionStore } from './orchestrator-game-member-session-store'
 import {
+  GameTeamMentions,
+  gameTeamMentionMembersOf
+} from './orchestrator-game-team-mentions-runtime'
+import type { MessageRow as GameMentionMessageRow } from './orchestration/types'
+import {
   cancelQueuedGameLaunch,
   withdrawQueuedGameStarts,
   type GameLaunchCancel
@@ -4470,6 +4475,20 @@ export class OrcaRuntimeService {
       return noteId
     }
   })
+  private readonly gameTeamMentions = new GameTeamMentions({
+    db: () => this.getOrchestrationDb(),
+    mail: {
+      notify: (handle, type) => this.notifyMessageArrived(handle, type),
+      relayMail: (target, mail, runId) =>
+        relayFederatedControlMail(this, this.getOrchestrationDb(), target, mail, { runId })
+    },
+    projectOf: (caller) => this.gameBoardLeadProjectOf(caller),
+    membersOf: async (key) => {
+      const read = await this.gameMemberSessions.read(key)
+      return read.ok ? gameTeamMentionMembersOf(read.members) : []
+    },
+    inboxSourceOf: (lead) => this.gameInboxSourceOfLead(lead)
+  })
   private readonly gameOwnerPoster = new GameOwnerPoster({
     projectOf: (caller) => this.gameBoardLeadProjectOf(caller),
     tellLead: (lead, note) =>
@@ -4478,7 +4497,9 @@ export class OrcaRuntimeService {
         (handle, type) => this.notifyMessageArrived(handle, type),
         lead,
         note
-      )
+      ),
+    mentionMember: (project, ticket, text) =>
+      this.gameTeamMentions.mentionMember(project, ticket, text)
   })
   private readonly gameInboxChange = new GameInboxChangeSignal(() => {
     this.notifier?.gameInboxChanged?.()
@@ -39689,6 +39710,11 @@ export class OrcaRuntimeService {
   }
 
   // Why: wake blocking orchestration.check --wait calls on this handle so they return the new message immediately instead of polling.
+  /** A member's mail to its lead that names others by `@name` reaches them too (ORCA-1754). */
+  copyGameMemberMentions(message: GameMentionMessageRow): void {
+    this.gameTeamMentions.copyMentions(message)
+  }
+
   notifyMessageArrived(handle: string, messageType?: string): void {
     this.gameInboxChange.mailArrived(messageType)
     // Why heartbeats too: a member's first one moves its phase off "starting".

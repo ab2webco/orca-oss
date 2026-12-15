@@ -68,3 +68,22 @@ describe('parseGameInboxThreads', () => {
     expect(parseGameInboxThreads(null)).toEqual({ threads: [], waiting: [], answered: [] })
   })
 })
+
+describe('parseGameInboxThreads from an older host (ORCA-1754)', () => {
+  it('keeps only real asks in Waiting, so Pending does not count an acknowledgement', () => {
+    const item = {
+      id: 'w1',
+      ticket: 'ORCA-1',
+      kind: 'escalation',
+      subject: 'Re: Daily',
+      body: 'no, thanks, I only wait for CI',
+      at: '2026-12-15T10:00:00Z',
+      answerer: 'lead'
+    }
+    const ask = { ...item, id: 'w2', subject: 'Port', body: 'Which port?' }
+
+    expect(parseGameInboxThreads({ waiting: [item, ask] }).waiting.map((one) => one.id)).toEqual([
+      'w2'
+    ])
+  })
+})

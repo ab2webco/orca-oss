@@ -307,6 +307,8 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     // The person answers a member's waiting question in place: its blocked ask returns their words.
     const renamePost = thread.getByTestId(`game-team-post-${renameQuestion}`)
     await renamePost.scrollIntoViewIfNeeded()
+    // ORCA-1754: a question with no options opens its field from Answer, as Pending does.
+    await renamePost.getByRole('button', { name: 'Answer' }).click()
     await renamePost.getByRole('textbox', { name: 'Your answer to ORCA-14' }).fill('Keep Inbox')
     await captureEveryWidth('thread-answer')
     await renamePost.getByRole('textbox', { name: 'Your answer to ORCA-14' }).press('Enter')
@@ -320,9 +322,7 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     ).toBeVisible()
 
     // The person writes to the whole team: it is mail to the lead, and the lead's reply shows here.
-    const composer = teamInbox(orcaPage).getByRole('textbox', {
-      name: 'Your message to the lead, who passes it on'
-    })
+    const composer = teamInbox(orcaPage).getByRole('textbox', { name: 'Your message to the team' })
     // Why: like a chat, the composer sits on the panel's bottom with the thread filling the space above.
     const gapUnder = await composer.evaluate((node) => {
       // Why Bandeja's root: its bottom is the panel's bottom bar (ORCA-1652).
@@ -384,7 +384,7 @@ test("the Inbox shows the team's thread, what waits on the lead and what it answ
     await writeSettings(orcaPage, { uiLanguage: 'es' })
     await expect(relayLine).toContainText('Reenvió tu mensaje a ORCA-12, ORCA-14')
     await expect(
-      teamInbox(orcaPage).getByRole('textbox', { name: 'Tu mensaje al lead, que lo reenvía' })
+      teamInbox(orcaPage).getByRole('textbox', { name: 'Tu mensaje al equipo' })
     ).toBeVisible()
     await orcaPage.screenshot({
       animations: 'disabled',

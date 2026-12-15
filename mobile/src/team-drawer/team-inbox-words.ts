@@ -11,6 +11,7 @@ export type QuestionCardWords = {
   answerOnDesktop: string
   openLink: (link: string) => string
   answerOption: (option: string) => string
+  recommended: string
 }
 
 type Words = QuestionCardWords & {
@@ -34,6 +35,8 @@ type Words = QuestionCardWords & {
   lastOf: (shown: number, count: number) => string
   rejected: string
   failed: string
+  showMore: string
+  showLess: string
 }
 
 export const QUESTION_CARD_ENGLISH: QuestionCardWords = {
@@ -44,7 +47,8 @@ export const QUESTION_CARD_ENGLISH: QuestionCardWords = {
   send: 'Send',
   answerOnDesktop: 'Answer this one from Orca on the desktop.',
   openLink: (link) => `Open ${link}`,
-  answerOption: (option) => `Answer ${option}`
+  answerOption: (option) => `Answer ${option}`,
+  recommended: 'Recommended'
 }
 
 const WORDS: Record<SupportedUiLocale, Words> = {
@@ -70,7 +74,9 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     waiting: (count) => `${count} waiting`,
     lastOf: (shown, count) => `Last ${shown} of ${count}; the rest are on the computer.`,
     rejected: 'Rejected',
-    failed: 'Failed'
+    failed: 'Failed',
+    showMore: 'Show more',
+    showLess: 'Show less'
   },
   es: {
     justNow: 'ahora',
@@ -81,6 +87,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     answerOnDesktop: 'Responde esta desde Orca en el escritorio.',
     openLink: (link) => `Abrir ${link}`,
     answerOption: (option) => `Responder ${option}`,
+    recommended: 'Recomendada',
     forYou: (count) => `Para ti (${count})`,
     memberWaits: (name) => `${name} te espera en su terminal`,
     openTerminal: 'Abrir terminal',
@@ -101,7 +108,9 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     waiting: (count) => `${count} esperando`,
     lastOf: (shown, count) => `Últimos ${shown} de ${count}; el resto está en la computadora.`,
     rejected: 'Rechazado',
-    failed: 'Falló'
+    failed: 'Falló',
+    showMore: 'Ver más',
+    showLess: 'Ver menos'
   }
 }
 

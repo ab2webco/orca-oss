@@ -4,10 +4,14 @@ import { Text } from '../theme/dynamic-type-text'
 import { colors, MIN_TOUCH_TARGET, spacing, typography } from '../theme/mobile-theme'
 import type { TeamDrawerData, TeamLeadView } from './team-drawer-model'
 import { teamThreadPeopleOf } from './team-thread-people'
+
+// Why here too: the sheet pins the composer under this tab and reads both from one place.
+export { TeamThreadComposer } from './TeamThreadComposer'
+export { teamThreadMentionablesOf } from './team-thread-people'
 import type { TeamThreadWords } from './team-thread-words'
 import type { TeamWorkWords } from './team-work-words'
 import { TeamThreadPost } from './TeamThreadPost'
-import { TeamThreadTextBox } from './TeamThreadTextBox'
+import { gameTeamThreadRowsOf } from '../../../src/shared/orchestrator-game-team-thread-rows'
 
 // Why 60: a phone draws every post in the sheet's one scroll view; earlier ones come on a tap.
 const TEAM_THREAD_PAGE = 60
@@ -32,7 +36,8 @@ export function TeamThreadTab({
   const people = useMemo(() => teamThreadPeopleOf(view), [view])
   const { inbox } = team
   const posts = inbox.kind === 'ready' ? inbox.team.posts : []
-  const byId = useMemo(() => new Map(posts.map((post) => [post.id, post])), [posts])
+  // Why rows: replies sit under the post they answer, the newest conversation last (ORCA-1754).
+  const rows = useMemo(() => gameTeamThreadRowsOf(posts), [posts])
   if (inbox.kind !== 'ready') {
     return (
       <Text style={styles.note}>
@@ -40,7 +45,7 @@ export function TeamThreadTab({
       </Text>
     )
   }
-  const hidden = Math.max(0, posts.length - shown)
+  const hidden = Math.max(0, rows.length - shown)
   const earlier = words.earlier(Math.min(hidden, TEAM_THREAD_PAGE))
   return (
     <View style={styles.tab} testID="team-thread">
@@ -56,11 +61,13 @@ export function TeamThreadTab({
           <Text style={styles.earlierText}>{earlier}</Text>
         </Pressable>
       ) : null}
-      {posts.slice(hidden).map((post) => (
+      {rows.slice(hidden).map(({ post, answered, reply, quote }) => (
         <TeamThreadPost
           key={post.id}
           post={post}
-          answered={post.replyTo ? byId.get(post.replyTo) : undefined}
+          answered={answered}
+          reply={reply}
+          quote={quote}
           people={people}
           now={now}
           words={words}
@@ -73,36 +80,7 @@ export function TeamThreadTab({
   )
 }
 
-/** The person's words to the whole team, pinned under the Thread where the action dock sits. */
-export function TeamThreadComposer({
-  words,
-  bottomInset,
-  onPost
-}: {
-  words: TeamThreadWords
-  bottomInset: number
-  onPost: (text: string) => Promise<void>
-}) {
-  return (
-    <View style={[styles.composer, { paddingBottom: bottomInset + spacing.sm }]}>
-      <TeamThreadTextBox
-        placeholder={words.post}
-        label={words.postLabel}
-        sendLabel={words.sendPost}
-        send={words.send}
-        onSend={onPost}
-      />
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
-  composer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSubtle
-  },
   tab: {
     gap: spacing.xs,
     marginBottom: spacing.lg
