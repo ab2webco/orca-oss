@@ -9,7 +9,11 @@ import { resolveNativeChatLaunchSessionOptions } from './native-chat-session-opt
 
 type NativeChatLaunchSettings = Pick<
   GlobalSettings,
-  'experimentalNativeChat' | 'openAgentTabsInChatByDefault' | 'nativeChatSessionOptions'
+  | 'experimentalNativeChat'
+  | 'openAgentTabsInChatByDefault'
+  | 'agentDefaultSurface'
+  | 'nativeChatProviders'
+  | 'nativeChatSessionOptions'
 >
 
 export type InitialNativeChatSessionOptionsArgs = {
@@ -26,6 +30,8 @@ export function resolveInitialNativeChatSessionOptions(
   const viewMode = decideInitialAgentTabViewMode({
     experimentalNativeChat: settings?.experimentalNativeChat,
     openAgentTabsInChatByDefault: settings?.openAgentTabsInChatByDefault,
+    agentDefaultSurface: settings?.agentDefaultSurface,
+    nativeChatProviders: settings?.nativeChatProviders,
     ...args
   })
   return viewMode === 'chat'

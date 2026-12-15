@@ -30,8 +30,8 @@ async function measureInstalledRows(page: Page): Promise<RowReport[]> {
     return rows.map((row) => {
       const parts: [string, Element | null][] = [
         ['name', row.querySelector('[data-agent-row-name]')],
-        ['availability', row.querySelector('[role="radiogroup"]')],
-        ['default', row.querySelector('[data-agent-row-default]')],
+        ['availability', row.querySelector('[data-agent-row-availability] [role="radiogroup"]')],
+        ['opensAs', row.querySelector('[data-agent-opens-as] [role="radiogroup"]')],
         ['docs', row.querySelector('a[target="_blank"]')],
         ['command', row.querySelector('[data-agent-row-command]')]
       ]
@@ -67,7 +67,7 @@ async function measureInstalledRows(page: Page): Promise<RowReport[]> {
         }
       }
       // Why every width and language: wherever the controls wrap, a lone icon reads as orphaned.
-      const texts = boxes.filter(({ name }) => name === 'availability' || name === 'default')
+      const texts = boxes.filter(({ name }) => name === 'availability' || name === 'opensAs')
       for (const icon of boxes.filter(({ name }) => name === 'docs' || name === 'command')) {
         const middle = (icon.rect.top + icon.rect.bottom) / 2
         if (!texts.some(({ rect }) => middle > rect.top && middle < rect.bottom)) {
@@ -89,9 +89,10 @@ async function measureInstalledRows(page: Page): Promise<RowReport[]> {
   })
 }
 
-// ORCA-1328 (L4): a disabled agent's badge and the enabled one's Set default must not collide,
-// and below sm the icon buttons wrap with the row's controls, never alone.
-test('Settings → Agents: Installed rows keep name, availability and Set default apart', async ({
+// ORCA-1328 (L4): a disabled agent's badge and the enabled one's controls must not collide, and
+// below sm the icon buttons wrap with the row's controls, never alone. ORCA-1730 put Chat | CLI
+// where Set default was.
+test('Settings → Agents: Installed rows keep name, availability and Chat | CLI apart', async ({
   electronApp,
   orcaPage
 }, testInfo) => {

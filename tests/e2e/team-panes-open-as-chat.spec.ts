@@ -155,13 +155,13 @@ test.describe('Lead and member tabs follow Default view: Chat (ORCA-1687)', () =
     await markClaudePane(orcaPage, member)
     await writeSettings(orcaPage, {
       experimentalNativeChat: true,
-      openAgentTabsInChatByDefault: false
+      agentDefaultSurface: 'terminal'
     })
     await seedRoster(orcaPage, lead, member)
     expect(await viewModeOf(orcaPage, lead)).toBe('terminal')
     expect(await viewModeOf(orcaPage, member)).toBe('terminal')
 
-    await writeSettings(orcaPage, { openAgentTabsInChatByDefault: true })
+    await writeSettings(orcaPage, { agentDefaultSurface: 'chat' })
     await expect.poll(() => viewModeOf(orcaPage, lead)).toBe('chat')
     await expect.poll(() => viewModeOf(orcaPage, member)).toBe('chat')
     // Why :visible: the member's inactive tab may keep its own chat root mounted but hidden.
@@ -175,8 +175,8 @@ test.describe('Lead and member tabs follow Default view: Chat (ORCA-1687)', () =
     await setViewMode(orcaPage, member, { byUser: false, mode: 'terminal' })
     expect(await viewModeOf(orcaPage, lead)).toBe('terminal')
     expect(await viewModeOf(orcaPage, member)).toBe('terminal')
-    await writeSettings(orcaPage, { openAgentTabsInChatByDefault: false })
-    await writeSettings(orcaPage, { openAgentTabsInChatByDefault: true })
+    await writeSettings(orcaPage, { agentDefaultSurface: 'terminal' })
+    await writeSettings(orcaPage, { agentDefaultSurface: 'chat' })
     await seedRoster(orcaPage, lead, member)
 
     // Why the member first: its switch proves the sync ran on this roster before the lead is read.

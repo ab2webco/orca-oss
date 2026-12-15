@@ -1,24 +1,18 @@
-/* eslint-disable max-lines -- Why: the Agents pane keeps catalog rows, default
-   selection, per-agent controls, and runtime location together so settings
-   reconciliation stays visible in one file. */
-import { useId, useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  Check,
-  ChevronDown,
-  ExternalLink,
-  Info,
-  RefreshCw,
-  Terminal
-} from 'lucide-react'
+import { useMemo } from 'react'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import type { TuiAgent } from '../../../../shared/tui-agent'
-import { getAgentCatalog, AgentIcon } from '@/lib/agent-catalog'
+import { normalizeDisabledTuiAgents } from '../../../../shared/tui-agent-selection'
+import {
+  applyAgentPermissionMode,
+  AUTO_TUI_AGENT_ARGS
+} from '../../../../shared/tui-agent-permissions'
+import { normalizeGlobalWindowsRuntimeDefault } from '../../../../shared/project-execution-runtime'
+import { getAgentCatalog } from '@/lib/agent-catalog'
 import { useDetectedAgents, type AgentDetectionTarget } from '@/hooks/useDetectedAgents'
 import { useAppStore } from '@/store'
-import { Button } from '../ui/button'
-import { Input } from '../ui/input'
-import { cn } from '@/lib/utils'
+import { translate } from '@/i18n/i18n'
+import { isPairedWebClientWindow } from '@/lib/desktop-window-chrome'
+import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import { AgentAwakeSetting } from './AgentAwakeSetting'
 import { OrchestratorGameSetting } from './OrchestratorGameSetting'
 import { GamePanelSetting } from './OrchestratorGamePanelSetting'
@@ -27,55 +21,34 @@ import { AgentCacheTimerSection } from './AgentCacheTimerSection'
 import { PreservedAgentSessionsSection } from './resume-vault/PreservedAgentSessionsSection'
 import { AgentRuntimeSetting } from './AgentRuntimeSetting'
 import {
-  AgentSessionSourceHomeInput,
-  buildCodexSessionSourceHomeControl,
-  type AgentSessionSourceHomeControl
-} from './codex-session-source-home-control'
-import {
   getAgentGeneratedTabTitlesDescription,
   getAgentGeneratedTabTitlesTitle
 } from './agent-generated-tab-title-copy'
 import { getAgentStatusHooksDescription, getAgentStatusHooksTitle } from './agent-status-hooks-copy'
 import { ClaudeStatusLineItemsSetting } from './ClaudeStatusLineItemsSetting'
-import {
-  SettingsBadge,
-  SettingsSegmentedControl,
-  SettingsSubsectionHeader,
-  SettingsSwitchRow
-} from './SettingsFormControls'
-import {
-  isTuiAgentEnabled,
-  normalizeDisabledTuiAgents
-} from '../../../../shared/tui-agent-selection'
-import {
-  getTuiAgentDefaultArgs,
-  getTuiAgentDefaultEnv,
-  resolveTuiAgentLaunchArgs,
-  resolveTuiAgentLaunchEnv
-} from '../../../../shared/tui-agent-launch-defaults'
-import {
-  applyAgentPermissionMode,
-  resolveAgentPermissionModeSummary,
-  type AgentPermissionMode
-} from '../../../../shared/tui-agent-permissions'
+import { SettingsSwitchRow } from './SettingsFormControls'
 import { getSettingOwnershipSummary } from './setting-ownership'
-import { translate } from '@/i18n/i18n'
-import { AgentCliSelfUpdateNotice } from './AgentCliSelfUpdateNotice'
-import {
-  ClaudeAgentTeamsAvailabilityHint,
-  resolveClaudeAgentTeamsHint
-} from './ClaudeAgentTeamsAvailabilityHint'
+import { resolveClaudeAgentTeamsHint } from './ClaudeAgentTeamsAvailabilityHint'
 import { useAgentCliSelfUpdate } from './use-agent-cli-self-update'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
-import { parseAgentDefaultEnvDraft, stringifyAgentDefaultEnvDraft } from './agent-default-env-draft'
-import { isPairedWebClientWindow } from '@/lib/desktop-window-chrome'
-import { normalizeGlobalWindowsRuntimeDefault } from '../../../../shared/project-execution-runtime'
 import {
   partitionAgentCatalogForPane,
   resolveAgentsPaneDetectionRuntime
 } from './agent-in-process-runtime'
+import { SettingsGroup } from './section-layout/SettingsGroup'
+import { AgentDefaultSurfaceSection } from './agents/AgentDefaultSurfaceSection'
+import { DefaultAgentSetting, defaultAgentSelectOptions } from './agents/DefaultAgentSetting'
+import { AgentPermissionsSetting } from './agents/permissions/AgentPermissionsSetting'
+import { summarizeAgentPermissions } from './agents/agent-permissions-summary'
+import { AgentInstalledCatalog } from './agents/AgentInstalledCatalog'
+import { AgentWorkspaceTrustSetting } from './agents/AgentWorkspaceTrustSetting'
+import { createAgentAvailabilityUpdateQueue } from './agents/AgentAvailabilityControl'
 
 export { getAgentsPaneSearchEntries } from './agents-search'
+export {
+  AgentAvailabilityControl,
+  buildAgentAvailabilitySettingsUpdate,
+  createAgentAvailabilityUpdateQueue
+} from './agents/AgentAvailabilityControl'
 
 type AgentsPaneProps = {
   settings: GlobalSettings
@@ -86,683 +59,9 @@ type AgentsPaneProps = {
   wslCapabilitiesLoading?: boolean
 }
 
-type AgentAvailabilityUpdateQueueOptions = {
-  getSettings: () => GlobalSettings | null | undefined
-  fallbackSettings: GlobalSettings
-  updateSettings: AgentsPaneProps['updateSettings']
-  agentId: TuiAgent
-  enabled: boolean
-}
-
-type AgentRowProps = {
-  agentId: TuiAgent
-  label: string
-  homepageUrl: string
-  defaultCmd: string
-  defaultArgs: string
-  defaultEnv: Record<string, string>
-  isDetected: boolean
-  /** Set for agents that run in-process on this runtime: replaces the command line and the install link. */
-  inProcessNote?: string
-  isEnabled: boolean
-  isDefault: boolean
-  cmdOverride: string | undefined
-  argsOverride: string
-  envOverride: Record<string, string>
-  onSetDefault: () => void
-  onSetEnabled: (enabled: boolean) => void
-  onSaveOverride: (value: string) => void
-  onSaveArgs: (value: string) => void
-  onSaveEnv: (value: Record<string, string>) => void
-  /** Codex-only: current runtime scope label + persisted history-source override. */
-  sessionSourceHome?: AgentSessionSourceHomeControl
-}
-
-type AgentCommandOverrideInputProps = {
-  defaultCmd: string
-  cmdOverride: string | undefined
-  onSaveOverride: (value: string) => void
-}
-
-type AgentDefaultArgsInputProps = {
-  defaultArgs: string
-  argsOverride: string
-  onSaveArgs: (value: string) => void
-}
-
-type AgentDefaultEnvInputProps = {
-  defaultEnv: Record<string, string>
-  envOverride: Record<string, string>
-  onSaveEnv: (value: Record<string, string>) => void
-}
-
-type AgentAvailability = 'enabled' | 'disabled'
-
-type AgentAvailabilityControlProps = {
-  label: string
-  isEnabled: boolean
-  onSetEnabled: (enabled: boolean) => void
-}
-
-type AgentPermissionsSettingProps = {
-  mode: AgentPermissionMode
-  onChange: (mode: Exclude<AgentPermissionMode, 'mixed'>) => void
-}
-
-export function buildAgentAvailabilitySettingsUpdate(
-  settings: Pick<GlobalSettings, 'defaultTuiAgent' | 'disabledTuiAgents'>,
-  id: TuiAgent,
-  enabled: boolean
-): Pick<GlobalSettings, 'disabledTuiAgents'> & Partial<Pick<GlobalSettings, 'defaultTuiAgent'>> {
-  const latestDisabled = normalizeDisabledTuiAgents(settings.disabledTuiAgents)
-  const nextDisabled = enabled
-    ? latestDisabled.filter((agent) => agent !== id)
-    : latestDisabled.includes(id)
-      ? latestDisabled
-      : [...latestDisabled, id]
-
-  return {
-    disabledTuiAgents: nextDisabled,
-    ...(settings.defaultTuiAgent === id && !enabled ? { defaultTuiAgent: null } : {})
-  }
-}
-
-export function createAgentAvailabilityUpdateQueue(): (
-  options: AgentAvailabilityUpdateQueueOptions
-) => Promise<void> {
-  let pendingUpdate: Promise<unknown> = Promise.resolve()
-
-  return ({ getSettings, fallbackSettings, updateSettings, agentId, enabled }) => {
-    // Why: serialize full-array replacements so each write sees the store after
-    // the previous IPC has reconciled, while preserving the user's requested state.
-    pendingUpdate = pendingUpdate
-      .catch(() => {})
-      .then(() =>
-        updateSettings(
-          buildAgentAvailabilitySettingsUpdate(getSettings() ?? fallbackSettings, agentId, enabled)
-        )
-      )
-    return pendingUpdate.then(() => undefined)
-  }
-}
-
 const enqueueAgentAvailabilityUpdate = createAgentAvailabilityUpdateQueue()
 
-export function AgentAvailabilityControl({
-  label,
-  isEnabled,
-  onSetEnabled
-}: AgentAvailabilityControlProps): React.JSX.Element {
-  const value: AgentAvailability = isEnabled ? 'enabled' : 'disabled'
-
-  return (
-    <SettingsSegmentedControl<AgentAvailability>
-      value={value}
-      onChange={(next) => {
-        if (next !== value) {
-          onSetEnabled(next === 'enabled')
-        }
-      }}
-      ariaLabel={translate(
-        'auto.components.settings.AgentsPane.1c9a9679ec',
-        '{{value0}} availability',
-        { value0: label }
-      )}
-      size="sm"
-      options={[
-        {
-          value: 'enabled',
-          label: translate('auto.components.settings.AgentsPane.d4d2a45d63', 'Enabled')
-        },
-        {
-          value: 'disabled',
-          label: translate('auto.components.settings.AgentsPane.8dc0192e48', 'Disabled')
-        }
-      ]}
-    />
-  )
-}
-
-export function AgentPermissionsSetting({
-  mode,
-  onChange
-}: AgentPermissionsSettingProps): React.JSX.Element {
-  const visibleMode: Exclude<AgentPermissionMode, 'mixed'> = mode === 'manual' ? 'manual' : 'yolo'
-  return (
-    <section className="space-y-3">
-      <SettingsSubsectionHeader
-        title={
-          <span className="flex items-center gap-2">
-            {translate('auto.components.settings.AgentsPane.agentPermissions', 'Agent Permissions')}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={translate(
-                    'auto.components.settings.AgentsPane.agentPermissionsInfo',
-                    'Agent permissions info'
-                  )}
-                  className="grid size-5 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  <Info className="size-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={6}>
-                {translate(
-                  'auto.components.settings.AgentsPane.agentPermissionsTooltip',
-                  "Doesn't apply to agents where you've overridden launch arguments."
-                )}
-              </TooltipContent>
-            </Tooltip>
-          </span>
-        }
-        description={translate(
-          'auto.components.settings.AgentsPane.agentPermissionsDescription',
-          'Choose whether Orca Lab launches agents with fewer permission prompts or with manual checks.'
-        )}
-        action={
-          <SettingsSegmentedControl<AgentPermissionMode>
-            value={visibleMode}
-            onChange={(nextMode) => {
-              if (nextMode !== 'mixed') {
-                onChange(nextMode)
-              }
-            }}
-            ariaLabel={translate(
-              'auto.components.settings.AgentsPane.agentPermissions',
-              'Agent Permissions'
-            )}
-            size="sm"
-            options={[
-              {
-                value: 'yolo',
-                label: translate('auto.components.settings.AgentsPane.agentPermissionsYolo', 'Yolo')
-              },
-              {
-                value: 'manual',
-                label: translate(
-                  'auto.components.settings.AgentsPane.agentPermissionsManual',
-                  'Manual'
-                )
-              }
-            ]}
-          />
-        }
-      />
-    </section>
-  )
-}
-
-function AgentCommandOverrideInput({
-  defaultCmd,
-  cmdOverride,
-  onSaveOverride
-}: AgentCommandOverrideInputProps): React.JSX.Element {
-  const draftSeed = cmdOverride ?? defaultCmd
-  const [cmdDraft, setCmdDraft] = useState(draftSeed)
-
-  const commitCmd = (): void => {
-    const trimmed = cmdDraft.trim()
-    if (!trimmed || trimmed === defaultCmd) {
-      onSaveOverride('')
-      setCmdDraft(defaultCmd)
-    } else {
-      onSaveOverride(trimmed)
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">
-        {translate('auto.components.settings.AgentsPane.2e45ca29b6', 'Command')}
-      </span>
-      <div className="flex items-center gap-2">
-        <Input
-          value={cmdDraft}
-          onChange={(e) => setCmdDraft(e.target.value)}
-          onBlur={commitCmd}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              commitCmd()
-              e.currentTarget.blur()
-            }
-            if (e.key === 'Escape') {
-              setCmdDraft(draftSeed)
-              e.currentTarget.blur()
-            }
-          }}
-          placeholder={defaultCmd}
-          spellCheck={false}
-          className="h-7 flex-1 font-mono text-xs"
-        />
-        {cmdOverride && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              onSaveOverride('')
-              setCmdDraft(defaultCmd)
-            }}
-            className="h-7 shrink-0 text-xs text-muted-foreground hover:text-foreground"
-          >
-            {translate('auto.components.settings.AgentsPane.5200dac9da', 'Reset')}
-          </Button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function AgentDefaultArgsInput({
-  defaultArgs,
-  argsOverride,
-  onSaveArgs
-}: AgentDefaultArgsInputProps): React.JSX.Element {
-  const draftSeed = argsOverride
-  const [argsDraft, setArgsDraft] = useState(draftSeed)
-
-  const commitArgs = (): void => {
-    onSaveArgs(argsDraft.trim())
-  }
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">
-        {translate('auto.components.settings.AgentsPane.cfb3f35775', 'Arguments')}
-      </span>
-      <div className="flex items-center gap-2">
-        <Input
-          value={argsDraft}
-          onChange={(e) => setArgsDraft(e.target.value)}
-          onBlur={commitArgs}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              commitArgs()
-              e.currentTarget.blur()
-            }
-            if (e.key === 'Escape') {
-              setArgsDraft(draftSeed)
-              e.currentTarget.blur()
-            }
-          }}
-          placeholder={
-            defaultArgs ||
-            translate('auto.components.settings.AgentsPane.6f99bf5dd0', 'No default arguments')
-          }
-          spellCheck={false}
-          className="h-7 flex-1 font-mono text-xs"
-        />
-        {argsOverride !== defaultArgs && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              onSaveArgs(defaultArgs)
-              setArgsDraft(defaultArgs)
-            }}
-            className="h-7 shrink-0 text-xs text-muted-foreground hover:text-foreground"
-          >
-            {translate('auto.components.settings.AgentsPane.5200dac9da', 'Reset')}
-          </Button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function AgentDefaultEnvInput({
-  defaultEnv,
-  envOverride,
-  onSaveEnv
-}: AgentDefaultEnvInputProps): React.JSX.Element {
-  const defaultEnvText = stringifyAgentDefaultEnvDraft(defaultEnv)
-  const draftSeed = stringifyAgentDefaultEnvDraft(envOverride)
-  const [envDraft, setEnvDraft] = useState(draftSeed)
-  const [envDraftTooLarge, setEnvDraftTooLarge] = useState(false)
-  const envDraftErrorId = useId()
-
-  const commitEnv = (): void => {
-    const parsedDraft = parseAgentDefaultEnvDraft(envDraft)
-    setEnvDraftTooLarge(parsedDraft.tooLarge)
-    if (parsedDraft.tooLarge) {
-      return
-    }
-    onSaveEnv(parsedDraft.env)
-  }
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">
-        {translate('auto.components.settings.AgentsPane.8fbe1f37c1', 'Environment')}
-      </span>
-      <div className="flex items-center gap-2">
-        <Input
-          value={envDraft}
-          onChange={(e) => {
-            setEnvDraft(e.target.value)
-            if (envDraftTooLarge) {
-              setEnvDraftTooLarge(false)
-            }
-          }}
-          onBlur={commitEnv}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              commitEnv()
-              e.currentTarget.blur()
-            }
-            if (e.key === 'Escape') {
-              setEnvDraft(draftSeed)
-              setEnvDraftTooLarge(false)
-              e.currentTarget.blur()
-            }
-          }}
-          placeholder={
-            defaultEnvText ||
-            translate('auto.components.settings.AgentsPane.2d133152fa', 'No default environment')
-          }
-          spellCheck={false}
-          aria-invalid={envDraftTooLarge || undefined}
-          aria-describedby={envDraftTooLarge ? envDraftErrorId : undefined}
-          className={cn(
-            'h-7 flex-1 font-mono text-xs',
-            envDraftTooLarge && 'border-destructive/50 bg-destructive/5'
-          )}
-        />
-        {draftSeed !== defaultEnvText && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              onSaveEnv(defaultEnv)
-              setEnvDraft(defaultEnvText)
-              setEnvDraftTooLarge(false)
-            }}
-            className="h-7 shrink-0 text-xs text-muted-foreground hover:text-foreground"
-          >
-            {translate('auto.components.settings.AgentsPane.5200dac9da', 'Reset')}
-          </Button>
-        )}
-      </div>
-      {envDraftTooLarge && (
-        <p id={envDraftErrorId} className="mt-1 text-[11px] text-destructive">
-          {translate(
-            'auto.components.settings.AgentsPane.3f1bdf3cb4',
-            'Environment text is too large to parse safely.'
-          )}
-        </p>
-      )}
-    </div>
-  )
-}
-
-function AgentRow({
-  agentId,
-  label,
-  homepageUrl,
-  defaultCmd,
-  defaultArgs,
-  defaultEnv,
-  isDetected,
-  inProcessNote,
-  isEnabled,
-  isDefault,
-  cmdOverride,
-  argsOverride,
-  envOverride,
-  onSetDefault,
-  onSetEnabled,
-  onSaveOverride,
-  onSaveArgs,
-  onSaveEnv,
-  sessionSourceHome
-}: AgentRowProps): React.JSX.Element {
-  const envSummary = stringifyAgentDefaultEnvDraft(envOverride)
-  const defaultEnvSummary = stringifyAgentDefaultEnvDraft(defaultEnv)
-  const [cmdOpen, setCmdOpen] = useState(
-    Boolean(cmdOverride) || argsOverride !== defaultArgs || envSummary !== defaultEnvSummary
-  )
-
-  // Why: the line truncates, and an uninstalled row has no expand to read it in full.
-  const commandLine = [cmdOverride ?? defaultCmd, argsOverride, envSummary]
-    .filter(Boolean)
-    .join(' ')
-  const defaultLabel = translate('auto.components.settings.AgentsPane.24e032fa34', 'Default')
-  const setDefaultLabel = translate('auto.components.settings.AgentsPane.959b67385b', 'Set default')
-
-  return (
-    <div
-      className={cn('@container/agent-row py-3', !isDetected && 'opacity-70')}
-      data-agent-row={agentId}
-    >
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/50 bg-background/50">
-          <AgentIcon agent={agentId} size={16} />
-        </div>
-
-        <div className="min-w-0 flex-1 @min-[42rem]/agent-row:min-w-[12rem]">
-          <div className="flex items-center gap-2" data-agent-row-name>
-            <span className="text-sm font-medium leading-none">{label}</span>
-            {!isEnabled && (
-              <SettingsBadge tone="muted">
-                {translate('auto.components.settings.AgentsPane.8dc0192e48', 'Disabled')}
-              </SettingsBadge>
-            )}
-          </div>
-          {inProcessNote ? (
-            <div className="mt-1 text-[11px] text-muted-foreground">{inProcessNote}</div>
-          ) : (
-            <div
-              className="mt-1 truncate font-mono text-[11px] text-muted-foreground"
-              title={commandLine}
-            >
-              {cmdOverride ? (
-                <span>
-                  <span className="text-muted-foreground/60 line-through">{defaultCmd}</span>
-                  <span className="ml-1.5 text-foreground/80">{cmdOverride}</span>
-                </span>
-              ) : (
-                defaultCmd
-              )}
-              {argsOverride && <span className="ml-1.5 text-foreground/70">{argsOverride}</span>}
-              {envSummary && <span className="ml-1.5 text-foreground/60">{envSummary}</span>}
-            </div>
-          )}
-        </div>
-
-        {/* Why the row's width, not the viewport's: beside the settings sidebar a row can be too narrow
-            for the grid at any window width, and es's labels widen it. */}
-        <div
-          className={cn(
-            'ml-auto grid max-w-full shrink-0 items-center gap-1.5 @max-[42rem]/agent-row:ml-0 @max-[42rem]/agent-row:flex @max-[42rem]/agent-row:basis-full @max-[42rem]/agent-row:flex-wrap',
-            isDetected
-              ? 'grid-cols-[max-content_minmax(6.5rem,max-content)_1.75rem_1.75rem]'
-              : 'grid-cols-[max-content_1.75rem_1.75rem]'
-          )}
-        >
-          {/* Why the cap off its own line: the toggle's options wrap in place, never an icon alone. */}
-          <div
-            className={cn(
-              'flex',
-              isDetected && isEnabled
-                ? '@max-[42rem]/agent-row:basis-full'
-                : '@max-[42rem]/agent-row:min-w-0 @max-[42rem]/agent-row:max-w-[calc(100%-4.25rem)]'
-            )}
-          >
-            <AgentAvailabilityControl
-              label={label}
-              isEnabled={isEnabled}
-              onSetEnabled={onSetEnabled}
-            />
-          </div>
-
-          {/* Why right after the toggle, in the DOM too: tab order is the drawn order. Uninstalled rows
-              have no cell, so their command keeps the room. */}
-          {isDetected && (
-            // Why the cap: es's long Set default label otherwise pushes the chevron onto a line alone.
-            <div
-              className={cn(
-                'grid @max-[42rem]/agent-row:min-w-0 @max-[42rem]/agent-row:max-w-[calc(100%-4.25rem)]',
-                !isEnabled && '@max-[42rem]/agent-row:hidden'
-              )}
-            >
-              {/* Why the sizers: the column takes the wider label so Installed rows align. */}
-              <span
-                aria-hidden
-                className="invisible col-start-1 row-start-1 flex h-0 items-center gap-1 whitespace-nowrap px-1.5 text-xs font-medium @max-[42rem]/agent-row:hidden"
-              >
-                <Check className="size-3" />
-                {defaultLabel}
-              </span>
-              <span
-                aria-hidden
-                className="invisible col-start-1 row-start-1 h-0 whitespace-nowrap px-2 text-xs font-medium @max-[42rem]/agent-row:hidden"
-              >
-                {setDefaultLabel}
-              </span>
-              {isEnabled && (
-                <Button
-                  type="button"
-                  variant={isDefault ? 'secondary' : 'ghost'}
-                  size="xs"
-                  onClick={onSetDefault}
-                  data-agent-row-default
-                  title={
-                    isDefault
-                      ? translate('auto.components.settings.AgentsPane.d7625cf8b2', 'Default agent')
-                      : translate(
-                          'auto.components.settings.AgentsPane.5f986a9b92',
-                          'Set as default'
-                        )
-                  }
-                  className="col-start-1 row-start-1 h-7 w-full min-w-0 justify-center gap-1 text-xs"
-                >
-                  {isDefault && <Check className="size-3 shrink-0" />}
-                  <span className="truncate">{isDefault ? defaultLabel : setDefaultLabel}</span>
-                </Button>
-              )}
-            </div>
-          )}
-
-          <a
-            href={homepageUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={
-              isDetected || inProcessNote
-                ? translate('auto.components.settings.AgentsPane.fe4d630c94', 'Docs')
-                : translate('auto.components.settings.AgentsPane.f95b5c79b8', 'Install')
-            }
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-          >
-            <ExternalLink className="size-3.5" />
-          </a>
-
-          <div className="flex size-7 items-center justify-center">
-            {isDetected && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                data-agent-row-command
-                onClick={() => setCmdOpen((prev) => !prev)}
-                aria-label={
-                  cmdOpen
-                    ? translate(
-                        'auto.components.settings.AgentsPane.cea7d97be1',
-                        'Collapse command override'
-                      )
-                    : translate(
-                        'auto.components.settings.AgentsPane.dc4a2ffdc0',
-                        'Expand command override'
-                      )
-                }
-                className="size-7 text-muted-foreground hover:text-foreground"
-              >
-                <ChevronDown
-                  className={cn('size-3.5 transition-transform', cmdOpen && 'rotate-180')}
-                />
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {isDetected && cmdOpen && (
-        <div className="mt-3 pl-10">
-          {/* Why: key by the persisted seed so settings changes reset the draft during reconciliation, not in a follow-up effect commit. */}
-          <AgentCommandOverrideInput
-            key={cmdOverride ?? defaultCmd}
-            defaultCmd={defaultCmd}
-            cmdOverride={cmdOverride}
-            onSaveOverride={onSaveOverride}
-          />
-          <div className="mt-2">
-            <AgentDefaultArgsInput
-              key={`${agentId}:${argsOverride}`}
-              defaultArgs={defaultArgs}
-              argsOverride={argsOverride}
-              onSaveArgs={onSaveArgs}
-            />
-          </div>
-          {(defaultEnvSummary || envSummary) && (
-            <div className="mt-2">
-              <AgentDefaultEnvInput
-                key={`${agentId}:${envSummary}`}
-                defaultEnv={defaultEnv}
-                envOverride={envOverride}
-                onSaveEnv={onSaveEnv}
-              />
-            </div>
-          )}
-          {sessionSourceHome && (
-            <div className="mt-2">
-              <AgentSessionSourceHomeInput
-                key={`${agentId}:${sessionSourceHome.runtimeLabel}:${sessionSourceHome.value}`}
-                runtimeLabel={sessionSourceHome.runtimeLabel}
-                value={sessionSourceHome.value}
-                onSave={sessionSourceHome.onSave}
-              />
-            </div>
-          )}
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            {translate(
-              'auto.components.settings.AgentsPane.f9f127d664',
-              'Override the binary path or name, and edit the default launch arguments or environment for this agent.'
-            )}
-          </p>
-        </div>
-      )}
-    </div>
-  )
-}
-
-type DefaultAgentPillProps = {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-}
-
-function DefaultAgentPill({ active, onClick, children }: DefaultAgentPillProps): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        'inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        active
-          ? 'border-muted-foreground/40 bg-accent font-medium text-accent-foreground'
-          : 'border-border bg-background/50 text-muted-foreground hover:border-muted-foreground/35 hover:text-foreground'
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
+/** Settings > Agents in upstream 1.4.309's order, then the rows only Orca Lab has. */
 export function AgentsPane({
   settings,
   updateSettings,
@@ -771,10 +70,7 @@ export function AgentsPane({
   wslDistros,
   wslCapabilitiesLoading
 }: AgentsPaneProps): React.JSX.Element {
-  // Why: the Active Server routes agent launches and provider checks through
-  // that server, so this pane must list what THAT host can launch — detecting
-  // on the client showed a Windows machine's agents while paired to a Linux
-  // server (the enable/disable/default toggles below stay client settings).
+  // Why: the Active Server routes agent launches, so the Installed list shows what THAT host can launch.
   const activeServerEnvironmentId = settings.activeRuntimeEnvironmentId?.trim() || null
   const agentDetectionTarget = useMemo<AgentDetectionTarget>(
     () =>
@@ -796,88 +92,16 @@ export function AgentsPane({
           ?.name ?? null)
       : null
   )
-  // Why: refresh re-spawns the target host's login shell to re-capture PATH
-  // (preflight:refreshAgents). This handles the "installed a new CLI, Orca
-  // doesn't see it yet" case without a restart.
-  const handleRefresh = (): void => {
-    void refreshTargetAgents()
-  }
   const detectedIds = useMemo<Set<string> | null>(
     () => (detectedList ? new Set(detectedList) : null),
     [detectedList]
   )
-
-  const defaultAgent = settings.defaultTuiAgent
-  const agentOwnership = getSettingOwnershipSummary('agentLaunchDefaults')
-  const cmdOverrides = settings.agentCmdOverrides ?? {}
+  const disabledAgents = normalizeDisabledTuiAgents(settings.disabledTuiAgents)
   const agentDefaultArgs = settings.agentDefaultArgs ?? {}
   const agentDefaultEnv = settings.agentDefaultEnv ?? {}
-  const agentPermissionMode = resolveAgentPermissionModeSummary({
-    agentDefaultArgs,
-    agentDefaultEnv
-  })
-  const disabledAgents = normalizeDisabledTuiAgents(settings.disabledTuiAgents)
-
-  const setDefault = (id: TuiAgent | 'blank' | null): void => {
-    updateSettings({ defaultTuiAgent: id })
-  }
-
-  const setAgentEnabled = (id: TuiAgent, enabled: boolean): void => {
-    void enqueueAgentAvailabilityUpdate({
-      getSettings: () => useAppStore.getState().settings,
-      fallbackSettings: settings,
-      updateSettings,
-      agentId: id,
-      enabled
-    })
-  }
-
-  const saveOverride = (id: TuiAgent, value: string): void => {
-    const next = { ...cmdOverrides }
-    if (value) {
-      next[id] = value
-    } else {
-      delete next[id]
-    }
-    updateSettings({ agentCmdOverrides: next })
-  }
-
-  const saveAgentArgs = (id: TuiAgent, value: string): void => {
-    updateSettings({
-      agentDefaultArgs: {
-        ...agentDefaultArgs,
-        [id]: value
-      }
-    })
-  }
-
-  const saveAgentEnv = (id: TuiAgent, value: Record<string, string>): void => {
-    updateSettings({
-      agentDefaultEnv: {
-        ...agentDefaultEnv,
-        [id]: value
-      }
-    })
-  }
-
-  const saveAgentPermissionMode = (mode: Exclude<AgentPermissionMode, 'mixed'>): void => {
-    updateSettings(
-      applyAgentPermissionMode({
-        mode,
-        agentDefaultArgs,
-        agentDefaultEnv
-      })
-    )
-  }
-
-  // El CLI puede estar detectado y aun asi no poder actualizarse solo: instalado
-  // por root en un prefix global, o en un montaje de solo lectura.
+  const permissions = summarizeAgentPermissions(settings)
   const selfUpdate = useAgentCliSelfUpdate()
 
-  // Why: null means detection is in flight, not "all agents are installed".
-  // Showing the full catalog here makes the default-agent picker flash invalid
-  // options while switching between Windows and WSL detection contexts.
-  // Why: agents that run in-process on this Windows/WSL runtime are not installable, so they get their own list.
   const detectionRuntime = resolveAgentsPaneDetectionRuntime({
     hostIsWindows: wslSupportedPlatform === true,
     activeServerEnvironmentId,
@@ -885,18 +109,13 @@ export function AgentsPane({
       settings.localWindowsRuntimeDefault
     )
   })
-  const agentsPartition = partitionAgentCatalogForPane({
-    catalog: getAgentCatalog(),
+  const catalog = getAgentCatalog()
+  // Why: null detection is in flight, not "every agent is installed".
+  const partition = partitionAgentCatalogForPane({
+    catalog,
     detectedIds,
     runtime: detectionRuntime
   })
-  const detectedAgents = agentsPartition.detected
-  const enabledDetectedAgents = detectedAgents.filter((agent) =>
-    isTuiAgentEnabled(agent.id, disabledAgents)
-  )
-  const inProcessAgents = agentsPartition.inProcess
-  const undetectedAgents = agentsPartition.available
-  const inProcessRuntimeLabel = detectionRuntime === 'wsl' ? 'WSL' : 'Windows'
   const agentTeamsHint = resolveClaudeAgentTeamsHint({
     detectedIds,
     disabledAgents,
@@ -904,80 +123,115 @@ export function AgentsPane({
     runtime: detectionRuntime
   })
 
-  // Why: 'blank' is an explicit no-agent preference, not an auto fallback,
-  // so the Auto pill should only light up when the default is null OR when a
-  // selected agent id is no longer detected on PATH.
-  const isAutoDefault =
-    defaultAgent === null ||
-    (defaultAgent !== 'blank' &&
-      (!detectedIds?.has(defaultAgent) || !isTuiAgentEnabled(defaultAgent, disabledAgents)))
-  const isBlankDefault = defaultAgent === 'blank'
+  const savePermissions = (
+    mode: Parameters<typeof applyAgentPermissionMode>[0]['mode'],
+    exceptAuto?: boolean
+  ): void => {
+    void updateSettings(
+      applyAgentPermissionMode({ mode, exceptAuto, agentDefaultArgs, agentDefaultEnv })
+    )
+  }
+  const saveCommand = (agent: TuiAgent, value: string): void => {
+    const next = { ...settings.agentCmdOverrides }
+    if (value) {
+      next[agent] = value
+    } else {
+      delete next[agent]
+    }
+    void updateSettings({ agentCmdOverrides: next })
+  }
 
   return (
-    <div className="space-y-8">
-      <section className="space-y-4">
-        <SettingsSubsectionHeader
-          title={translate('auto.components.settings.AgentsPane.385212c7a1', 'Default Agent')}
-          description={agentOwnership.description}
-        />
+    <div className="space-y-10">
+      <AgentDefaultSurfaceSection settings={settings} updateSettings={updateSettings} />
 
-        <div className="flex flex-wrap gap-2">
-          <DefaultAgentPill active={isAutoDefault} onClick={() => setDefault(null)}>
-            {isAutoDefault && <Check className="size-3.5" />}
-            {translate('auto.components.settings.AgentsPane.92033495ff', 'Auto')}
-          </DefaultAgentPill>
-
-          {/* Why: users who prefer to open a raw shell by default need a
-              first-class "no agent" choice here — without it, the Auto pill
-              is the closest option but silently launches the first detected
-              agent, which is the opposite of what they want. */}
-          <DefaultAgentPill active={isBlankDefault} onClick={() => setDefault('blank')}>
-            <Terminal className="size-3.5" />
-            {translate(
-              'auto.components.settings.AgentsPane.110b74b022',
-              'No agent (blank terminal)'
-            )}
-            {isBlankDefault && <Check className="size-3.5" />}
-          </DefaultAgentPill>
-
-          {enabledDetectedAgents.map((agent) => {
-            const isActive = defaultAgent === agent.id
-            return (
-              <DefaultAgentPill
-                key={agent.id}
-                active={isActive}
-                onClick={() => setDefault(agent.id)}
-              >
-                <AgentIcon agent={agent.id} size={14} />
-                {agent.label}
-                {isActive && <Check className="size-3.5" />}
-              </DefaultAgentPill>
-            )
-          })}
+      <SettingsGroup
+        title={translate('settings.agents.newAgentsTitle', 'New agents')}
+        description={getSettingOwnershipSummary('agentLaunchDefaults').description}
+      >
+        <div className="py-3">
+          <DefaultAgentSetting
+            value={settings.defaultTuiAgent}
+            loading={detectedIds === null && !detectionFailed}
+            options={defaultAgentSelectOptions({
+              installed: partition.detected,
+              disabledTuiAgents: disabledAgents,
+              savedDefault: settings.defaultTuiAgent,
+              catalog
+            })}
+            onChange={(agent) => void updateSettings({ defaultTuiAgent: agent })}
+          />
         </div>
-      </section>
+        <div className="py-3">
+          <AgentPermissionsSetting
+            mode={permissions.mode}
+            nonAutoMode={permissions.nonAutoMode}
+            majorityMode={permissions.majorityMode}
+            autoAgentLabels={catalog
+              .filter((agent) => agent.id in AUTO_TUI_AGENT_ARGS)
+              .map((agent) => agent.label)}
+            onChange={(mode) => savePermissions(mode)}
+            onChangeNonAuto={(mode) => savePermissions(mode, true)}
+          />
+        </div>
+      </SettingsGroup>
 
-      <AgentRuntimeSetting
+      <AgentInstalledCatalog
         settings={settings}
         updateSettings={updateSettings}
-        // Why: this control changes the client-local Windows/WSL runtime even
-        // while the Installed list is scoped to an active remote server.
-        refresh={refreshLocalAgents}
-        wslSupportedPlatform={wslSupportedPlatform}
-        wslAvailable={wslAvailable}
-        wslDistros={wslDistros}
-        wslCapabilitiesLoading={wslCapabilitiesLoading}
+        detected={partition.detected}
+        inProcess={partition.inProcess}
+        available={partition.available}
+        inProcessRuntimeLabel={detectionRuntime === 'wsl' ? 'WSL' : 'Windows'}
+        detectionPending={detectedIds === null}
+        detectionFailed={detectionFailed}
+        isRefreshing={isRefreshing}
+        activeServerEnvironmentId={activeServerEnvironmentId}
+        activeServerName={activeServerName}
+        agentTeamsHint={agentTeamsHint}
+        selfUpdate={selfUpdate}
+        onRefresh={() => void refreshTargetAgents()}
+        onSetEnabled={(agent, enabled) =>
+          void enqueueAgentAvailabilityUpdate({
+            getSettings: () => useAppStore.getState().settings,
+            fallbackSettings: settings,
+            updateSettings,
+            agentId: agent,
+            enabled
+          })
+        }
+        onSaveCommand={saveCommand}
+        onSaveArgs={(agent, value) =>
+          void updateSettings({ agentDefaultArgs: { ...agentDefaultArgs, [agent]: value } })
+        }
+        onSaveEnv={(agent, value) =>
+          void updateSettings({ agentDefaultEnv: { ...agentDefaultEnv, [agent]: value } })
+        }
       />
 
-      <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
+      <SettingsGroup title={translateLocalExecutionHostLabel()}>
+        <AgentRuntimeSetting
+          settings={settings}
+          updateSettings={updateSettings}
+          // Why: this control changes the client-local Windows/WSL runtime even while the
+          // Installed list is scoped to an active remote server.
+          refresh={refreshLocalAgents}
+          wslSupportedPlatform={wslSupportedPlatform}
+          wslAvailable={wslAvailable}
+          wslDistros={wslDistros}
+          wslCapabilitiesLoading={wslCapabilitiesLoading}
+        />
+        <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
+        {!isPairedWebClientWindow() ? (
+          <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
+        ) : null}
+        <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
+        {!isPairedWebClientWindow() ? (
+          <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
+        ) : null}
+      </SettingsGroup>
 
       <ClaudeStatusLineItemsSetting settings={settings} updateSettings={updateSettings} />
-
-      <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
-
-      {!isPairedWebClientWindow() ? (
-        <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
-      ) : null}
 
       {/* Why Panel first: V30 opens the game settings with the Team panel's rows (ORCA-1112). */}
       <KeepControlInPlace className="space-y-8">
@@ -988,223 +242,6 @@ export function AgentsPane({
       <AgentCacheTimerSection settings={settings} updateSettings={updateSettings} />
 
       <PreservedAgentSessionsSection />
-
-      <AgentPermissionsSetting mode={agentPermissionMode} onChange={saveAgentPermissionMode} />
-
-      {detectedAgents.length > 0 && (
-        <section className="space-y-3">
-          <SettingsSubsectionHeader
-            title={
-              <span className="flex items-center gap-2">
-                {translate('auto.components.settings.AgentsPane.02e0143be5', 'Installed')}
-                <SettingsBadge tone="accent">
-                  {detectedAgents.length}{' '}
-                  {translate('auto.components.settings.AgentsPane.ed3e110e61', 'detected')}
-                </SettingsBadge>
-                {activeServerName ? (
-                  <SettingsBadge tone="muted">
-                    {translate('auto.components.settings.AgentsPane.03e1a5081a', 'on {{value0}}', {
-                      value0: activeServerName
-                    })}
-                  </SettingsBadge>
-                ) : null}
-              </span>
-            }
-            action={
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={handleRefresh}
-                disabled={isRefreshing}
-                title={
-                  activeServerEnvironmentId
-                    ? translate(
-                        'auto.components.settings.AgentsPane.25a41a9aad',
-                        'Re-detect agents installed on the active server'
-                      )
-                    : translate(
-                        'auto.components.settings.AgentsPane.13647f9f80',
-                        'Re-read your shell PATH and re-detect installed agents'
-                      )
-                }
-                className="h-7 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <RefreshCw className={cn('size-3', isRefreshing && 'animate-spin')} />
-                {isRefreshing
-                  ? translate('auto.components.settings.AgentsPane.c9b33eb5c0', 'Refreshing…')
-                  : translate('auto.components.settings.AgentsPane.0d9e293a02', 'Refresh')}
-              </Button>
-            }
-          />
-
-          <div className="divide-y divide-border/40">
-            {detectedAgents.map((agent) => (
-              <div key={agent.id}>
-                <AgentRow
-                  agentId={agent.id}
-                  label={agent.label}
-                  homepageUrl={agent.homepageUrl}
-                  defaultCmd={agent.cmd}
-                  defaultArgs={getTuiAgentDefaultArgs(agent.id)}
-                  defaultEnv={getTuiAgentDefaultEnv(agent.id)}
-                  isDetected
-                  isEnabled={isTuiAgentEnabled(agent.id, disabledAgents)}
-                  isDefault={defaultAgent === agent.id}
-                  cmdOverride={cmdOverrides[agent.id]}
-                  argsOverride={resolveTuiAgentLaunchArgs(agent.id, agentDefaultArgs)}
-                  envOverride={resolveTuiAgentLaunchEnv(agent.id, agentDefaultEnv)}
-                  onSetDefault={() => setDefault(agent.id)}
-                  onSetEnabled={(enabled) => setAgentEnabled(agent.id, enabled)}
-                  onSaveOverride={(v) => saveOverride(agent.id, v)}
-                  onSaveArgs={(v) => saveAgentArgs(agent.id, v)}
-                  onSaveEnv={(v) => saveAgentEnv(agent.id, v)}
-                  sessionSourceHome={
-                    agent.id === 'codex'
-                      ? buildCodexSessionSourceHomeControl(settings, updateSettings)
-                      : undefined
-                  }
-                />
-                <AgentCliSelfUpdateNotice
-                  status={selfUpdate.statusByAgentId.get(agent.id) ?? null}
-                  onRepair={selfUpdate.repair}
-                />
-                {agent.id === 'claude-agent-teams' && (
-                  <ClaudeAgentTeamsAvailabilityHint reason={agentTeamsHint} />
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {inProcessAgents.length > 0 && (
-        <section className="space-y-3">
-          <SettingsSubsectionHeader
-            title={
-              <span className="flex items-center gap-2 text-muted-foreground">
-                {translate(
-                  'auto.components.settings.AgentsPane.runsInProcessTitle',
-                  'Runs in-process'
-                )}
-                <SettingsBadge tone="muted">
-                  {inProcessAgents.length}{' '}
-                  {translate('auto.components.settings.AgentsPane.024bd95089', 'agents')}
-                </SettingsBadge>
-              </span>
-            }
-          />
-
-          <div className="divide-y divide-border/40">
-            {inProcessAgents.map((agent) => (
-              <AgentRow
-                key={agent.id}
-                agentId={agent.id}
-                label={agent.label}
-                homepageUrl={agent.homepageUrl}
-                defaultCmd={agent.cmd}
-                defaultArgs={getTuiAgentDefaultArgs(agent.id)}
-                defaultEnv={getTuiAgentDefaultEnv(agent.id)}
-                isDetected={false}
-                inProcessNote={translate(
-                  'auto.components.settings.AgentsPane.runsInProcessNote',
-                  'Runs in-process on {{value0}}: teammates stay in the same Claude pane. Nothing to install.',
-                  { value0: inProcessRuntimeLabel }
-                )}
-                isEnabled={isTuiAgentEnabled(agent.id, disabledAgents)}
-                isDefault={false}
-                cmdOverride={undefined}
-                argsOverride={resolveTuiAgentLaunchArgs(agent.id, agentDefaultArgs)}
-                envOverride={resolveTuiAgentLaunchEnv(agent.id, agentDefaultEnv)}
-                onSetDefault={() => {}}
-                onSetEnabled={(enabled) => setAgentEnabled(agent.id, enabled)}
-                onSaveOverride={() => {}}
-                onSaveArgs={(v) => saveAgentArgs(agent.id, v)}
-                onSaveEnv={(v) => saveAgentEnv(agent.id, v)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {undetectedAgents.length > 0 && (
-        <section className="space-y-3">
-          <SettingsSubsectionHeader
-            title={
-              <span className="flex items-center gap-2 text-muted-foreground">
-                {translate(
-                  'auto.components.settings.AgentsPane.e8da2af684',
-                  'Available to install'
-                )}
-                <SettingsBadge tone="muted">
-                  {undetectedAgents.length}{' '}
-                  {translate('auto.components.settings.AgentsPane.024bd95089', 'agents')}
-                </SettingsBadge>
-              </span>
-            }
-          />
-
-          <div className="divide-y divide-border/40">
-            {undetectedAgents.map((agent) => (
-              <div key={agent.id}>
-                <AgentRow
-                  agentId={agent.id}
-                  label={agent.label}
-                  homepageUrl={agent.homepageUrl}
-                  defaultCmd={agent.cmd}
-                  defaultArgs={getTuiAgentDefaultArgs(agent.id)}
-                  defaultEnv={getTuiAgentDefaultEnv(agent.id)}
-                  isDetected={false}
-                  isEnabled={isTuiAgentEnabled(agent.id, disabledAgents)}
-                  isDefault={false}
-                  cmdOverride={undefined}
-                  argsOverride={resolveTuiAgentLaunchArgs(agent.id, agentDefaultArgs)}
-                  envOverride={resolveTuiAgentLaunchEnv(agent.id, agentDefaultEnv)}
-                  onSetDefault={() => {}}
-                  onSetEnabled={(enabled) => setAgentEnabled(agent.id, enabled)}
-                  onSaveOverride={() => {}}
-                  onSaveArgs={(v) => saveAgentArgs(agent.id, v)}
-                  onSaveEnv={(v) => saveAgentEnv(agent.id, v)}
-                />
-                {agent.id === 'claude-agent-teams' && (
-                  <ClaudeAgentTeamsAvailabilityHint reason={agentTeamsHint} />
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {detectedIds === null && !detectionFailed && (
-        <div className="flex items-center justify-center rounded-md border border-dashed border-border/50 py-6 text-sm text-muted-foreground">
-          {translate(
-            'auto.components.settings.AgentsPane.d83834f5e6',
-            'Detecting installed agents…'
-          )}
-        </div>
-      )}
-
-      {detectionFailed && (
-        <div className="flex items-start justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-          <span className="flex min-w-0 items-start gap-2">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-            {translate(
-              'auto.components.settings.AgentsPane.remoteDetectionFailed',
-              'Couldn’t detect installed agents. Check the host connection and try again.'
-            )}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={handleRefresh}
-            className="h-6 shrink-0 gap-1.5 px-2 text-destructive hover:text-destructive"
-          >
-            <RefreshCw className="size-3" />
-            {translate('auto.components.settings.AgentsPane.retryDetection', 'Retry')}
-          </Button>
-        </div>
-      )}
     </div>
   )
 }
@@ -1212,43 +249,31 @@ export function AgentsPane({
 export function AgentStatusHooksSetting({
   settings,
   updateSettings
-}: AgentsPaneProps): React.JSX.Element {
+}: Pick<AgentsPaneProps, 'settings' | 'updateSettings'>): React.JSX.Element {
   const enabled = settings.agentStatusHooksEnabled !== false
   return (
-    <section className="space-y-3">
-      <SettingsSwitchRow
-        label={getAgentStatusHooksTitle()}
-        description={getAgentStatusHooksDescription()}
-        checked={enabled}
-        onChange={() =>
-          updateSettings({
-            agentStatusHooksEnabled: !enabled
-          })
-        }
-        ariaLabel={getAgentStatusHooksTitle()}
-      />
-    </section>
+    <SettingsSwitchRow
+      label={getAgentStatusHooksTitle()}
+      description={getAgentStatusHooksDescription()}
+      checked={enabled}
+      onChange={() => void updateSettings({ agentStatusHooksEnabled: !enabled })}
+      ariaLabel={getAgentStatusHooksTitle()}
+    />
   )
 }
 
 export function AgentGeneratedTabTitlesSetting({
   settings,
   updateSettings
-}: AgentsPaneProps): React.JSX.Element {
+}: Pick<AgentsPaneProps, 'settings' | 'updateSettings'>): React.JSX.Element {
   const enabled = settings.tabAutoGenerateTitle === true
   return (
-    <section className="space-y-3">
-      <SettingsSwitchRow
-        label={getAgentGeneratedTabTitlesTitle()}
-        description={getAgentGeneratedTabTitlesDescription()}
-        checked={enabled}
-        onChange={() =>
-          updateSettings({
-            tabAutoGenerateTitle: !enabled
-          })
-        }
-        ariaLabel={getAgentGeneratedTabTitlesTitle()}
-      />
-    </section>
+    <SettingsSwitchRow
+      label={getAgentGeneratedTabTitlesTitle()}
+      description={getAgentGeneratedTabTitlesDescription()}
+      checked={enabled}
+      onChange={() => void updateSettings({ tabAutoGenerateTitle: !enabled })}
+      ariaLabel={getAgentGeneratedTabTitlesTitle()}
+    />
   )
 }

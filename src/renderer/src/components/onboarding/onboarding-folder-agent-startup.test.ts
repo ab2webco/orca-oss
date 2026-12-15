@@ -45,7 +45,7 @@ describe('buildOnboardingFolderAgentStartup', () => {
       ...getDefaultSettings('/tmp/orca-workspaces'),
       defaultTuiAgent: 'codex',
       experimentalNativeChat: true,
-      openAgentTabsInChatByDefault: false,
+      agentDefaultSurface: 'terminal',
       nativeChatSessionOptions: {
         codex: {
           model: 'gpt-5.2-codex',
@@ -63,7 +63,7 @@ describe('buildOnboardingFolderAgentStartup', () => {
       ...getDefaultSettings('/tmp/orca-workspaces'),
       defaultTuiAgent: 'codex',
       experimentalNativeChat: true,
-      openAgentTabsInChatByDefault: true,
+      agentDefaultSurface: 'chat',
       nativeChatSessionOptions: {
         codex: {
           model: 'gpt-5.2-codex',

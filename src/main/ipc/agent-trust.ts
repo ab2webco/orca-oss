@@ -6,6 +6,7 @@ import {
   markCursorWorkspaceTrusted
 } from '../agent-trust-presets'
 import { markRemoteAgentWorkspaceTrusted } from '../remote-agent-trust-presets'
+import type { GlobalSettings } from '../../shared/global-settings-types'
 
 /**
  * Why: cursor-agent, GitHub Copilot CLI, and Codex gate first-launch in an
@@ -16,7 +17,10 @@ import { markRemoteAgentWorkspaceTrusted } from '../remote-agent-trust-presets'
  * after the user accepts. Best-effort: any IO error is swallowed so a failed
  * trust write never blocks the workspace from opening.
  */
-export function registerAgentTrustHandlers(): void {
+export function registerAgentTrustHandlers(
+  getSettings: () => Pick<GlobalSettings, 'agentWorkspaceTrustEnabled'> | undefined = () =>
+    undefined
+): void {
   ipcMain.removeHandler('agentTrust:markTrusted')
   ipcMain.handle(
     'agentTrust:markTrusted',
@@ -25,6 +29,10 @@ export function registerAgentTrustHandlers(): void {
       args: { preset: AgentTrustPreset; workspacePath: string; connectionId?: string }
     ): Promise<void> => {
       if (!args || typeof args.workspacePath !== 'string' || !args.workspacePath) {
+        return
+      }
+      // Settings > Agents' Trust the folder: off lets each agent ask for itself.
+      if (getSettings()?.agentWorkspaceTrustEnabled === false) {
         return
       }
       try {

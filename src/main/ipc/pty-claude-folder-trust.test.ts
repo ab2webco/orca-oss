@@ -106,7 +106,7 @@ describe('runtime PTY spawn Claude folder trust (ORCA-776, ORCA-792)', () => {
   }
 
   /** The runtime's own PTY spawn: the path a worker terminal takes, captured from the controller registration. */
-  function runtimeSpawn(prepareClaudeAuth?: unknown): RuntimeSpawn {
+  function runtimeSpawn(prepareClaudeAuth?: unknown, settings?: unknown): RuntimeSpawn {
     let captured: RuntimeSpawn | undefined
     const methods: Record<string, unknown> = {
       setPtyController: (controller: { spawn?: RuntimeSpawn }) => {
@@ -121,7 +121,7 @@ describe('runtime PTY spawn Claude folder trust (ORCA-776, ORCA-792)', () => {
       mainWindow as never,
       runtime as never,
       undefined,
-      undefined,
+      settings === undefined ? undefined : ((() => settings) as never),
       prepareClaudeAuth as never
     )
     if (!captured) {
@@ -135,8 +135,12 @@ describe('runtime PTY spawn Claude folder trust (ORCA-776, ORCA-792)', () => {
     configDir?: string
     requireClaudeFolderTrust?: boolean
     prepareClaudeAuth?: unknown
+    settings?: unknown
   }): Promise<unknown> {
-    return runtimeSpawn(args.prepareClaudeAuth)({
+    return runtimeSpawn(
+      args.prepareClaudeAuth,
+      args.settings
+    )({
       cols: 80,
       rows: 24,
       cwd: args.cwd,
@@ -157,6 +161,21 @@ describe('runtime PTY spawn Claude folder trust (ORCA-776, ORCA-792)', () => {
     await spawnClaude({ cwd: worktree, configDir, requireClaudeFolderTrust: true })
 
     expect((await readConfig(configDir)).projects?.[worktree]?.hasTrustDialogAccepted).toBe(true)
+    expect(spawnMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the folder untrusted and still starts Claude when Trust the folder is off', async () => {
+    spawnMock.mockClear()
+    const { configDir, worktree } = await memberFixture('untrusted')
+
+    await spawnClaude({
+      cwd: worktree,
+      configDir,
+      requireClaudeFolderTrust: true,
+      settings: { agentWorkspaceTrustEnabled: false }
+    })
+
+    expect((await readConfig(configDir)).projects?.[worktree]).toBeUndefined()
     expect(spawnMock).toHaveBeenCalledTimes(1)
   })
 

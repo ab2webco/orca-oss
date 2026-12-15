@@ -5384,7 +5384,8 @@ export function registerPtyHandlers(
           workspaceRoot: resolvePtySpawnWorkspaceRoot(args.worktreeId),
           connectionId: args.connectionId,
           env,
-          requireTrust: args.requireClaudeFolderTrust === true
+          requireTrust: args.requireClaudeFolderTrust === true,
+          trustEnabled: getSettings?.()?.agentWorkspaceTrustEnabled !== false
         })
       }
       let selectedCodexHomePath = resolveSelectedCodexHomeOrRefuseSpawn(() =>
@@ -7225,7 +7226,8 @@ export function registerPtyHandlers(
             workspaceRoot: resolvePtySpawnWorkspaceRoot(args.worktreeId),
             connectionId: args.connectionId,
             env: baseEnvWithAuth,
-            requireTrust: false
+            requireTrust: false,
+            trustEnabled: getSettings?.()?.agentWorkspaceTrustEnabled !== false
           })
         }
         const spawnPaneKey = baseEnvWithAuth?.ORCA_PANE_KEY

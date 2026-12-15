@@ -230,7 +230,45 @@
       "permissionSameAsAll": "Same as all agents",
       "permissionSurfaceDifference": "Terminals use the agent’s own settings; new chats use {{mode}}.",
       "rowPermissions": "Permissions",
-      "rowPermissionsLabel": "{{agent}} permissions"
+      "rowPermissionsLabel": "{{agent}} permissions",
+      "newAgentsTitle": "New agents",
+      "defaultSurfaceNowChat": "Agents now open as chats",
+      "defaultSurfaceNowTerminal": "Agents now open in the terminal",
+      "defaultSurfaceSetAllChat": "Set all to Chat",
+      "defaultSurfaceSetAllTerminal": "Set all to Terminal",
+      "defaultSurfaceTitle": "Open agents as",
+      "localSaveFailed": "Agent settings could not be saved. Try again.",
+      "defaultSurfaceDescription": "The default for agents on this computer.",
+      "defaultOpensAsChat": "Chat",
+      "defaultSurfaceChatDescription": "Rich messages, visuals and images.",
+      "defaultSurfaceTerminal": "Terminal",
+      "defaultSurfaceTerminalDescription": "Each agent’s own CLI.",
+      "defaultSurfacePerAgent": "Choose per agent",
+      "defaultOpensAs": "Open {{value0}} as",
+      "defaultOpensAsCli": "CLI",
+      "workspaceTrustDescription": "Agents Orca starts can skip their \"Do you trust this folder?\" prompt, so the project's agent hooks and settings run right away. Turn this off to let agents always ask. An agent that asks while running without you watching, such as an orchestration worker, waits until you answer in its terminal. Folders already trusted stay trusted.",
+      "defaultAgentTitle": "Default agent",
+      "defaultAgentAuto": "Auto",
+      "permissionEachOwn": "Each agent's own settings",
+      "permissionMixed": "Mixed",
+      "permissionsAutoDescription": "<agents>Supported agents</agents> approve safe actions on their own.",
+      "permissionsMixed": "Most agents use {{mode}}. Choosing a mode resets the marked exceptions, except custom arguments.",
+      "permissionsMixedNoMajority": "Agents use different settings. Choosing a mode applies to all.",
+      "permissionsDescription": "How much agents can do without asking you. Agents with custom launch arguments keep them.",
+      "autoUnsupported": "Approve for me needs a newer Orca on this host.",
+      "otherAgentsPermissions": "Other agents",
+      "otherAgentsPermissionsLabel": "Permissions for other agents",
+      "search": {
+        "defaultSurfaceDescription": "Open new agents as a chat or in their terminal, and choose per agent.",
+        "defaultAgentDescription": "The agent new tabs and workspaces start, or a blank terminal.",
+        "permissionsDescription": "How much agents can do without asking: Approve for me, Full access or each agent’s own settings."
+      },
+      "defaultSurfaceKeptTerminal_one": "{{agents}} stays in the terminal, as you set.",
+      "defaultSurfaceKeptTerminal_other": "{{agents}} stay in the terminal, as you set.",
+      "defaultSurfaceKeptChat_one": "{{agents}} stays as a chat, as you set.",
+      "defaultSurfaceKeptChat_other": "{{agents}} stay as chats, as you set.",
+      "defaultSurfaceKeptTerminal": "{{agents}} stay in the terminal, as you set.",
+      "defaultSurfaceKeptChat": "{{agents}} stay as chats, as you set."
     },
     "mcpServers": {
       "status": {
@@ -6661,7 +6699,8 @@
           "3f1bdf3cb4": "Environment text is too large to parse safely.",
           "codexSessionSource": "Codex home to import from",
           "codexSessionSourceInfo": "About importing Codex history",
-          "codexSessionSourceTooltip": "Orca Lab runs Codex in an isolated home. Point this at your existing Codex home to import that session history. Empty uses ~/.codex."
+          "codexSessionSourceTooltip": "Orca Lab runs Codex in an isolated home. Point this at your existing Codex home to import that session history. Empty uses ~/.codex.",
+          "9f30095d49": "Agent permissions"
         },
         "AppIconSelector": {
           "d5a112dc9b": "Next icon",
@@ -7102,7 +7141,8 @@
             "defaultCopy": "Choose how new supported agent terminal tabs open.",
             "defaultViewLabel": "Default Chat UI view",
             "defaultViewTerminal": "Terminal chat",
-            "defaultViewNative": "Chat UI"
+            "defaultViewNative": "Chat UI",
+            "openAsMoved": "Whether new agents open as a chat or a terminal is now Settings → Agents → Open agents as."
           },
           "agentDashboard": {
             "title": "Agent Dashboard",
@@ -12296,6 +12336,9 @@
           "claudeSignInFailed": "Claude sign-in failed. Please try again.",
           "codexSignInTimedOut": "Codex sign-in took too long to finish. Please try again.",
           "codexSignInUnavailable": "Codex sign-in is temporarily unavailable. Please try again in a minute."
+        },
+        "agent-workspace-trust-copy": {
+          "title": "Trust the folder when Orca starts an agent"
         }
       },
       "right": {
@@ -20347,6 +20390,16 @@
       "unassignedInstruction": "Assign a dictation shortcut before starting voice dictation in a focused pane.",
       "settingsInstruction": "Change the model, dictation mode, or shortcut anytime in",
       "settingsLink": "Settings → Voice"
+    },
+    "chatUiHere": {
+      "demoReply": "Login starts in {{file}}: the browser posts to /login, the server checks the password and creates a session, then redirects you to the app. Here’s the flow:",
+      "demoTabTitle": "Explain login",
+      "demoPrompt": "Map out how login works",
+      "demoBrowser": "Browser",
+      "demoPassword": "password",
+      "demoSession": "Session",
+      "demoCookie": "cookie",
+      "demoApp": "App"
     }
   },
   "claudeAuth": {

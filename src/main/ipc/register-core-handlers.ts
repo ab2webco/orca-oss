@@ -161,7 +161,7 @@ export function registerCoreHandlers(
   registerAgentHookHandlers(runtime, { getPtyIdForPaneKey })
   registerAgentSessionLogPaneHandlers()
   registerCodexConfigSyncHandlers(codexAccounts.runtimeHomeService)
-  registerAgentTrustHandlers()
+  registerAgentTrustHandlers(() => store.getSettings())
   registerAgentMcpServersHandlers()
   registerClaudeAccountHandlers(claudeAccounts, store)
   registerAccountRenameHandlers(claudeAccounts, codexAccounts)

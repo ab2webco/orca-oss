@@ -27,6 +27,35 @@ describe('decideInitialAgentTabViewMode', () => {
     ).toBe('chat')
   })
 
+  it('follows Open agents as over the old Default view', () => {
+    expect(
+      decideInitialAgentTabViewMode({
+        experimentalNativeChat: true,
+        openAgentTabsInChatByDefault: false,
+        agentDefaultSurface: 'chat',
+        agent: 'codex'
+      })
+    ).toBe('chat')
+    expect(
+      decideInitialAgentTabViewMode({
+        experimentalNativeChat: true,
+        openAgentTabsInChatByDefault: true,
+        agentDefaultSurface: 'terminal',
+        agent: 'codex'
+      })
+    ).toBeUndefined()
+  })
+
+  it('keeps an agent set to CLI on its own row in the terminal while agents open as chats', () => {
+    const settings = {
+      experimentalNativeChat: true,
+      agentDefaultSurface: 'chat' as const,
+      nativeChatProviders: { codex: false }
+    }
+    expect(decideInitialAgentTabViewMode({ ...settings, agent: 'codex' })).toBeUndefined()
+    expect(decideInitialAgentTabViewMode({ ...settings, agent: 'claude' })).toBe('chat')
+  })
+
   it('returns undefined when native chat is disabled', () => {
     expect(
       decideInitialAgentTabViewMode({

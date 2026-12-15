@@ -7,6 +7,9 @@
   --text-2xs--line-height: calc(1 / 0.6875);
   --text-3xs: 0.625rem;
   --text-3xs--line-height: calc(0.875 / 0.625);
+  /* ORCA-1730: upstream's settings group heading, read by the ported Settings > Agents cards. */
+  --text-settings-heading: 0.9375rem;
+  --text-settings-heading--line-height: 1.4;
 }
 
 @theme inline {

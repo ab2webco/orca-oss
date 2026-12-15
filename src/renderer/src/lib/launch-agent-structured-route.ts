@@ -35,11 +35,8 @@ export function launchesAsStructuredChat(args: OurLaunchArgs): boolean {
       worktreeId: args.worktreeId
     },
     prompt: args.prompt?.trim() ?? '',
-    tuiCustomization: { cwd: args.initialCwd },
-    // Our 'open agent tabs in chat' choice is the owner's Chat|CLI pick that upstream reads as agentDefaultSurface.
-    ...(store.settings?.openAgentTabsInChatByDefault === true
-      ? { preferredSurface: 'chat' as const }
-      : {})
+    // Upstream's route reads Open agents as (agentDefaultSurface) and each agent's own Chat | CLI.
+    tuiCustomization: { cwd: args.initialCwd }
   })
   return resolveAgentLaunchRoute(input) === 'structured-native-chat'
 }

@@ -19,12 +19,15 @@ export async function ensureClaudeFolderTrustForSpawn(args: {
   connectionId: string | null | undefined
   env: Record<string, string> | undefined
   requireTrust: boolean
+  /** Settings > Agents' Trust the folder; off leaves Claude to ask, even for a launch that needs no prompt. */
+  trustEnabled?: boolean
 }): Promise<void> {
+  const trustEnabled = args.trustEnabled !== false
   if (args.connectionId) {
     // Why: the remote host's Claude reads its own home; the pane env is the only hint of a different config dir.
     const configDir = args.env?.CLAUDE_CONFIG_DIR
     const [trusted] = await Promise.all([
-      args.workspaceRoot
+      args.workspaceRoot && trustEnabled
         ? markRemoteClaudeFolderTrusted({
             connectionId: args.connectionId,
             workspacePath: args.workspaceRoot,
@@ -36,10 +39,13 @@ export async function ensureClaudeFolderTrustForSpawn(args: {
         () => false
       )
     ])
-    if (args.requireTrust && !trusted) {
+    if (args.requireTrust && trustEnabled && !trusted) {
       const folder = args.cwd ?? args.workspaceRoot ?? 'this workspace'
       throw new Error(claudeFolderTrustRequiredMessage(folder, 'the remote Claude config'))
     }
+    return
+  }
+  if (!trustEnabled) {
     return
   }
   const configFilePath = claudeConfigFilePathOf({ ...process.env, ...args.env })

@@ -14,7 +14,9 @@ async function openAgentsPane(page: Page): Promise<void> {
     state.openSettingsTarget({ pane: 'agents', repoId: null })
     state.openSettingsPage()
   })
-  await expect(page.getByText('Default Agent', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('heading', { name: 'Default agent', exact: true })).toBeVisible({
+    timeout: 15_000
+  })
 }
 
 async function stubWindowsHostRuntime(app: ElectronApplication, page: Page): Promise<void> {

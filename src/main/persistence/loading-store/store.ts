@@ -287,6 +287,7 @@ import {
 } from '../leasing-ssh-ptys/managed-account-pty-bindings'
 import { normalizeTaskViewAndFailoverSettings } from '../applying-settings/task-view-and-failover-settings'
 import { withTerminalOnlyAgents } from '../../../shared/native-chat-terminal-only-agents'
+import { migratedAgentDefaultSurface } from '../../../shared/agent-default-surface'
 import {
   reassignSshTargetId as reassignSshTargetIdOperation,
   type SshTargetReassignmentOperations
@@ -1349,6 +1350,7 @@ export class Store {
             minimizeToTrayOnClose: parsed.settings?.minimizeToTrayOnClose === true,
             ...normalizeTaskViewAndFailoverSettings(parsed.settings),
             nativeChatProviders: withTerminalOnlyAgents(parsed.settings?.nativeChatProviders),
+            ...migratedAgentDefaultSurface(parsed.settings),
             // Why: missing means default-on; round-trips unchanged on non-mac since darwin consumers gate the effect.
             showMenuBarIcon: parsed.settings?.showMenuBarIcon !== false,
             uiLanguage: normalizeUiLanguage(parsed.settings?.uiLanguage),
