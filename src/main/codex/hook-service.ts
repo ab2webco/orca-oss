@@ -345,7 +345,7 @@ function getRuntimeHooksWithSystemUserHooks(
   return {
     hooks: nextHooks,
     trustEntries: collectMirroredRuntimeUserHookTrustEntries(
-      runtimeConfigPath,
+      getCodexExplicitHomeHookSourcePath(runtimeConfigPath),
       nextHooks,
       trustedSystemHookSignatures,
       isManagedCommand
@@ -392,12 +392,13 @@ type TrustedSystemHookSignatureState = {
 function getTrustedSystemUserHookSignatures(
   systemConfigPath: string,
   systemHooks: Record<string, HookDefinition[]>,
-  isManagedCommand: (command: string | undefined) => boolean
+  isManagedCommand: (command: string | undefined) => boolean,
+  systemTomlPath: string = getSystemCodexConfigTomlPath()
 ): Map<string, TrustedSystemHookSignatureState> {
   const signatures = new Map<string, TrustedSystemHookSignatureState>()
   let trustEntries: Map<string, CodexHookTrustState>
   try {
-    trustEntries = readHookTrustEntries(getSystemCodexConfigTomlPath())
+    trustEntries = readHookTrustEntries(systemTomlPath)
   } catch (error) {
     // Why: a hand-broken system config.toml should only disable user-hook trust mirroring, not block Orca's managed runtime hooks.
     console.warn('[codex-hook-service] failed to read system hook trust entries', error)
@@ -490,7 +491,7 @@ function getTrustedSystemHookHashesByEvent(
 }
 
 function collectMirroredRuntimeUserHookTrustEntries(
-  runtimeConfigPath: string,
+  trustSourcePath: string,
   runtimeHooks: Record<string, HookDefinition[]>,
   trustedSystemHookSignatures: ReadonlyMap<string, TrustedSystemHookSignatureState>,
   isManagedCommand: (command: string | undefined) => boolean
@@ -500,7 +501,6 @@ function collectMirroredRuntimeUserHookTrustEntries(
   }
 
   const entries: MirroredRuntimeUserHookTrustEntry[] = []
-  const trustSourcePath = getCodexExplicitHomeHookSourcePath(runtimeConfigPath)
   for (const [eventName, definitions] of Object.entries(runtimeHooks)) {
     if (!Array.isArray(definitions)) {
       continue
@@ -1026,6 +1026,89 @@ function refreshWslRuntimeUserHooks(plan: CodexWslRuntimeHookInstallPlan): Agent
     managedHooksPresent: false,
     detail: null
   }
+}
+
+/**
+ * Fills a WSL member's own CODEX_HOME with the hooks the person reviewed in the shared WSL runtime
+ * home, their trust re-keyed to the member's hooks.json, plus Orca's status hooks when on (ORCA-1735).
+ */
+export function installWslMemberHooks(
+  sharedPlan: CodexWslRuntimeHookInstallPlan,
+  memberPlan: CodexWslRuntimeHookInstallPlan,
+  hooksEnabled: boolean
+): AgentHookInstallStatus {
+  const shared = readHooksJson(sharedPlan.configPath)
+  if (!shared) {
+    return {
+      agent: 'codex',
+      state: 'error',
+      configPath: sharedPlan.configPath,
+      managedHooksPresent: false,
+      detail: 'Could not parse Codex hooks.json'
+    }
+  }
+  const isManagedCommand = createManagedCommandMatcher('codex-hook.sh')
+  const sharedHooks = shared.hooks ?? {}
+  const reviewed = getTrustedSystemUserHookSignatures(
+    sharedPlan.trustConfigPath,
+    sharedHooks,
+    isManagedCommand,
+    sharedPlan.tomlPath
+  )
+  const memberHooks: Record<string, HookDefinition[]> = {}
+  for (const [eventName, definitions] of Object.entries(sharedHooks)) {
+    if (!Array.isArray(definitions)) {
+      continue
+    }
+    const kept = keepReviewedUserHooks(
+      sharedPlan.trustConfigPath,
+      eventName,
+      removeManagedCommands(definitions, isManagedCommand),
+      reviewed
+    )
+    if (kept.length > 0) {
+      memberHooks[eventName] = kept
+    }
+  }
+  writeCodexHooksJson(memberPlan.configPath, memberHooks)
+  const status: AgentHookInstallStatus = hooksEnabled
+    ? installManagedHooksIntoWslRuntime(memberPlan)
+    : {
+        agent: 'codex',
+        state: 'not_installed',
+        configPath: memberPlan.configPath,
+        managedHooksPresent: false,
+        detail: null
+      }
+  if (status.state === 'error') {
+    return status
+  }
+  // Why: read back so trust keys carry the indices after the status hooks were put first.
+  const installedHooks = hooksEnabled
+    ? (readHooksJson(memberPlan.configPath)?.hooks ?? {})
+    : memberHooks
+  const mirrored = collectMirroredRuntimeUserHookTrustEntries(
+    memberPlan.trustConfigPath,
+    installedHooks,
+    reviewed,
+    isManagedCommand
+  )
+  try {
+    upsertHookTrustEntries(
+      memberPlan.tomlPath,
+      mirrored.map(({ entry }) => entry)
+    )
+    applyMirroredRuntimeUserHookTrustStates(memberPlan.tomlPath, mirrored)
+  } catch (error) {
+    return {
+      agent: 'codex',
+      state: 'error',
+      configPath: memberPlan.configPath,
+      managedHooksPresent: status.managedHooksPresent,
+      detail: `Member hook trust could not be written: ${error instanceof Error ? error.message : String(error)}`
+    }
+  }
+  return status
 }
 
 // Why: transport failures preserve last known-good identity; a successful absence probe is strong enough to revoke trust immediately.
